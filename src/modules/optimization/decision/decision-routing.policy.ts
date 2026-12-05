@@ -73,3 +73,6 @@ export const isTransferOver = (transfer: { status: string; closedAt: Date | null
 /** The days the window of non-working dates has to cover so the due day is exact. */
 export const CALENDAR_LOOKAHEAD_DAYS = 120;
 export const calendarEndOf = (today: BusinessDate): BusinessDate => addDays(today, CALENDAR_LOOKAHEAD_DAYS);
+export function isOnLongLeave(leave: { startedOn: string; endedOn: string | null }, today: string): boolean {
+  return leave.startedOn <= today && (leave.endedOn === null || leave.endedOn > today);
+}

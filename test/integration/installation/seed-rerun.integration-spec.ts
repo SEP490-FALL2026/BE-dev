@@ -11,8 +11,12 @@ import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
+import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
 import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
+import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
@@ -32,7 +36,7 @@ const EXPECTED_COUNTS = {
   activeDepartments: 4,
   superAdminPlacements: 0,
   employees: 21,
-  catalog: { applications: 10, plans: 13, subscriptions: 10, lots: 2 },
+  catalog: { applications: 12, plans: 15, subscriptions: 10, lots: 2 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 3,
@@ -58,13 +62,14 @@ const EXPECTED_COUNTS = {
   blockedByTheReserveCap: 2,
   // budget-lite H5: the stock tasks of the month that ended, one of the two open past its due day.
   stockIdleTasks: { OPEN: 2, DONE: 2 },
-  overrides: 5,
+  // E-3(c) D-3: TV-S adds NV-DES2·M365 (T2 trap), causing +1 cross-check override on [W8-R20] NV-DES2 Google Workspace (5 -> 6).
+  overrides: 6,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
   // SBF-11 (budget-review-v2): three transfers of the fixture and the two made from the requests of the heads, all approved as made; two requests of each end.
   budgetAdjustments: { APPROVED: 5 },
   budgetAdjustmentRequests: { SUBMITTED: 2, TRANSFERRED: 2, DECLINED: 2 },
-  devices: 10,
+  devices: 14,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
   // Owner 02/12/2026 (Y4): the next year holds the BM-10 of the three heads and no version.
@@ -76,7 +81,7 @@ const EXPECTED_COUNTS = {
   renewals: { OUTCOME_RECORDED: 1 },
   // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
   devicesByState: {
-    ACTIVE: 2,
+    ACTIVE: 6,
     AWAITING_ACKNOWLEDGEMENT: 1,
     STOP_REQUESTED: 1,
     IN_STOCK: 2,
@@ -88,25 +93,26 @@ const EXPECTED_COUNTS = {
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
   endDatesBeforeTheFloor: 0,
-  // MF-5 (SEED-TABLE §3.10): the sources of the vendors and their imports, what the rules raised and where each seat stands, the tool of the collector.
-  usageSources: 6,
-  usageImports: { COMPLETED: 6 },
+  // MF-5 (SEED-TABLE §3.10, E-3): the sources of the vendors and their imports, what the rules raised and where each seat stands, the tools of the collector.
+  usageSources: 7,
+  usageImports: { COMPLETED: 13 },
   ghostRecommendations: {
     'G1:OPEN': 10,
     'G2:RECLAIM_DECIDED': 3,
     'G2:OPEN': 2,
-    'G3:AWAITING_DECISION': 1,
+    'G3:AWAITING_DECISION': 2,
     'G3:WAITING_FOR_HEAD': 1,
-    'G4:AWAITING_DECISION': 1,
+    'G4:AWAITING_DECISION': 2,
     'G4:CLOSED': 1,
     'G4:RECLAIM_DECIDED': 1,
   },
-  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 22 },
-  vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
-  collectedUsageByTool: { CODEX: 2 },
-  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.
+  seatStates: { ACTIVE: 9, INACTIVE: 7, NO_DATA: 14, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 25 },
+  vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
+  collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
+  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1 + invoice-period L5B (+2 SUBMITTED, +2 RETURNED): 17 invoices.
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 6, RETURNED: 2 },
+  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 8, RETURNED: 4 },
+  invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 2 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 5,
 };
@@ -146,6 +152,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       secrets,
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
       fetch,
     });
   const reportOf = (outcome: DemoRunOutcome) => {
@@ -311,6 +320,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       ),
       contracts: await one('SELECT count(*) AS n FROM contracts'),
       purchaseInvoices: await grouped(`SELECT state::text AS k, count(*) AS n FROM purchase_invoices GROUP BY 1`),
+      invoiceTasks: await grouped(
+        `SELECT state || ':' || coalesce(closed_reason, 'NONE') AS k, count(*) AS n FROM invoice_tasks GROUP BY 1`,
+      ),
       invoiceReadingsByFile: await grouped(
         `SELECT status AS k, count(DISTINCT document_id) AS n FROM purchase_invoice_readings GROUP BY 1`,
       ),
@@ -356,6 +368,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         seedStorage.override,
         { token: UsageRulesSweeper, useValue: {} },
         { token: BudgetReviewSweeper, useValue: {} },
+        { token: InvoiceTaskJob, useValue: {} },
       ],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
@@ -376,8 +389,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     process.env.OUTBOX_PAYLOAD_KEY_ID = outboxKeyId;
     process.env.OUTBOX_PAYLOAD_KEY = outboxKey;
     try {
-      const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-      demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+      const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+      demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
     } finally {
       process.env.TEST_DATABASE_URL = directUrl;
       if (prevKeyId === undefined) delete process.env.OUTBOX_PAYLOAD_KEY_ID;

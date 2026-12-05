@@ -16,12 +16,17 @@ const SOURCE_SAVE_422 = [
  */
 export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>> = {
   vendorAccountDiscrepancyDecide: {
+    '403': ['VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY'],
     '404': ['VENDOR_ACCOUNT_DISCREPANCY.NOT_FOUND'],
     '409': ['VENDOR_ACCOUNT_DISCREPANCY.ALREADY_DECIDED'],
     '422': ['VENDOR_ACCOUNT_DISCREPANCY.DECISION_NOT_ALLOWED'],
   },
   outOfProcessCaseClose: {
-    '403': ['OUT_OF_PROCESS_CASE.FINANCE_ONLY', 'OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY'],
+    '403': [
+      'OUT_OF_PROCESS_CASE.FINANCE_ONLY',
+      'OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY',
+      'VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY',
+    ],
     '404': ['OUT_OF_PROCESS_CASE.NOT_FOUND'],
     '409': [
       'OUT_OF_PROCESS_CASE.ALREADY_CLOSED',
@@ -43,7 +48,11 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
       'OUT_OF_PROCESS_CASE.SPEND_RECORDED',
     ],
   },
-  usageSourceCreate: { '409': ['USAGE_SOURCE.NAME_TAKEN'], '422': SOURCE_SAVE_422 },
+  usageSourceCreate: {
+    '403': ['USAGE_SOURCE.NOT_RESPONSIBLE'],
+    '409': ['USAGE_SOURCE.NAME_TAKEN'],
+    '422': SOURCE_SAVE_422,
+  },
   usageSourceGet: { '404': ['USAGE_SOURCE.NOT_FOUND'] },
   usageSourceListOfContract: { '404': ['USAGE_SOURCE.CONTRACT_NOT_FOUND'] },
   usageOverviewList: { '422': ['USAGE_OVERVIEW.RANGE_INVALID'] },
@@ -53,11 +62,13 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
     '422': ['USAGE_OVERVIEW.RANGE_INVALID'],
   },
   usageSourceUpdate: {
+    '403': ['USAGE_SOURCE.NOT_RESPONSIBLE'],
     '404': ['USAGE_SOURCE.NOT_FOUND'],
     '409': ['USAGE_SOURCE.IN_USE', 'USAGE_SOURCE.NAME_TAKEN'],
     '422': SOURCE_SAVE_422,
   },
   usageImportUpload: {
+    '403': ['USAGE_IMPORT.NOT_RESPONSIBLE'],
     '404': ['USAGE_SOURCE.NOT_FOUND'],
     '422': [
       'USAGE_IMPORT.FILE_EMPTY',
@@ -67,6 +78,9 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
       'USAGE_IMPORT.FILE_TOO_MANY_ROWS',
       'USAGE_IMPORT.FILE_UNREADABLE',
       'USAGE_IMPORT.REPORT_INVALID',
+      'USAGE_IMPORT.ROSTER_INVALID',
+      'USAGE_IMPORT.ROSTER_NOT_ALLOWED',
+      'USAGE_IMPORT.ROSTER_REQUIRED',
       'USAGE_IMPORT.SCHEMA_UNSUPPORTED',
       'USAGE_IMPORT.SOURCE_MISMATCH',
       'USAGE_IMPORT.WINDOW_INVALID',
@@ -80,10 +94,14 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
   usageImportGet: { '404': ['USAGE_IMPORT.NOT_FOUND'] },
   usageImportRowList: { '404': ['USAGE_IMPORT.NOT_FOUND'] },
   usageImportConfirm: {
+    '403': ['USAGE_IMPORT.NOT_RESPONSIBLE'],
     '404': ['USAGE_IMPORT.NOT_FOUND'],
     '409': ['USAGE_IMPORT.ALREADY_CONFIRMED', 'USAGE_IMPORT.NOT_OPEN', 'USAGE_IMPORT.PREVIEW_STALE'],
     '422': [
       'USAGE_IMPORT.EVENT_TYPE_UNMAPPED',
+      'USAGE_IMPORT.ROSTER_INVALID',
+      'USAGE_IMPORT.ROSTER_NOT_ALLOWED',
+      'USAGE_IMPORT.ROSTER_REQUIRED',
       'USAGE_IMPORT.TRACKING_NOTICE_REQUIRED',
       'USAGE_SOURCE.APPLICATION_INTERNAL',
       'USAGE_SOURCE.APPLICATION_NOT_FOUND',
@@ -104,5 +122,9 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
     '404': ['USAGE_IDENTITY.MAPPING_NOT_FOUND'],
     '409': ['USAGE_IDENTITY.MAPPING_ENDED'],
   },
-  usageImportCancel: { '404': ['USAGE_IMPORT.NOT_FOUND'], '409': ['USAGE_IMPORT.NOT_PREVIEW'] },
+  usageImportCancel: {
+    '403': ['USAGE_IMPORT.NOT_RESPONSIBLE'],
+    '404': ['USAGE_IMPORT.NOT_FOUND'],
+    '409': ['USAGE_IMPORT.NOT_PREVIEW'],
+  },
 };

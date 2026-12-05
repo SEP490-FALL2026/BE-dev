@@ -193,20 +193,20 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
       }
     });
 
-    it('QĐ-111i: K1 asks for 1 to 9 months and takes no right with no end', async () => {
+    it('QĐ-111i: K1 asks for 1 to 12 months and takes no right with no end', async () => {
       const monthly = await planOfKind('K1');
       const asked = async (body: Record<string, unknown>) => h.submit(h.form(monthly, body), design.member.account);
 
       const none = await asked({});
       const explicitNone = await asked({ termMonths: null });
-      const ten = await asked({ termMonths: 10 });
-      const nine = await asked({ termMonths: 9 });
+      const thirteen = await asked({ termMonths: 13 });
+      const twelve = await asked({ termMonths: 12 });
 
       expect([none.status, h.codeOf(none)]).toEqual([422, 'ACCESS_REQUEST.TERM_REQUIRED']);
       expect([explicitNone.status, h.codeOf(explicitNone)]).toEqual([422, 'ACCESS_REQUEST.TERM_REQUIRED']);
-      expect([ten.status, h.codeOf(ten)]).toEqual([422, 'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE']);
-      expect(h.detailsOf(ten)).toEqual({ maxMonths: 9, provisioningType: 'K1' });
-      expect(nine.status).toBe(201);
+      expect([thirteen.status, h.codeOf(thirteen)]).toEqual([422, 'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE']);
+      expect(h.detailsOf(thirteen)).toEqual({ maxMonths: 12, provisioningType: 'K1' });
+      expect(twelve.status).toBe(201);
     });
 
     it('QĐ-111i: K4 is bought once and asks no time of use', async () => {

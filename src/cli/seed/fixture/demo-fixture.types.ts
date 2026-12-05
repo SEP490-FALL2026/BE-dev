@@ -404,7 +404,7 @@ export interface DemoRequestScenario {
     plannedPlanName?: string;
   };
   /**
-   * The time of use the request asks for, in whole months (`QĐ-111i`, RQ-2): `K1` 1 to 9, `K2`/`K5` 1 to 12 (a person with a term must give
+   * The time of use the request asks for, in whole months (`QĐ-111i`, RQ-2): `K1` 1 to 12, `K2`/`K5` 1 to 12 (a person with a term must give
    * months), null for a right with no end (`K2`/`K5` of a staff member) and for `K4`, which asks for none. The end date follows from it.
    */
   termMonths: number | null;
@@ -518,7 +518,7 @@ export interface DemoUsageSource {
    * One row per person: the days before today of the last activity; null: a member with no activity date (`never`: the vendor writes the word "Never" there
    * and not an empty cell).
    */
-  rows: { identifier: string; lastActivityDaysAgo: number | null; never?: true }[];
+  rows: { identifier: string; lastActivityDaysAgo: number | null; never?: true; activityAmount?: number }[];
   /**
    * The file the vendor really gives, and so the template of the source: `GENERIC` is the one template of the dataset (`email,last_active_date`); the others are
    * the formats of `Docs/Research-AI/vendors` (exact headers, fake people), see `vendor-files.ts`.
@@ -530,9 +530,14 @@ export interface DemoUsageSource {
     | 'FIGMA_ACTIVITY_LOG'
     | 'ADOBE_ADMIN_USERS'
     | 'GITHUB_MEMBERS'
-    | 'CHATGPT_MEMBERS';
+    | 'CHATGPT_MEMBERS'
+    | 'CHATGPT_LEADERBOARD';
   /** Whether the holders were already told of the tracking (a first report needs one of the two notices). */
   notice: 'CONFIRMED_DELIVERED' | 'SYSTEM_SENT';
+  /** Ordered report windows; a roster covers only its export day. */
+  imports?: { fromDaysAgo: number; toDaysAgo: number; rows: DemoUsageSource['rows'] }[];
+  /** The source of the Members report paired by coverageTo. */
+  rosterOf?: string;
 }
 
 /** What the head decides about a recommendation of the seed's own run of the rules. */

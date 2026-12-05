@@ -17,9 +17,24 @@ describe('W3-17 P13a: K1 grant without subscription (integration, real PostgreSQ
       dataSensitivity: 'LOW',
     });
 
+    const name = h.unique(`K1Plan-${commitment}`);
+    if (commitment === 12) {
+      // Annual K1 rights still work for historical plans, which new declarations no longer offer.
+      const { rows } = await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO plans
+           (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level,
+            reference_price_minor, reference_price_currency, reference_commitment_months)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 'K1', 'PER_SEAT', 'FULL', 450000, 'VND', 12)
+         RETURNING id`,
+        [h.seed.organizationId, applicationId, name, name.toLowerCase()],
+      );
+
+      return rows[0].id;
+    }
+
     return declarePlan(h.ctx, h.it1.accessToken, {
       applicationId,
-      name: h.unique(`K1Plan-${commitment}`),
+      name,
       provisioningType: 'K1',
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',

@@ -26,7 +26,7 @@ const STATUS_OF: Readonly<Record<DecisionItemCode, HttpStatus>> = {
 const MESSAGE_OF: Readonly<Record<DecisionItemCode, string>> = {
   NOT_FOUND: 'The recommendation does not exist.',
   NOT_DECIDER: 'Only the head of the department that was asked can decide on this recommendation.',
-  PAUSED: 'The recommendation is paused while its holder is in a transfer.',
+  PAUSED: 'The recommendation is paused while its holder is in a transfer or on long leave.',
   NOT_DECIDABLE: 'The recommendation is not waiting for a decision.',
   SEAT_NOT_REVOCABLE: 'The seat cannot be revoked.',
   EXEMPTION_REQUIRED: 'An exemption needs the day it lasts to.',

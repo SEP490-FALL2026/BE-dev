@@ -36,7 +36,7 @@ export const endAfterGrant = (facts: {
 export type TermKind = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
 
 /** The most months a request for `K1` asks for: a plan bought by the month is not a plan to keep (`QĐ-106b`, `QĐ-111i`). */
-export const K1_TERM_LIMIT_MONTHS = 9;
+export const K1_TERM_LIMIT_MONTHS = 12;
 
 /** The fixed commitment length in months for an annual K1 plan (`QĐ-116d`). */
 export const K1_ANNUAL_COMMITMENT_MONTHS = 12;
@@ -52,7 +52,7 @@ export type TermRefusal =
   | 'K1_ANNUAL_CONTRACT_TOO_SHORT';
 
 /**
- * Whether the time of use is asked for a kind of grant, and how long it may be: `K1` asks 1 to 9 months and takes no right without an end;
+ * Whether the time of use is asked for a kind of grant, and how long it may be: `K1` asks 1 to 12 months and takes no right without an end;
  * `K2` and `K5` ask 1 to 12 months or none (_Dùng lâu dài_); `K4` is a purchase and asks nothing (`QĐ-111i`).
  */
 export const termRuleOf = (kind: TermKind): { asked: boolean; maxMonths: number; longTermAllowed: boolean } => {

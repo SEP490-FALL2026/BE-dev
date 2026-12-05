@@ -248,7 +248,7 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
     expect(result.refusals).toEqual([
       { position: 1, planId: FIGMA, reason: 'TERM_CONTRACT_ENDED', contractEndDate: '2026-05-31' },
       { position: 2, planId: MIRO, reason: 'K1_ANNUAL_CONTRACT_TOO_SHORT', contractEndDate: '2027-01-31' },
-      { position: 3, planId: NOTION, reason: 'TERM_MONTHS_OUT_OF_RANGE', maxMonths: 9, provisioningType: 'K1' },
+      { position: 3, planId: NOTION, reason: 'TERM_MONTHS_OUT_OF_RANGE', maxMonths: 12, provisioningType: 'K1' },
     ]);
   });
 

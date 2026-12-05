@@ -60,7 +60,7 @@ export class AssessmentQuoteRefusedError extends Error {
 
 /**
  * The time of use the person gave does not fit the kind of grant the IT Admin concluded (`QĐ-111i`): a proposal does not know the kind of plan
- * when it is made, so it took the rule of `K2`; the kind is known at the completion, where a plan bought by the month takes 1 to 9 months and a
+ * when it is made, so it took the rule of `K2`; the kind is known at the completion, where a plan bought by the month takes 1 to 12 months and a
  * right with no end is refused for a person with a term. `reason` is the refusal of `checkTermMonths`; the request stays with the IT Admin, who
  * rejects it for the person to propose again with months that fit.
  */

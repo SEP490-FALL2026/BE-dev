@@ -36,7 +36,7 @@ export type SupplementRefusal =
   | 'NO_CHANGE'
   /** The time of use is not shorter than the one the request has (a right with no end is longer than any). */
   | 'TERM_NOT_REDUCED'
-  /** The time of use is not 1 to 12 whole months (1 to 9 for a plan bought by the month). */
+  /** The time of use is not 1 to 12 whole months (1 to 12 for a plan bought by the month). */
   | 'TERM_MONTHS_OUT_OF_RANGE'
   /** The plan is bought once: it takes no time of use. */
   | 'TERM_NOT_ASKED';

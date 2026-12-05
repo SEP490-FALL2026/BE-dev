@@ -28,6 +28,7 @@ describe('operating parameter definitions (US-01-04)', () => {
     expect(defaults.DETECTION_THRESHOLD_DAYS).toEqual([30, 60, 90]);
     expect(defaults.GHOST_SEAT_DECISION_WORKING_DAYS).toBe(5);
     expect(defaults.GHOST_SEAT_REVOCATION_GRACE_DAYS).toBe(7);
+    expect(defaults.REVOCATION_DUE_WORKING_DAYS).toBe(5);
     expect(defaults.RULE_SCHEDULE_G1_G2).toBe('DAILY');
     expect(defaults.RULE_SCHEDULE_G3_G4).toBe('WEEKLY');
     expect(defaults.AI_PROVIDER_MODE).toBe('SIMULATED');
@@ -171,6 +172,7 @@ const EXPECTED_KEYS = [
   'PROVISIONING_RETRY_COUNT',
   'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
   'SAAS_ISSUE_REOPEN_WORKING_DAYS',
+  'REVOCATION_DUE_WORKING_DAYS',
   'INVITATION_REMINDER_DAYS',
   'INVITATION_WITHDRAW_DAYS',
   'DOCUMENT_MAX_SIZE_MB',
@@ -262,6 +264,7 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'PROVISIONING_RETRY_COUNT | Số lần thử lại cấp/thu hồi | PROVISIONING | attempts | lần',
       'SAAS_ISSUE_RESPONSE_WORKING_DAYS | Hạn tiếp nhận báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',
       'SAAS_ISSUE_REOPEN_WORKING_DAYS | Hạn mở lại báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',
+      'REVOCATION_DUE_WORKING_DAYS | Hạn thu hồi thường | PROVISIONING | working days | ngày làm việc',
       'INVITATION_REMINDER_DAYS | Nhắc lời mời chưa kích hoạt sau | ACCOUNT | days | ngày',
       'INVITATION_WITHDRAW_DAYS | Thu hồi lời mời chưa kích hoạt sau | ACCOUNT | days | ngày',
       'DOCUMENT_MAX_SIZE_MB | Dung lượng tối đa của tệp tài liệu | DOCUMENT | MB | MB',

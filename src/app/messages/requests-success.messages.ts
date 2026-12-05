@@ -246,4 +246,12 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
     vi: 'Đã lấy danh sách tỷ giá ngoại tệ đã ghi nhận.',
     en: 'Listed recorded daily exchange rates.',
   },
+  'INVOICE_TASK.LISTED': {
+    vi: 'Đã lấy danh sách tác vụ nộp hóa đơn kỳ.',
+    en: 'Listed periodic invoice submission tasks.',
+  },
+  'INVOICE_TASK.FETCHED': {
+    vi: 'Đã lấy chi tiết tác vụ nộp hóa đơn kỳ.',
+    en: 'Fetched periodic invoice submission task details.',
+  },
 };

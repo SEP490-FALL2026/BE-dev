@@ -1,5 +1,6 @@
 import {
   PlanControlLevelRequiredError,
+  PlanK1AnnualNotOfferedError,
   PlanPricingModelNotDerivedError,
   PlanReferencePriceNotApplicableError,
   PlanReferencePriceNotVndError,
@@ -19,6 +20,7 @@ import {
 import {
   applicationPlanName,
   assertPlanShape,
+  assertK1MonthlyOnly,
   assertPricingModelDerived,
   assertReferenceCommitmentMonths,
   assertReferencePrice,
@@ -387,5 +389,9 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(referenceCommitmentOnKindChange('K1', 'K2')).toBe('KEEP');
     expect(referenceCommitmentOnKindChange('K2', 'K1')).toBe('KEEP');
     expect(referenceCommitmentOnKindChange('K2', 'K2')).toBe('KEEP');
+  });
+
+  it('refuses a new annual K1 plan', () => {
+    expect(() => assertK1MonthlyOnly('K1', 12)).toThrow(PlanK1AnnualNotOfferedError);
   });
 });

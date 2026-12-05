@@ -13,7 +13,7 @@ import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { DecisionReclaimService } from './decision-reclaim.service';
-import { DecisionTransferService } from './decision-transfer.service';
+import { DecisionFollowUpService } from './decision-follow-up.service';
 import { GhostSeatDecisionRefusedError, type DecisionItemProblem } from './decision.errors';
 import { decidableVerdictOf, exemptionProblemOf, isLeftToExpire, isSelfDecided, lockOrderOf } from './decision.policy';
 
@@ -58,7 +58,7 @@ export class DecisionService {
     private readonly decisions: GhostSeatDecisionRepo,
     private readonly ghostSeats: GhostSeatService,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly transfers: DecisionTransferService,
+    private readonly followUp: DecisionFollowUpService,
     private readonly reclaims: DecisionReclaimService,
     private readonly checklists: PolicyChecklistApi,
   ) {}
@@ -77,7 +77,7 @@ export class DecisionService {
     if (!organization)
       throw new GhostSeatDecisionRefusedError(ids.map((id) => ({ recommendationId: id, code: 'NOT_FOUND' })));
     const today = await this.organizationReads.businessToday(now);
-    await this.transfers.pauseIfTransferred(ids, today, now);
+    await this.followUp.pauseBeforeDecision(ids, today, now);
 
     return this.runner.run((tx) =>
       this.decideIn(tx, actor, ids, input, { organizationId: organization.id, today, now }),

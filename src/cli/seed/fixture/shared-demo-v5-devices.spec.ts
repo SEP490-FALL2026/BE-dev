@@ -3,10 +3,10 @@ import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from './shared-demo-v5';
 
 describe('shared dataset v5: machines, reports of errors, returns and renewal (SEED-TABLE §3.11, §3.13, §3.15)', () => {
-  it('has five old machines and five new ones: two active and signed, one waiting for the holder, one stop request, one retired', () => {
-    expect(F.devices).toHaveLength(5);
+  it('has nine legacy machines and five new ones: six collectors, one waiting, one stop request, one retired', () => {
+    expect(F.devices).toHaveLength(9);
     expect(F.newDevices).toHaveLength(5);
-    expect(new Set([...F.devices.map((d) => d.assetCode), ...F.newDevices.map((d) => d.hostname)]).size).toBe(10);
+    expect(new Set([...F.devices.map((d) => d.assetCode), ...F.newDevices.map((d) => d.hostname)]).size).toBe(14);
     const device = (code: string) => F.devices.find((d) => d.assetCode === code)!;
     expect([device('SV-LT-001').holder, device('SV-LT-002').holder]).toEqual(['NV-ENG1', 'NV-ENG2']);
     for (const code of ['SV-LT-001', 'SV-LT-002'])
@@ -35,13 +35,39 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
     expect(byHost('SV-NEW-0004').holder).toBe(F.abruptDeparture.employee);
   });
 
-  it('collects Codex only: the catalog has no Claude application, so the allowlist names the one tool it can', () => {
+  it('collects all three tools on exactly the six declared collector machines', () => {
     const ids = emptyIds();
     ids.applications.set('chatgpt', 'chatgpt-id');
+    ids.applications.set('claude', 'claude-id');
+    ids.applications.set('antigravity', 'antigravity-id');
     const body = allowlistBody({ fixture: F, ids } as unknown as DemoRunContext);
-    expect(body.aiTools).toEqual([{ tool: 'CODEX', applicationId: 'chatgpt-id' }]);
+    expect(body.aiTools).toEqual(
+      expect.arrayContaining([
+        { tool: 'CODEX', applicationId: 'chatgpt-id' },
+        { tool: 'CLAUDE_CODE', applicationId: 'claude-id' },
+        { tool: 'ANTIGRAVITY_CLI', applicationId: 'antigravity-id' },
+      ]),
+    );
+    expect(body.aiTools).toHaveLength(3);
     expect(body.reason).toContain('[W8]');
-    for (const d of F.devices.filter((candidate) => candidate.tools)) expect(d.tools).toEqual(['CODEX']);
+    const collectors = F.devices.filter((candidate) => candidate.tools);
+    expect(collectors.map((d) => [d.assetCode, d.holder, d.tools])).toEqual([
+      ['SV-LT-001', 'NV-ENG1', ['CODEX', 'ANTIGRAVITY_CLI']],
+      ['SV-LT-002', 'NV-ENG2', ['CODEX', 'CLAUDE_CODE']],
+      ['SV-LT-006', 'NV-ITA1', ['CODEX', 'ANTIGRAVITY_CLI']],
+      ['SV-LT-007', 'NV-ENGH', ['CODEX']],
+      ['SV-LT-008', 'NV-DESH', ['ANTIGRAVITY_CLI']],
+      ['SV-LT-009', 'NV-FIN1', ['ANTIGRAVITY_CLI', 'CODEX']],
+    ]);
+    for (const d of collectors) {
+      expect(d).toMatchObject({
+        signature: true,
+        acknowledge: true,
+        handedOverDaysAgo: 60,
+        history: d.assetCode === 'SV-LT-008' ? 'STALE' : 'FULL',
+      });
+      expect(d.unlistedTools).toBeUndefined();
+    }
   });
 
   it('reports nine SaaS issues, each on a seat the reporter holds', () => {

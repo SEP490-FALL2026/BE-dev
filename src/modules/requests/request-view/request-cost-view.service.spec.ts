@@ -130,4 +130,58 @@ describe('RequestCostViewService', () => {
     expect(await service.of(one, priced({ kind: 'ONE_TIME' }))).toBeNull();
     expect(await service.of(one, priced({ status: 'MISSING', amount: null }))).toBeNull();
   });
+
+  describe('K2/K1 startedMonths cap & contract cut (VD-1..VD-6)', () => {
+    const twelve = { ...one, termMonths: 12 };
+    const k2Priced = (nextYearAmount: bigint) =>
+      priced({
+        amountMonths: 1,
+        amount: dong(625_000n),
+        unitPrice: dong(625_000n),
+        nextYearAmount: dong(nextYearAmount),
+      });
+
+    it('VD-1: K2 starting mid-month (1 + 12 calendar months) caps startedMonths at 12, keeps money and cutAt null', async () => {
+      employees.set('e-1', { contractEndDate: '2028-12-31' });
+
+      expect(await service.of(twelve, k2Priced(7_500_000n))).toEqual({
+        currentYear: { year: 2026, months: 1, amount: { amount: '625000', currency: 'VND' } },
+        nextYear: { from: '2027-01-01', months: 12, amount: { amount: '7500000', currency: 'VND' }, estimate: true },
+        termCutAt: null,
+        months: 12,
+      });
+    });
+
+    it('VD-2: K2 starting on the 1st (1 + 11 months) keeps startedMonths = 12 and cutAt null', async () => {
+      employees.set('e-1', { contractEndDate: '2028-12-31' });
+
+      expect(await service.of(twelve, k2Priced(6_875_000n))).toMatchObject({ months: 12, termCutAt: null });
+    });
+
+    it('VD-3: K1 (1 + 11 months, 12 asked) keeps startedMonths = 12 and cutAt null', async () => {
+      employees.set('e-1', { contractEndDate: '2028-12-31' });
+
+      expect(await service.of(twelve, k2Priced(6_875_000n))).toMatchObject({ months: 12, termCutAt: null });
+    });
+
+    it('VD-4: K1 cut by contract (1 + 4 months of 12 asked) keeps startedMonths = 5 and cutAt = contractEndDate', async () => {
+      employees.set('e-1', { contractEndDate: '2027-04-30' });
+
+      expect(await service.of(twelve, k2Priced(2_500_000n))).toMatchObject({ months: 5, termCutAt: '2027-04-30' });
+    });
+
+    it('VD-5: K2 cut by contract (1 + 4 calendar months of 12 asked) keeps startedMonths = 5 and cutAt = contractEndDate', async () => {
+      employees.set('e-1', { contractEndDate: '2027-04-30' });
+
+      expect(await service.of(twelve, k2Priced(2_500_000n))).toMatchObject({ months: 5, termCutAt: '2027-04-30' });
+    });
+
+    it('VD-6: open-ended right (termMonths = null) keeps startedMonths = null', async () => {
+      expect(await service.of({ ...one, termMonths: null }, k2Priced(7_500_000n))).toMatchObject({
+        nextYear: { months: 12 },
+        termCutAt: null,
+        months: null,
+      });
+    });
+  });
 });

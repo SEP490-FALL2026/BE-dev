@@ -5,8 +5,10 @@ import type { AuditApi } from '../../audit/public/audit.api';
 import type { FinanceApi } from '../../finance/public/finance.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { ApplicationFactsService } from '../catalog-entry/application-facts.service';
+import type { SeatOccupancyHook } from '../public/catalog.extension-points';
 import {
   PlanInUseBlocksChangeError,
+  PlanK1AnnualHasRunningGrantsError,
   PlanNotFoundError,
   PlanReferenceCommitmentNotApplicableError,
   PlanReferencePriceNotApplicableError,
@@ -14,6 +16,7 @@ import {
   PlanReferencePriceNotVndError,
 } from './plan.errors';
 import { toPlanApiException } from './plan.http-errors';
+import { PlansController } from './plans.controller';
 import type { PlanRepo } from './plan.repo';
 import { PlanService } from './plan.service';
 import type { PlanWorkspaceService } from './plan-workspace.service';
@@ -28,10 +31,12 @@ function setup(
     applicationKind?: 'SAAS' | 'INTERNAL';
   } | null,
   applicationKind: 'SAAS' | 'INTERNAL' = 'SAAS',
+  runningGrantsTotal = 0,
 ) {
   const parseMoney = jest.fn((price: { amount: string; currency: string }) =>
     Promise.resolve({ amountMinor: BigInt(price.amount), currency: price.currency }),
   );
+  const openAssignmentsOfPlans = jest.fn().mockResolvedValue({ total: runningGrantsTotal, items: [], byPlan: [] });
   const insert = jest.fn((_tx: DbTx, input: Record<string, unknown>) =>
     Promise.resolve({
       id: 'plan-1',
@@ -96,13 +101,19 @@ function setup(
     {
       lockShared: jest.fn().mockResolvedValue({ id: 'app', kind: applicationKind, status: 'ACTIVE' }),
     } as unknown as ApplicationFactsService,
-    { getOrganization: jest.fn().mockResolvedValue({ id: 'org' }) } as unknown as OrganizationReadApi,
+    {
+      getOrganization: jest.fn().mockResolvedValue({ id: 'org' }),
+      businessToday: jest.fn().mockResolvedValue('2026-12-05'),
+    } as unknown as OrganizationReadApi,
     { parseMoney } as unknown as FinanceApi,
     { record: jest.fn() } as unknown as AuditApi,
     { run: (work: (tx: DbTx) => unknown) => work(TX) } as unknown as TransactionRunner,
+    {
+      get: () => ({ openAssignmentsOfPlans }),
+    } as unknown as SeatOccupancyHook,
   );
 
-  return { service, parseMoney, insert, update };
+  return { service, parseMoney, insert, update, openAssignmentsOfPlans };
 }
 
 const dollars = { amount: '20', currency: 'USD' };
@@ -145,6 +156,176 @@ describe('QĐ-113a the reference price of a plan is judged kind first, then curr
     await expect(service.update(ACTOR, 'plan', { referencePrice: { amount, currency: 'VND' } })).rejects.toBeInstanceOf(
       PlanReferencePriceNotPositiveError,
     );
+  });
+});
+
+describe('SPEC S6: new K1 plans are monthly only', () => {
+  const refusal = { status: 422, response: { code: 'PLAN.K1_ANNUAL_NOT_OFFERED' } };
+
+  it('refuses declaring K1 with a 12-month reference commitment', async () => {
+    const { service } = setup(null);
+    const result = await service
+      .declare(ACTOR, {
+        applicationId: 'app',
+        name: 'Annual',
+        provisioningType: 'K1',
+        controlLevel: 'FULL',
+        referenceCommitmentMonths: 12,
+      })
+      .catch((error: unknown) => toPlanApiException(error));
+
+    expect(result).toMatchObject(refusal);
+  });
+
+  it.each([
+    [{ provisioningType: 'K1', referenceCommitmentMonths: 1 }, { referenceCommitmentMonths: 12 }],
+    [{ provisioningType: 'K2', referenceCommitmentMonths: 12 }, { provisioningType: 'K1' }],
+  ] as const)('refuses transitioning into K1 annual state: %p -> %p (F-6)', async (current, input) => {
+    const { service } = setup(current);
+    const result = await service.update(ACTOR, 'plan-1', input).catch((error: unknown) => toPlanApiException(error));
+
+    expect(result).toMatchObject(refusal);
+  });
+
+  it('allows updating name, note, or price on a legacy K1 annual plan without forcing commitment change (F-6)', async () => {
+    const { service } = setup({ provisioningType: 'K1', referenceCommitmentMonths: 12 });
+
+    await expect(
+      service.update(ACTOR, 'plan-1', {
+        name: 'Renamed annual',
+        revocationNote: 'Legacy annual note',
+        referencePrice: { amount: '1200000', currency: 'VND' },
+      }),
+    ).resolves.toMatchObject({
+      name: 'Renamed annual',
+      provisioningType: 'K1',
+      referenceCommitmentMonths: 12,
+    });
+  });
+
+  it('keeps K2 annual declarations and updates available', async () => {
+    const { service } = setup({ provisioningType: 'K2', referenceCommitmentMonths: 1 });
+
+    await expect(
+      service.declare(ACTOR, {
+        applicationId: 'app',
+        name: 'Annual pool',
+        provisioningType: 'K2',
+        controlLevel: 'FULL',
+        referenceCommitmentMonths: 12,
+      }),
+    ).resolves.toMatchObject({ provisioningType: 'K2', referenceCommitmentMonths: 12 });
+    await expect(service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: 12 })).resolves.toMatchObject({
+      provisioningType: 'K2',
+      referenceCommitmentMonths: 12,
+    });
+  });
+
+  it.each([1, null] as const)(
+    'blocks a legacy annual K1 plan from changing reference term to %p while grants are running (D-7)',
+    async (months) => {
+      const { service, openAssignmentsOfPlans, update } = setup(
+        { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+        'SAAS',
+        2,
+      );
+
+      const err = await service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: months }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(PlanK1AnnualHasRunningGrantsError);
+      expect(toPlanApiException(err)).toMatchObject({
+        status: 409,
+        response: { code: 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS' },
+      });
+      expect(openAssignmentsOfPlans).toHaveBeenCalledWith(['plan-1'], '2026-12-05', 1, TX);
+      expect(update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows updating name on a legacy annual K1 plan while grants are running without checking occupancy (D-7)', async () => {
+    const { service, openAssignmentsOfPlans } = setup(
+      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+      'SAAS',
+      3,
+    );
+
+    await expect(service.update(ACTOR, 'plan-1', { name: 'Renamed' })).resolves.toMatchObject({
+      name: 'Renamed',
+      provisioningType: 'K1',
+      referenceCommitmentMonths: 12,
+    });
+    expect(openAssignmentsOfPlans).not.toHaveBeenCalled();
+  });
+
+  it.each([1, null] as const)(
+    'lets a legacy annual K1 plan change its reference term to %p when no grants run (D-7)',
+    async (months) => {
+      const { service, openAssignmentsOfPlans } = setup(
+        { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+        'SAAS',
+        0,
+      );
+
+      await expect(service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: months })).resolves.toMatchObject({
+        provisioningType: 'K1',
+        referenceCommitmentMonths: months,
+      });
+      expect(openAssignmentsOfPlans).toHaveBeenCalledWith(['plan-1'], '2026-12-05', 1, TX);
+    },
+  );
+
+  it('blocks a legacy annual K1 plan from changing to monthly with exactly one running grant (M57)', async () => {
+    const { service, openAssignmentsOfPlans, update } = setup(
+      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+      'SAAS',
+      1,
+    );
+
+    const err = await service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: 1 }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlanK1AnnualHasRunningGrantsError);
+    expect(toPlanApiException(err)).toMatchObject({
+      status: 409,
+      response: { code: 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS' },
+    });
+    expect(openAssignmentsOfPlans).toHaveBeenCalledWith(['plan-1'], '2026-12-05', 1, TX);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('allows changing a legacy annual K1 plan with running grants to K2 (D-9, M56)', async () => {
+    const { service, openAssignmentsOfPlans } = setup(
+      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+      'SAAS',
+      2,
+    );
+
+    await expect(
+      service.update(ACTOR, 'plan-1', { provisioningType: 'K2', referenceCommitmentMonths: 1 }),
+    ).resolves.toMatchObject({
+      provisioningType: 'K2',
+      referenceCommitmentMonths: 1,
+    });
+    expect(openAssignmentsOfPlans).not.toHaveBeenCalled();
+  });
+
+  it('documents the 409 PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS refusal on plan update (D-7)', () => {
+    const responses = Reflect.getMetadata(
+      'swagger/apiResponse',
+      Object.getOwnPropertyDescriptor(PlansController.prototype, 'update')?.value as object,
+    ) as Record<string, { examples: Record<string, unknown> }>;
+
+    expect(responses['409'].examples['PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS']).toMatchObject({
+      value: { error: { code: 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS' } },
+    });
+  });
+
+  it.each(['declare', 'update'] as const)('documents the 422 refusal on plan %s', (method) => {
+    const responses = Reflect.getMetadata(
+      'swagger/apiResponse',
+      Object.getOwnPropertyDescriptor(PlansController.prototype, method)?.value as object,
+    ) as Record<string, { examples: Record<string, unknown> }>;
+
+    expect(responses['422'].examples['PLAN.K1_ANNUAL_NOT_OFFERED']).toMatchObject({
+      value: { error: { code: 'PLAN.K1_ANNUAL_NOT_OFFERED' } },
+    });
   });
 });
 

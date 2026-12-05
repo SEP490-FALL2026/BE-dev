@@ -168,7 +168,7 @@ export const ASSESSMENT_ERROR_EXAMPLES = {
   QUOTE_PERIOD_INVALID: quote('QUOTE_PERIOD_INVALID'),
   QUOTE_PRICE_NOT_VND: quote('QUOTE_PRICE_NOT_VND'),
   AMOUNT_TOO_LARGE: quote('AMOUNT_TOO_LARGE'),
-  TERM_NOT_FIT_KIND: example(new AssessmentTermNotFitError('TERM_MONTHS_OUT_OF_RANGE', 'K1', 12, 9)),
+  TERM_NOT_FIT_KIND: example(new AssessmentTermNotFitError('TERM_MONTHS_OUT_OF_RANGE', 'K1', 13, 12)),
   ALTERNATIVE_PLAN_NOT_FOUND: example(new AssessmentReferenceNotFoundError('alternativePlanId')),
   // One message template whose field varies (details.field names it): the vendor stands for the fields of the save.
   REFERENCE_NOT_FOUND: example(new AssessmentReferenceNotFoundError('vendorId')),

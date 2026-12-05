@@ -1,4 +1,9 @@
-import { VersionPageResponseDto, VersionResponseDto, mineVersionSummarySchema } from './budget.dto';
+import {
+  BudgetSummaryResponseDto,
+  VersionPageResponseDto,
+  VersionResponseDto,
+  mineVersionSummarySchema,
+} from './budget.dto';
 
 describe('G5-06 R-I08 the wire of a version has neither a kind nor SUPERSEDED (QĐ-97b)', () => {
   it('budgetVersionGet: no kind, nothing it is based on, and a state that is never SUPERSEDED', () => {
@@ -19,4 +24,16 @@ describe('G5-06 R-I08 the wire of a version has neither a kind nor SUPERSEDED (Q
   it('budgetMineVersionList: a state that is never SUPERSEDED', () => {
     expect(mineVersionSummarySchema.shape.state.options).not.toContain('SUPERSEDED');
   });
+});
+
+describe('BudgetSummaryResponseDto spend timing difference (SPEC S4.3)', () => {
+  it.each([{ amount: '5000000', currency: 'VND' }, { amount: '-500000', currency: 'VND' }, null])(
+    'accepts a signed amount or null: %p',
+    (value) => {
+      const summary = BudgetSummaryResponseDto.schema.shape.data.unwrap();
+      const field = Object.entries(summary.shape).find(([key]) => key === 'spendTimingDifference')?.[1];
+
+      expect(field?.safeParse(value)).toMatchObject({ success: true, data: value });
+    },
+  );
 });

@@ -95,7 +95,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     actionParamIndex: 2,
   },
   { file: 'installation/public/installation.api.ts', name: 'record', line: 83, actionParamIndex: 2 },
-  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 333, actionParamIndex: 1 },
+  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 341, actionParamIndex: 1 },
   { file: 'operating-parameters/non-working-dates.service.ts', name: 'record', line: 134, actionParamIndex: 4 },
   {
     file: 'optimization/usage-rules/threshold/usage-rules-threshold.service.ts',

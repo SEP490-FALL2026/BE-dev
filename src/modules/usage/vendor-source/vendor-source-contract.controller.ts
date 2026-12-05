@@ -23,6 +23,7 @@ const toWire = (view: ContractSourceView) => ({
   name: view.name,
   application: { id: view.applicationId, name: view.applicationName },
   status: view.status,
+  rowMeaning: view.rowMeaning,
 });
 
 /**

@@ -233,6 +233,18 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     source: 'FR-2.15, FR-8.2',
   },
   {
+    key: 'REVOCATION_DUE_WORKING_DAYS',
+    label: 'Hạn thu hồi thường',
+    group: 'PROVISIONING',
+    shape: { kind: 'int', min: 1, max: 30 },
+    default: 5,
+    unit: 'working days',
+    unitLabel: 'ngày làm việc',
+    description:
+      'How many working days the IT Admin has to finish a normal ghost seat revocation after its grace period.',
+    source: 'QĐ-116q, FR-8.2',
+  },
+  {
     key: 'INVITATION_REMINDER_DAYS',
     label: 'Nhắc lời mời chưa kích hoạt sau',
     group: 'ACCOUNT',

@@ -79,7 +79,8 @@ export class BudgetTableViewService {
     for (const [currency, sum] of sums) totals[currency] = await this.summaryTotal(currency, sum);
     const cycle = await this.numbers.cycle(year);
     const money = cycle ? await this.facts.formatter(cycle.currency) : null;
-    const pool = await this.poolFigures(year, cycle?.sharedPoolReserveMinor ?? null, money);
+    const spent = spendInCycle(sums, cycle);
+    const pool = await this.poolFigures(year, cycle?.sharedPoolReserveMinor ?? null, money, spent);
     return {
       year,
       totals,
@@ -95,6 +96,7 @@ export class BudgetTableViewService {
     year: number,
     reserveMinor: bigint | null,
     money: ((minor: bigint) => MoneyView) | null,
+    spent: bigint | null,
   ): Promise<
     Pick<
       BudgetSummaryWire,
@@ -103,6 +105,7 @@ export class BudgetTableViewService {
       | 'sharedPoolOverReserve'
       | 'seatMonthsWithoutCostCenter'
       | 'sharedPoolLines'
+      | 'spendTimingDifference'
     >
   > {
     const company = await this.seatMonths.yearTotals(year);
@@ -111,6 +114,10 @@ export class BudgetTableViewService {
 
     return {
       companySpent: money ? money(company.companyMinor) : null,
+      spendTimingDifference:
+        money && spent !== null
+          ? money(company.companyMinor - (spent + company.withoutCostCenterMinor + lines.unallocatedMinor))
+          : null,
       sharedPoolUnallocated: money ? money(lines.unallocatedMinor) : null,
       sharedPoolOverReserve: overReserve,
       seatMonthsWithoutCostCenter: money ? money(company.withoutCostCenterMinor) : null,
@@ -179,6 +186,12 @@ const emptySums = (): SummarySums => ({
   overBudgetCount: 0,
   noPriceRightCount: 0,
 });
+
+function spendInCycle(sums: ReadonlyMap<string, SummarySums>, cycle: { currency: string } | null): bigint | null {
+  if (!cycle || sums.size !== 1) return null;
+
+  return sums.get(cycle.currency)?.spent ?? null;
+}
 
 function addToSummary(sum: SummarySums, row: BudgetViewFigures, numbers: BudgetViewNumbers): void {
   sum.base += row.baseMinor ?? 0n;

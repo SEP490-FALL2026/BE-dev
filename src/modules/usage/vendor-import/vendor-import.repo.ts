@@ -3,6 +3,8 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
+import { toSourceRecord } from '../vendor-source/vendor-source.repo';
 import type { UsageIdentifierType } from '../vendor-source/vendor-source.types';
 import { usageImportResultJson } from './vendor-import-result.json';
 import { usageImportRowCellsJson } from './vendor-import-row-cells.json';
@@ -17,8 +19,9 @@ import {
   type ImportListRow,
   type ImportRecord,
   type ImportResult,
-  type ImportSummary,
+  type StoredImportSummary,
   type NoticeMode,
+  type RosterCandidate,
   type ActivityBasis,
   type RowOutcome,
   type StoredRow,
@@ -30,6 +33,7 @@ const toRecord = (row: Row): ImportRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   sourceId: row.sourceId,
+  rosterImportId: row.rosterImportId,
   format: row.format,
   status: row.status,
   coverageFrom: fromDateColumn(row.coverageFrom),
@@ -104,6 +108,7 @@ export interface NewDay {
   date: BusinessDate;
   eventClass: EventClass;
   basis: ActivityBasis;
+  windowFrom?: BusinessDate;
 }
 
 /** The one writer of `usage_imports`, `usage_import_rows` and `usage_activity_days`. */
@@ -116,10 +121,11 @@ export class VendorImportRepo {
     input: {
       organizationId: string;
       sourceId: string;
+      rosterImportId?: string;
       format: ImportFormat;
       window: { from: BusinessDate; to: BusinessDate; basis: CoverageBasis };
       contentHash: string;
-      summary: ImportSummary;
+      summary: StoredImportSummary;
       expiresAt: Date;
       uploadedByAppUserId: string;
       rows: readonly StoredRow[];
@@ -129,6 +135,7 @@ export class VendorImportRepo {
       data: {
         organizationId: input.organizationId,
         sourceId: input.sourceId,
+        rosterImportId: input.rosterImportId ?? null,
         format: input.format,
         coverageFrom: toDateColumn(input.window.from),
         coverageTo: toDateColumn(input.window.to),
@@ -164,6 +171,23 @@ export class VendorImportRepo {
     const row = await (tx ?? this.prisma).usageImport.findUnique({ where: { id } });
 
     return row ? toRecord(row) : null;
+  }
+
+  async rosterCandidate(id: string, tx?: DbTx): Promise<RosterCandidate | null> {
+    const row = await (tx ?? this.prisma).usageImport.findUnique({
+      where: { id },
+      select: { status: true, coverageTo: true, source: true },
+    });
+    if (!row) return null;
+    const source = toSourceRecord(row.source);
+
+    return {
+      status: row.status,
+      sourceRowMeaning: rowMeaningOf(source.reportShape, source.template, source.capabilities),
+      sourceRetired: source.retiredAt !== null,
+      applicationId: source.applicationId,
+      coverageTo: fromDateColumn(row.coverageTo),
+    };
   }
 
   /** The import, locked `FOR UPDATE` for the rest of the transaction, or null. */
@@ -324,11 +348,13 @@ export class VendorImportRepo {
       const chunk = input.days.slice(start, start + CHUNK_SIZE);
       written += await tx.$executeRaw`
         INSERT INTO usage_activity_days (organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
-          activity_date, event_class, basis)
+          activity_date, event_class, basis, window_from)
         SELECT ${input.organizationId}::uuid, ${input.sourceId}::uuid, ${input.importId}::uuid, ${input.applicationId}::uuid,
-               ${input.identifierType}::"UsageIdentifierType", t.normalized, t.day::date, t.class::"UsageEventClass", t.basis::"UsageActivityBasis"
+               ${input.identifierType}::"UsageIdentifierType", t.normalized, t.day::date, t.class::"UsageEventClass",
+               t.basis::"UsageActivityBasis", t.window_from::date
           FROM unnest(${chunk.map((day) => day.identifierNormalized)}::text[], ${chunk.map((day) => day.date)}::text[],
-                      ${chunk.map((day) => day.eventClass)}::text[], ${chunk.map((day) => day.basis)}::text[]) AS t(normalized, day, class, basis)
+                      ${chunk.map((day) => day.eventClass)}::text[], ${chunk.map((day) => day.basis)}::text[],
+                      ${chunk.map((day) => day.windowFrom ?? null)}::text[]) AS t(normalized, day, class, basis, window_from)
         ON CONFLICT (import_id, identifier_type, normalized_identifier, activity_date, event_class) DO NOTHING`;
     }
 
@@ -343,6 +369,18 @@ export class VendorImportRepo {
     return tx.$executeRaw`
       UPDATE usage_activity_days SET superseded_by_import_id = ${input.winnerImportId}::uuid
        WHERE import_id = ${input.loserImportId}::uuid AND superseded_by_import_id IS NULL
+         AND basis <> 'ACTIVE_IN_WINDOW'
          AND activity_date BETWEEN ${input.from}::date AND ${input.to}::date`;
+  }
+
+  /** Replaces older activity windows only when the newly confirmed window contains them in full. */
+  async supersedeWindows(
+    tx: DbTx,
+    input: { loserImportId: string; winnerImportId: string; from: BusinessDate; to: BusinessDate },
+  ): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE usage_activity_days SET superseded_by_import_id = ${input.winnerImportId}::uuid
+       WHERE import_id = ${input.loserImportId}::uuid AND superseded_by_import_id IS NULL
+         AND basis = 'ACTIVE_IN_WINDOW' AND window_from >= ${input.from}::date AND activity_date <= ${input.to}::date`;
   }
 }

@@ -1,5 +1,10 @@
 import type { BusinessDate } from '../../../core/business-date';
-import type { EvidenceMatchMethod, EvidenceSourceKind } from '../public/usage-evidence.types';
+import type { EvidenceMatchMethod, EvidenceSourceKind, RowMeaning } from '../public/usage-evidence.types';
+import {
+  canConcludeAbsence as vendorCanConcludeAbsence,
+  detectableGroups,
+} from '../vendor-source/vendor-source.policy';
+import type { EvidenceDirection } from '../vendor-source/vendor-source.types';
 
 /**
  * How old a source may be before its silence says nothing (`QĐ-101b`, `QT A.4`): a constant of the kind of source, not a setting of one
@@ -25,12 +30,15 @@ export function isStale(kind: EvidenceSourceKind, ageDays: number): boolean {
  */
 export function canConcludeAbsence(
   kind: EvidenceSourceKind,
-  vendor: { direction: 'POSITIVE_ONLY' | 'POSITIVE_AND_NEGATIVE'; capLastActivity: boolean; capEventDetail: boolean },
+  vendor: { direction: EvidenceDirection; capLastActivity: boolean; capEventDetail: boolean; rowMeaning?: RowMeaning },
 ): boolean {
   return (
     kind === 'VENDOR' &&
-    vendor.direction === 'POSITIVE_AND_NEGATIVE' &&
-    (vendor.capLastActivity || vendor.capEventDetail)
+    vendorCanConcludeAbsence(
+      vendor.direction,
+      { lastActivity: vendor.capLastActivity, eventDetail: vendor.capEventDetail },
+      vendor.rowMeaning,
+    )
   );
 }
 
@@ -39,10 +47,14 @@ export function detectableGroupsOf(vendor: {
   capMemberList: boolean;
   capLastActivity: boolean;
   capEventDetail: boolean;
+  direction?: EvidenceDirection;
+  rowMeaning?: RowMeaning;
 }): Array<'G1' | 'G2' | 'G3' | 'G4'> {
-  if (vendor.capLastActivity || vendor.capEventDetail) return ['G1', 'G2', 'G3', 'G4'];
-
-  return vendor.capMemberList ? ['G1', 'G2'] : [];
+  return detectableGroups(
+    { memberList: vendor.capMemberList, lastActivity: vendor.capLastActivity, eventDetail: vendor.capEventDetail },
+    vendor.direction,
+    vendor.rowMeaning,
+  );
 }
 
 /** How weak a way of tying an identifier is: a rule of aliases is weaker than an exact email or an account, and anything is weaker than a tie made by hand. */

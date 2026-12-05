@@ -64,6 +64,7 @@ const makeCreated = (id = 'rec-1'): GhostSeatRecord => ({
   revocationNotBefore: null,
   pausedAt: null,
   pauseTransferId: null,
+  pausedForLeave: false,
   usage: null,
   activityAfterDecisionOn: null,
   holderLeftOn: null,
