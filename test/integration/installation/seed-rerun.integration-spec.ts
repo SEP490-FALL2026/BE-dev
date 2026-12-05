@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { businessDateAt } from '../../../src/core/business-date';
+import { addWorkingDays } from '../../../src/core/working-days';
 import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
@@ -934,6 +935,35 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `SELECT count(*) AS n FROM employees WHERE employee_code <> 'NV-SA' AND (job_title IS NULL OR btrim(job_title) = '')`,
       );
       expect(Number(untitled[0].n)).toBe(0);
+    });
+
+    it('VD-15: keeps all open DB milestones either settled (< D0) or >= D0 + 3 business days (D-v6-fix-1)', async () => {
+      const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+      const minOpen = addWorkingDays(today, 3, new Set());
+      const { rows: badMilestones } = await ctx.sql.query<{ source: string; milestone: string }>(
+        `SELECT 'budget_cycle.submission' AS source, to_char(submission_deadline, 'YYYY-MM-DD') AS milestone
+           FROM budget_cycles
+          WHERE submission_deadline >= $1::date AND submission_deadline < $2::date
+         UNION ALL
+         SELECT 'budget_cycle.decision', to_char(decision_deadline, 'YYYY-MM-DD')
+           FROM budget_cycles
+          WHERE decision_deadline >= $1::date AND decision_deadline < $2::date
+         UNION ALL
+         SELECT 'transfer.effective', to_char(effective_on, 'YYYY-MM-DD')
+           FROM department_transfers
+          WHERE status = 'PENDING' AND effective_on >= $1::date AND effective_on < $2::date
+         UNION ALL
+         SELECT 'transfer.grace_ends', to_char(grace_ends_on, 'YYYY-MM-DD')
+           FROM department_transfers
+          WHERE status = 'EFFECTIVE' AND grace_ends_on IS NOT NULL
+            AND grace_ends_on >= $1::date AND grace_ends_on < $2::date
+         UNION ALL
+         SELECT 'offboarding.last_working_day', to_char(last_working_day, 'YYYY-MM-DD')
+           FROM offboarding_cases
+          WHERE state = 'HANDING_OVER' AND last_working_day >= $1::date AND last_working_day < $2::date`,
+        [today, minOpen],
+      );
+      expect(badMilestones).toEqual([]);
     });
   });
 });

@@ -170,10 +170,10 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   { kind: 'OFFBOARDING', employee: 'NV-ENG6' },
   // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): the grace of five working days opens in the transaction that records it, and R53 is closed.
   { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
-  // Transfer DES -> FIN effective tomorrow, the earliest day a person placed today can move (SEED-TABLE §3.8); he has no open Request.
-  { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 1 },
-  // Second PENDING transfer (ENG -> DES in 5 days) and second EFFECTIVE transfer (ITO -> ENG today) for VD-8.
-  { kind: 'TRANSFER', employee: 'NV-ENG3', toDepartment: 'DES', effectiveInDays: 5 },
+  // Transfer DES -> FIN effective in 7 days (>= D0+3b demo window, FIX-1 D); he has no open Request.
+  { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 7 },
+  // Second PENDING transfer (ENG -> DES in 7 days) and second EFFECTIVE transfer (ITO -> ENG today) for VD-8.
+  { kind: 'TRANSFER', employee: 'NV-ENG3', toDepartment: 'DES', effectiveInDays: 7 },
   { kind: 'TRANSFER', employee: 'NV-ITO2', toDepartment: 'ENG', effectiveInDays: 0 },
   // Two closed MF-2 departures (BLOCK_NOW + account-lock + mailbox-lock -> closedAt set by system) for VD-8.
   { kind: 'OFFBOARDING', employee: 'NV-ENG7', closeAfterBlock: true },

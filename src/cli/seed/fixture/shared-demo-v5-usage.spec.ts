@@ -96,7 +96,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
 
   it('transfers DES4 to Finance from tomorrow: the earliest day a person placed today can move, with no Request of his own', () => {
     const transfer = F.personnel.find((event) => event.kind === 'TRANSFER' && event.employee === 'NV-DES4');
-    expect(transfer).toEqual({ kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 1 });
+    expect(transfer).toEqual({ kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 7 });
     for (const request of F.requests) {
       expect(request.requester).not.toBe('NV-DES4');
       expect(request.beneficiaries ?? []).not.toContain('NV-DES4');

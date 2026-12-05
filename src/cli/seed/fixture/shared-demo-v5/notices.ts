@@ -21,8 +21,8 @@ export const NOTICES_V5: Pick<DemoFixture, 'notices' | 'policyUnacknowledged'> =
       employee: 'NV-DES4',
       kind: 'DEPARTMENT_TRANSFER_OUT',
       toDepartment: 'FIN',
-      proposedInDays: 1,
-      note: 'Điều chuyển sang phòng Tài chính từ ngày mai theo quyết định của ban lãnh đạo.',
+      proposedInDays: 7,
+      note: 'Điều chuyển sang phòng Tài chính sau bảy ngày theo quyết định của ban lãnh đạo.',
       handling: 'LINK',
     },
     {
