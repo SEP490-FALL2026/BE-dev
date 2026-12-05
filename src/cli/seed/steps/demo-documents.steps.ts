@@ -160,18 +160,21 @@ function invoiceLink(ctx: DemoRunContext, spec: DemoInvoice, subscriptionLineIds
 const invoiceMonth = (ctx: DemoRunContext, offset = 0): string =>
   offset === 0 ? ctx.today.slice(0, 7) : addMonths(`${ctx.today.slice(0, 7)}-01`, offset).slice(0, 7);
 
-/** Total net amount and per-line PDF items for a multi-line subscription (e.g. Claude Team Standard + Premium). */
+/** Total net amount and per-line PDF items for a multi-line subscription (e.g. Claude Team, Figma Professional). */
 function multiLineBreakdown(
   ctx: DemoRunContext,
   sub: DemoSubscription,
   period: string,
+  overrideQuantity?: number,
 ): { quantity: number; netAmount: bigint; unitPrice: bigint; items: InvoiceLineItem[] } | null {
   if (!sub.lines || sub.lines.length < 2) return null;
   const app = ctx.fixture.applications.find((a) => a.plans.some((p) => p.key === sub.lines![0].plan));
+  const baseTotal = sub.lines.reduce((sum, line) => sum + (line.quantity ?? 1), 0);
+  const delta = overrideQuantity !== undefined ? overrideQuantity - baseTotal : 0;
   let quantity = 0;
   let netAmount = 0n;
-  const items: InvoiceLineItem[] = sub.lines.map((line) => {
-    const qty = line.quantity ?? 1;
+  const items: InvoiceLineItem[] = sub.lines.map((line, index) => {
+    const qty = Math.max(1, (line.quantity ?? 1) + (index === 0 ? delta : 0));
     const price = BigInt(line.monthlyUnitPrice.amount);
     const amount = price * BigInt(qty);
     const planName = app?.plans.find((p) => p.key === line.plan)?.name ?? line.plan;
@@ -214,7 +217,7 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
     };
   }
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
-  const multi = sub ? multiLineBreakdown(ctx, sub, period) : null;
+  const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity) : null;
   const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
   const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 
@@ -249,7 +252,7 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
   const vendorName = app?.vendorName ?? planKey;
   const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
-  const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth) : null;
+  const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth, spec.quantity) : null;
   const page = spec.reading
     ? readPageOf(spec.reading, {
         number: spec.number,

@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
 import { subscriptionTerms } from '../steps/catalog.steps';
 import { RETIRED_APPLICATIONS_V5, SHARED_DEMO_V5_CATALOG as C } from './shared-demo-v5/catalog';
+import { DOCUMENTS_V5 } from './shared-demo-v5/documents';
 import { SEATS_V5 as SHARED_DEMO_V5_SEATS } from './shared-demo-v5/seats';
 import { SERVICE_V5 as SHARED_DEMO_V5_SERVICE } from './shared-demo-v5/service';
 
@@ -13,11 +16,11 @@ const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.inclu
 const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
-  it('has 9 active SaaS applications and 14 plans, including one collector-only K1 app and Claude K2+K1', () => {
+  it('has 9 active SaaS applications and 15 plans, including one collector-only K1 app, 2-line Figma and Claude K2+K1', () => {
     expect(live()).toHaveLength(9);
     expect(C.applications.every((app) => app.kind === 'SAAS')).toBe(true);
     expect(C.applications.flatMap((app) => app.plans).some((plan) => plan.provisioningType === 'K5')).toBe(false);
-    expect(plans()).toHaveLength(14);
+    expect(plans()).toHaveLength(15);
   });
 
   it('adds one application IT stopped using, outside the 9, with no subscription and no seat (SEED-TABLE §3.12)', () => {
@@ -58,9 +61,9 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     expect(C.lots.some((lot) => lot.plan === 'claude-code')).toBe(false);
   });
 
-  it('has 8 K2 subscriptions (including 2-line Claude) covering 9 K2 plans, and 2 K4 lots', () => {
+  it('has 8 K2 subscriptions (including 2-line Claude and 2-line Figma) covering 10 K2 plans, and 2 K4 lots', () => {
     expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(8);
-    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(9);
+    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(10);
     expect(C.lots).toHaveLength(2);
   });
 
@@ -71,11 +74,15 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
   it('puts the seat price of each subscription in dong (list price × 25.000 đ/USD)', () => {
     const price = (plan: string) => C.subscriptions.find((s) => s.plan === plan)!.unitPrice!.amount;
     expect(price('m365-business-standard')).toBe('420000');
-    expect(price('figma-professional')).toBe('500000');
     expect(price('canva-teams')).toBe('625000');
     expect(price('github-team')).toBe('100000');
     expect(price('jira-standard')).toBe('243000');
     expect(price('chatgpt-team')).toBe('625000');
+    const figmaSub = C.subscriptions.find((s) => s.key === 'figma')!;
+    expect(figmaSub.lines).toEqual([
+      { plan: 'figma-professional', monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 8 },
+      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 2 },
+    ]);
     const claudeSub = C.subscriptions.find((s) => s.key === 'claude')!;
     expect(claudeSub.lines).toEqual([
       { plan: 'claude-team-standard', monthlyUnitPrice: { amount: '625000', currency: 'VND' }, quantity: 4 },
@@ -100,7 +107,6 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     const bought: Record<string, number> = {
       'm365-business-standard': 12,
       'gws-business-standard': 10,
-      'figma-professional': 8,
       'canva-teams': 6,
       'github-team': 8,
       'jira-standard': 8,
@@ -111,6 +117,8 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       const baseline = SHARED_DEMO_V5_SEATS.filter((seat) => seat.subscription === s.key).length;
       expect([plan, baseline + s.freeAfterBaseline]).toEqual([plan, quantity]);
     }
+    const figma = C.subscriptions.find((candidate) => candidate.key === 'figma')!;
+    expect(figma.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(10);
     const claude = C.subscriptions.find((candidate) => candidate.key === 'claude')!;
     expect(claude.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(6);
   });
@@ -149,5 +157,63 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
         expect([s.key, dayOffset(payment, -MONTHLY_ADJUSTMENT_DAYS) > today]).toEqual([s.key, true]);
       }
     });
+  });
+
+  it('VD-13: matches every active plan name to the README official pricing table with URL, access date, and billing period', () => {
+    const readme = readFileSync(join(__dirname, 'shared-demo-v5/README.md'), 'utf8');
+    const rows = readme
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+      .map((line) =>
+        line
+          .split('|')
+          .slice(1, -1)
+          .map((cell) => cell.trim()),
+      );
+    const byLabel = new Map(
+      rows.map((cells) => [
+        cells[0],
+        {
+          billingPeriod: cells[2],
+          url: cells[7],
+          accessedOn: cells[8],
+        },
+      ]),
+    );
+    for (const app of live()) {
+      for (const plan of app.plans) {
+        const label = `${app.name} · ${plan.name}`;
+        const entry = byLabel.get(label);
+        expect({ label, entry }).toEqual({
+          label,
+          entry: expect.objectContaining({
+            billingPeriod: expect.stringMatching(/^(Tháng|Năm|Mua một lần)$/),
+            url: expect.stringMatching(/^https:\/\/[a-z0-9.-]+\//i),
+            accessedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          }),
+        });
+        const sub = C.subscriptions.find(
+          (candidate) => candidate.plan === plan.key || candidate.lines?.some((line) => line.plan === plan.key),
+        );
+        if (sub) {
+          const expectedPeriod = sub.billingCycle === 'ANNUAL' ? 'Năm' : 'Tháng';
+          expect([label, entry?.billingPeriod]).toEqual([label, expectedPeriod]);
+        } else if (plan.provisioningType === 'K4') {
+          expect([label, entry?.billingPeriod]).toEqual([label, 'Mua một lần']);
+        }
+      }
+    }
+  });
+
+  it('VD-14: defines >= 2 multi-line K2 subscriptions (Claude Team and Figma Professional) with distinct plans, distinct prices, and period invoices', () => {
+    const multiLine = C.subscriptions.filter((sub) => (sub.lines?.length ?? 0) >= 2);
+    expect(multiLine.map((sub) => sub.key).sort()).toEqual(['claude', 'figma']);
+    for (const sub of multiLine) {
+      const planKeys = new Set(sub.lines!.map((line) => line.plan));
+      const prices = new Set(sub.lines!.map((line) => line.monthlyUnitPrice.amount));
+      expect(planKeys.size).toBeGreaterThanOrEqual(2);
+      expect(prices.size).toBeGreaterThanOrEqual(2);
+      expect(DOCUMENTS_V5.invoices.some((invoice) => invoice.subscription === sub.key)).toBe(true);
+    }
   });
 });

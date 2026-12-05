@@ -20,19 +20,20 @@ const app = (
 const APPLICATIONS: DemoApplication[] = [
   app('m365', 'Microsoft 365', 'Microsoft', 'Văn phòng & cộng tác', [
     k2('m365-business-standard', 'Business Standard'), // P01
-    k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY', referencePrice: '3500000' }), // P02
-    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '2900000' }), // P03
+    k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY', referencePrice: '6250000' }), // P02 ($249.99)
+    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '9750000' }), // P03 ($389.99)
   ]),
   app('google-workspace', 'Google Workspace', 'Google', 'Văn phòng & cộng tác', [
     k2('gws-business-standard', 'Business Standard'),
   ]), // P04
   app('figma', 'Figma', 'Figma', 'Thiết kế & sáng tạo', [
-    k2('figma-professional', 'Professional', {
+    k2('figma-professional', 'Professional — Full seat', {
       dataLossOnRemoval: true,
       revocationNote: 'Chuyển quyền sở hữu các tệp thiết kế cá nhân sang thư mục của phòng trước khi gỡ.',
     }),
+    k2('figma-professional-dev', 'Professional — Dev seat'),
   ]), // P05
-  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Teams')]), // P06
+  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Business')]), // P06
   app('github', 'GitHub', 'GitHub', 'Lập trình & kỹ thuật', [k2('github-team', 'Team')], 'HIGH'), // P07
   app('jira', 'Jira', 'Atlassian', 'Lập trình & kỹ thuật', [k2('jira-standard', 'Standard')]), // P08
   app('antigravity', 'Google Antigravity', 'Google', 'Trợ lý AI', [
@@ -57,7 +58,7 @@ const APPLICATIONS: DemoApplication[] = [
       k2('claude-team-premium', 'Team Premium'),
       {
         key: 'claude-code',
-        name: 'Claude Code',
+        name: 'Pro',
         provisioningType: 'K1',
         controlLevel: 'PARTIAL',
         dataLossOnRemoval: false,
@@ -106,7 +107,16 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   { ...monthly('m365', 'm365-business-standard', '420000', 'NV-ITA1', 3), renewalInDays: 20 },
   { ...monthly('google-workspace', 'gws-business-standard', '420000', 'NV-ITA3', 5), renewalInDays: 20 },
   {
-    ...monthly('figma', 'figma-professional', '500000', 'NV-ITA2', 2),
+    key: 'figma',
+    lines: [
+      { plan: 'figma-professional', monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 8 },
+      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 2 },
+    ],
+    kind: 'TERM',
+    billingCycle: 'MONTHLY',
+    termMonths: 1,
+    responsible: 'NV-ITA2',
+    freeAfterBaseline: 0,
     renewalInDays: 20,
     seatCounting: 'MEMBERS',
     invoicedLater: true,
@@ -139,7 +149,7 @@ const LOTS: DemoLot[] = [
     key: 'm365-office-stock',
     plan: 'm365-office-2024',
     licenseCount: 8,
-    unitPrice: { amount: '3500000', currency: 'VND' },
+    unitPrice: { amount: '6250000', currency: 'VND' },
     purpose: 'STOCK',
     purchasedDaysAgo: 40,
     responsible: 'NV-ITA1',
@@ -148,7 +158,7 @@ const LOTS: DemoLot[] = [
     key: 'm365-visio-stock',
     plan: 'm365-visio-2024',
     licenseCount: 3,
-    unitPrice: { amount: '2900000', currency: 'VND' },
+    unitPrice: { amount: '9750000', currency: 'VND' },
     purpose: 'STOCK',
     purchasedDaysAgo: 40,
     responsible: 'NV-ITA1',

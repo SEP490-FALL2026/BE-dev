@@ -87,7 +87,10 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
       F.requests.filter((r) => r.target === 'COMPLETED').map((r) => `${r.requester}:${r.plan}`),
     );
     const baseline = new Set(
-      F.seats.map((seat) => `${seat.holder}:${F.subscriptions.find((s) => s.key === seat.subscription)!.plan}`),
+      F.seats.map((seat) => {
+        const sub = F.subscriptions.find((s) => s.key === seat.subscription)!;
+        return `${seat.holder}:${sub.plan ?? sub.lines?.[0]?.plan}`;
+      }),
     );
     for (const issue of F.saasIssues) {
       expect(completed.has(`${issue.reporter}:${issue.plan}`) || baseline.has(`${issue.reporter}:${issue.plan}`)).toBe(

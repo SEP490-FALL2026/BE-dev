@@ -72,16 +72,16 @@ export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
     {
       number: 'W8-INV-04',
       subscription: 'figma',
-      quantity: 8,
+      quantity: 10,
       target: 'SUBMITTED',
       reading: {
         outcome: 'OK',
         currency: 'VND',
         issuedOn: '{today}',
         period: '{month}',
-        quantity: '8',
+        quantity: '10',
         unitPrice: '500.000',
-        amount: '4.000.000',
+        amount: '4.750.000',
       },
     },
     {
@@ -189,7 +189,7 @@ export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
     {
       number: 'W9-INV-14',
       subscription: 'figma',
-      quantity: 9,
+      quantity: 11,
       serviceMonthOffset: -1,
       target: 'CONFIRMED',
       closeDiscrepancy: {

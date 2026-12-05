@@ -54,6 +54,10 @@ export function withReferencePrices(
 
       return first ? { ...plan, referencePrice: first.unitPrice.amount } : plan;
     }
+    for (const subscription of subscriptions) {
+      const line = subscription.lines?.find((candidate) => candidate.plan === plan.key);
+      if (line) return { ...plan, referencePrice: line.monthlyUnitPrice.amount };
+    }
     const subscription = subscriptions.find((candidate) => candidate.plan === plan.key && candidate.unitPrice);
     if (!subscription?.unitPrice) return plan;
     const amount = BigInt(subscription.unitPrice.amount);

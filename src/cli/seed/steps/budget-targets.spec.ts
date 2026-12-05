@@ -290,7 +290,8 @@ describe('the budget of next year of a department that asks for its baseline sea
       .filter((seat) => F.people.find((person) => person.code === seat.holder)?.department === department)
       .reduce((total, seat) => {
         const subscription = F.subscriptions.find((candidate) => candidate.key === seat.subscription)!;
-        return total + Number(subscription.unitPrice!.amount) * 12;
+        const monthly = Number(subscription.unitPrice?.amount ?? subscription.lines?.[0]?.monthlyUnitPrice.amount ?? 0);
+        return total + monthly * 12;
       }, 0);
 
   it.each(['FIN', 'ITO'])('is a year of the K2 baseline seats of %s, and not nothing', (department) => {

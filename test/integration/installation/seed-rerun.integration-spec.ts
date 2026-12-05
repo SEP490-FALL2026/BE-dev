@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -40,8 +42,8 @@ const EXPECTED_COUNTS = {
   superAdminPlacements: 0,
   // D-v6-1: +3 staff (NV-ITO2 for 2nd EFFECTIVE transfer; NV-ENG7, NV-DES5 for 2 closed MF-2 departures) -> 24 total.
   employees: 24,
-  // D-v6-2: Slack/Zoom/Adobe removed, Claude Team 2 lines added -> 9 active apps (8 with subscriptions + Antigravity), 14 active plans, 8 subscriptions, 4 lots (2 stock + 2 REQUEST Visio lots from R56/R57).
-  catalog: { applications: 9, plans: 14, subscriptions: 8, lots: 4 },
+  // D-v6-2 + FIX-1 C: Slack/Zoom/Adobe removed, Claude Team 2 lines + Figma Professional 2 lines -> 9 active apps, 15 active plans, 8 subscriptions, 4 lots.
+  catalog: { applications: 9, plans: 15, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 3,
@@ -697,6 +699,88 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       const pdfText = extractPdfText(seedStorage.storage.objects.get(twoLine.storage_key)!.content!);
       expect(pdfText).toContain('Team Standard');
       expect(pdfText).toContain('Team Premium');
+    });
+
+    it('VD-13: verifies every DB plan with a subscription or assignment exists in README official pricing table with URL, access date, and billing period', async () => {
+      const readme = readFileSync(
+        join(__dirname, '../../../src/cli/seed/fixture/shared-demo-v5/README.md'),
+        'utf8',
+      );
+      const rows = readme
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+        .map((line) =>
+          line
+            .split('|')
+            .slice(1, -1)
+            .map((cell) => cell.trim()),
+        );
+      const byLabel = new Map(
+        rows.map((cells) => [cells[0], { billingPeriod: cells[2], url: cells[7], accessedOn: cells[8] }]),
+      );
+
+      const { rows: usedPlans } = await ctx.sql.query<{ app_name: string; plan_name: string }>(
+        `SELECT DISTINCT a.name AS app_name, p.name AS plan_name
+           FROM plans p
+           JOIN applications a ON a.id = p.application_id
+          WHERE EXISTS (SELECT 1 FROM subscription_lines sl WHERE sl.plan_id = p.id)
+             OR EXISTS (SELECT 1 FROM license_assignments la WHERE la.plan_id = p.id)
+          ORDER BY a.name, p.name`,
+      );
+      expect(usedPlans.length).toBeGreaterThanOrEqual(10);
+      for (const row of usedPlans) {
+        const label = `${row.app_name} · ${row.plan_name}`;
+        expect({ label, entry: byLabel.get(label) }).toEqual({
+          label,
+          entry: expect.objectContaining({
+            billingPeriod: expect.stringMatching(/^(Tháng|Năm|Mua một lần)$/),
+            url: expect.stringMatching(/^https:\/\/[a-z0-9.-]+\//i),
+            accessedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          }),
+        });
+      }
+    });
+
+    it('VD-14: seeds >= 2 multi-line K2 subscriptions (Claude Team, Figma Professional) with distinct prices and multi-line VAT PDFs', async () => {
+      const { rows: multiSubs } = await ctx.sql.query<{
+        subscription_id: string;
+        app_name: string;
+        plan_names: string[];
+        prices: string[];
+      }>(
+        `SELECT sl.subscription_id,
+                a.name AS app_name,
+                array_agg(p.name ORDER BY sl.monthly_unit_price_minor) AS plan_names,
+                array_agg(sl.monthly_unit_price_minor::text ORDER BY sl.monthly_unit_price_minor) AS prices
+           FROM subscription_lines sl
+           JOIN plans p ON p.id = sl.plan_id
+           JOIN applications a ON a.id = p.application_id
+          GROUP BY sl.subscription_id, a.name
+         HAVING count(DISTINCT sl.plan_id) >= 2
+          ORDER BY a.name`,
+      );
+      expect(multiSubs.map((s) => s.app_name)).toEqual(['Claude', 'Figma']);
+      for (const sub of multiSubs) {
+        expect(new Set(sub.prices).size).toBeGreaterThanOrEqual(2);
+        const { rows: invs } = await ctx.sql.query<{
+          number: string;
+          line_count: number;
+          storage_key: string;
+        }>(
+          `SELECT i.number,
+                  coalesce(array_length(i.subscription_line_ids, 1), 0)::int AS line_count,
+                  COALESCE(d.final_object_key, d.object_key) AS storage_key
+             FROM purchase_invoices i
+             JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
+             JOIN document_attachments d ON d.id = pid.document_id
+            WHERE i.subscription_id = $1`,
+          [sub.subscription_id],
+        );
+        const multiInv = invs.find((inv) => inv.line_count >= 2);
+        expect(multiInv).toBeDefined();
+        const pdfText = extractPdfText(seedStorage.storage.objects.get(multiInv!.storage_key)!.content!);
+        for (const planName of sub.plan_names) expect(pdfText).toContain(planName);
+      }
     });
 
     it('VD-8: covers >= 2 records for each required state in section 1.6', async () => {

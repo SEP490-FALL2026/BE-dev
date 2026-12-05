@@ -153,7 +153,7 @@ describe('the workspace profile the dataset records for the plans that need admi
           SHARED_DEMO_V5.subscriptions.some((s) => s.plan === p.key || s.lines?.some((l) => l.plan === p.key)) ||
           SHARED_DEMO_V5.lots.some((lot) => lot.plan === p.key),
       );
-    expect(needing).toHaveLength(9);
+    expect(needing).toHaveLength(10);
     expect(needing.map((p) => p.key)).toContain('claude-team-standard');
     for (const needed of needing) {
       const body = workspaceProfileBody(ctx, needed)!;
@@ -297,7 +297,7 @@ describe('the workspace profiles of the plans of the dataset', () => {
   it('records a profile for each K2 plan with a subscription, and none for the K1 and K4 with no console plans', () => {
     const withProfile = plans.filter((plan) => workspaceProfileBody(ctx, plan) !== null).map((plan) => plan.key);
 
-    expect(withProfile).toHaveLength(9);
+    expect(withProfile).toHaveLength(10);
     for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024']) expect(withProfile).not.toContain(key);
   });
 
@@ -335,7 +335,7 @@ describe('the body of a plan the dataset declares', () => {
       referencePrice: { amount: '625000', currency: 'VND' },
     });
     expect(planBody('app-1', plan('m365-visio-2024'))).toMatchObject({
-      referencePrice: { amount: '2900000', currency: 'VND' },
+      referencePrice: { amount: '9750000', currency: 'VND' },
     });
   });
 
@@ -359,7 +359,7 @@ describe('the body of a plan the dataset declares', () => {
     expect(planBody('app-1', plan('m365-office-2024'))).toMatchObject({
       provisioningType: 'K4',
       keyBinding: 'DEVICE_KEY',
-      referencePrice: { amount: '3500000', currency: 'VND' },
+      referencePrice: { amount: '6250000', currency: 'VND' },
     });
     const bundled = planBody('app-1', {
       key: 'windows-11-pro-oem',

@@ -53,26 +53,27 @@ Email = `<phần đầu>@saoviet.example`. Một vai mỗi tài khoản. Email g
 | NV-ITA2 | Mai Thị Rạng      | `rang.mai@`                                | IT_ADMIN                            | ITO             | IT phụ trách DES, FIN; thuê bao Figma, Canva, Adobe, Zoom; thẩm định phần mềm mới                                                                                                                                                                                               |
 | NV-ITA3 | Kim Văn Tú        | `tu.kim@`                                  | IT_ADMIN                            | ITO             | IT phụ trách ITO; **nghỉ việc ngày làm việc thứ 3**; chủ Google Workspace; bàn giao IT                                                                                                                                                                                          |
 
-## 4. Danh mục: 8 ứng dụng có thuê bao (cộng 1 công cụ bộ thu thập, 1 ứng dụng đã ngừng), 14 gói hoạt động, 8 thuê bao, 2 lô kho
+## 4. Danh mục: 8 ứng dụng có thuê bao (cộng 1 công cụ bộ thu thập, 1 ứng dụng đã ngừng), 15 gói hoạt động, 8 thuê bao, 2 lô kho
 
-Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm yết công khai (kỳ tháng, làm tròn nghìn đồng; mục không tra được nguồn chính hãng ghi "giá tham khảo"). Đã **bỏ hoàn toàn Slack, Zoom, Adobe**; thêm **Claude Team** (1 workspace, 1 thuê bao **2 dòng Standard / Premium** khác giá; vẫn giữ `Claude Code` K1 cho bộ thu thập). Thuê bao tháng bắt đầu từ đầu tháng quanh `D0 − 95` (vd `2026-09-01` khi `D0 = 2026-12-05`, kẹp tối thiểu `01/01`), kết thúc không sớm hơn `max(30/12, D0+45)`.
+Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm yết công khai trên trang chính hãng (làm tròn nghìn đồng). Đã **bỏ hoàn toàn Slack, Zoom, Adobe**; có **2 thuê bao K2 nhiều dòng**: **Claude Team** (`Team Standard` + `Team Premium`) và **Figma Professional** (`Professional — Full seat` + `Professional — Dev seat`). `Claude · Pro` là gói cá nhân chính hãng có kèm Claude Code (dùng cho bộ thu thập K1); `Google Antigravity · Google AI Pro` dùng gói cá nhân **Google AI Pro** trên Google One ($19,99/tháng) mà công cụ Google Antigravity sử dụng; `Canva · Business` thay thế tên Canva Teams cũ theo trang giá chính hãng. Thuê bao tháng bắt đầu từ đầu tháng quanh `D0 − 95` (vd `2026-09-01` khi `D0 = 2026-12-05`, kẹp tối thiểu `01/01`), kết thúc không sớm hơn `max(30/12, D0+45)`.
 
-| Ứng dụng · Gói | Kiểu | Giá niêm yết (USD/tháng) | Giá seed (VND/ghế/tháng) | Mua | IT phụ trách | Nguồn giá |
-| --- | --- | --- | ---: | ---: | --- | --- |
-| Microsoft 365 · Business Standard | K2 | $16,80 (tháng) | 420.000 | 12 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/business/compare-all-microsoft-365-business-products |
-| Microsoft 365 · Office Home & Business 2024 | K4 `DEVICE_KEY` | — | 3.500.000 (lô 8) | 8 | ITA1 | giá tham khảo |
-| Microsoft 365 · Visio Standard 2024 | K4 `ACCOUNT` | — | 2.900.000 (lô 3) | 3 | ITA1 | giá tham khảo |
-| Google Workspace · Business Standard | K2 | $16,80 (tháng) | 420.000 | 10 | ITA3 | https://workspace.google.com/pricing |
-| Figma · Professional (Full seat) | K2 `MEMBERS` | $20,00 (tháng) | 500.000 | 8 | ITA2 | https://www.figma.com/pricing/ |
-| Canva · Teams / Business | K2 | $25,00 (tháng) | 625.000 | 6 | ITA2 | https://www.canva.com/pricing/ |
-| GitHub · Team | K2 | $4,00 (tháng) | 100.000 | 8 | ITA1 | https://github.com/pricing |
-| Jira · Standard | K2 | $9,70 (tháng) | 243.000 | 8 | ITA1 | https://www.atlassian.com/software/jira/pricing |
-| ChatGPT · Business | K2 | $25,00 (tháng) | 625.000 | 5 | ITA1 | https://openai.com/chatgpt/pricing/ |
-| ChatGPT · Plus | K1 | $20,00 (tháng) | 500.000 | — | — | https://openai.com/chatgpt/pricing/ |
-| Claude · Team Standard | K2 (dòng 1) | $25,00 (tháng) | 625.000 | 4 | ITA1 | https://www.anthropic.com/pricing |
-| Claude · Team Premium | K2 (dòng 2) | $125,00 (tháng) | 3.125.000 | 2 | ITA1 | https://www.anthropic.com/pricing |
-| Claude · Claude Code | K1 (bộ thu thập) | $20,00 (tháng) | 500.000 | — | — | giá tham khảo |
-| Google Antigravity · Google AI Pro | K1 (bộ thu thập) | $19,99 (tháng) | 500.000 | — | — | giá tham khảo |
+| Ứng dụng · Gói | Kiểu | Kỳ tính tiền | Giá niêm yết (USD) | Giá seed (VND) | Mua | IT phụ trách | Nguồn giá (URL chính hãng) | Ngày truy cập |
+| --- | --- | --- | --- | ---: | ---: | --- | --- | --- |
+| Microsoft 365 · Business Standard | K2 | Tháng | $16,80/ghế/tháng | 420.000 | 12 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/business/compare-all-microsoft-365-business-products | 2026-12-05 |
+| Microsoft 365 · Office Home & Business 2024 | K4 `DEVICE_KEY` | Mua một lần | $249,99/khóa | 6.250.000 | 8 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/p/office-home-business-2024/cfq7ttc0pbm7 | 2026-12-05 |
+| Microsoft 365 · Visio Standard 2024 | K4 `ACCOUNT` | Mua một lần | $389,99/khóa | 9.750.000 | 3 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/p/visio-standard-2024/cfq7ttc0pbmb | 2026-12-05 |
+| Google Workspace · Business Standard | K2 | Tháng | $16,80/ghế/tháng | 420.000 | 10 | ITA3 | https://workspace.google.com/pricing | 2026-12-05 |
+| Figma · Professional — Full seat | K2 `MEMBERS` (dòng 1) | Tháng | $20,00/ghế/tháng | 500.000 | 8 | ITA2 | https://www.figma.com/pricing/ | 2026-12-05 |
+| Figma · Professional — Dev seat | K2 `MEMBERS` (dòng 2) | Tháng | $15,00/ghế/tháng | 375.000 | 2 | ITA2 | https://www.figma.com/pricing/ | 2026-12-05 |
+| Canva · Business | K2 | Tháng | $25,00/ghế/tháng | 625.000 | 6 | ITA2 | https://www.canva.com/pricing/ | 2026-12-05 |
+| GitHub · Team | K2 | Tháng | $4,00/ghế/tháng | 100.000 | 8 | ITA1 | https://github.com/pricing | 2026-12-05 |
+| Jira · Standard | K2 | Tháng | $9,70/ghế/tháng | 243.000 | 8 | ITA1 | https://www.atlassian.com/software/jira/pricing | 2026-12-05 |
+| ChatGPT · Business | K2 | Tháng | $25,00/ghế/tháng | 625.000 | 5 | ITA1 | https://openai.com/chatgpt/pricing/ | 2026-12-05 |
+| ChatGPT · Plus | K1 | Tháng | $20,00/tháng | 500.000 | — | — | https://openai.com/chatgpt/pricing/ | 2026-12-05 |
+| Claude · Team Standard | K2 (dòng 1) | Tháng | $25,00/ghế/tháng | 625.000 | 4 | ITA1 | https://claude.com/pricing | 2026-12-05 |
+| Claude · Team Premium | K2 (dòng 2) | Tháng | $125,00/ghế/tháng | 3.125.000 | 2 | ITA1 | https://claude.com/pricing | 2026-12-05 |
+| Claude · Pro | K1 (bộ thu thập) | Tháng | $20,00/tháng | 500.000 | — | — | https://claude.com/pricing | 2026-12-05 |
+| Google Antigravity · Google AI Pro | K1 (bộ thu thập) | Tháng | $19,99/tháng | 500.000 | — | — | https://one.google.com/about/google-ai-plans/ | 2026-12-05 |
 
 - **Hóa đơn GTGT giả định:** Mọi PDF hóa đơn do nhà phân phối giả định **Công ty TNHH Giải pháp Phần mềm Nova Việt (Nhà phân phối giả định — dữ liệu demo)** (MST `0109998881`, ký hiệu `1C26TNV`) phát hành cho **Công ty Cổ phần Công nghệ Sao Việt** (MST `0108887772`), nhúng font `NotoSans-Regular.ttf` (SIL OFL 1.1) có đầy đủ lớp chữ tiếng Việt đúng dấu (`Hóa đơn giá trị gia tăng`, `Mã số thuế`), thuế GTGT 10%, số lượng và tổng tiền khớp DB; hóa đơn `W8-INV-05` của Claude Team có đủ 2 dòng `Team Standard` và `Team Premium`.
 - **Ứng dụng đã ngừng dùng:** Skype for Business (1 gói K2, 0 thuê bao, 0 ghế), IT đã `retire` (`catalog.retirement`).

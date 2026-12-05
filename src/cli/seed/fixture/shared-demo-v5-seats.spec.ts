@@ -7,7 +7,7 @@ const subscription = (key: string) => F.subscriptions.find((candidate) => candid
 const TABLE: Record<string, { bought: number; held: number; free: number; completed: number; returned: number }> = {
   m365: { bought: 12, held: 10, free: 2, completed: 1, returned: 0 },
   'google-workspace': { bought: 10, held: 6, free: 4, completed: 2, returned: 1 },
-  figma: { bought: 8, held: 8, free: 0, completed: 2, returned: 0 },
+  figma: { bought: 10, held: 8, free: 2, completed: 2, returned: 0 },
   canva: { bought: 6, held: 3, free: 3, completed: 1, returned: 1 },
   github: { bought: 8, held: 4, free: 4, completed: 0, returned: 0 },
   jira: { bought: 8, held: 6, free: 2, completed: 1, returned: 0 },
@@ -23,7 +23,8 @@ describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () =>
     ]) {
       expect(seatsOf(subscriptionKey).filter((seat) => seat.holder === holder)).toHaveLength(1);
       expect(F.people.find((person) => person.code === holder)?.department).not.toBe('ENG');
-      const plan = subscription(subscriptionKey).plan;
+      const sub = subscription(subscriptionKey);
+      const plan = sub.plan ?? sub.lines?.[0]?.plan;
       expect(
         F.requests.some(
           (request) =>
@@ -36,7 +37,10 @@ describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () =>
   });
   it.each(Object.entries(TABLE))('%s: bought, held and free add up as the table says', (key, row) => {
     const baseline = seatsOf(key).length;
-    const bought = baseline + (subscription(key).freeAfterBaseline ?? 0);
+    const sub = subscription(key);
+    const bought = sub.lines
+      ? sub.lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0)
+      : baseline + (sub.freeAfterBaseline ?? 0);
     expect(bought).toBe(row.bought);
     // Held after the seed: the baseline rows plus the Requests that complete, less the return that completes.
     expect(baseline + row.completed - row.returned).toBe(row.held);
