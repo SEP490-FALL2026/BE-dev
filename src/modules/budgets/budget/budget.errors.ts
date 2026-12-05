@@ -292,6 +292,16 @@ export class BudgetCycleReserveOverCeilingError extends Error {
 }
 
 /** Finance sends a version only once the budget cycle of the year has locked after its submission deadline. */
+export class BudgetCycleReserveOverShareCapError extends Error {
+  constructor(
+    readonly percent: number,
+    readonly capPercent: number,
+  ) {
+    super('The shared-pool reserve exceeds its allowed share of the annual ceiling.');
+    this.name = 'BudgetCycleReserveOverShareCapError';
+  }
+}
+
 export class BudgetCycleNotLockedError extends Error {
   constructor(readonly year: number) {
     super(`The budget cycle of ${year} is still open and has not locked yet.`);

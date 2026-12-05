@@ -40,6 +40,10 @@ export const cycleSchema = z.strictObject({
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
+  reserveShareWarning: z.boolean().meta({
+    description:
+      'The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed.',
+  }),
   available: moneyView.meta({
     description:
       'The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',

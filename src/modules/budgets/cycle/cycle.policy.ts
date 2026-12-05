@@ -59,6 +59,19 @@ export function versionSubmissionRefusal(
 export const isReserveOverCeiling = (annualCeilingMinor: bigint, sharedPoolReserveMinor: bigint | null): boolean =>
   sharedPoolReserveMinor !== null && sharedPoolReserveMinor > annualCeilingMinor;
 
+export function reserveShareOf(input: {
+  annualCeilingMinor: bigint;
+  reserveMinor: bigint | null;
+  warnPercent: number;
+  capPercent: number;
+}): 'OK' | 'WARN' | 'OVER_CAP' {
+  if (input.reserveMinor === null) return 'OK';
+  const share = input.reserveMinor * 100n;
+  if (share > input.annualCeilingMinor * BigInt(input.capPercent)) return 'OVER_CAP';
+
+  return share > input.annualCeilingMinor * BigInt(input.warnPercent) ? 'WARN' : 'OK';
+}
+
 /** What an update asks: each field is present only when the call gave it; amounts are already in minor units. */
 export interface CycleUpdate {
   submissionDeadline?: BusinessDate;

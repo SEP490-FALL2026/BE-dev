@@ -58342,7 +58342,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).",
+            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -58389,6 +58389,18 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_CEILING",
                         "message": "The shared-pool reserve cannot exceed the annual ceiling.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP": {
+                    "summary": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
+                        "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                        "details": { "percent": 26, "capPercent": 25 },
                         "requestId": "req_example"
                       }
                     }
@@ -59016,7 +59028,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), or the amount is refused.",
+            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -59063,6 +59075,18 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_CEILING",
                         "message": "The shared-pool reserve cannot exceed the annual ceiling.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP": {
+                    "summary": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
+                        "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                        "details": { "percent": 26, "capPercent": 25 },
                         "requestId": "req_example"
                       }
                     }
@@ -142292,6 +142316,10 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "reserveShareWarning": {
+                "type": "boolean",
+                "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
+              },
               "available": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -142314,6 +142342,7 @@
               "decisionDeadline",
               "annualCeiling",
               "sharedPoolReserve",
+              "reserveShareWarning",
               "available",
               "priorities",
               "status",
@@ -142364,6 +142393,10 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "reserveShareWarning": {
+                      "type": "boolean",
+                      "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
+                    },
                     "available": {
                       "type": "object",
                       "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -142385,6 +142418,7 @@
                     "decisionDeadline",
                     "annualCeiling",
                     "sharedPoolReserve",
+                    "reserveShareWarning",
                     "available",
                     "status",
                     "openedAt"

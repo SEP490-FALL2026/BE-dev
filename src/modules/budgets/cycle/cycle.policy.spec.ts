@@ -9,7 +9,24 @@ import {
   planCycleChange,
   versionSubmissionRefusal,
   windowOf,
+  reserveShareOf,
 } from './cycle.policy';
+
+describe('reserve share (budget-pool O-3)', () => {
+  it.each([
+    [200_000_000n, 'OK'],
+    [220_000_000n, 'WARN'],
+    [500_000_000n, 'WARN'],
+    [520_000_000n, 'OVER_CAP'],
+  ] as const)('VD-6: reserve %s on two billion is %s', (reserveMinor, expected) => {
+    expect(reserveShareOf({ annualCeilingMinor: 2_000_000_000n, reserveMinor, warnPercent: 10, capPercent: 25 })).toBe(
+      expected,
+    );
+  });
+  it('keeps a reserve never entered below either threshold', () => {
+    expect(reserveShareOf({ annualCeilingMinor: 0n, reserveMinor: null, warnPercent: 10, capPercent: 25 })).toBe('OK');
+  });
+});
 
 describe('the budget cycle policy (QĐ-111z)', () => {
   it('writes only the current year and the years to come (B7)', () => {

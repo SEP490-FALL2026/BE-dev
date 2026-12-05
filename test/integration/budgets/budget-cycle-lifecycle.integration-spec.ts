@@ -469,7 +469,7 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
   });
 
   describe('shared-pool reserve cannot exceed annual ceiling', () => {
-    it('refuses POST and PATCH in DRAFT or OPEN when shared-pool reserve exceeds annual ceiling, and allows equality', async () => {
+    it('refuses POST and PATCH in DRAFT or OPEN when shared-pool reserve exceeds annual ceiling, and applies the share cap at equality (budget-pool O-3)', async () => {
       const overYear = nextYear();
       const refusedCreate = await create(
         body(overYear, { annualCeiling: money(1000), sharedPoolReserve: money(1001) }),
@@ -477,10 +477,11 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       expect(h.codeOf(refusedCreate)).toBe('BUDGET_CYCLE.RESERVE_OVER_CEILING');
 
       const equalYear = nextYear();
-      const created = cycleOf(
-        await create(body(equalYear, { annualCeiling: money(1000), sharedPoolReserve: money(1000) })).expect(201),
-      );
-      expect(created.available.amount).toBe('0');
+      expect(
+        h.codeOf(
+          await create(body(equalYear, { annualCeiling: money(1000), sharedPoolReserve: money(1000) })).expect(422),
+        ),
+      ).toBe('BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP');
 
       const year = nextYear();
       await create(body(year, { annualCeiling: money(1000), sharedPoolReserve: money(100) })).expect(201);
@@ -490,7 +491,9 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       expect(h.codeOf(await patch(year, { annualCeiling: money(99) }).expect(422))).toBe(
         'BUDGET_CYCLE.RESERVE_OVER_CEILING',
       );
-      await patch(year, { sharedPoolReserve: money(1000) }).expect(200);
+      expect(h.codeOf(await patch(year, { sharedPoolReserve: money(1000) }).expect(422))).toBe(
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
+      );
       await patch(year, {
         sharedPoolReserve: money(100),
         submissionDeadline: day(5),
@@ -504,8 +507,9 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       expect(h.codeOf(await patch(year, { annualCeiling: money(99), reason: 'Too low' }).expect(422))).toBe(
         'BUDGET_CYCLE.RESERVE_OVER_CEILING',
       );
-      const matched = cycleOf(await patch(year, { sharedPoolReserve: money(1000), reason: 'Full buffer' }).expect(200));
-      expect(matched.available.amount).toBe('0');
+      expect(h.codeOf(await patch(year, { sharedPoolReserve: money(1000), reason: 'Full buffer' }).expect(422))).toBe(
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
+      );
     });
   });
 

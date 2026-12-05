@@ -5,6 +5,7 @@ import { TransactionRunner, type DbTx } from '../../../infrastructure/database/t
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
   BudgetCycleAlreadyOpenError,
   BudgetCycleDeadlinePassedError,
@@ -15,6 +16,7 @@ import {
   BudgetCycleNotFoundError,
   BudgetCycleReasonRequiredError,
   BudgetCycleReserveOverCeilingError,
+  BudgetCycleReserveOverShareCapError,
   BudgetCycleYearPastError,
 } from '../budget/budget.errors';
 import { BudgetNotifierService } from '../budget/budget-notifier.service';
@@ -33,6 +35,7 @@ import {
   judgeDelete,
   judgeOpening,
   planCycleChange,
+  reserveShareOf,
   type CycleChangePlan,
   type CycleState,
   type CycleUpdate,
@@ -89,6 +92,7 @@ export class CycleService {
     private readonly notifier: BudgetNotifierService,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly parameters: OperatingParametersApi,
   ) {}
 
   /**
@@ -110,6 +114,7 @@ export class CycleService {
 
     const created = await this.runner.run(async (tx) => {
       if (await this.cycles.findByYear(organizationId, body.year, tx)) throw new BudgetCycleExistsError(body.year);
+      await this.checkShare(annualCeilingMinor, sharedPoolReserveMinor, tx);
       const cycle = await this.cycles.insert(tx, {
         organizationId,
         year: body.year,
@@ -145,11 +150,11 @@ export class CycleService {
       formats.set(currency, await this.facts.formatter(currency));
     }
 
+    const thresholds = await this.shareThresholds();
     return pageOf(
       items.map((item) => {
-        const { priorities, ...summary } = this.view(item, formats.get(item.currency) as Formatter, today);
+        const { priorities, ...summary } = this.view(item, formats.get(item.currency) as Formatter, today, thresholds);
         void priorities;
-
         return summary;
       }),
       total,
@@ -203,6 +208,13 @@ export class CycleService {
     const plan = planCycleChange(state, update, cycle, today);
     if (plan.kind === 'NOTHING') return cycle;
     if (plan.kind !== 'CHANGE') throw this.refusal(plan, year);
+    if (plan.reserveChanged || plan.ceilingChanged) {
+      await this.checkShare(
+        update.annualCeilingMinor ?? cycle.annualCeilingMinor,
+        update.sharedPoolReserveMinor ?? cycle.sharedPoolReserveMinor,
+        tx,
+      );
+    }
 
     await this.cycles.update(tx, cycle.id, changeOf(update));
     const after = (await this.cycles.findByYear(organizationId, year, tx)) as CycleRecord;
@@ -318,7 +330,12 @@ export class CycleService {
   }
 
   /** The figures of a cycle as they are answered; the state and what is available are worked out from the stored figures, never stored. */
-  private view(cycle: CycleRecord, format: Formatter, today: BusinessDate): CycleWire {
+  private view(
+    cycle: CycleRecord,
+    format: Formatter,
+    today: BusinessDate,
+    thresholds: { warnPercent: number; capPercent: number },
+  ): CycleWire {
     const state: CycleState = cycleStateOf(cycle, today);
     const available = cycle.annualCeilingMinor - (cycle.sharedPoolReserveMinor ?? 0n);
 
@@ -328,6 +345,12 @@ export class CycleService {
       decisionDeadline: cycle.decisionDeadline,
       annualCeiling: format(cycle.annualCeilingMinor),
       sharedPoolReserve: cycle.sharedPoolReserveMinor === null ? null : format(cycle.sharedPoolReserveMinor),
+      reserveShareWarning:
+        reserveShareOf({
+          annualCeilingMinor: cycle.annualCeilingMinor,
+          reserveMinor: cycle.sharedPoolReserveMinor,
+          ...thresholds,
+        }) !== 'OK',
       available: format(available > 0n ? available : 0n),
       priorities: cycle.priorities,
       status: state,
@@ -336,6 +359,23 @@ export class CycleService {
   }
 
   private async wire(cycle: CycleRecord, today: BusinessDate): Promise<CycleWire> {
-    return this.view(cycle, await this.facts.formatter(cycle.currency), today);
+    return this.view(cycle, await this.facts.formatter(cycle.currency), today, await this.shareThresholds());
+  }
+
+  private async shareThresholds(tx?: DbTx) {
+    const warnPercent = Number(await this.parameters.getValue('SHARED_POOL_RESERVE_WARN_PERCENT', tx));
+    const capPercent = Number(await this.parameters.getValue('SHARED_POOL_RESERVE_CAP_PERCENT', tx));
+
+    return { warnPercent, capPercent };
+  }
+
+  private async checkShare(ceiling: bigint, reserve: bigint | null, tx: DbTx): Promise<void> {
+    const thresholds = await this.shareThresholds(tx);
+    const { capPercent } = thresholds;
+    const verdict = reserveShareOf({ annualCeilingMinor: ceiling, reserveMinor: reserve, ...thresholds });
+    if (verdict === 'OVER_CAP') {
+      const percent = ceiling === 0n ? 0 : Number(((reserve ?? 0n) * 10_000n) / ceiling) / 100;
+      throw new BudgetCycleReserveOverShareCapError(percent, capPercent);
+    }
   }
 }
