@@ -180,8 +180,8 @@ function figma(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   for (const row of spec.rows) {
     if (row.lastActivityDaysAgo === null) continue;
     event('Viewed file', row, row.lastActivityDaysAgo, '08:15:02');
-    if (row.lastActivityDaysAgo + 5 <= spec.windowFromDaysAgo)
-      event('Edited file', row, row.lastActivityDaysAgo + 5, '03:40:11');
+    if (row.lastActivityDaysAgo + 1 <= spec.windowFromDaysAgo)
+      event('Edited file', row, row.lastActivityDaysAgo + 1, '03:40:11');
     if (row.lastActivityDaysAgo <= 10) event('Signed in', row, row.lastActivityDaysAgo, '02:00:41');
   }
 

@@ -42,7 +42,7 @@ describe('the two Requests blocked by the cap of the reserve (budget-lite H2, SP
       const id = `${scenario.requester}:${scenario.plan}`;
       const asked = scenarios.filter(
         (other) =>
-          other.target !== 'FAILED' &&
+          !['FAILED', 'WITHDRAWN', 'WITHDRAWN_AFTER_RETURN'].includes(other.target) &&
           (other.beneficiaries ?? [other.requester]).some((person) => `${person}:${other.plan}` === id),
       );
       expect({ id, held: taken.includes(id), asked: asked.length }).toEqual({ id, held: false, asked: 1 });

@@ -145,9 +145,11 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     const budgets = await ctx.sql.query<{ year: number; n: number }>(
       'SELECT year, count(*)::int AS n FROM budget_versions GROUP BY year ORDER BY year',
     );
-    // Shared demo v5: every department with a Cost Center holds an approved version of 2026 (ITO, with no head, from the baseline); of 2027 there is no
-    // version (Owner 02/12/2026): the heads sent BM-10 and Finance builds the versions in the demo.
-    expect(budgets.rows).toEqual([{ year: 2026, n: SHARED_DEMO_V5.budgets.length }]);
+    // Shared demo v6: every department with a Cost Center holds an approved version of 2026 and a next-year (2027) version across DRAFT/SENT/CHANGES_REQUESTED.
+    expect(budgets.rows).toEqual([
+      { year: 2026, n: SHARED_DEMO_V5.budgets.length },
+      { year: 2027, n: SHARED_DEMO_V5.nextYear.length },
+    ]);
     // The seed opened the two cycles and locked for good both (the deadline moved to the day before the seed, so Finance can send a version the same day); there is no third.
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; deadline: string }>(
       `SELECT year, opened_at IS NOT NULL AS opened, to_char(submission_deadline, 'YYYY-MM-DD') AS deadline

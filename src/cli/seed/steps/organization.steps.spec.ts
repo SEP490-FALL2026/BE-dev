@@ -217,14 +217,8 @@ describe('the step that retires the starting department of the installation', ()
   });
 });
 
-/** Owner 02/12/2026 (O-4): one person's placement starts yesterday so a transfer takes effect today; a rerun judges it by the Audit Trail, never by the dates. */
+/** Owner 02/12/2026 (O-4): two people's placements start yesterday so transfers take effect today; a rerun judges it by the Audit Trail, never by the dates. */
 describe('the step that moves the start of a placement back for the transfer of today', () => {
-  const ito1: DemoPerson = {
-    ...SHARED_DEMO_V5.people.find((person) => person.code === 'NV-ENG1')!,
-    code: 'NV-ITO1',
-    placedDaysAgo: 1,
-  };
-  const fixture = { ...SHARED_DEMO_V5, people: [...SHARED_DEMO_V5.people, ito1] };
   const run = async (options: {
     mode?: 'plan' | 'apply';
     today?: string;
@@ -236,19 +230,26 @@ describe('the step that moves the start of a placement back for the transfer of 
     const api = {
       call: jest.fn(() =>
         Promise.resolve({
-          items: options.audited ? [{ resourceId: 'emp-ito1' }] : [{ resourceId: 'emp-somebody-else' }],
+          items: options.audited
+            ? [{ resourceId: 'emp-ito1' }, { resourceId: 'emp-ito2' }]
+            : [{ resourceId: 'emp-somebody-else' }],
           pagination: { page: 1, totalPages: 1 },
         }),
       ),
     };
     const ctx = {
-      fixture: options.fixture ?? fixture,
+      fixture: options.fixture ?? SHARED_DEMO_V5,
       mode: options.mode ?? 'apply',
       today: options.today ?? '2026-12-02',
       superAdminEmail: 'sa@example.test',
       api,
       accounts: { backdatePlacement },
-      ids: { employees: new Map([['NV-ITO1', 'emp-ito1']]) },
+      ids: {
+        employees: new Map([
+          ['NV-ITO1', 'emp-ito1'],
+          ['NV-ITO2', 'emp-ito2'],
+        ]),
+      },
     } as unknown as DemoRunContext;
 
     return { outcome: await placementHistory(ctx), backdatePlacement };
@@ -259,6 +260,7 @@ describe('the step that moves the start of a placement back for the transfer of 
 
     expect(outcome.status).toBe('done');
     expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO1', 1);
+    expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO2', 1);
   });
 
   it('is present, and moves nothing, once the Audit Trail has the move: the same day after the transfer (two placements)', async () => {

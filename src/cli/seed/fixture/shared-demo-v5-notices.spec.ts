@@ -15,12 +15,14 @@ describe('shared dataset v5: notices, software lists and the policy (SEED-TABLE 
       requiresReacknowledgement: true,
     });
   });
-  it('sends four notices BM-09: two wait for verification, one linked and recorded, one rejected', () => {
+  it('sends six notices BM-09: two wait for verification, two linked and recorded, two rejected', () => {
     expect(F.notices.map((notice) => [notice.employee, notice.kind, notice.handling])).toEqual([
       ['NV-ENG5', 'LONG_LEAVE', undefined],
       ['NV-DES4', 'DEPARTMENT_TRANSFER_OUT', 'LINK'],
       ['NV-DES3', 'DEPARTURE', 'REJECT'],
       ['NV-DES2', 'DEPARTURE', undefined],
+      ['NV-FIN2', 'DEPARTURE', 'LINK'],
+      ['NV-ENG2', 'LONG_LEAVE', 'REJECT'],
     ]);
     for (const notice of F.notices) {
       const sender = F.people.find((person) => person.code === notice.sender)!;
@@ -29,20 +31,22 @@ describe('shared dataset v5: notices, software lists and the policy (SEED-TABLE 
     }
   });
 
-  it('writes the lists of ENG and DES and five proposals of their heads: 2 waiting, 2 accepted, 1 rejected with a reason', () => {
+  it('writes the lists of ENG and DES and six proposals of their heads: 2 waiting, 2 accepted, 2 rejected with a reason', () => {
     expect(F.departmentSoftware.map((list) => [list.department, list.items.length])).toEqual([
       ['ENG', 4],
-      ['DES', 3],
+      ['DES', 2],
     ]);
     const outcomes = F.softwareProposals.map((proposal) => proposal.outcome).sort();
-    expect(outcomes).toEqual(['ACCEPTED', 'ACCEPTED', 'PENDING', 'PENDING', 'REJECTED']);
+    expect(outcomes).toEqual(['ACCEPTED', 'ACCEPTED', 'PENDING', 'PENDING', 'REJECTED', 'REJECTED']);
     for (const proposal of F.softwareProposals.filter((candidate) => candidate.outcome === 'REJECTED'))
       expect(proposal.rejectionReason).toEqual(expect.any(String));
-    // A proposal asks for a place that is not in the list yet, and nobody proposes the same place twice.
+    // A proposal asks for a place (application + plan) that is not in the list yet, and nobody proposes the same place twice.
     const seen = new Set<string>();
     for (const proposal of F.softwareProposals) {
       const list = F.departmentSoftware.find((candidate) => candidate.department === proposal.department)!;
-      expect(list.items.some((item) => item.application === proposal.application)).toBe(false);
+      expect(list.items.some((item) => item.application === proposal.application && item.plan === proposal.plan)).toBe(
+        false,
+      );
       const id = `${proposal.department}:${proposal.application}:${proposal.plan}`;
       expect(seen.has(id)).toBe(false);
       seen.add(id);

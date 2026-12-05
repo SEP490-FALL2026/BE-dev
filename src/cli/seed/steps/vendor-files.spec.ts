@@ -67,15 +67,14 @@ describe('the usage files of the vendors (research 02/12, section 3)', () => {
     expect(file.content).toContain('Signed in,');
   });
 
-  it('gives a roster, with no activity column and no absence conclusion, for Adobe, GitHub and ChatGPT', () => {
-    for (const application of ['adobe', 'github', 'chatgpt']) {
+  it('gives a roster, with no activity column and no absence conclusion, for GitHub and ChatGPT', () => {
+    for (const application of ['github', 'chatgpt']) {
       const file = fileOf(application);
       expect(file.capabilities).toEqual({ memberList: true, lastActivity: false, eventDetail: false });
       expect(file.evidenceDirection).toBe('POSITIVE_ONLY');
       expect(file.template.columns).not.toHaveProperty('lastActivityDate');
     }
     expect(header('chatgpt')).toEqual(['name', 'email', 'role', 'seat_type']);
-    expect(header('adobe')).toHaveLength(17);
   });
 
   it('uses only the emails of the people of the dataset (never a real identity), but the one nobody could tie in the Figma log', () => {

@@ -12,7 +12,11 @@ export const SOFTWARE_LIST_V5: Pick<DemoFixture, 'departmentSoftware' | 'softwar
       items: [
         { application: 'jira', plan: 'jira-standard', note: 'Quản lý issue và sprint của mọi nhóm.' },
         { application: 'github', plan: 'github-team', note: 'Mã nguồn và review.' },
-        { application: 'slack', plan: 'slack-pro' },
+        {
+          application: 'claude',
+          plan: 'claude-team-standard',
+          note: 'Trợ lý AI hỗ trợ lập trình và tài liệu kỹ thuật.',
+        },
         { application: 'm365', plan: 'm365-business-standard', note: 'Thư, lịch và tài liệu văn phòng.' },
       ],
     },
@@ -20,8 +24,7 @@ export const SOFTWARE_LIST_V5: Pick<DemoFixture, 'departmentSoftware' | 'softwar
       department: 'DES',
       items: [
         { application: 'figma', plan: 'figma-professional', note: 'Công cụ thiết kế chính của phòng.' },
-        { application: 'adobe', plan: 'adobe-cc-all-apps', note: 'Dựng video và hiệu ứng.' },
-        { application: 'slack', plan: 'slack-pro' },
+        { application: 'claude', plan: 'claude-team-standard', note: 'Hỗ trợ viết nội dung và mô tả thiết kế.' },
       ],
     },
   ],
@@ -29,9 +32,9 @@ export const SOFTWARE_LIST_V5: Pick<DemoFixture, 'departmentSoftware' | 'softwar
     {
       key: 'P01',
       department: 'ENG',
-      application: 'zoom',
-      plan: 'zoom-workplace-pro',
-      reason: 'Họp với đối tác và khách hàng về lộ trình sản phẩm.',
+      application: 'claude',
+      plan: 'claude-team-premium',
+      reason: 'Hỗ trợ phân tích kiến trúc và rà soát mã chuyên sâu cho các dự án trọng điểm.',
       outcome: 'PENDING',
     },
     {
@@ -66,6 +69,15 @@ export const SOFTWARE_LIST_V5: Pick<DemoFixture, 'departmentSoftware' | 'softwar
       plan: 'm365-business-standard',
       reason: 'Soạn thư, bảng tính và bài trình bày gửi khách hàng.',
       outcome: 'ACCEPTED',
+    },
+    {
+      key: 'P06',
+      department: 'DES',
+      application: 'github',
+      plan: 'github-team',
+      reason: 'Lưu tài nguyên thiết kế trực tiếp trên kho mã nguồn.',
+      outcome: 'REJECTED',
+      rejectionReason: 'Phòng Thiết kế lưu tài nguyên trên Figma; chưa cần thêm kho GitHub vào danh mục phòng.',
     },
   ],
 };

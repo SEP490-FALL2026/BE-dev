@@ -9,6 +9,7 @@ import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
+import { grouped } from '../../../src/cli/seed/steps/pdf-builders';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
@@ -17,9 +18,21 @@ import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
 import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
 import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
+import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
+import {
+  queryVd2NextYear,
+  queryVd45InvoicePdfs,
+  queryVd7ClaudeTeam,
+  queryVd12Ceilings,
+  queryVd13PricingCheck,
+  queryVd14MultiLineSubs,
+  queryVd15BadMilestones,
+  queryVd16DemoMapMismatches,
+  queryVd1718TierNaming,
+} from '../../support/seed-v6-queries';
 
 /**
  * A-04 (RA-08): `ops:seed` run again and again while its own database connections are slow, as through the SSH
@@ -35,8 +48,10 @@ const EXPECTED_COUNTS = {
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
   activeDepartments: 4,
   superAdminPlacements: 0,
-  employees: 21,
-  catalog: { applications: 12, plans: 15, subscriptions: 10, lots: 2 },
+  // D-v6-1: +3 staff (NV-ITO2 for 2nd EFFECTIVE transfer; NV-ENG7, NV-DES5 for 2 closed MF-2 departures) -> 24 total.
+  employees: 24,
+  // D-v6-2 + FIX-1 C: Slack/Zoom/Adobe removed, Claude Team 2 lines + Figma Professional 2 lines -> 9 active apps, 15 active plans, 8 subscriptions, 4 lots.
+  catalog: { applications: 9, plans: 15, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 3,
@@ -44,12 +59,12 @@ const EXPECTED_COUNTS = {
     WAITING_CONTROLLED: 3,
     AWAITING_IT_ASSESSMENT: 2,
     IT_REJECTED: 2,
-    // budget-lite H2: RC1 and RC3 blocked by the cap of the reserve stay with their head, RC2 waits for the spending approver.
     AWAITING_SPEND_SUBMISSION: 9,
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    COMPLETED: 11,
+    // D-v6-3: +2 K4 Visio key grants (R56, R57) so license_keys has >= 2 ASSIGNED keys (11 -> 13).
+    COMPLETED: 13,
     REJECTED: 2,
     WITHDRAWN: 2,
     FAILED: 2,
@@ -60,26 +75,28 @@ const EXPECTED_COUNTS = {
   tickets: { tickets: 4, items: 8 },
   spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 4 },
   blockedByTheReserveCap: 2,
-  // budget-lite H5: the stock tasks of the month that ended, one of the two open past its due day.
   stockIdleTasks: { OPEN: 2, DONE: 2 },
-  // E-3(c) D-3: TV-S adds NV-DES2·M365 (T2 trap), causing +1 cross-check override on [W8-R20] NV-DES2 Google Workspace (5 -> 6).
-  overrides: 6,
+  // D-v6-4: R38 moved from Adobe to Figma, plus R56/R57/G03/R27/R25 catalog reassignments -> 13 cross-check overrides.
+  overrides: 13,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
-  // SBF-11 (budget-review-v2): three transfers of the fixture and the two made from the requests of the heads, all approved as made; two requests of each end.
   budgetAdjustments: { APPROVED: 5 },
   budgetAdjustmentRequests: { SUBMITTED: 2, TRANSFERRED: 2, DECLINED: 2 },
   devices: 14,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
-  // Owner 02/12/2026 (Y4): the next year holds the BM-10 of the three heads and no version.
-  nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
-  personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 1, REJECTED: 1 },
-  softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
-  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 2 },
-  returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
-  renewals: { OUTCOME_RECORDED: 1 },
-  // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
+  // D-v6-5: Y+1 has 4 versions across the 4 Cost Centers (SENT 2, DRAFT 1, CHANGES_REQUESTED 1); ENG/DES proposals REVIEWED (2), FIN DRAFT leaves proposal SUBMITTED (1).
+  nextYearBudget: { versions: 4, proposals: { REVIEWED: 2, SUBMITTED: 1 } },
+  // D-v6-6: +1 RECORDED, +1 REJECTED notice for >= 2 each state.
+  personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 2, REJECTED: 2 },
+  // D-v6-7: +1 REJECTED software proposal (P06) for >= 2 each state.
+  softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 2 },
+  // D-v6-8: +1 WAITING_PROVIDER SaaS issue (S10) for >= 2 each state.
+  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 2, RESOLVED: 2, DUPLICATE: 2 },
+  // D-v6-9: +1 COMPLETED return (T04) for >= 2 each state.
+  returns: { AWAITING_REVOCATION: 2, COMPLETED: 2 },
+  // D-v6-10: 2 subscription renewals (GitHub, Canva) replacing Zoom.
+  renewals: { OUTCOME_RECORDED: 2 },
   devicesByState: {
     ACTIVE: 6,
     AWAITING_ACKNOWLEDGEMENT: 1,
@@ -93,28 +110,30 @@ const EXPECTED_COUNTS = {
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
   endDatesBeforeTheFloor: 0,
-  // MF-5 (SEED-TABLE §3.10, E-3): the sources of the vendors and their imports, what the rules raised and where each seat stands, the tools of the collector.
-  usageSources: 7,
-  usageImports: { COMPLETED: 13 },
+  // D-v6-11: Adobe usage source removed (7 -> 6 sources, 13 -> 12 imports); NV-ITA2·Figma adds 2nd WAITING_FOR_HEAD; NV-DESH·M365 KEEP adds 2nd CLOSED.
+  usageSources: 6,
+  usageImports: { COMPLETED: 12 },
   ghostRecommendations: {
-    'G1:OPEN': 10,
+    // FIX-1 C: +1 G1 vacant-seat recommendation from Figma Professional Dev seat line (8 -> 9).
+    'G1:OPEN': 9,
     'G2:RECLAIM_DECIDED': 3,
     'G2:OPEN': 2,
     'G3:AWAITING_DECISION': 2,
     'G3:WAITING_FOR_HEAD': 1,
-    'G4:AWAITING_DECISION': 2,
-    'G4:CLOSED': 1,
+    'G4:AWAITING_DECISION': 1,
+    'G4:CLOSED': 2,
     'G4:RECLAIM_DECIDED': 1,
+    'G4:WAITING_FOR_HEAD': 1,
   },
-  seatStates: { ACTIVE: 9, INACTIVE: 7, NO_DATA: 14, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 25 },
+  seatStates: { ACTIVE: 8, INACTIVE: 8, NO_DATA: 5, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 24 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
-  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1 + invoice-period L5B (+2 SUBMITTED, +2 RETURNED): 17 invoices.
+  // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 2 historical + 1 GitHub period invoice = 19 total (CONFIRMED 8, SUBMITTED 9, RETURNED 2).
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 8, RETURNED: 4 },
-  invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 2 },
+  purchaseInvoices: { CONFIRMED: 8, SUBMITTED: 9, RETURNED: 2 },
+  invoiceTasks: { 'DONE:INVOICED': 1 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
-  invoicesWithSnapshot: 5,
+  invoicesWithSnapshot: 8,
 };
 
 /** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
@@ -522,4 +541,238 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     expect(reportOf(outcome).exitCode).toBe(2);
     expect(await heldAdvisoryLocks()).toBe(0);
   }, 300000);
+
+  describe('seed-demo-v6 business assertions (VD-1 to VD-11)', () => {
+    let financeToken: string;
+    const year = Number(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh').slice(0, 4));
+
+    const getJson = async <T>(path: string): Promise<T> => {
+      const res = await fetch(`${baseUrl}/api/v1${path}`, {
+        headers: { Authorization: `Bearer ${financeToken}` },
+      });
+      if (!res.ok) throw new Error(`GET ${path} failed with ${res.status}`);
+      return ((await res.json()) as { data: T }).data;
+    };
+
+    beforeAll(async () => {
+      const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'phuc.trinh@saoviet.example', password: secrets.demoAccountPassword }),
+      });
+      financeToken = ((await res.json()) as { data: { accessToken: string } }).data.accessToken;
+    });
+
+    it('VD-1: keeps current-year remaining budget >= 0 for all 4 departments', async () => {
+      const page = await getJson<{ items: Array<{ costCenter: { code: string }; remaining: { amount: string } }> }>(
+        `/budgets?year=${year}&pageSize=20`,
+      );
+      expect(page.items).toHaveLength(4);
+      for (const row of page.items) {
+        expect(Number(row.remaining.amount)).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 4 departments', async () => {
+      const rows = await queryVd2NextYear(ctx, year);
+      expect(rows).toHaveLength(4);
+      for (const row of rows) {
+        expect(row.annual).toBeGreaterThan(0);
+        expect(Math.abs(row.actualBase - row.expectedBase)).toBeLessThanOrEqual(1000);
+      }
+    });
+
+    it('VD-3: keeps company spendTimingDifference within 5% of companySpent', async () => {
+      const summary = await getJson<{
+        companySpent: { amount: string } | null;
+        spendTimingDifference: { amount: string } | null;
+      }>(`/budgets/summary?year=${year}`);
+      const spent = Number(summary.companySpent?.amount ?? 0);
+      const diff = Number(summary.spendTimingDifference?.amount ?? 0);
+      expect(spent).toBeGreaterThan(0);
+      expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
+    });
+
+    it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
+      for (const row of await queryVd12Ceilings(ctx, getJson, year)) {
+        expect(row.ceiling).toBeGreaterThanOrEqual(row.allocated + row.poolReserve);
+        expect(row.ceiling).toBeLessThanOrEqual((row.allocated + row.poolReserve) * 1.2);
+        if (row.year === year + 1) {
+          expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.1);
+        } else {
+          expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.25);
+          const ratio = (row.poolSpent ?? 0) / row.poolReserve;
+          expect(ratio).toBeGreaterThanOrEqual(0.85);
+          expect(ratio).toBeLessThanOrEqual(0.95);
+        }
+      }
+    });
+
+    it('VD-4 & VD-5: renders Vietnamese VAT PDF text layer matching DB figures for CONFIRMED/SUBMITTED invoices, INV-01=12 and INV-08=5', async () => {
+      const rows = await queryVd45InvoicePdfs(ctx, seedStorage);
+      expect(rows.length).toBeGreaterThanOrEqual(15);
+      for (const row of rows) {
+        expect(row.text).toContain('Hóa đơn giá trị gia tăng');
+        expect(row.text).toContain('Mã số thuế');
+        expect(row.text).toContain(`Tổng số lượng: ${row.quantity}`);
+        expect(row.text).toContain(grouped(row.net_minor));
+        if (row.app_name) expect(row.text).toContain(row.app_name);
+        if (row.number === 'W8-INV-01') expect(row.quantity).toBe(12);
+        if (row.number === 'W8-INV-08') expect(row.quantity).toBe(5);
+      }
+    });
+
+    it('VD-6: keeps exactly the 8 subscribed applications and removes Slack, Zoom, Adobe everywhere', async () => {
+      const { rows: subscribedApps } = await ctx.sql.query<{ name: string }>(
+        `SELECT DISTINCT a.name
+           FROM subscriptions s
+           JOIN subscription_lines sl ON sl.subscription_id = s.id
+           JOIN plans p ON p.id = sl.plan_id
+           JOIN applications a ON a.id = p.application_id
+          ORDER BY a.name`,
+      );
+      expect(subscribedApps.map((r) => r.name)).toEqual([
+        'Canva',
+        'ChatGPT',
+        'Claude',
+        'Figma',
+        'GitHub',
+        'Google Workspace',
+        'Jira',
+        'Microsoft 365',
+      ]);
+      const { rows: removed } = await ctx.sql.query<{ n: string }>(
+        `SELECT count(*) AS n FROM applications WHERE lower(name) IN ('slack', 'zoom', 'adobe')`,
+      );
+      expect(Number(removed[0].n)).toBe(0);
+    });
+
+    it('VD-7: seeds Claude Team as 1 workspace, 1 subscription, 2 lines at different prices, and a 2-line invoice', async () => {
+      const { lines, hasTwoLineInvoice, pdfText } = await queryVd7ClaudeTeam(ctx, seedStorage);
+      expect(lines).toHaveLength(2);
+      expect(new Set(lines.map((l) => l.subscription_id)).size).toBe(1);
+      expect(new Set(lines.map((l) => l.workspace_id)).size).toBe(1);
+      expect(lines[0].price).not.toBe(lines[1].price);
+      expect(hasTwoLineInvoice).toBe(true);
+      expect(pdfText).toContain('Team (Standard)');
+      expect(pdfText).toContain('Team (Premium)');
+    });
+
+    it('VD-13: verifies every DB plan with a subscription or assignment exists in README official pricing table with URL, access date, and billing period', async () => {
+      const rows = await queryVd13PricingCheck(ctx);
+      expect(rows.length).toBeGreaterThanOrEqual(10);
+      for (const row of rows) {
+        expect(row.entry).toBeDefined();
+        expect(row.entry!.billingPeriod).toMatch(/^(Tháng|Năm|Mua một lần)$/);
+        expect(row.entry!.url).toMatch(/^https:\/\/[a-z0-9.-]+\//i);
+        expect(row.entry!.accessedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
+    });
+
+    it('VD-14: seeds >= 2 multi-line K2 subscriptions (Claude Team, Figma Professional) with distinct prices and multi-line VAT PDFs', async () => {
+      const subs = await queryVd14MultiLineSubs(ctx, seedStorage);
+      expect(subs.map((s) => s.appName)).toEqual(['Claude', 'Figma']);
+      for (const sub of subs) {
+        expect(sub.distinctPrices).toBeGreaterThanOrEqual(2);
+        expect(sub.missingInPdf).toEqual([]);
+      }
+    });
+
+    it('VD-8: covers >= 2 records for each required state in section 1.6', async () => {
+      await ctx.app.get(DepartureClosureService).sweep();
+      const count = async (sql: string): Promise<number> => Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n);
+
+      expect(await count(`SELECT count(*) AS n FROM return_requests WHERE state = 'COMPLETED'`)).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(
+        await count(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'RECORDED'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'REJECTED'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'CLOSED'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'WAITING_FOR_HEAD'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM department_transfers WHERE status = 'PENDING'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM department_transfers WHERE status = 'EFFECTIVE'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM offboarding_cases WHERE closed_at IS NOT NULL`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'SENT'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'DRAFT'`),
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        await count(
+          `SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'CHANGES_REQUESTED'`,
+        ),
+      ).toBeGreaterThanOrEqual(1);
+      expect(await count(`SELECT count(*) AS n FROM subscription_renewals`)).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'OPEN'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await count(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'CLOSED'`),
+      ).toBeGreaterThanOrEqual(2);
+      expect(await count(`SELECT count(*) AS n FROM license_keys WHERE status = 'ASSIGNED'`)).toBeGreaterThanOrEqual(2);
+    });
+
+    it('VD-9: preserves MF-5 NO_ASSIGNMENT=2 (ENG1, ITA2) and 0 recommendations on traps T1-T3', async () => {
+      const { rows: noAssign } = await ctx.sql.query<{ employee_code: string }>(
+        `SELECT e.employee_code
+           FROM vendor_account_discrepancies d
+           JOIN employees e ON e.id = d.employee_id
+          WHERE d.source = 'NO_ASSIGNMENT' AND d.state = 'OPEN'
+          ORDER BY e.employee_code`,
+      );
+      expect(noAssign.map((r) => r.employee_code)).toEqual(['NV-ENG1', 'NV-ITA2']);
+
+      const { rows: trapRecs } = await ctx.sql.query<{ n: string }>(
+        `SELECT count(*) AS n
+           FROM ghost_seat_recommendations r
+           JOIN license_assignments la ON la.id = r.assignment_id
+           JOIN employees e ON e.id = la.employee_id
+           JOIN plans p ON p.id = la.plan_id
+           JOIN applications a ON a.id = p.application_id
+          WHERE (e.employee_code = 'NV-ITA2' AND a.name = 'Jira')
+             OR (e.employee_code = 'NV-DES2' AND a.name = 'Microsoft 365')
+             OR (e.employee_code = 'NV-ITA1' AND a.name = 'Figma')`,
+      );
+      expect(Number(trapRecs[0].n)).toBe(0);
+    });
+
+    it('VD-11: spreads hire dates (<= 3 per date) and sets jobTitle on 100% of demo employees', async () => {
+      const { rows: crowded } = await ctx.sql.query<{ n: string }>(
+        `SELECT count(*) AS n FROM (SELECT hire_date FROM employees GROUP BY hire_date HAVING count(*) > 3) t`,
+      );
+      expect(Number(crowded[0].n)).toBe(0);
+
+      const { rows: untitled } = await ctx.sql.query<{ n: string }>(
+        `SELECT count(*) AS n FROM employees WHERE employee_code <> 'NV-SA' AND (job_title IS NULL OR btrim(job_title) = '')`,
+      );
+      expect(Number(untitled[0].n)).toBe(0);
+    });
+
+    it('VD-15: keeps all open DB milestones either settled (< D0) or >= D0 + 3 business days (D-v6-fix-1)', async () => {
+      expect(await queryVd15BadMilestones(ctx)).toEqual([]);
+    });
+
+    it('VD-16: verifies every demo starting record in DEMO-DATA-MAP.md exists in its expected state', async () => {
+      expect(await queryVd16DemoMapMismatches(ctx)).toEqual([]);
+    });
+
+    it('VD-17 & VD-18: enforces <Tier> — <SeatType> naming within each multi-line K2 tier and exact DB/README plan counts', async () => {
+      expect(await queryVd1718TierNaming(ctx)).toEqual([]);
+    });
+  });
 });

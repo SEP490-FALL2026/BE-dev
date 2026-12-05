@@ -86,18 +86,107 @@ export function eventSpec(
   }
 }
 
+interface OffboardingCaseView {
+  state?: string;
+  closed?: boolean;
+  closedAt?: string | null;
+  accountLock?: { recordedAt?: string | null } | null;
+  mailboxLock?: { recordedAt?: string | null } | null;
+}
+
+const isOffboardingClosed = (rec: OffboardingCaseView, outerClosed?: boolean): boolean =>
+  Boolean(rec.closed || rec.closedAt || outerClosed || rec.mailboxLock?.recordedAt);
+
+async function submitOffboardingLock(
+  ctx: DemoRunContext,
+  email: string,
+  caseId: string,
+  kind: 'account-lock' | 'mailbox-lock',
+  evidence: {
+    type: 'ACCOUNT_LOCK_EVIDENCE' | 'MAILBOX_LOCK_EVIDENCE';
+    key: string;
+    title: string;
+    detail: string;
+    note: string;
+  },
+): Promise<void> {
+  const docId = await uploadEvidence(ctx, email, evidence.type, {
+    key: evidence.key,
+    title: evidence.title,
+    detail: evidence.detail,
+  });
+  await ctx.api.call(email, 'POST', `/offboarding-cases/${caseId}/${kind}`, {
+    evidenceDocumentIds: [docId],
+    note: evidence.note,
+  });
+}
+
+async function closeBlockedOffboarding(
+  ctx: DemoRunContext,
+  employeeCode: string,
+  employeeId: string,
+): Promise<boolean> {
+  const department = ctx.fixture.people.find((person) => person.code === employeeCode)?.department;
+  const admin = ctx.fixture.departments.find((candidate) => candidate.code === department)?.itAdmin;
+  if (!admin) return false;
+  const email = await as(ctx, admin);
+  const cases = await listAll<{ id: string }>(ctx, email, `/offboarding-cases?employeeId=${employeeId}`);
+  const found = cases[0];
+  if (!found) return false;
+  const detail = await ctx.api.call<OffboardingCaseView & { case?: OffboardingCaseView }>(
+    email,
+    'GET',
+    `/offboarding-cases/${found.id}`,
+  );
+  const rec = detail.case ?? detail;
+  if (isOffboardingClosed(rec, detail.closed)) return false;
+  if (rec.state !== 'LEFT') {
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `/offboarding-cases/${found.id}/mark-left`, {});
+  }
+  if (!rec.accountLock?.recordedAt) {
+    await submitOffboardingLock(ctx, email, found.id, 'account-lock', {
+      type: 'ACCOUNT_LOCK_EVIDENCE',
+      key: `${employeeCode}-acc`,
+      title: 'Xác nhận khóa tài khoản công ty (1a)',
+      detail: 'Đã đặt lại mật khẩu và đăng xuất mọi phiên đăng nhập.',
+      note: `${ctx.fixture.marker}-QD-${employeeCode}: đã khóa tài khoản công ty (mục 1a).`,
+    });
+  }
+  await submitOffboardingLock(ctx, email, found.id, 'mailbox-lock', {
+    type: 'MAILBOX_LOCK_EVIDENCE',
+    key: `${employeeCode}-mbx`,
+    title: 'Xác nhận khóa hộp thư vĩnh viễn (1b)',
+    detail: 'Đã khóa hộp thư công ty vĩnh viễn, hồ sơ nghỉ việc đủ điều kiện đóng.',
+    note: `${ctx.fixture.marker}-QD-${employeeCode}: đã khóa hộp thư vĩnh viễn (mục 1b).`,
+  });
+  return true;
+}
+
+const eventLabel = (event: DemoPersonnelEvent): string =>
+  event.kind === 'TRANSFER' ? `TRANSFER ${event.employee} → ${event.toDepartment}` : `${event.kind} ${event.employee}`;
+
+const shouldCloseOffboarding = (event: DemoPersonnelEvent): boolean =>
+  event.kind === 'OFFBOARDING' && Boolean(event.closeAfterBlock);
+
 async function record(ctx: DemoRunContext, event: DemoPersonnelEvent): Promise<Result> {
-  const label =
-    event.kind === 'TRANSFER'
-      ? `TRANSFER ${event.employee} → ${event.toDepartment}`
-      : `${event.kind} ${event.employee}`;
+  const label = eventLabel(event);
   const employeeId = ctx.ids.employees.get(event.employee);
   if (!employeeId) return { status: 'conflict', label: `${label}: chưa có nhân viên` };
   const withNotice = event.kind === 'OFFBOARDING' && event.lastDayInWorkingDays !== undefined;
   const spec = eventSpec(ctx, event, employeeId, withNotice ? await nonWorkingDatesAhead(ctx) : new Set());
-  if (await exists(ctx, spec.list, employeeId)) return { status: 'present', label };
+  if (await exists(ctx, spec.list, employeeId)) {
+    if (
+      shouldCloseOffboarding(event) &&
+      ctx.mode === 'apply' &&
+      (await closeBlockedOffboarding(ctx, event.employee, employeeId))
+    ) {
+      return { status: 'done', label: `${label} (đã đóng)` };
+    }
+    return { status: 'present', label };
+  }
   if (ctx.mode === 'plan') return { status: 'planned', label };
   await ctx.api.call(ctx.superAdminEmail, 'POST', spec.write, spec.body);
+  if (shouldCloseOffboarding(event)) await closeBlockedOffboarding(ctx, event.employee, employeeId);
 
   return { status: 'done', label };
 }

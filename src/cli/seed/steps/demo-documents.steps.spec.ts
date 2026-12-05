@@ -35,12 +35,12 @@ function context() {
 }
 
 describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', () => {
-  it('has five contracts with a PDF: Microsoft, Adobe, Figma, Slack, Jira, each ending after the floor of the dates', () => {
+  it('has five contracts with a PDF: Microsoft, Claude, Figma, GitHub, Jira, each ending after the floor of the dates', () => {
     expect(fixture.contracts.map(({ application }) => application)).toEqual([
       'm365',
-      'adobe',
+      'claude',
       'figma',
-      'slack',
+      'github',
       'jira',
     ]);
     for (const contract of fixture.contracts) {
@@ -49,7 +49,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(fixture.contracts[0].lots).toEqual(['m365-office-stock', 'm365-visio-stock']);
   });
 
-  it('has thirteen invoices W8-INV-01…10 and W9-INV-11…13: CONFIRMED 5 (01, 02, 03, 09, 13), SUBMITTED 6 (04, 05, 06, 10, 11, 12), RETURNED 2 (07, 08)', () => {
+  it('has sixteen invoices W8-INV-01…10 and W9-INV-11…16: CONFIRMED 8, SUBMITTED 6, RETURNED 2', () => {
     const by = (target: string) =>
       fixture.invoices.filter((invoice) => invoice.target === target).map(({ number }) => number);
     expect(fixture.invoices.map(({ number }) => number)).toEqual([
@@ -57,9 +57,21 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       'W9-INV-11',
       'W9-INV-12',
       'W9-INV-13',
+      'W9-INV-16',
+      'W9-INV-14',
+      'W9-INV-15',
     ]);
-    expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W8-INV-03', 'W8-INV-09', 'W9-INV-13']);
-    expect(by('SUBMITTED')).toEqual(['W8-INV-04', 'W8-INV-05', 'W8-INV-06', 'W8-INV-10', 'W9-INV-11', 'W9-INV-12']);
+    expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W9-INV-13', 'W9-INV-16', 'W9-INV-14', 'W9-INV-15']);
+    expect(by('SUBMITTED')).toEqual([
+      'W8-INV-03',
+      'W8-INV-04',
+      'W8-INV-05',
+      'W8-INV-06',
+      'W8-INV-09',
+      'W8-INV-10',
+      'W9-INV-11',
+      'W9-INV-12',
+    ]);
     expect(by('RETURNED')).toEqual(['W8-INV-07', 'W8-INV-08']);
   });
 
@@ -88,30 +100,30 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(invoiceBody(context(), by('W8-INV-01'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-m365' },
       quantity: 12,
-      netAmount: { amount: String(12 * 320000) },
+      netAmount: { amount: String(12 * 313000) },
     });
     expect(invoiceBody(context(), by('W8-INV-03'), 'doc')).toMatchObject({
       link: { licenseLotId: 'lot-m365-visio-stock' },
       quantity: 3,
-      netAmount: { amount: String(3 * 2900000) },
+      netAmount: { amount: String(3 * 7750000) },
     });
     expect(invoiceBody(context(), by('W8-INV-09'), 'doc')).toMatchObject({
       link: { requestId: 'request-R39' },
       netAmount: { amount: '500000' },
     });
     expect(invoiceBody(context(), by('W9-INV-11'), 'doc')).toMatchObject({
-      link: { subscriptionId: 'subscription-zoom' },
-      nonDeductibleTax: { amount: '240000' },
+      link: { subscriptionId: 'subscription-m365' },
+      nonDeductibleTax: { amount: '375600' },
     });
     expect(invoiceBody(context(), by('W9-INV-12'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-github' },
-      unitPriceOriginal: { amount: '3.75', currency: 'USD' },
+      unitPriceOriginal: { amount: '4.00', currency: 'USD' },
       exchange: {
         currency: 'USD',
-        rate: '26350',
+        rate: '25000',
         rateDate: '2026-11-30',
         source: 'RATE_TABLE',
-        netOriginal: { amount: '30.00' },
+        netOriginal: { amount: '32.00' },
         cardFeeBp: 0,
       },
     });

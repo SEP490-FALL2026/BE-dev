@@ -48,7 +48,12 @@ export const BUDGET_LITE_CAP_REQUESTS: readonly DemoRequestScenario[] = [
 export function budgetLiteCapSteps(): DemoStep[] {
   return requestSteps(BUDGET_LITE_CAP_REQUESTS).map((step) => ({
     ...step,
-    needs: [...step.needs, 'requests.R20', ...(step.key === 'requests.RC3' ? ['requests.RC2'] : [])],
+    needs: [
+      ...step.needs,
+      'requests.R20',
+      ...(step.key === 'requests.RC1' ? ['requests.R43'] : []),
+      ...(step.key === 'requests.RC3' ? ['requests.RC2'] : []),
+    ],
     run: (ctx) =>
       step.run({
         ...ctx,
