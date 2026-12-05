@@ -35,6 +35,10 @@ không tạo item mới ở đó. Bàn giao giữa các chat điều phối nằ
 1. **Spec** — Opus viết SPEC/PLAN/prompt; một Opus khác (ngữ cảnh mới) phản biện, mở lại mọi file:line; Owner trả lời
    câu hỏi; Owner duyệt. Làn kỹ thuật của Bảo cũng có SPEC/PLAN riêng và qua đúng các bước này, **không** dùng Fable. Chỉ
    gọi Fable phản biện khi SPEC chứa luật tiền/ngân sách/quyền cực nặng.
+   SPEC **bắt buộc** có mục **Ví dụ nghiệp vụ**: bảng `đầu vào ⟹ kết quả mong đợi` cho mọi luật tiền, kỳ, quyền và
+   chuyển trạng thái (ví dụ: "gói 300 000 đ/seat-tháng, 3 seat, cấp ngày 15/03 ⟹ khoản tháng 3 = …"; "IT không phụ
+   trách ứng dụng gọi duyệt ⟹ 403 `MÃ_LỖI`"). Mỗi dòng có mã `VD-n`. Owner duyệt bảng cùng SPEC; prompt coder ghi luật
+   cứng: mỗi `VD-n` thành ít nhất một test, **không** được sửa kỳ vọng của `VD-n` để CI xanh — lệch thì dừng, báo.
 2. **Code từng gói** — với mỗi gói trong PLAN: code → AI tự đọc lại diff theo SPEC → **kiểm nhanh trên máy** (dưới đây)
    → commit → ghi một dòng vào `PROGRESS.md` (gói, commit, lệnh đã chạy, nợ test).
 3. **Hết gói của làn** — push nhánh làn, chạy **CI đầy đủ trên GitHub** (dưới đây). Đọc log, sửa, chạy lại job đỏ. Làn
@@ -46,6 +50,11 @@ không tạo item mới ở đó. Bàn giao giữa các chat điều phối nằ
    migration, raw SQL, phân quyền, tiền, mọi test/gate mà AI đã sửa (code Gemini luôn qua bước này). Kèm **merge audit**:
    file cả hai làn cùng đụng, tương tác giữa hai làn, migration chạy trên DB rỗng và không drift (CI job `quality` kiểm).
    Finding ghi `docs/reviews/<đợt>/REVIEW.md`, gắn làn chịu trách nhiệm.
+   Kèm **mutation có trọng điểm** (thay cho đọc từng dòng): một Opus, trong worktree tách riêng (`git worktree add
+--detach`), cố tình làm sai từng chỗ ở file tiền/kỳ, quyền, luật thu hồi (đảo/bỏ một vế điều kiện, `>`↔`>=`, lệch
+   một tháng/ngày, bỏ một lời gọi) rồi chạy **unit spec cạnh file**. Đột biến **sống sót** (test vẫn xanh) = lỗ hổng test
+   hoặc logic chết: chạm tiền/quyền ⟹ thêm test trước khi mở PR. Kết quả ghi `docs/reviews/<đợt>/MUTATION-REVIEW.md`.
+   `pnpm test:mutation` chỉ có vài đột biến cố định — dùng làm mẫu cơ chế.
 6. **Sửa finding** — mỗi làn sửa finding của mình trên nhánh làn (hoặc thẳng trên nhánh gộp nếu finding nằm ở chỗ gộp),
    kiểm nhanh, commit, push; Owner merge lại vào nhánh gộp.
 7. **CI GitHub lần 2 trên nhánh gộp** — bắt buộc sau commit cuối.

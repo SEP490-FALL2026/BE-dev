@@ -306,3 +306,8 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12
 | K1 12 ⟹ 1 | Gói `K1` năm cũ đang có quyền mà đổi kỳ gói 12 ⟹ 1 tháng: quyền cũ xử lý sao | review prompt ghép |
 
 - **Lượt ghép (05/12):** chấp nhận thêm `pnpm arch:docs:check` + `pnpm test:scripts` vào quick check của chat ghép (nhẹ, chính hai bước này từng làm CI L1a đỏ).
+
+## Chat điều phối 05/12 — hóa đơn D-7 (Owner chốt 05/12)
+
+- **D-7 chặn ngay trong lượt gộp** (thay "nợ sau demo" ở dòng K1 12⟹1): gói K1 + 12 tháng cũ **còn quyền đang chạy** thì không cho sửa sang K1 + 1 tháng (trả lỗi nghiệp vụ, có mã lỗi + test assert mã). Gói K1 + 12 không còn quyền đang chạy vẫn sửa được như D-7 hiện tại. Làm trong chat Neon gộp lane, kèm unit + CI.
+- Review gộp gói hóa đơn `e82c3406e`: MERGE được (`../invoice-period-2026-12-04/REVIEW-MERGE-opus.md`); N-1/N-2 Minor sau demo.
