@@ -311,7 +311,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
     const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
-    expect(tools.map((tool) => tool.key)).toEqual(['CODEX']);
+    expect(tools.map((tool) => tool.key)).toEqual(['ANTIGRAVITY_CLI', 'CLAUDE_CODE', 'CODEX']);
     const other = await ctx.sql.query<{ id: string }>(`SELECT id FROM applications WHERE name = 'Jira'`);
     await request(ctx.app.getHttpServer())
       .post('/api/v1/collector-allowlist-versions')
