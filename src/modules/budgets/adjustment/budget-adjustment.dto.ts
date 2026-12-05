@@ -6,14 +6,16 @@ import { confirmationChallengeSchema, confirmationFieldsShape } from '../../iden
 const moneyView = z.strictObject({ amount: z.string(), currency: z.string() });
 /** An amount Finance types: in the reporting currency of the organization, which the client never names. */
 const amountInput = z.strictObject({ amount: z.string().max(40) });
-const kind = z.enum(['SUPPLEMENT', 'TRANSFER', 'RETURN', 'CEILING_REDUCTION']).meta({
-  description:
-    'Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered).',
-});
+const kind = z
+  .enum(['SUPPLEMENT', 'TRANSFER', 'RETURN', 'CEILING_REDUCTION', 'TO_SHARED_POOL', 'FROM_SHARED_POOL'])
+  .meta({
+    description:
+      'TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered).',
+  });
 const state = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
 
 /** What a transfer says: the body that asks for its code, and, with the code, the body that makes it. */
-export const transferBodySchema = z.strictObject({
+const transferFieldsSchema = z.strictObject({
   year: z
     .number()
     .int()
@@ -21,8 +23,14 @@ export const transferBodySchema = z.strictObject({
     .max(2999)
     .meta({ description: 'The fiscal year whose budget is adjusted, as YYYY.' }),
   kind,
-  fromCostCenterId: z.uuid().optional().meta({ description: 'The Cost Center that gives; a transfer names it.' }),
-  toCostCenterId: z.uuid().optional().meta({ description: 'The Cost Center that receives; a transfer names it.' }),
+  fromCostCenterId: z.uuid().optional().meta({
+    description:
+      'The giving department; required for TRANSFER and TO_SHARED_POOL, forbidden for FROM_SHARED_POOL (the pool gives).',
+  }),
+  toCostCenterId: z.uuid().optional().meta({
+    description:
+      'The receiving department; required for TRANSFER and FROM_SHARED_POOL, forbidden for TO_SHARED_POOL (the pool receives).',
+  }),
   amount: amountInput.meta({
     description: 'The amount, above nothing, in the reporting currency of the organization.',
   }),
@@ -33,11 +41,20 @@ export const transferBodySchema = z.strictObject({
   }),
   adjustmentRequestId: z.uuid().optional().meta({
     description:
-      "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+      "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
   }),
 });
 
-export const createAdjustmentBodySchema = transferBodySchema.extend(confirmationFieldsShape);
+const requestAllowed = (body: { kind: string; adjustmentRequestId?: string }): boolean =>
+  (body.kind !== 'TO_SHARED_POOL' && body.kind !== 'FROM_SHARED_POOL') || body.adjustmentRequestId === undefined;
+const requestRefusal = {
+  message: 'Pool transfers cannot answer a department adjustment request.',
+  path: ['adjustmentRequestId'],
+};
+export const transferBodySchema = transferFieldsSchema.refine(requestAllowed, requestRefusal);
+export const createAdjustmentBodySchema = transferFieldsSchema
+  .extend(confirmationFieldsShape)
+  .refine(requestAllowed, requestRefusal);
 
 export const adjustmentQuerySchema = z.strictObject({
   year: z.coerce.number().int().min(2000).max(2999).optional(),
@@ -64,12 +81,14 @@ const adjustmentSchema = z.strictObject({
   id: z.uuid(),
   year: z.number().int(),
   kind,
-  from: costCenter
-    .nullable()
-    .meta({ description: 'The Cost Center that gives; null for a supplement and for a reduction of the ceiling.' }),
-  to: costCenter
-    .nullable()
-    .meta({ description: 'The Cost Center that receives; null for a return and for a reduction of the ceiling.' }),
+  from: costCenter.nullable().meta({
+    description:
+      'The Cost Center that gives; null when the shared pool gives (FROM_SHARED_POOL), or for a historical supplement or ceiling reduction.',
+  }),
+  to: costCenter.nullable().meta({
+    description:
+      'The Cost Center that receives; null when the shared pool receives (TO_SHARED_POOL), or for a historical return or ceiling reduction.',
+  }),
   amount: moneyView,
   reason: z.string(),
   transferReason: z.enum(['COST_CENTER_CHANGE']).nullable(),

@@ -27,7 +27,7 @@ export const updateCycleBodySchema = z.strictObject({
   sharedPoolReserve: amountInput.optional(),
   reason: z.string().trim().min(1).max(1000).optional().meta({
     description:
-      'Needed once the cycle is open, when the submission deadline moves or the annual ceiling or the reserve changes; kept with the figures before and after.',
+      'Needed for reserve edits after lock, and while open when the submission deadline moves or the annual ceiling or reserve changes; kept with the figures before and after.',
   }),
 });
 
@@ -40,9 +40,25 @@ export const cycleSchema = z.strictObject({
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
+  sharedPoolReserveEffective: z.string().nullable().meta({
+    description:
+      'The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.',
+  }),
+  sharedPoolTransferred: z.string().meta({
+    description:
+      'Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged.',
+  }),
+  reserveEditable: z.boolean().meta({
+    description:
+      'Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version.',
+  }),
+  reserveShareWarning: z.boolean().meta({
+    description:
+      'The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it.',
+  }),
   available: moneyView.meta({
     description:
-      'The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',
+      'The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',
   }),
   priorities: z.string().nullable(),
   /** `DRAFT` until Finance opens it; `OPEN` through the day of the submission deadline; `LOCKED` after it, for good. */
@@ -236,7 +252,7 @@ export const packageSchema = z.strictObject({
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
   available: moneyView.meta({
-    description: 'The annual ceiling less the shared-pool reserve: what the versions may add up to.',
+    description: 'The annual ceiling less the effective shared-pool reserve: what the versions may add up to.',
   }),
   proposalsTotal: moneyView,
   proposalsOverAvailable: z.boolean().meta({

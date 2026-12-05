@@ -142,6 +142,34 @@ export interface VersionFilter {
 export class VersionRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async costCentersApprovedInYear(organizationId: string, year: number, tx?: DbTx): Promise<Set<string>> {
+    return (await this.costCentersApprovedInYears(organizationId, [year], tx)).get(year) ?? new Set();
+  }
+
+  async costCentersApprovedInYears(
+    organizationId: string,
+    years: readonly number[],
+    tx?: DbTx,
+  ): Promise<Map<number, Set<string>>> {
+    const rows = await (tx ?? this.prisma).budgetVersion.findMany({
+      where: {
+        organizationId,
+        year: { in: [...years] },
+        detachedAt: null,
+        state: { in: ['APPROVED_AWAITING_ISSUE', 'APPROVED'] },
+      },
+      select: { year: true, costCenterId: true },
+      distinct: ['year', 'costCenterId'],
+    });
+    const result = new Map<number, Set<string>>();
+    for (const row of rows) {
+      const centers = result.get(row.year) ?? new Set<string>();
+      centers.add(row.costCenterId);
+      result.set(row.year, centers);
+    }
+    return result;
+  }
+
   /** The number the next version of the Cost Center and year takes, from the versions already there. */
   async nextNumber(tx: DbTx, costCenterId: string, year: number): Promise<number> {
     const last = await tx.budgetVersion.aggregate({ where: { costCenterId, year }, _max: { number: true } });

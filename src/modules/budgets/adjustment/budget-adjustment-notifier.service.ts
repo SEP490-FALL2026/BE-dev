@@ -34,14 +34,8 @@ export class BudgetAdjustmentNotifierService {
       await this.notifications.notifyInApp(tx, {
         organizationId: transfer.organizationId,
         recipientEmployeeId,
-        code: 'BUDGET_ADJUSTMENT_TRANSFERRED',
+        ...transferNoticeOf(transfer),
         subject: { type: 'BUDGET_ADJUSTMENT', id: transfer.id },
-        params: {
-          adjustmentId: transfer.id,
-          year: transfer.year,
-          fromCostCenterId: transfer.fromCostCenterId,
-          toCostCenterId: transfer.toCostCenterId,
-        },
         eventKey: `budgetAdjustmentTransferred:${transfer.id}:${recipientEmployeeId}`,
       });
     }
@@ -84,3 +78,19 @@ const paramsOf = (request: AdjustmentRequestRecord) => ({
   year: request.year,
   direction: request.direction,
 });
+
+function transferNoticeOf(
+  transfer: AdjustmentRecord,
+): Pick<Parameters<NotificationsApi['notifyInApp']>[1], 'code' | 'params'> {
+  const common = { adjustmentId: transfer.id, year: transfer.year };
+  if (transfer.kind === 'TO_SHARED_POOL' || transfer.kind === 'FROM_SHARED_POOL') {
+    return {
+      code: transfer.kind === 'TO_SHARED_POOL' ? 'BUDGET_ADJUSTMENT_TO_POOL' : 'BUDGET_ADJUSTMENT_FROM_POOL',
+      params: { ...common, costCenterId: transfer.fromCostCenterId ?? transfer.toCostCenterId },
+    };
+  }
+  return {
+    code: 'BUDGET_ADJUSTMENT_TRANSFERRED',
+    params: { ...common, fromCostCenterId: transfer.fromCostCenterId, toCostCenterId: transfer.toCostCenterId },
+  };
+}

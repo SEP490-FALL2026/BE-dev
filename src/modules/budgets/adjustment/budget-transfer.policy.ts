@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { TransferReason } from './budget-adjustment.types';
+import type { AdjustmentKind, TransferReason } from './budget-adjustment.types';
 
 /** The kind of act the code of a transfer confirms (budget-review-v2 R3). */
 export const BUDGET_TRANSFER_PURPOSE = 'BUDGET_TRANSFER';
@@ -37,3 +37,11 @@ export function transferSubjectKey(content: TransferContent): string {
     )
     .digest('hex');
 }
+
+const POOL_TRANSFER_STATEMENT = {
+  version: 'BT-POOL-EXEC-1',
+  text: 'Tôi xác nhận chuyển khoản ngân sách này giữa phòng và kho dùng chung và chịu trách nhiệm về quyết định.',
+};
+
+export const transferStatementOf = (kind: AdjustmentKind) =>
+  kind === 'TO_SHARED_POOL' || kind === 'FROM_SHARED_POOL' ? POOL_TRANSFER_STATEMENT : BUDGET_TRANSFER_STATEMENT;

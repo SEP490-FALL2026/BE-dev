@@ -291,6 +291,26 @@ export class BudgetCycleReserveOverCeilingError extends Error {
   }
 }
 
+export class BudgetCycleReserveOverShareCapError extends Error {
+  constructor(
+    readonly percent: number,
+    readonly capPercent: number,
+  ) {
+    super('The shared-pool reserve exceeds its allowed share of the annual ceiling.');
+    this.name = 'BudgetCycleReserveOverShareCapError';
+  }
+}
+
+export class BudgetCycleReserveOverAllocationError extends Error {
+  constructor(
+    readonly allocatedMinor: bigint,
+    readonly availableMinor: bigint,
+  ) {
+    super('The shared-pool reserve leaves less than the budgets already allocated.');
+    this.name = 'BudgetCycleReserveOverAllocationError';
+  }
+}
+
 /** Finance sends a version only once the budget cycle of the year has locked after its submission deadline. */
 export class BudgetCycleNotLockedError extends Error {
   constructor(readonly year: number) {

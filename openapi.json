@@ -58342,7 +58342,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).",
+            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -58389,6 +58389,18 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_CEILING",
                         "message": "The shared-pool reserve cannot exceed the annual ceiling.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP": {
+                    "summary": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
+                        "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                        "details": { "percent": 26, "capPercent": 25 },
                         "requestId": "req_example"
                       }
                     }
@@ -58844,7 +58856,7 @@
         },
         "responses": {
           "200": {
-            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. From the day after the submission deadline the cycle is locked and takes no change. The figures before and after, and the reason, are recorded in the Audit Trail.",
+            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.",
             "content": {
               "application/json": {
                 "schema": {
@@ -58952,7 +58964,7 @@
             }
           },
           "409": {
-            "description": "The submission deadline has passed: the cycle is locked and never opens again (BUDGET_CYCLE.LOCKED).",
+            "description": "The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -58965,6 +58977,18 @@
                         "code": "BUDGET_CYCLE.LOCKED",
                         "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
                         "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_ALLOCATION": {
+                    "summary": "The shared-pool reserve leaves less than the budgets already allocated.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_ALLOCATION",
+                        "message": "The shared-pool reserve leaves less than the budgets already allocated.",
+                        "details": { "allocated": "1750000000", "available": "1740000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -59016,7 +59040,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), or the amount is refused.",
+            "description": "The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -59063,6 +59087,18 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_CEILING",
                         "message": "The shared-pool reserve cannot exceed the annual ceiling.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP": {
+                    "summary": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
+                        "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
+                        "details": { "percent": 26, "capPercent": 25 },
                         "requestId": "req_example"
                       }
                     }
@@ -64576,7 +64612,7 @@
         },
         "responses": {
           "201": {
-            "description": "Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. Only TRANSFER is made (with COST_CENTER_CHANGE when a department changed its Cost Center). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the head of each of the two Cost Centers are told.",
+            "description": "Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. TRANSFER moves between two departments, TO_SHARED_POOL names only the giving department, FROM_SHARED_POOL names only the receiving department. Pool withdrawals leave the effective reserve at least equal to pool spending from ended months; the running month is not included. Pool transfers cannot name transferReason or adjustmentRequestId (VALIDATION_ERROR for the request id). TRANSFER may use COST_CENTER_CHANGE when a department changed its Cost Center. The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the heads of the department sides are told; the pool has no recipient.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64819,7 +64855,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -64837,12 +64873,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.KIND_RETIRED": {
-                    "summary": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                    "summary": "Only a budget transfer is made: this kind of adjustment is retired.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.KIND_RETIRED",
-                        "message": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                        "message": "Only a budget transfer is made: this kind of adjustment is retired.",
                         "details": { "kind": "SUPPLEMENT" },
                         "requestId": "req_example"
                       }
@@ -64948,6 +64984,18 @@
                           "remainingMinor": "88000000",
                           "usedMinor": "110000000"
                         },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
+                    "summary": "The transfer would leave the shared pool with less than it has already spent.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
+                        "message": "The transfer would leave the shared pool with less than it has already spent.",
+                        "details": { "poolRemaining": "120000000", "poolSpent": "80000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -65547,7 +65595,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -65565,12 +65613,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.KIND_RETIRED": {
-                    "summary": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                    "summary": "Only a budget transfer is made: this kind of adjustment is retired.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.KIND_RETIRED",
-                        "message": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                        "message": "Only a budget transfer is made: this kind of adjustment is retired.",
                         "details": { "kind": "SUPPLEMENT" },
                         "requestId": "req_example"
                       }
@@ -65676,6 +65724,18 @@
                           "remainingMinor": "88000000",
                           "usedMinor": "110000000"
                         },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
+                    "summary": "The transfer would leave the shared pool with less than it has already spent.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
+                        "message": "The transfer would leave the shared pool with less than it has already spent.",
+                        "details": { "poolRemaining": "120000000", "poolSpent": "80000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -142292,12 +142352,29 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "sharedPoolReserveEffective": {
+                "description": "The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.",
+                "type": "string",
+                "nullable": true
+              },
+              "sharedPoolTransferred": {
+                "type": "string",
+                "description": "Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged."
+              },
+              "reserveEditable": {
+                "type": "boolean",
+                "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
+              },
+              "reserveShareWarning": {
+                "type": "boolean",
+                "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it."
+              },
               "available": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
-                "description": "The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
+                "description": "The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
               },
               "priorities": { "type": "string", "nullable": true },
               "status": { "type": "string", "enum": ["DRAFT", "OPEN", "LOCKED"] },
@@ -142314,6 +142391,10 @@
               "decisionDeadline",
               "annualCeiling",
               "sharedPoolReserve",
+              "sharedPoolReserveEffective",
+              "sharedPoolTransferred",
+              "reserveEditable",
+              "reserveShareWarning",
               "available",
               "priorities",
               "status",
@@ -142364,12 +142445,29 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "sharedPoolReserveEffective": {
+                      "description": "The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "sharedPoolTransferred": {
+                      "type": "string",
+                      "description": "Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged."
+                    },
+                    "reserveEditable": {
+                      "type": "boolean",
+                      "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
+                    },
+                    "reserveShareWarning": {
+                      "type": "boolean",
+                      "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it."
+                    },
                     "available": {
                       "type": "object",
                       "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                       "required": ["amount", "currency"],
                       "additionalProperties": false,
-                      "description": "The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
+                      "description": "The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
                     },
                     "status": { "type": "string", "enum": ["DRAFT", "OPEN", "LOCKED"] },
                     "openedAt": {
@@ -142385,6 +142483,10 @@
                     "decisionDeadline",
                     "annualCeiling",
                     "sharedPoolReserve",
+                    "sharedPoolReserveEffective",
+                    "sharedPoolTransferred",
+                    "reserveEditable",
+                    "reserveShareWarning",
                     "available",
                     "status",
                     "openedAt"
@@ -142444,7 +142546,7 @@
             "additionalProperties": false
           },
           "reason": {
-            "description": "Needed once the cycle is open, when the submission deadline moves or the annual ceiling or the reserve changes; kept with the figures before and after.",
+            "description": "Needed for reserve edits after lock, and while open when the submission deadline moves or the annual ceiling or reserve changes; kept with the figures before and after.",
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
@@ -142774,7 +142876,7 @@
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
-                "description": "The annual ceiling less the shared-pool reserve: what the versions may add up to."
+                "description": "The annual ceiling less the effective shared-pool reserve: what the versions may add up to."
               },
               "proposalsTotal": {
                 "type": "object",
@@ -145152,16 +145254,16 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-            "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+            "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
           },
           "fromCostCenterId": {
-            "description": "The Cost Center that gives; a transfer names it.",
+            "description": "The giving department; required for TRANSFER and TO_SHARED_POOL, forbidden for FROM_SHARED_POOL (the pool gives).",
             "type": "string",
             "format": "uuid"
           },
           "toCostCenterId": {
-            "description": "The Cost Center that receives; a transfer names it.",
+            "description": "The receiving department; required for TRANSFER and FROM_SHARED_POOL, forbidden for TO_SHARED_POOL (the pool receives).",
             "type": "string",
             "format": "uuid"
           },
@@ -145179,7 +145281,7 @@
             "enum": ["COST_CENTER_CHANGE"]
           },
           "adjustmentRequestId": {
-            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "description": "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
             "type": "string",
             "format": "uuid"
           },
@@ -145222,8 +145324,8 @@
               "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
               "kind": {
                 "type": "string",
-                "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-                "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+                "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+                "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
               },
               "from": {
                 "type": "object",
@@ -145234,7 +145336,7 @@
                 },
                 "required": ["id", "code", "name"],
                 "additionalProperties": false,
-                "description": "The Cost Center that gives; null for a supplement and for a reduction of the ceiling.",
+                "description": "The Cost Center that gives; null when the shared pool gives (FROM_SHARED_POOL), or for a historical supplement or ceiling reduction.",
                 "nullable": true
               },
               "to": {
@@ -145246,7 +145348,7 @@
                 },
                 "required": ["id", "code", "name"],
                 "additionalProperties": false,
-                "description": "The Cost Center that receives; null for a return and for a reduction of the ceiling.",
+                "description": "The Cost Center that receives; null when the shared pool receives (TO_SHARED_POOL), or for a historical return or ceiling reduction.",
                 "nullable": true
               },
               "amount": {
@@ -145332,16 +145434,16 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-            "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+            "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
           },
           "fromCostCenterId": {
-            "description": "The Cost Center that gives; a transfer names it.",
+            "description": "The giving department; required for TRANSFER and TO_SHARED_POOL, forbidden for FROM_SHARED_POOL (the pool gives).",
             "type": "string",
             "format": "uuid"
           },
           "toCostCenterId": {
-            "description": "The Cost Center that receives; a transfer names it.",
+            "description": "The receiving department; required for TRANSFER and FROM_SHARED_POOL, forbidden for TO_SHARED_POOL (the pool receives).",
             "type": "string",
             "format": "uuid"
           },
@@ -145359,7 +145461,7 @@
             "enum": ["COST_CENTER_CHANGE"]
           },
           "adjustmentRequestId": {
-            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "description": "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
             "type": "string",
             "format": "uuid"
           }
@@ -145422,8 +145524,15 @@
                     "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "kind": {
                       "type": "string",
-                      "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-                      "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+                      "enum": [
+                        "SUPPLEMENT",
+                        "TRANSFER",
+                        "RETURN",
+                        "CEILING_REDUCTION",
+                        "TO_SHARED_POOL",
+                        "FROM_SHARED_POOL"
+                      ],
+                      "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
                     },
                     "from": {
                       "type": "object",
@@ -145434,7 +145543,7 @@
                       },
                       "required": ["id", "code", "name"],
                       "additionalProperties": false,
-                      "description": "The Cost Center that gives; null for a supplement and for a reduction of the ceiling.",
+                      "description": "The Cost Center that gives; null when the shared pool gives (FROM_SHARED_POOL), or for a historical supplement or ceiling reduction.",
                       "nullable": true
                     },
                     "to": {
@@ -145446,7 +145555,7 @@
                       },
                       "required": ["id", "code", "name"],
                       "additionalProperties": false,
-                      "description": "The Cost Center that receives; null for a return and for a reduction of the ceiling.",
+                      "description": "The Cost Center that receives; null when the shared pool receives (TO_SHARED_POOL), or for a historical return or ceiling reduction.",
                       "nullable": true
                     },
                     "amount": {

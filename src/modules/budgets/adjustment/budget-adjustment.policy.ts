@@ -13,11 +13,11 @@ import type {
  * shared pool, and a Cost Center is never taken below what it will spend.
  */
 
-/** Whether the four kinds are made as they are meant: which Cost Center each one names, and that only a transfer has a reason and every amount is above nothing. */
+/** Whether the active and historical kinds are made as they are meant: which Cost Center each one names, and that only a transfer has a reason and every amount is above nothing. */
 export function shapeRefusalOf(shape: AdjustmentShape): ShapeRefusal | null {
   if (shape.amountMinor <= 0n) return 'AMOUNT_NOT_POSITIVE';
-  const gives = shape.kind === 'TRANSFER' || shape.kind === 'RETURN';
-  const receives = shape.kind === 'TRANSFER' || shape.kind === 'SUPPLEMENT';
+  const gives = ['TRANSFER', 'RETURN', 'TO_SHARED_POOL'].includes(shape.kind);
+  const receives = ['TRANSFER', 'SUPPLEMENT', 'FROM_SHARED_POOL'].includes(shape.kind);
 
   return (
     sideRefusal(gives, shape.fromCostCenterId, 'FROM_REQUIRED', 'FROM_NOT_ALLOWED') ??
@@ -66,6 +66,7 @@ export function judgeAdjustment(input: {
   unallocatedMinor: bigint;
   /** The Cost Center that gives, with its figures now; null when it has no budget of the year. */
   from: CostCenterPosition | null;
+  pool: { remainingMinor: bigint; spentMinor: bigint } | null;
 }): AdjustmentVerdict {
   const { shape } = input;
   if (shape.kind === 'SUPPLEMENT' || shape.kind === 'CEILING_REDUCTION') {
@@ -77,6 +78,7 @@ export function judgeAdjustment(input: {
         }
       : { kind: 'OK' };
   }
+  if (shape.kind === 'FROM_SHARED_POOL') return poolWithdrawal(shape.amountMinor, input.pool);
   const costCenterId = shape.fromCostCenterId as string;
   if (input.from === null) return { kind: 'NO_BUDGET', costCenterId };
   if (shape.amountMinor > input.from.baseMinor) {
@@ -99,6 +101,14 @@ export function judgeAdjustment(input: {
   return afterMinor < input.from.forecastMinor
     ? { kind: 'BELOW_FORECAST_FLOOR', costCenterId, floorMinor: input.from.forecastMinor, afterMinor }
     : { kind: 'OK' };
+}
+
+function poolWithdrawal(
+  amountMinor: bigint,
+  pool: { remainingMinor: bigint; spentMinor: bigint } | null,
+): AdjustmentVerdict {
+  const position = pool ?? { remainingMinor: 0n, spentMinor: 0n };
+  return amountMinor > position.remainingMinor ? { kind: 'OVER_POOL_REMAINING', ...position } : { kind: 'OK' };
 }
 
 /**

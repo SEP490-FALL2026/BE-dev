@@ -1,5 +1,6 @@
-/** The four kinds of an adjustment of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
-export type AdjustmentKind = 'SUPPLEMENT' | 'TRANSFER' | 'RETURN' | 'CEILING_REDUCTION';
+/** The active transfer and historical adjustment kinds of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
+export type AdjustmentKind =
+  'SUPPLEMENT' | 'TRANSFER' | 'RETURN' | 'CEILING_REDUCTION' | 'TO_SHARED_POOL' | 'FROM_SHARED_POOL';
 
 export type AdjustmentState = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -23,7 +24,7 @@ export type AdjustmentRequestState = 'SUBMITTED' | 'TRANSFERRED' | 'DECLINED';
 /** What differs between a request and the transfer made from it. */
 export type RequestMismatch = 'year' | 'fromCostCenterId' | 'toCostCenterId';
 
-/** Why the shape of an adjustment is not one of the four kinds. */
+/** Why the shape of an adjustment is not one of the active or historical kinds. */
 export type ShapeRefusal =
   | 'FROM_REQUIRED'
   | 'FROM_NOT_ALLOWED'
@@ -46,6 +47,7 @@ export interface CostCenterPosition {
 
 export type AdjustmentVerdict =
   | { kind: 'OK' }
+  | { kind: 'OVER_POOL_REMAINING'; remainingMinor: bigint; spentMinor: bigint }
   | { kind: 'OVER_UNALLOCATED'; availableMinor: bigint; overByMinor: bigint }
   | { kind: 'BELOW_FORECAST_FLOOR'; costCenterId: string; floorMinor: bigint; afterMinor: bigint }
   | { kind: 'OVER_BASE'; costCenterId: string; baseMinor: bigint }
