@@ -1,4 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
+import type { RowMeaning } from '../public/usage-evidence.types';
 import type { ApplicationRef, DataStatus } from './usage-overview.types';
 
 /**
@@ -6,6 +7,12 @@ import type { ApplicationRef, DataStatus } from './usage-overview.types';
  * application has more: an application has no limit of sources in the data, and the detail must not grow with it (`API-LIST-DETAIL.1`).
  */
 export const MAX_DETAIL_SOURCES = 50;
+export const MAX_ACTIVE_WINDOWS = 20;
+
+export interface ActiveWindow {
+  from: BusinessDate;
+  to: BusinessDate;
+}
 
 /** The person a view is about: the code the company gave them and nothing that names or shows them (`QĐ-111aw`, `OQ-03`). */
 export interface EmployeeRef {
@@ -28,6 +35,7 @@ export interface SoftwareLine {
   activeDays: number;
   coveredDays: number;
   updatedAt: Date | null;
+  lastActiveWindow: ActiveWindow | null;
 }
 
 export interface SoftwareList {
@@ -41,6 +49,7 @@ export interface SoftwareList {
 export interface VendorSourceDetail {
   sourceId: string;
   name: string;
+  rowMeaning: RowMeaning;
   status: DataStatus;
   activeDays: number;
   coveredDays: number;
@@ -73,6 +82,8 @@ export interface SoftwareDetail {
   activeDays: number;
   coveredDays: number;
   updatedAt: Date | null;
+  lastActiveWindow: ActiveWindow | null;
+  activeWindows: ActiveWindow[];
   vendorSources: VendorSourceDetail[];
   sourcesTruncated: boolean;
   collector: CollectorDetail | null;

@@ -42,6 +42,8 @@ dựng lại và `scripts/ops/seed.sh` thay mọi nơi gọi chúng. Alias của
 
 ## Ví dụ
 
+D-48 (tool-vendor §10.1): `SeedGraphModule` mở rộng `SeedCliModule` bằng `UsageLocalSeedFacadeModule` và `DevicesLocalSeedFacadeModule`, mỗi facade chỉ nạp database và audit. Seed đọc thông tin ứng dụng qua HTTP rồi gọi `LocalDemoAllowlistApi.publishAsOf` để thêm phiên bản bất biến với ngày phát hành lịch sử; cùng danh sách không ghi lại. `LocalDemoCollectorApi.backdateCollectionStart` chỉ lùi `acknowledged_from` của đăng ký `ACTIVE`, không sửa bản xác nhận chỉ-ghi-thêm; `setLastAccepted` đặt giờ nhận cuối không vượt hiện tại. Mỗi thay đổi ghi audit `OPERATOR` cùng transaction. Hai facade không có route và không tới được từ API/worker; các kiểm module graph và command-only giữ ranh giới đó.
+
 **Đúng:**
 
 - `pnpm seed:reset`: như `seed:local` và chỉ khi `.env.seed.local` có `ENVIRONMENT=LOCAL_TEST`; tên database xác nhận lấy từ chính tệp đó, không nhận cùng `--confirm-reset`; in tên database rồi chờ 3 giây trước khi xóa, và từ chối khi bước kiểm báo lỗi (exit 1): khi đó chỉ `--confirm-reset <tên>` gõ tay.

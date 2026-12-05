@@ -119,3 +119,4 @@ import dùng chung một mô hình nên không thuộc module sẵn có nào; đ
   trong [module structure](../rules/module-structure.md); tách module `spend` vẫn để sau (`OD-A5`).
 - Ngưỡng ESLint là `error`; số nợ còn lại và trần của nó ở [module structure](../rules/module-structure.md#kích-thước-và-độ-phức-tạp).
 - W5a B2 thêm cạnh cùng tầng `requests → devices` để đọc lô máy đang giữ qua `DevicesApi` cho luật đối chiếu phần mềm gắn máy (SPEC W5a §6.2.1, W5A-8); giữ nguyên các cạnh đã có.
+- Cho phép cạnh cùng tầng `onboarding → usage`: checklist bước 5 chỉ đọc sự hiện diện dữ liệu qua `UsageSetupApi.hasUsage` trong `usage/public`, không đọc bảng usage trực tiếp.

@@ -49,6 +49,7 @@ import { VendorSourceController } from './vendor-source/vendor-source.controller
 import { VendorSourceQueryService } from './vendor-source/vendor-source-query.service';
 import { VendorSourceRepo } from './vendor-source/vendor-source.repo';
 import { VendorSourceService } from './vendor-source/vendor-source.service';
+import { VendorSourceResponsibilityService } from './vendor-source/vendor-source-responsibility.service';
 import { UsageEmployeeController } from './usage-overview/usage-employee.controller';
 import { UsageEmployeeRepo } from './usage-overview/usage-employee.repo';
 import { UsageEmployeeViewService } from './usage-overview/usage-employee-view.service';
@@ -75,6 +76,11 @@ import { VendorAccountDiscrepanciesController } from './vendor-account-review-qu
 import { VendorAccountReviewQueryService } from './vendor-account-review-queue/vendor-account-review-query.service';
 import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
 import { VendorImportTemplateListener } from './vendor-import/vendor-import-template.listener';
+import { CollectorRetentionRepo } from './collector-retention/collector-retention.repo';
+import { CollectorRetentionService } from './collector-retention/collector-retention.service';
+import { CollectorRetentionSweeper } from './collector-retention/collector-retention.job';
+import { UsageSetupApi } from './public/usage-setup.api';
+import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
 
 /**
  * What the collectors on company machines send and what is read of it (`G7`): the allowlist of tools, the days an AI tool was used,
@@ -163,8 +169,14 @@ import { VendorImportTemplateListener } from './vendor-import/vendor-import-temp
     UsageOverviewQueryService,
     UsageEmployeeRepo,
     UsageEmployeeViewService,
+    VendorSourceResponsibilityService,
+    CollectorRetentionRepo,
+    CollectorRetentionService,
+    CollectorRetentionSweeper,
+    UsageSetupApi,
+    UsageSetupRepo,
   ],
   // The door to the usage for the rules of wasted seats, and the point they bind to hear a confirmed report.
-  exports: [UsageEvidenceApi, UsageOutOfProcessApi, UsageImportListeners],
+  exports: [UsageEvidenceApi, UsageOutOfProcessApi, UsageImportListeners, UsageSetupApi],
 })
 export class UsageModule {}

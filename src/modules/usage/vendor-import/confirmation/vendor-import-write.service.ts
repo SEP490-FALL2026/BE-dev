@@ -5,7 +5,7 @@ import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { UsageImportListeners } from '../../public/usage.extension-points';
 import { UsageSourceRefusedError } from '../../vendor-source/vendor-source.errors';
-import { judgeSourceApplication } from '../../vendor-source/vendor-source.policy';
+import { judgeSourceApplication, rowMeaningOf } from '../../vendor-source/vendor-source.policy';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
 import { VendorImportPreviewService, sameJudgement } from '../preview/vendor-import-preview.service';
 import {
@@ -58,6 +58,16 @@ export class VendorImportWriteService {
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
 
+    const rowMeaning = rowMeaningOf(source.reportShape, source.template, source.capabilities);
+    if (current.summary.rowMeaning !== undefined && current.summary.rowMeaning !== rowMeaning) {
+      throw new UsageImportPreviewStaleError(current.previewVersion, []);
+    }
+
+    await this.previews.requireRoster(
+      { source, rosterImportId: current.rosterImportId, coverageTo: current.coverageTo },
+      tx,
+    );
+
     const stored = await this.repo.rows(tx, current.id);
     const fresh = await this.previews.rejudge(source, stored, tx);
     const changed = fresh.filter((row, index) => !sameJudgement(row, stored[index])).map((row) => row.lineNumber);
@@ -89,7 +99,7 @@ export class VendorImportWriteService {
       identifierType: source.identifierType,
       days: daysToWrite(fresh),
     });
-    const daysSuperseded = await this.shareDays(tx, current);
+    const daysSuperseded = await this.shareDays(tx, current, source.template.columns.activityAmount !== undefined);
     const now = new Date();
     const people = await this.people.record(
       tx,
@@ -98,6 +108,7 @@ export class VendorImportWriteService {
         importId: current.id,
         actorAppUserId: actor.appUserId,
         now,
+        today,
         window: { from: current.coverageFrom, to: current.coverageTo },
       },
       fresh,
@@ -110,10 +121,8 @@ export class VendorImportWriteService {
       ambiguous: count('AMBIGUOUS'),
       notAPerson: count('NOT_A_PERSON'),
       invalid: count('INVALID'),
-      mappingsCreated: people.mappingsCreated,
       daysSuperseded,
-      findingsOpened: people.findingsOpened,
-      findingsClosed: people.findingsClosed,
+      ...people,
       noticesSent,
     };
     await this.repo.markCompleted(tx, current.id, {
@@ -134,13 +143,25 @@ export class VendorImportWriteService {
   }
 
   /** The days two reports of the source both cover go to the one that covers later; the other keeps them marked as given up (`US-08-07` AC-3). */
-  private async shareDays(tx: DbTx, current: ImportRecord): Promise<number> {
+  private async shareDays(tx: DbTx, current: ImportRecord, windowed: boolean): Promise<number> {
     const others = await this.repo.completedOverlapping(tx, {
       sourceId: current.sourceId,
       from: current.coverageFrom,
       to: current.coverageTo,
       exceptId: current.id,
     });
+    if (windowed) {
+      let superseded = 0;
+      for (const other of others) {
+        superseded += await this.repo.supersedeWindows(tx, {
+          loserImportId: other.id,
+          winnerImportId: current.id,
+          from: current.coverageFrom,
+          to: current.coverageTo,
+        });
+      }
+      return superseded;
+    }
     const decisions = planOverlaps(
       { id: current.id, from: current.coverageFrom, to: current.coverageTo },
       others.map((other) => ({ id: other.id, from: other.coverageFrom, to: other.coverageTo })),

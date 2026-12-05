@@ -5,6 +5,7 @@ import { snapshotOf } from './usage-evidence-snapshot.policy';
 describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
   const source = {
     kind: 'VENDOR' as const,
+    rowMeaning: 'LAST_ACTIVITY' as const,
     sourceId: '2f8c2b6c-7a64-4a35-9d0b-0f3f6f2f6a10',
     name: 'Figma',
     coverage: { from: '2026-06-01', to: '2026-09-01' },
@@ -35,7 +36,15 @@ describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
       planId: '8d9b1f6e-4a52-4c8e-8f43-6c0d7b9d4f20',
       sources: [
         source,
-        { ...source, kind: 'COLLECTOR', sourceId: null, name: 'collector', strictness: null, activityDefinition: null },
+        {
+          ...source,
+          kind: 'COLLECTOR',
+          rowMeaning: null,
+          sourceId: null,
+          name: 'collector',
+          strictness: null,
+          activityDefinition: null,
+        },
       ],
       matchMethod: 'EXACT_EMAIL',
       assessment: {

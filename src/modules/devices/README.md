@@ -1,5 +1,7 @@
 # devices
 
+Seed-only D-48: `DevicesLocalSeedFacadeModule` chỉ nạp database + audit và chỉ `SeedGraphModule` dùng. `LocalDemoCollectorApi.backdateCollectionStart` lùi `acknowledged_from` khi đăng ký còn `ACTIVE` và mốc mới sớm hơn; `setLastAccepted` đặt giờ nhận cuối không vượt hiện tại. Cả hai khóa theo thứ tự máy → đăng ký → credential (nếu cần), ghi đúng một audit `OPERATOR` khi thay đổi, không sửa bản xác nhận chỉ-ghi-thêm. Giới hạn demo: bản xác nhận giữ giờ seed nhưng cửa sổ nhận có thể bắt đầu trước 31 ngày; màn máy vì vậy có thể hiển thị dữ liệu được nhận trước giờ xác nhận (SPEC R-17).
+
 Mục đích: sổ máy công ty mỗi máy một người dùng riêng (không IP), mã tài sản tự sinh `TYPE-YY-NNNN`, vòng đời sử dụng (giao máy,
 đổi người giữ, thu hồi về kho, đổi tình trạng, thay máy, ngừng dùng `DISPOSED`/`LOST`, hủy ghi nhầm), tác vụ thu máy nghỉ việc,
 kích hoạt phần mềm gắn thiết bị (`DEVICE_KEY`/`DEVICE_BUNDLED`), nhập hiện trạng ban đầu, thông báo theo dõi, bản ký `BM-06`, xác

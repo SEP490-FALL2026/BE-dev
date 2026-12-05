@@ -46,6 +46,21 @@ describe('DA6-14: when an absence can be read as not used', () => {
       'G4',
     ]);
   });
+
+  it('draws conclusions from leaderboard silence only with a positive-and-negative source', () => {
+    const vendor = {
+      direction: 'POSITIVE_AND_NEGATIVE' as const,
+      capMemberList: false,
+      capLastActivity: false,
+      capEventDetail: false,
+      rowMeaning: 'ACTIVE_IN_WINDOW' as const,
+    };
+    const positiveOnly = { ...vendor, direction: 'POSITIVE_ONLY' as const };
+    expect(canConcludeAbsence('VENDOR', vendor)).toBe(true);
+    expect(detectableGroupsOf(vendor)).toEqual(['G1', 'G2', 'G3', 'G4']);
+    expect(canConcludeAbsence('VENDOR', positiveOnly)).toBe(false);
+    expect(detectableGroupsOf(positiveOnly)).toEqual([]);
+  });
 });
 
 describe('what is said of a person', () => {

@@ -19,6 +19,11 @@ import type { DemoSecrets } from './seed-secrets';
 import { DEMO_FIXTURES, demoSteps } from './seed-steps';
 import { emptyIds, type DemoInvoiceTaskInput, type DemoInvoiceTaskWriter, type DemoRunContext } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
+import type {
+  LocalDemoAllowlistApi,
+  LocalDemoAllowlistEntry,
+} from '../../modules/usage/public/local-demo-allowlist.api';
+import type { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 
 /**
  * `warnings`: what went wrong after the outcome was known and did not change it (one line each, no secret).
@@ -42,6 +47,8 @@ export interface DemoRunInput {
   /** Told each phase as the run enters it, so a failure line can place it (demo-failure.ts). */
   clock?: Pick<DemoRunClock, 'enter'>;
   bootstrap?: () => Promise<void>;
+  allowlistSeed?: LocalDemoAllowlistApi;
+  collectorSeed?: LocalDemoCollectorApi;
 }
 
 const API_PREFIX = '/api/v1';
@@ -254,6 +261,11 @@ const stockTaskWriter =
   (task: LocalDemoStockIdleTask): Promise<boolean> =>
     writer.open(organizationId, task);
 
+const allowlistWriter = (writer: LocalDemoAllowlistApi, organizationId: string) => ({
+  publishAsOf: (entries: readonly LocalDemoAllowlistEntry[], publishedAt: Date, byAppUserId: string, reason: string) =>
+    writer.publishAsOf(organizationId, entries, publishedAt, byAppUserId, reason),
+});
+
 const invoiceTaskWriter =
   (writer: DemoInvoiceTaskWriter, organizationId: string) =>
   (task: DemoInvoiceTaskInput): Promise<boolean> =>
@@ -279,6 +291,8 @@ function context(
     demoPassword: input.secrets.demoAccountPassword,
     demoEmails: parseDemoMailboxOverrides(process.env),
     ids: emptyIds(),
+    ...(input.allowlistSeed ? { allowlistSeed: allowlistWriter(input.allowlistSeed, facts.organizationId) } : {}),
+    ...(input.collectorSeed ? { collectorSeed: input.collectorSeed } : {}),
     accounts: {
       findEmployees: (codes) => input.accounts.findEmployees(codes),
       describe: (specs) => input.accounts.describe(facts.organizationId, specs),

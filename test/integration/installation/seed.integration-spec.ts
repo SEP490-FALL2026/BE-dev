@@ -11,6 +11,8 @@ import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
+import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
@@ -48,6 +50,8 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
       fetch: options.fetch,
     });
   const refusalOf = (outcome: DemoRunOutcome): string => ('refused' in outcome ? outcome.refused : 'not refused');
@@ -114,8 +118,8 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       await install.close();
     }
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
-    const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-    demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+    const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+    demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
   }, 300000);
 
   afterAll(async () => {
@@ -307,7 +311,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
     const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
-    expect(tools.map((tool) => tool.key)).toEqual(['CODEX']);
+    expect(tools.map((tool) => tool.key)).toEqual(['ANTIGRAVITY_CLI', 'CLAUDE_CODE', 'CODEX']);
     const other = await ctx.sql.query<{ id: string }>(`SELECT id FROM applications WHERE name = 'Jira'`);
     await request(ctx.app.getHttpServer())
       .post('/api/v1/collector-allowlist-versions')

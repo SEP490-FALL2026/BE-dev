@@ -6,9 +6,10 @@ import { DevicesApi } from '../devices/public/devices.api';
 import { IdentityAccessApi } from '../identity-access/public/identity-access.api';
 import { LicensingSeatBaselineApi } from '../licensing/public/licensing-seat-baseline.api';
 import { OrganizationReadApi } from '../organization/public/organization-read.api';
+import { UsageSetupApi } from '../usage/public/usage-setup.api';
 import { assertMayReadChecklist } from './onboarding.policy';
 
-export type StepStatus = 'DONE' | 'INCOMPLETE' | 'BLOCKED' | 'NOT_AVAILABLE';
+export type StepStatus = 'DONE' | 'INCOMPLETE' | 'BLOCKED';
 
 export type OrganizationStepReason = 'NO_DEPARTMENT' | 'NO_EMPLOYEE' | 'IMPORT_HAS_ERRORS';
 
@@ -44,12 +45,12 @@ export interface DataStep {
     | { assignments: number; closed: boolean; closedAt: string | null };
 }
 
-/** A step whose data does not exist yet (the usage step): it says so and is never shown as done. */
-export interface LaterStep {
+/** Usage is ready once a vendor import is completed or a collector day exists. */
+export interface UsageStep {
   step: 5;
   key: 'USAGE';
-  status: 'NOT_AVAILABLE';
-  reasons: 'NOT_BUILT_YET'[];
+  status: 'DONE' | 'INCOMPLETE';
+  reasons: 'NO_USAGE_YET'[];
 }
 
 export type DeviceInitialStepReason = 'NO_INITIAL_DEVICE' | 'SIGNATURES_MISSING';
@@ -66,7 +67,7 @@ export interface DeviceInitialStep {
 }
 
 export interface OnboardingChecklist {
-  steps: [OrganizationStep, DataStep, DataStep, DataStep, LaterStep, DeviceInitialStep];
+  steps: [OrganizationStep, DataStep, DataStep, DataStep, UsageStep, DeviceInitialStep];
 }
 
 /**
@@ -76,7 +77,7 @@ export interface OnboardingChecklist {
  * Finance creates the Cost Center for a department that exists, after it). Step 2 is done
  * when the catalog holds an application, step 3 when it holds a subscription; step 4, the seat baseline, is blocked
  * until steps 1 and 3 are done (`BR-01.1`), ready after, and done when the IT Admin closes it (`OI-10`). Step 5, the
- * usage, is not built yet and says so. Nothing is only suggested any more: the standard toolset is gone (`QĐ-87h`).
+ * usage, is done once a vendor import is completed or a collector day exists. Nothing is only suggested any more: the standard toolset is gone (`QĐ-87h`).
  */
 @Injectable()
 export class OnboardingService {
@@ -87,17 +88,19 @@ export class OnboardingService {
     private readonly catalog: CatalogApi,
     private readonly licensingBaseline: LicensingSeatBaselineApi,
     private readonly devices: DevicesApi,
+    private readonly usage: UsageSetupApi,
   ) {}
 
   /** The Super Admin and the IT Admin read it, and nobody else: OnboardingForbiddenError. */
   async checklist(actor: Pick<AuthenticatedPrincipal, 'roles'>): Promise<OnboardingChecklist> {
     assertMayReadChecklist(actor.roles);
-    const [facts, latest, catalog, baseline, deviceProgress] = await Promise.all([
+    const [facts, latest, catalog, baseline, deviceProgress, hasUsage] = await Promise.all([
       this.organizationReads.getOnboardingFacts(),
       this.imports.latestEmployeeImport(),
       this.catalog.getOnboardingFacts(),
       this.licensingBaseline.getBaselineProgress(),
       this.devices.initialRecordProgress(),
+      this.usage.hasUsage(),
     ]);
     const usableItAdmins = await this.identity.findUsableItAdminEmployeeIds(
       facts.departmentsByItAdmin.flatMap((department) =>
@@ -198,7 +201,7 @@ export class OnboardingService {
         second,
         third,
         fourth,
-        { step: 5, key: 'USAGE', status: 'NOT_AVAILABLE', reasons: ['NOT_BUILT_YET'] },
+        { step: 5, key: 'USAGE', status: hasUsage ? 'DONE' : 'INCOMPLETE', reasons: hasUsage ? [] : ['NO_USAGE_YET'] },
         sixth,
       ],
     };

@@ -211,4 +211,16 @@ export const OPS_TEXTS = {
       message: 'You were designated as IT Admin for the {workKind:enum} of {employeeId:person}.',
     },
   },
+  VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN: {
+    vi: {
+      title: 'Hồ sơ tài khoản liên quan IT Admin',
+      message:
+        'Hồ sơ tài khoản mới liên quan IT Admin {employeeId:person}[ của ứng dụng {applicationId:name}]. Vui lòng xem danh sách hồ sơ.',
+    },
+    en: {
+      title: 'Vendor account discrepancy about an IT Admin',
+      message:
+        'A new vendor account discrepancy concerns IT Admin {employeeId:person}[ for application {applicationId:name}]. Please review the discrepancy list.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

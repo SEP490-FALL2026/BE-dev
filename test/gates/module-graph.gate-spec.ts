@@ -26,6 +26,9 @@ import { IdentityAccessRecoveryCliModule } from '../../src/modules/identity-acce
 import { InstallationModule } from '../../src/modules/installation/installation.module';
 import { InspectionCliModule } from '../../src/modules/installation/inspect/inspection-cli.module';
 import { SeedCliModule } from '../../src/modules/installation/seed/seed-cli.module';
+import { SeedGraphModule } from '../../src/cli/seed/seed-graph.module';
+import { UsageLocalSeedFacadeModule } from '../../src/modules/usage/usage-local-seed-facade.module';
+import { DevicesLocalSeedFacadeModule } from '../../src/modules/devices/devices-local-seed-facade.module';
 import { MigrationPreflightCliModule } from '../../src/modules/installation/migration-preflight/migration-preflight-cli.module';
 import { AiPurgeCliModule } from '../../src/cli/ai-purge/ai-purge-cli.module';
 import { AiAssistPurgeCliModule } from '../../src/modules/ai-assist/purge/ai-assist-purge-cli.module';
@@ -127,8 +130,11 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'LicensingModule: LicensingUsageApi',
   'UsageModule: UsageEvidenceApi',
   'UsageModule: UsageOutOfProcessApi',
+  'UsageModule: UsageSetupApi',
   // qd103-ghost-seat-g3-g4: the extension point the rules of wasted seats bind to deny a recommendation when a report is confirmed.
   'UsageModule: UsageImportListeners',
+  'UsageLocalSeedFacadeModule: LocalDemoAllowlistApi',
+  'DevicesLocalSeedFacadeModule: LocalDemoCollectorApi',
   'LicensingModule: LicensingOpenGrantsApi',
   // IN-1.2 (QĐ-111c): the list of software of a department, which the link of a request to the catalog writes when the IT Admin ticks it (DS.4).
   'LicensingModule: LicensingDepartmentToolsApi',
@@ -352,6 +358,7 @@ describe('module graph', () => {
     ['RecoveryCliModule', RecoveryCliModule],
     ['InspectionCliModule', InspectionCliModule],
     ['SeedCliModule', SeedCliModule],
+    ['SeedGraphModule', SeedGraphModule],
     ['MigrationPreflightCliModule', MigrationPreflightCliModule],
   ];
 
@@ -661,6 +668,9 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
           InspectionCliModule,
           IdentityAccessInspectionFacadeModule,
           SeedCliModule,
+          SeedGraphModule,
+          UsageLocalSeedFacadeModule,
+          DevicesLocalSeedFacadeModule,
           BudgetsLocalSeedFacadeModule,
           RequestsLocalSeedFacadeModule,
           NotificationsLocalSeedFacadeModule,
@@ -689,6 +699,7 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
       ['RecoveryCliModule', RecoveryCliModule, 0],
       ['InspectionCliModule', InspectionCliModule, 1],
       ['SeedCliModule', SeedCliModule, 0],
+      ['SeedGraphModule', SeedGraphModule, 0],
       ['MigrationPreflightCliModule', MigrationPreflightCliModule, 1],
       ['AiPurgeCliModule', AiPurgeCliModule, 0],
       ['CostCenterDirectionRootCliModule', CostCenterDirectionRootCliModule, 0],
@@ -803,6 +814,7 @@ describe('the local seed graph', () => {
       ['InspectionCliModule', InspectionCliModule, 0],
       // ops:seed writes its demo accounts through the same contract (one direct role, never a derived one).
       ['SeedCliModule', SeedCliModule, 1],
+      ['SeedGraphModule', SeedGraphModule, 1],
       ['MigrationPreflightCliModule', MigrationPreflightCliModule, 0],
       ['AiPurgeCliModule', AiPurgeCliModule, 0],
       ['CostCenterDirectionRootCliModule', CostCenterDirectionRootCliModule, 0],
@@ -815,18 +827,25 @@ describe('the local seed graph', () => {
         seedContract: modules.filter((module) => module === IdentityAccessLocalSeedFacadeModule).length,
         budgetSeedContract: modules.filter((module) => module === BudgetsLocalSeedFacadeModule).length,
         placementSeedContract: modules.filter((module) => module === OrganizationLocalSeedFacadeModule).length,
+        allowlistSeedContract: modules.filter((module) => module === UsageLocalSeedFacadeModule).length,
+        collectorSeedContract: modules.filter((module) => module === DevicesLocalSeedFacadeModule).length,
         catalogSeedContract: modules.filter((module) => module === CatalogLocalSeedFacadeModule).length,
       }).toEqual({
         name,
         seedContract: expected,
         budgetSeedContract: expected,
         placementSeedContract: expected,
+        allowlistSeedContract: root === SeedGraphModule ? 1 : 0,
+        collectorSeedContract: root === SeedGraphModule ? 1 : 0,
         catalogSeedContract: expected,
       });
     }
   });
 
-  it.each([['SeedCliModule', SeedCliModule]])(
+  it.each([
+    ['SeedCliModule', SeedCliModule],
+    ['SeedGraphModule', SeedGraphModule],
+  ])(
     '%s loads only what it writes through: no controller, mail, queue, JWT, API module or full configuration',
     (_name, root) => {
       const graph = collectGraph(root);

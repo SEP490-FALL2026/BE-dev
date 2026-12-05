@@ -121,7 +121,7 @@ export function unmatchedGateOf(input: {
   appeared: boolean;
   unmatched: readonly UnmatchedEvidence[];
 }): GateSkip | null {
-  if (!input.appeared && input.unmatched.length > 0) {
+  if (!input.appeared && input.unmatched.some((identity) => identity.status === 'OPEN')) {
     return skip('UNMATCHED_IDENTITY', { reason: 'not seen, and an identifier of the application is tied to no one' });
   }
   const candidate = input.unmatched.some(

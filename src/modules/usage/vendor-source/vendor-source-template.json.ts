@@ -23,8 +23,10 @@ export const sourceTemplateSchema = z.strictObject({
     lastActivityDate: columnName.optional(),
     date: columnName.optional(),
     eventType: columnName.optional(),
+    activityAmount: columnName.optional(),
   }),
   eventClasses: z.record(eventType, z.enum(EVENT_CLASS_MAPPINGS)).default({}),
+  activityThreshold: z.number().nonnegative().optional(),
   dateFormat: z.enum(DATE_FORMATS).optional(),
 }) satisfies z.ZodType<SourceTemplate, unknown>;
 

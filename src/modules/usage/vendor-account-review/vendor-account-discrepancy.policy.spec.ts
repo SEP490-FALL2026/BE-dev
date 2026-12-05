@@ -8,13 +8,36 @@ import {
 
 describe('what a difference of an account at the vendor keeps (SBF-08, RC-2)', () => {
   it('keeps, for an account with activity and no seat, what the company has (no seat) and what the vendor shows (the days)', () => {
-    expect(valuesOfNoAssignment({ firstActivityDate: '2026-10-01', lastActivityDate: '2026-10-20' })).toEqual({
+    expect(
+      valuesOfNoAssignment({
+        firstActivityDate: '2026-10-01',
+        lastActivityDate: '2026-10-20',
+        memberOn: '2026-09-15',
+        activitySeen: true,
+      }),
+    ).toEqual({
       internalValue: 'No seat on record',
       vendorValue: 'Active from 2026-10-01 to 2026-10-20',
     });
-    expect(valuesOfNoAssignment({ firstActivityDate: '2026-10-05', lastActivityDate: '2026-10-05' }).vendorValue).toBe(
-      'Active on 2026-10-05',
-    );
+    expect(
+      valuesOfNoAssignment({
+        firstActivityDate: '2026-10-05',
+        lastActivityDate: '2026-10-05',
+        memberOn: null,
+        activitySeen: true,
+      }).vendorValue,
+    ).toBe('Active on 2026-10-05');
+    expect(
+      valuesOfNoAssignment({
+        firstActivityDate: '2026-12-03',
+        lastActivityDate: '2026-12-03',
+        memberOn: '2026-12-03',
+        activitySeen: false,
+      }),
+    ).toEqual({
+      internalValue: 'No seat on record',
+      vendorValue: 'Member on 2026-12-03',
+    });
   });
 
   it('keeps, for an identifier nobody owns, that no one has it, or that several could, and the identifier as the vendor wrote it', () => {

@@ -2,6 +2,8 @@ import type { DemoAccountPlanItem, DemoAccountSpec } from '../../modules/install
 import type { LocalDemoStockIdleTask as DemoStockIdleTask } from '../../modules/budgets/public/local-demo-stock-idle-task.api';
 import type { DemoApiClient } from './demo-api-client';
 import type { DemoFixture } from './fixture/demo-fixture.types';
+import type { LocalDemoAllowlistEntry } from '../../modules/usage/public/local-demo-allowlist.api';
+import type { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 
 /**
  * - `present`: already as the fixture wants it, nothing written.
@@ -94,6 +96,15 @@ export interface DemoRunContext {
   demoEmails?: { finance?: string; itAdmin?: string };
   accounts: DemoAccountsPort;
   ids: DemoIds;
+  allowlistSeed?: {
+    publishAsOf(
+      entries: readonly LocalDemoAllowlistEntry[],
+      publishedAt: Date,
+      byAppUserId: string,
+      reason: string,
+    ): Promise<'PUBLISHED' | 'PRESENT'>;
+  };
+  collectorSeed?: Pick<LocalDemoCollectorApi, 'backdateCollectionStart' | 'setLastAccepted'>;
 }
 
 export interface DemoStep {

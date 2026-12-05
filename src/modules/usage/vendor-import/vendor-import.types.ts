@@ -1,4 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
+import type { RowMeaning } from '../public/usage-evidence.types';
 import type { DetectableGroup, UsageIdentifierType } from '../vendor-source/vendor-source.types';
 
 export type ImportFormat = 'JSON' | 'CSV';
@@ -7,7 +8,8 @@ export type CoverageBasis = 'DECLARED' | 'DERIVED';
 export type NoticeMode = 'CONFIRMED_DELIVERED' | 'SYSTEM_SENT';
 export type RowOutcome = 'MATCHED' | 'UNMATCHED' | 'AMBIGUOUS' | 'NOT_A_PERSON' | 'INVALID';
 export type EventClass = 'VALUE' | 'PASSIVE' | 'AUTH_ONLY';
-export type ActivityBasis = 'ACTIVE_DATE' | 'LAST_ACTIVITY';
+export const ACTIVITY_BASES = ['ACTIVE_DATE', 'LAST_ACTIVITY', 'ACTIVE_IN_WINDOW'] as const;
+export type ActivityBasis = (typeof ACTIVITY_BASES)[number];
 export type MatchMethod = 'EXACT_EMAIL' | 'ACCOUNT_IDENTIFIER' | 'ALIAS_RULE' | 'MANUAL';
 
 /** The limits of a report: a file of a few megabytes with at most this many rows (`US-08-02`). */
@@ -36,6 +38,7 @@ export interface ReportDay {
   /** The type of event as the vendor named it, kept only while it has no class. */
   eventType?: string;
   basis: ActivityBasis;
+  windowFrom?: BusinessDate;
 }
 
 /** What a row of the report says once it is read, before the window and the people are judged. */
@@ -87,6 +90,10 @@ export interface ImportSummary {
   duplicateOfImportId?: string;
 }
 
+export interface StoredImportSummary extends ImportSummary {
+  rowMeaning?: RowMeaning;
+}
+
 export interface ImportResult {
   daysWritten: number;
   matched: number;
@@ -126,6 +133,7 @@ export interface ImportRecord {
   id: string;
   organizationId: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   coverageFrom: BusinessDate;
@@ -133,7 +141,7 @@ export interface ImportRecord {
   coverageBasis: CoverageBasis;
   contentHash: string;
   previewVersion: number;
-  summary: ImportSummary;
+  summary: StoredImportSummary;
   result: ImportResult | null;
   confirmKey: string | null;
   noticeMode: NoticeMode | null;
@@ -149,6 +157,7 @@ export interface ImportRecord {
 export interface ImportView {
   id: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   previewVersion: number;
@@ -159,6 +168,14 @@ export interface ImportView {
   expiresAt: Date;
   confirmedAt: Date | null;
   cancelledAt: Date | null;
+}
+
+export interface RosterCandidate {
+  status: string;
+  sourceRowMeaning: RowMeaning;
+  sourceRetired: boolean;
+  applicationId: string;
+  coverageTo: BusinessDate;
 }
 
 export interface IdentifierRef {

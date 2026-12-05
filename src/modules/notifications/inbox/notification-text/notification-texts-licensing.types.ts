@@ -369,4 +369,26 @@ export const LICENSING_TEXTS = {
       },
     },
   },
+  MACHINE_ACCOUNT_FLAG_SET: {
+    vi: {
+      title: 'Ghế được đánh dấu tài khoản máy',
+      message: 'Ghế của {employeeId:person}[ thuộc gói {planId:name}] đã được đánh dấu dùng cho tài khoản máy.',
+    },
+    en: {
+      title: 'Seat flagged as a machine account',
+      message: 'The seat held by {employeeId:person}[ on plan {planId:name}] was flagged for a machine account.',
+    },
+  },
+  GHOST_SEAT_REVOCATION_OVERDUE: {
+    vi: {
+      title: 'Quá hạn thu hồi chỗ phần mềm',
+      message:
+        'Tác vụ thu hồi chỗ {applicationId:name} của {employeeId:name} đã quá hạn ({dueOn:date}). Vui lòng mở danh sách tác vụ để xử lý.',
+    },
+    en: {
+      title: 'Seat revocation overdue',
+      message:
+        'The task to reclaim the {applicationId:name} seat held by {employeeId:name} is past its due date ({dueOn:date}). Open the task list to act.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

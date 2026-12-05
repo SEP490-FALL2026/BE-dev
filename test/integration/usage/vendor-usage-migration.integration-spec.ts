@@ -128,6 +128,30 @@ describe('vendor usage tables (integration, PostgreSQL constraints)', () => {
     ).toBe('55000');
   });
 
+  it('requires a valid starting date only for activity reported over a window', async () => {
+    const sourceId = await newSource();
+    const importId = randomUUID();
+    await sql.query(
+      `INSERT INTO usage_imports (id, organization_id, source_id, format, coverage_from, coverage_to, coverage_basis, content_hash, summary,
+         expires_at, uploaded_by_app_user_id)
+       VALUES ($1, $2, $3, 'CSV', '2026-06-01', '2026-06-30', 'DECLARED', 'h', '{}'::jsonb, now(), $4)`,
+      [importId, organizationId, sourceId, randomUUID()],
+    );
+    const insertDay = (basis: 'ACTIVE_IN_WINDOW' | 'ACTIVE_DATE', windowFrom: string | null) =>
+      sqlState(
+        sql,
+        `INSERT INTO usage_activity_days (organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
+           activity_date, event_class, basis, window_from)
+         VALUES ($1, $2, $3, $4, 'EMAIL', $5, '2026-06-30', 'VALUE', $6, $7)`,
+        [organizationId, sourceId, importId, randomUUID(), `${randomUUID()}@x.com`, basis, windowFrom],
+      );
+
+    expect(await insertDay('ACTIVE_IN_WINDOW', '2026-06-01')).toBeNull();
+    expect(await insertDay('ACTIVE_IN_WINDOW', null)).toBe('23514');
+    expect(await insertDay('ACTIVE_IN_WINDOW', '2026-07-01')).toBe('23514');
+    expect(await insertDay('ACTIVE_DATE', '2026-06-01')).toBe('23514');
+  });
+
   it('INV-12: one mapping in force for an identifier (23505), a manual mapping names who confirmed it, an ended one says why (23514)', async () => {
     const application = randomUUID();
     const insert = (columns: { identifier: string; method?: string; confirmedBy?: string | null; ended?: boolean }) =>
