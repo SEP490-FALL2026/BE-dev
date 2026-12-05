@@ -11,6 +11,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Public API
 
+- `UsageSetupApi.hasUsage` — checklist khởi tạo: có import `COMPLETED` hoặc dòng collector `ai_usage_days`.
+
 - `UsageEvidenceApi` ([public/usage-evidence.api.ts](public/usage-evidence.api.ts), kiểu ở `usage-evidence.types.ts`) — bằng chứng usage của một
   ứng dụng cho các rule lãng phí ghế, đọc qua **một** cửa:
   - `evidenceFor({ applicationId, employeeIds, asOf })` — nguồn nhà cung cấp (mọi nguồn có lần nhập `COMPLETED`: cửa sổ bao phủ hợp
@@ -39,6 +41,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 - Cột JSON có codec riêng: `usage_sources.template`, `usage_imports.summary|result`, `usage_import_rows.cells|errors`.
 
 ## Capability (không vòng; `usage-evidence` là L0)
+
+- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức, tối đa 5.000 dòng/lệnh; cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` khi có xóa; job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
 
 - `allowlist/`, `intake-gate/`, `ai-usage/`, `tool-status/` — phía collector (xem bên dưới).
 - `vendor-source/` — khai nguồn (`usageSource*`): kiểm mẫu ↔ dạng báo cáo ↔ năng lực (`TEMPLATE_CAPABILITY_MISMATCH`), chặn ứng dụng nội bộ và
@@ -115,6 +119,6 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 
 ## Chưa làm
 
-Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, xóa theo thời hạn lưu, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
+Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
 cấp: bật thu thập ứng dụng liên lạc (`US-01-08`), thông báo ngay lúc cấp quyền (cần hook ở `provisioning`), thời hạn giữ
 dòng thô, kết nối API nhà cung cấp.

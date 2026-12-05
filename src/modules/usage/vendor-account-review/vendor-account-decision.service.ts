@@ -25,7 +25,7 @@ export class VendorAccountDecisionService {
     private readonly runner: TransactionRunner,
   ) {}
 
-  /** Throws VendorAccountReviewRefusedError (NOT_FOUND, ALREADY_DECIDED). */
+  /** Throws VendorAccountReviewRefusedError (NOT_FOUND, ALREADY_DECIDED, DECISION_NOT_ALLOWED, OWN_DISCREPANCY). */
   async decide(
     actor: AuthenticatedPrincipal,
     id: string,
@@ -37,6 +37,7 @@ export class VendorAccountDecisionService {
 
     return this.runner.run(async (tx) => {
       const locked = await this.lockOpen(tx, id, input.decision, organization.id);
+      if (locked.employeeId === actor.employeeId) throw new VendorAccountReviewRefusedError('OWN_DISCREPANCY');
       const opened =
         input.decision === 'OUT_OF_PROCESS'
           ? await this.openCase(tx, locked, {

@@ -369,4 +369,14 @@ export const LICENSING_TEXTS = {
       },
     },
   },
+  MACHINE_ACCOUNT_FLAG_SET: {
+    vi: {
+      title: 'Ghế được đánh dấu tài khoản máy',
+      message: 'Ghế của {employeeId:person}[ thuộc gói {planId:name}] đã được đánh dấu dùng cho tài khoản máy.',
+    },
+    en: {
+      title: 'Seat flagged as a machine account',
+      message: 'The seat held by {employeeId:person}[ on plan {planId:name}] was flagged for a machine account.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

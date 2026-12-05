@@ -15,7 +15,7 @@ import {
 } from './vendor-account-discrepancy.policy';
 import { VendorAccountReviewNotifier } from './vendor-account-review-notifier.service';
 import { VendorAccountReviewRepo } from './vendor-account-review.repo';
-import type { NewDiscrepancy } from './vendor-account-review.types';
+import type { NewDiscrepancy, VendorAccountSource } from './vendor-account-review.types';
 
 /**
  * Makes the differences the IT Admin reviews (`SBF-08`, RC-2, `QĐ-111y`, R-18) from what is found elsewhere, in the transaction of whoever found it:
@@ -73,7 +73,9 @@ export class VendorAccountIntakeService {
       })),
     ];
 
-    const added = await this.repo.upsertMany(tx, rows);
+    const written = await this.repo.upsertMany(tx, rows);
+    const added = written.filter((row) => row.inserted).length;
+    await this.notifyItAdmins(tx, written, event.applicationId);
     await this.notifier.opened(tx, {
       organizationId: rows[0].organizationId,
       applicationId: event.applicationId,
@@ -113,7 +115,7 @@ export class VendorAccountIntakeService {
       applicationId: null,
       vendorId: referral.vendorId,
       source: 'INVOICE_DIFFERENCE',
-      newCount: added,
+      newCount: added.filter((row) => row.inserted).length,
       occasion: referral.caseId,
     });
   }
@@ -149,9 +151,24 @@ export class VendorAccountIntakeService {
       applicationId: null,
       vendorId: null,
       source: 'COLLECTOR_UNLISTED',
-      newCount: added,
+      newCount: added.filter((row) => row.inserted).length,
       occasion: await this.notifier.businessDay(tx, now),
     });
+  }
+
+  private async notifyItAdmins(
+    tx: DbTx,
+    written: { id: string; employeeId: string | null; source: VendorAccountSource; inserted: boolean }[],
+    applicationId: string,
+  ): Promise<void> {
+    await this.notifier.aboutItAdmin(
+      tx,
+      written.flatMap((row) =>
+        row.inserted && row.source === 'NO_ASSIGNMENT' && row.employeeId !== null
+          ? [{ discrepancyId: row.id, employeeId: row.employeeId, applicationId, source: row.source }]
+          : [],
+      ),
+    );
   }
 
   private async priceText(tx: DbTx, price: { amountMinor: bigint; currency: string }): Promise<string> {

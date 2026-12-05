@@ -9,6 +9,7 @@ import { LicensingSeatBaselineApi } from '../licensing/public/licensing-seat-bas
 import type { BaselineProgress } from '../licensing/public/licensing.types';
 import { OnboardingFacts } from '../organization/public/organization.types';
 import { OrganizationReadApi } from '../organization/public/organization-read.api';
+import { UsageSetupApi } from '../usage/public/usage-setup.api';
 import { OnboardingForbiddenError } from './onboarding.errors';
 import { OnboardingService } from './onboarding.service';
 
@@ -47,6 +48,7 @@ function serviceWith(
   catalog: CatalogOnboardingFacts = catalogFacts(),
   baseline: BaselineProgress = progress(),
   devices: DeviceInitialRecordProgress = deviceProgress(),
+  hasUsage = false,
 ) {
   const reads: string[] = [];
   const service = new OnboardingService(
@@ -64,6 +66,12 @@ function serviceWith(
     { getOnboardingFacts: () => Promise.resolve(catalog) } as unknown as CatalogApi,
     { getBaselineProgress: () => Promise.resolve(baseline) } as unknown as LicensingSeatBaselineApi,
     { initialRecordProgress: () => Promise.resolve(devices) } as unknown as DevicesApi,
+    {
+      hasUsage: () => {
+        reads.push('usage');
+        return Promise.resolve(hasUsage);
+      },
+    } as unknown as UsageSetupApi,
   );
 
   return { reads, checklist: (roles: readonly string[] = ['IT_ADMIN']) => service.checklist({ roles }) };
@@ -275,10 +283,25 @@ describe('onboarding checklist (US-02-04)', () => {
     });
   });
 
-  it('says that the usage step is not built yet, and does not pretend it is done (US-02-04 step 5)', async () => {
+  it('keeps the usage step incomplete until a completed import or collector day exists', async () => {
     const { steps } = await serviceWith(facts(), null).checklist();
 
-    expect(steps[4]).toEqual({ step: 5, key: 'USAGE', status: 'NOT_AVAILABLE', reasons: ['NOT_BUILT_YET'] });
+    expect(steps[4]).toEqual({ step: 5, key: 'USAGE', status: 'INCOMPLETE', reasons: ['NO_USAGE_YET'] });
+    expect(steps[3]).toMatchObject({ status: 'INCOMPLETE', reasons: [] });
+  });
+
+  it('completes the usage step when usage exists even if organization and subscriptions are incomplete', async () => {
+    const { steps } = await serviceWith(
+      facts({ activeEmployees: 0 }),
+      null,
+      [],
+      catalogFacts({ subscriptions: 0 }),
+      progress(),
+      deviceProgress(),
+      true,
+    ).checklist();
+
+    expect(steps[4]).toEqual({ step: 5, key: 'USAGE', status: 'DONE', reasons: [] });
   });
 
   it('has six steps and nothing else: the standard toolset is not suggested any more (QĐ-87h, W2-13)', async () => {

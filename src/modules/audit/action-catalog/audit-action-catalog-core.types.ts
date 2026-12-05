@@ -291,4 +291,10 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'usage',
     resourceTypes: ['Organization'],
   },
+  {
+    action: 'COLLECTOR_DATA.PURGED',
+    label: 'Xóa dữ liệu collector hết hạn lưu trữ',
+    module: 'usage',
+    resourceTypes: ['Organization'],
+  },
 ];

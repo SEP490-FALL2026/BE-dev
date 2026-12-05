@@ -33,12 +33,17 @@ export class VendorAccountReviewRepo {
   /**
    * Writes what was seen, one row open for each thing: a thing seen again moves its last time and the day of its evidence while it is open. A thing
    * that was decided is opened again as a new row, linked to the decided one, when it is seen with evidence newer than that of the decision; with the
-   * same day or an older one nothing is written (`QĐ-106j`, `US-13-05` AC-26). A decided row is never changed. Returns how many rows were new.
+   * same day or an older one nothing is written (`QĐ-106j`, `US-13-05` AC-26). A decided row is never changed. Returns the written rows and whether each was new.
    */
-  async upsertMany(tx: DbTx, rows: readonly NewDiscrepancy[]): Promise<number> {
-    if (rows.length === 0) return 0;
+  async upsertMany(
+    tx: DbTx,
+    rows: readonly NewDiscrepancy[],
+  ): Promise<(Pick<DiscrepancyRecord, 'id' | 'source' | 'employeeId'> & { inserted: boolean })[]> {
+    if (rows.length === 0) return [];
     const col = <T>(pick: (row: NewDiscrepancy) => T) => rows.map(pick);
-    const inserted = await tx.$queryRaw<{ inserted: boolean }[]>`
+    const inserted = await tx.$queryRaw<
+      (Pick<DiscrepancyRecord, 'id' | 'source' | 'employeeId'> & { inserted: boolean })[]
+    >`
       INSERT INTO vendor_account_discrepancies (organization_id, source, source_ref, application_id, vendor_id, employee_id, identity,
         internal_value, vendor_value, evidence_on, first_seen_at, last_seen_at, reopened_from_id)
       SELECT t.org::uuid, t.source::"VendorAccountDiscrepancySource", t.ref, NULLIF(t.app, '')::uuid, NULLIF(t.vendor, '')::uuid,
@@ -60,9 +65,9 @@ export class VendorAccountReviewRepo {
             evidence_on = GREATEST(vendor_account_discrepancies.evidence_on, EXCLUDED.evidence_on),
             internal_value = EXCLUDED.internal_value,
             vendor_value = EXCLUDED.vendor_value
-      RETURNING (xmax = 0) AS inserted`;
+      RETURNING id, source, employee_id AS "employeeId", (xmax = 0) AS inserted`;
 
-    return inserted.filter((row) => row.inserted).length;
+    return inserted;
   }
 
   /**

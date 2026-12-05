@@ -6,7 +6,7 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { VendorAccountReviewRepo } from './vendor-account-review.repo';
-import type { OutOfProcessCaseRecord } from './vendor-account-review.types';
+import type { OutOfProcessCaseRecord, VendorAccountSource } from './vendor-account-review.types';
 
 /** What opened the differences a notice tells of: a confirmed report of a vendor, an invoice Finance suspects, a batch of the collector. */
 export type DiscrepancyBatchSource = 'USAGE_IMPORT' | 'INVOICE_DIFFERENCE' | 'COLLECTOR_UNLISTED';
@@ -30,6 +30,40 @@ export class VendorAccountReviewNotifier {
   /** The day of `now` in the calendar of the organization: the occasion of the batches the collector reports, one notice a day. */
   businessDay(tx: DbTx, now: Date): Promise<BusinessDate> {
     return this.organizationReads.businessToday(now, tx);
+  }
+
+  /** Each newly opened discrepancy about a usable IT Admin has its own escalation key. */
+  async aboutItAdmin(
+    tx: DbTx,
+    rows: { discrepancyId: string; employeeId: string; applicationId: string | null; source: VendorAccountSource }[],
+  ): Promise<number> {
+    const candidates = rows.filter((row) => row.source === 'NO_ASSIGNMENT');
+    if (candidates.length === 0) return 0;
+    const usable = await this.identity.findUsableItAdminEmployeeIds(
+      candidates.map((row) => row.employeeId),
+      tx,
+    );
+    const relevant = candidates.filter((row) => usable.has(row.employeeId));
+    if (relevant.length === 0) return 0;
+    const recipientEmployeeId = await this.identity.findUsableSuperAdminEmployeeId(tx);
+    if (recipientEmployeeId === null) return 0;
+    const organization = await this.organizationReads.getOrganization(tx);
+    if (!organization) throw new Error('A discrepancy was opened before installation');
+    let sent = 0;
+    for (const row of relevant) {
+      if (
+        await this.notifications.notifyInApp(tx, {
+          organizationId: organization.id,
+          recipientEmployeeId,
+          code: 'VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN',
+          subject: null,
+          params: row,
+          eventKey: `VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN:${row.discrepancyId}`,
+        })
+      )
+        sent += 1;
+    }
+    return sent;
   }
 
   /**

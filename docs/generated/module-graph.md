@@ -107,7 +107,7 @@ flowchart BT
   licensing -->|129| catalog
   licensing -->|2| finance
   licensing -->|21| identity_access
-  licensing -->|13| notifications
+  licensing -->|14| notifications
   licensing -->|6| operating_parameters
   licensing -->|75| organization
   licensing -->|4| policies
@@ -117,6 +117,7 @@ flowchart BT
   onboarding -->|2| identity_access
   onboarding -->|2| licensing
   onboarding -->|2| organization
+  onboarding -->|2| usage
   operating_parameters -->|4| audit
   operating_parameters -->|6| organization
   optimization -->|7| audit
@@ -155,7 +156,7 @@ flowchart BT
   requests -->|18| operating_parameters
   requests -->|122| organization
   requests -->|46| policies
-  usage -->|10| audit
+  usage -->|11| audit
   usage -->|3| budgets
   usage -->|17| catalog
   usage -->|17| devices
@@ -169,4 +170,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-126 module edges.
+127 module edges.
