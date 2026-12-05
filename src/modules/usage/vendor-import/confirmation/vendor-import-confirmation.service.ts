@@ -5,9 +5,11 @@ import { AuditApi } from '../../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { usageAuditEvent } from '../../usage-audit-event.mapper';
 import { VendorSourceRepo } from '../../vendor-source/vendor-source.repo';
+import { VendorSourceResponsibilityService } from '../../vendor-source/vendor-source-responsibility.service';
 import {
   UsageImportAlreadyConfirmedError,
   UsageImportNotFoundError,
+  UsageImportNotResponsibleError,
   UsageImportPreviewStaleError,
   UsageImportStateError,
 } from '../vendor-import.errors';
@@ -37,6 +39,7 @@ export class VendorImportConfirmationService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly responsibility: VendorSourceResponsibilityService,
   ) {}
 
   /**
@@ -59,6 +62,12 @@ export class VendorImportConfirmationService {
       const source = await this.sources.lock(tx, preview.sourceId);
       const current = await this.repo.lock(tx, id);
       if (!source || !current) throw new UsageImportNotFoundError();
+      const { allowed, responsibleEmployeeId } = await this.responsibility.check(
+        source.applicationId,
+        actor.employeeId,
+        tx,
+      );
+      if (!allowed) throw new UsageImportNotResponsibleError(responsibleEmployeeId);
       replayed = this.requireOpen(current, input);
       if (replayed) return;
       const context = { actor, organizationId: organization.id, source, current, input };

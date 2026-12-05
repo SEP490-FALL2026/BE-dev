@@ -3,13 +3,14 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { importResultSchema } from './vendor-import-result.json';
 import { importSummarySchema } from './vendor-import-summary.json';
-import { MAX_DAYS_PER_ROW, MAX_ROW_ERRORS } from './vendor-import.types';
+import { ACTIVITY_BASES, MAX_DAYS_PER_ROW, MAX_ROW_ERRORS } from './vendor-import.types';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** The window is optional here and judged by the report: the import answers `WINDOW_REQUIRED` or `WINDOW_INVALID` with a code. */
 export const uploadUsageImportBodySchema = z.strictObject({
   sourceId: z.uuid(),
+  rosterImportId: z.uuid().optional(),
   coverageFrom: date.optional(),
   coverageTo: date.optional(),
 });
@@ -36,6 +37,7 @@ export const listUsageImportsQuerySchema = z.strictObject({
 const importSchema = z.strictObject({
   id: z.uuid(),
   sourceId: z.uuid(),
+  rosterImportId: z.uuid().nullable(),
   format: z.enum(['JSON', 'CSV']),
   status: z.enum(['PREVIEW', 'COMPLETED', 'CANCELLED']),
   previewVersion: z.number().int().positive(),
@@ -72,7 +74,8 @@ const rowSchema = z.strictObject({
         date: z.string(),
         eventClass: z.enum(['VALUE', 'PASSIVE', 'AUTH_ONLY']).nullable(),
         eventType: z.string().optional(),
-        basis: z.enum(['ACTIVE_DATE', 'LAST_ACTIVITY']),
+        basis: z.enum(ACTIVITY_BASES),
+        windowFrom: date.optional(),
       }),
     )
     .max(MAX_DAYS_PER_ROW),

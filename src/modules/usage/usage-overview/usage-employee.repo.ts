@@ -1,12 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { RowMeaning } from '../public/usage-evidence.types';
+import { usageSourceTemplateJson } from '../vendor-source/vendor-source-template.json';
+import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
+import type { UsageReportShape } from '../vendor-source/vendor-source.types';
+import { MAX_ACTIVE_WINDOWS, type ActiveWindow } from './usage-employee.types';
 import type { UsageRange } from './usage-overview.types';
 
 /** A vendor source of the application, with how many days of the range the reports of its imports cover (a day once). */
 export interface SourceCoverage {
   sourceId: string;
   name: string;
+  rowMeaning: RowMeaning;
   coveredDays: number;
   updatedAt: Date | null;
 }
@@ -33,9 +39,20 @@ export class UsageEmployeeRepo {
   /** The sources of the application, the newest first, at most `limit`, with the days of the range their completed reports cover. */
   async sourceCoverage(applicationId: string, range: UsageRange, limit: number): Promise<SourceCoverage[]> {
     const rows = await this.prisma.$queryRaw<
-      Array<{ source_id: string; name: string; covered_days: number; updated_at: Date | null }>
+      Array<{
+        source_id: string;
+        name: string;
+        covered_days: number;
+        updated_at: Date | null;
+        report_shape: UsageReportShape;
+        template: unknown;
+        cap_member_list: boolean;
+        cap_last_activity: boolean;
+        cap_event_detail: boolean;
+      }>
     >`
-      SELECT s.id AS source_id, s.name,
+      SELECT s.id AS source_id, s.name, s.report_shape::text AS report_shape, s.template,
+             s.cap_member_list, s.cap_last_activity, s.cap_event_detail,
              count(DISTINCT greatest(i.coverage_from, ${range.from}::date) + g.n)::int AS covered_days, max(i.confirmed_at) AS updated_at
         FROM usage_sources s
         LEFT JOIN usage_imports i ON i.source_id = s.id AND i.status = 'COMPLETED'
@@ -49,6 +66,11 @@ export class UsageEmployeeRepo {
     return rows.map((row) => ({
       sourceId: row.source_id,
       name: row.name,
+      rowMeaning: rowMeaningOf(row.report_shape, usageSourceTemplateJson.decode(row.template), {
+        memberList: row.cap_member_list,
+        lastActivity: row.cap_last_activity,
+        eventDetail: row.cap_event_detail,
+      }),
       coveredDays: row.covered_days,
       updatedAt: row.updated_at,
     }));
@@ -67,11 +89,43 @@ export class UsageEmployeeRepo {
          AND d.identifier_type = m.identifier_type AND d.normalized_identifier = m.normalized_identifier
        WHERE m.employee_id = ${employeeId}::uuid AND m.ended_at IS NULL AND m.application_id = ${applicationId}::uuid
          AND d.activity_date BETWEEN ${range.from}::date AND ${range.effectiveTo}::date
+         AND d.basis <> 'ACTIVE_IN_WINDOW'
          AND d.superseded_by_import_id IS NULL AND d.event_class IN ('VALUE', 'PASSIVE')
        GROUP BY d.source_id, d.activity_date
        ORDER BY d.activity_date, d.source_id`;
 
     return rows.map((row) => ({ sourceId: row.source_id, date: row.day }));
+  }
+
+  async activeWindows(
+    applicationIds: readonly string[],
+    employeeId: string,
+    range: UsageRange,
+  ): Promise<Map<string, ActiveWindow[]>> {
+    const byApplication = new Map<string, ActiveWindow[]>();
+    if (applicationIds.length === 0) return byApplication;
+    const rows = await this.prisma.$queryRaw<Array<{ application_id: string; from_day: string; to_day: string }>>`
+      WITH windows AS (
+        SELECT DISTINCT d.application_id, d.window_from, d.activity_date
+          FROM usage_identity_mappings m
+          JOIN usage_activity_days d ON d.organization_id = m.organization_id AND d.application_id = m.application_id
+           AND d.identifier_type = m.identifier_type AND d.normalized_identifier = m.normalized_identifier
+         WHERE m.employee_id = ${employeeId}::uuid AND m.ended_at IS NULL
+           AND d.application_id = ANY(${[...applicationIds]}::uuid[])
+           AND d.activity_date BETWEEN ${range.from}::date AND ${range.effectiveTo}::date
+           AND d.basis = 'ACTIVE_IN_WINDOW' AND d.event_class IN ('VALUE', 'PASSIVE')
+           AND d.superseded_by_import_id IS NULL
+      ), ranked AS (
+        SELECT *, row_number() OVER (PARTITION BY application_id ORDER BY activity_date DESC, window_from DESC) AS rank FROM windows
+      )
+      SELECT application_id, to_char(window_from, 'YYYY-MM-DD') AS from_day, to_char(activity_date, 'YYYY-MM-DD') AS to_day
+        FROM ranked WHERE rank <= ${MAX_ACTIVE_WINDOWS} ORDER BY application_id, rank`;
+    for (const row of rows) {
+      const windows = byApplication.get(row.application_id) ?? [];
+      windows.push({ from: row.from_day, to: row.to_day });
+      byApplication.set(row.application_id, windows);
+    }
+    return byApplication;
   }
 
   /** The days the registrations of the person were observed on in the range, one row for each day (the machines of that day together; an application has one tool). */

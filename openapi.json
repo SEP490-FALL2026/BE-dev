@@ -82884,6 +82884,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_SOURCE.NOT_RESPONSIBLE": {
+                    "summary": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_SOURCE.NOT_RESPONSIBLE",
+                        "message": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -83536,6 +83548,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_SOURCE.NOT_RESPONSIBLE": {
+                    "summary": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_SOURCE.NOT_RESPONSIBLE",
+                        "message": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -83987,6 +84011,7 @@
                 "properties": {
                   "file": { "type": "string", "format": "binary" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "rosterImportId": { "type": "string", "format": "uuid" },
                   "coverageFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
                   "coverageTo": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
                 }
@@ -84074,6 +84099,18 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
                         "requestId": "req_example"
                       }
                     }
@@ -84275,6 +84312,40 @@
                       "error": {
                         "code": "USAGE_IMPORT.SOURCE_MISMATCH",
                         "message": "The usage report cannot be imported: SOURCE_MISMATCH.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_REQUIRED": {
+                    "summary": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_REQUIRED",
+                        "message": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_NOT_ALLOWED": {
+                    "summary": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_NOT_ALLOWED",
+                        "message": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_INVALID": {
+                    "summary": "The usage report cannot be imported: ROSTER_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_INVALID",
+                        "message": "The usage report cannot be imported: ROSTER_INVALID.",
+                        "details": { "reason": "DATE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -85021,6 +85092,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -85207,6 +85290,40 @@
                       }
                     }
                   },
+                  "USAGE_IMPORT.ROSTER_REQUIRED": {
+                    "summary": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_REQUIRED",
+                        "message": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_NOT_ALLOWED": {
+                    "summary": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_NOT_ALLOWED",
+                        "message": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_INVALID": {
+                    "summary": "The usage report cannot be imported: ROSTER_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_INVALID",
+                        "message": "The usage report cannot be imported: ROSTER_INVALID.",
+                        "details": { "reason": "DATE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "USAGE_SOURCE.COMMUNICATION_APP": {
                     "summary": "The usage source cannot be used: COMMUNICATION_APP.",
                     "value": {
@@ -85346,6 +85463,18 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
                         "requestId": "req_example"
                       }
                     }
@@ -149271,7 +149400,8 @@
                   "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                  "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                 },
                 "required": ["identifier"],
                 "additionalProperties": false
@@ -149281,6 +149411,7 @@
                 "type": "object",
                 "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
               },
+              "activityThreshold": { "type": "number", "minimum": 0 },
               "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
             },
             "required": ["columns"],
@@ -149347,7 +149478,8 @@
                       "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                       "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                       "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                      "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                      "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                      "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                     },
                     "required": ["identifier"],
                     "additionalProperties": false
@@ -149357,6 +149489,7 @@
                     "type": "object",
                     "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
                   },
+                  "activityThreshold": { "type": "number", "minimum": 0 },
                   "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
                 },
                 "required": ["columns"],
@@ -149388,6 +149521,10 @@
                 "type": "array",
                 "items": { "type": "string", "enum": ["G1", "G2", "G3", "G4"] }
               },
+              "rowMeaning": {
+                "type": "string",
+                "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+              },
               "limitation": { "type": "string", "nullable": true },
               "canConcludeAbsence": { "type": "boolean" },
               "createdAt": { "type": "string", "format": "date-time" },
@@ -149406,6 +149543,7 @@
               "evidenceDirection",
               "capabilities",
               "detectableGroups",
+              "rowMeaning",
               "limitation",
               "canConcludeAbsence",
               "createdAt",
@@ -149468,6 +149606,10 @@
                       "type": "array",
                       "items": { "type": "string", "enum": ["G1", "G2", "G3", "G4"] }
                     },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    },
                     "limitation": { "type": "string", "nullable": true },
                     "canConcludeAbsence": { "type": "boolean" },
                     "createdAt": { "type": "string", "format": "date-time" },
@@ -149485,6 +149627,7 @@
                     "evidenceDirection",
                     "capabilities",
                     "detectableGroups",
+                    "rowMeaning",
                     "limitation",
                     "canConcludeAbsence",
                     "createdAt",
@@ -149534,7 +149677,8 @@
                   "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                  "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                 },
                 "required": ["identifier"],
                 "additionalProperties": false
@@ -149544,6 +149688,7 @@
                 "type": "object",
                 "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
               },
+              "activityThreshold": { "type": "number", "minimum": 0 },
               "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
             },
             "required": ["columns"],
@@ -149589,9 +149734,13 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "status": { "type": "string", "enum": ["ACTIVE", "RETIRED"] }
+                    "status": { "type": "string", "enum": ["ACTIVE", "RETIRED"] },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    }
                   },
-                  "required": ["id", "name", "application", "status"],
+                  "required": ["id", "name", "application", "status", "rowMeaning"],
                   "additionalProperties": false
                 }
               },
@@ -149631,6 +149780,7 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "sourceId": { "type": "string", "format": "uuid" },
+              "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
               "format": { "type": "string", "enum": ["JSON", "CSV"] },
               "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
               "previewVersion": {
@@ -149740,6 +149890,7 @@
             "required": [
               "id",
               "sourceId",
+              "rosterImportId",
               "format",
               "status",
               "previewVersion",
@@ -149885,7 +150036,8 @@
                             "nullable": true
                           },
                           "eventType": { "type": "string" },
-                          "basis": { "type": "string", "enum": ["ACTIVE_DATE", "LAST_ACTIVITY"] }
+                          "basis": { "type": "string", "enum": ["ACTIVE_DATE", "LAST_ACTIVITY", "ACTIVE_IN_WINDOW"] },
+                          "windowFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
                         },
                         "required": ["date", "eventClass", "basis"],
                         "additionalProperties": false
@@ -149963,6 +150115,7 @@
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
                   "format": { "type": "string", "enum": ["JSON", "CSV"] },
                   "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
                   "previewVersion": {
@@ -150080,6 +150233,7 @@
                 "required": [
                   "id",
                   "sourceId",
+                  "rosterImportId",
                   "format",
                   "status",
                   "previewVersion",
@@ -150600,9 +150754,27 @@
                     "status": { "type": "string", "enum": ["HAS_DATA", "PARTIAL", "NO_DATA"] },
                     "activeDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "coveredDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                    "updatedAt": { "type": "string", "format": "date-time", "nullable": true }
+                    "updatedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "lastActiveWindow": {
+                      "type": "object",
+                      "properties": {
+                        "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                        "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
                   },
-                  "required": ["application", "hasSeat", "status", "activeDays", "coveredDays", "updatedAt"],
+                  "required": [
+                    "application",
+                    "hasSeat",
+                    "status",
+                    "activeDays",
+                    "coveredDays",
+                    "updatedAt",
+                    "lastActiveWindow"
+                  ],
                   "additionalProperties": false
                 }
               },
@@ -150679,6 +150851,10 @@
                   "properties": {
                     "sourceId": { "type": "string", "format": "uuid" },
                     "name": { "type": "string" },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    },
                     "status": { "type": "string", "enum": ["HAS_DATA", "PARTIAL", "NO_DATA"] },
                     "activeDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "coveredDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -150689,7 +150865,39 @@
                     },
                     "updatedAt": { "type": "string", "format": "date-time", "nullable": true }
                   },
-                  "required": ["sourceId", "name", "status", "activeDays", "coveredDays", "activeDates", "updatedAt"],
+                  "required": [
+                    "sourceId",
+                    "name",
+                    "rowMeaning",
+                    "status",
+                    "activeDays",
+                    "coveredDays",
+                    "activeDates",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "lastActiveWindow": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                  "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "activeWindows": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                  },
+                  "required": ["from", "to"],
                   "additionalProperties": false
                 }
               },
@@ -150734,6 +150942,8 @@
               "coveredDays",
               "updatedAt",
               "vendorSources",
+              "lastActiveWindow",
+              "activeWindows",
               "sourcesTruncated",
               "collector"
             ],

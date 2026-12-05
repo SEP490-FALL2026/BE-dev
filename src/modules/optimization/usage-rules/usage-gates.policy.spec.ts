@@ -15,6 +15,7 @@ const base = {
 };
 const source = (over: Partial<EvidenceSource>): EvidenceSource => ({
   kind: 'VENDOR',
+  rowMeaning: 'LAST_ACTIVITY',
   sourceId: 's1',
   name: 'Figma',
   coverage: { from: '2026-06-01', to: '2026-09-01' },
@@ -89,7 +90,13 @@ describe('what the sources of an application allow (US-10-03 AC-3, QĐ-101b, FR-
   });
 
   it('every vendor stale is STALE, even with a fresh collector', () => {
-    const collector = source({ kind: 'COLLECTOR', sourceId: null, canConcludeAbsence: false, stale: false });
+    const collector = source({
+      kind: 'COLLECTOR',
+      rowMeaning: null,
+      sourceId: null,
+      canConcludeAbsence: false,
+      stale: false,
+    });
 
     expect(verdictOfSources([source({ stale: true, ageDays: 9 }), collector]).kind).toBe('STALE');
   });
@@ -97,7 +104,7 @@ describe('what the sources of an application allow (US-10-03 AC-3, QĐ-101b, FR-
   it.each([
     ['only a member list', source({ canConcludeAbsence: false, detectableGroups: ['G1', 'G2'] })],
     ['positive only', source({ canConcludeAbsence: false })],
-    ['only the collector', source({ kind: 'COLLECTOR', sourceId: null, canConcludeAbsence: false })],
+    ['only the collector', source({ kind: 'COLLECTOR', rowMeaning: null, sourceId: null, canConcludeAbsence: false })],
   ])('%s is insufficient, with a reason', (_name, one) => {
     const verdict = verdictOfSources([one]);
 

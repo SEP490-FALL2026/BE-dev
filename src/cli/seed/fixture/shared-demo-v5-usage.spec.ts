@@ -33,10 +33,10 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
   });
 
-  it('shows Jira with both ways of an empty last seen: the word "Never" (ENG5, G3) and an empty cell (the seats granted today)', () => {
+  it('shows Jira with "Never" for ENG5 and an empty cell for ENG2, excluding DES2 whose grant failed', () => {
     expect(rowOf('jira', 'NV-ENG5')).toMatchObject({ lastActivityDaysAgo: null, never: true });
-    for (const code of ['NV-ENG2', 'NV-DES2'])
-      expect(rowOf('jira', code)).toEqual(expect.objectContaining({ lastActivityDaysAgo: null }));
+    expect(rowOf('jira', 'NV-ENG2')).toMatchObject({ lastActivityDaysAgo: null });
+    expect(rowOf('jira', 'NV-DES2')).toBeUndefined();
     expect(rowOf('jira', 'NV-FIN1')?.lastActivityDaysAgo).toBe(66);
   });
 

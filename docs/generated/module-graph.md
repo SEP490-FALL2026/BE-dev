@@ -157,14 +157,14 @@ flowchart BT
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets
-  usage -->|16| catalog
+  usage -->|17| catalog
   usage -->|17| devices
   usage -->|3| finance
-  usage -->|3| identity_access
+  usage -->|4| identity_access
   usage -->|8| licensing
   usage -->|3| notifications
   usage -->|2| operating_parameters
-  usage -->|20| organization
+  usage -->|21| organization
   usage -->|4| policies
   usage -->|4| requests
 ```
