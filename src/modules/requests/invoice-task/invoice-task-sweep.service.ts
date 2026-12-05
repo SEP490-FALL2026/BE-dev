@@ -280,13 +280,22 @@ export class InvoiceTaskSweepService {
     if (tasks.length === 0) return 0;
 
     const recipientByTask = await this.recipients.recipientsOf(tasks);
+    const planIdByTask = await this.recipients.planIdsOf(tasks);
     const needsSuperAdmin = tasks.some((t) => (recipientByTask.get(t.id) ?? null) === null);
     const superAdminId = needsSuperAdmin ? await this.recipients.superAdminId() : null;
 
     let told = 0;
     for (const task of tasks) {
       try {
-        const sent = await this.notifyOne(task, recipientByTask.get(task.id) ?? null, superAdminId, today);
+        const sent = await this.notifyOne(
+          task,
+          {
+            recipientId: recipientByTask.get(task.id) ?? null,
+            superAdminId,
+            planId: planIdByTask.get(task.id) ?? null,
+          },
+          today,
+        );
         if (sent) told += 1;
       } catch (error) {
         this.logger.error(
@@ -301,62 +310,41 @@ export class InvoiceTaskSweepService {
 
   private async notifyOne(
     task: InvoiceTaskRow,
-    recipientId: string | null,
-    superAdminId: string | null,
+    target: { recipientId: string | null; superAdminId: string | null; planId: string | null },
     today: BusinessDate,
   ): Promise<boolean> {
-    if (recipientId === null) {
-      if (superAdminId === null) return false;
+    const baseParams = {
+      taskId: task.id,
+      subjectKind: task.subjectKind,
+      subjectId: task.subjectId,
+      dueOn: task.dueOn,
+      ...(target.planId ? { planId: target.planId } : {}),
+    };
+    if (target.recipientId === null) {
+      if (target.superAdminId === null) return false;
+      const superAdminId = target.superAdminId;
       return this.runner.run((tx) =>
         this.notifications.notifyInApp(tx, {
           organizationId: task.organizationId,
           recipientEmployeeId: superAdminId,
           code: 'INVOICE_TASK_UNASSIGNED',
           subject: { type: 'INVOICE_TASK', id: task.id },
-          params: {
-            taskId: task.id,
-            subjectKind: task.subjectKind,
-            subjectId: task.subjectId,
-            dueOn: task.dueOn,
-          },
+          params: baseParams,
           eventKey: `invoiceTaskUnassigned:${task.id}`,
         }),
       );
     }
 
-    if (isOverdue(task.dueOn, today)) {
-      return this.runner.run((tx) =>
-        this.notifications.notifyInApp(tx, {
-          organizationId: task.organizationId,
-          recipientEmployeeId: recipientId,
-          code: 'INVOICE_TASK_OVERDUE',
-          subject: { type: 'INVOICE_TASK', id: task.id },
-          params: {
-            taskId: task.id,
-            subjectKind: task.subjectKind,
-            subjectId: task.subjectId,
-            paymentDate: task.paymentDate,
-            dueOn: task.dueOn,
-          },
-          eventKey: `invoiceTaskOverdue:${task.id}`,
-        }),
-      );
-    }
-
+    const recipientId = target.recipientId;
+    const overdue = isOverdue(task.dueOn, today);
     return this.runner.run((tx) =>
       this.notifications.notifyInApp(tx, {
         organizationId: task.organizationId,
         recipientEmployeeId: recipientId,
-        code: 'INVOICE_TASK_OPENED',
+        code: overdue ? 'INVOICE_TASK_OVERDUE' : 'INVOICE_TASK_OPENED',
         subject: { type: 'INVOICE_TASK', id: task.id },
-        params: {
-          taskId: task.id,
-          subjectKind: task.subjectKind,
-          subjectId: task.subjectId,
-          paymentDate: task.paymentDate,
-          dueOn: task.dueOn,
-        },
-        eventKey: `invoiceTaskOpened:${task.id}`,
+        params: { ...baseParams, paymentDate: task.paymentDate },
+        eventKey: `${overdue ? 'invoiceTaskOverdue' : 'invoiceTaskOpened'}:${task.id}`,
       }),
     );
   }

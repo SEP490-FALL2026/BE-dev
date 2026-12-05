@@ -122,6 +122,17 @@ export class InvoiceTaskRepo {
     return new Map(rows.map((r) => [r.id, r.departmentId]));
   }
 
+  /** Plan id (nullable) for each given AccessRequest id (F-13). */
+  async requestPlanIds(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await this.db(tx).accessRequest.findMany({
+      where: { id: { in: [...requestIds] } },
+      select: { id: true, planId: true },
+    });
+
+    return new Map(rows.map((r) => [r.id, r.planId]));
+  }
+
   /** Non-draft AccessRequest ids matching the given department ids. */
   async requestIdsOfDepartments(departmentIds: readonly string[], tx?: DbTx): Promise<string[]> {
     if (departmentIds.length === 0) return [];

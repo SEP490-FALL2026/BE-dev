@@ -30,6 +30,7 @@ const makeTask = (id: string, subjectKind: InvoiceTaskRow['subjectKind'], subjec
 function makeDeps() {
   const repo = {
     requestDepartments: jest.fn().mockResolvedValue(new Map()),
+    requestPlanIds: jest.fn().mockResolvedValue(new Map()),
     requestIdsOfDepartments: jest.fn().mockResolvedValue([]),
     distinctLotSubjectIds: jest.fn().mockResolvedValue([]),
   };
@@ -38,6 +39,8 @@ function makeDeps() {
   };
   const subscriptionPeriods = {
     getResponsibleSubscriptionIds: jest.fn().mockResolvedValue([]),
+    getPurchaseFacts: jest.fn().mockResolvedValue([]),
+    linesOfSubscriptions: jest.fn().mockResolvedValue(new Map()),
   };
   const lots = {
     findLotsByIds: jest.fn().mockResolvedValue(new Map()),
@@ -205,6 +208,47 @@ describe('InvoiceTaskRecipientService', () => {
         { kind: 'LICENSE_LOT', id: 'lot-req-2' },
       ]);
       expect(repo.requestIdsOfDepartments).toHaveBeenCalledWith([DEPT_2], undefined);
+    });
+  });
+
+  describe('planIdsOf (F-13)', () => {
+    it('batches lookups and returns planId for single-plan sub, lot, request, and null for multi-plan sub or missing plan', async () => {
+      const { service, repo, subscriptionPeriods, lots } = makeDeps();
+      subscriptionPeriods.getPurchaseFacts.mockResolvedValue([
+        { subscriptionId: 'sub-single', planId: 'plan-a' },
+        { subscriptionId: 'sub-multi', planId: 'plan-a' },
+      ]);
+      subscriptionPeriods.linesOfSubscriptions.mockResolvedValue(
+        new Map([
+          ['sub-single', [{ planId: 'plan-a' }, { planId: 'plan-a' }]],
+          ['sub-multi', [{ planId: 'plan-a' }, { planId: 'plan-b' }]],
+        ]),
+      );
+      lots.findLotsByIds.mockResolvedValue(new Map([['lot-1', { id: 'lot-1', planId: 'plan-lot' }]]));
+      repo.requestPlanIds.mockResolvedValue(
+        new Map<string, string | null>([
+          ['req-1', 'plan-req'],
+          ['req-null', null],
+        ]),
+      );
+
+      const planIds = await service.planIdsOf([
+        makeTask('t1', 'SUBSCRIPTION', 'sub-single'),
+        makeTask('t2', 'SUBSCRIPTION', 'sub-multi'),
+        makeTask('t3', 'LICENSE_LOT', 'lot-1'),
+        makeTask('t4', 'REQUEST', 'req-1'),
+        makeTask('t5', 'REQUEST', 'req-null'),
+      ]);
+
+      expect(planIds.get('t1')).toBe('plan-a');
+      expect(planIds.get('t2')).toBeNull();
+      expect(planIds.get('t3')).toBe('plan-lot');
+      expect(planIds.get('t4')).toBe('plan-req');
+      expect(planIds.get('t5')).toBeNull();
+      expect(subscriptionPeriods.getPurchaseFacts).toHaveBeenCalledTimes(1);
+      expect(subscriptionPeriods.linesOfSubscriptions).toHaveBeenCalledTimes(1);
+      expect(lots.findLotsByIds).toHaveBeenCalledTimes(1);
+      expect(repo.requestPlanIds).toHaveBeenCalledTimes(1);
     });
   });
 });

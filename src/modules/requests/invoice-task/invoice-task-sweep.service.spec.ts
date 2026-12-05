@@ -41,12 +41,18 @@ function createHarness(today: BusinessDate = '2026-12-07') {
   let seq = 0;
   const tasks = new Map<string, InvoiceTaskRow>();
   const sentKeys = new Set<string>();
-  const sentNotices: Array<{ recipientEmployeeId: string; code: string; eventKey: string }> = [];
+  const sentNotices: Array<{
+    recipientEmployeeId: string;
+    code: string;
+    eventKey: string;
+    params: Record<string, unknown>;
+  }> = [];
   const auditEvents: Array<{ action: string; actorKind: string; resourceType: string; resourceId: string }> = [];
   let unpaidList: UnpaidInvoicePeriod[] = [];
   let lotList: InvoicePeriodLotSummary[] = [];
   const periodStateMap = new Map<string, InvoicePeriodState>();
   const recipientBySubject = new Map<string, string | null>();
+  const planIdBySubject = new Map<string, string | null>();
   let nonWorkingDates = new Set<BusinessDate>();
   let lateInvoiceDays = 95;
 
@@ -103,6 +109,11 @@ function createHarness(today: BusinessDate = '2026-12-07') {
       }
       return Promise.resolve(out);
     }),
+    planIdsOf: jest.fn((rows: readonly InvoiceTaskRow[]) => {
+      const out = new Map<string, string | null>();
+      for (const r of rows) out.set(r.id, planIdBySubject.get(r.subjectId) ?? null);
+      return Promise.resolve(out);
+    }),
   };
 
   const catalog = {
@@ -115,13 +126,18 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     getNonWorkingDates: jest.fn(() => Promise.resolve(nonWorkingDates)),
   };
   const notifications = {
-    notifyInApp: jest.fn((_tx: DbTx, input: { recipientEmployeeId: string; code: string; eventKey: string }) => {
-      const dedup = `${input.recipientEmployeeId}:${input.eventKey}`;
-      if (sentKeys.has(dedup)) return Promise.resolve(false);
-      sentKeys.add(dedup);
-      sentNotices.push(input);
-      return Promise.resolve(true);
-    }),
+    notifyInApp: jest.fn(
+      (
+        _tx: DbTx,
+        input: { recipientEmployeeId: string; code: string; eventKey: string; params: Record<string, unknown> },
+      ) => {
+        const dedup = `${input.recipientEmployeeId}:${input.eventKey}`;
+        if (sentKeys.has(dedup)) return Promise.resolve(false);
+        sentKeys.add(dedup);
+        sentNotices.push(input);
+        return Promise.resolve(true);
+      },
+    ),
   };
   const audit = {
     record: jest.fn(
@@ -162,6 +178,9 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     },
     setPeriodState: (key: InvoicePeriodKey, state: InvoicePeriodState) => {
       periodStateMap.set(keyOf(key), state);
+    },
+    setPlanId: (subjectId: string, planId: string | null) => {
+      planIdBySubject.set(subjectId, planId);
     },
     setRecipient: (subjectId: string, employeeId: string | null) => {
       recipientBySubject.set(subjectId, employeeId);
@@ -337,5 +356,19 @@ describe('InvoiceTaskSweepService', () => {
 
     expect((await h.service.sweep()).opened).toBe(1);
     expect([...h.tasks.values()].map((t) => t.subjectId)).toEqual(['sub-ok']);
+  });
+
+  it('(xiii) includes planId in notice params when resolved and omits it when null (F-13)', async () => {
+    const h = createHarness('2026-12-07');
+    h.setUnpaid([subPeriod('sub-with-plan'), subPeriod('sub-multi-plan')]);
+    h.setPlanId('sub-with-plan', PLAN_K2);
+    h.setPlanId('sub-multi-plan', null);
+
+    await h.service.sweep();
+
+    const withPlan = h.sentNotices.find((n) => n.params.subjectId === 'sub-with-plan');
+    const withoutPlan = h.sentNotices.find((n) => n.params.subjectId === 'sub-multi-plan');
+    expect(withPlan?.params.planId).toBe(PLAN_K2);
+    expect(withoutPlan?.params).not.toHaveProperty('planId');
   });
 });

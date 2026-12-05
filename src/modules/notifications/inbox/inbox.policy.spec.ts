@@ -375,4 +375,10 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
       }
     }
   });
+
+  it('allows optional planId on INVOICE_TASK_OPENED, INVOICE_TASK_OVERDUE and INVOICE_TASK_UNASSIGNED (F-13)', () => {
+    for (const code of ['INVOICE_TASK_OPENED', 'INVOICE_TASK_OVERDUE', 'INVOICE_TASK_UNASSIGNED'] as const) {
+      expect(PARAM_KEYS_BY_CODE[code]).toContain('planId');
+    }
+  });
 });

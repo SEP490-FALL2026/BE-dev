@@ -191,4 +191,44 @@ export class InvoiceTaskRecipientService {
     }
     return out;
   }
+
+  /**
+   * Batch planId lookup for open invoice tasks (F-13):
+   * - SUBSCRIPTION: planId only when every line shares that same planId (multi-plan subscription -> null);
+   * - LICENSE_LOT: lot.planId;
+   * - REQUEST: access_requests.plan_id (nullable).
+   */
+  async planIdsOf(tasks: readonly InvoiceTaskRow[], tx?: DbTx): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    if (tasks.length === 0) return out;
+
+    const subIds = [...new Set(tasks.filter((t) => t.subjectKind === 'SUBSCRIPTION').map((t) => t.subjectId))];
+    const lotIds = [...new Set(tasks.filter((t) => t.subjectKind === 'LICENSE_LOT').map((t) => t.subjectId))];
+    const reqIds = [...new Set(tasks.filter((t) => t.subjectKind === 'REQUEST').map((t) => t.subjectId))];
+
+    const subPlans = await this.subscriptionPlanIdsOf(subIds, tx);
+    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds, tx) : new Map<string, LicenseLotView>();
+    const reqPlans = reqIds.length > 0 ? await this.repo.requestPlanIds(reqIds, tx) : new Map<string, string | null>();
+
+    for (const task of tasks) {
+      if (task.subjectKind === 'SUBSCRIPTION') out.set(task.id, subPlans.get(task.subjectId) ?? null);
+      else if (task.subjectKind === 'LICENSE_LOT') out.set(task.id, lotMap.get(task.subjectId)?.planId ?? null);
+      else out.set(task.id, reqPlans.get(task.subjectId) ?? null);
+    }
+
+    return out;
+  }
+
+  private async subscriptionPlanIdsOf(subIds: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    if (subIds.length === 0) return out;
+    const facts = await this.subscriptionPeriods.getPurchaseFacts(subIds, tx);
+    const linesBySub = await this.subscriptionPeriods.linesOfSubscriptions(subIds, tx);
+    for (const fact of facts) {
+      const lines = linesBySub.get(fact.subscriptionId) ?? [];
+      const singlePlan = lines.every((line) => line.planId === fact.planId);
+      out.set(fact.subscriptionId, singlePlan ? fact.planId : null);
+    }
+    return out;
+  }
 }
