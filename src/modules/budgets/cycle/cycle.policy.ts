@@ -13,6 +13,16 @@ export const cycleAcceptsWork = (cycle: { openedAt: Date | null }): boolean => c
 
 export type CycleState = 'DRAFT' | 'OPEN' | 'LOCKED';
 
+export const allDepartmentsApprovedOf = (
+  departments: readonly string[],
+  centers: ReadonlyMap<string, string>,
+  approved: ReadonlySet<string>,
+): boolean =>
+  departments.every((id) => {
+    const center = centers.get(id);
+    return center !== undefined && approved.has(center);
+  });
+
 /**
  * The state of a cycle (`QĐ-111z`): a draft until Finance opens it (whatever the day); open through the day of the submission deadline
  * (a day equal to the deadline is still in time); locked from the day after it. A locked cycle is never opened again.
@@ -151,18 +161,37 @@ function openRefusal(
 }
 
 /**
- * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21). A locked cycle takes no change (the reserve of the
- * shared pool is locked with the annual ceiling). A draft takes any, with no reason. An open one may move the submission deadline to
+ * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21). A locked cycle changes only the reserve with a reason until every department has an undetached approval. A draft takes any, with no reason. An open one may move the submission deadline to
  * today or later, and change the annual ceiling or the reserve, each with a reason that is kept; the decision deadline and the priorities
  * move freely. A change that changes nothing is `NOTHING`: no write and no record.
  */
+function lockedRefusal(
+  update: CycleUpdate,
+  allDepartmentsApproved: boolean,
+): { kind: 'LOCKED' | 'REASON_REQUIRED' } | null {
+  if (
+    allDepartmentsApproved ||
+    update.sharedPoolReserveMinor === undefined ||
+    update.annualCeilingMinor !== undefined ||
+    update.submissionDeadline !== undefined ||
+    update.decisionDeadline !== undefined ||
+    update.priorities !== undefined
+  )
+    return { kind: 'LOCKED' };
+  return !update.reason ? { kind: 'REASON_REQUIRED' } : null;
+}
+
 export function planCycleChange(
   state: CycleState,
   update: CycleUpdate,
   stored: StoredCycle,
   today: BusinessDate,
+  locked: { allDepartmentsApproved: boolean },
 ): CycleChangePlan {
-  if (state === 'LOCKED') return { kind: 'LOCKED' };
+  if (state === 'LOCKED') {
+    const refusal = lockedRefusal(update, locked.allDepartmentsApproved);
+    if (refusal) return refusal;
+  }
   const change = changesOf(update, stored);
   if (change.decision < change.submission) return { kind: 'DEADLINES_INVALID' };
   if (isReserveOverCeiling(change.annualCeiling, change.sharedPoolReserve)) return { kind: 'RESERVE_OVER_CEILING' };

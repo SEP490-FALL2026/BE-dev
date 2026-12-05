@@ -151,7 +151,7 @@ export class BudgetCyclesController {
   @ApiSuccessResponse(CycleResponseDto, {
     message: 'BUDGET_CYCLE.UPDATED',
     description:
-      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. From the day after the submission deadline the cycle is locked and takes no change. The figures before and after, and the reason, are recorded in the Audit Trail.',
+      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -160,8 +160,8 @@ export class BudgetCyclesController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The submission deadline has passed: the cycle is locked and never opens again (BUDGET_CYCLE.LOCKED).',
-      examples: [EXAMPLES.CYCLE_LOCKED],
+        'The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).',
+      examples: [EXAMPLES.CYCLE_LOCKED, EXAMPLES.CYCLE_RESERVE_OVER_ALLOCATION],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,

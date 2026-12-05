@@ -5,7 +5,6 @@ import { TransactionRunner, type DbTx } from '../../../infrastructure/database/t
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
   BudgetCycleAlreadyOpenError,
   BudgetCycleDeadlinePassedError,
@@ -16,7 +15,6 @@ import {
   BudgetCycleNotFoundError,
   BudgetCycleReasonRequiredError,
   BudgetCycleReserveOverCeilingError,
-  BudgetCycleReserveOverShareCapError,
   BudgetCycleYearPastError,
 } from '../budget/budget.errors';
 import { BudgetNotifierService } from '../budget/budget-notifier.service';
@@ -40,6 +38,7 @@ import {
   type CycleState,
   type CycleUpdate,
 } from './cycle.policy';
+import { CycleReserveService } from './cycle-reserve.service';
 import { CycleRepo, type CycleRecord } from './cycle.repo';
 
 type Formatter = Awaited<ReturnType<BudgetFactsService['formatter']>>;
@@ -92,7 +91,7 @@ export class CycleService {
     private readonly notifier: BudgetNotifierService,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
-    private readonly parameters: OperatingParametersApi,
+    private readonly reserve: CycleReserveService,
   ) {}
 
   /**
@@ -114,7 +113,7 @@ export class CycleService {
 
     const created = await this.runner.run(async (tx) => {
       if (await this.cycles.findByYear(organizationId, body.year, tx)) throw new BudgetCycleExistsError(body.year);
-      await this.checkShare(annualCeilingMinor, sharedPoolReserveMinor, tx);
+      await this.reserve.checkShare(annualCeilingMinor, sharedPoolReserveMinor, tx);
       const cycle = await this.cycles.insert(tx, {
         organizationId,
         year: body.year,
@@ -150,10 +149,19 @@ export class CycleService {
       formats.set(currency, await this.facts.formatter(currency));
     }
 
-    const thresholds = await this.shareThresholds();
+    const thresholds = await this.reserve.thresholds();
+    const approvedYears = await this.reserve.approvedYearsOf(
+      items.filter((item) => cycleStateOf(item, today) === 'LOCKED'),
+    );
     return pageOf(
       items.map((item) => {
-        const { priorities, ...summary } = this.view(item, formats.get(item.currency) as Formatter, today, thresholds);
+        const { priorities, ...summary } = this.view(
+          item,
+          formats.get(item.currency) as Formatter,
+          today,
+          thresholds,
+          approvedYears.has(item.year),
+        );
         void priorities;
         return summary;
       }),
@@ -174,7 +182,7 @@ export class CycleService {
 
   /**
    * Changes a cycle by its state (`QĐ-111z`): a draft takes any change; an open one moves the submission deadline (to today or later, with the
-   * reason, the heads are told) and changes the annual ceiling or the reserve (with the reason); a locked one takes none. Throws
+   * reason, the heads are told) and changes the annual ceiling or the reserve (with the reason); a locked one changes only the reserve, with a reason, until every department is approved. Throws
    * BudgetNotFinanceError, BudgetCycleNotFoundError, BudgetCycleYearPastError, BudgetCycleLockedError, BudgetCycleDeadlinesInvalidError,
    * BudgetCycleDeadlinePassedError, BudgetCycleReasonRequiredError and the money errors.
    */
@@ -205,17 +213,11 @@ export class CycleService {
     // The amounts are read in the currency the cycle was made in, not in the reporting currency of today.
     const update = updateOf(body, await this.facts.parserOf(cycle.currency, tx));
     const state = cycleStateOf(cycle, today);
-    const plan = planCycleChange(state, update, cycle, today);
+    const allDepartmentsApproved = state === 'LOCKED' ? await this.reserve.allDepartmentsApproved(cycle, tx) : false;
+    const plan = planCycleChange(state, update, cycle, today, { allDepartmentsApproved });
     if (plan.kind === 'NOTHING') return cycle;
     if (plan.kind !== 'CHANGE') throw this.refusal(plan, year);
-    if (plan.reserveChanged || plan.ceilingChanged) {
-      await this.checkShare(
-        update.annualCeilingMinor ?? cycle.annualCeilingMinor,
-        update.sharedPoolReserveMinor ?? cycle.sharedPoolReserveMinor,
-        tx,
-      );
-    }
-
+    await this.reserve.requireChange(tx, cycle, update, plan, state);
     await this.cycles.update(tx, cycle.id, changeOf(update));
     const after = (await this.cycles.findByYear(organizationId, year, tx)) as CycleRecord;
     await this.audit.record(
@@ -335,6 +337,7 @@ export class CycleService {
     format: Formatter,
     today: BusinessDate,
     thresholds: { warnPercent: number; capPercent: number },
+    allApproved: boolean,
   ): CycleWire {
     const state: CycleState = cycleStateOf(cycle, today);
     const available = cycle.annualCeilingMinor - (cycle.sharedPoolReserveMinor ?? 0n);
@@ -354,28 +357,18 @@ export class CycleService {
       available: format(available > 0n ? available : 0n),
       priorities: cycle.priorities,
       status: state,
+      reserveEditable: !isPastYear(cycle.year, Number(today.slice(0, 4))) && (state !== 'LOCKED' || !allApproved),
       openedAt: cycle.openedAt?.toISOString() ?? null,
     };
   }
 
   private async wire(cycle: CycleRecord, today: BusinessDate): Promise<CycleWire> {
-    return this.view(cycle, await this.facts.formatter(cycle.currency), today, await this.shareThresholds());
-  }
-
-  private async shareThresholds(tx?: DbTx) {
-    const warnPercent = Number(await this.parameters.getValue('SHARED_POOL_RESERVE_WARN_PERCENT', tx));
-    const capPercent = Number(await this.parameters.getValue('SHARED_POOL_RESERVE_CAP_PERCENT', tx));
-
-    return { warnPercent, capPercent };
-  }
-
-  private async checkShare(ceiling: bigint, reserve: bigint | null, tx: DbTx): Promise<void> {
-    const thresholds = await this.shareThresholds(tx);
-    const { capPercent } = thresholds;
-    const verdict = reserveShareOf({ annualCeilingMinor: ceiling, reserveMinor: reserve, ...thresholds });
-    if (verdict === 'OVER_CAP') {
-      const percent = ceiling === 0n ? 0 : Number(((reserve ?? 0n) * 10_000n) / ceiling) / 100;
-      throw new BudgetCycleReserveOverShareCapError(percent, capPercent);
-    }
+    return this.view(
+      cycle,
+      await this.facts.formatter(cycle.currency),
+      today,
+      await this.reserve.thresholds(),
+      (await this.reserve.approvedYearsOf(cycleStateOf(cycle, today) === 'LOCKED' ? [cycle] : [])).has(cycle.year),
+    );
   }
 }

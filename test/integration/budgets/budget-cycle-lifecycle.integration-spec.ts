@@ -267,26 +267,26 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       await patch(onTheDay, { sharedPoolReserve: money(60), reason: 'Last day' }).expect(200);
     });
 
-    it('takes no change once locked, the reserve of the shared pool with the annual ceiling and the deadlines: 409 BUDGET_CYCLE.LOCKED, and never opens again', async () => {
+    it('budget-pool O-1: keeps ceiling and deadlines locked, allows reserve until all departments are approved, and never reopens', async () => {
       const year = nextYear();
       await openedWith(year, day(-1));
 
       for (const change of [
         { submissionDeadline: day(10), reason: 'A little more time' },
         { annualCeiling: money(5000), reason: 'More money' },
-        { sharedPoolReserve: money(1), reason: 'A reserve' },
         { priorities: 'Late' },
       ]) {
         expect(h.codeOf(await patch(year, change).expect(409))).toBe('BUDGET_CYCLE.LOCKED');
       }
+      await patch(year, { sharedPoolReserve: money(1), reason: 'A reserve' }).expect(200);
       expect(h.codeOf(await open(year).expect(409))).toBe('BUDGET_CYCLE.LOCKED');
       expect(h.codeOf(await remove(year).expect(409))).toBe('BUDGET_CYCLE.NOT_DRAFT');
       expect(cycleOf(await get(year).expect(200))).toMatchObject({
         status: 'LOCKED',
         annualCeiling: { amount: '1000' },
-        sharedPoolReserve: { amount: '100' },
+        sharedPoolReserve: { amount: '1' },
       });
-      expect(await auditOf(year, 'BUDGET_CYCLE.UPDATED')).toHaveLength(0);
+      expect(await auditOf(year, 'BUDGET_CYCLE.UPDATED')).toHaveLength(1);
     });
 
     it('only reads the cycle of a year that has gone by (B7)', async () => {

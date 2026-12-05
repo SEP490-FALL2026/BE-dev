@@ -1,6 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 import {
   adjustmentDeltasOf,
+  effectiveReserveOf,
   belowCarriedOver,
   carriedOverShortfall,
   versionAttachmentMissing,
@@ -27,6 +28,17 @@ import {
 } from './budget.policy';
 
 const day = (value: string): BusinessDate => value;
+
+describe('effective shared-pool reserve', () => {
+  it.each([
+    [null, 0n, null],
+    [null, 30_000_000n, 30_000_000n],
+    [200_000_000n, 30_000_000n, 230_000_000n],
+    [200_000_000n, -120_000_000n, 80_000_000n],
+  ] as const)('entered %s + transfer %s = %s', (entered, delta, expected) => {
+    expect(effectiveReserveOf(entered, delta)).toBe(expected);
+  });
+});
 
 describe('which fiscal years take a proposal (US-06-10 AC-9)', () => {
   it.each([

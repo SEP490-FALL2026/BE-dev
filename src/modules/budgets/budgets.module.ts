@@ -66,6 +66,7 @@ import { CycleDeadlineService } from './cycle/cycle-deadline.service';
 import { CycleRepo } from './cycle/cycle.repo';
 import { PackageService } from './cycle/package.service';
 import { CycleService } from './cycle/cycle.service';
+import { CycleReserveService } from './cycle/cycle-reserve.service';
 import { DepartmentCreationWindowListener } from './cycle/department-creation-window.listener';
 import { InvoiceService } from './invoice/invoice.service';
 import { OutOfProcessSpendRecorderService } from './invoice/out-of-process-spend-recorder.service';
@@ -245,6 +246,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetViewService,
     CycleRepo,
     CycleService,
+    CycleReserveService,
     BaselineService,
     PackageService,
     CycleDeadlineService,

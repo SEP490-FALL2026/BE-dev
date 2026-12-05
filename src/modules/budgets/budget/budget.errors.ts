@@ -302,6 +302,16 @@ export class BudgetCycleReserveOverShareCapError extends Error {
   }
 }
 
+export class BudgetCycleReserveOverAllocationError extends Error {
+  constructor(
+    readonly allocatedMinor: bigint,
+    readonly availableMinor: bigint,
+  ) {
+    super('The shared-pool reserve leaves less than the budgets already allocated.');
+    this.name = 'BudgetCycleReserveOverAllocationError';
+  }
+}
+
 export class BudgetCycleNotLockedError extends Error {
   constructor(readonly year: number) {
     super(`The budget cycle of ${year} is still open and has not locked yet.`);

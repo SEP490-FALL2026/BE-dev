@@ -58856,7 +58856,7 @@
         },
         "responses": {
           "200": {
-            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. From the day after the submission deadline the cycle is locked and takes no change. The figures before and after, and the reason, are recorded in the Audit Trail.",
+            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.",
             "content": {
               "application/json": {
                 "schema": {
@@ -58964,7 +58964,7 @@
             }
           },
           "409": {
-            "description": "The submission deadline has passed: the cycle is locked and never opens again (BUDGET_CYCLE.LOCKED).",
+            "description": "The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -58977,6 +58977,18 @@
                         "code": "BUDGET_CYCLE.LOCKED",
                         "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
                         "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_OVER_ALLOCATION": {
+                    "summary": "The shared-pool reserve leaves less than the budgets already allocated.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_OVER_ALLOCATION",
+                        "message": "The shared-pool reserve leaves less than the budgets already allocated.",
+                        "details": { "allocated": "1750000000", "available": "1740000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -142316,6 +142328,10 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "reserveEditable": {
+                "type": "boolean",
+                "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
+              },
               "reserveShareWarning": {
                 "type": "boolean",
                 "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
@@ -142342,6 +142358,7 @@
               "decisionDeadline",
               "annualCeiling",
               "sharedPoolReserve",
+              "reserveEditable",
               "reserveShareWarning",
               "available",
               "priorities",
@@ -142393,6 +142410,10 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "reserveEditable": {
+                      "type": "boolean",
+                      "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
+                    },
                     "reserveShareWarning": {
                       "type": "boolean",
                       "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
@@ -142418,6 +142439,7 @@
                     "decisionDeadline",
                     "annualCeiling",
                     "sharedPoolReserve",
+                    "reserveEditable",
                     "reserveShareWarning",
                     "available",
                     "status",

@@ -127,6 +127,15 @@ export class BudgetFactsRepo {
     return total;
   }
 
+  async sharedPoolDeltaOfYear(organizationId: string, year: number, tx?: DbTx): Promise<bigint> {
+    const rows = await (tx ?? this.prisma).budgetAdjustment.findMany({
+      where: { organizationId, year, state: 'APPROVED', kind: { in: ['TO_SHARED_POOL', 'FROM_SHARED_POOL'] } },
+      select: { kind: true, amountMinor: true },
+    });
+
+    return rows.reduce((sum, row) => sum + (row.kind === 'TO_SHARED_POOL' ? row.amountMinor : -row.amountMinor), 0n);
+  }
+
   /** What the approved adjustments of the year added to the base of each Cost Center, given the version each reads as its budget (`AD-1`): what a version that is sent is added up with. */
   adjustmentsOf(year: number, versionIdOf: ReadonlyMap<string, string>, tx?: DbTx): Promise<Map<string, bigint>> {
     return this.deltasOf(tx ?? this.prisma, year, undefined, versionIdOf);
