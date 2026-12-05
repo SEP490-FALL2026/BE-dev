@@ -19,7 +19,9 @@ import {
  */
 
 type Day = string;
-type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'>;
+type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'> & {
+  returns?: DemoFixture['returns'];
+};
 export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
 /** The share of the base the seed types as the reserve of a department when the fixture names none (the system has no default share, budget-lite H1). */
@@ -147,15 +149,41 @@ function runningUncommittedOf(fixture: Basis, today: Day, department: string): n
 }
 
 /**
- * The amount of the budget of a whole year for a department that holds baseline seats: a year (12 months) of each of its K2 seats at the price of a month, whatever
- * the day of the seed (the budget of next year runs from the 1st of January). Finance and the head ask for this much, so the version the spending approver
- * decides never shows less than what the seats of the department cost by themselves.
+ * Annual cost of all active paid K1/K2 seats a department owns at D0 (FIX-1 A, VD-2):
+ * baseline K2 seats (excluding completed returns) plus active K1/K2 seats granted via seed Requests
+ * (COMPLETED, and EXECUTING pool grants whose seat is already allocated), including unrevoked leavers (ENG4, ENG6).
  */
 export function nextYearBaselineAmount(fixture: Basis, department: string): number {
+  const completedReturns = new Set(
+    (fixture.returns ?? []).filter((ret) => ret.complete).map((ret) => `${ret.holder}:${ret.subscription}`),
+  );
   let monthly = 0;
   for (const seat of fixture.seats) {
+    if (completedReturns.has(`${seat.holder}:${seat.subscription}`)) continue;
     const info = k2SeatInfo(fixture, department, seat);
     if (info) monthly += monthlyPriceOf(info.subscription, info.planKey);
+  }
+  for (const request of fixture.requests) {
+    const allocatesSeat = request.target === 'COMPLETED' || (request.target === 'EXECUTING' && request.grant === 'POOL');
+    if (!allocatesSeat || !request.plan) continue;
+    const plan = planOf(fixture, request.plan);
+    if (!plan || (plan.provisioningType !== 'K1' && plan.provisioningType !== 'K2')) continue;
+    const unitMonthly =
+      plan.provisioningType === 'K2'
+        ? (() => {
+            const sub = fixture.subscriptions.find((candidate) => subscriptionHasPlan(candidate, plan.key));
+            return sub ? monthlyPriceOf(sub, plan.key) : Number(plan.referencePrice ?? 0);
+          })()
+        : Number(plan.referencePrice ?? 0);
+    if (unitMonthly <= 0) continue;
+    const beneficiaries = (request.beneficiaries ?? [request.requester]).filter(
+      (code) => !request.rejectedLines?.includes(code),
+    );
+    for (const code of beneficiaries) {
+      if (fixture.people.find((person) => person.code === code)?.department === department) {
+        monthly += unitMonthly;
+      }
+    }
   }
 
   return monthly * 12;

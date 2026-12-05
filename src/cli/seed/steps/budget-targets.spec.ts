@@ -8,6 +8,7 @@ import {
   lastClosedMonth,
   checksOf,
   nextYearBaselineAmount,
+  nextYearProposedAmount,
   releasedOnGrant,
   roundUpTo,
   tightPlanFor,
@@ -283,23 +284,18 @@ describe('the rules the copy of the policy stands for', () => {
   });
 });
 
-describe('the budget of next year of a department that asks for its baseline seats (SR2, Owner 02/12)', () => {
-  /** A year of the seats a department holds from the start, counted here from the catalog and the seats and not from the function under test. */
-  const yearOfSeats = (department: string): number =>
-    F.seats
-      .filter((seat) => F.people.find((person) => person.code === seat.holder)?.department === department)
-      .reduce((total, seat) => {
-        const subscription = F.subscriptions.find((candidate) => candidate.key === seat.subscription)!;
-        const monthly = Number(subscription.unitPrice?.amount ?? subscription.lines?.[0]?.monthlyUnitPrice.amount ?? 0);
-        return total + monthly * 12;
-      }, 0);
-
-  it.each(['FIN', 'ITO'])('is a year of the K2 baseline seats of %s, and not nothing', (department) => {
-    expect(nextYearBaselineAmount(F, department)).toBe(yearOfSeats(department));
-    expect(yearOfSeats(department)).toBeGreaterThan(0);
+describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+K2 seats at D0 + 10%)', () => {
+  it.each([
+    ['ENG', 85_248_000, 93_773_000],
+    ['DES', 52_080_000, 57_288_000],
+    ['FIN', 48_576_000, 53_434_000],
+    ['ITO', 59_232_000, 65_156_000],
+  ])('VD-2: counts all active K1+K2 seats at D0 for %s (annual=%i, proposed=%i)', (department, annual, proposed) => {
+    expect(nextYearBaselineAmount(F, department)).toBe(annual);
+    expect(nextYearProposedAmount(F, department)).toBe(proposed);
   });
 
-  it('computes Y+1 from baseline seats for all four departments (ENG, DES, FIN, ITO)', () => {
+  it('computes Y+1 from active seats for all four departments (ENG, DES, FIN, ITO)', () => {
     const counted = F.nextYear.filter((entry) => entry.fromBaselineSeats).map((entry) => entry.department);
     expect(counted).toEqual(['ENG', 'DES', 'FIN', 'ITO']);
   });

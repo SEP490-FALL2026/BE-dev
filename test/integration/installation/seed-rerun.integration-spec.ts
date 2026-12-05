@@ -11,7 +11,6 @@ import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
-import { nextYearBaselineAmount } from '../../../src/cli/seed/steps/budget-targets';
 import { extractPdfText, grouped } from '../../../src/cli/seed/steps/pdf-builders';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
@@ -564,23 +563,52 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       }
     });
 
-    it('VD-2: sets Y+1 proposal/version >= annual baseline seat cost (~1.1x) for all 4 departments', async () => {
-      const { rows } = await ctx.sql.query<{ code: string; base_minor: string }>(
-        `SELECT cc.code, v.base_minor::text
-           FROM budget_versions v
-           JOIN cost_centers cc ON cc.id = v.cost_center_id
-          WHERE v.year = $1`,
-        [year + 1],
+    it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 4 departments', async () => {
+      const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+      const { rows } = await ctx.sql.query<{
+        dept_code: string;
+        annual_minor: string;
+        base_minor: string;
+      }>(
+        `WITH active_paid AS (
+           SELECT d.code AS dept_code,
+                  COALESCE(
+                    SUM(
+                      CASE
+                        WHEN p.provisioning_type = 'K2' THEN sl.monthly_unit_price_minor * 12
+                        WHEN p.provisioning_type = 'K1' THEN p.reference_price_minor * 12
+                        ELSE 0
+                      END
+                    ),
+                    0
+                  ) AS annual_minor
+             FROM departments d
+             LEFT JOIN license_assignments la
+               ON la.owning_department_id = d.id
+              AND (la.valid_until IS NULL OR la.valid_until > $1::date)
+             LEFT JOIN plans p
+               ON p.id = la.plan_id
+              AND p.provisioning_type IN ('K1', 'K2')
+             LEFT JOIN subscription_lines sl
+               ON sl.subscription_id = la.subscription_id
+              AND sl.plan_id = la.plan_id
+            WHERE d.status = 'ACTIVE'
+            GROUP BY d.code
+         )
+         SELECT ap.dept_code, ap.annual_minor::text, v.base_minor::text
+           FROM active_paid ap
+           JOIN cost_centers cc ON cc.code = 'CC-' || ap.dept_code
+           JOIN budget_versions v ON v.cost_center_id = cc.id AND v.year = $2
+          ORDER BY ap.dept_code`,
+        [today, year + 1],
       );
       expect(rows).toHaveLength(4);
-      for (const dept of ['ENG', 'DES', 'FIN', 'ITO']) {
-        const baseline = nextYearBaselineAmount(SHARED_DEMO_V5, dept);
-        const version = rows.find((v) => v.code === `CC-${dept}`);
-        expect(version).toBeDefined();
-        const base = Number(version!.base_minor);
-        expect(base).toBeGreaterThanOrEqual(baseline);
-        expect(base).toBeGreaterThanOrEqual(Math.floor(baseline * 1.08));
-        expect(base).toBeLessThanOrEqual(Math.ceil(baseline * 1.12) + 1000);
+      for (const row of rows) {
+        const annual = Number(row.annual_minor);
+        expect(annual).toBeGreaterThan(0);
+        const expectedBase = Math.ceil((annual * 1.1) / 1000) * 1000;
+        const actualBase = Number(row.base_minor);
+        expect(Math.abs(actualBase - expectedBase)).toBeLessThanOrEqual(1000);
       }
     });
 
