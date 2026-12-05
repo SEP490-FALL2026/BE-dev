@@ -312,3 +312,23 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12
 - **D-7 chặn ngay trong lượt gộp** (thay "nợ sau demo" ở dòng K1 12⟹1): gói K1 + 12 tháng cũ **còn quyền đang chạy** thì không cho sửa sang K1 + 1 tháng (trả lỗi nghiệp vụ, có mã lỗi + test assert mã). Gói K1 + 12 không còn quyền đang chạy vẫn sửa được như D-7 hiện tại. Làm trong chat Neon gộp lane, kèm unit + CI.
 - Review gộp gói hóa đơn `e82c3406e`: MERGE được (`../invoice-period-2026-12-04/REVIEW-MERGE-opus.md`); N-1/N-2 Minor sau demo.
 - **D-7 phạm vi (Owner 05/12, làm rõ):** chặn khi gói K1 + 12 đổi sang K1 với kỳ **khác 12, kể cả bỏ trống**, và gói còn quyền đang chạy. Đổi **loại** gói K1 + 12 sang K2/khác vẫn được (hành vi hiện tại) — nợ sau demo (D-9 chat Neon 1). Sổ Docs: `QĐ-129m`.
+- **K1 năm cũ không còn quyền — rút (05/12):** điều phối nêu nhầm lỗ "đổi sang K1 + 6 tháng"; chat Neon 1 kiểm: kỳ gói chỉ là `1 | 12` (`plan.types.ts:10`, DTO `z.union([1, 12])` ⟹ 6 bị 422 `VALIDATION_ERROR`), nên không có lỗ. Không sửa code, PR #170 giữ `31e25bb1d`. Prompt `PROMPT-NEON-INVOICE-K1-TERM.md` hủy.
+- **Gửi thư (Owner 05/12, thay Q-12/Q-13 ngày 03/12):** gửi tới mọi địa chỉ có tên miền **có MX**; chặn miền giả/dành riêng (`.example`, `.test`, `.invalid`, `.localhost`, `.local`), miền không tồn tại hoặc không có MX (`RECIPIENT_DOMAIN_INVALID`); lỗi DNS tạm thời ⟹ thử lại. Production không còn bắt buộc `MAIL_ALLOWED_RECIPIENTS` (đặt thì vẫn là lớp hạn chế thêm). Seed thêm `SEED_DEMO_SPENDING_APPROVER_EMAIL`, `SEED_DEMO_SUPER_ADMIN_EMAIL` (4 hộp thật khác nhau). Prompt `../coordinator-2026-12-05/PROMPT-NEON-MAIL-REAL-DOMAINS.md`.
+- **K2 số tháng đã bắt đầu = 13 (lỗi Owner tìm 05/12):** sửa hiển thị `startedMonths = min(current + next, termMonths)`, tiền giữ nguyên. Prompt `../coordinator-2026-12-05/PROMPT-NEON-K2-STARTED-MONTHS.md`.
+- **Gửi thư qua API Resend (Owner 05/12):** thêm `ResendMailTransport` (HTTPS `api.resend.com`, `fetch`, không thêm dependency), chọn bằng `MAIL_PROVIDER=resend` + `RESEND_API_KEY`; mặc định vẫn SMTP/nodemailer cho máy dev. Cùng prompt `PROMPT-NEON-MAIL-REAL-DOMAINS.md` §2b.
+
+## Nợ sau demo — cùng một gói chạy ở nhiều workspace (điều phối kiểm code 05/12, Owner: lỗi thì ghi nợ)
+
+| Mã | Phát hiện (code `origin/dev` / `feat/tv-all`) | Hệ quả | Hướng |
+| --- | --- | --- | --- |
+| WS-1 | Cấp seat K2 không chỉ định thuê bao ⟹ `choosePoolLine` (`licensing/shared-pool/shared-pool.policy.ts`) gom ứng viên **mọi workspace** của gói, chọn dòng còn seat trống tạo sớm nhất; `PoolSubscription` không có `workspaceId` | Người được cấp có thể vào workspace khác workspace phòng mình dùng; IT đang cấp có thể không là admin tại workspace được chọn | Chọn theo workspace (của phòng/của IT phụ trách) hoặc bắt IT chọn khi gói có ≥ 2 workspace; hiện workspace trong tác vụ cấp |
+| WS-2 | Hết seat trống ⟹ mua thêm vào dòng tạo sớm nhất (`chooseLine` `allowPurchase`) | Mua seat vào workspace không mong muốn | Như WS-1 |
+| WS-3 | `UsageSource` gắn **ứng dụng**, không gắn workspace (`prisma/models/usage.prisma`) | File thành viên của workspace A làm người giữ seat ở workspace B bị coi là vắng mặt ⟹ hồ sơ/khuyến nghị giả (chạm TC-2) | Nguồn gắn workspace/thuê bao, hoặc so roster chỉ với quyền thuộc workspace của file |
+
+Seed demo mỗi hãng một workspace ⟹ không chạm khi demo. Đối chiếu hãng thực tế: `../coordinator-2026-12-05/RESEARCH-VENDOR-WORKSPACES.md`.
+| WS-4 | Phí ngoài seat (usage/credits/API): Claude Enterprise, ChatGPT, GitHub Copilot | Hệ thống chỉ tính seat-tháng; phần usage chỉ có ở hóa đơn thực tế | Dòng chi phí usage theo hóa đơn |
+| WS-5 | Một người giữ seat cùng gói ở nhiều workspace/org (GitHub Copilot tính 1 lần) | Có thể đếm trùng chi phí/seat | Gộp theo người khi hãng gộp |
+| WS-6 | Hãng không hoàn tiền khi giảm seat giữa kỳ (Claude) | Khuyến nghị thu hồi giữa kỳ không tiết kiệm ngay | Ghi rõ "tiết kiệm từ kỳ sau" |
+
+Nghiên cứu hãng (WebSearch, nhiều ô "chưa xác minh" — cần vòng tra 2 trước khi đưa vào tài liệu chính thức): ChatGPT Business, Microsoft 365, Atlassian, GitHub, Notion xác nhận cùng gói có thể ở ≥ 2 workspace là thực tế ⟹ WS-1…WS-3 là kịch bản thật.
+| WS-R | Nợ research: `RESEARCH-VENDOR-WORKSPACES.md` còn nhiều ô "chưa xác minh" (Canva, JetBrains, Figma, Slack, Google Workspace, Microsoft 365, Claude nhiều org; cột "last active" của Claude/Adobe) | Chưa đủ chắc để đưa vào slide/tài liệu chính thức | Vòng tra 2 đọc trang help chính thức từng hãng, ghi URL |
