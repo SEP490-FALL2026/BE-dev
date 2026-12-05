@@ -644,7 +644,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // grant-sla-overdue (TC-1007) adds GRANT_SLA_WORKING_DAYS.
       // invoice-one-touch adds PURCHASE_INVOICE_CONFIRM_WORKING_DAYS and FX_CARD_FEE_BP.
       // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
-      expect(parameters.size).toBe(37);
+      // TV-C adds REVOCATION_DUE_WORKING_DAYS.
+      expect(parameters.size).toBe(38);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {
