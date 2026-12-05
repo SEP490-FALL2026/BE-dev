@@ -40,21 +40,29 @@ export class VendorAccountIntakeService {
     if (findings.length === 0 && unmatched.length === 0) return 0;
     const vendorId = (await this.catalog.getCatalogEntry(tx, event.applicationId))?.vendor?.id ?? null;
     const rows: NewDiscrepancy[] = [
-      ...findings.map<NewDiscrepancy>((finding) => ({
-        organizationId: finding.organizationId,
-        source: 'NO_ASSIGNMENT',
-        sourceRef: finding.id,
-        applicationId: finding.applicationId,
-        vendorId,
-        employeeId: finding.employeeId,
-        identity: null,
-        evidenceOn: finding.lastActivityDate.toISOString().slice(0, 10),
-        now,
-        ...valuesOfNoAssignment({
-          firstActivityDate: finding.firstActivityDate.toISOString().slice(0, 10),
-          lastActivityDate: finding.lastActivityDate.toISOString().slice(0, 10),
-        }),
-      })),
+      ...findings.map<NewDiscrepancy>((finding) => {
+        const firstActivityDate = finding.firstActivityDate.toISOString().slice(0, 10);
+        const lastActivityDate = finding.lastActivityDate.toISOString().slice(0, 10);
+        const memberOn = finding.memberOn ? finding.memberOn.toISOString().slice(0, 10) : null;
+
+        return {
+          organizationId: finding.organizationId,
+          source: 'NO_ASSIGNMENT',
+          sourceRef: finding.id,
+          applicationId: finding.applicationId,
+          vendorId,
+          employeeId: finding.employeeId,
+          identity: null,
+          evidenceOn: !finding.activitySeen && memberOn !== null ? memberOn : lastActivityDate,
+          now,
+          ...valuesOfNoAssignment({
+            firstActivityDate,
+            lastActivityDate,
+            memberOn,
+            activitySeen: finding.activitySeen,
+          }),
+        };
+      }),
       ...unmatched.map<NewDiscrepancy>((identity) => ({
         organizationId: identity.organizationId,
         source: 'UNMATCHED_IDENTITY',
