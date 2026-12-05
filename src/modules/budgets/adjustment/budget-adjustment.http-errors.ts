@@ -13,6 +13,7 @@ import {
   BudgetAdjustmentNoBudgetError,
   BudgetAdjustmentOverBaseError,
   BudgetAdjustmentOverRemainingError,
+  BudgetAdjustmentOverPoolRemainingError,
   BudgetAdjustmentOverUnallocatedError,
   BudgetAdjustmentRequestMismatchError,
   BudgetAdjustmentRequestNotFoundError,
@@ -64,6 +65,12 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
       costCenterId: error.costCenterId,
       remainingMinor: error.remainingMinor.toString(),
       usedMinor: error.usedMinor.toString(),
+    });
+  }
+  if (error instanceof BudgetAdjustmentOverPoolRemainingError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING', error.message, {
+      poolRemaining: error.remainingMinor.toString(),
+      poolSpent: error.spentMinor.toString(),
     });
   }
   if (error instanceof BudgetAdjustmentNoBudgetError) {
@@ -119,6 +126,7 @@ export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 90_000_000n)),
   OVER_BASE: example(new BudgetAdjustmentOverBaseError(COST_CENTER, 180_000_000n)),
   OVER_REMAINING: example(new BudgetAdjustmentOverRemainingError(COST_CENTER, 88_000_000n, 110_000_000n)),
+  OVER_POOL_REMAINING: example(new BudgetAdjustmentOverPoolRemainingError(120_000_000n, 80_000_000n)),
   NO_BUDGET: example(new BudgetAdjustmentNoBudgetError(COST_CENTER)),
   VERSION_IN_FLIGHT: example(new BudgetAdjustmentVersionInFlightError(COST_CENTER)),
   FINANCE_SETUP_INCOMPLETE: BUDGET_ERROR_EXAMPLES.FINANCE_SETUP_INCOMPLETE,

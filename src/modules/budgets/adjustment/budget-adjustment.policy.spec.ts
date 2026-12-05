@@ -21,6 +21,7 @@ const judge = (kind: AdjustmentKind, amountTr: bigint, extra: Partial<Parameters
       toCostCenterId: kind === 'TRANSFER' || kind === 'SUPPLEMENT' ? B : null,
       transferReason: null,
     },
+    pool: null,
     unallocatedMinor: 29n * M,
     from: admin,
     ...extra,
@@ -85,6 +86,7 @@ describe('a return and the source of a transfer keep the forecast of the end of 
           toCostCenterId: kind === 'TRANSFER' ? B : null,
           transferReason: null,
         },
+        pool: null,
         unallocatedMinor: 29n * M,
         from: admin,
       });
@@ -136,6 +138,7 @@ describe('a transfer made because the department changed its Cost Center moves w
         toCostCenterId: B,
         transferReason: 'COST_CENTER_CHANGE',
       },
+      pool: null,
       unallocatedMinor: 0n,
       from,
     });
@@ -160,6 +163,7 @@ describe('a transfer made because the department changed its Cost Center moves w
           toCostCenterId: B,
           transferReason: 'COST_CENTER_CHANGE',
         },
+        pool: null,
         unallocatedMinor: 0n,
         from: admin,
       });
@@ -276,5 +280,68 @@ describe('a transfer made from the request of a head answers it (budget-review-v
 
   it('names the year first when it differs', () => {
     expect(requestMismatchOf(give, transfer(C, A, 2027))).toBe('year');
+  });
+});
+
+describe('department and shared-pool transfers', () => {
+  const toPool = {
+    kind: 'TO_SHARED_POOL',
+    fromCostCenterId: A,
+    toCostCenterId: null,
+    transferReason: null,
+    amountMinor: 30_000_000n,
+  } as const;
+  const fromPool = {
+    kind: 'FROM_SHARED_POOL',
+    fromCostCenterId: null,
+    toCostCenterId: B,
+    transferReason: null,
+    amountMinor: 120_000_000n,
+  } as const;
+  const source = { baseMinor: 600_000_000n, reserveMinor: 0n, usedMinor: 0n, forecastMinor: 550_000_000n };
+  it('VD-7: moves 30 million from a 600 million base without crossing the 550 million forecast', () => {
+    expect(shapeRefusalOf(toPool)).toBeNull();
+    expect(judgeAdjustment({ shape: toPool, unallocatedMinor: 0n, from: source, pool: null })).toEqual({ kind: 'OK' });
+  });
+  it('VD-8: refuses 60 million when 540 million would be below the 550 million forecast', () => {
+    expect(
+      judgeAdjustment({
+        shape: { ...toPool, amountMinor: 60_000_000n },
+        unallocatedMinor: 0n,
+        from: source,
+        pool: null,
+      }),
+    ).toMatchObject({ kind: 'BELOW_FORECAST_FLOOR', floorMinor: 550_000_000n, afterMinor: 540_000_000n });
+  });
+  it('VD-9: allows exactly 120 million of pool remaining after 80 million spent, refuses one dong more, and needs no source budget', () => {
+    const input = {
+      shape: fromPool,
+      unallocatedMinor: 0n,
+      from: null,
+      pool: { remainingMinor: 120_000_000n, spentMinor: 80_000_000n },
+    };
+    expect(judgeAdjustment(input)).toEqual({ kind: 'OK' });
+    expect(judgeAdjustment({ ...input, shape: { ...fromPool, amountMinor: 120_000_001n } })).toEqual({
+      kind: 'OVER_POOL_REMAINING',
+      remainingMinor: 120_000_000n,
+      spentMinor: 80_000_000n,
+    });
+  });
+  it('refuses a pool withdrawal when reserve was never entered and remaining is zero', () => {
+    expect(
+      judgeAdjustment({
+        shape: { ...fromPool, amountMinor: 1n },
+        unallocatedMinor: 0n,
+        from: null,
+        pool: { remainingMinor: 0n, spentMinor: 0n },
+      }),
+    ).toEqual({ kind: 'OVER_POOL_REMAINING', remainingMinor: 0n, spentMinor: 0n });
+  });
+  it('VD-11: accepts exactly one department side and rejects transferReason for pool kinds', () => {
+    expect(shapeRefusalOf(fromPool)).toBeNull();
+    expect(shapeRefusalOf({ ...toPool, toCostCenterId: B })).toBe('TO_NOT_ALLOWED');
+    expect(shapeRefusalOf({ ...fromPool, toCostCenterId: null })).toBe('TO_REQUIRED');
+    expect(shapeRefusalOf({ ...toPool, transferReason: 'COST_CENTER_CHANGE' })).toBe('TRANSFER_REASON_NOT_ALLOWED');
+    expect(shapeRefusalOf({ ...fromPool, transferReason: 'COST_CENTER_CHANGE' })).toBe('TRANSFER_REASON_NOT_ALLOWED');
   });
 });

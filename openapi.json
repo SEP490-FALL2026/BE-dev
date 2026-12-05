@@ -64612,7 +64612,7 @@
         },
         "responses": {
           "201": {
-            "description": "Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. Only TRANSFER is made (with COST_CENTER_CHANGE when a department changed its Cost Center). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the head of each of the two Cost Centers are told.",
+            "description": "Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. TRANSFER moves between two departments, TO_SHARED_POOL names only the giving department, FROM_SHARED_POOL names only the receiving department. Pool withdrawals leave the effective reserve at least equal to pool spending from ended months; the running month is not included. Pool transfers cannot name transferReason or adjustmentRequestId (VALIDATION_ERROR for the request id). TRANSFER may use COST_CENTER_CHANGE when a department changed its Cost Center. The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the heads of the department sides are told; the pool has no recipient.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64855,7 +64855,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -64873,12 +64873,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.KIND_RETIRED": {
-                    "summary": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                    "summary": "Only a budget transfer is made: this kind of adjustment is retired.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.KIND_RETIRED",
-                        "message": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                        "message": "Only a budget transfer is made: this kind of adjustment is retired.",
                         "details": { "kind": "SUPPLEMENT" },
                         "requestId": "req_example"
                       }
@@ -64984,6 +64984,18 @@
                           "remainingMinor": "88000000",
                           "usedMinor": "110000000"
                         },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
+                    "summary": "The transfer would leave the shared pool with less than it has already spent.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
+                        "message": "The transfer would leave the shared pool with less than it has already spent.",
+                        "details": { "poolRemaining": "120000000", "poolSpent": "80000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -65583,7 +65595,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -65601,12 +65613,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.KIND_RETIRED": {
-                    "summary": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                    "summary": "Only a budget transfer is made: this kind of adjustment is retired.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.KIND_RETIRED",
-                        "message": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                        "message": "Only a budget transfer is made: this kind of adjustment is retired.",
                         "details": { "kind": "SUPPLEMENT" },
                         "requestId": "req_example"
                       }
@@ -65712,6 +65724,18 @@
                           "remainingMinor": "88000000",
                           "usedMinor": "110000000"
                         },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
+                    "summary": "The transfer would leave the shared pool with less than it has already spent.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
+                        "message": "The transfer would leave the shared pool with less than it has already spent.",
+                        "details": { "poolRemaining": "120000000", "poolSpent": "80000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -145230,16 +145254,16 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-            "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+            "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
           },
           "fromCostCenterId": {
-            "description": "The Cost Center that gives; a transfer names it.",
+            "description": "The giving department; required for TRANSFER and TO_SHARED_POOL, forbidden for FROM_SHARED_POOL (the pool gives).",
             "type": "string",
             "format": "uuid"
           },
           "toCostCenterId": {
-            "description": "The Cost Center that receives; a transfer names it.",
+            "description": "The receiving department; required for TRANSFER and FROM_SHARED_POOL, forbidden for TO_SHARED_POOL (the pool receives).",
             "type": "string",
             "format": "uuid"
           },
@@ -145300,8 +145324,8 @@
               "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
               "kind": {
                 "type": "string",
-                "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-                "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+                "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+                "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
               },
               "from": {
                 "type": "object",
@@ -145312,7 +145336,7 @@
                 },
                 "required": ["id", "code", "name"],
                 "additionalProperties": false,
-                "description": "The Cost Center that gives; null for a supplement and for a reduction of the ceiling.",
+                "description": "The Cost Center that gives; null when the shared pool gives (FROM_SHARED_POOL), or for a historical supplement or ceiling reduction.",
                 "nullable": true
               },
               "to": {
@@ -145324,7 +145348,7 @@
                 },
                 "required": ["id", "code", "name"],
                 "additionalProperties": false,
-                "description": "The Cost Center that receives; null for a return and for a reduction of the ceiling.",
+                "description": "The Cost Center that receives; null when the shared pool receives (TO_SHARED_POOL), or for a historical return or ceiling reduction.",
                 "nullable": true
               },
               "amount": {
@@ -145410,16 +145434,16 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-            "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION", "TO_SHARED_POOL", "FROM_SHARED_POOL"],
+            "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
           },
           "fromCostCenterId": {
-            "description": "The Cost Center that gives; a transfer names it.",
+            "description": "The giving department; required for TRANSFER and TO_SHARED_POOL, forbidden for FROM_SHARED_POOL (the pool gives).",
             "type": "string",
             "format": "uuid"
           },
           "toCostCenterId": {
-            "description": "The Cost Center that receives; a transfer names it.",
+            "description": "The receiving department; required for TRANSFER and FROM_SHARED_POOL, forbidden for TO_SHARED_POOL (the pool receives).",
             "type": "string",
             "format": "uuid"
           },
@@ -145500,8 +145524,15 @@
                     "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "kind": {
                       "type": "string",
-                      "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
-                      "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+                      "enum": [
+                        "SUPPLEMENT",
+                        "TRANSFER",
+                        "RETURN",
+                        "CEILING_REDUCTION",
+                        "TO_SHARED_POOL",
+                        "FROM_SHARED_POOL"
+                      ],
+                      "description": "TRANSFER moves between departments, TO_SHARED_POOL gives from a department to the pool, FROM_SHARED_POOL gives from the pool to a department; only these are made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
                     },
                     "from": {
                       "type": "object",
@@ -145512,7 +145543,7 @@
                       },
                       "required": ["id", "code", "name"],
                       "additionalProperties": false,
-                      "description": "The Cost Center that gives; null for a supplement and for a reduction of the ceiling.",
+                      "description": "The Cost Center that gives; null when the shared pool gives (FROM_SHARED_POOL), or for a historical supplement or ceiling reduction.",
                       "nullable": true
                     },
                     "to": {
@@ -145524,7 +145555,7 @@
                       },
                       "required": ["id", "code", "name"],
                       "additionalProperties": false,
-                      "description": "The Cost Center that receives; null for a return and for a reduction of the ceiling.",
+                      "description": "The Cost Center that receives; null when the shared pool receives (TO_SHARED_POOL), or for a historical return or ceiling reduction.",
                       "nullable": true
                     },
                     "amount": {

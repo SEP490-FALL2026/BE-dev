@@ -68,7 +68,7 @@ const TRANSFER_CONFLICT_EXAMPLES = [
 ] as const;
 
 const TRANSFER_REFUSED =
-  'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET)';
+  'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET)';
 
 const TRANSFER_REFUSED_EXAMPLES = [
   VALIDATION_EXAMPLE,
@@ -81,6 +81,7 @@ const TRANSFER_REFUSED_EXAMPLES = [
   EXAMPLES.BELOW_FORECAST_FLOOR,
   EXAMPLES.OVER_BASE,
   EXAMPLES.OVER_REMAINING,
+  EXAMPLES.OVER_POOL_REMAINING,
   EXAMPLES.NO_BUDGET,
 ] as const;
 
@@ -110,7 +111,7 @@ export class BudgetAdjustmentController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_ADJUSTMENT.CREATED',
     description:
-      'Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. Only TRANSFER is made (with COST_CENTER_CHANGE when a department changed its Cost Center). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the head of each of the two Cost Centers are told.',
+      'Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. TRANSFER moves between two departments, TO_SHARED_POOL names only the giving department, FROM_SHARED_POOL names only the receiving department. Pool withdrawals leave the effective reserve at least equal to pool spending from ended months; the running month is not included. Pool transfers cannot name transferReason or adjustmentRequestId (VALIDATION_ERROR for the request id). TRANSFER may use COST_CENTER_CHANGE when a department changed its Cost Center. The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the heads of the department sides are told; the pool has no recipient.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

@@ -3,7 +3,7 @@ import type { AdjustmentKind, AdjustmentRequestState, RequestMismatch, ShapeRefu
 /** Only transfers are made (budget-review-v2): a supplement, a return and a reduction of the ceiling are kinds of the adjustments made before. */
 export class BudgetAdjustmentKindRetiredError extends Error {
   constructor(readonly kind: AdjustmentKind) {
-    super('Only a transfer between two Cost Centers is made: this kind of adjustment is retired.');
+    super('Only a budget transfer is made: this kind of adjustment is retired.');
     this.name = 'BudgetAdjustmentKindRetiredError';
   }
 }
@@ -63,6 +63,16 @@ export class BudgetAdjustmentOverRemainingError extends Error {
 }
 
 /** The Cost Center that gives has no budget of the year. */
+export class BudgetAdjustmentOverPoolRemainingError extends Error {
+  constructor(
+    readonly remainingMinor: bigint,
+    readonly spentMinor: bigint,
+  ) {
+    super('The transfer would leave the shared pool with less than it has already spent.');
+    this.name = 'BudgetAdjustmentOverPoolRemainingError';
+  }
+}
+
 export class BudgetAdjustmentNoBudgetError extends Error {
   constructor(readonly costCenterId: string) {
     super('The Cost Center has no budget of the year to give from.');

@@ -376,3 +376,8 @@ describe('the review of the budget of a Cost Center at the close of a month (RV-
     });
   });
 });
+
+it('VD-13: 210 million spent exceeds entered 200 million and fits effective 230 million', () => {
+  expect(sharedPoolOverReserve(210_000_000n, 200_000_000n)).toBe(true);
+  expect(sharedPoolOverReserve(210_000_000n, 230_000_000n)).toBe(false);
+});

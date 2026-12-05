@@ -68,7 +68,10 @@ export class BudgetAdjustmentApplyService {
 
   /** Reads the source Cost Center's effective base before an approved TRANSFER/RETURN lowers it; null for other kinds. */
   watchSourceBase(tx: DbTx, adjustment: AdjustmentRecord): Promise<BaseDropWatch | null> {
-    if ((adjustment.kind !== 'TRANSFER' && adjustment.kind !== 'RETURN') || adjustment.fromCostCenterId === null) {
+    if (
+      (adjustment.kind !== 'TRANSFER' && adjustment.kind !== 'RETURN' && adjustment.kind !== 'TO_SHARED_POOL') ||
+      adjustment.fromCostCenterId === null
+    ) {
       return Promise.resolve(null);
     }
 
