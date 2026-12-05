@@ -44,6 +44,7 @@ Commands executed on the **same container** on `2026-12-05` (with clean `docker 
 
 ## 3. E-3 Notes
 
-- `test/integration/installation/seed-rerun.integration-spec.ts` updated per `ERRATA-2.3.md` E-3(a)–(b): switched `demo` to `SeedGraphModule`, passed `allowlistSeed` and `collectorSeed` alongside `invoiceTasks`, and updated `catalog` + MF-5 counts to the exact S6 measurements above.
-- No non-MF-5 counts changed (E-3(c) = none; L5B block kept untouched).
+- `test/integration/installation/seed-rerun.integration-spec.ts` updated per `ERRATA-2.3.md` E-3(a)–(c): switched `demo` to `SeedGraphModule`, passed `allowlistSeed` and `collectorSeed` alongside `invoiceTasks`, updated `catalog` + MF-5 counts to the exact S6 measurements above, and updated `overrides: 5 → 6` (`D-3`: TV-S adds `NV-DES2·Microsoft 365` T2 trap seat, triggering +1 `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN` on `[W8-R20]` NV-DES2 Google Workspace; 6 total: R20 ×1, R22 ×1, R35 ×2, R37 ×2).
+- L5B block (`contracts`, `purchaseInvoices`, `invoiceTasks`, `invoiceReadingsByFile`, `invoicesWithSnapshot`) kept untouched.
+- Other seed integration harnesses (`seed.integration-spec.ts`, `seed-bootstrap.integration-spec.ts`, `seed-calendar.integration-spec.ts`, `flow-template.ts`) also wired to `SeedGraphModule` + `allowlistSeed`/`collectorSeed`, and `seed-check-runtime.integration-spec.ts` updated `LEGACY: 5 → 9` (`SV-LT-006..009`).
 - Day-after live verification (`D0+1`) is coordinator work on `07/12` (M-11).

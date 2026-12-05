@@ -62,7 +62,8 @@ const EXPECTED_COUNTS = {
   blockedByTheReserveCap: 2,
   // budget-lite H5: the stock tasks of the month that ended, one of the two open past its due day.
   stockIdleTasks: { OPEN: 2, DONE: 2 },
-  overrides: 5,
+  // E-3(c) D-3: TV-S adds NV-DES2·M365 (T2 trap), causing +1 cross-check override on [W8-R20] NV-DES2 Google Workspace (5 -> 6).
+  overrides: 6,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
   // SBF-11 (budget-review-v2): three transfers of the fixture and the two made from the requests of the heads, all approved as made; two requests of each end.

@@ -8,6 +8,8 @@ import { InstallationApi } from '../../../src/modules/installation/public/instal
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
+import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, type HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 
@@ -52,6 +54,8 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
       bootstrap,
     });
 
@@ -64,7 +68,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
     });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     demo = await NestFactory.createApplicationContext(
-      (await import('../../../src/modules/installation/seed/seed-cli.module')).SeedCliModule,
+      (await import('../../../src/cli/seed/seed-graph.module')).SeedGraphModule,
       { logger: false },
     );
   }, 300000);
