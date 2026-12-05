@@ -9,9 +9,11 @@ import { FinanceApi } from '../../finance/public/finance.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
+import { SeatOccupancyHook } from '../public/catalog.extension-points';
 import {
   PlanApplicationNotFoundError,
   PlanApplicationRetiredError,
+  PlanK1AnnualHasRunningGrantsError,
   PlanNameTakenError,
   PlanNotFoundError,
   PlanProvisioningTypeMismatchError,
@@ -103,6 +105,7 @@ export class PlanService {
     private readonly finance: FinanceApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly occupancy: SeatOccupancyHook,
   ) {}
 
   async list(query: {
@@ -241,8 +244,7 @@ export class PlanService {
         assertReferencePrice(next.provisioningType, next.referencePrice);
         assertReferenceCommitmentMonths(next.provisioningType, next.referenceCommitmentMonths);
         assertDeviceBundledShape(next.keyBinding, next.referencePrice, next.hasAdminConsole);
-        if (current.provisioningType !== 'K1' || current.referenceCommitmentMonths !== 12)
-          assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
+        await this.assertK1CommitmentChangeAllowed(tx, id, current, next);
         if (
           next.provisioningType !== current.provisioningType &&
           next.provisioningType !== 'K2' &&
@@ -265,6 +267,24 @@ export class PlanService {
       });
     } catch (error) {
       throw await this.mapWriteError(error, { planId: id, name });
+    }
+  }
+
+  private async assertK1CommitmentChangeAllowed(
+    tx: DbTx,
+    id: string,
+    current: Pick<PlanRecord, 'provisioningType' | 'referenceCommitmentMonths'>,
+    next: Pick<PlanRecord, 'provisioningType' | 'referenceCommitmentMonths'>,
+  ): Promise<void> {
+    if (current.provisioningType !== 'K1' || current.referenceCommitmentMonths !== 12) {
+      assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
+      return;
+    }
+    if (next.provisioningType === 'K1' && next.referenceCommitmentMonths !== 12) {
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      if ((await this.occupancy.get().openAssignmentsOfPlans([id], today, 1, tx)).total > 0) {
+        throw new PlanK1AnnualHasRunningGrantsError();
+      }
     }
   }
 

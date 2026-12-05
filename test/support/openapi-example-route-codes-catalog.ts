@@ -170,6 +170,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
       '404': ['PLAN.NOT_FOUND'],
       '409': [
         'PLAN.IN_USE_BLOCKS_CHANGE',
+        'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS',
         'PLAN.NAME_TAKEN',
         'PLAN.TERMS_BLOCK_TYPE_CHANGE',
         'PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE',

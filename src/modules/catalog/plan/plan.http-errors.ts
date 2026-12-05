@@ -6,6 +6,7 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { WorkspaceNotResponsibleError, WorkspaceStaleError } from '../workspace/workspace.errors';
 import {
   PlanNameInvalidError,
+  PlanK1AnnualHasRunningGrantsError,
   PlanK1AnnualNotOfferedError,
   PlanNoteInvalidError,
   PlanNotFoundError,
@@ -143,6 +144,9 @@ export function toPlanApiException(error: unknown): unknown {
   if (error instanceof PlanInUseBlocksChangeError) {
     return refuse(HttpStatus.CONFLICT, 'PLAN.IN_USE_BLOCKS_CHANGE', error.message, { reason: error.reason });
   }
+  if (error instanceof PlanK1AnnualHasRunningGrantsError) {
+    return refuse(HttpStatus.CONFLICT, 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS', error.message);
+  }
 
   const money = toMoneyApiException(error);
   if (money !== error) return money;
@@ -188,5 +192,6 @@ export const PLAN_ERROR_EXAMPLES = {
   TERMS_BLOCK_TYPE_CHANGE: example(new PlanTermsBlockTypeChangeError()),
   WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE: example(new PlanWorkspaceProfileBlocksTypeChangeError()),
   IN_USE_BLOCKS_CHANGE: example(new PlanInUseBlocksChangeError('LICENSE_KEYS')),
+  K1_ANNUAL_HAS_RUNNING_GRANTS: example(new PlanK1AnnualHasRunningGrantsError()),
   K1_ANNUAL_NOT_OFFERED: example(new PlanK1AnnualNotOfferedError()),
 } as const;

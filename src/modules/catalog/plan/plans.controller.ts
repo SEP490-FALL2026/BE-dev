@@ -80,12 +80,15 @@ const DECLARE_CONFLICT = {
 } as const;
 const UPDATE_CONFLICT = {
   status: HttpStatus.CONFLICT,
-  description: CONFLICT_DESCRIPTION,
+  description:
+    CONFLICT_DESCRIPTION +
+    ' A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).',
   examples: [
     EXAMPLES.NAME_TAKEN,
     EXAMPLES.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE,
     EXAMPLES.TERMS_BLOCK_TYPE_CHANGE,
     EXAMPLES.IN_USE_BLOCKS_CHANGE,
+    EXAMPLES.K1_ANNUAL_HAS_RUNNING_GRANTS,
   ],
 } as const;
 const NOT_FOUND = {
