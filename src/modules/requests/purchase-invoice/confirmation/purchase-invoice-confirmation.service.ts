@@ -69,7 +69,17 @@ export class PurchaseInvoiceConfirmationService {
     reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ): Promise<PurchaseInvoiceRow> {
     const outcome = await this.runner.run<ConfirmOutcome>(async (tx) => {
-      const row = await this.submitted(tx, id);
+      const row = await this.invoices.lock(tx, id);
+      if (!row) throw new PurchaseInvoiceRefusedError('NOT_FOUND');
+      if (row.state !== 'SUBMITTED') {
+        if (
+          body.challengeId &&
+          (await this.signingVerify.isConsumedChallengeForInvoice(tx, body.challengeId, row.id))
+        ) {
+          return { kind: 'REFUSE', error: new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED') };
+        }
+        throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
+      }
       if (row.submittedByEmployeeId === actor.employeeId) throw new PurchaseInvoiceRefusedError('SAME_PERSON');
       const now = new Date();
       const verified = await this.signingVerify.verifyChallenge(tx, actor, row, body, now);

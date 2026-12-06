@@ -10,6 +10,33 @@ import { kpi3DenominatorOfLines } from './plan.policy';
 export class PlanUsageRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Declared emergency account identities for an application across its plan workspace profiles and workspaces (`QĐ-104g`). */
+  async findEmergencyIdentitiesOfApplication(applicationId: string, tx?: DbTx): Promise<string[]> {
+    const db = tx ?? this.prisma;
+    const planProfiles = await db.planWorkspaceProfile.findMany({
+      where: { plan: { applicationId }, emergencyIdentity: { not: null } },
+      select: { emergencyIdentity: true },
+    });
+    const workspaces = await db.workspace.findMany({
+      where: {
+        emergencyIdentity: { not: null },
+        OR: [
+          { subscriptionLines: { some: { plan: { applicationId } } } },
+          { subscriptions: { some: { plan: { applicationId } } } },
+        ],
+      },
+      select: { emergencyIdentity: true },
+    });
+
+    return [
+      ...new Set(
+        [...planProfiles, ...workspaces]
+          .map((row) => row.emergencyIdentity?.trim())
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+  }
+
   /** Replaces what the organization knew of the usage of its plans with what one pass found: a plan the pass did not judge has none. */
   async replaceAll(
     tx: DbTx,

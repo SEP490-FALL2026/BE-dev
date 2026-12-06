@@ -46,6 +46,13 @@ export class PurchaseInvoiceSigningVerifyService {
     private readonly catalog: CatalogApi,
   ) {}
 
+  /** Whether `challengeId` belongs to `invoiceId` and was already consumed (so reusing it reports `SIGNING_CODE_EXPIRED`). */
+  async isConsumedChallengeForInvoice(tx: DbTx, challengeId: string, invoiceId: string): Promise<boolean> {
+    const challenge = await this.signing.lockChallenge(tx, challengeId);
+
+    return challenge !== null && challenge.purchaseInvoiceId === invoiceId && challenge.consumedAt !== null;
+  }
+
   async verifyChallenge(
     tx: DbTx,
     actor: AuthenticatedPrincipal,

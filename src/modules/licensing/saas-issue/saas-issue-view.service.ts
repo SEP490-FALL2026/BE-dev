@@ -95,7 +95,7 @@ export class SaasIssueViewService {
     }
     const today = await this.organizationReads.businessToday();
     const reporterEmployeeId = scope === 'mine' ? actor.employeeId : query.reporterEmployeeId;
-    const inDepartment = await this.reportersOf(actor, query.departmentId, today);
+    const inDepartment = await this.reportersOf(actor, scope, query.departmentId, today);
     if (inDepartment !== undefined && inDepartment.length === 0) return pageOf([], 0, query.page, query.pageSize);
     const { items, total } = await this.issues.page({
       ...(reporterEmployeeId ? { reporterEmployeeId } : {}),
@@ -122,17 +122,23 @@ export class SaasIssueViewService {
    */
   private async reportersOf(
     actor: AuthenticatedPrincipal,
+    scope: 'mine' | 'assigned' | 'all',
     departmentId: string | undefined,
     today: string,
   ): Promise<string[] | undefined> {
-    if (departmentId === undefined) return undefined;
-    if (!actor.roles.includes('IT_ADMIN')) throw new SaasIssueError('SCOPE_FORBIDDEN');
-    const scope = await this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
+    if (departmentId !== undefined && !actor.roles.includes('IT_ADMIN')) throw new SaasIssueError('SCOPE_FORBIDDEN');
+    if (scope === 'mine' && departmentId === undefined) return undefined;
+    const actingDepts = await this.organizationReads.getItAdminActingScope(actor.employeeId, (ids) =>
       this.identity.findUsableItAdminEmployeeIds(ids),
     );
+    if (departmentId !== undefined) {
+      return actingDepts.includes(departmentId)
+        ? await this.organizationReads.getEmployeeIdsOfWorkDepartments([departmentId], today)
+        : [];
+    }
 
-    return scope.includes(departmentId)
-      ? await this.organizationReads.getMemberIdsOfDepartments([departmentId], today)
+    return actingDepts.length > 0
+      ? await this.organizationReads.getEmployeeIdsOfWorkDepartments(actingDepts, today)
       : [];
   }
 
@@ -196,12 +202,24 @@ export class SaasIssueViewService {
     );
   }
 
-  /** The report when the caller is its reporter or an IT Admin; otherwise it does not exist for them. */
+  /** The report when the caller is its reporter or an acting IT Admin of the reporter's department (`QĐ-118d`); otherwise it does not exist for them. */
   private async visible(actor: AuthenticatedPrincipal, id: string): Promise<SaasIssueRecord> {
     const record = await this.issues.find(id);
-    if (!record || (record.reporterEmployeeId !== actor.employeeId && !actor.roles.includes('IT_ADMIN'))) {
-      throw new SaasIssueError('NOT_FOUND');
-    }
+    if (!record) throw new SaasIssueError('NOT_FOUND');
+    if (record.reporterEmployeeId === actor.employeeId) return record;
+    if (!actor.roles.includes('IT_ADMIN')) throw new SaasIssueError('NOT_FOUND');
+    const today = await this.organizationReads.businessToday();
+    const departmentId =
+      (await this.organizationReads.workDepartmentsOf([record.reporterEmployeeId], today)).get(
+        record.reporterEmployeeId,
+      ) ?? null;
+    if (departmentId === null) throw new SaasIssueError('NOT_FOUND');
+    const acting = (
+      await this.organizationReads.itAdminsActingFor([departmentId], (ids) =>
+        this.identity.findUsableItAdminEmployeeIds(ids),
+      )
+    ).get(departmentId);
+    if (!acting || !acting.actors.includes(actor.employeeId)) throw new SaasIssueError('NOT_FOUND');
 
     return record;
   }

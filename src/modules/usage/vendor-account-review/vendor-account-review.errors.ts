@@ -7,6 +7,7 @@
 export type VendorAccountReviewRefusal =
   | 'NOT_FOUND'
   | 'ALREADY_DECIDED'
+  | 'NOT_IN_CHARGE'
   | 'OWN_DISCREPANCY'
   | 'CASE_NOT_FOUND'
   | 'CASE_ALREADY_CLOSED'

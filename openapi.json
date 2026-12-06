@@ -87975,7 +87975,7 @@
             }
           },
           "403": {
-            "description": "Only the IT Admin reviews the accounts at the vendors and cannot decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
+            "description": "Only the IT Admin in charge of the application (when one is assigned) may decide its discrepancies (VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE), and no IT Admin may decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -87987,6 +87987,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE": {
+                    "summary": "The review of the accounts at the vendor refused: NOT_IN_CHARGE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE",
+                        "message": "The review of the accounts at the vendor refused: NOT_IN_CHARGE.",
                         "requestId": "req_example"
                       }
                     }

@@ -49,6 +49,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   REQUEST_CANCELLED: ['requestId', 'reasonKind'],
   REQUEST_WAITING_CONTROLLED: STEP,
   REQUEST_WAITING_ENDED: STEP,
+  REQUEST_TERM_MONTHS_CLEARED: ['requestId', 'clearedMonths'],
   STEP_ASSIGNED: [
     'requestId',
     'stepKind',
