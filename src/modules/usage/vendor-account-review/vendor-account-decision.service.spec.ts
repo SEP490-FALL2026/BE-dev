@@ -33,7 +33,7 @@ const discrepancy = (over: Partial<DiscrepancyRecord> = {}): DiscrepancyRecord =
   ...over,
 });
 
-function setup(row: DiscrepancyRecord | null) {
+function setup(row: DiscrepancyRecord | null, responsibleItAdminId: string | null = null) {
   const tx = {};
   const repo = {
     lockDiscrepancy: jest.fn().mockResolvedValue(row),
@@ -42,13 +42,17 @@ function setup(row: DiscrepancyRecord | null) {
     openOrJoinCase: jest.fn().mockResolvedValue({ record: { id: 'case' }, joined: false }),
   };
   const audit = { record: jest.fn() };
+  const catalog = {
+    getApplicationResponsibleItAdminId: jest.fn().mockResolvedValue(responsibleItAdminId),
+  };
   const service = new VendorAccountDecisionService(
     repo as never,
     { getOrganization: jest.fn().mockResolvedValue({ id: 'org', timeZone: 'Asia/Ho_Chi_Minh' }) } as never,
     audit as never,
     { run: (work: (tx: object) => unknown) => work(tx) } as never,
+    catalog as never,
   );
-  return { service, repo, audit, tx };
+  return { service, repo, audit, tx, catalog };
 }
 
 describe('vendor account decision self-review guard', () => {
@@ -86,5 +90,42 @@ describe('vendor account decision self-review guard', () => {
     await expect(service.decide(actor, 'difference', { decision, note: 'Reviewed' })).rejects.toMatchObject({ reason });
     expect(repo.decide).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('VendorAccountDecisionService — Task 5f (#86): only application responsible IT Admin may decide', () => {
+  it('VD-31: IT Admin not in charge of the application gets NOT_IN_CHARGE before OWN_DISCREPANCY and without writes', async () => {
+    const { service, repo, audit } = setup(
+      discrepancy({ applicationId: 'app-chatgpt', employeeId: actor.employeeId }),
+      'ita-1',
+    );
+
+    await expect(
+      service.decide(actor, 'difference', { decision: 'FALSE_ALARM', note: 'Reviewed' }),
+    ).rejects.toMatchObject({ reason: 'NOT_IN_CHARGE' });
+    expect(repo.decide).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('VD-32: responsible IT Admin decides normally on others and still gets OWN_DISCREPANCY on self', async () => {
+    const ok = setup(discrepancy({ applicationId: 'app-chatgpt', employeeId: 'other' }), actor.employeeId);
+    await ok.service.decide(actor, 'difference', { decision: 'FALSE_ALARM', note: 'Reviewed' });
+    expect(ok.repo.decide).toHaveBeenCalledTimes(1);
+
+    const self = setup(discrepancy({ applicationId: 'app-chatgpt', employeeId: actor.employeeId }), actor.employeeId);
+    await expect(
+      self.service.decide(actor, 'difference', { decision: 'FALSE_ALARM', note: 'Reviewed' }),
+    ).rejects.toMatchObject({ reason: 'OWN_DISCREPANCY' });
+  });
+
+  it('VD-33: discrepancy with null applicationId or application without responsible IT Admin can be decided by any IT Admin', async () => {
+    const noApp = setup(discrepancy({ applicationId: null, employeeId: 'other' }), 'ita-1');
+    await noApp.service.decide(actor, 'difference', { decision: 'FALSE_ALARM', note: 'Reviewed' });
+    expect(noApp.repo.decide).toHaveBeenCalledTimes(1);
+    expect(noApp.catalog.getApplicationResponsibleItAdminId).not.toHaveBeenCalled();
+
+    const noOwner = setup(discrepancy({ applicationId: 'app-unowned', employeeId: 'other' }), null);
+    await noOwner.service.decide(actor, 'difference', { decision: 'FALSE_ALARM', note: 'Reviewed' });
+    expect(noOwner.repo.decide).toHaveBeenCalledTimes(1);
   });
 });

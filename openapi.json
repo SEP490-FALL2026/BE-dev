@@ -87975,7 +87975,7 @@
             }
           },
           "403": {
-            "description": "Only the IT Admin reviews the accounts at the vendors and cannot decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
+            "description": "Only the IT Admin in charge of the application (when one is assigned) may decide its discrepancies (VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE), and no IT Admin may decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -87987,6 +87987,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE": {
+                    "summary": "The review of the accounts at the vendor refused: NOT_IN_CHARGE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE",
+                        "message": "The review of the accounts at the vendor refused: NOT_IN_CHARGE.",
                         "requestId": "req_example"
                       }
                     }
@@ -139797,7 +139808,7 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "The seats bought; null while a subscription of the plan has no quantity (a flat rate), when the seats are not known.",
+                              "description": "The seats bought today from the seat ledger across the plan’s serving subscription lines; null while a line/subscription of the plan has no quantity (a flat rate), when the seats are not known.",
                               "nullable": true
                             },
                             "assigned": {
@@ -168404,7 +168415,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; written once."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -168639,7 +168650,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; written once."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -169134,7 +169145,7 @@
                     "evidence": {
                       "type": "object",
                       "additionalProperties": {},
-                      "description": "What the recommendation was made from (no usage volume)."
+                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
                     },
                     "createdAt": { "type": "string", "format": "date-time" }
                   },

@@ -29,6 +29,18 @@ export const MF1_SLA_TEXTS = {
         'The[ {stepKind:enum}] step of your request {requestId:name} now has someone in charge and is moving on.',
     },
   },
+  REQUEST_TERM_MONTHS_CLEARED: {
+    vi: {
+      title: 'Đã xóa số tháng sử dụng của yêu cầu',
+      message:
+        'Khi hoàn tất thẩm định yêu cầu {requestId:name}, hệ thống đã xóa thời hạn {clearedMonths} tháng vì gói được kết luận là mua một lần.',
+    },
+    en: {
+      title: 'Request duration cleared',
+      message:
+        'During assessment completion of request {requestId:name}, the {clearedMonths}-month duration was cleared because the plan is bought once.',
+    },
+  },
   STEP_SLA_REMINDER: {
     vi: {
       title: 'Bước xử lý đã quá hạn',

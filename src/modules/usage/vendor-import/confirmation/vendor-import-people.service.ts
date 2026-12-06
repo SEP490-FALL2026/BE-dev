@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { LicensingUsageApi } from '../../../licensing/public/licensing-usage.api';
 import { IdentityRepo } from '../../identity/identity.repo';
 import { NoAssignmentFindingRepo } from '../../identity/no-assignment-finding.repo';
@@ -44,6 +45,7 @@ export class VendorImportPeopleService {
     private readonly identities: IdentityRepo,
     private readonly findings: NoAssignmentFindingRepo,
     private readonly licensingUsage: LicensingUsageApi,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async record(
@@ -160,6 +162,11 @@ export class VendorImportPeopleService {
     input: { source: SourceRecord; importId: string },
     rows: readonly JudgedRow[],
   ): Promise<void> {
+    const emergency = new Set(
+      (await this.catalog.getEmergencyAccountIdentitiesOfApplication(input.source.applicationId, tx)).map((id) =>
+        id.trim().toLowerCase(),
+      ),
+    );
     const items = new Map<
       string,
       {
@@ -171,6 +178,7 @@ export class VendorImportPeopleService {
     >();
     for (const row of rows) {
       if (row.outcome !== 'UNMATCHED' && row.outcome !== 'AMBIGUOUS') continue;
+      if (emergency.has(row.identifierNormalized.trim().toLowerCase())) continue;
       items.set(row.identifierNormalized, {
         normalizedIdentifier: row.identifierNormalized,
         rawIdentifier: row.identifierRaw,

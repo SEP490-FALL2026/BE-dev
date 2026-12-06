@@ -39,6 +39,10 @@ describe('the case outside the process of one account whichever source saw it ov
     applicationId = (
       await h.ctx.sql.query<{ application_id: string }>(`SELECT application_id FROM plans WHERE id = $1`, [plan])
     ).rows[0].application_id;
+    await h.ctx.sql.query(`UPDATE applications SET responsible_it_admin_employee_id = $1 WHERE id = $2`, [
+      reviewer.employeeId,
+      applicationId,
+    ]);
   }, 240000);
 
   afterAll(async () => {

@@ -454,9 +454,9 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     };
     const answers = await Promise.all([confirmRaw(purchase.id).send(payload), confirmRaw(purchase.id).send(payload)]);
 
-    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
-    expect(code(answers.find((answer) => answer.status === 409) as request.Response)).toBe(
-      'PURCHASE_INVOICE.NOT_SUBMITTED',
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 422]);
+    expect(code(answers.find((answer) => answer.status === 422) as request.Response)).toBe(
+      'PURCHASE_INVOICE.SIGNING_CODE_EXPIRED',
     );
     expect(await invoiceOf(purchase.id)).toHaveLength(1);
     expect(code(await giveBack(purchase.id).expect(409))).toBe('PURCHASE_INVOICE.NOT_SUBMITTED');

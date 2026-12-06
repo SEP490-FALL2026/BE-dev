@@ -15,7 +15,7 @@ export interface KeyCounts {
 
 /** What a plan needs of the catalog to be counted: the kind it gives out and the subscriptions it is counted over. */
 export type StockPlanFacts = Pick<StockPlan, 'provisioningType' | 'subscriptions'> &
-  Partial<Pick<StockPlan, 'keyBinding'>>;
+  Partial<Pick<StockPlan, 'planId' | 'keyBinding'>>;
 
 /**
  * What a plan holds, by what it gives out (`QĐ-111n`): seats of a K2 plan (`purchased` and `free` are null when a subscription has no quantity),

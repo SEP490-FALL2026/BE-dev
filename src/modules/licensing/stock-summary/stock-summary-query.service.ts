@@ -47,8 +47,13 @@ export class StockSummaryQueryService {
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     });
+    const k2Pairs = plans
+      .filter((plan) => plan.provisioningType === 'K2')
+      .flatMap((plan) =>
+        plan.subscriptions.map((sub) => ({ subscriptionId: sub.subscriptionId, planId: plan.planId })),
+      );
     const [seats, keys, deviceOccupied] = await Promise.all([
-      this.seats.occupancyOfMany(subscriptionIdsOf(plans, 'K2'), today),
+      this.seats.occupancyOfPlanPairs(k2Pairs, today),
       this.keys.countsOfSubscriptions(subscriptionIdsOf(plans, 'K4')),
       this.keys.deviceOccupiedOfMany(subscriptionIdsOf(plans, 'K4', true)),
     ]);

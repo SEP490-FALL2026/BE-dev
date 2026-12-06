@@ -204,6 +204,35 @@ export function isReopenLapsed(input: {
   return input.state === 'RESOLVED' && input.reopenUntil !== null && input.today > input.reopenUntil;
 }
 
+/** States eligible for automatic closing when the reporter leaves or the underlying right ends (`QĐ-108h`). */
+export const OPEN_AUTO_CLOSE_STATES: readonly SaasIssueState[] = [
+  'NEW',
+  'IN_PROGRESS',
+  'WAITING_REPORTER',
+  'WAITING_PROVIDER',
+];
+
+/**
+ * Why an open report should be closed automatically (`QĐ-108h`), or null: reporter leaving takes precedence over the right ending.
+ * `RESOLVED`, `CLOSED`, and `DUPLICATE` reports are never touched by this pass.
+ */
+export function autoCloseReasonOf(input: {
+  state: SaasIssueState;
+  reporterTerminated: boolean;
+  assignment: { validUntil: BusinessDate | null; cancelledAt: Date | null } | null;
+  today: BusinessDate;
+}): { resolution: string; trigger: 'REPORTER_LEFT' | 'RIGHT_ENDED' } | null {
+  if (!OPEN_AUTO_CLOSE_STATES.includes(input.state)) return null;
+  if (input.reporterTerminated) return { resolution: 'Người báo đã nghỉ việc', trigger: 'REPORTER_LEFT' };
+  const rightEnded =
+    input.assignment !== null &&
+    (input.assignment.cancelledAt !== null ||
+      (input.assignment.validUntil !== null && input.assignment.validUntil <= input.today));
+  if (rightEnded) return { resolution: 'Quyền đã kết thúc', trigger: 'RIGHT_ENDED' };
+
+  return null;
+}
+
 /** A calendar window wide enough for the thirty working days of a parameter with the holidays in between. */
 export const CALENDAR_WINDOW_DAYS = 90;
 

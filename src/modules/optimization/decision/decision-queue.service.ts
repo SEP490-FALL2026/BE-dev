@@ -3,6 +3,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { headEvidenceOf } from '../ghost-seat/ghost-seat-state.policy';
 import { GhostSeatDecisionRepo } from '../ghost-seat/ghost-seat-decision.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
@@ -99,7 +100,7 @@ export class DecisionQueueService {
       overdue: isPastDue(record.decisionDueOn, ctx.today),
       returnReason: ctx.returns.get(record.id)?.reason ?? null,
       previousDecision: before ? { choice: before.choice, reason: before.reason, decidedOn: before.decidedOn } : null,
-      evidence: { ...record.evidence },
+      evidence: headEvidenceOf(record.evidence),
       createdAt: record.createdAt.toISOString(),
     };
   }

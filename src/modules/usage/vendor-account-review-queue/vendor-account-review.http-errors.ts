@@ -14,6 +14,7 @@ const STATUS: Record<VendorAccountReviewRefusal, HttpStatus> = {
   NOT_FOUND: HttpStatus.NOT_FOUND,
   CASE_NOT_FOUND: HttpStatus.NOT_FOUND,
   ALREADY_DECIDED: HttpStatus.CONFLICT,
+  NOT_IN_CHARGE: HttpStatus.FORBIDDEN,
   OWN_DISCREPANCY: HttpStatus.FORBIDDEN,
   CASE_ALREADY_CLOSED: HttpStatus.CONFLICT,
   NUMBER_TAKEN: HttpStatus.CONFLICT,
@@ -36,6 +37,7 @@ const STATUS: Record<VendorAccountReviewRefusal, HttpStatus> = {
 const CODE: Record<VendorAccountReviewRefusal, string> = {
   NOT_FOUND: 'VENDOR_ACCOUNT_DISCREPANCY.NOT_FOUND',
   ALREADY_DECIDED: 'VENDOR_ACCOUNT_DISCREPANCY.ALREADY_DECIDED',
+  NOT_IN_CHARGE: 'VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE',
   OWN_DISCREPANCY: 'VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY',
   CASE_NOT_FOUND: 'OUT_OF_PROCESS_CASE.NOT_FOUND',
   CASE_ALREADY_CLOSED: 'OUT_OF_PROCESS_CASE.ALREADY_CLOSED',
@@ -76,6 +78,7 @@ const example = (error: Error) => errorExampleOf(toVendorAccountApiException(err
 export const VENDOR_ACCOUNT_ERROR_EXAMPLES = {
   NOT_FOUND: example(new VendorAccountReviewRefusedError('NOT_FOUND')),
   ALREADY_DECIDED: example(new VendorAccountReviewRefusedError('ALREADY_DECIDED')),
+  NOT_IN_CHARGE: example(new VendorAccountReviewRefusedError('NOT_IN_CHARGE')),
   OWN_DISCREPANCY: example(new VendorAccountReviewRefusedError('OWN_DISCREPANCY')),
   CASE_NOT_FOUND: example(new VendorAccountReviewRefusedError('CASE_NOT_FOUND')),
   CASE_ALREADY_CLOSED: example(new VendorAccountReviewRefusedError('CASE_ALREADY_CLOSED')),

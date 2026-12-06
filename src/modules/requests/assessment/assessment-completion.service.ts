@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord, PricingRecord } from '../access-request/access-request.types';
@@ -27,6 +28,9 @@ import { AssessmentTermFitService, type FittedTerm } from './assessment-term-fit
  */
 @Injectable()
 export class AssessmentCompletionService {
+  @Inject(NotificationsApi)
+  private readonly notifications!: NotificationsApi;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly gate: AssessmentGate,
@@ -80,6 +84,16 @@ export class AssessmentCompletionService {
           completedAuditDetail(requestId, concluded, pricing, standsIn, fitted, bySubstitute),
         ),
       );
+      if (typeof fitted.termMonthsCleared === 'number') {
+        await this.notifications.notifyInApp(tx, {
+          organizationId: request.organizationId,
+          recipientEmployeeId: request.requesterEmployeeId,
+          code: 'REQUEST_TERM_MONTHS_CLEARED',
+          subject: { type: 'ACCESS_REQUEST', id: requestId },
+          params: { requestId, clearedMonths: fitted.termMonthsCleared },
+          eventKey: `REQUEST_TERM_MONTHS_CLEARED:${requestId}`,
+        });
+      }
 
       return this.enterSpend(tx, actor, requestId);
     });

@@ -24,7 +24,7 @@ const sum = (values: Iterable<number>): number => {
 function seatsOf(plan: StockPlanFacts, seats: StockCounts['seats']): StockBlock {
   const unknown = plan.subscriptions.some((subscription) => subscription.purchasedQuantity === null);
   const taken = (subscriptionId: string): SeatOccupancy =>
-    seats.get(subscriptionId) ?? { occupied: 0, inRevocation: 0 };
+    seats.get(plan.planId ? `${subscriptionId}:${plan.planId}` : subscriptionId) ?? { occupied: 0, inRevocation: 0 };
 
   return {
     kind: 'SEATS',

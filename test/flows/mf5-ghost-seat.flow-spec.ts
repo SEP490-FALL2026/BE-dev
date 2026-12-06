@@ -98,9 +98,9 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('định tuyến tới trưởng phòng ⟹ Thu hồi ⟹ claim sớm 409 NOT_BEFORE ⟹ sau ân hạn hoàn tất ⟹ ACCEPTED @B5', async () => {
-    // NV-ENG2 holds Jira already (R35) and waits for the return of it; NV-ENG3 holds none of GitHub and has no Request for it.
-    await holdSeat('NV-ENG3', 'GitHub Team');
-    const rec = await recommend('NV-ENG3', 'GitHub Team');
+    // NV-ENG1 stays in ENG (NV-ENG3 transfers ENG -> DES on D0+7 in v6) and holds no GitHub Team seat.
+    await holdSeat('NV-ENG1', 'GitHub Team');
+    const rec = await recommend('NV-ENG1', 'GitHub Team');
 
     await world.clock.sweep('ghostSeatQueue');
 
@@ -139,12 +139,12 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {
-    // The dataset gives Jira to NV-ENG2, NV-ENG5 and NV-ENGH among Engineering: the holders here are NV-ENG1 (kept) and NV-ENG3 (exempted, whose seat ends
-    // in six months). The kept one is not NV-ENG3: they were told of the revocation of the first case, and this case proves nobody is told of a keep.
-    await holdSeat('NV-ENG1', 'Jira Standard');
-    await holdSeat('NV-ENG3', 'Jira Standard', call().inDays(180));
-    const kept = await recommend('NV-ENG1', 'Jira Standard');
-    const exempt = await recommend('NV-ENG3', 'Jira Standard');
+    // Both NV-ENG1 and NV-ENG2 stay in ENG after the 7-day jump (NV-ENG3 transferred to DES on D0+7).
+    // NV-ENG2 was not notified of the revocation in the first test, so keeping their seat proves nobody is told of a keep.
+    await holdSeat('NV-ENG2', 'Canva Business');
+    await holdSeat('NV-ENG1', 'Jira Standard', call().inDays(180));
+    const kept = await recommend('NV-ENG2', 'Canva Business');
+    const exempt = await recommend('NV-ENG1', 'Jira Standard');
     await world.clock.sweep('ghostSeatQueue');
 
     expect((await decide('KEEP', kept.id)).status).toBe(201);

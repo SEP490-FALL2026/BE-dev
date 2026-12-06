@@ -70,7 +70,20 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
   beforeAll(async () => {
     world = await FlowWorld.open();
     year = Number(call().today().slice(0, 4)) + 2;
-    figma = await call().planId('Figma Professional');
+    figma = await call().planId('Figma Professional (Full seat)');
+    // Seed v6 only creates cycles Y and Y+1; open cycle Y+2 via API as the fixture for these scenarios.
+    expect(
+      (
+        await call().post('NV-FIN1', '/budget-cycles', {
+          year,
+          submissionDeadline: call().inDays(30),
+          decisionDeadline: call().inDays(45),
+          annualCeiling: { amount: '600000000' },
+          sharedPoolReserve: { amount: '60000000' },
+        })
+      ).status,
+    ).toBe(201);
+    expect((await call().post('NV-FIN1', `/budget-cycles/${year}/opening`)).status).toBe(201);
   }, 300000);
 
   afterAll(async () => {
@@ -79,12 +92,13 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
 
   describe('F4-01 đề xuất chỉ có số tiền và tệp; không nhập dự phòng thì dự phòng 0 @MF4 @D1', () => {
     it('phòng Thiết kế có đề xuất bị Finance trả về: trưởng phòng sửa và gửi lại, Finance lập, Người duyệt chi duyệt, Finance ban hành #14 12b @B2', async () => {
-      // The dataset left Design's BM-10 of the year given back by Finance; its head sends it again (a proposal is sent again while its cycle is open).
-      const given = await world.facts.one<{ id: string }>(
-        `SELECT p.id FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
-          WHERE c.code = 'CC-DES' AND p.year = $1 AND p.state = 'RETURNED'`,
-        [year],
-      );
+      // Seed v6 has no pre-seeded Y+2 proposal: Design submits a BM-10 and Finance returns it via API first.
+      const firstId = await proposal('NV-DESH', year, '25000000');
+      const returned = await call().post('NV-FIN1', `/budget-proposals/${firstId}/return`, {
+        reason: 'Cần bổ sung chi tiết danh sách phần mềm thiết kế',
+      });
+      expect(returned.status).toBe(200);
+      const given = { id: firstId };
       const resent = await call().post('NV-DESH', `/budget-proposals/${given.id}/resubmission`, {
         requestedAmount: { amount: '30000000' },
         attachmentIds: [await budgetFile(world, 'NV-DESH', '/budget-proposals/attachments')],
@@ -154,8 +168,8 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
         route: 'SPEND_APPROVAL',
         primaryCode: 'BUDGET_OK',
         yearCount: 1,
-        // The price of the month (375 000) for the months left of the year, the month of today counted whole (BR-MF1-06).
-        bindingTotal: { amount: String(375_000 * (12 - Number(call().today().slice(5, 7)) + 1)), currency: 'VND' },
+        // The price of the month (500 000 in v6) for the months left of the year, the month of today counted whole (BR-MF1-06).
+        bindingTotal: { amount: String(500_000 * (12 - Number(call().today().slice(5, 7)) + 1)), currency: 'VND' },
       });
       expect(
         (await world.facts.one<{ state: string }>(`SELECT state::text FROM access_requests WHERE id = $1`, [id])).state,

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { usageAuditEvent } from '../usage-audit-event.mapper';
 import { businessDateAt, type BusinessDate } from '../../../core/business-date';
@@ -23,6 +24,7 @@ export class VendorAccountDecisionService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly catalog: CatalogApi,
   ) {}
 
   /** Throws VendorAccountReviewRefusedError (NOT_FOUND, ALREADY_DECIDED, DECISION_NOT_ALLOWED, OWN_DISCREPANCY). */
@@ -37,6 +39,12 @@ export class VendorAccountDecisionService {
 
     return this.runner.run(async (tx) => {
       const locked = await this.lockOpen(tx, id, input.decision, organization.id);
+      if (locked.applicationId !== null) {
+        const responsible = await this.catalog.getApplicationResponsibleItAdminId(locked.applicationId, tx);
+        if (responsible !== null && responsible !== actor.employeeId) {
+          throw new VendorAccountReviewRefusedError('NOT_IN_CHARGE');
+        }
+      }
       if (locked.employeeId === actor.employeeId) throw new VendorAccountReviewRefusedError('OWN_DISCREPANCY');
       const opened =
         input.decision === 'OUT_OF_PROCESS'

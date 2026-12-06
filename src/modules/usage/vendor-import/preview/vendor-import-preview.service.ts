@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { LicensingUsageApi } from '../../../licensing/public/licensing-usage.api';
 import { detectableGroups, rowMeaningOf } from '../../vendor-source/vendor-source.policy';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
@@ -45,6 +46,7 @@ export class VendorImportPreviewService {
     private readonly matches: VendorImportMatchService,
     private readonly licensingUsage: LicensingUsageApi,
     private readonly repo: VendorImportRepo,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async requireRoster(
@@ -73,11 +75,12 @@ export class VendorImportPreviewService {
     tx?: DbTx,
   ): Promise<{ rows: StoredRow[]; summary: StoredImportSummary }> {
     const { source, parsed } = input;
+    const emergency = await this.emergencySet(source.applicationId, tx);
     const judgements = await this.matches.judge(
       { applicationId: source.applicationId, identifierType: source.identifierType },
       parsed.rows.map((row) => ({
         identifierNormalized: row.identifierNormalized,
-        notAPerson: row.notAPerson,
+        notAPerson: row.notAPerson || emergency.has(row.identifierNormalized.trim().toLowerCase()),
         invalid: row.errors.length > 0,
       })),
       tx,
@@ -96,11 +99,12 @@ export class VendorImportPreviewService {
     stored: readonly StoredRow[],
     tx?: DbTx,
   ): Promise<Array<StoredRow & { candidates: string[] }>> {
+    const emergency = await this.emergencySet(source.applicationId, tx);
     const judgements = await this.matches.judge(
       { applicationId: source.applicationId, identifierType: source.identifierType },
       stored.map((row) => ({
         identifierNormalized: row.identifierNormalized,
-        notAPerson: row.outcome === 'NOT_A_PERSON',
+        notAPerson: row.outcome === 'NOT_A_PERSON' || emergency.has(row.identifierNormalized.trim().toLowerCase()),
         invalid: row.outcome === 'INVALID',
       })),
       tx,
@@ -113,6 +117,12 @@ export class VendorImportPreviewService {
       matchMethod: judgements[index].method,
       candidates: judgements[index].candidates,
     }));
+  }
+
+  private async emergencySet(applicationId: string, tx?: DbTx): Promise<Set<string>> {
+    const identities = await this.catalog.getEmergencyAccountIdentitiesOfApplication(applicationId, tx);
+
+    return new Set(identities.map((id) => id.trim().toLowerCase()));
   }
 
   private async summarize(

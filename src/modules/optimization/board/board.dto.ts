@@ -159,9 +159,10 @@ const recommendationSummarySchema = z.strictObject({
 });
 
 const recommendationDetailSchema = recommendationSummarySchema.extend({
-  evidence: z
-    .record(z.string(), z.unknown())
-    .meta({ description: 'What the recommendation was made from, by its group; written once.' }),
+  evidence: z.record(z.string(), z.unknown()).meta({
+    description:
+      'What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2).',
+  }),
   holderLeftOn: responseBusinessDate.nullable(),
   terminatingUntil: responseBusinessDate.nullable(),
   closedAt: z.iso.datetime().nullable(),
