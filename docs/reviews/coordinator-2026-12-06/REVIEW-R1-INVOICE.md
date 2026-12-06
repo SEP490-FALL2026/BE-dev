@@ -37,3 +37,11 @@
 - CI `main` `351fdcf50` (`47608345593`) đỏ ở `integration (2)` (`group-request-spend`, `employees_contract_end_date_check` do `hire_date` 01/01 đặt sau
   `contract_end_date`) ⟹ **deploy bị bỏ qua**, VPS vẫn bản `56292f6`. R1 sửa test này ⟹ sau khi #181 vào `dev` ⟹ `main`, CI/CD xanh và deploy.
 - Nightly: `mutation` đỏ vì 2 mutant `UNAPPLIED` (code đổi từ 09/11 và 17/11); `integration` bị hủy vì một runner chạy toàn bộ > 50 phút ⟹ R1b Task 2, 3.
+
+## R1b (PR #185, `fix/pre-demo-r1b` @ `6ac5da24f`) — Đạt
+
+- Migration `20261230000100_saas_issue_unassigned_close`: DROP/ADD cùng tên, chỉ thêm `'CLOSED'`; trigger `saas_issue_guard` không chặn `NEW ⟹ CLOSED`;
+  đóng tay vẫn phải qua `RESOLVED` (cần IT) nên phiếu chưa giao chỉ hệ thống đóng được.
+- Integration `saas-issue-auto-close` (VD-1…5) trên PostgreSQL thật: phiếu chưa giao đóng không lỗi, phiếu đã giao báo đúng IT, một lượt đóng cả hai, lượt 2 không đổi.
+- Nightly: 2 mốc mutant khớp code; test mốc chạy trong `quality`; `integration` 3 shard + `integration-inband`.
+- CI `47627472694` xanh; nightly `47627476613` xanh 6/6 job.
