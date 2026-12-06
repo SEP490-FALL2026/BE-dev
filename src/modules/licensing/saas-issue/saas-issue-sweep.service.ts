@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { isReopenLapsed } from './saas-issue.policy';
+import { autoCloseReasonOf, isReopenLapsed } from './saas-issue.policy';
 import { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import { SaasIssueNotifier } from './saas-issue-notifier.service';
 import { SaasIssueRepo, type SaasIssueRecord } from './saas-issue.repo';
@@ -48,8 +49,38 @@ export class SaasIssueSweepService {
     const late = await this.issues.listOverdueUnnoticed(today, BATCH);
     let told = 0;
     for (const issue of late) if (await this.tell(issue, now)) told += 1;
+    closed += await this.closeObsoletePass(today, now);
 
     return { assigned, closed, told };
+  }
+
+  private async closeObsoletePass(today: BusinessDate, now: Date): Promise<number> {
+    let closed = 0;
+    let openAfter: { createdAt: Date; id: string } | null = null;
+    for (;;) {
+      const page = await this.issues.listOpen(BATCH, openAfter);
+      if (page.length === 0) break;
+      const endings = await this.facts.assignmentEndingsOf([...new Set(page.map((issue) => issue.assignmentId))]);
+      const employees = new Map(
+        (await this.organizationReads.getEmployees([...new Set(page.map((issue) => issue.reporterEmployeeId))])).map(
+          (employee) => [employee.id, employee] as const,
+        ),
+      );
+      for (const issue of page) {
+        const candidate = autoCloseReasonOf({
+          state: issue.state,
+          reporterTerminated: employees.get(issue.reporterEmployeeId)?.status === 'TERMINATED',
+          assignment: endings.get(issue.assignmentId) ?? null,
+          today,
+        });
+        if (candidate && (await this.closeObsolete(issue, now))) closed += 1;
+      }
+      if (page.length < BATCH) break;
+      const last = page[page.length - 1];
+      openAfter = { createdAt: last.createdAt, id: last.id };
+    }
+
+    return closed;
   }
 
   private assign(candidate: SaasIssueRecord, now: Date): Promise<boolean> {
@@ -120,6 +151,42 @@ export class SaasIssueSweepService {
         correlationId: issue.id,
       });
       await this.notifier.reopenWindowLapsed(tx, issue);
+
+      return true;
+    });
+  }
+
+  private closeObsolete(candidate: SaasIssueRecord, now: Date): Promise<boolean> {
+    return this.runner.run(async (tx) => {
+      const issue = await this.issues.lock(tx, candidate.id);
+      if (!issue) return false;
+      const today = await this.organizationReads.businessToday(now, tx);
+      const facts = await this.facts.assignmentFacts(tx, issue.assignmentId);
+      const reporter = await this.organizationReads.getEmployee(issue.reporterEmployeeId, tx);
+      const reason = autoCloseReasonOf({
+        state: issue.state,
+        reporterTerminated: reporter?.status === 'TERMINATED',
+        assignment: facts?.assignment ?? null,
+        today,
+      });
+      if (!reason) return false;
+      await this.issues.update(tx, issue.id, {
+        state: 'CLOSED',
+        closedAt: now,
+        resolvedAt: issue.resolvedAt ?? now,
+        resolution: reason.resolution,
+      });
+      const entry = await this.issues.insertEntry(tx, {
+        issueId: issue.id,
+        kind: 'TRANSITION',
+        authorEmployeeId: null,
+        authorRole: 'SYSTEM',
+        body: null,
+        fromState: issue.state,
+        toState: 'CLOSED',
+        onBehalfOfEmployeeId: null,
+      });
+      await this.notifier.autoClosed(tx, issue, entry, reason.trigger);
 
       return true;
     });

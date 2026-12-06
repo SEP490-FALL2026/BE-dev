@@ -4,7 +4,7 @@ import type { IdentityAccessApi } from '../../identity-access/public/identity-ac
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import type { SaasIssueNotifier } from './saas-issue-notifier.service';
-import type { SaasIssueRecord, SaasIssueRepo } from './saas-issue.repo';
+import type { EntryRecord, SaasIssueRecord, SaasIssueRepo } from './saas-issue.repo';
 import { SaasIssueSweepService } from './saas-issue-sweep.service';
 
 const baseIssue = (overrides: Partial<SaasIssueRecord> = {}): SaasIssueRecord => ({
@@ -46,14 +46,41 @@ function createHarness() {
   const assignUnassigned = jest.fn();
   const listLapsed = jest.fn().mockResolvedValue([]);
   const listOverdueUnnoticed = jest.fn().mockResolvedValue([]);
+  const listOpen = jest.fn().mockResolvedValue([]);
   const lock = jest.fn();
   const update = jest.fn();
-  const insertEntry = jest.fn();
+  const insertEntry = jest.fn().mockResolvedValue({
+    id: 'entry-1',
+    issueId: 'issue-1',
+    kind: 'TRANSITION',
+    authorEmployeeId: null,
+    authorRole: 'SYSTEM',
+    body: null,
+    fromState: 'NEW',
+    toState: 'CLOSED',
+    onBehalfOfEmployeeId: null,
+    createdAt: new Date('2026-11-05T10:00:00Z'),
+  } satisfies EntryRecord);
   const markOverdueNoticed = jest.fn().mockResolvedValue(true);
   const record = jest.fn().mockResolvedValue(undefined);
   const submitted = jest.fn().mockResolvedValue(undefined);
   const responseOverdue = jest.fn().mockResolvedValue(undefined);
   const reopenWindowLapsed = jest.fn().mockResolvedValue(undefined);
+  const autoClosed = jest.fn().mockResolvedValue(undefined);
+  const getEmployees = jest.fn().mockResolvedValue([]);
+  const getEmployee = jest.fn().mockResolvedValue({ id: 'emp-1', status: 'ACTIVE' });
+  const assignmentEndingsOf = jest.fn().mockResolvedValue(new Map());
+  const assignmentFacts = jest.fn().mockResolvedValue({
+    assignment: {
+      employeeId: 'emp-1',
+      kind: 'PERSONAL',
+      failedAt: null,
+      cancelledAt: null,
+      validUntil: null,
+    },
+    planId: 'plan-1',
+    grantTaskId: null,
+  });
 
   const service = new SaasIssueSweepService(
     runner,
@@ -61,6 +88,8 @@ function createHarness() {
       businessToday: jest.fn().mockResolvedValue('2026-11-05'),
       workDepartmentsOf: jest.fn().mockResolvedValue(new Map([['emp-1', 'dept-1']])),
       itAdminsActingFor,
+      getEmployees,
+      getEmployee,
     } as unknown as OrganizationReadApi,
     {
       findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()),
@@ -71,14 +100,19 @@ function createHarness() {
       assignUnassigned,
       listLapsed,
       listOverdueUnnoticed,
+      listOpen,
       lock,
       update,
       insertEntry,
       markOverdueNoticed,
     } as unknown as SaasIssueRepo,
-    { planIdsOf: jest.fn().mockResolvedValue(new Map([['assign-1', 'plan-1']])) } as unknown as SaasIssueFactsRepo,
+    {
+      planIdsOf: jest.fn().mockResolvedValue(new Map([['assign-1', 'plan-1']])),
+      assignmentEndingsOf,
+      assignmentFacts,
+    } as unknown as SaasIssueFactsRepo,
     { record } as unknown as AuditApi,
-    { submitted, responseOverdue, reopenWindowLapsed } as unknown as SaasIssueNotifier,
+    { submitted, responseOverdue, reopenWindowLapsed, autoClosed } as unknown as SaasIssueNotifier,
   );
 
   return {

@@ -320,6 +320,24 @@ export class SaasIssueRepo {
     return rows.map(toRecord);
   }
 
+  /** The open reports (`NEW`, `IN_PROGRESS`, `WAITING_REPORTER`, `WAITING_PROVIDER`), oldest first, cursor-paginated. */
+  async listOpen(limit: number, after?: { createdAt: Date; id: string } | null): Promise<SaasIssueRecord[]> {
+    const rows = await this.prisma.saasIssue.findMany({
+      where: {
+        state: { in: ['NEW', 'IN_PROGRESS', 'WAITING_REPORTER', 'WAITING_PROVIDER'] },
+        ...(after
+          ? {
+              OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+
+    return rows.map(toRecord);
+  }
+
   /** The resolved reports whose last day to reopen has passed, the oldest first. */
   async listLapsed(today: BusinessDate, limit: number): Promise<SaasIssueRecord[]> {
     const rows = await this.prisma.saasIssue.findMany({

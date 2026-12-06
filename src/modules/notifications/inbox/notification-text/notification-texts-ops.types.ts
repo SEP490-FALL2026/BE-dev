@@ -65,6 +65,10 @@ export const OPS_TEXTS = {
             'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Người báo đã mở lại phiếu.',
           REOPEN_WINDOW_LAPSED:
             'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì hết thời gian mở lại.',
+          RIGHT_ENDED:
+            'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì quyền đã kết thúc.',
+          REPORTER_LEFT:
+            'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì người báo đã nghỉ việc.',
         },
         otherwise: 'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}.',
       },
@@ -80,6 +84,10 @@ export const OPS_TEXTS = {
             'Issue report {issueCode} moved from {fromState:enum} to {toState:enum}. The reporter reopened it.',
           REOPEN_WINDOW_LAPSED:
             'Issue report {issueCode} moved from {fromState:enum} to {toState:enum}. It closed because the reopen window ended.',
+          RIGHT_ENDED:
+            'Issue report {issueCode} moved from {fromState:enum} to {toState:enum}. It closed because the right ended.',
+          REPORTER_LEFT:
+            'Issue report {issueCode} moved from {fromState:enum} to {toState:enum}. It closed because the reporter left.',
         },
         otherwise: 'Issue report {issueCode} moved from {fromState:enum} to {toState:enum}.',
       },
