@@ -168404,7 +168404,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; written once."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -168639,7 +168639,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; written once."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -169134,7 +169134,7 @@
                     "evidence": {
                       "type": "object",
                       "additionalProperties": {},
-                      "description": "What the recommendation was made from (no usage volume)."
+                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
                     },
                     "createdAt": { "type": "string", "format": "date-time" }
                   },

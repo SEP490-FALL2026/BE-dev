@@ -1,7 +1,7 @@
+import { headEvidenceOf } from '../ghost-seat/ghost-seat-state.policy';
 import {
   canReclaim,
   confidenceLabelOf,
-  headEvidenceOf,
   INTERNAL_SOFTWARE_LIMITATION,
   isValidKpi5Period,
   labelsOf,
