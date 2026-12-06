@@ -33,7 +33,8 @@ export class SpendBatchNotFoundError extends Error {
 /** The supplementary file cannot be made (`US-06-14` AC-13, AC-15). */
 export class SpendSupplementRefusedError extends Error {
   constructor(
-    readonly reason: 'NOT_IN_QUEUE' | 'NOT_PRICED' | 'NO_CHANGE' | 'TERM_NOT_REDUCED' | 'END_DATE_OUT_OF_RANGE',
+    readonly reason:
+      'NOT_IN_QUEUE' | 'NOT_PRICED' | 'NO_CHANGE' | 'TERM_NOT_REDUCED' | 'TERM_MONTHS_OUT_OF_RANGE' | 'TERM_NOT_ASKED',
   ) {
     super(`The supplementary file cannot be made: ${reason}.`);
     this.name = 'SpendSupplementRefusedError';
@@ -73,5 +74,13 @@ export class SpendConfirmationNotInBatchError extends Error {
   constructor(readonly requestId: string) {
     super(`The request ${requestId} to confirm is not in the batch.`);
     this.name = 'SpendConfirmationNotInBatchError';
+  }
+}
+
+/** A reply note in the body of a batch names one or more requests that are not in the batch. */
+export class SpendReplyNoteNotInBatchError extends Error {
+  constructor(readonly requestIds: readonly string[]) {
+    super(`The reply notes name requests that are not in the batch: ${requestIds.join(', ')}.`);
+    this.name = 'SpendReplyNoteNotInBatchError';
   }
 }

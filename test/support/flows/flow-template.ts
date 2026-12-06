@@ -3,24 +3,26 @@ import type { AddressInfo, Server } from 'node:net';
 import { Client } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { runSeed } from '../../../src/cli/seed/seed-run';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { BudgetAttachmentExpirySweeper } from '../../../src/modules/budgets/attachment/budget-attachment-expiry.job';
 import { BudgetYearEndSweeper } from '../../../src/modules/budgets/year-end/year-end.job';
+import { NextYearReminderSweeper } from '../../../src/modules/budgets/year-end/next-year-reminder.job';
 import { DocumentExpirySweeper } from '../../../src/modules/catalog/contract/document-expiry.job';
 import { YearStartCommitmentsSweeper } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.job';
 import { ExpiryReminderSweeper } from '../../../src/modules/licensing/expiry/expiry-reminder.job';
-import { HandoverDutySweeper } from '../../../src/modules/licensing/handover/handover-duty.job';
+import { ExpiryRevocationSweeper } from '../../../src/modules/licensing/expiry/expiry-revocation.job';
+import { StopRequestSweeper } from '../../../src/modules/devices/stop-request/stop-request.job';
 import { SaasIssueSweeper } from '../../../src/modules/licensing/saas-issue/saas-issue.job';
-import { ServiceAccountDutySweeper } from '../../../src/modules/licensing/assignment/service-account-duty/service-account-duty.job';
 import { SubscriptionRenewalSweeper } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.job';
 import { DecisionFollowUpSweeper } from '../../../src/modules/optimization/decision/decision-follow-up.job';
 import { InternalRulesSweeper } from '../../../src/modules/optimization/internal-rules/internal-rules.job';
 import { OrganizationChangeSweeper } from '../../../src/modules/organization/change-announcement/organization-change.job';
 import { LeaveReturnSweeper } from '../../../src/modules/personnel/leave/leave-return.job';
 import { NoticeOverdueSweeper } from '../../../src/modules/personnel/notice/notice-overdue.job';
-import { TransferReviewSweeper } from '../../../src/modules/personnel/transfer-review/transfer-review.job';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import {
   adminUrl,
@@ -30,6 +32,7 @@ import {
 } from '../disposable-database';
 import type { DisposableDatabase } from '../disposable-database';
 import { createHttpTestApp, SEED_PASSWORD } from '../http-test-app';
+import { SeedStorage } from './seed-storage';
 
 /*
  * The seeded template of the flows runner (spec e2e-main-flows-suite, section 2). Prepared once by test/config/flows-global-setup.ts:
@@ -53,17 +56,17 @@ export const FLOW_SUPER_ADMIN_EMAIL = INSTALLATION.loginEmail;
 export const SWEEPER_OVERRIDES: { token: unknown; useValue: unknown }[] = [
   BudgetAttachmentExpirySweeper,
   BudgetYearEndSweeper,
+  NextYearReminderSweeper,
   YearStartCommitmentsSweeper,
   DocumentExpirySweeper,
   ExpiryReminderSweeper,
-  HandoverDutySweeper,
+  ExpiryRevocationSweeper,
   SaasIssueSweeper,
-  ServiceAccountDutySweeper,
+  StopRequestSweeper,
   SubscriptionRenewalSweeper,
   OrganizationChangeSweeper,
   LeaveReturnSweeper,
   NoticeOverdueSweeper,
-  TransferReviewSweeper,
   InternalRulesSweeper,
   DecisionFollowUpSweeper,
 ].map((token) => ({ token, useValue: {} }));
@@ -82,7 +85,15 @@ function seededTemplate(): TemplateHandle {
 
 /** Installs the demo organization and applies the default fixture through the HTTP API of an application on `database`. */
 async function seedInto(database: DisposableDatabase): Promise<void> {
-  const ctx = await createHttpTestApp({ database, providerOverrides: SWEEPER_OVERRIDES });
+  // The files the seed uploads (BM-10, files of a version, invoices) land in a fake storage the seeding application reads.
+  const seedStorage = new SeedStorage();
+  await seedStorage.start();
+  // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs while it seeds.
+  const ctx = await createHttpTestApp({
+    database,
+    providerOverrides: [...SWEEPER_OVERRIDES, seedStorage.override],
+    env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+  });
   const install = await NestFactory.createApplicationContext(
     (await import('../../../src/modules/installation/installation.module')).InstallationModule,
     { logger: false },
@@ -91,14 +102,20 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
   try {
     await install
       .get(InstallationApi)
-      .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-FLOWS' }, SEED_PASSWORD);
-    const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-    demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+      .install(
+        { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-FLOWS' },
+        SEED_PASSWORD,
+        INSTALLATION_OPTIONS,
+      );
+    const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+    const { LocalDemoAllowlistApi } = await import('../../../src/modules/usage/public/local-demo-allowlist.api');
+    const { LocalDemoCollectorApi } = await import('../../../src/modules/devices/public/local-demo-collector.api');
+    demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
     const apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     const outcome = await runSeed({
       args: {
         mode: 'apply',
-        fixture: SHARED_DEMO_V4.id,
+        fixture: SHARED_DEMO_V5.id,
         apiUrl,
         operator: 'TEST-FLOWS-1',
         environment: 'LOCAL_TEST',
@@ -108,6 +125,10 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
       },
       secrets: { superAdminPassword: SEED_PASSWORD, demoAccountPassword: FLOW_DEMO_PASSWORD },
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
     });
     if ('refused' in outcome) throw new Error(`The seed was refused: ${outcome.refused}`);
     const problems = outcome.report.steps.filter((step) => step.status !== 'done' && step.status !== 'present');
@@ -120,6 +141,7 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
     await demo?.close();
     await install.close();
     await ctx.close();
+    await seedStorage.stop();
   }
 }
 

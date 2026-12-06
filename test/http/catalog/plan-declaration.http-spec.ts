@@ -1,6 +1,17 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { PlanWorkspaceService } from '../../../src/modules/catalog/plan/plan-workspace.service';
+import {
+  PlanNotFoundError,
+  PlanWorkspaceAmbiguousError,
+  PlanWorkspacePersonInvalidError,
+  PlanWorkspaceVendorRequiredError,
+} from '../../../src/modules/catalog/plan/plan.errors';
+import {
+  WorkspaceNotResponsibleError,
+  WorkspaceStaleError,
+} from '../../../src/modules/catalog/workspace/workspace.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -98,6 +109,7 @@ describe('plan routes (e2e, no database)', () => {
       ['an application that is not a uuid', { ...VALID_PLAN, applicationId: 'A' }],
       ['no name', without(VALID_PLAN, 'name')],
       ['no kind (AC-4)', without(VALID_PLAN, 'provisioningType')],
+      ['retired kind K3 (A)', { ...VALID_PLAN, provisioningType: 'K3' }],
       ['a kind that is not one', { ...VALID_PLAN, provisioningType: 'K6' }],
       ['a pricing model that is not one', { ...VALID_PLAN, pricingModel: 'PER_USER' }],
       ['a control level outside the three (AC-5)', { ...VALID_PLAN, controlLevel: 'MOSTLY' }],
@@ -113,6 +125,7 @@ describe('plan routes (e2e, no database)', () => {
 
     it.each([
       ['an application', { applicationId: ID }],
+      ['retired kind K3 (B)', { provisioningType: 'K3' }],
       ['a kind that is not one', { provisioningType: 'K6' }],
       ['a pricing model that is not one', { pricingModel: 'PER_USER' }],
       ['a name that is not text', { name: 7 }],
@@ -171,12 +184,33 @@ describe('plan routes (e2e, no database)', () => {
       ['page 0', '/api/v1/plans?page=0'],
       ['a page size of 101', '/api/v1/plans?pageSize=101'],
       ['an application that is not a uuid', '/api/v1/plans?applicationId=A'],
+      ['retired kind K3 (C)', '/api/v1/plans?provisioningType=K3'],
       ['a kind that is not one', '/api/v1/plans?provisioningType=K6'],
       ['an unknown parameter', '/api/v1/plans?x=1'],
     ])('turns away a list with %s, 422', async (_name, path) => {
       const response = await request(app.getHttpServer()).get(path).set(asIt()).expect(422);
 
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('turns away retired kind K3 on assessment update (D) and application creation (E) with 422 VALIDATION_ERROR', async () => {
+      const assess = await request(app.getHttpServer())
+        .put(`/api/v1/access-requests/${ID}/assessment`)
+        .set(asIt())
+        .send({ provisioningType: 'K3' })
+        .expect(422);
+      expect(bodyOf(assess).error.code).toBe('VALIDATION_ERROR');
+
+      const intake = await request(app.getHttpServer())
+        .post('/api/v1/applications')
+        .set(asIt())
+        .send({
+          name: 'Legacy app',
+          vendorName: 'Legacy vendor',
+          plan: { name: 'Legacy K3', provisioningType: 'K3', controlLevel: 'FULL' },
+        })
+        .expect(422);
+      expect(bodyOf(intake).error.code).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -189,6 +223,59 @@ describe('plan routes (e2e, no database)', () => {
           .expect(404);
         expect(bodyOf(response).error.code).toBe('HTTP_NOT_FOUND');
       }
+    });
+  });
+
+  describe('W3-13 workspace profile error mapping (no database)', () => {
+    let stubApp: INestApplication<App>;
+    const set = jest.fn();
+
+    beforeAll(async () => {
+      stubApp = await createHttpContractApp({
+        overrides: [{ token: PlanWorkspaceService, useValue: { set } }],
+      });
+    });
+
+    afterAll(async () => {
+      await stubApp?.close();
+    });
+
+    beforeEach(() => {
+      set.mockReset();
+    });
+
+    it.each([
+      ['409 PLAN.WORKSPACE_AMBIGUOUS', () => new PlanWorkspaceAmbiguousError([ID]), 409, 'PLAN.WORKSPACE_AMBIGUOUS'],
+      [
+        '409 WORKSPACE.STALE',
+        () => new WorkspaceStaleError(new Date('2026-12-01T00:00:00.000Z')),
+        409,
+        'WORKSPACE.STALE',
+      ],
+      [
+        '422 PLAN.WORKSPACE_VENDOR_REQUIRED',
+        () => new PlanWorkspaceVendorRequiredError(),
+        422,
+        'PLAN.WORKSPACE_VENDOR_REQUIRED',
+      ],
+      [
+        '422 PLAN.WORKSPACE_PERSON_INVALID',
+        () => new PlanWorkspacePersonInvalidError(ID),
+        422,
+        'PLAN.WORKSPACE_PERSON_INVALID',
+      ],
+      ['403 WORKSPACE.NOT_RESPONSIBLE', () => new WorkspaceNotResponsibleError(), 403, 'WORKSPACE.NOT_RESPONSIBLE'],
+      ['404 PLAN.NOT_FOUND', () => new PlanNotFoundError(), 404, 'PLAN.NOT_FOUND'],
+    ] as const)('PUT /plans/:id/workspace-profile answers %s', async (_label, buildError, status, code) => {
+      set.mockRejectedValueOnce(buildError());
+
+      const response = await request(stubApp.getHttpServer())
+        .put(`/api/v1/plans/${ID}/workspace-profile`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send(VALID_PROFILE)
+        .expect(status);
+
+      expect(bodyOf(response).error.code).toBe(code);
     });
   });
 });

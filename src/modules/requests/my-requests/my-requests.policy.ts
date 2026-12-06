@@ -1,6 +1,7 @@
+import { isOpenStepState, type RequestStepState } from '../access-request/access-request.policy';
 import { ENDED_STATES, type SpendStage } from '../access-request/access-request.types';
 import { checkWithdrawal } from '../access-request/withdrawal.policy';
-import { queuedStatus } from '../spend/spend-status.service';
+import { queuedStatusFor } from '../spend/spend-status.service';
 import type {
   MyRequestNeedStep,
   MyRequestRow,
@@ -59,8 +60,8 @@ export function statesOf(view: MyRequestView | undefined, named: readonly SentSt
  * Where the request waits for the person who decides its need: the first need step still held or waiting, else the first. A request
  * for one person has one; a request for a group has more, and the first open one is the one that waits now.
  */
-export function needStepOf<T extends { state: string }>(steps: readonly T[]): T {
-  const open = steps.find((step) => step.state === 'PENDING' || step.state === 'WAITING');
+export function needStepOf<T extends { state: RequestStepState }>(steps: readonly T[]): T {
+  const open = steps.find((step) => isOpenStepState(step.state));
   const [first] = steps;
   const chosen = open ?? first;
   if (chosen === undefined) throw new Error('A request has no need step.');
@@ -103,7 +104,7 @@ export function spendStageOf(
 
 /** A request in the queue of its head: blocked, waiting for the head to confirm the reserve, or not yet sent on. */
 function queuedStageOf(id: string, facts: SpendStageFacts): SpendStage {
-  return queuedStatus(facts.checks.get(id) ?? null).stage;
+  return queuedStatusFor(facts.checks.get(id) ?? null, facts.latestSpendReturns.get(id) ?? null).stage;
 }
 
 /** A request that waits under control is read by the spend step that is open. */
@@ -130,12 +131,15 @@ export function outcomeOf(
 }
 
 /**
- * Whether the sender may withdraw the request now, by the policy of the withdrawal (`checkWithdrawal`) as it judges the sender. A hint
+ * Whether the sender may withdraw the request now, by the policy of the withdrawal (`checkWithdrawal`) as it judges the sender: while
+ * nobody has decided it (`QĐ-113d`); a request for a group by the need step read over its people, as its withdrawal reads it. A hint
  * for the screen only: the withdrawal judges again on the locked request, and the task of a grant that is being worked is refused there
  * by licensing, which a list does not ask.
  */
 export function canWithdrawOwn(
-  row: Pick<MyRequestRow, 'state'> & { requesterEmployeeId: string },
+  row: Pick<MyRequestRow, 'state' | 'withdrawalNeedStep' | 'hasSpendStep' | 'hasAssessmentStep'> & {
+    requesterEmployeeId: string;
+  },
   stage: SpendStage | null,
 ): boolean {
   return (
@@ -144,6 +148,9 @@ export function canWithdrawOwn(
       requesterEmployeeId: row.requesterEmployeeId,
       actorHeadsDepartment: false,
       state: row.state,
+      needStep: row.withdrawalNeedStep,
+      hasSpendStep: row.hasSpendStep,
+      hasAssessmentStep: row.hasAssessmentStep,
       spendStage: stage,
       reason: null,
     }) === null

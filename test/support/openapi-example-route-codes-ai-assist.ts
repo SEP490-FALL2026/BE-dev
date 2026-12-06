@@ -4,16 +4,27 @@ import type { RouteErrorStatus } from './openapi-example-manifest';
 export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>
 > = {
-  aiAccessRequestSummaryCreate: {
-    '403': ['AI.DISABLED', 'AI.NO_ASSIGNED_STEPS'],
-    '409': ['AI.SOURCE_STALE'],
+  purchaseInvoiceReadingCreate: {
+    '403': ['AI.DISABLED'],
+    '404': ['INVOICE_READING.DOCUMENT_NOT_FOUND'],
+    '422': ['INVOICE_READING.FILE_TOO_LARGE'],
+    '429': ['AI.RATE_LIMITED'],
     '503': ['AI.PROVIDER_UNAVAILABLE'],
   },
-  aiAccessRequestSummaryGet: {
-    '404': ['AI.NOT_FOUND'],
+  purchaseInvoiceReadingGet: { '404': ['INVOICE_READING.NOT_FOUND'] },
+  accessRequestDecisionAnalysisGet: {
+    '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
+    '404': ['DECISION_ANALYSIS.NOT_FOUND'],
+    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED'],
   },
-  aiAccessRequestSummarySource: {
-    '403': ['AI.DISABLED'],
+  requestTicketDecisionAnalysisGet: {
+    '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
+    '404': ['DECISION_ANALYSIS.NOT_FOUND'],
+  },
+  accessRequestDecisionAnalysisFeedback: {
+    '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
+    '404': ['DECISION_ANALYSIS.NOT_FOUND'],
+    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED'],
   },
   aiInvocationContentGet: {
     '404': ['AI.NOT_FOUND'],

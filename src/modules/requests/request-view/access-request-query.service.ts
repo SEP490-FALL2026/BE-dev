@@ -1,19 +1,35 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { CatalogApi } from '../../catalog/public/catalog.api';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { AssessmentReadRepo } from '../access-request/assessment-read.repo';
 import type { ProposalRecord } from '../access-request/assessment-record.types';
-import { PricingViewService, type MoneyView, type PricingView } from './pricing-view.service';
+import {
+  PricingViewService,
+  type CostView,
+  type MoneyView,
+  type PricingView,
+  type VendorChargeUntilRenewalView,
+} from './pricing-view.service';
+import { RequestCostViewService } from './request-cost-view.service';
 import type { BlockReason } from '../spend/budget-check.policy';
 import type { SpendStage } from '../access-request/access-request.types';
-import { SpendStatusService, type SpendStatusView } from '../spend/spend-status.service';
+import { SpendStatusService, type SpendStatusReader, type SpendStatusView } from '../spend/spend-status.service';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { viewFactsOf, hasSpendStep } from '../access-request/access-request.policy';
+import {
+  AccessRequestViewFactsService,
+  type PlanSwitchOutcome,
+  type PlanSwitchRawView,
+} from './access-request-view-facts.service';
 import { RequestReadAccessService } from './request-read-access.service';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
-import type { AccessRequestRecord, ApprovalRecordRecord, NeedStepRecord } from '../access-request/access-request.types';
+import type {
+  AccessRequestRecord,
+  ApprovalRecordRecord,
+  NeedStepRecord,
+  TicketRef,
+} from '../access-request/access-request.types';
 import type { ReadableCancelCause } from '../access-request/group-request.types';
+import type { LimitExemption } from '../request-limits/request-limits.policy';
+import type { LatestReply } from '../request-reply/request-reply.types';
 
 export interface EmployeeRefView {
   employeeId: string;
@@ -37,10 +53,23 @@ export interface NeedStepView extends Omit<
 /** Where the request stands on its way to the spending approver, as the wire writes it (`BR-MF1-06g`). */
 export interface SpendView {
   stage: SpendStage;
-  blockedReasons: (BlockReason | 'PRICE_MISSING' | 'RATE_MISSING')[];
+  blockedReasons: (BlockReason | 'PRICE_MISSING')[];
   /** How far over the base (waiting for the reserve to be confirmed) or over the reserve (blocked for that); null otherwise. */
   overBy: MoneyView | null;
   refusalReason: string | null;
+  /** What the first check took from the reserve, with its cap (budget-lite H2); null when it took nothing. */
+  reserveDraw: MoneyView | null;
+  reserveDrawCap: MoneyView | null;
+}
+
+export interface PlanSwitchView {
+  fromAssignmentId: string;
+  fromPlan: { id: string; name: string };
+  fromProvisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  fromMonthlyPrice: MoneyView | null;
+  fromPaidThroughOn: string | null;
+  outcome: PlanSwitchOutcome | null;
+  revocationTaskId: string | null;
 }
 
 /** A request as a reader sees it: the record with the names of the people, the plan, the department and the Cost Center. */
@@ -48,6 +77,7 @@ export interface AccessRequestView extends Omit<
   AccessRequestRecord,
   | 'organizationId'
   | 'oneStepBlockedReason'
+  | 'switchFromAssignmentId'
   | 'planId'
   | 'departmentId'
   | 'costCenterId'
@@ -66,6 +96,7 @@ export interface AccessRequestView extends Omit<
   | 'budgetYear'
   | 'planLine'
   | 'offPlan'
+  | 'ticket'
 > {
   plan: { planId: string; planName: string; applicationId: string; applicationName: string } | null;
   /** What the Employee declared of software that is not in the catalog; null for any other request. */
@@ -82,6 +113,9 @@ export interface AccessRequestView extends Omit<
   policy: { version: number; hasSpendStep: boolean; slaWorkingDays: number };
   budgetYear: number | null;
   pricing: PricingView;
+  /** The cost by the year before tax, with the part of the year after (`QĐ-111j`, `QĐ-111k`); null when nothing is priced by the month. */
+  cost: CostView | null;
+  vendorChargeUntilRenewal?: VendorChargeUntilRenewalView;
   /** Where the request stands on its way to the spending approver, for a request that costs money; never what is left of the budget. */
   spend: SpendView | null;
   needStep: NeedStepView;
@@ -95,17 +129,19 @@ export interface AccessRequestView extends Omit<
   renewal: RenewalView | null;
   /** What a request for a service account adds; null for any other request. */
   serviceAccount: ServiceAccountView | null;
-  /**
-   * What the head and the spending approver are shown of the request (`BR-MF1-01g`): GH-3, the person uses many paid applications,
-   * with how many and why they ask for more; null when it is not flagged. A request for a group carries it on its lines.
-   */
-  flags: { manyPaidSoftware: { count: number; reason: string } | null };
+  /** Why the request was left out of GH-1/GH-2 when it was sent (`QĐ-110q`); null for every other request. */
+  limitExemption: LimitExemption | null;
+  planSwitch: PlanSwitchView | null;
+  /** Ticket membership reference when submitted inside a ticket; null for standalone requests. */
+  ticketRef: TicketRef | null;
+  /** Latest human resubmission reply attached to this request; null when none exists. */
+  latestReply: LatestReply | null;
 }
 
 export interface RenewalView {
   assignmentId: string;
   previousExpectedEndDate: string;
-  newExpectedEndDate: string;
+  newExpectedEndDate: string | null;
   consecutiveMonths: number;
   /** The record approval wrote after the old one; null until the request is approved. */
   applied: { successorAssignmentId: string; appliedAt: Date } | null;
@@ -145,10 +181,9 @@ export interface CancellationView {
 export class AccessRequestQueryService {
   constructor(
     private readonly repo: AccessRequestRepo,
-    private readonly organizationReads: OrganizationReadApi,
-    private readonly catalog: CatalogApi,
+    private readonly facts: AccessRequestViewFactsService,
     private readonly pricing: PricingViewService,
-    private readonly assessments: AssessmentReadRepo,
+    private readonly costs: RequestCostViewService,
     private readonly spendStatus: SpendStatusService,
     private readonly readAccess: RequestReadAccessService,
   ) {}
@@ -160,7 +195,9 @@ export class AccessRequestQueryService {
     const access = record && (await this.readAccess.accessOf(actor, this.subjectOf(record)));
     if (!record || !access?.read) throw new AccessRequestNotFoundError();
 
-    return this.view(record);
+    const headsRequestDepartment = await this.readAccess.heads(actor, record.departmentId);
+
+    return this.view(record, { employeeId: actor.employeeId, roles: actor.roles, headsRequestDepartment });
   }
 
   private subjectOf(record: AccessRequestRecord) {
@@ -173,7 +210,7 @@ export class AccessRequestQueryService {
   }
 
   /** The record with its names, read in the calls of the facades of the other modules (one read each, not one per row). */
-  async view(record: AccessRequestRecord): Promise<AccessRequestView> {
+  async view(record: AccessRequestRecord, reader?: SpendStatusReader): Promise<AccessRequestView> {
     const { needStep } = record;
     const beneficiaryId = record.type === 'GROUP_GRANT' ? null : record.beneficiaryEmployeeIds[0];
     const peopleIds = [
@@ -190,15 +227,16 @@ export class AccessRequestQueryService {
         ].filter((v) => v !== null),
       ),
     ];
-    const [people, plans, department, costCenters, proposal, spend] = await Promise.all([
-      this.organizationReads.getEmployees(peopleIds),
-      record.planId === null ? Promise.resolve([]) : this.catalog.getPlanSummaries([record.planId]),
-      this.organizationReads.getDepartmentBrief(record.departmentId),
-      record.costCenterId === null
-        ? Promise.resolve([])
-        : this.organizationReads.costCentersByIds([record.costCenterId]),
-      record.branch === 'NEW_SOFTWARE' ? this.assessments.findProposal(record.id) : Promise.resolve(null),
-      this.spendStatus.of(record),
+    const [
+      { people, plans, department, costCenters, proposal, latestReply, planSwitch },
+      spend,
+      vendorChargeUntilRenewal,
+    ] = await Promise.all([
+      this.facts.load(record, peopleIds),
+      this.spendStatus.of(record, reader),
+      record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
+        ? Promise.resolve(undefined)
+        : this.pricing.vendorChargeUntilRenewalOf(record.planId),
     ]);
     const spendView = spend && (await this.spendViewOf(spend));
     const person = (id: string): EmployeeRefView => {
@@ -242,12 +280,16 @@ export class AccessRequestQueryService {
       spend: spendView,
       budgetYear: record.pricing.budgetYear,
       pricing: await this.pricing.view(record.pricing),
+      cost: await this.costs.of(record, record.pricing),
+      ...(vendorChargeUntilRenewal ? { vendorChargeUntilRenewal } : {}),
       policy: {
         version: record.policy.version,
         hasSpendStep: hasSpendStep(record.policy),
         slaWorkingDays: record.policy.slaWorkingDays,
       },
       submittedAt: record.submittedAt,
+      ticketRef: record.ticket,
+      latestReply,
       withdrawal:
         record.withdrawal === null
           ? null
@@ -270,7 +312,8 @@ export class AccessRequestQueryService {
               note: record.cancellation.note,
             },
       serviceAccount: this.serviceAccountOf(record.serviceAccount, person),
-      flags: { manyPaidSoftware: record.manyPaidSoftware ?? null },
+      limitExemption: record.limitExemption ?? null,
+      planSwitch: await this.planSwitchViewOf(planSwitch),
       renewal: this.renewalOf(record.renewal),
       needStep: {
         ...step,
@@ -290,14 +333,25 @@ export class AccessRequestQueryService {
     };
   }
 
+  private async planSwitchViewOf(raw: PlanSwitchRawView | null | undefined): Promise<PlanSwitchView | null> {
+    if (!raw) return null;
+    return {
+      ...raw,
+      fromMonthlyPrice: raw.fromMonthlyPrice ? await this.pricing.moneyView(raw.fromMonthlyPrice) : null,
+    };
+  }
+
   private async spendViewOf(status: SpendStatusView): Promise<SpendView> {
+    const money = async (of: SpendStatusView['overBy']) =>
+      of && (await this.pricing.moneyView({ amountMinor: of.minor, currency: of.currency }));
+
     return {
       stage: status.stage,
       blockedReasons: status.blockedReasons,
-      overBy:
-        status.overBy &&
-        (await this.pricing.moneyView({ amountMinor: status.overBy.minor, currency: status.overBy.currency })),
+      overBy: await money(status.overBy),
       refusalReason: status.refusalReason,
+      reserveDraw: await money(status.reserveDraw),
+      reserveDrawCap: await money(status.reserveDrawCap),
     };
   }
 

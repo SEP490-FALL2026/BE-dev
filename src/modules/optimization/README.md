@@ -16,7 +16,7 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
 
 - `ghost_seat_recommendations` (bằng chứng `evidence` bất biến — trigger; partial UNIQUE cổng 8: một khuyến nghị chưa đóng cho mỗi thuê bao
   `G1` và cho mỗi chuỗi seat), `ghost_seat_rule_runs` (UNIQUE `(tổ chức, bộ luật, kỳ)`), `ghost_seat_rule_skips` (chỉ ghi thêm — trigger)
-  (`prisma/models/optimization.prisma`). Mọi `*_id` sang module khác là giá trị, không FK (Prisma buộc model của module kia nhắc tới module này).
+  (`prisma/models/optimization.prisma`), `ghost_seat_escalations` (mỗi `Idempotency-Key` của một người một dòng: dấu vân tay yêu cầu, ghi chú, kết quả đã trả). Mọi `*_id` sang module khác là giá trị, không FK (Prisma buộc model của module kia nhắc tới module này).
 
 ## Capability (không vòng: `ghost-seat`, `rule-run` L0 ← `internal-rules` L1 ← `board` L3)
 
@@ -26,7 +26,7 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
 - `rule-run/` — lượt chạy: claim `INSERT … ON CONFLICT DO NOTHING`, nhận lại sau 2 giờ khi `attempt < 3`, khóa kỳ theo ngày/tuần
   (`RULE_SCHEDULE_G1_G2`), lý do bỏ qua (`rule-run-skip-detail.json.ts`). Mọi lượt (lịch hay chạy tay) giữ session advisory lock
   `ghost-seat-rule-run:<tổ chức>:<bộ luật>` (`ruleRunLockName`) suốt lượt; lượt chạy tay có kỳ riêng `MANUAL-<ISO instant>` (`manualPeriodKeyOf`).
-- `internal-rules/` — `G1` (`internal-rules-g1.service.ts`), `G2` + dọn (`internal-rules-g2.service.ts`), luật thuần (`internal-rules.policy.ts`),
+- `internal-rules/` — `G1` (`internal-rules-g1.service.ts` nhận cả thuê bao `K2` `PER_SEAT` và lô `K4` `ACCOUNT` với `countsTowardVacantCost = false`, loại gói `DEVICE_KEY`/`DEVICE_BUNDLED`), `G2` + dọn (`internal-rules-g2.service.ts`, hỗ trợ quyền cá nhân từ thuê bao lẫn lô `K4` `ACCOUNT`), luật thuần (`internal-rules.policy.ts`),
   điểm vào của lượt (`internal-rules.service.ts`), job (`internal-rules.job.ts`, `InternalRulesSweeper`).
 - `board/` — HTTP: `ghostSeatRecommendationList`/`Get` (bảng, lọc `group`/`tier`/`state`/`applicationId`/`departmentScope MINE|ALL`), `ghostSeatOptimizationSummaryGet`
   (bốn nhóm tách riêng + `limitation` phần mềm nội bộ), `ghostSeatRecommendationReclaim` (mở thu hồi `G2` qua `LicensingApi.openRevocation`, nguồn
@@ -34,8 +34,12 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
   (`POST /ghost-seat-rule-runs`, chạy tay `G1G2`/`G3G4` ngay — `board-rule-run.service.ts`, 409 `GHOST_SEAT.RULE_RUN_BUSY`, audit
   `GHOST_SEAT.RULE_RUN_REQUESTED`), `ghostSeatKpi5Get`
   (SUPER_ADMIN). Quyền: IT_ADMIN cho bảng/chi tiết/tóm tắt/thu hồi; IT_ADMIN và SUPER_ADMIN cho lượt chạy; SUPER_ADMIN cho `KPI-5`.
+  Phạm vi IT (`QĐ-111ax`, `getItAdminScope`: phòng IT đó phụ trách, cộng phòng chưa có IT Admin dùng được và khuyến nghị không thuộc phòng nào): bảng
+  khuyến nghị/trạng thái seat chỉ đọc trong phạm vi (`departmentScope=ALL` giờ đọc như `MINE`); `ghostSeatRecommendationGet` của một khuyến nghị ngoài phạm vi
+  ⟹ 404 `GHOST_SEAT.NOT_FOUND`; `ghostSeatExemptionList` của IT Admin chỉ gồm miễn trừ về ghế trong phạm vi. `ghostSeatOptimizationSummaryGet` và
+  `ghostSeatRuleSkipList` **chưa** lọc theo phạm vi (để lát sau).
 
-- `decision/` (L3, không import `board`; dùng `ghost-seat` L0) — hàng đợi trưởng phòng cho `G3`/`G4` (`qd103-ghost-seat-manager-decision`):
+- `decision/` (L3, không import `board`; dùng `ghost-seat` L0) — `POST /ghost-seat-decisions` nhận `checklist` của bước `5.4` (`QĐ-111ap`): MỘT bộ cho cả lô, chấm sau khi kiểm quyền và trạng thái từng thẻ, _Không_ khóa `KEEP` và `EXEMPT` (chỉ `RECLAIM`, không có trả về), câu trả lời ghi cho từng thẻ của lô; hàng đợi trưởng phòng cho `G3`/`G4` (`qd103-ghost-seat-manager-decision`):
   `decision-routing.service.ts` (định tuyến `OPEN` REVIEW/ACTION tới trưởng phòng có hiệu lực của phòng người giữ, chờ trưởng phòng, mất/có trưởng phòng),
   `decision-transfer.service.ts` (tạm dừng/tiếp tục khi điều chuyển), `decision-reminder.service.ts` (quá hạn, miễn trừ sắp hết),
   `decision-follow-up.service.ts` + `decision-follow-up.job.ts` (`DecisionFollowUpSweeper`, mỗi giờ), `decision.service.ts` (Giữ / Thu hồi / Miễn trừ,
@@ -46,12 +50,18 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
   `ghostSeatRecommendationReclaim` mở lại `G3`/`G4` `RECLAIM_DECIDED` sau đóng thất bại (Q-95). SQL quyết định/trả lại/miễn trừ ở
   `ghost-seat/ghost-seat-decision.repo.ts` (L0, dùng chung `board` và `decision`).
 
+- `escalation/` (L3, import `decision` để định tuyến và `ghost-seat` L0; không ai import) — `POST /ghost-seat-recommendations/escalations` nhận `checklist` của bước `5.3` (`QĐ-111ap`): chấm TRƯỚC khi lấy khóa của lô, _Không_ ⟹ 422 cho cả lô và thẻ giữ _Theo dõi_, câu trả lời ghi cho từng thẻ được đẩy. `QĐ-111ay`: IT đẩy sớm khuyến nghị `G3`/`G4` tầng _Theo dõi_ (`MONITOR`, còn `OPEN`) sang
+  _Cần xem xét_ trước lượt tuần: `escalation.policy.ts` (ai đủ điều kiện: không phải tài khoản máy `QĐ-110m`, không ở ân hạn điều chuyển `QĐ-110p`, seat còn giữ ghế, người giữ có phòng),
+  `escalation.service.ts` (một lô một transaction: lấy khóa `Idempotency-Key` trước, khóa khuyến nghị theo `id` tăng dần, nâng tầng `GhostSeatService.raiseTierEarly` — chỉ đổi `tier`, bằng chứng giữ nguyên —
+  rồi `DecisionRoutingService.enterQueue` vào hàng của trưởng phòng hoặc chờ), `escalation.repo.ts` + `escalation-results.json.ts` (bảng khóa/kết quả để cùng khóa trả lại đúng kết quả cũ, khác danh sách ⟹ 409).
+  HTTP: `ghostSeatEscalationCreate` (`POST /ghost-seat-recommendations/escalations`, IT_ADMIN, kết quả từng mục, mục không đẩy được không làm lô lỗi). Lượt tuần tạo dòng `MONITOR` (tầng _Theo dõi_ 30–59 ngày, `G3`/`G4`, chỉ IT Admin thấy, không định tuyến, không thông báo; lên `REVIEW` cùng dòng khi đủ 60 ngày) để đẩy sớm có đối tượng (`QĐ-111ay`, `FR-4.12`): xem OVERNIGHT-DECISIONS `D-73` (đã đổi sang phương án B ở FIX-B3 `B3A-01`, `D-87`).
+
 - `usage-rules/` (L3 vì nhóm `threshold/` có controller; không ai import) — `G3`/`G4` hằng tuần (`qd103-ghost-seat-g3-g4`): `usage-rules.service.ts` (lượt `RULE_SCHEDULE_G3_G4`,
-  `rule_set = G3_G4`), `usage-rules-context.service.ts` (đọc một lần: bàn giao, điều chuyển, miễn trừ, khuyến nghị có sẵn; mỗi ứng dụng một `evidenceFor`),
+  `rule_set = G3_G4`, bỏ `K5` và chỉ xét `K4` `ACCOUNT` — loại `DEVICE_KEY`/`DEVICE_BUNDLED`), `usage-rules-context.service.ts` (đọc một lần: bàn giao, điều chuyển, miễn trừ, khuyến nghị có sẵn; mỗi ứng dụng một `evidenceFor`),
   `usage-rules-seat.service.ts` (một seat một transaction), `usage-gates.policy.ts` (cổng 2–4, thời hạn ≤ 1 tháng, miễn trừ, thu hồi, ba trạng thái
   `NO_DATA`/`UNMATCHED_IDENTITY`/`INSUFFICIENT_EVIDENCE`, năng lực nguồn, cổng 5 bao phủ), `usage-assessment.policy.ts` (đếm ngày theo **ngày bao phủ**: hợp các cửa
   sổ báo cáo tươi từ ngày dùng được, trừ nghỉ dài; ngưỡng ứng dụng > tham số tổ chức > 30/60/90), `confidence.policy.ts` (CF-1…CF-7, `HIGH/MEDIUM/LOW`, không %),
-  `usage-evidence-snapshot.policy.ts` (bằng chứng chụp lại, không khối lượng), `potential-saving.policy.ts`, `usage-negation.service.ts` + `usage-import.listener.ts`
+  `usage-evidence-snapshot.policy.ts` (bằng chứng chụp lại, không khối lượng), `potential-saving.policy.ts` (`amountAtPoint = seats × monthly × T`, `K2` tính `realisableOn = earliestReducibleOn` và `RENEWAL` 12 tháng / `NEXT_BILLING` 1 tháng, `K1` tính theo `commitmentTermMonths` `1 | 12` và `billingAnchorOn` cho `NEXT_BILLING`, `K4` giữ `realisableAt = 'NEVER'`), `usage-negation.service.ts` + `usage-import.listener.ts`
   (hoạt động mới ⟹ `NEGATED` ngay khi xác nhận báo cáo; đã quyết thu hồi thì chỉ đặt `activity_after_decision_on`), `usage-stale-notice.service.ts`
   (`USAGE_SOURCE_STALE`), `threshold/` (`ghostSeatThresholdList` SUPER_ADMIN/IT_ADMIN, `Set`/`Delete` SUPER_ADMIN). `board/` thêm `ghostSeatSeatStateList` và khối
   `usage` của tóm tắt; bảng trạng thái seat (`ghost_seat_seat_states`) ở `ghost-seat/ghost-seat-seat-state.repo.ts` (L0).
@@ -88,7 +98,7 @@ khóa tác vụ) nên chọn khuyến nghị `FOR UPDATE SKIP LOCKED`; khuyến 
 
 ## TẠM CHỌN của module (chờ Owner / hạng mục sau)
 
-Kho `K4` chưa hỗ trợ (không sinh `G1`); không điểm điều chỉnh và không `nextAdjustmentPoint`; `leftOn` trong bằng chứng `G2` là `null` (chưa có facade ngày nghỉ
+Lô `K4` `DEVICE_KEY`/`DEVICE_BUNDLED` không sinh `G1`–`G4` (chỉ `K4` `ACCOUNT`); `leftOn` trong bằng chứng `G2` là `null` (chưa có facade ngày nghỉ
 việc), `holder_left_on` là ngày lượt chạy phát hiện; thông báo `GHOST_SEAT_G2_DETECTED` mang `recommendationId`, `employeeId`, `applicationId` (quy tắc của hộp thư:
 chỉ gọi người bằng id); enum khai sớm `G3`/`G4`, `PAUSED`, `KEPT`/`NEGATED`/`TRANSFER_SEAT_REVOKED` để luật thay thế `G2` và `KPI-5` chạy được trên DB thật.
 
@@ -100,11 +110,10 @@ chưa đăng ký `RevocationDecisionContributions` (W5 chưa có).
 
 ## TẠM CHỌN của `qd103-ghost-seat-g3-g4`
 
-Xem Verification trong [plan](../../../docs/workspace/items/qd103-ghost-seat-g3-g4/plan.md): chưa có W4/W5 ⟹ `potentialSaving.realisableOn = null`, `realisableAt = 'UNKNOWN'`; `K4`/`K5` bỏ khỏi lượt;
-giá đọc qua `CatalogApi.getPlanPrice` (không thêm `LicensingApi.getSeatPricingFacts`); thông báo `USAGE_SOURCE_STALE` mang `applicationId`, `source`, `coverageTo`, `freshnessDays`
-tới IT Admin đầu tiên dùng được; `EvidenceSource.windows` thêm vào `UsageEvidenceApi` để đếm khoảng hở giữa các báo cáo.
+Xem Verification trong [plan](../../../docs/workspace/items/qd103-ghost-seat-g3-g4/plan.md): giá đọc qua `CatalogApi.getPlanPrice` (không thêm `LicensingApi.getSeatPricingFacts`); thông báo `USAGE_SOURCE_STALE` mang `applicationId`, `source`, `coverageTo`, `freshnessDays` tới IT Admin đầu tiên dùng được; `EvidenceSource.windows` thêm vào `UsageEvidenceApi` để đếm khoảng hở giữa các báo cáo.
+
+G3/G4 tạm dừng khi người giữ nghỉ dài ngày. Khi người đó trở lại, hệ thống xét ghế và phòng hiện tại trước khi mở lại khuyến nghị. Hạn thu hồi sau quyết định tính theo `REVOCATION_DUE_WORKING_DAYS`.
 
 ## Chưa làm
 
-kho `K4` (chờ key pool), điểm điều
-chỉnh (`nextAdjustmentPoint`), `notBefore` của tác vụ (chờ `qd103-revocation-grace-notice`).
+Tích hợp `UsageEvidenceApi` thực tế của G7 (khi chưa kết nối nguồn bên ngoài, các seat `G3`/`G4` đánh giá theo dữ liệu bao phủ có sẵn).

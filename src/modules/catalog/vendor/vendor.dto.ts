@@ -1,20 +1,40 @@
 import { z } from 'zod';
+import { normalizeDisplayName } from '../../../core/display-name';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
- * Only the shape and a generous bound are checked here. Whether a tax name is empty or repeated, a rate is a percentage
- * of at most two decimals between 0 and 100, or there are more than twenty taxes is judged by the profile policy and
- * answers with its own `VENDOR_TAX_PROFILE.*` code. Money is text, never a JSON number (ADR-0007).
+ * The shape and the sizes the profile policy keeps (at most twenty lines, a name of at most 100 characters, counted as the
+ * policy keeps it) are checked here, so a body over them is a `VALIDATION_ERROR`. Whether a tax name is empty or repeated, or a rate is a percentage
+ * of at most two decimals between 0 and 100, is judged by the profile policy and answers with its own
+ * `VENDOR_TAX_PROFILE.*` code. Money is text, never a JSON number (ADR-0007).
  */
 const group = z.enum(['T1', 'T2', 'T3']);
 const payer = z.enum(['VENDOR_COLLECTS', 'BUYER_REMITS']);
 
+const MAX_TAX_TYPE_LENGTH = 100;
+/** A tax name is counted as the profile policy keeps it (accents composed, the blanks at its ends dropped, runs of blanks collapsed), not as it is typed. */
+const taxType = z
+  .string()
+  .superRefine((value, context) => {
+    if (normalizeDisplayName(value).length > MAX_TAX_TYPE_LENGTH) {
+      context.addIssue({
+        code: 'too_big',
+        origin: 'string',
+        maximum: MAX_TAX_TYPE_LENGTH,
+        inclusive: true,
+        input: value,
+      });
+    }
+  })
+  .meta({
+    description: `At most ${MAX_TAX_TYPE_LENGTH} characters counted after the blanks at its ends are dropped, runs of blanks are collapsed to one and accents are composed (NFC); it is kept that way.`,
+  });
+
 export const declareTaxProfileBodySchema = z.strictObject({
   group: group.optional(),
-  lines: z
-    .array(z.strictObject({ taxType: z.string().max(1000), ratePercent: z.string().max(20), deductible: z.boolean() }))
-    .max(100),
+  lines: z.array(z.strictObject({ taxType, ratePercent: z.string().max(20), deductible: z.boolean() })).max(20),
 });
 
 const pageQuery = {
@@ -63,19 +83,27 @@ const taxProfileResponseSchema = z.strictObject({
   vendorId: z.uuid(),
   status: z.enum(['DECLARED', 'MISSING']),
   profile: profileSchema.nullable(),
-  defaultProfile: z.strictObject({ group, lines: z.array(lineSchema) }),
 });
 const estimateSchema = z.strictObject({
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  group,
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is "0".',
+  }),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  group: group.nullable().meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
   currency: z.string(),
   netAmount: z.string(),
-  taxAmount: z.string(),
-  deductibleTaxAmount: z.string(),
-  nonDeductibleTaxAmount: z.string(),
-  estimatedCost: z.string(),
-  lines: z.array(lineSchema.extend({ taxAmount: z.string() })),
+  taxAmount: z.string().meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
+  deductibleTaxAmount: z.string().meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
+  nonDeductibleTaxAmount: z
+    .string()
+    .meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+  estimatedCost: z.string().meta({
+    description: `The price before tax plus the non-deductible tax; equal to netAmount when basis is NO_PROFILE.`,
+  }),
+  lines: z
+    .array(lineSchema.extend({ taxAmount: z.string() }))
+    .meta({ description: 'Empty when the vendor has no tax profile.' }),
 });
 
 export class DeclareTaxProfileBodyDto extends createZodDto(declareTaxProfileBodySchema) {}

@@ -48,6 +48,8 @@ export const BUSINESS_PATTERNS = [
   '^[A-Z][A-Z0-9_]{0,99}$',
   String.raw`^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+$`,
   String.raw`^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)*$`,
+  // An audit action family prefix ending with a dot (e.g. 'ACCESS_REQUEST.').
+  String.raw`^[A-Z][A-Z0-9_]*\.$`,
   '^[A-Za-z0-9][A-Za-z0-9._-]*$',
   // An ISO 4217 currency code (finance).
   '^[A-Z]{3}$',
@@ -55,6 +57,12 @@ export const BUSINESS_PATTERNS = [
   '^[A-Z0-9]+(-[A-Z0-9]+)*$',
   // The days of the window of a vendor usage report, sent as multipart fields that the runtime reads by this pattern (MF-5).
   String.raw`^\d{4}-\d{2}-\d{2}$`,
+  // The code of a policy (PL-1): capitals, digits and hyphens, three to thirty.
+  '^[A-Z0-9-]{3,30}$',
+  // The logo of an application is an https link with no blank in it (CT-1.L1).
+  String.raw`^https:\/\/\S+$`,
+  // The 6-digit code of the mail that confirms an act (budget-review-v2, `confirmationFieldsShape`).
+  String.raw`^\d{6}$`,
 ];
 
 /** Visits every object node of the document with its JSON pointer, so a failure names the exact place. */

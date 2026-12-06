@@ -1,0 +1,60 @@
+{
+  "contractVersion": "2",
+  "invocationId": "00000000-0000-4000-8000-000000000042",
+  "modelId": "synthetic-model",
+  "modelRevision": "fixture-v1",
+  "promptVersion": "inv-prompt-v1",
+  "schemaVersion": "inv-schema-v1",
+  "promptText": "Synthetic contract fixture only.",
+  "rawResponse": "{\"sourceText\":\"SYNTHETIC DEMO INVOICE\\nINV-0042\\n03/04/2026\\nCanva Demo\\nUSD\\nCanva Pro 10 x 12.00 = 120.00\\nSubtotal 120.00\\nTotal 120.00\",\"textTruncated\":false,\"pageCount\":1,\"header\":{\"vendorInvoiceNumber\":{\"text\":\"INV-0042\"},\"issuedOn\":{\"text\":\"03/04/2026\"},\"sellerName\":{\"text\":\"Canva Demo\"},\"currency\":{\"text\":\"USD\"},\"subtotal\":{\"text\":\"120.00\"},\"taxTotal\":null,\"total\":{\"text\":\"120.00\"}},\"lines\":[{\"description\":{\"text\":\"Canva Pro\"},\"quantity\":{\"text\":\"10\"},\"unitPrice\":{\"text\":\"12.00\"},\"period\":null,\"amount\":{\"text\":\"120.00\"}}]}",
+  "parseStatus": "OK",
+  "textSource": "PDF_TEXT",
+  "parsed": {
+    "sourceText": "SYNTHETIC DEMO INVOICE\nINV-0042\n03/04/2026\nCanva Demo\nUSD\nCanva Pro 10 x 12.00 = 120.00\nSubtotal 120.00\nTotal 120.00",
+    "textTruncated": false,
+    "pageCount": 1,
+    "header": {
+      "vendorInvoiceNumber": {
+        "text": "INV-0042"
+      },
+      "issuedOn": {
+        "text": "03/04/2026"
+      },
+      "sellerName": {
+        "text": "Canva Demo"
+      },
+      "currency": {
+        "text": "USD"
+      },
+      "subtotal": {
+        "text": "120.00"
+      },
+      "taxTotal": null,
+      "total": {
+        "text": "120.00"
+      }
+    },
+    "lines": [
+      {
+        "description": {
+          "text": "Canva Pro"
+        },
+        "quantity": {
+          "text": "10"
+        },
+        "unitPrice": {
+          "text": "12.00"
+        },
+        "period": null,
+        "amount": {
+          "text": "120.00"
+        }
+      }
+    ]
+  },
+  "usage": {
+    "promptTokens": 100,
+    "completionTokens": 50
+  },
+  "latencyMs": 10
+}

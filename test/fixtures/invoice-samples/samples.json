@@ -1,0 +1,583 @@
+[
+  {
+    "id": "EV-01",
+    "constructed": false,
+    "vendor": "Đại Lý VN",
+    "description": "D1+D6 VND GTGT 10% one line with amount in words (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV01\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nĐơn vị tiền tệ: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Tháng 12/2026\nCộng tiền hàng: 3.000.000\nTiền thuế GTGT 10%: 300.000\nTổng cộng tiền thanh toán: 3.300.000\nSố tiền viết bằng chữ: Ba triệu ba trăm nghìn đồng chẵn",
+    "locale": "vi",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV01\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nĐơn vị tiền tệ: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Tháng 12/2026\nCộng tiền hàng: 3.000.000\nTiền thuế GTGT 10%: 300.000\nTổng cộng tiền thanh toán: 3.300.000\nSố tiền viết bằng chữ: Ba triệu ba trăm nghìn đồng chẵn",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "HD-EV01" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
+        "currency": { "text": "VND" },
+        "subtotal": { "text": "3.000.000" },
+        "taxTotal": { "text": "300.000" },
+        "total": { "text": "3.300.000" },
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
+      },
+      "lines": [
+        {
+          "description": { "text": "Microsoft 365 Business Standard" },
+          "quantity": { "text": "10" },
+          "unitPrice": { "text": "300.000" },
+          "period": { "text": "Tháng 12/2026" },
+          "amount": { "text": "3.000.000" }
+        }
+      ]
+    },
+    "expected": {
+      "layouts": ["D1", "D6"],
+      "lineKinds": ["PLAN"],
+      "currency": "VND",
+      "subtotal": "3000000",
+      "taxTotal": "300000",
+      "total": "3300000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV01",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "300000", "currency": "VND" },
+        "netAmount": { "amount": "3000000" },
+        "nonDeductibleTax": { "amount": "300000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
+  },
+  {
+    "id": "EV-02",
+    "constructed": false,
+    "vendor": "Đại Lý VN",
+    "description": "D2+D6 VND GTGT 8% two plans (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV02\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCộng tiền hàng 3.800.000\nTiền thuế GTGT 8% 304.000\nTổng cộng tiền thanh toán 4.104.000",
+    "locale": "vi",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV02\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCộng tiền hàng 3.800.000\nTiền thuế GTGT 8% 304.000\nTổng cộng tiền thanh toán 4.104.000",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "HD-EV02" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
+        "currency": { "text": "VND" },
+        "subtotal": { "text": "3.800.000" },
+        "taxTotal": { "text": "304.000" },
+        "total": { "text": "4.104.000" },
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 8%" }, "rate": { "text": "8" }, "amount": { "text": "304.000" } }]
+      },
+      "lines": [
+        { "description": { "text": "Microsoft 365 Business Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "300.000" }, "period": { "text": "2026-12" }, "amount": { "text": "3.000.000" } },
+        { "description": { "text": "Visio Plan 2" }, "quantity": { "text": "2" }, "unitPrice": { "text": "400.000" }, "period": { "text": "2026-12" }, "amount": { "text": "800.000" } }
+      ]
+    },
+    "expected": {
+      "layouts": ["D2", "D6"],
+      "lineKinds": ["PLAN", "PLAN"],
+      "currency": "VND",
+      "subtotal": "3800000",
+      "taxTotal": "304000",
+      "total": "4104000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV02",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "netAmount": { "amount": "3800000" },
+        "nonDeductibleTax": { "amount": "304000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
+  },
+  {
+    "id": "EV-03",
+    "constructed": false,
+    "vendor": "Slack",
+    "description": "D1+D8 Slack Pro USD single line no tax",
+    "text": "SLACK INVOICE EV-03 2026-12-01 USD\nSlack Pro 10 8.75 87.50 2026-12\nSubtotal 87.50 Total 87.50",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "SLACK INVOICE EV-03 2026-12-01 USD\nSlack Pro 10 8.75 87.50 2026-12\nSubtotal 87.50 Total 87.50",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "EV-03" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "SLACK" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "87.50" },
+        "taxTotal": null,
+        "total": { "text": "87.50" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Slack Pro" }, "quantity": { "text": "10" }, "unitPrice": { "text": "8.75" }, "period": { "text": "2026-12" }, "amount": { "text": "87.50" } }
+      ]
+    },
+    "expected": {
+      "layouts": ["D1", "D8"],
+      "lineKinds": ["PLAN"],
+      "currency": "USD",
+      "subtotal": "87.5",
+      "taxTotal": null,
+      "total": "87.5",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "EV-03",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "8.75", "currency": "USD" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
+  },
+  {
+    "id": "EV-04",
+    "constructed": false,
+    "vendor": "Google Workspace",
+    "description": "D2+D8 Google Workspace + Gemini AI add-on USD previous month",
+    "text": "GWS-EV04 2026-12-02 USD Google Workspace\nBusiness Standard 7 8.40 58.80 2026-11\nGemini Business Add-on 2 20.00 40.00 2026-11\nSubtotal 98.80 Total 98.80",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "GWS-EV04 2026-12-02 USD Google Workspace\nBusiness Standard 7 8.40 58.80 2026-11\nGemini Business Add-on 2 20.00 40.00 2026-11\nSubtotal 98.80 Total 98.80",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "GWS-EV04" },
+        "issuedOn": { "text": "2026-12-02" },
+        "sellerName": { "text": "Google Workspace" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "98.80" },
+        "taxTotal": null,
+        "total": { "text": "98.80" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Business Standard" }, "quantity": { "text": "7" }, "unitPrice": { "text": "8.40" }, "period": { "text": "2026-11" }, "amount": { "text": "58.80" } },
+        { "description": { "text": "Gemini Business Add-on" }, "quantity": { "text": "2" }, "unitPrice": { "text": "20.00" }, "period": { "text": "2026-11" }, "amount": { "text": "40.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D2", "D8"], "lineKinds": ["PLAN", "PLAN"], "currency": "USD", "subtotal": "98.8", "taxTotal": null, "total": "98.8", "warnings": [] }
+  },
+  {
+    "id": "EV-05",
+    "constructed": false,
+    "vendor": "OpenAI",
+    "description": "D3+D8 Proration only (seat purchase likely)",
+    "text": "OAI-EV05 2026-12-10 USD OpenAI\nProrated ChatGPT Team remaining time 3 25.00 50.00 2026-12\nSubtotal 50.00 Total 50.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "OAI-EV05 2026-12-10 USD OpenAI\nProrated ChatGPT Team remaining time 3 25.00 50.00 2026-12\nSubtotal 50.00 Total 50.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "OAI-EV05" },
+        "issuedOn": { "text": "2026-12-10" },
+        "sellerName": { "text": "OpenAI" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "50.00" },
+        "taxTotal": null,
+        "total": { "text": "50.00" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Prorated ChatGPT Team remaining time" }, "quantity": { "text": "3" }, "unitPrice": { "text": "25.00" }, "period": { "text": "2026-12" }, "amount": { "text": "50.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D3", "D8"], "lineKinds": ["PRORATION"], "currency": "USD", "subtotal": "50", "taxTotal": null, "total": "50", "warnings": ["SEAT_PURCHASE_LIKELY"] }
+  },
+  {
+    "id": "EV-06",
+    "constructed": false,
+    "vendor": "Microsoft 365",
+    "description": "D2+D3+D4+D6+D8 M365 New charges + proration + credit + rebill + tax",
+    "text": "M365-EV06 2026-12-01 USD Microsoft\nM365 Business Standard 10 12.50 125.00 2026-12\nM365 Copilot Add-on 2 30.00 60.00 2026-12\nProrated seat upgrade 1 6.25 2026-12\nUnused time credit (15.00) 2026-11\nPrevious charges rebill 1 12.50 12.50 2026-11\nSubtotal 188.75 Tax 10 18.88 Total 207.63",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "M365-EV06 2026-12-01 USD Microsoft\nM365 Business Standard 10 12.50 125.00 2026-12\nM365 Copilot Add-on 2 30.00 60.00 2026-12\nProrated seat upgrade 1 6.25 2026-12\nUnused time credit (15.00) 2026-11\nPrevious charges rebill 1 12.50 12.50 2026-11\nSubtotal 188.75 Tax 10 18.88 Total 207.63",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "M365-EV06" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Microsoft" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "188.75" },
+        "taxTotal": { "text": "18.88" },
+        "total": { "text": "207.63" },
+        "taxLines": [{ "label": { "text": "Tax" }, "rate": { "text": "10" }, "amount": { "text": "18.88" } }]
+      },
+      "lines": [
+        { "description": { "text": "M365 Business Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "12.50" }, "period": { "text": "2026-12" }, "amount": { "text": "125.00" } },
+        { "description": { "text": "M365 Copilot Add-on" }, "quantity": { "text": "2" }, "unitPrice": { "text": "30.00" }, "period": { "text": "2026-12" }, "amount": { "text": "60.00" } },
+        { "description": { "text": "Prorated seat upgrade" }, "quantity": { "text": "1" }, "unitPrice": null, "period": { "text": "2026-12" }, "amount": { "text": "6.25" } },
+        { "description": { "text": "Unused time credit" }, "quantity": null, "unitPrice": null, "period": { "text": "2026-11" }, "amount": { "text": "(15.00)" } },
+        { "description": { "text": "Previous charges rebill" }, "quantity": { "text": "1" }, "unitPrice": { "text": "12.50" }, "period": { "text": "2026-11" }, "amount": { "text": "12.50" } }
+      ]
+    },
+    "expected": { "layouts": ["D2", "D3", "D4", "D6", "D8"], "lineKinds": ["PLAN", "PLAN", "PRORATION", "CREDIT", "ADJUSTMENT"], "currency": "USD", "subtotal": "188.75", "taxTotal": "18.88", "total": "207.63", "warnings": [] }
+  },
+  {
+    "id": "EV-07",
+    "constructed": false,
+    "vendor": "Atlassian",
+    "description": "D1+D5+D8 Atlassian Jira with Discount AUD",
+    "text": "ATL-EV07 2026-12-01 AUD Atlassian\nJira Software Standard 10 12.00 120.00 2026-12\nDiscount -10% -12.00\nSubtotal 108.00 Total 108.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "ATL-EV07 2026-12-01 AUD Atlassian\nJira Software Standard 10 12.00 120.00 2026-12\nDiscount -10% -12.00\nSubtotal 108.00 Total 108.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "ATL-EV07" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Atlassian" },
+        "currency": { "text": "AUD" },
+        "subtotal": { "text": "108.00" },
+        "taxTotal": null,
+        "total": { "text": "108.00" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Jira Software Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "12.00" }, "period": { "text": "2026-12" }, "amount": { "text": "120.00" } },
+        { "description": { "text": "Discount -10%" }, "quantity": null, "unitPrice": null, "period": null, "amount": { "text": "-12.00" } }
+      ]
+    },
+    "expected": {
+      "layouts": ["D1", "D5", "D8"],
+      "lineKinds": ["PLAN", "DISCOUNT"],
+      "currency": "AUD",
+      "subtotal": "108",
+      "taxTotal": null,
+      "total": "108",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "ATL-EV07",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "12", "currency": "AUD" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
+  },
+  {
+    "id": "EV-08",
+    "constructed": false,
+    "vendor": "Atlassian",
+    "description": "D1+D6+D8 Multi-tax GST 5% + PST 7% USD",
+    "text": "ATL-EV08 2026-12-01 USD Atlassian\nConfluence Standard 10 10.00 100.00 2026-12\nSubtotal 100.00 GST 5 5.00 PST 7 7.00 Tax 12.00 Total 112.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "ATL-EV08 2026-12-01 USD Atlassian\nConfluence Standard 10 10.00 100.00 2026-12\nSubtotal 100.00 GST 5 5.00 PST 7 7.00 Tax 12.00 Total 112.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "ATL-EV08" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Atlassian" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "100.00" },
+        "taxTotal": { "text": "12.00" },
+        "total": { "text": "112.00" },
+        "taxLines": [
+          { "label": { "text": "GST" }, "rate": { "text": "5" }, "amount": { "text": "5.00" } },
+          { "label": { "text": "PST" }, "rate": { "text": "7" }, "amount": { "text": "7.00" } }
+        ]
+      },
+      "lines": [
+        { "description": { "text": "Confluence Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "10.00" }, "period": { "text": "2026-12" }, "amount": { "text": "100.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D6", "D8"], "lineKinds": ["PLAN"], "currency": "USD", "subtotal": "100", "taxTotal": "12", "total": "112", "warnings": [] }
+  },
+  {
+    "id": "EV-09",
+    "constructed": false,
+    "vendor": "OpenAI",
+    "description": "D1+D6-0+D8 ChatGPT Business VAT exempt (subtotal == total)",
+    "text": "OAI-EV09 2026-12-01 USD OpenAI\nChatGPT Business 8 25.00 200.00 2026-12\nSubtotal 200.00 Total 200.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "OAI-EV09 2026-12-01 USD OpenAI\nChatGPT Business 8 25.00 200.00 2026-12\nSubtotal 200.00 Total 200.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "OAI-EV09" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "OpenAI" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "200.00" },
+        "taxTotal": null,
+        "total": { "text": "200.00" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "ChatGPT Business" }, "quantity": { "text": "8" }, "unitPrice": { "text": "25.00" }, "period": { "text": "2026-12" }, "amount": { "text": "200.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D8"], "lineKinds": ["PLAN"], "currency": "USD", "subtotal": "200", "taxTotal": null, "total": "200", "warnings": [] }
+  },
+  {
+    "id": "EV-10",
+    "constructed": false,
+    "vendor": "GitHub",
+    "description": "D1+D7+D8 GitHub Team + Actions minutes metered usage",
+    "text": "GH-EV10 2026-12-01 USD GitHub\nGitHub Team 15 4.00 60.00 2026-12\nActions minutes usage 12.5 0.008 0.10 2026-12\nSubtotal 60.10 Total 60.10",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "GH-EV10 2026-12-01 USD GitHub\nGitHub Team 15 4.00 60.00 2026-12\nActions minutes usage 12.5 0.008 0.10 2026-12\nSubtotal 60.10 Total 60.10",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "GH-EV10" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "GitHub" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "60.10" },
+        "taxTotal": null,
+        "total": { "text": "60.10" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "GitHub Team" }, "quantity": { "text": "15" }, "unitPrice": { "text": "4.00" }, "period": { "text": "2026-12" }, "amount": { "text": "60.00" } },
+        { "description": { "text": "Actions minutes usage" }, "quantity": { "text": "12.5" }, "unitPrice": { "text": "0.008" }, "period": { "text": "2026-12" }, "amount": { "text": "0.10" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D7", "D8"], "lineKinds": ["PLAN", "USAGE"], "currency": "USD", "subtotal": "60.1", "taxTotal": null, "total": "60.1", "warnings": [] }
+  },
+  {
+    "id": "EV-11",
+    "constructed": false,
+    "vendor": "Ambiguous Currency Vendor",
+    "description": "D1+D8 CAD explicitly printed beside $",
+    "text": "AMB-EV11 2026-12-01 Currency CAD $ 50.00\nTeam Plan 5 10.00 50.00 2026-12",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "AMB-EV11 2026-12-01 Currency CAD $ 50.00\nTeam Plan 5 10.00 50.00 2026-12",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "AMB-EV11" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": null,
+        "currency": { "text": "CAD" },
+        "subtotal": { "text": "50.00" },
+        "taxTotal": null,
+        "total": { "text": "50.00" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Team Plan" }, "quantity": { "text": "5" }, "unitPrice": { "text": "10.00" }, "period": { "text": "2026-12" }, "amount": { "text": "50.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D8"], "lineKinds": ["PLAN"], "currency": "CAD", "subtotal": "50", "taxTotal": null, "total": "50", "warnings": [] }
+  },
+  {
+    "id": "EV-12",
+    "constructed": false,
+    "vendor": "EU SaaS Vendor",
+    "description": "D1+D6+D8 EUR with VAT 21%",
+    "text": "EU-EV12 2026-12-01 EUR EU SaaS\nPro Seat 4 25.00 100.00 2026-12\nSubtotal 100.00 VAT 21 21.00 Total 121.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "EU-EV12 2026-12-01 EUR EU SaaS\nPro Seat 4 25.00 100.00 2026-12\nSubtotal 100.00 VAT 21 21.00 Total 121.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "EU-EV12" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "EU SaaS" },
+        "currency": { "text": "EUR" },
+        "subtotal": { "text": "100.00" },
+        "taxTotal": { "text": "21.00" },
+        "total": { "text": "121.00" },
+        "taxLines": [{ "label": { "text": "VAT" }, "rate": { "text": "21" }, "amount": { "text": "21.00" } }]
+      },
+      "lines": [
+        { "description": { "text": "Pro Seat" }, "quantity": { "text": "4" }, "unitPrice": { "text": "25.00" }, "period": { "text": "2026-12" }, "amount": { "text": "100.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D6", "D8"], "lineKinds": ["PLAN"], "currency": "EUR", "subtotal": "100", "taxTotal": "21", "total": "121", "warnings": [] }
+  },
+  {
+    "id": "EV-13",
+    "constructed": false,
+    "vendor": "Đại Lý VN",
+    "description": "OCR photo of EV-01 (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV13\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCộng tiền hàng 3.000.000\nTiền thuế GTGT 10% 300.000\nTổng cộng tiền thanh toán 3.300.000",
+    "locale": "vi",
+    "textSource": "OCR",
+    "parsed": {
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV13\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCộng tiền hàng 3.000.000\nTiền thuế GTGT 10% 300.000\nTổng cộng tiền thanh toán 3.300.000",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "HD-EV13" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
+        "currency": { "text": "VND" },
+        "subtotal": { "text": "3.000.000" },
+        "taxTotal": { "text": "300.000" },
+        "total": { "text": "3.300.000" },
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
+      },
+      "lines": [
+        { "description": { "text": "Microsoft 365 Business Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "300.000" }, "period": { "text": "2026-12" }, "amount": { "text": "3.000.000" } }
+      ]
+    },
+    "expected": {
+      "layouts": ["D1", "D6"],
+      "lineKinds": ["PLAN"],
+      "currency": "VND",
+      "subtotal": "3000000",
+      "taxTotal": "300000",
+      "total": "3300000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV13",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "300000", "currency": "VND" },
+        "netAmount": { "amount": "3000000" },
+        "nonDeductibleTax": { "amount": "300000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
+  },
+  {
+    "id": "EV-14",
+    "constructed": false,
+    "vendor": "Figma",
+    "description": "D1+D3+D4+D8 Figma mid-cycle proration + upgrade credit",
+    "text": "FIG-EV14 2026-12-01 USD Figma\nFigma Professional 5 15.00 75.00 2026-12\nProrated seat addition 1 1.50 2026-12\nUnused time credit -5.00 2026-12\nSubtotal 71.50 Total 71.50",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "FIG-EV14 2026-12-01 USD Figma\nFigma Professional 5 15.00 75.00 2026-12\nProrated seat addition 1 1.50 2026-12\nUnused time credit -5.00 2026-12\nSubtotal 71.50 Total 71.50",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "FIG-EV14" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Figma" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "71.50" },
+        "taxTotal": null,
+        "total": { "text": "71.50" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Figma Professional" }, "quantity": { "text": "5" }, "unitPrice": { "text": "15.00" }, "period": { "text": "2026-12" }, "amount": { "text": "75.00" } },
+        { "description": { "text": "Prorated seat addition" }, "quantity": { "text": "1" }, "unitPrice": null, "period": { "text": "2026-12" }, "amount": { "text": "1.50" } },
+        { "description": { "text": "Unused time credit" }, "quantity": null, "unitPrice": null, "period": { "text": "2026-12" }, "amount": { "text": "-5.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D3", "D4", "D8"], "lineKinds": ["PLAN", "PRORATION", "CREDIT"], "currency": "USD", "subtotal": "71.5", "taxTotal": null, "total": "71.5", "warnings": [] }
+  },
+  {
+    "id": "EV-15",
+    "constructed": true,
+    "vendor": "Zoom",
+    "description": "Constructed Zoom Workplace USD seat + add-on",
+    "text": "ZM-EV15 2026-12-01 USD Zoom\nZoom Workplace Pro 10 15.99 159.90 2026-12\nLarge Meetings Add-on 1 50.00 50.00 2026-12\nSubtotal 209.90 Total 209.90",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "ZM-EV15 2026-12-01 USD Zoom\nZoom Workplace Pro 10 15.99 159.90 2026-12\nLarge Meetings Add-on 1 50.00 50.00 2026-12\nSubtotal 209.90 Total 209.90",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "ZM-EV15" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Zoom" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "209.90" },
+        "taxTotal": null,
+        "total": { "text": "209.90" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Zoom Workplace Pro" }, "quantity": { "text": "10" }, "unitPrice": { "text": "15.99" }, "period": { "text": "2026-12" }, "amount": { "text": "159.90" } },
+        { "description": { "text": "Large Meetings Add-on" }, "quantity": { "text": "1" }, "unitPrice": { "text": "50.00" }, "period": { "text": "2026-12" }, "amount": { "text": "50.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D2", "D8"], "lineKinds": ["PLAN", "PLAN"], "currency": "USD", "subtotal": "209.9", "taxTotal": null, "total": "209.9", "warnings": [] }
+  },
+  {
+    "id": "EV-16",
+    "constructed": true,
+    "vendor": "Canva",
+    "description": "Constructed Canva Teams USD single line",
+    "text": "CNV-EV16 2026-12-01 USD Canva\nCanva Teams 8 10.00 80.00 2026-12\nSubtotal 80.00 Total 80.00",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "CNV-EV16 2026-12-01 USD Canva\nCanva Teams 8 10.00 80.00 2026-12\nSubtotal 80.00 Total 80.00",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "CNV-EV16" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Canva" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "80.00" },
+        "taxTotal": null,
+        "total": { "text": "80.00" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Canva Teams" }, "quantity": { "text": "8" }, "unitPrice": { "text": "10.00" }, "period": { "text": "2026-12" }, "amount": { "text": "80.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D8"], "lineKinds": ["PLAN"], "currency": "USD", "subtotal": "80", "taxTotal": null, "total": "80", "warnings": [] }
+  },
+  {
+    "id": "EV-17",
+    "constructed": true,
+    "vendor": "Adobe",
+    "description": "Constructed Adobe CC for teams USD with mid-cycle proration",
+    "text": "ADB-EV17 2026-12-01 USD Adobe\nCreative Cloud for teams 4 89.99 359.96 2026-12\nProrated license partial month 1 45.00 2026-12\nSubtotal 404.96 Total 404.96",
+    "locale": "en",
+    "textSource": "PDF_TEXT",
+    "parsed": {
+      "sourceText": "ADB-EV17 2026-12-01 USD Adobe\nCreative Cloud for teams 4 89.99 359.96 2026-12\nProrated license partial month 1 45.00 2026-12\nSubtotal 404.96 Total 404.96",
+      "textTruncated": false,
+      "pageCount": 1,
+      "header": {
+        "vendorInvoiceNumber": { "text": "ADB-EV17" },
+        "issuedOn": { "text": "2026-12-01" },
+        "sellerName": { "text": "Adobe" },
+        "currency": { "text": "USD" },
+        "subtotal": { "text": "404.96" },
+        "taxTotal": null,
+        "total": { "text": "404.96" },
+        "taxLines": []
+      },
+      "lines": [
+        { "description": { "text": "Creative Cloud for teams" }, "quantity": { "text": "4" }, "unitPrice": { "text": "89.99" }, "period": { "text": "2026-12" }, "amount": { "text": "359.96" } },
+        { "description": { "text": "Prorated license partial month" }, "quantity": { "text": "1" }, "unitPrice": null, "period": { "text": "2026-12" }, "amount": { "text": "45.00" } }
+      ]
+    },
+    "expected": { "layouts": ["D1", "D3", "D8"], "lineKinds": ["PLAN", "PRORATION"], "currency": "USD", "subtotal": "404.96", "taxTotal": null, "total": "404.96", "warnings": [] }
+  }
+]

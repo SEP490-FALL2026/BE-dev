@@ -3,16 +3,20 @@ import type { BusinessDate } from '../../../core/business-date';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AssignmentService } from '../assignment/assignment.service';
-import { SubscriptionRenewalRepo } from '../subscription-renewal/subscription-renewal.repo';
+import {
+  RenewalSavingsService,
+  type RecordRealisedSavingInput,
+  type RecordRealisedSavingResult,
+} from '../subscription-renewal/savings/renewal-savings.service';
 import { ProvisioningFailureService, type FailureRecorded } from '../provisioning/provisioning-failure.service';
 import {
   ProvisioningCancellationService,
   type GrantCancelInput,
 } from '../provisioning/grant-cancellation/provisioning-cancellation.service';
-import { ProvisioningTaskFrame } from '../provisioning/provisioning-task-frame.service';
 import { RevocationViewService } from '../provisioning/revocation-view.service';
 import { RevocationWithdrawalService } from '../provisioning/revocation-withdrawal/revocation-withdrawal.service';
 import { RevocationService } from '../provisioning/revocation.service';
+import { SharedPoolService } from '../shared-pool/shared-pool.service';
 import type {
   AssignmentRecord,
   GrantCancellation,
@@ -21,10 +25,14 @@ import type {
   OpenRevocationInput,
   PersonalSeat,
   ProvisioningFailureKind,
+  ProvisioningKind,
+  RightChain,
   SeatHolding,
   RevocationSource,
   SelfExecutionMode,
+  SystemActor,
   TerminatingAccess,
+  WaitingRegrant,
   WithdrawnRevocation,
   WithdrawRevocationInput,
 } from './licensing.types';
@@ -39,11 +47,11 @@ export class LicensingApi {
     private readonly assignments: AssignmentService,
     private readonly provisioningFailures: ProvisioningFailureService,
     private readonly cancellations: ProvisioningCancellationService,
-    private readonly frame: ProvisioningTaskFrame,
     private readonly revocations: RevocationService,
     private readonly withdrawals: RevocationWithdrawalService,
     private readonly revocationView: RevocationViewService,
-    private readonly renewals: SubscriptionRenewalRepo,
+    private readonly sharedPool: SharedPoolService,
+    private readonly renewalSavings: RenewalSavingsService,
   ) {}
 
   /**
@@ -52,9 +60,14 @@ export class LicensingApi {
    * reason is added to it. Done in the transaction of the source, which decides who is revoked and why; the seat is given back
    * only when the task is completed. Asking again for the same source and reference changes nothing. Throws
    * RevocationRefusedError, AssignmentNotFoundError, AssignmentNotOpenError, SeatTargetNotFoundError and
-   * ProvisioningAnotherItAdminNeededError.
+   * ProvisioningAnotherItAdminNeededError. A sweeper that acts on a rule passes the system as `actor`: the task is then marked as made by
+   * the system and no self-execution rule applies.
    */
-  openRevocation(tx: DbTx, actor: AuthenticatedPrincipal, input: OpenRevocationInput): Promise<OpenedRevocation> {
+  openRevocation(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal | SystemActor,
+    input: OpenRevocationInput,
+  ): Promise<OpenedRevocation> {
     return this.revocations.open(tx, actor, input);
   }
 
@@ -82,6 +95,31 @@ export class LicensingApi {
   }
 
   /**
+   * The request that made each of these rights and the assignments each continues (a renewal or a handover carries a right on), in the order
+   * given: what the module of requests finds the money held for a right by when it gives it back without a revocation completed, the day a
+   * transfer takes effect (`QĐ-111bg`). Read in the caller's transaction.
+   */
+  listRightChainsOf(tx: DbTx, assignmentIds: readonly string[]): Promise<RightChain[]> {
+    return this.revocationView.rightChainsOf(tx, assignmentIds);
+  }
+
+  /**
+   * Which of these rights a later right replaced (R-49): the ones the grant of a request ended the day it gave the person the same software again on
+   * the same subscription, and so the grace of a transfer does not take back. One statement.
+   */
+  listRegrantedAssignments(assignmentIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    return this.assignments.regrantedAmong(assignmentIds, tx);
+  }
+
+  /**
+   * The grants of a right asked for again (R-49) of this person that still wait (not done, not failed, not cancelled), with the day the right each
+   * ended began: a transfer is not closed while one waits, because a grant that fails gives its old right back. One statement.
+   */
+  listWaitingRegrants(employeeId: string, tx?: DbTx): Promise<WaitingRegrant[]> {
+    return this.assignments.waitingRegrantsOf(employeeId, tx);
+  }
+
+  /**
    * The software a person holds on `onDate` (personal seats begun, not failed, not cancelled, not ended), oldest first, with how many
    * there are in all: what a department head reads of a member. The page and the count share a snapshot, and the number of
    * statements does not grow with the page.
@@ -97,7 +135,7 @@ export class LicensingApi {
 
   /** Which of these subscriptions the company has decided to end (the live renewal case was decided `CANCEL`), in one statement. */
   getSubscriptionIdsToEnd(subscriptionIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
-    return this.renewals.endingAmong(subscriptionIds, tx);
+    return this.renewalSavings.endingAmong(subscriptionIds, tx);
   }
 
   /** How many seats each of these subscriptions holds as of `onDate`, the way the warehouse counts them (a service account and a future start included), in one statement. */
@@ -128,16 +166,41 @@ export class LicensingApi {
   }
 
   /**
-   * The paid applications each of these people uses on `onDate` or will, as ids of applications (GH-3, `BR-MF1-01g`): a personal seat
-   * not failed, cancelled or ended, of an application that is not internal and a plan that is not `K5`; two plans of one application
-   * count once. One statement; the people with none are absent.
+   * How many personal seats each of these people holds on `onDate` or will **without a completed task of revocation**, in one statement
+   * (the people with none are absent): the late rights of a departure (`QĐ-110c`), whether or not a task was ever opened for the seat.
    */
-  listPaidApplicationsOf(
+  countPersonalSeatsWithoutCompletedTaskOf(
     employeeIds: readonly string[],
     onDate: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, Set<string>>> {
-    return this.revocationView.paidApplicationsOf(employeeIds, onDate, tx);
+  ): Promise<Map<string, number>> {
+    return this.revocationView.countPersonalSeatsWithoutCompletedTask(employeeIds, onDate, tx);
+  }
+
+  /**
+   * How many personal seats of one kind of provisioning (K1: the mailbox) a person holds on `onDate` or will **without a completed task of
+   * revocation**: what a departure asks before it locks the mailbox for good (`B-1`, `QĐ-110e`), the same seats
+   * {@link LicensingApi.countPersonalSeatsWithoutCompletedTaskOf} counts, narrowed to the kind. One statement.
+   */
+  countPersonalSeatsOfKindWithoutCompletedTask(
+    employeeId: string,
+    kind: ProvisioningKind,
+    onDate: BusinessDate,
+    tx?: DbTx,
+  ): Promise<number> {
+    return this.revocationView.countPersonalSeatsOfKindWithoutCompletedTask(employeeId, kind, onDate, tx);
+  }
+
+  /**
+   * Which of these people have a completed K1 revocation that ticked the lock of the mailbox of a departure (the step only the last K1
+   * revocation of a person carries): what the personnel module settles the lock of the mailbox from when it could not write it as the
+   * revocation completed (`P28`). One statement for any number of people; the people with none are absent.
+   */
+  listPeopleWithMailboxLockTicked(
+    people: readonly { employeeId: string; since: Date }[],
+    tx?: DbTx,
+  ): Promise<Set<string>> {
+    return this.revocationView.mailboxLockTickedAmong(people, tx);
   }
 
   /**
@@ -162,23 +225,18 @@ export class LicensingApi {
   }
 
   /**
-   * Whether the IT Admin may work for a person who is themselves (`QĐ-77m`): not while another usable IT Admin can, and then
-   * the act is marked as self-executed. The review of a service account and its grant both ask it; with `tx` the other IT Admins
-   * are counted in the transaction of the act. Throws ProvisioningAnotherItAdminNeededError.
+   * Self-execution mode when an acting IT Admin works on a task for themselves: allowed and marked as self-executed
+   * so the audit event records it and the Super Admin is notified once for the task (`SoD-5`).
    */
-  selfExecutionMode(
-    actor: AuthenticatedPrincipal,
-    beneficiaryEmployeeId: string,
-    tx?: DbTx,
-  ): Promise<SelfExecutionMode> {
-    return this.frame.selfExecutionMode(actor, beneficiaryEmployeeId, tx);
+  selfExecutionMode(actor: AuthenticatedPrincipal, beneficiaryEmployeeId: string): Promise<SelfExecutionMode> {
+    return this.revocations.selfExecutionMode(actor, beneficiaryEmployeeId);
   }
 
   /**
    * Locks the grant task of a request before the request itself is locked, so the order of locks is the one of the IT Admin
-   * who works the task. Nothing happens for a request that has none.
+   * who works the task. Returns whether IT can cancel the locked task for a departing beneficiary.
    */
-  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<void> {
+  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
     return this.cancellations.lockGrantOf(tx, requestId, employeeId);
   }
 
@@ -221,7 +279,77 @@ export class LicensingApi {
     employeeId: string,
     planIds: readonly string[],
     page: { skip: number; take: number },
+    tx?: DbTx,
   ): Promise<{ items: AssignmentRecord[]; total: number }> {
-    return this.assignments.pageHeldOfPlans(employeeId, planIds, page);
+    return this.assignments.pageHeldOfPlans(employeeId, planIds, page, tx);
+  }
+
+  /**
+   * Returns transfer IDs that still have an open assignment whose transfer revocation closed as failed
+   * and currently has no live revocation task. One statement.
+   */
+  listTransferIdsWithFailedRevocation(transferIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    return this.revocationView.transferIdsWithFailedRevocation(transferIds, tx);
+  }
+
+  /**
+   * Records the avoided cost for a grant task completed from the shared pool (`B1-R8`, idempotent per task).
+   */
+  recordAvoidedCost(
+    tx: DbTx,
+    taskId: string,
+    amount: { amountMinor: bigint; currency: string },
+    completedOn: BusinessDate,
+  ): Promise<void> {
+    return this.sharedPool.recordAvoidedCost(tx, taskId, amount, completedOn);
+  }
+
+  /**
+   * Records one-time realised renewal savings when Finance confirms the first invoice of the renewed period
+   * (or closes its discrepancy case, `Q-G`).
+   */
+  recordRealisedSaving(tx: DbTx, input: RecordRealisedSavingInput): Promise<RecordRealisedSavingResult> {
+    return this.renewalSavings.recordRealisedSaving(tx, input);
+  }
+
+  /** Effective personal holdings, separated by request and beneficiary key, in one read. */
+  personalHoldingsIn(
+    pairs: readonly { key: string; employeeId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, string[]>> {
+    return this.assignments.personalHoldingsIn(pairs, day, tx);
+  }
+
+  departmentEquivalentsOf(
+    pairs: readonly { departmentId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, Map<string, string[]>>> {
+    return this.assignments.departmentEquivalentsOf(pairs, day, tx);
+  }
+
+  freeSeatsOfPlans(planIds: readonly string[], today: BusinessDate) {
+    return this.sharedPool.stockOfPlans(planIds, today);
+  }
+
+  /** Whether the assignment has a GRANT task still open (not COMPLETED, CANCELLED, or CLOSED_FAILED). */
+  hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    return this.revocationView.hasPendingGrantTask(tx, assignmentId);
+  }
+
+  /** Which of these assignments currently have a live revocation task. */
+  listLiveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    return this.revocationView.liveRevocationAssignmentIds(tx, assignmentIds);
+  }
+
+  /** Looks up assignments by id in one statement. */
+  findAssignmentsByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
+    return this.assignments.findByIds(ids, tx);
+  }
+
+  /** Forward chain lookup for the last open (`valid_until IS NULL`) personal assignment of `employeeId` starting at `assignmentId`. */
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.revocationView.liveSuccessorOf(tx, assignmentId, employeeId);
   }
 }

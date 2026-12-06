@@ -14,7 +14,7 @@ export interface IssueWire {
   assignmentId: string;
   plan: { planId: string; planName: string; applicationName: string };
   reporter: { employeeId: string; employeeCode: string };
-  assignedItAdmin: { employeeId: string; employeeCode: string };
+  assignedItAdmin: { employeeId: string; employeeCode: string } | null;
   responseDueOn: string;
   overdue: boolean;
   createdAt: string;
@@ -56,7 +56,7 @@ export interface OptionsWire {
 export interface IssueRow {
   id: string;
   state: string;
-  assigned_it_admin_employee_id: string;
+  assigned_it_admin_employee_id: string | null;
   assigned_by_fallback: boolean;
   response_due_on: string;
   response_overdue_noticed_at: Date | null;
@@ -78,6 +78,7 @@ export const MONDAY = '2026-12-07';
  * assertion lives here.
  */
 export class SaasIssueHarness extends ExpiryHarness {
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'SAAS_ISSUE_EVIDENCE'] as const;
   issueOptions = (account: ApiAccount, query = '') =>
     request(this.server()).get(`/api/v1/saas-issues/options${query}`).set(this.as(account));
   submitIssue = (body: object, account: ApiAccount) =>
@@ -93,9 +94,22 @@ export class SaasIssueHarness extends ExpiryHarness {
   reopenIssue = (id: string, body: object, account: ApiAccount) =>
     request(this.server()).post(`/api/v1/saas-issues/${id}/reopening`).set(this.as(account)).send(body);
   moveIssue = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/saas-issues/${id}/transitions`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/saas-issues/${id}/transitions`)
+      .set(this.as(account))
+      .send(
+        'to' in body && body.to === 'RESOLVED'
+          ? this.evidencePool.withFiles(body, account, 'SAAS_ISSUE_EVIDENCE')
+          : body,
+      );
   duplicateIssue = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/saas-issues/${id}/duplicate`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/saas-issues/${id}/duplicate`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'SAAS_ISSUE_EVIDENCE'));
+
+  issueEvidence = (id: string, account: ApiAccount) =>
+    request(this.server()).get(`/api/v1/saas-issues/${id}/evidence-files`).set(this.as(account));
 
   /** The body of a report with the usual values; `extra` overrides. */
   issueBody = (assignmentId: string, extra: Record<string, unknown> = {}) => ({
@@ -178,7 +192,7 @@ export class SaasIssueHarness extends ExpiryHarness {
   }
 
   /** The hourly pass, run by hand as if it were `now`. */
-  sweepIssues = (now?: Date): Promise<{ closed: number; told: number }> =>
+  sweepIssues = (now?: Date): Promise<{ assigned: number; closed: number; told: number }> =>
     this.ctx.app.get(SaasIssueSweepService, { strict: false }).run(now);
 
   /** The organization says today is `day` until the returned function is called. */

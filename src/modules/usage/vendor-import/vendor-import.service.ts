@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
@@ -10,31 +10,49 @@ import { usageAuditEvent } from '../usage-audit-event.mapper';
 import { UsageSourceRefusedError } from '../vendor-source/vendor-source.errors';
 import { judgeSourceApplication } from '../vendor-source/vendor-source.policy';
 import { VendorSourceRepo } from '../vendor-source/vendor-source.repo';
+import { VendorSourceResponsibilityService } from '../vendor-source/vendor-source-responsibility.service';
 import type { SourceRecord } from '../vendor-source/vendor-source.types';
 import { VendorImportPreviewService } from './preview/vendor-import-preview.service';
 import { parseReport } from './parse/vendor-import-parse.policy';
 import type { ParsedReport } from './parse/vendor-import-parse.types';
-import { UsageImportFileError, UsageImportNotFoundError, UsageImportStateError } from './vendor-import.errors';
+import {
+  UsageImportFileError,
+  UsageImportNotFoundError,
+  UsageImportNotResponsibleError,
+  UsageImportStateError,
+} from './vendor-import.errors';
 import { VendorImportRepo } from './vendor-import.repo';
-import { MAX_REPORT_BYTES, type ImportFormat, type ImportRecord, type ImportView } from './vendor-import.types';
+import {
+  DUPLICATE_FILE_WARNING,
+  MAX_REPORT_BYTES,
+  type ImportFormat,
+  type ImportRecord,
+  type ImportView,
+  type StoredImportSummary,
+} from './vendor-import.types';
 
 /** A preview that is not confirmed goes stale on its own after this long. */
 export const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 
-export const toImportView = (record: ImportRecord): ImportView => ({
-  id: record.id,
-  sourceId: record.sourceId,
-  format: record.format,
-  status: record.status,
-  previewVersion: record.previewVersion,
-  summary: record.summary,
-  result: record.result,
-  noticeMode: record.noticeMode,
-  createdAt: record.createdAt,
-  expiresAt: record.expiresAt,
-  confirmedAt: record.confirmedAt,
-  cancelledAt: record.cancelledAt,
-});
+export function toImportView(record: ImportRecord): ImportView {
+  const summary = { ...record.summary };
+  delete summary.rowMeaning;
+  return {
+    id: record.id,
+    sourceId: record.sourceId,
+    rosterImportId: record.rosterImportId,
+    format: record.format,
+    status: record.status,
+    previewVersion: record.previewVersion,
+    summary,
+    result: record.result,
+    noticeMode: record.noticeMode,
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+    confirmedAt: record.confirmedAt,
+    cancelledAt: record.cancelledAt,
+  };
+}
 
 /** The text of the file, or why it cannot be one: UTF-8 with or without a BOM, nothing else (`US-08-02`). */
 function textOf(bytes: Buffer): string {
@@ -68,6 +86,7 @@ export class VendorImportService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly responsibility: VendorSourceResponsibilityService,
   ) {}
 
   /**
@@ -76,7 +95,7 @@ export class VendorImportService {
    */
   async upload(
     actor: AuthenticatedPrincipal,
-    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string },
+    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string; rosterImportId?: string },
   ): Promise<ImportView> {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('A usage report was imported before installation');
@@ -85,18 +104,27 @@ export class VendorImportService {
     const [application] = await this.catalog.getCollectorApplications([source.applicationId]);
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
+    await this.requireResponsible(source.applicationId, actor.employeeId);
 
     const today = await this.organizationReads.businessToday();
     const { parsed, format } = this.read(input, source, application.name, today, organization.timeZone);
 
+    await this.previews.requireRoster({
+      source,
+      rosterImportId: input.rosterImportId ?? null,
+      coverageTo: parsed.window.to,
+    });
+
     const trackingNoticeRequired = !(await this.repo.hasCompletedForApplication(source.applicationId));
-    const { rows, summary } = await this.previews.preview({ source, parsed, today, trackingNoticeRequired });
+    const { rows, summary: judged } = await this.previews.preview({ source, parsed, today, trackingNoticeRequired });
     const contentHash = createHash('sha256').update(input.bytes).digest('hex');
+    const summary = await this.warnOfDuplicate(judged, source.id, contentHash);
 
     const id = await this.runner.run(async (tx) => {
       const createdId = await this.repo.create(tx, {
         organizationId: organization.id,
         sourceId: source.id,
+        ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
         format,
         window: parsed.window,
         contentHash,
@@ -129,6 +157,23 @@ export class VendorImportService {
     if (!record) throw new UsageImportNotFoundError();
 
     return toImportView(record);
+  }
+
+  /**
+   * The summary with the warning `DUPLICATE_FILE` and the id of the import it repeats when a confirmed import of the same source holds exactly this
+   * file. It is a warning, not a refusal: a file that was corrected is another file, and one that was not changes no day (a day is binary and a
+   * later report only covers it again).
+   */
+  private async warnOfDuplicate(
+    summary: StoredImportSummary,
+    sourceId: string,
+    contentHash: string,
+  ): Promise<StoredImportSummary> {
+    const earlier = await this.repo.findConfirmedWithHash(sourceId, contentHash);
+
+    return earlier
+      ? { ...summary, warnings: [...summary.warnings, DUPLICATE_FILE_WARNING], duplicateOfImportId: earlier }
+      : summary;
   }
 
   /** The report of the file by the template of its source, and the format it was in. Throws UsageImportFileError. */
@@ -168,6 +213,9 @@ export class VendorImportService {
     await this.runner.run(async (tx) => {
       const current = await this.repo.lock(tx, id);
       if (!current) throw new UsageImportNotFoundError();
+      const source = await this.sources.find(current.sourceId, tx);
+      if (!source) throw new UsageImportNotFoundError();
+      await this.requireResponsible(source.applicationId, actor.employeeId, tx);
       if (current.status === 'CANCELLED') return;
       if (current.status === 'COMPLETED') throw new UsageImportStateError('NOT_PREVIEW');
       await this.repo.markCancelled(tx, id, new Date());
@@ -182,5 +230,10 @@ export class VendorImportService {
     if (!record) throw new UsageImportNotFoundError();
 
     return toImportView(record);
+  }
+
+  private async requireResponsible(applicationId: string, employeeId: string, tx?: DbTx): Promise<void> {
+    const { allowed, responsibleEmployeeId } = await this.responsibility.check(applicationId, employeeId, tx);
+    if (!allowed) throw new UsageImportNotResponsibleError(responsibleEmployeeId);
   }
 }

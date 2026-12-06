@@ -175,4 +175,34 @@ describe('RequestWorkLoop', () => {
     await jest.advanceTimersByTimeAsync(5000);
     expect(sweep).toHaveBeenCalledTimes(1);
   });
+
+  it('M-3: sweeps grant SLA reminders at most once per hour instead of every tick, retrying on failure', async () => {
+    const remind = jest.fn().mockRejectedValueOnce(new TypeError('temporary')).mockResolvedValue({});
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { loop } = build(jest.fn().mockResolvedValue({}), 10_000, jest.fn().mockResolvedValue({}), remind);
+
+    loop.onApplicationBootstrap();
+    // t = 0: first attempt fails -> next tick retries with includeGrants: true
+    await jest.advanceTimersByTimeAsync(0);
+    expect(remind).toHaveBeenNthCalledWith(1, undefined, { includeGrants: true });
+
+    // t = 10s: retry succeeds with includeGrants: true
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(remind).toHaveBeenNthCalledWith(2, undefined, { includeGrants: true });
+
+    // t = 20s: within 1 hour -> includeGrants: false
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(remind).toHaveBeenNthCalledWith(3, undefined, { includeGrants: false });
+
+    // Advance to 59m50s after t=10s (3_590_000ms after t=10s -> 3_580_000ms more): still includeGrants: false
+    await jest.advanceTimersByTimeAsync(3_580_000);
+    expect(remind).toHaveBeenLastCalledWith(undefined, { includeGrants: false });
+
+    // Advance 10s more -> 3_600_000ms (1 hour) after t=10s -> includeGrants: true again
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(remind).toHaveBeenLastCalledWith(undefined, { includeGrants: true });
+
+    logged.mockRestore();
+    await loop.onModuleDestroy();
+  });
 });

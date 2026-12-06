@@ -3,8 +3,11 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
 import { ApiAccount, createActivatedAccount } from '../../support/api-accounts';
+import { putInCharge } from '../../support/department-in-charge';
 import { RevocationHarness } from '../../support/revocation-harness';
 import { changeRoleTo } from '../../support/builders/account.builder';
+import { legacyServiceAccount } from '../../support/legacy-service-account';
+import { k1Checklist } from '../../support/k1-checklist';
 
 const h = new RevocationHarness();
 
@@ -115,9 +118,9 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
     await enter(finance.code, 'F-1');
 
     // Figma and GitHub belong to design, Slack to finance; a person of one department holds a seat on a subscription of the other (F22).
-    figmaSubscription = await h.subscription(10, 'K2', design.id);
-    githubSubscription = await h.subscription(10, 'K1', design.id);
-    const slackSubscription = await h.subscription(10, 'K2', finance.id);
+    figmaSubscription = await h.subscription(10, 'K2');
+    githubSubscription = await h.subscription(10, 'K1');
+    const slackSubscription = await h.subscription(10, 'K2');
     const person = (code: string, prefix = '') => ({
       employee_code: code,
       account_identifier: `${prefix}${code.toLowerCase()}@acme.vn`,
@@ -129,10 +132,16 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
       person('F-1'),
       { ...person('D-6'), granted_on: '2025-01-01' },
     ]);
-    await h.written({ subscriptionId: githubSubscription }, [
-      person('D-4'),
-      { employee_code: 'D-5', account_identifier: 'ci-bot', kind: 'service', reason: 'CI' },
-    ]);
+    await h.written({ subscriptionId: githubSubscription }, [person('D-4')]);
+    // A service account of the earlier releases, written by SQL: it stays readable in the tools a department uses.
+    const d5 = await h.ctx.sql.query<{ id: string }>(`SELECT id FROM employees WHERE employee_code = 'D-5'`);
+    await legacyServiceAccount(h.ctx.sql, {
+      subscriptionId: githubSubscription,
+      employeeId: d5.rows[0].id,
+      departmentId: design.id,
+      identifier: 'ci-bot',
+      reason: 'CI',
+    });
     await h.written({ subscriptionId: slackSubscription }, [person('F-1', 'slack-'), person('D-1', 'slack-')]);
     // Internal software has no subscription, so no owner: the seat of a member of finance on it is read through the member.
     await h.written({ planId: await h.plan('K5') }, [person('F-1', 'portal-')]);
@@ -164,7 +173,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
     });
     expect(result.items.find((item) => item.employeeCode === 'D-5')).toMatchObject({
       kind: 'SERVICE',
-      source: 'BASELINE',
+      source: 'REQUEST',
       holderStatus: 'ACTIVE',
     });
     expect(result.summary.map((entry) => entry.seats).sort()).toEqual([1, 2, 4]);
@@ -199,13 +208,15 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
 
     beforeAll(async () => {
       trm = await department('P-TRM');
-      trmSubscription = await h.subscription(20, 'K1', trm.id);
+      // The claim of the task of a seat works for the department of its holder only as the IT Admin in charge of it (QĐ-118d).
+      await putInCharge(h, trm.id);
+      trmSubscription = await h.subscription(20, 'K1');
     });
 
     /** A person of the department with a seat from long ago on its K1 subscription; extra columns of the file go with it. */
     const seatOf = async (code: string, extra: Record<string, string> = {}) => {
       const holder = await enter(trm.code, code);
-      await h.written({ subscriptionId: trmSubscription }, [
+      const { preview } = await h.written({ subscriptionId: trmSubscription }, [
         {
           employee_code: code,
           account_identifier: `${code.toLowerCase()}@acme.vn`,
@@ -213,7 +224,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
           ...extra,
         },
       ]);
-      const seat = (await h.assignmentsOf({ subscriptionId: trmSubscription })).find(
+      const seat = (await h.assignmentsOf({ planId: preview.target.planId })).find(
         (assignment) => assignment.employeeId === holder,
       );
       if (!seat) throw new Error(`no seat of ${code}`);
@@ -247,6 +258,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
           evidence: 'đã hủy',
           paidThroughOn: h.inDays(10),
           accessState: 'UNTIL_PAID_END',
+          k1Checklist: k1Checklist('DEPARTURE'),
         })
         .expect(200);
 
@@ -280,42 +292,6 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
       expect(await validUntilOf(renewing)).toBe(h.inDays(5));
       const renewed = (await itemsOfTrm()).find((item) => item.assignmentId === renewing);
       expect(renewed).toMatchObject({ employeeCode: 'TR-RNW', terminating: false, terminatingUntil: null });
-      expect(await terminatingCodes()).toEqual(['TR-CNL']);
-    });
-
-    it('does not tell a service account whose person responsible changes on a later day', async () => {
-      const first = await enter(trm.code, 'TR-BOT1');
-      const next = await enter(trm.code, 'TR-BOT2');
-      await h.written({ subscriptionId: trmSubscription }, [
-        {
-          employee_code: 'TR-BOT1',
-          account_identifier: 'ci-trm',
-          kind: 'service',
-          reason: 'CI',
-          granted_on: '2026-01-05',
-        },
-      ]);
-      const bot = (await h.assignmentsOf({ subscriptionId: trmSubscription, kind: 'SERVICE' })).find(
-        (assignment) => assignment.employeeId === first,
-      );
-      if (!bot) throw new Error('no service account of TR-BOT1');
-
-      await request(h.server())
-        .post(`/api/v1/license-assignments/${bot.id}/responsible-changes`)
-        .set(h.as(h.it1))
-        .send({ employeeId: next, effectiveFrom: h.inDays(7) })
-        .expect(200);
-
-      expect(await validUntilOf(bot.id)).toBe(h.inDays(7));
-      const items = await itemsOfTrm();
-      expect(items.find((item) => item.assignmentId === bot.id)).toMatchObject({
-        kind: 'SERVICE',
-        employeeCode: 'TR-BOT1',
-        terminating: false,
-        terminatingUntil: null,
-      });
-      // The next record begins in a week: it holds nothing today and is not listed.
-      expect(items.map((item) => item.employeeCode)).not.toContain('TR-BOT2');
       expect(await terminatingCodes()).toEqual(['TR-CNL']);
     });
   });

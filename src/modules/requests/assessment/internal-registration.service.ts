@@ -10,7 +10,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { InternalRegistrationBodyDto } from './assessment.dto';
 import { AssessmentIncompleteError, InternalRegistrationRefusedError } from './assessment.errors';
-import { internalRegistrationBasis, registeredShapeOf } from './assessment.policy';
+import { assessmentScopeOf, internalRegistrationBasis, registeredShapeOf } from './assessment.policy';
 import { AssessmentRepo } from './assessment.repo';
 import { AssessmentGate } from './assessment-gate.service';
 import { AssessmentPricingService } from './assessment-pricing.service';
@@ -49,9 +49,9 @@ export class InternalRegistrationService {
     return this.runner.run(async (tx) => {
       const request = await this.requests.lockById(tx, requestId);
       if (!request) throw new AccessRequestNotFoundError();
-      this.gate.requireAssessor(actor, request);
+      const { bySubstitute } = await this.gate.requireAssessor(tx, actor, request);
       const { assessment, proposal } = await this.gate.requireProposalFacts(tx, requestId);
-      const basis = internalRegistrationBasis(assessment, body.dataSensitivity);
+      const basis = internalRegistrationBasis(assessment, body.dataSensitivity, assessmentScopeOf(proposal));
       if (basis.kind === 'NOT_INTERNAL') throw new InternalRegistrationRefusedError('NOT_INTERNAL');
       if (basis.kind === 'DATA_SENSITIVITY_MISSING') throw new AssessmentIncompleteError(['dataSensitivity']);
 
@@ -81,8 +81,9 @@ export class InternalRegistrationService {
         actor.employeeId,
       );
       const standsIn = await this.gate.finishStep(tx, requestId, actor, { now });
-      await this.assessments.complete(tx, requestId, actor.employeeId, now);
-      await this.auditRegistered(tx, actor, request, { registered, body, withSpend, standsIn });
+      // It was classified internal to get here: that classification stands.
+      await this.assessments.complete(tx, requestId, actor.employeeId, now, null);
+      await this.auditRegistered(tx, actor, request, { registered, body, withSpend, standsIn, bySubstitute });
       await this.startOneStep(tx, actor, requestId, request.routing?.mode === 'ONE_STEP', withSpend, now);
 
       const record = await this.requests.findById(requestId, tx);
@@ -116,6 +117,7 @@ export class InternalRegistrationService {
       body: InternalRegistrationBodyDto;
       withSpend: boolean;
       standsIn: boolean;
+      bySubstitute: boolean;
     },
   ): Promise<void> {
     await this.audit.record(
@@ -132,6 +134,7 @@ export class InternalRegistrationService {
           planId: done.registered.planId,
           withSpend: done.withSpend,
           actingForAssignee: done.standsIn,
+          ...(done.bySubstitute ? { bySubstitute: true } : {}),
         },
       ),
     );

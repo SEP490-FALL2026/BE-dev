@@ -1,4 +1,5 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import {
@@ -46,22 +47,44 @@ const transitionBodySchema = z.strictObject({
   to: state,
   message: text.optional(),
   resolution: text.optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField(
+    'SAAS_ISSUE_EVIDENCE',
+    3,
+    'to is RESOLVED. Omit this field for other transitions',
+  ),
   vendorTicketRef: z.string().max(100).optional(),
   linkedWork: linkedWorkBodySchema.optional(),
 });
-const duplicateBodySchema = z.strictObject({ ofIssueId: z.uuid(), reason: z.string().max(1000) });
+const duplicateBodySchema = z.strictObject({
+  ofIssueId: z.uuid(),
+  reason: z.string().max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('SAAS_ISSUE_EVIDENCE', 3),
+});
 const idParamSchema = z.strictObject({ id: z.uuid() });
+const issueEvidenceFileParamSchema = idParamSchema.extend({ fileId: z.uuid() });
 const pageOnlyQuerySchema = z.strictObject(pageQuery);
 const listQuerySchema = z.strictObject({
   scope: z.enum(['mine', 'assigned', 'all']).optional(),
   state: state.optional(),
   overdue: flag.optional(),
   reporterEmployeeId: z.uuid().optional(),
+  departmentId: z.uuid().optional().meta({
+    description:
+      'Only the reports of the people placed in this department today. Only an IT Admin asks for it, and a department outside the ones they work answers an empty page.',
+  }),
   ...pageQuery,
 });
 
 const employeeBrief = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
-const planBrief = z.strictObject({ planId: z.uuid(), planName: z.string(), applicationName: z.string() });
+const planBrief = z.strictObject({
+  planId: z.uuid(),
+  planName: z.string(),
+  applicationName: z.string(),
+  logoUrl: z.string().nullable().meta({
+    description:
+      'The https link to the logo image of the application that the IT Admin pasted, or null. The server never checks it: it may be broken, so show the first letter of the name when the image does not load.',
+  }),
+});
 
 /** A report on a list: who sent it, for which right, in which state and by when it should be taken up. */
 export const saasIssueSummarySchema = z.strictObject({
@@ -72,8 +95,14 @@ export const saasIssueSummarySchema = z.strictObject({
   impact,
   assignmentId: z.uuid(),
   plan: planBrief,
+  /** The first line of what the reporter wrote, at most 120 characters: a report has no title of its own. */
+  title: z.string().max(120),
   reporter: employeeBrief,
-  assignedItAdmin: employeeBrief,
+  /** The department the reporter is placed in today; null when they are placed in none (they left). */
+  department: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+  assignedItAdmin: employeeBrief.nullable().meta({
+    description: 'The IT Admin assigned to handle the report, or null while awaiting an IT Admin.',
+  }),
   responseDueOn: z.string(),
   overdue: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -145,6 +174,7 @@ export class SaasIssueReopenBodyDto extends createZodDto(reopenBodySchema) {}
 export class SaasIssueTransitionBodyDto extends createZodDto(transitionBodySchema) {}
 export class SaasIssueDuplicateBodyDto extends createZodDto(duplicateBodySchema) {}
 export class SaasIssueIdParamDto extends createZodDto(idParamSchema) {}
+export class SaasIssueEvidenceFileParamDto extends createZodDto(issueEvidenceFileParamSchema) {}
 export class SaasIssuePageQueryDto extends createZodDto(pageOnlyQuerySchema) {}
 export class ListSaasIssuesQueryDto extends createZodDto(listQuerySchema) {}
 export class SaasIssueResponseDto extends createZodDto(successEnvelopeSchema(saasIssueSchema)) {}

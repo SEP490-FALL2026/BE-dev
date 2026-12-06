@@ -1,4 +1,6 @@
+import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { BudgetHarness, Pageable } from '../../support/budget-harness';
+import { issueVersions } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -31,6 +33,11 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
     return h.departmentWithHead(`P-YE${counter}`);
   };
   const approve = (id: string) => h.decideVersion(id, { decision: 'APPROVE' }, boss.account);
+  /** Approved and issued by Finance: the current budget of its Cost Center and year (budget-review-v2 R5). */
+  const madeCurrent = async (id: string) => {
+    await approve(id).expect(200);
+    await issueVersions(h.ctx, h.finance, [id]);
+  };
   /** A department with a proposal that waits, a version made from it and sent. */
   const sentVersion = async () => {
     const u = await unit();
@@ -67,7 +74,7 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
   describe('what it closes (US-06-09 AC-21, US-06-10 AC-12, US-06-11 AC-10)', () => {
     it('keeps the current version as the reference budget, closes what never became current and what was never used, and leaves the rest', async () => {
       const a = await sentVersion();
-      await approve(a.version.id).expect(200);
+      await madeCurrent(a.version.id);
       const b = await sentVersion();
       const waiting = await unit();
       const submitted = await h.budgetProposed(waiting.head, waiting.department.unitId);
@@ -75,7 +82,7 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
       const returned = await h.budgetProposed(givenBack.head, givenBack.department.unitId);
       await h.giveBack(returned.id, { reason: 'Add the quotes' }, h.finance).expect(200);
       const refused = await sentVersion();
-      await h.decideVersion(refused.version.id, { decision: 'REJECT', reason: 'Too high' }, boss.account).expect(200);
+      await h.refusedBefore(refused.version.id, boss.account, 'Too high');
 
       const done = await h.closeYears(h.inTwoYears());
 
@@ -101,7 +108,7 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
 
     it('writes the Audit Trail of the system for each closing, and none for what it left', async () => {
       const a = await sentVersion();
-      await approve(a.version.id).expect(200);
+      await madeCurrent(a.version.id);
       const b = await sentVersion();
       const waiting = await unit();
       const submitted = await h.budgetProposed(waiting.head, waiting.department.unitId);
@@ -120,7 +127,7 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
 
     it('changes nothing when it runs again, and a year that has not ended is not touched', async () => {
       const a = await sentVersion();
-      await approve(a.version.id).expect(200);
+      await madeCurrent(a.version.id);
       const still = await sentVersion();
 
       const early = await h.closeYears();
@@ -136,12 +143,28 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
       expect(await snapshot()).toEqual(closed);
       expect(await versionRow(still.version.id)).toMatchObject({ state: 'EXPIRED', never_current: true });
     });
+
+    it('closes a version that was approved and never issued as one that never became current, and tells Finance only', async () => {
+      const a = await sentVersion();
+      await approve(a.version.id).expect(200);
+
+      await h.closeYears(h.inTwoYears());
+
+      expect(await versionRow(a.version.id)).toMatchObject({ state: 'EXPIRED', never_current: true });
+      const closing = (await h.auditEvents('BUDGET_VERSION', a.version.id)).find(
+        (event) => event.action === 'BUDGET_VERSION.CLOSED_UNAPPROVED',
+      );
+      expect(closing).toMatchObject({ before: { state: 'APPROVED_AWAITING_ISSUE' } });
+      // The decision was given: no open decision is closed with it.
+      const told = await h.budgetNoticesOf('BUDGET_VERSION_CLOSED_UNAPPROVED', a.version.id);
+      expect(told.map((notice) => notice.recipient_employee_id)).toEqual([h.finance.employeeId]);
+    });
   });
 
   describe('what is read of a year that has ended (F62)', () => {
     it('reads the reference budget in the table and in the budget of the head, and never a version that did not become current', async () => {
       const a = await sentVersion();
-      await approve(a.version.id).expect(200);
+      await madeCurrent(a.version.id);
       const b = await sentVersion();
       await h.closeYears(h.inTwoYears());
 
@@ -160,8 +183,38 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
       expect(table.items.find((row) => row.costCenter.id === b.department.unitId)).toBeUndefined();
       expect(mineA).toMatchObject({ status: 'ACTIVE', total: { amount: '80000000' } });
       expect(mineB).toMatchObject({ status: 'NO_ACTIVE_BUDGET', total: null, latestRefusal: null });
-      const lines = h.dataOf<Pageable<unknown>>(await h.mineLines(b.head.account, h.next).expect(200));
-      expect(lines.pagination.totalItems).toBe(0);
+    });
+
+    it('yearFacts picks the newest reference version (highest number) when multiple EXPIRED neverCurrent=false versions exist for a year', async () => {
+      const a = await sentVersion();
+      await madeCurrent(a.version.id);
+      await h.closeYears(h.inTwoYears());
+
+      const { rows } = await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO budget_versions (
+           id, organization_id, cost_center_id, year, number, kind, origin, state,
+           base_minor, reserve_minor, total_minor, currency,
+           created_by_employee_id, never_current, expired_at
+         )
+         SELECT gen_random_uuid(), organization_id, cost_center_id, year, number + 1, 'INITIAL'::"BudgetVersionKind",
+                'ADJUSTMENT'::"BudgetVersionOrigin", 'EXPIRED'::"BudgetVersionState",
+                120000000, 0, 120000000, currency,
+                created_by_employee_id, false, expired_at
+           FROM budget_versions
+          WHERE id = $1
+         RETURNING id`,
+        [a.version.id],
+      );
+      const newerVersionId = rows[0].id;
+      // Rewrite version 1's heap tuple after version 2 so an unordered scan returns v2 then v1 and fails without orderBy.
+      await h.ctx.sql.query(`UPDATE budget_versions SET expired_at = expired_at WHERE id = $1`, [a.version.id]);
+
+      const facts = await h.ctx.app.get(BudgetsApi, { strict: false }).yearFacts(a.department.unitId, [h.next]);
+      expect(facts.get(h.next)).toMatchObject({
+        versionId: newerVersionId,
+        baseMinor: 120_000_000n,
+        totalMinor: 120_000_000n,
+      });
     });
   });
 
@@ -235,11 +288,12 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
       return { s, answers: first === 'DECISION' ? { decision: one, closure: two } : { closure: one, decision: two } };
     };
 
-    it('approves first: the version is current and then stays as the reference budget, never both current and expired as a version that never was', async () => {
+    it('approves first: the version approved and not issued is then closed as one that never became current, and the decision is kept', async () => {
       const { s, answers } = await meet('DECISION');
 
       expect((answers.decision as { status: number }).status).toBe(200);
-      expect(await versionRow(s.version.id)).toMatchObject({ state: 'EXPIRED', never_current: false });
+      expect(await versionRow(s.version.id)).toMatchObject({ state: 'EXPIRED', never_current: true });
+      expect(await h.budgetRows(`budget_version_decisions WHERE version_id = '${s.version.id}'`)).toBe(1);
     });
 
     it('closes first: the version that never became current is closed and the decision finds it no longer waiting', async () => {

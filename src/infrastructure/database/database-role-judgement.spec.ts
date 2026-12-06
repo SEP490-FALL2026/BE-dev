@@ -1,4 +1,5 @@
 import {
+  RUNTIME_TABLE_EXCEPTIONS,
   RoleFacts,
   RuntimeIdentityFacts,
   SeparationFacts,
@@ -109,6 +110,67 @@ describe('judgeSeparation', () => {
         },
       ]);
     }
+    // Append-only seat ledger, invoice allocations, request tickets (W4 M1) and access request replies (W4 M2): runtime role holds INSERT and SELECT only.
+    for (const name of ['seat_changes', 'invoice_allocations', 'request_tickets', 'access_request_replies'] as const) {
+      expect(RUNTIME_TABLE_EXCEPTIONS[name]).toEqual(['INSERT', 'SELECT']);
+      const withTable = (privileges: string[]): SeparationFacts => ({
+        ...healthy(),
+        tables: [...healthy().tables, { name, privileges }],
+      });
+
+      expect(judgeSeparation(withTable(['INSERT', 'SELECT']))).toEqual([]);
+      expect(judgeSeparation(withTable([...DML]))).toEqual([
+        {
+          code: 'RUNTIME_TABLE_PRIVILEGES',
+          subject: `${name}: expected INSERT, SELECT, has DELETE, INSERT, SELECT, UPDATE`,
+        },
+      ]);
+    }
+    // Invoice signing, decision, exchange records and exchange rates (invoice-one-touch B7).
+    for (const name of [
+      'purchase_invoice_decision_records',
+      'purchase_invoice_exchange_records',
+      'exchange_rates',
+    ] as const) {
+      expect(RUNTIME_TABLE_EXCEPTIONS[name]).toEqual(['INSERT', 'SELECT']);
+      const withTable = (privileges: string[]): SeparationFacts => ({
+        ...healthy(),
+        tables: [...healthy().tables, { name, privileges }],
+      });
+      expect(judgeSeparation(withTable(['INSERT', 'SELECT']))).toEqual([]);
+      expect(judgeSeparation(withTable([...DML]))).toEqual([
+        {
+          code: 'RUNTIME_TABLE_PRIVILEGES',
+          subject: `${name}: expected INSERT, SELECT, has DELETE, INSERT, SELECT, UPDATE`,
+        },
+      ]);
+    }
+    expect(RUNTIME_TABLE_EXCEPTIONS['purchase_invoice_signing_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    const withChallenges = (privileges: string[]): SeparationFacts => ({
+      ...healthy(),
+      tables: [...healthy().tables, { name: 'purchase_invoice_signing_challenges', privileges }],
+    });
+    expect(judgeSeparation(withChallenges(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
+    expect(judgeSeparation(withChallenges([...DML]))).toEqual([
+      {
+        code: 'RUNTIME_TABLE_PRIVILEGES',
+        subject:
+          'purchase_invoice_signing_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
+      },
+    ]);
+    // The shared confirmation codes (budget-review-v2) are kept the same way: never deleted.
+    expect(RUNTIME_TABLE_EXCEPTIONS['confirmation_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    const withConfirmations = (privileges: string[]): SeparationFacts => ({
+      ...healthy(),
+      tables: [...healthy().tables, { name: 'confirmation_challenges', privileges }],
+    });
+    expect(judgeSeparation(withConfirmations(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
+    expect(judgeSeparation(withConfirmations([...DML]))).toEqual([
+      {
+        code: 'RUNTIME_TABLE_PRIVILEGES',
+        subject: 'confirmation_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
+      },
+    ]);
     expect(codes(tables({ app_users: [...DML, 'TRUNCATE'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
     expect(codes(tables({ app_users: ['SELECT'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
   });

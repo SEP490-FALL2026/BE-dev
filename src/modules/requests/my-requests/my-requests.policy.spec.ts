@@ -1,4 +1,5 @@
 import { requestStateSchema } from '../access-request/access-request.dto';
+import type { RequestStepState } from '../access-request/access-request.policy';
 import {
   canWithdrawOwn,
   isStateList,
@@ -14,6 +15,7 @@ import type { MyRequestRow, OutcomeFacts, SpendStageFacts } from './my-requests.
 
 const NO_FACTS: SpendStageFacts & OutcomeFacts = {
   checks: new Map(),
+  latestSpendReturns: new Map(),
   openSpendApproval: new Set(),
   spendRefusals: new Map(),
   needRefusals: new Map(),
@@ -79,7 +81,11 @@ describe('the states a row of the list may have', () => {
 });
 
 describe('where the request waits at the need step', () => {
-  const step = (id: string, state: string, assignee: string | null = null) => ({ id, state, assignee });
+  const step = (id: string, state: RequestStepState, assignee: string | null = null) => ({
+    id,
+    state,
+    assignee,
+  });
 
   it('is the first step that is held or waiting, else the first step', () => {
     expect(needStepOf([step('a', 'APPROVED'), step('b', 'PENDING'), step('c', 'WAITING')]).id).toBe('b');
@@ -112,6 +118,7 @@ describe('where a request that costs money stands', () => {
   });
 
   it('BR-MF1-06g/06h: reads the queue of the head from the newest check: blocked, waiting for the reserve to be confirmed, or not sent', () => {
+    const checkRanAt = new Date('2026-06-01T09:00:00.000Z');
     const queued = {
       route: 'SPEND_APPROVAL' as const,
       staleCostEvidence: false,
@@ -119,6 +126,7 @@ describe('where a request that costs money stands', () => {
       overBaseByMinor: null,
       overByMinor: null,
       currency: 'VND',
+      ranAt: checkRanAt,
     };
     const blocked = {
       ...queued,
@@ -128,15 +136,22 @@ describe('where a request that costs money stands', () => {
       overByMinor: 3n,
     };
     const usesReserve = { ...queued, outcome: 'USES_RESERVE' as const, overBaseByMinor: 2n };
-    const stageOf = (check?: typeof blocked | typeof usesReserve) =>
+    const stageOf = (check?: typeof blocked | typeof usesReserve, returnedAt?: Date) =>
       spendStageOf(
         row('AWAITING_SPEND_SUBMISSION'),
-        check ? withFacts({ checks: new Map([['r1', check]]) }) : NO_FACTS,
+        check
+          ? withFacts({
+              checks: new Map([['r1', check]]),
+              latestSpendReturns: returnedAt ? new Map([['r1', returnedAt]]) : new Map(),
+            })
+          : NO_FACTS,
       );
 
     expect(stageOf()).toBe('NOT_SUBMITTED');
     expect(stageOf(blocked)).toBe('BLOCKED');
     expect(stageOf(usesReserve)).toBe('RESERVE_CONFIRMATION');
+    expect(stageOf(usesReserve, new Date('2026-06-01T08:00:00.000Z'))).toBe('RESERVE_CONFIRMATION');
+    expect(stageOf(usesReserve, new Date('2026-06-01T10:00:00.000Z'))).toBe('NOT_SUBMITTED');
   });
 
   it('reads a check made before the three outcomes that blocked the request as blocked', () => {
@@ -148,6 +163,7 @@ describe('where a request that costs money stands', () => {
       overBaseByMinor: null,
       overByMinor: null,
       currency: 'VND',
+      ranAt: new Date('2026-06-01T09:00:00.000Z'),
     };
 
     expect(spendStageOf(row('AWAITING_SPEND_SUBMISSION'), withFacts({ checks: new Map([['r1', legacy]]) }))).toBe(
@@ -204,23 +220,47 @@ describe('why a request did not go on', () => {
   );
 });
 
-describe('whether the sender may withdraw the request now', () => {
+describe('whether the sender may withdraw the request now (QĐ-113d)', () => {
+  const none = 'NOT_REQUIRED';
   it.each([
-    ['PENDING', null, true],
-    ['WAITING_CONTROLLED', null, true],
-    ['AWAITING_IT_ASSESSMENT', null, true],
-    ['AWAITING_SPEND_SUBMISSION', 'BLOCKED', true],
-    ['AWAITING_SPEND_SUBMISSION', 'RESERVE_CONFIRMATION', true],
-    ['AWAITING_SPEND_DECISION', 'WAITING_SPEND_DECISION', true],
-    ['EXECUTING', null, true],
-    ['AWAITING_IT_CLOSE', null, false],
-    ['COMPLETED', null, false],
-    ['REJECTED', 'REFUSED', false],
-    ['IT_REJECTED', null, false],
-    ['FAILED', null, false],
-    ['WITHDRAWN', null, false],
-    ['CANCELLED', null, false],
-  ] as const)('is judged by the policy of the withdrawal: %s with stage %s is %s', (state, stage, expected) => {
-    expect(canWithdrawOwn({ state, requesterEmployeeId: 'e1' }, stage)).toBe(expected);
-  });
+    ['PENDING', 'PENDING', true, null, true, false],
+    ['WAITING_CONTROLLED', 'WAITING', true, null, true, false],
+    ['AWAITING_REQUESTER_REVISION', 'APPROVED', true, 'RETURNED_TO_REQUESTER', true, false],
+    ['AWAITING_SPEND_SUBMISSION', none, true, 'BLOCKED', true, false],
+    ['AWAITING_SPEND_DECISION', none, true, 'WAITING_SPEND_DECISION', true, false],
+    ['AWAITING_EXECUTION', none, false, null, true, false],
+    ['AWAITING_EXECUTION', none, true, null, false, false],
+    ['AWAITING_IT_ASSESSMENT', none, true, null, true, true],
+    ['AWAITING_SPEND_SUBMISSION', none, true, 'BLOCKED', false, true],
+    ['AWAITING_SPEND_DECISION', none, true, 'WAITING_SPEND_DECISION', false, true],
+    ['AWAITING_EXECUTION', none, false, null, false, true],
+    ['AWAITING_IT_ASSESSMENT', 'APPROVED', true, null, false, false],
+    ['AWAITING_SPEND_SUBMISSION', 'APPROVED', true, 'BLOCKED', false, false],
+    ['AWAITING_SPEND_DECISION', 'APPROVED', true, 'WAITING_SPEND_DECISION', false, false],
+    ['AWAITING_EXECUTION', 'APPROVED', false, null, false, false],
+    ['EXECUTING', 'APPROVED', false, null, false, false],
+    ['AWAITING_IT_CLOSE', 'APPROVED', false, null, false, false],
+    ['COMPLETED', 'APPROVED', false, null, false, false],
+    ['REJECTED', 'REJECTED', true, 'REFUSED', false, false],
+    ['IT_REJECTED', 'APPROVED', false, null, false, false],
+    ['FAILED', 'APPROVED', false, null, false, false],
+    ['WITHDRAWN', 'CLOSED', false, null, false, false],
+    ['CANCELLED', 'CLOSED', false, null, false, false],
+  ] as const)(
+    'is judged by the policy of the withdrawal: %s with need step %s (spend step %s, stage %s) is %s (assessment step %s)',
+    (state, needState, hasSpendStep, stage, expected, hasAssessmentStep = false) => {
+      expect(
+        canWithdrawOwn(
+          {
+            state,
+            hasSpendStep,
+            hasAssessmentStep,
+            withdrawalNeedStep: needState,
+            requesterEmployeeId: 'e1',
+          },
+          stage,
+        ),
+      ).toBe(expected);
+    },
+  );
 });

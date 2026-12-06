@@ -33,6 +33,7 @@ export interface GhostSeatPatch {
   revocationNotBefore?: BusinessDate | null;
   pausedAt?: Date | null;
   pauseTransferId?: string | null;
+  pausedForLeave?: boolean;
   /** A `MONITOR` that is still `OPEN` is re-read by the weekly pass: its tier, evidence and numbers follow the seat (a trigger allows only that). */
   tier?: GhostSeatTier;
   evidence?: GhostSeatEvidence;
@@ -90,6 +91,7 @@ const toRecord = (row: Row): GhostSeatRecord => ({
   revocationNotBefore: row.revocationNotBefore ? fromDateColumn(row.revocationNotBefore) : null,
   pausedAt: row.pausedAt,
   pauseTransferId: row.pauseTransferId,
+  pausedForLeave: row.pausedForLeave,
   usage:
     row.confidence && row.activityStatus
       ? {
@@ -124,6 +126,7 @@ function dataOf(patch: GhostSeatPatch): Prisma.GhostSeatRecommendationUncheckedU
           : value,
     ]);
 
+  if (patch.pausedAt === null) entries.push(['pausedForLeave', false]);
   return Object.fromEntries(entries);
 }
 
@@ -224,6 +227,19 @@ export class GhostSeatRepo {
     return rows.map(toRecord);
   }
 
+  /** The OPEN, unlinked G2 of a seat chain, without waiting on a recommendation while licensing holds the task (DA6-23). */
+  async lockUnclosedG2OfChain(tx: DbTx, chainId: string): Promise<GhostSeatRecord[]> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "ghost_seat_recommendations"
+       WHERE "seat_chain_id" = ${chainId}::uuid AND "group" = 'G2'
+         AND "state" = 'OPEN' AND "revocation_task_id" IS NULL
+       ORDER BY "id" FOR UPDATE SKIP LOCKED`;
+    if (locked.length === 0) return [];
+    const rows = await tx.ghostSeatRecommendation.findMany({ where: { id: { in: locked.map((row) => row.id) } } });
+
+    return rows.map(toRecord);
+  }
+
   /** The recommendations with these ids, unlocked, by id order. */
   async findMany(ids: readonly string[], tx?: DbTx): Promise<GhostSeatRecord[]> {
     if (ids.length === 0) return [];
@@ -274,20 +290,20 @@ export class GhostSeatRepo {
   async lastKeptOrExemptedOf(
     seatChainIds: readonly string[],
     tx?: DbTx,
-  ): Promise<Map<string, { id: string; closeReason: 'KEPT' | 'EXEMPTED'; closedOn: BusinessDate }>> {
+  ): Promise<Map<string, { id: string; closeReason: 'KEPT' | 'EXEMPTED'; closedAt: Date }>> {
     if (seatChainIds.length === 0) return new Map();
     const rows = await (tx ?? this.prisma).ghostSeatRecommendation.findMany({
       where: { seatChainId: { in: [...seatChainIds] }, state: 'CLOSED', closeReason: { in: ['KEPT', 'EXEMPTED'] } },
       orderBy: [{ closedAt: 'desc' }, { id: 'asc' }],
       select: { id: true, seatChainId: true, closeReason: true, closedAt: true },
     });
-    const out = new Map<string, { id: string; closeReason: 'KEPT' | 'EXEMPTED'; closedOn: BusinessDate }>();
+    const out = new Map<string, { id: string; closeReason: 'KEPT' | 'EXEMPTED'; closedAt: Date }>();
     for (const row of rows) {
       if (!row.seatChainId || out.has(row.seatChainId) || !row.closedAt) continue;
       out.set(row.seatChainId, {
         id: row.id,
         closeReason: row.closeReason as 'KEPT' | 'EXEMPTED',
-        closedOn: row.closedAt.toISOString().slice(0, 10),
+        closedAt: row.closedAt,
       });
     }
 
@@ -386,5 +402,30 @@ export class GhostSeatRepo {
       where: { organizationId, createdAt: { gte: from, lt: to } },
       select: { group: true, tier: true, state: true, closeReason: true },
     });
+  }
+
+  /**
+   * The first `take` unclosed ghost seat recommendations owned by or routed to the department, ordered by id,
+   * and how many there are in all.
+   */
+  async openOfDepartment(
+    departmentId: string,
+    take: number,
+    tx?: DbTx,
+  ): Promise<{ items: { id: string; group: GhostSeatGroup }[]; total: number }> {
+    const db = tx ?? this.prisma;
+    const where: Prisma.GhostSeatRecommendationWhereInput = {
+      state: { not: 'CLOSED' },
+      OR: [{ departmentId }, { deciderDepartmentId: departmentId }],
+    };
+    const rows = await db.ghostSeatRecommendation.findMany({
+      where,
+      select: { id: true, group: true },
+      orderBy: { id: 'asc' },
+      take: Math.max(0, take),
+    });
+    const total = await db.ghostSeatRecommendation.count({ where });
+
+    return { items: rows, total };
   }
 }

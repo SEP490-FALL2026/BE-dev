@@ -1,15 +1,20 @@
+import { fromDateColumn, type BusinessDate } from '../../../../core/business-date';
 import {
   SubscriptionBillingCycleUnsupportedError,
   SubscriptionBillingLongerThanCommitmentError,
   SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
   SubscriptionK1MonthlyOnlyError,
+  SubscriptionK4PerpetualOnlyError,
+  SubscriptionMembersMonthlyOnlyError,
+  SubscriptionMembersPaymentDayRequiredError,
   SubscriptionResponsibleRequiredError,
 } from '../subscription.errors';
 import type {
   BillingCycle,
   DeclarableBillingCycle,
   ProvisioningType,
+  SeatCounting,
   SubscriptionKind,
   SubscriptionWarning,
 } from '../subscription.types';
@@ -21,26 +26,14 @@ export interface PoolTermsInput {
   commitmentTermMonths: number | null;
   /** The subscription is becoming active with this write: a new one that is complete, or a draft that was just completed. */
   activating: boolean;
+  /** The subscription stays active after this write (including updates on an already active subscription). */
+  active?: boolean;
+  /** How the seats are counted and the payment day of a subscription counted by its members; left out, the rules of a fixed count apply. */
+  seatCounting?: SeatCounting | undefined;
+  renewalDate?: string | null | undefined;
 }
 
 const DECLARABLE_CYCLES: readonly string[] = ['MONTHLY', 'ANNUAL'] satisfies readonly DeclarableBillingCycle[];
-
-/**
- * The IT Admin a new subscription answers to (`QĐ-111g`, `BB-3`): the one the declaration names, else the IT Admin responsible for its
- * application while they are still a usable IT Admin (the test of `IdentityAccessApi.findUsableItAdminEmployeeIds`), else nobody. Only a
- * declaration is judged here, never a subscription that exists; the rule that an active one names somebody is `assertResponsibleNamed`.
- */
-export function defaultResponsibleOf(input: {
-  named: string | undefined;
-  applicationResponsible: string | null;
-  applicationResponsibleIsUsable: boolean;
-}): string | null {
-  if (input.named !== undefined) return input.named;
-
-  return input.applicationResponsible !== null && input.applicationResponsibleIsUsable
-    ? input.applicationResponsible
-    : null;
-}
 
 /** A new write names only a monthly or an annual billing cycle (`Q-09`); `QUARTERLY` and `OTHER` stay readable on data written earlier. */
 export function assertDeclarableCycle(billingCycle: string | undefined): void {
@@ -49,10 +42,20 @@ export function assertDeclarableCycle(billingCycle: string | undefined): void {
   }
 }
 
+/** What the kind of provisioning says of a term: a K4 plan is bought once, never a term (`B-5`); a K1 plan is for one month and paid by the month (R-E01). */
+function assertTermOfKind(input: PoolTermsInput): void {
+  if (input.planProvisioningType === 'K4') throw new SubscriptionK4PerpetualOnlyError();
+  if (input.planProvisioningType === 'K1') {
+    const longer = input.commitmentTermMonths !== null && input.commitmentTermMonths !== 1;
+    const notMonthly = input.billingCycle !== null && input.billingCycle !== 'MONTHLY';
+    if (longer || notMonthly) throw new SubscriptionK1MonthlyOnlyError();
+  }
+}
+
 /**
  * The rules of the shared pool on a write (`QĐ-103e`, `QĐ-104d`(3), R-E01, R-G01), in a fixed order: a perpetual purchase commits to no
  * term; paying by the year for a commitment of one month is refused; a K1 plan is for one month and paid by the month; a term that
- * becomes active names its commitment. Throws the first that fails. Data older than the rules is not judged by a write that does not
+ * becomes active names its commitment; a K4 plan is bought once, so only a perpetual purchase is written for it (`B-5`). Throws the first that fails. Data older than the rules is not judged by a write that does not
  * touch these fields: the caller says when to call this.
  */
 export function assertPoolTerms(input: PoolTermsInput): void {
@@ -61,15 +64,26 @@ export function assertPoolTerms(input: PoolTermsInput): void {
 
     return;
   }
+  assertMembersTerms(input);
   if (input.commitmentTermMonths === 1 && input.billingCycle === 'ANNUAL') {
     throw new SubscriptionBillingLongerThanCommitmentError();
   }
-  if (input.planProvisioningType === 'K1') {
-    const longer = input.commitmentTermMonths !== null && input.commitmentTermMonths !== 1;
-    const notMonthly = input.billingCycle !== null && input.billingCycle !== 'MONTHLY';
-    if (longer || notMonthly) throw new SubscriptionK1MonthlyOnlyError();
-  }
+  assertTermOfKind(input);
   if (input.activating && input.commitmentTermMonths === null) throw new SubscriptionCommitmentTermRequiredError();
+}
+
+/**
+ * A subscription counted by the members the vendor counts (`MEMBERS`, `QĐ-115g`) commits for one month only, and once active names its payment day in
+ * `renewalDate`. A fixed count is judged by nothing here. Throws SubscriptionMembersMonthlyOnlyError, SubscriptionMembersPaymentDayRequiredError.
+ */
+function assertMembersTerms(input: PoolTermsInput): void {
+  if (input.seatCounting !== 'MEMBERS') return;
+  if (input.commitmentTermMonths !== null && input.commitmentTermMonths !== 1) {
+    throw new SubscriptionMembersMonthlyOnlyError();
+  }
+  if ((input.activating || input.active) && (input.renewalDate ?? null) === null) {
+    throw new SubscriptionMembersPaymentDayRequiredError();
+  }
 }
 
 /** An active subscription names the IT Admin who answers for it (`QĐ-103v`(4)). */
@@ -167,6 +181,7 @@ function compareStart(a: string | null, b: string | null): number {
 export interface LivenessFacts {
   id: string;
   planId: string;
+  workspaceId?: string | null;
   status: 'DRAFT' | 'ACTIVE';
   kind: SubscriptionKind;
   endDate: string | null;
@@ -195,6 +210,31 @@ export function liveIdsByPlan(rows: readonly LivenessFacts[], today: string): Ma
   return live;
 }
 
+const workspacePlanKey = (workspaceId: string | null | undefined, planId: string): string =>
+  `${workspaceId ?? ''}:${planId}`;
+
+/** The live subscriptions keyed by `(workspaceId, planId)`, each list in the order given. */
+export function liveIdsByWorkspacePlan(rows: readonly LivenessFacts[], today: string): Map<string, string[]> {
+  const live = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!isLiveSubscription(row, today)) continue;
+    const key = workspacePlanKey(row.workspaceId, row.planId);
+    live.set(key, [...(live.get(key) ?? []), row.id]);
+  }
+
+  return live;
+}
+
+/** The other live subscriptions of `(workspaceId, planId)` than `selfId`. */
+export function liveWorkspaceSiblingsOf(
+  live: ReadonlyMap<string, readonly string[]>,
+  workspaceId: string | null | undefined,
+  planId: string,
+  selfId: string | null,
+) {
+  return (live.get(workspacePlanKey(workspaceId, planId)) ?? []).filter((id) => id !== selfId);
+}
+
 /** The other live subscriptions of the plan than `selfId` (a subscription being written has none yet: pass null). */
 export function liveSiblingsOf(live: ReadonlyMap<string, readonly string[]>, planId: string, selfId: string | null) {
   return (live.get(planId) ?? []).filter((id) => id !== selfId);
@@ -203,4 +243,30 @@ export function liveSiblingsOf(live: ReadonlyMap<string, readonly string[]>, pla
 /** Only the plans whose seats are one pool (K2 workspaces and K4 keys) have the rule against a second subscription. */
 export function isPooledPlan(type: ProvisioningType): boolean {
   return type === 'K2' || type === 'K4';
+}
+
+/**
+ * Leaves out of `rows`, the subscriptions that grant seats on `today`, every period recorded ahead of its start whose previous period is among
+ * them. The period that runs and the next one are one pool: the seats carried to the next period are the seats of the one that runs, and the
+ * next adds none that can be given before it runs, so the pool counts them once (`QĐ-111n`: seats are counted, never subscription records).
+ * A next period whose previous one is not in `rows` (it is over, or another IT Admin answers for it) stays: the pool lives on it. One reading
+ * for the stock of a grant, the stock summary and the rules of wasted seats.
+ */
+export function withoutPeriodsAhead<T extends { id: string; renewedFromId: string | null; startDate: Date | null }>(
+  rows: readonly T[],
+  today: BusinessDate,
+  knownIds?: ReadonlySet<string>,
+): T[] {
+  const ids = new Set(rows.map((row) => row.id));
+  if (knownIds) for (const id of knownIds) ids.add(id);
+
+  return rows.filter(
+    (row) =>
+      !(
+        row.renewedFromId !== null &&
+        ids.has(row.renewedFromId) &&
+        row.startDate !== null &&
+        fromDateColumn(row.startDate) > today
+      ),
+  );
 }

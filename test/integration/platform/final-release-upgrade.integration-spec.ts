@@ -36,14 +36,25 @@ describe('the final release over a database the compatibility release ran on (in
     if (before.code !== 0) throw new Error(`Deploying the compatibility history failed: ${before.stdout}`);
 
     world = await expansionWorld(sql);
+    const otherPlanId = randomUUID();
+    await sql.query(
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
+       SELECT $1, organization_id, application_id, 'Figma plan 2', 'figma plan 2', 'K2', 'PER_SEAT', 'FULL'
+         FROM plans WHERE id = $2`,
+      [otherPlanId, world.planId],
+    );
     // The operator steps of the compatibility release: the Cost Centers of the departments are linked by the schema (their old
-    // column), the link is activated, one subscription has its owner assigned on a stated basis, one was owned from the start.
+    // column), the link is activated, one subscription has its owner assigned on a stated basis, one was owned from the start
+    // (on a distinct K2 plan so M5 never sees two live periods of one (workspace, plan)).
     await activateCostCenterLink(sql, world.organizationId);
-    for (const id of [ids.assigned, ids.ownedAlready]) {
+    for (const [id, planId] of [
+      [ids.assigned, world.planId],
+      [ids.ownedAlready, otherPlanId],
+    ] as const) {
       await sql.query(
         `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, auto_renew, allows_mid_term_reduction)
          VALUES ($1, $2, $3, 'TERM', 'DRAFT', false, false)`,
-        [id, world.organizationId, world.planId],
+        [id, world.organizationId, planId],
       );
     }
     await sql.query(`UPDATE subscriptions SET owner_department_id = $2 WHERE id = $1`, [
@@ -87,42 +98,22 @@ describe('the final release over a database the compatibility release ran on (in
     expect(rows).toEqual([{ total: committedMigrations().length, open: 0, rolled: 0 }]);
   });
 
-  describe('the owner department of a subscription (migration (B), F02)', () => {
-    it('copies the department of the recorded basis, keeps the one that was set, writes one SYSTEM audit record for each copy', async () => {
-      const { rows } = await sql.query<{ id: string; owner_department_id: string }>(
-        `SELECT id, owner_department_id FROM subscriptions WHERE id = ANY($1::uuid[]) ORDER BY id`,
-        [[ids.assigned, ids.ownedAlready]],
+  describe('the owner department of a subscription is gone (migration (B) set it, `drop_subscription_owner_department` removes it)', () => {
+    it('drops the column, the table of the recorded assignments and the guard of the owner, and keeps the subscriptions', async () => {
+      const column = await sql.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'subscriptions' AND column_name = 'owner_department_id'`,
       );
-      const owner = Object.fromEntries(rows.map((row) => [row.id, row.owner_department_id]));
-      expect(owner[ids.assigned]).toBe(world.departments.ops);
-      expect(owner[ids.ownedAlready]).toBe(world.departments.eng);
-
-      const audit = await sql.query<{ resource_id: string; actor_kind: string; correlation_id: string }>(
-        `SELECT resource_id, actor_kind, correlation_id FROM audit_events WHERE action = 'SUBSCRIPTION.OWNER_SET_FROM_ASSIGNMENT'`,
+      expect(column.rows).toEqual([]);
+      const table = await sql.query<{ assignments: string | null }>(
+        `SELECT to_regclass('subscription_owner_assignments')::text AS assignments`,
       );
-      expect(audit.rows.map((row) => [row.resource_id, row.actor_kind])).toEqual([[ids.assigned, 'SYSTEM']]);
-      expect(audit.rows[0].correlation_id).toContain('subscription_owner_required');
-    });
-
-    // Rewritten for QĐ-103d: `shared_pool_grant` (the migration after this one) makes the column nullable, so a subscription no department owns is
-    // stored (the insert with no department was 23502); the department a subscription has stays unchangeable. W5 drops the column.
-    it('leaves the department nullable (shared pool) and unchangeable once set', async () => {
-      const column = await sql.query<{ is_nullable: string }>(
-        `SELECT is_nullable FROM information_schema.columns WHERE table_name = 'subscriptions' AND column_name = 'owner_department_id'`,
-      );
-      expect(column.rows).toEqual([{ is_nullable: 'YES' }]);
+      expect(table.rows).toEqual([{ assignments: null }]);
+      const kept = await sql.query<{ id: string }>(`SELECT id FROM subscriptions WHERE id = ANY($1::uuid[])`, [
+        [ids.assigned, ids.ownedAlready],
+      ]);
+      expect(kept.rows).toHaveLength(2);
       expect(
-        await sqlState(sql, `UPDATE subscriptions SET owner_department_id = $2 WHERE id = $1`, [
-          ids.assigned,
-          world.departments.eng,
-        ]),
-      ).toBe('23514');
-      expect(
-        await sqlState(
-          sql,
-          `UPDATE subscriptions SET owner_department_id = owner_department_id, purchased_quantity = 4 WHERE id = $1`,
-          [ids.assigned],
-        ),
+        await sqlState(sql, `UPDATE subscriptions SET purchased_quantity = 4 WHERE id = $1`, [ids.assigned]),
       ).toBeNull();
     });
   });

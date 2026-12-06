@@ -5,6 +5,8 @@ import type { RouteErrorStatus } from './openapi-example-manifest';
  * (`g0-g6-final-business-baseline-remediation`, Tasks 4.4 to 4.10, 27/10/2026), through each handler to the mapper of
  * budget.http-errors.ts: see openapi-example-manifest.ts. `BUDGET.VERSION_NUMBER_TAKEN` is mapped but not listed: the year lock
  * lets two writers of a Cost Center and year take the number one after the other, so no route can answer it.
+ * Budget-pool SPEC 1.0: CycleReserveService throws share-cap (create/update) and allocation (update) errors;
+ * BudgetAdjustmentJudgeService maps FROM_SHARED_POOL remaining through the adjustment HTTP mapper.
  */
 export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>> =
   {
@@ -31,11 +33,6 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetCommitmentInvoiceList: {
       '404': ['BUDGET.COMMITMENT_NOT_FOUND'],
     },
-    budgetCommitmentInvoiceRecord: {
-      '404': ['BUDGET.COMMITMENT_NOT_FOUND'],
-      '409': ['INVOICE.COMMITMENT_RELEASED', 'INVOICE.DUPLICATE', 'INVOICE.VENDOR_UNKNOWN'],
-      '422': ['MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
-    },
     budgetCommitmentRelease: {
       '404': ['BUDGET.COMMITMENT_NOT_FOUND'],
       '409': ['BUDGET.COMMITMENT_NOT_HELD', 'BUDGET.COMMITMENT_REQUEST_OPEN'],
@@ -53,39 +50,100 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetCyclePackage: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
     },
-    budgetCycleOpen: {
+    budgetCycleCreate: {
       '409': ['BUDGET.CYCLE_EXISTS'],
-      '422': ['BUDGET.CYCLE_DEADLINES_INVALID', 'BUDGET.CYCLE_YEAR_PAST', 'MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
-    },
-    budgetCyclePublish: {
-      '404': ['BUDGET.CYCLE_NOT_FOUND'],
-      '409': ['BUDGET.CEILINGS_OVER_ANNUAL'],
-      '422': ['BUDGET.CEILINGS_INCOMPLETE', 'BUDGET.CYCLE_YEAR_PAST'],
-    },
-    budgetCycleUpdate: {
-      '404': ['BUDGET.CYCLE_NOT_FOUND'],
       '422': [
         'BUDGET.CYCLE_DEADLINES_INVALID',
-        'BUDGET.CYCLE_REASON_REQUIRED',
         'BUDGET.CYCLE_YEAR_PAST',
+        'BUDGET_CYCLE.RESERVE_OVER_CEILING',
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
         'MONEY_OUT_OF_RANGE',
         'MONEY_SCALE_EXCEEDED',
       ],
     },
-    budgetDepartmentCeilingsSet: {
-      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    budgetReviewPeriodClose: {
+      '409': ['BUDGET_REVIEW.PERIOD_EXISTS', 'BUDGET_REVIEW.SEAT_MONTHS_NOT_READY'],
+      '422': ['BUDGET_REVIEW.NOT_A_QUARTER_MONTH', 'BUDGET_REVIEW.MONTH_NOT_ENDED', 'BUDGET_REVIEW.NO_BUDGET_FOR_YEAR'],
+    },
+    budgetAdjustmentCreate: {
+      '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND'],
+      '409': [
+        'BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN',
+        'BUDGET_CYCLE.NOT_OPEN',
+        'BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED',
+        'FINANCE.SETUP_INCOMPLETE',
+        'BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT',
+        'BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION',
+      ],
       '422': [
-        'BUDGET.CEILING_DEPARTMENT_INVALID',
+        'MONEY_OUT_OF_RANGE',
+        'MONEY_SCALE_EXCEEDED',
+        'BUDGET.YEAR_ENDED',
+        'BUDGET_ADJUSTMENT.KIND_RETIRED',
+        'BUDGET_ADJUSTMENT.INVALID_SHAPE',
+        'BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR',
+        'BUDGET_ADJUSTMENT.OVER_BASE',
+        'BUDGET_ADJUSTMENT.OVER_REMAINING',
+        'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING',
+        'BUDGET_ADJUSTMENT.NO_BUDGET',
+        'BUDGET_ADJUSTMENT_REQUEST.MISMATCH',
+        'CONFIRMATION.STATEMENT_NOT_ACCEPTED',
+        'CONFIRMATION.STATEMENT_OUTDATED',
+        'CONFIRMATION.CODE_INVALID',
+        'CONFIRMATION.CODE_LOCKED',
+        'CONFIRMATION.CODE_EXPIRED',
+        'CONFIRMATION.SUBJECT_MISMATCH',
+      ],
+    },
+    budgetAdjustmentDecide: {
+      '409': ['BUDGET_ADJUSTMENT.DECISION_RETIRED'],
+    },
+    budgetReviewPeriodGet: {
+      '404': ['BUDGET_REVIEW.NOT_FOUND'],
+    },
+    budgetReviewLineExplain: {
+      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+      '404': ['BUDGET_REVIEW.LINE_NOT_FOUND', 'BUDGET_REVIEW.NOT_FOUND'],
+      '409': ['BUDGET_REVIEW.NOT_AWAITING_EXPLANATIONS'],
+      '422': ['BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED', 'MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
+    },
+    budgetReviewPeriodSign: {
+      '404': ['BUDGET_REVIEW.NOT_FOUND'],
+      '409': ['BUDGET_REVIEW.ALREADY_SIGNED'],
+      '422': [
+        'CONFIRMATION.STATEMENT_NOT_ACCEPTED',
+        'CONFIRMATION.STATEMENT_OUTDATED',
+        'CONFIRMATION.CODE_INVALID',
+        'CONFIRMATION.CODE_EXPIRED',
+        'CONFIRMATION.CODE_LOCKED',
+        'CONFIRMATION.SUBJECT_MISMATCH',
+      ],
+    },
+    budgetCycleDelete: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.NOT_DRAFT'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    },
+    budgetCycleOpen: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.ALREADY_OPEN', 'BUDGET_CYCLE.LOCKED'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST', 'BUDGET_CYCLE.DEADLINE_PASSED'],
+    },
+    budgetCycleUpdate: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.RESERVE_OVER_ALLOCATION'],
+      '422': [
+        'BUDGET.CYCLE_DEADLINES_INVALID',
+        'BUDGET.CYCLE_REASON_REQUIRED',
         'BUDGET.CYCLE_YEAR_PAST',
+        'BUDGET_CYCLE.DEADLINE_PASSED',
+        'BUDGET_CYCLE.RESERVE_OVER_CEILING',
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
         'MONEY_OUT_OF_RANGE',
         'MONEY_SCALE_EXCEEDED',
       ],
     },
     budgetMine: {
-      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
-      '422': ['BUDGET.COST_CENTER_REQUIRED'],
-    },
-    budgetMineLineList: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '422': ['BUDGET.COST_CENTER_REQUIRED'],
     },
@@ -104,23 +162,17 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetProposalGet: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
     },
-    budgetProposalLineList: {
-      '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
-    },
     budgetProposalResubmit: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
       '409': [
-        'BUDGET.CYCLE_NOT_PUBLISHED',
+        'BUDGET_CYCLE.LOCKED',
+        'BUDGET_CYCLE.NOT_OPEN',
         'BUDGET.PROPOSAL_ALREADY_OPEN',
         'BUDGET.PROPOSAL_CANNOT_RESUBMIT',
         'FINANCE.SETUP_INCOMPLETE',
       ],
       '422': [
-        'BUDGET.OVER_CEILING_NOTE_REQUIRED',
-        'BUDGET.PRIORITY_RANK_INVALID',
-        'BUDGET.ZBB_REQUIRED',
         'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.PLAN_NOT_FOUND',
         'BUDGET.YEAR_ENDED',
         'BUDGET_ATTACHMENT.NOT_ATTACHABLE',
         'CURRENCY_NOT_SUPPORTED',
@@ -130,20 +182,21 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetProposalReturn: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
-      '409': ['BUDGET.PROPOSAL_CANNOT_RETURN'],
+      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.NOT_OPEN', 'BUDGET.PROPOSAL_CANNOT_RETURN'],
       '422': ['BUDGET.YEAR_ENDED'],
     },
     budgetProposalSubmit: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET.COST_CENTER_NOT_FOUND'],
-      '409': ['BUDGET.CYCLE_NOT_PUBLISHED', 'BUDGET.PROPOSAL_ALREADY_OPEN', 'FINANCE.SETUP_INCOMPLETE'],
+      '409': [
+        'BUDGET_CYCLE.LOCKED',
+        'BUDGET_CYCLE.NOT_OPEN',
+        'BUDGET.PROPOSAL_ALREADY_OPEN',
+        'FINANCE.SETUP_INCOMPLETE',
+      ],
       '422': [
-        'BUDGET.OVER_CEILING_NOTE_REQUIRED',
-        'BUDGET.PRIORITY_RANK_INVALID',
-        'BUDGET.ZBB_REQUIRED',
         'BUDGET.COST_CENTER_REQUIRED',
         'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.PLAN_NOT_FOUND',
         'BUDGET.YEAR_ENDED',
         'BUDGET_ATTACHMENT.NOT_ATTACHABLE',
         'CURRENCY_NOT_SUPPORTED',
@@ -153,7 +206,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetProposalWithdraw: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
-      '409': ['BUDGET.PROPOSAL_CANNOT_WITHDRAW'],
+      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.NOT_OPEN', 'BUDGET.PROPOSAL_CANNOT_WITHDRAW'],
       '422': ['BUDGET.YEAR_ENDED'],
     },
     budgetVersionAttachmentDeclare: {
@@ -179,13 +232,13 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.PROPOSAL_NOT_FOUND'],
       '409': [
         'BUDGET.BASELINE_VERSION_NOT_ALLOWED',
+        'BUDGET.CURRENT_EXISTS',
         'BUDGET.PROPOSAL_NOT_SUBMITTED',
         'BUDGET.VERSION_IN_FLIGHT',
         'FINANCE.SETUP_INCOMPLETE',
       ],
       '422': [
         'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.QUARTERS_MISMATCH',
         'BUDGET.YEAR_ENDED',
         'CURRENCY_NOT_SUPPORTED',
         'MONEY_OUT_OF_RANGE',
@@ -195,8 +248,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetVersionDecide: {
       '403': ['BUDGET.CONFLICT_OF_INTEREST', 'BUDGET.NOT_SPENDING_APPROVER', 'BUDGET.OWN_VERSION'],
       '404': ['BUDGET.VERSION_NOT_FOUND'],
-      '409': ['BUDGET.VERSION_NOT_SENT'],
-      '422': ['BUDGET.YEAR_ENDED'],
+      '409': [
+        'BUDGET.CYCLE_CURRENCY_MISMATCH',
+        'BUDGET.VERSION_NOT_SENT',
+        'BUDGET_VERSION.OVER_CEILING',
+        'POLICY.NOT_IN_FORCE',
+        'POLICY.VERSION_CHANGED',
+      ],
+      '422': ['BUDGET.YEAR_ENDED', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
     },
     budgetVersionGet: {
       '403': ['AUTHORIZATION.FORBIDDEN'],
@@ -206,40 +265,6 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '403': ['AUTHORIZATION.FORBIDDEN'],
       '404': ['BUDGET.VERSION_NOT_FOUND'],
     },
-    budgetVersionImport: {
-      '404': ['BUDGET.VERSION_NOT_FOUND'],
-      '409': ['BUDGET.VERSION_NOT_EDITABLE'],
-      '422': ['BUDGET.IMPORT_FILE_INVALID', 'BUDGET.YEAR_ENDED'],
-    },
-    budgetVersionLineAdd: {
-      '404': ['BUDGET.VERSION_NOT_FOUND'],
-      '409': ['BUDGET.VERSION_NOT_EDITABLE'],
-      '422': [
-        'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.PLAN_NOT_FOUND',
-        'BUDGET.YEAR_ENDED',
-        'CURRENCY_NOT_SUPPORTED',
-        'MONEY_OUT_OF_RANGE',
-        'MONEY_SCALE_EXCEEDED',
-      ],
-    },
-    budgetVersionLineList: {
-      '403': ['AUTHORIZATION.FORBIDDEN'],
-      '404': ['BUDGET.VERSION_NOT_FOUND'],
-    },
-    budgetVersionLineUpdate: {
-      '404': ['BUDGET.LINE_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
-      '409': ['BUDGET.VERSION_NOT_EDITABLE'],
-      '422': [
-        'BUDGET.ADJUSTMENT_REASON_REQUIRED',
-        'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.PLAN_NOT_FOUND',
-        'BUDGET.YEAR_ENDED',
-        'CURRENCY_NOT_SUPPORTED',
-        'MONEY_OUT_OF_RANGE',
-        'MONEY_SCALE_EXCEEDED',
-      ],
-    },
     budgetVersionList: {
       '403': ['AUTHORIZATION.FORBIDDEN'],
     },
@@ -247,12 +272,13 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '404': ['BUDGET.VERSION_NOT_FOUND'],
       '409': [
         'BUDGET.CYCLE_CURRENCY_MISMATCH',
-        'BUDGET.CYCLE_NOT_PUBLISHED',
-        'BUDGET.OVER_ANNUAL_CEILING',
+        'BUDGET_CYCLE.NOT_LOCKED',
+        'BUDGET_CYCLE.NOT_OPEN',
+        'BUDGET_VERSION.OVER_CEILING',
         'BUDGET.PROPOSAL_NOT_SUBMITTED',
         'BUDGET.VERSION_NOT_EDITABLE',
       ],
-      '422': ['BUDGET.RESERVE_REASON_REQUIRED', 'BUDGET.YEAR_ENDED'],
+      '422': ['BUDGET_VERSION.ATTACHMENT_REQUIRED', 'BUDGET.YEAR_ENDED'],
     },
     budgetVersionUpdate: {
       '404': ['BUDGET.VERSION_NOT_FOUND'],
@@ -260,7 +286,6 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '422': [
         'BUDGET.BASE_REASON_REQUIRED',
         'BUDGET.CURRENCY_NOT_REPORTING',
-        'BUDGET.QUARTERS_MISMATCH',
         'BUDGET.YEAR_ENDED',
         'CURRENCY_NOT_SUPPORTED',
         'MONEY_OUT_OF_RANGE',

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { createActivatedAccount } from '../../support/api-accounts';
+import { insertLegacySubscription } from '../../support/builders/legacy-subscription.builder';
 import { SubscriptionHttpHarness, type SubscriptionWire } from '../../support/subscription-http-harness';
 
 interface PoolWire extends SubscriptionWire {
@@ -16,12 +18,12 @@ interface PoolWire extends SubscriptionWire {
  */
 describe('the shared-pool fields of a subscription over HTTP (integration, real PostgreSQL)', () => {
   const h = new SubscriptionHttpHarness();
-  const { dataOf, codeOf, detailsOf, today, rate, plan, create, patch, get, complete, n } = h;
+  const { dataOf, codeOf, today, plan, create, patch, get, complete, n } = h;
 
   const BASE = {
     kind: 'TERM',
     purchasedQuantity: 5,
-    unitPrice: { amount: '10.00', currency: 'USD' },
+    unitPrice: { amount: '250000', currency: 'VND' },
     startDate: '2026-03-15',
     endDate: '2027-03-14',
   };
@@ -44,9 +46,8 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
   }, 120000);
 
   // The clock the harness pretends is restored after each test, so each one sets the day its price is recorded on.
-  beforeEach(async () => {
+  beforeEach(() => {
     today('2026-03-15');
-    await rate('USD', '2026-03-15', '25000');
   });
 
   afterEach(() => h.afterEach());
@@ -56,13 +57,17 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
   });
 
   describe('the commitment and the billing cycle (R-G01, R-E01, Q-09)', () => {
-    it('stores a year paid by the month, a year paid by the year and a month paid by the month; a perpetual purchase takes none', async () => {
+    it('stores a year paid by the month, a year paid by the year and a month paid by the month; a perpetual purchase is refused as a license lot', async () => {
       const { planId } = await plan();
       const yearByMonth = dataOf<PoolWire>(
         await create({ ...BASE, planId, billingCycle: 'MONTHLY', commitmentTermMonths: 12 }).expect(201),
       );
-      const yearByYear = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
-      const monthByMonth = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'MONTHLY' }).expect(201));
+      const yearByYear = dataOf<PoolWire>(
+        await create({ ...BASE, planId: (await plan()).planId, billingCycle: 'ANNUAL' }).expect(201),
+      );
+      const monthByMonth = dataOf<PoolWire>(
+        await create({ ...BASE, planId: (await plan()).planId, billingCycle: 'MONTHLY' }).expect(201),
+      );
 
       expect(yearByMonth).toMatchObject({ status: 'ACTIVE', billingCycle: 'MONTHLY', commitmentTermMonths: 12 });
       expect(yearByYear).toMatchObject({ status: 'ACTIVE', billingCycle: 'ANNUAL', commitmentTermMonths: 12 });
@@ -78,7 +83,8 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
             commitmentTermMonths: 12,
           }).expect(422),
         ),
-      ).toBe('SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED');
+        // QĐ-115n: a perpetual purchase is a license lot, never a subscription: the kind is judged before the commitment.
+      ).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
     });
 
     it('refuses a term that becomes active with no commitment, and a month paid by the year; a draft may wait', async () => {
@@ -99,61 +105,53 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       expect(draft).toMatchObject({ status: 'DRAFT', commitmentTermMonths: null });
     });
 
-    it('R-E01: a K1 plan is for one month and paid by the month', async () => {
+    it('QĐ-115m: a K1 plan has no subscription, whatever the cycle and the commitment a declaration names', async () => {
       const { planId } = await plan({ type: 'K1', pricing: 'FLAT_RATE' });
+      const before = await n('subscriptions');
 
-      expect(
-        codeOf(await create({ ...BASE, planId, billingCycle: 'MONTHLY', commitmentTermMonths: 12 }).expect(422)),
-      ).toBe('SUBSCRIPTION.K1_MONTHLY_ONLY');
-      expect(codeOf(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(422))).toBe(
-        'SUBSCRIPTION.K1_MONTHLY_ONLY',
-      );
-      expect(dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'MONTHLY' }).expect(201))).toMatchObject({
-        status: 'ACTIVE',
-        commitmentTermMonths: 1,
-      });
+      for (const body of [
+        { billingCycle: 'MONTHLY', commitmentTermMonths: 12 },
+        { billingCycle: 'ANNUAL' },
+        { billingCycle: 'MONTHLY' },
+      ]) {
+        expect(codeOf(await create({ ...BASE, planId, ...body }).expect(422))).toBe(
+          'SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION',
+        );
+      }
+      expect(await n('subscriptions')).toBe(before);
     });
 
     it('Q-09: a new write names only MONTHLY or ANNUAL, and a stored quarterly cycle is read with a warning and changed as before', async () => {
       const { planId } = await plan();
 
-      expect(codeOf(await create({ ...BASE, planId, billingCycle: 'QUARTERLY' }).expect(422))).toBe(
-        'SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED',
-      );
-      expect(codeOf(await create({ ...BASE, planId, billingCycle: 'OTHER' }).expect(422))).toBe(
-        'SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED',
-      );
+      // QĐ-115o: the body names MONTHLY or ANNUAL only, so any other cycle is a body the validation refuses.
+      expect(codeOf(await create({ ...BASE, planId, billingCycle: 'QUARTERLY' }).expect(422))).toBe('VALIDATION_ERROR');
+      expect(codeOf(await create({ ...BASE, planId, billingCycle: 'OTHER' }).expect(422))).toBe('VALIDATION_ERROR');
       const old = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
       await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'QUARTERLY' WHERE id = $1`, [old.id]);
 
       const read = dataOf<PoolWire>(await get(old.id).expect(200));
-      const changed = dataOf<PoolWire>(await patch(old.id, { purchasedQuantity: 6 }).expect(200));
+      // The seats are not written by the subscription any more (QĐ-115f): another field stands for the change.
+      const changed = dataOf<PoolWire>(await patch(old.id, { vendorMinimumSeats: 6 }).expect(200));
       const refused = await patch(old.id, { billingCycle: 'OTHER' }).expect(422);
 
       expect(read).toMatchObject({ billingCycle: 'QUARTERLY', warnings: ['BILLING_CYCLE_LEGACY'] });
-      expect(changed).toMatchObject({ billingCycle: 'QUARTERLY', purchasedQuantity: 6 });
-      expect(codeOf(refused)).toBe('SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED');
+      expect(changed).toMatchObject({ billingCycle: 'QUARTERLY', vendorMinimumSeats: 6 });
+      expect(codeOf(refused)).toBe('VALIDATION_ERROR');
     });
   });
 
   describe('the IT Admin who answers for the subscription (R-E03)', () => {
-    it('is needed once it is active: refused when missing, when the person is not an IT Admin who works and signs in', async () => {
-      const { planId, applicationId } = await plan();
+    it('is the IT Admin who declares, who must work and sign in as one; a declaration cannot name another person (QĐ-118f)', async () => {
+      const { planId } = await plan();
       const body = { ...BASE, planId, billingCycle: 'ANNUAL' };
 
-      // BB-3: a declaration that names nobody takes the IT Admin responsible for the application, so it is missing only when that is empty too.
-      await h.ctx.sql.query(`UPDATE applications SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [
-        applicationId,
-      ]);
-      expect(codeOf(await create({ ...body, responsibleItAdminEmployeeId: undefined }).expect(422))).toBe(
-        'SUBSCRIPTION.RESPONSIBLE_REQUIRED',
-      );
-      expect(codeOf(await create({ ...body, responsibleItAdminEmployeeId: h.employee.employeeId }).expect(422))).toBe(
-        'SUBSCRIPTION.RESPONSIBLE_NOT_IT_ADMIN',
-      );
-      expect(codeOf(await create({ ...body, responsibleItAdminEmployeeId: randomUUID() }).expect(422))).toBe(
-        'SUBSCRIPTION.RESPONSIBLE_NOT_IT_ADMIN',
-      );
+      // The person who answers is the one who declares: a body that names one is refused as an unknown field, whoever is named.
+      for (const named of [h.employee.employeeId, randomUUID()]) {
+        expect(codeOf(await create({ ...body, responsibleItAdminEmployeeId: named }).expect(422))).toBe(
+          'VALIDATION_ERROR',
+        );
+      }
       await h.ctx.sql.query(`UPDATE employees SET work_state = 'ON_LONG_LEAVE' WHERE id = $1`, [h.it1.employeeId]);
       try {
         expect(codeOf(await create(body).expect(422))).toBe('SUBSCRIPTION.RESPONSIBLE_NOT_IT_ADMIN');
@@ -167,7 +165,7 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       });
     });
 
-    it('QĐ-111g, BB-3: a new subscription that names nobody takes the IT Admin responsible for its application while they still work as one, and keeps the one the body names', async () => {
+    it('QĐ-118f: a new subscription is answered for by the IT Admin who declares it, whoever the application names', async () => {
       const second = await createActivatedAccount(h.ctx, h.seed, {
         code: 'E-IT-DEF',
         email: 'it-def@acme.vn',
@@ -183,32 +181,22 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
         ]);
 
       await setApplicationResponsible(second.employeeId);
-      const inherited = dataOf<PoolWire>(
-        await create({ ...body, responsibleItAdminEmployeeId: undefined }).expect(201),
+      const declaredByIt1 = dataOf<PoolWire>(await create(body).expect(201));
+      expect(await stored(declaredByIt1.id)).toMatchObject({ responsible: h.it1.employeeId });
+      // One live subscription of a plan per workspace (W3-14): the next declarations are of plans of their own.
+      const declaredBySecond = dataOf<PoolWire>(
+        await create({ ...body, planId: (await plan()).planId }, second).expect(201),
       );
-      const named = dataOf<PoolWire>(
-        await create({ ...body, responsibleItAdminEmployeeId: h.it1.employeeId }).expect(201),
-      );
-      expect(await stored(inherited.id)).toMatchObject({ responsible: second.employeeId });
-      expect(await stored(named.id)).toMatchObject({ responsible: h.it1.employeeId });
+      expect(await stored(declaredBySecond.id)).toMatchObject({ responsible: second.employeeId });
 
-      // The one the application names has lost the role: nothing is taken, and an active subscription is refused as before.
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE employee_id = $1`, [second.employeeId]);
-      try {
-        expect(codeOf(await create({ ...body, responsibleItAdminEmployeeId: undefined }).expect(422))).toBe(
-          'SUBSCRIPTION.RESPONSIBLE_REQUIRED',
-        );
-        const draft = dataOf<PoolWire>(
-          await create({ kind: 'TERM', planId, responsibleItAdminEmployeeId: undefined }).expect(201),
-        );
-        expect(await stored(draft.id)).toMatchObject({ responsible: null });
-      } finally {
-        await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE employee_id = $1`, [second.employeeId]);
-      }
+      // A draft has the declarer too, whoever the application names.
+      await setApplicationResponsible(null);
+      const draft = dataOf<PoolWire>(await create({ kind: 'TERM', planId: (await plan()).planId }).expect(201));
+      expect(await stored(draft.id)).toMatchObject({ responsible: h.it1.employeeId });
 
       // Only a declaration is judged: a subscription that exists keeps its person when the application changes hands.
-      await setApplicationResponsible(h.it1.employeeId);
-      expect(await stored(inherited.id)).toMatchObject({ responsible: second.employeeId });
+      await setApplicationResponsible(second.employeeId);
+      expect(await stored(declaredByIt1.id)).toMatchObject({ responsible: h.it1.employeeId });
     });
 
     it('is needed to complete a draft, and a draft may be given the person before it', async () => {
@@ -217,22 +205,19 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       await h.ctx.sql.query(`UPDATE applications SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [
         applicationId,
       ]);
-      // The rate of the day of the price is missing, so the subscription is a draft whatever else it holds.
-      today('2026-03-16');
-      const draft = dataOf<PoolWire>(
-        await create({
-          ...BASE,
-          planId,
-          startDate: '2026-03-16',
-          billingCycle: 'ANNUAL',
-          responsibleItAdminEmployeeId: undefined,
-        }).expect(201),
-      );
-      expect(draft).toMatchObject({ status: 'DRAFT', missing: ['EXCHANGE_RATE'] });
-      await rate('USD', '2026-03-16', '25000');
+      // A stored draft whose data is whole and that names nobody, as an earlier release stored one (no route leaves one now).
+      const draft = { id: await h.wholeDraft(planId, { responsible: null, day: '2026-03-16' }) };
 
       expect(codeOf(await complete(draft.id).expect(422))).toBe('SUBSCRIPTION.RESPONSIBLE_REQUIRED');
-      await patch(draft.id, { responsibleItAdminEmployeeId: h.it1.employeeId }).expect(200);
+      // Only the Super Admin names the person who answers (QĐ-118f): the update of the subscription takes no such field.
+      expect(codeOf(await patch(draft.id, { responsibleItAdminEmployeeId: h.it1.employeeId }).expect(422))).toBe(
+        'VALIDATION_ERROR',
+      );
+      await request(h.server())
+        .post(`/api/v1/subscriptions/${draft.id}/responsible-it-admin`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ employeeId: h.it1.employeeId, reason: 'The draft needs the person who answers' })
+        .expect(200);
       expect(dataOf<PoolWire>(await complete(draft.id).expect(200))).toMatchObject({
         status: 'ACTIVE',
         responsibleItAdminEmployeeId: h.it1.employeeId,
@@ -252,23 +237,11 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
         });
       });
 
-      /** A draft that names the second IT Admin and waits only for the rate of its price day. */
+      /** A stored draft whose data is whole and that names the second IT Admin (no route leaves one now: a price in dong waits for no rate). */
       const waitingForRate = async (day: string) => {
         const { planId } = await plan();
-        today(day);
-        const draft = dataOf<PoolWire>(
-          await create({
-            ...BASE,
-            planId,
-            startDate: day,
-            billingCycle: 'ANNUAL',
-            responsibleItAdminEmployeeId: second.employeeId,
-          }).expect(201),
-        );
-        expect(draft).toMatchObject({ status: 'DRAFT', missing: ['EXCHANGE_RATE'] });
-        await rate('USD', day, '25000');
 
-        return draft;
+        return { id: await h.wholeDraft(planId, { responsible: second.employeeId, day }) };
       };
       const restore = async () => {
         await h.ctx.sql.query(`UPDATE role_grants SET revoked_at = NULL WHERE app_user_id = $1`, [second.appUserId]);
@@ -300,46 +273,37 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
         expect(dataOf<PoolWire>(await complete(draft.id).expect(200)).status).toBe('ACTIVE');
       });
 
-      it('refuses the update that makes a draft active when the person stored lost the role', async () => {
-        // A draft that waits only for the seats bought: the rate of its day is there, so naming them makes it active.
-        const { planId } = await plan();
-        const draft = dataOf<PoolWire>(
-          await create({
-            ...BASE,
-            planId,
-            billingCycle: 'ANNUAL',
-            purchasedQuantity: undefined,
-            responsibleItAdminEmployeeId: second.employeeId,
-          }).expect(201),
-        );
-        expect(draft).toMatchObject({ status: 'DRAFT', missing: ['QUANTITY'] });
-        await revokeRole();
-        try {
-          expect(codeOf(await patch(draft.id, { purchasedQuantity: 6 }).expect(422))).toBe(
-            'SUBSCRIPTION.RESPONSIBLE_NOT_IT_ADMIN',
-          );
-        } finally {
-          await restore();
-        }
-        expect(dataOf<PoolWire>(await patch(draft.id, { purchasedQuantity: 6 }).expect(200)).status).toBe('ACTIVE');
-      });
-
-      it('lets the person who answers be changed alone on an old K1 subscription whose cycle is no longer accepted (F-009)', async () => {
+      it('lets the Super Admin change the person who answers alone on an old K1 subscription whose cycle is no longer accepted (F-009, QĐ-118f)', async () => {
+        // A K1 subscription is no longer declared (QĐ-115m): one of before is a row, and the change of its person is the route of the Super Admin.
         const { planId } = await plan({ type: 'K1', pricing: 'FLAT_RATE' });
-        const old = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'MONTHLY' }).expect(201));
+        const oldId = await insertLegacySubscription(
+          h.ctx,
+          {
+            planId,
+            kind: 'TERM',
+            billingCycle: 'ANNUAL',
+            commitmentTermMonths: 1,
+            startDate: '2026-03-15',
+            unitPrice: { amount: '250000', currency: 'VND' },
+          },
+          h.it1.employeeId,
+        );
         await h.ctx.sql.query(
-          `UPDATE subscriptions SET billing_cycle = 'ANNUAL', commitment_term_months = 1, responsible_it_admin_employee_id = NULL
-            WHERE id = $1`,
-          [old.id],
+          `UPDATE subscriptions SET responsible_it_admin_employee_id = NULL, commitment_term_months = 1 WHERE id = $1`,
+          [oldId],
         );
 
         const changed = dataOf<PoolWire>(
-          await patch(old.id, { responsibleItAdminEmployeeId: h.it1.employeeId }).expect(200),
+          await request(h.server())
+            .post(`/api/v1/subscriptions/${oldId}/responsible-it-admin`)
+            .set({ Authorization: `Bearer ${h.admin}` })
+            .send({ employeeId: h.it1.employeeId, reason: 'The old subscription had nobody' })
+            .expect(200),
         );
 
         expect(changed).toMatchObject({ responsibleItAdminEmployeeId: h.it1.employeeId, billingCycle: 'ANNUAL' });
         // Naming the cycle again judges the combination as a new write would.
-        expect(codeOf(await patch(old.id, { billingCycle: 'ANNUAL' }).expect(422))).toBe(
+        expect(codeOf(await patch(oldId, { billingCycle: 'ANNUAL' }).expect(422))).toBe(
           'SUBSCRIPTION.BILLING_LONGER_THAN_COMMITMENT',
         );
       });
@@ -351,10 +315,11 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       await h.ctx.sql.query(`UPDATE subscriptions SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [old.id]);
 
       const read = dataOf<PoolWire>(await get(old.id).expect(200));
-      const changed = dataOf<PoolWire>(await patch(old.id, { purchasedQuantity: 7 }).expect(200));
+      // The seats are not written by the subscription any more (QĐ-115f): another field stands for the change.
+      const changed = dataOf<PoolWire>(await patch(old.id, { vendorMinimumSeats: 7 }).expect(200));
 
       expect(read).toMatchObject({ responsibleItAdminEmployeeId: null, warnings: ['RESPONSIBLE_MISSING'] });
-      expect(changed).toMatchObject({ purchasedQuantity: 7, warnings: ['RESPONSIBLE_MISSING'] });
+      expect(changed).toMatchObject({ vendorMinimumSeats: 7, warnings: ['RESPONSIBLE_MISSING'] });
     });
   });
 
@@ -374,70 +339,6 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
         dataOf<PoolWire>(await patch(created.id, { vendorMinimumSeats: null }).expect(200)).vendorMinimumSeats,
       ).toBeNull();
       expect(codeOf(await patch(created.id, { vendorMinimumSeats: 0 }).expect(422))).toBe('VALIDATION_ERROR');
-    });
-  });
-
-  describe('the subscription that prices its plan (Q-04)', () => {
-    const makeTwo = async () => {
-      const { planId } = await plan();
-      const first = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
-      const second = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
-
-      return { planId, first, second };
-    };
-
-    it('takes the flag off the one that had it, and one is the most there is', async () => {
-      const { first, second } = await makeTwo();
-
-      expect(dataOf<PoolWire>(await patch(first.id, { isPrimaryForPlan: true }).expect(200)).isPrimaryForPlan).toBe(
-        true,
-      );
-      expect(dataOf<PoolWire>(await patch(second.id, { isPrimaryForPlan: true }).expect(200)).isPrimaryForPlan).toBe(
-        true,
-      );
-
-      expect((await stored(first.id)).primary).toBe(false);
-      expect((await stored(second.id)).primary).toBe(true);
-      // The one that lost the flag has the change in its own history (F-005).
-      const release = (await h.auditOf(first.id)).find(
-        (event) =>
-          event.action === 'SUBSCRIPTION.UPDATED' && JSON.stringify(event.after) === '{"isPrimaryForPlan":false}',
-      );
-      expect(release?.before).toEqual({ isPrimaryForPlan: true });
-    });
-
-    it('leaves exactly one primary when two are set at the same moment, and never a 500', async () => {
-      const { planId, first, second } = await makeTwo();
-
-      const [a, b] = await Promise.all([
-        patch(first.id, { isPrimaryForPlan: true }),
-        patch(second.id, { isPrimaryForPlan: true }),
-      ]);
-
-      expect([a.status, b.status].every((status) => status === 200 || status === 409)).toBe(true);
-      const primaries = await h.ctx.sql.query(
-        `SELECT 1 FROM subscriptions WHERE plan_id = $1 AND is_primary_for_plan`,
-        [planId],
-      );
-      expect(primaries.rowCount).toBe(1);
-    });
-
-    it('is refused to a draft and to a period a later one continues', async () => {
-      const { planId, first } = await makeTwo();
-      const draft = dataOf<PoolWire>(await create({ planId, kind: 'TERM' }).expect(201));
-      // A period that continues `first`, written the way a renewal writes it: the link is set when the row is made.
-      await h.ctx.sql.query(
-        `INSERT INTO subscriptions (id, organization_id, plan_id, kind, owner_department_id, renewed_from_id, start_date, updated_at)
-         VALUES (gen_random_uuid(), $1, $2, 'TERM', $3, $4, '2027-03-15', now())`,
-        [h.seed.organizationId, planId, h.seed.departmentId, first.id],
-      );
-
-      const notActive = await patch(draft.id, { isPrimaryForPlan: true }).expect(422);
-      const renewed = await patch(first.id, { isPrimaryForPlan: true }).expect(422);
-
-      expect(codeOf(notActive)).toBe('SUBSCRIPTION.PRIMARY_NOT_ELIGIBLE');
-      expect(detailsOf(notActive)).toEqual({ reason: 'NOT_ACTIVE' });
-      expect(detailsOf(renewed)).toEqual({ reason: 'ALREADY_RENEWED' });
     });
   });
 });

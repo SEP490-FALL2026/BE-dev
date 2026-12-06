@@ -1,8 +1,10 @@
 import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { AccessRequestWire } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
 import { StatusHarness } from '../../support/status-harness';
+import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new StatusHarness();
 const M = 1_000_000;
@@ -31,6 +33,8 @@ interface YearWire {
  * stale. Routes of the web with a mobile label; real HTTP and PostgreSQL. One queue of both kinds of step does not exist yet
  * (B-02/B-10): `GET /spend-approvals` lists spend steps only, which a test below records.
  */
+afterEach(() => jest.restoreAllMocks());
+
 describe('the spending approver decides on the phone (US-16-03, integration)', () => {
   let plan: string;
   let counter = 0;
@@ -41,7 +45,7 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
   const post = (path: string, account: ApiAccount, body: object, label?: Label) =>
     request(h.server()).post(`/api/v1${path}`).set(headers(account, label)).send(body);
   const spend = (id: string, body: object, account: ApiAccount = h.boss.account, label?: Label) =>
-    post(`/access-requests/${id}/spend-approval`, account, body, label);
+    post(`/access-requests/${id}/spend-approval`, account, h.checklists.withYes('1.7', body), label);
   const queue = async (account: ApiAccount = h.boss.account) =>
     h.dataOf<{ items: QueueItem[] }>(await get('/spend-approvals', account, { pageSize: 100 }).expect(200)).items;
   const years = async (id: string, account: ApiAccount = h.boss.account) =>
@@ -87,6 +91,94 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  describe('single items of a request ticket on the phone', () => {
+    it("approves one item of a head's one-step ticket on the phone and holds money only for that item", async () => {
+      // The shared approver is hired by October; December still allows a one-month request.
+      const today = `${h.year}-12-01`;
+      const clock = pretendBusinessToday(h.ctx.app, today);
+      const harnessDay = jest.spyOn(h, 'today').mockReturnValue(today);
+      try {
+        const scope = await h.departmentWithHead('P-MOBILE-SPEND');
+        await h.setItAdminInCharge(scope.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(scope, { total: 10_000_000 });
+        const budget = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(scope.head.account))
+            .expect(200),
+        ).budget;
+        expect(budget.costCenter.id).toEqual(expect.any(String));
+        expect(budget.runningUncommitted.amount).toBe('0');
+        const plans = [
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+        ];
+        const ticket = h.dataOf<{
+          ticket: {
+            id: string;
+            items: Array<{ requestId: string; position: number; state: string; routingMode: string }>;
+          };
+        }>(
+          await request(h.server())
+            .post('/api/v1/request-tickets')
+            .set({ ...h.as(scope.head.account), ...WEB })
+            .send({
+              items: plans.map((planId) => ({
+                planId,
+                termMonths: 1,
+                businessReason: 'Use both tools for the new project',
+              })),
+            })
+            .expect(201),
+        ).ticket;
+        const [first, second] = ticket.items;
+        expect(ticket.items.map((item) => [item.position, item.state, item.routingMode])).toEqual([
+          [1, 'AWAITING_SPEND_DECISION', 'ONE_STEP'],
+          [2, 'AWAITING_SPEND_DECISION', 'ONE_STEP'],
+        ]);
+        await spend(first.requestId, { decision: 'APPROVE' }, h.boss.account, MOBILE).expect(200);
+
+        const detail = async (id: string) =>
+          h.dataOf<{ request: AccessRequestWire }>(await get(`/access-requests/${id}`, h.boss.account).expect(200))
+            .request;
+        expect(await detail(first.requestId)).toMatchObject({
+          state: 'AWAITING_EXECUTION',
+          ticketRef: { id: ticket.id, position: 1, itemCount: 2 },
+        });
+        expect(await detail(second.requestId)).toMatchObject({
+          state: 'AWAITING_SPEND_DECISION',
+          ticketRef: { id: ticket.id, position: 2, itemCount: 2 },
+        });
+        expect(await records(first.requestId)).toEqual([
+          expect.objectContaining({
+            kind: 'SPEND_APPROVAL',
+            decision: 'APPROVED',
+            decided_by_employee_id: h.boss.employeeId,
+          }),
+        ]);
+        expect(await records(second.requestId)).toEqual([]);
+        expect(await commitments(first.requestId)).toEqual([{ state: 'HELD' }]);
+        expect(await commitments(second.requestId)).toEqual([]);
+      } finally {
+        harnessDay.mockRestore();
+        clock.mockRestore();
+      }
+    });
   });
 
   describe('the spend step on a snapshot that is only read (AC-1, AC-2, AC-9)', () => {
@@ -227,7 +319,11 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
       expect(r9.routing).toEqual({ mode: 'ONE_STEP', oneStepReason: 'REQUESTER_IS_HEAD' });
 
       // Nobody holds a need step: the approver has no need decision to make on it.
-      const need = await post(`/access-requests/${r9.id}/need-decision`, h.boss.account, { decision: 'APPROVE' });
+      const need = await post(
+        `/access-requests/${r9.id}/need-decision`,
+        h.boss.account,
+        h.checklists.withYes('1.2', { decision: 'APPROVE' }),
+      );
       expect([need.status, h.codeOf(need)]).toEqual([404, 'ACCESS_REQUEST.NOT_FOUND']);
       const sent = h.dataOf<{ request: AccessRequestWire }>(
         await get(`/access-requests/${r9.id}`, u.head.account).expect(200),
@@ -282,6 +378,8 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
     });
 
     it('refuses the phone after the employee withdrew the request on the web, and nothing is held', async () => {
+      // QĐ-113d: this test withdraws after a decision, which only the system or the IT Admin can still do over HTTP.
+      liftWithdrawalAfterDecisionRefusal();
       const u = await example();
       const r2 = await h.waitingForApprover(u, plan, { amount: 10 * M });
       await post(`/access-requests/${r2}/withdraw`, u.member.account, {}, WEB).expect(200);

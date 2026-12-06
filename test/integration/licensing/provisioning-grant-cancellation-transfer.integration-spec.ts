@@ -2,6 +2,7 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import type { GrantCancelCause } from '../../../src/modules/licensing/public/licensing-open-grants.types';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -26,17 +27,31 @@ describe('cancelling the grant of a request for a beneficiary who was transferre
     directRoles: ['IT_ADMIN'],
     roles: ['IT_ADMIN'],
   });
-  const cancel = (requestId: string, cause: GrantCancelCause, evidence?: string) =>
-    h.ctx.app.get(TransactionRunner).run((tx) =>
+  const cancel = async (requestId: string, cause: GrantCancelCause, evidence?: string) => {
+    const evidenceDocumentIds =
+      evidence === undefined
+        ? []
+        : [
+            await insertPendingEvidence(h.ctx.sql, {
+              organizationId: h.seed.organizationId,
+              appUserId: h.it1.appUserId,
+              purpose: 'CANCELLATION_EVIDENCE',
+            }),
+          ];
+    return h.ctx.app.get(TransactionRunner).run((tx) =>
       h.ctx.app.get(LicensingApi).cancelGrantOfRequest(tx, actor(), {
         organizationId: h.seed.organizationId,
         requestId,
         now: new Date(),
         cause,
+        evidenceDocumentIds,
         ...(evidence === undefined ? {} : { evidence }),
       }),
     );
+  };
   const granted = async () => h.granted(await h.person(`E-TR${(counter += 1)}`), planId, { subscriptionId });
+  /** A task nobody has worked: the grant takes the work for whoever presses it, so it is one put back in the queue after a failure. */
+  const queued = async () => h.unclaimed((await granted()).id);
   const VENDOR_CHECKED = 'The vendor confirmed the invitation was taken back';
   const taskRow = async (id: string) =>
     (
@@ -59,7 +74,7 @@ describe('cancelling the grant of a request for a beneficiary who was transferre
 
   it('needs the confirmation of the check with the vendor even for a task nobody has worked, and then cancels it with its assignment so the seat is free again', async () => {
     const before = await h.freeSeats(subscriptionId);
-    const task = await granted();
+    const task = await queued();
     expect(await h.freeSeats(subscriptionId)).toBe((before ?? 0) - 1);
 
     expect(await cancel(task.requestId, 'BENEFICIARY_TRANSFERRED')).toEqual({ status: 'EVIDENCE_REQUIRED' });
@@ -83,8 +98,8 @@ describe('cancelling the grant of a request for a beneficiary who was transferre
   });
 
   it('keeps the withdrawal of the requester and the departure of the beneficiary as before: a task nobody has worked needs no evidence', async () => {
-    const withdrawn = await granted();
-    const left = await granted();
+    const withdrawn = await queued();
+    const left = await queued();
 
     expect(await cancel(withdrawn.requestId, 'REQUESTER_WITHDREW')).toMatchObject({ status: 'CANCELLED' });
     expect(await cancel(left.requestId, 'BENEFICIARY_LEFT')).toMatchObject({ status: 'CANCELLED' });

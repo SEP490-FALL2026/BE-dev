@@ -1,8 +1,11 @@
 import type { BusinessDate } from '../../../core/business-date';
-import type { Money } from '../../../core/money/money';
+import { DONG, type Money } from '../../../core/money/money';
+import { roundHalfAway } from '../../../core/seat-month-cost';
 import type { PricingRecord } from '../access-request/access-request.types';
 import type { Quote, QuoteCycle } from '../access-request/assessment-record.types';
 import { requestAmountOf } from '../access-request/pricing.policy';
+
+const CYCLE_MONTHS: Readonly<Record<QuoteCycle, bigint>> = { MONTHLY: 1n, QUARTERLY: 3n, ANNUAL: 12n };
 
 /**
  * What a request for software that is not in the catalog costs, from the quote the IT Admin records (`US-05-06` AC-14, `QĐ-84e`,
@@ -27,6 +30,8 @@ export interface QuotePricingInput {
 
 export type QuoteRefusal =
   | { reason: 'QUOTE_NOT_IN_FORCE' }
+  /** The quote is kept in another currency (`QĐ-111an`): nothing here converts, so it prices nothing until it is recorded again in dong. */
+  | { reason: 'QUOTE_PRICE_NOT_VND' }
   /** The quote has no price: a paid request never costs 0, so the price data is incomplete. */
   | { reason: 'PRICE_REQUIRED'; missing: string[] }
   | { reason: 'AMOUNT_TOO_LARGE' };
@@ -36,21 +41,27 @@ export type QuotePricing =
       status: 'PRICED';
       amount: Money;
       unitPrice: Money;
+      monthlyPriceMinor: bigint;
       billingCycle: QuoteCycle;
       months: number | null;
       budgetYear: number;
+      /** The cost of the months that begin in the year after (`QĐ-111k`); null when none does. */
+      nextYearAmount: Money | null;
     }
   | ({ status: 'REFUSED' } & QuoteRefusal);
 
 export function priceFromQuote(input: QuotePricingInput): QuotePricing {
   const { quote } = input;
+  if (quote.unitPrice.currency !== DONG) return { status: 'REFUSED', reason: 'QUOTE_PRICE_NOT_VND' };
   const expired = quote.validUntil !== null && quote.validUntil < input.checkDate;
   if (quote.validFrom > input.checkDate || (expired && input.expiredStillPrices !== true)) {
     return { status: 'REFUSED', reason: 'QUOTE_NOT_IN_FORCE' };
   }
+  const monthlyPriceMinor = roundHalfAway(quote.unitPrice.amountMinor, CYCLE_MONTHS[quote.billingCycle]);
   const priced = requestAmountOf({
     kind: 'RECURRING',
     unitPrice: quote.unitPrice,
+    monthlyPriceMinor,
     billingCycle: quote.billingCycle,
     beneficiaries: input.beneficiaries,
     checkDate: input.checkDate,
@@ -66,9 +77,11 @@ export function priceFromQuote(input: QuotePricingInput): QuotePricing {
     status: 'PRICED',
     amount: priced.amount,
     unitPrice: quote.unitPrice,
+    monthlyPriceMinor,
     billingCycle: quote.billingCycle,
     months: priced.months,
     budgetYear: priced.budgetYear,
+    nextYearAmount: priced.nextYearAmount,
   };
 }
 
@@ -86,7 +99,8 @@ export function pricingRecordOfQuote(
     budgetYear: priced.budgetYear,
     amount: priced.amount,
     unitPrice: priced.unitPrice,
+    monthlyPriceMinor: priced.monthlyPriceMinor,
     billingCycle: priced.billingCycle,
-    nextYearAmount: null,
+    nextYearAmount: priced.nextYearAmount,
   };
 }

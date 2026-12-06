@@ -2,18 +2,25 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { RequestPartyEligibilityApi } from '../../../identity-access/public/request-party-eligibility.api';
 import { EmployeeNotFoundError } from '../../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import {
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
+  ProvisioningContractEndedError,
   ProvisioningResponsibleInvalidError,
   ProvisioningResponsibleNotInDepartmentError,
 } from '../../public/licensing.errors';
 import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensing.types';
+import { GrantRequestGateHook } from '../../public/licensing.extension-points';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
+import { beneficiaryGrantRefusal } from './provisioning-grant.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
+import { ProvisioningTaskRepo } from '../provisioning-task.repo';
+import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 
 /** The holder of the assignment of a grant, and whether the IT Admin who grants answers for it themselves (null: the rule does not apply). */
 export interface GrantHolder extends AssignmentHolder {
@@ -32,11 +39,85 @@ export class ProvisioningHolderService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly frame: ProvisioningTaskFrame,
     private readonly requestParties: RequestPartyEligibilityApi,
+    private readonly identity: IdentityAccessApi,
+    private readonly grants: GrantRequestGateHook,
+    private readonly chains: AssignmentChainRepo,
+    private readonly tasks: ProvisioningTaskRepo,
   ) {}
 
   /**
+   * Lock-order preparation for `ProvisioningService.complete` (SPEC §3.3 R2-2):
+   * before the grant task is locked, if its request is a plan switch, lock employee (`FOR SHARE`) then the live
+   * revocation task of the old right (`FOR UPDATE`) so completion matches departure lock order.
+   */
+  async lockPlanSwitchSource(tx: DbTx, probe: ProvisioningTaskRecord): Promise<void> {
+    if (probe.kind !== 'GRANT' || !probe.requestId) return;
+    const switchSourceId = await this.grants.get().switchSourceOf(tx, probe.requestId);
+    if (!switchSourceId) return;
+    await this.holdBeneficiaryOfTask(tx, probe.assignment.employeeId);
+    const liveId = await this.chains.liveSuccessorOf(tx, switchSourceId, probe.assignment.employeeId);
+    if (liveId) await this.tasks.lockLiveRevocation(tx, liveId);
+  }
+
+  /**
+   * Holds the beneficiary employee `FOR SHARE` before locking the request,
+   * keeping the standard lock order (`docs/rules/database-business.md`: employee before request).
+   */
+  lockPersonalEmployee(tx: DbTx, employeeId: string): Promise<void> {
+    return this.organizationReads.lockEmployeeForShare(tx, employeeId);
+  }
+
+  /** Delegates acting IT Admin authorization for the beneficiary/department to the shared task frame. */
+  requireActingItAdmin(
+    tx: DbTx | undefined,
+    actor: AuthenticatedPrincipal,
+    target: { beneficiaryEmployeeId: string; departmentId?: string; taskId?: string; now?: Date },
+  ): Promise<{ bySubstitute: boolean }> {
+    return this.frame.requireActingItAdmin(tx, actor, target);
+  }
+
+  /**
+   * No task to grant begins for a beneficiary who has left, nor from the day a departure blocks their access although they are not marked
+   * left yet (`QĐ-77f`, `QĐ-110d`); a task already being worked is not touched. The grant and the claim of a queued task both ask it, in the
+   * transaction of the act. Throws ProvisioningBeneficiaryDepartedError.
+   */
+  async requireCanBegin(tx: DbTx, requestId: string, employee: { id: string; status: string }): Promise<void> {
+    const reason = beneficiaryGrantRefusal({
+      status: employee.status,
+      accessBlocked: employee.status === 'ACTIVE' && (await this.identity.isAccessBlocked(employee.id, tx)),
+    });
+    if (reason) throw new ProvisioningBeneficiaryDepartedError(requestId, reason);
+  }
+
+  /**
+   * Holds the beneficiary of a task `FOR SHARE`, or answers false when there is no such employee. The claim of a queued task takes this before it locks the
+   * task, as a departure that blocks the person holds the employee and then reaches the task, so the two never wait for each other's lock.
+   */
+  async holdBeneficiaryOfTask(tx: DbTx, employeeId: string): Promise<boolean> {
+    try {
+      await this.organizationReads.lockEmployeeForShare(tx, employeeId);
+    } catch (error) {
+      if (error instanceof EmployeeNotFoundError) return false;
+      throw error;
+    }
+
+    return true;
+  }
+
+  /**
+   * The same for the claim of a task that is queued: the beneficiary is held `FOR SHARE` first, as the grant holds them, so a departure that
+   * blocks them in another transaction either finishes before the block is read here or waits for this one. Throws
+   * ProvisioningBeneficiaryDepartedError.
+   */
+  async requireCanBeginTask(tx: DbTx, requestId: string, employeeId: string): Promise<void> {
+    if (!(await this.holdBeneficiaryOfTask(tx, employeeId))) return;
+    const employee = await this.organizationReads.getEmployee(employeeId, tx);
+    if (employee) await this.requireCanBegin(tx, requestId, employee);
+  }
+
+  /**
    * Throws EmployeeNotFoundError, ProvisioningBeneficiaryDepartedError, ProvisioningBeneficiaryNotStartedError,
-   * ProvisioningPersonalAccountError and ProvisioningAnotherItAdminNeededError (an IT Admin does not queue the grant of their own
+   * ProvisioningContractEndedError, ProvisioningPersonalAccountError and ProvisioningAnotherItAdminNeededError (an IT Admin does not queue the grant of their own
    * request while another usable IT Admin can, `QĐ-77m`).
    */
   async personal(
@@ -46,12 +127,18 @@ export class ProvisioningHolderService {
   ): Promise<GrantHolder> {
     await this.organizationReads.lockEmployeeForShare(tx, input.employeeId);
     const employee = await this.organizationReads.getEmployee(input.employeeId, tx);
-    if (!employee || employee.status !== 'ACTIVE') throw new ProvisioningBeneficiaryDepartedError(input.requestId);
+    if (!employee) throw new ProvisioningBeneficiaryDepartedError(input.requestId);
+    await this.requireCanBegin(tx, input.requestId, employee);
     if (employee.hireDate > input.today) {
       throw new ProvisioningBeneficiaryNotStartedError(input.requestId, employee.hireDate);
     }
+    // A person with a term whose contract ended before today has no day left for a seat to run (`INV-07`, R-38): the day the contract ends is still one.
+    const contractEnd = employee.contractEndDate ?? null;
+    if (employee.employmentType !== 'STAFF' && contractEnd !== null && contractEnd < input.today) {
+      throw new ProvisioningContractEndedError(input.requestId, contractEnd);
+    }
 
-    const mode = await this.frame.selfExecutionMode(actor, input.employeeId, tx);
+    const mode = await this.frame.selfExecutionMode(actor, input.employeeId);
 
     return {
       employeeId: input.employeeId,
@@ -72,8 +159,8 @@ export class ProvisioningHolderService {
   /**
    * `named` is the person the IT Admin chose in the place of the one the request names. Throws
    * ProvisioningResponsibleNotInDepartmentError (the one the request names is not there any more),
-   * ProvisioningResponsibleInvalidError (the one the IT Admin named is not there), RequestPartyIneligibleError (the one the IT Admin
-   * named is the spending approver, `D-S21`) and ProvisioningAnotherItAdminNeededError.
+   * ProvisioningResponsibleInvalidError (the one the IT Admin named is not there), and RequestPartyIneligibleError (the one the IT Admin
+   * named is the spending approver, `D-S21`).
    */
   async service(
     tx: DbTx,
@@ -95,7 +182,7 @@ export class ProvisioningHolderService {
         ? new ProvisioningResponsibleNotInDepartmentError()
         : new ProvisioningResponsibleInvalidError(problem);
     }
-    const mode = await this.frame.selfExecutionMode(actor, employeeId, tx);
+    const mode = await this.frame.selfExecutionMode(actor, employeeId);
 
     return {
       employeeId,

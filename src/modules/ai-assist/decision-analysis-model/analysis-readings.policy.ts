@@ -1,0 +1,81 @@
+import type { AnalysisParsedV2 } from '../ai-service/ai-contract-v2.types';
+import type { CheckedAiPayload } from '../invocation/invocation-content.json';
+import type { ComposedAnalysisContext } from './analysis-context.policy';
+import { heldToolReadingOf } from '../decision-analysis/analysis-held-tool.policy';
+import { termReadingOf } from '../decision-analysis/analysis-term.policy';
+
+function deterministicRelations(context: ComposedAnalysisContext) {
+  return context.sources.flatMap((source) => {
+    const term = termReadingOf(source);
+    const held = heldToolReadingOf(source);
+    const owner = {
+      requestId: source.requestId,
+      lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
+    };
+    return [
+      ...(term ? [{ ...term, ...owner, factCode: 'TERM' }] : []),
+      ...(held ? [{ ...held, ...owner, deterministic: true }] : []),
+    ];
+  });
+}
+
+export function toStoredDeterministicReadings(context: ComposedAnalysisContext): CheckedAiPayload | null {
+  const relations = deterministicRelations(context);
+  return relations.length > 0 ? { tasks: [], relations, pairs: [], questions: [] } : null;
+}
+
+export function toStoredReadings(context: ComposedAnalysisContext, parsed: AnalysisParsedV2): CheckedAiPayload {
+  const requests = new Map(context.wire.requests.map((row, at) => [row.ref, context.sources[at]]));
+  const facts = new Map(context.wire.facts.map((row) => [row.id, row.code]));
+  const deterministic = deterministicRelations(context);
+  return {
+    tasks: Object.entries(parsed.readings).flatMap(([ref, entry]) => {
+      const source = requests.get(ref);
+      if (!source) return [];
+      const people = source.subjectKind === 'GROUP' ? context.groupMembers : [null];
+      return people.map((lineEmployeeId) => ({ ...entry, requestId: source.requestId, lineEmployeeId }));
+    }),
+    relations: [
+      ...context.wire.relationTasks.flatMap((task) => {
+        const source = requests.get(task.requestRef);
+        const code = facts.get(task.factId);
+        const reading = parsed.relations[task.key];
+        const owner = context.factPeople.get(task.factId) ?? null;
+        const overridden = deterministic.some(
+          (entry) => entry.requestId === source?.requestId && entry.lineEmployeeId === owner && entry.factCode === code,
+        );
+        return source && code && reading && !overridden
+          ? [
+              {
+                ...reading,
+                requestId: source.requestId,
+                factCode: code,
+                lineEmployeeId: owner,
+              },
+            ]
+          : [];
+      }),
+      ...deterministic,
+    ],
+    pairs: context.wire.pairTasks.flatMap((task) => {
+      const a = requests.get(task.a);
+      const b = requests.get(task.b);
+      const reading = parsed.pairs[task.ref];
+      return a && b && reading ? [{ ...reading, requestIdA: a.requestId, requestIdB: b.requestId }] : [];
+    }),
+    questions: context.wire.questionSlots.flatMap((slot) => {
+      const source = requests.get(slot.requestRef);
+      const text = parsed.questions[slot.slot];
+      return source && text
+        ? [
+            {
+              requestId: source.requestId,
+              findingCode: slot.findingCode,
+              text,
+              lineEmployeeId: context.questionPeople.get(slot.slot) ?? null,
+            },
+          ]
+        : [];
+    }),
+  };
+}

@@ -5,23 +5,35 @@ import {
   seedStateOf,
   type SeedState,
 } from '../inspect/inspection-facts.policy';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DatabaseEnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import { HeldSessionLock, trySessionAdvisoryLock } from '../../../infrastructure/database/session-advisory-lock';
 import { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
+import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
+import { LocalDemoSubscriptionApi } from '../../catalog/public/local-demo/local-demo-subscription.api';
+import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
+import { LocalDemoConfirmationChallengeApi } from '../../identity-access/public/local-demo-confirmation-challenge.api';
+import { LocalDemoOutboxReaderApi } from '../../notifications/public/local-demo-outbox-reader.api';
+import { LocalDemoPlacementApi } from '../../organization/public/local-demo-placement.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { LocalDemoSigningChallengeApi } from '../../requests/public/local-demo-signing-challenge.api';
 import {
   DemoAccountPlanItem,
   DemoAccountSpec,
   DemoAccountsAttribution,
   DemoInstallationFacts,
 } from './demo-accounts.types';
-import { DemoAccountsChangedError } from './installation.errors';
+import {
+  DemoAccountsChangedError,
+  DemoPlacementNotBackdatableError,
+  DemoSubscriptionNotBackdatableError,
+} from './installation.errors';
 
 type Credential = { hash: string; hashPolicyVersion: number };
 
@@ -38,9 +50,121 @@ export class DemoAccountsApi {
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
     private readonly accounts: LocalDemoAccountApi,
+    private readonly budgetCycles: LocalDemoBudgetCycleApi,
+    private readonly placements: LocalDemoPlacementApi,
     private readonly audit: AuditApi,
     private readonly config: ConfigService<DatabaseEnvironmentVariables, true>,
   ) {}
+
+  @Optional() @Inject(FinanceApi) private readonly finance?: FinanceApi;
+  @Optional() @Inject(LocalDemoSigningChallengeApi) private readonly signingChallenges?: LocalDemoSigningChallengeApi;
+  @Optional() @Inject(LocalDemoOutboxReaderApi) private readonly outboxReader?: LocalDemoOutboxReaderApi;
+  @Optional()
+  @Inject(LocalDemoConfirmationChallengeApi)
+  private readonly confirmationChallenges?: LocalDemoConfirmationChallengeApi;
+  @Optional()
+  @Inject(LocalDemoSubscriptionApi)
+  private readonly subscriptions?: LocalDemoSubscriptionApi;
+
+  async readSigningCode(challengeId: string): Promise<string> {
+    if (!this.signingChallenges || !this.outboxReader) {
+      throw new Error('Local demo signing code readers are not configured.');
+    }
+    const outboxId = await this.signingChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+    return this.outboxReader.readSigningCode(outboxId);
+  }
+
+  async readConfirmationCode(challengeId: string): Promise<string> {
+    if (!this.confirmationChallenges || !this.outboxReader) {
+      throw new Error('Local demo confirmation code readers are not configured.');
+    }
+    const outboxId = await this.confirmationChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Confirmation challenge ${challengeId} was not found.`);
+    return this.outboxReader.readSigningCode(outboxId);
+  }
+
+  async recordExchangeRates(
+    organizationId: string,
+    rows: readonly { currency: string; rateDate: string; rate: string }[],
+  ): Promise<number> {
+    if (!this.finance) return 0;
+    return this.finance.recordRates(
+      rows.map((r) => ({ organizationId, currency: r.currency, rateDate: r.rateDate, rate: r.rate })),
+      'MANUAL',
+    );
+  }
+
+  /**
+   * Moves the submission deadline of the cycle of `year` to `lockedDeadline`, a day that has passed, and leaves it there: the cycle is locked for good, as the day
+   * after its deadline makes it, so the versions the dataset sends through the API go to a cycle that is really locked and stay consistent with it. One short
+   * transaction, no lock held over HTTP; the move is recorded as an act of the operator, since no route moves a deadline into the past.
+   */
+  async lockBudgetCycle(
+    organizationId: string,
+    year: number,
+    lockedDeadline: BusinessDate,
+    attribution: DemoAccountsAttribution,
+  ): Promise<void> {
+    await this.runner.run(async (tx) => {
+      const moved = await this.budgetCycles.setSubmissionDeadline(tx, organizationId, year, lockedDeadline);
+      if (moved === null) return;
+      await this.audit.record(tx, {
+        organizationId,
+        actorKind: 'OPERATOR',
+        operatorReference: attribution.operatorReference,
+        correlationId: randomUUID(),
+        action: 'DEMO_DATASET.BUDGET_CYCLE_LOCKED',
+        resourceType: 'BudgetCycle',
+        resourceId: moved.id,
+        before: { submissionDeadline: moved.previous },
+        after: { submissionDeadline: lockedDeadline, year, environment: attribution.environment },
+      });
+    });
+  }
+
+  /**
+   * Moves the start of the only placement of one person of the dataset one day back (`days` is 1), so that a transfer can take effect on the day of the
+   * seed (Owner 02/12/2026, the same kind of exception as `lockBudgetCycle`): one short transaction, the move recorded as an act of the operator with
+   * the day it left and the day it reached. A person that is not entered today, or has more than one placement, is refused, never changed.
+   */
+  async backdatePlacement(
+    organizationId: string,
+    employeeCode: string,
+    days: number,
+    attribution: DemoAccountsAttribution,
+  ): Promise<void> {
+    await this.runner.run(async (tx) => {
+      const [employee] = await this.organizationReads.getEmployeesByCodes([employeeCode], tx);
+      if (!employee) throw new DemoPlacementNotBackdatableError(employeeCode, 'no such employee');
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const moved = await this.placements.backdateFirstPlacement(tx, { employeeId: employee.id, today, days });
+      if ('refused' in moved) throw new DemoPlacementNotBackdatableError(employeeCode, moved.refused);
+      await this.audit.record(tx, {
+        organizationId,
+        actorKind: 'OPERATOR',
+        operatorReference: attribution.operatorReference,
+        correlationId: randomUUID(),
+        action: 'DEMO_DATASET.PLACEMENT_BACKDATED',
+        resourceType: 'Employee',
+        resourceId: employee.id,
+        before: { validFrom: moved.previous },
+        after: { validFrom: moved.current, days, environment: attribution.environment },
+      });
+    });
+  }
+
+  /** Seeds idempotent `seat_month_runs` marks for closed months `1..upToMonth` before seeded requests run spend checks. */
+  async markClosedSeatMonths(
+    organizationId: string,
+    year: number,
+    upToMonth: number,
+    subscriptionIds: readonly string[],
+  ): Promise<number> {
+    return this.runner.run((tx) =>
+      this.budgetCycles.markClosedSeatMonths(tx, organizationId, year, upToMonth, subscriptionIds),
+    );
+  }
 
   /**
    * Holds the apply lock of a fixture on this database for as long as the run writes: a second `apply` of the same
@@ -232,6 +356,44 @@ export class DemoAccountsApi {
       environment: attribution.environment,
     });
     await record('ROLE.GRANTED', { role: spec.initialRole });
+  }
+
+  /**
+   * Moves `created_at` of a freshly seeded demo subscription back by `days` in one transaction and records an operator
+   * audit entry with before/after timestamps. Refuses subscriptions not created today (`DemoSubscriptionNotBackdatableError`).
+   */
+  async backdateSubscription(
+    organizationId: string,
+    subscriptionId: string,
+    days: number,
+    attribution: DemoAccountsAttribution,
+  ): Promise<void> {
+    if (!this.subscriptions) {
+      throw new Error('Local demo subscription facade is not configured.');
+    }
+    const subscriptions = this.subscriptions;
+    await this.runner.run(async (tx) => {
+      const organization = await this.organizationReads.getOrganization(tx);
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const moved = await subscriptions.backdateCreatedAt(tx, {
+        subscriptionId,
+        today,
+        days,
+        ...(organization?.timeZone ? { timeZone: organization.timeZone } : {}),
+      });
+      if ('refused' in moved) throw new DemoSubscriptionNotBackdatableError(subscriptionId, moved.refused);
+      await this.audit.record(tx, {
+        organizationId,
+        actorKind: 'OPERATOR',
+        operatorReference: attribution.operatorReference,
+        correlationId: randomUUID(),
+        action: 'DEMO_DATASET.SUBSCRIPTION_BACKDATED',
+        resourceType: 'Subscription',
+        resourceId: subscriptionId,
+        before: { createdAt: moved.previous.toISOString() },
+        after: { createdAt: moved.current.toISOString(), days, environment: attribution.environment },
+      });
+    });
   }
 }
 

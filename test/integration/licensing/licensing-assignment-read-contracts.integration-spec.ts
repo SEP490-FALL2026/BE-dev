@@ -3,6 +3,7 @@ import { pretendBusinessToday } from '../../support/pretend-today';
 import { PgRelay } from '../../support/pg-relay';
 import { QueryCounter, dataStatements, tablesOf } from '../../support/query-count';
 import { AssignmentWire, SeatHarness } from '../../support/seat-baseline-harness';
+import { legacyServiceAccount } from '../../support/legacy-service-account';
 
 const h = new SeatHarness();
 
@@ -40,23 +41,18 @@ describe('assignment and license key read contracts (integration, real PostgreSQ
   const list = (query: object) =>
     counter.run(() => request(h.server()).get('/api/v1/license-assignments').query(query).set(h.as(h.it1)).expect(200));
   const row = (code: string) => ({ employee_code: code, account_identifier: `${code.toLowerCase()}@acme.vn` });
-  const bot = (code: string, identifier: string) => ({
-    employee_code: code,
-    account_identifier: identifier,
-    kind: 'service',
-    reason: 'CI pipeline',
-  });
 
   it('names the person, the plan and the Cost Center of every row, and takes the same statements for 5 rows as for 40', async () => {
     const subscriptionId = await h.subscription(100);
     await h.crowd('LD10A', 4);
-    await h.written({ subscriptionId }, [
-      row('LD10A0'),
-      row('LD10A1'),
-      row('LD10A2'),
-      bot('LD10A3', 'ld10-bot'),
-      row('E-OWN'),
-    ]);
+    await h.written({ subscriptionId }, [row('LD10A0'), row('LD10A1'), row('LD10A2'), row('E-OWN')]);
+    // A service account of the earlier releases, written by SQL: the list still names the department that owns it and its Cost Center.
+    await legacyServiceAccount(h.ctx.sql, {
+      subscriptionId,
+      employeeId: (await h.ctx.sql.query<{ id: string }>(`SELECT id FROM employees WHERE employee_code = 'LD10A3'`))
+        .rows[0].id,
+      identifier: 'ld10-bot',
+    });
     const few = await list({ subscriptionId, pageSize: 100 });
     await h.crowd('LD10B', 35);
     await h.written(
@@ -69,10 +65,11 @@ describe('assignment and license key read contracts (integration, real PostgreSQ
     expect(items).toHaveLength(40);
     expect(dataStatements(many.statements)).toHaveLength(dataStatements(few.statements).length);
     const reads = dataStatements(many.statements);
-    // After the guard's reads: the page and its count, then the people, the plans (with their applications) and the Cost Centers.
-    expect(
-      reads.slice(reads.findIndex((statement) => tablesOf(statement).includes('license_assignments'))),
-    ).toHaveLength(6);
+    // After the guard's reads: the page and its count, then the people, the plans (with their applications), the Cost Centers and the revocation
+    // tasks that are open for the page (QĐ-111p): one statement for each, whatever the number of rows.
+    const afterGuard = reads.slice(reads.findIndex((statement) => tablesOf(statement).includes('license_assignments')));
+    expect(afterGuard).toHaveLength(7);
+    expect(afterGuard.filter((statement) => tablesOf(statement).includes('provisioning_tasks'))).toHaveLength(1);
     const service = items.find((item) => item.kind === 'SERVICE');
     expect(service).toMatchObject({
       employee: { employeeCode: 'LD10A3', fullName: 'LD10A3' },
@@ -161,12 +158,14 @@ describe('assignment and license key read contracts (integration, real PostgreSQ
     const commit = statements.findIndex(
       (statement, index) => /^\s*COMMIT/i.test(statement) && index > keyReads[keyReads.length - 1].index,
     );
-    expect(keyReads).toHaveLength(3);
+    // Four reads of the keys, a fixed number whatever the rows: the page, the total, the keys still usable and the keys given to a seat (the
+    // capacity of a key on an account counts them). The activations of the page are one statement on another table.
+    expect(keyReads).toHaveLength(4);
     expect(begin).toBeGreaterThanOrEqual(0);
     expect(commit).toBeGreaterThan(keyReads[keyReads.length - 1].index);
     expect(statements.slice(begin, commit).some((statement) => /REPEATABLE\s+READ/i.test(statement))).toBe(true);
     expect(
       statements.slice(begin, commit).filter((statement) => tablesOf(statement).includes('license_keys')),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   }, 120_000);
 });

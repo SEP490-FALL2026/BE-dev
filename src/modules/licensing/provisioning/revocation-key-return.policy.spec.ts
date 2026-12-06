@@ -1,6 +1,5 @@
 import {
   AssignmentNotOpenError,
-  ProvisioningEvidenceRequiredError,
   ProvisioningTaskNotBeforeError,
   RevocationCompletionError,
   RevocationRefusedError,
@@ -18,7 +17,6 @@ const problemOf = (run: () => unknown): string | null => {
   } catch (error) {
     if (error instanceof RevocationCompletionError) return error.problem;
     if (error instanceof RevocationRefusedError) return error.problem;
-    if (error instanceof ProvisioningEvidenceRequiredError) return 'EVIDENCE_REQUIRED';
     if (error instanceof AssignmentNotOpenError) return 'NOT_OPEN';
     throw error;
   }
@@ -49,8 +47,8 @@ describe('BR-MF1-09: a K4 seat is revoked and the IT Admin says where its key go
     });
   });
 
-  it('refuses a completion with no evidence', () => {
-    expect(() => planCompletion(k4({ evidence: '  ' }), context('K4'))).toThrow(ProvisioningEvidenceRequiredError);
+  it('stores null when a K4 completion has no note', () => {
+    expect(planCompletion(k4({ evidence: '  ' }), context('K4')).evidence).toBeNull();
   });
 
   it('refuses a K4 completion that does not say where the key goes (QĐ-111p, US-07-05 AC-6, AC-7)', () => {

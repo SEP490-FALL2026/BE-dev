@@ -1,7 +1,6 @@
 import request from 'supertest';
 import { PgRelay } from '../../support/pg-relay';
 import { QueryCounter, dataStatements } from '../../support/query-count';
-import { BaselineService } from '../../../src/modules/budgets/cycle/baseline.service';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -76,7 +75,7 @@ describe('the baseline and the package of a budget cycle (integration, real Post
   const department = async () => {
     serial += 1;
     const unit = await h.departmentWithHead(`P-BL${serial}`);
-    const subscription = await h.subscription(10, 'K2', unit.department.id);
+    const subscription = await h.subscription(10, 'K2');
 
     return { ...unit, subscription };
   };
@@ -233,33 +232,11 @@ describe('the baseline and the package of a budget cycle (integration, real Post
       const owner = await department();
       const holders = await department();
       await holdFor(owner, holders.department, 3);
-      // A K2 subscription is created with no department since AF-05; the owner is kept for life, so the fixture lifts the guard for its one write.
-      await h.ctx.sql.query(`ALTER TABLE subscriptions DISABLE TRIGGER subscriptions_owner_immutable`);
-      try {
-        await h.ctx.sql.query(`UPDATE subscriptions SET owner_department_id = NULL WHERE id = $1`, [
-          owner.subscription,
-        ]);
-      } finally {
-        await h.ctx.sql.query(`ALTER TABLE subscriptions ENABLE TRIGGER subscriptions_owner_immutable`);
-      }
 
       const wire = h.dataOf<BaselineWire>(await baseline().expect(200));
 
       expect(entryOf(wire, holders.department.id, owner.subscription)?.estimatedAnnualCost?.amount).toBe('36000000');
       expect(poolEntryOf(wire, owner.subscription)?.seatsIdle).toBe(7);
-    });
-
-    it('builds the lines of a version of source BASELINE the same way: Renew lines of what its people hold', async () => {
-      const owner = await department();
-      const holders = await department();
-      await holdFor(owner, holders.department, 3);
-      const service = h.ctx.app.get(BaselineService, { strict: false });
-
-      const lines = await service.renewalLinesOf(holders.department.id, year(), h.today());
-      const ownerLines = await service.renewalLinesOf(owner.department.id, year(), h.today());
-
-      expect(lines).toEqual([expect.objectContaining({ lineType: 'RENEW', seats: 3, amountMinor: 36_000_000n })]);
-      expect(ownerLines).toEqual([]);
     });
 
     it('gives a head their own department only, without the line of the pool', async () => {
@@ -292,8 +269,12 @@ describe('the baseline and the package of a budget cycle (integration, real Post
     const unit = await department();
     await holdSeats(unit, 6);
     await h.ctx.sql.query(
-      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', unit_price_minor = 1200000, price_reporting_minor = 1200000, end_date = $2 WHERE id = $1`,
+      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', unit_price_minor = 1200000, price_reporting_minor = 1200000, monthly_unit_price_minor = 100000, end_date = $2 WHERE id = $1`,
       [unit.subscription, `${year()}-06-30`],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET monthly_unit_price_minor = 100000 WHERE subscription_id = $1`,
+      [unit.subscription],
     );
 
     const entry = entryOf(h.dataOf<BaselineWire>(await baseline().expect(200)), unit.department.id, unit.subscription);
@@ -308,8 +289,12 @@ describe('the baseline and the package of a budget cycle (integration, real Post
     const unit = await department();
     await holdSeats(unit, 6);
     await h.ctx.sql.query(
-      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', unit_price_minor = 1200000, price_reporting_minor = 1200000, end_date = $2 WHERE id = $1`,
+      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', unit_price_minor = 1200000, price_reporting_minor = 1200000, monthly_unit_price_minor = 100000, end_date = $2 WHERE id = $1`,
       [unit.subscription, `${year()}-06-30`],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET monthly_unit_price_minor = 100000 WHERE subscription_id = $1`,
+      [unit.subscription],
     );
     await orderToEnd(unit.subscription);
 
@@ -345,19 +330,6 @@ describe('the baseline and the package of a budget cycle (integration, real Post
 
     expect(entry).toMatchObject({ monthsRunning: 12, suggestRenewal: true });
     expect(entry?.estimatedAnnualCost?.amount).toBe('72000000');
-  });
-
-  it('says when a subscription is paid in a cycle the baseline cannot price by the month, and leaves its cost out of the total (F-074)', async () => {
-    const unit = await department();
-    await holdSeats(unit, 2);
-    await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'OTHER' WHERE id = $1`, [unit.subscription]);
-
-    const wire = h.dataOf<BaselineWire>(await baseline().expect(200));
-
-    const row = wire.departments.find((d) => d.departmentId === unit.department.id);
-    expect(row?.hasUnknownCost).toBe(true);
-    expect(row?.estimatedAnnualCost.amount).toBe('0');
-    expect(entryOf(wire, unit.department.id, unit.subscription)?.estimatedAnnualCost).toBeNull();
   });
 
   it('adds up the spend of the year on every Cost Center the department had, not only the one in use (F-072)', async () => {
@@ -515,6 +487,35 @@ describe('the baseline and the package of a budget cycle (integration, real Post
         BigInt(version.base.amount) + BigInt(version.reserve.amount),
       );
       expect(after.versionsTotal.amount).toBe(before.versionsTotal.amount);
+    });
+
+    it('tells who heads each department and whether Finance may build it from the baseline, with no lines in the proposal (B4, QĐ-111bb)', async () => {
+      const headed = await department();
+      const proposal = await h.budgetProposed(headed.head, headed.department.unitId, undefined, year());
+      const headless = await h.departmentWithUnit(`P-PKN${Date.now() % 100000}`);
+      const { rows } = await h.ctx.sql.query<{ deadline: string }>(
+        `SELECT submission_deadline::text AS deadline FROM budget_cycles WHERE year = $1`,
+        [year()],
+      );
+      const moveDeadline = (deadline: string) =>
+        h.ctx.sql.query(`UPDATE budget_cycles SET submission_deadline = $2 WHERE year = $1`, [year(), deadline]);
+      await moveDeadline(`${h.year}-01-01`);
+
+      const response = await packageOf();
+      await moveDeadline(rows[0].deadline);
+      expect(response.status).toBe(200);
+      const wire = h.dataOf<PackageWire>(response);
+      const raw = wire.departments as unknown as Record<string, unknown>[];
+      const of = (id: string) => raw.find((row) => row.departmentId === id);
+
+      expect(of(headed.department.id)).toMatchObject({
+        headStatus: 'HAS_HEAD',
+        baselineAllowed: false,
+        baselineRefusal: 'HAS_PROPOSAL',
+        proposal: { id: proposal.id },
+      });
+      expect(of(headed.department.id)?.proposal).not.toHaveProperty('lines');
+      expect(of(headless.id)).toMatchObject({ headStatus: 'NO_HEAD', baselineAllowed: true, baselineRefusal: null });
     });
 
     it('is for Finance and the spending approver only', async () => {

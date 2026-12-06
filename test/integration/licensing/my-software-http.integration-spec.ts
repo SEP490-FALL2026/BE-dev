@@ -6,12 +6,14 @@ import type { ApiAccount } from '../../support/api-accounts';
 import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter, tablesOf } from '../../support/query-count';
 import { RevocationHarness } from '../../support/revocation-harness';
+import { k1Checklist } from '../../support/k1-checklist';
+import { grantedSeat } from '../../support/seat-fixture';
 
 const h = new RevocationHarness();
 
 interface RightWire {
   assignmentId: string;
-  application: { id: string; name: string };
+  application: { id: string; name: string; logoUrl: string | null };
   plan: { id: string; name: string };
   provisioningType: string;
   status: string;
@@ -62,23 +64,7 @@ describe('my software rights (integration, real PostgreSQL)', () => {
 
   /** A seat of the person on the target from long ago, as a baseline records it; returns its assignment. */
   const seat = async (code: string, target: { subscriptionId?: string; planId?: string }, end?: string) => {
-    const employeeId = await h.person(code);
-    await h.written(target, [
-      {
-        employee_code: code,
-        account_identifier: `${code.toLowerCase()}@acme.vn`,
-        granted_on: '2026-01-05',
-        ...(end ? { expected_end_date: end } : {}),
-      },
-    ]);
-    const found = (
-      await h.assignmentsOf(
-        target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      )
-    ).find((assignment) => assignment.employeeId === employeeId);
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found.id;
+    return grantedSeat(h, target, code, '2026-01-05', end);
   };
 
   /**
@@ -172,6 +158,8 @@ describe('my software rights (integration, real PostgreSQL)', () => {
         evidence: 'đã hủy gia hạn',
         paidThroughOn: h.inDays(10),
         accessState: 'UNTIL_PAID_END',
+        // Another K1 seat of the person is still open, so this task does not carry the lock of the mailbox (D-62).
+        k1Checklist: k1Checklist('DEPARTURE', undefined, { withLock: false }),
       })
       .expect(200);
     const gone = await h.open(seats.gone, 'ABRUPT_DEPARTURE');
@@ -186,6 +174,12 @@ describe('my software rights (integration, real PostgreSQL)', () => {
 
   // US-12-15 AC-2, US-16-01 AC-1: the software granted, K4 included.
   it('lists every right the Employee holds today or later, across K1, K2, K4 and K5, and nothing else', async () => {
+    // CT-1.L2: the link to the logo the IT Admin pasted comes with the application, null for the others.
+    await h.ctx.sql.query(
+      `UPDATE applications SET logo_url = 'https://cdn.example.com/logo.png'
+        WHERE id = (SELECT p.application_id FROM license_assignments la JOIN plans p ON p.id = la.plan_id WHERE la.id = $1)`,
+      [seats.figma],
+    );
     const page = await pageOf(e1);
 
     expect(page.asOf).toBe(h.today());
@@ -219,6 +213,10 @@ describe('my software rights (integration, real PostgreSQL)', () => {
       provisioningType: 'K5',
       status: 'ACTIVE',
     });
+    expect(page.items.find((item) => item.assignmentId === seats.figma)?.application.logoUrl).toBe(
+      'https://cdn.example.com/logo.png',
+    );
+    expect(page.items.find((item) => item.assignmentId === seats.portal)?.application.logoUrl).toBeNull();
   });
 
   it('shows a K4 right as granted and never the key of its purchase, an account identifier or a price', async () => {

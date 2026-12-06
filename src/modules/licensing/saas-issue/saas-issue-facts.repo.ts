@@ -25,14 +25,33 @@ export class SaasIssueFactsRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The plan of each of these assignments, in one statement. */
-  async planIdsOf(assignmentIds: readonly string[]): Promise<Map<string, string>> {
+  async planIdsOf(assignmentIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
     if (assignmentIds.length === 0) return new Map();
-    const rows = await this.prisma.licenseAssignment.findMany({
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
       where: { id: { in: [...assignmentIds] } },
       select: { id: true, planId: true },
     });
 
     return new Map(rows.map((row) => [row.id, row.planId]));
+  }
+
+  /** The ending fields (`validUntil`, `cancelledAt`) of each assignment, in one statement. */
+  async assignmentEndingsOf(
+    assignmentIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, { validUntil: BusinessDate | null; cancelledAt: Date | null }>> {
+    if (assignmentIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
+      where: { id: { in: [...assignmentIds] } },
+      select: { id: true, validUntil: true, cancelledAt: true },
+    });
+
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        { validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null, cancelledAt: row.cancelledAt },
+      ]),
+    );
   }
 
   /** Whether a grant task with this id exists. */

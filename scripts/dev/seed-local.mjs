@@ -15,6 +15,8 @@ const WRAPPER_ONLY_KEYS = [
   'SEED_SUPER_ADMIN_EMAIL',
 ];
 const READY_PATH = '/api/v1/health/ready';
+/** How long `seed:reset` waits, after naming the database, before it resets it. */
+const RESET_GRACE_MS = 3000;
 
 export function parseSettings(text) {
   const settings = {};
@@ -60,6 +62,13 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     const local = validateLocalSettings(parseSettings(fs.readFileSync(path.join(root, '.env.seed.local'), 'utf8')));
     const { settings } = local;
     const options = argumentsOf(argv);
+    // `--reset` is the one-command reset (`pnpm seed:reset`): the database to confirm is the one named in `.env.seed.local`, and only an environment
+    // that says it is a local test one may be reset without a typed name.
+    if (options.autoReset) {
+      if (settings.ENVIRONMENT !== 'LOCAL_TEST')
+        throw new Refusal('seed:reset needs ENVIRONMENT=LOCAL_TEST in .env.seed.local.');
+      options.reset = local.database;
+    }
     const origin = `http://127.0.0.1:${settings.PORT}`;
     const probe = dependencies.probe || responds;
     output('Stop pnpm start:worker before seeding.');
@@ -79,6 +88,8 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if ((dependencies.needsBuild || needsBuild)(root)) requireSuccess(await run('pnpm', ['build']), 'pnpm build');
     // Optional: the Super Admin address of a bootstrap; empty keeps the fixture's. The CLI validates it.
     const emailArgs = settings.SEED_SUPER_ADMIN_EMAIL ? ['--super-admin-email', settings.SEED_SUPER_ADMIN_EMAIL] : [];
+    // `--fixture <id>` names the dataset (the CLI default stays when absent); `check` ignores it, `apply` takes it.
+    const fixtureArgs = options.fixture ? ['--fixture', options.fixture] : [];
     const input = `SUPER_ADMIN_PASSWORD=${settings.SEED_SUPER_ADMIN_PASSWORD}\nDEMO_ACCOUNT_PASSWORD=${settings.SEED_DEMO_ACCOUNT_PASSWORD}\n`;
     const checked = await node(
       ['dist/cli.js', 'seed', 'check', ...emailArgs, '--environment', 'LOCAL_TEST', '--secrets-stdin'],
@@ -94,7 +105,17 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if (![0, 1, 2, 3].includes(checked.code)) throw new StepFailure(`seed check failed (exit ${checked.code}).`);
     const action = await chooseAction(local, options, checked, state, output, dependencies.ask || ask);
     if (action === 'exit') return 0;
-    if (action === 'reset') requireSuccess(await prisma(['migrate', 'reset', '--force']), 'prisma migrate reset');
+    if (action === 'reset') {
+      // `seed:reset` does not make the operator type the name, so it names the database and gives them time to stop it (Ctrl+C).
+      if (options.autoReset) {
+        output(
+          `seed:reset resets database ${local.database} in ${RESET_GRACE_MS / 1000} seconds; press Ctrl+C to stop.`,
+        );
+        await (dependencies.delay || delay)(RESET_GRACE_MS);
+        if (runner.aborted) throw new Error('Interrupted');
+      }
+      requireSuccess(await prisma(['migrate', 'reset', '--force']), 'prisma migrate reset');
+    }
     requireSuccess(await prisma(['migrate', 'deploy']), 'prisma migrate deploy');
     runner.start(process.execPath, ['dist/main']);
     runner.start(process.execPath, ['dist/worker']);
@@ -110,6 +131,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
         'seed',
         'apply',
         '--allow-bootstrap',
+        ...fixtureArgs,
         ...emailArgs,
         '--environment',
         'LOCAL_TEST',
@@ -159,13 +181,17 @@ export function fieldsOf(text) {
 function argumentsOf(input) {
   const options = {};
   // `pnpm seed:local -- --continue` passes the separator through.
-  const argv = input[0] === '--' ? input.slice(1) : input;
+  const argv = input.filter((token) => token !== '--');
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--continue') options.continue = true;
+    else if (argv[i] === '--reset') options.autoReset = true;
     else if (argv[i] === '--confirm-reset' && argv[i + 1]) options.reset = argv[++i];
+    else if (argv[i] === '--fixture' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(argv[i + 1] ?? ''))
+      options.fixture = argv[++i];
     else throw new Refusal('Unknown or incomplete option.');
   }
-  if (options.continue && options.reset) throw new Refusal('Choose reset or continue.');
+  if (options.continue && (options.reset || options.autoReset)) throw new Refusal('Choose reset or continue.');
+  if (options.reset && options.autoReset) throw new Refusal('Choose --reset or --confirm-reset.');
   return options;
 }
 async function chooseAction(local, options, checked, state, output, prompt) {
@@ -180,6 +206,10 @@ async function chooseAction(local, options, checked, state, output, prompt) {
         ? 'This database was bootstrapped for a shared environment; local seed refused.'
         : 'This installation records no LOCAL_TEST environment; local seed refused.',
     );
+  // A failed check (a broken schema, perhaps a tunnel to a shared database behind a loopback address) is the one state where the installation cannot say
+  // what it is: `seed:reset` does not reset it without the name typed, which `--confirm-reset <database>` is.
+  if (checked.code === 1 && options.autoReset)
+    throw new Refusal('The check failed, so seed:reset does not reset it; type --confirm-reset <database> instead.');
   // A failed check may reset only once it printed that both passwords passed (a broken schema, not a broken input).
   if (checked.code === 1 && state.SECRETS !== 'ok')
     throw new Refusal('Seed check failed before the passwords were verified; nothing changed.');

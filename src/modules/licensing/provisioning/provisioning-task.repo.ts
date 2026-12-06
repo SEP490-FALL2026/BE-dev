@@ -16,14 +16,70 @@ import { SUMMARY_SELECT, WITH_ASSIGNMENT, toRecord, type ProvisioningTaskRecord 
 export interface TaskPageFilter {
   channel?: ProvisioningChannel;
   status?: ProvisioningTaskStatus;
-  /** `true`: only the revocations that may be taken today (no day not before, or it has come), and every grant; `false`: only those still in their grace. */
+  /** `true`: only the revocations that may be taken today (no day not before, or it has come), and every grant/extend; `false`: only those still in their grace. */
   claimableOn?: { today: BusinessDate; claimable: boolean };
-  /** Only the tasks this employee is in charge of by default. */
-  responsibleEmployeeId?: string;
-  /** Only the tasks nobody is in charge of, or whose person in charge is one of these (who no longer work). */
-  generalQueueOf?: readonly string[];
+  /** `true`: only the tasks past their due day that are not over (completed, cancelled or closed as failed); `false`: all the others. */
+  overdueOn?: { today: BusinessDate; overdue: boolean };
+  /** Only the tasks whose beneficiary employee is among these ids. */
+  beneficiaryEmployeeIds?: readonly string[];
+  /** Additional task ids explicitly included in the caller's scope (e.g., active unplaced-work designations). */
+  includeTaskIds?: readonly string[];
   skip: number;
   take: number;
+}
+
+/** The tasks that need no more work: a task of these statuses is never late. */
+const OVER = ['COMPLETED', 'CANCELLED', 'CLOSED_FAILED'] as const;
+
+/**
+ * Late (`QĐ-110c`, `TC-1007`): a due day before today on a task that is not over. The others are written out, not negated, so a task with no due day
+ * (an older grant without `due_on`, an extension, or a revocation nobody gave one) is among them: a negation would drop the row whose due day is NULL.
+ */
+function overdueWhere(overdue: { today: BusinessDate; overdue: boolean }): Prisma.ProvisioningTaskWhereInput {
+  const today = toDateColumn(overdue.today);
+
+  return overdue.overdue
+    ? { dueOn: { lt: today }, status: { notIn: [...OVER] } }
+    : { OR: [{ dueOn: null }, { dueOn: { gte: today } }, { status: { in: [...OVER] } }] };
+}
+
+function scopeWhere(filter: TaskPageFilter): Prisma.ProvisioningTaskWhereInput | null {
+  const hasBeneficiaries = filter.beneficiaryEmployeeIds !== undefined;
+  const includeIds = filter.includeTaskIds ?? [];
+  if (!hasBeneficiaries && includeIds.length === 0) return null;
+
+  const branches: Prisma.ProvisioningTaskWhereInput[] = [];
+  if (filter.beneficiaryEmployeeIds && filter.beneficiaryEmployeeIds.length > 0) {
+    branches.push({ assignment: { employeeId: { in: [...filter.beneficiaryEmployeeIds] } } });
+  }
+  if (includeIds.length > 0) {
+    branches.push({ id: { in: [...includeIds] } });
+  }
+  if (branches.length === 0) return { assignment: { employeeId: { in: [] } } };
+
+  return branches.length === 1 ? branches[0] : { OR: branches };
+}
+
+/** The conditions of one page of the queue: the plain ones side by side, the ones made of alternatives each in its own `AND`. */
+function pageWhere(filter: TaskPageFilter): Prisma.ProvisioningTaskWhereInput {
+  const and: Prisma.ProvisioningTaskWhereInput[] = [];
+  if (filter.claimableOn) {
+    const today = toDateColumn(filter.claimableOn.today);
+    and.push(
+      filter.claimableOn.claimable
+        ? { OR: [{ notBefore: null }, { notBefore: { lte: today } }] }
+        : { notBefore: { gt: today } },
+    );
+  }
+  if (filter.overdueOn) and.push(overdueWhere(filter.overdueOn));
+  const scope = scopeWhere(filter);
+  if (scope) and.push(scope);
+
+  return {
+    ...(filter.channel ? { channel: filter.channel } : {}),
+    ...(filter.status ? { status: filter.status } : {}),
+    ...(and.length > 0 ? { AND: and } : {}),
+  };
 }
 
 /**
@@ -65,13 +121,17 @@ export class ProvisioningTaskRepo {
       purchase?: { kind: 'POOL_TOP_UP' | 'KEY_PURCHASE' | 'K1_SUBSCRIPTION'; reason: string | null; purchasedAt: Date };
       /** A grant unless said: the extension of a right whose renewal was approved answers for its request the same way. */
       kind?: 'GRANT' | 'EXTEND';
+      /** SLA due date for `GRANT` tasks (`TC-1007`); ignored for `EXTEND`. */
+      dueOn?: BusinessDate;
     },
   ): Promise<ProvisioningTaskRecord> {
-    const { purchase, kind, ...task } = input;
+    const { purchase, kind, dueOn, ...task } = input;
+    const resolvedKind = kind ?? 'GRANT';
     const row = await tx.provisioningTask.create({
       data: {
         ...task,
-        kind: kind ?? 'GRANT',
+        kind: resolvedKind,
+        ...(dueOn && resolvedKind === 'GRANT' ? { dueOn: toDateColumn(dueOn) } : {}),
         ...(purchase && {
           purchaseKind: purchase.kind,
           purchaseReason: purchase.reason,
@@ -84,9 +144,49 @@ export class ProvisioningTaskRepo {
     return toRecord(row);
   }
 
+  /**
+   * The grant task a request already has for a person that was neither cancelled nor closed as failed (a task that is over without a seat
+   * is no answer to a second press), the newest first; `employeeId` names the person of a request for a group, whose line each task answers
+   * for. Null when there is none.
+   */
+  async findGrantOf(requestId: string, employeeId?: string, tx?: DbTx): Promise<ProvisioningTaskRecord | null> {
+    const row = await (tx ?? this.prisma).provisioningTask.findFirst({
+      where: {
+        kind: 'GRANT',
+        requestId,
+        status: { notIn: ['CANCELLED', 'CLOSED_FAILED'] },
+        ...(employeeId === undefined ? {} : { assignment: { employeeId } }),
+      },
+      include: WITH_ASSIGNMENT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+
+    return row ? toRecord(row) : null;
+  }
+
+  /** Locks the latest non-void grant task of `requestId` (`FOR UPDATE`, tier 3a) inside `tx` (`FIX-W3` W-7 / P20). */
+  async lockGrantOf(tx: DbTx, requestId: string): Promise<ProvisioningTaskRecord | null> {
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM provisioning_tasks
+       WHERE kind = 'GRANT' AND request_id = ${requestId}::uuid AND status NOT IN ('CANCELLED', 'CLOSED_FAILED')
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1
+       FOR UPDATE`;
+
+    return this.findGrantOf(requestId, undefined, tx);
+  }
+
   async find(id: string, tx?: DbTx): Promise<ProvisioningTaskRecord | null> {
     const row = await (tx ?? this.prisma).provisioningTask.findUnique({ where: { id }, include: WITH_ASSIGNMENT });
 
+    return row ? toRecord(row) : null;
+  }
+
+  async findInOrganization(id: string, organizationId: string): Promise<ProvisioningTaskRecord | null> {
+    const row = await this.prisma.provisioningTask.findFirst({
+      where: { id, organizationId },
+      include: WITH_ASSIGNMENT,
+    });
     return row ? toRecord(row) : null;
   }
 
@@ -117,7 +217,7 @@ export class ProvisioningTaskRepo {
     });
   }
 
-  async markCompleted(tx: DbTx, id: string, appUserId: string, evidence: string, now: Date): Promise<void> {
+  async markCompleted(tx: DbTx, id: string, appUserId: string, evidence: string | null, now: Date): Promise<void> {
     await tx.provisioningTask.update({
       where: { id },
       data: {
@@ -261,7 +361,8 @@ export class ProvisioningTaskRepo {
       assignmentId: string;
       source: RevocationSource;
       defaultResponsibleEmployeeId: string | null;
-      createdByAppUserId: string;
+      /** An account, or the system (T-10): exactly one, as the CHECK of the table says. */
+      creator: { appUserId: string } | { system: true };
       maxAttempts: number;
     },
   ): Promise<ProvisioningTaskRecord> {
@@ -273,7 +374,9 @@ export class ProvisioningTaskRepo {
         channel: 'MANUAL',
         revocationSource: input.source,
         defaultResponsibleEmployeeId: input.defaultResponsibleEmployeeId,
-        createdByAppUserId: input.createdByAppUserId,
+        ...('system' in input.creator
+          ? { createdBySystem: true, createdByAppUserId: null }
+          : { createdByAppUserId: input.creator.appUserId }),
         maxAttempts: input.maxAttempts,
       },
       include: WITH_ASSIGNMENT,
@@ -294,6 +397,15 @@ export class ProvisioningTaskRepo {
     if (locked.length === 0) return null;
 
     return this.find(locked[0].id, tx);
+  }
+
+  /** Whether a task of revocation is working the assignment (not closed as failed, not cancelled), read without a lock. */
+  async hasLiveRevocation(tx: DbTx, assignmentId: string): Promise<boolean> {
+    const live = await tx.provisioningTask.count({
+      where: { assignmentId, kind: 'REVOKE', status: { notIn: ['CLOSED_FAILED', 'CANCELLED'] } },
+    });
+
+    return live > 0;
   }
 
   /** What the reasons that stand ask of a revocation now: the day not before and the due day, as the policy reads them from the reasons. */
@@ -318,7 +430,7 @@ export class ProvisioningTaskRepo {
     appUserId: string,
     input: {
       completion: RevocationCompletion;
-      evidence: string;
+      evidence: string | null;
       note: string | null;
       paidThroughOn: BusinessDate | null;
       accessState: AccessState | null;
@@ -348,7 +460,7 @@ export class ProvisioningTaskRepo {
   async markAccessCut(
     tx: DbTx,
     id: string,
-    input: { accessCutOn: BusinessDate; accessEvidence: string },
+    input: { accessCutOn: BusinessDate; accessEvidence: string | null },
   ): Promise<void> {
     await tx.provisioningTask.update({
       where: { id },
@@ -360,45 +472,13 @@ export class ProvisioningTaskRepo {
     });
   }
 
-  /** The people who are in charge by default of some task: a few IT Admins, to learn which of them still work. */
-  async responsibleEmployeeIds(): Promise<string[]> {
-    const groups = await this.prisma.provisioningTask.groupBy({
-      by: ['defaultResponsibleEmployeeId'],
-      where: { defaultResponsibleEmployeeId: { not: null } },
-    });
-
-    return groups.flatMap((group) => (group.defaultResponsibleEmployeeId ? [group.defaultResponsibleEmployeeId] : []));
-  }
-
   /**
    * One page of the queue as summaries, the oldest first, and the total for the same filter, from one snapshot. The
    * evidence, the last error, the failure reason, the hand-off evidence and the close reason (long text a detail shows)
    * are not selected (`LD-08`); the record carries them as null.
    */
   async page(filter: TaskPageFilter): Promise<{ items: ProvisioningTaskRecord[]; total: number }> {
-    const todayColumn = filter.claimableOn ? toDateColumn(filter.claimableOn.today) : null;
-    const where: Prisma.ProvisioningTaskWhereInput = {
-      ...(filter.claimableOn && todayColumn
-        ? {
-            AND: [
-              filter.claimableOn.claimable
-                ? { OR: [{ notBefore: null }, { notBefore: { lte: todayColumn } }] }
-                : { notBefore: { gt: todayColumn } },
-            ],
-          }
-        : {}),
-      ...(filter.channel ? { channel: filter.channel } : {}),
-      ...(filter.status ? { status: filter.status } : {}),
-      ...(filter.responsibleEmployeeId ? { defaultResponsibleEmployeeId: filter.responsibleEmployeeId } : {}),
-      ...(filter.generalQueueOf
-        ? {
-            OR: [
-              { defaultResponsibleEmployeeId: null },
-              { defaultResponsibleEmployeeId: { in: [...filter.generalQueueOf] } },
-            ],
-          }
-        : {}),
-    };
+    const where = pageWhere(filter);
 
     return this.prisma.$transaction(
       async (tx) => {
@@ -421,6 +501,8 @@ export class ProvisioningTaskRepo {
               closeReason: null,
               accessEvidence: null,
               completionNote: null,
+              // Not part of the record: the checklist of a K1 revocation is read by its own group, for the card of a detail only.
+              k1Checklist: null,
             }),
           ),
           total: await tx.provisioningTask.count({ where }),
@@ -428,5 +510,55 @@ export class ProvisioningTaskRepo {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+
+  /** Finds open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks matching any `(requestId, beneficiaryEmployeeId)` for `planId`. */
+  async findOpenGrantTasksForItems(
+    tx: DbTx,
+    items: readonly { requestId: string; beneficiaryEmployeeId: string }[],
+    planId: string,
+  ): Promise<Array<{ taskId: string; requestId: string; employeeId: string; status: 'QUEUED' | 'IN_PROGRESS' }>> {
+    if (items.length === 0) return [];
+    const requestIds = [...new Set(items.map((item) => item.requestId))];
+    const employeeIds = [...new Set(items.map((item) => item.beneficiaryEmployeeId))];
+    const rows = await tx.provisioningTask.findMany({
+      where: {
+        kind: 'GRANT',
+        status: { in: ['QUEUED', 'IN_PROGRESS'] },
+        requestId: { in: requestIds },
+        assignment: { planId, employeeId: { in: employeeIds } },
+      },
+      select: {
+        id: true,
+        requestId: true,
+        status: true,
+        assignment: { select: { employeeId: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.flatMap((row) =>
+      row.requestId === null
+        ? []
+        : [
+            {
+              taskId: row.id,
+              requestId: row.requestId,
+              employeeId: row.assignment.employeeId,
+              status: row.status as 'QUEUED' | 'IN_PROGRESS',
+            },
+          ],
+    );
+  }
+
+  /** Counts all open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks for `planId`. */
+  countPendingGrantTasksOfPlan(tx: DbTx, planId: string): Promise<number> {
+    return tx.provisioningTask.count({
+      where: {
+        kind: 'GRANT',
+        status: { in: ['QUEUED', 'IN_PROGRESS'] },
+        assignment: { planId },
+      },
+    });
   }
 }

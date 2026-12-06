@@ -1,18 +1,15 @@
+import { uploadEvidence } from './file-kit';
+import { addWorkingDays } from '../../../core/working-days';
 import { dayOffset } from '../demo-dates';
-import { summarize } from '../demo-step-kit';
+import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoPersonnelEvent } from '../fixture/demo-fixture.types';
 
 type Result = { status: StepOutcome['status']; label: string };
 
-/** The basis the Super Admin records an event on: a document from outside the application (a decision, an approved application). */
-function grounds(ctx: DemoRunContext, code: string) {
-  return {
-    type: 'HR_DECISION' as const,
-    reference: `${ctx.fixture.marker}-QD-${code}`,
-    issuer: 'Phòng Nhân sự (nguồn ban hành ngoài hệ thống)',
-    issuedOn: dayOffset(ctx.today, -1),
-  };
+/** The basis the Super Admin records an event on, in one box (`QĐ-110a`): a document from outside the application. */
+function groundsNote(ctx: DemoRunContext, code: string): string {
+  return `${ctx.fixture.marker}-QD-${code}: quyết định của phòng Nhân sự (nguồn ban hành ngoài hệ thống)`;
 }
 
 /** The event of the person in any state counts as the dataset's: a run never records a second one. */
@@ -26,47 +23,178 @@ async function exists(ctx: DemoRunContext, path: string, employeeId: string): Pr
   return rows.items.length > 0;
 }
 
+/**
+ * The days nobody works that the system knows for the next two months (`GET /non-working-dates`, Super Admin): the last working day of a departure with notice is
+ * counted over them, as the system counts the deadline it derives from it. The weekends need no row.
+ */
+export async function nonWorkingDatesAhead(ctx: DemoRunContext): Promise<Set<string>> {
+  const rows = await listAll<{ date: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    `/non-working-dates?from=${ctx.today}&to=${dayOffset(ctx.today, 60)}`,
+  );
+
+  return new Set(rows.map((row) => row.date));
+}
+
+/** What the Super Admin writes for an event: the list a rerun reads to find it, the route, the body. */
+export function eventSpec(
+  ctx: DemoRunContext,
+  event: DemoPersonnelEvent,
+  employeeId: string,
+  nonWorkingDates: ReadonlySet<string> = new Set(),
+): { list: string; write: string; body: Record<string, unknown> } {
+  const grounds = groundsNote(ctx, event.employee);
+  switch (event.kind) {
+    case 'LONG_LEAVE':
+      return {
+        list: '/long-leaves',
+        write: '/long-leaves',
+        body: {
+          employeeId,
+          startedOn: ctx.today,
+          approvedReturnOn: dayOffset(ctx.today, event.returnInDays),
+          groundsNote: grounds,
+        },
+      };
+    case 'OFFBOARDING': {
+      // None of the people who leave heads a department, so no successor is named.
+      const days = event.lastDayInWorkingDays;
+      return {
+        list: '/offboarding-cases',
+        write: '/offboarding-cases',
+        body: {
+          employeeId,
+          lastWorkingDay: days === undefined ? ctx.today : addWorkingDays(ctx.today, days, nonWorkingDates),
+          accessBlockMode: days === undefined ? 'BLOCK_NOW' : 'WITH_LAST_DAY',
+          groundsNote: grounds,
+          successor: { kind: 'NONE' },
+        },
+      };
+    }
+    case 'TRANSFER':
+      return {
+        list: '/department-transfers',
+        write: '/department-transfers',
+        body: {
+          employeeId,
+          toDepartmentId: ctx.ids.departments.get(event.toDepartment),
+          effectiveOn: dayOffset(ctx.today, event.effectiveInDays),
+          groundsNote: grounds,
+        },
+      };
+  }
+}
+
+interface OffboardingCaseView {
+  state?: string;
+  closed?: boolean;
+  closedAt?: string | null;
+  accountLock?: { recordedAt?: string | null } | null;
+  mailboxLock?: { recordedAt?: string | null } | null;
+}
+
+const isOffboardingClosed = (rec: OffboardingCaseView, outerClosed?: boolean): boolean =>
+  Boolean(rec.closed || rec.closedAt || outerClosed || rec.mailboxLock?.recordedAt);
+
+async function submitOffboardingLock(
+  ctx: DemoRunContext,
+  email: string,
+  caseId: string,
+  kind: 'account-lock' | 'mailbox-lock',
+  evidence: {
+    type: 'ACCOUNT_LOCK_EVIDENCE' | 'MAILBOX_LOCK_EVIDENCE';
+    key: string;
+    title: string;
+    detail: string;
+    note: string;
+  },
+): Promise<void> {
+  const docId = await uploadEvidence(ctx, email, evidence.type, {
+    key: evidence.key,
+    title: evidence.title,
+    detail: evidence.detail,
+  });
+  await ctx.api.call(email, 'POST', `/offboarding-cases/${caseId}/${kind}`, {
+    evidenceDocumentIds: [docId],
+    note: evidence.note,
+  });
+}
+
+async function closeBlockedOffboarding(
+  ctx: DemoRunContext,
+  employeeCode: string,
+  employeeId: string,
+): Promise<boolean> {
+  const department = ctx.fixture.people.find((person) => person.code === employeeCode)?.department;
+  const admin = ctx.fixture.departments.find((candidate) => candidate.code === department)?.itAdmin;
+  if (!admin) return false;
+  const email = await as(ctx, admin);
+  const cases = await listAll<{ id: string }>(ctx, email, `/offboarding-cases?employeeId=${employeeId}`);
+  const found = cases[0];
+  if (!found) return false;
+  const detail = await ctx.api.call<OffboardingCaseView & { case?: OffboardingCaseView }>(
+    email,
+    'GET',
+    `/offboarding-cases/${found.id}`,
+  );
+  const rec = detail.case ?? detail;
+  if (isOffboardingClosed(rec, detail.closed)) return false;
+  if (rec.state !== 'LEFT') {
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `/offboarding-cases/${found.id}/mark-left`, {});
+  }
+  if (!rec.accountLock?.recordedAt) {
+    await submitOffboardingLock(ctx, email, found.id, 'account-lock', {
+      type: 'ACCOUNT_LOCK_EVIDENCE',
+      key: `${employeeCode}-acc`,
+      title: 'Xác nhận khóa tài khoản công ty (1a)',
+      detail: 'Đã đặt lại mật khẩu và đăng xuất mọi phiên đăng nhập.',
+      note: `${ctx.fixture.marker}-QD-${employeeCode}: đã khóa tài khoản công ty (mục 1a).`,
+    });
+  }
+  await submitOffboardingLock(ctx, email, found.id, 'mailbox-lock', {
+    type: 'MAILBOX_LOCK_EVIDENCE',
+    key: `${employeeCode}-mbx`,
+    title: 'Xác nhận khóa hộp thư vĩnh viễn (1b)',
+    detail: 'Đã khóa hộp thư công ty vĩnh viễn, hồ sơ nghỉ việc đủ điều kiện đóng.',
+    note: `${ctx.fixture.marker}-QD-${employeeCode}: đã khóa hộp thư vĩnh viễn (mục 1b).`,
+  });
+  return true;
+}
+
+const eventLabel = (event: DemoPersonnelEvent): string =>
+  event.kind === 'TRANSFER' ? `TRANSFER ${event.employee} → ${event.toDepartment}` : `${event.kind} ${event.employee}`;
+
+const shouldCloseOffboarding = (event: DemoPersonnelEvent): boolean =>
+  event.kind === 'OFFBOARDING' && Boolean(event.closeAfterBlock);
+
 async function record(ctx: DemoRunContext, event: DemoPersonnelEvent): Promise<Result> {
-  const label = `${event.kind} ${event.employee}`;
+  const label = eventLabel(event);
   const employeeId = ctx.ids.employees.get(event.employee);
   if (!employeeId) return { status: 'conflict', label: `${label}: chưa có nhân viên` };
-  const spec = (() => {
-    switch (event.kind) {
-      case 'LONG_LEAVE':
-        return {
-          list: '/long-leaves',
-          write: '/long-leaves',
-          body: {
-            employeeId,
-            startedOn: ctx.today,
-            approvedReturnOn: dayOffset(ctx.today, event.returnInDays),
-            grounds: grounds(ctx, event.employee),
-          },
-        };
-      case 'OFFBOARDING':
-        return {
-          list: '/offboarding-cases',
-          write: '/offboarding-cases',
-          body: {
-            employeeId,
-            lastWorkingDay: ctx.today,
-            accessBlockMode: 'BLOCK_NOW',
-            grounds: grounds(ctx, event.employee),
-            successor: { kind: 'NONE' },
-          },
-        };
+  const withNotice = event.kind === 'OFFBOARDING' && event.lastDayInWorkingDays !== undefined;
+  const spec = eventSpec(ctx, event, employeeId, withNotice ? await nonWorkingDatesAhead(ctx) : new Set());
+  if (await exists(ctx, spec.list, employeeId)) {
+    if (
+      shouldCloseOffboarding(event) &&
+      ctx.mode === 'apply' &&
+      (await closeBlockedOffboarding(ctx, event.employee, employeeId))
+    ) {
+      return { status: 'done', label: `${label} (đã đóng)` };
     }
-  })();
-  if (await exists(ctx, spec.list, employeeId)) return { status: 'present', label };
+    return { status: 'present', label };
+  }
   if (ctx.mode === 'plan') return { status: 'planned', label };
   await ctx.api.call(ctx.superAdminEmail, 'POST', spec.write, spec.body);
+  if (shouldCloseOffboarding(event)) await closeBlockedOffboarding(ctx, event.employee, employeeId);
 
   return { status: 'done', label };
 }
 
 /**
- * The events of the people that feed the rules (a long leave, and a departure that blocks access today),
- * recorded by the Super Admin after the baseline: the baseline refuses a person who is no longer working.
+ * The events of the people, recorded by the Super Admin after the baseline and the requests (the baseline refuses a person who is no longer
+ * working, and a request is sent by a person who still works): a long leave, a departure that blocks access today, the departure of an IT
+ * Admin with a last working day ahead, and a transfer that takes effect tomorrow.
  */
 async function personnel(ctx: DemoRunContext): Promise<StepOutcome> {
   const results: Result[] = [];
@@ -78,8 +206,69 @@ async function personnel(ctx: DemoRunContext): Promise<StepOutcome> {
 export const PERSONNEL_STEPS: readonly DemoStep[] = [
   {
     key: 'personnel.events',
-    title: 'Nghỉ dài và nghỉ việc chặn ngay (Super Admin, có căn cứ)',
-    needs: ['catalog.baseline-close', 'org.accounts'],
+    title: 'Nghỉ dài, nghỉ việc (chặn ngay; IT Admin có ngày cuối) và điều chuyển (Super Admin, có căn cứ)',
+    needs: ['catalog.baseline-close', 'org.accounts', 'org.it-admins'],
     run: personnel,
+  },
+];
+
+/** DEV7 sends R57 first; the departure then blocks access without preventing a rerun from reading R57 as the head. */
+export const ABRUPT_DEPARTURE_STEPS: readonly DemoStep[] = [
+  {
+    key: 'personnel.abrupt-departure',
+    title: 'Nghỉ đột ngột: người bị chặn ngay sau khi gửi các Request của mình',
+    needs: ['personnel.events'],
+    run: async (ctx) => {
+      const result = await record(ctx, ctx.fixture.abruptDeparture);
+      return { status: result.status, detail: result.label };
+    },
+  },
+];
+
+/**
+ * The IT Admin of the department of the person who leaves suddenly takes the rights away (item 1a and the revocations of BM-08): the lock of the
+ * company account is recorded with the revocations, and a task of the queue is made for each seat the person still holds, the K1 seat included
+ * (its checklist is the IT Admin's to complete). Only the dataset that names a sudden departure with seats to take away (v5) runs it.
+ */
+async function openAbruptRevocations(ctx: DemoRunContext): Promise<StepOutcome> {
+  const event = ctx.fixture.abruptDeparture;
+  const employeeId = ctx.ids.employees.get(event.employee);
+  const department = ctx.fixture.people.find((person) => person.code === event.employee)?.department;
+  const admin = ctx.fixture.departments.find((candidate) => candidate.code === department)?.itAdmin;
+  if (!employeeId || !admin)
+    return { status: 'conflict', detail: `${event.employee}: không có hồ sơ hoặc IT Admin phụ trách` };
+  const email = await as(ctx, admin);
+  const cases = await listAll<{ id: string }>(ctx, email, `/offboarding-cases?employeeId=${employeeId}`);
+  if (!cases[0]) return { status: 'conflict', detail: `${event.employee}: chưa có hồ sơ nghỉ việc` };
+  const rights = await listAll<{ revocation: { taskId: string } | null }>(
+    ctx,
+    email,
+    `/offboarding-cases/${cases[0].id}/rights`,
+  );
+  const open = rights.filter((right) => right.revocation !== null).length;
+  if (open > 0) return { status: 'present', detail: `${open} tác vụ thu hồi đã mở` };
+  if (ctx.mode === 'plan') return { status: 'planned', detail: 'ghi khóa tài khoản và mở thu hồi' };
+  const documentId = await uploadEvidence(ctx, email, 'ACCOUNT_LOCK_EVIDENCE', {
+    key: event.employee,
+    title: 'Xác nhận khóa tài khoản',
+    detail: 'Đã đặt lại mật khẩu và đăng xuất mọi phiên.',
+  });
+  await ctx.api.call(email, 'POST', `/offboarding-cases/${cases[0].id}/revocations`, {
+    note: `${ctx.fixture.marker}-QD-${event.employee}: nghỉ đột ngột, thu hồi mọi quyền đang giữ.`,
+    accountLock: {
+      evidenceDocumentIds: [documentId],
+      note: 'Đã đặt lại mật khẩu hộp thư và đăng xuất mọi phiên của người nghỉ việc.',
+    },
+  });
+
+  return { status: 'done', detail: `${rights.length} quyền được mở thu hồi` };
+}
+
+export const ABRUPT_REVOCATION_STEPS: readonly DemoStep[] = [
+  {
+    key: 'personnel.abrupt-revocations',
+    title: 'Nghỉ đột ngột: IT Admin ghi khóa tài khoản và mở thu hồi mọi quyền đang giữ (BM-08, 1a)',
+    needs: ['personnel.abrupt-departure'],
+    run: openAbruptRevocations,
   },
 ];

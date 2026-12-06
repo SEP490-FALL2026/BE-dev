@@ -1,9 +1,7 @@
 # Containers and migrations
 
-`docker compose up -d --wait` starts local PostgreSQL only; that is all the API and the worker need. Redis and MinIO are
-optional and start only under their named profiles (`--profile queue`, `--profile storage`), for trying the queue and
-object storage the API mounts for contract files. The queue is standby infrastructure with no consumer yet (kept by the Owner,
-OD-R5; not mounted, E2 = A, H6.4). Ports bind to loopback.
+`docker compose up -d --wait` starts local PostgreSQL and Redis. Add `--profile storage` to start MinIO for contract files.
+Ports bind to loopback. Local Redis runs without a password and uses the `noeviction` policy.
 Check for port conflicts before starting; do not stop unrelated services.
 Create the configured MinIO bucket before using storage. The API refuses the public default credentials of MinIO
 (`minioadmin`) in every environment but `NODE_ENV=test` (SEC-04): set your own `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`
@@ -30,8 +28,8 @@ from the `production-dependencies` stage (`pnpm install --prod --frozen-lockfile
 holds the production dependencies only: no `jest`, `eslint`, `ts-jest`, `@nestjs/cli`, `prettier` or `@types/*`. What the image
 runs stays in `dependencies`: `prisma` (the CLI behind `node node_modules/prisma/build/index.js migrate deploy`, which the
 `migrate` service of `docker-compose.prod.yml` runs in this same image; its `prisma.config.ts` needs `dotenv` and
-`prisma/config`), `@prisma/client`, `@prisma/adapter-pg`, `@node-rs/argon2`, and `bullmq` with `@nestjs/bullmq` (standby
-queue infrastructure kept by the Owner, OD-R5). Install scripts are not disabled in that stage: pnpm 11 runs only the build
+`prisma/config`), `@prisma/client`, `@prisma/adapter-pg`, `@node-rs/argon2`, `bullmq`, `ioredis` and the
+`@bull-board/api` and `@bull-board/express` dashboard packages. pnpm 11 runs only the build
 scripts `allowBuilds` in `pnpm-workspace.yaml` allows (`@prisma/engines`, which downloads the schema engine that
 `migrate deploy` needs, and `prisma`). `typescript` stays under `node_modules/.pnpm` only as a peer of `prisma` (not
 resolvable from the application). Measured on 30/10/2026 (`docker build --target runtime`): `node_modules` 909 MB to 427 MB
@@ -47,9 +45,9 @@ docker build -t slm-api:foundation .
 docker build --target migrate -t slm-migrate:foundation .
 ```
 
-The runtime defaults to production. Supply DATABASE_URL and HTTPS CORS_ORIGINS.
-Redis is not required today: the queue is standby infrastructure with no consumer yet, and it validates Redis only when a future
-module mounts it. Object storage is mounted by the API (ADR-0014) and so needs an HTTPS
+The runtime defaults to production. Supply `DATABASE_URL`, HTTPS `CORS_ORIGINS`, `TRUST_PROXY_HOPS` of at least 1 and
+the Redis host and password when using Redis. Production Compose reads `REDIS_PASSWORD` from the VPS `.env` and reaches
+Redis on the private Compose network. Object storage is mounted by the API (ADR-0014) and so needs an HTTPS
 OBJECT_STORAGE_ENDPOINT with OBJECT_STORAGE_BUCKET and the access key (the variables marked
 `@production-required-when-mounted` in `.env.example`); the worker and the commands do not read them. The endpoint is
 the one the browser uploads to and the one signed links open: its host is written into every link, so it must be
@@ -67,8 +65,12 @@ fails takes its copy back (P28-11). The one case that can leave a copy under `do
 database that cannot even be read after that failure: compare `documents/` with `document_attachments.final_object_key`
 before deleting anything there by hand.
 Authentication also requires AUTH_ACCESS_TOKEN_SECRET and AUTH_THROTTLE_PEPPER;
-invitation delivery requires HTTPS APP_PUBLIC_URL, OUTBOX_PAYLOAD_KEY (base64 of 32 bytes), OUTBOX_PAYLOAD_KEY_ID,
-SMTP_HOST, SMTP_FROM and SMTP_TLS=true, plus the provider's port/auth settings.
+invitation and invoice-signing delivery requires HTTPS APP_PUBLIC_URL, OUTBOX_PAYLOAD_KEY (base64 of 32 bytes), OUTBOX_PAYLOAD_KEY_ID,
+SMTP_FROM, and either `MAIL_PROVIDER=resend` + `RESEND_API_KEY` (HTTPS 443, recommended on VPS where SMTP ports may be blocked) or `MAIL_PROVIDER=smtp` (default) with `SMTP_HOST` and `SMTP_TLS=true`.
+On the VPS, set `MAIL_PROVIDER=resend`, `RESEND_API_KEY` (your Resend API key), and `SMTP_FROM` on `@novaproj.site` with SPF/DKIM verified (no Mailpit on VPS).
+Outgoing mail is validated by DNS MX lookup (cached 1h in-process): any real domain with MX records is delivered; reserved domains (`.example`, `.test`, `.invalid`, `.localhost`, `.local`), non-existent domains, and domains without MX are cancelled before send as `RECIPIENT_DOMAIN_INVALID`; transient DNS failures retry via the outbox backoff. `MAIL_ALLOWED_RECIPIENTS` and `MAIL_ALLOWED_RECIPIENT_DOMAINS` are optional extra restrictions (no longer required in production); if set, non-matching recipients are cancelled as `RECIPIENT_NOT_ALLOWED`.
+Optionally set `EXCHANGE_RATE_SYNC_ENABLED` (default on in production, off in test/seed) and `EXCHANGE_RATE_JSON_URL` / `EXCHANGE_RATE_XML_URL` (defaults point to Vietcombank public endpoints).
+Always deploy `api` and `worker` from the **same image** so the worker recognizes every newly added email template.
 The license key vault requires LICENSE_KEY_VAULT_KEY (base64 of 32 bytes, never the same bytes as OUTBOX_PAYLOAD_KEY or
 any previous key of either purpose, however written; standard padded base64 only, SEC-05),
 LICENSE_KEY_VAULT_KEY_ID and LICENSE_KEY_FINGERPRINT_PEPPER; LICENSE_KEY_VAULT_PREVIOUS_KEYS (`id:base64` pairs) keeps
@@ -116,13 +118,21 @@ refuses to read it from arguments, the environment or a pipe. The one exception 
 an argument or an environment variable. The consolidated
 [G0/G1 review](../reviews/g0-g1-remediation-2026-10-15/README.md) records the Linux PTY verification
 through the remediation revision; manual interactive PowerShell verification is still pending.
-The worker uses the same runtime image with command `node dist/worker.js` and runs the PostgreSQL
-outbox polling loop for SMTP delivery. It mounts no queue and registers no BullMQ processor; the production Compose
-file has no Redis service. A host that ran an earlier deploy keeps its `slm-redis` container (Compose only warns about
-an orphan; the deploy never removes an orphan, H7-OPS-RV-03) and its volume: the Owner removes them by hand when no longer
-wanted, by exact name (`docker stop slm-redis`, `docker rm slm-redis`, then `docker volume rm` with the volume name that
-`docker inspect slm-redis` listed). Compose has no SMTP sink;
-configure a reachable SMTP service separately. SMTP TLS/provider delivery remains unverified.
+The worker uses the same runtime image with command `node dist/worker.js` and has 40 seconds to stop. Set
+`BACKGROUND_JOBS_TRANSPORT=poll` and restart the worker to switch email delivery back to PostgreSQL polling.
+The worker in either mode needs a reachable SMTP service. API rate limiting and Bull Board have separate switches.
+Keep `QUEUE_BOARD_ENABLED=false` unless operators need the dashboard. To enable it, set `QUEUE_BOARD_USERNAME`
+and `QUEUE_BOARD_PASSWORD` and open `/ops/queues` through HTTPS. The production password must be at least
+20 characters and differ from the username.
+
+Before the first rollout that includes Redis, set `REDIS_PASSWORD` in the VPS `.env` and clear any old Redis
+container. This is **required**: run `docker inspect slm-redis`. If a container named `slm-redis` exists that is not the
+Redis of this Compose project (an orphan of an earlier deploy, possibly without `--requirepass`), stop it and remove it
+by exact name (`docker stop slm-redis && docker rm slm-redis`), and remove its old volume by exact name once the Owner
+confirms it is disposable. `scripts/ops/deploy-release.sh` enforces this: it stops, before pulling or changing anything,
+when such an orphan exists, and again when the Redis service of the project runs without `--requirepass` in its command.
+It never deletes anything itself. To reset rate-limit counters, scan only `<REDIS_KEY_PREFIX>:rl:*` in batches and delete those
+matching keys. The namespace `<REDIS_KEY_PREFIX>:bull:*` holds jobs and schedules.
 
 Request size: the API refuses a JSON or URL-encoded body over **100 KiB** with 413 `HTTP_PAYLOAD_TOO_LARGE` (one limit in
 code, [API contract](../rules/api-contract.md#errors)); the two import uploads take a multipart file of at most 2 MiB. A
@@ -457,17 +467,13 @@ assign or link cannot be placed between two migrations of one deploy: it is plac
    `migrate deploy` → `ops:db-roles reconcile` → recreate `api`/`worker`). The compatibility release adds columns and tables and
    reads the new enum values but writes none of the final shapes.
 2. **Operator actions on the compatibility release (no code deploy).**
-   - Assign the owning department of every subscription from its approved purchase or contract basis:
-     `pnpm ops:assign-subscription-owner --subscription <id> --department <code> --basis <reference> --operator <reference> --environment LOCAL_TEST|SHARED`.
-     One subscription at a time; nothing is inferred and nothing is assigned in bulk.
    - Give every Cost Center its department: `pnpm ops:cost-center-direction activate …` (once, with the release evidence and the
      approver) and `pnpm ops:cost-center-direction link …` for each Cost Center.
    - `pnpm ops:preflight` is `READY` when the data is in place. A row the previous release wrote after that (a rollback or a recovery)
      is listed again by the next preflight and assigned like the others.
 3. **Compatibility release → final release.** The final release is deployed only while the running image is the compatibility image
-   **and** `ops:preflight` is `READY`. Its blockers, each naming ids only, are `SUBSCRIPTION_OWNER_UNASSIGNED`,
-   `SUBSCRIPTION_OWNER_EXPANSION_REQUIRED`, `COST_CENTER_UNLINKED`, `COST_CENTER_LINK_MISMATCH`,
-   `COST_CENTER_DIRECTION_NOT_ACTIVATED`, `COST_CENTER_DIRECTION_EXPANSION_REQUIRED`, `SUBSCRIPTION_OWNER_SCHEMA_PARTIAL`,
+   **and** `ops:preflight` is `READY`. Its blockers, each naming ids only, are `COST_CENTER_UNLINKED`, `COST_CENTER_LINK_MISMATCH`,
+   `COST_CENTER_DIRECTION_NOT_ACTIVATED`, `COST_CENTER_DIRECTION_EXPANSION_REQUIRED`,
    `COST_CENTER_DIRECTION_SCHEMA_PARTIAL`, `MIGRATION_FAILED`, `SERVICE_ACCOUNT_MOVE_PENDING`,
    `PERSONNEL_NOTICE_RETIRED_KIND_PENDING`, `DEPARTMENT_TRANSFER_TITLE_ONLY_PENDING` and `BUDGET_PROPOSAL_LEGACY_RETURN_AMBIGUOUS`.
    Each destructive migration also begins with a block that raises before it writes anything when the same condition holds, so a
@@ -519,7 +525,6 @@ references). Exit codes are those of each command's `--help`.
 | A3  | Once A2 is ready and its record carries the image: `$L run --rm --no-deps api node dist/cost-center-direction-cli.js activate --release-evidence "<ATTEMPT> <IMAGE>:<COMPAT_SHA>" --approved-by <release owner REF> --operator <REF> --environment SHARED`                                                                                                                                                                                                                                                                                    | exit 0 (2 = already activated); organization id                                                                                            |
 | A4  | `$L run --rm --no-deps migrate node dist/migration-preflight-cli.js`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | the blockers, ids only                                                                                                                     |
 | A5  | Each `COST_CENTER_UNLINKED`: Finance names its department from an authoritative basis (none yet ⟹ the Super Admin creates the real department first, `departmentCreate`), then `$L run --rm --no-deps api node dist/cost-center-direction-cli.js link --cost-center <id> --department <code> --basis <REF> --approved-by <Finance REF> --operator <REF> --environment SHARED`                                                                                                                                                                 | per id: basis, exit                                                                                                                        |
-| A6  | Each `SUBSCRIPTION_OWNER_UNASSIGNED`: `$L run --rm --no-deps api node dist/subscription-owner-assignment-cli.js --subscription <id> --department <code> --basis <purchase or contract REF> --operator <REF> --environment SHARED`                                                                                                                                                                                                                                                                                                             | per id: basis, exit                                                                                                                        |
 | A7  | Each `PERSONNEL_NOTICE_RETIRED_KIND_PENDING`: `POST /api/v1/personnel-notices/{id}/rejection` `{ "reason": "Loại BM-09 đã bỏ (QĐ-87e, D-1)" }`; each `DEPARTMENT_TRANSFER_TITLE_ONLY_PENDING`: `POST /api/v1/department-transfers/{id}/cancellation` with `reason` `Điều chuyển chỉ đổi chức vụ đã bỏ (QĐ-87e, D-1)` and the `grounds` the running API asks for; `SERVICE_ACCOUNT_MOVE_PENDING`: roll back to `7c28e75` (only before A3), cancel, deploy A2 again; `BUDGET_PROPOSAL_LEGACY_RETURN_AMBIGUOUS`: Owner/operator by id (spec J.2) | per id: outcome                                                                                                                            |
 | A8  | `$L run --rm --no-deps migrate node dist/migration-preflight-cli.js` while the compatibility image runs                                                                                                                                                                                                                                                                                                                                                                                                                                       | `Preflight: READY`, exit 0 — action 9 done for this database                                                                               |
 

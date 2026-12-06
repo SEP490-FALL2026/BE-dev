@@ -1,4 +1,5 @@
 import { LoggerService } from '@nestjs/common';
+import { traceForOperator } from './operator-error';
 import { RequestContextService } from './request-context.service';
 
 type LogLevel = 'debug' | 'error' | 'fatal' | 'info' | 'verbose' | 'warn';
@@ -34,8 +35,8 @@ export class StructuredJsonLogger implements LoggerService {
     this.write('info', message, context);
   }
 
-  error(message: unknown, trace?: string, context?: string): void {
-    this.write('error', message, context, trace);
+  error(message: unknown, trace?: unknown, context?: string): void {
+    this.write('error', message, context, typeof trace === 'string' ? trace : traceForOperator(trace));
   }
 
   warn(message: unknown, context?: string): void {

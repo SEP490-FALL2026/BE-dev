@@ -28,6 +28,7 @@ Scope: this backend repository. Work from its root with the pnpm version in `pac
 | Documentation or ADR                         | [Documentation rules](docs/rules/documentation.md)                                             |
 | Split assigned work into items (spec/plan)   | [Work-item sizing](docs/rules/work-item-sizing.md)                                             |
 | Add or change an out-of-HTTP command or seed | [Operational commands](docs/rules/operational-commands.md)                                     |
+| Code a spec/plan wave with AI (team of two)  | [Quy trình code AI](docs/guides/quy-trinh-code-ai.md) — lanes, quick checks, CI on GitHub      |
 
 ## Repository constraints
 
@@ -46,6 +47,9 @@ Scope: this backend repository. Work from its root with the pnpm version in `pac
   (`pnpm openapi:export`, `pnpm arch:graph`, `pnpm arch:routes`).
 - Do not load every ADR, design document or external repository by default. Obtain the relevant requirement before
   inventing missing business behavior.
+- New code waves (since 17/11/2026) live in `docs/reviews/<wave>/` (SPEC, PLAN, code prompt, PROGRESS, REVIEW, handoff) per
+  [Quy trình code AI](docs/guides/quy-trinh-code-ai.md); coordinator handoffs go in `docs/reviews/coordinator-<date>/`. The
+  roadmap and `docs/workspace/items` below are the older per-slice process, kept for history.
 - For US design and implementation handoff, follow [shared planning](docs/workspace/README.md). A roadmap group `G` is
   never a spec/plan boundary: size each item by Story and outcome per
   [work-item sizing](docs/rules/work-item-sizing.md).
@@ -65,6 +69,9 @@ Scope: this backend repository. Work from its root with the pnpm version in `pac
 - Source/config: `pnpm check` (rules, format, lint, types, unit, gates, architecture, build). HTTP changes also run
   `pnpm test:http` and `pnpm openapi:export`; database or cross-module changes run `pnpm test:integration` for the
   touched modules with the isolated database setup in the [test guide](test/README.md).
+- Business examples (`VD-n` rows of the SPEC "Ví dụ nghiệp vụ" table) are fixed expectations: each becomes at least one
+  test, and you never edit a `VD-n` expectation (or any count in `seed-rerun`) just to turn CI green — trace the cause,
+  and if the code is right but the example looks wrong, stop and report.
 - Before handoff, self-review the final diff against the assigned spec/plan and AC; update affected operational
   documentation or runbooks. Report actual commands/results and unverified boundaries. Never silently skip a failed
   gate.

@@ -1,7 +1,11 @@
 import type { BusinessDate } from '../../../core/business-date';
 import {
-  defaultReserveOf,
-  reserveReasonMissing,
+  adjustmentDeltasOf,
+  effectiveReserveOf,
+  belowCarriedOver,
+  carriedOverShortfall,
+  versionAttachmentMissing,
+  versionFiguresOf,
   checkVersionDecision,
   commitmentAttachedAfter,
   decisionOutcomeOf,
@@ -11,12 +15,8 @@ import {
   closesAtYearEnd,
   deciderOf,
   isEditable,
-  copiedLineOf,
-  quartersMismatchAfter,
-  patchChangesLine,
   versionDecidedDetail,
   proposalIsSucceedable,
-  quartersMatch,
   totalOf,
   versionSourceOf,
   versionWaitingReason,
@@ -28,6 +28,31 @@ import {
 } from './budget.policy';
 
 const day = (value: string): BusinessDate => value;
+
+describe('effective shared-pool reserve', () => {
+  it('VD-7: a transfer to the pool subtracts 30 million from the 600 million source base; a transfer out credits its receiver', () => {
+    const deltas = adjustmentDeltasOf(
+      [
+        { fromCostCenterId: 'ENG', toCostCenterId: null, amountMinor: 30_000_000n, createdVersionId: null },
+        { fromCostCenterId: null, toCostCenterId: 'DES', amountMinor: 120_000_000n, createdVersionId: null },
+      ],
+      new Map([
+        ['ENG', 'eng-v1'],
+        ['DES', 'des-v1'],
+      ]),
+    );
+    expect(600_000_000n + (deltas.get('ENG') ?? 0n)).toBe(570_000_000n);
+    expect(deltas.get('DES')).toBe(120_000_000n);
+  });
+  it.each([
+    [null, 0n, null],
+    [null, 30_000_000n, 30_000_000n],
+    [200_000_000n, 30_000_000n, 230_000_000n],
+    [200_000_000n, -120_000_000n, 80_000_000n],
+  ] as const)('entered %s + transfer %s = %s', (entered, delta, expected) => {
+    expect(effectiveReserveOf(entered, delta)).toBe(expected);
+  });
+});
 
 describe('which fiscal years take a proposal (US-06-10 AC-9)', () => {
   it.each([
@@ -46,12 +71,6 @@ describe('adding up a version', () => {
     expect(totalOf([{ amountMinor: 50_000_000n }, { amountMinor: 20_000_000n }])).toBe(70_000_000n);
     expect(totalOf([])).toBe(0n);
   });
-
-  it('has a forecast by quarter only when the four quarters add up to the total (US-06-09 AC-6)', () => {
-    expect(quartersMatch(80n, [20n, 20n, 20n, 20n])).toBe(true);
-    expect(quartersMatch(80n, [20n, 20n, 20n, 15n])).toBe(false);
-    expect(quartersMatch(80n, [100n, -20n, 0n, 0n])).toBe(false);
-  });
 });
 
 describe('what can be done to a proposal that was sent (US-06-10 AC-4, AC-5, AC-6)', () => {
@@ -66,9 +85,18 @@ describe('what can be done to a proposal that was sent (US-06-10 AC-4, AC-5, AC-
 
   it('a version is changed by Finance only while it is a draft or was sent back to them', () => {
     expect(
-      (['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const).filter(
-        (state) => isEditable(state),
-      ),
+      (
+        [
+          'DRAFT',
+          'SENT',
+          'APPROVED_AWAITING_ISSUE',
+          'APPROVED',
+          'REJECTED',
+          'CHANGES_REQUESTED',
+          'SUPERSEDED',
+          'EXPIRED',
+        ] as const
+      ).filter((state) => isEditable(state)),
     ).toEqual(['DRAFT', 'CHANGES_REQUESTED']);
   });
 
@@ -88,10 +116,17 @@ describe('the year that has ended (F62, QĐ-91c)', () => {
 
   it('keeps the current version as the reference budget and closes the ones that never became current', () => {
     expect(yearEndOfVersion('APPROVED')).toEqual({ neverCurrent: false });
-    expect((['DRAFT', 'SENT', 'CHANGES_REQUESTED'] as const).map((state) => [state, yearEndOfVersion(state)])).toEqual([
+    // A version the approver approved and Finance did not issue never became current (budget-review-v2, ST-5).
+    expect(
+      (['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE'] as const).map((state) => [
+        state,
+        yearEndOfVersion(state),
+      ]),
+    ).toEqual([
       ['DRAFT', { neverCurrent: true }],
       ['SENT', { neverCurrent: true }],
       ['CHANGES_REQUESTED', { neverCurrent: true }],
+      ['APPROVED_AWAITING_ISSUE', { neverCurrent: true }],
     ]);
     expect((['REJECTED', 'SUPERSEDED', 'EXPIRED'] as const).map((state) => yearEndOfVersion(state))).toEqual([
       null,
@@ -129,7 +164,15 @@ describe('what a version waits for (US-06-11 AC-12)', () => {
 
   it('waits for nothing when somebody holds the role, or when it is not waiting for a decision', () => {
     expect(versionWaitingReason('SENT', 'approver')).toBeNull();
-    for (const state of ['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const) {
+    for (const state of [
+      'DRAFT',
+      'APPROVED_AWAITING_ISSUE',
+      'APPROVED',
+      'REJECTED',
+      'CHANGES_REQUESTED',
+      'SUPERSEDED',
+      'EXPIRED',
+    ] as const) {
       expect(versionWaitingReason(state, null)).toBeNull();
     }
   });
@@ -175,7 +218,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     actorEmployeeId: 'c1',
     createdByEmployeeId: 'f1',
     sentByEmployeeId: 'f1' as string | null,
-    state: 'SENT' as 'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'SUPERSEDED',
+    state: 'SENT' as VersionStateName,
   };
 
   it('is the spending approver, on a version that was sent and is not theirs', () => {
@@ -201,7 +244,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     expect(checkVersionDecision({ ...facts, sentByEmployeeId: 'c1' })).toBe('OWN_VERSION');
   });
 
-  it.each(['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
+  it.each(['DRAFT', 'APPROVED_AWAITING_ISSUE', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
     'is not a version that is %s',
     (state) => {
       expect(checkVersionDecision({ ...facts, state })).toBe('NOT_SENT');
@@ -210,10 +253,10 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
 });
 
 describe('what the decision of the spending approver on a version of a budget records (US-06-11, F63)', () => {
-  it('maps each decision to what the record says and the state the version goes to', () => {
-    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED' });
-    expect(decisionOutcomeOf('REJECT')).toEqual({ decision: 'REJECTED', state: 'REJECTED' });
-    expect(decisionOutcomeOf('REQUEST_CHANGES')).toEqual({ decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' });
+  it('maps each decision to what the record says and the state the version goes to: approve, or return it to Finance (QĐ-111ad)', () => {
+    // An approved version waits for Finance to issue it before it is the current budget (budget-review-v2 R5).
+    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' });
+    expect(decisionOutcomeOf('RETURN')).toEqual({ decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' });
   });
 
   const version = { costCenterId: 'cc-1', year: 2027, totalMinor: 5_000n };
@@ -248,98 +291,105 @@ describe('what the decision of the spending approver on a version of a budget re
   });
 });
 
-describe('whether an adjustment changes what the line of the proposal said (US-06-09 AC-14)', () => {
-  const line = {
-    description: 'Giấy phép',
-    planId: 'plan-1' as string | null,
-    seats: 10 as number | null,
-    amountMinor: 1_000n,
-    lineType: 'RENEW' as const,
-  };
-
-  it('changes nothing when the patch gives nothing, or gives what the line already says', () => {
-    expect(patchChangesLine(line, {})).toBe(false);
-    expect(patchChangesLine(line, { description: 'Giấy phép', seats: 10, amountMinor: 1_000n })).toBe(false);
-    expect(patchChangesLine(line, { planId: undefined })).toBe(false);
+describe('the figures of a version as Finance gives them (QĐ-111ac, BG-2.5)', () => {
+  it('fills the base in with what the Cost Center carries into the year when Finance gives none, and leaves no reserve when none is typed (budget-lite H1)', () => {
+    expect(versionFiguresOf({ carriedOverMinor: 123_000_000n })).toEqual({
+      baseMinor: 123_000_000n,
+      reserveMinor: 0n,
+      reservePercent: null,
+    });
+    expect(versionFiguresOf({ baseMinor: 0n, carriedOverMinor: 123_000_000n }).baseMinor).toBe(0n);
   });
 
-  it.each([
-    ['its words', { description: 'Giấy phép mới' }],
-    ['its plan', { planId: 'plan-2' }],
-    ['its plan, cleared', { planId: null }],
-    ['its seats', { seats: 12 }],
-    ['its money', { amountMinor: 1_100n }],
-    ['its kind', { lineType: 'CHANGE' as const }],
-  ])('changes the line when the patch changes %s', (_label, patch) => {
-    expect(patchChangesLine(line, patch)).toBe(true);
+  it('keeps the reserve Finance types as an amount, whatever share of the base it is, and records no share', () => {
+    expect(versionFiguresOf({ baseMinor: 1_000n, reserveMinor: 30n, carriedOverMinor: 0n })).toEqual({
+      baseMinor: 1_000n,
+      reserveMinor: 30n,
+      reservePercent: null,
+    });
+    expect(versionFiguresOf({ baseMinor: 200_000_000n, reserveMinor: 0n, carriedOverMinor: 0n }).reserveMinor).toBe(0n);
   });
-});
 
-describe('what a version copies from the line before it, and whether an edit keeps the quarters honest (US-06-09, QĐ-82e)', () => {
-  const line = {
-    description: 'Giấy phép',
-    planId: 'plan-1',
-    seats: 10,
-    amountMinor: 1_000n,
-    financeComment: 'đã có',
-    adjustmentReason: 'đổi giá',
-    lineType: 'CHANGE' as const,
-    zbb: null,
-    priorityRank: 2,
-  };
+  describe('the red flag: the budget of the department, its base and its reserve, is below what is carried into the year (QĐ-111ac, C-09, QT §4.6)', () => {
+    const M = 1_000_000n;
 
-  it('copies the line with where it came from, and starts it without a comment of Finance or a reason to adjust it', () => {
-    expect(copiedLineOf(line, { proposalId: 'prop-1', proposalPosition: 3 })).toEqual({
-      proposalId: 'prop-1',
-      proposalPosition: 3,
-      description: 'Giấy phép',
-      planId: 'plan-1',
-      seats: 10,
-      amountMinor: 1_000n,
-      financeComment: null,
-      adjustmentReason: null,
-      lineType: 'CHANGE',
-      zbb: null,
-      priorityRank: 2,
+    it('is down when the base alone is below what is carried over but the base and the reserve cover it: 850 + 85 against 900 (FIX-LB3 LBG-01)', () => {
+      const version = { baseMinor: 850n * M, reserveMinor: 85n * M };
+
+      expect(belowCarriedOver(version, 900n * M)).toBe(false);
+      expect(carriedOverShortfall(version, 900n * M)).toBe(0n);
+    });
+
+    it('is up, with the amount that is missing, when the base and the reserve do not cover it: the example of the process, 800 + 80 against 900 is 20 short', () => {
+      const version = { baseMinor: 800n * M, reserveMinor: 80n * M };
+
+      expect(belowCarriedOver(version, 900n * M)).toBe(true);
+      expect(carriedOverShortfall(version, 900n * M)).toBe(20n * M);
+    });
+
+    it('does not count a budget that equals what is carried over, nor one when nothing is carried over', () => {
+      expect(belowCarriedOver({ baseMinor: 900n * M, reserveMinor: 0n }, 900n * M)).toBe(false);
+      expect(belowCarriedOver({ baseMinor: 899n * M, reserveMinor: 1n * M }, 900n * M)).toBe(false);
+      expect(belowCarriedOver({ baseMinor: 0n, reserveMinor: 0n }, 0n)).toBe(false);
+      expect(carriedOverShortfall({ baseMinor: 0n, reserveMinor: 0n }, 0n)).toBe(0n);
+      expect(belowCarriedOver({ baseMinor: 899n * M, reserveMinor: 0n }, 900n * M)).toBe(true);
+      expect(carriedOverShortfall({ baseMinor: 899n * M, reserveMinor: 0n }, 900n * M)).toBe(1n * M);
     });
   });
 
-  const version = {
-    baseMinor: 800n,
-    reserveMinor: 200n,
-    quarters: [250n, 250n, 250n, 250n] as [bigint, bigint, bigint, bigint] | null,
-  };
-
-  it('is honest while the quarters add up to the base and the reserve, as they are after the edit', () => {
-    expect(quartersMismatchAfter(version, {})).toBe(false);
-    expect(quartersMismatchAfter(version, { baseMinor: 900n, quarters: [300n, 300n, 300n, 200n] })).toBe(false);
-  });
-
-  it('refuses an edit that moves the total and leaves the quarters, or sets quarters that do not add up', () => {
-    expect(quartersMismatchAfter(version, { baseMinor: 900n })).toBe(true);
-    expect(quartersMismatchAfter(version, { quarters: [1n, 1n, 1n, 1n] })).toBe(true);
-  });
-
-  it('has nothing to keep honest when there are no quarters, or when the edit takes them away', () => {
-    expect(quartersMismatchAfter({ ...version, quarters: null }, { baseMinor: 5n })).toBe(false);
-    expect(quartersMismatchAfter(version, { baseMinor: 5n, quarters: null })).toBe(false);
+  it('sends a version only with one file at least that explains it', () => {
+    expect(versionAttachmentMissing(0)).toBe(true);
+    expect(versionAttachmentMissing(1)).toBe(false);
   });
 });
 
-describe('the default reserve of a version (US-06-09 AC-30, QĐ-98)', () => {
-  it('is the share of the base rounded to the nearest minor unit', () => {
-    expect(defaultReserveOf(1_000_000n, 10)).toBe(100_000n);
-    expect(defaultReserveOf(105n, 10)).toBe(11n);
-    expect(defaultReserveOf(104n, 10)).toBe(10n);
-    expect(defaultReserveOf(500n, 0)).toBe(0n);
+describe('what the approved adjustments add to the base of a Cost Center (AD-1, QĐ-111bh)', () => {
+  const A = 'a';
+  const B = 'b';
+  const C = 'c';
+
+  it('adds to the one that receives, takes from the one that gives, and leaves a Cost Center with no budget out', () => {
+    const rows = [
+      { fromCostCenterId: A, toCostCenterId: B, amountMinor: 20n, createdVersionId: null },
+      { fromCostCenterId: null, toCostCenterId: B, amountMinor: 5n, createdVersionId: null },
+      { fromCostCenterId: A, toCostCenterId: null, amountMinor: 3n, createdVersionId: null },
+      { fromCostCenterId: null, toCostCenterId: C, amountMinor: 9n, createdVersionId: null },
+    ];
+
+    const deltas = adjustmentDeltasOf(
+      rows,
+      new Map([
+        [A, 'va'],
+        [B, 'vb'],
+      ]),
+    );
+
+    expect(deltas.get(A)).toBe(-23n);
+    expect(deltas.get(B)).toBe(25n);
+    expect(deltas.has(C)).toBe(false);
   });
 
-  it('asks a reason only of a version that kept its share and differs from it', () => {
-    const version = { baseMinor: 1000n, reserveMinor: 100n, reservePercent: 10, reserveReason: null };
+  it('counts once the adjustment that made the version of the Cost Center: its amount is already the base of that version (R-48)', () => {
+    const rows = [
+      { fromCostCenterId: A, toCostCenterId: B, amountMinor: 20n, createdVersionId: 'vb' },
+      { fromCostCenterId: null, toCostCenterId: B, amountMinor: 5n, createdVersionId: null },
+    ];
 
-    expect(reserveReasonMissing(version)).toBe(false);
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n })).toBe(true);
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n, reserveReason: 'Kế hoạch mua thêm' })).toBe(false);
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n, reservePercent: null })).toBe(false);
+    const deltas = adjustmentDeltasOf(
+      rows,
+      new Map([
+        [A, 'va'],
+        [B, 'vb'],
+      ]),
+    );
+
+    expect(deltas.get(B)).toBe(5n);
+    expect(deltas.get(A)).toBe(-20n);
+  });
+
+  it('counts the adjustment that made the version of another Cost Center against the one that gives', () => {
+    const rows = [{ fromCostCenterId: A, toCostCenterId: B, amountMinor: 20n, createdVersionId: 'vb' }];
+
+    expect(adjustmentDeltasOf(rows, new Map([[A, 'va']])).get(A)).toBe(-20n);
   });
 });

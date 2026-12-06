@@ -1,11 +1,13 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
-import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
 import { ProvisioningItAdminRequiredError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
 import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import type { ApiAccount } from '../../support/api-accounts';
+import { putInCharge } from '../../support/department-in-charge';
+import { k1Checklist } from '../../support/k1-checklist';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -22,8 +24,8 @@ describe('the grant of a seat and the work on a task: the department of the seat
   let other: { id: string; code: string };
   let foreignSubscription: { subscriptionId: string; planId: string };
 
-  const subscriptionOf = async (departmentId?: string) => {
-    const subscriptionId = await h.subscription(5, 'K2', departmentId);
+  const subscriptionOf = async () => {
+    const subscriptionId = await h.subscription(5, 'K2');
 
     return { subscriptionId, planId: await h.planOf(subscriptionId) };
   };
@@ -58,7 +60,7 @@ describe('the grant of a seat and the work on a task: the department of the seat
     await h.start();
     other = await h.department('P-OTH');
     own = await subscriptionOf();
-    foreignSubscription = await subscriptionOf(other.id);
+    foreignSubscription = await subscriptionOf();
   }, 240000);
 
   afterAll(async () => {
@@ -131,7 +133,7 @@ describe('the grant of a seat and the work on a task: the department of the seat
       for (const attempt of attempts) await expect(attempt()).rejects.toBeInstanceOf(ProvisioningItAdminRequiredError);
 
       expect(await counts()).toEqual(before);
-      expect((await h.getTask(task.id).expect(200)).body).toMatchObject({ data: { task: { status: 'QUEUED' } } });
+      expect((await h.getTask(task.id).expect(200)).body).toMatchObject({ data: { task: { status: 'IN_PROGRESS' } } });
     });
   });
 
@@ -190,12 +192,19 @@ describe('the grant of a seat and the work on a task: the department of the seat
         await h.claim(id).expect(200);
 
         for (const body of [{}, { evidence: '   ' }]) {
-          expect(h.codeOf(await h.complete(id, body).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+          expect(h.codeOf(await h.complete(id, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+            'EVIDENCE_FILE_REQUIRED',
+          );
         }
         expect(await taskStatus(id)).toBe('IN_PROGRESS');
 
         await h
-          .complete(id, { evidence: `đã làm ${kind}`, ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}) })
+          .complete(id, {
+            evidence: `đã làm ${kind}`,
+            ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}),
+            // The grant of a K1 seat is completed with its checklist as well as the evidence (QĐ-111az).
+            ...(kind === 'K1' ? { k1Checklist: k1Checklist('GRANT') } : {}),
+          })
           .expect(200);
         expect(await taskStatus(id)).toBe('COMPLETED');
       },
@@ -211,40 +220,51 @@ describe('the grant of a seat and the work on a task: the department of the seat
       selfAccount = await h.account('E-SELF', selfEmployee, 'IT_ADMIN');
     });
 
-    it('does not mark or tell anything while another IT Admin can do the work, and the work is refused', async () => {
+    it('QĐ-118d, QĐ-118h: an IT Admin who is not in charge of the department of the person does not serve themselves: 403 NOT_IN_CHARGE, nothing is marked or told', async () => {
       const task = await h.granted(selfEmployee, own.planId, { subscriptionId: own.subscriptionId });
 
       const refused = await h.claim(task.id, selfAccount).expect(403);
 
-      expect(h.codeOf(refused)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
+      expect(h.codeOf(refused)).toBe('PROVISIONING.NOT_IN_CHARGE');
       expect(await notices(task.id)).toEqual([]);
     });
 
-    it('counts the other IT Admins in the transaction of the act, marks the audit event and tells the Super Admin once, when no other IT Admin can act', async () => {
+    it('QĐ-118h: the IT Admin in charge of the department of the person serves themselves, the audit event is marked and the Super Admin is told once', async () => {
       const task = await h.granted(selfEmployee, foreignSubscription.planId, {
         subscriptionId: foreignSubscription.subscriptionId,
         departmentId: other.id,
       });
-      // The one other IT Admin of the installation cannot act any more.
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [h.it1.appUserId]);
-      const identity = h.ctx.app.get(IdentityAccessApi, { strict: false });
-      const count = jest.spyOn(identity, 'countUsableItAdminsExcept');
-
-      await h.claim(task.id, selfAccount).expect(200);
-
-      // The count is made with the transaction of the claim, not on a connection of its own.
-      expect(count.mock.calls.length).toBeGreaterThan(0);
-      expect(count.mock.calls.every(([employeeId, tx]) => employeeId === selfEmployee && tx !== undefined)).toBe(true);
-      count.mockRestore();
-      const claimed = (await h.auditEvents('ProvisioningTask', task.id)).find(
-        (event) => event.action === 'PROVISIONING_TASK.CLAIMED',
-      );
-      expect(claimed?.after).toMatchObject({ selfExecuted: true });
-      await h.complete(task.id, { evidence: 'đã làm cho chính mình' }, selfAccount).expect(200);
+      // The department of the person is now answered for by the IT Admin who is that person.
+      await putInCharge(h, h.seed.departmentId, selfEmployee);
+      try {
+        // The grant of the other IT Admin is the first claim; the one that serves themselves takes it over.
+        await h.claim(task.id, selfAccount).expect(200);
+        const claimed = (await h.auditEvents('ProvisioningTask', task.id)).find(
+          (event) => event.action === 'PROVISIONING_TASK.CLAIMED' && event.actor_app_user_id === selfAccount.appUserId,
+        );
+        expect(claimed?.after).toMatchObject({ selfExecuted: true });
+        await h
+          .complete(
+            task.id,
+            {
+              evidence: 'đã làm cho chính mình',
+              evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, selfAccount)],
+            },
+            selfAccount,
+          )
+          .expect(200);
+      } finally {
+        await putInCharge(h, h.seed.departmentId);
+      }
       const told = await notices(task.id);
       expect(told).toHaveLength(1);
-      expect(told[0].params).toEqual({ taskId: task.id, employeeId: selfEmployee });
-      expect(told[0].recipient_employee_id).not.toBe(selfEmployee);
+      expect(told[0].params).toEqual({
+        taskId: task.id,
+        employeeId: selfEmployee,
+        taskKind: 'GRANT',
+        planId: foreignSubscription.planId,
+      });
+      expect(told[0].recipient_employee_id).toBe(h.seed.superAdmin.employeeId);
     });
   });
 });

@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "MODEL_TIMEOUT",
+    "message": "Synthetic service refusal."
+  }
+}

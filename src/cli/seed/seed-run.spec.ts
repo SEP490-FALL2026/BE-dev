@@ -1,8 +1,14 @@
 import type { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
 import { DemoApiUnreachableError, FetchLike } from './demo-api-client';
 import { DemoRunClock } from './demo-failure';
-import { runSeed } from './seed-run';
+import { emailOf } from './demo-step-kit';
+import type { DemoRunContext } from './demo-run.types';
+import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
+import { parseDemoMailboxOverrides, runSeed } from './seed-run';
 import type { SeedCommandArguments } from './seed.arguments';
+import * as seedSteps from './seed-steps';
+import type { LocalDemoAllowlistApi } from '../../modules/usage/public/local-demo-allowlist.api';
+import type { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -18,7 +24,7 @@ const facts = {
 
 const args = (mode: 'plan' | 'apply'): SeedCommandArguments => ({
   mode,
-  fixture: 'shared-demo-v4',
+  fixture: 'shared-demo-v5',
   apiUrl: 'http://slm-api:4000',
   operator: 'CHG-1',
   environment: 'SHARED',
@@ -55,6 +61,46 @@ const signedIn = {
 const brokenLock = () => Promise.reject(new Error('Connection terminated unexpectedly'));
 
 describe('a run of ops:seed', () => {
+  it('binds the organization into the optional allowlist writer and exposes the collector writer to steps', async () => {
+    const publishAsOf = jest.fn().mockResolvedValue('PUBLISHED');
+    const backdateCollectionStart = jest.fn().mockResolvedValue(true);
+    const setLastAccepted = jest.fn().mockResolvedValue(true);
+    const at = new Date('2026-10-01');
+    const steps = jest.spyOn(seedSteps, 'demoSteps').mockReturnValue([
+      {
+        key: 'seed-writers',
+        title: 'Writers',
+        needs: [],
+        run: async (ctx) => {
+          await ctx.allowlistSeed?.publishAsOf([], at, 'publisher-user', 'Demo');
+          await ctx.collectorSeed?.backdateCollectionStart('registration', at);
+          await ctx.collectorSeed?.setLastAccepted('credential', at);
+          return { status: 'done' };
+        },
+      },
+    ]);
+    try {
+      const outcome = await runSeed({
+        args: args('apply'),
+        secrets,
+        accounts: accounts(),
+        allowlistSeed: { publishAsOf } as unknown as LocalDemoAllowlistApi,
+        collectorSeed: { backdateCollectionStart, setLastAccepted } as unknown as LocalDemoCollectorApi,
+        fetch: api({
+          ...signedIn,
+          'GET /me': () => json(200, { success: true, data: { appUserId: 'sa-1' } }),
+          'GET /audit-events': () => json(200, { success: true, data: { items: [], pagination: { totalPages: 1 } } }),
+        }),
+      });
+      expect('report' in outcome && outcome.report.exitCode).toBe(0);
+      expect(publishAsOf).toHaveBeenCalledWith('org-1', [], at, 'publisher-user', 'Demo');
+      expect(backdateCollectionStart).toHaveBeenCalledWith('registration', at);
+      expect(setLastAccepted).toHaveBeenCalledWith('credential', at);
+    } finally {
+      steps.mockRestore();
+    }
+  });
+
   it('keeps the outcome of an apply when releasing its lock fails, and warns that the lock connection broke', async () => {
     const outcome = await runSeed({
       args: args('apply'),
@@ -186,6 +232,46 @@ describe('a run of ops:seed', () => {
       expect(bootstrap).toHaveBeenCalledTimes(1);
       expect(outcome).toMatchObject({ wrote: true });
       expect('refused' in outcome && outcome.refused).toContain('bootstrapped before this refusal');
+    });
+  });
+
+  describe('parseDemoMailboxOverrides (VD-11, VD-12)', () => {
+    it('VD-11: rejects duplicate mailboxes across any of the 4 demo email vars', () => {
+      expect(() =>
+        parseDemoMailboxOverrides({
+          SEED_DEMO_FINANCE_EMAIL: 'same@gmail.com',
+          SEED_DEMO_SPENDING_APPROVER_EMAIL: 'SAME@gmail.com',
+        }),
+      ).toThrow(/SEED_DEMO_FINANCE_EMAIL.*SEED_DEMO_SPENDING_APPROVER_EMAIL.*distinct/i);
+
+      expect(() =>
+        parseDemoMailboxOverrides({
+          SEED_DEMO_IT_EMAIL: 'dup@gmail.com',
+          SEED_DEMO_SUPER_ADMIN_EMAIL: 'dup@gmail.com',
+        }),
+      ).toThrow(/SEED_DEMO_IT_EMAIL.*SEED_DEMO_SUPER_ADMIN_EMAIL.*distinct/i);
+    });
+
+    it('VD-12: accepts 4 distinct mailboxes and maps FIN, IT, SP while other people keep seed email', () => {
+      const overrides = parseDemoMailboxOverrides({
+        SEED_DEMO_FINANCE_EMAIL: 'Fin@gmail.com',
+        SEED_DEMO_IT_EMAIL: 'It@gmail.com',
+        SEED_DEMO_SPENDING_APPROVER_EMAIL: 'Sp@gmail.com',
+        SEED_DEMO_SUPER_ADMIN_EMAIL: 'Sa@gmail.com',
+      });
+
+      expect(overrides).toEqual({
+        finance: 'fin@gmail.com',
+        itAdmin: 'it@gmail.com',
+        spendingApprover: 'sp@gmail.com',
+        superAdmin: 'sa@gmail.com',
+      });
+
+      const ctx = { fixture: SHARED_DEMO_V5, demoEmails: overrides } as unknown as DemoRunContext;
+      expect(emailOf(ctx, 'NV-FIN1')).toBe('fin@gmail.com');
+      expect(emailOf(ctx, 'NV-ITA2')).toBe('it@gmail.com');
+      expect(emailOf(ctx, 'NV-CEO')).toBe('sp@gmail.com');
+      expect(emailOf(ctx, 'NV-ENG1')).toMatch(/@saoviet\.example$/);
     });
   });
 });

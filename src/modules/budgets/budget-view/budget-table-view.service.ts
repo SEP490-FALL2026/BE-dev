@@ -1,6 +1,10 @@
+import { BudgetFactsRepo } from '../budget/budget-facts.repo';
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
-import { BudgetFactsService } from '../budget/budget-facts.service';
+import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
+import { SeatMonthRepo } from '../seat-month/seat-month.repo';
+import { SharedPoolLineFactsService } from '../shared-pool-line/shared-pool-line-facts.service';
 import type { BudgetSummaryWire, TableRowWire } from '../budget/budget.dto';
 import { BudgetViewNumbersService, type BudgetViewNumbers } from './budget-view-numbers.service';
 import { budgetNumbers } from './budget-view.mapper';
@@ -10,11 +14,14 @@ interface SummarySums {
   base: bigint;
   reserve: bigint;
   total: bigint;
+  adjustment: bigint;
   committed: bigint;
   spent: bigint;
   pendingSpend: bigint;
+  runningUncommitted: bigint;
   costCenterCount: number;
   overBudgetCount: number;
+  noPriceRightCount: number;
 }
 
 /** Finance and the spending approver read the same table and totals, including commitment-only years. */
@@ -24,6 +31,9 @@ export class BudgetTableViewService {
     private readonly repo: BudgetViewRepo,
     private readonly numbers: BudgetViewNumbersService,
     private readonly facts: BudgetFactsService,
+    private readonly seatMonths: SeatMonthRepo,
+    private readonly poolFacts: SharedPoolLineFactsService,
+    private readonly budgets: BudgetFactsRepo,
   ) {}
 
   async table(query: { year?: number; page: number; pageSize: number }) {
@@ -52,6 +62,7 @@ export class BudgetTableViewService {
         ...figures,
         remaining: figures.remainingWithReserve,
         overCommitted: figures.overBudget,
+        noPriceRightCount: numbers.noPriceRightCount,
         priorPeriodAdjustment: money(numbers.priorPeriodAdjustment),
       };
     });
@@ -71,31 +82,93 @@ export class BudgetTableViewService {
     for (const [currency, sum] of sums) totals[currency] = await this.summaryTotal(currency, sum);
     const cycle = await this.numbers.cycle(year);
     const money = cycle ? await this.facts.formatter(cycle.currency) : null;
+    const reserve = cycle
+      ? effectiveReserveOf(
+          cycle.sharedPoolReserveMinor,
+          await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, year),
+        )
+      : null;
+    const spent = spendInCycle(sums, cycle);
+    const pool = await this.poolFigures(year, reserve, money, spent);
     return {
       year,
       totals,
       lastInvoiceRecordedAt: await this.numbers.lastInvoice(year),
+      ...pool,
       annualCeiling: cycle && money ? money(cycle.annualCeilingMinor) : null,
-      sharedPoolReserve: cycle?.sharedPoolReserveMinor != null && money ? money(cycle.sharedPoolReserveMinor) : null,
+      sharedPoolReserve: reserve !== null && money ? money(reserve) : null,
+    };
+  }
+
+  /** What the year cost the company, with the pool in it, and the line of the pool against the reserve of the cycle (`MG-03`, `QĐ-104i`). */
+  private async poolFigures(
+    year: number,
+    reserveMinor: bigint | null,
+    money: ((minor: bigint) => MoneyView) | null,
+    spent: bigint | null,
+  ): Promise<
+    Pick<
+      BudgetSummaryWire,
+      | 'companySpent'
+      | 'sharedPoolUnallocated'
+      | 'sharedPoolOverReserve'
+      | 'seatMonthsWithoutCostCenter'
+      | 'sharedPoolLines'
+      | 'spendTimingDifference'
+    >
+  > {
+    const company = await this.seatMonths.yearTotals(year);
+    const lines = await this.poolFacts.yearFigures(year);
+    const overReserve = reserveMinor === null ? null : lines.unallocatedMinor > reserveMinor;
+
+    return {
+      companySpent: money ? money(company.companyMinor) : null,
+      spendTimingDifference:
+        money && spent !== null
+          ? money(company.companyMinor - (spent + company.withoutCostCenterMinor + lines.unallocatedMinor))
+          : null,
+      sharedPoolUnallocated: money ? money(lines.unallocatedMinor) : null,
+      sharedPoolOverReserve: overReserve,
+      seatMonthsWithoutCostCenter: money ? money(company.withoutCostCenterMinor) : null,
+      sharedPoolLines: money
+        ? {
+            idleCost: money(lines.idleCostMinor),
+            invoiceVariance: money(lines.invoiceVarianceMinor),
+            invoiceVarianceInReview: money(lines.invoiceVarianceInReviewMinor),
+            deviceLotPurchases: money(lines.deviceLotPurchasesMinor),
+            replacementKeys: money(lines.replacementKeysMinor),
+            total: money(lines.unallocatedMinor),
+            reserve: reserveMinor === null ? null : money(reserveMinor),
+            overReserve,
+          }
+        : null,
     };
   }
 
   private async summaryTotal(currency: string, sum: SummarySums) {
     const money = await this.facts.formatter(currency);
-    const used = sum.committed + sum.spent + sum.pendingSpend;
+    const used = sum.committed + sum.spent + sum.pendingSpend + sum.runningUncommitted;
     return {
       currency,
       base: money(sum.base),
       reserve: money(sum.reserve),
       total: money(sum.total),
+      effectiveBudget: {
+        base: money(sum.base + sum.adjustment),
+        reserve: money(sum.reserve),
+        total: money(sum.total + sum.adjustment),
+        adjustment: money(sum.adjustment),
+      },
       committed: money(sum.committed),
       spent: money(sum.spent),
       pendingSpend: money(sum.pendingSpend),
-      remaining: money(sum.total - used),
-      remainingBase: money(sum.base - used),
-      remainingWithReserve: money(sum.total - used),
+      runningUncommitted: money(sum.runningUncommitted),
+      remaining: money(sum.total + sum.adjustment - used),
+      remainingBase: money(sum.base + sum.adjustment - used),
+      remainingWithReserve: money(sum.total + sum.adjustment - used),
       costCenterCount: sum.costCenterCount,
       overBudgetCount: sum.overBudgetCount,
+      noPriceRightCount: sum.noPriceRightCount,
     };
   }
 
@@ -113,21 +186,33 @@ const emptySums = (): SummarySums => ({
   base: 0n,
   reserve: 0n,
   total: 0n,
+  adjustment: 0n,
   committed: 0n,
   spent: 0n,
   pendingSpend: 0n,
+  runningUncommitted: 0n,
   costCenterCount: 0,
   overBudgetCount: 0,
+  noPriceRightCount: 0,
 });
+
+function spendInCycle(sums: ReadonlyMap<string, SummarySums>, cycle: { currency: string } | null): bigint | null {
+  if (!cycle || sums.size !== 1) return null;
+
+  return sums.get(cycle.currency)?.spent ?? null;
+}
 
 function addToSummary(sum: SummarySums, row: BudgetViewFigures, numbers: BudgetViewNumbers): void {
   sum.base += row.baseMinor ?? 0n;
   sum.reserve += row.reserveMinor ?? 0n;
   sum.total += row.totalMinor ?? 0n;
+  sum.adjustment += row.adjustmentMinor ?? 0n;
   sum.committed += numbers.committed;
   sum.spent += numbers.spent;
   sum.pendingSpend += numbers.pendingSpend;
+  sum.runningUncommitted += numbers.runningUncommitted;
+  sum.noPriceRightCount += numbers.noPriceRightCount;
   sum.costCenterCount += 1;
-  if (row.totalMinor !== null && row.totalMinor < numbers.committed + numbers.spent + numbers.pendingSpend)
-    sum.overBudgetCount += 1;
+  const used = numbers.committed + numbers.spent + numbers.pendingSpend + numbers.runningUncommitted;
+  if (row.totalMinor !== null && row.totalMinor + (row.adjustmentMinor ?? 0n) < used) sum.overBudgetCount += 1;
 }

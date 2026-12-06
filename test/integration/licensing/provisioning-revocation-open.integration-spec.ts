@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import {
   ProvisioningAnotherItAdminNeededError,
   RevocationRefusedError,
 } from '../../../src/modules/licensing/public/licensing.errors';
 import { REVOCATION_SOURCES } from '../../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from '../../support/api-accounts';
-import { RevocationHarness } from '../../support/revocation-harness';
+import { RevocationHarness, type RevocationTaskWire } from '../../support/revocation-harness';
 
 const h = new RevocationHarness();
 
@@ -42,7 +43,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     await h.stop();
   });
 
-  it('US-07-05 AC-3: refuses a request with no source or one that is none of the thirteen, and writes nothing', async () => {
+  it('US-07-05 AC-3: refuses a request with no source or one that is none of the fourteen, and writes nothing', async () => {
     const assignmentId = await h.seat({ subscriptionId: k2 }, code());
     const before = { tasks: await tasks(), reasons: await h.count('provisioning_task_reasons') };
 
@@ -54,7 +55,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     expect(await h.liveTaskOf(assignmentId)).toBeNull();
   });
 
-  it('US-07-05 AC-11: every one of the thirteen sources opens a task that names it, in the queue of the IT Admin, by hand', async () => {
+  it('US-07-05 AC-11: every one of the fourteen sources opens a task that names it, in the queue of the IT Admin, by hand', async () => {
     const opened: { source: string; assignmentId: string; taskId: string }[] = [];
     for (const source of REVOCATION_SOURCES) {
       const assignmentId = await h.seat({ subscriptionId: k2 }, code());
@@ -95,13 +96,13 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(JSON.stringify(events)).not.toContain('vì ');
       expect(JSON.stringify(events)).not.toContain('@acme.vn');
     }
-    expect(opened).toHaveLength(13);
+    expect(opened).toHaveLength(15);
   }, 300000);
 
   it('opens the task in the queue of the IT Admin in charge of the department of the holder today', async () => {
     const designer = await h.jobTitle('Revocation designer');
     const inCharge = await h.person('E-REV-IT');
-    await h.account('E-REV-IT', inCharge, 'IT_ADMIN');
+    const inChargeAccount = await h.account('E-REV-IT', inCharge, 'IT_ADMIN');
     await h.department('P-REV', inCharge);
     const member = await h.member('P-REV', 'E-REV-M', designer);
     await h.written({ subscriptionId: k2 }, [
@@ -111,9 +112,14 @@ describe('opening the revocation of a seat, the one gate of every source (integr
 
     const { taskId } = await h.open(assignmentId, 'DEPARTURE');
 
-    expect(await h.revocationOf(taskId)).toMatchObject({
+    const task = h.dataOf<{ task: RevocationTaskWire }>(await h.getTask(taskId, inChargeAccount).expect(200)).task;
+    expect(task).toMatchObject({
       defaultResponsibleEmployeeId: inCharge,
-      inGeneralQueue: false,
+      // QĐ-118d: there is no general queue; the task says who may work it (the IT Admin in charge of the department of the holder).
+      awaitingItAdmin: false,
+      actingItAdmins: expect.arrayContaining([
+        expect.objectContaining({ id: inCharge, bySubstitute: false }),
+      ]) as unknown,
     });
   });
 
@@ -214,9 +220,12 @@ describe('opening the revocation of a seat, the one gate of every source (integr
   describe('which seat may be revoked', () => {
     // Rewritten for BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind with no revocation.
     it('refuses a seat of K3, which has no revocation, and writes nothing', async () => {
-      const subscriptionId = await h.subscription(5, 'K4');
+      const subscriptionId = await h.subscription(5, 'K2');
       const planId = await h.planOf(subscriptionId);
-      await h.ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [planId]);
+      await h.ctx.sql.query(
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
+        [planId],
+      );
       const assignmentId = randomUUID();
       const holder = await h.person(code());
       await h.ctx.sql.query(
@@ -462,24 +471,110 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     });
   });
 
-  describe('an IT Admin who is the person revoked (QĐ-77m, US-01-05 AC-12)', () => {
+  describe('a revocation the system opens on a rule, with nobody to name (QĐ-110c, QĐ-110p)', () => {
+    const SYSTEM = { kind: 'SYSTEM', correlationId: 'deadline-sweep-2026-11-16' } as const;
+
+    it('makes the task as the system: marked so, no account behind it, and the audit event says SYSTEM', async () => {
+      const assignmentId = await h.seat({ subscriptionId: k2 }, code());
+
+      const answer = await h.open(assignmentId, 'TRANSFER', {
+        actor: SYSTEM,
+        decision: { decidedRole: 'SYSTEM', referenceKind: 'DEPARTMENT_TRANSFER', referenceId: randomUUID() },
+      });
+
+      expect(answer).toMatchObject({ created: true, status: 'QUEUED' });
+      const row = (
+        await h.ctx.sql.query<{ created_by_system: boolean; created_by_app_user_id: string | null }>(
+          `SELECT created_by_system, created_by_app_user_id FROM provisioning_tasks WHERE id = $1`,
+          [answer.taskId],
+        )
+      ).rows[0];
+      expect(row).toEqual({ created_by_system: true, created_by_app_user_id: null });
+      const audit = (
+        await h.ctx.sql.query<{ actor_kind: string; actor_app_user_id: string | null; correlation_id: string }>(
+          `SELECT actor_kind, actor_app_user_id, correlation_id FROM audit_events
+            WHERE resource_type = 'ProvisioningTask' AND resource_id = $1`,
+          [answer.taskId],
+        )
+      ).rows[0];
+      expect(audit).toEqual({
+        actor_kind: 'SYSTEM',
+        actor_app_user_id: null,
+        correlation_id: 'deadline-sweep-2026-11-16',
+      });
+    });
+
+    it('is not an IT Admin asking for their own seat: no self-execution is judged and nobody is told', async () => {
+      const assignmentId = await h.seat({ subscriptionId: k1 }, code());
+
+      const answer = await h.open(assignmentId, 'DEPARTURE', { actor: SYSTEM });
+
+      expect((await h.auditEvents('ProvisioningTask', answer.taskId))[0].after).toMatchObject({ selfExecuted: false });
+    });
+
+    it('a task made by an account is not marked as the system; the database refuses a task with both or neither creator', async () => {
+      const byAccount = await h.open(await h.seat({ subscriptionId: k2 }, code()), 'RETURN');
+      expect(
+        (
+          await h.ctx.sql.query<{ created_by_system: boolean }>(
+            `SELECT created_by_system FROM provisioning_tasks WHERE id = $1`,
+            [byAccount.taskId],
+          )
+        ).rows[0].created_by_system,
+      ).toBe(false);
+
+      await expect(
+        h.ctx.sql.query(`UPDATE provisioning_tasks SET created_by_system = true WHERE id = $1`, [byAccount.taskId]),
+      ).rejects.toMatchObject({ constraint: 'provisioning_tasks_creator_check' });
+      await expect(
+        h.ctx.sql.query(`UPDATE provisioning_tasks SET created_by_app_user_id = NULL WHERE id = $1`, [
+          byAccount.taskId,
+        ]),
+      ).rejects.toMatchObject({ constraint: 'provisioning_tasks_creator_check' });
+    });
+  });
+
+  describe('an acting IT Admin who is the person revoked (QĐ-118h)', () => {
     let own: ApiAccount;
     let ownSeat: string;
 
     beforeAll(async () => {
       own = await h.account('E-OWN-IT', await h.person('E-OWN-IT'), 'IT_ADMIN');
+      await request(h.server())
+        .patch(`/api/v1/departments/${h.seed.departmentId}`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ itAdminEmployeeId: own.employeeId })
+        .expect(200);
       ownSeat = await h.seat({ subscriptionId: k2 }, 'E-OWN-IT');
     });
 
-    it('is refused while another usable IT Admin can ask, and the seat is untouched', async () => {
+    afterAll(async () => {
+      await request(h.server())
+        .patch(`/api/v1/departments/${h.seed.departmentId}`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ itAdminEmployeeId: h.it1.employeeId })
+        .expect(200);
+    });
+
+    it('QĐ-118h: opens its own revocation while other IT Admins are usable, and records self-execution with a Super Admin notice', async () => {
       const before = await tasks();
 
-      expect(await refusal(h.open(ownSeat, 'RETURN', { actor: h.actorOf(own) }))).toBe('ANOTHER_IT_ADMIN_NEEDED');
-      expect(await tasks()).toBe(before);
+      const answer = await h.open(ownSeat, 'RETURN', { actor: h.actorOf(own) });
+      expect(answer.created).toBe(true);
+      expect(await tasks()).toBe(before + 1);
+      expect((await h.auditEvents('ProvisioningTask', answer.taskId))[0].after).toMatchObject({ selfExecuted: true });
+      expect(
+        await h.ctx.sql.query(
+          `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+          [answer.taskId, h.seed.superAdmin.employeeId],
+        ),
+      ).toMatchObject({ rowCount: 1 });
     });
 
     it('is not restricted for a person who is not an IT Admin, and another IT Admin may ask for it', async () => {
-      const byManager = await h.open(ownSeat, 'MANAGER_NOT_NEEDED', { actor: h.actorOf(own, ['EMPLOYEE']) });
+      const managerSeat = await h.seat({ subscriptionId: await h.subscription(5, 'K2') }, 'E-OWN-IT');
+      const byManager = await h.open(managerSeat, 'MANAGER_NOT_NEEDED', { actor: h.actorOf(own, ['EMPLOYEE']) });
 
       expect(byManager).toMatchObject({ created: true });
       expect((await h.auditEvents('ProvisioningTask', byManager.taskId))[0].after).toMatchObject({
@@ -487,15 +582,20 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       });
     });
 
-    it('may ask when no other IT Admin can, and the act is marked as self-executed', async () => {
+    it('QĐ-118h: marks a K1 self revocation and notifies the Super Admin without locking other accounts', async () => {
       const mine = await h.seat({ subscriptionId: k1 }, 'E-OWN-IT');
-      // Every other account is locked: none of the other IT Admins can act, so the one who is revoked may ask for it.
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id <> $1`, [own.appUserId]);
 
       const answer = await h.open(mine, 'DEPARTURE', { actor: h.actorOf(own) });
 
       expect(answer.created).toBe(true);
       expect((await h.auditEvents('ProvisioningTask', answer.taskId))[0].after).toMatchObject({ selfExecuted: true });
+      expect(
+        await h.ctx.sql.query(
+          `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+          [answer.taskId, h.seed.superAdmin.employeeId],
+        ),
+      ).toMatchObject({ rowCount: 1 });
     });
   });
 });

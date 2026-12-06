@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { EmployeeNotFoundError } from '../public/organization.errors';
 import { OrganizationContextService } from '../organization-context.service';
 import { EmployeeRecordService } from '../employee/employee-record.service';
@@ -15,9 +16,11 @@ import {
   DepartmentForbiddenError,
   DepartmentInUseError,
   DepartmentItAdminInvalidError,
+  DepartmentItAdminLimitReachedError,
   DepartmentOutsideBudgetPeriodError,
 } from '../department/department.errors';
 import { DepartmentRepo } from '../department/department.repo';
+import { DepartmentItSubstituteRepo } from '../department-it-substitute/department-it-substitute.repo';
 import { DepartmentItAdminService } from './department-it-admin.service';
 import { DepartmentService } from './department.service';
 
@@ -36,7 +39,7 @@ const containing = (fields: object): unknown => expect.objectContaining(fields);
 /**
  * The department use cases through their public methods with in-memory collaborators: who may (the policy runs in the service,
  * whatever the controller let through), the employee look-up behind the IT Admin check (it goes through the
- * organization facade, locks the employee `FOR SHARE` before reading it in the same transaction, turns only a missing employee
+ * organization facade, locks the employee `FOR UPDATE` before reading and counting in the same transaction, turns only a missing employee
  * into "none" and lets every other error through), and what keeps a department from being retired (`QĐ-90e`).
  */
 describe('DepartmentService', () => {
@@ -48,7 +51,7 @@ describe('DepartmentService', () => {
   const organization = {
     getOrganization: jest.fn(),
     businessToday: jest.fn(),
-    lockEmployeeForShare: jest.fn(),
+    lockEmployee: jest.fn(),
     getEmployee: jest.fn(),
     ownedBy: jest.fn(),
     getDepartmentUse: jest.fn(),
@@ -59,10 +62,17 @@ describe('DepartmentService', () => {
     insert: jest.fn(),
     members: jest.fn(),
     deactivate: jest.fn(),
+    countActiveInChargeOf: jest.fn(),
+    countActiveInChargeExcludingStarting: jest.fn(),
+  };
+  const substitutes = {
+    endActiveForDepartment: jest.fn(),
+    countActiveBySubstitute: jest.fn(),
   };
   const identity = { inspectEmployeeAccount: jest.fn() };
   const creationWindow = { windowOn: jest.fn() };
   const audit = { record: jest.fn() };
+  const notifications = { notifyInApp: jest.fn().mockResolvedValue(true) };
   const runner = { run: jest.fn((work: (transaction: unknown) => Promise<unknown>) => work(tx)) };
 
   async function service(): Promise<DepartmentService> {
@@ -71,6 +81,7 @@ describe('DepartmentService', () => {
         DepartmentService,
         DepartmentItAdminService,
         { provide: DepartmentRepo, useValue: departments },
+        { provide: DepartmentItSubstituteRepo, useValue: substitutes },
         {
           provide: OrganizationContextService,
           useValue: { businessToday: organization.businessToday, findOrganization: organization.getOrganization },
@@ -78,7 +89,7 @@ describe('DepartmentService', () => {
         {
           provide: EmployeeRecordService,
           useValue: {
-            lock: (tx: unknown, id: string) => organization.lockEmployeeForShare(tx, id) as Promise<void>,
+            lock: (tx: unknown, id: string, mode: string) => organization.lockEmployee(tx, id, mode) as Promise<void>,
             find: organization.getEmployee,
           },
         },
@@ -98,6 +109,7 @@ describe('DepartmentService', () => {
         },
         { provide: DepartmentCreationWindowHook, useValue: { get: () => creationWindow } },
         { provide: AuditApi, useValue: audit },
+        { provide: NotificationsApi, useValue: notifications },
         { provide: TransactionRunner, useValue: runner },
       ],
     }).compile();
@@ -109,10 +121,10 @@ describe('DepartmentService', () => {
     jest.clearAllMocks();
     organization.getOrganization.mockResolvedValue({ id: 'org-1' });
     organization.businessToday.mockResolvedValue('2026-10-19');
-    organization.lockEmployeeForShare.mockResolvedValue(undefined);
+    organization.lockEmployee.mockResolvedValue(undefined);
     organization.getEmployee.mockResolvedValue(activeEmployee);
     organization.ownedBy.mockResolvedValue(noGroup);
-    organization.getDepartmentUse.mockResolvedValue({ openWork: noGroup, subscriptions: noGroup });
+    organization.getDepartmentUse.mockResolvedValue({ openWork: noGroup });
     departments.lock.mockResolvedValue({
       id: 'dep-1',
       name: 'Design',
@@ -121,6 +133,10 @@ describe('DepartmentService', () => {
       itAdmin: null,
     });
     departments.insert.mockResolvedValue('dep-new');
+    departments.countActiveInChargeOf.mockResolvedValue(0);
+    departments.countActiveInChargeExcludingStarting.mockResolvedValue(1);
+    substitutes.endActiveForDepartment.mockResolvedValue(null);
+    substitutes.countActiveBySubstitute.mockResolvedValue(0);
     creationWindow.windowOn.mockResolvedValue({ kind: 'NO_CYCLE_YET' });
     departments.members.mockResolvedValue(noGroup);
     identity.inspectEmployeeAccount.mockResolvedValue({ usable: true, roles: ['IT_ADMIN'] });
@@ -218,7 +234,7 @@ describe('DepartmentService', () => {
 
   describe('employee look-up', () => {
     it('refuses an IT Admin in charge who is not an employee, without reading or writing anything else', async () => {
-      organization.lockEmployeeForShare.mockRejectedValue(new EmployeeNotFoundError('emp-missing'));
+      organization.lockEmployee.mockRejectedValue(new EmployeeNotFoundError('emp-missing'));
       const departmentService = await service();
 
       await expect(
@@ -230,24 +246,64 @@ describe('DepartmentService', () => {
 
     it('lets an error other than a missing employee through unchanged', async () => {
       const outage = new Error('connection reset');
-      organization.lockEmployeeForShare.mockRejectedValue(outage);
+      organization.lockEmployee.mockRejectedValue(outage);
       const departmentService = await service();
 
       await expect(departmentService.update(superAdmin, 'dep-1', { itAdminEmployeeId: 'emp-it' })).rejects.toBe(outage);
       expect(departments.update).not.toHaveBeenCalled();
     });
 
-    it('locks a usable IT Admin for share, then reads it, in the same transaction, before saving the change', async () => {
+    it('locks a usable IT Admin for update, then reads it, in the same transaction, before saving the change', async () => {
       const departmentService = await service();
 
       await departmentService.update(superAdmin, 'dep-1', { itAdminEmployeeId: 'emp-it' });
 
-      expect(organization.lockEmployeeForShare).toHaveBeenCalledWith(tx, 'emp-it');
+      expect(organization.lockEmployee).toHaveBeenCalledWith(tx, 'emp-it', 'UPDATE');
       expect(organization.getEmployee).toHaveBeenCalledWith('emp-it', tx);
-      expect(organization.lockEmployeeForShare.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(organization.lockEmployee.mock.invocationCallOrder[0]).toBeLessThan(
         organization.getEmployee.mock.invocationCallOrder[0],
       );
       expect(departments.update).toHaveBeenCalledWith(tx, 'dep-1', { itAdminEmployeeId: 'emp-it' }, expect.any(Date));
+    });
+  });
+
+  describe('one IT Admin answers for at most four departments (QĐ-110l, US-01-11)', () => {
+    it('refuses to name an IT Admin who already answers for four departments, on a change, and writes nothing', async () => {
+      departments.countActiveInChargeOf.mockResolvedValue(4);
+
+      await expect(
+        (await service()).update(superAdmin, 'dep-1', { itAdminEmployeeId: 'emp-it' }),
+      ).rejects.toBeInstanceOf(DepartmentItAdminLimitReachedError);
+
+      expect(departments.update).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('refuses the same on creating a department, and creates nothing', async () => {
+      departments.countActiveInChargeOf.mockResolvedValue(4);
+
+      await expect(
+        (await service()).create(superAdmin, { code: 'P-NEW', name: 'New', itAdminEmployeeId: 'emp-it' }),
+      ).rejects.toBeInstanceOf(DepartmentItAdminLimitReachedError);
+
+      expect(departments.insert).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('does not count again when the IT Admin is taken off or the department keeps the one it has', async () => {
+      departments.lock.mockResolvedValue({
+        id: 'dep-1',
+        name: 'Design',
+        functionDescription: null,
+        status: 'ACTIVE',
+        itAdmin: { employeeId: 'emp-it' },
+      });
+      const departmentService = await service();
+
+      await departmentService.update(superAdmin, 'dep-1', { itAdminEmployeeId: 'emp-it', name: 'Brand' });
+      await departmentService.update(superAdmin, 'dep-1', { itAdminEmployeeId: null });
+
+      expect(departments.countActiveInChargeOf).not.toHaveBeenCalled();
     });
   });
 
@@ -286,15 +342,6 @@ describe('DepartmentService', () => {
         () =>
           organization.getDepartmentUse.mockResolvedValue({
             openWork: { items: items('ACCESS_REQUEST', 1), total: 1 },
-            subscriptions: noGroup,
-          }),
-      ],
-      [
-        'a subscription that owes a payment',
-        () =>
-          organization.getDepartmentUse.mockResolvedValue({
-            openWork: noGroup,
-            subscriptions: { items: items('SUBSCRIPTION', 1), total: 1 },
           }),
       ],
     ])('refuses while it still has %s, and retires nothing', async (_name, arrange) => {
@@ -305,7 +352,7 @@ describe('DepartmentService', () => {
       expect(audit.record).not.toHaveBeenCalled();
     });
 
-    it('lists each group with its first twenty and the total, all four at once', async () => {
+    it('lists each group with its first twenty and the total, all three at once', async () => {
       departments.members.mockResolvedValue({ items: [{ employeeCode: 'E1', fullName: 'A' }], total: 41 });
       organization.ownedBy.mockResolvedValue({
         items: [{ assignmentId: 'a-1', accountIdentifier: 'ci-bot' }],
@@ -313,7 +360,6 @@ describe('DepartmentService', () => {
       });
       organization.getDepartmentUse.mockResolvedValue({
         openWork: { items: items('ACCESS_REQUEST', 20), total: 57 },
-        subscriptions: { items: items('SUBSCRIPTION', 2), total: 2 },
       });
 
       const refusal: unknown = await (await service()).deactivate(superAdmin, 'dep-1').catch((error: unknown) => error);
@@ -324,7 +370,6 @@ describe('DepartmentService', () => {
       expect(groups.serviceAccounts.total).toBe(3);
       expect(groups.openWork.items).toHaveLength(20);
       expect(groups.openWork.total).toBe(57);
-      expect(groups.subscriptions.total).toBe(2);
       // Every list is asked for at most twenty, inside the transaction that holds the department.
       expect(organization.getDepartmentUse).toHaveBeenCalledWith('dep-1', '2026-10-19', 20, tx);
       expect(departments.members).toHaveBeenCalledWith(tx, 'dep-1', '2026-10-19', { skip: 0, take: 20 });
@@ -337,6 +382,19 @@ describe('DepartmentService', () => {
 
       expect(organization.getDepartmentUse).not.toHaveBeenCalled();
       expect(departments.deactivate).not.toHaveBeenCalled();
+    });
+
+    it('delegates IT substitute cleanup on non-null in-charge update and deactivate, keeping on null', async () => {
+      const dept = await service();
+      const endSub = substitutes.endActiveForDepartment;
+      expect((await dept.update(superAdmin, 'dep-1', { itAdminEmployeeId: 'emp-it' }))?.employeeId).toBe('emp-it');
+      expect(endSub).toHaveBeenCalledWith(tx, containing({ endCause: 'IN_CHARGE_NAMED' }));
+      endSub.mockClear();
+      departments.lock.mockResolvedValueOnce({ id: 'dep-1', status: 'ACTIVE', itAdmin: { employeeId: 'emp-it' } });
+      expect(await dept.update(superAdmin, 'dep-1', { itAdminEmployeeId: null })).toBeNull();
+      expect(endSub).not.toHaveBeenCalled();
+      await dept.deactivate(superAdmin, 'dep-1');
+      expect(endSub).toHaveBeenCalledWith(tx, containing({ endCause: 'DEPARTMENT_RETIRED' }));
     });
   });
 });

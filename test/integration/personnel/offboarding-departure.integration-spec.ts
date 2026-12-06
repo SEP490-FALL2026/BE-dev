@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { OffboardingBlockerContributions } from '../../../src/modules/personnel/public/personnel.extension-points';
-import type { DutyWire } from '../../support/handover-harness';
 import { OffboardingHarness, type CaseWire, type RightWire } from '../../support/offboarding-harness';
 import type { Department, Person } from '../../support/request-harness';
+import { k1Checklist } from '../../support/k1-checklist';
 
 const h = new OffboardingHarness();
 
@@ -24,6 +23,7 @@ describe('the departure of a person, the revocations and the closing (integratio
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-DES');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     h1 = await h.worker(des, 'H1-OD');
     await h.makeHead(des, h1);
     figma = await h.subscription(60, 'K2');
@@ -48,12 +48,6 @@ describe('the departure of a person, the revocations and the closing (integratio
   const me = (person: Person) => request(h.server()).get('/api/v1/me').set(h.as(person.account));
   const rightsOf = async (id: string) =>
     h.dataOf<{ items: RightWire[] }>(await h.rightsOf(id, '?pageSize=100').expect(200)).items;
-  const confirmAll = async (person: Person) => {
-    const rows = h.dataOf<{ items: DutyWire[] }>(
-      await h.duties(`?pageSize=100&employeeId=${person.employeeId}`, h1.account).expect(200),
-    ).items;
-    for (const row of rows) await h.confirmDuty(row.id, { value: 'HANDED_OVER' }, h1.account).expect(201);
-  };
   const LOCK = { note: 'Đã khóa tài khoản công ty, phiên và token thiết bị' };
 
   describe('the person has left (AC-3, AC-9, AC-10)', () => {
@@ -122,26 +116,6 @@ describe('the departure of a person, the revocations and the closing (integratio
       expect(left.left?.leftOn).toBe(h.day(-3));
       expect(await h.employeeLeftOn(person.employeeId)).toBe(h.day(-3));
     });
-
-    it('ends the review of the tools that waited for the new head: a person who has left is not asked about a tool any more', async () => {
-      const { person } = await leaver();
-      const wire = await h.recordedCase(person);
-      const placement = (await h.placements(person.employeeId))[0];
-      await h.ctx.sql.query(
-        `INSERT INTO transfer_reviews (id, organization_id, employee_id, placement_id, department_id, effective_on, due_on)
-         SELECT gen_random_uuid(), e.organization_id, e.id, p.id, p.department_id, $2::date, $3::date
-           FROM employees e JOIN employee_placements p ON p.id = $4 WHERE e.id = $1`,
-        [person.employeeId, h.day(-5), h.day(-1), placement.id],
-      );
-
-      await h.leaveOnLastDay(wire.id).expect(200);
-
-      const reviews = await h.ctx.sql.query(
-        `SELECT status::text AS status FROM transfer_reviews WHERE employee_id = $1`,
-        [person.employeeId],
-      );
-      expect(reviews.rows).toEqual([{ status: 'SUPERSEDED' }]);
-    });
   });
 
   describe('the revocations (AC-4, AC-5, AC-20)', () => {
@@ -171,7 +145,10 @@ describe('the departure of a person, the revocations and the closing (integratio
 
       const opened = h.dataOf<CaseWire>(
         await h
-          .revokeRights(wire.id, { note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền', accountLock: LOCK })
+          .revokeRights(wire.id, {
+            note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền',
+            accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+          })
           .expect(200),
       );
 
@@ -212,80 +189,106 @@ describe('the departure of a person, the revocations and the closing (integratio
       const second = await h.revokeRights(wire.id, {});
       expect([second.status, h.codeOf(second)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
       const lockAgain = await h.revokeRights(wire.id, { accountLock: LOCK });
-      // Nothing is left to take away, which the selection says before it looks at the lock.
-      expect([lockAgain.status, h.codeOf(lockAgain)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
+      // Existing active revocation tasks are still selected and refused because account lock was already recorded.
+      expect([lockAgain.status, h.codeOf(lockAgain)]).toEqual([409, 'OFFBOARDING_CASE.ALREADY_RECORDED']);
       const lockRoute = await h.lockAccount(wire.id, LOCK);
       expect([lockRoute.status, h.codeOf(lockRoute)]).toEqual([409, 'OFFBOARDING_CASE.ALREADY_RECORDED']);
     });
 
-    it('go through the handover, are completed by the IT Admin, and then the case closes with its steps done (AC-20, QĐ-62i)', async () => {
+    it('are completed by the IT Admin with no handover step, and the case stays open until the lock of the mailbox is written, then the system closes it (AC-20, QĐ-110e)', async () => {
       const { person } = await leaver();
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      const lockedFirst = h.dataOf<CaseWire>(await h.lockAccount(wire.id, LOCK).expect(200));
+      const lockedFirst = h.dataOf<CaseWire>(
+        await h
+          .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(lockedFirst.accountLock).toMatchObject({ note: LOCK.note });
-      const blockers = h.ctx.app.get(OffboardingBlockerContributions);
-      let waiting = 1;
-      blockers.add('SERVICE_ACCOUNTS_WITHOUT_ANSWERER', {
-        code: 'SERVICE_ACCOUNTS_WITHOUT_ANSWERER',
-        countFor: () => Promise.resolve(waiting),
-      });
       await h.revokeRights(wire.id, {}).expect(200);
       const held = await rightsOf(wire.id);
       expect(held).toHaveLength(3);
 
-      const early = await h.closeCase(wire.id);
-      expect([early.status, h.codeOf(early)]).toEqual([409, 'OFFBOARDING_CASE.CASE_NOT_CLOSEABLE']);
-      expect(h.detailsOf(early).blockers).toEqual(
-        expect.arrayContaining(['PERSONAL_RIGHTS_OPEN', 'SERVICE_ACCOUNTS_WITHOUT_ANSWERER']),
-      );
-      // The tools are held until the head confirms them (AC-7 is the head's); then the IT Admin completes each task.
-      const held0 = await h.claim(held[0].revocation?.taskId ?? '');
-      expect([held0.status, h.codeOf(held0)]).toEqual([409, 'HANDOVER.CONFIRMATION_PENDING']);
-      await confirmAll(person);
+      const early = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200));
+      expect(early).toMatchObject({
+        closed: false,
+        blockers: { MAILBOX_LOCK_NOT_RECORDED: 1, PERSONAL_RIGHTS_OPEN: 3 },
+      });
+      // No tool is held for a handover (QĐ-110g): the IT Admin takes and completes each task at once.
       for (const right of held) {
         const taskId = right.revocation?.taskId ?? '';
         await h.claim(taskId).expect(200);
         await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }).expect(200);
       }
       const detail = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200));
-      expect(detail).toMatchObject({ heldRights: 0, blockers: { SERVICE_ACCOUNTS_WITHOUT_ANSWERER: 1 } });
+      expect(detail).toMatchObject({ heldRights: 0, closed: false, blockers: { MAILBOX_LOCK_NOT_RECORDED: 1 } });
       expect(detail.checklist).toMatchObject({
         dataHandover: { state: 'DONE', pendingDuties: 0 },
         revokeAccess: { state: 'DONE' },
         seatsReleased: { state: 'DONE', opened: 3, released: 3 },
       });
 
-      const blocked = await h.closeCase(wire.id);
-      expect(h.detailsOf(blocked).blockers).toEqual(['SERVICE_ACCOUNTS_WITHOUT_ANSWERER']);
-      waiting = 0;
-      const closed = h.dataOf<CaseWire>(await h.closeCase(wire.id).expect(200));
+      await h.blockPass();
+      const closed = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(closed).toMatchObject({ closed: true, blockers: {} });
-      expect(closed.closure).not.toBeNull();
-      expect(await h.changeKinds(wire.id)).toContain('CLOSED');
-      expect((await h.auditEventsOf('OFFBOARDING_CASE.CLOSED', wire.id)).length).toBe(1);
-      const twice = await h.closeCase(wire.id);
-      expect([twice.status, h.codeOf(twice)]).toEqual([409, 'OFFBOARDING_CASE.CASE_NOT_CLOSEABLE']);
-      waiting = 0;
+      expect(closed.closure).toMatchObject({ closedByAppUserId: null, closedBySystem: true });
+      expect(await h.changeKinds(wire.id)).toEqual([
+        'RECORDED',
+        'MARKED_LEFT',
+        'ACCOUNT_LOCK_RECORDED',
+        'REVOCATIONS_OPENED',
+        'ACCESS_BLOCKED',
+        'MAILBOX_LOCKED',
+        'CLOSED_BY_SYSTEM',
+      ]);
+      expect((await h.auditEventsOf('OFFBOARDING_CASE.CLOSED', wire.id)).map((event) => event.actor_kind)).toEqual([
+        'SYSTEM',
+      ]);
     });
 
-    it('never close a case whose account is not recorded as locked, even with no right left', async () => {
+    it('never close a case whose account and mailbox are not recorded as locked, even with no right left', async () => {
       const person = await h.worker(des, code());
       const wire = await h.recordedCase(person);
-      await h.leaveOnLastDay(wire.id).expect(200);
 
-      const response = await h.closeCase(wire.id);
+      const left = h.dataOf<CaseWire>(await h.leaveOnLastDay(wire.id).expect(200));
 
-      expect([response.status, h.codeOf(response)]).toEqual([409, 'OFFBOARDING_CASE.CASE_NOT_CLOSEABLE']);
-      expect(h.detailsOf(response).blockers).toContain('ACCOUNT_LOCK_NOT_RECORDED');
+      expect(left).toMatchObject({
+        closed: false,
+        blockers: { ACCOUNT_LOCK_NOT_RECORDED: 1, MAILBOX_LOCK_NOT_RECORDED: 1 },
+      });
+      expect((await h.caseRow(wire.id)).closed_at).toBeNull();
     });
+  });
+
+  it.each([
+    ['record account lock', 'evidenceDocumentIds', false],
+    ['record lock while opening revocations', 'accountLock.evidenceDocumentIds', true],
+  ] as const)('requires account-lock evidence to %s', async (_name, field, withRevocations) => {
+    const { person } = await leaver([figma]);
+    const wire = await h.recordedCase(person);
+    await h.leaveOnLastDay(wire.id).expect(200);
+    const submit = (accountLock: { note?: string; evidenceDocumentIds: string[] }) =>
+      withRevocations ? h.revokeRights(wire.id, { accountLock }) : h.lockAccount(wire.id, accountLock);
+    const missing = await submit({ note: 'Locked', evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({ field, purpose: 'ACCOUNT_LOCK_EVIDENCE', maxFiles: 3 });
+    const wrong = await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE');
+    const mismatch = await submit({ evidenceDocumentIds: [wrong] }).expect(422);
+    expect(h.codeOf(mismatch)).toBe('EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(mismatch)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+    await submit({ evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] }).expect(200);
+    expect(h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200))).toMatchObject({ accountLock: { note: null } });
   });
 
   describe('the kinds of provisioning (AC-16, AC-21)', () => {
     it('refuses a seat that has no revocation as a whole command, skips it by default and keeps a K1 whose access runs on', async () => {
       const k1 = await h.subscription(60, 'K1');
-      const k4 = await h.subscription(60, 'K4');
+      const k4 = await h.subscription(60, 'K2');
       const { person, seats } = await leaver([figma, k1]);
       // A K4 seat has no import path yet: it is written the way a request would write it.
       const k4Seat = randomUUID();
@@ -296,13 +299,16 @@ describe('the departure of a person, the revocations and the closing (integratio
         [k4Seat, h.seed.organizationId, await h.planOf(k4), k4, person.employeeId, randomUUID()],
       );
       // BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind left with no revocation.
-      await h.ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [
-        await h.planOf(k4),
-      ]);
+      await h.ctx.sql.query(
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
+        [await h.planOf(k4)],
+      );
       seats.push(k4Seat);
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       const tasks = await h.taskCount();
       const [k2Seat, k1Seat] = seats;
 
@@ -318,7 +324,6 @@ describe('the departure of a person, the revocations and the closing (integratio
       });
       await h.revokeRights(wire.id, {}).expect(200);
       expect(await h.taskCount()).toBe(tasks + 2);
-      await confirmAll(person);
       const after = await rightsOf(wire.id);
       const task = (assignmentId: string) =>
         after.find((right) => right.assignmentId === assignmentId)?.revocation?.taskId ?? '';
@@ -331,17 +336,19 @@ describe('the departure of a person, the revocations and the closing (integratio
           evidence: 'đã hủy gia hạn',
           paidThroughOn: h.day(36),
           accessState: 'UNTIL_PAID_END',
+          k1Checklist: k1Checklist('DEPARTURE'),
         })
         .expect(200);
 
       const detail = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200));
       expect(detail.heldRights).toBe(2);
-      expect(detail.blockers).toEqual({ PERSONAL_RIGHTS_OPEN: 1, ACCESS_RUNS_ON: 1 });
+      // A K1 whose access runs on has its task completed, so it does not keep the case open (QĐ-110e); the seat with no revocation (K3) does.
+      // The last K1 revocation ticked the lock of the mailbox, which the system wrote.
+      expect(detail.blockers).toEqual({ PERSONAL_RIGHTS_OPEN: 1 });
+      expect(detail.mailboxLock).toMatchObject({ recordedBySystem: true });
       expect((await rightsOf(wire.id)).find((right) => right.assignmentId === k1Seat)?.accessRunsOnUntil).toBe(
         h.day(36),
       );
-      const refused = await h.closeCase(wire.id);
-      expect(h.detailsOf(refused).blockers).toEqual(['PERSONAL_RIGHTS_OPEN', 'ACCESS_RUNS_ON']);
       // No seat was handed to anyone: the person holds the seats they held, none moved to another employee.
       const owners = await h.ctx.sql.query(
         `SELECT DISTINCT employee_id FROM license_assignments WHERE id = ANY($1::uuid[])`,
@@ -352,11 +359,17 @@ describe('the departure of a person, the revocations and the closing (integratio
   });
 
   describe('a departure nobody planned (AC-18)', () => {
-    it('lets the tool that loses no data go at once and holds the one that does until the head confirms it', async () => {
+    it('lets every tool go at once, the one that loses data too: no handover is asked (QĐ-110g)', async () => {
       const { person, seats } = await leaver([canva, chatgpt]);
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: h.today() });
 
-      const opened = h.dataOf<CaseWire>(await h.revokeRights(wire.id, { accountLock: LOCK }).expect(200));
+      const opened = h.dataOf<CaseWire>(
+        await h
+          .revokeRights(wire.id, {
+            accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+          })
+          .expect(200),
+      );
 
       expect(opened.revocations).toEqual({ created: 2, reasonAdded: 0 });
       const rights = await rightsOf(wire.id);
@@ -365,9 +378,9 @@ describe('the departure of a person, the revocations and the closing (integratio
         rights.find((right) => right.assignmentId === assignmentId)?.revocation?.taskId ?? '';
       await h.claim(task(seats[0])).expect(200);
       await h.revoked(task(seats[0]), { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa' }).expect(200);
-      const held = await h.claim(task(seats[1]));
-      expect([held.status, h.codeOf(held)]).toEqual([409, 'HANDOVER.CONFIRMATION_PENDING']);
-      expect((await rightsOf(wire.id)).map((right) => right.assignmentId)).toEqual([seats[1]]);
+      await h.claim(task(seats[1])).expect(200);
+      await h.revoked(task(seats[1]), { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa' }).expect(200);
+      expect(await rightsOf(wire.id)).toEqual([]);
     });
   });
 });

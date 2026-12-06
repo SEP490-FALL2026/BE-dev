@@ -1,9 +1,12 @@
-import { DepartmentForbiddenError } from './department.errors';
+import { DepartmentForbiddenError, DepartmentItAdminLimitReachedError } from './department.errors';
 import {
+  IT_ADMIN_DEPARTMENT_LIMIT,
   ItAdminScopeFacts,
+  assertItAdminHasRoom,
   assertMayChangeOrganization,
   departmentListScope,
   departmentReadVerdict,
+  itAdminActingScope,
   itAdminScope,
   memberReadVerdict,
   successorProblem,
@@ -88,6 +91,7 @@ describe('department.policy (who may do what with departments, F13, QĐ-87a, QĐ
       active: true,
       itAdminEmployeeId: null,
       itAdminUsable: false,
+      starting: false,
       ...over,
     });
 
@@ -103,6 +107,17 @@ describe('department.policy (who may do what with departments, F13, QĐ-87a, QĐ
       expect([...scope].sort()).toEqual(['mine', 'nobody', 'other-unusable']);
     });
 
+    it('leaves the starting department out of the common queue, but keeps it for the IT Admin named for it', () => {
+      const scope = itAdminScope('me', [
+        department({ id: 'starting-nobody', starting: true }),
+        department({ id: 'starting-unusable', starting: true, itAdminEmployeeId: 'someone', itAdminUsable: false }),
+        department({ id: 'starting-mine', starting: true, itAdminEmployeeId: 'me', itAdminUsable: true }),
+        department({ id: 'plain-nobody' }),
+      ]);
+
+      expect([...scope].sort()).toEqual(['plain-nobody', 'starting-mine']);
+    });
+
     it('keeps a retired department the caller was in charge of, and drops one only others answer for', () => {
       const scope = itAdminScope('me', [
         department({ id: 'was-mine', active: false, itAdminEmployeeId: 'me', itAdminUsable: true }),
@@ -110,6 +125,99 @@ describe('department.policy (who may do what with departments, F13, QĐ-87a, QĐ
       ]);
 
       expect([...scope]).toEqual(['was-mine']);
+    });
+
+    it('includes departments where caller is the active usable substitute, including starting departments', () => {
+      const scope = itAdminScope('minh', [
+        department({
+          id: 'des-sub',
+          itAdminEmployeeId: 'ha',
+          itAdminUsable: true,
+          substituteEmployeeId: 'minh',
+          substituteUsable: true,
+        }),
+        department({
+          id: 'starting-sub',
+          starting: true,
+          itAdminEmployeeId: 'ha',
+          itAdminUsable: false,
+          substituteEmployeeId: 'minh',
+          substituteUsable: true,
+        }),
+        department({
+          id: 'starting-no-sub',
+          starting: true,
+          itAdminEmployeeId: 'ha',
+          itAdminUsable: false,
+        }),
+        department({
+          id: 'unusable-sub',
+          itAdminEmployeeId: 'ha',
+          itAdminUsable: true,
+          substituteEmployeeId: 'minh',
+          substituteUsable: false,
+        }),
+      ]);
+
+      expect([...scope].sort()).toEqual(['des-sub', 'starting-sub']);
+    });
+  });
+
+  describe('itAdminActingScope (S2-2: acting scope has no common queue)', () => {
+    const department = (over: Partial<ItAdminScopeFacts> & { id: string }): ItAdminScopeFacts => ({
+      active: true,
+      itAdminEmployeeId: null,
+      itAdminUsable: false,
+      substituteEmployeeId: null,
+      substituteUsable: false,
+      starting: false,
+      ...over,
+    });
+
+    it('excludes DES with locked IT Admin Ha when Minh is not appointed, and includes DES once Minh is appointed (W2-27 (a))', () => {
+      const withoutAppointment = itAdminActingScope('minh', [
+        department({ id: 'des', itAdminEmployeeId: 'ha', itAdminUsable: false }),
+        department({ id: 'nobody' }),
+        department({ id: 'starting-nobody', starting: true }),
+      ]);
+      expect([...withoutAppointment]).toEqual([]);
+
+      const withAppointment = itAdminActingScope('minh', [
+        department({
+          id: 'des',
+          itAdminEmployeeId: 'ha',
+          itAdminUsable: false,
+          substituteEmployeeId: 'minh',
+          substituteUsable: true,
+        }),
+        department({ id: 'starting-nobody', starting: true }),
+      ]);
+      expect([...withAppointment]).toEqual(['des']);
+    });
+
+    it('includes active departments where caller is usable in-charge or usable substitute, and excludes retired or unusable ones', () => {
+      const scope = itAdminActingScope('me', [
+        department({ id: 'in-charge', itAdminEmployeeId: 'me', itAdminUsable: true }),
+        department({
+          id: 'sub',
+          itAdminEmployeeId: 'other',
+          itAdminUsable: true,
+          substituteEmployeeId: 'me',
+          substituteUsable: true,
+        }),
+        department({ id: 'unusable-in-charge', itAdminEmployeeId: 'me', itAdminUsable: false }),
+        department({
+          id: 'unusable-sub',
+          itAdminEmployeeId: 'other',
+          itAdminUsable: true,
+          substituteEmployeeId: 'me',
+          substituteUsable: false,
+        }),
+        department({ id: 'retired-mine', active: false, itAdminEmployeeId: 'me', itAdminUsable: true }),
+        department({ id: 'starting-mine', starting: true, itAdminEmployeeId: 'me', itAdminUsable: true }),
+      ]);
+
+      expect([...scope].sort()).toEqual(['in-charge', 'starting-mine', 'sub']);
     });
   });
 
@@ -144,6 +252,20 @@ describe('department.policy (who may do what with departments, F13, QĐ-87a, QĐ
       expect(successorProblem({ ...facts, effectiveFrom: '2026-10-01', currentHeadEmployeeId: null })).toBe(
         'SUCCESSOR_DATE_NOT_FUTURE',
       );
+    });
+  });
+
+  describe('assertItAdminHasRoom (QĐ-110l: one IT Admin answers for at most four departments)', () => {
+    it('keeps the limit at four', () => {
+      expect(IT_ADMIN_DEPARTMENT_LIMIT).toBe(4);
+    });
+
+    it.each([[0], [1], [3]])('lets an IT Admin in charge of %i departments take one more', (inCharge) => {
+      expect(() => assertItAdminHasRoom(inCharge)).not.toThrow();
+    });
+
+    it.each([[4], [5], [9]])('refuses the department after an IT Admin already answers for %i', (inCharge) => {
+      expect(() => assertItAdminHasRoom(inCharge)).toThrow(DepartmentItAdminLimitReachedError);
     });
   });
 });

@@ -58,16 +58,53 @@ export const NESTED_ARRAYS_W2: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when DEPARTMENTS_LISTED_MAX changes or the answer is paged.',
   },
   {
-    key: 'budgetCyclePackage#departments.proposal.lines',
+    key: 'provisioningTaskList#actingItAdmins',
     classification: 'bounded',
     findings: [],
-    owner: 'qd103-budget-proposal-lines-cleanup',
+    owner: 'licensing-provisioning-task-read-contracts',
     businessMaximum: {
-      maxItems: 200,
-      source:
-        'LINES_MAX in budget.dto.ts, the maxItems of the schema in cycle.dto.ts: a proposal is sent with at most this many lines, and the package lists all of them',
+      maxItems: 2,
+      source: 'ACTING_IT_ADMINS_MAX in provisioning.policy.ts (at most one usable in-charge and one usable substitute)',
     },
-    rationale: 'the lines of the open proposal of one department, as many as the form takes (LINES_MAX)',
-    removeWhen: 'Review when LINES_MAX changes or the answer is paged.',
+    rationale: 'Acting IT Admins of the task department shown on each summary row.',
+    removeWhen: 'Review when ACTING_IT_ADMINS_MAX changes.',
+  },
+  {
+    key: 'provisioningTaskGet#task.actingItAdmins',
+    classification: 'bounded',
+    findings: [],
+    owner: 'licensing-provisioning-task-read-contracts',
+    businessMaximum: {
+      maxItems: 2,
+      source: 'ACTING_IT_ADMINS_MAX in provisioning.policy.ts (at most one usable in-charge and one usable substitute)',
+    },
+    rationale: 'Acting IT Admins of the task department shown on the task detail.',
+    removeWhen: 'Review when ACTING_IT_ADMINS_MAX changes.',
+  },
+  {
+    key: 'deviceGet#openReturnTask.actingItAdmins',
+    classification: 'bounded',
+    findings: [],
+    owner: 'g7-device-registry-acknowledgement',
+    businessMaximum: {
+      maxItems: 2,
+      source:
+        'OPEN_RETURN_TASK_ACTING_IT_ADMINS_MAX in registry.dto.ts (at most one usable in-charge and one usable substitute)',
+    },
+    rationale: 'Acting IT Admins for an open device return task shown on device detail.',
+    removeWhen: 'Review when OPEN_RETURN_TASK_ACTING_IT_ADMINS_MAX changes.',
+  },
+  {
+    key: 'deviceReturnTaskList#actingItAdmins',
+    classification: 'bounded',
+    findings: [],
+    owner: 'g7-device-registry-acknowledgement',
+    businessMaximum: {
+      maxItems: 2,
+      source:
+        'OPEN_RETURN_TASK_ACTING_IT_ADMINS_MAX in registry.dto.ts (at most one usable in-charge and one usable substitute)',
+    },
+    rationale: 'Acting IT Admins for an open device return task shown on each return task list item.',
+    removeWhen: 'Review when OPEN_RETURN_TASK_ACTING_IT_ADMINS_MAX changes.',
   },
 ];

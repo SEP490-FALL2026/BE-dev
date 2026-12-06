@@ -6,9 +6,12 @@ const h = new ProvisioningHarness();
 
 const SUMMARY_KEYS = [
   'accountIdentifier',
+  // QĐ-118d, QĐ-118e, QĐ-118g: nobody is in the general queue any more; the task says who may work it and whether it waits for one.
+  'actingItAdmins',
   'assignmentId',
   'attempts',
   'availableDecisions',
+  'awaitingItAdmin',
   'beneficiary',
   'channel',
   // US-10-07 AC-18 (MF-5): whether the task may be taken today, its due day and its day not before.
@@ -24,7 +27,6 @@ const SUMMARY_KEYS = [
   'failedAt',
   'failureKind',
   'id',
-  'inGeneralQueue',
   'kind',
   'maxAttempts',
   'nextRetryAt',
@@ -36,6 +38,8 @@ const SUMMARY_KEYS = [
   'revocation',
   'status',
   'subscriptionId',
+  // R-38: the day the seat of a grant ends because the contract of its holder ends there; null otherwise.
+  'termCutAt',
 ];
 
 /** LD-08 of the post-merge review: the task list is a summary read in a fixed number of statements; the detail has the rest. */

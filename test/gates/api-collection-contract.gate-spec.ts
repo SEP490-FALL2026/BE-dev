@@ -196,6 +196,16 @@ function nestedArrayInventory(
         if (name !== topName) walk(id, tools.property(data, name), `data.${name}`, `data.${name}`, new Set());
   }
 
+  // W5a T21: decision POSTs keep their bounded result items and expose nested mismatch evidence.
+  for (const item of Object.values(document.paths)) {
+    const operation = item.post;
+    const id = operation?.operationId;
+    if (!id || !['requestTicketNeedDecide', 'requestTicketSpendDecide', 'spendBatchDecide'].includes(id)) continue;
+    const data = tools.property(operation?.responses['200']?.content?.['application/json']?.schema, 'data');
+    const results = tools.property(data, 'results');
+    walk(id, tools.arrayItem(results), '[]', 'results', new Set());
+  }
+
   return new Map([...found].map(([key, { declared, maxItems }]) => [key, declared ? maxItems : undefined]));
 }
 
@@ -1101,6 +1111,56 @@ describe('collection and detail contract gate', () => {
   // LD-R2-RV-02
   describe('nested arrays on fixture documents: every array below data, at any depth', () => {
     const lines: Schema = { type: 'array', items: { type: 'object', properties: { code: { type: 'string' } } } };
+
+    it.each(['requestTicketNeedDecide', 'requestTicketSpendDecide', 'spendBatchDecide'])(
+      'checks nested evidence bounds on decision POST %s',
+      (operationId) => {
+        const document = fixture({});
+        const mismatches = { ...lines, maxItems: 1 };
+        document.paths['/decision'] = {
+          post: {
+            operationId,
+            responses: {
+              '200': {
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        data: {
+                          type: 'object',
+                          properties: {
+                            results: {
+                              type: 'array',
+                              maxItems: 6,
+                              items: { type: 'object', properties: { mismatches } },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        };
+        const key = `${operationId}#results.mismatches`;
+        expect(evaluate(document, noRegistries())).toEqual([unregistered(key)]);
+        const recorded = (maxItems: number) =>
+          noRegistries({
+            nestedArrays: [
+              nestedEntry(key, {
+                businessMaximum: { maxItems, source: 'One cross-check question per decision step' },
+              }),
+            ],
+          });
+        expect(evaluate(document, recorded(1))).toEqual([]);
+        expect(evaluate(document, recorded(2))).toEqual([
+          `${key}: records maxItems 2 but the schema says maxItems 1 (stale entry)`,
+        ]);
+      },
+    );
 
     it('refuses an unregistered array in a collection item', () => {
       const document = fixture({

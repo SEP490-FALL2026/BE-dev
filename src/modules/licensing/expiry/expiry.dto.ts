@@ -44,7 +44,13 @@ export const expiredRightSchema = z.strictObject({
   assignmentId: z.uuid(),
   employee: employeeBrief,
   department: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
-  plan: planBrief.extend({ provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']), dataLossOnRemoval: z.boolean() }),
+  plan: planBrief.extend({
+    provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
+      description:
+        'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
+    }),
+    dataLossOnRemoval: z.boolean(),
+  }),
   expectedEndDate: z.string(),
   daysOverdue: z.number().int().positive(),
   /** More than seven days without being handled. Only a flag: the dashboard that shows it is another item. */
@@ -54,7 +60,7 @@ export const expiredRightSchema = z.strictObject({
   pendingRenewal: z.strictObject({ requestId: z.uuid(), state: z.string() }).nullable(),
   /** The revocation that is under way, while one is. */
   revocation: z.strictObject({ taskId: z.uuid(), status: z.string() }).nullable(),
-  /** The confirmation of the handover of the data of the tool: who it falls to, until when, whether the work went on without it. */
+  /** Always null since `QĐ-110g` (no handover is confirmed): the key stays until the clients stop reading it, then goes. */
   handover: z
     .strictObject({
       dutyId: z.uuid(),

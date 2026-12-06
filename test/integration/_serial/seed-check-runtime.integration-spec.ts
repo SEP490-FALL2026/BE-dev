@@ -1,3 +1,4 @@
+import { SeedStorage } from '../../support/flows/seed-storage';
 import { relative } from 'node:path';
 import { Readable } from 'node:stream';
 import type { AddressInfo, Server } from 'node:net';
@@ -9,7 +10,7 @@ import {
 } from '../../../src/infrastructure/database/roles/database-role-provisioning';
 import { readProvisionSettings } from '../../../src/infrastructure/database/roles/database-role-settings';
 import { CURRENT_INSTALLATION_RECORDS } from '../../../src/modules/installation/inspect/inspection-facts.policy';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import {
   CLI_COLD_START_MS,
   cliWorkingDirectory,
@@ -47,6 +48,66 @@ async function productionApplyDriver(apiUrl: string): Promise<void> {
     'TEST-RUNTIME',
     '--secrets-stdin',
   ]);
+}
+
+/**
+ * What the dataset leaves of the company machines (shared-demo-v5, as the real seed of 01/12/2026 gave it): five old machines kept under their
+ * own code and five new ones the system numbered, one machine disposed and one broken, four activations of the Office key lot, none from
+ * before the system, and a task of return for each of the three people who leave (DES3 with notice, ENG4 and ENG6 at once).
+ */
+async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
+  const one = async <T>(text: string): Promise<T> => (await sql.query(text)).rows[0] as T;
+  expect(
+    (await sql.query('SELECT asset_code_origin, count(*)::int AS n FROM managed_devices GROUP BY 1 ORDER BY 1')).rows,
+  ).toEqual([
+    { asset_code_origin: 'GENERATED', n: 5 },
+    { asset_code_origin: 'LEGACY', n: 9 },
+  ]);
+  expect(
+    (
+      await sql.query(
+        `SELECT asset_code FROM managed_devices WHERE asset_code_origin = 'GENERATED' ORDER BY asset_code`,
+      )
+    ).rows,
+  ).toEqual(
+    ['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004', 'LAP-26-0005'].map((asset_code) => ({ asset_code })),
+  );
+  expect(await one(`SELECT count(*)::int AS n FROM managed_devices WHERE retirement_kind = 'DISPOSED'`)).toEqual({
+    n: 1,
+  });
+  expect(
+    await one(
+      `SELECT count(*)::int AS n FROM managed_devices WHERE condition = 'BROKEN' AND asset_code LIKE 'LAP-26-%'`,
+    ),
+  ).toEqual({ n: 1 });
+  // The catalog of v5 has no plan that comes with the machine, so no machine holds an activation of one.
+  expect(
+    await one(`SELECT count(*)::int AS n FROM device_activations a JOIN plans p ON p.id = a.plan_id
+        WHERE p.key_binding = 'DEVICE_BUNDLED' AND a.deactivated_at IS NULL`),
+  ).toEqual({ n: 0 });
+  const keys = await one<{
+    max_activations: number;
+    initial: number;
+    operations: number;
+    open: number;
+    initial_rows: number;
+  }>(`
+    SELECT max(k.max_activations)::int AS max_activations, sum(k.initial_activations_used)::int AS initial,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.origin = 'OPERATION') AS operations,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.deactivated_at IS NULL) AS open,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.origin = 'INITIAL') AS initial_rows
+      FROM license_keys k JOIN license_lots l ON l.id = k.license_lot_id JOIN plans p ON p.id = l.plan_id
+     WHERE p.key_binding = 'DEVICE_KEY'`);
+  expect(keys.max_activations).toBe(30);
+  expect(keys.initial + keys.operations).toBe(4);
+  expect(keys.open).toBe(4);
+  expect(keys.initial_rows).toBe(0);
+  expect(
+    (await sql.query(`SELECT state, count(*)::int AS n FROM device_return_tasks GROUP BY 1 ORDER BY 1`)).rows,
+  ).toEqual([{ state: 'OPEN', n: 3 }]);
 }
 
 if (process.argv[2] === '--runtime-seed-driver') {
@@ -137,15 +198,29 @@ if (process.argv[2] === '--runtime-seed-driver') {
     let ctx: HttpTestApp;
     let cwd: string;
     let apiUrl: string;
+    // The bytes the seed (a child process) puts at upload links land in the storage the application reads (BM-10, files of a version).
+    const seedStorage = new SeedStorage();
     beforeAll(async () => {
+      await seedStorage.start();
       cwd = cliWorkingDirectory('slm-seed-apply-runtime');
       database = await prepareRoleDatabase();
-      ctx = await createHttpTestApp({ database: database.bootstrapHandle, appDatabaseUrl: () => database.runtime.url });
+      const outboxKey = {
+        OUTBOX_PAYLOAD_KEY_ID: 'test',
+        OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
+      };
+      ctx = await createHttpTestApp({
+        database: database.bootstrapHandle,
+        appDatabaseUrl: () => database.runtime.url,
+        providerOverrides: [seedStorage.override],
+        // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+        env: { AI_ANALYSIS_LOOP_ENABLED: '1', ...outboxKey },
+      });
       apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     }, 300000);
     afterAll(async () => {
       stopCliProcesses();
       await ctx?.close();
+      await seedStorage.stop();
       if (database) await dropRoleSeparatedDatabase(database);
     });
     it('bootstraps and applies as the runtime role without migration-history privileges, then reruns unchanged', async () => {
@@ -154,10 +229,16 @@ if (process.argv[2] === '--runtime-seed-driver') {
       const invoke = () =>
         runScript(relative(PROJECT_ROOT, __filename), ['--runtime-seed-driver', apiUrl], {
           cwd,
-          environment: { NODE_ENV: 'production', DATABASE_URL: database.runtime.url },
+          environment: {
+            NODE_ENV: 'production',
+            DATABASE_URL: database.runtime.url,
+            OUTBOX_PAYLOAD_KEY_ID: 'test',
+            OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
+          },
           timeoutMs: 600000,
         });
       const first = await invoke();
+      if (first.code !== 0) process.stderr.write(first.stdout + first.stderr);
       expect(first.code).toBe(0);
       expect(first.stderr).not.toContain('permission denied');
       expect(
@@ -167,6 +248,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
           )
         ).rowCount,
       ).toBe(0);
+      await expectCompanyMachines(ctx.sql);
       // The chosen address is the Super Admin's login and work email; the fixture default is not used.
       expect(
         (

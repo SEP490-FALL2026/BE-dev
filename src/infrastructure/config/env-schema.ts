@@ -1,4 +1,15 @@
 import Joi from 'joi';
+import { InvalidEmailError, normalizeEmail } from '../../core/email';
+import {
+  assertProductionQueueBoard,
+  assertProductionRedisPassword,
+  RedisEnvironmentVariables,
+  RedisFeatureEnvironmentVariables,
+  redisFeatureKeys,
+  redisKeys,
+  usesRedis,
+  withRedisHostValidation,
+} from '../redis/redis.config';
 import { parseCorsOrigins, validateProductionCorsOrigins } from './cors';
 import {
   DatabaseEnvironmentVariables,
@@ -13,8 +24,7 @@ import { SecretEnvironmentVariables, assertSecrets, secretKeys } from './secret-
 /*
  * The one public contract of the environment configuration: the settings type and the validators. The parts live
  * beside it by responsibility — database (also the installation command) and secrets (a development run has no fallback for them) — and are composed here.
- * The queue and object storage validate their own keys when their module is mounted; the API, the worker and the
- * recovery command mount neither (they stay on standby), so their keys are not part of this contract. The AI service
+ * Redis is validated here because several processes share its configuration. The object storage module validates its own keys. The AI service
  * (`AI_SERVICE_*`) is checked by the module of the AI summary when it is mounted, and read by nothing else.
  */
 export { EnvironmentValidationError } from './environment-validation';
@@ -22,7 +32,12 @@ export { resolveDatabaseUrl } from './database-url';
 export { validateInstallationEnvironment } from './database-environment';
 export type { DatabaseEnvironmentVariables, NodeEnvironment } from './database-environment';
 
-export interface EnvironmentVariables extends DatabaseEnvironmentVariables, SecretEnvironmentVariables {
+export interface EnvironmentVariables
+  extends
+    DatabaseEnvironmentVariables,
+    SecretEnvironmentVariables,
+    RedisEnvironmentVariables,
+    RedisFeatureEnvironmentVariables {
   PORT: number;
   API_PREFIX: string;
   CORS_ORIGINS: string;
@@ -49,19 +64,30 @@ export interface EnvironmentVariables extends DatabaseEnvironmentVariables, Secr
   OUTBOX_POLL_INTERVAL_MS: number;
   /** How often the worker looks at the open steps of requests: who holds a step that waits, whose holder left (ms). */
   REQUEST_WORK_INTERVAL_MS: number;
+  /** `0`/`false` stops the background loop of the AI work (tests); anything else, or unset, keeps it on. */
+  AI_ANALYSIS_LOOP_ENABLED: '0' | '1' | 'true' | 'false';
   /** `id:base64` pairs separated by commas: vault keys that may still open license keys sealed before a rotation. */
   LICENSE_KEY_VAULT_PREVIOUS_KEYS: string;
+  MAIL_PROVIDER: 'smtp' | 'resend';
+  RESEND_API_KEY: string;
   SMTP_HOST: string;
   SMTP_PORT: number;
   SMTP_USER: string;
   SMTP_PASSWORD: string;
   SMTP_FROM: string;
   SMTP_TLS: boolean;
+  MAIL_ALLOWED_RECIPIENTS: string;
+  MAIL_ALLOWED_RECIPIENT_DOMAINS: string;
+  EXCHANGE_RATE_SYNC_ENABLED: boolean;
+  EXCHANGE_RATE_JSON_URL: string;
+  EXCHANGE_RATE_XML_URL: string;
 }
 
 // Key order is the order Joi reports missing keys in, so it stays stable.
-const environmentSchema = Joi.object({
+const environmentKeysSchema = Joi.object({
   ...databaseKeys,
+  ...redisKeys,
+  ...redisFeatureKeys,
   PORT: Joi.number().port().default(3000),
   API_PREFIX: Joi.string()
     .pattern(/^[a-z][a-z0-9-]*$/)
@@ -97,14 +123,28 @@ const environmentSchema = Joi.object({
   OUTBOX_PAYLOAD_PREVIOUS_KEYS: Joi.string().allow('').default(''),
   OUTBOX_POLL_INTERVAL_MS: Joi.number().integer().min(500).max(60_000).default(3_000),
   REQUEST_WORK_INTERVAL_MS: Joi.number().integer().min(1_000).max(300_000).default(10_000),
+  // The background loop of the decision analysis and of the invoice reading is on by default; tests set 0 (or false).
+  AI_ANALYSIS_LOOP_ENABLED: Joi.string().valid('0', '1', 'true', 'false').default('1'),
   LICENSE_KEY_VAULT_KEY: secretKeys.LICENSE_KEY_VAULT_KEY,
   LICENSE_KEY_VAULT_KEY_ID: secretKeys.LICENSE_KEY_VAULT_KEY_ID,
   LICENSE_KEY_FINGERPRINT_PEPPER: secretKeys.LICENSE_KEY_FINGERPRINT_PEPPER,
   LICENSE_KEY_VAULT_PREVIOUS_KEYS: Joi.string().allow('').default(''),
-  SMTP_HOST: Joi.string().when('NODE_ENV', {
-    is: 'production',
-    then: Joi.required(),
-    otherwise: Joi.string().default('localhost'),
+  MAIL_PROVIDER: Joi.string().valid('smtp', 'resend').default('smtp'),
+  RESEND_API_KEY: Joi.string()
+    .trim()
+    .when('MAIL_PROVIDER', {
+      is: 'resend',
+      then: Joi.string().trim().min(1).required(),
+      otherwise: Joi.string().trim().allow('').default(''),
+    }),
+  SMTP_HOST: Joi.string().when('MAIL_PROVIDER', {
+    is: 'resend',
+    then: Joi.string().allow('').default(''),
+    otherwise: Joi.string().when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.string().default('localhost'),
+    }),
   }),
   SMTP_PORT: Joi.number().port().default(1025),
   SMTP_USER: Joi.string().allow('').default(''),
@@ -115,7 +155,44 @@ const environmentSchema = Joi.object({
     otherwise: Joi.string().default('no-reply@localhost'),
   }),
   SMTP_TLS: Joi.boolean().default(false),
+  MAIL_ALLOWED_RECIPIENTS: Joi.string().trim().allow('').default(''),
+  MAIL_ALLOWED_RECIPIENT_DOMAINS: Joi.string().trim().allow('').default(''),
+  EXCHANGE_RATE_SYNC_ENABLED: Joi.boolean().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().default(false),
+  }),
+  EXCHANGE_RATE_JSON_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://www.vietcombank.com.vn/api/exchangerates'),
+  EXCHANGE_RATE_XML_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx'),
 }).unknown(true);
+const environmentSchema = withRedisHostValidation(environmentKeysSchema);
+
+const DOMAIN_SHAPE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
+
+function assertMailAllowlist(
+  result: Pick<EnvironmentVariables, 'MAIL_ALLOWED_RECIPIENTS' | 'MAIL_ALLOWED_RECIPIENT_DOMAINS'>,
+): void {
+  try {
+    if (result.MAIL_ALLOWED_RECIPIENTS) result.MAIL_ALLOWED_RECIPIENTS.split(',').forEach(normalizeEmail);
+  } catch (error) {
+    if (!(error instanceof InvalidEmailError)) throw error;
+    throw new EnvironmentValidationError(
+      'Environment validation failed: MAIL_ALLOWED_RECIPIENTS must contain comma-separated email addresses',
+    );
+  }
+  if (
+    result.MAIL_ALLOWED_RECIPIENT_DOMAINS &&
+    result.MAIL_ALLOWED_RECIPIENT_DOMAINS.split(',').some((domain) => !DOMAIN_SHAPE.test(domain.trim()))
+  ) {
+    throw new EnvironmentValidationError(
+      'Environment validation failed: MAIL_ALLOWED_RECIPIENT_DOMAINS must contain comma-separated domains',
+    );
+  }
+}
 
 /** Validates the environment of the API, the worker and the recovery command. */
 export function validateEnvironment(input: Record<string, unknown>): EnvironmentVariables {
@@ -141,11 +218,12 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
   }
 
   assertSecrets(result);
+  assertMailAllowlist(result);
 
   if (result.NODE_ENV === 'production') {
     assertNoDatabaseAdministrationCredentials(input);
 
-    if (!result.SMTP_TLS) {
+    if (result.MAIL_PROVIDER === 'smtp' && !result.SMTP_TLS) {
       throw new EnvironmentValidationError(
         'Environment validation failed: SMTP_TLS must be true in production (the mail carries a bearer activation link)',
       );
@@ -162,6 +240,15 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
     } catch (error) {
       throw new EnvironmentValidationError(error instanceof Error ? error.message : String(error));
     }
+
+    if (result.TRUST_PROXY_HOPS < 1) {
+      throw new EnvironmentValidationError(
+        'Environment validation failed: TRUST_PROXY_HOPS must be at least 1 in production',
+      );
+    }
+
+    if (usesRedis(result)) assertProductionRedisPassword(result);
+    assertProductionQueueBoard(result);
   }
 
   return result;

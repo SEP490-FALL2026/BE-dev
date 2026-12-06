@@ -42,8 +42,8 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
     return sqlState(
       sql,
       `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
-         control_level, revocation_note, data_loss_on_removal)
-       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10)`,
+         control_level, revocation_note, data_loss_on_removal, key_binding)
+       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10, $11::"PlanKeyBinding")`,
       [
         randomUUID(),
         organizationId,
@@ -55,6 +55,7 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
         input.control === undefined ? (type === 'K5' ? null : 'FULL') : input.control,
         input.note ?? null,
         input.dataLoss ?? false,
+        type === 'K4' ? 'ACCOUNT' : null,
       ],
     );
   };
@@ -72,9 +73,9 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   const planWithType = async (type: string): Promise<string> => {
     const id = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel")`,
-      [id, organizationId, saasId, `wp ${randomUUID()}`, type],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", $6::"PlanKeyBinding")`,
+      [id, organizationId, saasId, `wp ${randomUUID()}`, type, type === 'K4' ? 'ACCOUNT' : null],
     );
 
     return id;
@@ -123,10 +124,12 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   });
 
   describe('plans', () => {
-    it('ties the pricing model to the kind: K1, K2, K4 have one, K3 and K5 have none', async () => {
+    it('ties the pricing model to the kind: K1 and K2 have one, K3 and K5 have none, K4 either (it is bought once, B-5)', async () => {
       expect(await insertPlan({ type: 'K1', pricing: 'FLAT_RATE' })).toBeNull();
       expect(await insertPlan({ type: 'K2', pricing: 'PER_SEAT' })).toBeNull();
       expect(await insertPlan({ type: 'K4', pricing: 'PER_HOST' })).toBeNull();
+      expect(await insertPlan({ type: 'K4', pricing: null, name: 'K4 bought once' })).toBeNull();
+      expect(await insertPlan({ type: 'K2', pricing: null })).toBe('23514');
       expect(await insertPlan({ type: 'K1', pricing: null })).toBe('23514');
       expect(await insertPlan({ type: 'K5', applicationId: internalId, pricing: 'PER_SEAT' })).toBe('23514');
       expect(await insertPlan({ type: 'K3', pricing: 'PER_SEAT' })).toBe('23514');
@@ -173,14 +176,14 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   });
 
   describe('workspace profiles', () => {
-    it('exists only for a K2 or K3 plan (trigger)', async () => {
+    it('exists only for a K2, K3 or K4 plan (trigger; X-IT.4b lets a K4 plan with an admin console have one)', async () => {
       const k2 = await planWithType('K2');
       const k1 = await planWithType('K1');
       const k4 = await planWithType('K4');
 
       expect(await insertProfile(k2, [null, null, null, null])).toBeNull();
       expect(await insertProfile(k1, [null, null, null, null])).toBe('23514');
-      expect(await insertProfile(k4, [null, null, null, null])).toBe('23514');
+      expect(await insertProfile(k4, [null, null, null, null])).toBeNull();
     });
 
     it('holds the four emergency account fields together or none of them', async () => {

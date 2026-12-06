@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -10,6 +10,7 @@ import {
 } from '../public/budgets.extension-points';
 import type {
   CommitmentHoldInput,
+  CommitmentFlag,
   CommitmentReleaseInput,
   CommitmentReleaseReason,
   HeldCommitment,
@@ -18,12 +19,8 @@ import type {
   YearStartHoldInput,
   YearStartHoldResult,
 } from '../public/budgets.types';
-import {
-  BudgetCommitmentExistsError,
-  BudgetCommitmentNotFoundError,
-  BudgetCommitmentNotHoldableError,
-  BudgetCommitmentRefusedError,
-} from '../budget/budget.errors';
+import { BudgetCommitmentNotFoundError, BudgetCommitmentRefusedError } from '../budget/budget.errors';
+import { BudgetCommitmentExistsError, BudgetCommitmentNotHoldableError } from '../public/budgets.errors';
 import { checkHoldable } from './commitment-hold.policy';
 import { fiscalYearOf } from '../../../core/fiscal-year';
 import {
@@ -34,10 +31,19 @@ import {
   type ReleasePlan,
 } from '../budget/commitment-release.policy';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
-import { CommitmentRepo } from '../budget/commitment.repo';
-import { InvoiceRepo } from '../budget/invoice.repo';
-import type { CommittedAmount } from '../public/budgets.types';
-import type { CommitmentWire, ReleaseWire } from './commitment.dto';
+import { CommitmentRepo, type LockedCommitmentOfRequest } from '../budget/commitment.repo';
+import { ThresholdAlertService } from '../threshold/threshold-alert.service';
+import type { CommittedAmount, HeldAmount, RequestCommitment } from '../public/budgets.types';
+import { commitmentResponseSchema, type CommitmentWire, type ReleaseWire } from './commitment.dto';
+import { readYearStartFlags } from './commitment-flags.repo';
+import {
+  monthRowsOf,
+  spreadBySeatMonthly,
+  spreadRelease,
+  spreadRemainder,
+  type MonthlySliceState,
+} from './month/commitment-month.policy';
+import { CommitmentMonthService } from './month/commitment-month.service';
 
 /**
  * What a request holds against the budget (`US-06-04`, `US-06-07`, `BR-MF1-07d`): one commitment, for the current fiscal year, made when the
@@ -48,6 +54,8 @@ import type { CommitmentWire, ReleaseWire } from './commitment.dto';
  */
 @Injectable()
 export class CommitmentService {
+  private readonly logger = new Logger(CommitmentService.name);
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly commitments: CommitmentRepo,
@@ -55,7 +63,8 @@ export class CommitmentService {
     private readonly audit: AuditApi,
     private readonly releaseGuard: CommitmentReleaseGuardHook,
     private readonly requestFacts: CommitmentRequestFactsHook,
-    private readonly invoices: InvoiceRepo,
+    private readonly commitmentMonths: CommitmentMonthService,
+    private readonly thresholds: ThresholdAlertService,
   ) {}
 
   /**
@@ -82,25 +91,77 @@ export class CommitmentService {
     for (const item of plan.items) {
       const row = rows.find((candidate) => candidate.id === item.id);
       if (!row || already.has(item.id)) continue;
-      done.push(
-        await this.give(tx, null, row, item, {
-          reason: input.reason,
-          reasonText: reference,
-          now: input.now,
-          requestId: input.requestId,
-        }),
-      );
+      const namedAmount = input.amounts?.find((a) => a.year === item.year);
+      const released = await this.releaseItemWithSlices(tx, row, item, namedAmount, {
+        reason: input.reason,
+        reasonText: reference,
+        now: input.now,
+        requestId: input.requestId,
+      });
+      if (released !== null) done.push(released);
     }
 
     return done;
+  }
+
+  private async releaseItemWithSlices(
+    tx: DbTx,
+    row: LockedCommitmentOfRequest,
+    item: PlannedRelease,
+    namedAmount: NonNullable<CommitmentReleaseInput['amounts']>[number] | undefined,
+    event: { reason: CommitmentReleaseReason | 'REMAINDER'; reasonText: string | null; now: Date; requestId: string },
+  ): Promise<ReleasedCommitment | null> {
+    const slices = await this.commitmentMonths.lockOfCommitment(tx, row.id);
+    if (slices.length === 0) return this.give(tx, null, row, item, event);
+
+    const spread = this.pickSpread(slices, item.takeMinor, row.seatMonthlyMinor, namedAmount);
+    const residual = namedAmount === undefined ? item.takeMinor - spread.totalTakenMinor : 0n;
+    const totalTakeMinor = spread.totalTakenMinor + (residual > 0n ? residual : 0n);
+    if (totalTakeMinor <= 0n) return null;
+
+    for (const alloc of spread.allocations) {
+      await this.commitmentMonths.addReleased(tx, row.id, alloc.month, alloc.takeMinor);
+    }
+    if (residual > 0n) {
+      this.logger.warn(
+        `Releasing residual ${residual.toString()} minor on commitment ${row.id} because month slices held less than commitment balance.`,
+      );
+    }
+    const adjusted: PlannedRelease = {
+      ...item,
+      takeMinor: totalTakeMinor,
+      leftMinor: heldOf(row) - totalTakeMinor,
+    };
+    return this.give(tx, null, row, adjusted, event);
+  }
+
+  private pickSpread(
+    slices: readonly MonthlySliceState[],
+    takeMinor: bigint,
+    seatMonthlyMinor: bigint | null,
+    namedAmount: NonNullable<CommitmentReleaseInput['amounts']>[number] | undefined,
+  ) {
+    if (namedAmount?.months && namedAmount.months.length > 0) {
+      return spreadRelease(slices, namedAmount.months);
+    }
+    if (namedAmount === undefined) {
+      return spreadRemainder(slices, takeMinor);
+    }
+    return spreadBySeatMonthly(slices, takeMinor, seatMonthlyMinor);
   }
 
   /**
    * The commitments still held of these requests for the years from `fromYear`, locked until the transaction ends: what the release by day
    * of one seat is worked out on (`RV-07`, `M-10`) before it is given back with `release`.
    */
-  lockSeatCommitments(tx: DbTx, requestIds: readonly string[], fromYear: number): Promise<SeatCommitment[]> {
-    return this.commitments.lockSeatCommitmentsOf(tx, requestIds, fromYear);
+  async lockSeatCommitments(tx: DbTx, requestIds: readonly string[], fromYear: number): Promise<SeatCommitment[]> {
+    const rows = await this.commitments.lockSeatCommitmentsWithIds(tx, requestIds, fromYear);
+    const result: SeatCommitment[] = [];
+    for (const { id, ...commitment } of rows) {
+      const slices = await this.commitmentMonths.lockOfCommitment(tx, id);
+      result.push(slices.length > 0 ? { ...commitment, months: slices.map((s) => s.month) } : commitment);
+    }
+    return result;
   }
 
   /**
@@ -117,7 +178,23 @@ export class CommitmentService {
       if (!(await this.releaseGuard.get().canReleaseRemainder(row.requestId))) {
         throw new BudgetCommitmentRefusedError('REQUEST_OPEN');
       }
-      await this.give(tx, actor, row, plan.items[0], {
+      let item = plan.items[0];
+      const slices = await this.commitmentMonths.lockOfCommitment(tx, row.id);
+      if (slices.length > 0) {
+        const spread = spreadRemainder(slices, item.takeMinor);
+        for (const alloc of spread.allocations) {
+          await this.commitmentMonths.addReleased(tx, row.id, alloc.month, alloc.takeMinor);
+        }
+        const residual = item.takeMinor - spread.totalTakenMinor;
+        if (residual > 0n) {
+          this.logger.warn(
+            `Releasing residual ${residual.toString()} minor on commitment ${row.id} because month slices held less than commitment balance.`,
+          );
+        }
+        const totalTakeMinor = spread.totalTakenMinor + (residual > 0n ? residual : 0n);
+        item = { ...item, takeMinor: totalTakeMinor, leftMinor: heldOf(row) - totalTakeMinor };
+      }
+      await this.give(tx, actor, row, item, {
         reason: 'REMAINDER',
         reasonText: reason.trim(),
         now: new Date(),
@@ -217,8 +294,22 @@ export class CommitmentService {
     );
     if (taken.length > 0) throw new BudgetCommitmentExistsError(taken[0]);
 
+    // What the Cost Center uses is read before and after the commitment, with the year locked, to tell the threshold the commitment crosses (`RV-2`).
+    const watch = await this.thresholds.watch(
+      tx,
+      input.items.map((item) => ({ costCenterId: input.costCenterId, year: item.year })),
+    );
     const held = await this.commitments.hold(tx, input);
+    await this.thresholds.settle(tx, watch, input.now);
     for (const commitment of held) {
+      const slices = monthRowsOf({
+        commitmentId: commitment.id,
+        year: commitment.year,
+        amountMinor: commitment.amountMinor,
+        seatMonthlyMinor: input.seatMonthlyMinor,
+        months: input.months ?? [],
+      });
+      if (slices.length > 0) await this.commitmentMonths.insertMany(tx, slices);
       await this.audit.record(
         tx,
         budgetAuditEvent(actor, input.organizationId, 'BUDGET_COMMITMENT.CREATED', 'BUDGET_COMMITMENT', commitment.id, {
@@ -255,6 +346,13 @@ export class CommitmentService {
     const ordered = [...input.items].sort(
       (a, b) => a.costCenterId.localeCompare(b.costCenterId) || a.requestId.localeCompare(b.requestId),
     );
+    // The threshold the commitments of the pass cross is told once for each Cost Center, on what it used before the pass and after it (`RV-2`).
+    const watch = await this.thresholds.watch(
+      tx,
+      ordered
+        .filter((item) => !already.has(item.requestId))
+        .map((item) => ({ costCenterId: item.costCenterId, year: input.year })),
+    );
     for (const item of ordered) {
       if (already.has(item.requestId)) {
         result.alreadyHeld.push(item.requestId);
@@ -268,40 +366,60 @@ export class CommitmentService {
         amountMinor: item.amountMinor,
         currency: item.currency,
         seatMonthlyMinor: item.seatMonthlyMinor,
+        ...(item.flags === undefined ? {} : { flags: item.flags }),
         now: input.now,
       });
       if (held === null) {
         result.refused.push({ requestId: item.requestId, reason: 'CURRENCY_MISMATCH' });
         continue;
       }
+      const slices = monthRowsOf({
+        commitmentId: held.id,
+        year: input.year,
+        amountMinor: item.amountMinor,
+        seatMonthlyMinor: item.seatMonthlyMinor,
+        months: item.months ?? [],
+      });
+      if (slices.length > 0) await this.commitmentMonths.insertMany(tx, slices);
       result.created.push({
         requestId: item.requestId,
         commitmentId: held.id,
         costCenterId: item.costCenterId,
         attachedVersionId: held.attachedVersionId,
       });
-      await this.audit.record(tx, {
-        organizationId: input.organizationId,
-        actorKind: 'SYSTEM',
-        action: 'BUDGET_COMMITMENT.CREATED',
-        resourceType: 'BUDGET_COMMITMENT',
-        resourceId: held.id,
-        before: null,
-        after: {
-          requestId: item.requestId,
-          costCenterId: item.costCenterId,
-          year: input.year,
-          amountMinor: item.amountMinor.toString(),
-          seatMonthlyMinor: item.seatMonthlyMinor.toString(),
-          origin: 'YEAR_START',
-          attachedVersionId: held.attachedVersionId,
-          unattachedReason: held.attachedVersionId === null ? 'NO_BUDGET' : null,
-        },
-        correlationId: item.requestId,
-      });
+      await this.recordYearStart(tx, input, item, held);
     }
+    await this.thresholds.settle(tx, watch, input.now);
 
     return result;
+  }
+
+  /** The audit of one commitment of 01/01, written by the system. */
+  private recordYearStart(
+    tx: DbTx,
+    input: YearStartHoldInput,
+    item: YearStartHoldInput['items'][number],
+    held: { id: string; attachedVersionId: string | null },
+  ): Promise<void> {
+    return this.audit.record(tx, {
+      organizationId: input.organizationId,
+      actorKind: 'SYSTEM',
+      action: 'BUDGET_COMMITMENT.CREATED',
+      resourceType: 'BUDGET_COMMITMENT',
+      resourceId: held.id,
+      before: null,
+      after: {
+        requestId: item.requestId,
+        costCenterId: item.costCenterId,
+        year: input.year,
+        amountMinor: item.amountMinor.toString(),
+        seatMonthlyMinor: item.seatMonthlyMinor.toString(),
+        origin: 'YEAR_START',
+        attachedVersionId: held.attachedVersionId,
+        unattachedReason: held.attachedVersionId === null ? 'NO_BUDGET' : null,
+      },
+      correlationId: item.requestId,
+    });
   }
 
   /** The requests, among these, that hold a commitment for the year already, in one read. */
@@ -309,9 +427,52 @@ export class CommitmentService {
     return this.commitments.requestsHoldingYear(tx, requestIds, year);
   }
 
+  yearStartFlagsOf(
+    tx: DbTx,
+    requestIds: readonly string[],
+    beforeYear: number,
+  ): Promise<Map<string, CommitmentFlag[]>> {
+    return readYearStartFlags(tx, requestIds, beforeYear);
+  }
+
+  /**
+   * The commitments Finance reads, or the head of a department reads for the Cost Centers of the departments they head (`RV-3`, `QĐ-111aj`): `longTerm` narrows them to what is still held of the
+   * `year` that is asked for, the year of the review (the rights that are running, whenever the commitment was made: the review is not told by the day it is read), which the quarterly review shows
+   * beside the use. A head asks for a Cost Center that is not theirs and gets an empty page.
+   */
+  async list(
+    actor: AuthenticatedPrincipal,
+    query: Omit<Parameters<CommitmentService['page']>[0], 'costCenterIds' | 'heldOnly'> & { longTerm?: boolean },
+  ): Promise<Page<CommitmentWire>> {
+    const { longTerm, ...rest } = query;
+    const today = await this.facts.today(new Date());
+    const scope = actor.roles.includes('FINANCE')
+      ? {}
+      : { costCenterIds: await this.facts.headedCostCenters(actor.employeeId, today) };
+
+    const listed = await this.page({
+      ...rest,
+      ...scope,
+      ...(longTerm === true ? { heldOnly: true } : {}),
+    });
+    return actor.roles.includes('FINANCE')
+      ? listed
+      : { ...listed, items: listed.items.map((item) => ({ ...item, flags: [] })) };
+  }
+
   /** What each of the requests was committed for (one entry for each commitment), in one read. */
-  committedBy(requestIds: readonly string[]): Promise<CommittedAmount[]> {
-    return this.commitments.amountsOfRequests(requestIds);
+  committedBy(requestIds: readonly string[], tx?: DbTx): Promise<CommittedAmount[]> {
+    return this.commitments.amountsOfRequests(requestIds, tx);
+  }
+
+  /** What each of the requests still holds and has not spent or given back, in one read that locks nothing (a preview of a release). */
+  heldBy(requestIds: readonly string[], tx?: DbTx): Promise<HeldAmount[]> {
+    return this.commitments.heldOfRequests(requestIds, tx);
+  }
+
+  /** The commitments of the request with what is left of each (`PI-1`), in the caller's transaction when it has one. */
+  commitmentsOf(requestId: string, tx?: DbTx): Promise<RequestCommitment[]> {
+    return this.commitments.ofRequest(requestId, tx);
   }
 
   async heldFor(requestId: string): Promise<boolean> {
@@ -324,6 +485,8 @@ export class CommitmentService {
     attached?: boolean;
     year?: number;
     costCenterId?: string;
+    costCenterIds?: readonly string[];
+    heldOnly?: boolean;
     requestId?: string;
     state?: 'HELD' | 'RELEASED' | 'EXPENSED';
     page: number;
@@ -336,7 +499,7 @@ export class CommitmentService {
     });
     const centers = await this.facts.costCenters(rows.map((row) => row.costCenterId));
     // What the invoices of the whole page cost and whether one is flagged, in one read.
-    const invoiced = await this.invoices.figuresOf(rows.map((row) => row.id));
+    const invoiced = await this.commitments.invoiceFiguresOf(rows.map((row) => row.id));
     // The requests of the whole page in one read, never one for each commitment.
     const requests =
       rows.length === 0
@@ -362,6 +525,7 @@ export class CommitmentService {
           row.state === 'HELD' ? heldOf(row) : 0n,
         ),
         state: row.state,
+        flags: commitmentResponseSchema.shape.flags.parse(row.flags),
         request: requestWire(requests.get(row.requestId)),
         invoiced: (money.get(row.currency) as (minor: bigint) => { amount: string; currency: string })(
           invoiced.get(row.id)?.costMinor ?? 0n,

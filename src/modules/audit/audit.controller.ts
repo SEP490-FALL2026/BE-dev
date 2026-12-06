@@ -43,9 +43,11 @@ export class AuditController {
   )
   async list(@Query() query: ListAuditEventsQueryDto) {
     try {
-      const { occurredFrom, occurredTo, ...rest } = query;
+      const { occurredFrom, occurredTo, action, actionPrefix, ...rest } = query;
       const page = await this.queries.list({
         ...rest,
+        ...(action !== undefined ? (action.length === 1 ? { action: action[0] } : { actions: action }) : {}),
+        ...(actionPrefix !== undefined ? { actionPrefix } : {}),
         ...(occurredFrom !== undefined ? { occurredFrom: new Date(occurredFrom) } : {}),
         ...(occurredTo !== undefined ? { occurredTo: new Date(occurredTo) } : {}),
       });

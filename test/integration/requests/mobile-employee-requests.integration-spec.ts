@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { TaskWire } from '../../support/provisioning-harness';
 import type { AccessRequestWire, Department, Person } from '../../support/request-harness';
@@ -29,6 +30,8 @@ interface RightWire {
  * withdrawing a simple request, all on the routes of the web with a mobile label. Real HTTP and PostgreSQL. The list of the
  * requests the Employee sent is not here: no route lists them yet (B-03), see the item spec.
  */
+afterEach(() => jest.restoreAllMocks());
+
 describe('the Employee on the phone: own software, own requests, send and withdraw a simple request (US-16-01, integration)', () => {
   let design: Department;
   let head: Person;
@@ -78,6 +81,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
     paidPlan = await h.planOf(await h.subscription(10));
     internalPlan = await h.plan('K5');
     design = await h.departmentWithUnit('P-DES');
+    await h.setItAdminInCharge(design, { employeeId: h.it1.employeeId, account: h.it1 });
     head = await h.staff(design, 'DES-H1');
     await h.makeHead(design, head);
     e1 = await h.staff(design, 'DES-E1', 'EMPLOYEE');
@@ -86,6 +90,92 @@ describe('the Employee on the phone: own software, own requests, send and withdr
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  describe('single items of a request ticket on the phone', () => {
+    it('shows the ticket reference on each item and withdraws only the selected item on the phone', async () => {
+      // The shared approver is hired by October; December still allows a one-month request.
+      const today = `${h.year}-12-01`;
+      const clock = pretendBusinessToday(h.ctx.app, today);
+      const harnessDay = jest.spyOn(h, 'today').mockReturnValue(today);
+      try {
+        const scope = await h.departmentWithHead('P-MOBILE-EMPLOYEE');
+        await h.setItAdminInCharge(scope.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(scope, { total: 10_000_000 });
+        const budget = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(scope.head.account))
+            .expect(200),
+        ).budget;
+        expect(budget.costCenter.id).toEqual(expect.any(String));
+        expect(budget.runningUncommitted.amount).toBe('0');
+        const plans = [
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+        ];
+        const ticket = h.dataOf<{
+          ticket: {
+            id: string;
+            items: Array<{ requestId: string; position: number; state: string; routingMode: string }>;
+          };
+        }>(
+          await request(h.server())
+            .post('/api/v1/request-tickets')
+            .set({ ...h.as(scope.member.account), ...WEB })
+            .send({
+              items: plans.map((planId) => ({
+                planId,
+                termMonths: 1,
+                businessReason: 'Use both tools for the new project',
+              })),
+            })
+            .expect(201),
+        ).ticket;
+        const [first, second] = ticket.items;
+        expect(ticket.items.map((item) => [item.position, item.state, item.routingMode])).toEqual([
+          [1, 'PENDING', 'VIA_HEAD'],
+          [2, 'PENDING', 'VIA_HEAD'],
+        ]);
+        const mine = h.dataOf<{ items: Array<{ id: string; state: string; ticketRef: unknown }> }>(
+          await get('/me/access-requests', scope.member.account).expect(200),
+        ).items;
+        expect(mine.map(({ id, ticketRef }) => ({ id, ticketRef })).sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+          [
+            { id: first.requestId, ticketRef: { id: ticket.id, position: 1, itemCount: 2 } },
+            { id: second.requestId, ticketRef: { id: ticket.id, position: 2, itemCount: 2 } },
+          ].sort((a, b) => a.id.localeCompare(b.id)),
+        );
+        expect(await read(first.requestId, scope.member.account)).toMatchObject({
+          ticketRef: { id: ticket.id, position: 1, itemCount: 2 },
+        });
+
+        await post(`/access-requests/${first.requestId}/withdraw`, scope.member.account, {}).expect(200);
+
+        expect((await read(first.requestId, scope.member.account)).state).toBe('WITHDRAWN');
+        expect(await read(second.requestId, scope.member.account)).toMatchObject({
+          state: 'PENDING',
+          ticketRef: { id: ticket.id, position: 2, itemCount: 2 },
+          needStep: { state: 'PENDING', assignee: { employeeId: scope.head.employeeId } },
+        });
+      } finally {
+        harnessDay.mockRestore();
+        clock.mockRestore();
+      }
+    });
   });
 
   describe('my software and my requests (AC-1, AC-2 by id, AC-3)', () => {
@@ -273,7 +363,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
       expect((await read(r1.id, e1.account)).state).toBe('PENDING');
     });
 
-    it('refuses while the grant is being carried out, and sends a granted request to the return on the web', async () => {
+    it('refuses once the grant is being carried out (a decision was taken), and sends a granted request to the return on the web', async () => {
       const person = await employee();
       const running = await approvedAndGranted(person);
       const other = await employee();
@@ -283,7 +373,8 @@ describe('the Employee on the phone: own software, own requests, send and withdr
       const whileRunning = await post(`/access-requests/${running.id}/withdraw`, person.account, {}).expect(409);
       const afterGrant = await post(`/access-requests/${done.id}/withdraw`, other.account, {}).expect(409);
 
-      expect(h.codeOf(whileRunning)).toBe('ACCESS_REQUEST.GRANT_RUNNING');
+      expect(h.codeOf(whileRunning)).toBe('ACCESS_REQUEST.WITHDRAWAL_AFTER_DECISION');
+      expect(h.detailsOf(whileRunning)).toEqual({ scope: 'REQUEST', state: 'EXECUTING' });
       expect((await read(running.id, person.account)).state).toBe('EXECUTING');
       expect(h.codeOf(afterGrant)).toBe('ACCESS_REQUEST.GRANT_COMPLETED');
       expect(h.detailsOf(afterGrant)).toEqual({ assignmentId: done.task.assignmentId });

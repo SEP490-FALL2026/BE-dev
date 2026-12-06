@@ -1,5 +1,5 @@
 import type { NotificationIntent, StatusRule } from '../request-status.types';
-import { outcomeRecipients, requestOf, text } from './status-rule.policy';
+import { outcomeRecipients, requestOf, requestPeopleParams, text } from './status-rule.policy';
 
 /**
  * The withdrawal of a request and what follows from it (rows 9 to 12 of the table of events, the notices `g5-request-withdrawal`
@@ -35,7 +35,7 @@ export const WITHDRAWAL_RULES: Readonly<Record<string, StatusRule>> = {
           .map(([employeeId, stepKind]) => ({
             recipients: [employeeId],
             code: 'STEP_CLOSED_BY_WITHDRAWAL' as const,
-            params: { requestId: request.id, stepKind },
+            params: { requestId: request.id, stepKind, requesterEmployeeId: request.requesterEmployeeId },
           })),
       ];
     },
@@ -44,16 +44,22 @@ export const WITHDRAWAL_RULES: Readonly<Record<string, StatusRule>> = {
   // requester it is not over yet.
   'ACCESS_REQUEST.WITHDRAWAL_REQUESTED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'IT_ADMIN'],
+    needs: ['REQUEST', 'IT_ADMIN', 'SUPER_ADMIN'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
       const withdrawer = request.withdrawnByEmployeeId;
+      const audience = facts.itAdminEmployeeId !== null ? 'IT_ADMIN' : 'SUPER_ADMIN';
 
       return [
         {
-          recipients: [facts.itAdminEmployeeId],
+          recipients: [facts.itAdminEmployeeId ?? facts.superAdminEmployeeId],
           code: 'WITHDRAWAL_AWAITING_IT_CLOSE',
-          params: { requestId: request.id, taskId: text(event.after, 'taskId') },
+          params: {
+            requestId: request.id,
+            taskId: text(event.after, 'taskId'),
+            ...requestPeopleParams(event, request),
+            audience,
+          },
         },
         {
           recipients:
@@ -87,15 +93,21 @@ export const WITHDRAWAL_RULES: Readonly<Record<string, StatusRule>> = {
   // 12: the task of the grant was cancelled because the request was withdrawn.
   'PROVISIONING_TASK.CANCELLED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'IT_ADMIN'],
+    needs: ['REQUEST', 'IT_ADMIN', 'SUPER_ADMIN'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
+      const audience = facts.itAdminEmployeeId !== null ? 'IT_ADMIN' : 'SUPER_ADMIN';
 
       return [
         {
-          recipients: [facts.itAdminEmployeeId],
+          recipients: [facts.itAdminEmployeeId ?? facts.superAdminEmployeeId],
           code: 'GRANT_TASK_CANCELLED',
-          params: { requestId: request.id, taskId: event.resourceId },
+          params: {
+            requestId: request.id,
+            taskId: event.resourceId,
+            ...requestPeopleParams(event, request),
+            audience,
+          },
         },
       ];
     },

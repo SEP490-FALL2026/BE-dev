@@ -24,6 +24,7 @@ describe('which seat may be returned, and what the return leaves behind over Pos
   const unitWithSeat = async () => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-RC${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
 
     return { unit, assignmentId: await h.seatOf(unit.member, { subscriptionId }) };
   };
@@ -61,12 +62,13 @@ describe('which seat may be returned, and what the return leaves behind over Pos
   describe('what is refused, and leaves nothing behind', () => {
     it('refuses a second return of a seat that waits for its revocation', async () => {
       const { unit, assignmentId } = await unitWithSeat();
-      await h.returned(unit.member.account, { assignmentId, ...reason });
+      const first = await h.returned(unit.member.account, { assignmentId, ...reason });
       const before = await counts();
 
       const again = await h.returnSeat({ assignmentId, ...reason }, unit.head.account).expect(409);
 
       expect(h.codeOf(again)).toBe('RETURN_REQUEST.ALREADY_REQUESTED');
+      expect(h.detailsOf(again)).toEqual({ requestId: first.id });
       expect(await counts()).toEqual(before);
     });
 
@@ -102,6 +104,7 @@ describe('which seat may be returned, and what the return leaves behind over Pos
       // A seat granted through a request whose task nobody has done.
       counter += 1;
       const granting = await h.departmentWithHead(`P-RC${counter}`);
+      await h.setItAdminInCharge(granting.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const sentRequest = await h.sent(granting.member, internalPlan, { termMonths: 1 });
       await h.decide(sentRequest.id, { decision: 'APPROVE' }, granting.head.account).expect(200);
       const granted = h.dataOf<{ task: { id: string; assignmentId: string } }>(
@@ -131,6 +134,7 @@ describe('which seat may be returned, and what the return leaves behind over Pos
     const grantedToday = async () => {
       counter += 1;
       const unit = await h.departmentWithHead(`P-RC${counter}`);
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const sent = await h.sent(unit.member, internalPlan, { termMonths: 1 });
       await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
       const task = h.dataOf<{ task: { id: string; assignmentId: string } }>(

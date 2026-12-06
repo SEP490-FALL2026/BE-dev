@@ -47,6 +47,24 @@ export const SAAS_ISSUE_SECRET_WARNING = {
 
 export const DESCRIPTION_MAX_LENGTH = 2000;
 
+/** The longest title of a report on a list. */
+export const TITLE_MAX_LENGTH = 120;
+
+/**
+ * The title of a report on a list (`IA-1`): the first line of what the reporter wrote that says something, its spaces collapsed, cut to
+ * `TITLE_MAX_LENGTH` characters with an ellipsis as the last one when it was longer. A report has no title of its own; the form refuses a
+ * description of nothing, so the fixed word is only a floor. Pure.
+ */
+export function issueTitleOf(description: string): string {
+  const line = description
+    .split(/\r?\n/)
+    .map((candidate) => candidate.replace(/\s+/g, ' ').trim())
+    .find((candidate) => candidate !== '');
+  if (line === undefined) return '(no description)';
+
+  return line.length <= TITLE_MAX_LENGTH ? line : `${line.slice(0, TITLE_MAX_LENGTH - 1)}…`;
+}
+
 /** The pointers to the work the result of a report may lead to; each is only kept, none opens anything. */
 export interface LinkedWork {
   grantTaskId?: string;
@@ -91,10 +109,8 @@ export function transitionProblem(input: {
   from: SaasIssueState;
   to: SaasIssueState;
   message: string | null;
-  resolution: string | null;
 }): SaasIssueProblem | null {
   if (!canHandle(input.from, input.to)) return 'INVALID_TRANSITION';
-  if (input.to === 'RESOLVED' && !input.resolution) return 'RESOLUTION_REQUIRED';
   if (input.to === 'WAITING_REPORTER' && !input.message) return 'MESSAGE_REQUIRED';
 
   return null;
@@ -133,17 +149,18 @@ export function occurredProblem(occurredAt: Date, now: Date): SaasIssueProblem |
   return occurredAt.getTime() > now.getTime() ? 'OCCURRED_IN_FUTURE' : null;
 }
 
-/** The IT Admin a new report is given to: the one in charge of the department when they can act, else the first who can. */
+/** The IT Admin a new report is given to: the appointed substitute when present, else the one in charge, else null. */
 export function assigneeOf(input: {
-  inChargeEmployeeId: string | null;
-  inChargeUsable: boolean;
-  fallbackEmployeeId: string | null;
+  inCharge: string | null;
+  substitute: string | null;
 }): { employeeId: string; byFallback: boolean } | null {
-  if (input.inChargeEmployeeId && input.inChargeUsable) {
-    return { employeeId: input.inChargeEmployeeId, byFallback: false };
-  }
+  const employeeId = input.substitute ?? input.inCharge;
+  if (employeeId === null) return null;
 
-  return input.fallbackEmployeeId ? { employeeId: input.fallbackEmployeeId, byFallback: true } : null;
+  return {
+    employeeId,
+    byFallback: input.substitute !== null && input.substitute !== input.inCharge,
+  };
 }
 
 /** The day by which a new report should be taken up. */
@@ -185,6 +202,35 @@ export function isReopenLapsed(input: {
   today: BusinessDate;
 }): boolean {
   return input.state === 'RESOLVED' && input.reopenUntil !== null && input.today > input.reopenUntil;
+}
+
+/** States eligible for automatic closing when the reporter leaves or the underlying right ends (`QĐ-108h`). */
+export const OPEN_AUTO_CLOSE_STATES: readonly SaasIssueState[] = [
+  'NEW',
+  'IN_PROGRESS',
+  'WAITING_REPORTER',
+  'WAITING_PROVIDER',
+];
+
+/**
+ * Why an open report should be closed automatically (`QĐ-108h`), or null: reporter leaving takes precedence over the right ending.
+ * `RESOLVED`, `CLOSED`, and `DUPLICATE` reports are never touched by this pass.
+ */
+export function autoCloseReasonOf(input: {
+  state: SaasIssueState;
+  reporterTerminated: boolean;
+  assignment: { validUntil: BusinessDate | null; cancelledAt: Date | null } | null;
+  today: BusinessDate;
+}): { resolution: string; trigger: 'REPORTER_LEFT' | 'RIGHT_ENDED' } | null {
+  if (!OPEN_AUTO_CLOSE_STATES.includes(input.state)) return null;
+  if (input.reporterTerminated) return { resolution: 'Người báo đã nghỉ việc', trigger: 'REPORTER_LEFT' };
+  const rightEnded =
+    input.assignment !== null &&
+    (input.assignment.cancelledAt !== null ||
+      (input.assignment.validUntil !== null && input.assignment.validUntil <= input.today));
+  if (rightEnded) return { resolution: 'Quyền đã kết thúc', trigger: 'RIGHT_ENDED' };
+
+  return null;
 }
 
 /** A calendar window wide enough for the thirty working days of a parameter with the holidays in between. */

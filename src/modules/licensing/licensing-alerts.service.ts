@@ -4,7 +4,7 @@ import type { DbTx } from '../../infrastructure/database/transaction-runner';
 import { IdentityAccessApi } from '../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../organization/public/organization-read.api';
-import { recipientsOf, usableOrNull, type LicensingAlert } from './licensing-alerts.policy';
+import { recipientsOf, type LicensingAlert } from './licensing-alerts.policy';
 
 /**
  * Puts the alerts of the rights into the inbox (`FR-5.14`, item `a03-license-inbox-alerts`), always in the transaction of the
@@ -21,28 +21,49 @@ export class LicensingAlerts {
   ) {}
 
   /** The IT Admins among these people who can act as one today, in one read. */
-  usableItAdmins(employeeIds: readonly (string | null)[]): Promise<ReadonlySet<string>> {
+  usableItAdmins(employeeIds: readonly (string | null)[], tx?: DbTx): Promise<ReadonlySet<string>> {
     const named = recipientsOf(employeeIds);
 
-    return named.length === 0 ? Promise.resolve(new Set<string>()) : this.identity.findUsableItAdminEmployeeIds(named);
-  }
-
-  /** The IT Admin in charge of the department while they can act as one; null for no department or nobody usable. */
-  async itAdminOfDepartment(departmentId: string | null, tx?: DbTx): Promise<string | null> {
-    if (departmentId === null) return null;
-    const named = await this.organizationReads.getItAdminInChargeOfDepartment(departmentId, tx);
-
-    return usableOrNull(named, await this.usableItAdmins([named]));
+    return named.length === 0
+      ? Promise.resolve(new Set<string>())
+      : this.identity.findUsableItAdminEmployeeIds(named, tx);
   }
 
   /**
-   * The usable IT Admin in charge of the department the person is placed in on the first of these days that finds a placement (a
-   * person who left may have none today, but had one when the work began); null when none is found or nobody usable is in charge.
+   * The default acting IT Admin of the department (active substitute or usable in-charge), or the usable Super Admin fallback when none
+   * can act; null when departmentId is null or nobody usable exists.
    */
-  async itAdminOfPerson(employeeId: string, onDates: readonly BusinessDate[], tx?: DbTx): Promise<string | null> {
+  async itAdminOfDepartment(departmentId: string | null, tx?: DbTx): Promise<string | null> {
+    if (departmentId === null) return null;
+    const acting = (
+      await this.organizationReads.itAdminsActingFor(
+        [departmentId],
+        (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+        tx,
+      )
+    ).get(departmentId);
+    if (acting?.defaultAssignee) return acting.defaultAssignee;
+
+    return this.identity.findUsableSuperAdminEmployeeId(tx);
+  }
+
+  /**
+   * The department the person is placed in on the first of these days that finds a placement (a person who left may have none
+   * today, but had one when the work began), together with the usable IT Admin in charge of it; null when no placement is found.
+   */
+  async placementOf(
+    employeeId: string,
+    onDates: readonly BusinessDate[],
+    tx?: DbTx,
+  ): Promise<{ departmentId: string; itAdminEmployeeId: string | null } | null> {
     for (const onDate of onDates) {
       const placement = await this.organizationReads.getEmployeePlacement(employeeId, onDate, tx);
-      if (placement) return this.itAdminOfDepartment(placement.departmentId, tx);
+      if (placement) {
+        return {
+          departmentId: placement.departmentId,
+          itAdminEmployeeId: await this.itAdminOfDepartment(placement.departmentId, tx),
+        };
+      }
     }
 
     return null;

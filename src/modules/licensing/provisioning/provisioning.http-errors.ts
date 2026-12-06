@@ -1,12 +1,15 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { FORBIDDEN_ERROR } from '../../../infrastructure/http/errors/access-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
+import { LicenseLotReservedForRequestError } from '../../catalog/public/catalog.errors';
 import {
   RequestPartyIneligibleError,
   requestPartyRefusalBody,
 } from '../../identity-access/public/request-party.errors';
-import { EmployeeNotFoundError } from '../../organization/public/organization.errors';
+import { EmployeeNotFoundError, EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import {
   AssignmentConflictError,
   GrantRequestRefusedError,
@@ -14,12 +17,14 @@ import {
   ProvisioningAnotherItAdminNeededError,
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
-  ProvisioningEvidenceRequiredError,
+  ProvisioningContractEndedError,
   ProvisioningPersonalAccountError,
+  ProvisioningPlanBoundToDeviceError,
   ProvisioningReasonRequiredError,
   ProvisioningResponsibleInvalidError,
   ProvisioningResponsibleNotInDepartmentError,
   ProvisioningSubscriptionError,
+  ProvisioningSwitchSameSubscriptionError,
   ProvisioningTaskAlreadyManualError,
   ProvisioningTaskNotBeforeError,
   ProvisioningTaskNotFoundError,
@@ -35,6 +40,7 @@ import {
   SeatTargetNotFoundError,
   LicenseKeyNotFoundError,
 } from '../public/licensing.errors';
+import type { K1ChecklistExpectation } from '../public/licensing.types';
 import { toLicensingApiException } from '../licensing.http-errors';
 import {
   PurchaseNotAllowedError,
@@ -42,7 +48,14 @@ import {
   PurchaseReasonRequiredError,
 } from '../shared-pool/shared-pool.errors';
 import { LicenseKeyStateError } from '../license-key/license-key.errors';
-import { ProvisioningItAdminRequiredError, ProvisioningKeyError } from './provisioning.errors';
+import {
+  ProvisioningItAdminRequiredError,
+  ProvisioningEvidenceFileInvalidError,
+  ProvisioningEvidenceFileNotFoundError,
+  ProvisioningK1ChecklistError,
+  ProvisioningKeyError,
+  ProvisioningNotInChargeError,
+} from './provisioning.errors';
 
 const refuse = (status: HttpStatus, code: string, message: string, details?: Record<string, unknown>): ApiException =>
   new ApiException(status, { code, message, ...(details ? { details } : {}) });
@@ -55,7 +68,20 @@ const CONFLICT = HttpStatus.CONFLICT;
  * database) to the licensing mapper.
  */
 export function toProvisioningApiException(error: unknown): unknown {
+  const evidence = toEvidenceApiException(error);
+  if (evidence !== error) return evidence;
   if (error instanceof ApiException) return error;
+  if (error instanceof ProvisioningEvidenceFileNotFoundError)
+    return refuse(HttpStatus.NOT_FOUND, 'PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND', error.message);
+  if (error instanceof ProvisioningEvidenceFileInvalidError) {
+    return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.EVIDENCE_FILE_INVALID', error.message, { problem: error.problem });
+  }
+  if (error instanceof ProvisioningSwitchSameSubscriptionError) {
+    return refuse(CONFLICT, 'PROVISIONING.SWITCH_SAME_SUBSCRIPTION', error.message, {
+      subscriptionId: error.subscriptionId,
+      switchFromAssignmentId: error.switchFromAssignmentId,
+    });
+  }
 
   if (error instanceof GrantRequestRefusedError) {
     if (error.reason === 'NOT_FOUND') return refuse(HttpStatus.NOT_FOUND, 'REQUEST.NOT_FOUND', error.message);
@@ -73,6 +99,7 @@ export function toProvisioningApiException(error: unknown): unknown {
     return refuse(CONFLICT, code, error.message);
   }
   if (error instanceof EmployeeNotFoundError) return refuse(HttpStatus.NOT_FOUND, 'EMPLOYEE.NOT_FOUND', error.message);
+  if (error instanceof EmployeeNotStartedError) return refuse(CONFLICT, 'EMPLOYEE.NOT_STARTED', error.message);
   if (error instanceof ProvisioningTypeNotSupportedError) {
     return refuse(CONFLICT, 'PROVISIONING.TYPE_NOT_SUPPORTED', error.message, {
       provisioningType: error.provisioningType,
@@ -103,7 +130,14 @@ export function toProvisioningApiException(error: unknown): unknown {
   if (error instanceof ProvisioningBeneficiaryDepartedError) {
     return refuse(CONFLICT, 'PROVISIONING.BENEFICIARY_DEPARTED', error.message, {
       requestId: error.requestId,
+      cause: error.reason,
       nextStep: 'CANCEL_REQUEST',
+    });
+  }
+  if (error instanceof ProvisioningContractEndedError) {
+    return refuse(CONFLICT, 'PROVISIONING.CONTRACT_ENDED', error.message, {
+      requestId: error.requestId,
+      contractEndDate: error.contractEndDate,
     });
   }
   if (error instanceof ProvisioningBeneficiaryNotStartedError) {
@@ -127,14 +161,17 @@ export function toProvisioningApiException(error: unknown): unknown {
   if (error instanceof ProvisioningTaskStateError) {
     return refuse(CONFLICT, `PROVISIONING_TASK.${error.problem}`, error.message);
   }
-  if (error instanceof ProvisioningEvidenceRequiredError) {
-    return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.EVIDENCE_REQUIRED', error.message);
-  }
   if (error instanceof ProvisioningReasonRequiredError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.REASON_REQUIRED', error.message);
   }
   if (error instanceof RevocationCompletionError) {
-    return refuse(UNPROCESSABLE, `REVOCATION.${error.problem}`, error.message);
+    // A refused K1 checklist tells the variant the server worked out and the steps it expects of this task.
+    return refuse(
+      UNPROCESSABLE,
+      `REVOCATION.${error.problem}`,
+      error.message,
+      error.expected ? { variant: error.expected.variant, codes: error.expected.codes } : undefined,
+    );
   }
   if (error instanceof RevocationRefusedError) {
     if (error.problem === 'SOURCE_REQUIRED') return refuse(UNPROCESSABLE, 'REVOCATION.SOURCE_REQUIRED', error.message);
@@ -164,16 +201,53 @@ export function toProvisioningApiException(error: unknown): unknown {
   }
   if (error instanceof ProvisioningKeyError)
     return refuse(UNPROCESSABLE, `PROVISIONING.${error.problem}`, error.message);
+  if (error instanceof ProvisioningK1ChecklistError) {
+    // A refused checklist of a K1 grant tells the variant and the two steps the server expects; another kind of grant has none to tell.
+    return refuse(
+      UNPROCESSABLE,
+      `PROVISIONING.${error.problem}`,
+      error.message,
+      error.expected ? { variant: error.expected.variant, codes: error.expected.codes } : undefined,
+    );
+  }
   if (error instanceof LicenseKeyNotFoundError)
     return refuse(HttpStatus.NOT_FOUND, 'LICENSE_KEY.NOT_FOUND', error.message);
   if (error instanceof LicenseKeyStateError) return refuse(CONFLICT, `LICENSE_KEY.${error.problem}`, error.message);
   // The same answer as the role guard of the route: the policy of the work refuses what the guard would have refused.
   if (error instanceof ProvisioningItAdminRequiredError) return new ApiException(HttpStatus.FORBIDDEN, FORBIDDEN_ERROR);
+  if (error instanceof ProvisioningNotInChargeError) {
+    return refuse(HttpStatus.FORBIDDEN, 'PROVISIONING.NOT_IN_CHARGE', error.message);
+  }
+  if (error instanceof ProvisioningPlanBoundToDeviceError) {
+    return refuse(CONFLICT, 'PROVISIONING.PLAN_BOUND_TO_DEVICE', error.message);
+  }
+  if (error instanceof LicenseLotReservedForRequestError) {
+    return refuse(CONFLICT, 'LICENSE_LOT.RESERVED_FOR_REQUEST', error.message, { lotId: error.lotId });
+  }
 
   return toLicensingApiException(error);
 }
 
 const example = (error: Error) => errorExampleOf(toProvisioningApiException(error));
+
+/** What a refused K1 checklist of a person who leaves tells the client: the variant and the six steps, the lock of the mailbox last. */
+const K1_DEPARTURE_EXPECTED: K1ChecklistExpectation = {
+  variant: 'DEPARTURE',
+  codes: [
+    'MAILBOX_PASSWORD_RESET',
+    'SOFTWARE_FORGOT_PASSWORD',
+    'SESSIONS_SIGNED_OUT',
+    'RENEWAL_DISABLED',
+    'EVIDENCE_RECORDED',
+    'MAILBOX_LOCKED',
+  ],
+};
+
+/** What a refused checklist of the grant of a K1 seat tells the client: the variant and the two steps, in their order. */
+const K1_GRANT_EXPECTED: K1ChecklistExpectation = {
+  variant: 'GRANT',
+  codes: ['COMPANY_EMAIL_REGISTERED', 'NO_PERSONAL_DEVICE_MFA'],
+};
 
 /**
  * The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). Since G5
@@ -181,13 +255,18 @@ const example = (error: Error) => errorExampleOf(toProvisioningApiException(erro
  * task routes answer with the states of a real task.
  */
 export const PROVISIONING_ERROR_EXAMPLES = {
+  EVIDENCE_FILE_NOT_FOUND: example(new ProvisioningEvidenceFileNotFoundError()),
+  EVIDENCE_FILE_INVALID: example(new ProvisioningEvidenceFileInvalidError('PURPOSE_MISMATCH')),
   REQUEST_NOT_FOUND: example(new GrantRequestRefusedError('NOT_FOUND')),
   TASK_NOT_FOUND: example(new ProvisioningTaskNotFoundError()),
-  EVIDENCE_REQUIRED: example(new ProvisioningEvidenceRequiredError()),
+  COMPLETION_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3)),
+  ACCESS_CUT_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'ACCESS_CUT_EVIDENCE', 3)),
   REASON_REQUIRED: example(new ProvisioningReasonRequiredError()),
   ANOTHER_IT_ADMIN_NEEDED: example(new ProvisioningAnotherItAdminNeededError()),
+  NOT_IN_CHARGE: example(new ProvisioningNotInChargeError()),
   NOT_CLAIMABLE: example(new ProvisioningTaskStateError('NOT_CLAIMABLE')),
   NOT_IN_PROGRESS: example(new ProvisioningTaskStateError('NOT_IN_PROGRESS')),
+  NOT_MANUAL: example(new ProvisioningTaskNotManualError()),
   IS_REVOCATION: example(new ProvisioningTaskStateError('IS_REVOCATION')),
   NOT_REVOCATION: example(new ProvisioningTaskStateError('NOT_REVOCATION')),
   NOT_FAILED: example(new ProvisioningTaskStateError('NOT_FAILED')),
@@ -198,23 +277,37 @@ export const PROVISIONING_ERROR_EXAMPLES = {
   ALREADY_MANUAL: example(new ProvisioningTaskAlreadyManualError()),
   BENEFICIARY_DEPARTED: example(new ProvisioningBeneficiaryDepartedError('<request-id>')),
   COMPLETION_NOT_ALLOWED: example(new RevocationCompletionError('COMPLETION_NOT_ALLOWED')),
-  NOTE_REQUIRED: example(new RevocationCompletionError('NOTE_REQUIRED')),
   PAID_THROUGH_REQUIRED: example(new RevocationCompletionError('PAID_THROUGH_REQUIRED')),
   ACCESS_STATE_REQUIRED: example(new RevocationCompletionError('ACCESS_STATE_REQUIRED')),
   ACCESS_STATE_INVALID: example(new RevocationCompletionError('ACCESS_STATE_INVALID')),
   WITHDRAWAL_REASON_REQUIRED: example(new RevocationCompletionError('WITHDRAWAL_REASON_REQUIRED')),
   KEY_DISPOSITION_REQUIRED: example(new RevocationCompletionError('KEY_DISPOSITION_REQUIRED')),
+  K1_CHECKLIST_INCOMPLETE: example(new RevocationCompletionError('K1_CHECKLIST_INCOMPLETE', K1_DEPARTURE_EXPECTED)),
+  K1_CHECKLIST_OUT_OF_ORDER: example(new RevocationCompletionError('K1_CHECKLIST_OUT_OF_ORDER', K1_DEPARTURE_EXPECTED)),
+  GRANT_K1_CHECKLIST_INCOMPLETE: example(
+    new ProvisioningK1ChecklistError('K1_CHECKLIST_INCOMPLETE', K1_GRANT_EXPECTED),
+  ),
+  GRANT_K1_CHECKLIST_OUT_OF_ORDER: example(
+    new ProvisioningK1ChecklistError('K1_CHECKLIST_OUT_OF_ORDER', K1_GRANT_EXPECTED),
+  ),
+  GRANT_K1_CHECKLIST_NOT_ALLOWED: example(new ProvisioningK1ChecklistError('K1_CHECKLIST_NOT_ALLOWED')),
   KEY_REQUIRED: example(new ProvisioningKeyError('KEY_REQUIRED')),
   KEY_NOT_APPLICABLE: example(new ProvisioningKeyError('KEY_NOT_APPLICABLE')),
   KEY_NOT_FOUND: example(new LicenseKeyNotFoundError()),
   KEY_NOT_IN_STORE: example(new LicenseKeyStateError('NOT_IN_STORE')),
   KEY_WITHDRAWN: example(new LicenseKeyStateError('WITHDRAWN')),
   KEY_SUBSCRIPTION_MISMATCH: example(new LicenseKeyStateError('SUBSCRIPTION_MISMATCH')),
+  PLAN_BOUND_TO_DEVICE: example(new ProvisioningPlanBoundToDeviceError()),
+  EMPLOYEE_NOT_STARTED: example(new EmployeeNotStartedError()),
 } as const;
 
 /** The refusals of the grant of a seat, by status, after the request gate of G5 (`US-07-01`). */
 export const PROVISIONING_GRANT_EXAMPLES = {
-  NOT_FOUND: [PROVISIONING_ERROR_EXAMPLES.REQUEST_NOT_FOUND, example(new SeatTargetNotFoundError('SUBSCRIPTION'))],
+  NOT_FOUND: [
+    PROVISIONING_ERROR_EXAMPLES.REQUEST_NOT_FOUND,
+    example(new SeatTargetNotFoundError('SUBSCRIPTION')),
+    example(new EmployeeNotFoundError('<employee-id>')),
+  ],
   CONFLICT: [
     example(new GrantRequestRefusedError('NOT_APPROVED')),
     example(new GrantRequestRefusedError('ENDED')),
@@ -224,9 +317,14 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new ProvisioningTypeNotSupportedError('K3')),
     PROVISIONING_ERROR_EXAMPLES.BENEFICIARY_DEPARTED,
     example(new ProvisioningBeneficiaryNotStartedError('<request-id>', '2026-01-01')),
+    example(new ProvisioningContractEndedError('<request-id>', '2026-01-01')),
     example(new SeatApplicationRetiredError()),
     example(new AssignmentConflictError('SEAT_CAPACITY', 0, 2)),
     example(new PurchaseNotAllowedError(2, ['<subscription-id>'])),
+    example(new ProvisioningPlanBoundToDeviceError()),
+    example(new LicenseLotReservedForRequestError('<license-lot-id>')),
+    example(new ProvisioningSwitchSameSubscriptionError('<subscription-id>', '<assignment-id>')),
+    example(new EmployeeNotStartedError()),
   ],
   UNPROCESSABLE: [
     example(new GrantRequestRefusedError('BENEFICIARY_REQUIRED')),
@@ -243,9 +341,15 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new ProvisioningSubscriptionError('NOT_ALLOWED')),
     example(new ProvisioningSubscriptionError('PLAN_MISMATCH')),
     example(new ProvisioningSubscriptionError('NOT_GRANTABLE')),
+    example(new ProvisioningSubscriptionError('NEXT_PERIOD_SEATS')),
     example(new SeatQuantityUnknownError()),
     example(new SeatSubscriptionDraftError(['START_DATE'])),
-    example(new AssignmentConflictError('OVERLAP', 0)),
+    example(
+      new AssignmentConflictError('OVERLAP', 0, undefined, '<assignment-id>', {
+        revocationTaskId: '<task-id>',
+        revocationStatus: 'IN_PROGRESS',
+      }),
+    ),
     example(new AssignmentConflictError('IDENTIFIER_IN_USE', 0)),
     example(new AssignmentConflictError('EXPECTED_END_REQUIRED', 0)),
     example(new PurchaseNotApplicableError()),

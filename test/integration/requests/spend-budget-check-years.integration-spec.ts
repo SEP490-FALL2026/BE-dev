@@ -1,4 +1,5 @@
-import request from 'supertest';
+import { BudgetCheckRepo } from '../../../src/modules/requests/spend/budget-check.repo';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -196,22 +197,108 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
       expect(await h.route(sent.id, u.head.account)).toMatchObject({ status: 'ROUTED', outcome: 'WITHIN_BASE' });
     });
 
-    it('is not checked in a currency with no rate for the day, and is converted when there is one', async () => {
+    it('QĐ-111an: an amount left in another currency is not checked and nothing converts it; once it is in dong it is checked as it stands', async () => {
       const u = await unit();
       await h.budgetFor(u, { total: 100 * M });
       const id = await h.paidRequest(u, plan, { amount: 100_000, currency: 'USD' }); // 1 000 USD, written in cents
 
-      expect(await h.route(id, u.head.account)).toEqual({ status: 'NOT_CHECKABLE', reason: 'RATE_MISSING' });
+      expect(await h.route(id, u.head.account)).toEqual({ status: 'NOT_CHECKABLE', reason: 'PRICE_MISSING' });
       expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
+      const kept = await h.ctx.sql.query(`SELECT 1 FROM request_budget_checks WHERE request_id = $1`, [id]);
+      expect(kept.rowCount).toBe(0);
 
-      await request(h.server())
-        .post('/api/v1/exchange-rates')
-        .set(h.as(h.finance))
-        .send({ currency: 'USD', rateDate: h.today(), rate: '25000' })
-        .expect(201);
+      await h.setPayments(id, { amount: 25 * M });
       await checked(id, u);
 
-      expect((await years(id))[0].cost.amount).toBe(String(25_000_000));
+      expect((await years(id))[0].cost.amount).toBe(String(25 * M));
+    });
+  });
+
+  describe('pending spend carried across the new year (Q3 = A)', () => {
+    it('counts a request still awaiting spend approval from last year in the current year, not the closed year', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { total: 100 * M });
+      const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+      try {
+        const id = await h.paidRequest(u, plan, { amount: 3 * M });
+        await checked(id, u);
+      } finally {
+        dec20.mockRestore();
+      }
+
+      const repo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
+      const cc = u.department.unitId;
+      expect((await repo.pendingMany([{ costCenterId: cc, year: h.year }], h.year)).get(`${cc}:${h.year}`)).toBe(
+        BigInt(3 * M),
+      );
+      expect(
+        (await repo.pendingMany([{ costCenterId: cc, year: h.year + 1 }], h.year + 1)).get(`${cc}:${h.year + 1}`),
+      ).toBe(BigInt(3 * M));
+      expect(
+        (await repo.pendingMany([{ costCenterId: cc, year: h.year }], h.year + 1)).get(`${cc}:${h.year}`),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('spend decision across the new year boundary (U4)', () => {
+    it('U4(a): checked on 31/12 and approved on 01/01 reprices to the new year and commits in Y+1 when Y+1 has an approved budget', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { year: h.year, total: 100 * M });
+      await h.budgetFor(u, { year: h.next, total: 100 * M });
+      let id: string;
+      const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
+      try {
+        id = (await h.sent(u.member, plan, { termMonths: 1 })).id;
+        await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
+        await checked(id, u);
+      } finally {
+        dec31.mockRestore();
+      }
+
+      const jan1 = pretendBusinessToday(h.ctx.app, `${h.next}-01-01`);
+      try {
+        await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+      } finally {
+        jan1.mockRestore();
+      }
+
+      const commitments = await h.ctx.sql.query<{ year: number; state: string }>(
+        `SELECT year, state::text FROM budget_commitments WHERE request_id = $1`,
+        [id],
+      );
+      expect(commitments.rows).toEqual([{ year: h.next, state: 'HELD' }]);
+      const reqRow = await h.ctx.sql.query<{ budget_year: number | null }>(
+        `SELECT budget_year FROM access_requests WHERE id = $1`,
+        [id],
+      );
+      expect(reqRow.rows[0]?.budget_year).toBe(h.next);
+    });
+
+    it('U4(b): checked on 31/12 and decided on 01/01 without a Y+1 budget bounces with NO_APPROVED_BUDGET and creates no commitment', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { year: h.year, total: 100 * M });
+      let id: string;
+      const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
+      try {
+        id = (await h.sent(u.member, plan, { termMonths: 1 })).id;
+        await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
+        await checked(id, u);
+      } finally {
+        dec31.mockRestore();
+      }
+
+      const jan1 = pretendBusinessToday(h.ctx.app, `${h.next}-01-01`);
+      try {
+        const res = await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(409);
+        const body = res.body as { error: { code: string; details?: { reasons?: string[] } } };
+        expect(body.error.code).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
+        expect(body.error.details?.reasons).toContain('NO_APPROVED_BUDGET');
+      } finally {
+        jan1.mockRestore();
+      }
+
+      const commitments = await h.ctx.sql.query(`SELECT 1 FROM budget_commitments WHERE request_id = $1`, [id]);
+      expect(commitments.rowCount).toBe(0);
     });
   });
 });

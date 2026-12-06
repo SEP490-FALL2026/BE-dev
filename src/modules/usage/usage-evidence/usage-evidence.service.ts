@@ -7,6 +7,7 @@ import type {
   EmployeeEvidence,
   EvidenceRequest,
   EvidenceSource,
+  RowMeaning,
 } from '../public/usage-evidence.types';
 import {
   ageDaysOf,
@@ -72,6 +73,7 @@ export class UsageEvidenceService {
 
     return {
       kind: 'VENDOR',
+      rowMeaning: source.rowMeaning,
       sourceId: source.id,
       name: source.name,
       coverage: { from: source.coverageFrom, to: source.coverageTo },
@@ -80,14 +82,10 @@ export class UsageEvidenceService {
       stale: isStale('VENDOR', ageDays),
       strictness: source.strictness,
       activityDefinition: source.activityDefinition,
-      canConcludeAbsence: canConcludeAbsence('VENDOR', {
-        direction: source.direction,
-        capLastActivity: source.capLastActivity,
-        capEventDetail: source.capEventDetail,
-      }),
+      canConcludeAbsence: canConcludeAbsence('VENDOR', source),
       detectableGroups: detectableGroupsOf(source),
       employees: employeeIds
-        .map((employeeId) => this.employeeOfVendor(employeeId, mine, changes))
+        .map((employeeId) => this.employeeOfVendor(employeeId, mine, changes, source.rowMeaning))
         .filter((employee) => employee.appeared || employee.mappingChangedOn !== null),
     };
   }
@@ -96,6 +94,7 @@ export class UsageEvidenceService {
     employeeId: string,
     days: readonly VendorDay[],
     changes: ReadonlyMap<string, BusinessDate>,
+    rowMeaning: RowMeaning,
   ): EmployeeEvidence {
     const own = days.filter((day) => day.employeeId === employeeId);
     const authOnly = own
@@ -107,7 +106,7 @@ export class UsageEvidenceService {
       employeeId,
       activeDates: distinctSorted(own.filter((day) => day.eventClass !== 'AUTH_ONLY').map((day) => day.date)),
       appeared: own.length > 0,
-      lastAuthOnlyDate: authOnly.length > 0 ? authOnly[authOnly.length - 1] : null,
+      lastAuthOnlyDate: rowMeaning !== 'MEMBER_LIST' && authOnly.length > 0 ? authOnly[authOnly.length - 1] : null,
       weakestMethod: weakestMethod(own.map((day) => day.method)),
       mappingChangedOn: changes.get(employeeId) ?? null,
     };
@@ -136,6 +135,7 @@ export class UsageEvidenceService {
 
     return {
       kind: 'COLLECTOR',
+      rowMeaning: null,
       sourceId: null,
       name: 'collector',
       coverage,

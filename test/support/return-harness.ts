@@ -1,8 +1,8 @@
 import request from 'supertest';
 import type { ApiAccount } from './api-accounts';
-import { assignmentIdOf, importSeats } from './builders/seat.builder';
+import { grantedSeat } from './seat-fixture';
 import type { AccessRequestWire, Person } from './request-harness';
-import { ServiceAccountHarness } from './service-account-harness';
+import { SpendHarness } from './spend-harness';
 
 /** A return as the wire carries it, in a list and in its detail. */
 export interface ReturnWire {
@@ -54,22 +54,20 @@ export interface SeatRow {
  * (so that giving one back is seen on the seats free today), the calls of the routes of returns and renewals and of the queue
  * that takes a seat away. No assertion lives here.
  */
-export class ReturnHarness extends ServiceAccountHarness {
+export class ReturnHarness extends SpendHarness {
   returnSeat = (body: object, account: ApiAccount) =>
     request(this.server()).post('/api/v1/return-requests').set(this.as(account)).send(body);
   returnList = (account: ApiAccount, query: Record<string, string | number> = {}) =>
     request(this.server()).get('/api/v1/return-requests').query(query).set(this.as(account));
   returnGet = (id: string, account: ApiAccount) =>
     request(this.server()).get(`/api/v1/return-requests/${id}`).set(this.as(account));
-  confirmHandover = (id: string, account: ApiAccount) =>
-    request(this.server()).post(`/api/v1/return-requests/${id}/handover-confirmation`).set(this.as(account));
   renew = (body: object, account: ApiAccount) =>
     request(this.server()).post('/api/v1/access-requests/renewals').set(this.as(account)).send(body);
   revoked = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
       .set(this.as(account))
-      .send(body);
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
 
   /** The day `days` from today in the calendar of the organization. */
   inDays = (days: number): string => {
@@ -101,27 +99,7 @@ export class ReturnHarness extends ServiceAccountHarness {
     // A target names one subscription or one internal plan, never both. Uploaded, confirmed and found through the services
     // (T2.2): the suites standing on this seat do not prove the import.
     const one = target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId };
-    await importSeats(
-      this.ctx,
-      this.it1.accessToken,
-      one,
-      this.file([
-        {
-          employee_code: code,
-          account_identifier: `${code.toLowerCase()}@acme.vn`,
-          granted_on: options.grantedOn ?? '2026-10-05',
-          ...(options.expectedEndDate ? { expected_end_date: options.expectedEndDate } : {}),
-        },
-      ]),
-    );
-    const found = await assignmentIdOf(
-      this.ctx,
-      one.subscriptionId ? { subscriptionId: one.subscriptionId } : { planId: one.planId ?? '' },
-      person.employeeId,
-    );
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found;
+    return grantedSeat(this, one, code, options.grantedOn ?? '2026-10-05', options.expectedEndDate);
   }
 
   /** The plan says what to do before its right is taken away, and whether removing it loses data. */

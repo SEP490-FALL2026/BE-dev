@@ -9,6 +9,7 @@ import { VersionRepo } from '../../../src/modules/budgets/budget/version.repo';
 import { VersionService } from '../../../src/modules/budgets/version/version.service';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { BudgetHarness, type ProposalWire, type VersionWire } from '../../support/budget-harness';
+import { preparedIssuance } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -35,11 +36,11 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
     await h.stop();
   });
 
-  const waiting = async (lines?: object[], year?: number) => {
+  const waiting = async (amount?: number, year?: number) => {
     counter += 1;
     const u = await h.departmentWithHead(`P-LG${counter}`);
 
-    return { ...u, proposal: await h.budgetProposed(u.head, u.department.unitId, lines, year) };
+    return { ...u, proposal: await h.budgetProposed(u.head, u.department.unitId, amount, year) };
   };
   const deactivate = (costCenterId: string) =>
     request(h.server()).post(`/api/v1/cost-centers/${costCenterId}/deactivate`).set(h.as(h.finance)).expect(200);
@@ -52,10 +53,7 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       await deactivate(u.department.unitId);
       const before = await count('budget_proposals');
 
-      const bare = await h.submitProposal(
-        h.proposalBody(u.department.unitId, [{ description: 'incomplete', amount: h.money(1) }]),
-        u.head.account,
-      );
+      const bare = await h.submitProposal(h.proposalBody(u.department.unitId, 1), u.head.account);
       const unknown = await h.submitProposal(h.proposalBody(randomUUID()), u.head.account);
 
       expect([bare.status, unknown.status]).toEqual([409, 409]);
@@ -88,7 +86,7 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       await deactivate(w.department.unitId);
       const before = await count('budget_proposals');
 
-      const again = await h.resubmit(w.proposal.id, { lines: [h.line()] }, w.head.account);
+      const again = await h.resubmit(w.proposal.id, h.bm10(50_000_000), w.head.account);
 
       expect(again.status).toBe(409);
       expect(h.codeOf(again)).toBe('FINANCE.SETUP_INCOMPLETE');
@@ -129,32 +127,33 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
         )
       ).rows;
     /**
-     * The hold of a commitment and the decision of `versionId` meet at the lock of the Cost Center and year, and run in the order they
-     * arrived: the holder keeps the lock, the two queue one by one, and both must finish (no deadlock, both answered).
+     * The hold of a commitment and the issuing of the approved `versionId` (what makes it current, budget-review-v2 R5) meet at the lock
+     * of the Cost Center and year, and run in the order they arrived: the holder keeps the lock, the two queue one by one, and both must
+     * finish (no deadlock, both answered).
      */
-    const queueBoth = async (first: 'HOLD' | 'DECISION', costCenterId: string, versionId: string) => {
+    const queueBoth = async (first: 'HOLD' | 'ISSUING', costCenterId: string, versionId: string) => {
       const input = await heldFor(costCenterId);
       const runner = h.ctx.app.get(TransactionRunner, { strict: false });
       const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
-      // A hold that arrives before any version of the year is approved is refused (FR-5.8a): it answers the error, it does not hang.
+      // A hold that arrives before any version of the year is current is refused (FR-5.8a): it answers the error, it does not hang.
       const hold = () =>
         runner
           .run((tx) => budgets.holdForRequest(tx, h.principalOf(h.finance, ['FINANCE']), input))
           .catch((error: unknown) => error);
-      const decide = () =>
-        h.decideVersion(versionId, { decision: 'APPROVE' }, boss.account).then((response) => response);
+      const issuing = await preparedIssuance(h.ctx, h.finance, [versionId]);
+      const issue = () => issuing().then((response) => response);
       const holder = new Client({ connectionString: h.ctx.database.url });
       await holder.connect();
       await holder.query('BEGIN');
       await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
         budgetYearLockKey(costCenterId, h.year),
       ]);
-      const started: Partial<Record<'HOLD' | 'DECISION', Promise<unknown>>> = {};
-      const second = first === 'HOLD' ? 'DECISION' : 'HOLD';
+      const started: Partial<Record<'HOLD' | 'ISSUING', Promise<unknown>>> = {};
+      const second = first === 'HOLD' ? 'ISSUING' : 'HOLD';
       try {
-        started[first] = first === 'HOLD' ? hold() : decide();
+        started[first] = first === 'HOLD' ? hold() : issue();
         await waitForLockWaiters(h.ctx.sql, 1);
-        started[second] = second === 'HOLD' ? hold() : decide();
+        started[second] = second === 'HOLD' ? hold() : issue();
         await waitForLockWaiters(h.ctx.sql, 2);
       } finally {
         await holder.query('COMMIT');
@@ -162,27 +161,30 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       }
       await Promise.all(Object.values(started));
 
-      return { requestId: input.requestId, decisionStatus: ((await started.DECISION) as { status: number }).status };
+      expect(((await started.ISSUING) as { status: number }).status).toBe(200);
+
+      return { requestId: input.requestId };
     };
-    /** The hold and the decision of a FIRST version meet at the lock of the Cost Center and year. */
-    const meet = async (first: 'HOLD' | 'DECISION') => {
+    /** The hold and the issuing of an approved FIRST version meet at the lock of the Cost Center and year. */
+    const meet = async (first: 'HOLD' | 'ISSUING') => {
       const w = await waiting(undefined, h.year);
       const version = await h.built(w.proposal.id);
       await h.sendVersion(version.id).expect(200);
+      await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account).expect(200);
 
       return { version, requestId: (await queueBoth(first, w.department.unitId, version.id)).requestId };
     };
 
-    // Rewritten for FR-5.8a: a commitment is never made without an approved version, so a hold that comes first is refused and writes
-    // nothing (it used to wait for a budget and be attached by the decision). The decision still goes through.
-    it('FR-5.8a: a hold that comes before the decision is refused and writes nothing: no commitment waits for a budget', async () => {
+    // Rewritten for FR-5.8a: a commitment is never made without a current version, so a hold that comes first is refused and writes
+    // nothing (it used to wait for a budget and be attached). The issuing still goes through.
+    it('FR-5.8a: a hold that comes before the issuing is refused and writes nothing: no commitment waits for a budget', async () => {
       const { requestId } = await meet('HOLD');
 
       expect(await attachedTo(requestId)).toEqual([]);
     });
 
-    it('FR-5.8: decides first and the commitment is held at once on the approved version', async () => {
-      const { version, requestId } = await meet('DECISION');
+    it('FR-5.8: issues first and the commitment is held at once on the issued version', async () => {
+      const { version, requestId } = await meet('ISSUING');
 
       expect(await attachedTo(requestId)).toEqual([{ attached_version_id: version.id, unattached_reason: null }]);
     });
@@ -228,22 +230,15 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
     it('is detached and stays a draft: it is neither changed nor sent nor deleted, and a new version can be made', async () => {
       const w = await waiting();
       const draft = await h.built(w.proposal.id);
-      const csv = ['cost_center_code,description,amount', `${draft.costCenter.code},Imported,1000`].join('\n');
 
       await h.withdraw(w.proposal.id, w.head.account).expect(200);
 
       const wire = h.dataOf<{ version: VersionWire }>(await h.versionOf(draft.id).expect(200)).version;
       expect(wire).toMatchObject({ state: 'DRAFT' });
       expect(wire.detachedAt).not.toBeNull();
-      const refused = [
-        await h.updateVersion(draft.id, { base: h.money(1) }),
-        await h.updateLine(draft.id, 1, { financeComment: 'late' }),
-        await h.addLines(draft.id, [h.line()]),
-        await h.importLines(draft.id, csv),
-        await h.sendVersion(draft.id),
-      ];
+      const refused = [await h.updateVersion(draft.id, { base: h.money(1) }), await h.sendVersion(draft.id)];
       expect(refused.map((response) => [response.status, h.codeOf(response)])).toEqual(
-        Array.from({ length: 5 }, () => [409, 'BUDGET.VERSION_NOT_EDITABLE']),
+        Array.from({ length: 2 }, () => [409, 'BUDGET.VERSION_NOT_EDITABLE']),
       );
       expect(await count(`budget_versions WHERE id = '${draft.id}'`)).toBe(1);
       // The head sends a new proposal, and Finance makes a version from it: the detached draft does not count as the one in progress.
@@ -265,7 +260,7 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
 
       await h.giveBack(w.proposal.id, { reason: 'Add the quotes' }, h.finance).expect(200);
       const again = h.dataOf<{ proposal: ProposalWire }>(
-        await h.resubmit(w.proposal.id, { lines: [h.line()] }, w.head.account).expect(201),
+        await h.resubmit(w.proposal.id, h.bm10(50_000_000), w.head.account).expect(201),
       ).proposal;
 
       expect(h.codeOf(await h.sendVersion(draft.id).expect(409))).toBe('BUDGET.VERSION_NOT_EDITABLE');
@@ -275,43 +270,12 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
     });
   });
 
-  describe('the answers that were a 500 (F37, F39)', () => {
-    it('refuses a plan that does not exist, on a proposal and on a line: 422 BUDGET.PLAN_NOT_FOUND', async () => {
-      const w = await waiting();
-      const draft = await h.built(w.proposal.id);
-      const stranger = randomUUID();
-      const before = await count('budget_proposals');
-
-      const proposal = await h.submitProposal(
-        h.proposalBody(w.department.unitId, [h.line({ planId: stranger })], h.next + 1),
-        w.head.account,
-      );
-      const added = await h.addLines(draft.id, [h.line({ planId: stranger })]);
-      const adjusted = await h.updateLine(draft.id, 1, { planId: stranger, adjustmentReason: 'Another plan' });
-
-      expect([proposal.status, added.status, adjusted.status]).toEqual([422, 422, 422]);
-      expect([proposal, added, adjusted].map((response) => h.codeOf(response))).toEqual(
-        Array(3).fill('BUDGET.PLAN_NOT_FOUND'),
-      );
-      expect(await count('budget_proposals')).toBe(before);
-    });
-
-    it('takes a plan the catalog has', async () => {
-      const w = await waiting();
-
-      await h
-        .submitProposal(
-          h.proposalBody(w.department.unitId, [h.line({ planId: await h.plan('K5') })], h.next + 1),
-          w.head.account,
-        )
-        .expect(201);
-    });
-
+  describe('the answers that were a 500 (F39)', () => {
     it('answers a collision of the number of the next version with 409 BUDGET.VERSION_NUMBER_TAKEN, not a version in progress', async () => {
       const w = await waiting();
       const first = await h.built(w.proposal.id);
       await h.sendVersion(first.id).expect(200);
-      await h.decideVersion(first.id, { decision: 'REJECT', reason: 'Too high' }, boss.account).expect(200);
+      await h.refusedBefore(first.id, boss.account, 'Too high');
       // Another writer took number 2 first: this one reads the number the version it follows has.
       const numbers = jest
         .spyOn(h.ctx.app.get(VersionRepo, { strict: false }), 'nextNumber')
@@ -339,7 +303,9 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       const versions = h.ctx.app.get(VersionService, { strict: false });
 
       await expect(proposals.giveBack(head, w.proposal.id, 'No')).rejects.toBeInstanceOf(BudgetNotFinanceError);
-      await expect(versions.update(head, version.id, { quarters: null })).rejects.toBeInstanceOf(BudgetNotFinanceError);
+      await expect(versions.update(head, version.id, { reserveReason: null })).rejects.toBeInstanceOf(
+        BudgetNotFinanceError,
+      );
       await expect(versions.send(head, version.id)).rejects.toBeInstanceOf(BudgetNotFinanceError);
       expect(await count(`budget_proposals WHERE id = '${w.proposal.id}' AND state = 'SUBMITTED'`)).toBe(1);
     });

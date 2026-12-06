@@ -152,8 +152,25 @@ describe('Application foundation (e2e)', () => {
       .expect({
         success: true,
         message: 'HEALTH.LIVENESS_CHECKED',
+        messageText: null,
         data: { status: 'ok' },
       });
+  });
+
+  it('allows preflight and exposes invoice and retry headers on cross-origin responses', async () => {
+    const origin = 'http://localhost:5173';
+    const route = '/api/v1/health/live';
+    await request(app!.getHttpServer())
+      .options(route)
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'GET')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', origin);
+
+    const response = await request(app!.getHttpServer()).get(route).set('Origin', origin).expect(200);
+    expect(response.headers['access-control-expose-headers']?.split(/,\s*/u)).toEqual(
+      expect.arrayContaining(['Content-Disposition', 'Retry-After']),
+    );
   });
 
   it('denies protected routes by default', () => {
@@ -232,6 +249,7 @@ describe('Application foundation (e2e)', () => {
         expect(bodyOf(response)).toEqual({
           success: true,
           message: 'HEALTH.LIVENESS_CHECKED',
+          messageText: null,
           data: { status: 'ok' },
         });
       });
@@ -253,6 +271,7 @@ describe('Application foundation (e2e)', () => {
       .expect({
         success: true,
         message: 'COMMON.SUCCESS',
+        messageText: null,
         data: { accepted: true },
       });
 
@@ -284,7 +303,11 @@ describe('Application foundation (e2e)', () => {
       return head + MARKER + 'x'.repeat(bytes - head.length - tail.length - MARKER.length) + tail;
     };
     const post = (path: string, body: string) =>
-      request(app!.getHttpServer()).post(path).set('content-type', 'application/json').send(body);
+      request(app!.getHttpServer())
+        .post(path)
+        .set('Accept-Language', 'en')
+        .set('content-type', 'application/json')
+        .send(body);
 
     it('reads a body of exactly the limit', async () => {
       expect(Buffer.byteLength(probeBody(LIMIT))).toBe(LIMIT);
@@ -319,7 +342,7 @@ describe('Application foundation (e2e)', () => {
     const SECRET = 'SECRET-FIELD-VALUE';
     const LOGIN = '/api/v1/auth/login';
     const post = (headers: Record<string, string>, body: string | Buffer) => {
-      let call = request(app!.getHttpServer()).post(LOGIN);
+      let call = request(app!.getHttpServer()).post(LOGIN).set('Accept-Language', 'en');
       for (const [name, value] of Object.entries(headers)) call = call.set(name, value);
 
       return call.send(body);
@@ -613,10 +636,11 @@ describe('Application foundation (e2e)', () => {
         },
       });
       expect(schemas.HealthResponseDto).toMatchObject({
-        required: ['success', 'message', 'data'],
+        required: ['success', 'message', 'messageText', 'data'],
         properties: {
           success: { enum: [true] },
           message: { type: 'string' },
+          messageText: { type: 'string', nullable: true },
           data: {
             type: 'object',
             nullable: true,

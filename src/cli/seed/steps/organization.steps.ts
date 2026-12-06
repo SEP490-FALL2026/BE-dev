@@ -1,8 +1,11 @@
 import type { DemoAccountSpec } from '../../../modules/installation/public/demo-accounts.types';
+import { DemoApiError } from '../demo-api-client';
+import { DemoPlacementNotBackdatableError } from '../../../modules/installation/public/installation.errors';
 import { dayOffset } from '../demo-dates';
 import { emailOf, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
-import type { DemoDepartment, DemoPerson } from '../fixture/demo-fixture.types';
+import type { DemoDepartment, DemoPerson, DemoPersonnelEvent } from '../fixture/demo-fixture.types';
+import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 
 type Result = { status: StepOutcome['status']; label: string };
 
@@ -19,7 +22,7 @@ interface DepartmentProfile extends DepartmentRow {
 }
 
 /** Everybody started 400 days before today: a seat granted in the past never precedes the person it is for. */
-const HIRE_DAYS_AGO = 400;
+export const HIRE_DAYS_AGO = 400;
 const same = (a: string, b: string) => a.normalize('NFC').trim() === b.normalize('NFC').trim();
 
 async function departments(ctx: DemoRunContext): Promise<StepOutcome> {
@@ -58,6 +61,22 @@ async function oneDepartment(
   return { status: 'done', label };
 }
 
+/** The body of `POST /employees` for a person of the fixture: a person with a term carries the day the contract ends (RQ-2, D-21). */
+export function employeeBodyOf(ctx: DemoRunContext, person: DemoPerson): Record<string, unknown> {
+  return {
+    employeeCode: person.code,
+    fullName: person.fullName,
+    workEmail: emailOf(ctx, person.code),
+    employmentType: person.employmentType,
+    hireDate: dayOffset(ctx.today, -(person.hireDaysAgo ?? HIRE_DAYS_AGO)),
+    ...(person.jobTitle ? { jobTitle: person.jobTitle } : {}),
+    ...(person.department === null ? {} : { departmentCode: person.department }),
+    ...(person.contractEndInDays === undefined
+      ? {}
+      : { contractEndDate: dayOffset(ctx.today, person.contractEndInDays) }),
+  };
+}
+
 async function employees(ctx: DemoRunContext): Promise<StepOutcome> {
   const found = await ctx.accounts.findEmployees(ctx.fixture.people.map((person) => person.code));
   const members = new Map<string, Map<string, { fullName: string }>>();
@@ -73,14 +92,12 @@ async function employees(ctx: DemoRunContext): Promise<StepOutcome> {
       results.push({ status: 'planned', label: person.code });
       continue;
     }
-    const created = await ctx.api.call<{ id: string }>(ctx.superAdminEmail, 'POST', '/employees', {
-      employeeCode: person.code,
-      fullName: person.fullName,
-      workEmail: emailOf(ctx, person.code),
-      employmentType: person.employmentType,
-      hireDate: dayOffset(ctx.today, -HIRE_DAYS_AGO),
-      departmentCode: person.department,
-    });
+    const created = await ctx.api.call<{ id: string }>(
+      ctx.superAdminEmail,
+      'POST',
+      '/employees',
+      employeeBodyOf(ctx, person),
+    );
     ctx.ids.employees.set(person.code, created.id);
     results.push({ status: 'done', label: person.code });
   }
@@ -90,13 +107,17 @@ async function employees(ctx: DemoRunContext): Promise<StepOutcome> {
 
 /**
  * An employee of a demo code is the demo one only while they are a member of the department the fixture places them in,
- * under the fixture's name: anything else is somebody's change, reported and never overwritten.
+ * under the fixture's name: anything else is somebody's change, reported and never overwritten. One the fixture leaves
+ * unplaced is read from the profile instead (no department yet).
  */
 async function placedAsWanted(
   ctx: DemoRunContext,
   person: DemoPerson,
   cache: Map<string, Map<string, { fullName: string }>>,
 ): Promise<Result> {
+  if (person.department === null) return stillUnplaced(ctx, person);
+  const event = personnelEvent(ctx, person.code);
+  if (event) return afterPersonnelEvent(ctx, person, event);
   const departmentId = ctx.ids.departments.get(person.department);
   if (!departmentId) return { status: 'conflict', label: `${person.code}: phòng ${person.department} không có` };
   if (!cache.has(departmentId)) {
@@ -115,9 +136,83 @@ async function placedAsWanted(
     : { status: 'conflict', label: `${person.code} đã có với họ tên khác` };
 }
 
-function accountSpecs(ctx: DemoRunContext): DemoAccountSpec[] {
+function personnelEvent(ctx: DemoRunContext, code: string): DemoPersonnelEvent | undefined {
+  return [...ctx.fixture.personnel, ctx.fixture.abruptDeparture].find((event) => event.employee === code);
+}
+
+interface EmployeeProfile {
+  fullName: string;
+  department: { code: string } | null;
+  status: string;
+  workState: string;
+}
+
+/** Compare with the event's stored date, never a fresh relative date that would move forward on each rerun. */
+async function departmentAfterTransfer(
+  ctx: DemoRunContext,
+  person: DemoPerson,
+  event: Extract<DemoPersonnelEvent, { kind: 'TRANSFER' }>,
+): Promise<string | null> {
+  const rows = await listAll<{ effectiveOn: string; status: string; to: { department: { code: string } } }>(
+    ctx,
+    ctx.superAdminEmail,
+    `/department-transfers?employeeId=${ctx.ids.employees.get(person.code)}`,
+  );
+  const transfer = rows.find((row) => row.status !== 'CANCELLED' && row.to.department.code === event.toDepartment);
+  return transfer && transfer.effectiveOn <= ctx.today ? event.toDepartment : person.department;
+}
+
+/** Only the changes declared by this dataset can explain a different current placement. Names must still match. */
+async function afterPersonnelEvent(
+  ctx: DemoRunContext,
+  person: DemoPerson,
+  event: DemoPersonnelEvent,
+): Promise<Result> {
+  const profile = await ctx.api.call<EmployeeProfile>(
+    ctx.superAdminEmail,
+    'GET',
+    `/employees/${ctx.ids.employees.get(person.code)}`,
+  );
+  if (!same(profile.fullName, person.fullName))
+    return { status: 'conflict', label: `${person.code}: họ tên đã thay đổi` };
+  if (
+    event.kind === 'OFFBOARDING' &&
+    (profile.status === 'TERMINATED' || ['HANDING_OVER', 'LEFT'].includes(profile.workState))
+  ) {
+    return { status: 'present', label: person.code };
+  }
+  const expected = event.kind === 'TRANSFER' ? await departmentAfterTransfer(ctx, person, event) : person.department;
+  return profile.department?.code === expected
+    ? { status: 'present', label: person.code }
+    : { status: 'conflict', label: `${person.code}: phòng hiện tại không khớp sự kiện của fixture` };
+}
+
+/**
+ * The unplaced employee is the demo one under the fixture's name. Placing them is the very thing the demo shows (`QĐ-93g`), so a profile that has a
+ * department since is present too, reported with it; only another name is somebody else's change.
+ */
+async function stillUnplaced(ctx: DemoRunContext, person: DemoPerson): Promise<Result> {
+  const id = ctx.ids.employees.get(person.code);
+  const profile = await ctx.api.call<{ fullName: string; department: { code: string } | null }>(
+    ctx.superAdminEmail,
+    'GET',
+    `/employees/${id}`,
+  );
+  if (!same(profile.fullName, person.fullName))
+    return { status: 'conflict', label: `${person.code} đã có với họ tên khác` };
+
+  return profile.department === null
+    ? { status: 'present', label: person.code }
+    : { status: 'present', label: `${person.code} (đã được xếp vào ${profile.department.code} khi demo)` };
+}
+
+/**
+ * The accounts the run describes against the fixture. A person the dataset locks is left out once the account is locked: the demo account
+ * contract reports a locked account as different from its spec (`ACCOUNT_DIFFERS`), which would stop every later run (C-1).
+ */
+export function accountSpecsToCheck(ctx: DemoRunContext, lockedCodes: ReadonlySet<string>): DemoAccountSpec[] {
   return ctx.fixture.people
-    .filter((person) => person.account !== null)
+    .filter((person) => person.account !== null && !(person.lockedInDemo && lockedCodes.has(person.code)))
     .map((person) => ({
       employeeCode: person.code,
       loginEmail: emailOf(ctx, person.code),
@@ -128,8 +223,25 @@ function accountSpecs(ctx: DemoRunContext): DemoAccountSpec[] {
     }));
 }
 
+/** The locked accounts of the dataset's own people, by employee code (the Super Admin reads the list; there is no filter by employee). */
+async function lockedAccounts(ctx: DemoRunContext): Promise<Map<string, string>> {
+  const rows = await listAll<{ id: string; employee: { employeeCode: string } | null }>(
+    ctx,
+    ctx.superAdminEmail,
+    '/app-users?status=LOCKED',
+  );
+  const wanted = new Set(ctx.fixture.people.filter((person) => person.lockedInDemo).map((person) => person.code));
+
+  return new Map(
+    rows
+      .filter((row) => row.employee !== null && wanted.has(row.employee.employeeCode))
+      .map((row) => [row.employee!.employeeCode, row.id]),
+  );
+}
+
 async function accounts(ctx: DemoRunContext): Promise<StepOutcome> {
-  const specs = accountSpecs(ctx);
+  const locked = await lockedAccounts(ctx);
+  const specs = accountSpecsToCheck(ctx, new Set(locked.keys()));
   const before = await ctx.accounts.describe(specs);
   const after = ctx.mode === 'apply' ? await ctx.accounts.create(specs) : before;
   const results: Result[] = after.map((item) => {
@@ -141,6 +253,10 @@ async function accounts(ctx: DemoRunContext): Promise<StepOutcome> {
 
     return { status: wasAbsent ? 'done' : 'present', label: item.employeeCode };
   });
+  for (const [code, id] of locked) {
+    ctx.ids.appUsers.set(code, id);
+    results.push({ status: 'present', label: `${code} (đã khóa)` });
+  }
 
   return summarize(results);
 }
@@ -223,9 +339,84 @@ async function approvalRoles(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize([await spendingApprover(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER)]);
 }
 
+/**
+ * The starting department the installation made is retired once the dataset has placed everybody (Owner 02/12/2026): the Super Admin is in no
+ * department, so `ADMIN` has nobody, and a department that stays active and empty shows two warnings (no head, no IT Admin). It is retired by the
+ * API as the Super Admin would; a second run finds it `INACTIVE`. A department that still has members is a dataset seeded before 02/12/2026 (the Super
+ * Admin was placed in it): the dataset has to be reset, never `--continue`.
+ */
+export async function retireStartingDepartment(ctx: DemoRunContext): Promise<StepOutcome> {
+  const rows = await listAll<DepartmentRow>(ctx, ctx.superAdminEmail, '/departments');
+  const found = rows.find((row) => row.code === INSTALLATION.departmentCode);
+  // An installation made by another command than the seed's own (a test database, an organization installed by hand) has another starting department: nothing to retire.
+  if (!found)
+    return { status: 'present', detail: `không có phòng khởi đầu ${INSTALLATION.departmentCode} của fixture` };
+  if (found.status === 'INACTIVE') return { status: 'present', detail: `${found.code} đã ngừng dùng` };
+  if (ctx.mode === 'plan') return { status: 'planned', detail: `ngừng dùng ${found.code}` };
+  try {
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `/departments/${found.id}/deactivate`, {});
+  } catch (error) {
+    if (error instanceof DemoApiError && error.status === 409)
+      return {
+        status: 'conflict',
+        detail: `${found.code} còn thành viên hoặc việc mở (DB seed trước 02/12/2026): reset, không --continue`,
+      };
+    throw error;
+  }
+
+  return { status: 'done', detail: `${found.code} đã ngừng dùng` };
+}
+
+/**
+ * The person whose placement starts yesterday (`placedDaysAgo`), so that a transfer takes effect on the day of the seed (Owner 02/12/2026). What says it
+ * was done is the Audit Trail (`DEMO_DATASET.PLACEMENT_BACKDATED` of that employee), never the dates: after the transfer the person has two placements
+ * and tomorrow `today - 1` is not the start any more, so a rerun that judged by the dates would call it a conflict (`personnelEvent` has the same rule).
+ */
+export async function placementHistory(ctx: DemoRunContext): Promise<StepOutcome> {
+  const people = ctx.fixture.people.filter((person) => person.placedDaysAgo !== undefined);
+  if (people.length === 0) return { status: 'present', detail: 'không ai lùi ngày xếp phòng' };
+  const done = await listAll<{ resourceId: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    '/audit-events?action=DEMO_DATASET.PLACEMENT_BACKDATED&resourceType=Employee',
+  );
+  const backdated = new Set(done.map((event) => event.resourceId));
+  const results: Result[] = [];
+  for (const person of people) {
+    const employeeId = ctx.ids.employees.get(person.code);
+    if (!employeeId) results.push({ status: 'conflict', label: `${person.code}: chưa có nhân viên` });
+    else if (backdated.has(employeeId)) results.push({ status: 'present', label: person.code });
+    else if (ctx.mode === 'plan') results.push({ status: 'planned', label: person.code });
+    else {
+      try {
+        await ctx.accounts.backdatePlacement(person.code, person.placedDaysAgo!);
+        results.push({ status: 'done', label: person.code });
+      } catch (error) {
+        if (!(error instanceof DemoPlacementNotBackdatableError)) throw error;
+        results.push({ status: 'conflict', label: `${person.code}: ${error.reason}` });
+      }
+    }
+  }
+
+  return summarize(results);
+}
+
 export const ORGANIZATION_STEPS: readonly DemoStep[] = [
   { key: 'org.departments', title: 'Phòng ban (Super Admin)', needs: [], run: departments },
   { key: 'org.employees', title: 'Nhân viên (Super Admin)', needs: ['org.departments'], run: employees },
+  {
+    key: 'org.placement-history',
+    title:
+      'Người có điều chuyển hiệu lực hôm nay: ngày bắt đầu xếp phòng lùi một ngày (lệnh vận hành, Owner 02/12/2026)',
+    needs: ['org.employees'],
+    run: placementHistory,
+  },
+  {
+    key: 'org.retire-starting-department',
+    title: 'Phòng khởi đầu của lệnh cài đặt: ngừng dùng vì Super Admin không thuộc phòng nào (Super Admin)',
+    needs: ['org.employees'],
+    run: retireStartingDepartment,
+  },
   { key: 'org.accounts', title: 'Tài khoản đăng nhập (lệnh vận hành)', needs: ['org.employees'], run: accounts },
   { key: 'org.it-admins', title: 'IT Admin phụ trách phòng (Super Admin)', needs: ['org.accounts'], run: itAdmins },
   { key: 'org.heads', title: 'Trưởng phòng (Super Admin)', needs: ['org.accounts'], run: heads },

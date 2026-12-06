@@ -12,6 +12,9 @@ duy nhất được phép). Được dùng bởi: budgets, catalog, installation
 
 ## Public API (`public/`)
 
+- `AuthHousekeepingApi` ([public/auth-housekeeping.api.ts](public/auth-housekeeping.api.ts)) — facade riêng của worker
+  cho job dọn đêm. Xóa refresh token trước phiên đã chết, xóa token thao tác quá hạn lưu 30 ngày và giữ lời mời mới nhất.
+  Cửa sổ đăng nhập giữ ít nhất một ngày và được dọn sau khi hết chặn.
 - `IdentityAccessApi` ([public/identity-access.api.ts](public/identity-access.api.ts)):
   - `prepareCredential` — kiểm chính sách và băm mật khẩu; gọi trước khi mở transaction.
   - `createBootstrapSuperAdmin` — chỉ cho lệnh cài đặt (FR-9.8).
@@ -39,12 +42,17 @@ duy nhất được phép). Được dùng bởi: budgets, catalog, installation
 - `IdentityAccessInspectionApi` — chỉ `pnpm ops:inspect`; `LocalDemoAccountApi` — chỉ `pnpm ops:seed` (qua `DemoAccountsApi` của installation).
 - `it-admin-directory/` — `GET /it-admins`: IT Admin đang làm việc (phân trang, `search`) để chọn người nhận ứng dụng (`QĐ-111g`);
   `ItAdminQueryService` đọc `AccountRecordService` và `OrganizationReadApi`.
+- `ConfirmationChallengesApi` ([public/confirmation-challenges.api.ts](public/confirmation-challenges.api.ts), qua
+  `IdentityAccessConfirmationFacadeModule`) — mã xác nhận gửi email cho một việc (`budget-review-v2`): `issue`, `verify`, `refusalOf` chạy trong
+  transaction của bên gọi; `WRONG` được trả về để số lần sai commit. Bên gọi giữ mục đích, subject key, câu cam kết và dòng mô tả trong mail.
+  Body/response ở `public/confirmation.types.ts`, lỗi `ConfirmationRefusedError`, mapper `toConfirmationApiException`. `verifiedEmail` đã che.
+  `LocalDemoConfirmationChallengeApi` — chỉ `pnpm ops:seed`.
 - Type/lỗi: `identity-access.types.ts`, `identity-access.errors.ts`, `recovery.types.ts`, `recovery.errors.ts`.
 
 ## Bảng sở hữu
 
 - `app_users`, `password_credentials`, `role_grants`, `auth_sessions`, `refresh_tokens`, `login_throttles`,
-  `account_action_tokens`, `recovery_tickets`, `employee_access_blocks`; bảng `approval_role_holders` đã gỡ (migration `…_identity_drop_approval_role_holders`,
+  `account_action_tokens`, `recovery_tickets`, `employee_access_blocks`, `confirmation_challenges`; bảng `approval_role_holders` đã gỡ (migration `…_identity_drop_approval_role_holders`,
   QĐ-93c; chỉ `migration-preflight.repo.ts` còn đọc nó, khi có, cho DB cũ)
   ([prisma/models/identity-access.prisma](../../../prisma/models/identity-access.prisma)).
 
@@ -76,15 +84,26 @@ Không vòng (`pnpm arch:capabilities --module identity-access`, gate `capabilit
 - `accounts/` — `app-users/app-users.controller.ts` (`/app-users*`, `/account-candidates`) →
   `account-invitation.service.ts`, `account-status.service.ts`, `account-query.service.ts`,
   `account-administration.policy.ts`; `role-grant.service.ts`, `action-link.service.ts`. Không còn route đổi người giữ vai
-  Super Admin trong ứng dụng (QĐ-93e).
+  Super Admin trong ứng dụng (QĐ-93e). Email đăng nhập luôn là email công việc (`workEmail`) của nhân viên đọc lại dưới khóa
+  (`resolveLoginEmail` ở `account-invitation.service.ts`): `loginEmail` trong body của `POST /app-users` là trường cũ, bỏ qua được; có gửi mà khác
+  `workEmail` (không phân biệt hoa thường) ⟹ 422 `APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL`, và không bao giờ được lưu; không có `workEmail` ⟹ 422
+  `APP_USER.LOGIN_EMAIL_REQUIRED`. Khi Super Admin sửa `workEmail` của nhân viên đã có tài khoản (`PATCH /employees/{id}`), email đăng nhập đổi theo trong cùng transaction
+  (`account-login-email-follow.service.ts`, nối qua `EmployeeAccountsHook.followWorkEmail`; Audit `APP_USER.LOGIN_EMAIL_CHANGED`; `EmployeeAccountsListener` gọi `accounts/app-users/login-email-change-app-users.service.ts` xếp vào outbox, cùng transaction, 2 thư `LOGIN_EMAIL_CHANGED_NOTICE` tới địa chỉ cũ và địa chỉ mới, kể cả tài khoản đang khóa; không đổi nguồn/ngày xác minh email, phiên đang mở, lời mời đang chờ); trùng email đăng nhập của tài khoản khác ⟹ 422 `WORK_EMAIL_TAKEN` theo trường `workEmail`, không ghi gì; xóa email công ty của người đã có tài khoản ⟹ 422 `WORK_EMAIL_REQUIRED_FOR_ACCOUNT` (`followWorkEmail` với `workEmail: null` trả `ACCOUNT_NEEDS_EMAIL`), không ghi gì.
 - `credentials/` — mật khẩu của tài khoản: `credential.service.ts`, `credential.repo.ts`, `password-hasher.service.ts` (Argon2id),
   `password.policy.ts`; không import capability nào, `accounts/`, `auth/` và `recovery/` import nó (tách khỏi `accounts/` để thư
   mục đó dưới trần 25 file sau khi `mappers/`, `dto/`, `policies/` được dời vào).
 - `approval-roles/` — chỉ còn `approval-role-facts.service.ts` (dữ kiện vai của grant cho kiểm tra khi cấp); không controller,
   `GET`/`PUT /approval-roles` trả 404 (QĐ-93c). `request-party/` — `request-party.policy.ts` (thuần) và
   `request-party-eligibility.service.ts`; service tiêm `accounts/`, không tiêm `IdentityAccessApi`. `recovery/` — các bước của `pnpm ops:recover` (không có controller).
+- `it-coverage/` — `ItCoverageSweeper` (`it-coverage.job.ts`, mỗi giờ trong các ngày trong tuần, lượt đầu sau 5 phút) →
+  `ItCoverageSweepService`, `ItCoverageNotifier`: kiểm tra các phòng đang hoạt động (trừ phòng khởi tạo) không có acting IT Admin
+  ⟹ báo `DEPARTMENT_IT_COVERAGE_MISSING` tới Super Admin một lần mỗi ngày, và kiểm tra các chỉ định việc chưa xếp phòng có người
+  được chỉ định không còn là IT Admin dùng được ⟹ báo `UNPLACED_WORK_WAITING` tới Super Admin một lần mỗi ngày.
+- `confirmation/` — `confirmation-challenge.service.ts` (phát và kiểm mã), `confirmation-code.policy.ts` (hash, thứ tự kiểm, hạn mức),
+  `confirmation-challenge.repo.ts`; không controller, chỉ đọc email đăng nhập qua `accounts/`. Hóa đơn (`requests`) còn giữ mã ký riêng.
 - Nest: `identity-access.module.ts` (API: controller, JWT), `identity-access-facade.module.ts` (facade, mọi graph),
-  `identity-access-recovery-cli.module.ts`, `identity-access-inspection-facade.module.ts`, `identity-access-local-seed-facade.module.ts`.
+  `identity-access-recovery-cli.module.ts`, `identity-access-inspection-facade.module.ts`, `identity-access-local-seed-facade.module.ts`,
+  `identity-access-confirmation-facade.module.ts`.
 
 ## Bất biến quan trọng
 

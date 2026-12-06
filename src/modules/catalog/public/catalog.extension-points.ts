@@ -1,11 +1,34 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { Hook } from '../../../core/extension/hook';
+import { Contributions } from '../../../core/extension/contributions';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { OpenSeatHoldings } from './catalog.types';
+import type { EvidenceOwnerKind, OpenSeatHoldings } from './catalog.types';
+
+/** The owning module checks existence and current responsibility, including Super Admin access to existing owners. */
+export interface EvidenceOwnerReader {
+  kind: EvidenceOwnerKind;
+  canRead(actor: AuthenticatedPrincipal, ownerId: string, tx?: DbTx): Promise<boolean>;
+}
+
+@Injectable()
+export class EvidenceReadAccess extends Contributions<EvidenceOwnerReader> {
+  constructor() {
+    super('catalog.evidence-read-access');
+  }
+}
 
 // The points the catalog opens for the modules above it (`core/extension`): they bind them from a `*.listener.ts` when their
 // module starts, so the catalog never imports them. One instance of each per application.
+
+export interface OpenK4GrantTask {
+  taskId: string;
+  planId: string;
+  requestId: string | null;
+  subscriptionId: string | null;
+  createdAt: Date;
+}
 
 /**
  * What the catalog needs to know of the seats that licensing holds, without importing it (ADR-0013 item 4). An assignment holds
@@ -32,6 +55,44 @@ export interface SeatOccupancyReader {
     day: BusinessDate,
     tx?: DbTx,
   ): Promise<ReadonlySet<string>>;
+  /**
+   * For each of these subscriptions, the seats it holds from `day` on (the most assignments held on any day from then, as the database counts a
+   * new seat) and how many of the assignments not ended are held by a right whose revocation is still open: one read for any number of
+   * them. A subscription nobody holds a seat of is absent.
+   */
+  seatsOfSubscriptions(
+    subscriptionIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<ReadonlyMap<string, { occupied: number; inRevocation: number }>>;
+  /**
+   * Combined single-query read for `GET /subscriptions`: returns both subscription-level peak/revocation occupancy and
+   * per-`(subscription, plan)` today occupancy (`G-8`).
+   */
+  seatsAndPlansOfSubscriptions(
+    subscriptionIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<{
+    bySubscription: ReadonlyMap<string, { occupied: number; inRevocation: number }>;
+    bySubscriptionPlan: ReadonlyMap<string, number>;
+  }>;
+  occupiedBySubscriptionPlans(
+    subscriptionIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<ReadonlyMap<string, number>>;
+  /**
+   * For each of these lots, the keys in the store and not withdrawn, those given to a person and those withdrawn, in one read. A lot with no key is
+   * absent. What the list of lots says of the keys of each (`keysInStore`, and what can be granted at once).
+   */
+  keyCountsOfLots(
+    lotIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<ReadonlyMap<string, { inStore: number; assigned: number; withdrawn: number }>>;
+  /** Whether any key of the lot has ever been assigned, activated on a device, or recorded in lot charges. */
+  hasLotBeenUsed(lotId: string, tx?: DbTx): Promise<boolean>;
+  openGrantTasksWithoutKeyOfPlans(planIds: readonly string[], tx?: DbTx): Promise<OpenK4GrantTask[]>;
 }
 
 /**

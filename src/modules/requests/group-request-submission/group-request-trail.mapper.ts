@@ -16,13 +16,13 @@ export function submissionEvents(
     organizationId: string;
     requestId: string;
     planId: string;
-    expectedEndDate: string | null;
+    termMonths: number | null;
     state: string;
     judged: GroupJudgement;
     planned: readonly PlannedNeedStep<{ employeeId: string }>[];
     stepIds: readonly string[];
   },
-): AuditEventInput[] {
+): AuditEventInput<'ACCESS_REQUEST.SUBMITTED' | 'ACCESS_REQUEST.NEED_STEP_ROUTED' | 'ACCESS_REQUEST.LINES_ROUTED'>[] {
   const { organizationId, requestId, judged, planned, stepIds } = input;
   const { policy, unit, routing } = judged.assessed;
   const { pricing } = judged;
@@ -34,7 +34,7 @@ export function submissionEvents(
       branch: policy.branch,
       state: input.state,
       planId: input.planId,
-      expectedEndDate: input.expectedEndDate,
+      termMonths: input.termMonths,
       requesterEmployeeId: actor.employeeId,
       createdByEmployeeId: actor.employeeId,
       beneficiaryEmployeeIds: people,
@@ -45,6 +45,7 @@ export function submissionEvents(
       hasSpendStep: hasSpendStep(policy),
       slaWorkingDays: policy.slaWorkingDays,
       pricingStatus: pricing.status,
+      priceSource: pricing.priceSource ?? null,
       amountMinor: pricing.amount?.amountMinor.toString() ?? null,
       amountCurrency: pricing.amount?.currency ?? null,
       budgetYear: pricing.budgetYear,

@@ -101,6 +101,11 @@ describe('the closed table of in-app notices', () => {
         notice({ code: 'STEP_SLA_REMINDER', params: { requestId: REQUEST, overdueWorkingDays: 2 } }),
       ),
     ).toBeNull();
+    expect(
+      refuseInAppNotification(
+        notice({ code: 'STEP_SLA_REMINDER', params: { requestId: REQUEST, recipientRole: 'REQUESTER' } }),
+      ),
+    ).toBeNull();
   });
 
   it('refuses parameters over 4 096 bytes, counted in bytes and not in characters', () => {
@@ -211,32 +216,68 @@ describe('the alerts of the rights (a03-license-inbox-alerts, FR-5.14 lines 3, 1
 describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
   const ID = '00000000-0000-4000-8000-0000000000a6';
   const KEYS_BY_CODE = {
+    // The keys of the point of adjustment (`SBF-20` §13) and, kept so a row already stored is still read, those of the old milestones.
     SUBSCRIPTION_RENEWAL_ALERT: [
       'subscriptionId',
       'renewalId',
-      'milestoneDays',
       'baseDate',
+      'renewalOn',
+      'seatsNeeded',
+      'commitment',
+      'purchasedQuantity',
+      'workspaceId',
+      'responsibleItAdminEmployeeId',
+      'milestoneDays',
       'noticeBasis',
       'audience',
       'decisionRecorded',
       'outcomeRecorded',
       'usageData',
     ],
+    SUBSCRIPTION_RENEWAL_RED_ALERT: [
+      'subscriptionId',
+      'baseDate',
+      'renewalOn',
+      'seatsNeeded',
+      'audience',
+      'purchasedQuantity',
+      'workspaceId',
+      'responsibleItAdminEmployeeId',
+    ],
+    SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
     SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
     SUBSCRIPTION_RENEWAL_PROPOSED: ['renewalId', 'subscriptionId', 'choice'],
     SUBSCRIPTION_RENEWAL_DECIDED: ['renewalId', 'subscriptionId', 'choice', 'executionPoint'],
     SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
-    SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: ['subscriptionId', 'baseDate'],
-    SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate'],
+    SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [
+      'renewalId',
+      'subscriptionId',
+      'choice',
+      'quantity',
+      'previousQuantity',
+      'outcome',
+      'renewalOn',
+      'nextSubscriptionId',
+      'substitute',
+    ],
+    SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+      'subscriptionId',
+      'baseDate',
+      'renewalId',
+      'purchasedQuantity',
+      'chosenQuantity',
+      'responsibleItAdminEmployeeId',
+    ],
+    SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate', 'responsibleItAdminEmployeeId'],
   } as const;
 
-  it('pins the keys of each of the seven codes (the Business Owner notice is gone, `QĐ-111g`), so a new key is a decision and not an accident', () => {
+  it('pins the keys of each of the ten codes (the Business Owner notice is gone, `QĐ-111g`), so a new key is a decision and not an accident', () => {
     for (const [code, keys] of Object.entries(KEYS_BY_CODE))
       expect({ code, keys: [...(PARAM_KEYS_BY_CODE[code as keyof typeof PARAM_KEYS_BY_CODE] ?? [])].sort() }).toEqual({
         code,
         keys: [...keys].sort(),
       });
-    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(7);
+    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(10);
     // The code is out of the table: nothing writes it any more, and a notice already kept under it is still read (its code is text).
     expect(PARAM_KEYS_BY_CODE).not.toHaveProperty('SUBSCRIPTION_BUSINESS_OWNER_LEFT');
   });
@@ -326,9 +367,18 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
     }
   });
 
-  it('names a person only by id: no key of any code is a name', () => {
+  it('names a person only by id: no key of any code is a person name or email', () => {
     for (const keys of Object.values(PARAM_KEYS_BY_CODE)) {
-      for (const key of keys) expect(key).not.toMatch(/(?:^|[a-z])(?:Name|Email)$|^fullName$/);
+      for (const key of keys) {
+        if (key === 'departmentName') continue;
+        expect(key).not.toMatch(/(?:^|[a-z])(?:Name|Email)$|^fullName$/);
+      }
+    }
+  });
+
+  it('allows optional planId on INVOICE_TASK_OPENED, INVOICE_TASK_OVERDUE and INVOICE_TASK_UNASSIGNED (F-13)', () => {
+    for (const code of ['INVOICE_TASK_OPENED', 'INVOICE_TASK_OVERDUE', 'INVOICE_TASK_UNASSIGNED'] as const) {
+      expect(PARAM_KEYS_BY_CODE[code]).toContain('planId');
     }
   });
 });

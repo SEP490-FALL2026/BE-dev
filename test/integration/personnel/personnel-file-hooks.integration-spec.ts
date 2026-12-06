@@ -53,6 +53,9 @@ describe('a hook of a personnel file and the transaction of the write (integrati
           VALUES (${randomUUID()}::uuid, ${h.seed.organizationId}::uuid, 'SYSTEM', 'TEST.HOOK_DONE', 'personnel_file_hook_test',
                   ${event.fileId}, 'personnel-file-hook-test')`;
       },
+      onDueChanged: () => Promise.resolve(),
+      onCancelled: () => Promise.resolve(),
+      onLeft: () => Promise.resolve(),
     });
   }, 300000);
 
@@ -98,26 +101,26 @@ describe('a hook of a personnel file and the transaction of the write (integrati
   const loggedText = (): string =>
     (logged.mock.calls as unknown[][]).map((call) => call.map(String).join(' ')).join('\n');
 
-  it('runs the three hooks of the flows that follow a file, in the order their modules add them, then a hook added later', async () => {
+  it('runs the hooks of the flows that follow a file, in the order their modules add them, then a hook added later', async () => {
     const person = await leaver();
     const hooks = h.ctx.app.get(PersonnelFileHookContributions);
     // The hooks are the objects the modules added; a spy on each calls through, so they do what they always do. A hook that has no
     // step for a recording (the device registrations end only when a person is `LEFT`) is left out of the order under test.
-    const spies = hooks
-      .all()
-      .filter((hook) => typeof hook.onRecorded === 'function')
-      .map((hook) => jest.spyOn(hook as Required<PersonnelFileHook>, 'onRecorded'));
+    const spies = hooks.all().map((hook) => jest.spyOn(hook as Required<PersonnelFileHook>, 'onRecorded'));
 
     const wire = await h.recordedCase(person);
 
     expect(realHooks.filter((name) => name !== 'personnel.device-registration')).toEqual([
+      // X-IT.3 (R-8): what an IT Admin who leaves answers for in the catalog is kept with the file, first of the flows that follow it.
+      'personnel.it-handover',
+      // MF3-C.2 (QĐ-110r): a departure recorded in the grace of a transfer closes it as superseded, before the flows that follow the file.
+      'personnel.transfer-closure',
       'personnel.open-requests',
-      'personnel.service-account-duty',
       'personnel.role-duties',
     ]);
     expect(realHooks).toContain('personnel.device-registration');
     expect(hooks.names()).toEqual([...realHooks, 'test.switch']);
-    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1]);
+    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1]);
     const order = spies.map((spy) => spy.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
     expect(spies[0].mock.calls[0][1]).toEqual({
@@ -189,5 +192,29 @@ describe('a hook of a personnel file and the transaction of the write (integrati
 
     expect(await h.caseCount(person.employeeId)).toBe(1);
     expect(await h.auditEventsOf('OFFBOARDING_CASE.RECORDED', wire.id)).toHaveLength(1);
+  });
+
+  it('R-9 (H-5): it_admin_handovers CHECK rejects 0/0/0/0 counts and accepts workspace-only and license-lot-only handovers', async () => {
+    const makeCaseId = async () => (await h.recordedCase(await leaver())).id;
+    const insertHandover = async (counts: { subs: number; apps: number; workspaces: number; lots: number }) => {
+      const caseId = await makeCaseId();
+      try {
+        await h.ctx.sql.query(
+          `INSERT INTO it_admin_handovers
+             (id, organization_id, offboarding_case_id, subscriptions_at_record, applications_at_record,
+              workspaces_at_record, license_lots_at_record)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [randomUUID(), h.seed.organizationId, caseId, counts.subs, counts.apps, counts.workspaces, counts.lots],
+        );
+        return null;
+      } catch (error) {
+        const pgCode = error as { code?: string; driverAdapterError?: { cause?: { originalCode?: string } } };
+        return pgCode.driverAdapterError?.cause?.originalCode ?? pgCode.code ?? 'ERR';
+      }
+    };
+
+    expect(await insertHandover({ subs: 0, apps: 0, workspaces: 0, lots: 0 })).toBe('23514');
+    expect(await insertHandover({ subs: 0, apps: 0, workspaces: 1, lots: 0 })).toBeNull();
+    expect(await insertHandover({ subs: 0, apps: 0, workspaces: 0, lots: 1 })).toBeNull();
   });
 });

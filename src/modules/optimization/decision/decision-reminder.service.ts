@@ -1,7 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isWorkingDay } from '../../../core/working-days';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { describeForOperator } from '../../../infrastructure/observability/operator-error';
+import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { LicensingGhostSeatApi } from '../../licensing/public/licensing-ghost-seat.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { GhostSeatDecisionRepo, type GhostSeatExemptionRecord } from '../ghost-seat/ghost-seat-decision.repo';
@@ -24,6 +26,9 @@ const SUBJECT = 'GHOST_SEAT_RECOMMENDATION';
 export class DecisionReminderService {
   private readonly logger = new Logger(DecisionReminderService.name);
 
+  @Inject(LicensingGhostSeatApi)
+  private readonly licensing!: LicensingGhostSeatApi;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly repo: GhostSeatRepo,
@@ -32,6 +37,7 @@ export class DecisionReminderService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly notifications: NotificationsApi,
     private readonly routing: DecisionRoutingService,
+    private readonly identity: IdentityAccessApi,
   ) {}
 
   /** Tells what is overdue (on a working day only); returns how many recommendations were told. */
@@ -58,14 +64,14 @@ export class DecisionReminderService {
     if (!record || !departmentId || record.overdueNoticedAt !== null || !record.decisionDueOn) return false;
     if (record.state !== 'AWAITING_DECISION' && record.state !== 'RETURNED_TO_HEAD') return false;
     const head = (await this.organizationReads.getDepartmentHeads([departmentId], day.today, tx)).get(departmentId);
-    const inCharge = await this.organizationReads.getItAdminInChargeOfDepartment(departmentId, tx);
+    const itRecipient = await this.itRecipientOf(tx, departmentId);
     const params = {
       recommendationId: record.id,
-      employeeId: record.employeeId ?? '',
+      employeeId: record.employeeId ?? null,
       applicationId: record.applicationId,
       decisionDueOn: record.decisionDueOn,
     };
-    for (const recipient of new Set([head?.employeeId, inCharge])) {
+    for (const recipient of new Set([head?.employeeId, itRecipient])) {
       if (!recipient) continue;
       await this.notifications.notifyInApp(tx, {
         organizationId: day.organizationId,
@@ -81,9 +87,29 @@ export class DecisionReminderService {
     return true;
   }
 
-  /** Ends the exemptions that are over, then tells the ones about to end; returns how many it told. */
+  private async itRecipientOf(tx: DbTx, departmentId: string): Promise<string | null> {
+    const acting = (
+      await this.organizationReads.itAdminsActingFor(
+        [departmentId],
+        (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+        tx,
+      )
+    ).get(departmentId);
+
+    return acting?.defaultAssignee ?? (await this.identity.findUsableSuperAdminEmployeeId(tx));
+  }
+
+  /** Ends the exemptions that are over (expired or whose seat chain closed), then tells the ones about to end; returns how many it told. */
   async remindExemptions(day: FollowUpDay): Promise<number> {
     await this.decisions.endExpired(day.organizationId, day.today, day.now);
+    const active = await this.decisions.openExemptions(day.organizationId);
+    if (active.length > 0) {
+      const openChains = new Set(
+        (await this.licensing.listSeatsForRules({ asOf: day.today })).map((seat) => seat.chainRootId),
+      );
+      const endedIds = active.filter((ex) => !openChains.has(ex.seatChainId)).map((ex) => ex.id);
+      if (endedIds.length > 0) await this.decisions.endByIds(endedIds, day.now);
+    }
     let told = 0;
     for (const exemption of await this.decisions.exemptionsToRemind(day.organizationId, day.today)) {
       try {
@@ -129,7 +155,7 @@ export class DecisionReminderService {
       subject: { type: SUBJECT, id: record.id },
       params: {
         recommendationId: record.id,
-        employeeId: record.employeeId ?? '',
+        employeeId: record.employeeId ?? null,
         applicationId: record.applicationId,
         exemptUntil: exemption.exemptUntil,
       },

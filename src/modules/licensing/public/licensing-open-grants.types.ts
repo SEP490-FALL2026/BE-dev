@@ -1,3 +1,6 @@
+import type { BusinessDate } from '../../../core/business-date';
+import type { ProvisioningChannel, ProvisioningTaskStatus } from './licensing.types';
+
 /**
  * Why the grant of a request is cancelled: the requester withdrew it (`US-05-08`), the person it was for left (`US-03-04` AC-25) or
  * was transferred to another department (`QĐ-89b`: the IT Admin closes the part not yet granted, with evidence).
@@ -33,6 +36,8 @@ export interface GrantedSeatOfRequest {
   requestId: string;
   /** The record the request made or named: the one of its grant, or the one that follows the renewed record. */
   rootAssignmentId: string;
+  /** When the request's own assignment began, before any handover or continuation. */
+  rootValidFrom: BusinessDate;
   /** The records that followed the root, in order, up to the one that runs now; empty when the root is the one that runs. */
   laterAssignmentIds: string[];
   /** The record that runs now: the last of the chain. */
@@ -54,4 +59,57 @@ export interface SeatRootsOfRequests {
 export interface GrantCompletion {
   completedByAppUserId: string | null;
   completedAt: Date;
+}
+
+/**
+ * The grant task of one person of a request, as the queue of grants shows where the grant stands: the task, its state and channel, and why
+ * it failed. A request for one person has one; a request for a group has one for each person granted. The newest first when a person has
+ * had more than one (a failed task tried again is the same task, so only a request made again has two).
+ */
+export interface GrantExecution {
+  requestId: string;
+  /** The person the seat was given to: the holder of the assignment the task answers for. */
+  employeeId: string;
+  taskId: string;
+  status: ProvisioningTaskStatus;
+  channel: ProvisioningChannel;
+  failureReason: string | null;
+  /** The account of the IT Admin who took the task; null while nobody has (the same value as `claimedBy` of the task). */
+  claimedByAppUserId: string | null;
+  createdAt: Date;
+}
+
+/** A completed grant task that topped up a shared pool when fulfilling a request (`POOL_TOP_UP`). */
+export interface PoolTopUpPurchase {
+  taskId: string;
+  purchasedAt: Date | null;
+}
+
+/** One holder segment along the chain of a K1 annual assignment (initial grant, handover, or transfer replacement). */
+export interface K1AnnualHolderSegment {
+  assignmentId: string;
+  requestId: string | null;
+  owningDepartmentId: string | null;
+  billingAnchorOn: string | null;
+  endedOn: string | null;
+  replacedFromAssignmentId: string | null;
+}
+
+/** Timeline of a K1 annual right starting at `rootAssignmentId`, used for advisory locks and post-transfer confirmations. */
+export interface K1AnnualHolderTimeline {
+  rootAssignmentId: string;
+  segments: K1AnnualHolderSegment[];
+}
+
+/** Root assignment and lineage assignments/requests for a K1 annual request, for Tier 0 locking and 01/01 pairing. */
+export interface K1AnnualChainDetail {
+  rootAssignmentId: string;
+  chainAssignmentIds: string[];
+  chainRequestIds: string[];
+}
+
+/** Closed non-replaced K1 annual seat that may still have an active paid 12-month cycle crossing `onDate` (`F9(c)`). */
+export interface K1AnnualPaidSeat extends GrantedSeatOfRequest {
+  personalCommitmentMonths: 12;
+  billingAnchorOn: string;
 }

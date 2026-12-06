@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { LicensingUsageApi } from '../../../licensing/public/licensing-usage.api';
 import { IdentityRepo } from '../../identity/identity.repo';
 import { NoAssignmentFindingRepo } from '../../identity/no-assignment-finding.repo';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
 import type { StoredRow } from '../vendor-import.types';
-import { mappingToWrite, rangeCovered, uncoveredActivity } from './vendor-import-confirmation.policy';
+import { memberFindingOf } from './vendor-import-people.policy';
+import {
+  mappingToWrite,
+  rangeCovered,
+  uncoveredActivity,
+  type ActivitySpan,
+} from './vendor-import-confirmation.policy';
 
 type JudgedRow = StoredRow & { candidates: string[] };
 
@@ -17,6 +24,15 @@ export interface PeopleOutcome {
 }
 
 const confidenceOf = (method: string): 'HIGH' | 'MEDIUM' => (method === 'ALIAS_RULE' ? 'MEDIUM' : 'HIGH');
+
+function activityIn(row: StoredRow, window: ActivitySpan): ActivitySpan[] {
+  return row.cells.days.flatMap((day) => {
+    if (day.eventClass !== 'VALUE' && day.eventClass !== 'PASSIVE') return [];
+    // A last activity before the report is a fact of the past, not activity without a seat now.
+    if (day.date < window.from || day.date > window.to) return [];
+    return [{ from: day.windowFrom ?? day.date, to: day.date }];
+  });
+}
 
 /**
  * What a confirmed report leaves about people, beside the days: the mappings a new match makes (with the identifier as the vendor wrote it), the
@@ -29,6 +45,7 @@ export class VendorImportPeopleService {
     private readonly identities: IdentityRepo,
     private readonly findings: NoAssignmentFindingRepo,
     private readonly licensingUsage: LicensingUsageApi,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async record(
@@ -38,6 +55,7 @@ export class VendorImportPeopleService {
       importId: string;
       actorAppUserId: string;
       now: Date;
+      today: BusinessDate;
       /** The window the report covers: activity with no seat is looked for in it only. */
       window: { from: BusinessDate; to: BusinessDate };
     },
@@ -47,7 +65,55 @@ export class VendorImportPeopleService {
     await this.queueUnmatched(tx, input, rows);
     const { opened, closed } = await this.judgeSeats(tx, input, rows);
 
-    return { mappingsCreated, findingsOpened: opened, findingsClosed: closed };
+    const membersOpened = await this.openMemberFindings(tx, input, rows);
+    return { mappingsCreated, findingsOpened: opened + membersOpened, findingsClosed: closed };
+  }
+
+  private async openMemberFindings(
+    tx: DbTx,
+    input: { source: SourceRecord; importId: string; today: BusinessDate; window: ActivitySpan },
+    rows: readonly StoredRow[],
+  ): Promise<number> {
+    if (!input.source.capabilities.memberList) return 0;
+    const people = new Map(
+      rows.flatMap((row) =>
+        row.outcome === 'MATCHED' && row.employeeId && row.matchMethod && row.matchMethod !== 'ALIAS_RULE'
+          ? [[row.employeeId, row.matchMethod] as const]
+          : [],
+      ),
+    );
+    if (people.size === 0) return 0;
+    const seats = await this.licensingUsage.listAssignmentIntervals(
+      {
+        applicationId: input.source.applicationId,
+        employeeIds: [...people.keys()],
+        from: input.window.to,
+        to: input.today,
+      },
+      tx,
+    );
+    const covered = new Set(seats.map((seat) => seat.employeeId));
+    let opened = 0;
+    for (const [employeeId, matchedBy] of people) {
+      const member = memberFindingOf({
+        capMemberList: true,
+        matchedBy,
+        windowTo: input.window.to,
+        coveredFromWindowToToday: covered.has(employeeId),
+      });
+      if (!member) continue;
+      const inserted = await this.findings.openOrWiden(tx, {
+        ...member,
+        organizationId: input.source.organizationId,
+        applicationId: input.source.applicationId,
+        employeeId,
+        firstActivityDate: member.memberOn,
+        lastActivityDate: member.memberOn,
+        importId: input.importId,
+      });
+      if (inserted) opened += 1;
+    }
+    return opened;
   }
 
   private async writeMappings(
@@ -96,6 +162,11 @@ export class VendorImportPeopleService {
     input: { source: SourceRecord; importId: string },
     rows: readonly JudgedRow[],
   ): Promise<void> {
+    const emergency = new Set(
+      (await this.catalog.getEmergencyAccountIdentitiesOfApplication(input.source.applicationId, tx)).map((id) =>
+        id.trim().toLowerCase(),
+      ),
+    );
     const items = new Map<
       string,
       {
@@ -107,6 +178,7 @@ export class VendorImportPeopleService {
     >();
     for (const row of rows) {
       if (row.outcome !== 'UNMATCHED' && row.outcome !== 'AMBIGUOUS') continue;
+      if (emergency.has(row.identifierNormalized.trim().toLowerCase())) continue;
       items.set(row.identifierNormalized, {
         normalizedIdentifier: row.identifierNormalized,
         rawIdentifier: row.identifierRaw,
@@ -137,22 +209,21 @@ export class VendorImportPeopleService {
     input: { source: SourceRecord; importId: string; now: Date; window: { from: BusinessDate; to: BusinessDate } },
     rows: readonly StoredRow[],
   ): Promise<{ opened: number; closed: number }> {
-    const datesOf = new Map<string, Set<BusinessDate>>();
+    const activityOf = new Map<string, ActivitySpan[]>();
     const people = new Set<string>();
     for (const row of rows) {
       // A person found only by the rule of aliases is not sure enough to be told they used the tool without a seat (`FR-4.8`, `TC-2`).
       if (row.outcome !== 'MATCHED' || row.employeeId === null || row.matchMethod === 'ALIAS_RULE') continue;
       people.add(row.employeeId);
-      for (const day of row.cells.days) {
-        if (day.eventClass !== 'VALUE' && day.eventClass !== 'PASSIVE') continue;
-        // A last activity long before the report (before any seat was recorded) is a fact of the past, not activity without a seat now.
-        if (day.date < input.window.from || day.date > input.window.to) continue;
-        datesOf.set(row.employeeId, (datesOf.get(row.employeeId) ?? new Set()).add(day.date));
-      }
+      const activity = activityIn(row, input.window);
+      if (activity.length === 0) continue;
+      const previous = activityOf.get(row.employeeId);
+      if (previous) previous.push(...activity);
+      else activityOf.set(row.employeeId, activity);
     }
     if (people.size === 0) return { opened: 0, closed: 0 };
 
-    const opened = await this.openFindings(tx, input, datesOf);
+    const opened = await this.openFindings(tx, input, activityOf);
     const closed = await this.closeFindings(tx, input, [...people]);
 
     return { opened, closed };
@@ -161,27 +232,28 @@ export class VendorImportPeopleService {
   private async openFindings(
     tx: DbTx,
     input: { source: SourceRecord; importId: string },
-    datesOf: ReadonlyMap<string, ReadonlySet<BusinessDate>>,
+    activityOf: ReadonlyMap<string, readonly ActivitySpan[]>,
   ): Promise<number> {
-    const all = [...datesOf.values()].flatMap((dates) => [...dates]).sort();
+    const all = [...activityOf.values()].flatMap((spans) => spans.flatMap(({ from, to }) => [from, to])).sort();
     if (all.length === 0) return 0;
     const seats = await this.licensingUsage.listAssignmentIntervals(
       {
         applicationId: input.source.applicationId,
-        employeeIds: [...datesOf.keys()],
+        employeeIds: [...activityOf.keys()],
         from: all[0],
         to: all[all.length - 1],
       },
       tx,
     );
     let opened = 0;
-    for (const [employeeId, dates] of datesOf) {
+    for (const [employeeId, activity] of activityOf) {
       const gap = uncoveredActivity(
-        [...dates],
+        activity,
         seats.filter((seat) => seat.employeeId === employeeId),
       );
       if (gap === null) continue;
       const inserted = await this.findings.openOrWiden(tx, {
+        kind: 'ACTIVITY',
         organizationId: input.source.organizationId,
         applicationId: input.source.applicationId,
         employeeId,

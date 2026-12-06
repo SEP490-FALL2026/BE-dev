@@ -82,4 +82,17 @@ export class AuditApi {
 
     return new Map(actions.map((action) => [action, found.get(action) ?? 0]));
   }
+
+  latestActionAt(tx: DbTx, organizationId: string, actions: readonly string[]): Promise<Date | null> {
+    return this.repo.latestActionAt(tx, organizationId, actions);
+  }
+
+  recentOrganizationActions(
+    tx: DbTx,
+    organizationId: string,
+    actions: readonly string[],
+    options: { since?: Date; limit: number },
+  ): Promise<Array<{ action: string; after: unknown }>> {
+    return this.repo.recentOrganizationActions(tx, organizationId, actions, options);
+  }
 }

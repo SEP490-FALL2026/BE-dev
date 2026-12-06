@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
-import { waitForLockWaiters } from '../../support/lock-wait';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -13,10 +13,6 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
 
   const patch = (subscriptionId: string, body: object) =>
     request(h.server()).patch(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(h.it1)).send(body);
-  const quantityOf = async (subscriptionId: string): Promise<number | null> =>
-    h.dataOf<{ purchasedQuantity: number | null }>(
-      await request(h.server()).get(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(h.it1)).expect(200),
-    ).purchasedQuantity;
   /** An assignment written straight to the table, for a person and a subscription, from a day to a day. */
   const insertAssignment = async (
     employeeId: string,
@@ -29,8 +25,8 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
     await (options.db ?? h.ctx.sql).query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_from_basis, valid_until, failed_at,
-         created_by_app_user_id)
-       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, $6, $7, 'ACTUAL', $8, $9, $10)`,
+         created_by_app_user_id, personal_commitment_months, billing_anchor_on)
+       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, $6, $7, 'ACTUAL', $8, $9, $10, $11, $7)`,
       [
         id,
         h.seed.organizationId,
@@ -42,6 +38,8 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
         options.failed ? from : (options.until ?? null),
         options.failed ? new Date() : null,
         randomUUID(),
+        // A personal right with no subscription (K1) names its months and the day its billing counts from (QĐ-115m).
+        subscriptionId === null ? 1 : null,
       ],
     );
 
@@ -51,8 +49,8 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
   beforeAll(async () => {
     await h.start();
     designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
-    await h.account('E-A1', a1Employee, 'IT_ADMIN');
+    // The grants of the cases are made by `h.it1`, who works for the department of the person only when in charge of it (QĐ-118d).
+    a1Employee = h.it1.employeeId;
     await h.department('P-DES', a1Employee);
     people = [];
     for (let index = 0; index < 14; index += 1) people.push(await h.member('P-DES', `E-G${index}`, designer));
@@ -62,33 +60,44 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
     await h.stop();
   });
 
-  it('US-04-03 AC-5: the number of seats cannot go under the assignments that hold one, tasks waiting or failed included', async () => {
-    const subscriptionId = await h.subscription(10, 'K2');
-    const planId = await h.planOf(subscriptionId);
-    const queued = await h.granted(people[0], planId, { subscriptionId });
-    const running = await h.granted(people[1], planId, { subscriptionId });
-    await h.claim(running.id).expect(200);
-    const failed = await h.granted(people[2], planId, { subscriptionId });
-    await h.claim(failed.id).expect(200);
-    await h.fail(failed.id, { reason: 'could not be done' }).expect(200);
-    for (const person of people.slice(3, 8)) await insertAssignment(person, planId, subscriptionId);
-    expect(queued.status).toBe('QUEUED');
+  /** A cut of the seats of the only line of the subscription, written to the ledger from today (QĐ-115f: the seats are not set by the subscription). */
+  const cut = async (subscriptionId: string, delta: number) => {
+    const line = (
+      await h.ctx.sql.query<{ id: string; updated_at: Date }>(
+        `SELECT id, updated_at FROM subscription_lines WHERE subscription_id = $1 ORDER BY created_at LIMIT 1`,
+        [subscriptionId],
+      )
+    ).rows[0];
 
-    const refused = await patch(subscriptionId, { purchasedQuantity: 6 }).expect(422);
-
-    expect(h.codeOf(refused)).toBe('SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED');
-    expect(h.detailsOf(refused)).toEqual({ occupied: 8, requested: 6 });
-    expect(await quantityOf(subscriptionId)).toBe(10);
-    expect((await h.auditEvents('Subscription', subscriptionId)).map((event) => event.action)).not.toContain(
-      'SUBSCRIPTION.UPDATED',
+    return request(h.server())
+      .post(`/api/v1/subscription-lines/${line.id}/seat-corrections`)
+      .set(h.as(h.it1))
+      .send({
+        delta,
+        effectiveOn: h.today(),
+        note: 'vendor changed the seats',
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'SEAT_CHANGE_EVIDENCE',
+          }),
+        ],
+        expectedUpdatedAt: line.updated_at.toISOString(),
+      });
+  };
+  const seatsOf = async (subscriptionId: string): Promise<number> =>
+    Number(
+      (
+        await h.ctx.sql.query<{ seats: string }>(
+          `SELECT COALESCE(sum(c.delta), 0) AS seats FROM seat_changes c JOIN subscription_lines l ON l.id = c.subscription_line_id
+            WHERE l.subscription_id = $1`,
+          [subscriptionId],
+        )
+      ).rows[0].seats,
     );
-    await patch(subscriptionId, { purchasedQuantity: 8 }).expect(200);
-    await patch(subscriptionId, { purchasedQuantity: 12 }).expect(200);
-    await patch(subscriptionId, { billingCycle: 'ANNUAL', commitmentTermMonths: 12 }).expect(200);
-    expect(await quantityOf(subscriptionId)).toBe(12);
-  });
 
-  it('does not count an assignment that failed, one that ended, or one of another subscription', async () => {
+  it('US-04-03 AC-5, QĐ-115f: the ledger does not count an assignment that failed, one that ended, or one of another subscription', async () => {
     const subscriptionId = await h.subscription(5, 'K2');
     const planId = await h.planOf(subscriptionId);
     await insertAssignment(people[0], planId, subscriptionId);
@@ -100,29 +109,26 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
     const other = await h.subscription(5, 'K2');
     await insertAssignment(people[4], await h.planOf(other), other);
 
-    expect(h.detailsOf(await patch(subscriptionId, { purchasedQuantity: 1 }).expect(422))).toEqual({
-      occupied: 2,
-      requested: 1,
-    });
-    await patch(subscriptionId, { purchasedQuantity: 2 }).expect(200);
+    const refused = await cut(subscriptionId, -4);
+
+    expect(refused.status).toBe(409);
+    expect(h.codeOf(refused)).toBe('SEAT_LEDGER.BELOW_OCCUPANCY');
+    expect(await seatsOf(subscriptionId)).toBe(5);
+    expect((await cut(subscriptionId, -3)).status).toBe(201);
+    expect(await seatsOf(subscriptionId)).toBe(2);
   });
 
-  it('counts an assignment that begins later, which will hold its seat from that day', async () => {
+  it('QĐ-115f: the ledger counts an assignment that begins later, which will hold its seat from that day', async () => {
     const subscriptionId = await h.subscription(5, 'K2');
     const planId = await h.planOf(subscriptionId);
     await insertAssignment(people[0], planId, subscriptionId, { from: '2027-03-01' });
 
-    expect(h.detailsOf(await patch(subscriptionId, { purchasedQuantity: 0 }).expect(422))).toMatchObject({
-      occupied: 1,
-    });
-  });
+    const refused = await cut(subscriptionId, -5);
 
-  it('lets a subscription with no seats bought yet have them set, with nothing to compare', async () => {
-    const subscriptionId = await h.subscription(null, 'K2');
-
-    await patch(subscriptionId, { purchasedQuantity: 5 }).expect(200);
-
-    expect(await quantityOf(subscriptionId)).toBe(5);
+    expect(refused.status).toBe(409);
+    expect(h.codeOf(refused)).toBe('SEAT_LEDGER.BELOW_OCCUPANCY');
+    expect(await seatsOf(subscriptionId)).toBe(5);
+    expect((await cut(subscriptionId, -4)).status).toBe(201);
   });
 
   it('US-04-03 AC-5: a grant and a cut of the seats at the same moment never leave more assignments than seats', async () => {
@@ -132,7 +138,7 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
 
     const answers = await Promise.all([
       h.grant({ requestId: h.gate.grantable(people[1], planId), subscriptionId }),
-      patch(subscriptionId, { purchasedQuantity: 1 }),
+      h.changeSeats(subscriptionId, { purchasedQuantity: 1 }, null),
     ]);
 
     const rows = await h.ctx.sql.query<{ held: string; seats: number }>(
@@ -142,33 +148,6 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
     );
     expect(Number(rows.rows[0].held)).toBeLessThanOrEqual(rows.rows[0].seats);
     expect(answers.map((answer) => answer.status).sort()).not.toEqual([201, 200]);
-  });
-
-  it('US-04-03 AC-5: a cut of the seats waits for a grant that is being made, and then counts it', async () => {
-    const subscriptionId = await h.subscription(2, 'K2');
-    const planId = await h.planOf(subscriptionId);
-    await insertAssignment(people[0], planId, subscriptionId);
-    const holder = new Client({ connectionString: h.ctx.database.url });
-    await holder.connect();
-    try {
-      // The grant in flight: it holds the subscription and has written its assignment, which is not committed yet.
-      await holder.query('BEGIN');
-      await holder.query('SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE', [subscriptionId]);
-      await insertAssignment(people[1], planId, subscriptionId, { db: holder });
-
-      const pending = patch(subscriptionId, { purchasedQuantity: 1 }).then((response) => response);
-      await waitForLockWaiters(h.ctx.sql, 1);
-      await holder.query('COMMIT');
-      const refused = await pending;
-
-      expect(refused.status).toBe(422);
-      expect(h.codeOf(refused)).toBe('SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED');
-      expect(h.detailsOf(refused)).toEqual({ occupied: 2, requested: 1 });
-      expect(await quantityOf(subscriptionId)).toBe(2);
-    } finally {
-      await holder.query('ROLLBACK').catch(() => undefined);
-      await holder.end();
-    }
   });
 
   it('US-04-03 AC-6: a draft takes no seat, from a request or from a baseline file, and says what it lacks', async () => {
@@ -200,13 +179,12 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
       startDate: '2026-01-05',
       billingCycle: 'MONTHLY',
       commitmentTermMonths: 1,
-      responsibleItAdminEmployeeId: h.it1.employeeId,
     }).expect(200);
 
     const task = await h.granted(people[0], planId, { subscriptionId: draft });
     const internal = await h.granted(people[1], await h.plan('K5'));
 
-    expect(task.status).toBe('QUEUED');
+    expect(task.status).toBe('IN_PROGRESS');
     expect(internal.subscriptionId).toBeNull();
   });
 
@@ -287,25 +265,9 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
         .set(h.as(h.it1))
         .send({ dataSensitivity: 'MEDIUM' })
         .expect(200);
-      const subscriptionId = h.dataOf<{ id: string }>(
-        await request(h.server())
-          .post('/api/v1/subscriptions')
-          .set(h.as(h.it1))
-          .send({
-            ownerDepartmentId: h.seed.departmentId,
-            planId: software.otherPlan,
-            kind: 'TERM',
-            purchasedQuantity: 5,
-            unitPrice: { amount: '1000000', currency: 'VND' },
-            billingCycle: 'MONTHLY',
-            commitmentTermMonths: 1,
-            responsibleItAdminEmployeeId: h.it1.employeeId,
-            startDate: '2026-01-05',
-          })
-          .expect(201),
-      ).id;
-      const task = await h.granted(people[5], software.otherPlan, { subscriptionId });
-      expect(task.status).toBe('QUEUED');
+      // A K1 right has no subscription (QĐ-115m): the grant names the plan only.
+      const task = await h.granted(people[5], software.otherPlan);
+      expect(task.status).toBe('IN_PROGRESS');
     });
 
     it('says nothing for software with no K1 plan', async () => {

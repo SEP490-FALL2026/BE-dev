@@ -1,17 +1,25 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { declareSubscriptionBodySchema } from '../../../src/modules/catalog/subscription/subscription.dto';
+import {
+  declareSubscriptionBodySchema,
+  updateSubscriptionBodySchema,
+} from '../../../src/modules/catalog/subscription/subscription.dto';
+import { SubscriptionChangeService } from '../../../src/modules/catalog/subscription/subscription-change.service';
+import {
+  SubscriptionMidTermReductionNotAllowedError,
+  SubscriptionQuantityReasonRequiredError,
+  SubscriptionVersionRequiredError,
+} from '../../../src/modules/catalog/subscription/subscription.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
 const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const VALID_SUBSCRIPTION = {
   planId: ID,
-  ownerDepartmentId: ID,
   kind: 'TERM',
   purchasedQuantity: 100,
-  unitPrice: { amount: '1200.00', currency: 'USD' },
+  unitPrice: { amount: '1200000', currency: 'VND' },
   billingCycle: 'ANNUAL',
   startDate: '2026-01-01',
   renewalDate: '2026-12-31',
@@ -87,16 +95,26 @@ describe('subscription routes (e2e, no database)', () => {
   describe('validation', () => {
     const asIt = () => ({ Authorization: bearer(principal(['IT_ADMIN'])) });
 
-    it('AF-05, QĐ-103d: takes a POST with no owner department at validation; whether the plan needs one (K1) is judged by the service', () => {
-      expect(declareSubscriptionBodySchema.safeParse(without(VALID_SUBSCRIPTION, 'ownerDepartmentId')).success).toBe(
-        true,
+    it('QĐ-113g: takes a POST with no owner department, a K1 one too; the body is strict, so the field is refused', () => {
+      expect(declareSubscriptionBodySchema.safeParse(VALID_SUBSCRIPTION).success).toBe(true);
+      expect(declareSubscriptionBodySchema.safeParse({ ...VALID_SUBSCRIPTION, ownerDepartmentId: ID }).success).toBe(
+        false,
       );
     });
 
+    it('QĐ-111an: takes the price a vendor quoted in another currency beside the price in dong, and a PATCH takes it away with null', () => {
+      const original = { amount: '48.00', currency: 'USD' };
+
+      expect(declareSubscriptionBodySchema.safeParse({ ...VALID_SUBSCRIPTION, originalPrice: original }).success).toBe(
+        true,
+      );
+      expect(updateSubscriptionBodySchema.safeParse({ originalPrice: original }).success).toBe(true);
+      expect(updateSubscriptionBodySchema.safeParse({ originalPrice: null }).success).toBe(true);
+    });
+
     it.each([
-      ['no plan', without(VALID_SUBSCRIPTION, 'planId')],
       ['a plan that is not a uuid', { ...VALID_SUBSCRIPTION, planId: 'P' }],
-      ['an owner department that is not a uuid', { ...VALID_SUBSCRIPTION, ownerDepartmentId: 'D' }],
+      ['an owner department, which a subscription has none of', { ...VALID_SUBSCRIPTION, ownerDepartmentId: ID }],
       ['an owner department that is null', { ...VALID_SUBSCRIPTION, ownerDepartmentId: null }],
       ['no kind', without(VALID_SUBSCRIPTION, 'kind')],
       ['a kind that is not one', { ...VALID_SUBSCRIPTION, kind: 'LEASE' }],
@@ -107,6 +125,13 @@ describe('subscription routes (e2e, no database)', () => {
       ['a price amount that is a JSON number', { ...VALID_SUBSCRIPTION, unitPrice: { amount: 1200, currency: 'USD' } }],
       ['a price without a currency (US-04-05 AC-3)', { ...VALID_SUBSCRIPTION, unitPrice: { amount: '1200.00' } }],
       ['a price currency in lower case', { ...VALID_SUBSCRIPTION, unitPrice: { amount: '1', currency: 'usd' } }],
+      ['an original price that is a JSON number', { ...VALID_SUBSCRIPTION, originalPrice: 48 }],
+      ['an original price without a currency', { ...VALID_SUBSCRIPTION, originalPrice: { amount: '48.00' } }],
+      ['an original price that is null', { ...VALID_SUBSCRIPTION, originalPrice: null }],
+      [
+        'an original price with an amount in minor units',
+        { ...VALID_SUBSCRIPTION, originalPrice: { amountMinor: '4800', currency: 'USD' } },
+      ],
       ['a billing cycle that is not one', { ...VALID_SUBSCRIPTION, billingCycle: 'WEEKLY' }],
       ['a date that is not real', { ...VALID_SUBSCRIPTION, startDate: '2026-02-30' }],
       ['a date written the wrong way', { ...VALID_SUBSCRIPTION, endDate: '31/12/2026' }],
@@ -124,9 +149,19 @@ describe('subscription routes (e2e, no database)', () => {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     });
 
+    it('W3-15: refuses POST with neither planId nor lines as 422 SUBSCRIPTION.LINES_XOR_PLAN', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/subscriptions')
+        .set(asIt())
+        .send(without(VALID_SUBSCRIPTION, 'planId'))
+        .expect(422);
+
+      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.LINES_XOR_PLAN');
+    });
+
     it.each([
       ['a plan', { planId: ID }],
-      ['an owner department, which never changes once the subscription has it', { ownerDepartmentId: ID }],
+      ['an owner department, which a subscription has none of', { ownerDepartmentId: ID }],
       ['a kind', { kind: 'PERPETUAL' }],
       ['a status', { status: 'ACTIVE' }],
       ['a null price', { unitPrice: null }],
@@ -179,6 +214,66 @@ describe('subscription routes (e2e, no database)', () => {
         .expect(404);
 
       expect(bodyOf(response).error.code).toBe('HTTP_NOT_FOUND');
+    });
+  });
+
+  describe('PATCH /subscriptions/:id quantity change HTTP error mapping', () => {
+    let mockedApp: INestApplication<App>;
+    const update = jest.fn();
+
+    beforeAll(async () => {
+      mockedApp = await createHttpContractApp({
+        overrides: [{ token: SubscriptionChangeService, useValue: { update } }],
+      });
+    });
+
+    afterAll(async () => {
+      await mockedApp?.close();
+    });
+
+    it('accepts quantityChangeReason up to 500 trimmed chars and rejects blank or >500 chars', () => {
+      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: '  New hires  ' })).toMatchObject({
+        success: true,
+        data: { quantityChangeReason: 'New hires' },
+      });
+      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: '   ' }).success).toBe(false);
+      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: 'a'.repeat(501) }).success).toBe(false);
+    });
+
+    it('maps SubscriptionVersionRequiredError to 422 SUBSCRIPTION.VERSION_REQUIRED', async () => {
+      update.mockRejectedValueOnce(new SubscriptionVersionRequiredError());
+
+      const response = await request(mockedApp.getHttpServer())
+        .patch(`/api/v1/subscriptions/${ID}`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ purchasedQuantity: 10 })
+        .expect(422);
+
+      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.VERSION_REQUIRED');
+    });
+
+    it('maps SubscriptionQuantityReasonRequiredError to 422 SUBSCRIPTION.QUANTITY_REASON_REQUIRED', async () => {
+      update.mockRejectedValueOnce(new SubscriptionQuantityReasonRequiredError());
+
+      const response = await request(mockedApp.getHttpServer())
+        .patch(`/api/v1/subscriptions/${ID}`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ purchasedQuantity: 12, expectedUpdatedAt: '2026-11-10T00:00:00.000Z' })
+        .expect(422);
+
+      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.QUANTITY_REASON_REQUIRED');
+    });
+
+    it('maps SubscriptionMidTermReductionNotAllowedError to 409 SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED', async () => {
+      update.mockRejectedValueOnce(new SubscriptionMidTermReductionNotAllowedError());
+
+      const response = await request(mockedApp.getHttpServer())
+        .patch(`/api/v1/subscriptions/${ID}`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ purchasedQuantity: 5, expectedUpdatedAt: '2026-11-10T00:00:00.000Z' })
+        .expect(409);
+
+      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED');
     });
   });
 });

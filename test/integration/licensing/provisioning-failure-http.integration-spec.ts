@@ -1,3 +1,4 @@
+import { departmentInCharge } from '../../support/department-in-charge';
 import { randomUUID } from 'node:crypto';
 import {
   ProvisioningTaskNotConnectorError,
@@ -35,7 +36,7 @@ describe('what a failed try of the connector leads to, over HTTP (integration, r
     const designer = await h.jobTitle('Designer');
     const a1Employee = await h.person('E-A1');
     await h.account('E-A1', a1Employee, 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
+    await departmentInCharge(h, 'P-DES');
     e5 = await h.member('P-DES', 'E-5', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
   }, 240000);
@@ -199,7 +200,7 @@ describe('what a failed try of the connector leads to, over HTTP (integration, r
     await expect(h.recordFailure(byHand.id, 'PERMANENT')).rejects.toBeInstanceOf(ProvisioningTaskNotConnectorError);
     await expect(h.recordFailure(randomUUID(), 'PERMANENT')).rejects.toBeInstanceOf(ProvisioningTaskNotFoundError);
     await expect(h.recordFailure(over.id, 'PERMANENT')).rejects.toEqual(new ProvisioningTaskStateError('NOT_RUNNING'));
-    expect((await task(byHand.id)).status).toBe('QUEUED');
+    expect((await task(byHand.id)).status).toBe('IN_PROGRESS');
   });
 
   it('shows a failure of a task by hand as the kind NOT_DONE, so that it goes the same way', async () => {

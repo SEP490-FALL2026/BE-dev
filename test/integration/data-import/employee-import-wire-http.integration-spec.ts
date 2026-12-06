@@ -134,14 +134,24 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
         confirmedAt: null,
         cancelledAt: null,
       };
-      expect(uploaded.body).toEqual({ success: true, message: 'EMPLOYEE_IMPORT.UPLOADED', data: preview });
+      expect(uploaded.body).toEqual({
+        success: true,
+        message: 'EMPLOYEE_IMPORT.UPLOADED',
+        messageText: null,
+        data: preview,
+      });
       expect(Object.keys(importOf(uploaded))).toEqual(IMPORT_KEYS);
       const createdAt = Date.parse((importOf(uploaded) as unknown as { createdAt: string }).createdAt);
       const expiresAt = Date.parse((importOf(uploaded) as unknown as { expiresAt: string }).expiresAt);
       expect(Math.abs(expiresAt - createdAt - 24 * 60 * 60 * 1000)).toBeLessThan(10_000);
 
       const viewed = await request(server()).get(`/api/v1/employee-imports/${id}`).set(asSuper()).expect(200);
-      expect(viewed.body).toEqual({ success: true, message: 'EMPLOYEE_IMPORT.FETCHED', data: importOf(uploaded) });
+      expect(viewed.body).toEqual({
+        success: true,
+        message: 'EMPLOYEE_IMPORT.FETCHED',
+        messageText: null,
+        data: importOf(uploaded),
+      });
 
       const page = await request(server())
         .get(`/api/v1/employee-imports/${id}/rows?page=2&pageSize=1`)
@@ -150,6 +160,7 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
       expect(page.body).toEqual({
         success: true,
         message: 'EMPLOYEE_IMPORT.ROWS_LISTED',
+        messageText: null,
         data: {
           items: [
             {
@@ -188,6 +199,7 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
       expect(refreshed.body).toEqual({
         success: true,
         message: 'EMPLOYEE_IMPORT.PREVIEW_REFRESHED',
+        messageText: null,
         data: { ...preview, previewVersion: 2 },
       });
 
@@ -205,6 +217,7 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
       expect(confirmed.body).toEqual({
         success: true,
         message: 'EMPLOYEE_IMPORT.CONFIRMED',
+        messageText: null,
         data: {
           replayed: false,
           import: { ...preview, status: 'COMPLETED', previewVersion: 2, result, confirmedAt: ISO },
@@ -216,6 +229,7 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
       expect(replay.body).toEqual({
         success: true,
         message: 'EMPLOYEE_IMPORT.CONFIRMED',
+        messageText: null,
         data: { replayed: true, import: (confirmed.body as { data: { import: unknown } }).data.import },
       });
 
@@ -266,6 +280,7 @@ describe('importing people from a file over HTTP (integration, real PostgreSQL):
       expect(first.body).toEqual({
         success: true,
         message: 'EMPLOYEE_IMPORT.CANCELLED',
+        messageText: null,
         data: expect.objectContaining({ id, status: 'CANCELLED', cancelledAt: ISO, confirmedAt: null }) as unknown,
       });
       expect(Object.keys(importOf(first))).toEqual(IMPORT_KEYS);

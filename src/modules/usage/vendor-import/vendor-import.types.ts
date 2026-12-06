@@ -1,4 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
+import type { RowMeaning } from '../public/usage-evidence.types';
 import type { DetectableGroup, UsageIdentifierType } from '../vendor-source/vendor-source.types';
 
 export type ImportFormat = 'JSON' | 'CSV';
@@ -7,7 +8,8 @@ export type CoverageBasis = 'DECLARED' | 'DERIVED';
 export type NoticeMode = 'CONFIRMED_DELIVERED' | 'SYSTEM_SENT';
 export type RowOutcome = 'MATCHED' | 'UNMATCHED' | 'AMBIGUOUS' | 'NOT_A_PERSON' | 'INVALID';
 export type EventClass = 'VALUE' | 'PASSIVE' | 'AUTH_ONLY';
-export type ActivityBasis = 'ACTIVE_DATE' | 'LAST_ACTIVITY';
+export const ACTIVITY_BASES = ['ACTIVE_DATE', 'LAST_ACTIVITY', 'ACTIVE_IN_WINDOW'] as const;
+export type ActivityBasis = (typeof ACTIVITY_BASES)[number];
 export type MatchMethod = 'EXACT_EMAIL' | 'ACCOUNT_IDENTIFIER' | 'ALIAS_RULE' | 'MANUAL';
 
 /** The limits of a report: a file of a few megabytes with at most this many rows (`US-08-02`). */
@@ -24,6 +26,8 @@ export const MAX_UNMAPPED_EVENT_TYPES = 200;
 export const MAX_DAYS_PER_ROW = 400;
 /** The most faults one row names. */
 export const MAX_ROW_ERRORS = 20;
+/** The warning of a preview of the very file a confirmed import of the same source already holds. */
+export const DUPLICATE_FILE_WARNING = 'DUPLICATE_FILE';
 /** The schema of a JSON report the system reads. */
 export const REPORT_SCHEMA = 'saas-sentry.vendor-usage-report/0.1-proposal';
 
@@ -34,6 +38,7 @@ export interface ReportDay {
   /** The type of event as the vendor named it, kept only while it has no class. */
   eventType?: string;
   basis: ActivityBasis;
+  windowFrom?: BusinessDate;
 }
 
 /** What a row of the report says once it is read, before the window and the people are judged. */
@@ -81,6 +86,12 @@ export interface ImportSummary {
   /** Whether this is the first report of the application, which the holders must be told of before it is written (`US-08-05`). */
   trackingNoticeRequired: boolean;
   recordedOn: BusinessDate;
+  /** The earlier confirmed import of the same source with exactly this file, when there is one: the warning `DUPLICATE_FILE` says it (`US-08-02`). */
+  duplicateOfImportId?: string;
+}
+
+export interface StoredImportSummary extends ImportSummary {
+  rowMeaning?: RowMeaning;
 }
 
 export interface ImportResult {
@@ -122,6 +133,7 @@ export interface ImportRecord {
   id: string;
   organizationId: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   coverageFrom: BusinessDate;
@@ -129,7 +141,7 @@ export interface ImportRecord {
   coverageBasis: CoverageBasis;
   contentHash: string;
   previewVersion: number;
-  summary: ImportSummary;
+  summary: StoredImportSummary;
   result: ImportResult | null;
   confirmKey: string | null;
   noticeMode: NoticeMode | null;
@@ -145,6 +157,7 @@ export interface ImportRecord {
 export interface ImportView {
   id: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   previewVersion: number;
@@ -157,7 +170,47 @@ export interface ImportView {
   cancelledAt: Date | null;
 }
 
+export interface RosterCandidate {
+  status: string;
+  sourceRowMeaning: RowMeaning;
+  sourceRetired: boolean;
+  applicationId: string;
+  coverageTo: BusinessDate;
+}
+
 export interface IdentifierRef {
   identifierType: UsageIdentifierType;
   normalizedIdentifier: string;
+}
+
+/** One import in the history of imports: what it was about, how it ended and whether it is the same file as an earlier confirmed one. */
+export interface ImportListRow {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  applicationId: string;
+  status: ImportStatus;
+  format: ImportFormat;
+  coverageFrom: BusinessDate;
+  coverageTo: BusinessDate;
+  totalRows: number;
+  matched: number;
+  unmatched: number;
+  ambiguous: number;
+  createdAt: Date;
+  confirmedAt: Date | null;
+  duplicateOfImportId: string | null;
+}
+
+export interface ImportListFilter {
+  sourceId?: string | undefined;
+  applicationId?: string | undefined;
+  status?: ImportStatus | undefined;
+  skip: number;
+  take: number;
+}
+
+/** An import of the history with the application it is about, by name and logo. */
+export interface ImportListItem extends ImportListRow {
+  application: { id: string; name: string; logoUrl: string | null };
 }

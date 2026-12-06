@@ -1,5 +1,7 @@
+import request from 'supertest';
 import type { Department, Person } from '../../support/request-harness';
 import { declareSubscription } from '../../support/builders/catalog.builder';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness } from '../../support/spend-harness';
 
 /**
@@ -15,12 +17,15 @@ describe('what a request is priced by (integration, real PostgreSQL)', () => {
 
   beforeAll(async () => {
     await h.start();
+    pretendBusinessToday(h.ctx.app, '2026-06-01');
+    jest.spyOn(h, 'today').mockReturnValue('2026-06-01');
     // 1 000 000 VND per seat per month, billed monthly, bought for the seeded department: the harness gives every department of the
     // suite a subscription of the same plan at the same price (the pool is shared: no department owns a copy), and a test changes the one it is about.
     pricedPlan = await h.planOf(await h.subscription(10));
   }, 240000);
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
@@ -33,24 +38,57 @@ describe('what a request is priced by (integration, real PostgreSQL)', () => {
 
     return { department: made, member, head };
   };
-  const setUnitPrice = async (departmentId: string, planId: string, amountMinor: number | null): Promise<void> => {
+  const setUnitPrice = async (planId: string, amountMinor: number | null): Promise<void> => {
     await h.ctx.sql.query(
       `UPDATE subscriptions
-          SET unit_price_minor = $3::bigint, unit_price_currency = CASE WHEN $3::bigint IS NULL THEN NULL ELSE 'VND' END,
-              price_recorded_on = CASE WHEN $3::bigint IS NULL THEN NULL ELSE current_date END
-        WHERE owner_department_id = $1 AND plan_id = $2`,
-      [departmentId, planId, amountMinor],
+          SET unit_price_minor = $2::bigint,
+              monthly_unit_price_minor = $2::bigint,
+              unit_price_currency = CASE WHEN $2::bigint IS NULL THEN NULL ELSE 'VND' END,
+              price_recorded_on = CASE WHEN $2::bigint IS NULL THEN NULL ELSE current_date END
+        WHERE plan_id = $1`,
+      [planId, amountMinor],
     );
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET monthly_unit_price_minor = COALESCE($2::bigint, 0) WHERE plan_id = $1`,
+      [planId, amountMinor],
+    );
+  };
+
+  const secondWorkspaceOf = async (planId: string): Promise<string> => {
+    const vendorId = (
+      await h.ctx.sql.query<{ vendor_id: string }>(
+        `SELECT a.vendor_id FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1`,
+        [planId],
+      )
+    ).rows[0].vendor_id;
+    const wsId = h.dataOf<{ id: string }>(
+      await request(h.server())
+        .post('/api/v1/workspaces')
+        .set(h.as(h.it1))
+        .send({ vendorId, name: h.unique('WS2') })
+        .expect(201),
+    ).id;
+    await h.ctx.sql.query(
+      `INSERT INTO workspace_admins (workspace_id, employee_id, role)
+       SELECT $1, employee_id, role FROM workspace_admins
+        WHERE workspace_id = (SELECT id FROM workspaces WHERE vendor_id = $2 ORDER BY created_at, id LIMIT 1)`,
+      [wsId, vendorId],
+    );
+    await h.ctx.sql.query(`UPDATE workspaces SET primary_owner_employee_id = $2 WHERE id = $1`, [
+      wsId,
+      h.it1.employeeId,
+    ]);
+
+    return wsId;
   };
 
   it('BR-MF1-07: prices a request by the main subscription of the plan, the same for every department: two departments, one plan, one price (S1-02)', async () => {
     // Rewritten from "by the subscription its own department owns": the pool is the plan's, so the price is too (QĐ-103d).
     const cheap = await department();
     const dear = await department();
-    // A second subscription of the plan, dearer (allowed while the seat baseline is open): the pool is the plan's, no department owns a copy.
     await declareSubscription(h.ctx, h.it1.accessToken, {
-      ownerDepartmentId: h.seed.departmentId,
       planId: pricedPlan,
+      workspaceId: await secondWorkspaceOf(pricedPlan),
       kind: 'TERM',
       purchasedQuantity: 5,
       unitPrice: { amount: '2500000', currency: 'VND' },
@@ -75,7 +113,7 @@ describe('what a request is priced by (integration, real PostgreSQL)', () => {
     // Rewritten from "does not price by the subscription of another department": there is no owner whose price only counts.
     const owner = await department();
     const other = await department();
-    const planOfOwnerOnly = await h.planOf(await h.subscription(5, 'K2', owner.department.id));
+    const planOfOwnerOnly = await h.planOf(await h.subscription(5, 'K2'));
 
     const priced = await h.sent(owner.member, planOfOwnerOnly, { termMonths: 1 });
     const alsoPriced = await h.sent(other.member, planOfOwnerOnly, { termMonths: 1 });
@@ -87,8 +125,8 @@ describe('what a request is priced by (integration, real PostgreSQL)', () => {
 
   it('treats a price of nothing as no price: the request is sent with no amount and the reason, never as a request that costs 0', async () => {
     const owner = await department();
-    const planOfFree = await h.planOf(await h.subscription(5, 'K2', owner.department.id));
-    await setUnitPrice(owner.department.id, planOfFree, 0);
+    const planOfFree = await h.planOf(await h.subscription(5, 'K2'));
+    await setUnitPrice(planOfFree, 0);
 
     const sent = await h.sent(owner.member, planOfFree, { termMonths: 3 });
 

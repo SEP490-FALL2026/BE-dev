@@ -10,7 +10,7 @@ const DATE_LIST_SEPARATOR = /[;|\s]+|,(?=\s*\d{4}-)/;
 function wantedColumns(source: ReadingSource): Array<{ key: string; name: string }> {
   const { columns } = source.template;
   const wanted = [{ key: 'identifier', name: columns.identifier }];
-  for (const key of ['activeDates', 'lastActivityDate', 'date', 'eventType'] as const) {
+  for (const key of ['activeDates', 'lastActivityDate', 'date', 'eventType', 'activityAmount'] as const) {
     const name = columns[key];
     if (name) wanted.push({ key, name });
   }
@@ -58,6 +58,7 @@ export function readCsvReport(text: string, source: ReadingSource): RawReport {
     lastActivityDate: at('lastActivityDate'),
     date: at('date'),
     eventType: at('eventType'),
+    activityAmount: at('activityAmount'),
   };
   const cell = (cells: string[], position: number | null): string =>
     position === null ? '' : (cells[position] ?? '').trim();
@@ -78,6 +79,7 @@ export function readCsvReport(text: string, source: ReadingSource): RawReport {
       notAPerson: false,
       activeDates,
       lastActivityDate: lastActivityDate === '' ? null : lastActivityDate,
+      ...(columnOf.activityAmount === null ? {} : { activityAmount: cell(line.cells, columnOf.activityAmount) }),
       events: date === '' && eventType === '' ? [] : [{ date, eventType }],
     };
   });

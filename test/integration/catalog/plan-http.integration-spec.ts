@@ -8,8 +8,10 @@ import {
   insertEmployeeFixture,
   seedInstallation,
 } from '../../support/http-test-app';
+import { declareApplication } from '../../support/builders/catalog.builder';
 
 interface PlanWire {
+  applicationLogoUrl: string | null;
   id: string;
   applicationId: string;
   applicationName: string;
@@ -38,7 +40,6 @@ interface ProfileWire {
   } | null;
 }
 
-const NO = { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false };
 const omit = (source: Record<string, unknown>, key: string) =>
   Object.fromEntries(Object.entries(source).filter(([name]) => name !== key));
 
@@ -91,19 +92,12 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
   const putProfile = (id: string, body: object, account: ApiAccount = it1) =>
     request(server()).put(`/api/v1/plans/${id}/workspace-profile`).set(as(account)).send(body);
   const application = async (kind: 'SAAS' | 'LICENSED' | 'INTERNAL' = 'SAAS', name = unique('App')): Promise<string> =>
-    dataOf<{ id: string }>(
-      await request(server())
-        .post('/api/v1/applications')
-        .set(as(it1))
-        .send({
-          name,
-          kind,
-          ...(kind === 'INTERNAL' ? {} : { vendorName: unique('Vendor') }),
-          dataSensitivity: 'LOW',
-          communication: NO,
-        })
-        .expect(201),
-    ).id;
+    declareApplication(ctx, it1.accessToken, {
+      name,
+      kind,
+      ...(kind === 'INTERNAL' ? {} : { vendorName: unique('Vendor') }),
+      dataSensitivity: 'LOW',
+    });
   const k2 = (applicationId: string, extra: object = {}) => ({
     applicationId,
     name: unique('Organization'),
@@ -123,6 +117,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
         [resourceId],
       )
     ).rows;
+  /** The workspace of the vendor of the plan: the profile of the plan is the admins of this workspace (W3-13), and its audit is written on it. */
+  const workspaceOfPlan = async (planId: string): Promise<string> =>
+    (
+      await ctx.sql.query<{ id: string }>(
+        `SELECT w.id FROM plans p JOIN applications a ON a.id = p.application_id JOIN workspaces w ON w.vendor_id = a.vendor_id WHERE p.id = $1`,
+        [planId],
+      )
+    ).rows[0].id;
   const profileBody = (extra: object = {}) => ({
     primaryOwnerEmployeeId: it1.employeeId,
     members: [
@@ -170,32 +172,100 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       ]);
     });
 
-    it('AC-2: refuses a K1, K2 or K4 plan without a pricing model, storing nothing', async () => {
+    it('AC-2, B-5: a plan sent with no pricing model gets the one its kind implies: K1 and K2 per seat, K4 (bought once) none', async () => {
       const app = await application();
-      const before = await n('plans');
 
-      for (const provisioningType of ['K1', 'K2', 'K4']) {
-        const response = await createPlan({
-          applicationId: app,
-          name: unique('No model'),
-          provisioningType,
-          controlLevel: 'FULL',
-        }).expect(422);
-        expect(codeOf(response)).toBe('PLAN.PRICING_MODEL_REQUIRED');
+      for (const [provisioningType, expected] of [
+        ['K1', 'PER_SEAT'],
+        ['K2', 'PER_SEAT'],
+        ['K4', null],
+      ] as const) {
+        const created = dataOf<PlanWire>(
+          await createPlan({
+            applicationId: app,
+            name: unique('No model'),
+            provisioningType,
+            controlLevel: 'FULL',
+          }).expect(201),
+        );
+        expect(created.pricingModel).toBe(expected);
       }
+    });
 
-      expect(await n('plans')).toBe(before);
+    it('B-5: a plan whose kind of provisioning changes is priced again by its new kind (K2 to K4: none, K4 to K2: per seat), and keeps its model when the kind stays', async () => {
+      const app = await application();
+      const created = await plan(app, { name: unique('Repriced') });
+      expect(created.pricingModel).toBe('PER_SEAT');
+
+      const bought = dataOf<PlanWire>(await patchPlan(created.id, { provisioningType: 'K4' }).expect(200));
+      expect([bought.provisioningType, bought.pricingModel, bought.seatTracking]).toEqual([
+        'K4',
+        null,
+        'NOT_APPLICABLE',
+      ]);
+      const back = dataOf<PlanWire>(await patchPlan(created.id, { provisioningType: 'K2' }).expect(200));
+      expect([back.provisioningType, back.pricingModel, back.seatTracking]).toEqual(['K2', 'PER_SEAT', 'APPLICABLE']);
+
+      // A plan made before the derivation may keep another model: a change that leaves the kind alone does not touch it.
+      await ctx.sql.query(`UPDATE plans SET pricing_model = 'FLAT_RATE' WHERE id = $1`, [created.id]);
+      const renamed = dataOf<PlanWire>(await patchPlan(created.id, { name: unique('Renamed') }).expect(200));
+      expect(renamed.pricingModel).toBe('FLAT_RATE');
+      const sameKind = dataOf<PlanWire>(await patchPlan(created.id, { provisioningType: 'K2' }).expect(200));
+      expect(sameKind.pricingModel).toBe('FLAT_RATE');
     });
 
     it('AC-3: a plan that is not per seat shows seats as not applicable, never as zero', async () => {
       const app = await application();
 
+      // A plan made before the pricing model followed the kind may have any of these: the row says it, the answer shows the seats as not applicable.
       for (const pricingModel of ['FLAT_RATE', 'CONCURRENT', 'CONSUMPTION', 'PER_HOST']) {
-        const created = await plan(app, { pricingModel });
+        const created = await plan(app);
+        await ctx.sql.query(`UPDATE plans SET pricing_model = $2::"PricingModel" WHERE id = $1`, [
+          created.id,
+          pricingModel,
+        ]);
+        const read = dataOf<PlanWire & { workspaceProfile: unknown }>(
+          await request(server()).get(`/api/v1/plans/${created.id}`).set(as(it1)).expect(200),
+        );
 
-        expect(created.seatTracking).toBe('NOT_APPLICABLE');
-        expect(Object.keys(created).filter((key) => /seat/i.test(key))).toEqual(['seatTracking']);
+        expect(read.pricingModel).toBe(pricingModel);
+        expect(read.seatTracking).toBe('NOT_APPLICABLE');
+        expect(Object.keys(read).filter((key) => /seat/i.test(key))).toEqual(['seatTracking']);
       }
+    });
+
+    it('B-5: refuses a pricing model the kind of provisioning does not imply, telling the one it does, and writes nothing', async () => {
+      const app = await application();
+      const before = await n('plans');
+      const refused = async (body: object, expected: string | null) => {
+        const response = await createPlan({
+          applicationId: app,
+          name: unique('Not derived'),
+          controlLevel: 'FULL',
+          ...body,
+        }).expect(422);
+        expect(codeOf(response)).toBe('PLAN.PRICING_MODEL_NOT_DERIVED');
+        expect((response.body as { error: { details: { expected: string | null } } }).error.details.expected).toBe(
+          expected,
+        );
+      };
+
+      await refused({ provisioningType: 'K1', pricingModel: 'FLAT_RATE' }, 'PER_SEAT');
+      await refused({ provisioningType: 'K2', pricingModel: 'PER_HOST' }, 'PER_SEAT');
+      await refused({ provisioningType: 'K4', pricingModel: 'PER_SEAT' }, null);
+      expect(await n('plans')).toBe(before);
+      // The one the kind implies is accepted, and so is leaving it out.
+      await createPlan({
+        applicationId: app,
+        name: unique('Implied'),
+        provisioningType: 'K1',
+        pricingModel: 'PER_SEAT',
+        controlLevel: 'FULL',
+      }).expect(201);
+      const k2plan = await plan(app);
+      const patched = await patchPlan(k2plan.id, { pricingModel: 'FLAT_RATE' }).expect(422);
+      expect(codeOf(patched)).toBe('PLAN.PRICING_MODEL_NOT_DERIVED');
+      await patchPlan(k2plan.id, { provisioningType: 'K4', pricingModel: null }).expect(200);
     });
 
     it('AC-4: refuses a plan without a kind; one application has plans of different kinds; K3 cannot be declared yet', async () => {
@@ -205,13 +275,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       expect(codeOf(await createPlan(withoutKind).expect(422))).toBe('VALIDATION_ERROR');
       await createPlan(k2(app, { provisioningType: 'K1' })).expect(201);
       await createPlan(k2(app, { provisioningType: 'K2' })).expect(201);
+      // W6A-20: K3 is refused by the DTO input schema (422 VALIDATION_ERROR) rather than reaching PlanService.
       expect(
         codeOf(
           await createPlan(k2(app, { provisioningType: 'K3', pricingModel: undefined, controlLevel: 'FULL' })).expect(
             422,
           ),
         ),
-      ).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
+      ).toBe('VALIDATION_ERROR');
     });
 
     it('AC-5: ChatGPT Plus K1 with partial control is stored; a control level outside the three is refused; K1 needs one', async () => {
@@ -347,15 +418,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       const changed = dataOf<PlanWire>(
         await patchPlan(created.id, {
           provisioningType: 'K1',
-          pricingModel: 'FLAT_RATE',
           controlLevel: 'PARTIAL',
         }).expect(200),
       );
       expect(changed).toMatchObject({
         provisioningType: 'K1',
-        pricingModel: 'FLAT_RATE',
+        pricingModel: 'PER_SEAT',
         controlLevel: 'PARTIAL',
-        seatTracking: 'NOT_APPLICABLE',
+        seatTracking: 'APPLICABLE',
       });
       expect(codeOf(await patchPlan(created.id, { provisioningType: 'K5' }).expect(422))).toBe(
         'PLAN.PROVISIONING_TYPE_MISMATCH',
@@ -432,11 +502,11 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       );
       const detail = dataOf<PlanWire>(await getPlan(k2Plan.id).expect(200));
       expect(detail.workspaceProfile?.primaryOwner.employeeId).toBe(it1.employeeId);
-      expect((await auditOf(k2Plan.id)).map((event) => event.action)).toEqual([
-        'PLAN.CREATED',
-        'PLAN.WORKSPACE_PROFILE_SET',
-      ]);
-      expect(JSON.stringify(await auditOf(k2Plan.id))).not.toMatch(/password/i);
+      // The profile is the admins of the workspace of the vendor (W3-13): the change is audited on the workspace, not on the plan.
+      expect((await auditOf(k2Plan.id)).map((event) => event.action)).toEqual(['PLAN.CREATED']);
+      const workspaceId = await workspaceOfPlan(k2Plan.id);
+      expect((await auditOf(workspaceId)).map((event) => event.action)).toContain('WORKSPACE.ADMINS_SET');
+      expect(JSON.stringify(await auditOf(workspaceId))).not.toMatch(/password/i);
 
       expect(codeOf(await putProfile(k2Plan.id, profileBody({ password: 'hunter2' })).expect(422))).toBe(
         'VALIDATION_ERROR',
@@ -576,7 +646,11 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       await putProfile(k2Plan.id, profileBody()).expect(200);
       const next = profileBody({
         primaryOwnerEmployeeId: it2.employeeId,
-        members: [{ employeeId: it2.employeeId, role: 'OWNER' }],
+        // Two different IT Admins at least (X-IT.4b, QĐ-110k): the owner changes and the other becomes an admin.
+        members: [
+          { employeeId: it2.employeeId, role: 'OWNER' },
+          { employeeId: it1.employeeId, role: 'ADMIN' },
+        ],
         ownerLimit: null,
         ownerTransferProcedure: null,
         emergencyAccount: null,
@@ -584,19 +658,20 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
 
       const replaced = dataOf<ProfileWire>(await putProfile(k2Plan.id, next).expect(200));
 
-      expect(replaced.members).toEqual([expect.objectContaining({ employeeId: it2.employeeId, role: 'OWNER' })]);
+      expect(replaced.members.map((member) => `${member.employeeId}:${member.role}`).sort()).toEqual(
+        [`${it2.employeeId}:OWNER`, `${it1.employeeId}:ADMIN`].sort(),
+      );
       expect(replaced.emergencyAccount).toBeNull();
-      const events = await auditOf(k2Plan.id);
-      expect(events.map((event) => event.action)).toEqual([
-        'PLAN.CREATED',
-        'PLAN.WORKSPACE_PROFILE_SET',
-        'PLAN.WORKSPACE_PROFILE_SET',
-      ]);
-      expect(events[2].before).toMatchObject({ primaryOwnerEmployeeId: it1.employeeId });
-      expect(events[2].after).toMatchObject({ primaryOwnerEmployeeId: it2.employeeId, emergencyIdentity: null });
+      expect((await auditOf(k2Plan.id)).map((event) => event.action)).toEqual(['PLAN.CREATED']);
+      const workspaceId = await workspaceOfPlan(k2Plan.id);
+      // The first write and the replacement are audited on the workspace; the repeat of the same profile between them is not.
+      const events = (await auditOf(workspaceId)).filter((event) => event.action === 'WORKSPACE.ADMINS_SET');
+      expect(events).toHaveLength(2);
+      expect(events[1].before).toMatchObject({ primaryOwnerEmployeeId: it1.employeeId });
+      expect(events[1].after).toMatchObject({ primaryOwnerEmployeeId: it2.employeeId });
       expect(
-        (await ctx.sql.query(`SELECT 1 FROM plan_workspace_admins WHERE plan_id = $1`, [k2Plan.id])).rowCount,
-      ).toBe(1);
+        (await ctx.sql.query(`SELECT 1 FROM workspace_admins WHERE workspace_id = $1`, [workspaceId])).rowCount,
+      ).toBe(2);
     });
 
     it('is only for a K2 plan: 422 on any other kind, 404 on a missing plan', async () => {
@@ -611,9 +686,9 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       const k2Plan = await plan(await application());
       await putProfile(k2Plan.id, profileBody()).expect(200);
 
-      expect(
-        codeOf(await patchPlan(k2Plan.id, { provisioningType: 'K1', pricingModel: 'FLAT_RATE' }).expect(409)),
-      ).toBe('PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE');
+      expect(codeOf(await patchPlan(k2Plan.id, { provisioningType: 'K1' }).expect(409))).toBe(
+        'PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE',
+      );
       await patchPlan(k2Plan.id, { name: unique('Still K2') }).expect(200);
       expect(dataOf<PlanWire>(await getPlan(k2Plan.id).expect(200)).provisioningType).toBe('K2');
     });
@@ -662,6 +737,17 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       );
       expect(all.items.map((item) => item.name)).toEqual(['A plan', 'B plan', 'C plan']);
       expect(all.pagination.totalItems).toBe(3);
+      // CT-1.L2: each row names the logo link of its application, null while there is none.
+      expect(all.items.map((item) => item.applicationLogoUrl)).toEqual([null, null, null]);
+      await ctx.sql.query(`UPDATE applications SET logo_url = 'https://cdn.example.com/logo.png' WHERE id = $1`, [app]);
+      const logo = dataOf<{ items: PlanWire[] }>(
+        await request(server()).get('/api/v1/plans').query({ applicationId: app }).set(as(it1)).expect(200),
+      );
+      expect(logo.items.map((item) => item.applicationLogoUrl)).toEqual([
+        'https://cdn.example.com/logo.png',
+        'https://cdn.example.com/logo.png',
+        'https://cdn.example.com/logo.png',
+      ]);
       const k1 = dataOf<{ items: PlanWire[] }>(
         await request(server())
           .get('/api/v1/plans')
@@ -678,6 +764,18 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
           .expect(200),
       );
       expect(paged.items.map((item) => item.name)).toEqual(['C plan']);
+    });
+
+    it('reads a legacy K3 plan via GET (G) and keeps planUpdate 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED for a legacy K3 row', async () => {
+      const app = await application();
+      const legacy = await plan(app);
+      await ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [legacy.id]);
+
+      const fetched = dataOf<PlanWire>(await getPlan(legacy.id, finance).expect(200));
+      expect(fetched.provisioningType).toBe('K3');
+
+      const patched = await patchPlan(legacy.id, { name: 'Renamed legacy' }).expect(422);
+      expect(codeOf(patched)).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
     });
   });
 });

@@ -92,6 +92,7 @@ export interface GhostSeatRecord {
   revocationNotBefore: BusinessDate | null;
   pausedAt: Date | null;
   pauseTransferId: string | null;
+  pausedForLeave: boolean;
   /** `G3`/`G4` only (null for the others). */
   usage: GhostSeatUsageColumns | null;
   /** The first day of activity after a reclaim was decided: the table flags it, the IT Admin weighs giving the seat back (`Q-92`). */

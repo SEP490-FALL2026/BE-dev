@@ -10,13 +10,16 @@ import type { RevocationSource } from '../public/licensing.types';
 const OPEN_SEAT_COLUMNS = {
   id: true,
   kind: true,
+  isMachineAccount: true,
   planId: true,
   subscriptionId: true,
   employeeId: true,
   owningDepartmentId: true,
   expectedEndDate: true,
   validUntil: true,
-  plan: { select: { applicationId: true, provisioningType: true, pricingModel: true } },
+  personalCommitmentMonths: true,
+  billingAnchorOn: true,
+  plan: { select: { applicationId: true, provisioningType: true, pricingModel: true, keyBinding: true } },
   provisioningTasks: {
     where: { kind: 'REVOKE', status: { notIn: ['CLOSED_FAILED', 'CANCELLED'] } },
     select: {
@@ -74,14 +77,21 @@ export class RuleSeatsRepo {
         assignmentId: row.id,
         chainRootId: roots.get(row.id) ?? row.id,
         kind: row.kind,
+        isMachineAccount: row.isMachineAccount,
         planId: row.planId,
         applicationId: row.plan.applicationId,
         subscriptionId: row.subscriptionId,
         owningDepartmentId: row.owningDepartmentId,
         provisioningType: row.plan.provisioningType,
         pricingModel: row.plan.pricingModel,
+        keyBinding: row.plan.keyBinding ?? null,
         employeeId: row.employeeId,
         expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
+        personalCommitmentMonths:
+          row.personalCommitmentMonths === 1 || row.personalCommitmentMonths === 12
+            ? row.personalCommitmentMonths
+            : null,
+        billingAnchorOn: row.billingAnchorOn ? fromDateColumn(row.billingAnchorOn) : null,
         liveRevocation,
         terminatingUntil: terminating && row.validUntil ? fromDateColumn(row.validUntil) : null,
       };

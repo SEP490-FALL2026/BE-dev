@@ -1,6 +1,14 @@
-import { INSTALLATION } from './fixture/shared-demo-v4/installation';
+import type {
+  LocalDemoStockIdleTask,
+  LocalDemoStockIdleTaskApi,
+} from '../../modules/budgets/public/local-demo-stock-idle-task.api';
+import { INSTALLATION } from './fixture/shared-demo-v5/installation';
 import { seedSecretsProblem } from './seed-secrets';
+import type { FinanceApi } from '../../modules/finance/public/finance.api';
+import type { LocalDemoConfirmationChallengeApi } from '../../modules/identity-access/public/local-demo-confirmation-challenge.api';
 import type { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
+import type { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import type { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
 import type { SeedCommandArguments } from './seed.arguments';
 import { DemoApiClient, DemoApiError, DemoApiUnreachableError, FetchLike } from './demo-api-client';
 import { businessYearOf, calendarRefusal } from './seed-calendar';
@@ -9,8 +17,13 @@ import { exitCodeOf, runDemoSteps } from './seed-runner';
 import type { DemoReport } from './seed-report';
 import type { DemoSecrets } from './seed-secrets';
 import { DEMO_FIXTURES, demoSteps } from './seed-steps';
-import { emptyIds, DemoRunContext } from './demo-run.types';
+import { emptyIds, type DemoInvoiceTaskInput, type DemoInvoiceTaskWriter, type DemoRunContext } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
+import type {
+  LocalDemoAllowlistApi,
+  LocalDemoAllowlistEntry,
+} from '../../modules/usage/public/local-demo-allowlist.api';
+import type { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 
 /**
  * `warnings`: what went wrong after the outcome was known and did not change it (one line each, no secret).
@@ -22,10 +35,20 @@ export interface DemoRunInput {
   args: SeedCommandArguments;
   secrets: DemoSecrets;
   accounts: DemoAccountsApi;
+  finance?: FinanceApi;
+  /** Opens the stock idle tasks of the dataset; absent in a run that has no such writer. */
+  stockTasks?: LocalDemoStockIdleTaskApi;
+  /** Opens invoice submission tasks of the dataset (HĐ-3); wired in T5B.3 once L1b merges. */
+  invoiceTasks?: DemoInvoiceTaskWriter;
+  signingChallenges?: LocalDemoSigningChallengeApi;
+  confirmationChallenges?: LocalDemoConfirmationChallengeApi;
+  outboxReader?: LocalDemoOutboxReaderApi;
   fetch?: FetchLike;
   /** Told each phase as the run enters it, so a failure line can place it (demo-failure.ts). */
   clock?: Pick<DemoRunClock, 'enter'>;
   bootstrap?: () => Promise<void>;
+  allowlistSeed?: LocalDemoAllowlistApi;
+  collectorSeed?: LocalDemoCollectorApi;
 }
 
 const API_PREFIX = '/api/v1';
@@ -223,6 +246,31 @@ async function proveSameInstallation(
   }
 }
 
+/** The code of a confirmation, from the outbox row of its challenge; a run without the readers asks the demo account contract. */
+const confirmationCodeReader =
+  ({ confirmationChallenges, outboxReader, accounts }: DemoRunInput) =>
+  async (challengeId: string): Promise<string> => {
+    if (!confirmationChallenges || !outboxReader) return accounts.readConfirmationCode(challengeId);
+    const outboxId = await confirmationChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Confirmation challenge ${challengeId} was not found.`);
+    return outboxReader.readSigningCode(outboxId);
+  };
+
+const stockTaskWriter =
+  (writer: LocalDemoStockIdleTaskApi, organizationId: string) =>
+  (task: LocalDemoStockIdleTask): Promise<boolean> =>
+    writer.open(organizationId, task);
+
+const allowlistWriter = (writer: LocalDemoAllowlistApi, organizationId: string) => ({
+  publishAsOf: (entries: readonly LocalDemoAllowlistEntry[], publishedAt: Date, byAppUserId: string, reason: string) =>
+    writer.publishAsOf(organizationId, entries, publishedAt, byAppUserId, reason),
+});
+
+const invoiceTaskWriter =
+  (writer: DemoInvoiceTaskWriter, organizationId: string) =>
+  (task: DemoInvoiceTaskInput): Promise<boolean> =>
+    writer.open(organizationId, task);
+
 function context(
   input: DemoRunInput,
   fixture: DemoFixture,
@@ -241,12 +289,87 @@ function context(
     today: facts.today,
     superAdminEmail: facts.superAdmin?.loginEmail ?? '',
     demoPassword: input.secrets.demoAccountPassword,
+    demoEmails: parseDemoMailboxOverrides(process.env),
     ids: emptyIds(),
+    ...(input.allowlistSeed ? { allowlistSeed: allowlistWriter(input.allowlistSeed, facts.organizationId) } : {}),
+    ...(input.collectorSeed ? { collectorSeed: input.collectorSeed } : {}),
     accounts: {
       findEmployees: (codes) => input.accounts.findEmployees(codes),
       describe: (specs) => input.accounts.describe(facts.organizationId, specs),
       create: (specs) =>
         input.accounts.create(facts.organizationId, specs, input.secrets.demoAccountPassword, attribution),
+      lockBudgetCycle: (year, lockedDeadline) =>
+        input.accounts.lockBudgetCycle(facts.organizationId, year, lockedDeadline, attribution),
+      backdatePlacement: (employeeCode, days) =>
+        input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
+      backdateSubscription: (subscriptionId, days) =>
+        input.accounts.backdateSubscription(facts.organizationId, subscriptionId, days, attribution),
+      markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
+        input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
+      ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, facts.organizationId) } : {}),
+      ...(input.invoiceTasks ? { openInvoiceTask: invoiceTaskWriter(input.invoiceTasks, facts.organizationId) } : {}),
+      readSigningCode: async (challengeId) => {
+        if (input.signingChallenges && input.outboxReader) {
+          const outboxId = await input.signingChallenges.findOutboxId(challengeId);
+          if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+          return input.outboxReader.readSigningCode(outboxId);
+        }
+        return input.accounts.readSigningCode(challengeId);
+      },
+      readConfirmationCode: confirmationCodeReader(input),
+      recordExchangeRates: (rows) =>
+        input.finance
+          ? input.finance.recordRates(
+              rows.map((r) => ({
+                organizationId: facts.organizationId,
+                currency: r.currency,
+                rateDate: r.rateDate,
+                rate: r.rate,
+              })),
+              'MANUAL',
+            )
+          : input.accounts.recordExchangeRates(facts.organizationId, rows),
     },
   };
+}
+
+function validatePlainMailbox(name: string, addr: string): void {
+  const at = addr.indexOf('@');
+  if (at <= 0 || at !== addr.lastIndexOf('@') || addr.slice(0, at).includes('+')) {
+    throw new Error(`${name} must be a plain email address without +alias.`);
+  }
+}
+
+export interface DemoMailboxOverrides {
+  finance?: string;
+  itAdmin?: string;
+  spendingApprover?: string;
+  superAdmin?: string;
+}
+
+export function parseDemoMailboxOverrides(env: NodeJS.ProcessEnv): DemoMailboxOverrides | undefined {
+  const entries: Array<[keyof DemoMailboxOverrides, string, string | undefined]> = [
+    ['finance', 'SEED_DEMO_FINANCE_EMAIL', env.SEED_DEMO_FINANCE_EMAIL?.trim().toLowerCase() || undefined],
+    ['itAdmin', 'SEED_DEMO_IT_EMAIL', env.SEED_DEMO_IT_EMAIL?.trim().toLowerCase() || undefined],
+    [
+      'spendingApprover',
+      'SEED_DEMO_SPENDING_APPROVER_EMAIL',
+      env.SEED_DEMO_SPENDING_APPROVER_EMAIL?.trim().toLowerCase() || undefined,
+    ],
+    ['superAdmin', 'SEED_DEMO_SUPER_ADMIN_EMAIL', env.SEED_DEMO_SUPER_ADMIN_EMAIL?.trim().toLowerCase() || undefined],
+  ];
+  const active = entries.filter((entry): entry is [keyof DemoMailboxOverrides, string, string] => Boolean(entry[2]));
+  if (active.length === 0) return undefined;
+  const seen = new Map<string, string>();
+  const result: DemoMailboxOverrides = {};
+  for (const [key, envName, addr] of active) {
+    validatePlainMailbox(envName, addr);
+    const prev = seen.get(addr);
+    if (prev) {
+      throw new Error(`${prev} and ${envName} must be distinct mailboxes.`);
+    }
+    seen.set(addr, envName);
+    result[key] = addr;
+  }
+  return result;
 }

@@ -1,5 +1,6 @@
 import type request from 'supertest';
 import { BudgetHarness, type ProposalWire, type VersionWire } from '../../support/budget-harness';
+import { issueVersions } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -26,8 +27,8 @@ describe('the version after a refusal and the successor of a proposal (integrati
     await h.stop();
   });
 
-  const refuse = (id: string) =>
-    h.decideVersion(id, { decision: 'REJECT', reason: 'The reserve is too high' }, boss.account);
+  /** Refused before refusal left the decision (QĐ-111ad): the state and the record older data holds. */
+  const refuse = (id: string) => h.refusedBefore(id, boss.account);
   /** A department with a proposal and the first version made from it, sent and refused. */
   const refused = async () => {
     counter += 1;
@@ -35,7 +36,7 @@ describe('the version after a refusal and the successor of a proposal (integrati
     const proposal = await h.budgetProposed(u.head, u.department.unitId);
     const version = await h.built(proposal.id);
     await h.sendVersion(version.id).expect(200);
-    await refuse(version.id).expect(200);
+    await refuse(version.id);
 
     return { ...u, proposal, version };
   };
@@ -85,7 +86,7 @@ describe('the version after a refusal and the successor of a proposal (integrati
       const r = await refused();
       const v2 = h.dataOf<{ version: VersionWire }>(await h.createVersion(body(r.proposal.id)).expect(201)).version;
       await h.sendVersion(v2.id).expect(200);
-      await refuse(v2.id).expect(200);
+      await refuse(v2.id);
 
       const third = h.dataOf<{ version: VersionWire }>(await h.createVersion(body(r.proposal.id)).expect(201)).version;
 
@@ -244,6 +245,11 @@ describe('the version after a refusal and the successor of a proposal (integrati
 
       await h.sendVersion(draft.id).expect(200);
       await h.decideVersion(draft.id, { decision: 'APPROVE' }, boss.account).expect(200);
+      expect(await h.budgetRows(`budget_versions WHERE id = '${draft.id}' AND state = 'APPROVED_AWAITING_ISSUE'`)).toBe(
+        1,
+      );
+      // Finance issues it with nobody to tell: the department has no head (budget-review-v2 R5).
+      await issueVersions(h.ctx, h.finance, [draft.id]);
 
       expect(await h.budgetRows(`budget_versions WHERE id = '${draft.id}' AND state = 'APPROVED'`)).toBe(1);
     });

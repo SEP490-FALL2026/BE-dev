@@ -23,7 +23,7 @@ nối nhiều module chạy được từ đầu tới cuối → một bước 
 
 ## Main flows (`pnpm test:flows`)
 
-Runner riêng cho suite E2E của 5 main flow ([spec](../docs/workspace/items/e2e-main-flows-suite/spec.md)): cần `TEST_DATABASE_ADMIN_URL` như integration; global setup migrate một mẫu, **seed đầy đủ bằng `runSeed` qua HTTP** thành mẫu thứ hai, mỗi file flow clone mẫu seed và dựng app với mọi `*Sweeper` tắt. Đăng nhập thật theo mã người trong dataset (`NV-DEV3`, `NV-ENGH`, `NV-CEO`…, `NV-SA`), `Date` giả riêng trong tiến trình (`FlowClock`, chỉ tiến), job chạy tay (`clock.sweep(tên)`). Thay thế duy nhất ngoài BE: `FakeObjectStorage` cho bytes tệp. Không thuộc `pnpm check` và không chạy ở mỗi PR; chạy ở job `flows` của nightly (Chủ nhật 02:00 VN, hoặc `workflow_dispatch`), đo local khoảng 1 phút 40 giây cả lượt. Dataset là `shared-demo-v4`: mỗi flow chọn người, phòng và thuê bao của nó theo [bảng của fixture](../src/cli/seed/fixture/shared-demo-v4/README.md), không đếm toàn bảng (dataset đã có sẵn Request, tác vụ thu hồi, hồ sơ nghỉ việc của riêng nó) và một file chỉ dựng một app. Harness: [support/flows](support/flows).
+Runner riêng cho suite E2E của 5 main flow ([spec](../docs/workspace/items/e2e-main-flows-suite/spec.md)): cần `TEST_DATABASE_ADMIN_URL` như integration; global setup migrate một mẫu, **seed đầy đủ bằng `runSeed` qua HTTP** thành mẫu thứ hai, mỗi file flow clone mẫu seed và dựng app với mọi `*Sweeper` tắt. Đăng nhập thật theo mã người trong dataset (`NV-DEV3`, `NV-ENGH`, `NV-CEO`…, `NV-SA`), `Date` giả riêng trong tiến trình (`FlowClock`, chỉ tiến), job chạy tay (`clock.sweep(tên)`). Thay thế duy nhất ngoài BE: `FakeObjectStorage` cho bytes tệp. Không thuộc `pnpm check` và không chạy ở mỗi PR; chạy ở job `flows` của nightly (Chủ nhật 02:00 VN, hoặc `workflow_dispatch`), đo local khoảng 1 phút 40 giây cả lượt. Dataset là `shared-demo-v5`: mỗi flow chọn người, phòng và thuê bao của nó theo [bảng của fixture](../src/cli/seed/fixture/shared-demo-v5/README.md), không đếm toàn bảng (dataset đã có sẵn Request, tác vụ thu hồi, hồ sơ nghỉ việc của riêng nó) và một file chỉ dựng một app. Harness: [support/flows](support/flows).
 
 ## Chạy
 
@@ -69,6 +69,17 @@ docker rm -f slm-test-db
 chậm; hành vi SQL không đổi. CI làm tương tự trong `.github/actions/test-database`. Không đặt `TEST_CLI_RUNTIME` thì
 suite CLI biên dịch mã nguồn bằng ts-node mỗi lần gọi (luôn đúng code đang sửa, nhưng chậm); đặt `dist` thì phải
 `pnpm build` trước.
+
+Các integration test Redis dùng container riêng với tiền tố khóa riêng cho từng fixture:
+
+```powershell
+docker run --name slm-test-redis -d -p 127.0.0.1:56379:6379 redis:8-alpine --maxmemory-policy noeviction
+docker exec slm-test-redis redis-cli ping
+$env:TEST_REDIS_URL = 'redis://127.0.0.1:56379'
+pnpm test:integration --runInBand test/integration/platform/redis-harness.integration-spec.ts
+```
+
+Trên CI, thiếu `TEST_REDIS_URL` làm các test Redis báo lỗi. Fixture chỉ xóa khóa theo tiền tố của chính nó.
 
 - Lượt chạy migrate **một lần** vào database mẫu; mỗi file sao một database riêng từ mẫu, nên các file chạy song song
   được. File đụng tài nguyên chung của cả cluster (tạo role H7, dùng superuser) nằm ở `test/integration/_serial/`.

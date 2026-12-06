@@ -1,97 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { DbTx } from '../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../src/modules/licensing/public/licensing.api';
-import {
-  GrantRequestGateHook,
-  type GrantRequestGate,
-} from '../../src/modules/licensing/public/licensing.extension-points';
-import type {
-  GrantOutcome,
-  GrantRequestAnswer,
-  ProvisioningFailureKind,
-} from '../../src/modules/licensing/public/licensing.types';
+import { GrantRequestGateHook } from '../../src/modules/licensing/public/licensing.extension-points';
+import type { ProvisioningFailureKind } from '../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount } from './builders/account.builder';
 import { createDepartment, enterEmployee } from './builders/organization.builder';
-import { StandInGrantRequestGateHook } from './grant-gate-stand-in';
+import { activeEvidencePools, EvidencePool, type EvidenceFixturePurpose } from './evidence-file';
+import { FakeGrantGate, StandInGrantRequestGateHook } from './grant-gate-stand-in';
+import { realRequestId, seatsBought, secondWorkspaceFor, type RealRequestState } from './provisioning-real-requests';
 import { SeatHarness } from './seat-baseline-harness';
-
-/** What the module of requests will answer, as the test decides: the request by id, and what it may be granted for. */
-export class FakeGrantGate implements GrantRequestGate {
-  private readonly answers = new Map<string, GrantRequestAnswer>();
-
-  /** The department a request is of unless the test names one: the department of the seeded installation (set when the harness starts). */
-  defaultDepartmentId = '';
-
-  /** The requests that share one lock, as the persons of one request for a group do: the lock the real gate takes on the request row. */
-  private readonly lockKeys = new Map<string, string>();
-
-  /** Makes these requests one request for the locks: whoever touches one of them waits for whoever holds the lock of any of them. */
-  shareLock(key: string, ...requestIds: string[]): void {
-    for (const requestId of requestIds) this.lockKeys.set(requestId, key);
-  }
-
-  private async lock(tx: DbTx, requestId: string): Promise<void> {
-    const key = this.lockKeys.get(requestId);
-    if (key !== undefined) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-  }
-
-  check(requestId: string): Promise<GrantRequestAnswer> {
-    return Promise.resolve(this.answers.get(requestId) ?? { status: 'NOT_FOUND' });
-  }
-
-  /** What licensing told this gate about how a request ended, in order. */
-  readonly outcomes: { requestId: string; outcome: GrantOutcome }[] = [];
-
-  async claimForGrant(tx: DbTx, requestId: string): Promise<GrantRequestAnswer> {
-    await this.lock(tx, requestId);
-
-    return this.check(requestId);
-  }
-
-  isWithdrawing(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  reportExtended(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  reportExtensionFailed(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  reportCancelled(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  async reportOutcome(tx: DbTx, requestId: string, outcome: GrantOutcome): Promise<void> {
-    await this.lock(tx, requestId);
-    this.outcomes.push({ requestId, outcome });
-  }
-
-  /** A request that is approved enough and not ended, for this person and plan, of this department (the seed one by default). */
-  grantable(employeeId: string, planId: string, departmentId: string = this.defaultDepartmentId): string {
-    return this.answer({
-      status: 'GRANTABLE',
-      seat: 'PERSONAL',
-      employeeId,
-      planId,
-      departmentId,
-      expectedEndDate: null,
-      termMonths: 6,
-      termBound: true,
-    });
-  }
-
-  answer(answer: GrantRequestAnswer): string {
-    const id = randomUUID();
-    this.answers.set(id, answer);
-
-    return id;
-  }
-}
 
 export interface TaskWire {
   id: string;
@@ -101,13 +18,15 @@ export interface TaskWire {
   requestId: string;
   assignmentId: string;
   beneficiary: { employeeId: string; employeeCode: string; fullName: string } | null;
-  plan: { planId: string; planName: string; provisioningType: string } | null;
+  plan: { planId: string; planName: string; provisioningType: string; preRevocationNote?: string | null } | null;
   subscriptionId: string | null;
   accountIdentifier: string;
   steps: { code: string; accountIdentifier?: string; adminIdentity?: string }[];
   doneWhen: string | null;
   defaultResponsibleEmployeeId: string | null;
-  inGeneralQueue: boolean;
+  inGeneralQueue?: boolean;
+  awaitingItAdmin?: boolean;
+  actingItAdmins?: { id: string; fullName: string; bySubstitute: boolean }[];
   createdAt: string;
   claimedBy: string | null;
   claimedAt: string | null;
@@ -135,6 +54,28 @@ export interface TaskWire {
 /** The seat harness with a gate for requests that the test controls, and the people and departments a queue needs. */
 export class ProvisioningHarness extends SeatHarness {
   readonly gate = new FakeGrantGate();
+  protected readonly evidencePurposes: readonly EvidenceFixturePurpose[] = ['PROVISIONING_EVIDENCE'];
+  protected evidencePool!: EvidencePool;
+
+  constructor(private readonly evidenceCapacity = 8) {
+    super();
+  }
+
+  protected async startEvidencePool(): Promise<void> {
+    this.evidencePool = new EvidencePool(
+      this.ctx.sql,
+      this.seed.organizationId,
+      this.evidencePurposes,
+      this.evidenceCapacity,
+    );
+    await this.evidencePool.add(this.it1);
+    activeEvidencePools.add(this.evidencePool);
+  }
+
+  override async stop(): Promise<void> {
+    activeEvidencePools.delete(this.evidencePool);
+    await super.stop();
+  }
 
   override async start(options: Parameters<SeatHarness['start']>[0] = {}): Promise<void> {
     await super.start({
@@ -144,6 +85,7 @@ export class ProvisioningHarness extends SeatHarness {
         ...(options.providerOverrides ?? []),
       ],
     });
+    await this.startEvidencePool();
     this.gate.defaultDepartmentId = this.seed.departmentId;
   }
 
@@ -178,7 +120,7 @@ export class ProvisioningHarness extends SeatHarness {
         fullName: `Person ${code}`,
         workEmail: `${code.toLowerCase()}@acme.vn`,
         employmentType: 'STAFF',
-        hireDate: '2026-10-01',
+        hireDate: this.today() < '2026-10-01' ? this.today() : '2026-10-01',
         departmentCode,
         jobTitle,
       })
@@ -186,13 +128,15 @@ export class ProvisioningHarness extends SeatHarness {
   }
 
   /** An activated account of the employee holding `roles`, signed in (T2.2: built, not invited through HTTP). */
-  account(code: string, employeeId: string, role = 'EMPLOYEE'): Promise<ApiAccount> {
-    return buildActivatedAccount(this.ctx, this.seed, {
+  async account(code: string, employeeId: string, role = 'EMPLOYEE'): Promise<ApiAccount> {
+    const account = await buildActivatedAccount(this.ctx, this.seed, {
       code,
       email: `${code.toLowerCase()}@acme.vn`,
       role,
       employeeId,
     });
+    if (role === 'IT_ADMIN') await this.evidencePool.add(account);
+    return account;
   }
 
   grant = (body: object, account: ApiAccount = this.it1) =>
@@ -200,7 +144,10 @@ export class ProvisioningHarness extends SeatHarness {
   claim = (id: string, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/claim`).set(this.as(account));
   complete = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/provisioning-tasks/${id}/complete`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/provisioning-tasks/${id}/complete`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
   fail = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/report-failure`).set(this.as(account)).send(body);
   getTask = (id: string, account: ApiAccount = this.it1) =>
@@ -215,16 +162,38 @@ export class ProvisioningHarness extends SeatHarness {
   async granted(
     employeeId: string,
     planId: string,
-    extra: { subscriptionId?: string; accountIdentifier?: string; account?: ApiAccount; departmentId?: string } = {},
+    extra: {
+      subscriptionId?: string;
+      accountIdentifier?: string;
+      account?: ApiAccount;
+      departmentId?: string;
+      purchase?: object;
+      /** The request is one of the module of requests that exists (see `realGrantable`), as a grant with a purchase needs. */
+      real?: boolean;
+    } = {},
   ): Promise<TaskWire> {
-    const { account, departmentId, ...body } = extra;
-    const response = await this.grant(
-      { requestId: this.gate.grantable(employeeId, planId, departmentId), ...body },
-      account,
-    );
+    const { account, departmentId, real, ...body } = extra;
+    const requestId = real
+      ? await this.realGrantable(employeeId, planId, departmentId)
+      : this.gate.grantable(employeeId, planId, departmentId);
+    const response = await this.grant({ requestId, ...body }, account);
     if (response.status !== 201) throw new Error(`grant: ${response.status} ${JSON.stringify(response.body)}`);
 
     return this.dataOf<{ task: TaskWire }>(response).task;
+  }
+
+  private readonly realRequests: RealRequestState = { requesters: 0, freeSoftwarePlan: null };
+
+  /** The id of a request of the module of requests that exists (see `provisioning-real-requests.ts`). */
+  realRequestId = (): Promise<string> => realRequestId(this, this.realRequests);
+
+  /** As `gate.grantable`, with the id of a request that exists (`realRequestId`): for a grant with a purchase. */
+  async realGrantable(
+    employeeId: string,
+    planId: string,
+    departmentId: string = this.gate.defaultDepartmentId,
+  ): Promise<string> {
+    return this.gate.grantable(employeeId, planId, departmentId, await this.realRequestId());
   }
 
   /** The plan a subscription belongs to. */
@@ -235,6 +204,12 @@ export class ProvisioningHarness extends SeatHarness {
 
     return rows[0].plan_id;
   }
+
+  /** The seats bought of a subscription, as the ledger keeps them (`QĐ-115f`). */
+  seatsBought = (subscriptionId: string): Promise<number | null> => seatsBought(this, subscriptionId);
+
+  /** A second workspace of the vendor of the plan, for a second live subscription of the same plan (`QĐ-116ag`). */
+  secondWorkspaceFor = (planId: string): Promise<string> => secondWorkspaceFor(this, planId);
 
   /** Free seats of a subscription today. */
   async freeSeats(subscriptionId: string): Promise<number | null> {
@@ -273,8 +248,19 @@ export class ProvisioningHarness extends SeatHarness {
   recordFailure = (taskId: string, kind: ProvisioningFailureKind, detail = `error of ${kind}`, now?: Date) =>
     this.ctx.app.get(LicensingApi).recordProvisioningFailure({ taskId, kind, detail, ...(now ? { now } : {}) });
 
-  /** A task of the connector: no connector exists, so a task by hand is moved to that channel the way G7 will make it. */
-  async makeConnector(taskId: string): Promise<void> {
+  /**
+   * Gives the task back to the queue with nobody on it, as the product does. The grant takes the work for the IT Admin who presses it, so a task
+   * that nobody has worked is one that failed and was tried again: the retry returns it to the queue with the tries counted from zero.
+   */
+  async unclaimed(taskId: string, account: ApiAccount = this.it1): Promise<TaskWire> {
+    await this.fail(taskId, { reason: 'Put back in the queue' }, account).expect(200);
+
+    return this.dataOf<{ task: TaskWire }>(await this.retry(taskId, account).expect(200)).task;
+  }
+
+  /** A task of the connector: no connector exists, so a task by hand (back in the queue, as no person works a task of the connector) is moved to that channel the way G7 will make it. */
+  async makeConnector(taskId: string, account: ApiAccount = this.it1): Promise<void> {
+    await this.unclaimed(taskId, account);
     await this.ctx.sql.query(`UPDATE provisioning_tasks SET channel = 'CONNECTOR' WHERE id = $1`, [taskId]);
   }
 
@@ -283,5 +269,5 @@ export class ProvisioningHarness extends SeatHarness {
     request(this.server())
       .put(`/api/v1/operating-parameters/${key}`)
       .set({ Authorization: `Bearer ${this.admin}` })
-      .send({ value });
+      .send({ value, reason: 'test change' });
 }

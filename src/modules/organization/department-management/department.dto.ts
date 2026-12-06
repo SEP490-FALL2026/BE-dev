@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { itAdminLoadSchema } from '../department-it-substitute/department-it-substitute.dto';
 import { DEPARTMENT_FUNCTION_MAX_LENGTH, DEPARTMENT_NAME_MAX_LENGTH } from '../department/department.types';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 
@@ -88,9 +89,21 @@ const departmentSchema = z.strictObject({
   itAdmin: z
     .strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string(), usable: z.boolean() })
     .nullable(),
+  itSubstitute: z
+    .strictObject({
+      id: z.uuid(),
+      employee: z.strictObject({ id: z.uuid(), fullName: z.string() }),
+      appointedAt: z.iso.datetime(),
+    })
+    .nullable(),
+  itCoverage: z.enum(['IN_CHARGE', 'SUBSTITUTE', 'NONE']),
   head: z
     .strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string(), since: z.string() })
     .nullable(),
+  /** A signed link to the picture of the department, good for 15 minutes; null when it has none (`QĐ-113c`). */
+  avatarUrl: z.string().nullable(),
+  /** Whether this is the department created with the organization at installation; an IT Admin reads it only when named in charge of it, and no IT Admin takes over its work. */
+  starting: z.boolean(),
   memberCount: z.number().int().nonnegative(),
   /** What the department still lacks: a head, a usable IT Admin in charge, a Cost Center in use (finance configuration incomplete). */
   warnings: z.array(z.enum(['MISSING_HEAD', 'MISSING_IT_ADMIN', 'MISSING_COST_CENTER'])),
@@ -174,6 +187,9 @@ export class VacateHeadBodyDto extends createZodDto(vacateHeadBodySchema) {}
 export class DesignateSuccessorBodyDto extends createZodDto(designateSuccessorBodySchema) {}
 export class ClearSuccessorBodyDto extends createZodDto(clearSuccessorBodySchema) {}
 export class DepartmentResponseDto extends createZodDto(successEnvelopeSchema(departmentProfileSchema)) {}
+export class DepartmentUpdateResponseDto extends createZodDto(
+  successEnvelopeSchema(departmentProfileSchema.extend({ itAdminLoad: itAdminLoadSchema.nullable() })),
+) {}
 export class DepartmentPageResponseDto extends createZodDto(successEnvelopeSchema(departmentPageSchema)) {}
 export class DepartmentMembersResponseDto extends createZodDto(successEnvelopeSchema(memberPageSchema)) {}
 export class DepartmentTechnicalMembersResponseDto extends createZodDto(

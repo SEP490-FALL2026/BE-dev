@@ -3,6 +3,7 @@ import type {
   CreateDownloadUrlInput,
   CreateUploadUrlInput,
   ObjectStoragePort,
+  PutObjectInput,
   StoredObjectMetadata,
 } from '../../src/infrastructure/object-storage/object-storage.port';
 
@@ -20,13 +21,14 @@ const GENUINE_START: Record<string, number[]> = {
   'application/pdf': [0x25, 0x50, 0x44, 0x46, 0x2d],
   'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
   'image/jpeg': [0xff, 0xd8, 0xff],
+  'image/webp': [0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x45, 0x42, 0x50],
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [0x50, 0x4b, 0x03, 0x04],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [0x50, 0x4b, 0x03, 0x04],
   'text/csv': [0x61, 0x2c, 0x62, 0x0a],
 };
 
 export type FakeStorageCall =
-  'head' | 'readPrefix' | 'copyIfMatch' | 'delete' | 'createUploadUrl' | 'createDownloadUrl';
+  'head' | 'readPrefix' | 'copyIfMatch' | 'delete' | 'putObject' | 'createUploadUrl' | 'createDownloadUrl';
 
 /**
  * The object storage in memory, for the tests that need what a real bucket would say: which links were asked for and
@@ -51,6 +53,8 @@ export class FakeObjectStorage implements ObjectStoragePort {
     issuedAt: Date;
   }[] = [];
   readonly copied: { from: string; to: string }[] = [];
+  /** The keys the server wrote with `putObject`, in order. */
+  readonly written: string[] = [];
   /** Runs after the object was looked at and before it is copied: a client that puts the file again in that moment. */
   beforeCopy: ((fromKey: string) => void) | undefined;
   /**
@@ -123,6 +127,19 @@ export class FakeObjectStorage implements ObjectStoragePort {
     }
     this.objects.set(toKey, { ...stored, etag: `e${(this.counter += 1)}` });
     this.copied.push({ from: fromKey, to: toKey });
+  }
+
+  /** What the server itself writes (a picture it read and judged): the bytes are kept as they came, with the type it declared. */
+  async putObject(input: PutObjectInput): Promise<void> {
+    this.refuseWhileDown('putObject');
+    await this.beforeCall?.('putObject', input.key);
+    this.objects.set(input.key, {
+      contentLength: input.body.length,
+      contentType: input.contentType,
+      content: Uint8Array.from(input.body),
+      etag: `e${(this.counter += 1)}`,
+    });
+    this.written.push(input.key);
   }
 
   async delete(key: string): Promise<void> {

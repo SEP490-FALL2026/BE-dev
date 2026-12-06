@@ -7,8 +7,10 @@ import { FlowWorld } from '../support/flows/flow-world';
  * departure is recorded with `BLOCK_NOW` stops at the next request, the IT Admin locks the account and opens the revocations, and no
  * step runs ahead of its day or of the work that is still open. Real sign-in, the seeded dataset, nothing mocked.
  *
- * The person who is blocked is NV-DEV1, who holds five rights in the dataset; the one who holds none is NV-MKT2. The dataset already holds
- * one departure that is over (NV-OFF1, LEFT) and the tasks that came with it: the counts below are of this file's cases, never of the table.
+ * Written against the dataset v4: the person who is blocked was NV-ENG1 with five rights, the one who holds none NV-MKT2, and a departure that
+ * was over (NV-OFF1, LEFT) came with its own tasks. `shared-demo-v5` has none of the last two (NV-ENG1 holds three seats, one of them being
+ * returned; the departures it holds are not over), so the names below are v4's until the MF-2/MF-3 round rewrites the file on v5. The counts are of
+ * this file's cases, never of the table.
  *
  * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the `BLOCK_NOW` case with a
  * last working day ahead and the closure by the IT Admin, which MF2-B and MF2-G of `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` replace. The
@@ -18,23 +20,18 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
   let world: FlowWorld;
   let lastDay: string;
   let caseId: string;
-  /** The departures already over in the dataset (NV-OFF1). */
+  /** The departures already over in the dataset. */
   let leftBefore: number;
 
   const call = () => world.calls;
-  const grounds = () => ({
-    type: 'WRITTEN_DIRECTIVE',
-    reference: 'CT-2026-17',
-    issuer: 'Ban Giám đốc',
-    issuedOn: call().today(),
-  });
+  const groundsNote = 'Chỉ thị CT-2026-17 của Ban Giám đốc';
   const login = async (code: string) =>
     call().anonymous('post', '/auth/login', { email: world.actors.emailOf(code), password: FLOW_DEMO_PASSWORD });
 
   beforeAll(async () => {
     world = await FlowWorld.open();
     lastDay = addWorkingDays(call().today(), 5, new Set());
-    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-DEV1', 'NV-DEV3');
+    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-ENG1', 'NV-ENG3');
     leftBefore = await world.facts.count('offboarding_cases', "state = 'LEFT'");
   }, 300000);
 
@@ -45,14 +42,14 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
   describe('F2-02 chặn ngay với ngày cuối tương lai @MF2 @D1', () => {
     // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF2-B (N0/O-1: BLOCK_NOW has no future last day; the last working day is the day it is recorded)
     it.skip('ghi BLOCK_NOW: token đang có và đăng nhập mới đều bị từ chối ngay, dù ngày cuối còn ở phía trước #1 #3 @B1', async () => {
-      expect((await call().get('NV-DEV1', '/me')).status).toBe(200);
-      const dev1 = await world.facts.employeeId('NV-DEV1');
+      expect((await call().get('NV-ENG1', '/me')).status).toBe(200);
+      const dev1 = await world.facts.employeeId('NV-ENG1');
 
       const recorded = await call().post('NV-SA', '/offboarding-cases', {
         employeeId: dev1,
         lastWorkingDay: lastDay,
         accessBlockMode: 'BLOCK_NOW',
-        grounds: grounds(),
+        groundsNote,
         successor: { kind: 'NONE' },
       });
 
@@ -66,8 +63,8 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
         accessBlocked: true,
         accessBlockedFrom: call().today(),
       });
-      expect((await call().get('NV-DEV1', '/me')).status).toBe(401);
-      expect((await login('NV-DEV1')).status).toBe(401);
+      expect((await call().get('NV-ENG1', '/me')).status).toBe(401);
+      expect((await login('NV-ENG1')).status).toBe(401);
       expect(
         (
           await world.facts.one<{ cause: string }>(
@@ -82,11 +79,11 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
       const before = await world.facts.count('offboarding_cases');
 
       const response = await call().post('NV-SA', '/offboarding-cases', {
-        employeeId: await world.facts.employeeId('NV-DEV3'),
+        employeeId: await world.facts.employeeId('NV-ENG3'),
         lastWorkingDay: lastDay,
         accessBlockMode: 'BLOCK_NOW',
         abrupt: true,
-        grounds: grounds(),
+        groundsNote,
       });
 
       expect(response.status).toBe(422);
@@ -97,6 +94,7 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
     // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF2-B (the case it works on is the BLOCK_NOW case with a future last day) and MF2-D (due day of the revocations)
     it.skip('IT Admin khóa tài khoản rồi mở thu hồi: tác vụ nguồn ABRUPT_DEPARTURE, ghế còn nguyên #3 @B1', async () => {
       const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Đã khóa tài khoản công ty và các phiên',
       });
       expect(lock.status).toBe(200);
@@ -108,14 +106,14 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
       const held = await world.facts.count(
         'license_assignments',
         'employee_id = $1 AND valid_until IS NULL AND cancelled_at IS NULL',
-        [await world.facts.employeeId('NV-DEV1')],
+        [await world.facts.employeeId('NV-ENG1')],
       );
       expect(
         await world.facts.rows<{ revocation_source: string }>(
           `SELECT t.revocation_source::text
              FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
             WHERE t.kind = 'REVOKE' AND a.employee_id = $1`,
-          [await world.facts.employeeId('NV-DEV1')],
+          [await world.facts.employeeId('NV-ENG1')],
         ),
       ).toEqual(Array.from({ length: held }, () => ({ revocation_source: 'ABRUPT_DEPARTURE' })));
       const nothing = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
@@ -144,13 +142,18 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
         employeeId: nobody,
         lastWorkingDay: lastDay,
         accessBlockMode: 'BLOCK_NOW',
-        grounds: grounds(),
+        groundsNote,
       });
       const id = call().data<{ id: string }>(recorded).id;
       const tasks = await world.facts.count('provisioning_tasks', "kind = 'REVOKE'");
 
       expect(
-        (await call().post('NV-ITA1', `/offboarding-cases/${id}/account-lock`, { note: 'Đã khóa tài khoản' })).status,
+        (
+          await call().post('NV-ITA1', `/offboarding-cases/${id}/account-lock`, {
+            evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
+            note: 'Đã khóa tài khoản',
+          })
+        ).status,
       ).toBe(200);
       const revoke = await call().post('NV-ITA1', `/offboarding-cases/${id}/revocations`, {});
 

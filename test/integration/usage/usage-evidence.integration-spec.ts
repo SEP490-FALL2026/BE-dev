@@ -51,7 +51,12 @@ describe('the evidence of the usage of an application, vendors and collector thr
         stale: true,
         coverage: { from: '2026-06-02', to: '2026-09-01' },
       });
-      expect(collectorOf(twelfth)).toMatchObject({ ageDays: 11, stale: false, canConcludeAbsence: false });
+      expect(collectorOf(twelfth)).toMatchObject({
+        rowMeaning: null,
+        ageDays: 11,
+        stale: false,
+        canConcludeAbsence: false,
+      });
       expect(collectorOf(sixteenth)).toMatchObject({ ageDays: 15, stale: true, canConcludeAbsence: false });
     });
 
@@ -96,9 +101,13 @@ describe('the evidence of the usage of an application, vendors and collector thr
 
       const [vendor] = vendorOf(await evidenceFor(applicationId, [person], TODAY));
 
-      expect(vendor).toMatchObject({ canConcludeAbsence: false, detectableGroups: ['G1', 'G2'] });
+      expect(vendor).toMatchObject({
+        rowMeaning: 'MEMBER_LIST',
+        canConcludeAbsence: false,
+        detectableGroups: ['G1', 'G2'],
+      });
       expect(vendor.employees).toMatchObject([
-        { employeeId: person, activeDates: [], appeared: true, lastAuthOnlyDate: '2026-08-31' },
+        { employeeId: person, activeDates: [], appeared: true, lastAuthOnlyDate: null },
       ]);
     });
 
@@ -122,6 +131,26 @@ describe('the evidence of the usage of an application, vendors and collector thr
         activityDefinition: 'mở hoặc chỉnh sửa một tệp trong ứng dụng',
         detectableGroups: ['G1', 'G2', 'G3', 'G4'],
       });
+    });
+
+    it('a person named with the date of the last activity left empty never appeared in a vendor that tells the last activity: no evidence of them at all', async () => {
+      const { applicationId } = await h.usageApp();
+      const empty = await h.person('EMPTY1');
+      const seen = await h.person('SEEN1');
+      const source = await h.source(applicationId, { evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+      await h.confirmed(
+        source.id,
+        aggregate([
+          ['empty1@acme.vn', ''],
+          ['seen1@acme.vn', '2026-08-20'],
+        ]),
+        { coverageFrom: '2026-06-01', coverageTo: '2026-08-31' },
+      );
+
+      const [vendor] = vendorOf(await evidenceFor(applicationId, [empty, seen], TODAY));
+
+      expect(vendor.canConcludeAbsence).toBe(true);
+      expect(vendor.employees.map((employee) => employee.employeeId)).toEqual([seen]);
     });
   });
 
@@ -192,6 +221,7 @@ describe('the evidence of the usage of an application, vendors and collector thr
             'employees',
             'kind',
             'name',
+            'rowMeaning',
             'sourceId',
             'stale',
             'strictness',

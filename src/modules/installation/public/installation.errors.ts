@@ -49,3 +49,25 @@ export class DemoAccountsChangedError extends Error {
     this.name = 'DemoAccountsChangedError';
   }
 }
+
+/** The demo dataset could not move the first placement of a person: it is not the person's only one, or does not start today (`LocalDemoPlacementApi`). */
+export class DemoPlacementNotBackdatableError extends Error {
+  constructor(
+    readonly employeeCode: string,
+    readonly reason: string,
+  ) {
+    super(`The first placement of ${employeeCode} was not moved: ${reason}.`);
+    this.name = 'DemoPlacementNotBackdatableError';
+  }
+}
+
+/** The demo dataset could not backdate a subscription's creation time: it does not exist or was not created today (`LocalDemoSubscriptionApi`). */
+export class DemoSubscriptionNotBackdatableError extends Error {
+  constructor(
+    readonly subscriptionId: string,
+    readonly reason: string,
+  ) {
+    super(`The subscription ${subscriptionId} was not backdated: ${reason}.`);
+    this.name = 'DemoSubscriptionNotBackdatableError';
+  }
+}

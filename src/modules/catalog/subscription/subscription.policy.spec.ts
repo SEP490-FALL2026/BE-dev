@@ -1,14 +1,31 @@
+import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import {
   SubscriptionDatesInvalidError,
   SubscriptionPerpetualHasNoTermError,
   SubscriptionPerpetualNeedsLicensedApplicationError,
   SubscriptionPlanHasNoSubscriptionError,
 } from './subscription.errors';
+import { toSubscriptionApiException } from './subscription.http-errors';
+
+function expectSubCode(fn: () => unknown, ErrorClass: new (...args: never[]) => Error, code: string): unknown {
+  let caught: unknown;
+  try {
+    fn();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(ErrorClass);
+  const mapped = toSubscriptionApiException(caught);
+  expect(mapped).toBeInstanceOf(ApiException);
+  expect((mapped as ApiException).getResponse()).toMatchObject({ code });
+  return caught;
+}
 import {
   alertDates,
   assertSubscriptionShape,
   declaredStateOf,
   deriveNotice,
+  isStaleEdit,
   missingData,
   nextStateOf,
   noticeWarnings,
@@ -101,21 +118,16 @@ describe('noticeWarnings', () => {
 });
 
 describe('alertDates', () => {
-  it('AC-1: counts back from the base date by each number of days of the parameter', () => {
-    expect(alertDates('2026-12-01', [15, 7])).toEqual(['2026-11-16', '2026-11-24']);
+  it('a plan by the year: the point of adjustment, then the red alert', () => {
+    expect(alertDates({ point: '2026-11-01', redAlertOn: '2026-11-24' })).toEqual(['2026-11-01', '2026-11-24']);
   });
 
-  it('AC-7: counts from the end date when that is the base', () => {
-    expect(alertDates('2026-12-31', [15, 7])).toEqual(['2026-12-16', '2026-12-24']);
+  it('a plan by the month: the point of adjustment only, it has no red alert', () => {
+    expect(alertDates({ point: '2026-11-24', redAlertOn: null })).toEqual(['2026-11-24']);
   });
 
-  it('is empty without a base date', () => {
-    expect(alertDates(null, [15, 7])).toEqual([]);
-  });
-
-  it('follows the parameter: one alert, or five', () => {
-    expect(alertDates('2026-12-31', [30])).toEqual(['2026-12-01']);
-    expect(alertDates('2026-12-31', [60, 30, 15, 7, 1])).toHaveLength(5);
+  it('is empty without a point of adjustment', () => {
+    expect(alertDates(null)).toEqual([]);
   });
 });
 
@@ -127,7 +139,6 @@ describe('missingData (what keeps a subscription a draft)', () => {
     startDate: '2026-01-01',
     billingCycle: 'ANNUAL',
     hasPrice: true,
-    hasSnapshot: true,
   };
 
   it('is empty when everything a per-seat term subscription needs is there', () => {
@@ -143,13 +154,12 @@ describe('missingData (what keeps a subscription a draft)', () => {
         startDate: null,
         billingCycle: null,
         hasPrice: false,
-        hasSnapshot: false,
       }),
     ).toEqual(['QUANTITY', 'START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE']);
   });
 
-  it('US-04-05 AC-5: a price with no snapshot lacks the exchange rate, not the price', () => {
-    expect(missingData({ ...complete, hasSnapshot: false })).toEqual(['EXCHANGE_RATE']);
+  it('QĐ-111an: no exchange rate is asked for, so none can be missing: a price that is not usable (not in dong, or with no snapshot) lacks the price', () => {
+    expect(missingData({ ...complete, hasPrice: false })).toEqual(['UNIT_PRICE']);
   });
 
   it('a flat-rate plan does not need a quantity', () => {
@@ -195,15 +205,21 @@ describe('assertSubscriptionShape', () => {
   });
 
   it('gives a K5 plan of an internal application no subscription', () => {
-    expect(() => assertSubscriptionShape({ ...term, applicationKind: 'INTERNAL', planProvisioningType: 'K5' })).toThrow(
+    expectSubCode(
+      () => assertSubscriptionShape({ ...term, applicationKind: 'INTERNAL', planProvisioningType: 'K5' }),
       SubscriptionPlanHasNoSubscriptionError,
+      'SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION',
     );
   });
 
-  it('keeps a perpetual purchase to licensed software', () => {
-    expect(() => assertSubscriptionShape({ ...perpetual, applicationKind: 'SAAS' })).toThrow(
+  it('keeps a perpetual purchase to licensed software or to a K4 plan, the plan bought once (B-5)', () => {
+    const saas = { ...perpetual, applicationKind: 'SAAS' as const };
+    expectSubCode(
+      () => assertSubscriptionShape(saas),
       SubscriptionPerpetualNeedsLicensedApplicationError,
+      'SUBSCRIPTION.PERPETUAL_NEEDS_LICENSED_APPLICATION',
     );
+    expect(() => assertSubscriptionShape({ ...saas, planProvisioningType: 'K4' })).not.toThrow();
   });
 
   it.each([
@@ -215,22 +231,21 @@ describe('assertSubscriptionShape', () => {
     ['autoRenew', { autoRenew: true }],
     ['allowsMidTermReduction', { allowsMidTermReduction: true }],
   ])('AC-8: refuses %s on a perpetual purchase, naming it', (field, extra) => {
-    try {
-      assertSubscriptionShape({ ...perpetual, ...extra });
-      throw new Error('was accepted');
-    } catch (error) {
-      expect(error).toBeInstanceOf(SubscriptionPerpetualHasNoTermError);
-      expect((error as SubscriptionPerpetualHasNoTermError).fields).toEqual([field]);
-    }
+    const err = expectSubCode(
+      () => assertSubscriptionShape({ ...perpetual, ...extra }),
+      SubscriptionPerpetualHasNoTermError,
+      'SUBSCRIPTION.PERPETUAL_HAS_NO_TERM',
+    );
+    expect((err as SubscriptionPerpetualHasNoTermError).fields).toEqual([field]);
   });
 
   it('names every term field a perpetual purchase carries at once', () => {
-    try {
-      assertSubscriptionShape({ ...perpetual, endDate: '2027-01-01', autoRenew: true });
-      throw new Error('was accepted');
-    } catch (error) {
-      expect((error as SubscriptionPerpetualHasNoTermError).fields).toEqual(['endDate', 'autoRenew']);
-    }
+    const err = expectSubCode(
+      () => assertSubscriptionShape({ ...perpetual, endDate: '2027-01-01', autoRenew: true }),
+      SubscriptionPerpetualHasNoTermError,
+      'SUBSCRIPTION.PERPETUAL_HAS_NO_TERM',
+    );
+    expect((err as SubscriptionPerpetualHasNoTermError).fields).toEqual(['endDate', 'autoRenew']);
   });
 
   it.each([
@@ -238,13 +253,12 @@ describe('assertSubscriptionShape', () => {
     ['RENEWAL_AFTER_END_PLUS_ONE', { endDate: '2026-12-31', renewalDate: '2027-01-02' }],
     ['NOTICE_AFTER_RENEWAL', { renewalDate: '2026-12-01', noticeDeadline: '2026-12-31' }],
   ])('refuses dates out of order: %s', (reason, extra) => {
-    try {
-      assertSubscriptionShape({ ...term, ...extra });
-      throw new Error('was accepted');
-    } catch (error) {
-      expect(error).toBeInstanceOf(SubscriptionDatesInvalidError);
-      expect((error as SubscriptionDatesInvalidError).reason).toBe(reason);
-    }
+    const err = expectSubCode(
+      () => assertSubscriptionShape({ ...term, ...extra }),
+      SubscriptionDatesInvalidError,
+      'SUBSCRIPTION.DATES_INVALID',
+    );
+    expect((err as SubscriptionDatesInvalidError).reason).toBe(reason);
   });
 
   it('accepts the day after the end for the renewal, and equal dates', () => {
@@ -273,28 +287,13 @@ describe('what an update of a subscription makes of its state, and when it is a 
     isPrimaryForPlan: false,
   };
 
-  it('keeps what the update does not give', () => {
+  it('keeps what the update does not give, and who answers for the subscription whatever it says', () => {
     expect(nextStateOf(current, {})).toEqual(current);
+    expect(nextStateOf(current, { responsibleItAdminEmployeeId: 'it-2' } as never)).toEqual(current);
   });
 
   it('takes what the update gives, and clears the four dates and the notice period when it says null', () => {
-    expect(
-      nextStateOf(current, {
-        purchasedQuantity: 12,
-        billingCycle: 'MONTHLY',
-        startDate: '2026-02-01',
-        endDate: null,
-        renewalDate: null,
-        noticeDeadline: null,
-        noticePeriodDays: null,
-        autoRenew: true,
-        allowsMidTermReduction: false,
-        commitmentTermMonths: 1,
-        responsibleItAdminEmployeeId: 'it-2',
-        vendorMinimumSeats: null,
-        isPrimaryForPlan: true,
-      }),
-    ).toEqual({
+    const next = {
       purchasedQuantity: 12,
       billingCycle: 'MONTHLY',
       startDate: '2026-02-01',
@@ -305,10 +304,10 @@ describe('what an update of a subscription makes of its state, and when it is a 
       autoRenew: true,
       allowsMidTermReduction: false,
       commitmentTermMonths: 1,
-      responsibleItAdminEmployeeId: 'it-2',
       vendorMinimumSeats: null,
       isPrimaryForPlan: true,
-    });
+    };
+    expect(nextStateOf(current, next)).toEqual({ ...next, responsibleItAdminEmployeeId: 'it-1' });
   });
 
   it('is the same price when no price is given, or the amount and the currency are those recorded', () => {
@@ -324,7 +323,7 @@ describe('what an update of a subscription makes of its state, and when it is a 
     purchasedQuantity: 5,
     startDate: '2026-01-01',
     billingCycle: 'ANNUAL',
-    unitPrice: {},
+    unitPrice: { currency: 'VND' },
     priceSnapshot: {},
   };
 
@@ -339,6 +338,12 @@ describe('what an update of a subscription makes of its state, and when it is a 
     expect(subscriptionStatusOf({ pricingModel: 'FLAT_RATE' }, 'TERM', { ...whole, priceSnapshot: null })).toBe(
       'DRAFT',
     );
+  });
+
+  it('QĐ-111an: stays a draft while the price is one an earlier release left in dollars', () => {
+    expect(
+      subscriptionStatusOf({ pricingModel: 'PER_SEAT' }, 'TERM', { ...whole, unitPrice: { currency: 'USD' } }),
+    ).toBe('DRAFT');
   });
 });
 
@@ -362,22 +367,7 @@ describe('what a declared subscription starts as (US-04-03)', () => {
   });
 
   it('keeps what the declaration gives', () => {
-    expect(
-      declaredStateOf({
-        purchasedQuantity: 5,
-        billingCycle: 'ANNUAL',
-        startDate: '2026-01-01',
-        endDate: '2026-12-31',
-        renewalDate: '2026-12-31',
-        noticeDeadline: '2026-11-01',
-        noticePeriodDays: 60,
-        autoRenew: true,
-        allowsMidTermReduction: true,
-        commitmentTermMonths: 12,
-        responsibleItAdminEmployeeId: 'it-1',
-        vendorMinimumSeats: 3,
-      }),
-    ).toEqual({
+    const given = {
       purchasedQuantity: 5,
       billingCycle: 'ANNUAL',
       commitmentTermMonths: 12,
@@ -390,7 +380,11 @@ describe('what a declared subscription starts as (US-04-03)', () => {
       allowsMidTermReduction: true,
       responsibleItAdminEmployeeId: 'it-1',
       vendorMinimumSeats: 3,
-      isPrimaryForPlan: false,
-    });
+    };
+    expect(declaredStateOf(given)).toEqual({ ...given, isPrimaryForPlan: false });
   });
+});
+
+it('isStaleEdit: stale only when a read is named and the row moved on, to the millisecond', () => {
+  expect([undefined, new Date(1), new Date(0)].map((r) => isStaleEdit(r, new Date(1)))).toEqual([false, false, true]);
 });

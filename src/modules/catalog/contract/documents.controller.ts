@@ -1,3 +1,4 @@
+import { DocumentLinkResponseDto } from '../public/evidence-files.dto';
 import { Body, Controller, Header, Get, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -15,7 +16,6 @@ import {
   AttachDocumentBodyDto,
   CreateDocumentBodyDto,
   CreateDocumentResponseDto,
-  DocumentLinkResponseDto,
   DocumentResponseDto,
   IdParamDto,
 } from './contract.dto';
@@ -156,7 +156,11 @@ export class DocumentsController {
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
-    { status: HttpStatus.FORBIDDEN, description: ROLES.description, examples: [FORBIDDEN_EXAMPLE] },
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: `${ROLES.description} The uploader who no longer holds a role that may choose the purpose of the file is refused too (DOCUMENT.PURPOSE_FORBIDDEN).`,
+      examples: [FORBIDDEN_EXAMPLE, CONTRACT_ERROR_EXAMPLES.PURPOSE_FORBIDDEN],
+    },
     {
       status: HttpStatus.NOT_FOUND,
       description:

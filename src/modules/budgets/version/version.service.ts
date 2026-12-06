@@ -3,11 +3,9 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
   BudgetProposalStateError,
-  BudgetReasonRequiredError,
   BudgetVersionNotEditableError,
   BudgetVersionNotFoundError,
 } from '../budget/budget.errors';
-import { reserveReasonMissing } from '../budget/budget.policy';
 import { BudgetYearLockRepo } from '../budget/budget-year-lock.repo';
 import { ProposalRepo } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
@@ -38,7 +36,7 @@ export class VersionService {
 
   /**
    * Throws BudgetNotFinanceError, BudgetVersionNotFoundError, BudgetYearEndedError, BudgetVersionNotEditableError,
-   * BudgetReasonRequiredError, BudgetQuartersMismatchError and the money errors.
+   * and the money errors.
    */
   async update(actor: AuthenticatedPrincipal, id: string, patch: VersionPatchDto): Promise<VersionWire> {
     this.access.begin(actor);
@@ -62,7 +60,6 @@ export class VersionService {
    */
   async send(actor: AuthenticatedPrincipal, id: string): Promise<VersionWire> {
     this.access.begin(actor);
-
     return this.runner.run(async (tx) => {
       // The row of the grant of the spending approver first, `FOR SHARE`: a revocation that is being made and this sending take turns, so
       // the version is told as waiting exactly once (`M6`, `M7`). Then the proposal row, the version row and the year: the order every
@@ -76,8 +73,7 @@ export class VersionService {
       const version = await this.access.lockEditable(tx, id);
       // A revision of the budget of a year is gone (`QĐ-97b`): one that an older release left is neither sent nor decided.
       if (version.kind === 'REVISION') throw new BudgetVersionNotEditableError(version.state);
-      // A reserve that is not the default share of the base says why; a version made before the share was kept asks nothing.
-      if (reserveReasonMissing(version)) throw new BudgetReasonRequiredError('RESERVE');
+      await this.access.requireExplained(tx, id);
       if (version.proposalId && (!proposal || (proposal.state !== 'SUBMITTED' && proposal.state !== 'REVIEWED'))) {
         throw new BudgetProposalStateError('REVIEW', proposal?.state ?? 'MISSING');
       }

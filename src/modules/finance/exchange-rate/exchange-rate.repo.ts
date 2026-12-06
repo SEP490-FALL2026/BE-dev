@@ -1,87 +1,150 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
-import { formatRate, parseRate, type ScaledRate } from '../../../core/money/rate';
-import { Prisma } from '../../../generated/prisma/client';
+import { randomUUID } from 'node:crypto';
+import { addDays, fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
+import { Prisma, type ExchangeRate, type ExchangeRateSource } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { ExchangeRateListFilter, ExchangeRateRecord } from '../public/finance.types';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
-interface RateRow {
-  id: string;
+export interface RecordExchangeRateInput {
+  organizationId: string;
   currency: string;
-  rate_date: string;
-  rate: string;
-  created_at: Date;
+  rateDate: BusinessDate;
+  rate: string | Prisma.Decimal;
 }
 
-/** The rate leaves PostgreSQL as text and enters as text: it never passes through a JavaScript number (ADR-0007). */
-const toRecord = (row: RateRow): ExchangeRateRecord => ({
+export interface ExchangeRateView {
+  id: string;
+  currency: string;
+  rateDate: BusinessDate;
+  rate: string;
+  source: ExchangeRateSource;
+}
+
+const toView = (row: ExchangeRate): ExchangeRateView => ({
   id: row.id,
-  currency: row.currency,
-  rateDate: row.rate_date,
-  rate: parseRate(row.rate),
-  createdAt: row.created_at,
+  currency: row.currency.trim(),
+  rateDate: fromDateColumn(row.rateDate),
+  rate: row.rate.toFixed(),
+  source: row.source,
 });
 
-/** The one writer of `exchange_rates`. */
 @Injectable()
 export class ExchangeRateRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  async insert(
-    tx: DbTx,
-    input: { organizationId: string; currency: string; rateDate: BusinessDate; rate: ScaledRate },
-  ): Promise<ExchangeRateRecord> {
-    const rows = await tx.$queryRaw<RateRow[]>`
-      INSERT INTO exchange_rates (id, organization_id, currency, rate_date, rate)
-      VALUES (gen_random_uuid(), ${input.organizationId}::uuid, ${input.currency}, ${input.rateDate}::date,
-              ${formatRate(input.rate)}::numeric)
-      RETURNING id, currency, to_char(rate_date, 'YYYY-MM-DD') AS rate_date, rate::text AS rate, created_at`;
-
-    return toRecord(rows[0]);
+  async recordRates(rows: readonly RecordExchangeRateInput[], source: ExchangeRateSource, tx?: DbTx): Promise<number> {
+    if (rows.length === 0) return 0;
+    const db = tx ?? this.prisma;
+    let inserted = 0;
+    for (const row of rows) {
+      const rate = new Prisma.Decimal(row.rate).toFixed();
+      const count = await db.$executeRaw`
+        INSERT INTO exchange_rates (id, organization_id, currency, rate_date, rate, source)
+        VALUES (${randomUUID()}::uuid, ${row.organizationId}::uuid, ${row.currency}, ${toDateColumn(row.rateDate)}, ${rate}::numeric(20,10), ${source}::"ExchangeRateSource")
+        ON CONFLICT (organization_id, currency, rate_date) DO NOTHING
+      `;
+      inserted += Number(count);
+    }
+    return inserted;
   }
 
-  /** The rate for exactly this currency and day, or null. */
-  async find(
+  /** Latest rate of ANY source (VCB or MANUAL) on or before `onOrBefore` within `lookbackDays` (R3-I1). */
+  async rateOn(
+    organizationId: string,
+    currency: string,
+    onOrBefore: BusinessDate,
+    lookbackDays = 7,
+    tx?: DbTx,
+  ): Promise<ExchangeRateView | null> {
+    const earliest = addDays(onOrBefore, -lookbackDays);
+    const row = await (tx ?? this.prisma).exchangeRate.findFirst({
+      where: {
+        organizationId,
+        currency,
+        rateDate: { gte: toDateColumn(earliest), lte: toDateColumn(onOrBefore) },
+      },
+      orderBy: [{ rateDate: 'desc' }],
+    });
+    return row ? toView(row) : null;
+  }
+
+  async findExact(
     organizationId: string,
     currency: string,
     rateDate: BusinessDate,
     tx?: DbTx,
-  ): Promise<ExchangeRateRecord | null> {
-    const rows = await (tx ?? this.prisma).$queryRaw<RateRow[]>`
-      SELECT id, currency, to_char(rate_date, 'YYYY-MM-DD') AS rate_date, rate::text AS rate, created_at
-        FROM exchange_rates
-       WHERE organization_id = ${organizationId}::uuid AND currency = ${currency} AND rate_date = ${rateDate}::date`;
-
-    return rows.length === 0 ? null : toRecord(rows[0]);
+  ): Promise<ExchangeRateView | null> {
+    const row = await (tx ?? this.prisma).exchangeRate.findUnique({
+      where: { organizationId_currency_rateDate: { organizationId, currency, rateDate: toDateColumn(rateDate) } },
+    });
+    return row ? toView(row) : null;
   }
 
-  /** One page, newest day first, and the total for the same filter, from one snapshot (RepeatableRead). */
   async list(
     organizationId: string,
-    filter: ExchangeRateListFilter,
-  ): Promise<{ items: ExchangeRateRecord[]; total: number }> {
-    const conditions = [
-      Prisma.sql`organization_id = ${organizationId}::uuid`,
-      ...(filter.currency ? [Prisma.sql`currency = ${filter.currency}`] : []),
-      ...(filter.from ? [Prisma.sql`rate_date >= ${filter.from}::date`] : []),
-      ...(filter.to ? [Prisma.sql`rate_date <= ${filter.to}::date`] : []),
-    ];
-    const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
+    filter: { currency?: string; from?: BusinessDate; to?: BusinessDate },
+    skip: number,
+    take: number,
+  ): Promise<{ rows: ExchangeRateView[]; total: number }> {
+    const where: Prisma.ExchangeRateWhereInput = {
+      organizationId,
+      ...(filter.currency ? { currency: filter.currency } : {}),
+      ...(filter.from || filter.to
+        ? {
+            rateDate: {
+              ...(filter.from ? { gte: toDateColumn(filter.from) } : {}),
+              ...(filter.to ? { lte: toDateColumn(filter.to) } : {}),
+            },
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.exchangeRate.findMany({
+        where,
+        orderBy: [{ rateDate: 'desc' }, { currency: 'asc' }],
+        skip,
+        take,
+      }),
+      this.prisma.exchangeRate.count({ where }),
+    ]);
+    return { rows: rows.map(toView), total };
+  }
 
-    return this.prisma.$transaction(
-      async (tx) => {
-        const rows = await tx.$queryRaw<RateRow[]>`
-          SELECT id, currency, to_char(rate_date, 'YYYY-MM-DD') AS rate_date, rate::text AS rate, created_at
-            FROM exchange_rates ${where}
-           ORDER BY rate_date DESC, currency, id LIMIT ${filter.take} OFFSET ${filter.skip}`;
-        const counted = await tx.$queryRaw<
-          { total: number }[]
-        >`SELECT count(*)::int AS total FROM exchange_rates ${where}`;
-
-        return { items: rows.map(toRecord), total: counted[0].total };
+  async recentVcbRates(
+    organizationId: string,
+    currency: string,
+    sinceDate: BusinessDate,
+    limit = 5,
+  ): Promise<Prisma.Decimal[]> {
+    const rows = await this.prisma.exchangeRate.findMany({
+      where: {
+        organizationId,
+        currency,
+        source: 'VCB',
+        rateDate: { gte: toDateColumn(sinceDate) },
       },
-      { isolationLevel: 'RepeatableRead' },
-    );
+      orderBy: [{ rateDate: 'desc' }],
+      take: limit,
+      select: { rate: true },
+    });
+    return rows.map((r) => r.rate);
+  }
+
+  async existingDates(
+    organizationId: string,
+    fromDate: BusinessDate,
+    toDate: BusinessDate,
+  ): Promise<Set<BusinessDate>> {
+    const rows = await this.prisma.exchangeRate.findMany({
+      where: { organizationId, rateDate: { gte: toDateColumn(fromDate), lte: toDateColumn(toDate) } },
+      select: { rateDate: true },
+      distinct: ['rateDate'],
+    });
+    return new Set(rows.map((r) => fromDateColumn(r.rateDate)));
+  }
+
+  async supportedCurrencies(): Promise<Set<string>> {
+    const rows = await this.prisma.currency.findMany({ select: { code: true } });
+    return new Set(rows.map((r) => r.code.trim().toUpperCase()));
   }
 }

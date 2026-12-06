@@ -32,13 +32,15 @@ describe('G3/G4 columns, application thresholds and seat states (integration, Po
     confidence?: string | null;
     activityStatus?: string | null;
     pausedAt?: boolean;
+    pausedForLeave?: boolean;
+    withoutTransfer?: boolean;
   }) =>
     sqlState(
       sql,
       `INSERT INTO ghost_seat_recommendations (id, organization_id, "group", state, tier, application_id, plan_id, assignment_id,
-         seat_chain_id, employee_id, evidence, created_run_id, confidence, activity_status, paused_at, pause_transfer_id)
+         seat_chain_id, employee_id, evidence, created_run_id, confidence, activity_status, paused_at, pause_transfer_id, paused_for_leave)
        VALUES ($1, $2, $3::"GhostSeatGroup", $4::"GhostSeatState", $5::"GhostSeatTier", $6, $7, $8, $9, $10, '{"a":1}'::jsonb, $11,
-         $12::"GhostSeatConfidence", $13::"GhostSeatActivityStatus", $14::timestamptz, $15)`,
+         $12::"GhostSeatConfidence", $13::"GhostSeatActivityStatus", $14::timestamptz, $15, $16)`,
       [
         input.id ?? randomUUID(),
         organizationId,
@@ -58,7 +60,8 @@ describe('G3/G4 columns, application thresholds and seat states (integration, Po
             : 'INACTIVE'
           : input.activityStatus,
         input.pausedAt ? new Date().toISOString() : null,
-        input.pausedAt ? randomUUID() : null,
+        input.pausedAt && !input.withoutTransfer ? randomUUID() : null,
+        input.pausedForLeave ?? false,
       ],
     );
 
@@ -118,6 +121,13 @@ describe('G3/G4 columns, application thresholds and seat states (integration, Po
   it('DB: a paused recommendation names when it was paused (23514)', async () => {
     expect(await insert({ group: 'G4', tier: 'REVIEW', state: 'PAUSED' })).toBe('23514');
     expect(await insert({ group: 'G4', tier: 'REVIEW', state: 'PAUSED', pausedAt: true })).toBeNull();
+  });
+
+  it('DB: a pause has exactly one cause', async () => {
+    const paused = { group: 'G4', tier: 'REVIEW', state: 'PAUSED', pausedAt: true } as const;
+    expect(await insert({ ...paused, pausedForLeave: true })).toBe('23514');
+    expect(await insert({ ...paused, withoutTransfer: true })).toBe('23514');
+    expect(await insert({ ...paused, withoutTransfer: true, pausedForLeave: true })).toBeNull();
   });
 
   it('DB FR-4.13: the thresholds of an application rise and stay within a year (23514)', async () => {

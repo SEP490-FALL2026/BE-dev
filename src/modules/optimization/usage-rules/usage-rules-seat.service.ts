@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import { GhostSeatSeatStateRepo } from '../ghost-seat/ghost-seat-seat-state.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
@@ -26,8 +28,10 @@ import {
   evidenceGateOf,
   gateSkip,
   seatGateOf,
+  verdictOfSources,
   type GateSkip,
   type SeatStatus,
+  type SourceVerdict,
 } from './usage-gates.policy';
 import { UsageNegationService } from './usage-negation.service';
 import type { LeaveSpan, UsageApplicationContext, UsageRunContext } from './usage-rules.types';
@@ -80,6 +84,7 @@ export class UsageRulesSeatService {
     private readonly ghostSeats: GhostSeatService,
     private readonly seatStates: GhostSeatSeatStateRepo,
     private readonly negation: UsageNegationService,
+    private readonly periods: SubscriptionPeriodApi,
   ) {}
 
   async assess(run: UsageRunContext, app: UsageApplicationContext, seat: RuleSeat): Promise<void> {
@@ -87,6 +92,7 @@ export class UsageRulesSeatService {
     const usableOn = app.usableOn.get(seat.chainRootId) ?? null;
     const gate = seatGateOf({
       kind: seat.kind,
+      isMachineAccount: seat.isMachineAccount,
       today: run.today,
       handingOver: run.handingOver.has(seat.employeeId),
       onLongLeave: leaves.some(
@@ -119,13 +125,17 @@ export class UsageRulesSeatService {
     const existing = await this.settleExisting(c, days);
     if (c.gate) return this.record(c, c.gate, c.gate.status, null);
     if (!c.usableOn) return this.record(c, null, 'EXCLUDED', null);
-    const blocked = evidenceGateOf(c.app.verdict, {
+    const verdict =
+      c.seat.provisioningType === 'K1'
+        ? verdictOfSources(c.app.evidence.sources.filter((source) => source.rowMeaning !== 'ACTIVE_IN_WINDOW'))
+        : c.app.verdict;
+    const blocked = evidenceGateOf(verdict, {
       employeeId: c.seat.employeeId,
       appeared: person.appeared,
       unmatched: c.app.evidence.unmatchedIdentities,
     });
     if (blocked) return this.record(c, blocked, blocked.status, null);
-    const finding = this.assessSeat(c, person, days);
+    const finding = this.assessSeat(c, person, days, verdict);
     if ('skip' in finding) return this.record(c, finding.skip, finding.skip.status, null);
 
     return this.conclude(c, existing, finding);
@@ -154,16 +164,17 @@ export class UsageRulesSeatService {
   private async conclude(c: SeatCase, existing: GhostSeatRecord | null, finding: Finding): Promise<SeatOutcome> {
     const tier = finding.assessment.tier;
     const open = await this.record(c, null, tier ? 'INACTIVE' : 'ACTIVE', finding.assessment);
-    if (tier === null || tier === 'MONITOR') return this.watchOnly(c, existing, open);
+    if (tier === null) return this.activeAgain(c, existing, open);
 
     return existing ? this.keepExisting(c, existing, finding, open) : this.create(c, finding, open);
   }
 
   /**
-   * The watch tier (30 to 59 days) is shown on the board of the IT Admin only (`FR-4.12`): the state of the seat says it, and it is never a
-   * recommendation. A watch made before that is still undecided closes (`OUT_OF_SCOPE`), so it holds no place at gate 8 and counts nowhere.
+   * The seat has no inactivity worth a tier (under the watch threshold): the state of the seat says it. A watch of the IT Admin alone (the watch tier,
+   * 30 to 59 days, is a `MONITOR` row that no head is asked about: `FR-4.12`, `BR-MF5-01`, `QĐ-111ay`) that is still undecided closes (`OUT_OF_SCOPE`)
+   * when the seat is no longer inactive, so it holds no place at gate 8 and counts nowhere.
    */
-  private async watchOnly(c: SeatCase, existing: GhostSeatRecord | null, open: SeatOutcome): Promise<SeatOutcome> {
+  private async activeAgain(c: SeatCase, existing: GhostSeatRecord | null, open: SeatOutcome): Promise<SeatOutcome> {
     if (existing?.tier === 'MONITOR' && UNDECIDED_STATES.includes(existing.state)) {
       await this.ghostSeats.close(c.tx, existing, 'OUT_OF_SCOPE', SYSTEM, c.run.now);
       c.run.tally.closed();
@@ -174,19 +185,19 @@ export class UsageRulesSeatService {
 
   /**
    * A recommendation nobody decided on is closed when its seat is left out whatever the other gates say (`FR-4.9` gates 3 and 7): the right ends
-   * within a month (`LEFT_TO_EXPIRE`), or the holder is on long leave or handing over (`OUT_OF_SCOPE`: a head never decides on such a seat; the
-   * pass judges it again once the person is back). A reclaim already decided is left to its task.
+   * within a month (`LEFT_TO_EXPIRE`) or the holder is handing over (`OUT_OF_SCOPE`). A long-leave pause remains for G2 to supersede when handover starts.
    */
   private async closeLeftOut(c: SeatCase): Promise<void> {
     const reason = endsWithinMonth(c.seat.expectedEndDate, c.run.today)
       ? 'LEFT_TO_EXPIRE'
-      : c.gate?.gate === 'LEAVE_OR_HANDOVER'
+      : c.run.handingOver.has(c.seat.employeeId)
         ? 'OUT_OF_SCOPE'
         : null;
     const listed = reason ? c.run.existing.get(c.seat.chainRootId) : undefined;
     if (!reason || !listed) return;
     const existing = await this.repo.lock(c.tx, listed.id);
     if (!existing || !UNDECIDED_STATES.includes(existing.state)) return;
+    if (reason === 'OUT_OF_SCOPE' && existing.state === 'PAUSED' && existing.pausedForLeave) return;
     await this.ghostSeats.close(c.tx, existing, reason, SYSTEM, c.run.now);
     c.run.tally.closed();
   }
@@ -208,9 +219,13 @@ export class UsageRulesSeatService {
   }
 
   /** The coverage gate, then the days, the tier and the confidence; a gate that leaves the seat out comes back as `{ skip }`. */
-  private assessSeat(c: SeatCase, person: PersonEvidence, days: readonly string[]): Finding | { skip: GateSkip } {
+  private assessSeat(
+    c: SeatCase,
+    person: PersonEvidence,
+    days: readonly string[],
+    verdict: SourceVerdict,
+  ): Finding | { skip: GateSkip } {
     const usableOn = c.usableOn!;
-    const verdict = c.app.verdict;
     if (verdict.kind !== 'USABLE') throw new Error('the verdict of the sources was not usable');
     const leaveSpans = c.leaves.map((leave) => ({ from: leave.startedOn, until: leave.endedOn }));
     const ranges = coveredRanges({
@@ -340,6 +355,8 @@ export class UsageRulesSeatService {
     finding: Finding,
     previous: { id: string; closeReason: 'KEPT' | 'EXEMPTED'; closedOn: string } | null,
   ) {
+    const subscriptionFacts = await this.subscriptionSavingFacts(c);
+
     return snapshotOf({
       group: finding.group,
       employeeId: c.seat.employeeId,
@@ -353,11 +370,38 @@ export class UsageRulesSeatService {
       potentialSaving: potentialSavingOf({
         provisioningType: c.seat.provisioningType,
         price: await c.app.price(c.seat.planId),
+        ...subscriptionFacts,
       }),
       previousDecision: previous
         ? { recommendationId: previous.id, closeReason: previous.closeReason, closedOn: previous.closedOn }
         : null,
     });
+  }
+
+  private async subscriptionSavingFacts(c: SeatCase): Promise<{
+    commitmentTermMonths: 1 | 12 | null;
+    realisableOn: BusinessDate | null;
+    billingAnchorOn?: BusinessDate | null;
+    today?: BusinessDate;
+  }> {
+    if (c.seat.provisioningType === 'K1') {
+      return {
+        commitmentTermMonths: c.seat.personalCommitmentMonths ?? null,
+        realisableOn: null,
+        billingAnchorOn: c.seat.billingAnchorOn ?? null,
+        today: c.run.today,
+      };
+    }
+    if (c.seat.provisioningType !== 'K2' || c.seat.subscriptionId === null) {
+      return { commitmentTermMonths: null, realisableOn: null };
+    }
+    const [period] = await this.periods.getPurchaseFacts([c.seat.subscriptionId], c.tx);
+    const realisableOn = await this.periods.earliestReducibleOn(c.seat.subscriptionId, c.run.today, c.tx);
+
+    return {
+      commitmentTermMonths: period?.commitmentTermMonths ?? null,
+      realisableOn,
+    };
   }
 
   /** Writes the state of the seat for the board (`FR-5.10`) and gives back what the pass found. */

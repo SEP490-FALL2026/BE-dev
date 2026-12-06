@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
-import { effectiveEndOf, renewalEndOf } from '../../../src/core/term-limit';
+import { renewalEndOf } from '../../../src/core/term-limit';
 import { monthsBetween } from '../../../src/modules/requests/renewal-request/renewal-request.policy';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness, type RenewalWire } from '../../support/return-harness';
 import type { Unit } from '../../support/spend-harness';
 
@@ -14,6 +15,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   let paid: { subscriptionId: string; planId: string };
   let internalPlan: string;
   let counter = 0;
+  let restoreClock: (() => void) | undefined;
 
   beforeAll(async () => {
     await h.start();
@@ -30,6 +32,11 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     await h.stop();
   });
 
+  afterEach(() => {
+    restoreClock?.();
+    restoreClock = undefined;
+  });
+
   /** A department with a head and a member who holds a right of the target that ends `endsIn` days from today. */
   const holder = async (
     target: { subscriptionId?: string; planId?: string },
@@ -38,6 +45,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   ) => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-RN${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(unit, { total: 100 * M, held: 20 * M, spent: 40 * M });
     const end = endsIn === null ? undefined : h.inDays(endsIn);
     const assignmentId = await h.seatOf(unit.member, target, {
@@ -65,16 +73,15 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   const windowOpensFor = async (days: number, unit: Unit, assignmentId: string): Promise<boolean> => {
     await h.setParameter('RENEWAL_WINDOW_DAYS', 90).expect(200);
     if (days <= 90) return true;
-    const refused = await h.renew(body(assignmentId, 3), unit.member.account).expect(409);
+    const refused = await h.renew(body(assignmentId, 3), unit.member.account).expect(422);
     expect(h.codeOf(refused)).toBe('RENEWAL_REQUEST.WINDOW_NOT_OPEN');
 
     return false;
   };
   const approve = (id: string, unit: Unit) => h.decide(id, { decision: 'APPROVE' }, unit.head.account);
   /** The head confirms the need of a paid renewal, sends it on, and the approver decides it. */
-  const approvePaid = async (id: string, unit: Unit, amount = 5 * M) => {
+  const approvePaid = async (id: string, unit: Unit) => {
     await h.decide(id, { decision: 'APPROVE' }, unit.head.account).expect(200);
-    await h.setPayments(id, { amount });
     await h.sendOn([id], unit.head.account).expect(201);
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
   };
@@ -165,7 +172,14 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     });
 
     it('renews a paid right through the spend step, holds the cost for the new term and keeps the seats of every day', async () => {
-      const { unit, assignmentId, end } = await holder(paid, 5);
+      const day = `${h.year}-08-10`;
+      const appClock = pretendBusinessToday(h.ctx.app, day);
+      const harnessClock = jest.spyOn(h, 'today').mockReturnValue(day);
+      restoreClock = () => {
+        harnessClock.mockRestore();
+        appClock.mockRestore();
+      };
+      const { unit, assignmentId, end } = await holder(paid, 5, day);
       const newEnd = endAfter(end, 3);
       const freeBefore = await h.freeSeats(paid.subscriptionId);
       const { request } = await h.renewed(unit.member.account, body(assignmentId, 3));
@@ -177,7 +191,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
 
       expect(await h.state(request.id)).toBe('COMPLETED');
       expect(await commitmentOf(request.id)).toEqual([
-        { state: 'HELD', amount_minor: String(5 * M), released_minor: '0' },
+        { state: 'HELD', amount_minor: String(3 * M), released_minor: '0' },
       ]);
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({ valid_from: end, expected_end_date: newEnd, predecessor_id: assignmentId });
@@ -346,8 +360,9 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
       expect(request).toMatchObject({
         type: 'GRANT',
         state: 'PENDING',
-        termMonths: null,
-        expectedEndDate: effectiveEndOf({ start: h.today(), months: 2 }),
+        // The late renewal is a request for new access with the months of use asked (`QĐ-111i`): it keeps the months, not a day.
+        termMonths: 2,
+        expectedEndDate: null,
         renewal: null,
         plan: { planId: internalPlan },
       });
@@ -459,21 +474,23 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
       ]);
 
       expect([byHolder.status, again.status].sort()).toEqual([201, 409]);
-      expect(h.codeOf(byHolder.status === 409 ? byHolder : again)).toBe('RENEWAL_REQUEST.ALREADY_REQUESTED');
+      const refused = byHolder.status === 409 ? byHolder : again;
+      const won = byHolder.status === 409 ? again : byHolder;
+      expect(h.codeOf(refused)).toBe('RENEWAL_REQUEST.ALREADY_REQUESTED');
+      expect(h.detailsOf(refused)).toEqual({ requestId: h.dataOf<{ request: RenewalWire }>(won).request.id });
       expect(
         (await h.ctx.sql.query(`SELECT 1 FROM access_request_renewals WHERE assignment_id = $1`, [assignmentId]))
           .rowCount,
       ).toBe(1);
     });
 
-    it('refuses a form that is not valid: months outside 1..12, a day in place of months, a missing field, a blank reason, an extra key', async () => {
+    it('refuses a form that is not valid: months that are not whole, a day in place of months, both months and no end, a missing field, a blank reason, an extra key', async () => {
       const { unit, assignmentId } = await holder({ planId: internalPlan }, 5);
       const before = await h.requestRows();
 
       for (const invalid of [
-        { assignmentId, extensionMonths: 0, businessReason: REASON },
-        { assignmentId, extensionMonths: 13, businessReason: REASON },
         { assignmentId, extensionMonths: 1.5, businessReason: REASON },
+        { assignmentId, extensionMonths: 3, longTerm: true, businessReason: REASON },
         { assignmentId, extensionMonths: '3', businessReason: REASON },
         { assignmentId, businessReason: REASON },
         { extensionMonths: 3, businessReason: REASON },
@@ -501,6 +518,19 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
 
       expect(request).toMatchObject({ termMonths: 12, expectedEndDate: endAfter(end, 12) });
     });
+
+    it('refuses the months the plan does not take, 0 and 13, with the code of the time of use, and writes nothing (QĐ-111l)', async () => {
+      const { unit, assignmentId } = await holder({ planId: internalPlan }, 5);
+      const before = [await h.requestRows(), await h.count('access_request_renewals')];
+
+      for (const months of [0, 13]) {
+        const refused = await h.renew(body(assignmentId, months), unit.member.account).expect(422);
+        expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE');
+        expect(h.detailsOf(refused)).toEqual({ maxMonths: 12, provisioningType: 'K5' });
+      }
+
+      expect([await h.requestRows(), await h.count('access_request_renewals')]).toEqual(before);
+    });
   });
 
   describe('a return and a renewal of one seat (US-05-13, US-05-14)', () => {
@@ -511,7 +541,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
         reason: 'Done',
       });
       const waiting = await holder({ planId: internalPlan }, 5);
-      await h.renewed(waiting.unit.member.account, body(waiting.assignmentId, 3));
+      const waitingRenewal = await h.renewed(waiting.unit.member.account, body(waiting.assignmentId, 3));
 
       const renewal = await h.renew(body(returning.assignmentId, 3), returning.unit.member.account).expect(409);
       const returned = await h
@@ -521,6 +551,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
       expect(h.codeOf(renewal)).toBe('RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE');
       expect(h.detailsOf(renewal)).toEqual({ reason: 'REVOCATION_PENDING' });
       expect(h.codeOf(returned)).toBe('RETURN_REQUEST.RENEWAL_PENDING');
+      expect(h.detailsOf(returned)).toEqual({ requestId: waitingRenewal.request.id });
       expect((await h.returnRow(wire.id)).state).toBe('AWAITING_REVOCATION');
       // The refused return left nothing: the seat has no revocation, and the renewal still waits.
       expect(await h.liveTaskOf(waiting.assignmentId)).toBeNull();

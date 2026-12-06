@@ -1,5 +1,16 @@
 import { ROLE_GRANTS, type NestedArrayEntry } from './api-collection-registry';
 import { NESTED_ARRAYS_FIRST_HALF } from './api-collection-registry-nested-first-half';
+import { NESTED_ARRAYS_W8 } from './api-collection-registry-nested-w8';
+import { NESTED_ARRAYS_W4_C_VIEW } from './api-collection-registry-nested-w4-c-view';
+import { NESTED_ARRAYS_W5A_B3 } from './api-collection-registry-nested-w5a-b3';
+import { NESTED_ARRAYS_W5A_B4 } from './api-collection-registry-nested-w5a-b4';
+import { NESTED_ARRAYS_W5A_B5 } from './api-collection-registry-nested-w5a-b5';
+import { NESTED_ARRAYS_W5A_B7 } from './api-collection-registry-nested-w5a-b7';
+import { NESTED_ARRAYS_W5A_B8 } from './api-collection-registry-nested-w5a-b8';
+
+import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11';
+import { NESTED_ARRAYS_BUDGET_LITE_STOCK } from './api-collection-registry-nested-budget-lite-stock';
+import { NESTED_ARRAYS_BRV2 } from './api-collection-registry-nested-brv2';
 
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
@@ -40,15 +51,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when MAX_LINES or the declaration path changes.',
   },
   {
-    key: 'vendorTaxProfileGet#defaultProfile.lines',
-    classification: 'bounded',
-    findings: [],
-    owner: 'g3-vendor-tax-profile',
-    businessMaximum: { maxItems: 2, source: 'DEFAULT_TAX_PROFILE in tax-profile.policy.ts has 2 lines' },
-    rationale: 'The tax lines of the default profile.',
-    removeWhen: 'Review when DEFAULT_TAX_PROFILE changes.',
-  },
-  {
     key: 'vendorTaxProfileHistory#lines',
     classification: 'bounded',
     findings: [],
@@ -67,10 +69,11 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     owner: 'g3-vendor-tax-profile',
     businessMaximum: {
       maxItems: 20,
-      source: 'estimateTax maps the vendor profile lines (MAX_LINES) or the 2 default lines one to one',
+      source:
+        'estimateByProfile maps the vendor profile lines (MAX_LINES) one to one; a vendor with no profile answers none',
     },
     rationale: 'One estimated amount per tax line.',
-    removeWhen: 'Review when MAX_LINES, DEFAULT_TAX_PROFILE or estimateTax changes.',
+    removeWhen: 'Review when MAX_LINES or estimateByProfile changes.',
   },
   {
     key: 'subscriptionList#missing',
@@ -79,8 +82,7 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     owner: 'g3-subscription-purchase',
     businessMaximum: {
       maxItems: 4,
-      source:
-        'missingData in subscription.policy.ts: QUANTITY, START_DATE, BILLING_CYCLE and one of UNIT_PRICE or EXCHANGE_RATE',
+      source: 'missingData in subscription.policy.ts: QUANTITY, START_DATE, BILLING_CYCLE and UNIT_PRICE',
     },
     rationale: 'The data a subscription still lacks.',
     removeWhen: 'Review when missingData or MissingItem changes.',
@@ -91,13 +93,13 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     findings: [],
     owner: 'g3-subscription-purchase',
     businessMaximum: {
-      maxItems: 5,
+      maxItems: 2,
       source:
-        'alertDates over RENEWAL_ALERT_DAYS_BEFORE_DEADLINE, an int-list of length 1–5 in parameter-definitions.ts',
+        'alertDates in subscription.policy.ts: the point of adjustment and, for a plan by the year, the red alert',
     },
     rationale:
-      'One date per configured alert offset; whether alerts stay on list rows is LD-13 decision 3 (subscriptionList#owner-decision).',
-    removeWhen: 'Review when the parameter length limit or alertDates changes.',
+      'The point of adjustment, and the red alert of a plan by the year; whether alerts stay on list rows is LD-13 decision 3 (subscriptionList#owner-decision).',
+    removeWhen: 'Review when alertDates changes.',
   },
   {
     key: 'subscriptionList#warnings',
@@ -118,8 +120,7 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     owner: 'g3-subscription-purchase',
     businessMaximum: {
       maxItems: 4,
-      source:
-        'missingData in subscription.policy.ts: QUANTITY, START_DATE, BILLING_CYCLE and one of UNIT_PRICE or EXCHANGE_RATE',
+      source: 'missingData in subscription.policy.ts: QUANTITY, START_DATE, BILLING_CYCLE and UNIT_PRICE',
     },
     rationale: 'The data the subscription still lacks.',
     removeWhen: 'Review when missingData or MissingItem changes.',
@@ -130,12 +131,12 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     findings: [],
     owner: 'g3-subscription-purchase',
     businessMaximum: {
-      maxItems: 5,
+      maxItems: 2,
       source:
-        'alertDates over RENEWAL_ALERT_DAYS_BEFORE_DEADLINE, an int-list of length 1–5 in parameter-definitions.ts',
+        'alertDates in subscription.policy.ts: the point of adjustment and, for a plan by the year, the red alert',
     },
-    rationale: 'One date per configured alert offset.',
-    removeWhen: 'Review when the parameter length limit or alertDates changes.',
+    rationale: 'The point of adjustment, and the red alert of a plan by the year.',
+    removeWhen: 'Review when alertDates changes.',
   },
   {
     key: 'subscriptionGet#warnings',
@@ -197,7 +198,10 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     classification: 'bounded',
     findings: [],
     owner: 'g2-onboarding-checklist',
-    businessMaximum: { maxItems: 5, source: 'the five-step tuple of the checklist in onboarding.service.ts (FR-9.1)' },
+    businessMaximum: {
+      maxItems: 6,
+      source: 'the six-step tuple of the checklist in onboarding.service.ts (FR-9.1, W2-13)',
+    },
     rationale: 'The steps of the onboarding checklist.',
     removeWhen: 'Review when the checklist steps change.',
   },
@@ -304,20 +308,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
       'Review when a field is added to the figures or to a line of a version, or HISTORY_CHANGES_MAX changes.',
   },
   {
-    key: 'transferReviewGet#unfinishedRequests',
-    classification: 'bounded',
-    findings: ['LD-14'],
-    owner: 'g0-g6-final-business-baseline-remediation',
-    businessMaximum: {
-      maxItems: 20,
-      source:
-        'UNFINISHED_REQUESTS_MAX in transfer-review.dto.ts, the maxItems of the schema, and the take of unfinishedRequestsOf in transfer-review-view.service.ts: the open Requests of the person who moved, for the head to read beside the tools (F29)',
-    },
-    rationale:
-      'The open Requests of the person who was transferred, information only (F29); the Request list has the rest.',
-    removeWhen: 'Review when UNFINISHED_REQUESTS_MAX changes or the review shows the Requests as a paged subresource.',
-  },
-  {
     key: 'employeeGet#placements',
     classification: 'bounded',
     findings: ['LD-14'],
@@ -343,21 +333,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when AppRole changes.',
   },
   {
-    key: 'aiAccessRequestSummaryGet#lines',
-    classification: 'bounded',
-    findings: ['LD-14'],
-    owner: 'ai-assist-queue-summary-be',
-    businessMaximum: {
-      maxItems: 20,
-      source:
-        'QUEUE_MAX_REQUESTS in ai-service.types.ts, the maxItems of the schema in queue-summary.dto.ts: a summary covers the first 20 steps of the queue',
-    },
-    rationale:
-      'The checked lines of the AI summary of the approval queue of the caller: one summary, never paged; the steps past the first 20 are only counted in omittedCount.',
-    removeWhen:
-      'Review when QUEUE_MAX_REQUESTS changes or the summary covers a longer queue. Added without an Owner decision: it needs the agreement of the Owner, and a refusal moves the lines to a paged subresource.',
-  },
-  {
     key: 'deviceSessionGet#allowlist.entries',
     classification: 'bounded',
     findings: ['LD-14'],
@@ -378,4 +353,17 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
  * inventory. A bounded entry names the exact source that enforces its number; its review condition is met by the first
  * change of that source.
  */
-export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [...NESTED_ARRAYS_FIRST_HALF, ...NESTED_ARRAYS_SECOND_HALF];
+export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
+  ...NESTED_ARRAYS_FIRST_HALF,
+  ...NESTED_ARRAYS_W8,
+  ...NESTED_ARRAYS_SECOND_HALF,
+  ...NESTED_ARRAYS_W4_C_VIEW,
+  ...NESTED_ARRAYS_W5A_B3,
+  ...NESTED_ARRAYS_W5A_B4,
+  ...NESTED_ARRAYS_W5A_B5,
+  ...NESTED_ARRAYS_W5A_B7,
+  ...NESTED_ARRAYS_W5A_B8,
+  ...NESTED_ARRAYS_W5A_B11,
+  ...NESTED_ARRAYS_BUDGET_LITE_STOCK,
+  ...NESTED_ARRAYS_BRV2,
+];

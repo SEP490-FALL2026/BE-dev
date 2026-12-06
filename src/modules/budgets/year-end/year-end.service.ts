@@ -25,7 +25,7 @@ const NOTHING: YearEndResult = { years: 0, expired: 0, closedUnapproved: 0, prop
  * The closure of the fiscal year of the budgets (`QĐ-91c`, `QĐ-91e`): for each Cost Center and each year that has ended
  * by the month the fiscal year begins in and the time zone of the organization, in one transaction of its own:
  * - the current version becomes `EXPIRED` and stays as the reference budget of the year, with no notice;
- * - a version that was being built, waited for a decision or was sent back becomes `EXPIRED` as one that never became current, with
+ * - a version that was being built, waited for a decision, was sent back or waited to be issued becomes `EXPIRED` as one that never became current, with
  *   its audit by the system; a decision that was open on it ends without a decision record, and Finance (and the person who held
  *   that decision) are told (no request waits for a version any more: Finance has no review and a request is blocked, not parked);
  * - a proposal that was sent or given back and never used is closed, and the head of the department of today is told, or the first

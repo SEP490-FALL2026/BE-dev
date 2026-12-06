@@ -23,7 +23,7 @@ export interface SaasIssueRecord {
   description: string;
   occurredAt: Date;
   state: SaasIssueState;
-  assignedItAdminEmployeeId: string;
+  assignedItAdminEmployeeId: string | null;
   assignedByFallback: boolean;
   responseDueOn: BusinessDate;
   responseOverdueNoticedAt: Date | null;
@@ -62,7 +62,7 @@ export interface NewSaasIssue {
   impact: SaasIssueImpact;
   description: string;
   occurredAt: Date;
-  assignedItAdminEmployeeId: string;
+  assignedItAdminEmployeeId: string | null;
   assignedByFallback: boolean;
   responseDueOn: BusinessDate;
 }
@@ -81,11 +81,11 @@ export interface NewEntry {
 /** What a handling or a reopening changes on a report; a field left out stays as it is. */
 export interface IssuePatch {
   state: SaasIssueState;
-  resolution?: string;
+  resolution?: string | null;
   vendorTicketRef?: string;
   linkedWork?: LinkedWork;
   duplicateOfId?: string;
-  duplicateReason?: string;
+  duplicateReason?: string | null;
   resolvedAt?: Date;
   reopenUntil?: BusinessDate;
   closedAt?: Date;
@@ -94,6 +94,8 @@ export interface IssuePatch {
 
 export interface IssueFilter {
   reporterEmployeeId?: string;
+  /** Only the reports of these people (the ones placed in a department): none when empty. */
+  reporterEmployeeIds?: readonly string[];
   assignedItAdminEmployeeId?: string;
   state?: SaasIssueState;
   /** Only the new reports whose first answer was due before this day. */
@@ -229,6 +231,23 @@ export class SaasIssueRepo {
     return toRecord(row);
   }
 
+  /** Assigns an unassigned report to an IT Admin (allowed once by the database trigger while in NEW). */
+  async assignUnassigned(
+    tx: DbTx,
+    id: string,
+    assignee: { employeeId: string; byFallback: boolean },
+  ): Promise<SaasIssueRecord> {
+    const row = await tx.saasIssue.update({
+      where: { id },
+      data: {
+        assignedItAdminEmployeeId: assignee.employeeId,
+        assignedByFallback: assignee.byFallback,
+      },
+    });
+
+    return toRecord(row);
+  }
+
   async insertEntry(tx: DbTx, input: NewEntry): Promise<EntryRecord> {
     const row = await tx.saasIssueEntry.create({ data: { id: randomUUID(), ...input } });
 
@@ -238,6 +257,7 @@ export class SaasIssueRepo {
   /** One page of reports, the newest first, and the total for the same filter, from one snapshot. */
   async page(filter: IssueFilter): Promise<{ items: SaasIssueRecord[]; total: number }> {
     const where: Prisma.SaasIssueWhereInput = {
+      ...(filter.reporterEmployeeIds ? { AND: [{ reporterEmployeeId: { in: [...filter.reporterEmployeeIds] } }] } : {}),
       ...(filter.reporterEmployeeId ? { reporterEmployeeId: filter.reporterEmployeeId } : {}),
       ...(filter.assignedItAdminEmployeeId ? { assignedItAdminEmployeeId: filter.assignedItAdminEmployeeId } : {}),
       ...(filter.overdueBefore
@@ -281,6 +301,43 @@ export class SaasIssueRepo {
     );
   }
 
+  /** The new reports that have no IT Admin assigned yet, oldest first. */
+  async listUnassigned(limit: number, after?: { createdAt: Date; id: string } | null): Promise<SaasIssueRecord[]> {
+    const rows = await this.prisma.saasIssue.findMany({
+      where: {
+        state: 'NEW',
+        assignedItAdminEmployeeId: null,
+        ...(after
+          ? {
+              OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+
+    return rows.map(toRecord);
+  }
+
+  /** The open reports (`NEW`, `IN_PROGRESS`, `WAITING_REPORTER`, `WAITING_PROVIDER`), oldest first, cursor-paginated. */
+  async listOpen(limit: number, after?: { createdAt: Date; id: string } | null): Promise<SaasIssueRecord[]> {
+    const rows = await this.prisma.saasIssue.findMany({
+      where: {
+        state: { in: ['NEW', 'IN_PROGRESS', 'WAITING_REPORTER', 'WAITING_PROVIDER'] },
+        ...(after
+          ? {
+              OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+
+    return rows.map(toRecord);
+  }
+
   /** The resolved reports whose last day to reopen has passed, the oldest first. */
   async listLapsed(today: BusinessDate, limit: number): Promise<SaasIssueRecord[]> {
     const rows = await this.prisma.saasIssue.findMany({
@@ -311,5 +368,40 @@ export class SaasIssueRepo {
        RETURNING id`;
 
     return rows.length > 0;
+  }
+
+  /**
+   * The first `take` unclosed SaaS issue reports belonging to the department (either via the assignment's owning department or
+   * via a reporter currently placed in the department), ordered by id, and how many there are in all.
+   */
+  async openOfDepartment(
+    departmentId: string,
+    reporterEmployeeIds: readonly string[],
+    take: number,
+    tx?: DbTx,
+  ): Promise<{ items: { id: string; code: string }[]; total: number }> {
+    const db = tx ?? this.prisma;
+    const departmentMatch: Prisma.SaasIssueWhereInput =
+      reporterEmployeeIds.length > 0
+        ? {
+            OR: [
+              { assignment: { owningDepartmentId: departmentId } },
+              { reporterEmployeeId: { in: [...reporterEmployeeIds] } },
+            ],
+          }
+        : { assignment: { owningDepartmentId: departmentId } };
+    const where: Prisma.SaasIssueWhereInput = {
+      state: { notIn: ['CLOSED', 'DUPLICATE'] },
+      ...departmentMatch,
+    };
+    const rows = await db.saasIssue.findMany({
+      where,
+      select: { id: true, code: true },
+      orderBy: { id: 'asc' },
+      take: Math.max(0, take),
+    });
+    const total = await db.saasIssue.count({ where });
+
+    return { items: rows, total };
   }
 }

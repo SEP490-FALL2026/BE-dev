@@ -27,8 +27,8 @@ const E = OFFBOARDING_ERROR_EXAMPLES;
 const FORBIDDEN = {
   status: HttpStatus.FORBIDDEN,
   description:
-    'Only an IT Admin records the lock of the account, takes the rights away or closes a departure (AUTHORIZATION.FORBIDDEN).',
-  examples: [FORBIDDEN_EXAMPLE],
+    'Only an acting IT Admin of the department (usable in-charge or appointed substitute, never the leaver) may handle this offboarding case (AUTHORIZATION.FORBIDDEN, OFFBOARDING_CASE.NOT_IN_CHARGE).',
+  examples: [FORBIDDEN_EXAMPLE, E.NOT_IN_CHARGE],
 } as const;
 const COMMON = [UNAUTHENTICATED_RESPONSE, FORBIDDEN, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const NOT_FOUND = {
@@ -37,17 +37,12 @@ const NOT_FOUND = {
     'The offboarding case does not exist, or an IT Admin reads one of a department they are not in charge of (OFFBOARDING_CASE.NOT_FOUND).',
   examples: [E.NOT_FOUND],
 } as const;
-const ID_INVALID = {
-  status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: 'The id is not valid (VALIDATION_ERROR).',
-  examples: [VALIDATION_EXAMPLE],
-} as const;
 const CONCURRENT = 'the person or the case was changed meanwhile (CONCURRENT_CHANGE)';
 const LOCK_REFUSALS = [E.ACCOUNT_LOCK_NOT_RECORDED, E.ALREADY_RECORDED] as const;
 
 /**
- * The technical steps that follow the departure of a person, which are the IT Admin's (`QĐ-87a`): the lock of the company account, the
- * revocations of the rights and the closing of the case. The role is judged again by the service, so this guard is only the outer
+ * The technical steps that follow the departure of a person, which are the IT Admin's (`QĐ-87a`): the block of the company account (item 1a of `BM-08`) and the
+ * revocations of the rights; the lock of the mailbox for good (item 1b) is in `departure-closure/`, and the case closes by itself (`QĐ-110e`). The role is judged again by the service, so this guard is only the outer
  * layer. The events of the departure (the record, the last working day, the cancellation, the departure) are the Super Admin's and are
  * in `OffboardingController`. Nothing is revoked by itself.
  */
@@ -62,11 +57,14 @@ export class OffboardingStepsController {
 
   @Post(':id/account-lock')
   @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'offboardingCaseRecordAccountLock', summary: 'Record the lock of the company account' })
+  @ApiOperation({
+    operationId: 'offboardingCaseRecordAccountLock',
+    summary: 'Record the block of the company account (item 1a)',
+  })
   @ApiSuccessResponse(OffboardingDetailResponseDto, {
     message: 'OFFBOARDING_CASE.ACCOUNT_LOCK_RECORDED',
     description:
-      'Who locked the company account, the sessions and the device credentials of the person, outside the system, when, and what was done, written once. The revocations of the rights need it first or with them.',
+      'Item (1a) of BM-08, written once: who blocked the company account of the person outside the system (reset the password of the mailbox and sign out every session), when, and what was done. The mailbox is not locked here: locking it for good is the later item (1b). The system itself refuses the sign-in from the block moment; this records that the account at the company is blocked too. The revocations of the rights need it first or with them.',
   })
   @ApiErrorResponses(
     ...COMMON,
@@ -74,13 +72,13 @@ export class OffboardingStepsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The person is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED: the last working day has not passed and they have not left) or the lock was recorded already (ALREADY_RECORDED).',
-      examples: [E.CASE_NOT_BLOCKED, E.ALREADY_RECORDED],
+        'The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED: the last working day has not passed and they have not left), or the lock was recorded already (ALREADY_RECORDED).',
+      examples: [E.EMPLOYEE_NOT_STARTED, E.CASE_NOT_BLOCKED, E.ALREADY_RECORDED],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The body is invalid or the note is empty (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description: 'The body is invalid, or the account lock proof files are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, E.ACCOUNT_LOCK_FILES_REQUIRED, E.LOCK_FILES_INVALID],
     },
   )
   async recordAccountLock(
@@ -101,21 +99,33 @@ export class OffboardingStepsController {
   @ApiSuccessResponse(OffboardingRevocationsOpenedResponseDto, {
     message: 'OFFBOARDING_CASE.REVOCATIONS_OPENED',
     description:
-      'A task of the queue was made for each right chosen (all that have none when none is named), after the lock of the company account is recorded or together with it, with the standard reason of a departure (and the note the IT Admin adds); the server counts the rights. The seats stay whole until each task is done; nothing is transferred to anyone. A seat that has a task already gets the reason added.',
+      'A task of the queue was made for each right chosen (all revocable seats held when none is named), after the lock of the company account is recorded or together with it, with the standard reason of a departure (and the note the IT Admin adds); the server counts the rights. The seats stay whole until each task is done; nothing is transferred to anyone. A seat that already has an open revocation task gets the departure reason added to that task instead of opening a second task.',
   })
   @ApiErrorResponses(
     ...COMMON,
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: `The person is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED) or the case is closed (CASE_CLOSED), the lock of the company account is not recorded (ACCOUNT_LOCK_NOT_RECORDED) or was recorded already (ALREADY_RECORDED), a seat named has no revocation (REVOCATION_NOT_SUPPORTED), there is nothing left to take away (NOTHING_TO_REVOKE), or ${CONCURRENT}.`,
-      examples: [E.CASE_NOT_BLOCKED, E.CASE_CLOSED, ...LOCK_REFUSALS, E.REVOCATION_NOT_SUPPORTED, E.NOTHING_TO_REVOKE],
+      description: `The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED) or the case is closed (CASE_CLOSED), the lock of the company account is not recorded (ACCOUNT_LOCK_NOT_RECORDED) or was recorded already (ALREADY_RECORDED), a seat named has no revocation (REVOCATION_NOT_SUPPORTED, with details.problem SOURCE_REQUIRED, ASSIGNMENT_IS_SERVICE_ACCOUNT or TYPE_NOT_SUPPORTED, and details.provisioningType when it is the kind of the seat), there is nothing left to take away or all selected seats already carry the reason of this departure (NOTHING_TO_REVOKE), or ${CONCURRENT}.`,
+      examples: [
+        E.EMPLOYEE_NOT_STARTED,
+        E.CASE_NOT_BLOCKED,
+        E.CASE_CLOSED,
+        ...LOCK_REFUSALS,
+        E.REVOCATION_NOT_SUPPORTED,
+        E.NOTHING_TO_REVOKE,
+      ],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid, such as one that still sends a count or a reason (VALIDATION_ERROR), or a seat named is not held or has a task (ASSIGNMENT_NOT_AVAILABLE): nothing is made.',
-      examples: [VALIDATION_EXAMPLE, E.ASSIGNMENT_NOT_AVAILABLE],
+        'The body is invalid, a seat is unavailable, or the account lock proof files are missing or invalid.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        E.ASSIGNMENT_NOT_AVAILABLE,
+        E.REVOCATIONS_ACCOUNT_LOCK_FILES_REQUIRED,
+        E.LOCK_FILES_INVALID,
+      ],
     },
   )
   async openRevocations(
@@ -128,33 +138,6 @@ export class OffboardingStepsController {
       const detail = await this.detail.detailOf(opened.record, 'MINIMAL');
 
       return { ...detail, revocations: { created: opened.created, reasonAdded: opened.reasonAdded } };
-    } catch (error) {
-      throw toOffboardingApiException(error);
-    }
-  }
-
-  @Post(':id/closure')
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'offboardingCaseClose', summary: 'Close a departure' })
-  @ApiSuccessResponse(OffboardingDetailResponseDto, {
-    message: 'OFFBOARDING_CASE.CLOSED',
-    description:
-      'The case is closed: the company account is recorded as locked and the person holds no personal right any more, and nothing registered by the flows that come after keeps it open.',
-  })
-  @ApiErrorResponses(
-    ...COMMON,
-    NOT_FOUND,
-    {
-      status: HttpStatus.CONFLICT,
-      description:
-        'The person has not left yet (OFFBOARDING_CASE.CASE_NOT_LEFT), or something keeps the case open (CASE_NOT_CLOSEABLE, with the codes in the details): the lock of the account is not recorded, a personal right is held (also one whose access runs on to the end of the paid period), or a later flow still waits.',
-      examples: [E.CASE_NOT_LEFT, E.CASE_NOT_CLOSEABLE],
-    },
-    ID_INVALID,
-  )
-  async close(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: OffboardingIdParamDto) {
-    try {
-      return await this.detail.detailOf(await this.revocations.close(actor, params.id), 'MINIMAL');
     } catch (error) {
       throw toOffboardingApiException(error);
     }

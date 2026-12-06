@@ -1,3 +1,11 @@
+import { pictureKindOf } from '../../../infrastructure/object-storage/picture-image';
+import {
+  IT_EVIDENCE_PURPOSES,
+  PROVISIONING_EVIDENCE_PURPOSES,
+  type EvidenceOwnerKind,
+  type EvidencePurpose,
+  type ProvisioningEvidencePurpose,
+} from '../public/catalog.types';
 import {
   ContractNameRequiredError,
   DocumentAlreadyAttachedError,
@@ -11,13 +19,19 @@ import {
   DocumentUploadMismatchError,
 } from './contract.errors';
 
-export type DocumentPurpose =
-  | 'CONTRACT_ATTACHMENT'
-  | 'PURCHASE_DOCUMENT'
-  | 'TAX_PAYMENT_PROOF'
-  | 'SIGNATURE_RECORD'
-  | 'IMPORT_SOURCE'
-  | 'COST_STATEMENT';
+/** The purposes a new file may be declared with (`US-04-04` AC-11): a bank statement is not one, nobody uploads it any more. */
+export const NEW_DOCUMENT_PURPOSES = [
+  'CONTRACT_ATTACHMENT',
+  'PURCHASE_DOCUMENT',
+  'TAX_PAYMENT_PROOF',
+  'SIGNATURE_RECORD',
+  'IMPORT_SOURCE',
+  ...PROVISIONING_EVIDENCE_PURPOSES,
+  ...IT_EVIDENCE_PURPOSES,
+] as const;
+export type NewDocumentPurpose = (typeof NEW_DOCUMENT_PURPOSES)[number];
+/** The purposes a stored file has: `COST_STATEMENT` stays only so that a file kept before is still read; the database keeps the value. */
+export type DocumentPurpose = NewDocumentPurpose | 'COST_STATEMENT';
 export type DocumentStatus = 'AWAITING_UPLOAD' | 'PENDING_ATTACH' | 'READY' | 'QUARANTINED' | 'EXPIRED';
 
 /** How long a link that opens a file lives (`US-04-04` AC-1, AC-2); it is never stored and a new request makes a new one. */
@@ -32,7 +46,18 @@ const PURPOSE_ROLES: Record<DocumentPurpose, readonly string[]> = {
   TAX_PAYMENT_PROOF: ['FINANCE'],
   SIGNATURE_RECORD: ['IT_ADMIN'],
   IMPORT_SOURCE: ['IT_ADMIN'],
+  // Only a file kept before has it (no new one is declared with it): the same role that chose it then still judges it.
   COST_STATEMENT: ['FINANCE'],
+  PROVISIONING_EVIDENCE: ['IT_ADMIN'],
+  ACCESS_CUT_EVIDENCE: ['IT_ADMIN'],
+  CANCELLATION_EVIDENCE: ['IT_ADMIN'],
+  ACCOUNT_LOCK_EVIDENCE: ['IT_ADMIN'],
+  MAILBOX_LOCK_EVIDENCE: ['IT_ADMIN'],
+  RENEWAL_EVIDENCE: ['IT_ADMIN'],
+  DEVICE_EVIDENCE: ['IT_ADMIN'],
+  SAAS_ISSUE_EVIDENCE: ['IT_ADMIN'],
+  LICENSE_KEY_EVIDENCE: ['IT_ADMIN'],
+  SEAT_CHANGE_EVIDENCE: ['IT_ADMIN'],
 };
 
 /** The purposes whose file is attached to a contract. */
@@ -41,12 +66,39 @@ const ATTACHES_TO_CONTRACT: ReadonlySet<DocumentPurpose> = new Set(['CONTRACT_AT
 /** A signed record belongs to the person who signed it, not to a contract (`BM-06`). */
 const ATTACHES_TO_SIGNER: ReadonlySet<DocumentPurpose> = new Set(['SIGNATURE_RECORD']);
 
+/** A purchase document may also belong to the purchase invoice it came with (`PI-1`). */
+const ATTACHES_TO_PURCHASE_INVOICE: ReadonlySet<DocumentPurpose> = new Set(['PURCHASE_DOCUMENT']);
+
+const EVIDENCE_PURPOSES: ReadonlySet<DocumentPurpose> = new Set([
+  ...PROVISIONING_EVIDENCE_PURPOSES,
+  ...IT_EVIDENCE_PURPOSES,
+]);
+
+const EVIDENCE_OWNER: Record<EvidencePurpose, EvidenceOwnerKind> = {
+  CANCELLATION_EVIDENCE: 'ACCESS_REQUEST',
+  ACCOUNT_LOCK_EVIDENCE: 'OFFBOARDING_CASE',
+  MAILBOX_LOCK_EVIDENCE: 'OFFBOARDING_CASE',
+  RENEWAL_EVIDENCE: 'SUBSCRIPTION_RENEWAL',
+  DEVICE_EVIDENCE: 'MANAGED_DEVICE',
+  SAAS_ISSUE_EVIDENCE: 'SAAS_ISSUE',
+  LICENSE_KEY_EVIDENCE: 'LICENSE_KEY',
+  SEAT_CHANGE_EVIDENCE: 'SUBSCRIPTION_LINE',
+};
+
+export function assertEvidenceOwnerPurpose(kind: EvidenceOwnerKind, purpose: EvidencePurpose): void {
+  if (EVIDENCE_OWNER[purpose] !== kind) throw new DocumentPurposeMismatchError();
+}
+
 /** What is kept: each type with the extensions that go with it. A name that says otherwise is refused. */
-const ALLOWED_TYPES: Record<string, readonly string[]> = {
+const ALLOWED_TYPES = {
   'application/pdf': ['pdf'],
   'image/png': ['png'],
   'image/jpeg': ['jpg', 'jpeg'],
-};
+} as const;
+
+export function isPurchaseDocumentMediaType(contentType: string): contentType is keyof typeof ALLOWED_TYPES {
+  return Object.hasOwn(ALLOWED_TYPES, contentType);
+}
 
 /** Throws DocumentPurposeForbiddenError when none of the roles may choose the purpose. */
 export function assertMayChoosePurpose(purpose: DocumentPurpose, roles: readonly string[]): void {
@@ -55,15 +107,38 @@ export function assertMayChoosePurpose(purpose: DocumentPurpose, roles: readonly
 
 /** The purposes with nowhere to be attached yet are refused, after the role is checked. Throws DocumentPurposeNotAvailableError. */
 export function assertPurposeAvailable(purpose: DocumentPurpose): void {
-  if (!ATTACHES_TO_CONTRACT.has(purpose) && !ATTACHES_TO_SIGNER.has(purpose)) {
+  if (!ATTACHES_TO_CONTRACT.has(purpose) && !ATTACHES_TO_SIGNER.has(purpose) && !EVIDENCE_PURPOSES.has(purpose)) {
     throw new DocumentPurposeNotAvailableError(purpose);
   }
 }
 
 /** A file is attached to what its purpose names and to nothing else. Throws DocumentPurposeMismatchError. */
-export function assertPurposeAttachesTo(purpose: DocumentPurpose, target: 'CONTRACT' | 'SIGNER'): void {
-  const fits = target === 'CONTRACT' ? ATTACHES_TO_CONTRACT.has(purpose) : ATTACHES_TO_SIGNER.has(purpose);
+export function assertPurposeAttachesTo(
+  purpose: DocumentPurpose,
+  target: 'CONTRACT' | 'SIGNER' | 'PURCHASE_INVOICE' | 'OUT_OF_PROCESS_CASE',
+): void {
+  const targets = {
+    CONTRACT: ATTACHES_TO_CONTRACT,
+    SIGNER: ATTACHES_TO_SIGNER,
+    PURCHASE_INVOICE: ATTACHES_TO_PURCHASE_INVOICE,
+    // A proof of payment is a purchase document, whoever it is attached to.
+    OUT_OF_PROCESS_CASE: ATTACHES_TO_PURCHASE_INVOICE,
+  } as const;
+  const fits = targets[target].has(purpose);
   if (!fits) throw new DocumentPurposeMismatchError();
+}
+
+/** The evidence stage must match the completion route that attaches it. */
+export function assertProvisioningEvidencePurpose(
+  purpose: DocumentPurpose,
+  expected: ProvisioningEvidencePurpose,
+): void {
+  if (purpose !== expected) throw new DocumentPurposeMismatchError();
+}
+
+function allowedExtensions(contentType: string, purpose?: DocumentPurpose): readonly string[] | undefined {
+  if (purpose !== undefined && EVIDENCE_PURPOSES.has(purpose) && contentType === 'image/webp') return ['webp'];
+  return isPurchaseDocumentMediaType(contentType) ? ALLOWED_TYPES[contentType] : undefined;
 }
 
 /**
@@ -77,6 +152,7 @@ export function assertFileAllowed(input: {
   contentType: string;
   sizeBytes: number;
   maxBytes: number;
+  purpose?: DocumentPurpose;
 }): void {
   const name = input.fileName.trim();
   // eslint-disable-next-line no-control-regex
@@ -86,7 +162,7 @@ export function assertFileAllowed(input: {
   if (input.sizeBytes < 1) throw new DocumentFileInvalidError('EMPTY');
 
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
-  const extensions = ALLOWED_TYPES[input.contentType];
+  const extensions = allowedExtensions(input.contentType, input.purpose);
   if (!extensions?.includes(extension)) throw new DocumentTypeNotAllowedError();
   if (input.sizeBytes > input.maxBytes) throw new DocumentTooLargeError(input.maxBytes);
 }
@@ -109,13 +185,14 @@ const SIGNATURES: Readonly<Record<string, readonly number[]>> = {
 };
 
 /** How many bytes from the start of an object are enough to tell what it is. */
-export const SIGNATURE_PREFIX_BYTES = Math.max(...Object.values(SIGNATURES).map((signature) => signature.length));
+export const SIGNATURE_PREFIX_BYTES = Math.max(12, ...Object.values(SIGNATURES).map((signature) => signature.length));
 
 /**
  * Whether the first bytes of an object are those of the type it was declared to be (`US-04-04` AC-10): a name or a type
  * that says PDF is not enough, the content must begin like one. A type the system does not keep has no signature.
  */
 export function contentMatchesType(contentType: string, prefix: Uint8Array): boolean {
+  if (contentType === 'image/webp') return pictureKindOf(prefix)?.contentType === 'image/webp';
   const signature = SIGNATURES[contentType];
 
   return (
@@ -141,7 +218,7 @@ export function mayOpen(input: {
   if (!input.roles.some((role) => role === 'IT_ADMIN' || role === 'FINANCE')) return 'FORBIDDEN';
   // A signed record of a person is the IT Admin's to open; Finance has no business with it.
   if (input.purpose === 'SIGNATURE_RECORD' && !input.roles.includes('IT_ADMIN')) return 'FORBIDDEN';
-  if (input.status === 'READY') return 'OPEN';
+  if (input.status === 'READY') return EVIDENCE_PURPOSES.has(input.purpose) ? 'HIDDEN' : 'OPEN';
   if (input.status === 'PENDING_ATTACH') return input.uploaderAppUserId === input.actorAppUserId ? 'OPEN' : 'HIDDEN';
 
   return 'HIDDEN';

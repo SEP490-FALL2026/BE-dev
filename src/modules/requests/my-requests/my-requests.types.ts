@@ -6,7 +6,7 @@ import type {
   ReadableNeedWaitingReason,
 } from '../access-request/access-request.types';
 import type { AccessRequestBranchCode } from '../access-request/access-request.policy';
-import type { CheckRecord } from '../spend/budget-check.repo';
+import type { QueuedCheck } from '../spend/spend-status.service';
 
 /** The state of a request that was sent: every state but `DRAFT`, which is not a request until it is sent. */
 export type SentState = Exclude<AccessRequestState, 'DRAFT'>;
@@ -80,6 +80,10 @@ export interface MyRequestRow {
   updatedAt: Date;
   /** Whether the chain of the request has a spend step: only then is there a stage on the way to the spending approver. */
   hasSpendStep: boolean;
+  /** Whether the chain has an IT assessment (new software): once the IT Admin decided it, the sender withdraws no more. */
+  hasAssessmentStep: boolean;
+  /** The need step the withdrawal judges the request by: for a request for a group, read over its people (`needStepOfGroup`). */
+  withdrawalNeedStep: NeedStepState;
   /** The one person it is for; null for a request for a group, whose people are read as lines. */
   beneficiaryEmployeeId: string | null;
   lineCount: number;
@@ -88,15 +92,11 @@ export interface MyRequestRow {
   withdrawal: { withdrawnAt: Date | null } | null;
 }
 
-/** The newest budget check of a request, as far as the stage of a request in the queue of its head needs it: no figure of what is left. */
-export type QueuedCheck = Pick<
-  CheckRecord,
-  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency'
->;
-
 /** What decides the stage of the requests of one page, read once for the page. */
 export interface SpendStageFacts {
   checks: ReadonlyMap<string, QueuedCheck>;
+  /** Latest SPEND_APPROVAL RETURNED timestamp per queued request, for QĐ-117k(2). */
+  latestSpendReturns: ReadonlyMap<string, Date>;
   /** The requests that hold an open spend step. */
   openSpendApproval: ReadonlySet<string>;
   /** The requests whose newest spend decision refused them, with what the approver wrote. */
@@ -115,4 +115,10 @@ export interface OutcomeFacts {
 export interface MyLine {
   state: import('../access-request/group-request.types').LineState;
   outcomeReason: string | null;
+}
+
+/** What a Request asks for: the plan of the catalog, and the name of software proposed that is not in the catalog (or whose plan is not linked yet). */
+export interface RequestedSoftware {
+  planId: string | null;
+  proposedName: string | null;
 }

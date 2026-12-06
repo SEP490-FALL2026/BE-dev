@@ -1,7 +1,11 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
 import type { ApiAccount } from '../../support/api-accounts';
+import { Barrier } from '../../support/concurrency-harness';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
+import type { RevocationTaskWire } from '../../support/revocation-harness';
 
 const w = new GhostSeatWorld();
 
@@ -9,11 +13,15 @@ interface Wire {
   data: Record<string, unknown> & { recommendation?: Record<string, unknown>; taskId?: string };
 }
 
-const post = (path: string, account: ApiAccount | string = w.it1) =>
+const post = (path: string, account: ApiAccount | string = w.worldItAdmin.account) =>
   request(w.server())
     .post(path)
     .set({ Authorization: `Bearer ${typeof account === 'string' ? account : account.accessToken}` });
-const get = (path: string, account: ApiAccount | string = w.it1, query: Record<string, string | number> = {}) =>
+const get = (
+  path: string,
+  account: ApiAccount | string = w.worldItAdmin.account,
+  query: Record<string, string | number> = {},
+) =>
   request(w.server())
     .get(path)
     .query(query)
@@ -48,10 +56,15 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     await w.stop();
   });
 
-  it('US-10-05 AC-5, AC-8: an IT Admin not in charge reclaims an open G2; the task is ABRUPT_DEPARTURE, in the queue at once, audited byInCharge false', async () => {
+  it('QĐ-118d/g: an IT Admin outside the department is refused, then the primary reclaims the G2 with an immediate ABRUPT_DEPARTURE task', async () => {
     const { g2, assignmentId } = await openG2('E-RC-1');
 
-    const response = await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`, it2).expect(200);
+    expect(w.codeOf(await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`, it2).expect(403))).toBe(
+      'GHOST_SEAT.NOT_IN_CHARGE',
+    );
+    expect(await w.revocationTasksOf(assignmentId)).toEqual([]);
+    expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'OPEN' });
+    const response = await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200);
 
     const { recommendation, taskId } = dataOf(response);
     expect(recommendation).toMatchObject({
@@ -61,7 +74,9 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       revocationTaskId: taskId,
       labels: { revocationUnderWay: true },
     });
-    const task = await w.revocationOf(taskId ?? '');
+    const task = w.dataOf<{ task: RevocationTaskWire }>(
+      await w.getTask(taskId ?? '', w.worldItAdmin.account).expect(200),
+    ).task;
     expect(task).toMatchObject({
       status: 'QUEUED',
       assignmentId,
@@ -73,7 +88,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     const events = await w.auditOf('GHOST_SEAT_RECOMMENDATION', g2.id);
     expect(events.find((event) => event.action === 'GHOST_SEAT.RECLAIM_OPENED')?.after).toMatchObject({
       state: 'RECLAIM_DECIDED',
-      byInCharge: false,
+      byInCharge: true,
     });
   });
 
@@ -87,7 +102,15 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     await w.claim(taskId ?? '', w.worldItAdmin.account).expect(200);
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'RECLAIM_DECIDED' });
     await w
-      .revoked(taskId ?? '', { completion: 'ACCOUNT_REMOVED', evidence: 'đã gỡ' }, w.worldItAdmin.account)
+      .revoked(
+        taskId ?? '',
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã gỡ',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+        },
+        w.worldItAdmin.account,
+      )
       .expect(200);
 
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
@@ -97,9 +120,9 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
   it('US-07-05 AC-15: a reclaim closed as failed puts the G2 back to open, and it can be reclaimed again', async () => {
     const { g2 } = await openG2('E-RC-3');
     const { taskId } = dataOf(await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200));
-    await w.claim(taskId ?? '').expect(200);
-    await w.fail(taskId ?? '', { reason: 'không gỡ được' }).expect(200);
-    await w.closeFailed(taskId ?? '', { reason: 'để sau' }).expect(200);
+    await w.claim(taskId ?? '', w.worldItAdmin.account).expect(200);
+    await w.fail(taskId ?? '', { reason: 'không gỡ được' }, w.worldItAdmin.account).expect(200);
+    await w.closeFailed(taskId ?? '', { reason: 'để sau' }, w.worldItAdmin.account).expect(200);
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'OPEN', revocation_task_id: null });
 
     await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200);
@@ -129,16 +152,16 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
          normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from, valid_from_basis, created_by_app_user_id)
        SELECT gen_random_uuid(), s.organization_id, 'SERVICE', 'REQUEST', s.plan_id, s.id, $2, 'bot@acme.vn', 'bot@acme.vn', 'bot',
-              (SELECT id FROM cost_centers WHERE department_id = s.owner_department_id LIMIT 1), s.owner_department_id,
+              (SELECT id FROM cost_centers WHERE department_id = $3::uuid LIMIT 1), $3::uuid,
               '2026-01-05', 'RECORDED', gen_random_uuid()
          FROM subscriptions s WHERE s.id = $1 RETURNING id`,
-      [serviceSubscription, answeringFor],
+      [serviceSubscription, answeringFor, w.worldDepartment],
     );
     const service = {
       assignmentId: rows[0].id,
       g2: { id: await w.seedRecommendation({ group: 'G2', state: 'OPEN', tier: 'ACTION', assignmentId: rows[0].id }) },
     };
-    const refused = await post(`/api/v1/ghost-seat-recommendations/${service.g2.id}/reclaim`).expect(409);
+    const refused = await post(`/api/v1/ghost-seat-recommendations/${service.g2.id}/reclaim`, w.it1).expect(409);
     expect(w.codeOf(refused)).toBe('GHOST_SEAT.SEAT_NOT_REVOCABLE');
     expect((await w.ghostRows('id = $1', [service.g2.id]))[0]).toMatchObject({
       state: 'OPEN',
@@ -213,7 +236,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       await get('/api/v1/ghost-seat-optimization-summary', account).expect(403);
     }
     expect(
-      await get(`/api/v1/ghost-seat-recommendations/${g2.id}`)
+      await get(`/api/v1/ghost-seat-recommendations/${g2.id}`, w.worldItAdmin.account)
         .expect(200)
         .then((r) => dataOf(r).recommendation),
     ).toMatchObject({
@@ -239,7 +262,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     expect(summary.limitation).toMatch(/chưa có nguồn usage/);
   });
 
-  it('KPI-5 (DA6-39): 10 made (2 of the watch tier), 2 KEPT, 1 NEGATED of the watch tier, 1 SUPERSEDED gives 3 of 8, 37.5 %; the IT Admin is refused', async () => {
+  it('KPI-5 (DA6-39): 10 made (2 of the watch tier), 2 KEPT, 1 NEGATED of the watch tier, 1 SUPERSEDED gives 2 of 7, 28.6 %; the IT Admin is refused', async () => {
     const subscription = await w.worldSubscription(10, 'K2');
     const seats: { assignmentId: string }[] = [];
     for (let index = 0; index < 10; index += 1) seats.push(await w.leaverSeat(subscription, `E-KPI-${index}`));
@@ -286,7 +309,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       byGroup: Record<string, { denominator: number; numerator: number; confidenceLabel: string }>;
     };
 
-    expect(kpi).toMatchObject({ denominator: 8, numerator: 3, ratePercent: 37.5 });
+    expect(kpi).toMatchObject({ denominator: 7, numerator: 2, ratePercent: 28.6 });
     expect(kpi.byGroup.G3).toMatchObject({ denominator: 4, numerator: 2, confidenceLabel: 'INTERNAL_DATA' });
     expect(w.codeOf(await get('/api/v1/ghost-seat-kpi5', w.it1, { from, to }).expect(403))).toBe(
       'AUTHORIZATION.FORBIDDEN',
@@ -315,5 +338,98 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     expect(w.codeOf(await get(`/api/v1/ghost-seat-rule-runs/${randomUUID()}/skips`).expect(404))).toBe(
       'GHOST_SEAT.NOT_FOUND',
     );
+  });
+
+  it('never deadlocks (0 x 40P01) across 20 concurrent crossed reclaim decision batches on [S1, S2] and [S2, S1] and preserves ids outcome order', async () => {
+    const dept = await w.headedDepartment('P-G2-RACE');
+    const sub1 = await w.worldSubscription(100, 'K2');
+    const sub2 = await w.worldSubscription(100, 'K2');
+
+    for (let i = 0; i < 20; i += 1) {
+      const e1a = await w.personIn(`E-G2R-1A-${i}`, dept.departmentId);
+      const e2a = await w.personIn(`E-G2R-2A-${i}`, dept.departmentId);
+      const e1b = await w.personIn(`E-G2R-1B-${i}`, dept.departmentId);
+      const e2b = await w.personIn(`E-G2R-2B-${i}`, dept.departmentId);
+      const a1a = await w.seatOf(e1a, sub1);
+      const a2a = await w.seatOf(e2a, sub2);
+      const a1b = await w.seatOf(e1b, sub1);
+      const a2b = await w.seatOf(e2b, sub2);
+
+      const rec1a = await w.seedRecommendation({
+        group: 'G4',
+        state: 'AWAITING_DECISION',
+        tier: 'REVIEW',
+        assignmentId: a1a,
+        deciderDepartmentId: dept.departmentId,
+        decisionDueOn: addDays(w.today(), 5),
+      });
+      const rec2a = await w.seedRecommendation({
+        group: 'G4',
+        state: 'AWAITING_DECISION',
+        tier: 'REVIEW',
+        assignmentId: a2a,
+        deciderDepartmentId: dept.departmentId,
+        decisionDueOn: addDays(w.today(), 5),
+      });
+      const rec1b = await w.seedRecommendation({
+        group: 'G4',
+        state: 'AWAITING_DECISION',
+        tier: 'REVIEW',
+        assignmentId: a1b,
+        deciderDepartmentId: dept.departmentId,
+        decisionDueOn: addDays(w.today(), 5),
+      });
+      const rec2b = await w.seedRecommendation({
+        group: 'G4',
+        state: 'AWAITING_DECISION',
+        tier: 'REVIEW',
+        assignmentId: a2b,
+        deciderDepartmentId: dept.departmentId,
+        decisionDueOn: addDays(w.today(), 5),
+      });
+
+      const batchAIds = [rec1a, rec2a];
+      const batchBIds = [rec2b, rec1b];
+      const barrier = new Barrier(2);
+      const callA = (async () => {
+        await barrier.wait();
+        return request(w.server())
+          .post('/api/v1/ghost-seat-decisions')
+          .set(w.as(dept.head))
+          .send(
+            w.checklists.withYes('5.4', {
+              items: batchAIds.map((recommendationId) => ({ recommendationId })),
+              choice: 'RECLAIM',
+              reason: 'Batch A',
+            }),
+          );
+      })();
+      const callB = (async () => {
+        await barrier.wait();
+        return request(w.server())
+          .post('/api/v1/ghost-seat-decisions')
+          .set(w.as(dept.head))
+          .send(
+            w.checklists.withYes('5.4', {
+              items: batchBIds.map((recommendationId) => ({ recommendationId })),
+              choice: 'RECLAIM',
+              reason: 'Batch B',
+            }),
+          );
+      })();
+
+      const [resA, resB] = await Promise.all([callA, callB]);
+      expect(resA.status).toBe(201);
+      expect(resB.status).toBe(201);
+      const itemsA = ((resA.body as { data: { items: { recommendationId: string }[] } }).data.items ?? []).map(
+        (x) => x.recommendationId,
+      );
+      const itemsB = ((resB.body as { data: { items: { recommendationId: string }[] } }).data.items ?? []).map(
+        (x) => x.recommendationId,
+      );
+      // Decided in the order of the locks, answered in the order the ids were sent.
+      expect(itemsA).toEqual(batchAIds);
+      expect(itemsB).toEqual(batchBIds);
+    }
   });
 });

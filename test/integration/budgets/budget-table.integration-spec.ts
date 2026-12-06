@@ -3,6 +3,7 @@ import type { TableRowWire, BudgetSummaryWire } from '../../../src/modules/budge
 import { BudgetViewRepo } from '../../../src/modules/budgets/budget-view/budget-view.repo';
 import { CommitmentRepo } from '../../../src/modules/budgets/budget/commitment.repo';
 import { BudgetViewsHarness } from '../../support/budget-views-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { PgRelay } from '../../support/pg-relay';
 import { QueryCounter, dataStatements } from '../../support/query-count';
 
@@ -93,6 +94,20 @@ describe('BR-MF4-05 budgetTable commitment-only years over PostgreSQL', () => {
     expect((await rows(year + 1)).some((entry) => entry.costCenter.id === u.department.unitId)).toBe(false);
   });
 
+  it('shows the expense of a Cost Center that has no budget of the year and no commitment, in the table and in the summary (MG2-02)', async () => {
+    const u = await unit();
+    const year = h.year + 9;
+    const before = h.dataOf<BudgetSummaryWire>(await h.summary(h.finance, { year }).expect(200));
+    expect(before.totals[h.reporting]?.costCenterCount ?? 0).toBe(0);
+    await h.expenseWithoutCommitment(u, `${year}-06-01`, 750);
+
+    const row = (await rows(year)).find((entry) => entry.costCenter.id === u.department.unitId);
+
+    expect(row).toMatchObject({ status: 'NO_BUDGET', versionId: null, total: null, spent: { amount: '750' } });
+    const summary = h.dataOf<BudgetSummaryWire>(await h.summary(h.finance, { year }).expect(200));
+    expect(summary.totals[h.reporting]).toMatchObject({ spent: { amount: '750' }, costCenterCount: 1 });
+  });
+
   it('BR-MF4-01 summary exposes annual ceiling and shared reserve for an existing cycle', async () => {
     const summary = h.dataOf<BudgetSummaryWire>(await h.summary(h.finance, { year: h.next }).expect(200));
     expect(summary.annualCeiling).toEqual({ amount: '100000000000000', currency: h.reporting });
@@ -155,5 +170,29 @@ describe('BR-MF4-05 budgetTable commitment-only years over PostgreSQL', () => {
       headStatus: 'HAS_HEAD',
       baselineAllowed: false,
     });
+  });
+
+  it('Q3 = A: GET /api/v1/budgets?year=Y+1 shows pendingSpend for a request still awaiting decision from year Y', async () => {
+    const u = await unit();
+    const M = 1_000_000;
+    const plan = await h.planOf(await h.subscription(10));
+    await h.budgetFor(u, { year: h.year, total: 100 * M });
+    await h.budgetFor(u, { year: h.next, total: 100 * M });
+    const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    try {
+      await h.waitingForApprover(u, plan, { amount: 3 * M });
+    } finally {
+      dec20.mockRestore();
+    }
+
+    const jan2 = pretendBusinessToday(h.ctx.app, `${h.next}-01-02`);
+    try {
+      const nextRows = await rows(h.next);
+      expect(nextRows.find((entry) => entry.costCenter.id === u.department.unitId)).toMatchObject({
+        pendingSpend: { amount: String(3 * M) },
+      });
+    } finally {
+      jan2.mockRestore();
+    }
   });
 });

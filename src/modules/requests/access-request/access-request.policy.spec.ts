@@ -1,14 +1,22 @@
 import { JsonColumnShapeError } from '../../../infrastructure/database/json-column.errors';
 import { requestPolicyJson } from './access-request.json';
+import { submitBodySchema } from './access-request.dto';
 import {
   CURRENT_POLICY_VERSION,
+  RECORDED_AS,
   canReadRequest,
   canViewRequest,
   chargedCostCenterId,
+  currentMissingReasonOf,
+  isOpenStepState,
+  k1TransferReplacementPeriod,
   mayRequest,
   policyFor,
   proposalPolicy,
+  replayOutcome,
+  termDetailsOf,
   type RequestPolicy,
+  type RequestStepState,
 } from './access-request.policy';
 
 describe('who may see a request (BM-01: the requester, the people who decide, the IT Admin)', () => {
@@ -212,4 +220,109 @@ describe('BR-MF1-02: one-step policy chains', () => {
     expect(policyFor('SAAS', 2, routing).chain).toEqual(['SPEND_APPROVAL', 'IT_EXECUTION']));
   it('keeps assessment then spend for proposed software', () =>
     expect(proposalPolicy(2, routing).chain).toEqual(['IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION']));
+});
+
+describe('QĐ-111an, R-4: RATE_MISSING is a reason an older release wrote and is only read now', () => {
+  it('reads a request or a batch item an older release sent back for want of a rate as the missing price it comes to: the price is not in dong', () => {
+    expect(currentMissingReasonOf('RATE_MISSING')).toBe('PRICE_MISSING');
+  });
+
+  it('leaves every other reason as it was', () => {
+    for (const reason of ['PRICE_MISSING', 'PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE'] as const) {
+      expect(currentMissingReasonOf(reason)).toBe(reason);
+    }
+  });
+});
+
+describe('W3-17 Case 6 (QĐ-117c): K1 annual transfer-grace replacement period', () => {
+  it('keeps the running month in the old department and starts the new department charge from the next billing cycle', () => {
+    expect(
+      k1TransferReplacementPeriod({
+        billingAnchorOn: '2026-11-05',
+        personalCommitmentMonths: 12,
+        today: '2027-03-20',
+      }),
+    ).toEqual({
+      keepSource: true,
+      paidThroughOn: '2027-11-04',
+      oldDepartmentCycleEndsOn: '2027-04-04',
+      chargeFrom: '2027-04-05',
+      chargeThrough: '2027-11-04',
+    });
+  });
+
+  it('returns null for K1 monthly or missing billing anchor', () => {
+    expect(
+      k1TransferReplacementPeriod({
+        billingAnchorOn: '2026-11-05',
+        personalCommitmentMonths: 1,
+        today: '2027-03-20',
+      }),
+    ).toBeNull();
+    expect(
+      k1TransferReplacementPeriod({
+        billingAnchorOn: null,
+        personalCommitmentMonths: 12,
+        today: '2027-03-20',
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('isOpenStepState', () => {
+  it.each<[RequestStepState, boolean]>([
+    ['PENDING', true],
+    ['WAITING', true],
+    ['APPROVED', false],
+    ['REJECTED', false],
+    ['CLOSED', false],
+    ['COMPLETED', false],
+    ['NOT_REQUIRED', false],
+  ])('treats %s as open=%s', (state, expected) => {
+    expect(isOpenStepState(state)).toBe(expected);
+  });
+});
+
+describe('termDetailsOf', () => {
+  it('accepts twelve whole months at the request boundary and rejects fractional months', () => {
+    const body = { planId: '00000000-0000-4000-8000-000000000001', businessReason: 'Project', termMonths: 12 };
+
+    expect(submitBodySchema.safeParse(body).success).toBe(true);
+    expect(submitBodySchema.safeParse({ ...body, termMonths: 1.5 }).success).toBe(false);
+  });
+
+  it.each([
+    ['TERM_CONTRACT_ENDED' as const, '2026-10-31' as const, 'K2' as const, { contractEndDate: '2026-10-31' }],
+    ['K1_ANNUAL_CONTRACT_TOO_SHORT' as const, '2027-03-31' as const, 'K1' as const, { contractEndDate: '2027-03-31' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, 'K1' as const, { maxMonths: 12, provisioningType: 'K1' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, null, { maxMonths: 12 }],
+    ['TERM_REQUIRED' as const, null, null, null],
+    ['TERM_NOT_ASKED' as const, null, 'K2' as const, null],
+    ['TERM_LONG_TERM_NOT_ALLOWED' as const, null, 'K1' as const, null],
+    ['K1_ANNUAL_TERM_FIXED' as const, null, 'K1' as const, null],
+  ])('maps %s with contractEndDate=%s and kind=%s', (reason, contractEndDate, kind, expected) => {
+    expect(termDetailsOf({ reason, contractEndDate, kind })).toEqual(expected);
+  });
+});
+
+describe('RECORDED_AS & replayOutcome', () => {
+  it('maps each decision verb to its recorded approval record value', () => {
+    expect(RECORDED_AS).toEqual({
+      APPROVE: 'APPROVED',
+      REJECT: 'REJECTED',
+      RETURN: 'RETURNED',
+    });
+  });
+
+  it.each([
+    ['APPROVED' as const, 'APPROVE' as const, { outcome: 'APPROVED', reason: 'ALREADY_DECIDED' }],
+    ['REJECTED' as const, 'REJECT' as const, { outcome: 'REJECTED', reason: 'ALREADY_DECIDED' }],
+    ['RETURNED' as const, 'RETURN' as const, { outcome: 'RETURNED', reason: 'ALREADY_DECIDED' }],
+    ['APPROVED' as const, 'REJECT' as const, null],
+    ['RETURNED' as const, 'APPROVE' as const, null],
+    [null, 'APPROVE' as const, null],
+    [undefined, 'RETURN' as const, null],
+  ])('replays recorded=%s for asked=%s as %s', (recorded, asked, expected) => {
+    expect(replayOutcome(recorded, asked)).toEqual(expected);
+  });
 });

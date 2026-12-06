@@ -1,12 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { renewalDeciderOf } from './decision/renewal-decision.policy';
-import { renewalItAdminOf } from './renewal-it-admin.policy';
-import type { DeciderRole } from './subscription-renewal.types';
 
 /** The people a renewal concerns, as they hold their roles now (an unlocked read unless a transaction is given). */
 export interface RenewalPeople {
@@ -16,61 +11,66 @@ export interface RenewalPeople {
   superAdmin: string | null;
 }
 
-/** What a reader of the renewals sees: every case (the IT Admin, Finance), or those of the department that owns the subscription. */
-export type RenewalReadScope = { kind: 'ALL'; itAdmin: boolean } | { kind: 'DEPARTMENT'; departmentId: string };
+/** What a reader of the renewals sees: every case (the IT Admin, Finance). */
+export type RenewalReadScope = { kind: 'ALL'; itAdmin: boolean };
 
 /**
- * Who a renewal concerns (`US-11-01`, `US-11-05`, `QĐ-94d`(2)): the IT Admin in charge of the department that owns the subscription
- * (any usable IT Admin while that department names none), Finance, the head of the owner department — who
- * confirms the proposal on the day of the decision, whatever role their account holds, and nobody in their place — and the Super
- * Admin. The person who decides spending is no longer among those who decide a renewal, but still hears of an incident
- * (`QĐ-98f`).
+ * Who a renewal concerns (`US-11-01`, `US-11-05`, `QĐ-103e`, `QĐ-104l`): the IT Admin responsible for the subscription
+ * (with no temporary substitute per subscription; alerts fall back to the usable Super Admin), Finance, who is told of
+ * every result, and the person who decides spending, who hears of an incident only (`QĐ-99h`). Nobody confirms a renewal
+ * and no department takes part (`QĐ-113g`).
  */
 @Injectable()
 export class RenewalPartiesService {
-  constructor(
-    private readonly organizationReads: OrganizationReadApi,
-    private readonly identity: IdentityAccessApi,
-  ) {}
+  constructor(private readonly identity: IdentityAccessApi) {}
 
   /**
-   * The IT Admin of the period (`QĐ-111g`, `BB-9`): the one responsible for the subscription while they are a usable IT Admin, else the IT
-   * Admin in charge of the owner department, else the first usable IT Admin; null when there is none.
+   * The recipient notified for the period: the IT Admin responsible for the subscription while they are a usable IT Admin,
+   * else the usable Super Admin fallback; null when there is none. No department takes part: a subscription has no owning department.
    */
-  async itAdminOf(
-    period: { ownerDepartmentId: string; responsibleItAdminEmployeeId: string | null },
+  async itAdminOf(period: { responsibleItAdminEmployeeId: string | null }, tx?: DbTx): Promise<string | null> {
+    const responsible = period.responsibleItAdminEmployeeId;
+    if (
+      responsible !== null &&
+      (await this.identity.findUsableItAdminEmployeeIds([responsible], tx)).has(responsible)
+    ) {
+      return responsible;
+    }
+
+    return this.identity.findUsableSuperAdminEmployeeId(tx);
+  }
+
+  /**
+   * Returns the subscription's responsible IT Admin while they are a usable IT Admin, else null.
+   * Subscriptions do not have temporary substitutes: only the named responsible IT Admin may record renewals.
+   */
+  async usableResponsibleItAdminOf(
+    period: { responsibleItAdminEmployeeId: string | null },
     tx?: DbTx,
   ): Promise<string | null> {
     const responsible = period.responsibleItAdminEmployeeId;
-    const usable =
-      responsible === null ? new Set<string>() : await this.identity.findUsableItAdminEmployeeIds([responsible], tx);
+    if (responsible === null) return null;
+    const usable = (await this.identity.findUsableItAdminEmployeeIds([responsible], tx)).has(responsible);
 
-    return renewalItAdminOf({
-      responsibleItAdminEmployeeId: responsible,
-      responsibleIsUsable: responsible !== null && usable.has(responsible),
-      departmentFallback:
-        (await this.organizationReads.getItAdminInChargeOfDepartment(period.ownerDepartmentId, tx)) ??
-        (await this.identity.findFirstUsableItAdminEmployeeId(tx)),
-    });
+    return usable ? responsible : null;
   }
 
-  /** The person assigned head of the department on `today`, or null: the department names none, or its head period has not begun. */
-  async ownerHeadOf(departmentId: string, today: BusinessDate, tx?: DbTx): Promise<string | null> {
-    return (
-      (await this.organizationReads.getDepartmentHeads([departmentId], today, tx)).get(departmentId)?.employeeId ?? null
-    );
-  }
+  /**
+   * Whether the caller is permitted to record a renewal for the subscription period: only when the caller is the responsible
+   * IT Admin and still a usable IT Admin.
+   */
+  async recordingAccessOf(
+    actor: Pick<AuthenticatedPrincipal, 'employeeId'>,
+    period: { responsibleItAdminEmployeeId: string | null },
+    tx?: DbTx,
+  ): Promise<{ allowed: boolean; substitute: boolean; responsibleItAdminEmployeeId: string | null }> {
+    const responsible = period.responsibleItAdminEmployeeId;
+    if (responsible === null || responsible !== actor.employeeId) {
+      return { allowed: false, substitute: false, responsibleItAdminEmployeeId: responsible };
+    }
+    const usable = (await this.identity.findUsableItAdminEmployeeIds([responsible], tx)).has(responsible);
 
-  /** The heads of these departments on `today`, by department id (a department with none is absent): one read for a page. */
-  async ownerHeadsOf(departmentIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<Map<string, string>> {
-    const heads = await this.organizationReads.getDepartmentHeads([...new Set(departmentIds)], today, tx);
-
-    return new Map([...heads].map(([departmentId, head]) => [departmentId, head.employeeId]));
-  }
-
-  /** The Super Admin of today, whatever the state of their account, or null: who is told that a case waits for a head. */
-  async superAdminOf(tx?: DbTx): Promise<string | null> {
-    return (await this.identity.getSuperAdminHolder(tx))?.employeeId ?? null;
+    return { allowed: usable, substitute: false, responsibleItAdminEmployeeId: responsible };
   }
 
   /** Finance, when they still work: who is told the result of a decision (`QĐ-94d`(2)). */
@@ -78,27 +78,20 @@ export class RenewalPartiesService {
     return this.identity.findUsableFinanceEmployeeId(tx);
   }
 
-  /** Who confirms a case proposed by this person now: the head of the owner department, and nobody in their place. */
-  async deciderOf(
-    ownerDepartmentId: string,
-    proposerEmployeeId: string,
-    today: BusinessDate,
-    tx?: DbTx,
-  ): Promise<{ employeeId: string | null; role: Extract<DeciderRole, 'OWNER_DEPARTMENT_HEAD'> }> {
-    return renewalDeciderOf(await this.ownerHeadOf(ownerDepartmentId, today, tx), proposerEmployeeId);
+  /** The person who decides spending, or null: who hears of an incident but of nothing else of a renewal (`QĐ-99h`). */
+  approverOf(tx?: DbTx): Promise<string | null> {
+    return this.identity.getSpendingApproverEmployeeId(tx);
   }
 
   /**
-   * What the caller reads of the cases: every case for the IT Admin and Finance (Finance only reads), those of the department the
-   * caller heads today for a head (whatever role their account holds), and nothing for anyone else (`SoD-2`): null.
+   * What the caller reads of the cases: every case for the IT Admin and Finance (Finance only reads), and nothing for anyone else
+   * (`SoD-2`): null. No department scope: a subscription has no owning department (`QĐ-113g`).
    */
-  async readScopeOf(actor: AuthenticatedPrincipal, today: BusinessDate): Promise<RenewalReadScope | null> {
+  readScopeOf(actor: AuthenticatedPrincipal): RenewalReadScope | null {
     if (actor.roles.includes('IT_ADMIN')) return { kind: 'ALL', itAdmin: true };
     if (actor.roles.includes('FINANCE')) return { kind: 'ALL', itAdmin: false };
-    // The head of today reads the cases of their department whatever role their account holds: the one who confirms must be able to read.
-    const headed = await this.organizationReads.getHeadedDepartment(actor.employeeId, today);
 
-    return headed ? { kind: 'DEPARTMENT', departmentId: headed.departmentId } : null;
+    return null;
   }
 
   /** The people every period shares (Finance, the spending approver, the Super Admin), read once for a pass. */
@@ -112,7 +105,7 @@ export class RenewalPartiesService {
 
   /** Everyone a milestone of the period may be sent to: the shared people and those of the period itself. */
   async peopleOf(
-    period: { ownerDepartmentId: string; responsibleItAdminEmployeeId: string | null },
+    period: { responsibleItAdminEmployeeId: string | null },
     shared: Pick<RenewalPeople, 'finance' | 'approver' | 'superAdmin'>,
   ): Promise<RenewalPeople> {
     return {

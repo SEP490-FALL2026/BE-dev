@@ -4,20 +4,11 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AssignmentRecord } from '../public/licensing.types';
-import { toRecord } from './assignment.repo';
-
-/** A seat of the baseline that is held on a subscription, as the review after the installation needs to see it. */
-export interface BaselineSeatRow {
-  assignmentId: string;
-  employeeId: string;
-  subscriptionId: string;
-  /** The department the seat was written with; null on a row made before a personal seat carried it. */
-  owningDepartmentId: string | null;
-}
+import { toRecord } from './assignment-record.mapper';
 
 /**
  * What is read of the assignments by department: a read that no write goes through (the writer of `license_assignments` is
- * `AssignmentRepo`). The tools a department uses and the seats the baseline holds when it is closed.
+ * `AssignmentRepo`). The tools a department uses.
  */
 @Injectable()
 export class AssignmentDepartmentRepo {
@@ -25,9 +16,7 @@ export class AssignmentDepartmentRepo {
 
   /**
    * One page of what a department uses on `day`, by start date then id, the total, and how many seats each plan holds, from
-   * one snapshot, grouped by the department that owns the seat, not by the department of whoever holds it now (`QĐ-89a`): the seats on the subscriptions the department owns (a personal seat made before it carried its department is
-   * found through its subscription), the service accounts it owns (`QĐ-86c`), and the seats of its members on internal software,
-   * which has no subscription and so no owner. Only the page is read in full.
+   * one snapshot, grouped by the department the seat was written for, not by the department of whoever holds it now: the seats written with the department, the service accounts it owns, and the personal seats of its members that carry no department. Only the page is read in full.
    */
   async toolsOfDepartment(
     input: { memberIds: readonly string[]; departmentId: string },
@@ -43,11 +32,9 @@ export class AssignmentDepartmentRepo {
         {
           OR: [
             { owningDepartmentId: input.departmentId },
-            { kind: 'PERSONAL', owningDepartmentId: null, subscription: { ownerDepartmentId: input.departmentId } },
             {
               kind: 'PERSONAL',
               owningDepartmentId: null,
-              subscriptionId: null,
               employeeId: { in: [...input.memberIds] },
             },
           ],
@@ -81,37 +68,50 @@ export class AssignmentDepartmentRepo {
     );
   }
 
-  /**
-   * The personal seats the baseline wrote on a subscription that are open on `day`, by person then id: what closing the baseline
-   * looks at to find the people who hold a seat of another department's subscription (`QĐ-89e`).
-   */
-  async openBaselineSeats(day: BusinessDate, tx: DbTx): Promise<BaselineSeatRow[]> {
+  async equivalentPlansOf(
+    pairs: readonly { departmentId: string; planIds: readonly string[]; memberIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, Map<string, string[]>>> {
+    if (pairs.length === 0) return new Map();
     const date = toDateColumn(day);
-    const rows = await tx.licenseAssignment.findMany({
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
       where: {
-        source: 'BASELINE',
-        kind: 'PERSONAL',
-        subscriptionId: { not: null },
-        failedAt: null,
-        cancelledAt: null,
         validFrom: { lte: date },
-        OR: [{ validUntil: null }, { validUntil: { gt: date } }],
+        AND: [
+          { OR: [{ validUntil: null }, { validUntil: { gt: date } }] },
+          {
+            OR: pairs.map((pair) => ({
+              planId: { in: [...pair.planIds] },
+              OR: [
+                { owningDepartmentId: pair.departmentId },
+                { owningDepartmentId: null, kind: 'PERSONAL', employeeId: { in: [...pair.memberIds] } },
+              ],
+            })),
+          },
+        ],
       },
-      select: { id: true, employeeId: true, subscriptionId: true, owningDepartmentId: true },
-      orderBy: [{ employeeId: 'asc' }, { id: 'asc' }],
+      select: { id: true, planId: true, owningDepartmentId: true, employeeId: true },
+      distinct: ['planId', 'owningDepartmentId', 'employeeId'],
+      orderBy: { planId: 'asc' },
     });
-
-    return rows.flatMap((row) =>
-      row.subscriptionId === null
-        ? []
-        : [
-            {
-              assignmentId: row.id,
-              employeeId: row.employeeId,
-              subscriptionId: row.subscriptionId,
-              owningDepartmentId: row.owningDepartmentId,
-            },
-          ],
+    const departmentByMember = new Map(pairs.flatMap((pair) => pair.memberIds.map((id) => [id, pair.departmentId])));
+    const holdersByDepartment = new Map<string, Map<string, Set<string>>>();
+    for (const row of rows) {
+      const departmentId =
+        row.owningDepartmentId ?? (row.employeeId ? departmentByMember.get(row.employeeId) : undefined);
+      if (departmentId === undefined) continue;
+      const byPlan = holdersByDepartment.get(departmentId) ?? new Map<string, Set<string>>();
+      const holders = byPlan.get(row.planId) ?? new Set<string>();
+      holders.add(row.employeeId ?? `dept-seat:${row.id}`);
+      byPlan.set(row.planId, holders);
+      holdersByDepartment.set(departmentId, byPlan);
+    }
+    return new Map(
+      [...holdersByDepartment].map(([departmentId, byPlan]) => [
+        departmentId,
+        new Map([...byPlan].map(([planId, holders]) => [planId, [...holders]])),
+      ]),
     );
   }
 }

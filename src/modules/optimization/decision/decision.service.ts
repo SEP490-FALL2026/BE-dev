@@ -1,17 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { compareSeatLockOrder } from '../../../core/seat-lock-order';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
-import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import { GhostSeatDecisionRepo, type GhostSeatChoice } from '../ghost-seat/ghost-seat-decision.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { DecisionReclaimService } from './decision-reclaim.service';
-import { DecisionTransferService } from './decision-transfer.service';
+import { DecisionFollowUpService } from './decision-follow-up.service';
 import { GhostSeatDecisionRefusedError, type DecisionItemProblem } from './decision.errors';
 import { decidableVerdictOf, exemptionProblemOf, isLeftToExpire, isSelfDecided, lockOrderOf } from './decision.policy';
 
@@ -20,6 +22,8 @@ export interface DecisionInput {
   choice: GhostSeatChoice;
   reason: string;
   exemptUntil?: BusinessDate;
+  /** The answers to the questions of the step of the policy in force (`QĐ-111ap`): a No leaves the head only the reclaim. */
+  checklist: ChecklistBody;
 }
 
 /** How one recommendation of a batch ended. */
@@ -43,6 +47,8 @@ interface Day {
  * AC-2 to AC-5, AC-8, AC-17, AC-18): one choice and one reason for a batch of up to 50, all or nothing (`Q-94`). The recommendations are
  * locked in ascending id order before licensing is called (`DA6-23`). _Keep_ and _exempt_ close the recommendation; _reclaim_ opens the
  * revocation through the gate of licensing with the grace of the decision, unless the right ends within a month, then it is left to end.
+ * Multi-seat reclaims follow the standard lock order (`docs/rules/database-business.md`): processed by `(subscriptionId, assignmentId, id)`
+ * while preserving the input `ids` order in returned outcomes.
  */
 @Injectable()
 export class DecisionService {
@@ -52,12 +58,15 @@ export class DecisionService {
     private readonly decisions: GhostSeatDecisionRepo,
     private readonly ghostSeats: GhostSeatService,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly notifications: NotificationsApi,
-    private readonly transfers: DecisionTransferService,
+    private readonly followUp: DecisionFollowUpService,
     private readonly reclaims: DecisionReclaimService,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
-  /** Throws GhostSeatDecisionRefusedError (nothing saved) and the errors of the gate of the revocation it maps. */
+  /**
+   * Throws GhostSeatDecisionRefusedError (nothing saved), the errors of the checklist of the step (a version left behind, answers missing, an
+   * answer No for a keep or an exemption) and the errors of the gate of the revocation it maps.
+   */
   async decide(
     actor: AuthenticatedPrincipal,
     input: DecisionInput,
@@ -68,7 +77,7 @@ export class DecisionService {
     if (!organization)
       throw new GhostSeatDecisionRefusedError(ids.map((id) => ({ recommendationId: id, code: 'NOT_FOUND' })));
     const today = await this.organizationReads.businessToday(now);
-    await this.transfers.pauseIfTransferred(ids, today, now);
+    await this.followUp.pauseBeforeDecision(ids, today, now);
 
     return this.runner.run((tx) =>
       this.decideIn(tx, actor, ids, input, { organizationId: organization.id, today, now }),
@@ -83,17 +92,29 @@ export class DecisionService {
     day: Day,
   ): Promise<DecisionOutcome[]> {
     const records = await this.repo.lockMany(tx, ids);
-    const headed = await this.organizationReads.getHeadedDepartment(actor.employeeId, day.today);
+    const headed = await this.organizationReads.getHeadedDepartment(actor.employeeId, day.today, tx);
     const found = ids.flatMap((id) => records.get(id) ?? []);
     const seats =
       input.choice === 'RECLAIM' ? await this.reclaims.openSeatsOf(tx, day.today, found) : new Map<string, RuleSeat>();
     const problems = this.problemsOf(ids, records, headed?.departmentId ?? null, input, day, seats);
     if (problems.length > 0) throw new GhostSeatDecisionRefusedError(problems);
-    const graceDays = input.choice === 'RECLAIM' ? await this.reclaims.graceDays() : 0;
+    const { verdict } = await this.checklists.judge(tx, {
+      organizationId: day.organizationId,
+      stepCode: '5.4',
+      checklist: input.checklist,
+      decision: input.choice,
+      reason: input.reason,
+    });
+    const graceDays = input.choice === 'RECLAIM' ? await this.reclaims.graceDays(tx) : 0;
     const batchId = ids.length > 1 ? randomUUID() : null;
-    const outcomes: DecisionOutcome[] = [];
-    for (const record of found) {
-      outcomes.push(
+    const ordered =
+      input.choice === 'RECLAIM'
+        ? [...found].sort((a, b) => compareSeatOrder(seats.get(a.id), a.id, seats.get(b.id), b.id))
+        : found;
+    const byId = new Map<string, DecisionOutcome>();
+    for (const record of ordered) {
+      byId.set(
+        record.id,
         await this.applyOne(
           tx,
           actor,
@@ -104,8 +125,27 @@ export class DecisionService {
         ),
       );
     }
+    await this.keepChecklist(tx, actor, found, { verdict, choice: input.choice, decidedAt: day.now });
 
-    return outcomes;
+    // Decided in the order of the locks, answered in the order the caller sent the ids (each once).
+    return [...new Set(input.recommendationIds)].map((id) => byId.get(id)!);
+  }
+
+  /** The answers of the head, kept once for each recommendation decided (one batch answers once). */
+  private keepChecklist(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    records: readonly GhostSeatRecord[],
+    kept: { verdict: ChecklistVerdict; choice: GhostSeatChoice; decidedAt: Date },
+  ): Promise<void> {
+    return this.checklists.record(tx, {
+      organizationId: records[0].organizationId,
+      verdict: kept.verdict,
+      decision: kept.choice,
+      decidedByEmployeeId: actor.employeeId,
+      decidedAt: kept.decidedAt,
+      subjects: records.map((record) => ({ kind: 'GHOST_SEAT_RECOMMENDATION' as const, id: record.id })),
+    });
   }
 
   private problemsOf(
@@ -161,7 +201,7 @@ export class DecisionService {
         expectedEndDate: seat.expectedEndDate,
         selfDecided,
       });
-      await this.tellCancelled(tx, record, ctx.organizationId);
+      await this.reclaims.tellCancelled(tx, record, ctx.organizationId);
 
       return { ...base, outcome: 'LEFT_TO_EXPIRE', revocationTaskId: null, notBefore: null };
     }
@@ -236,24 +276,22 @@ export class DecisionService {
       });
     }
     await this.ghostSeats.close(tx, record, exempt ? 'EXEMPTED' : 'KEPT', { kind: 'USER', principal: actor }, ctx.now);
-    await this.tellCancelled(tx, record, ctx.organizationId);
+    await this.reclaims.tellCancelled(tx, record, ctx.organizationId);
 
     return { ...base, outcome: exempt ? 'EXEMPTED' : 'KEPT', revocationTaskId: null, notBefore: null };
   }
+}
 
-  /**
-   * A reclaim the IT Admin returned and the head now does not make: the holder, told once that it was coming, is told it is cancelled
-   * (`QĐ-62p`(1)). A recommendation never returned told the holder nothing, so there is nothing to cancel.
-   */
-  private async tellCancelled(tx: DbTx, record: GhostSeatRecord, organizationId: string): Promise<void> {
-    if (record.returnCount !== 1 || record.employeeId === null) return;
-    await this.notifications.notifyInApp(tx, {
-      organizationId,
-      recipientEmployeeId: record.employeeId,
-      code: 'REVOCATION_CANCELLED',
-      subject: { type: 'GHOST_SEAT_RECOMMENDATION', id: record.id },
-      params: { planId: record.planId, applicationId: record.applicationId, source: 'GHOST_SEAT' },
-      eventKey: `REVOCATION_CANCELLED:${record.id}`,
-    });
-  }
+function compareSeatOrder(
+  leftSeat: RuleSeat | undefined,
+  leftId: string,
+  rightSeat: RuleSeat | undefined,
+  rightId: string,
+): number {
+  return (
+    compareSeatLockOrder(
+      { subscriptionId: leftSeat?.subscriptionId ?? null, assignmentId: leftSeat?.assignmentId ?? '' },
+      { subscriptionId: rightSeat?.subscriptionId ?? null, assignmentId: rightSeat?.assignmentId ?? '' },
+    ) || (leftId < rightId ? -1 : leftId > rightId ? 1 : 0)
+  );
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { DecisionLeaveService } from './decision-leave.service';
 import { calendarEndOf } from './decision-routing.policy';
 import { DecisionReminderService } from './decision-reminder.service';
 import { DecisionRoutingService } from './decision-routing.service';
@@ -23,6 +24,7 @@ export class DecisionFollowUpService {
     private readonly transfers: DecisionTransferService,
     private readonly routing: DecisionRoutingService,
     private readonly reminders: DecisionReminderService,
+    private readonly leave: DecisionLeaveService,
   ) {}
 
   /** The day a pass works on, or null while the installation has no organization. */
@@ -50,8 +52,15 @@ export class DecisionFollowUpService {
     if (!day) return null;
     await this.transfers.pause(day);
     await this.transfers.resume(day);
+    await this.leave.pause(day);
+    await this.leave.resume(day);
 
     return this.routing.routeNew(day);
+  }
+
+  async pauseBeforeDecision(ids: readonly string[], today: FollowUpDay['today'], now: Date): Promise<void> {
+    await this.transfers.pauseIfTransferred(ids, today, now);
+    await this.leave.pauseIfOnLeave(ids, today, now);
   }
 
   /** Runs the pass for `now`; each step reads what the step before left. */
@@ -60,12 +69,23 @@ export class DecisionFollowUpService {
     if (!day) return null;
     const paused = await this.transfers.pause(day);
     const resumed = await this.transfers.resume(day);
+    const pausedForLeave = await this.leave.pause(day);
+    const resumedFromLeave = await this.leave.resume(day);
     const routed = await this.routing.routeNew(day);
     const headWatched = await this.routing.watchHeads(day);
 
     const overdueNoticed = await this.reminders.noticeOverdue(day);
     const exemptionsReminded = await this.reminders.remindExemptions(day);
 
-    return { paused, resumed, routed, headWatched, overdueNoticed, exemptionsReminded };
+    return {
+      paused,
+      resumed,
+      pausedForLeave,
+      resumedFromLeave,
+      routed,
+      headWatched,
+      overdueNoticed,
+      exemptionsReminded,
+    };
   }
 }

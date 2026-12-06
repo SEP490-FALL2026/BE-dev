@@ -3,14 +3,14 @@
 const TIERS = [
   ['audit', 'notifications'],
   ['organization', 'identity-access'],
-  ['finance', 'operating-parameters'],
+  ['finance', 'operating-parameters', 'policies'],
   ['catalog', 'licensing'],
   ['budgets', 'requests', 'data-import', 'devices'],
-  ['personnel', 'onboarding', 'installation', 'ai-assist', 'usage'],
+  ['personnel', 'onboarding', 'installation', 'usage'],
   // The recommendations of wasted seats read the facades of licensing, catalog, organization, parameters, personnel and usage.
   ['optimization'],
   // The role overviews read through the facades of the modules below, personnel and optimization among them.
-  ['dashboards'],
+  ['dashboards', 'ai-assist'],
 ];
 
 // Allowed edges inside one tier (importer -> imported).
@@ -19,6 +19,9 @@ const SAME_TIER = {
   'operating-parameters': ['finance'],
   licensing: ['catalog'],
   requests: ['budgets'],
+  onboarding: ['usage'],
 };
+
+SAME_TIER.requests.push('devices');
 
 module.exports = { TIERS, SAME_TIER };

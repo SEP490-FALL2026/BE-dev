@@ -1,6 +1,6 @@
 # Seed demo local và VPS
 
-Một lệnh Nest `seed` dùng [fixture shared-demo-v4](../../src/cli/seed/fixture/shared-demo-v4/README.md). Nó có thể bootstrap tổ chức demo rồi ghi dữ liệu qua HTTP API bằng đúng vai. Reset chỉ nằm ở hai wrapper; không có endpoint seed và CI/CD không tự seed.
+Một lệnh Nest `seed` dùng [fixture shared-demo-v5](../../src/cli/seed/fixture/shared-demo-v5/README.md). Nó có thể bootstrap tổ chức demo rồi ghi dữ liệu qua HTTP API bằng đúng vai. Reset chỉ nằm ở hai wrapper; không có endpoint seed và CI/CD không tự seed.
 
 Các lệnh cũ `dev-seed`, `demo-dataset` và alias đã bỏ theo OD-S3. Cài đặt thật cho khách hàng vẫn dùng [bootstrap](bootstrap-installation.md).
 
@@ -8,7 +8,7 @@ Các lệnh cũ `dev-seed`, `demo-dataset` và alias đã bỏ theo OD-S3. Cài 
 
 ```text
 node dist/cli.js seed <check|plan|apply> --environment LOCAL_TEST|SHARED
-  [--fixture shared-demo-v4] [--api-url <origin>]
+  [--fixture shared-demo-v5] [--api-url <origin>]
   [--operator-reference <reference>] [--allow-bootstrap] [--super-admin-email <email>] [--secrets-stdin] [--json]
 ```
 
@@ -73,7 +73,9 @@ Wrapper build khi `dist/cli.js` thiếu/cũ hơn `src` hoặc `prisma`, chạy `
 
 Tự động hóa có thể dùng `--continue` hoặc `--confirm-reset <tên database>` (nhận cả `pnpm seed:local -- --continue`); không có cờ bỏ qua các chốt. Wrapper khởi động API/worker riêng, chờ ready, gọi `seed apply --allow-bootstrap`, rồi dừng các tiến trình của nó cả khi lỗi hoặc nhận tín hiệu (Ctrl+C: exit 130). Lệnh con nào lỗi thì wrapper in tên bước và mã thoát; stderr của tiến trình con hiện thẳng ra terminal. Môi trường con dùng file cấu hình tường minh và `DOTENV_CONFIG_PATH`; biến consent Prisma, hai mật khẩu seed và `SEED_READY_TIMEOUT_SECONDS` bị loại khỏi môi trường con (mật khẩu chỉ đi qua stdin).
 
-**Owner chạy lượt reset thật.** Phiên implement chỉ chạy test giả; chưa chứng minh một lượt reset local thực tế.
+**Reset một bước (`pnpm seed:reset`).** `pnpm seed:reset -- --fixture shared-demo-v5` xóa rồi seed lại database của `.env.seed.local`, không hỏi, nhưng **chỉ** khi tệp đó có `ENVIRONMENT=LOCAL_TEST` và mọi chốt cũ vẫn đúng (`NODE_ENV=development`, host loopback, cổng API không trả lời, bản cài đặt đã ghi `LOCAL_TEST`, mật khẩu qua stdin). Tên database lấy từ chính tệp đó; `--reset` và `--confirm-reset` loại trừ nhau. Lệnh in tên database rồi chờ 3 giây (Ctrl+C để dừng) trước khi xóa, và **từ chối** khi bước kiểm (`check`) báo lỗi (exit 1, ví dụ schema hỏng, hoặc địa chỉ loopback là đường hầm tới DB dùng chung): khi đó phải gõ tay `pnpm seed:local -- --confirm-reset <tên database>`. Đã chạy thật trên DB tạm trống (exit 0, 123 s). Nhánh reset DB đang có dữ liệu bị `prisma migrate reset` từ chối khi gọi bởi tác nhân AI (cần biến đồng ý của người dùng, wrapper không đặt biến này).
+
+**Owner chạy lượt reset thật.** Chờ Owner chạy local: `pnpm seed:reset` trên máy của Owner, trên DB có dữ liệu (AC-7). Runbook VPS (`scripts/ops/seed.sh`) chưa chạy với v5, chờ Owner.
 
 ## VPS demo đã có release mới
 
@@ -193,7 +195,7 @@ cp .env.seed.example .env.seed && chmod 600 .env.seed
 bash /opt/slm/backend/seed.sh --app-dir /opt/slm/backend --config /opt/slm/backend/.env.seed
 ```
 
-DB `EMPTY` nên script không hỏi gì: kiểm protocol và mật khẩu, bootstrap tổ chức `Công ty Cổ phần Công nghệ Sao Việt` (phòng gốc `ADMIN`, Super Admin
+DB `EMPTY` nên script không hỏi gì: kiểm protocol và mật khẩu, bootstrap tổ chức `Công ty Cổ phần Công nghệ Sao Việt` (phòng khởi đầu `ADMIN` do lệnh cài đặt tạo rồi seed ngừng dùng; Super Admin **không thuộc phòng nào**, ngoại lệ dữ liệu demo — `ops:bootstrap` thật vẫn xếp Super Admin vào phòng khởi đầu; Super Admin
 theo `SEED_SUPER_ADMIN_EMAIL`, trống thì `system.admin@saoviet.example`) rồi nạp dataset qua API. Exit `0` là xong; `2` là không còn gì cần ghi; `3` bị từ chối trước khi ghi
 (đọc dòng `refused:`); `4` xung đột dataset; `1` lỗi. Báo cáo: `seed-reports/<UTC>-apply.txt` (dòng đầu, toàn bộ output, dòng
 `exit <mã>`).
@@ -202,7 +204,7 @@ theo `SEED_SUPER_ADMIN_EMAIL`, trống thì `system.admin@saoviet.example`) rồ
 
 - Đăng nhập Super Admin (`SEED_SUPER_ADMIN_EMAIL`, hoặc `system.admin@saoviet.example` khi để trống) bằng
   `SEED_SUPER_ADMIN_PASSWORD`; `/me.roles` = `["SUPER_ADMIN"]`.
-- Đăng nhập vài tài khoản demo bằng `SEED_DEMO_ACCOUNT_PASSWORD` (email, vai, phòng ở [README fixture](../../src/cli/seed/fixture/shared-demo-v4/README.md));
+- Đăng nhập vài tài khoản demo bằng `SEED_DEMO_ACCOUNT_PASSWORD` (email, vai, phòng ở [README fixture](../../src/cli/seed/fixture/shared-demo-v5/README.md));
   mỗi tài khoản có đúng một vai.
 - Chạy lại bước 3 với `--continue`: exit `2` (không ghi thêm).
 
@@ -228,13 +230,25 @@ Kiểm ready và dữ liệu phục hồi trước khi nhả khóa. Không gọi
 
 ## Lịch và giới hạn dataset
 
-Mọi ngày của dataset tính tương đối theo ngày chạy seed, nên chạy hôm nào cũng ra đúng các trạng thái trong [README fixture](../../src/cli/seed/fixture/shared-demo-v4/README.md). Dataset đã nạp ở năm khác bị từ chối; dùng wrapper và chọn reset. Năm ngân sách phải bắt đầu tháng 1.
+Mọi ngày của dataset tính tương đối theo ngày chạy seed, nên chạy hôm nào cũng ra đúng các trạng thái trong [README fixture](../../src/cli/seed/fixture/shared-demo-v5/README.md). Dataset đã nạp ở năm khác bị từ chối; dùng wrapper và chọn reset. Năm ngân sách phải bắt đầu tháng 1.
 
-Thứ tự của lệnh: tổ chức → Cost Center và tỷ giá → danh mục (ứng dụng, gói, **một thuê bao mỗi gói**) → ghế nền (tệp CSV, rồi đóng baseline) → kho khóa K4 → kỳ ngân sách năm và năm sau → ngân sách năm đã duyệt của mọi phòng có Cost Center → ngân sách năm sau (đề xuất chờ Finance, phiên bản đã gửi, phiên bản bị yêu cầu sửa) → 24 Request MF-1 → bản nháp, báo lỗi, BM-09 → sự kiện nhân sự → nguồn và tệp usage → chạy luật G1–G4 → trưởng phòng Thiết kế quyết một phần khuyến nghị.
+Thứ tự của lệnh (dataset `shared-demo-v5`): tổ chức, nhập nhân sự và tài khoản → Cost Center → danh mục, thuê bao và lô giấy phép → ghế nền và kho khóa K4 → kỳ và ngân sách năm, năm sau (ngân sách của phòng không có trưởng phòng dựng từ baseline) → Request MF-1 (47 đơn lẻ, 3 nhóm, 3 phiếu, 3 bản nháp; ngân sách chặt của DES và FIN tính lại theo ngày chạy) → hoàn trả, báo lỗi SaaS, gia hạn → sự kiện nhân sự (nghỉ đột ngột, nghỉ có báo trước, điều chuyển), BM-09, danh sách phần mềm, xác nhận chính sách → nguồn usage và quyết định ghế ma → thiết bị, khóa Office, thu hồi. Danh mục, ghế, Request và số đếm thật từng trạng thái nằm ở [README fixture](../../src/cli/seed/fixture/shared-demo-v5/README.md); dữ liệu AI giả lập chờ A3S (xem `PROGRESS-w8-seed.md`).
 
 **Bước cuối chờ job hàng chờ.** Khuyến nghị G3/G4 chỉ vào hàng chờ của trưởng phòng khi job theo dõi hàng chờ chạy lượt đầu, 6 phút sau khi API khởi động. Wrapper khởi động API ngay trước `apply`, nên bước `ghost.decisions` tự chờ tới 9 phút; lần seed đầu vì thế lâu hơn vài phút. Chạy lại (`--continue`) khi mọi thứ đã có thì không chờ.
 
-**Hạn chế đã biết.** Không có điều chuyển hiệu lực hôm nay (API chặn điều chuyển trong ngày nhân viên được xếp phòng); không có hóa đơn mua hàng, điểm điều chỉnh thuê bao hay quyền theo vai (code hiện hành chưa có các API đó). Ba lượt mô tả đầy đủ nằm trong README fixture.
+**Chạy ngày kế tiếp.** `pnpm seed:local -- --continue` cùng ngày, hoặc sang ngày kế tiếp (D0+1, kể cả qua nửa đêm giữa hai lượt), trả exit 2 khi không còn gì cần ghi và không ghi gì: các bước tìm bản ghi theo mã nghiệp vụ hoặc thẻ `[W8-…]`, và bước collector coi usage của ngày bất kỳ là đã có (máy không enroll lại, không gửi thêm usage; máy đã dừng thu thập không enroll lại). MF-2 và MF-3 demo được **ngay ngày seed** (`NV-ENG6` nghỉ đột ngột chưa ai xử lý; `NV-ITO1` điều chuyển ITO → ENG hiệu lực hôm nay, đã `IN_GRACE`): R53 đã `CANCELLED` với nguyên nhân `SYSTEM_BENEFICIARY_TRANSFERRED` ngay lúc ghi điều chuyển, còn R52 (ENG6) do lượt quét mốc chặn đóng `SYSTEM_BENEFICIARY_LEFT` (lượt đầu 5 phút sau khi API khởi động, sau đó mỗi 60 phút; wrapper local dừng API khi seed xong nên chỉ khi API được bật lại); `--continue` nhận cả hai trạng thái của R52 (cờ `closedBySystem`). Dữ liệu mới **chỉ có sau `seed:reset`**: không `--continue` trên DB đã seed v5 trước 02/12/2026 (Super Admin còn nằm trong `ADMIN`, bước ngừng `ADMIN` báo conflict). Trạng thái cần job chạy sau D0+1 (hết ân hạn, tác vụ thu hồi quyền cũ của `NV-ITO1`; ân hạn của `NV-DES4`) chỉ có sau khi job chạy rồi `--continue`. Không mô phỏng ngày mai trên DB gốc: dùng bản sao DB, đồng hồ ứng dụng và Redis riêng (test `seed-calendar` có ca qua nửa đêm với đồng hồ giả). Seed 31/12 rồi continue 01/01 bị từ chối lịch (exit 3), cần seed mới cho năm mới.
+
+**Hạn chế đã biết.** Không có placement quá khứ cho nhân viên mới nên không có ghế-tháng quá khứ dù ngày cấp ghế lùi ngày. Điều chuyển NV-DES4 hiệu lực từ ngày sau seed; điều chuyển `NV-ITO1` hiệu lực hôm nay chỉ dựng được nhờ ngoại lệ lùi ngày xếp phòng một ngày của chính người đó (`DemoAccountsApi.backdatePlacement`, audit `DEMO_DATASET.PLACEMENT_BACKDATED`, Owner 02/12/2026): `memberSince` của họ là `D0 − 1`, sớm hơn ngày hiệu lực của phòng `ITO` một ngày (ngoại lệ dữ liệu demo). Một số trạng thái không dựng được qua API và được ghi ở README fixture (R36 một phần, R46, R47, `AWAITING_IT_CLOSE` của Request đơn, `BASELINE_NO_HEAD`, usage Slack/Zoom, `RETRY_SCHEDULED`). Số tiền ngân sách của DES và FIN được tính lại theo ngày chạy để các Request đạt đúng kết quả kiểm ngân sách; trạng thái và số lượng không đổi theo ngày. Một lượt seed đầy đủ mất khoảng 2 đến 3 phút.
+
+### Seed lịch sử cho seat _lỡ điểm điều chỉnh_ (`QĐ-115as`, `W3-28`)
+
+API hiện tại không thể tạo trực tiếp một ca seat _lỡ điểm điều chỉnh_ trong quá khứ: `POST /subscriptions` không chấp nhận thuê bao đang chạy có kỳ hạn hoặc ngày gia hạn đã qua nhiều chu kỳ chưa xử lý, `POST /seat-baseline-imports` luôn đối chiếu trên kỳ hiện hành, và `POST /subscription-renewals` / `SubscriptionRenewalSweeper` chặn hoặc tự đánh dấu sự cố theo đồng hồ nghiệp vụ (`today`). Vì vậy, để minh họa/kiểm tra trạng thái _lỡ điểm điều chỉnh_ trên DB thử nghiệm, cần seed lịch sử trực tiếp qua SQL (hoặc chạy trên bản sao DB có đồng hồ ứng dụng lùi ngày trước khi cho job quét chạy):
+
+1. **Tạo dữ liệu nền trước qua seed chuẩn** trên bản sao DB để có sẵn `organizations`, `plans`, `workspaces`, `subscriptions`, `subscription_lines`, và `employees`.
+2. **Chèn hoặc cập nhật lịch sử bằng SQL** (trên DB riêng, **tuyệt đối không** sửa thẳng DB production hoặc chạy trên DB khi chưa sao lưu):
+   - Đặt `subscriptions.renewal_date` (và `notice_deadline` nếu gói năm) về ngày đã trôi qua so với `today` hiện tại, đảm bảo chưa có bản ghi `subscription_renewals` ở trạng thái `OUTCOME_RECORDED` cho kỳ đó (nếu cần giữ trạng thái _chờ xử lý / lỡ điểm điều chỉnh_, hoặc `auto_renew = true` để `SubscriptionRenewalSweeper` ghi nhận sự cố quá hạn).
+   - Bảo đảm `subscription_lines` tương ứng vẫn `closed_on IS NULL` (chưa có kỳ nối tiếp `renewed_from_id`) và chèn các dòng `seat_changes` (`INITIAL` / `TOP_UP`) với `effective_on <= renewal_date` cùng `license_assignments` đang còn hiệu lực (`valid_from <= renewal_date`, `valid_until IS NULL` hoặc `> renewal_date`).
+3. **Kích hoạt hoặc quan sát hành vi sau điểm điều chỉnh:** nếu cần sinh bản ghi quá hạn/nhắc nhở theo `QĐ-115as`, cho `SubscriptionRenewalSweeper` (hoặc đồng hồ nghiệp vụ của bản sao DB) chạy sau khi đã đặt mốc lịch sử. Khi kiểm xong, reset bản sao DB trước khi chạy seed sạch lại.
 
 ## Bằng chứng và việc Owner còn phải chạy
 
@@ -250,4 +264,4 @@ Nhật ký vận hành VPS demo:
 
 Lượt `seed:local` có reset thật và Task 9 tài liệu demo ở repo Docs vẫn **chờ Owner**.
 
-**Kỳ lập ngân sách (bước `budget.cycles`).** Trước ngân sách năm, Finance mở kỳ của năm hiện tại và năm sau, chia Trần năm (`cycle` trong `fixture/shared-demo-v4/finance.ts`: Trần năm, dự phòng kho, Trần mỗi phòng) cho mọi phòng đang hoạt động rồi phát hành (`QĐ-103i`): trưởng phòng chỉ nộp `BM-10` khi kỳ đã từng phát hành. Chạy lại không ghi thêm khi kỳ đã phát hành. Trên một database đã có đề xuất ngân sách nhưng chưa có kỳ, nộp đề xuất mới bị 409 `BUDGET.CYCLE_NOT_PUBLISHED` cho tới khi chạy seed (hoặc Finance mở và phát hành kỳ bằng API).
+**Kỳ lập ngân sách (bước `budget.cycles`).** Trước ngân sách năm, Finance mở kỳ của năm hiện tại, năm sau và năm sau nữa, chia Trần năm (`cycle` trong `fixture/shared-demo-v5/finance.ts`: Trần năm, dự phòng kho, Trần mỗi phòng) cho mọi phòng đang hoạt động rồi phát hành (`QĐ-103i`): trưởng phòng chỉ nộp `BM-10` khi kỳ đã từng phát hành. Khi đã có phiên bản cần gửi cho Người duyệt chi (năm hiện tại và năm sau), seed đưa hạn nộp của kỳ đó về ngày hôm trước và để nguyên, vì phiên bản chỉ gửi được cho kỳ đã khóa; lệnh ghi Audit `DEMO_DATASET.BUDGET_CYCLE_LOCKED` cho mỗi kỳ. Kỳ năm sau nữa còn mở, giữ `BM-10` chờ Finance. Chạy lại không ghi thêm khi kỳ đã phát hành. Trên một database đã có đề xuất ngân sách nhưng chưa có kỳ, nộp đề xuất mới bị 409 `BUDGET.CYCLE_NOT_PUBLISHED` cho tới khi chạy seed (hoặc Finance mở và phát hành kỳ bằng API).

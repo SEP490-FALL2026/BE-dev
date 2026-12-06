@@ -36,6 +36,7 @@ const ROW = {
   canWithdraw: true,
   involvement: 'SENT',
   myLine: null,
+  ticketRef: null,
 };
 const PAGE = { items: [ROW], pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 } };
 
@@ -75,7 +76,12 @@ describe('my requests route (e2e, no database)', () => {
   it('answers a page for the caller with the defaults, under its own message', async () => {
     const response = await get(PATH).expect(200);
 
-    expect(response.body).toEqual({ success: true, message: 'ME.ACCESS_REQUESTS_LISTED', data: PAGE });
+    expect(response.body).toEqual({
+      success: true,
+      message: 'ME.ACCESS_REQUESTS_LISTED',
+      messageText: null,
+      data: PAGE,
+    });
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-77' }), { page: 1, pageSize: 20 });
   });
 
@@ -83,7 +89,7 @@ describe('my requests route (e2e, no database)', () => {
     const item = {
       ...ROW,
       state: 'AWAITING_REQUESTER_REVISION',
-      routing: { mode: 'ONE_STEP', oneStepReason: 'NO_DEPARTMENT_HEAD' },
+      routing: { mode: 'ONE_STEP', oneStepReason: 'REQUESTER_IS_HEAD' },
       needStep: { state: 'NOT_REQUIRED', assignee: null, waitingReason: null },
     };
     list.mockResolvedValue({ ...PAGE, items: [item] });

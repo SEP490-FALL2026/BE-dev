@@ -8,6 +8,7 @@ import {
   seedInstallation,
 } from '../../support/http-test-app';
 import { changeRoleTo } from '../../support/builders/account.builder';
+import { intakeBodyOf } from '../../support/application-body';
 
 interface Step {
   step: number;
@@ -25,6 +26,8 @@ interface Step {
     assignments?: number;
     closed?: boolean;
     closedAt?: string | null;
+    initialRecords?: number;
+    signaturesMissing?: number;
   };
   warnings?: { code: string; departmentCode: string }[];
 }
@@ -95,7 +98,7 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
     for (const headers of [as(it1), { Authorization: `Bearer ${admin}` }]) {
       const response = await request(server()).get('/api/v1/onboarding-checklist').set(headers).expect(200);
 
-      expect((response.body as { data: { steps: Step[] } }).data.steps).toHaveLength(5);
+      expect((response.body as { data: { steps: Step[] } }).data.steps).toHaveLength(6);
     }
   });
 
@@ -225,8 +228,8 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
     });
   });
 
-  it('has the applications, subscriptions and seat steps incomplete or blocked on an empty catalog, and the usage step not built (AC-2)', async () => {
-    const [first, applications, contracts, seats, usage] = await steps();
+  it('has the applications, subscriptions and seat steps incomplete or blocked on an empty catalog, usage incomplete without usage data, and device initial records incomplete (AC-2, W2-13)', async () => {
+    const [first, applications, contracts, seats, usage, initialDevices] = await steps();
 
     expect(first.status).toBe('DONE');
     expect(applications).toMatchObject({
@@ -242,7 +245,14 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
       facts: { plans: 0, subscriptions: 0 },
     });
     expect(seats).toMatchObject({ step: 4, status: 'BLOCKED', reasons: ['STEP_3_INCOMPLETE'] });
-    expect(usage).toEqual({ step: 5, key: 'USAGE', status: 'NOT_AVAILABLE', reasons: ['NOT_BUILT_YET'] });
+    expect(usage).toEqual({ step: 5, key: 'USAGE', status: 'INCOMPLETE', reasons: ['NO_USAGE_YET'] });
+    expect(initialDevices).toEqual({
+      step: 6,
+      key: 'DEVICE_INITIAL_RECORDS',
+      status: 'INCOMPLETE',
+      reasons: ['NO_INITIAL_DEVICE'],
+      facts: { initialRecords: 0, signaturesMissing: 0 },
+    });
     expect(await checklistKeys()).toEqual(['steps']);
   });
 
@@ -251,15 +261,19 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
     const application = await request(server())
       .post('/api/v1/applications')
       .set(as(it1))
-      .send({
-        name: 'Figma',
-        kind: 'SAAS',
-        vendorName: 'Figma Inc',
-        dataSensitivity: 'LOW',
-        communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
-      })
+      .send(
+        intakeBodyOf({
+          name: 'Figma',
+          kind: 'SAAS',
+          vendorName: 'Figma Inc',
+          dataSensitivity: 'LOW',
+          communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
+        }),
+      )
       .expect(201);
     expect((await steps())[1]).toMatchObject({ status: 'DONE', reasons: [], facts: { applications: 1 } });
+    // QĐ-111f: the application is made with its first plan.
+    expect((await steps())[2]).toMatchObject({ facts: { plans: 1, subscriptions: 0 } });
     expect((await steps())[3]).toMatchObject({ status: 'BLOCKED', reasons: ['STEP_3_INCOMPLETE'] });
 
     const plan = await request(server())
@@ -273,13 +287,12 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
         controlLevel: 'FULL',
       })
       .expect(201);
-    expect((await steps())[2]).toMatchObject({ status: 'INCOMPLETE', facts: { plans: 1, subscriptions: 0 } });
+    expect((await steps())[2]).toMatchObject({ status: 'INCOMPLETE', facts: { plans: 2, subscriptions: 0 } });
 
     await request(server())
       .post('/api/v1/subscriptions')
       .set(as(it1))
       .send({
-        ownerDepartmentId: seed.departmentId,
         planId: (plan.body as { data: { id: string } }).data.id,
         kind: 'TERM',
         purchasedQuantity: 100,
@@ -287,7 +300,7 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
       .expect(201);
 
     const [, , contracts, seats] = await steps();
-    expect(contracts).toMatchObject({ status: 'DONE', reasons: [], facts: { plans: 1, subscriptions: 1 } });
+    expect(contracts).toMatchObject({ status: 'DONE', reasons: [], facts: { plans: 2, subscriptions: 1 } });
     expect(seats).toEqual({
       step: 4,
       key: 'SEAT_BASELINE',

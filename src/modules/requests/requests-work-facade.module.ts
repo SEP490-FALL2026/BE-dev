@@ -3,6 +3,7 @@ import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
+import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
@@ -12,6 +13,7 @@ import { RequestDraftRepo } from './request-draft/request-draft.repo';
 import { ControlledWaitAlertService } from './reassignment/controlled-wait-alert.service';
 import { ControlledWaitQueryService } from './reassignment/controlled-wait-query.service';
 import { ControlledWaitRepo } from './reassignment/controlled-wait.repo';
+import { DepartmentWithoutHeadNotice } from './reassignment/department-without-head-notice.service';
 import { RequestsApprovalRoleListener } from './reassignment/approval-role.listener';
 import { RequestsOrganizationChangeListener } from './reassignment/organization-change.listener';
 import { RequestsSpendingApproverGrantCheck } from './reassignment/spending-approver-grant.listener';
@@ -34,6 +36,9 @@ import { SlaRecipientFactsService } from './sla/sla-recipient-facts.service';
 import { SlaReminderRepo } from './sla/sla-reminder.repo';
 import { SlaSubjectRepo } from './sla/sla-subject.repo';
 import { StepSlaService } from './sla/step-sla.service';
+import { NextYearKeptListener } from './year-start-commitments/next-year-kept.listener';
+import { YearStartCommitmentsRepo } from './year-start-commitments/year-start-commitments.repo';
+import { YearStartKeptSeatsService } from './year-start-commitments/year-start-kept-seats.service';
 
 /**
  * The part of the requests context the worker runs and the API shares with it (the reassignment of steps, `FR-3.16`,
@@ -50,6 +55,7 @@ import { StepSlaService } from './sla/step-sla.service';
 @Module({
   imports: [
     RequestsRoutingFacadeModule,
+    BudgetsReadFacadeModule,
     DatabaseModule,
     AuditModule,
     OrganizationModule,
@@ -68,8 +74,13 @@ import { StepSlaService } from './sla/step-sla.service';
     ControlledWaitAlertService,
     ControlledWaitQueryService,
     StepReassignmentService,
+    DepartmentWithoutHeadNotice,
     RequestsOrganizationChangeListener,
     RequestsApprovalRoleListener,
+    // What an approval kept of the year after, told to the budgets in every graph that reads the running cost of that year (QĐ-104a).
+    YearStartCommitmentsRepo,
+    YearStartKeptSeatsService,
+    NextYearKeptListener,
     SpendingApproverWorkRepo,
     RequestsSpendingApproverGrantCheck,
     StepRedeterminationSweepApi,
@@ -98,6 +109,7 @@ import { StepSlaService } from './sla/step-sla.service';
     CongestionRepo,
     ControlledWaitQueryService,
     RequestDraftRepo,
+    YearStartCommitmentsRepo,
   ],
 })
 export class RequestsWorkFacadeModule {}

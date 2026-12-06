@@ -1,13 +1,12 @@
 import { DemoApiError } from '../demo-api-client';
+import { yesChecklist } from './checklist-kit';
+import { vendorFileOf } from './vendor-files';
 import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoGhostDecision, DemoUsageSource } from '../fixture/demo-fixture.types';
 
 type Result = { status: StepOutcome['status']; label: string };
-
-const IDENTIFIER_COLUMN = 'email';
-const ACTIVITY_COLUMN = 'last_activity_date';
 
 /** The IT Admin who declares the source of an application and imports its reports. */
 const importerOf = (ctx: DemoRunContext, spec: DemoUsageSource) => as(ctx, spec.importer);
@@ -26,20 +25,18 @@ async function sources(ctx: DemoRunContext): Promise<StepOutcome> {
       results.push({ status: 'present', label });
     } else if (ctx.mode === 'plan') results.push({ status: 'planned', label });
     else {
+      const file = vendorFileOf(ctx, spec);
       const created = await ctx.api.call<{ id: string }>(admin, 'POST', '/usage-sources', {
         applicationId,
         name: spec.name,
-        identifierType: 'EMAIL',
-        reportShape: 'AGGREGATE',
-        template: {
-          columns: { identifier: IDENTIFIER_COLUMN, lastActivityDate: ACTIVITY_COLUMN },
-          dateFormat: 'YYYY-MM-DD',
-        },
-        timeZone: 'Asia/Ho_Chi_Minh',
+        identifierType: file.identifierType,
+        reportShape: file.reportShape,
+        template: file.template,
+        timeZone: file.timeZone,
         activityDefinition: spec.activityDefinition,
-        definitionStrictness: 'STRICT',
-        evidenceDirection: 'POSITIVE_AND_NEGATIVE',
-        capabilities: { memberList: true, lastActivity: true, eventDetail: false },
+        definitionStrictness: spec.profile === 'CHATGPT_LEADERBOARD' ? 'LOOSE' : 'STRICT',
+        evidenceDirection: file.evidenceDirection,
+        capabilities: file.capabilities,
       });
       ctx.ids.usageSources.set(spec.key, created.id);
       results.push({ status: 'done', label });
@@ -47,16 +44,6 @@ async function sources(ctx: DemoRunContext): Promise<StepOutcome> {
   }
 
   return summarize(results);
-}
-
-/** The report file of the template: one line per person, with the last day of activity (empty for a member with none). */
-export function reportOf(ctx: DemoRunContext, spec: DemoUsageSource): string {
-  const lines = spec.rows.map(
-    (row) =>
-      `${row.identifier},${row.lastActivityDaysAgo === null ? '' : dayOffset(ctx.today, -row.lastActivityDaysAgo)}`,
-  );
-
-  return [`${IDENTIFIER_COLUMN},${ACTIVITY_COLUMN}`, ...lines].join('\n');
 }
 
 interface ImportView {
@@ -97,31 +84,111 @@ async function oneImport(ctx: DemoRunContext, spec: DemoUsageSource): Promise<Re
       : { status: 'conflict', label: `${label}: chưa có nguồn` };
   if (await alreadyImported(ctx, admin, sourceId)) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
+
+  return uploadReport(ctx, spec, { sourceId, admin, ordinal: 1 });
+}
+
+async function uploadReport(
+  ctx: DemoRunContext,
+  spec: DemoUsageSource,
+  input: { sourceId: string; admin: string; ordinal: number; rosterImportId?: string },
+): Promise<Result> {
+  const label = `${spec.name} #${input.ordinal}`;
+  const file = vendorFileOf(ctx, spec);
   const preview = await ctx.api.upload<ImportView>(
-    admin,
+    input.admin,
     '/usage-imports',
-    { name: `${ctx.fixture.marker}-${spec.key}-usage.csv`, content: reportOf(ctx, spec), type: 'text/csv' },
+    { name: file.fileName, content: file.content, type: 'text/csv' },
     {
-      sourceId,
+      sourceId: input.sourceId,
       coverageFrom: dayOffset(ctx.today, -spec.windowFromDaysAgo),
       coverageTo: dayOffset(ctx.today, -spec.windowToDaysAgo),
+      ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
     },
   );
-  if (preview.summary.invalid > 0 || preview.summary.ambiguous > 0) {
+  // A date the vendor writes as a word ("Never") is a row the preview shows as invalid and the import leaves out: the only invalid rows allowed are those.
+  if (preview.summary.invalid > file.expectedInvalid || preview.summary.ambiguous > 0) {
     return { status: 'conflict', label: `${label}: bản xem trước có dòng không hợp lệ hoặc nhập nhằng` };
   }
   await ctx.api.call(
-    admin,
+    input.admin,
     'POST',
     `/usage-imports/${preview.id}/confirm`,
     {
       previewVersion: preview.previewVersion,
       ...(preview.summary.trackingNoticeRequired ? { notice: spec.notice } : {}),
     },
-    { 'Idempotency-Key': `${ctx.fixture.marker}-USAGE-IMPORT-${spec.key.toUpperCase()}-1` },
+    { 'Idempotency-Key': `${ctx.fixture.marker}-USAGE-IMPORT-${spec.key.toUpperCase()}-${input.ordinal}` },
   );
 
   return { status: 'done', label };
+}
+
+interface CompletedReport {
+  id: string;
+  coverage: { from: string; to: string };
+}
+
+async function completedReports(ctx: DemoRunContext, admin: string, sourceId: string): Promise<CompletedReport[]> {
+  const rows = await listAll<CompletedReport>(ctx, admin, `/usage-imports?sourceId=${sourceId}&status=COMPLETED`);
+  return rows.sort(
+    (left, right) => left.coverage.to.localeCompare(right.coverage.to) || left.id.localeCompare(right.id),
+  );
+}
+
+interface WindowBatch {
+  sourceId: string;
+  admin: string;
+  today: string;
+  completed: CompletedReport[];
+  rosters: CompletedReport[];
+}
+
+async function importWindow(
+  ctx: DemoRunContext,
+  spec: DemoUsageSource,
+  window: NonNullable<DemoUsageSource['imports']>[number],
+  index: number,
+  batch: WindowBatch,
+): Promise<Result> {
+  const label = `${spec.name} #${index + 1}`;
+  const coverageFrom = dayOffset(batch.today, -window.fromDaysAgo);
+  const coverageTo = dayOffset(batch.today, -window.toDaysAgo);
+  if (batch.completed.some((row) => row.coverage.from === coverageFrom && row.coverage.to === coverageTo))
+    return { status: 'present', label };
+  if (ctx.mode === 'plan') return { status: 'planned', label };
+  const roster = batch.rosters.find((row) => row.coverage.to === coverageTo);
+  if (spec.rosterOf && !roster) return { status: 'conflict', label: `${label}: thiếu roster ${coverageTo}` };
+  return uploadReport(
+    { ...ctx, today: batch.today },
+    { ...spec, windowFromDaysAgo: window.fromDaysAgo, windowToDaysAgo: window.toDaysAgo, rows: window.rows },
+    {
+      sourceId: batch.sourceId,
+      admin: batch.admin,
+      ordinal: index + 1,
+      ...(roster ? { rosterImportId: roster.id } : {}),
+    },
+  );
+}
+
+async function importWindows(ctx: DemoRunContext, spec: DemoUsageSource): Promise<StepOutcome> {
+  const windows = spec.imports ?? [];
+  const sourceId = ctx.ids.usageSources.get(spec.key);
+  if (!sourceId) return { status: ctx.mode === 'plan' ? 'planned' : 'conflict', detail: `${spec.name}: chưa có nguồn` };
+  const admin = await importerOf(ctx, spec);
+  const completed = await completedReports(ctx, admin, sourceId);
+  const rosterSourceId = spec.rosterOf ? ctx.ids.usageSources.get(spec.rosterOf) : undefined;
+  const rosters = rosterSourceId ? await completedReports(ctx, admin, rosterSourceId) : [];
+  // A partial run resumed after midnight must use the original reports' anchor day.
+  const first = rosters[0] ?? completed[0];
+  const today = first ? dayOffset(first.coverage.to, windows[0].toDaysAgo) : ctx.today;
+  const results: Result[] = [];
+  for (const [index, window] of windows.entries()) {
+    const result = await importWindow(ctx, spec, window, index, { sourceId, admin, today, completed, rosters });
+    results.push(result);
+    if (result.status === 'conflict') return summarize(results);
+  }
+  return summarize(results);
 }
 
 /**
@@ -141,7 +208,12 @@ async function raisedForAll<T extends { id: string }>(ctx: DemoRunContext): Prom
 
 async function imports(ctx: DemoRunContext): Promise<StepOutcome> {
   const results: Result[] = [];
-  for (const spec of ctx.fixture.usageSources) results.push(await oneImport(ctx, spec));
+  for (const spec of ctx.fixture.usageSources) {
+    if (spec.imports) {
+      const result = await importWindows(ctx, spec);
+      results.push({ status: result.status, label: result.detail ?? spec.name });
+    } else results.push(await oneImport(ctx, spec));
+  }
 
   return summarize(results);
 }
@@ -165,6 +237,8 @@ interface QueueItem {
   holder?: { employeeCode: string } | null;
   application?: { applicationName: string } | null;
   state: string;
+  /** The last decision of the head on it, when it came back to the queue after one (a seat kept is put back for review later). */
+  previousDecision?: { choice: string } | null;
 }
 
 /** The follow-up job of the heads' queues first runs 6 minutes after the API starts, then hourly: the wait for it is bounded a little above. */
@@ -238,12 +312,26 @@ async function decideOne(
     // Still unrouted in a plan, or decided and gone from the queue of the head.
     return standing.others.some((item) => item.state === 'OPEN') && ctx.mode === 'plan' ? 'planned' : 'present';
   }
+  // Decided by the dataset already, and the seat came back to the queue by the rules' own follow-up (a seat kept is raised again, a
+  // recommendation kept is put back): the decision of the fixture is in the history of the head, nothing to do again (D-Z2-7).
+  if (standing.waiting.previousDecision?.choice === spec.choice) return 'present';
+  const ofHolder = new Set(standing.others.map((item) => item.id));
+  // The history of decisions is read by the Super Admin (the head reads only the queue).
+  const history = await listAll<{ recommendationId: string; choice: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    '/ghost-seat-decisions',
+  );
+  if (history.some((decision) => decision.choice === spec.choice && ofHolder.has(decision.recommendationId))) {
+    return 'present';
+  }
   if (ctx.mode === 'plan') return 'planned';
   await ctx.api.call(email, 'POST', '/ghost-seat-decisions', {
     items: [{ recommendationId: standing.waiting.id }],
     choice: spec.choice,
     reason: spec.reason,
     ...(spec.choice === 'EXEMPT' ? { exemptUntil: dayOffset(ctx.today, spec.exemptDays ?? 90) } : {}),
+    checklist: await yesChecklist(ctx, email, '5.4'),
   });
 
   return 'done';

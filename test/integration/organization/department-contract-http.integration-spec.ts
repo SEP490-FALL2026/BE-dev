@@ -31,6 +31,7 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
   describe('department contract kept by the Wave 3 move', () => {
     const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
     const LIST_KEYS = [
+      'avatarUrl',
       'code',
       'costCenter',
       'createdAt',
@@ -40,8 +41,11 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
       'head',
       'id',
       'itAdmin',
+      'itCoverage',
+      'itSubstitute',
       'memberCount',
       'name',
+      'starting',
       'status',
       'updatedAt',
       'warnings',
@@ -69,12 +73,17 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
         status: 'ACTIVE',
         effectiveFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown,
         costCenter: null,
+        avatarUrl: null,
+        starting: false,
         itAdmin: {
           employeeId: h.it2.employeeId,
           employeeCode: 'E-IT2',
           fullName: expect.any(String) as unknown,
           usable: true,
         },
+        // QĐ-118e: the IT Admin in charge works, and nobody is appointed to stand in.
+        itCoverage: 'IN_CHARGE',
+        itSubstitute: null,
         head: null,
         memberCount: 0,
         warnings: ['MISSING_HEAD', 'MISSING_COST_CENTER'],

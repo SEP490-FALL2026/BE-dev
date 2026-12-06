@@ -8,7 +8,7 @@ import { seedUsageEvidence } from '../support/ghost-seat-usage-evidence';
  * ends (409 NOT_BEFORE) and can after it, and completing it ends the recommendation ACCEPTED. A second recommendation is kept, a third
  * is exempted. Real sign-in, the seeded dataset, the clock of the flows.
  *
- * Runs on the seeded dataset (`shared-demo-v4`) with seats of its own (see `holdSeat`). The recommendation is written straight into the table
+ * Runs on the seeded dataset (`shared-demo-v5`) with seats of its own (see `holdSeat`). The recommendation is written straight into the table
  * rather than waited for from the rules of `G3`/`G4` (`qd103-ghost-seat-g3-g4`, which the seed runs for the dataset's own recommendations),
  * so that the seat, the holder and the head are the ones this scenario names and the weekly pass is not part of what it proves. The same
  * path is proved without the seed by `test/integration/optimization/ghost-seat-decision.integration-spec.ts`.
@@ -20,12 +20,16 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   const call = () => world.calls;
   const sql = () => world.ctx.sql;
 
-  /** A G4 recommendation of the review tier for the seat a person holds on a plan, as the weekly pass of `G3`/`G4` will make it. */
+  /**
+   * A G4 recommendation of the review tier for the seat a person holds on a plan, as the weekly pass of `G3`/`G4` will make it. The plan is named
+   * as the screens and `subscriptionOf` name it: the application and the plan (`Jira Standard`), or the plan alone.
+   */
   const recommend = async (employeeCode: string, planName: string): Promise<{ id: string; employeeId: string }> => {
     const employeeId = await world.facts.employeeId(employeeCode);
     const seat = await world.facts.one<{ id: string; plan_id: string; application_id: string }>(
       `SELECT a.id, a.plan_id, p.application_id FROM license_assignments a JOIN plans p ON p.id = a.plan_id
-        WHERE a.employee_id = $1 AND a.kind = 'PERSONAL' AND p.name = $2`,
+         JOIN applications app ON app.id = p.application_id
+        WHERE a.employee_id = $1 AND a.kind = 'PERSONAL' AND (app.name || ' ' || p.name = $2 OR p.name = $2)`,
       [employeeId, planName],
     );
     const id = randomUUID();
@@ -50,9 +54,10 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   };
 
   /**
-   * A seat of the plan for a person of ENG who holds none of it in the seeded dataset, on the one subscription of the plan, as a finished
-   * grant leaves it. The seats the dataset grants to Engineering are granted today (or end within weeks, as R16, R17): a head's reclaim of
-   * a seat that ends soon is LEFT_TO_EXPIRE (FR-4.9 gate 7), so the flow uses seats of its own, with no end or one far enough.
+   * A seat of the plan for a person of ENG who holds none of it in the seeded dataset (and no Request for it waiting for a grant), on the one
+   * subscription of the plan, as a finished grant leaves it. The seats the dataset grants to Engineering are granted today (or end within weeks,
+   * as R16, R17): a head's reclaim of a seat that ends soon is LEFT_TO_EXPIRE (FR-4.9 gate 7), so the flow uses seats of its own, with no end or
+   * one far enough.
    */
   const holdSeat = async (
     employeeCode: string,
@@ -93,8 +98,9 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('định tuyến tới trưởng phòng ⟹ Thu hồi ⟹ claim sớm 409 NOT_BEFORE ⟹ sau ân hạn hoàn tất ⟹ ACCEPTED @B5', async () => {
-    await holdSeat('NV-DEV2', 'Jira Standard');
-    const rec = await recommend('NV-DEV2', 'Jira Standard');
+    // NV-ENG1 stays in ENG (NV-ENG3 transfers ENG -> DES on D0+7 in v6) and holds no GitHub Team seat.
+    await holdSeat('NV-ENG1', 'GitHub Team');
+    const rec = await recommend('NV-ENG1', 'GitHub Team');
 
     await world.clock.sweep('ghostSeatQueue');
 
@@ -119,6 +125,7 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
     for (const code of ['NV-ITA1', 'NV-ENGH']) await world.actors.signIn(code);
     expect((await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`)).status).toBe(200);
     const done = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/revocation-completion`, {
+      evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
       completion: 'ACCOUNT_REMOVED',
       evidence: 'đã gỡ tài khoản',
     });
@@ -132,11 +139,12 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {
-    // NV-DEV4 is not a person of the seeded dataset: the holders are NV-DEV3 and the intern NV-INT1 (whose seat ends in six months).
-    await holdSeat('NV-DEV3', 'Jira Standard');
-    await holdSeat('NV-INT1', 'Jira Standard', call().inDays(180));
-    const kept = await recommend('NV-DEV3', 'Jira Standard');
-    const exempt = await recommend('NV-INT1', 'Jira Standard');
+    // Both NV-ENG1 and NV-ENG2 stay in ENG after the 7-day jump (NV-ENG3 transferred to DES on D0+7).
+    // NV-ENG2 was not notified of the revocation in the first test, so keeping their seat proves nobody is told of a keep.
+    await holdSeat('NV-ENG2', 'Canva Business');
+    await holdSeat('NV-ENG1', 'Jira Standard', call().inDays(180));
+    const kept = await recommend('NV-ENG2', 'Canva Business');
+    const exempt = await recommend('NV-ENG1', 'Jira Standard');
     await world.clock.sweep('ghostSeatQueue');
 
     expect((await decide('KEEP', kept.id)).status).toBe(201);

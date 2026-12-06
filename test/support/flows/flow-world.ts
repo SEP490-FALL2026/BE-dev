@@ -1,3 +1,5 @@
+import { insertPendingEvidence } from '../evidence-file';
+import type { EvidencePurpose, ProvisioningEvidencePurpose } from '../../../src/modules/catalog/public/catalog.types';
 import { DecisionFollowUpService } from '../../../src/modules/optimization/decision/decision-follow-up.service';
 import { InternalRulesService } from '../../../src/modules/optimization/internal-rules/internal-rules.service';
 import { RequestStatusProjection } from '../../../src/modules/requests/status/request-status-projector.service';
@@ -7,7 +9,6 @@ import { OrganizationChangeService } from '../../../src/modules/organization/cha
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { RequestStatusProjectorApi } from '../../../src/modules/requests/public/request-status-projector.api';
 import { StepSlaSweepApi } from '../../../src/modules/requests/public/step-sla-sweep.api';
-import { TransferReviewOverdueService } from '../../../src/modules/personnel/transfer-review/transfer-review-overdue.service';
 import { OBJECT_STORAGE } from '../../../src/infrastructure/object-storage/object-storage.port';
 import { dropDisposableDatabase } from '../disposable-database';
 import type { DisposableDatabase } from '../disposable-database';
@@ -34,6 +35,19 @@ export class FlowWorld {
     this.actors = new FlowActors(ctx.app);
     this.facts = new FlowFacts(ctx.sql);
     this.calls = new FlowCalls(ctx.app, this.actors, this.facts, this.clock);
+  }
+
+  async evidence(code: string, purpose: EvidencePurpose | ProvisioningEvidencePurpose): Promise<string> {
+    const session = await this.actors.session(code);
+    const account = await this.facts.one<{ id: string; organization_id: string }>(
+      'SELECT id, organization_id FROM app_users WHERE normalized_login_email = $1',
+      [session.email.toLowerCase()],
+    );
+    return insertPendingEvidence(this.ctx.sql, {
+      organizationId: account.organization_id,
+      appUserId: account.id,
+      purpose,
+    });
   }
 
   readonly actors: FlowActors;
@@ -122,7 +136,6 @@ export class FlowWorld {
     this.clock.register('organizationChange', (now) =>
       get(OrganizationChangeService).announceDue(businessDateAt(now, 'Asia/Ho_Chi_Minh')),
     );
-    this.clock.register('transferReview', (now) => get(TransferReviewOverdueService).noticeOverdue(now));
     // MF-5: the daily rules of G1/G2 and the follow-up of the queue of the heads (routing, pause, overdue, exemptions).
     this.clock.register('ghostSeatRules', async (now) => {
       await get(InternalRulesService).run(now);

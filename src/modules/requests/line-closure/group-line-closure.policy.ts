@@ -58,20 +58,10 @@ export function soleLiveLine(lines: readonly { employeeId: string; state: LineSt
   return live.length === 1 ? live[0].employeeId : null;
 }
 
-/**
- * A task of the grant that is open, in any state, is cancelled for a transfer only on the confirmation of the check with the vendor: an
- * early answer that is the rule licensing applies to the task (`grantCancelAction`), never a weaker one.
- */
-export const needsEvidenceAtOnce = (
-  cause: 'BENEFICIARY_LEFT' | 'BENEFICIARY_TRANSFERRED',
-  lineState: LineState,
-  evidence: string | undefined,
-): boolean => cause === 'BENEFICIARY_TRANSFERRED' && lineState === 'EXECUTING' && evidence === undefined;
-
 /** What the audit entry `ACCESS_REQUEST.LINE_CANCELLED` says: the line from its state to cancelled, why, by whom, and the task and money that went with it. */
 export function lineCancelledDetail(
   request: { id: string; requesterEmployeeId: string },
-  line: { employeeId: string; from: LineState; cause: string; actorEmployeeId: string },
+  line: { employeeId: string; from: LineState; cause: string; actorEmployeeId: string | null },
   task: { taskId: string; taskStatus: string } | null,
   released: boolean,
 ): { [key: string]: string | boolean | null } {

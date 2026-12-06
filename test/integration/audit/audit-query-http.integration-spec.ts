@@ -389,4 +389,36 @@ describe('Audit Trail query over HTTP (integration, real PostgreSQL)', () => {
       expect(index.rows[0].indexdef).toMatch(/\(actor_app_user_id, occurred_at DESC, id DESC\)/);
     });
   });
+
+  describe('multi-action and prefix filters (W6-11)', () => {
+    it('A/B: filters by comma-separated action list and by dot-terminated actionPrefix', async () => {
+      await recordSynthetic(1, { resourceType: 'MultiFilterProbe', action: 'W6A.ONE', at: () => new Date(T0) });
+      await recordSynthetic(1, {
+        resourceType: 'MultiFilterProbe',
+        action: 'W6A.TWO',
+        at: () => new Date(T0 + MINUTE),
+      });
+      await recordSynthetic(1, {
+        resourceType: 'MultiFilterProbe',
+        action: 'W6A.THREE',
+        at: () => new Date(T0 + 2 * MINUTE),
+      });
+      await recordSynthetic(1, {
+        resourceType: 'PrefixFilterProbe',
+        action: 'ACCESS_REQUEST.PROBE',
+        at: () => new Date(T0 + 3 * MINUTE),
+      });
+      await recordSynthetic(1, {
+        resourceType: 'PrefixFilterProbe',
+        action: 'ACCESS_REQUEST_TICKET.PROBE',
+        at: () => new Date(T0 + 4 * MINUTE),
+      });
+
+      const byList = await pageOf('?resourceType=MultiFilterProbe&action=W6A.ONE,W6A.TWO');
+      expect(byList.items.map((item) => item.action)).toEqual(['W6A.TWO', 'W6A.ONE']);
+
+      const byPrefix = await pageOf('?resourceType=PrefixFilterProbe&actionPrefix=ACCESS_REQUEST.');
+      expect(byPrefix.items.map((item) => item.action)).toEqual(['ACCESS_REQUEST.PROBE']);
+    });
+  });
 });

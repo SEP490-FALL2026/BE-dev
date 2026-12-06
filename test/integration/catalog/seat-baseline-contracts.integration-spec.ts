@@ -4,6 +4,7 @@ import { OrganizationApi } from '../../../src/modules/organization/public/organi
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
+import { ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import {
   HttpTestApp,
   SeededInstallation,
@@ -11,6 +12,8 @@ import {
   insertEmployeeFixture,
   seedInstallation,
 } from '../../support/http-test-app';
+import { intakeBodyOf } from '../../support/application-body';
+import { pricingOfBody, writeLegacyPricing } from '../../support/legacy-pricing';
 
 const NO = { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false };
 
@@ -49,17 +52,19 @@ describe('what licensing reads of catalog and organization (integration, real Po
       await request(server())
         .post('/api/v1/applications')
         .set(as(it1))
-        .send({
-          name: unique('App'),
-          kind,
-          ...(kind === 'INTERNAL' ? {} : { vendorName: unique('Vendor') }),
-          dataSensitivity: 'LOW',
-          communication: NO,
-        })
+        .send(
+          intakeBodyOf({
+            name: unique('App'),
+            kind,
+            ...(kind === 'INTERNAL' ? {} : { vendorName: unique('Vendor') }),
+            dataSensitivity: 'LOW',
+            communication: NO,
+          }),
+        )
         .expect(201),
     );
-  const plan = async (applicationId: string, type: string, pricing?: string) =>
-    dataOf<{ id: string; name: string }>(
+  const plan = async (applicationId: string, type: string, pricing?: string) => {
+    const created = dataOf<{ id: string; name: string }>(
       await request(server())
         .post('/api/v1/plans')
         .set(as(it1))
@@ -67,22 +72,26 @@ describe('what licensing reads of catalog and organization (integration, real Po
           applicationId,
           name: unique('Plan'),
           provisioningType: type,
-          ...(type === 'K5' ? {} : { pricingModel: pricing ?? 'PER_SEAT', controlLevel: 'FULL' }),
+          ...(type === 'K5' ? {} : { ...pricingOfBody(type, pricing ?? 'PER_SEAT'), controlLevel: 'FULL' }),
         })
         .expect(201),
     );
+    await writeLegacyPricing(ctx.sql, created.id, type, pricing ?? 'PER_SEAT');
+    // A plan that needs admins at the vendor gets the two-person profile an active subscription asks for (X-IT.5).
+    await ensureVendorAdmins(ctx, created.id, it1.employeeId);
+
+    return created;
+  };
   const subscription = async (planId: string, extra: object = {}) =>
     dataOf<{ id: string }>(
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
         .send({
-          ownerDepartmentId: seed.departmentId,
           planId,
           kind: 'TERM',
           // A subscription that becomes active names the months it commits to and the IT Admin who answers for it.
           commitmentTermMonths: 1,
-          responsibleItAdminEmployeeId: it1.employeeId,
           ...extra,
         })
         .expect(201),
@@ -104,11 +113,18 @@ describe('what licensing reads of catalog and organization (integration, real Po
         applicationName: app.name,
         applicationKind: 'SAAS',
         provisioningType: 'K2',
+        // The target also names what a grant reads of the plan and of the line (QĐ-115d/e/g/q): no binding, no reference price or
+        // commitment on this plan, the IT Admin who declared the subscription answers for it, and a draft has no line serving.
+        keyBinding: null,
+        monthlyUnitPriceMinor: null,
+        referenceCommitmentMonths: null,
+        responsibleItAdminEmployeeId: it1.employeeId,
+        seatCounting: 'FIXED',
+        subscriptionLineId: null,
         applicationStatus: 'APPROVED',
         status: 'DRAFT',
         missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
         purchasedQuantity: 100,
-        ownerDepartmentId: seed.departmentId,
       });
     });
 
@@ -121,7 +137,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
         billingCycle: 'MONTHLY',
         unitPrice: { amount: '1000000', currency: 'VND' },
       });
-      const noPrice = await subscription(p.id, {
+      const noPrice = await subscription((await plan(app.id, 'K2', 'PER_SEAT')).id, {
         purchasedQuantity: 10,
         startDate: '2026-01-05',
         billingCycle: 'MONTHLY',
@@ -139,11 +155,12 @@ describe('what licensing reads of catalog and organization (integration, real Po
 
     it('says the seats bought are not known while the subscription has no quantity', async () => {
       const app = await application('SAAS');
-      const p = await plan(app.id, 'K1', 'PER_SEAT');
+      // A K1 plan has no subscription (QĐ-115m): the facade reads the seats bought from a draft of a K2 plan with none named.
+      const p = await plan(app.id, 'K2', 'PER_SEAT');
       const id = await subscription(p.id);
 
       expect(await catalog.findSeatTarget({ subscriptionId: id })).toMatchObject({
-        provisioningType: 'K1',
+        provisioningType: 'K2',
         purchasedQuantity: null,
       });
     });
@@ -162,11 +179,14 @@ describe('what licensing reads of catalog and organization (integration, real Po
         applicationName: app.name,
         applicationKind: 'INTERNAL',
         provisioningType: 'K5',
+        keyBinding: null,
+        monthlyUnitPriceMinor: null,
+        referenceCommitmentMonths: null,
+        subscriptionLineId: null,
         applicationStatus: 'APPROVED',
         status: null,
         missing: [],
         purchasedQuantity: null,
-        ownerDepartmentId: null,
       });
     });
 
@@ -177,7 +197,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
       expect(await catalog.findSeatTarget({ planId: ghost })).toBeNull();
     });
 
-    it('locks the subscription FOR UPDATE until the transaction ends, so a change of its seats waits', async () => {
+    it('locks the subscription FOR UPDATE until the transaction ends, so a change of the subscription waits', async () => {
       const app = await application('SAAS');
       const p = await plan(app.id, 'K2', 'PER_SEAT');
       const id = await subscription(p.id, { purchasedQuantity: 10 });
@@ -196,11 +216,16 @@ describe('what licensing reads of catalog and organization (integration, real Po
       });
       await isLocked;
 
+      // The version of a read is sent, as a client does; the read takes no lock, so it is made while the holder has the row. The seats are
+      // no longer written by this route (QĐ-115f: 409 SEAT_COUNT_VIA_LEDGER), so another change of the same row stands for the writer that waits.
+      const seen = dataOf<{ updatedAt: string }>(
+        await request(server()).get(`/api/v1/subscriptions/${id}`).set(as(it1)).expect(200),
+      ).updatedAt;
       let patched = false;
       const patch = request(server())
         .patch(`/api/v1/subscriptions/${id}`)
         .set(as(it1))
-        .send({ purchasedQuantity: 12 })
+        .send({ vendorMinimumSeats: 5, expectedUpdatedAt: seen })
         .then((response) => {
           patched = true;
 

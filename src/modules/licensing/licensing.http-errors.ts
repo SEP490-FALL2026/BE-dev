@@ -2,14 +2,11 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../infrastructure/http/errors/service-unavailable';
 import { errorExampleOf } from '../../infrastructure/http/openapi-error-examples';
+import { EmployeeNotStartedError } from '../organization/public/organization.errors';
 import {
   AssignmentConflictError,
-  AssignmentEffectiveDateInvalidError,
-  AssignmentExpectedEndRequiredError,
   AssignmentNotFoundError,
   AssignmentNotOpenError,
-  AssignmentNotServiceAccountError,
-  AssignmentResponsibleInvalidError,
   SeatBaselineClosedError,
   SeatApplicationRetiredError,
   SeatSubscriptionDraftError,
@@ -26,6 +23,10 @@ const UNPROCESSABLE = HttpStatus.UNPROCESSABLE_ENTITY;
 /** Maps the errors of the licensing routes to their HTTP answers; a database that cannot answer is a 503. */
 export function toLicensingApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+
+  if (error instanceof EmployeeNotStartedError) {
+    return refuse(HttpStatus.CONFLICT, 'EMPLOYEE.NOT_STARTED', error.message);
+  }
 
   if (error instanceof SeatBaselineClosedError)
     return refuse(HttpStatus.CONFLICT, 'SEAT_BASELINE.CLOSED', error.message);
@@ -53,20 +54,6 @@ export function toLicensingApiException(error: unknown): unknown {
   }
   if (error instanceof AssignmentNotOpenError)
     return refuse(HttpStatus.CONFLICT, 'LICENSE_ASSIGNMENT.NOT_OPEN', error.message);
-  if (error instanceof AssignmentNotServiceAccountError) {
-    return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.NOT_SERVICE_ACCOUNT', error.message);
-  }
-  if (error instanceof AssignmentResponsibleInvalidError) {
-    return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.RESPONSIBLE_INVALID', error.message, { problem: error.problem });
-  }
-  if (error instanceof AssignmentEffectiveDateInvalidError) {
-    return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.EFFECTIVE_DATE_INVALID', error.message, {
-      problem: error.problem,
-    });
-  }
-  if (error instanceof AssignmentExpectedEndRequiredError) {
-    return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.EXPECTED_END_REQUIRED', error.message);
-  }
   if (error instanceof AssignmentConflictError) {
     if (error.conflict === 'SEAT_CAPACITY') {
       return refuse(
@@ -79,14 +66,27 @@ export function toLicensingApiException(error: unknown): unknown {
     if (error.conflict === 'EXPECTED_END_REQUIRED') {
       return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.EXPECTED_END_REQUIRED', error.message);
     }
-    if (error.conflict === 'SUBSCRIPTION_DEPARTMENT_MISMATCH') {
-      return refuse(UNPROCESSABLE, 'LICENSE_ASSIGNMENT.SUBSCRIPTION_DEPARTMENT_MISMATCH', error.message);
-    }
+
+    const details =
+      error.conflictingAssignmentId === undefined && error.blockingRevocation === undefined
+        ? undefined
+        : {
+            ...(error.conflictingAssignmentId === undefined
+              ? {}
+              : { conflictingAssignmentId: error.conflictingAssignmentId }),
+            ...(error.conflict === 'OVERLAP' && error.blockingRevocation !== undefined
+              ? {
+                  revocationTaskId: error.blockingRevocation.revocationTaskId,
+                  revocationStatus: error.blockingRevocation.revocationStatus,
+                }
+              : {}),
+          };
 
     return refuse(
       UNPROCESSABLE,
       error.conflict === 'IDENTIFIER_IN_USE' ? 'LICENSE_ASSIGNMENT.IDENTIFIER_IN_USE' : 'LICENSE_ASSIGNMENT.OVERLAP',
       error.message,
+      details,
     );
   }
 

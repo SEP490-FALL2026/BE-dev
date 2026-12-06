@@ -39,7 +39,6 @@ const HISTORY_ROW = {
   requester: PERSON,
   department: DEPARTMENT,
   reserveUsed: false,
-  flags: { manyPaidSoftware: null },
 };
 const pageWith = <T>(items: T[]) => ({
   items,
@@ -123,6 +122,7 @@ describe('the histories of requests by role (e2e, no database)', () => {
       expect(response.body).toEqual({
         success: true,
         message: 'ACCESS_REQUEST_HISTORY.DEPARTMENT_LISTED',
+        messageText: 'Đã lấy danh sách yêu cầu của phòng ban.',
         data: pageWith([{ ...HISTORY_ROW, awaitingMe: false }]),
       });
       expect(departmentPage).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-9' }), DEPT, {
@@ -193,6 +193,7 @@ describe('the histories of requests by role (e2e, no database)', () => {
         expect(response.body).toEqual({
           success: true,
           message: 'ACCESS_REQUEST_HISTORY.LISTED',
+          messageText: null,
           data: pageWith([HISTORY_ROW]),
         });
         expect(oversightPage).toHaveBeenCalledWith(expect.objectContaining({ roles: [role] }), {
@@ -250,6 +251,7 @@ describe('the histories of requests by role (e2e, no database)', () => {
       expect(response.body).toEqual({
         success: true,
         message: 'ACCESS_REQUEST_HISTORY.EVENTS_LISTED',
+        messageText: 'Đã lấy lịch sử sự kiện của yêu cầu.',
         data: pageWith([EVENT]),
       });
       expect(events).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-9' }), ID, {
@@ -289,6 +291,7 @@ describe('the histories of requests by role (e2e, no database)', () => {
       expect(response.body).toEqual({
         success: true,
         message: 'ACCESS_REQUEST_HISTORY.AUDIT_FLAGS_LISTED',
+        messageText: null,
         data: pageWith([FLAG]),
       });
       expect(flags).toHaveBeenCalledWith({ flag: 'NO_NEED_APPROVER', page: 1, pageSize: 20 });

@@ -71,7 +71,42 @@ describe('a transfer pauses and resumes the recommendation of its holder (integr
     expect((await w.ghostRows('id = $1', [decided]))[0]).toMatchObject({ state: 'RECLAIM_DECIDED', paused_at: null });
   });
 
-  it('US-10-06 AC-16, AC-19, Q-87: the transfer closed and the seat kept: the review tier goes to the head of the new department with a due day counted from the day it enters the queue; audit H1 to H2', async () => {
+  it('changes the pause cause when a transfer closes while the holder is on long leave', async () => {
+    const seat = await w.seatIn('E-TP-LEAVE', h2.departmentId);
+    const transfer = await w.transferOf(seat.employeeId, h1.departmentId, h2.departmentId, '2026-10-12');
+    const recommendation = await w.seedRecommendation({
+      group: 'G4',
+      state: 'PAUSED',
+      tier: 'REVIEW',
+      assignmentId: seat.assignmentId,
+      deciderDepartmentId: h1.departmentId,
+      pausedAt: new Date(),
+      pauseTransferId: transfer,
+    });
+    const day = w.nextDay();
+    await w.ctx.sql.query(
+      `INSERT INTO employee_leaves (id, organization_id, employee_id, started_on, approved_return_on, status, grounds_type,
+                                    grounds_reference, grounds_issuer, grounds_issued_on, started_by_app_user_id)
+       VALUES (gen_random_uuid(), $1, $2, $3::date - 7, $3::date + 30, 'ACTIVE', 'T', 'transfer-leave', 'I', $3::date - 7, $4)`,
+      [w.seed.organizationId, seat.employeeId, await todayOf(day), w.worldItAdmin.account.appUserId],
+    );
+    await w.closeTransfer(transfer);
+    const before = await w.noticesOf('GHOST_SEAT_NEW', h2.headEmployeeId);
+
+    await w.followUp(day);
+
+    const { rows } = await w.ctx.sql.query<{
+      state: string;
+      pause_transfer_id: string | null;
+      paused_for_leave: boolean;
+    }>('SELECT state, pause_transfer_id, paused_for_leave FROM ghost_seat_recommendations WHERE id = $1', [
+      recommendation,
+    ]);
+    expect(rows).toEqual([{ state: 'PAUSED', pause_transfer_id: null, paused_for_leave: true }]);
+    expect(await w.noticesOf('GHOST_SEAT_NEW', h2.headEmployeeId)).toEqual(before);
+  });
+
+  it('US-10-06 AC-16, Q-87: the transfer over and the seat still open: the review tier goes to the head of the department the holder is in now with a due day counted from the day it enters the queue; audit H1 to H2', async () => {
     const e1 = await w.seatIn('E-TP-3', h2.departmentId);
     const transfer = await w.transferOf(e1.employeeId, h1.departmentId, h2.departmentId, '2026-10-12');
     const paused = await w.seedRecommendation({

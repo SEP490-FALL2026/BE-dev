@@ -6,6 +6,7 @@ import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount, signIn } from './builders/account.builder';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
 import { createCostCenter } from './builders/organization.builder';
+import { changeSeatsFixture } from './seat-ledger-calls';
 import {
   HttpTestApp,
   SeededInstallation,
@@ -72,6 +73,26 @@ export class SeatHarness {
   detailsOf = (response: request.Response) =>
     (response.body as { error: { details: Record<string, unknown> } }).error.details;
 
+  /** The `updatedAt` of a subscription as a client reads it: the version an edit of its seats has to name (`expectedUpdatedAt`). */
+  async subscriptionVersionOf(subscriptionId: string, account: ApiAccount = this.it1): Promise<string> {
+    return this.dataOf<{ updatedAt: string }>(
+      await request(this.server()).get(`/api/v1/subscriptions/${subscriptionId}`).set(this.as(account)).expect(200),
+    ).updatedAt;
+  }
+
+  /**
+   * An edit that sets the seats bought, as a client makes it: on a read of the subscription (`expectedUpdatedAt`, always asked when the seats are sent) and with
+   * the reason a rise of the seats of an active pool asks for (ignored when the seats do not rise). `expected` is the status the answer must have; null asserts none.
+   */
+  async changeSeats(
+    subscriptionId: string,
+    body: object,
+    expected: number | null = 200,
+    account: ApiAccount = this.it1,
+  ): Promise<request.Response> {
+    return changeSeatsFixture(this, subscriptionId, body, expected, account);
+  }
+
   async start(options: Parameters<typeof createHttpTestApp>[0] = {}): Promise<void> {
     this.ctx = await createHttpTestApp(options);
     this.seed = await seedInstallation(this.ctx.app);
@@ -82,6 +103,10 @@ export class SeatHarness {
       email: 'it1@acme.vn',
       role: 'IT_ADMIN',
     });
+    await this.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      this.seed.departmentId,
+      this.it1.employeeId,
+    ]);
     this.finance = await buildActivatedAccount(this.ctx, this.seed, {
       code: 'E-FIN',
       email: 'fin@acme.vn',
@@ -192,17 +217,31 @@ export class SeatHarness {
   async subscription(
     quantity: number | null = 100,
     type: 'K1' | 'K2' | 'K4' = 'K2',
-    ownerDepartmentId: string = this.seed.departmentId,
+    options: {
+      startDate?: string;
+      endDate?: string;
+      monthlyPrice?: string;
+      billingCycle?: 'MONTHLY' | 'ANNUAL';
+    } = {},
   ): Promise<string> {
     const planId = await this.plan(type, quantity === null ? 'FLAT_RATE' : 'PER_SEAT');
+    const billingCycle = options.billingCycle ?? 'MONTHLY';
+    const monthly = options.monthlyPrice ?? '1000000';
+    const unitAmount = type === 'K4' || billingCycle === 'MONTHLY' ? monthly : (BigInt(monthly) * 12n).toString();
 
+    // A K4 plan is bought once (B-5): what is written for it is a perpetual purchase, which has no billing cycle.
     return declareSubscription(this.ctx, this.it1.accessToken, {
-      ownerDepartmentId,
       planId,
-      kind: 'TERM',
-      unitPrice: { amount: '1000000', currency: 'VND' },
-      billingCycle: 'MONTHLY',
-      startDate: '2026-01-05',
+      kind: type === 'K4' ? 'PERPETUAL' : 'TERM',
+      unitPrice: { amount: unitAmount, currency: 'VND' },
+      ...(type === 'K4'
+        ? {}
+        : {
+            billingCycle,
+            ...(billingCycle === 'ANNUAL' ? { monthlyUnitPrice: { amount: monthly, currency: 'VND' } } : {}),
+          }),
+      startDate: options.startDate ?? '2026-01-05',
+      ...(options.endDate ? { endDate: options.endDate } : {}),
       ...(quantity === null ? {} : { purchasedQuantity: quantity }),
     });
   }
@@ -212,9 +251,8 @@ export class SeatHarness {
     const planId = await this.plan(type);
 
     return declareSubscription(this.ctx, this.it1.accessToken, {
-      ownerDepartmentId: this.seed.departmentId,
       planId,
-      kind: 'TERM',
+      kind: type === 'K4' ? 'PERPETUAL' : 'TERM',
       purchasedQuantity: 10,
     });
   }

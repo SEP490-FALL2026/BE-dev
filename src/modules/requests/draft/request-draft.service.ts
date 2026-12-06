@@ -5,13 +5,16 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import {
   AccessRequestNoDepartmentError,
   AccessRequestNotDraftError,
   AccessRequestNotFoundError,
+  AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
   AccessRequestSuperAdminCannotRequestError,
+  isDeviceBoundKeyBinding,
 } from '../access-request/access-request.errors';
 import { mayRequest, policyFor } from '../access-request/access-request.policy';
 import { beneficiaryCountOfContent, contentOf, draftSnapshot, toContentJson } from './request-draft-content.mapper';
@@ -53,16 +56,20 @@ export class RequestDraftService {
       );
       const today = await this.organizationReads.businessToday(new Date(), tx);
       const unit = (await this.organizationReads.getOwningUnits([actor.employeeId], today, tx)).get(actor.employeeId);
+      const partyIds = [actor.employeeId, ...(body.kind === 'GROUP' ? body.lines.map((line) => line.employeeId) : [])];
+      if (!unit || body.kind === 'GROUP') {
+        const notStarted = await this.organizationReads.notStartedAmong(partyIds, today, tx);
+        const firstNotStarted = partyIds.find((id) => notStarted.has(id));
+        if (firstNotStarted) throw new EmployeeNotStartedError(firstNotStarted);
+      }
       if (!unit) throw new AccessRequestNoDepartmentError();
       const [target] = await this.catalog.findPlanSeatTargets([body.planId], tx);
       if (!target) throw new AccessRequestPlanNotFoundError();
+      if (isDeviceBoundKeyBinding(target.keyBinding)) throw new AccessRequestPlanBoundToDeviceError();
 
       const saved = await this.drafts.insert(tx, {
         organizationId: employee.organizationId,
-        // A request of the type SERVICE_ACCOUNT must have its detail row when the transaction commits (`access_requests_service_account_detail`)
-        // and the detail is never deleted, while a draft has none: it is saved as the plain request it is until it is sent, and the
-        // kind it will be is kept with its content (`policy.draft.kind`); sending it gives the row its type with the detail.
-        type: body.kind === 'SERVICE_ACCOUNT' ? 'GRANT' : REQUEST_TYPE_OF_KIND[body.kind],
+        type: REQUEST_TYPE_OF_KIND[body.kind],
         // The branch the plan leads to; the policy is fixed, with the SLA of the day, only when the draft is sent.
         branch: policyFor(target.applicationKind, 1).branch,
         planId: body.planId,

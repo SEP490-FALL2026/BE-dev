@@ -3,6 +3,19 @@ import { successEnvelopeSchema } from '../../infrastructure/http/dto/success-env
 import { createZodDto } from '../../infrastructure/http/dto/zod-dto';
 
 const instant = z.iso.datetime({ offset: true });
+const actionList = z.preprocess(
+  (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.flatMap((entry: unknown): unknown[] => (typeof entry === 'string' ? entry.split(',') : [entry]));
+    }
+    if (typeof value === 'string') {
+      const parts = value.split(',');
+      return parts.length === 1 && parts[0] === '' ? [] : parts;
+    }
+    return value;
+  },
+  z.array(z.string().min(1).max(100)).min(1).max(20),
+);
 
 /**
  * Strict: an unknown parameter (an `organizationId`, say) is refused rather than ignored, so a client
@@ -20,7 +33,21 @@ export const listAuditEventsQuerySchema = z
       .meta({ description: 'Needs resourceType: an id is only meaningful for one type of resource.' })
       .optional(),
     actorAppUserId: z.uuid().optional(),
-    action: z.string().min(1).max(100).optional(),
+    action: actionList
+      .meta({
+        description:
+          'Comma-separated list of 1 to 20 exact actions (a single value works as before). Cannot be combined with actionPrefix.',
+      })
+      .optional(),
+    actionPrefix: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*\.$/)
+      .max(100)
+      .meta({
+        description:
+          'Action prefix ending with a dot (e.g. ACCESS_REQUEST.) to match that action family. Cannot be combined with action.',
+      })
+      .optional(),
     occurredFrom: instant
       .meta({
         description:
@@ -32,6 +59,13 @@ export const listAuditEventsQuerySchema = z
   .superRefine((query, context) => {
     if (query.resourceId !== undefined && query.resourceType === undefined) {
       context.addIssue({ code: 'custom', path: ['resourceId'], message: 'resourceId requires resourceType.' });
+    }
+    if (query.action !== undefined && query.actionPrefix !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['actionPrefix'],
+        message: 'action and actionPrefix cannot be combined.',
+      });
     }
     if (
       query.occurredFrom !== undefined &&

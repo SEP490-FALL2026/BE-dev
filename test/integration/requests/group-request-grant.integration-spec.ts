@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { createActivatedAccount, type ApiAccount } from '../../support/api-accounts';
 import { GroupHarness } from '../../support/group-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -41,6 +42,7 @@ describe('the grant of the people of a request for a group, one person at a time
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-R${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(made);
 
     return made;
@@ -99,11 +101,11 @@ describe('the grant of the people of a request for a group, one person at a time
       const { people, id } = await approved(3);
 
       const before = h
-        .dataOf<{ items: QueueItem[] }>(await h.grantQueue(h.it1, { pageSize: 100 }).expect(200))
+        .dataOf<{ items: QueueItem[] }>(await h.grantQueue(h.it1, { state: 'WAITING', pageSize: 100 }).expect(200))
         .items.filter((item) => item.requestId === id);
       await granted(id, people[1].employeeId);
       const after = h
-        .dataOf<{ items: QueueItem[] }>(await h.grantQueue(h.it1, { pageSize: 100 }).expect(200))
+        .dataOf<{ items: QueueItem[] }>(await h.grantQueue(h.it1, { state: 'WAITING', pageSize: 100 }).expect(200))
         .items.filter((item) => item.requestId === id);
 
       expect(before.map((item) => [item.beneficiary.employeeId, item.type, item.lineCount])).toEqual(
@@ -145,25 +147,40 @@ describe('the grant of the people of a request for a group, one person at a time
     });
 
     it('lets two IT Admins grant two people at once, and neither waits for the other to finish the group', async () => {
-      const { people, id } = await approved(2);
+      const { u, people, id } = await approved(2);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${u.department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: second.employeeId, reason: 'Concurrent group grant coverage' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const [first, other] = await Promise.all([
+          grant(id, people[0].employeeId, h.it1),
+          grant(id, people[1].employeeId, second),
+        ]);
 
-      const [first, other] = await Promise.all([
-        grant(id, people[0].employeeId, h.it1),
-        grant(id, people[1].employeeId, second),
-      ]);
-
-      expect([first.status, other.status]).toEqual([201, 201]);
-      expect(await h.lineStates(id)).toEqual(['EXECUTING', 'EXECUTING']);
-      expect(await h.state(id)).toBe('EXECUTING');
+        expect([first.status, other.status]).toEqual([201, 201]);
+        expect(await h.lineStates(id)).toEqual(['EXECUTING', 'EXECUTING']);
+        expect(await h.state(id)).toBe('EXECUTING');
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
 
-    it('grants one person once: a second grant of the same line finds it carried out', async () => {
+    it('grants one person once: a second grant of the same line gives back the task that exists, and the other person is still to be granted', async () => {
       const { people, id } = await approved(2);
-      await granted(id, people[0].employeeId);
+      const first = await granted(id, people[0].employeeId);
 
-      const again = await grant(id, people[0].employeeId).expect(409);
+      const again = h.dataOf<{ task: TaskWire }>(await grant(id, people[0].employeeId).expect(201)).task;
 
-      expect(h.codeOf(again)).toBe('PROVISIONING.REQUEST_ENDED');
+      expect(again.id).toBe(first.id);
+      expect(await assignments(id)).toHaveLength(1);
+      expect(await h.lineStates(id)).toEqual(['EXECUTING', 'APPROVED']);
     });
   });
 

@@ -1,0 +1,86 @@
+import type { DemoRunContext } from '../demo-run.types';
+import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
+import { vendorFileOf } from './vendor-files';
+import type { DemoUsageSource } from '../fixture/demo-fixture.types';
+
+const ctx = { fixture: F, today: '2026-12-01' } as unknown as DemoRunContext;
+const fileOf = (application: string) =>
+  vendorFileOf(
+    ctx,
+    F.usageSources.find((source) => source.application === application)!,
+  );
+const header = (application: string) => fileOf(application).content.split('\n')[0].split(',');
+const body = (application: string) => fileOf(application).content.split('\n').slice(1);
+
+describe('the usage files of the vendors (research 02/12, section 3)', () => {
+  it('writes the exact ChatGPT Leaderboard header and declares Tokens as window activity', () => {
+    const spec = {
+      ...F.usageSources.find((source) => source.profile === 'CHATGPT_MEMBERS')!,
+      profile: 'CHATGPT_LEADERBOARD',
+      rows: [{ identifier: 'demo@saoviet.example', lastActivityDaysAgo: null, activityAmount: 1840000 }],
+    } as DemoUsageSource;
+    const file = vendorFileOf(ctx, spec);
+    expect(file.content.split('\n')[0]).toBe(
+      'Rank,User ID,Name,Email,Credits,Estimated costs,Estimated cost currency,Tokens,Lines of code',
+    );
+    expect(file.template.columns).toEqual({ identifier: 'Email', activityAmount: 'Tokens' });
+    expect(file.template.activityThreshold).toBe(0);
+    expect(file.evidenceDirection).toBe('POSITIVE_AND_NEGATIVE');
+    expect(file.capabilities).toEqual({ memberList: false, lastActivity: false, eventDetail: false });
+    expect(file.content.split('\n')[1].split(',')[7]).toBe('1840000');
+  });
+  it('writes the 24 columns of the Microsoft 365 report and reads Exchange Last Activity Date of the User Principal Name', () => {
+    const file = fileOf('m365');
+    expect(header('m365')).toHaveLength(24);
+    expect(header('m365')).toEqual(
+      expect.arrayContaining(['User Principal Name', 'Exchange Last Activity Date', 'Assigned Products']),
+    );
+    expect(file.template.columns).toEqual({
+      identifier: 'User Principal Name',
+      lastActivityDate: 'Exchange Last Activity Date',
+    });
+    for (const line of body('m365')) expect(line.split(',')).toHaveLength(24);
+    const rows = Object.fromEntries(body('m365').map((line) => [line.split(',')[1], line.split(',')[11]]));
+    expect(rows['khanh.bui@saoviet.example']).toBe('2026-09-12');
+    expect(rows['rang.mai@saoviet.example']).toBe('');
+    expect(file.evidenceDirection).toBe('POSITIVE_AND_NEGATIVE');
+  });
+
+  it('writes the Jira export with both an empty cell and the word Never in the column of the last seen', () => {
+    const cells = body('jira').map((line) => line.split(',')[6]);
+    expect(header('jira')[6]).toBe('Last seen in Jira - saas-sentry-demo');
+    expect(cells).toContain('Never');
+    expect(cells).toContain('');
+    expect(fileOf('jira').expectedInvalid).toBe(1);
+  });
+
+  it('writes the Figma log as events: a view is a value, a sign-in only an authentication, and says nothing of a person with no event', () => {
+    const file = fileOf('figma');
+    expect(file.reportShape).toBe('EVENT');
+    expect(file.template.eventClasses).toEqual({
+      'Viewed file': 'VALUE',
+      'Edited file': 'VALUE',
+      'Signed in': 'AUTH_ONLY',
+    });
+    expect(file.content.split('\n')[0]).toBe('Event,Team member,Email,Date (UTC),Product,Team');
+    expect(file.content).toContain('Viewed file,');
+    expect(file.content).toContain('Signed in,');
+  });
+
+  it('gives a roster, with no activity column and no absence conclusion, for GitHub and ChatGPT', () => {
+    for (const application of ['github', 'chatgpt']) {
+      const file = fileOf(application);
+      expect(file.capabilities).toEqual({ memberList: true, lastActivity: false, eventDetail: false });
+      expect(file.evidenceDirection).toBe('POSITIVE_ONLY');
+      expect(file.template.columns).not.toHaveProperty('lastActivityDate');
+    }
+    expect(header('chatgpt')).toEqual(['name', 'email', 'role', 'seat_type']);
+  });
+
+  it('uses only the emails of the people of the dataset (never a real identity), but the one nobody could tie in the Figma log', () => {
+    const emails = new Set(F.people.map((person) => `${person.email}@${F.emailDomain}`));
+    for (const source of F.usageSources)
+      for (const row of source.rows)
+        if (!row.identifier.endsWith('saoviet-old.example')) expect(emails.has(row.identifier)).toBe(true);
+  });
+});

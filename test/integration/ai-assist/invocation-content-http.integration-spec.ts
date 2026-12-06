@@ -30,6 +30,24 @@ const RESULT = {
   rejections: [],
 };
 
+const ANALYSIS_CONTEXT = {
+  requests: [
+    {
+      ref: 'R001',
+      softwareName: 'Figma',
+      planName: 'Pro',
+      termLabel: null,
+      reason: 'Prepare a usability report',
+      replyNote: null,
+    },
+  ],
+  facts: [],
+  relationTasks: [],
+  pairTasks: [],
+  questionSlots: [],
+};
+const ANALYSIS_RESULT = { feature: 'ACCESS_REQUEST_ANALYSIS', data: { tasks: [] } };
+
 describe('the content of a call of the AI over HTTP (integration, real PostgreSQL)', () => {
   let ctx: HttpTestApp;
   let seed: SeededInstallation;
@@ -40,18 +58,30 @@ describe('the content of a call of the AI over HTTP (integration, real PostgreSQ
   const readAs = (token: string, id: string) =>
     request(server()).get(urlOf(id)).set('Authorization', `Bearer ${token}`);
 
-  async function insertCall(options: { complete?: boolean } = {}): Promise<string> {
+  async function insertCall(options: { complete?: boolean; analysis?: boolean } = {}): Promise<string> {
     const id = randomUUID();
     const complete = options.complete ?? true;
     await ctx.sql.query(
-      `INSERT INTO ai_invocations (id, organization_id, feature, actor_app_user_id, actor_employee_id, status, source_revision, finished_at)
-       VALUES ($1, $2, 'ACCESS_REQUEST_QUEUE_SUMMARY', $3, $4, $5::"AiInvocationStatus", $6, now())`,
-      [id, seed.organizationId, owner.appUserId, owner.employeeId, complete ? 'COMPLETED' : 'FAILED', `rev-${id}`],
+      `INSERT INTO ai_invocations (id, organization_id, feature, actor_app_user_id, actor_employee_id, status, source_revision, finished_at, provider_mode)
+       VALUES ($1, $2, $7::"AiFeature", $3, $4, $5::"AiInvocationStatus", $6, now(), 'MODEL')`,
+      [
+        id,
+        seed.organizationId,
+        owner.appUserId,
+        owner.employeeId,
+        complete ? 'COMPLETED' : 'FAILED',
+        `rev-${id}`,
+        options.analysis ? 'ACCESS_REQUEST_ANALYSIS' : 'ACCESS_REQUEST_QUEUE_SUMMARY',
+      ],
     );
     await ctx.sql.query(
       `INSERT INTO ai_invocation_contents (invocation_id, context, prompt_text, raw_response, parsed, result)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      complete ? [id, CONTEXT, 'the prompt', '{"items":[]}', PARSED, RESULT] : [id, CONTEXT, null, null, null, null],
+      options.analysis
+        ? [id, ANALYSIS_CONTEXT, 'the analysis prompt', null, null, ANALYSIS_RESULT]
+        : complete
+          ? [id, CONTEXT, 'the prompt', '{"items":[]}', PARSED, RESULT]
+          : [id, CONTEXT, null, null, null, null],
     );
 
     return id;
@@ -89,8 +119,10 @@ describe('the content of a call of the AI over HTTP (integration, real PostgreSQ
     expect(bodyOf(response)).toEqual({
       success: true,
       message: 'AI.CONTENT_READ',
+      messageText: 'Đã lấy nội dung lần gọi AI.',
       data: {
         invocationId: id,
+        providerMode: 'MODEL',
         context: CONTEXT,
         promptText: 'the prompt',
         rawResponse: '{"items":[]}',
@@ -131,6 +163,7 @@ describe('the content of a call of the AI over HTTP (integration, real PostgreSQ
 
     expect(bodyOf(response).data).toEqual({
       invocationId: id,
+      providerMode: 'MODEL',
       context: CONTEXT,
       promptText: null,
       rawResponse: null,
@@ -194,27 +227,14 @@ describe('the content of a call of the AI over HTTP (integration, real PostgreSQ
       await ctx.sql.query('DROP FUNCTION refuse_read_audit()');
     }
   });
-  describe('after the content of a call was purged: the owner reads the summary of it', () => {
-    const summaryAs = (token: string, id: string) =>
-      request(server()).get(`/api/v1/ai/access-request-summaries/${id}`).set('Authorization', `Bearer ${token}`);
-
-    it('answers 200 while the content is there, and 404 AI.NOT_FOUND once it was purged: never an empty completed summary', async () => {
-      const id = await insertCall();
-      expect(bodyOf(await summaryAs(owner.accessToken, id).expect(200)).data).toMatchObject({ invocationId: id });
-
-      await ctx.sql.query('DELETE FROM ai_invocation_contents WHERE invocation_id = $1', [id]);
-
-      const response = await summaryAs(owner.accessToken, id).expect(404);
-      expect(bodyOf(response).error.code).toBe('AI.NOT_FOUND');
-      await readAs(admin, id).expect(404);
+  it('keeps the protected content of a v2 analysis readable only until it is purged', async () => {
+    const id = await insertCall({ analysis: true });
+    expect(bodyOf(await readAs(admin, id).expect(200)).data).toMatchObject({
+      invocationId: id,
+      context: ANALYSIS_CONTEXT,
+      result: ANALYSIS_RESULT,
     });
-
-    it('still shows a failed call whose content never had a result: its status and errorCode', async () => {
-      const id = await insertCall({ complete: false });
-
-      const response = await summaryAs(owner.accessToken, id).expect(200);
-
-      expect(bodyOf(response).data).toMatchObject({ invocationId: id, status: 'FAILED', lines: [] });
-    });
+    await ctx.sql.query('DELETE FROM ai_invocation_contents WHERE invocation_id = $1', [id]);
+    expect(bodyOf(await readAs(admin, id).expect(404)).error.code).toBe('AI.NOT_FOUND');
   });
 });

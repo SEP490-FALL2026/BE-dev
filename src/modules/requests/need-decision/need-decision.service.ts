@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import {
   AccessRequestDecisionRefusedError,
@@ -19,6 +21,15 @@ import {
 } from '../access-request/need-decision.policy';
 import { RequestFactsService } from '../access-request/request-facts.service';
 import { NeedDecisionEffects } from './need-decision-effects.service';
+import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
+import type { CrossCheckOptions } from '../policy-cross-check/policy-cross-check.types';
+import { crossCheckAuditEvent, recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
+
+export interface JudgedNeedChecklist {
+  verdict: ChecklistVerdict;
+  reason: string | null;
+}
 
 /**
  * Deciding the need step (`US-05-04`, `US-01-12` AC-6): the person the routing table gave the step approves or refuses
@@ -39,14 +50,65 @@ export class NeedDecisionService {
     private readonly audit: AuditApi,
     private readonly settings: RequestFactsService,
     private readonly effects: NeedDecisionEffects,
+    private readonly checklists: PolicyChecklistApi,
+    private readonly crossChecks: PolicyCrossCheckService,
   ) {}
 
-  async decide(actor: AuthenticatedPrincipal, requestId: string, input: DecisionInput): Promise<AccessRequestRecord> {
+  /**
+   * Throws what the checklist refuses (`PolicyVersionChangedError`, `PolicyChecklistIncompleteError`, `PolicyChecklistHasNoError`,
+   * `PolicyDecisionReasonRequiredError`) after the errors of who may decide, and writes the answers with the decision (`QĐ-111ap`).
+   */
+  async decide(
+    actor: AuthenticatedPrincipal,
+    requestId: string,
+    input: DecisionInput & { checklist: ChecklistBody; analysisId?: string },
+    judged: JudgedNeedChecklist | undefined,
+    crossCheck: CrossCheckOptions,
+  ): Promise<AccessRequestRecord> {
     return this.runner.run(async (tx) => {
       const request = await this.lockDecidable(tx, actor, requestId);
       const outcome = needDecisionOutcome({ branch: request.branch, routingRow: request.needStep.routingRow }, input);
+      const { verdict, reason } =
+        judged ??
+        (await this.checklists.judge(tx, {
+          organizationId: request.organizationId,
+          stepCode: '1.2',
+          checklist: input.checklist,
+          decision: input.decision,
+          reason: input.reason,
+        }));
+      const results =
+        input.decision === 'APPROVE'
+          ? await this.crossChecks.check(tx, {
+              ...crossCheck,
+              decision: input.decision,
+              stepCode: '1.2',
+              items: [{ requestId: request.id }],
+              answers: verdict.answers,
+            })
+          : [];
       const decidedAt = new Date();
-      await this.writeDecision(tx, actor, request, { input, outcome, decidedAt });
+      await this.writeDecision(tx, actor, request, { reason, outcome, decidedAt, analysisId: input.analysisId });
+      const recording: Parameters<PolicyChecklistApi['record']>[1] = {
+        organizationId: request.organizationId,
+        verdict,
+        decision: input.decision,
+        decidedByEmployeeId: actor.employeeId,
+        decidedAt,
+        subjects: [{ kind: 'ACCESS_REQUEST', id: request.id }],
+      };
+      if (results.length > 0)
+        await this.checklists.record(tx, recording, recordedCrossChecks(results, crossCheck.confirmations));
+      else await this.checklists.record(tx, recording);
+      const overridden: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, request.organizationId, {
+        requestId: request.id,
+        stepCode: '1.2',
+        decision: input.decision,
+        results,
+        confirmations: crossCheck.confirmations,
+        analysisId: input.analysisId,
+      });
+      if (overridden) await this.audit.record(tx, overridden);
 
       return this.effects.follow(tx, actor, request, outcome, decidedAt);
     });
@@ -80,11 +142,11 @@ export class NeedDecisionService {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     request: AccessRequestRecord,
-    decided: { input: DecisionInput; outcome: NeedDecisionOutcome; decidedAt: Date },
+    decided: { reason: string | null; outcome: NeedDecisionOutcome; decidedAt: Date; analysisId?: string },
   ): Promise<void> {
-    const { input, outcome, decidedAt } = decided;
+    const { reason, outcome, decidedAt } = decided;
     const { needStep } = request;
-    const decision = outcome.approved ? 'APPROVED' : 'REJECTED';
+    const decision = outcome.approved ? 'APPROVED' : outcome.returned ? 'RETURNED' : 'REJECTED';
 
     await this.repo.recordNeedDecision(tx, {
       organizationId: request.organizationId,
@@ -96,7 +158,7 @@ export class NeedDecisionService {
         decision,
         decidedByEmployeeId: actor.employeeId,
         deciderRole: outcome.deciderRole,
-        reason: input.reason?.trim() || null,
+        reason,
         decidedAt,
       },
     });
@@ -105,7 +167,11 @@ export class NeedDecisionService {
       accessRequestAuditEvent(
         actor,
         request.organizationId,
-        outcome.approved ? 'ACCESS_REQUEST.NEED_APPROVED' : 'ACCESS_REQUEST.NEED_REJECTED',
+        outcome.approved
+          ? 'ACCESS_REQUEST.NEED_APPROVED'
+          : outcome.returned
+            ? 'ACCESS_REQUEST.NEED_RETURNED'
+            : 'ACCESS_REQUEST.NEED_REJECTED',
         'ACCESS_REQUEST_STEP',
         needStep.id,
         {
@@ -116,6 +182,8 @@ export class NeedDecisionService {
           deciderRole: outcome.deciderRole,
           departmentId: request.departmentId,
           requestState: outcome.requestState,
+          ...(outcome.returned ? { reason } : {}),
+          ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
         },
       ),
     );

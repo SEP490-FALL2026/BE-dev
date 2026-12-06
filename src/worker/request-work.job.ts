@@ -14,12 +14,16 @@ import { describeForOperator, traceForOperator } from '../infrastructure/observa
  * concern. A tick never overlaps the previous one; each piece of work is tried on its own, so one that fails does not keep the others from running, and a failed piece only logs
  * its kind: the next tick tries again.
  */
+/** Grant SLA reminders are business-date based, so scanning once per hour avoids repeating SQL reads every 10s tick (M-3). */
+const GRANT_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+
 @Injectable()
 export class RequestWorkLoop implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(RequestWorkLoop.name);
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
   private running: Promise<void> | undefined;
+  private lastGrantSweepAt: number | null = null;
 
   constructor(
     private readonly redetermination: StepRedeterminationSweepApi,
@@ -49,7 +53,12 @@ export class RequestWorkLoop implements OnApplicationBootstrap, OnModuleDestroy 
 
   private async tick(): Promise<void> {
     await this.attempt('Request work tick', () => this.redetermination.sweep());
-    await this.attempt('Step reminders', () => this.reminders.sweep());
+    const nowMs = Date.now();
+    const includeGrants = this.lastGrantSweepAt === null || nowMs - this.lastGrantSweepAt >= GRANT_SWEEP_INTERVAL_MS;
+    await this.attempt('Step reminders', async () => {
+      await this.reminders.sweep(undefined, { includeGrants });
+      if (includeGrants) this.lastGrantSweepAt = nowMs;
+    });
     await this.attempt('Request status projection', () => this.status.project());
     this.schedule(this.config.get('REQUEST_WORK_INTERVAL_MS', { infer: true }));
   }

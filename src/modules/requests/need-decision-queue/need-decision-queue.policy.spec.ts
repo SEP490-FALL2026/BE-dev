@@ -1,4 +1,5 @@
-import { HELD_ROUTING_ROWS, reasonExcerptOf, REASON_EXCERPT_LENGTH } from './need-decision-queue.policy';
+import { HELD_ROUTING_ROWS } from '../access-request/access-request.types';
+import { reasonExcerptOf, REASON_EXCERPT_LENGTH } from './need-decision-queue.policy';
 
 describe('the rows of the routing table that put a step in a queue', () => {
   it('are the ones that give the step to a person, never row 8, which gives it to nobody', () => {

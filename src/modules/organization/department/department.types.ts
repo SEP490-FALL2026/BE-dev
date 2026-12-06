@@ -29,6 +29,11 @@ export interface DepartmentRecord {
   createdAt: Date;
   updatedAt: Date;
   deactivatedAt: Date | null;
+  /** The picture of the department in the storage (`QĐ-113c`); never put on the wire, only the signed link is. */
+  avatarObjectKey: string | null;
+  avatarContentType: string | null;
+  /** The department the installation created with the organization: no IT Admin takes over its work, only the one named for it reads it. */
+  starting: boolean;
 }
 
 /** Who heads a department on a day, and since when. */
@@ -48,12 +53,26 @@ export interface HeadPeriodChanges {
   cancelledPeriodIds: string[];
 }
 
+export type ItCoverage = 'IN_CHARGE' | 'SUBSTITUTE' | 'NONE';
+
+export interface DepartmentItSubstituteBrief {
+  id: string;
+  employee: { id: string; fullName: string };
+  appointedAt: Date;
+}
+
 export interface DepartmentView extends DepartmentRecord {
   head: DepartmentHeadRecord | null;
   memberCount: number;
   warnings: DepartmentWarning[];
   /** Whether the IT Admin named still holds the role on a usable account. Meaningful only when `itAdmin` is set. */
   itAdminUsable: boolean;
+  /** Active temporary IT Admin substitute for the department, if any. */
+  itSubstitute: DepartmentItSubstituteBrief | null;
+  /** Current technical coverage state of the department. */
+  itCoverage: ItCoverage;
+  /** A signed link to the picture, good for 15 minutes; null when the department has none (`QĐ-113c`). */
+  avatarUrl: string | null;
 }
 
 export interface DepartmentProfileView extends DepartmentView {

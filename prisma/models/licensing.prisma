@@ -9,6 +9,8 @@ enum AssignmentSource {
   REQUEST
   // The seat of a person carried from a subscription period to the period that renews it (QĐ-35c): names its predecessor.
   RENEWAL_CARRY
+  // A service-account seat ended and written again as the personal seat of an IT Admin flagged as a machine account (QĐ-110m).
+  MACHINE_ACCOUNT_CONVERSION
 }
 
 enum AssignmentDateBasis {
@@ -43,12 +45,21 @@ model LicenseAssignment {
   expectedEndDate             DateTime?           @map("expected_end_date") @db.Date
   // The day the task of the grant was completed: the day the right really begins (`BR-MF1-06a`); null until then and for a seat that was not granted by a task.
   grantedOn                   DateTime?           @map("granted_on") @db.Date
+  // A personal right of a K1 plan (W3-17): the months it commits to (1 or 12) and the day its billing months count from; written with the right, never changed.
+  personalCommitmentMonths    Int?                @map("personal_commitment_months") @db.SmallInt
+  billingAnchorOn             DateTime?           @map("billing_anchor_on") @db.Date
   // Set once when the grant it was made for is closed as failed: the period is then empty, so no seat is taken.
   failedAt                    DateTime?           @map("failed_at") @db.Timestamptz(3)
   // Set once when the grant it was made for was cancelled because the request was withdrawn: the period is empty as well.
   cancelledAt                 DateTime?           @map("cancelled_at") @db.Timestamptz(3)
   predecessorId               String?             @map("predecessor_id") @db.Uuid
+  // The older right of the same person that the grant of this one ended the day it was given (R-49, MF3-C.4): the request asked again in the grace of a transfer.
+  replacesAssignmentId        String?             @map("replaces_assignment_id") @db.Uuid
   baselineImportId            String?             @map("baseline_import_id") @db.Uuid
+  // A personal seat of an IT Admin that is used for a machine account (QĐ-110m, R-9): INV-02 leaves it out, so the IT Admin keeps their own
+  // personal seat of the same subscription as well. `machineAccountNote` is the reason and is present exactly when the flag is on.
+  isMachineAccount            Boolean             @default(false) @map("is_machine_account")
+  machineAccountNote          String?             @map("machine_account_note")
   // A value, not a foreign key: the history outlives the account (as the audit trail does).
   createdByAppUserId          String              @map("created_by_app_user_id") @db.Uuid
   createdAt                   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -61,6 +72,8 @@ model LicenseAssignment {
   owningDepartment    Department?                       @relation("AssignmentOwningDepartment", fields: [owningDepartmentId], references: [id], onDelete: Restrict)
   predecessor         LicenseAssignment?                @relation("AssignmentChain", fields: [predecessorId], references: [id], onDelete: Restrict)
   successors          LicenseAssignment[]               @relation("AssignmentChain")
+  replaces            LicenseAssignment?                @relation("AssignmentReplaced", fields: [replacesAssignmentId], references: [id], onDelete: Restrict)
+  replacedBy          LicenseAssignment[]               @relation("AssignmentReplaced")
   baselineImport      SeatBaselineImport?               @relation(fields: [baselineImportId], references: [id], onDelete: Restrict)
   provisioningTasks   ProvisioningTask[]
   poolGrantAvoidedCosts PoolGrantAvoidedCost[]
@@ -75,10 +88,13 @@ model LicenseAssignment {
   transferReviewItems TransferReviewItem[]
   renewalRequests     AccessRequestRenewal[]            @relation("RenewalOf")
   renewalOfRequest    AccessRequestRenewal?             @relation("RenewalSuccessor")
+  replacedByRequests  AccessRequest[]                   @relation("RequestReplacesAssignment")
+  switchedByRequests  AccessRequest[]                   @relation("RequestSwitchesFromAssignment")
 
   @@index([subscriptionId])
   @@index([planId])
   @@index([employeeId])
+  @@index([replacesAssignmentId])
   @@index([baselineImportId])
   @@index([owningDepartmentId])
   @@map("license_assignments")
@@ -181,6 +197,8 @@ model ProvisioningTask {
   accessCutOn                  DateTime?                @map("access_cut_on") @db.Date
   accessEvidence               String?                  @map("access_evidence")
   completionNote               String?                  @map("completion_note")
+  // The checklist the IT Admin ticked to complete the grant or the revocation of a K1 seat (variant and steps with their instants, QĐ-111az); NULL otherwise.
+  k1Checklist                  Json?                    @map("k1_checklist")
   // A revocation asked not to be done before a day, and due by a day: read from the reasons that still stand (null: none asked).
   dueOn                        DateTime?                @map("due_on") @db.Date
   notBefore                    DateTime?                @map("not_before") @db.Date
@@ -188,7 +206,9 @@ model ProvisioningTask {
   purchaseKind                 ProvisioningPurchaseKind? @map("purchase_kind")
   purchaseReason               String?                  @map("purchase_reason")
   purchasedAt                  DateTime?                @map("purchased_at") @db.Timestamptz(6)
-  createdByAppUserId           String                   @map("created_by_app_user_id") @db.Uuid
+  // Who made the task: an account, or the system on a rule nobody decides in the moment (exactly one; a CHECK in the migration).
+  createdByAppUserId           String?                  @map("created_by_app_user_id") @db.Uuid
+  createdBySystem              Boolean                  @default(false) @map("created_by_system")
   createdAt                    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                    DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -222,6 +242,10 @@ enum RevocationSource {
   RE_EXECUTION
   // The review the new head makes after a transfer took the seat away (spec L.10). Read only here.
   POST_SETUP_REVIEW
+  // The holder moved to another department and the grace ran out without the seat being asked for again (QĐ-110p).
+  TRANSFER
+  // The holder was granted another K1/K2 plan of the same application with "switch from" (GH-4, plan-switch).
+  PLAN_SWITCH
 }
 
 enum RevocationCompletion {
@@ -289,7 +313,11 @@ enum LicenseKeyStatus {
 model LicenseKey {
   id                  String           @id @default(uuid()) @db.Uuid
   organizationId      String           @map("organization_id") @db.Uuid
-  subscriptionId      String           @map("subscription_id") @db.Uuid
+  // Null for a key of a lot that came from no subscription (W3-24); at least one of the two is set (CHECK license_keys_lot_or_subscription).
+  subscriptionId      String?          @map("subscription_id") @db.Uuid
+  licenseLotId        String?          @map("license_lot_id") @db.Uuid
+  // Who bears the cost of the key: false for a key bought for a request (its cost was charged then), true for the others. Set by the application, never by default; it only goes from false to true.
+  costBorne           Boolean          @map("cost_borne")
   fingerprint         String
   masked              String
   ciphertext          Bytes
@@ -303,14 +331,72 @@ model LicenseKey {
   withdrawnAt          DateTime? @map("withdrawn_at") @db.Timestamptz(3)
   withdrawnByAppUserId String?   @map("withdrawn_by_app_user_id") @db.Uuid
   withdrawalReason     String?   @map("withdrawal_reason")
+  // How many machines the key may be on at once (1..100000), and how many were already on when it was entered (a value written once).
+  // The cap only goes up (trigger license_key_guard).
+  maxActivations         Int      @default(1) @map("max_activations")
+  initialActivationsUsed Int      @default(0) @map("initial_activations_used")
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  subscription Subscription       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  assignment   LicenseAssignment? @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  subscription      Subscription?      @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  licenseLot        LicenseLot?        @relation(fields: [licenseLotId], references: [id], onDelete: Restrict)
+  assignment        LicenseAssignment? @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  deviceActivations DeviceActivation[]
+  charge            LicenseLotCharge?
 
   @@unique([organizationId, fingerprint])
   @@index([subscriptionId, status])
+  @@index([licenseLotId, status])
   @@map("license_keys")
+}
+
+enum DeviceActivationOrigin {
+  OPERATION
+  INITIAL
+}
+
+enum DeviceActivationEndCause {
+  DEACTIVATED
+  MOVED
+  DEVICE_DISPOSED
+  DEVICE_LOST
+  DEVICE_VOIDED
+}
+
+// The right of a machine to run a piece of software bought once (a K4 plan bound to the machine). A key of a `DEVICE_KEY` plan
+// takes one activation of its purchase; a `DEVICE_BUNDLED` plan has no key (`licenseKeyId` null). A row is opened once and closed
+// once, never deleted. The CHECKs, the partial unique index, the capacity function and the triggers are SQL in the migration.
+model DeviceActivation {
+  id                     String                    @id @default(uuid(7)) @db.Uuid
+  organizationId         String                    @map("organization_id") @db.Uuid
+  deviceId               String                    @map("device_id") @db.Uuid
+  planId                 String                    @map("plan_id") @db.Uuid
+  licenseKeyId           String?                   @map("license_key_id") @db.Uuid
+  origin                 DeviceActivationOrigin
+  // The row a move opened this one from (null for any other way in); at most one row follows from another.
+  movedFromActivationId  String?                   @unique @map("moved_from_activation_id") @db.Uuid
+  activatedOn            DateTime                  @map("activated_on") @db.Date
+  activatedAt            DateTime                  @map("activated_at") @db.Timestamptz(3)
+  activatedByAppUserId   String                    @map("activated_by_app_user_id") @db.Uuid
+  // Taken when the row was opened: the activation went past the cap of the key.
+  overActivationCap      Boolean                   @default(false) @map("over_activation_cap")
+  deactivatedOn          DateTime?                 @map("deactivated_on") @db.Date
+  deactivatedAt          DateTime?                 @map("deactivated_at") @db.Timestamptz(3)
+  endCause               DeviceActivationEndCause? @map("end_cause")
+  // Only on a closed row of a key: whether the license went back to the lot (true) or was lost with the machine (false).
+  licenseReleased        Boolean?                  @map("license_released")
+  closedByAppUserId      String?                   @map("closed_by_app_user_id") @db.Uuid
+
+  device         ManagedDevice     @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  plan           Plan              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  licenseKey     LicenseKey?       @relation(fields: [licenseKeyId], references: [id], onDelete: Restrict)
+  movedFrom      DeviceActivation? @relation("DeviceActivationMove", fields: [movedFromActivationId], references: [id], onDelete: Restrict)
+  movedTo        DeviceActivation? @relation("DeviceActivationMove")
+
+  @@index([licenseKeyId])
+  @@index([planId, deactivatedAt])
+  @@index([deviceId, deactivatedAt])
+  @@map("device_activations")
 }
 
 enum HandoverConfirmerRole {
@@ -489,7 +575,7 @@ model SaasIssue {
   description               String
   occurredAt                DateTime          @map("occurred_at") @db.Timestamptz(3)
   state                     SaasIssueState    @default(NEW)
-  assignedItAdminEmployeeId String            @map("assigned_it_admin_employee_id") @db.Uuid
+  assignedItAdminEmployeeId String?           @map("assigned_it_admin_employee_id") @db.Uuid
   assignedByFallback        Boolean           @default(false) @map("assigned_by_fallback")
   responseDueOn             DateTime          @map("response_due_on") @db.Date
   responseOverdueNoticedAt  DateTime?         @map("response_overdue_noticed_at") @db.Timestamptz(3)
@@ -554,6 +640,8 @@ enum RenewalChoice {
   RENEW
   REDUCE
   CANCEL
+  // The IT Admin raises the seats to the number the system counted (SBF-20).
+  INCREASE
 }
 
 enum RenewalState {
@@ -581,6 +669,9 @@ enum RenewalNoticeBasis {
   DECLARED
   INFERRED_UNCONFIRMED
   BY_END_DATE
+  // The milestone of a period with no declared deadline: the renewal date, or the next payment date of a monthly pack (SBF-20).
+  BY_RENEWAL_DATE
+  BY_PAYMENT_DATE
 }
 
 enum RenewalDeadlineOutcome {
@@ -591,7 +682,7 @@ enum RenewalDeadlineOutcome {
 model SubscriptionRenewal {
   id                          String                 @id @default(uuid()) @db.Uuid
   organizationId              String                 @map("organization_id") @db.Uuid
-  // At most one live (not STALE) case per period: a partial unique index in the migration 20261108300100.
+  // At most one live (not STALE) case per (subscription, notice_base_date): a partial unique index in the migration 20261117110100.
   subscriptionId              String                 @map("subscription_id") @db.Uuid
   state                       RenewalState           @default(PROPOSED)
   // The milestone the period was proposed against, as the catalog derived it then.
@@ -600,6 +691,9 @@ model SubscriptionRenewal {
   proposedChoice              RenewalChoice          @map("proposed_choice")
   proposedQuantity            Int?                   @map("proposed_quantity")
   proposalNote                String?                @map("proposal_note")
+  // The seats the system counted for the next period when the result was recorded; null on a case written before (SBF-20).
+  // Written at insert only: the trigger that freezes the proposal does not cover this column.
+  seatsNeeded                 Int?                   @map("seats_needed")
   // What the Business Owner said, as the IT Admin who proposes recorded it: an input, never a step.
   businessOwnerOpinion        String?                @map("business_owner_opinion")
   proposedByEmployeeId        String                 @map("proposed_by_employee_id") @db.Uuid
@@ -631,6 +725,13 @@ model SubscriptionRenewal {
   // Savings at renewal, only from an outcome the vendor confirmed and only when the new period costs less (QĐ-66w).
   realisedSavingsMinor        BigInt?                @map("realised_savings_minor")
   realisedSavingsCurrency     String?                @map("realised_savings_currency") @db.Char(3)
+  realisedSavingsRecordedAt   DateTime?              @map("realised_savings_recorded_at") @db.Timestamptz(3)
+  realisedSavingsInvoiceId    String?                @map("realised_savings_invoice_id") @db.Uuid
+  // A case recorded by the system at the milestone with nobody deciding (decider_role SYSTEM).
+  autoRecorded                Boolean                @default(false) @map("auto_recorded")
+  // The line that holds the least seats across the workspace, and the note of the one who recorded it (W3-16).
+  minimumTotalHolderLineId    String?                @map("minimum_total_holder_line_id") @db.Uuid
+  minimumTotalNote            String?                @map("minimum_total_note")
   createdAt                   DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                   DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -638,6 +739,9 @@ model SubscriptionRenewal {
   subscription     Subscription                      @relation("RenewalOfPeriod", fields: [subscriptionId], references: [id], onDelete: Restrict)
   nextSubscription Subscription?                     @relation("RenewalNextPeriod", fields: [nextSubscriptionId], references: [id], onDelete: Restrict)
   releasedSeats    SubscriptionRenewalReleasedSeat[]
+  minimumTotalHolderLine SubscriptionLine?                @relation("RenewalMinimumTotalHolder", fields: [minimumTotalHolderLineId], references: [id], onDelete: Restrict)
+  seatChanges      SeatChange[]                      @relation("SeatChangeOfRenewal")
+  lineTargets      SubscriptionLineTarget[]
 
   @@index([state, noticeBaseDate])
   @@index([subscriptionId])
@@ -713,4 +817,90 @@ model PoolGrantAvoidedCost {
   @@index([requestId], map: "pool_grant_avoided_costs_request_id")
   @@index([recordedOn], map: "pool_grant_avoided_costs_recorded_on")
   @@map("pool_grant_avoided_costs")
+}
+
+enum DepartmentSoftwareProposalState {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+// The software of a department (QĐ-110s, QĐ-111c, DS.1): an application of the catalog, alone or with one of its plans, that the IT Admin in
+// charge lists so that the person who asks for software sees it first. It only guides, it grants nothing. One row for each place: the unique
+// index of the migration is NULLS NOT DISTINCT (an application alone counts once), which the model cannot say. A row is removed when the IT
+// Admin takes a place out; the audit trail keeps what was.
+model DepartmentSoftwareEntry {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  departmentId     String   @map("department_id") @db.Uuid
+  applicationId    String   @map("application_id") @db.Uuid
+  planId           String?  @map("plan_id") @db.Uuid
+  note             String?
+  // A value, not a foreign key: the history outlives the account.
+  addedByAppUserId String   @map("added_by_app_user_id") @db.Uuid
+  addedAt          DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  application  Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  plan         Plan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  // NULLS NOT DISTINCT in the migration: the clause the model cannot say, so the migration and this line agree on the columns and the name.
+  @@unique([departmentId, applicationId, planId], map: "department_software_entries_place_key")
+  @@index([departmentId, addedAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId])
+  @@index([applicationId])
+  @@index([planId])
+  @@map("department_software_entries")
+}
+
+// The proposal of the head of a department to add a place of the catalog to its list (QĐ-110t): decided once by the IT Admin in charge, accepted
+// (the place goes in the list) or rejected with a reason, and kept. At most one is PENDING for a place: a partial unique index of the migration
+// (NULLS NOT DISTINCT, state = 'PENDING') that the model cannot say, so two proposals sent together leave one and a conflict for the other.
+model DepartmentSoftwareProposal {
+  id                   String                          @id @default(uuid(7)) @db.Uuid
+  organizationId       String                          @map("organization_id") @db.Uuid
+  departmentId         String                          @map("department_id") @db.Uuid
+  applicationId        String                          @map("application_id") @db.Uuid
+  planId               String?                         @map("plan_id") @db.Uuid
+  reason               String
+  state                DepartmentSoftwareProposalState @default(PENDING)
+  proposedByEmployeeId String                          @map("proposed_by_employee_id") @db.Uuid
+  proposedAt           DateTime                        @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  // Set together when the IT Admin decides: who (a value, not a foreign key), when and, for a rejection, why.
+  decidedByAppUserId   String?                         @map("decided_by_app_user_id") @db.Uuid
+  decidedAt            DateTime?                       @map("decided_at") @db.Timestamptz(3)
+  decisionReason       String?                         @map("decision_reason")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  application  Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  plan         Plan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  proposedBy   Employee     @relation("DepartmentSoftwareProposer", fields: [proposedByEmployeeId], references: [id], onDelete: Restrict)
+
+  @@index([departmentId, proposedAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId])
+  @@index([applicationId])
+  @@index([planId])
+  @@index([proposedByEmployeeId])
+  @@map("department_software_proposals")
+}
+
+// What the system counted for a line at a renewal, locked at the milestone: the seats needed and the target, then the quantity the
+// decision recorded (set once, a trigger).
+model SubscriptionLineTarget {
+  subscriptionLineId String    @map("subscription_line_id") @db.Uuid
+  renewalOn          DateTime  @map("renewal_on") @db.Date
+  seatsNeeded        Int       @map("seats_needed")
+  target             Int
+  recordedQuantity   Int?      @map("recorded_quantity")
+  renewalId          String?   @map("renewal_id") @db.Uuid
+  lockedAt           DateTime  @map("locked_at") @db.Timestamptz(3)
+  lockedBy           String    @map("locked_by")
+
+  line    SubscriptionLine     @relation(fields: [subscriptionLineId], references: [id], onDelete: Restrict)
+  renewal SubscriptionRenewal? @relation(fields: [renewalId], references: [id], onDelete: Restrict)
+
+  @@id([subscriptionLineId, renewalOn])
+  @@map("subscription_line_targets")
 }

@@ -8,10 +8,13 @@ import type {
   RevocationContext,
   RevocationDecision,
   RevocationSource,
+  SystemActor,
   WithdrawnRevocation,
 } from '../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from './api-accounts';
+import type { K1ChecklistCardWire } from './k1-checklist';
 import { ProvisioningHarness, type TaskWire } from './provisioning-harness';
+import { grantedSeat } from './seat-fixture';
 
 /** What a task of a revocation says of it on the wire, in a row of the list and in the detail. */
 export interface RevocationBlockWire {
@@ -39,6 +42,8 @@ export interface RevocationBlockWire {
 export type RevocationTaskWire = Omit<TaskWire, 'requestId'> & {
   requestId: string | null;
   revocation: RevocationBlockWire | null;
+  /** The checklist of a K1 revocation (`QĐ-111az`); null on any other task. */
+  k1Checklist: K1ChecklistCardWire | null;
 };
 
 export interface OpenOptions {
@@ -47,7 +52,8 @@ export interface OpenOptions {
   /** The timing a source asks for (BR-MF5-04) and the notice to the holder (US-10-06 AC-2). */
   timing?: { dueOn?: string; notBefore?: string };
   notice?: { holder: true };
-  actor?: AuthenticatedPrincipal;
+  /** An account, or the system (a sweeper): the task is then marked as made by the system and no account made it. */
+  actor?: AuthenticatedPrincipal | SystemActor;
   now?: Date;
 }
 
@@ -57,6 +63,8 @@ export interface OpenOptions {
  * assertion lives here.
  */
 export class RevocationHarness extends ProvisioningHarness {
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const;
+
   /** The caller as a source module has it: an account with the roles it holds. */
   actorOf(account: ApiAccount, roles: string[] = ['IT_ADMIN']): AuthenticatedPrincipal {
     return {
@@ -131,27 +139,19 @@ export class RevocationHarness extends ProvisioningHarness {
 
   /** A seat of a person that began long ago (a baseline row), so ending it gives the seat back today; returns its assignment. */
   async seat(target: { subscriptionId?: string; planId?: string }, code: string, grantedOn = '2026-01-05') {
-    const employeeId = await this.person(code);
-    await this.written(target, [
-      { employee_code: code, account_identifier: `${code.toLowerCase()}@acme.vn`, granted_on: grantedOn },
-    ]);
-    const found = (
-      await this.assignmentsOf(
-        target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      )
-    ).find((assignment) => assignment.employeeId === employeeId);
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found.id;
+    return grantedSeat(this, target, code, grantedOn);
   }
 
   revoked = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
       .set(this.as(account))
-      .send(body);
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
   accessCut = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/provisioning-tasks/${id}/access-cut`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/provisioning-tasks/${id}/access-cut`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'ACCESS_CUT_EVIDENCE'));
 
   async revocationOf(id: string): Promise<RevocationTaskWire> {
     return this.dataOf<{ task: RevocationTaskWire }>(await this.getTask(id).expect(200)).task;

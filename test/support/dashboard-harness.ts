@@ -5,6 +5,7 @@ import { addDays } from '../../src/core/business-date';
 import type { ApiAccount } from './api-accounts';
 import { NoticeHarness } from './notice-harness';
 import type { Department, Person } from './request-harness';
+import { grantedSeat } from './seat-fixture';
 
 /** One section of an overview as the wire carries it. */
 export interface SectionWire {
@@ -76,22 +77,7 @@ export class DashboardHarness extends NoticeHarness {
   /** A seat of the person on the target from long ago, recorded by the baseline; with `end`, a time-limited right. */
   async rightOf(person: Person, code: string, target: { subscriptionId?: string; planId?: string }, end?: string) {
     await this.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [person.employeeId]);
-    await this.written(target, [
-      {
-        employee_code: code,
-        account_identifier: `${code.toLowerCase()}@acme.vn`,
-        granted_on: '2026-01-05',
-        ...(end ? { expected_end_date: end } : {}),
-      },
-    ]);
-    const found = (
-      await this.assignmentsOf(
-        target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      )
-    ).find((assignment) => assignment.employeeId === person.employeeId);
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found.id;
+    return grantedSeat(this, target, code, '2026-01-05', end);
   }
 
   /**
@@ -137,7 +123,7 @@ export class DashboardHarness extends NoticeHarness {
       employeeId: person.employeeId,
       toDepartmentId: to.id,
       effectiveOn: this.today(),
-      grounds: this.grounds,
+      groundsNote: this.groundsNote,
     });
   }
 

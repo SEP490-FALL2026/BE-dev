@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import { RequestPartyIneligibleError } from '../../identity-access/public/request-party.errors';
-import { FinanceSetupIncompleteError } from '../../organization/public/organization.errors';
+import { EmployeeNotStartedError, FinanceSetupIncompleteError } from '../../organization/public/organization.errors';
 import {
   AccessRequestApplicationRetiredError,
   AccessRequestCancellationRefusedError,
@@ -10,6 +10,7 @@ import {
   AccessRequestNoDepartmentError,
   AccessRequestNotFoundError,
   AccessRequestNotPriceableError,
+  AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
   AccessRequestSuperAdminCannotRequestError,
   AccessRequestWithdrawalRefusedError,
@@ -24,11 +25,11 @@ import {
   GroupRequestLinesMismatchError,
   GroupRequestLinesRefusedError,
   GroupRequestPlanNotEligibleError,
-  GroupRequestTermBeyondLimitError,
   GroupRequestTooFewLinesError,
   GroupRequestTooManyLinesError,
   GroupSupplementDropRefusedError,
 } from './group-request.errors';
+import { toChecklistApiException } from '../../policies/public/policy-checklist.http-errors';
 
 /**
  * Maps the errors of the request for a group to their HTTP answers. The rest are those of the request and of the spend decision,
@@ -36,6 +37,8 @@ import {
  */
 export function toGroupRequestApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  const checklist = toChecklistApiException(error);
+  if (checklist) return checklist;
 
   if (error instanceof GroupRequestPlanNotEligibleError) {
     return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
@@ -49,13 +52,6 @@ export function toGroupRequestApiException(error: unknown): unknown {
       code: 'GROUP_REQUEST.TOO_MANY_LINES',
       message: error.message,
       details: { max: error.max },
-    });
-  }
-  if (error instanceof GroupRequestTermBeyondLimitError) {
-    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
-      code: 'GROUP_REQUEST.TERM_BEYOND_LIMIT',
-      message: error.message,
-      details: { maxEndDate: error.maxEndDate },
     });
   }
   if (error instanceof GroupRequestTooFewLinesError) {
@@ -115,17 +111,18 @@ const PERSON = '<employee-id>';
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const GROUP_REQUEST_ERROR_EXAMPLES = {
   PLAN_NOT_FOUND: example(new AccessRequestPlanNotFoundError()),
+  PLAN_BOUND_TO_DEVICE: example(new AccessRequestPlanBoundToDeviceError()),
   APPLICATION_RETIRED: example(new AccessRequestApplicationRetiredError()),
   NO_DEPARTMENT: example(new AccessRequestNoDepartmentError()),
+  EMPLOYEE_NOT_STARTED: example(new EmployeeNotStartedError()),
   FINANCE_SETUP_INCOMPLETE: example(new FinanceSetupIncompleteError('<department-id>')),
   REQUEST_PARTY_INELIGIBLE: example(
     new RequestPartyIneligibleError({ reason: 'SPENDING_APPROVER', party: 'REQUESTER', employeeIds: [PERSON] }),
   ),
   SUPER_ADMIN_CANNOT_REQUEST: example(new AccessRequestSuperAdminCannotRequestError()),
-  PLAN_NOT_ELIGIBLE: example(new GroupRequestPlanNotEligibleError('KIND_NOT_MULTI_SEAT')),
+  PLAN_NOT_ELIGIBLE: example(new GroupRequestPlanNotEligibleError('NOT_PAID_SOFTWARE')),
   TOO_MANY_LINES: example(new GroupRequestTooManyLinesError(GROUP_EMPLOYEE_MAX)),
   TOO_FEW_LINES: example(new GroupRequestTooFewLinesError(GROUP_LINES_MIN)),
-  TERM_BEYOND_LIMIT: example(new GroupRequestTermBeyondLimitError('2027-11-09')),
   DUPLICATE_LINE: example(new GroupRequestDuplicateLineError([PERSON])),
   LINES_REFUSED: example(new GroupRequestLinesRefusedError([{ employeeId: PERSON, reason: 'OUTSIDE_DEPARTMENT' }])),
   REQUEST_NOT_FOUND: example(new AccessRequestNotFoundError()),
@@ -133,7 +130,6 @@ export const GROUP_REQUEST_ERROR_EXAMPLES = {
   CLOSURE_WITHDRAWAL_PENDING: example(new AccessRequestCancellationRefusedError('WITHDRAWAL_PENDING')),
   BENEFICIARY_NOT_LEFT: example(new AccessRequestCancellationRefusedError('BENEFICIARY_NOT_LEFT')),
   BENEFICIARY_NOT_TRANSFERRED: example(new AccessRequestCancellationRefusedError('BENEFICIARY_NOT_TRANSFERRED')),
-  EVIDENCE_REQUIRED: example(new AccessRequestCancellationRefusedError('EVIDENCE_REQUIRED')),
   NEED_OWN_REQUEST: example(new AccessRequestDecisionRefusedError('OWN_REQUEST')),
   NEED_NOT_THE_ASSIGNEE: example(new AccessRequestDecisionRefusedError('NOT_THE_ASSIGNEE')),
   NEED_STEP_NOT_PENDING: example(new AccessRequestDecisionRefusedError('STEP_NOT_PENDING')),
@@ -148,6 +144,9 @@ export const GROUP_REQUEST_ERROR_EXAMPLES = {
   WITHDRAWAL_ALREADY_ENDED: example(new AccessRequestWithdrawalRefusedError('ALREADY_ENDED')),
   WITHDRAWAL_PENDING: example(new AccessRequestWithdrawalRefusedError('WITHDRAWAL_PENDING')),
   GRANT_RUNNING: example(new AccessRequestWithdrawalRefusedError('GRANT_RUNNING', { employeeIds: [PERSON] })),
+  WITHDRAWAL_AFTER_DECISION: example(
+    new AccessRequestWithdrawalRefusedError('WITHDRAWAL_AFTER_DECISION', { scope: 'LINE', state: 'APPROVED' }),
+  ),
   GRANT_COMPLETED: example(
     new AccessRequestWithdrawalRefusedError('GRANT_COMPLETED', { assignmentId: '<assignment-id>' }),
   ),
@@ -156,7 +155,8 @@ export const GROUP_REQUEST_ERROR_EXAMPLES = {
   SUPPLEMENT_NOT_PRICED: example(new SpendSupplementRefusedError('NOT_PRICED')),
   SUPPLEMENT_NO_CHANGE: example(new SpendSupplementRefusedError('NO_CHANGE')),
   SUPPLEMENT_TERM_NOT_REDUCED: example(new SpendSupplementRefusedError('TERM_NOT_REDUCED')),
-  SUPPLEMENT_END_DATE_OUT_OF_RANGE: example(new SpendSupplementRefusedError('END_DATE_OUT_OF_RANGE')),
+  SUPPLEMENT_TERM_MONTHS_OUT_OF_RANGE: example(new SpendSupplementRefusedError('TERM_MONTHS_OUT_OF_RANGE')),
+  SUPPLEMENT_TERM_NOT_ASKED: example(new SpendSupplementRefusedError('TERM_NOT_ASKED')),
   NOT_PRICEABLE: example(new AccessRequestNotPriceableError()),
   LINE_NOT_DROPPABLE: example(new GroupSupplementDropRefusedError('LINE_NOT_DROPPABLE', [PERSON])),
   CANNOT_DROP_LAST_LINE: example(new GroupSupplementDropRefusedError('CANNOT_DROP_LAST_LINE')),

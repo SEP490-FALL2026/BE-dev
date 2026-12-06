@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { RequesterHeadConversionService } from '../step-routing/requester-head-conversion.service';
 import { StepTargetService } from '../step-routing/step-target.service';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
@@ -38,6 +39,7 @@ export class SpendRoutingService {
     private readonly steps: SpendStepRepo,
     private readonly targets: StepTargetService,
     private readonly audit: AuditApi,
+    private readonly heads: RequesterHeadConversionService,
   ) {}
 
   /** Starts only the one-step route; VIA_HEAD keeps its normal need/batch path. */
@@ -51,7 +53,7 @@ export class SpendRoutingService {
     const state = request.branch === 'NEW_SOFTWARE' ? 'AWAITING_IT_ASSESSMENT' : 'AWAITING_EXECUTION';
     await this.requests.setState(tx, request.id, state);
     if (request.branch === 'NEW_SOFTWARE') {
-      const assignee = await this.targets.assessmentTarget(tx, request.requesterEmployeeId, now);
+      const assignee = await this.targets.assessmentTarget(tx, request.departmentId);
       await this.requests.addAssessmentStep(tx, request.id, assignee, request.policy.slaWorkingDays, now);
       await this.audit.record(
         tx,
@@ -61,7 +63,7 @@ export class SpendRoutingService {
           'ACCESS_REQUEST.ASSESSMENT_REQUESTED',
           'ACCESS_REQUEST',
           request.id,
-          { requestId: request.id, itAdminEmployeeId: assignee },
+          { requestId: request.id, itAdminEmployeeId: assignee, routingMode: 'ONE_STEP' },
         ),
       );
     }
@@ -91,6 +93,36 @@ export class SpendRoutingService {
     }
   }
 
+  /** Reloads the request after one-step conversion and finishes routing it within the caller's transaction. */
+  async finishConversionById(tx: DbTx, requestId: string, now: Date): Promise<void> {
+    const request = await this.requests.findById(requestId, tx);
+    if (request) await this.finishConversion(tx, request, now);
+  }
+
+  /** Routes a priced proposal after IT assessment: converts individual requests whose requester became head to one-step. */
+  async enterAfterAssessment(tx: DbTx, actor: AuthenticatedPrincipal, requestId: string, now: Date): Promise<void> {
+    let request = await this.requests.findById(requestId, tx);
+    if (!request) throw new Error(`The request ${requestId} was not found after its assessment was completed.`);
+    if (
+      request.routing?.mode !== 'ONE_STEP' &&
+      request.type !== 'GROUP_GRANT' &&
+      (await this.targets.isRequesterHead(
+        tx,
+        {
+          requesterEmployeeId: request.requesterEmployeeId,
+          departmentId: request.departmentId,
+          chainHasSpendStep: true,
+          branch: request.branch,
+        },
+        now,
+      ))
+    ) {
+      await this.heads.convert(tx, request, { kind: 'USER', actor, trigger: 'ASSESSMENT_COMPLETED' });
+      request = (await this.requests.findById(requestId, tx)) ?? request;
+    }
+    if (request.routing?.mode === 'ONE_STEP') await this.route(tx, actor, request, 'SUBMISSION', now);
+  }
+
   private opensSpend(outcome: BudgetOutcome | null, oneStep: boolean): boolean {
     return outcome === 'WITHIN_BASE' || (oneStep && outcome === 'USES_RESERVE');
   }
@@ -100,8 +132,25 @@ export class SpendRoutingService {
     actor: AuthenticatedPrincipal | null,
     request: AccessRequestRecord,
     outcome: { status: 'NOT_CHECKABLE'; reason: NotCheckable },
+    replyId?: string,
   ): Promise<RoutingOutcome> {
-    if (request.routing?.mode !== 'ONE_STEP') return outcome;
+    if (request.routing?.mode !== 'ONE_STEP') {
+      // A batch stops the item here: the one who asked and the IT Admin in charge are told why (`BRD 5.5.4`). A confirmation of the reserve
+      // that finds the same throws after this, so the audit rolls back with the transaction and tells nobody.
+      await this.audit.record(
+        tx,
+        accessRequestAuditEvent(
+          actor,
+          request.organizationId,
+          'ACCESS_REQUEST.SPEND_NOT_CHECKABLE',
+          'ACCESS_REQUEST',
+          request.id,
+          { requestId: request.id, reason: outcome.reason, routingMode: 'VIA_HEAD' },
+        ),
+      );
+
+      return outcome;
+    }
     await this.requests.setOneStepBlockedReason(tx, request.id, outcome.reason);
     await this.requests.setState(tx, request.id, 'AWAITING_REQUESTER_REVISION');
     await this.audit.record(
@@ -112,7 +161,7 @@ export class SpendRoutingService {
         'ACCESS_REQUEST.ONE_STEP_PRICE_MISSING',
         'ACCESS_REQUEST',
         request.id,
-        { requestId: request.id, reason: outcome.reason },
+        { requestId: request.id, reason: outcome.reason, ...(replyId ? { replyId } : {}) },
       ),
     );
     return outcome;
@@ -125,22 +174,29 @@ export class SpendRoutingService {
     request: AccessRequestRecord,
     trigger: CheckTrigger,
     now: Date,
+    options?: { replyId?: string },
   ): Promise<RoutingOutcome> {
     const outcome = await this.checks.run(tx, request, trigger, actor, now);
-    if (outcome.status === 'NOT_CHECKABLE') return this.notCheckable(tx, actor, request, outcome);
+    if (outcome.status === 'NOT_CHECKABLE') return this.notCheckable(tx, actor, request, outcome, options?.replyId);
 
-    if (request.routing?.mode === 'ONE_STEP') await this.requests.setOneStepBlockedReason(tx, request.id, null);
-    const { check } = outcome;
     const oneStep = request.routing?.mode === 'ONE_STEP';
+    if (oneStep) await this.requests.setOneStepBlockedReason(tx, request.id, null);
+    const { check } = outcome;
     const opened = this.opensSpend(check.outcome, oneStep) ? await this.openSpend(tx, request, now) : null;
-    const state = opened?.state ?? (oneStep ? 'AWAITING_REQUESTER_REVISION' : 'AWAITING_SPEND_SUBMISSION');
-
-    const step = opened?.step ?? null;
+    const { state, step } = this.nextRouteTarget(opened, oneStep);
 
     await this.requests.setState(tx, request.id, state);
-    await this.recordChecked(tx, actor, request, check, state, step);
+    await this.recordChecked(tx, actor, request, check, state, step, options?.replyId);
 
     return { status: 'ROUTED', outcome: check.outcome ?? 'BLOCKED', check, step };
+  }
+
+  private nextRouteTarget(
+    opened: { state: AccessRequestState; step: SpendStepRecord } | null,
+    oneStep: boolean,
+  ): { state: AccessRequestState; step: SpendStepRecord | null } {
+    if (opened !== null) return opened;
+    return { state: oneStep ? 'AWAITING_REQUESTER_REVISION' : 'AWAITING_SPEND_SUBMISSION', step: null };
   }
 
   /** The audit event of a check and where it sent the request; the notices of the head and the requester are projected from it. */
@@ -151,6 +207,7 @@ export class SpendRoutingService {
     check: CheckRecord,
     state: AccessRequestState,
     opened: SpendStepRecord | null,
+    replyId?: string,
   ): Promise<void> {
     await this.audit.record(
       tx,
@@ -176,6 +233,7 @@ export class SpendRoutingService {
           opened: opened ? 'SPEND_APPROVAL' : null,
           // Who holds the spend step just opened, for the notice of a one-step request (null while it waits).
           spendAssigneeEmployeeId: opened?.assigneeEmployeeId ?? null,
+          ...(check.trigger === 'SUBMISSION' && replyId ? { replyId } : {}),
         },
       ),
     );

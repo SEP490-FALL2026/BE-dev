@@ -1,38 +1,48 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { searchKey } from '../../../core/search-key';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import type {
-  BaselineSubscription,
-  CatalogOnboardingFacts,
-  PlanRevocationInfo,
-  PlanSummary,
-  PlanUsageRate,
-  PoolSubscription,
-  RuleSubscription,
-  SubscriptionPrice,
-  WorkspaceDuty,
-  SeatTarget,
-  SeatTargetRef,
-} from './catalog.types';
-import { OnboardingFactsService } from '../subscription/onboarding-facts.service';
-import { DocumentService } from '../contract/document.service';
+import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
 import {
   DocumentAlreadyAttachedError,
   DocumentNotFoundError,
   DocumentNotReadyToAttachError,
   DocumentPurposeMismatchError,
 } from '../contract/contract.errors';
-import { DocumentAttachRefusedError } from './catalog.errors';
-import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
-import { PlanFactsService } from '../plan/plan-facts.service';
-import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
-import { SeatTargetService } from '../subscription/seat-target.service';
-import { VendorFactsService } from '../vendor/vendor-facts.service';
+import { DocumentService } from '../contract/document.service';
+import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
+import { EvidenceDocumentService } from '../contract/contract-evidence.service';
 import {
   InternalSoftwareRegistrationService,
   type InternalRegistration,
 } from '../internal-software-registration/internal-software-registration.service';
+import { PlanFactsService } from '../plan/plan-facts.service';
+import { SeatTargetService } from '../subscription/seat-target.service';
+import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
+import { VendorFactsService } from '../vendor/vendor-facts.service';
+import { DocumentAttachRefusedError } from './catalog.errors';
+import type {
+  BaselineSubscription,
+  CatalogEntry,
+  CatalogEntryMatch,
+  CatalogOnboardingFacts,
+  PlanRevocationInfo,
+  PlanSummary,
+  PlanSummaryWithLogo,
+  PlanUsageRate,
+  PoolSubscription,
+  RuleSubscription,
+  StockPlanFilter,
+  StockPlanPage,
+  SubscriptionPrice,
+  WorkspaceDuty,
+  SeatTarget,
+  SeatTargetRef,
+  ProvisioningEvidencePurpose,
+  EvidenceOwner,
+  EvidencePurpose,
+} from './catalog.types';
 
 /**
  * The catalog facade other modules call (ADR-0013: `licensing → catalog`). It exposes what the assignments of seats
@@ -40,9 +50,12 @@ import {
  */
 @Injectable()
 export class CatalogApi {
+  @Inject(EvidenceDocumentService)
+  private readonly ownerEvidence!: EvidenceDocumentService;
+
   constructor(
     private readonly seatTargets: SeatTargetService,
-    private readonly onboarding: OnboardingFactsService,
+    private readonly evidence: ProvisioningEvidenceDocumentService,
     private readonly plans: PlanFactsService,
     private readonly subscriptions: SubscriptionFactsService,
     private readonly vendors: VendorFactsService,
@@ -74,7 +87,7 @@ export class CatalogApi {
 
   /**
    * The applications with these ids as a collector's allowlist needs to judge them: name, kind, whether the application is a
-   * communication service (never reported, `QĐ-62o`) and whether it is retired. An id that does not exist is absent.
+   * communication service (it stands in the group Liên lạc, `QĐ-111e`; never reported, `QĐ-62o`) and whether it is retired. An id that does not exist is absent.
    */
   getCollectorApplications(ids: readonly string[], tx?: DbTx) {
     return this.applicationLookup.collectorApplications(ids, tx);
@@ -88,14 +101,68 @@ export class CatalogApi {
     return this.plans.workspaceDutiesOf(employeeIds, tx);
   }
 
-  /** The plans with these ids by name, with their application, as far as they exist. */
-  getPlanSummaries(ids: readonly string[]): Promise<PlanSummary[]> {
-    return this.onboarding.planSummaries(ids);
+  /**
+   * The application of the catalog that is the same software as a declaration by its name and its web page, with its plans (`QĐ-111b`): what a person who
+   * proposes software the catalog already has is told, so they ask for it as case A. Null when the catalog has nothing like it. The rule is the one of
+   * `duplicateOf`, shared with the IT Admin who declares an application.
+   */
+  async findCatalogEntryOfSoftware(
+    tx: DbTx,
+    declared: { name: string; homepageUrl: string },
+  ): Promise<CatalogEntryMatch | null> {
+    const found = await this.applicationLookup.duplicateOfDeclared(tx, declared);
+    const entry = found && (await this.getCatalogEntry(tx, found.applicationId));
+
+    return found && entry ? { by: found.by, entry } : null;
+  }
+
+  /**
+   * One application of the catalog with its plans, for a proposal that names it (case B, short: `QĐ-111a`); `planName` finds the plan of that name, if the
+   * application has it. Null when the application does not exist.
+   */
+  async getCatalogEntry(tx: DbTx, applicationId: string, planName?: string): Promise<CatalogEntry | null> {
+    const facts = await this.applicationLookup.entryFacts(tx, applicationId);
+    if (!facts) return null;
+    const plans = await this.plans.plansOfApplication(applicationId, tx);
+    const named =
+      planName === undefined ? undefined : plans.find((plan) => searchKey(plan.name) === searchKey(planName));
+
+    return {
+      applicationId: facts.id,
+      name: facts.name,
+      status: facts.catalogStatus,
+      vendor: facts.vendor,
+      plans: plans
+        .slice(0, 20)
+        .map((plan) => ({ planId: plan.id, name: plan.name, provisioningType: plan.provisioningType })),
+      planTotal: plans.length,
+      planNamed: named ? { planId: named.id, name: named.name } : null,
+    };
+  }
+
+  /** The plans with these ids by name, with their application, as far as they exist; `tx` reads in the caller's transaction, which sees the plans it made. */
+  getPlanSummaries(ids: readonly string[], tx?: DbTx): Promise<PlanSummary[]> {
+    return this.plans.summaries(ids, tx);
+  }
+
+  /** All plans belonging to an application (for GH-4 same-application plan-switch checks). */
+  async getPlansOfApplication(
+    applicationId: string,
+    tx?: DbTx,
+  ): Promise<{ id: string; name: string; provisioningType: string }[]> {
+    const plans = await this.plans.plansOfApplication(applicationId, tx);
+
+    return plans.map((plan) => ({ id: plan.id, name: plan.name, provisioningType: plan.provisioningType }));
+  }
+
+  /** The same with the logo of the application of each plan (the https link the IT Admin pasted, or null), in the same read. */
+  getPlanSummariesWithLogo(ids: readonly string[], tx?: DbTx): Promise<PlanSummaryWithLogo[]> {
+    return this.plans.summariesWithLogo(ids, tx);
   }
 
   /**
    * What a plan is bought at (kind, unit price and billing cycle), from the main subscription of the plan: the newest priced
-   * active one; null when it has none. It is the plan's price whatever department asks (S1-02). With `on`, the price of that day:
+   * active one; else the reference price of the plan when it has one (`QĐ-113a`, `source` says which); null when it has none. It is the plan's price whatever department asks (S1-02). With `on`, the price of that day:
    * the main one among the periods that run on it (begun, not ended, not yet continued by a later period that has begun), and
    * the newest priced one as above only when no period runs on it.
    */
@@ -103,7 +170,29 @@ export class CatalogApi {
     return this.subscriptions.priceOfPlan(planId, tx, on);
   }
 
-  /** The subscriptions of the plan a seat can be taken from today: the shared pool of the plan (`QĐ-103d`). */
+  /**
+   * What a plan is bought at by a subscription alone: null when none prices it, even if the plan has a reference price (`QĐ-113a`). The price of the
+   * cost of a seat, an adjustment and savings; `getPlanPrice` is for pricing a request, which the reference price may stand in for.
+   */
+  getSubscriptionPlanPrice(planId: string, tx?: DbTx, on?: BusinessDate) {
+    return this.subscriptions.subscriptionPriceOfPlan(planId, tx, on);
+  }
+
+  /**
+   * A plan the IT Admin linked to a case B request takes the monthly price of the approved quote as its reference price when it has none (`QĐ-113a`):
+   * only a K1 or K2 plan, never over a price already entered, in dong only. In the transaction of the caller, audited as a change of the plan by `actor`.
+   * Returns whether the price was set.
+   */
+  adoptPlanQuotePrice(
+    actor: AuthenticatedPrincipal,
+    planId: string,
+    price: { amountMinor: bigint; currency: string },
+    tx: DbTx,
+  ): Promise<boolean> {
+    return this.plans.adoptQuotePrice(actor, planId, price, tx);
+  }
+
+  /** The subscriptions of the plan a seat can be taken from today: the shared pool of the plan (`QĐ-103d`); a next period recorded ahead of its start is not one while the period it continues is (its seats are carried from it). */
   getGrantableSubscriptions(planId: string, today: BusinessDate, tx?: DbTx): Promise<PoolSubscription[]> {
     return this.subscriptions.grantableOfPlan(planId, today, tx);
   }
@@ -118,17 +207,68 @@ export class CatalogApi {
   }
 
   /**
-   * Buys one more seat on the subscription, in the transaction of the caller, which holds it locked through `lockSeatTarget`: `purchased_quantity`
-   * rises by one (a K2 or K4 pool topped up with a grant, or the seat a K1 grant buys for its holder). It asks no Cost Center of the department
-   * that owns the subscription, if any. Throws PoolSeatNotAddableError for a subscription that is absent or a draft.
+   * One page of the plans that give out seats (K2), keys (K4) or personal accounts (K1), by application then plan, each with the subscriptions a seat
+   * can be taken from today (the shared pool of the plan, `getGrantableSubscriptions`) and the total for the same filter, from one snapshot: what
+   * the stock summary of the IT Admin counts over (`QĐ-111n`). A plan with no such subscription is absent; with `responsibleItAdminEmployeeId`
+   * only that IT Admin's subscriptions count.
    */
-  addPoolSeat(tx: DbTx, actor: AuthenticatedPrincipal, subscriptionId: string): Promise<number> {
-    return this.subscriptions.addSeat(tx, actor, subscriptionId);
+  getStockPlans(filter: StockPlanFilter): Promise<StockPlanPage> {
+    return this.subscriptions.stockPlansPage(filter);
   }
 
-  /** What one subscription is bought at (unit price and billing cycle); null when it has no price. */
-  getSubscriptionPrice(subscriptionId: string, tx?: DbTx): Promise<SubscriptionPrice | null> {
-    return this.subscriptions.priceOfSubscription(subscriptionId, tx);
+  /**
+   * Attaches the purchase documents of a purchase invoice (`PI-1`) to it in the transaction of the caller: only `PURCHASE_DOCUMENT` files the actor uploaded
+   * that are uploaded and not attached yet. Throws DocumentAttachRefusedError.
+   */
+  async attachPurchaseDocuments(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { documentIds: readonly string[]; purchaseInvoiceId: string },
+  ): Promise<void> {
+    try {
+      await this.documents.attachPurchaseDocuments(tx, actor, input);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
+  }
+
+  /**
+   * Attaches the proofs of payment a case outside the process (`SBF-07a`) was closed with to it in the transaction of the caller: only `PURCHASE_DOCUMENT` files
+   * the actor uploaded that are uploaded and not attached yet. Throws DocumentAttachRefusedError.
+   */
+  async attachOutOfProcessCaseDocuments(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { documentIds: readonly string[]; outOfProcessCaseId: string },
+  ): Promise<void> {
+    try {
+      await this.documents.attachOutOfProcessCaseDocuments(tx, actor, input);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
+  }
+
+  /** The price the vendor quoted for the main subscription of the plan, in the currency it was quoted in (`R-44`); null when none was kept. */
+  getPlanOriginalPrice(planId: string, tx?: DbTx, on?: BusinessDate) {
+    return this.subscriptions.originalPriceOfPlan(planId, tx, on);
+  }
+
+  /** The price the vendor quoted for one subscription, in the currency it was quoted in (`R-44`); null when none was kept. */
+  getSubscriptionOriginalPrice(subscriptionId: string, tx?: DbTx) {
+    return this.subscriptions.originalPriceOfSubscription(subscriptionId, tx);
+  }
+
+  /** What one subscription (or a specific plan line of it) is bought at (unit price and billing cycle); null when it has no price. */
+  getSubscriptionPrice(subscriptionId: string, tx?: DbTx, planId?: string): Promise<SubscriptionPrice | null> {
+    return this.subscriptions.priceOfSubscription(subscriptionId, tx, planId);
   }
 
   /**
@@ -171,11 +311,6 @@ export class CatalogApi {
     return this.subscriptions.responsibleItAdminOf(subscriptionId, tx);
   }
 
-  /** The ids of every subscription and purchase a department owns, by id: for a module that finds what belongs to the department through them. */
-  getSubscriptionIdsOwnedBy(departmentId: string, tx?: DbTx): Promise<string[]> {
-    return this.subscriptions.idsOwnedBy(departmentId, tx);
-  }
-
   /** The vendor of the application of the plan, null for internal software: whose tax profile estimates its price. */
   getPlanVendorId(planId: string, tx?: DbTx): Promise<string | null> {
     return this.plans.vendorIdOf(planId, tx);
@@ -184,6 +319,16 @@ export class CatalogApi {
   /** The vendor of the application of each of the plans, in one read; internal software has none and a plan that does not exist is not in the map. */
   getPlanVendorIds(planIds: readonly string[]): Promise<Map<string, string | null>> {
     return this.plans.vendorIdsOf(planIds);
+  }
+
+  /** Declared emergency account identities of the application's plans/workspaces (`QĐ-104g`). */
+  getEmergencyAccountIdentitiesOfApplication(applicationId: string, tx?: DbTx): Promise<string[]> {
+    return this.plans.emergencyIdentitiesOfApplication(applicationId, tx);
+  }
+
+  /** The IT Admin responsible for the application now (`QĐ-111g`), or null when it does not exist. */
+  getApplicationResponsibleItAdminId(applicationId: string, tx?: DbTx): Promise<string | null> {
+    return this.applicationLookup.responsibleItAdminIdOf(applicationId, tx);
   }
 
   /** The IT Admin responsible for the application of the plan now (`QĐ-111g`), or null when there is none or the plan does not exist. */
@@ -198,14 +343,14 @@ export class CatalogApi {
   registerInternalSoftware(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    input: { name: string; dataSensitivity: 'LOW' | 'MEDIUM' | 'HIGH' },
+    input: { name: string; dataSensitivity: 'LOW' | 'MEDIUM' | 'HIGH' | null },
   ): Promise<InternalRegistration> {
     return this.internalRegistration.register(tx, actor, input);
   }
 
   /** The name of the vendor, or null when there is none: for the assessment of software that is not in the catalog. */
-  async getVendorName(id: string): Promise<string | null> {
-    return this.vendors.nameOf(id);
+  async getVendorName(id: string, tx?: DbTx): Promise<string | null> {
+    return this.vendors.nameOf(id, tx);
   }
 
   /** How the seats of these plans are taken away, in one read: the kind of provisioning, the note and the loss of data on removal. */
@@ -213,14 +358,17 @@ export class CatalogApi {
     return this.plans.revocationInfos(planIds, tx);
   }
 
-  /** The plans of the other applications in the functional group of the plan's application (at most `limit`, by id). */
+  /** The plans of the other applications in the functional group of the plan's application (at most `limit`, by id); none for the group Khác, which is no one function. */
   getSimilarPlanIds(planId: string, limit: number, tx?: DbTx): Promise<string[]> {
     return this.plans.similarIds(planId, limit, tx);
   }
 
   /** How many applications, plans and subscriptions exist, for the onboarding checklist. */
-  getOnboardingFacts(): Promise<CatalogOnboardingFacts> {
-    return this.onboarding.read();
+  async getOnboardingFacts(): Promise<CatalogOnboardingFacts> {
+    const applications = await this.applicationLookup.count();
+    const plans = await this.plans.count();
+    const subscriptions = await this.subscriptions.count();
+    return { applications, plans, subscriptions };
   }
 
   /** The seat target without a lock, or null when the subscription or the plan does not exist. */
@@ -239,5 +387,94 @@ export class CatalogApi {
    */
   lockSeatTarget(tx: DbTx, ref: SeatTargetRef): Promise<SeatTarget | null> {
     return this.seatTargets.lock(tx, ref);
+  }
+
+  getSubscriptionServingLineIds(
+    subscriptionId: string,
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<{ hasLines: boolean; servingLineIds: string[] }> {
+    return this.subscriptions.servingLineIdsOfSubscription(subscriptionId, day, tx);
+  }
+
+  async attachProvisioningEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      documentIds: readonly string[];
+      provisioningTaskId: string;
+      purpose: ProvisioningEvidencePurpose;
+      now?: Date;
+    },
+  ): Promise<void> {
+    try {
+      await this.evidence.attach(tx, actor, input);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
+  }
+
+  listProvisioningEvidence(taskId: string, tx?: DbTx) {
+    return this.evidence.list(taskId, tx);
+  }
+
+  async attachEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds: readonly string[]; now?: Date },
+  ): Promise<void> {
+    try {
+      await this.ownerEvidence.attach(tx, actor, input);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
+  }
+
+  attachRequiredEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds?: readonly string[]; now?: Date },
+  ): Promise<string[]> {
+    return this.ownerEvidence.attachRequired(tx, actor, input);
+  }
+
+  listEvidence(owner: EvidenceOwner, tx?: DbTx) {
+    return this.ownerEvidence.list(owner, tx);
+  }
+
+  pageEvidence(owner: EvidenceOwner, query: { page: number; pageSize: number }) {
+    return this.ownerEvidence.page(owner, query);
+  }
+
+  issueEvidenceLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {
+    return this.ownerEvidence.issueLink(actor, input);
+  }
+
+  issueProvisioningEvidenceLink(
+    actor: AuthenticatedPrincipal,
+    input: { provisioningTaskId: string; documentId: string },
+  ) {
+    return this.evidence.issueLink(actor, input);
+  }
+
+  /** Batched policy cross-check candidates, including other plans of the same application. */
+  similarPlanIdsOf(
+    planIds: readonly string[],
+    options: { includeSameApplication: true },
+    tx?: DbTx,
+  ): Promise<Map<string, { planIds: string[]; truncated: boolean; groupName: string | null }>> {
+    return this.plans.similarPlanIdsOf(planIds, options, tx);
+  }
+
+  readPurchaseDocument(appUserId: string, documentId: string) {
+    return this.documents.readPurchaseDocument(appUserId, documentId);
   }
 }

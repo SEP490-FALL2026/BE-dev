@@ -26,28 +26,36 @@ import { IdentityAccessRecoveryCliModule } from '../../src/modules/identity-acce
 import { InstallationModule } from '../../src/modules/installation/installation.module';
 import { InspectionCliModule } from '../../src/modules/installation/inspect/inspection-cli.module';
 import { SeedCliModule } from '../../src/modules/installation/seed/seed-cli.module';
+import { SeedGraphModule } from '../../src/cli/seed/seed-graph.module';
+import { UsageLocalSeedFacadeModule } from '../../src/modules/usage/usage-local-seed-facade.module';
+import { DevicesLocalSeedFacadeModule } from '../../src/modules/devices/devices-local-seed-facade.module';
 import { MigrationPreflightCliModule } from '../../src/modules/installation/migration-preflight/migration-preflight-cli.module';
-import { SubscriptionOwnerAssignmentCliModule } from '../../src/modules/catalog/subscription-owner-assignment/subscription-owner-assignment-cli.module';
-import { AssignSubscriptionOwnerCliModule } from '../../src/cli/assign-subscription-owner/assign-subscription-owner-cli.module';
 import { AiPurgeCliModule } from '../../src/cli/ai-purge/ai-purge-cli.module';
 import { AiAssistPurgeCliModule } from '../../src/modules/ai-assist/purge/ai-assist-purge-cli.module';
 import { CostCenterDirectionRootCliModule } from '../../src/cli/cost-center-direction/cost-center-direction-cli.module';
 import { SuperAdminEventCliModule } from '../../src/modules/personnel/super-admin-event/super-admin-event-cli.module';
 import { RecordSuperAdminEventCliModule } from '../../src/cli/record-super-admin-event/record-super-admin-event-cli.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../src/modules/identity-access/identity-access-local-seed-facade.module';
+import { BudgetsLocalSeedFacadeModule } from '../../src/modules/budgets/budgets-local-seed-facade.module';
+import { NotificationsLocalSeedFacadeModule } from '../../src/modules/notifications/notifications-local-seed-facade.module';
+import { RequestsLocalSeedFacadeModule } from '../../src/modules/requests/requests-local-seed-facade.module';
+import { OrganizationLocalSeedFacadeModule } from '../../src/modules/organization/organization-local-seed-facade.module';
+import { CatalogLocalSeedFacadeModule } from '../../src/modules/catalog/catalog-local-seed-facade.module';
 import { IdentityAccessInspectionFacadeModule } from '../../src/modules/identity-access/identity-access-inspection-facade.module';
+import { IdentityAccessHousekeepingFacadeModule } from '../../src/modules/identity-access/identity-access-housekeeping-facade.module';
 import { DATABASE_SESSION_OPTIONS } from '../../src/infrastructure/database/read-only-session.module';
 import { NotificationsModule } from '../../src/modules/notifications/notifications.module';
 import { PayloadCipher } from '../../src/modules/notifications/email/payload-cipher.service';
 import { ObjectStorageModule } from '../../src/infrastructure/object-storage/object-storage.module';
 import { QueueInfrastructureModule } from '../../src/infrastructure/queue/queue-infrastructure.module';
+import { QueueBoardModule } from '../../src/infrastructure/queue/queue-board.module';
 import { EmailDispatchLoop } from '../../src/worker/email-dispatch.job';
 import { RequestWorkLoop } from '../../src/worker/request-work.job';
 import { RecoveryCliModule } from '../../src/cli/recover/recover-cli.module';
 import { WorkerModule } from '../../src/worker/worker.module';
 import { consumersOfExports, moduleFolders, outsideConsumers } from '../support/module-export-consumers';
 import { collectGraph, metadata, tokenName, tokenOf, type ModuleNode, type Token } from '../support/nest-module-graph';
-import { PROCESS_GRAPHS } from '../support/process-graphs';
+import { BullmqWorkerGraph, PROCESS_GRAPHS } from '../support/process-graphs';
 
 /**
  * What a business module may export for any module to use (docs/rules/module-structure.md): its facade, a port it implements for
@@ -63,17 +71,43 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // The worker prices and checks conversions through read-only contracts, without mounting the HTTP contexts.
   'BudgetsReadFacadeModule: BudgetsReadApi',
   'CatalogPricingFacadeModule: CatalogPricingApi',
+  // CT-1.1 (QĐ-111bf): the installation command makes the standard functional groups of a new organization through this facade.
+  'CatalogBootstrapFacadeModule: CatalogBootstrapApi',
+  // QĐ-112b: the installation writes the eight policies and their first versions through this one facade.
+  'PoliciesBootstrapFacadeModule: PoliciesBootstrapApi',
+  'PoliciesChecklistFacadeModule: PolicyChecklistApi',
+  // QĐ-111as: the point the modules that read import files add their columns to, so the library builds the template files from what the parsers read.
+  'PoliciesTemplateFacadeModule: ImportTemplateContributions',
   // The extension points the requests context binds (public/budgets.extension-points.ts): what waits to be decided as spend, the release guard and the facts of a commitment request.
   'BudgetsModule: PendingSpendContributions',
+  // QĐ-111ac: what a Cost Center carries into the year, added by the requests context from a dry run of the pass of 01/01.
+  'BudgetsModule: CarriedOverContributions',
+  // Redesign W8 B1 (QĐ-104a): what an approval kept of the year after, bound by the requests context in every graph that reads the running cost of that year.
+  'BudgetsReadFacadeModule: NextYearKeptContributions',
   'BudgetsModule: CommitmentReleaseGuardHook',
   'BudgetsModule: CommitmentRequestFactsHook',
+  // PI-1.7: the purchase invoice behind an invoice of a commitment (its label and how it was paid), bound by the requests context.
+  'BudgetsModule: PurchaseInvoiceFactsHook',
   // G4 (ADR-0013): the catalog facade licensing reads the seat targets (subscription or internal plan) through.
   'CatalogModule: CatalogApi',
+  // B2D-01 (`US-04-13` AC-15): the usage module reads which applications rest on a contract through this facade, to show their sources at the contract.
+  'CatalogModule: CatalogContractApi',
+  // X-IT.2: what an IT Admin answers for in the catalog (subscriptions and applications), counted and handed over by the hand-over of personnel.
+  'CatalogModule: CatalogResponsibilityApi',
+  // Redesign wave 2 (W2-21): licensing reads the install limit in the terms of a plan, the default cap of activations of a key.
+  'CatalogModule: CatalogPlanTermsApi',
   // The extension point licensing binds its reader of occupied seats to (public/catalog.extension-points.ts).
   'CatalogModule: SeatOccupancyHook',
   // The phase of the seat baseline licensing binds, so the rule against a second K2 or K4 subscription knows whether it is closed.
   'CatalogModule: SeatBaselinePhaseHook',
+  // Each module contributes the read scope for the owners of evidence files it manages.
+  'CatalogModule: EvidenceReadAccess',
   'CatalogModule: SubscriptionPeriodApi',
+  // Redesign wave 3 (W3-24): licensing reads and locks the lots of licenses of a K4 plan (a grant, a key given to a person, an activation of a machine) through this facade.
+  'CatalogModule: LicenseLotApi',
+  'CatalogModule: LicenseLotStockApi',
+  // Redesign wave 3 (W3-16): the single write facade for `seat_changes` and `seat_purchases` on subscription lines.
+  'CatalogModule: SeatLedgerApi',
   // H8.3 (A4-10): the data-import facade; onboarding reads the latest people import through it.
   'DataImportModule: DataImportApi',
   // G7: the register of company machines; personnel ends the registrations of a person who left through it.
@@ -81,39 +115,44 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // The extension point the usage module binds the collector allowlist to (devices/public/devices.extension-points.ts).
   'DevicesModule: CollectorAllowlistHook',
   'DevicesModule: Symbol(DEVICE_CREDENTIAL_VERIFIER)', // port of src/infrastructure/security
-  // G3 (ADR-0013): the finance facade, money in and conversion snapshot out; the repos stay private.
+  // G3 (ADR-0013): the finance facade, money in and the snapshot of the same currency out; the repos stay private.
   'FinanceModule: FinanceApi',
-  // The audited exchange-rate use case the finance HTTP module serves; the raw ledger is not exported.
-  'FinanceModule: ExchangeRateService',
   'IdentityAccessFacadeModule: IdentityAccessApi',
+  'IdentityAccessHousekeepingFacadeModule: AuthHousekeepingApi',
   // D-S21 (qd93-remove-fallback-substitute-approvers): who can never ask for or be given access through a Request, one facade for every route that makes one.
   'IdentityAccessFacadeModule: RequestPartyEligibilityApi',
-  // The licensing facades, one per topic of its type files (R4): the revocation of seats and the grant of a request, the renewal, the handover
-  // duties of a departure, the open grant tasks of a person, the service account duties, and (G4, ADR-0013) the seat baseline the import reads and writes through.
+  // The licensing facades, one per topic of its type files (R4): the revocation of seats and the grant of a request, the renewal, the
+  // open grant tasks of a person, and (G4, ADR-0013) the seat baseline the import reads and writes through.
   'LicensingModule: LicensingApi',
   'LicensingModule: LicensingRenewalApi',
-  'LicensingModule: LicensingHandoverApi',
   'LicensingModule: LicensingGhostSeatApi',
   // qd103-vendor-usage-import: the seats and holders the usage import matches identities against, and the one door to the usage evidence the rules of wasted seats read.
   'LicensingModule: LicensingUsageApi',
   'UsageModule: UsageEvidenceApi',
+  'UsageModule: UsageOutOfProcessApi',
+  'UsageModule: UsageSetupApi',
   // qd103-ghost-seat-g3-g4: the extension point the rules of wasted seats bind to deny a recommendation when a report is confirmed.
   'UsageModule: UsageImportListeners',
+  'UsageLocalSeedFacadeModule: LocalDemoAllowlistApi',
+  'DevicesLocalSeedFacadeModule: LocalDemoCollectorApi',
   'LicensingModule: LicensingOpenGrantsApi',
+  // IN-1.2 (QĐ-111c): the list of software of a department, which the link of a request to the catalog writes when the IT Admin ticks it (DS.4).
+  'LicensingModule: LicensingDepartmentToolsApi',
   'OptimizationModule: OptimizationApi',
-  'LicensingModule: LicensingServiceAccountApi',
+  'OptimizationDecisionFactsFacadeModule: OptimizationDecisionFactsApi',
   'LicensingModule: LicensingSeatBaselineApi',
   // G8 (US-12-15): the counts of licensing the role overviews read.
   'LicensingModule: LicensingDashboardApi',
   // P2-03: what the shared pool of a plan holds, which the queue of grants of requests shows beside each request.
   'LicensingModule: LicensingPoolStockApi',
+  'LicensingSeatMonthFacadeModule: LicensingSeatMonthApi',
+  'LicensingModule: LicensingDeviceActivationApi',
   // The extension points requests and personnel bind or add to (public/licensing.extension-points.ts).
   'LicensingModule: GrantRequestGateHook',
   'LicensingModule: RevocationListeners',
   'LicensingModule: RenewalHoldHook',
   'LicensingModule: RenewalFinancialContributions',
   'LicensingModule: RenewalUsageContributions',
-  'LicensingModule: ResponsibleDeadlineHook',
   'LicensingModule: SeatBaselineClosedListeners',
   // H5.5 (identity-access Wave B): the account contracts the API and the recovery command reach the account persistence
   // through; the persistence itself is declared once, here, because every graph needs it.
@@ -126,11 +165,26 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // QĐ-93d(3): where the grant of SPENDING_APPROVER asks the modules above it for the open work of a person; requests, budgets and
   // licensing add a check each from a `*.listener.ts`, so the one point the facade holds is injected by them.
   'IdentityAccessFacadeModule: SpendingApproverGrantChecks',
+  // QĐ-111ar: where `GET /me` asks the modules above it which policies the caller has not acknowledged; the library of policies adds the one
+  // source from a `*.listener.ts`, so the point the facade holds is injected by it.
+  'IdentityAccessFacadeModule: PendingPolicyAcknowledgements',
   'IdentityAccessFacadeModule: RoleGrantService',
+  // budget-review-v2: the codes by email that confirm an act of Finance, one facade for the modules above (budgets).
+  'IdentityAccessConfirmationFacadeModule: ConfirmationChallengesApi',
   // H6.1: the read-only account contract of `ops:inspect`, declared only in the inspection graph.
   'IdentityAccessInspectionFacadeModule: IdentityAccessInspectionApi',
-  // H6.2: the local demo account contract of `ops:seed`, declared only in the seed graph.
+  // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
+  // budget-review-v2: where the code of a confirmation the seed asks for was queued, declared only in the seed graph.
+  'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
+  'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
+  'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
+  'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
+  'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi',
+  'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
+  // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
+  'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
+  'CatalogLocalSeedFacadeModule: LocalDemoSubscriptionApi',
   'IdentityAccessModule: Symbol(ACCESS_TOKEN_VERIFIER)', // port of src/infrastructure/security
   'InstallationModule: InstallationApi',
   // H6.2: the entry service of `pnpm ops:seed`.
@@ -140,8 +194,6 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'InspectionCliModule: InstallationInspectionApi',
   // P28-01 (Prompt 29): the entry service of `pnpm ops:preflight`.
   'MigrationPreflightCliModule: MigrationPreflightApi',
-  // F02: the entry service of `pnpm ops:assign-subscription-owner`.
-  'SubscriptionOwnerAssignmentCliModule: SubscriptionOwnerAssignmentApi',
   // US-15-05: the entry service of `pnpm ops:ai-purge`.
   'AiAssistPurgeCliModule: AiPurgeApi',
   // F01: the service `pnpm ops:cost-center-direction` runs and the organization facade asks (whether the link is activated).
@@ -160,6 +212,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'NotificationsModule: EmailDeliveryApi',
   // G5 (FR-3.11): the inbox the routes of `NotificationsHttpModule` read, held once in the module that gives the notices.
   'NotificationsModule: InboxService',
+  // P5-B (A5): the extension point the owners of names (organization, catalog, requests) add their `NotificationNameSource` to (public/notifications.extension-points.ts).
+  'NotificationsModule: NotificationNameContributions',
   'OperatingParametersModule: OperatingParametersApi',
   // G6 (ADR-0017): the extension point the flows that follow a personnel file (the owner of a service account) add their hooks to.
   'PersonnelModule: PersonnelFileHookContributions',
@@ -173,6 +227,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'OrganizationModule: OrganizationChangeListeners',
   'OrganizationModule: DepartmentUseContributions',
   'OrganizationModule: CostCenterUseContributions',
+  // QĐ-113e: what refers to the first placement of a person, told by requests and personnel.
+  'OrganizationModule: FirstPlacementUseContributions',
   'OrganizationModule: DepartmentServiceAccountReaderHook',
   'OrganizationModule: DepartmentCreationWindowHook',
   'OrganizationModule: EmployeeAccountsHook',
@@ -199,9 +255,15 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // G8 (US-12-15): the counts of requests the role overviews read.
   'RequestsModule: RequestsDashboardApi',
   // US-15-05: the steps that wait for a person, which the summary of their queue reads and checks again.
-  'RequestsModule: RequestsAiSourceApi',
+  'RequestsModule: RequestsPurchaseInvoiceReadApi',
+  'RequestsModule: RequestsDecisionFactsApi',
   // F43: the extension point the personnel context adds its listener of the outcome of a request to (public/requests.extension-points.ts).
   'RequestsModule: RequestOutcomeListeners',
+  // MF3-C.3 (QĐ-110q, R-49): the extension point the personnel context adds its answer to — a person in the grace of a transfer who holds the software asked for (public/requests.extension-points.ts).
+  'RequestsModule: TransferGraceHoldContributions',
+  // RC-1 (QĐ-111y, R-29): the extension point the review of the accounts at the vendor adds its listener to — a case of an invoice that differs closed as a suspicion (public/requests.extension-points.ts).
+  'RequestsModule: InvoiceDiscrepancyReferralListeners',
+  'RequestsModule: PurchaseInvoiceReconciliationSnapshotHook',
   // The two entry services of `pnpm ops:recover` (Q6; E7): the holder's own account, and the role transfer.
   'IdentityAccessRecoveryCliModule: HolderRecoveryApi',
   'IdentityAccessRecoveryCliModule: RoleTransferRecoveryApi',
@@ -291,10 +353,12 @@ describe('module graph', () => {
   const graphs: [string, Type<unknown>][] = [
     ['AppModule', AppModule],
     ['WorkerModule', WorkerModule],
+    ['WorkerModule(bullmq)', BullmqWorkerGraph],
     ['InstallationModule', InstallationModule],
     ['RecoveryCliModule', RecoveryCliModule],
     ['InspectionCliModule', InspectionCliModule],
     ['SeedCliModule', SeedCliModule],
+    ['SeedGraphModule', SeedGraphModule],
     ['MigrationPreflightCliModule', MigrationPreflightCliModule],
   ];
 
@@ -314,7 +378,7 @@ describe('module graph', () => {
     expect(duplicated).toEqual([]);
   });
 
-  it('declares the account repositories, PasswordHasher and IdentityAccessApi once, and SessionRepo only in the API and the recovery command', () => {
+  it('declares the account repositories, PasswordHasher and IdentityAccessApi once, and SessionRepo only where it is used', () => {
     for (const [name, root] of graphs) {
       const graph = collectGraph(root);
       // The preflight (P28-01) reads the database only: no account is in its graph at all.
@@ -331,7 +395,7 @@ describe('module graph', () => {
       expect({ name, facade: declarationsOf(graph, IdentityAccessApi).length }).toEqual({ name, facade: once });
       expect({ name, sessionRepo: declarationsOf(graph, SessionRepo).length }).toEqual({
         name,
-        sessionRepo: name === 'AppModule' || name === 'RecoveryCliModule' ? 1 : 0,
+        sessionRepo: ['AppModule', 'RecoveryCliModule', 'WorkerModule', 'WorkerModule(bullmq)'].includes(name) ? 1 : 0,
       });
     }
   });
@@ -490,8 +554,7 @@ describe('module graph', () => {
     }
   });
 
-  // H6.4 (E2 = A, OD-R5, ADR-0014)
-  it('keeps the standby queue module (no consumer yet) out of every process graph today, and object storage only in the API, for the files of contracts', () => {
+  it('mounts queues only in the BullMQ worker and object storage only in the API', () => {
     for (const [name, root] of graphs) {
       const modules = collectGraph(root).map((node) => node.module);
 
@@ -499,21 +562,52 @@ describe('module graph', () => {
         name,
         storage: modules.includes(ObjectStorageModule),
         queue: modules.includes(QueueInfrastructureModule),
-      }).toEqual({ name, storage: name === 'AppModule', queue: false });
+        board: modules.includes(QueueBoardModule),
+      }).toEqual({
+        name,
+        storage: name === 'AppModule',
+        queue: name === 'WorkerModule(bullmq)',
+        board: name === 'AppModule',
+      });
     }
   });
 
-  // Describes today: the queue has no producer and no processor. The slice that adds the first consumer mounts
-  // QueueInfrastructureModule on purpose and changes this expectation (and the one above) with it.
-  // H6.4
-  it('delivers mail by polling PostgreSQL in the worker, with no BullMQ queue, producer or processor registered yet', () => {
+  it('keeps the polling worker and registers BullMQ processors through the direct BullMQ API', () => {
     const worker = collectGraph(WorkerModule);
     const tokens = worker.flatMap((node) => node.providers.map((provider) => tokenName(tokenOf(provider))));
 
     expect(declarationsOf(worker, EmailDispatchLoop)).toHaveLength(1);
+    expect(tokens).toEqual(expect.arrayContaining(['RequestWorkLoop', 'EmailDispatchLoop']));
+    expect(tokens).not.toContain('OutboxRelayLoop');
+    const bullmqTokens = collectGraph(BullmqWorkerGraph).flatMap((node) =>
+      node.providers.map((provider) => tokenName(tokenOf(provider))),
+    );
+    expect(bullmqTokens).toEqual(expect.arrayContaining(['RequestWorkLoop', 'OutboxRelayLoop']));
+    expect(bullmqTokens).not.toContain('EmailDispatchLoop');
     expect(tokens.filter((token) => token.startsWith('BullQueue_'))).toEqual([]);
     expect(sourceFilesDeclaring('registerQueue')).toEqual([]);
     expect(sourceFilesDeclaring('@Processor(')).toEqual([]);
+  });
+
+  it('exposes housekeeping only to the workers and selects one maintenance trigger per transport', () => {
+    for (const [name, root] of graphs) {
+      const graph = collectGraph(root);
+      const tokens = graph.flatMap((node) => node.providers.map((provider) => tokenName(tokenOf(provider))));
+      const worker = name === 'WorkerModule' || name === 'WorkerModule(bullmq)';
+      expect({
+        name,
+        facade: graph.some((node) => node.module === IdentityAccessHousekeepingFacadeModule),
+        api: tokens.filter((token) => token === 'AuthHousekeepingApi').length,
+        timer: tokens.includes('NightlyMaintenanceTimer'),
+        scheduler: tokens.includes('NightlyMaintenanceScheduler'),
+      }).toEqual({
+        name,
+        facade: worker,
+        api: Number(worker),
+        timer: name === 'WorkerModule',
+        scheduler: name === 'WorkerModule(bullmq)',
+      });
+    }
   });
 
   // G5
@@ -574,10 +668,16 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
           InspectionCliModule,
           IdentityAccessInspectionFacadeModule,
           SeedCliModule,
+          SeedGraphModule,
+          UsageLocalSeedFacadeModule,
+          DevicesLocalSeedFacadeModule,
+          BudgetsLocalSeedFacadeModule,
+          RequestsLocalSeedFacadeModule,
+          NotificationsLocalSeedFacadeModule,
+          OrganizationLocalSeedFacadeModule,
+          CatalogLocalSeedFacadeModule,
           IdentityAccessLocalSeedFacadeModule,
           MigrationPreflightCliModule,
-          SubscriptionOwnerAssignmentCliModule,
-          AssignSubscriptionOwnerCliModule,
           AiAssistPurgeCliModule,
           AiPurgeCliModule,
           CostCenterDirectionRootCliModule,
@@ -599,8 +699,8 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
       ['RecoveryCliModule', RecoveryCliModule, 0],
       ['InspectionCliModule', InspectionCliModule, 1],
       ['SeedCliModule', SeedCliModule, 0],
+      ['SeedGraphModule', SeedGraphModule, 0],
       ['MigrationPreflightCliModule', MigrationPreflightCliModule, 1],
-      ['AssignSubscriptionOwnerCliModule', AssignSubscriptionOwnerCliModule, 0],
       ['AiPurgeCliModule', AiPurgeCliModule, 0],
       ['CostCenterDirectionRootCliModule', CostCenterDirectionRootCliModule, 0],
       ['RecordSuperAdminEventCliModule', RecordSuperAdminEventCliModule, 0],
@@ -654,28 +754,6 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
     }
     expect(moduleNames(graph)).toContain('InstallationConfigurationModule');
     expect(moduleNames(graph)).not.toContain('ConfigurationModule');
-    expect(declarationsOf(graph, MailTransport)).toHaveLength(0);
-  });
-
-  // rule 1, F02
-  it('the owner-assignment graph loads the database settings, the organization and the audit facades only', () => {
-    const graph = collectGraph(AssignSubscriptionOwnerCliModule);
-
-    expect(controllersOf(graph)).toEqual([]);
-    for (const forbidden of [
-      NotificationsModule,
-      IdentityAccessModule,
-      IdentityAccessRecoveryCliModule,
-      QueueInfrastructureModule,
-    ]) {
-      expect({ forbidden: forbidden.name, mounted: graph.map((node) => node.module).includes(forbidden) }).toEqual({
-        forbidden: forbidden.name,
-        mounted: false,
-      });
-    }
-    expect(moduleNames(graph)).toContain('InstallationConfigurationModule');
-    expect(moduleNames(graph)).not.toContain('ConfigurationModule');
-    expect(moduleNames(graph)).not.toContain('CatalogModule');
     expect(declarationsOf(graph, MailTransport)).toHaveLength(0);
   });
 
@@ -736,8 +814,8 @@ describe('the local seed graph', () => {
       ['InspectionCliModule', InspectionCliModule, 0],
       // ops:seed writes its demo accounts through the same contract (one direct role, never a derived one).
       ['SeedCliModule', SeedCliModule, 1],
+      ['SeedGraphModule', SeedGraphModule, 1],
       ['MigrationPreflightCliModule', MigrationPreflightCliModule, 0],
-      ['AssignSubscriptionOwnerCliModule', AssignSubscriptionOwnerCliModule, 0],
       ['AiPurgeCliModule', AiPurgeCliModule, 0],
       ['CostCenterDirectionRootCliModule', CostCenterDirectionRootCliModule, 0],
       ['RecordSuperAdminEventCliModule', RecordSuperAdminEventCliModule, 0],
@@ -747,14 +825,27 @@ describe('the local seed graph', () => {
       expect({
         name,
         seedContract: modules.filter((module) => module === IdentityAccessLocalSeedFacadeModule).length,
+        budgetSeedContract: modules.filter((module) => module === BudgetsLocalSeedFacadeModule).length,
+        placementSeedContract: modules.filter((module) => module === OrganizationLocalSeedFacadeModule).length,
+        allowlistSeedContract: modules.filter((module) => module === UsageLocalSeedFacadeModule).length,
+        collectorSeedContract: modules.filter((module) => module === DevicesLocalSeedFacadeModule).length,
+        catalogSeedContract: modules.filter((module) => module === CatalogLocalSeedFacadeModule).length,
       }).toEqual({
         name,
         seedContract: expected,
+        budgetSeedContract: expected,
+        placementSeedContract: expected,
+        allowlistSeedContract: root === SeedGraphModule ? 1 : 0,
+        collectorSeedContract: root === SeedGraphModule ? 1 : 0,
+        catalogSeedContract: expected,
       });
     }
   });
 
-  it.each([['SeedCliModule', SeedCliModule]])(
+  it.each([
+    ['SeedCliModule', SeedCliModule],
+    ['SeedGraphModule', SeedGraphModule],
+  ])(
     '%s loads only what it writes through: no controller, mail, queue, JWT, API module or full configuration',
     (_name, root) => {
       const graph = collectGraph(root);

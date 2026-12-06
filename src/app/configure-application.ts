@@ -40,7 +40,7 @@ export function configureApplication(app: INestApplication, options: ConfigureAp
 
   app.use(helmet());
   // Bearer tokens only: nothing in this API reads or sets a cookie, so cross-origin calls carry no credentials.
-  app.enableCors({ origin: allowedOrigins });
+  app.enableCors({ origin: allowedOrigins, exposedHeaders: ['Content-Disposition', 'Retry-After'] });
   applyRequestBodyLimit(app);
   requireExpressInstance(app.getHttpAdapter().getInstance()).set(
     'trust proxy',
@@ -63,7 +63,9 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle('Software License Management API')
     .setDescription(
       'Internal software license and technology cost API. A text field whose description says it is trimmed has its leading and ' +
-        'trailing whitespace removed before it is checked; for the other text fields the description makes no such promise.',
+        'trailing whitespace removed before it is checked; for the other text fields the description makes no such promise. ' +
+        'Localized user-facing text follows the Accept-Language header (vi or en; defaults to vi) and sets Content-Language; ' +
+        'success envelopes preserve the machine key in message and include the localized text (or null when untranslated) in messageText.',
     )
     .setVersion('1.0')
     .setOpenAPIVersion('3.0.0')

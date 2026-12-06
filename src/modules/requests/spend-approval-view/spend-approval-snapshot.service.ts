@@ -5,6 +5,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { annualVendorAmountOf } from '../access-request/pricing.policy';
 import { PricingViewService } from '../request-view/pricing-view.service';
+import { RequestCostViewService } from '../request-view/request-cost-view.service';
 import type { ReserveConfirmationRecord } from '../reserve-confirmation/reserve-confirmation.repo';
 import { BudgetCheckRepo } from '../spend/budget-check.repo';
 import { BudgetCheckService } from '../spend/budget-check.service';
@@ -30,7 +31,13 @@ export class SpendApprovalSnapshotService {
     private readonly pricing: PricingViewService,
     private readonly catalog: CatalogApi,
     private readonly organizationReads: OrganizationReadApi,
+    private readonly costs: RequestCostViewService,
   ) {}
+
+  /** The cost by the year of the request before tax, with the part of the year after (`QĐ-111k`); null when nothing is priced by the month. */
+  termCostOf(request: AccessRequestRecord): Promise<ApprovalDetailWire['termCost']> {
+    return this.costs.of(request, request.pricing);
+  }
 
   /**
    * The budget as a check reads it: the check the decision kept once the request is decided, else the check made now, in memory, while the
@@ -50,6 +57,7 @@ export class SpendApprovalSnapshotService {
       confirmedByEmployeeId: confirmation.confirmedByEmployeeId,
       confirmedAt: confirmation.confirmedAt,
     };
+    const draw = (await this.checkRepo.latestSubmissionDraws([request.id])).get(request.id) ?? null;
     if (of.decisionCheckId !== null) {
       const check = await this.checkRepo.findById(of.decisionCheckId);
       const [year] = check?.years ?? [];
@@ -61,6 +69,7 @@ export class SpendApprovalSnapshotService {
         blockReasons: check.blockReasons,
         overBaseByMinor: check.overBaseByMinor,
         overByMinor: check.overByMinor,
+        draw,
         decisionCheckId: check.id,
         computedAt: check.ranAt,
         confirmation: kept,
@@ -80,6 +89,7 @@ export class SpendApprovalSnapshotService {
       blockReasons: result.blockReasons,
       overBaseByMinor: result.overBaseByMinor,
       overByMinor: result.overByMinor,
+      draw,
       decisionCheckId: null,
       computedAt: new Date(),
       confirmation: kept,
@@ -89,21 +99,34 @@ export class SpendApprovalSnapshotService {
   }
 
   /**
-   * What the vendor is paid for a whole year when the plan is bought for the first time on a yearly price (`BR-MF1-07b`): the price of a
-   * year times the people, when the plan has no subscription yet that a seat can be taken from. Null for any other request.
+   * What the vendor is paid for a whole year when the plan is bought for the first time on a yearly commitment (`BR-MF1-07b`):
+   * for K2, `referenceCommitmentMonths` 12 or NULL (read as 12) shows `monthly × 12 × people` when no grantable subscription exists yet.
+   * Null for any other request.
    */
   async annualVendorAmountOf(request: AccessRequestRecord): Promise<ApprovalDetailWire['annualVendorAmount']> {
     const { pricing } = request;
-    if (pricing.status !== 'PRICED' || pricing.kind !== 'RECURRING' || pricing.billingCycle !== 'ANNUAL') return null;
-    if (pricing.unitPrice === null) return null;
+    if (pricing.status !== 'PRICED' || pricing.kind !== 'RECURRING' || pricing.unitPrice === null) return null;
+    let provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | undefined;
+    let referenceCommitmentMonths: 1 | 12 | null | undefined;
+    let monthlyPriceMinor = pricing.monthlyPriceMinor;
     if (request.planId !== null) {
       const today = await this.organizationReads.businessToday();
       if ((await this.catalog.getGrantableSubscriptions(request.planId, today)).length > 0) return null;
+      const [target] = await this.catalog.findPlanSeatTargets([request.planId]);
+      provisioningType = target?.provisioningType;
+      referenceCommitmentMonths = target?.referenceCommitmentMonths;
+      if (monthlyPriceMinor === undefined || monthlyPriceMinor === null) {
+        monthlyPriceMinor = (await this.catalog.getPlanPrice(request.planId))?.monthlyPriceMinor;
+      }
     }
     const perPerson = annualVendorAmountOf({
       kind: pricing.kind,
       unitPrice: pricing.unitPrice,
+      monthlyPriceMinor,
       billingCycle: pricing.billingCycle,
+      provisioningType,
+      referenceCommitmentMonths,
+      firstPurchaseOnly: true,
     });
     if (perPerson === null) return null;
 

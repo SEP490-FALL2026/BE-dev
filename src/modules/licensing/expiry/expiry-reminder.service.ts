@@ -6,11 +6,18 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { expiryReminderAlert, usableOrNull } from '../licensing-alerts.policy';
+import { expiryReminderAlert } from '../licensing-alerts.policy';
 import { LicensingAlerts } from '../licensing-alerts.service';
 import type { ExpiryReminderWire } from './expiry.dto';
 import { ExpiryError } from './expiry.errors';
-import { REMINDER_OPTIONS, reminderRange, remindersOwed, type ReminderAudience } from './expiry.policy';
+import { RenewalHoldHook } from '../public/licensing.extension-points';
+import {
+  REMINDER_OPTIONS,
+  reminderHeldBack,
+  reminderRange,
+  remindersOwed,
+  type ReminderAudience,
+} from './expiry.policy';
 import { ExpiryReminderRepo, type ReminderCandidate } from './expiry-reminder.repo';
 
 /** How many rights one pass looks at; the next pass takes the rest. */
@@ -22,7 +29,9 @@ const PASS_BATCH = 200;
  * IT Admin in charge of it. A department with no head has no reminder for the head and nobody is told in its place. Each reminder
  * is a row, an audit event carrying the two choices (renew the right, or let it end) and a notice in the inbox of the person, all in
  * one transaction (`US-12-15` line 3); an IT Admin who can no longer act as one is not told. A right renewed, ended or cancelled
- * before its reminder leaves the range and is told nothing more. Nothing about the right is changed.
+ * before its reminder leaves the range and is told nothing more. A right whose renewal was approved is not told either, while the IT Admin has
+ * still to extend it: the end moves, and the reminder follows the end the right has once it is extended (R-27). Nothing about the right is
+ * changed.
  */
 @Injectable()
 export class ExpiryReminderService {
@@ -33,17 +42,17 @@ export class ExpiryReminderService {
     private readonly runner: TransactionRunner,
     private readonly audit: AuditApi,
     private readonly alerts: LicensingAlerts,
+    private readonly renewals: RenewalHoldHook,
   ) {}
 
   /** Writes the reminders that are due and returns how many were new in this pass. */
   async noticeDue(now: Date = new Date()): Promise<number> {
     const today = await this.organizationReads.businessToday(now);
-    const candidates = await this.repo.candidates(reminderRange(today), PASS_BATCH);
+    const candidates = await this.notHeldBack(await this.repo.candidates(reminderRange(today), PASS_BATCH));
     if (candidates.length === 0) return 0;
 
     const departmentOf = await this.departmentsOf(candidates, today);
-    const itAdminOf = await this.itAdminsOf(candidates, departmentOf, today);
-    const usable = await this.alerts.usableItAdmins([...itAdminOf.values()]);
+    const itAdminOf = await this.itAdminsOf([...departmentOf.values()]);
     const headOf = await this.organizationReads.getDepartmentHeads([...new Set(departmentOf.values())], today);
     let told = 0;
     for (const candidate of candidates) {
@@ -51,12 +60,20 @@ export class ExpiryReminderService {
       const owed = remindersOwed({
         holderEmployeeId: candidate.employeeId,
         headEmployeeId: departmentId ? (headOf.get(departmentId)?.employeeId ?? null) : null,
-        itAdminEmployeeId: departmentId ? usableOrNull(itAdminOf.get(departmentId) ?? null, usable) : null,
+        itAdminEmployeeId: departmentId ? (itAdminOf.get(departmentId) ?? null) : null,
       });
       told += await this.write(candidate, departmentId, owed);
     }
 
     return told;
+  }
+
+  /** The rights whose renewal was approved are left out: the end they have is about to move (R-27). */
+  private async notHeldBack(candidates: readonly ReminderCandidate[]): Promise<ReminderCandidate[]> {
+    if (candidates.length === 0) return [];
+    const waiting = await this.renewals.get().pendingRenewalsOf(candidates.map((candidate) => candidate.assignmentId));
+
+    return candidates.filter((candidate) => !reminderHeldBack(waiting.get(candidate.assignmentId) ?? null));
   }
 
   /**
@@ -135,28 +152,15 @@ export class ExpiryReminderService {
     return new Map([...units].map(([employeeId, unit]) => [employeeId, unit.departmentId]));
   }
 
-  /** The IT Admin in charge of each department, read once for each department through one of its people. */
-  private async itAdminsOf(
-    candidates: readonly ReminderCandidate[],
-    departmentOf: ReadonlyMap<string, string>,
-    today: BusinessDate,
-  ): Promise<Map<string, string | null>> {
-    const representative = new Map<string, string>();
-    for (const candidate of candidates) {
-      const departmentId = departmentOf.get(candidate.employeeId);
-      if (departmentId && !representative.has(departmentId)) representative.set(departmentId, candidate.employeeId);
-    }
-    const found = await Promise.all(
-      [...representative].map(
-        async ([departmentId, employeeId]) =>
-          [
-            departmentId,
-            (await this.organizationReads.getItAdminInCharge(employeeId, today))?.itAdminEmployeeId ?? null,
-          ] as const,
-      ),
+  /** Resolves the default acting IT Admin (substitute or in-charge) for each department in one batched read. */
+  private async itAdminsOf(departmentIds: readonly string[]): Promise<Map<string, string | null>> {
+    const uniqueIds = [...new Set(departmentIds)];
+    if (uniqueIds.length === 0) return new Map();
+    const actingByDept = await this.organizationReads.itAdminsActingFor(uniqueIds, (ids) =>
+      this.alerts.usableItAdmins(ids),
     );
 
-    return new Map(found);
+    return new Map([...actingByDept].map(([departmentId, acting]) => [departmentId, acting.defaultAssignee ?? null]));
   }
 
   /** Writes the reminders of one right in one transaction, with the audit event of each new one; returns how many were new. */
@@ -206,6 +210,7 @@ export class ExpiryReminderService {
             planId: candidate.planId,
             expectedEndDate: candidate.expectedEndDate,
             audience: reminder.audience,
+            departmentId,
           }),
         );
       }

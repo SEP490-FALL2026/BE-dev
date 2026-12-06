@@ -3,7 +3,8 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { requestPolicyJson } from '../access-request/access-request.json';
-import type { ReassignableStepKind } from './reassignment.policy';
+import { markRequestOneStep } from '../access-request/access-request.repo';
+import type { NeedNotRequiredReason, ReassignableStepKind } from './reassignment.policy';
 
 /** An open step as the reassignment reads it, with what the table of its kind needs to run again. */
 export interface ReassignableStep {
@@ -24,6 +25,7 @@ export interface ReassignableRequest {
   id: string;
   organizationId: string;
   type: 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
+  routingMode: 'VIA_HEAD' | 'ONE_STEP';
   /** Only the need step of a request for internal software with no fee follows where its requester is now (`FR-3.16`). */
   branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG' | 'NEW_SOFTWARE';
   state: string;
@@ -36,6 +38,8 @@ export interface ReassignableRequest {
   /** The people of a request for a group and the step that holds each; empty for any other request. */
   lines: { employeeId: string; needStepId: string }[];
   steps: ReassignableStep[];
+  /** Ticket membership when the request belongs to a ticket; null for standalone requests. */
+  ticket: { id: string; position: number } | null;
 }
 
 const OPEN = ['PENDING', 'WAITING'] as const;
@@ -44,13 +48,17 @@ const SELECT_REQUEST = {
   id: true,
   organizationId: true,
   type: true,
+  routingMode: true,
   branch: true,
   state: true,
   requesterEmployeeId: true,
   departmentId: true,
+  ticketId: true,
+  ticketPosition: true,
   policy: true,
   beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' } },
-  lines: { select: { employeeId: true, needStepId: true } },
+  // A line the sender withdrew holds nobody; a line already decided still holds its person.
+  lines: { where: { state: { not: 'WITHDRAWN' } }, select: { employeeId: true, needStepId: true } },
   steps: {
     select: {
       id: true,
@@ -76,6 +84,7 @@ function toRequest(row: RequestRow): ReassignableRequest {
     id: row.id,
     organizationId: row.organizationId,
     type: row.type,
+    routingMode: row.routingMode,
     branch: row.branch,
     state: row.state,
     requesterEmployeeId: row.requesterEmployeeId,
@@ -87,14 +96,25 @@ function toRequest(row: RequestRow): ReassignableRequest {
     steps: row.steps.filter(
       (step): step is typeof step & { kind: ReassignableStepKind } => step.kind !== 'FINANCE_REVIEW',
     ),
+    ticket:
+      row.ticketId !== null && row.ticketPosition !== null ? { id: row.ticketId, position: row.ticketPosition } : null,
+  };
+}
+
+function toTicketSlotRow(row: { id: string; ticketId: string | null; ticketPosition: number | null }) {
+  return {
+    id: row.id,
+    ticket:
+      row.ticketId !== null && row.ticketPosition !== null ? { id: row.ticketId, position: row.ticketPosition } : null,
   };
 }
 
 /**
  * The reads that name the requests an event may concern, the lock on them, and the one write of who holds an open step when
  * the organization or an approval role changed (`FR-3.16`). It writes the holder columns of `access_request_steps` and the
- * state of the request that follows from them, and nothing else of either: the decisions, the records and the chain stay with
- * the repositories of the capabilities that own them.
+ * state of the request that follows from them, and nothing else of either, but for the one case that ends the need step: free
+ * internal software in a department with no head goes in one step, so the routing columns and the chain of the request change with
+ * it (`endNeedStepNotRequired`). The decisions and the records stay with the repositories of the capabilities that own them.
  */
 @Injectable()
 export class StepReassignmentRepo {
@@ -105,73 +125,27 @@ export class StepReassignmentRepo {
     await tx.$queryRaw`SELECT id FROM access_requests WHERE id = ANY(${[...new Set(ids)].sort()}::uuid[]) ORDER BY id FOR UPDATE`;
   }
 
-  async hasOpenSpend(tx: DbTx, requestId: string): Promise<boolean> {
-    return (
-      (await tx.accessRequestStep.count({
-        where: { requestId, kind: 'SPEND_APPROVAL', state: { in: ['PENDING', 'WAITING'] } },
-      })) > 0
-    );
-  }
-
-  async conversionDepartmentIds(tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).accessRequest.findMany({
-      where: {
-        routingMode: 'VIA_HEAD',
-        branch: { not: 'INTERNAL_FREE' },
-        state: { in: ['PENDING', 'WAITING_CONTROLLED', 'AWAITING_SPEND_SUBMISSION'] },
-      },
-      distinct: ['departmentId'],
-      select: { departmentId: true },
-      orderBy: { departmentId: 'asc' },
-    });
-    return rows.map((row) => row.departmentId);
-  }
-
-  async conversionIds(departmentId: string, tx: DbTx): Promise<string[]> {
-    const rows = await tx.accessRequest.findMany({
-      where: {
-        departmentId,
-        routingMode: 'VIA_HEAD',
-        branch: { not: 'INTERNAL_FREE' },
-        state: { in: ['PENDING', 'WAITING_CONTROLLED', 'AWAITING_SPEND_SUBMISSION'] },
-        steps: { none: { kind: 'SPEND_APPROVAL', state: { in: ['PENDING', 'WAITING'] } } },
-      },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-    return rows.map((row) => row.id);
-  }
-
-  async markOneStep(tx: DbTx, id: string, now: Date): Promise<void> {
-    await tx.accessRequest.update({ where: { id }, data: { routingMode: 'ONE_STEP', oneStepReason: 'HEAD_LEFT' } });
-    await tx.accessRequestStep.updateMany({
-      where: { requestId: id, kind: 'NEED', state: { in: ['PENDING', 'WAITING'] } },
-      data: {
-        state: 'CLOSED',
-        decidedAt: now,
-        waitingReason: null,
-        waitingSince: null,
-        samePersonAsSpend: false,
-        noIndependentReview: false,
-      },
-    });
-    await tx.accessRequestLine.updateMany({
-      where: { requestId: id, state: 'AWAITING_NEED' },
-      data: { state: 'NEED_CONFIRMED' },
-    });
-  }
-
-  async oneStepPendingIds(): Promise<string[]> {
+  async oneStepPendingIds(): Promise<{ id: string; ticket: { id: string; position: number } | null }[]> {
     const rows = await this.prisma.accessRequest.findMany({
       where: {
         routingMode: 'ONE_STEP',
         state: { in: ['PENDING', 'WAITING_CONTROLLED', 'AWAITING_SPEND_SUBMISSION'] },
         steps: { none: { kind: 'SPEND_APPROVAL', state: { in: ['PENDING', 'WAITING'] } } },
       },
-      select: { id: true },
+      select: { id: true, ticketId: true, ticketPosition: true },
       orderBy: { id: 'asc' },
     });
-    return rows.map((row) => row.id);
+    return rows.map(toTicketSlotRow);
+  }
+
+  /** How many requests sent for the department have their need step waiting for a head: what the Super Admin is told when the department is left without one. */
+  countWaitingForHead(tx: DbTx, departmentId: string): Promise<number> {
+    return tx.accessRequest.count({
+      where: {
+        departmentId,
+        steps: { some: { kind: 'NEED', state: 'WAITING', waitingReason: 'NO_DEPARTMENT_HEAD' } },
+      },
+    });
   }
 
   // --- which requests an event may concern ---------------------------------------------------------------
@@ -230,6 +204,37 @@ export class StepReassignmentRepo {
     return rows.map((row) => row.request_id);
   }
 
+  /** Non-group requests awaiting spend submission in the department that have not converted to one-step yet. */
+  async spendQueueRequestIdsOfDepartment(departmentId: string, client: DbTx = this.prisma): Promise<string[]> {
+    const rows = await client.accessRequest.findMany({
+      where: {
+        departmentId,
+        state: 'AWAITING_SPEND_SUBMISSION',
+        type: { not: 'GROUP_GRANT' },
+        routingMode: { not: 'ONE_STEP' },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
+  /** All non-group requests awaiting spend submission that still hold VIA_HEAD routing, with ticket membership. */
+  async spendQueueRequestIds(): Promise<{ id: string; ticket: { id: string; position: number } | null }[]> {
+    const rows = await this.prisma.accessRequest.findMany({
+      where: {
+        state: 'AWAITING_SPEND_SUBMISSION',
+        type: { not: 'GROUP_GRANT' },
+        routingMode: { not: 'ONE_STEP' },
+      },
+      select: { id: true, ticketId: true, ticketPosition: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map(toTicketSlotRow);
+  }
+
   /** The people who hold an open step: the ones to ask whether they still work. */
   async holderIds(client: DbTx | PrismaService = this.prisma): Promise<string[]> {
     const rows = await client.$queryRaw<{ assignee_employee_id: string }[]>`
@@ -239,15 +244,26 @@ export class StepReassignmentRepo {
     return rows.map((row) => row.assignee_employee_id);
   }
 
-  /** The next requests, by id after `after`, whose need step is held: the pass of the day over every held need step. */
-  async pendingNeedRequestIds(after: string | null, limit: number): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<{ request_id: string }[]>`
-      SELECT DISTINCT request_id FROM access_request_steps
-       WHERE kind = 'NEED'::"AccessRequestStepKind" AND state = 'PENDING'::"AccessRequestStepState"
-         AND (${after}::uuid IS NULL OR request_id > ${after}::uuid)
-       ORDER BY request_id LIMIT ${limit}`;
+  /** Held-need requests after `after` with ticket membership for ticket-order sorting across the daily pass. */
+  async pendingNeedTicketSlots(
+    after: string | null,
+    limit: number,
+  ): Promise<{ id: string; ticket: { id: string; position: number } | null }[]> {
+    const rows = await this.prisma.$queryRaw<
+      { id: string; ticket_id: string | null; ticket_position: number | null }[]
+    >`
+      SELECT DISTINCT s.request_id AS id, r.ticket_id, r.ticket_position
+        FROM access_request_steps s
+        JOIN access_requests r ON r.id = s.request_id
+       WHERE s.kind = 'NEED'::"AccessRequestStepKind"
+         AND s.state = 'PENDING'::"AccessRequestStepState"
+         AND (${after}::uuid IS NULL OR s.request_id > ${after}::uuid)
+       ORDER BY s.request_id
+       LIMIT ${limit}`;
 
-    return rows.map((row) => row.request_id);
+    return rows.map((row) =>
+      toTicketSlotRow({ id: row.id, ticketId: row.ticket_id, ticketPosition: row.ticket_position }),
+    );
   }
 
   // --- the lock and the read ------------------------------------------------------------------------------
@@ -262,7 +278,13 @@ export class StepReassignmentRepo {
     if (ids.length === 0) return [];
     await tx.$queryRaw`SELECT id FROM access_requests WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
     const rows = await tx.accessRequest.findMany({
-      where: { id: { in: ids }, steps: { some: { state: { in: [...OPEN] } } } },
+      where: {
+        id: { in: ids },
+        OR: [
+          { steps: { some: { state: { in: [...OPEN] } } } },
+          { state: 'AWAITING_SPEND_SUBMISSION', type: { not: 'GROUP_GRANT' }, routingMode: { not: 'ONE_STEP' } },
+        ],
+      },
       orderBy: { id: 'asc' },
       select: SELECT_REQUEST,
     });
@@ -306,6 +328,38 @@ export class StepReassignmentRepo {
    */
   async rewait(tx: DbTx, stepId: string, reason: string): Promise<void> {
     await tx.accessRequestStep.update({ where: { id: stepId }, data: { waitingReason: reason } });
+  }
+
+  /**
+   * Ends the need step without a decision and marks the request as one-step, the way a request sent into a department with no head is
+   * written (`access-request.repo.ts`): the step is `NOT_REQUIRED` with no holder and no reason, the request carries the one-step reason
+   * and its chain has no need step. The creation time of the step stays. The caller then starts the one-step route and holds the lock.
+   */
+  async endNeedStepNotRequired(
+    tx: DbTx,
+    requestId: string,
+    stepId: string,
+    routingRow: number,
+    oneStepReason: NeedNotRequiredReason,
+    decidedAt: Date,
+  ): Promise<void> {
+    await tx.accessRequestStep.update({
+      where: { id: stepId },
+      data: {
+        state: 'NOT_REQUIRED',
+        assigneeEmployeeId: null,
+        assignedAt: null,
+        waitingReason: null,
+        routingRow,
+        decidedAt,
+      },
+    });
+    await markRequestOneStep(tx, requestId, oneStepReason);
+  }
+
+  /** Marks a request whose need step has already closed as one-step without modifying closed steps. */
+  markOneStep(tx: DbTx, requestId: string, oneStepReason: NeedNotRequiredReason): Promise<void> {
+    return markRequestOneStep(tx, requestId, oneStepReason);
   }
 
   /** When the step began its present stretch of waiting, as the database set it when the step went to WAITING. */

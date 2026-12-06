@@ -1,0 +1,172 @@
+import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
+import { ANALYSIS_CONTEXT_VERSION, composeAnalysisContext, fingerprintOf } from './analysis-context.policy';
+import { toStoredReadings } from './analysis-readings.policy';
+
+const source: AnalysisFacts = {
+  requestId: 'request-a',
+  stepId: 'step-a',
+  ticketId: null,
+  role: 'NEED',
+  employeeId: 'employee',
+  subjectKind: 'REQUEST',
+  planId: 'plan',
+  planName: 'Plan',
+  softwareName: 'App',
+  businessReason: 'Prepare operational reporting',
+  replyNote: null,
+  quantity: 1,
+  facts: [
+    { code: 'TERM', label: 'Xin 12 tháng', source: 'requests', observedAt: '2026-11-30', value: 12 },
+    { code: 'BUDGET_AFTER', label: '100000', source: 'budgets', observedAt: '2026-11-30' },
+  ],
+  policyChecks: [],
+};
+
+const fingerprint = (row: AnalysisFacts) => fingerprintOf(composeAnalysisContext([row]), 'v1', 'MODEL');
+
+describe('analysis fingerprint', () => {
+  it('does not reuse analyses saved before the R4 interpretation rules', () => {
+    const context = composeAnalysisContext([source]);
+    expect(fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, 'MODEL')).not.toBe(
+      fingerprintOf(context, 'analysis-context-v3', 'MODEL'),
+    );
+  });
+
+  it.each(['REQUEST', 'GROUP'] as const)('includes tool aliases in the v2 wire label for %s', (subjectKind) => {
+    const context = composeAnalysisContext([
+      {
+        ...source,
+        subjectKind,
+        facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Business Standard', toolName: 'Microsoft 365' }],
+      },
+    ]);
+    expect(context.wire.facts[0].label).toBe(
+      'Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365, MS365, Office365)',
+    );
+  });
+
+  it('ignores amount changes but changes when reason, reply note or step changes', () => {
+    const original = fingerprint(source);
+    const costChanged = { ...source, facts: [source.facts[0], { ...source.facts[1], label: '200000' }] };
+    expect(fingerprint(costChanged)).toBe(original);
+    expect(fingerprint({ ...source, businessReason: 'New project reporting' })).not.toBe(original);
+    expect(fingerprint({ ...source, replyNote: 'Added rationale' })).not.toBe(original);
+    expect(fingerprint({ ...source, role: 'SPEND' })).not.toBe(original);
+  });
+
+  it('cuts model fields by Unicode code point and uses opaque request references', () => {
+    const context = composeAnalysisContext([{ ...source, businessReason: '😀'.repeat(1001) }]);
+    expect([...context.wire.requests[0].reason]).toHaveLength(1000);
+    expect(context.wire.requests[0].ref).toBe('R001');
+    expect(JSON.stringify(context.wire)).not.toContain('request-a');
+  });
+
+  it('stores deterministic TERM for measurement without asking the model to read it', () => {
+    const parsed = { readings: {}, relations: {}, pairs: {}, questions: {} };
+    const context = composeAnalysisContext([source]);
+    expect(context.wire.relationTasks).toEqual([]);
+    expect(toStoredReadings(context, parsed).relations).toEqual([
+      { requestId: source.requestId, lineEmployeeId: null, factCode: 'TERM', relation: 'SILENT', quote: null },
+    ]);
+    const explicit = composeAnalysisContext([{ ...source, businessReason: 'Needed for six months.' }]);
+    expect(toStoredReadings(explicit, parsed).relations).toMatchObject([
+      { factCode: 'TERM', relation: 'CONSISTENT', quote: 'six months' },
+    ]);
+  });
+
+  it('stores the deterministic holding denial in place of a model relation', () => {
+    const businessReason = 'Tôi chưa dùng công cụ thiết kế nào, cần tạo mẫu.';
+    const context = composeAnalysisContext([
+      {
+        ...source,
+        businessReason,
+        facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Figma', groupName: 'Thiết kế & sáng tạo' }],
+      },
+    ]);
+    expect(
+      toStoredReadings(context, {
+        readings: {},
+        relations: { R001_F01: { relation: 'CONSISTENT', quote: 'Figma' } },
+        pairs: {},
+        questions: {},
+      }).relations,
+    ).toEqual([
+      {
+        requestId: source.requestId,
+        lineEmployeeId: null,
+        factCode: 'SAME_GROUP_HELD',
+        relation: 'CONTRADICTS',
+        quote: 'chưa dùng công cụ thiết kế nào',
+        deterministic: true,
+      },
+    ]);
+  });
+
+  it('describes a group reason once and keeps at most twelve prioritized employee-fact pairs', () => {
+    const group = Array.from({ length: 20 }, (_, index) => ({
+      ...source,
+      subjectKind: 'GROUP' as const,
+      employeeId: 'member-' + index,
+      facts: [
+        source.facts[0],
+        {
+          code: index === 19 ? ('SAME_GROUP_HELD' as const) : ('DEPT_HAS_EQUIVALENT' as const),
+          label: 'fact ' + index,
+          observedAt: '2026-11-30',
+          source: 'system' as const,
+        },
+      ],
+    }));
+    const context = composeAnalysisContext(group);
+    expect(context.wire.requests).toHaveLength(1);
+    expect(context.wire.relationTasks).toHaveLength(12);
+    expect(context.wire.facts[0]).toMatchObject({ label: 'fact 19', requestRef: 'R001' });
+    expect(context.factPeople.get('F01')).toBe('member-19');
+    const stored = toStoredReadings(context, { readings: {}, relations: {}, pairs: {}, questions: {} });
+    expect(stored.relations).toEqual(
+      group.map(({ requestId, employeeId }) => ({
+        requestId,
+        lineEmployeeId: employeeId,
+        factCode: 'TERM',
+        relation: 'SILENT',
+        quote: null,
+      })),
+    );
+  });
+
+  it('keeps shared purpose for term-only members and assigns a question to a later model fact owner', () => {
+    const termOnly = { ...source, subjectKind: 'GROUP' as const, facts: [source.facts[0]] };
+    const withQuoteableFacts = Array.from({ length: 7 }, (_, index) => ({
+      ...termOnly,
+      employeeId: `other-${index}`,
+      facts: [source.facts[0], { ...source.facts[1], code: 'DEPT_HAS_EQUIVALENT' as const }],
+    }));
+    const context = composeAnalysisContext([termOnly, ...withQuoteableFacts]);
+    expect(context.wire.relationTasks).toHaveLength(7);
+    expect(context.factPeople.get('F07')).toBe('other-6');
+    expect(context.questionPeople.get('Q07')).toBe('other-6');
+    expect(context.wire.questionSlots[6]).toEqual({
+      slot: 'Q07',
+      findingCode: 'DEPT_HAS_EQUIVALENT',
+      requestRef: 'R001',
+    });
+    const reading = { purpose: 'STATES_TASK' as const, quote: 'Prepare operational reporting' };
+    const question = 'Which tasks require a separate tool?';
+    const stored = toStoredReadings(context, {
+      readings: { R001: reading },
+      relations: {},
+      pairs: {},
+      questions: { Q07: question },
+    });
+    expect(stored.tasks).toEqual(
+      [termOnly, ...withQuoteableFacts].map(({ requestId, employeeId }) => ({
+        ...reading,
+        requestId,
+        lineEmployeeId: employeeId,
+      })),
+    );
+    expect(stored.questions).toEqual([
+      { requestId: source.requestId, lineEmployeeId: 'other-6', findingCode: 'DEPT_HAS_EQUIVALENT', text: question },
+    ]);
+  });
+});

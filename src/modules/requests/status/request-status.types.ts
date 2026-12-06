@@ -28,6 +28,7 @@ export interface RequestFacts {
   requesterEmployeeId: string;
   /** The people it is for, the requester among them when the request is for themselves. */
   beneficiaryEmployeeIds: readonly string[];
+  /** Department of the beneficiary at submission time (QĐ-114p / QĐ-118d). */
   departmentId: string;
   withdrawnByEmployeeId: string | null;
   withdrawalReason: string | null;
@@ -39,6 +40,9 @@ export interface StatusFacts {
   departmentHeadEmployeeId: string | null;
   /** The IT Admin in charge of the department of the requester today, while they still work. */
   itAdminEmployeeId: string | null;
+  /** The acting IT Admins of the department of the request (in charge and appointed substitute), or the usable Super Admin when none can act (`grantAudience`). */
+  grantItAdminEmployeeIds: readonly string[];
+  grantAudience: 'IT_ADMIN' | 'SUPER_ADMIN';
   financeEmployeeId: string | null;
   superAdminEmployeeId: string | null;
   /** Who decided the step the event is about, and the reason they gave. */
@@ -69,6 +73,7 @@ export type FactNeed =
   | 'REQUEST'
   | 'DEPARTMENT_HEAD'
   | 'IT_ADMIN'
+  | 'GRANT_IT_ADMINS'
   | 'FINANCE'
   | 'SUPER_ADMIN'
   | 'DECISION'
@@ -85,6 +90,8 @@ export const NO_FACTS: StatusFacts = {
   request: null,
   departmentHeadEmployeeId: null,
   itAdminEmployeeId: null,
+  grantItAdminEmployeeIds: [],
+  grantAudience: 'IT_ADMIN',
   financeEmployeeId: null,
   superAdminEmployeeId: null,
   decision: null,

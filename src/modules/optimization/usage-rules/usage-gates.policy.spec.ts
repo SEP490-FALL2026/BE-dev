@@ -3,6 +3,7 @@ import { coverageGateOf, endsWithinMonth, seatGateOf, unmatchedGateOf, verdictOf
 
 const base = {
   kind: 'PERSONAL' as const,
+  isMachineAccount: false,
   today: '2026-09-02',
   handingOver: false,
   onLongLeave: false,
@@ -14,6 +15,7 @@ const base = {
 };
 const source = (over: Partial<EvidenceSource>): EvidenceSource => ({
   kind: 'VENDOR',
+  rowMeaning: 'LAST_ACTIVITY',
   sourceId: 's1',
   name: 'Figma',
   coverage: { from: '2026-06-01', to: '2026-09-01' },
@@ -32,7 +34,8 @@ describe('gates 2 to 8 in their order (FR-4.9)', () => {
   it('passes a plain seat', () => expect(seatGateOf(base)).toBeNull());
 
   it.each([
-    ['gate 2: a service account', { kind: 'SERVICE' as const }, 'SERVICE_ACCOUNT'],
+    ['gate 2: a seat flagged as a machine account (QĐ-110m)', { isMachineAccount: true }, 'SERVICE_ACCOUNT'],
+    ['gate 2: a service account of the earlier releases', { kind: 'SERVICE' as const }, 'SERVICE_ACCOUNT'],
     ['gate 3: handing over', { handingOver: true }, 'LEAVE_OR_HANDOVER'],
     ['gate 3: on long leave today', { onLongLeave: true }, 'LEAVE_OR_HANDOVER'],
     ['gate 4: the grant waits', { usableOn: null }, 'NOT_USABLE'],
@@ -55,6 +58,15 @@ describe('gates 2 to 8 in their order (FR-4.9)', () => {
     expect(seatGateOf({ ...base, kind: 'SERVICE', handingOver: true, exemptUntil: '2026-12-31' })?.gate).toBe(
       'SERVICE_ACCOUNT',
     );
+    expect(
+      seatGateOf({ ...base, isMachineAccount: true, handingOver: true, exemptUntil: '2026-12-31', usableOn: null })
+        ?.gate,
+    ).toBe('SERVICE_ACCOUNT');
+  });
+
+  it('says a machine account in the reason of the skip, and leaves the personal seat of the same IT Admin to be judged', () => {
+    expect(seatGateOf({ ...base, isMachineAccount: true })).toMatchObject({ detail: { reason: 'machine account' } });
+    expect(seatGateOf({ ...base, isMachineAccount: false })).toBeNull();
   });
 });
 
@@ -78,7 +90,13 @@ describe('what the sources of an application allow (US-10-03 AC-3, QĐ-101b, FR-
   });
 
   it('every vendor stale is STALE, even with a fresh collector', () => {
-    const collector = source({ kind: 'COLLECTOR', sourceId: null, canConcludeAbsence: false, stale: false });
+    const collector = source({
+      kind: 'COLLECTOR',
+      rowMeaning: null,
+      sourceId: null,
+      canConcludeAbsence: false,
+      stale: false,
+    });
 
     expect(verdictOfSources([source({ stale: true, ageDays: 9 }), collector]).kind).toBe('STALE');
   });
@@ -86,7 +104,7 @@ describe('what the sources of an application allow (US-10-03 AC-3, QĐ-101b, FR-
   it.each([
     ['only a member list', source({ canConcludeAbsence: false, detectableGroups: ['G1', 'G2'] })],
     ['positive only', source({ canConcludeAbsence: false })],
-    ['only the collector', source({ kind: 'COLLECTOR', sourceId: null, canConcludeAbsence: false })],
+    ['only the collector', source({ kind: 'COLLECTOR', rowMeaning: null, sourceId: null, canConcludeAbsence: false })],
   ])('%s is insufficient, with a reason', (_name, one) => {
     const verdict = verdictOfSources([one]);
 
@@ -104,6 +122,9 @@ describe('INV-12, TC-2: an identity that cannot be told', () => {
       status: 'UNMATCHED_IDENTITY',
     });
     expect(unmatchedGateOf({ employeeId: 'e2', appeared: false, unmatched: [] })).toBeNull();
+    expect(
+      unmatchedGateOf({ employeeId: 'e2', appeared: false, unmatched: [{ ...open, status: 'DISMISSED' }] }),
+    ).toBeNull();
   });
 
   it('a candidate of an open ambiguous identifier is not concluded on even when seen', () => {

@@ -34,7 +34,7 @@ describe('who may decide the need step, and when (US-05-04)', () => {
     expect(checkNeedDecision(facts({ assigneeEmployeeId: null }))).toBe('NOT_THE_ASSIGNEE');
   });
 
-  it.each(['WAITING', 'APPROVED', 'REJECTED'] as const)(
+  it.each(['WAITING', 'APPROVED', 'REJECTED', 'CLOSED', 'NOT_REQUIRED'] as const)(
     'refuses a step that is %s: only a pending step is decided',
     (stepState) => {
       expect(checkNeedDecision(facts({ stepState }))).toBe('STEP_NOT_PENDING');
@@ -89,6 +89,17 @@ describe('what a decision of the need step leads to (US-05-04 AC-12, AC-16, US-0
       requestState: 'REJECTED',
       deciderRole: 'SPENDING_APPROVER',
     });
+  });
+
+  it('sends a returned request back to the person who sent it, whatever its branch, and refuses nothing for it', () => {
+    for (const branch of ['INTERNAL_FREE', 'PAID_IN_CATALOG', 'NEW_SOFTWARE'] as const) {
+      expect(needDecisionOutcome(asked(branch, 1), { decision: 'RETURN' })).toEqual({
+        approved: false,
+        returned: true,
+        requestState: 'AWAITING_REQUESTER_REVISION',
+        deciderRole: 'MANAGER',
+      });
+    }
   });
 
   it('records no decision for a legacy row 3 or 4: nobody decides in it', () => {

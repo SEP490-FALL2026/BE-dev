@@ -1,0 +1,11 @@
+/// Monthly price history of a subscription line; line id is a value, without a foreign key.
+model SubscriptionLinePrice {
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  lineId                String   @map("line_id") @db.Uuid
+  effectiveMonth        DateTime @map("effective_month") @db.Date
+  monthlyUnitPriceMinor BigInt   @map("monthly_unit_price_minor")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([lineId, effectiveMonth])
+  @@map("subscription_line_prices")
+}

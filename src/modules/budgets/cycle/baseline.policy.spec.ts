@@ -1,38 +1,15 @@
 import {
-  baselineLinesOf,
   baselineVersionRefusal,
-  cancelledCost,
   estimatedCost,
-  monthlyUnitPrice,
   monthsRunning,
   inOrderOf,
   listedDepartments,
   shouldSuggestRenewal,
-  subscriptionCost,
+  subscriptionCostByPlan,
   willRenew,
 } from './baseline.policy';
 
 describe('the baseline of the budget (R-I03)', () => {
-  describe('the monthly price of a seat', () => {
-    it('is the price as it is for a monthly cycle, a twelfth for an annual one and a third for a quarterly one', () => {
-      expect(monthlyUnitPrice(1200n, 'MONTHLY')).toBe(1200n);
-      expect(monthlyUnitPrice(1200n, 'ANNUAL')).toBe(100n);
-      expect(monthlyUnitPrice(900n, 'QUARTERLY')).toBe(300n);
-    });
-
-    it('rounds half up to the minor unit', () => {
-      expect(monthlyUnitPrice(1206n, 'ANNUAL')).toBe(101n);
-      expect(monthlyUnitPrice(1205n, 'ANNUAL')).toBe(100n);
-      expect(monthlyUnitPrice(1n, 'ANNUAL')).toBe(0n);
-    });
-
-    it('is unknown for a price not known or a cycle that is neither', () => {
-      expect(monthlyUnitPrice(null, 'MONTHLY')).toBeNull();
-      expect(monthlyUnitPrice(1200n, 'OTHER')).toBeNull();
-      expect(monthlyUnitPrice(1200n, null)).toBeNull();
-    });
-  });
-
   describe('the months of the year a subscription runs', () => {
     it('is twelve with no end date, and for one that spans the year', () => {
       expect(monthsRunning(2027, null, null)).toBe(12);
@@ -102,10 +79,25 @@ describe('the baseline of the budget (R-I03)', () => {
   });
 });
 
-describe('the cost of one subscription over a year (R-I03)', () => {
+describe('the cost of one subscription over a year (R-I03, W3-02)', () => {
+  /** One plan on the period, priced as the period is: what a period with a single plan costs. */
+  const subscriptionCost = (
+    year: number,
+    today: string,
+    seats: number,
+    subscription: Parameters<typeof subscriptionCostByPlan>[4] & { monthlyPriceMinor: bigint | null },
+    terminated = false,
+  ) => {
+    const monthlyMinor = subscription.monthlyPriceMinor;
+
+    return {
+      monthlyMinor,
+      ...subscriptionCostByPlan(year, today, new Map([['plan', seats]]), () => monthlyMinor, subscription, terminated),
+    };
+  };
+
   const annual = {
-    unitPriceReportingMinor: 1200n,
-    billingCycle: 'ANNUAL',
+    monthlyPriceMinor: 100n,
     startDate: '2026-01-01',
     endDate: '2027-06-30',
   };
@@ -118,6 +110,32 @@ describe('the cost of one subscription over a year (R-I03)', () => {
       costMinor: 7200n,
     });
     expect(subscriptionCost(2027, '2026-11-09', 0, annual)).toEqual({ monthlyMinor: 100n, months: 12, costMinor: 0n });
+  });
+
+  it('W3-02: 2 idle seats at 375.000/month renewed for a full year cost 9.000.000 without re-dividing or rounding', () => {
+    expect(
+      subscriptionCost(2027, '2026-11-09', 2, {
+        monthlyPriceMinor: 375_000n,
+        startDate: '2026-01-01',
+        endDate: null,
+      }),
+    ).toEqual({
+      monthlyMinor: 375_000n,
+      months: 12,
+      costMinor: 9_000_000n,
+    });
+    // Non-round monthly minor price (83.333) is used directly rather than dividing 1.000.001 / 12 again.
+    expect(
+      subscriptionCost(2027, '2026-11-09', 1, {
+        monthlyPriceMinor: 83_333n,
+        startDate: '2026-01-01',
+        endDate: null,
+      }),
+    ).toEqual({
+      monthlyMinor: 83_333n,
+      months: 12,
+      costMinor: 999_996n,
+    });
   });
 
   it('counts only the months that remain for one that was ordered to end (Q-162)', () => {
@@ -137,7 +155,7 @@ describe('the cost of one subscription over a year (R-I03)', () => {
   });
 
   it('has no estimate when the price is not known', () => {
-    expect(subscriptionCost(2027, '2026-11-09', 6, { ...annual, unitPriceReportingMinor: null }).costMinor).toBeNull();
+    expect(subscriptionCost(2027, '2026-11-09', 6, { ...annual, monthlyPriceMinor: null }).costMinor).toBeNull();
   });
 
   it('BR-MF4-04: estimates cost with 3 cases (C4-04)', () => {
@@ -158,7 +176,6 @@ describe('the cost of one subscription over a year (R-I03)', () => {
       ...annual,
       endDate: '2026-11-09',
       startDate: '2026-06-01',
-      billingCycle: 'ANNUAL',
       hasSuccessor: false,
     };
     expect(subscriptionCost(2026, '2026-11-09', 3, endsToday, true)).toEqual({
@@ -171,37 +188,31 @@ describe('the cost of one subscription over a year (R-I03)', () => {
 
 describe('when a version may be built from the baseline (QĐ-100h, R-I05)', () => {
   const ready = {
-    cyclePublishedOnce: true,
+    cycleOpen: true,
     inCycle: true,
     today: '2026-12-20',
     submissionDeadline: '2026-12-15',
-    headsToday: false,
-    headToCome: false,
     openProposal: false,
   };
 
-  it('is allowed after the deadline for a department nobody heads, nobody is to head and nobody proposed for', () => {
+  it('is allowed after the deadline for a department nobody proposed for, whoever heads it, or is to head it (QĐ-111bb: a head that did not submit, or a department made after the deadline)', () => {
     expect(baselineVersionRefusal(ready)).toBeNull();
   });
 
   it.each([
-    ['the cycle was never published', { cyclePublishedOnce: false }, 'CYCLE_NOT_PUBLISHED'],
+    ['the cycle is not open (a draft)', { cycleOpen: false }, 'CYCLE_NOT_OPEN'],
     ['the department is not in the cycle', { inCycle: false }, 'DEPARTMENT_NOT_IN_CYCLE'],
     ['it is the day of the deadline', { today: '2026-12-15' }, 'BEFORE_DEADLINE'],
     ['it is before the deadline', { today: '2026-12-01' }, 'BEFORE_DEADLINE'],
-    ['somebody heads the department', { headsToday: true }, 'HAS_HEAD'],
-    ['somebody is to head it (a successor, or a department of next year)', { headToCome: true }, 'HAS_SUCCESSOR'],
     ['a proposal waits or is being reviewed', { openProposal: true }, 'HAS_PROPOSAL'],
   ] as const)('is refused when %s', (_name, patch, expected) => {
     expect(baselineVersionRefusal({ ...ready, ...patch })).toBe(expected);
   });
 
   it('names the first thing that is wrong, in the order a person would fix it', () => {
-    expect(baselineVersionRefusal({ ...ready, cyclePublishedOnce: false, headsToday: true })).toBe(
-      'CYCLE_NOT_PUBLISHED',
-    );
+    expect(baselineVersionRefusal({ ...ready, cycleOpen: false, openProposal: true })).toBe('CYCLE_NOT_OPEN');
     expect(baselineVersionRefusal({ ...ready, inCycle: false, today: '2026-12-01' })).toBe('DEPARTMENT_NOT_IN_CYCLE');
-    expect(baselineVersionRefusal({ ...ready, headsToday: true, openProposal: true })).toBe('HAS_HEAD');
+    expect(baselineVersionRefusal({ ...ready, today: '2026-12-01', openProposal: true })).toBe('BEFORE_DEADLINE');
   });
 });
 
@@ -225,101 +236,44 @@ describe('the departments a read lists', () => {
   });
 });
 
-describe('the lines of a version built from the baseline (C4-14, QĐ-109c)', () => {
-  const entry = (patch: Partial<Parameters<typeof baselineLinesOf>[0][number]> = {}) => ({
-    planId: 'plan-1',
-    label: 'Figma Pro',
-    seats: 5,
-    costMinor: 100n as bigint | null,
-    cancelledMinor: null as bigint | null,
-    ...patch,
-  });
+describe('the cost of a period with several plans (W3-08, B-1)', () => {
+  const period = { startDate: '2026-01-01', endDate: null };
+  const prices = new Map<string, bigint | null>([
+    ['standard', 500_000n],
+    ['premium', 800_000n],
+    ['none', null],
+  ]);
+  const priceOf = (planId: string) => prices.get(planId) ?? null;
 
-  it('is a Renew line for a subscription that runs on, and none for one with an unknown or empty cost', () => {
-    const lines = baselineLinesOf([
-      entry(),
-      entry({ planId: 'plan-2', costMinor: null }),
-      entry({ planId: 'plan-3', costMinor: 0n }),
+  it('charges each seat the price of its own plan: one Standard and one Premium seat run twelve months at 500.000 + 800.000', () => {
+    const seats = new Map([
+      ['standard', 1],
+      ['premium', 1],
     ]);
 
-    expect(lines.map((line) => [line.planId, line.lineType, line.amountMinor, line.priorityRank])).toEqual([
-      ['plan-1', 'RENEW', 100n, 1],
-    ]);
-    expect(lines[0].description).toBe('Renew Figma Pro');
+    expect(subscriptionCostByPlan(2027, '2026-11-09', seats, priceOf, period)).toEqual({
+      months: 12,
+      costMinor: 15_600_000n,
+    });
   });
 
-  it('is a Cancel line, after the Renew lines, for what ending a subscription saves', () => {
-    const lines = baselineLinesOf([entry({ planId: 'plan-9', costMinor: 0n, cancelledMinor: 30n }), entry()]);
+  it('counts only the months it runs when the company ordered it to end', () => {
+    const seats = new Map([['premium', 2]]);
 
-    expect(lines.map((line) => [line.planId, line.lineType, line.priorityRank])).toEqual([
-      ['plan-1', 'RENEW', 1],
-      ['plan-9', 'CANCEL', 2],
-    ]);
+    expect(
+      subscriptionCostByPlan(2027, '2026-11-09', seats, priceOf, { ...period, endDate: '2027-03-31' }, true),
+    ).toEqual({
+      months: 3,
+      costMinor: 4_800_000n,
+    });
   });
 
-  it('joins a period and the one that follows it of the same plan: amounts add up, the same people are counted once', () => {
-    const lines = baselineLinesOf([entry({ seats: 4, costMinor: 30n }), entry({ seats: 5, costMinor: 70n })]);
-
-    expect(lines).toHaveLength(1);
-    expect([lines[0].amountMinor, lines[0].seats]).toEqual([100n, 5]);
-  });
-});
-
-describe('G5-01 a subscription ordered to end (FR-5.15, QĐ-109c)', () => {
-  const slack = {
-    startDate: '2026-04-01',
-    endDate: '2027-03-31',
-    renewalDate: null,
-    hasSuccessor: false,
-    unitPriceReportingMinor: 100n,
-    billingCycle: 'MONTHLY',
-  } as const;
-
-  it('saves the months of the year after the month it stops, and the whole year when it stops before the year', () => {
-    expect(cancelledCost(2027, 10, slack)).toBe(10n * 100n * 9n);
-    expect(cancelledCost(2027, 10, { ...slack, endDate: '2026-12-31' })).toBe(10n * 100n * 12n);
-    expect(cancelledCost(2027, 10, { ...slack, endDate: '2027-12-31' })).toBe(0n);
-    expect(cancelledCost(2027, 10, { ...slack, endDate: '2028-03-31' })).toBe(0n);
-    expect(cancelledCost(2027, 10, { ...slack, endDate: null })).toBe(0n);
-    expect(cancelledCost(2027, 10, { ...slack, hasSuccessor: true })).toBe(0n);
-    expect(cancelledCost(2027, 10, { ...slack, unitPriceReportingMinor: null })).toBeNull();
-  });
-
-  it('keeps the months that still run in the counted Renew line: the base equals the baseline, the Cancel line is only the saving', () => {
-    const running = subscriptionCost(2027, '2026-12-01', 10, slack, true).costMinor;
-    const lines = baselineLinesOf([
-      {
-        planId: 'slack',
-        label: 'Slack Pro',
-        seats: 10,
-        costMinor: running,
-        cancelledMinor: cancelledCost(2027, 10, slack),
-      },
+  it('knows no cost when a plan that has seats has no price, however priced the others are', () => {
+    const seats = new Map([
+      ['standard', 1],
+      ['none', 1],
     ]);
 
-    expect(running).toBe(10n * 100n * 3n);
-    expect(lines.map((line) => [line.lineType, line.amountMinor, line.description])).toEqual([
-      ['RENEW', 3000n, 'Renew Slack Pro'],
-      ['CANCEL', 9000n, 'Cancel Slack Pro'],
-    ]);
-    const counted = lines
-      .filter((line) => line.lineType !== 'CANCEL')
-      .reduce((sum, line) => sum + line.amountMinor, 0n);
-    expect(counted).toBe(running);
-  });
-
-  it('still shows a Cancel line for one that stops before the year, with nothing counted', () => {
-    const ended = { ...slack, endDate: '2026-12-31' } as const;
-    const lines = baselineLinesOf([
-      {
-        planId: 'slack',
-        label: 'Slack Pro',
-        seats: 10,
-        costMinor: subscriptionCost(2027, '2026-12-01', 10, ended, true).costMinor,
-        cancelledMinor: cancelledCost(2027, 10, ended),
-      },
-    ]);
-
-    expect(lines.map((line) => [line.lineType, line.amountMinor])).toEqual([['CANCEL', 12000n]]);
+    expect(subscriptionCostByPlan(2027, '2026-11-09', seats, priceOf, period).costMinor).toBeNull();
   });
 });

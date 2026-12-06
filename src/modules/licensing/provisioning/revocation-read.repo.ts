@@ -3,7 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { ProvisioningTaskStatus, RevocationSource } from '../public/licensing.types';
+import type { ProvisioningKind, ProvisioningTaskStatus, RevocationSource } from '../public/licensing.types';
 
 export interface PersonalSeatRow {
   assignmentId: string;
@@ -154,35 +154,54 @@ export class RevocationReadRepo {
   }
 
   /**
-   * The paid applications each of these people uses on `day` or will (GH-3, `BR-MF1-01g`): their personal seats not failed, not
-   * cancelled and not ended, of an application that is not internal and of a plan that is not `K5`. Two plans of one application are
-   * one application. One statement; the people with none are absent.
+   * How many personal seats each of these people holds on `day` or will that have **no task of revocation completed**, in one statement (the
+   * people with none are absent): the seats nobody has opened a task for and those whose task waits, runs or failed. What the late rights of
+   * a departure are counted by (`QĐ-110c`); the seats are the ones `personalSeatsOf` reads, so the two never disagree.
    */
-  async paidApplicationsOf(
+  async countPersonalSeatsWithoutCompletedTask(
     employeeIds: readonly string[],
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, Set<string>>> {
+  ): Promise<Map<string, number>> {
     if (employeeIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
+    const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
+      by: ['employeeId'],
       where: {
         employeeId: { in: [...employeeIds] },
         kind: 'PERSONAL',
         failedAt: null,
         cancelledAt: null,
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        plan: { provisioningType: { not: 'K5' }, application: { kind: { not: 'INTERNAL' } } },
+        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
       },
-      select: { employeeId: true, plan: { select: { applicationId: true } } },
+      _count: { _all: true },
     });
-    const found = new Map<string, Set<string>>();
-    for (const row of rows) {
-      const applications = found.get(row.employeeId) ?? new Set<string>();
-      applications.add(row.plan.applicationId);
-      found.set(row.employeeId, applications);
-    }
 
-    return found;
+    return new Map(rows.map((row) => [row.employeeId, row._count._all]));
+  }
+
+  /**
+   * How many personal seats of one kind of provisioning a person holds on `day` or will that have **no task of revocation completed**: the
+   * seats counted by {@link countPersonalSeatsWithoutCompletedTask}, narrowed to a kind. What tells that a person still uses the mailbox
+   * (K1) while their departure waits to lock it for good (`B-1`, `QĐ-110e`).
+   */
+  countPersonalSeatsOfKindWithoutCompletedTask(
+    employeeId: string,
+    kind: ProvisioningKind,
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<number> {
+    return (tx ?? this.prisma).licenseAssignment.count({
+      where: {
+        employeeId,
+        kind: 'PERSONAL',
+        failedAt: null,
+        cancelledAt: null,
+        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+        plan: { provisioningType: kind },
+        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
+      },
+    });
   }
 
   /**
@@ -240,5 +259,88 @@ export class RevocationReadRepo {
           ]
         : [],
     );
+  }
+
+  /**
+   * Finds the latest closed-failed revocation task of an assignment that carries an active reason
+   * matching the given source and reference, or null when none exists.
+   */
+  async findClosedFailedRevocationFor(
+    tx: DbTx,
+    assignmentId: string,
+    source: RevocationSource,
+    referenceId: string | null,
+  ): Promise<{ id: string } | null> {
+    const row = await tx.provisioningTask.findFirst({
+      where: {
+        assignmentId,
+        kind: 'REVOKE',
+        status: 'CLOSED_FAILED',
+        reasons: { some: { source, referenceId, withdrawnAt: null } },
+      },
+      select: { id: true },
+      orderBy: [{ closedAt: 'desc' }, { id: 'desc' }],
+    });
+
+    return row ? { id: row.id } : null;
+  }
+
+  /**
+   * Returns the subset of transfer IDs that have at least one open assignment with a closed-failed
+   * transfer revocation task and no live revocation task for that assignment. One SQL statement.
+   */
+  async listTransferIdsWithFailedRevocation(transferIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    if (transferIds.length === 0) return new Set();
+    const rows = await (tx ?? this.prisma).$queryRaw<{ transfer_id: string }[]>`
+      SELECT DISTINCT r.reference_id::text AS transfer_id
+        FROM provisioning_task_reasons r
+        JOIN provisioning_tasks t ON t.id = r.task_id
+        JOIN license_assignments a ON a.id = t.assignment_id
+       WHERE r.source = 'TRANSFER'
+         AND r.reference_id = ANY(${[...transferIds]}::uuid[])
+         AND r.withdrawn_at IS NULL
+         AND t.kind = 'REVOKE'
+         AND t.status = 'CLOSED_FAILED'
+         AND a.valid_until IS NULL
+         AND a.failed_at IS NULL
+         AND a.cancelled_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1
+             FROM provisioning_tasks live
+            WHERE live.assignment_id = a.id
+              AND live.kind = 'REVOKE'
+              AND live.status NOT IN ('CLOSED_FAILED', 'CANCELLED')
+         )`;
+
+    return new Set(rows.map((row) => row.transfer_id));
+  }
+
+  /** Whether the assignment has a GRANT task still open (not COMPLETED, CANCELLED, or CLOSED_FAILED). */
+  async hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    const count = await tx.provisioningTask.count({
+      where: {
+        assignmentId,
+        kind: 'GRANT',
+        status: { notIn: ['COMPLETED', 'CANCELLED', 'CLOSED_FAILED'] },
+      },
+    });
+
+    return count > 0;
+  }
+
+  /** Which of these assignments currently have a live REVOKE task with at least one active reason. */
+  async liveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    if (assignmentIds.length === 0) return new Set();
+    const rows = await tx.provisioningTask.findMany({
+      where: {
+        assignmentId: { in: [...assignmentIds] },
+        kind: 'REVOKE',
+        status: { notIn: ['COMPLETED', 'CLOSED_FAILED', 'CANCELLED'] },
+        reasons: { some: { withdrawnAt: null } },
+      },
+      select: { assignmentId: true },
+    });
+
+    return new Set(rows.map((row) => row.assignmentId));
   }
 }

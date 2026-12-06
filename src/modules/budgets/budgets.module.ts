@@ -7,6 +7,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
+import { IdentityAccessConfirmationFacadeModule } from '../identity-access/identity-access-confirmation-facade.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
@@ -17,7 +18,6 @@ import { SpendingApproverWaitListener } from './version/spending-approver-wait.l
 import { BudgetNotifierService } from './budget/budget-notifier.service';
 import { BudgetProposalsController } from './proposal/budget-proposals.controller';
 import { BudgetFactsService } from './budget/budget-facts.service';
-import { BudgetVersionLinesController } from './version/budget-version-lines.controller';
 import { BudgetVersionsController } from './version/budget-versions.controller';
 import { BudgetViewRepo } from './budget-view/budget-view.repo';
 import { BudgetViewNumbersService } from './budget-view/budget-view-numbers.service';
@@ -25,13 +25,39 @@ import { BudgetTableViewService } from './budget-view/budget-table-view.service'
 import { BudgetViewService } from './budget-view/budget-view.service';
 import { BudgetsController } from './budget-view/budgets.controller';
 import { BudgetsApi } from './public/budgets.api';
+import { BaselineCatalogFacts } from './cycle/baseline-catalog-facts.service';
+import { BaselineFlags } from './cycle/baseline-flags.service';
 import {
   CommitmentReleaseGuardHook,
   CommitmentRequestFactsHook,
+  CarriedOverContributions,
   PendingSpendContributions,
+  PurchaseInvoiceFactsHook,
 } from './public/budgets.extension-points';
 import { BudgetCommitmentsController } from './commitment/budget-commitments.controller';
+import { CommitmentMonthRepo } from './commitment/month/commitment-month.repo';
+import { CommitmentMonthService } from './commitment/month/commitment-month.service';
+import { CommitmentMonthSettlementService } from './commitment/month/commitment-month-settlement.service';
+import { CommitmentMonthFacadeService } from './commitment/commitment-month-facade.service';
 import { CommitmentService } from './commitment/commitment.service';
+import { SharedPoolLineAlertService } from './shared-pool-line/shared-pool-line-alert.service';
+import { StockIdleTaskController } from './stock-idle-task/stock-idle-task.controller';
+import { StockIdleTaskOpeningService } from './stock-idle-task/stock-idle-task-opening.service';
+import { StockIdleTaskRepo } from './stock-idle-task/stock-idle-task.repo';
+import { StockIdleTaskService } from './stock-idle-task/stock-idle-task.service';
+import { StockSubjectService } from './stock-idle-task/stock-subject.service';
+import { StockReviewController } from './stock-review/stock-review.controller';
+import { StockReviewLotRowsService } from './stock-review/stock-review-lot-rows.service';
+import { StockReviewService } from './stock-review/stock-review.service';
+import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
+import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
+import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.service';
+import { LicenseLotInvoiceLedgerService } from './invoice/license-lot-invoice-ledger.service';
+import { LicenseLotInvoiceService } from './invoice/license-lot-invoice.service';
+import { InvoiceAllocationRepo } from './invoice/invoice-allocation.repo';
+import { InvoiceAllocationTransferService } from './invoice/invoice-allocation-transfer.service';
+import { InvoiceYearApplicationRepo } from './invoice/invoice-year-application.repo';
+import { K1YearStartApplicationService } from './invoice/k1-year-start-application.service';
 import { BudgetInvoicesController } from './invoice/budget-invoices.controller';
 import { BudgetCyclesController } from './cycle/budget-cycles.controller';
 import { BaselineService } from './cycle/baseline.service';
@@ -40,13 +66,14 @@ import { CycleDeadlineService } from './cycle/cycle-deadline.service';
 import { CycleRepo } from './cycle/cycle.repo';
 import { PackageService } from './cycle/package.service';
 import { CycleService } from './cycle/cycle.service';
+import { CycleReserveService } from './cycle/cycle-reserve.service';
 import { DepartmentCreationWindowListener } from './cycle/department-creation-window.listener';
 import { InvoiceService } from './invoice/invoice.service';
+import { OutOfProcessSpendRecorderService } from './invoice/out-of-process-spend-recorder.service';
+import { PurchaseInvoiceRecorderService } from './invoice/purchase-invoice-recorder.service';
 import { DecisionRepo } from './budget/decision.repo';
-import { LineImportService } from './version/line-import.service';
 import { ProposalRepo } from './budget/proposal.repo';
 import { ProposalService } from './proposal/proposal.service';
-import { ProposalLineJudge } from './proposal/proposal-line-judge.service';
 import { ProposalSender } from './proposal/proposal-sender.service';
 import { ProposalAttachmentBinder } from './attachment/proposal-attachment-binder.service';
 import { ProposalViewService } from './proposal/proposal-view.service';
@@ -54,11 +81,13 @@ import { VersionAccessService } from './version/version-access.service';
 import { VersionHistoryRepo } from './version/version-history.repo';
 import { VersionHistoryService } from './version/version-history.service';
 import { VersionHistoryViewService } from './version/version-history-view.service';
-import { VersionLineRepo } from './budget/version-line.repo';
 import { VersionDecisionJudge } from './version/version-decision-judge.service';
 import { VersionDecisionWriter } from './version/version-decision-writer.service';
+import { VersionIssuanceController } from './version/version-issuance.controller';
+import { VersionIssuanceService } from './version/issuance/version-issuance.service';
+import { VersionIssuanceWriter } from './version/issuance/version-issuance-writer.service';
+import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-facade.module';
 import { VersionDecisionService } from './version/version-decision.service';
-import { VersionLineService } from './version/version-line.service';
 import { VersionRepo } from './budget/version.repo';
 import { VersionBaselineCreationService } from './version/version-baseline-creation.service';
 import { VersionCreationService } from './version/version-creation.service';
@@ -68,6 +97,8 @@ import { VersionService } from './version/version.service';
 import { VersionViewService } from './budget/version-view.service';
 import { BudgetYearEndService } from './year-end/year-end.service';
 import { BudgetYearEndSweeper } from './year-end/year-end.job';
+import { NextYearReminderService } from './year-end/next-year-reminder.service';
+import { NextYearReminderSweeper } from './year-end/next-year-reminder.job';
 import { BudgetAttachmentUploadsController } from './attachment/budget-attachment-uploads.controller';
 import { BudgetAttachmentReadsController } from './attachment/budget-attachment-reads.controller';
 import { BudgetAttachmentRepo } from './attachment/budget-attachment.repo';
@@ -79,23 +110,71 @@ import { BudgetAttachmentQueryService } from './attachment/budget-attachment-que
 import { BudgetAttachmentLinkService } from './attachment/budget-attachment-link.service';
 import { BudgetAttachmentExpiryService } from './attachment/budget-attachment-expiry.service';
 import { BudgetAttachmentExpirySweeper } from './attachment/budget-attachment-expiry.job';
+import { SeatMonthRepo } from './seat-month/seat-month.repo';
+import { BudgetAdjustmentApplyService } from './adjustment/budget-adjustment-apply.service';
+import { BudgetAdjustmentController } from './adjustment/budget-adjustment.controller';
+import { BudgetAdjustmentCreateService } from './adjustment/budget-adjustment-create.service';
+import { BudgetAdjustmentDecisionService } from './adjustment/budget-adjustment-decision.service';
+import { BudgetAdjustmentJudgeService } from './adjustment/budget-adjustment-judge.service';
+import { BudgetAdjustmentLockService } from './adjustment/budget-adjustment-lock.service';
+import { BudgetAdjustmentNotifierService } from './adjustment/budget-adjustment-notifier.service';
+import { BudgetAdjustmentQueryService } from './adjustment/budget-adjustment-query.service';
+import { BudgetAdjustmentRequestController } from './adjustment-request/budget-adjustment-request.controller';
+import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
+import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
+import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
+import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
+import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
+import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
+import { BudgetReviewRepo } from './review/budget-review.repo';
+import { BudgetReviewController } from './review/budget-review.controller';
+import { BudgetReviewFiguresService } from './review/budget-review-figures.service';
+import { BudgetReviewExplanationController } from './review/budget-review-explanation.controller';
+import { BudgetReviewExplanationReminderService } from './review/budget-review-explanation-reminder.service';
+import { BudgetReviewExplanationService } from './review/budget-review-explanation.service';
+import { BudgetReviewPeriodWriterService } from './review/budget-review-period-writer.service';
+import { BudgetReviewPoolWatchService } from './review/budget-review-pool-watch.service';
+import { BudgetReviewPriceService } from './review/budget-review-price.service';
+import { BudgetReviewQueryService } from './review/budget-review-query.service';
+import { BudgetReviewSnapshotService } from './review/budget-review-snapshot.service';
+import { BudgetReviewSignatureService } from './review/budget-review-signature.service';
+import { BudgetReviewReminderService } from './review/reminder/budget-review-reminder.service';
+import { BudgetReviewQuarterAskService } from './review/reminder/budget-review-quarter-ask.service';
+import { BudgetReviewFiguresController } from './review/live/budget-review-figures.controller';
+import { BudgetReviewLiveService } from './review/live/budget-review-live.service';
+import { BudgetReviewSweeper } from './review/budget-review.job';
+import { SeatMonthChargesController } from './seat-month/seat-month-charges.controller';
+import { SeatMonthPoolService } from './seat-month/seat-month-pool.service';
+import { ThresholdAlertService } from './threshold/threshold-alert.service';
+import { ThresholdNotifierService } from './threshold/threshold-notifier.service';
+import { ThresholdRepo } from './threshold/threshold.repo';
+import { SeatMonthQueryService } from './seat-month/seat-month-query.service';
+import { SeatMonthService } from './seat-month/seat-month.service';
+import { SeatMonthSeatFactsService } from './seat-month/seat-month-seat-facts.service';
+import { SeatMonthSubscriptionService } from './seat-month/seat-month-subscription.service';
+import { SeatMonthSweeper } from './seat-month/seat-month.job';
+import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
+import { BudgetProposalTemplateListener } from './proposal/budget-proposal-template.listener';
 
 /**
  * The budgets context (C5, ADR-0016): the proposals the heads of department send for a Cost Center and a fiscal year, and
  * the versions of the budget Finance builds from them. It reads the organization (Cost Centers, heads, the day), the
  * finance context (currencies, money), the catalog (that a plan a line names exists), the operating parameters and the notices
  * of the inbox through their facades, and writes nothing of theirs. The controllers live in the module because no other graph needs
- * them yet. The closure of the fiscal year (`BudgetYearEndSweeper`) runs in the API process like the other sweepers. It
+ * them yet. The closure of the fiscal year (`BudgetYearEndSweeper`) and the reminder of the year after (`NextYearReminderSweeper`) run in the API process like the other sweepers. It
  * exports one facade (`BudgetsApi`), what the check of a request reads, and the extension points the requests context binds
  * (`public/budgets.extension-points.ts`: who hears when a budget changes, who says a remainder may go); it never imports them back.
  */
 @Module({
   imports: [
+    PoliciesChecklistFacadeModule,
+    PoliciesTemplateFacadeModule,
     BudgetsReadFacadeModule,
     DatabaseModule,
     AuditModule,
     OrganizationModule,
     IdentityAccessFacadeModule,
+    IdentityAccessConfirmationFacadeModule,
     FinanceModule,
     CatalogModule,
     LicensingModule,
@@ -106,25 +185,32 @@ import { BudgetAttachmentExpirySweeper } from './attachment/budget-attachment-ex
   controllers: [
     BudgetProposalsController,
     BudgetVersionsController,
-    BudgetVersionLinesController,
+    VersionIssuanceController,
     BudgetsController,
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
+    SeatMonthChargesController,
+    StockReviewController,
+    StockIdleTaskController,
+    BudgetReviewController,
+    BudgetReviewExplanationController,
+    BudgetReviewFiguresController,
+    BudgetAdjustmentController,
+    BudgetAdjustmentRequestController,
   ],
   providers: [
+    BudgetProposalTemplateListener,
     ProposalRepo,
     VersionRepo,
-    VersionLineRepo,
     VersionHistoryRepo,
     DecisionRepo,
     BudgetFactsService,
     BudgetNotifierService,
     ProposalViewService,
     ProposalService,
-    ProposalLineJudge,
     ProposalSender,
     ProposalAttachmentBinder,
     VersionViewService,
@@ -136,13 +222,15 @@ import { BudgetAttachmentExpirySweeper } from './attachment/budget-attachment-ex
     VersionCreationService,
     VersionBaselineCreationService,
     VersionService,
-    VersionLineService,
     VersionDecisionJudge,
     VersionDecisionWriter,
+    VersionIssuanceService,
+    VersionIssuanceWriter,
     VersionDecisionService,
-    LineImportService,
     BudgetYearEndService,
     BudgetYearEndSweeper,
+    NextYearReminderService,
+    NextYearReminderSweeper,
     BudgetAttachmentRepo,
     BudgetAttachmentDeclarationService,
     BudgetAttachmentCompletionService,
@@ -158,22 +246,93 @@ import { BudgetAttachmentExpirySweeper } from './attachment/budget-attachment-ex
     BudgetViewService,
     CycleRepo,
     CycleService,
+    CycleReserveService,
     BaselineService,
     PackageService,
     CycleDeadlineService,
     CycleDeadlineSweeper,
     DepartmentCreationWindowListener,
     PendingSpendContributions,
+    CarriedOverContributions,
+    BaselineFlags,
+    BaselineCatalogFacts,
+    SeatMonthRepo,
+    BudgetAdjustmentRepo,
+    BudgetAdjustmentApplyService,
+    BudgetAdjustmentCreateService,
+    BudgetAdjustmentDecisionService,
+    BudgetAdjustmentJudgeService,
+    BudgetAdjustmentLockService,
+    BudgetAdjustmentNotifierService,
+    BudgetAdjustmentQueryService,
+    BudgetAdjustmentRequestRepo,
+    BudgetAdjustmentRequestLinkService,
+    BudgetAdjustmentRequestService,
+    BudgetTransferConfirmationService,
+    VersionAdjustmentCreationService,
+    BudgetReviewRepo,
+    BudgetReviewPriceService,
+    BudgetReviewFiguresService,
+    BudgetReviewPoolWatchService,
+    BudgetReviewExplanationService,
+    BudgetReviewExplanationReminderService,
+    BudgetReviewQueryService,
+    BudgetReviewPeriodWriterService,
+    BudgetReviewSnapshotService,
+    BudgetReviewSignatureService,
+    BudgetReviewReminderService,
+    BudgetReviewQuarterAskService,
+    BudgetReviewLiveService,
+    BudgetReviewSweeper,
+    SeatMonthSeatFactsService,
+    SeatMonthSubscriptionService,
+    SeatMonthService,
+    SeatMonthPoolService,
+    ThresholdAlertService,
+    ThresholdNotifierService,
+    ThresholdRepo,
+    SeatMonthQueryService,
+    SeatMonthSweeper,
     CommitmentReleaseGuardHook,
     CommitmentRequestFactsHook,
+    PurchaseInvoiceFactsHook,
     BudgetCostCenterUseReader,
     BudgetHeadChangeListener,
     BudgetSpendingApproverGrantCheck,
     SpendingApproverWaitListener,
     CommitmentService,
+    CommitmentMonthRepo,
+    CommitmentMonthService,
+    CommitmentMonthFacadeService,
+    CommitmentMonthSettlementService,
+    LicenseLotChargeRepo,
+    LicenseLotInvoiceLedgerService,
+    LicenseLotInvoiceService,
+    LicenseLotCostService,
+    InvoiceAllocationRepo,
+    InvoiceAllocationTransferService,
+    InvoiceYearApplicationRepo,
+    K1YearStartApplicationService,
+    SharedPoolLineFactsService,
+    SharedPoolLineAlertService,
+    StockReviewLotRowsService,
+    StockReviewService,
+    StockIdleTaskRepo,
+    StockIdleTaskOpeningService,
+    StockIdleTaskService,
+    StockSubjectService,
     InvoiceService,
+    PurchaseInvoiceRecorderService,
+    OutOfProcessSpendRecorderService,
     BudgetsApi,
   ],
-  exports: [BudgetsApi, PendingSpendContributions, CommitmentReleaseGuardHook, CommitmentRequestFactsHook],
+  exports: [
+    BudgetsApi,
+    PendingSpendContributions,
+    CarriedOverContributions,
+    CommitmentReleaseGuardHook,
+    CommitmentRequestFactsHook,
+    PurchaseInvoiceFactsHook,
+  ],
 })
 export class BudgetsModule {}

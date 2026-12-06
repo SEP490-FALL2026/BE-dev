@@ -527,7 +527,8 @@ const NEST_MODULE_ROWS: ReadonlyArray<{ row: string; matches: (parts: string[]) 
  * `<cap>-cli` in a capability), and a module of `src/cli` is the root graph of one command, `<command>-cli.module.ts` in `src/cli/<command>/`.
  */
 const COMMAND_ROOT_ROW = 'src/cli/<command>/<command>-cli.module.ts';
-const isCommandRoot = (parts: string[]): boolean => parts.length === 3 && parts[2] === `${parts[1]}-cli.module.ts`;
+const isCommandRoot = (parts: string[]): boolean =>
+  parts.length === 3 && (parts[2] === `${parts[1]}-cli.module.ts` || parts[2] === `${parts[1]}-graph.module.ts`);
 
 /** The rows of the naming table a `*.module.ts` fits; `parts` is its path split by `/`. */
 function rowsOf(parts: string[]): string[] {
@@ -1097,6 +1098,7 @@ ${body}
         'modules/sample/capability/capability-cli.module.ts',
         'modules/installation/inspect/inspection-cli.module.ts',
         'cli/inspect/inspect-cli.module.ts',
+        'cli/seed/seed-graph.module.ts',
         // not Nest modules, specs and the other tiers are not looked at
         'modules/sample/sample.service.ts',
         'modules/sample/sample.module.spec.ts',

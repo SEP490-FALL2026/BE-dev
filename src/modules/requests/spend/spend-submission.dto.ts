@@ -1,8 +1,9 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
-import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
-import { requestStateSchema } from '../access-request/access-request.dto';
+import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
+import { REPLY_NOTE_MAX_LENGTH, requestStateSchema } from '../access-request/access-request.dto';
+import { ticketRefSchema } from '../request-ticket/request-ticket.dto';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const money = z.strictObject({ amount: z.string(), currency: z.string() });
@@ -19,27 +20,50 @@ export const reserveReasonSchema = z
   .max(500)
   .refine((value) => !/[\r\n]/.test(value), { message: 'The reason is one line.' });
 
-export const submitBatchBodySchema = z.strictObject({
-  requestIds: z
-    .array(z.uuid())
-    .min(1)
-    .max(BATCH_MAX)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'A request is sent once in a batch.' })
-    .meta({ uniqueItems: true }),
-  /**
-   * The confirmations of the reserve the head gives in the same act (`RV-11`): each applies only to a request of the batch whose check
-   * says it uses the reserve now; one whose check says otherwise is left as it is and the answer says it was ignored.
-   */
-  reserveConfirmations: z
-    .array(z.strictObject({ requestId: z.uuid(), reason: reserveReasonSchema }))
-    .max(BATCH_MAX)
-    .refine((items) => new Set(items.map((item) => item.requestId)).size === items.length, {
-      message: 'A request is confirmed once.',
-    })
-    .optional(),
-});
+export const submitBatchBodySchema = z
+  .strictObject({
+    requestIds: z
+      .array(z.uuid())
+      .min(1)
+      .max(BATCH_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'A request is sent once in a batch.' })
+      .meta({ uniqueItems: true }),
+    /**
+     * The confirmations of the reserve the head gives in the same act (`RV-11`): each applies only to a request of the batch whose check
+     * says it uses the reserve now; one whose check says otherwise is left as it is and the answer says it was ignored.
+     */
+    reserveConfirmations: z
+      .array(z.strictObject({ requestId: z.uuid(), reason: reserveReasonSchema }))
+      .max(BATCH_MAX)
+      .refine((items) => new Set(items.map((item) => item.requestId)).size === items.length, {
+        message: 'A request is confirmed once.',
+      })
+      .optional(),
+    /**
+     * The checklist of the step 1.6 for the confirmations of the reserve of the batch, one for the whole batch (`QĐ-111ap`, `QĐ-111aq`): needed
+     * when the batch carries a confirmation, and left out otherwise.
+     */
+    checklist: checklistBodySchema.optional(),
+    /**
+     * Plain-text reply notes provided by the head when resubmitting requests returned by the spending approver (1 to 1000 trimmed characters).
+     */
+    replyNotes: z
+      .array(z.strictObject({ requestId: z.uuid(), note: text(REPLY_NOTE_MAX_LENGTH) }))
+      .max(BATCH_MAX)
+      .refine((items) => new Set(items.map((item) => item.requestId)).size === items.length, {
+        message: 'A request has one reply note.',
+      })
+      .optional(),
+  })
+  .refine((body) => (body.reserveConfirmations ?? []).length === 0 || body.checklist !== undefined, {
+    path: ['checklist'],
+    message: 'A batch that confirms the reserve answers the checklist of the step.',
+  });
 
-export const reserveConfirmationBodySchema = z.strictObject({ reason: reserveReasonSchema });
+export const reserveConfirmationBodySchema = z.strictObject({
+  reason: reserveReasonSchema,
+  checklist: checklistBodySchema,
+});
 
 export const supplementBodySchema = z
   .strictObject({
@@ -51,14 +75,16 @@ export const supplementBodySchema = z
       .refine((ids) => new Set(ids).size === ids.length, { message: 'A person is named once.' })
       .meta({ uniqueItems: true })
       .optional(),
-    /** An earlier day the right ends than the request has (a request with no end may be given one); the price is made again for it. */
-    expectedEndDate: businessDate.optional(),
+    /** A shorter time of use than the request has, in months (a request with no end may be given one); the price is made again for it. */
+    termMonths: z.number().int().optional(),
     reason: text(1000),
   })
-  .refine((body) => body.dropEmployeeIds !== undefined || body.expectedEndDate !== undefined, {
-    message: 'Name the people to leave out, an earlier end date, or both.',
+  .refine((body) => body.dropEmployeeIds !== undefined || body.termMonths !== undefined, {
+    message: 'Name the people to leave out, a shorter time of use, or both.',
   })
-  .meta({ description: 'The people of the group the head leaves out and/or an earlier end date, and why.' });
+  .meta({
+    description: 'The people of the group the head leaves out and/or a shorter time of use in months, and why.',
+  });
 
 const pageQuery = {
   page: z.coerce.number().int().positive().default(1),
@@ -78,10 +104,14 @@ const page = <T extends z.ZodType>(item: T) =>
 
 const stageSchema = z.enum(['NOT_SUBMITTED', 'RESERVE_CONFIRMATION', 'BLOCKED']);
 const budgetOutcomeSchema = z.enum(['WITHIN_BASE', 'USES_RESERVE', 'BLOCKED']);
-const blockReasonSchema = z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE']);
+const blockReasonSchema = z
+  .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP'])
+  .describe(
+    'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+  );
 
 /** A request waiting in the queue of the head: what it is, what it costs, and why it is not yet sent, never a budget figure. */
-const queueItemSchema = z.strictObject({
+export const queueItemSchema = z.strictObject({
   requestId: z.uuid(),
   plan: z.strictObject({ planId: z.uuid(), planName: z.string(), applicationName: z.string() }).nullable(),
   softwareName: z.string().nullable(),
@@ -102,6 +132,14 @@ const queueItemSchema = z.strictObject({
   blockedReasons: z.array(blockReasonSchema).max(3),
   /** How much it is over the base (uses the reserve) or over the reserve (blocked for that), in the reporting currency; never what is left. */
   overBy: money.nullable(),
+  reserveDraw: money
+    .nullable()
+    .describe(
+      'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.',
+    ),
+  reserveDrawCap: money
+    .nullable()
+    .describe('20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.'),
   /** The price is there: it can be sent on. */
   readyToSubmit: z.boolean(),
   updatedAt: z.iso.datetime(),
@@ -113,6 +151,9 @@ const queueItemSchema = z.strictObject({
   overdue: z.boolean(),
   /** How many reminders the head has had about this request. */
   reminders: z.number().int().nonnegative(),
+  ticketRef: ticketRefSchema.nullable(),
+  /** True when the request has an unreplied return from the spending approver and needs a reply note on resubmission. */
+  replyNoteRequired: z.boolean(),
 });
 
 const batchSchema = z.strictObject({
@@ -124,11 +165,18 @@ const batchSchema = z.strictObject({
 });
 
 /** How one request of the batch fared and what became of the confirmation of the reserve the head gave for it, if any. */
-const submitResultSchema = z.strictObject({
+export const submitResultSchema = z.strictObject({
   requestId: z.uuid(),
   outcome: z.enum(['SENT_TO_APPROVER', 'AWAITING_RESERVE_CONFIRMATION', 'STOPPED']),
   stopReason: z
-    .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'PRICE_MISSING', 'RATE_MISSING'])
+    .enum([
+      'PRICE_EXPIRED',
+      'NO_APPROVED_BUDGET',
+      'OVER_RESERVE',
+      'RESERVE_DRAW_OVER_CAP',
+      'PRICE_MISSING',
+      'REPLY_NOTE_REQUIRED',
+    ])
     .nullable(),
   /** `APPLIED`: the confirmation was kept and the spend step opened; `IGNORED`: it was given for a request that does not use the reserve; `NOT_GIVEN`. */
   reserveConfirmation: z.enum(['APPLIED', 'IGNORED', 'NOT_GIVEN']),
@@ -146,28 +194,34 @@ const reserveConfirmationResultSchema = z.strictObject({
   confirmationKept: z.boolean(),
 });
 
-const batchItemSchema = z.strictObject({
+export const batchItemSchema = z.strictObject({
   requestId: z.uuid(),
   position: z.number().int().positive(),
-  /** `SENT_TO_FINANCE` is read from batches made before; it is not given any more. */
-  outcome: z.enum(['SENT_TO_APPROVER', 'AWAITING_RESERVE_CONFIRMATION', 'STOPPED', 'SENT_TO_FINANCE']),
+  outcome: z
+    .enum(['SENT_TO_APPROVER', 'AWAITING_RESERVE_CONFIRMATION', 'STOPPED', 'SENT_TO_FINANCE'])
+    .describe('SENT_TO_FINANCE is on batches of the earlier releases only; it is not given any more.'),
   stopReason: z
     .enum([
       'PRICE_EXPIRED',
       'NO_APPROVED_BUDGET',
       'OVER_RESERVE',
+      'RESERVE_DRAW_OVER_CAP',
       'PRICE_MISSING',
-      'RATE_MISSING',
       'STALE_COST_EVIDENCE',
       'CLOSED_OR_EXPIRED_BUDGET_PERIOD',
+      'REPLY_NOTE_REQUIRED',
     ])
     .nullable(),
   leftReason: z
     .enum(['RETURNED_BY_FINANCE', 'CONFLICT_OF_INTEREST', 'REQUEST_WITHDRAWN', 'REQUEST_CANCELLED'])
+    .describe(
+      'RETURNED_BY_FINANCE and CONFLICT_OF_INTEREST are on batches of the earlier releases only; they are not given any more.',
+    )
     .nullable(),
   leftAt: z.iso.datetime().nullable(),
   /** Where the request is now; it is the request that holds the state, never the batch. */
   requestState: requestStateSchema,
+  ticketRef: ticketRefSchema.nullable(),
 });
 
 /** A line of the current plan the request may be attached to. */

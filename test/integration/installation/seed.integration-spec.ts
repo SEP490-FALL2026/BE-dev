@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -7,10 +7,15 @@ import request from 'supertest';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
+import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
+import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V4_REQUEST_STATES } from '../../support/seed-demo-v4-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` against a real installation: the whole application listens on a disposable PostgreSQL, the
@@ -19,15 +24,17 @@ import { SHARED_DEMO_V4_REQUEST_STATES } from '../../support/seed-demo-v4-states
  * states, a rerun writes nothing twice, a run stopped half-way goes on, and a plan writes no record of the dataset.
  */
 describe('ops:seed (integration, real API and PostgreSQL)', () => {
+  // The bytes the seed puts at upload links land in the storage the application reads (BM-10, files of a version).
+  const seedStorage = new SeedStorage();
   let ctx: HttpTestApp;
   let demo: INestApplicationContext;
   let baseUrl: string;
-  const demoAccounts = SHARED_DEMO_V4.people.filter((person) => person.account !== null).length;
+  const demoAccounts = SHARED_DEMO_V5.people.filter((person) => person.account !== null).length;
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a demo password for the tests' };
 
   const args = (mode: 'plan' | 'apply', extra: Partial<SeedCommandArguments> = {}): SeedCommandArguments => ({
     mode,
-    fixture: 'shared-demo-v4',
+    fixture: 'shared-demo-v5',
     apiUrl: baseUrl,
     operator: 'TEST-DEMO-1',
     environment: 'LOCAL_TEST',
@@ -41,6 +48,10 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args(mode, options.args),
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
       fetch: options.fetch,
     });
   const refusalOf = (outcome: DemoRunOutcome): string => ('refused' in outcome ? outcome.refused : 'not refused');
@@ -66,7 +77,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   /** Sessions holding the apply lock of the fixture: an apply that ended, however it ended, leaves none. */
   async function heldAdvisoryLocks(): Promise<number> {
     const { rows } = await ctx.sql.query<{ n: string }>(
-      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v4:apply', 0) AS v)
+      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v5:apply', 0) AS v)
        SELECT count(*) AS n FROM pg_locks, k
         WHERE locktype = 'advisory' AND granted AND objsubid = 1
           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
@@ -77,15 +88,20 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
 
   async function requestStates(): Promise<Record<string, string>> {
     const { rows } = await ctx.sql.query<{ marker: string; state: string }>(
-      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[SV-(R[0-9]+)\\]') AS marker, r.state::text AS state
+      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[W8-([RG][0-9]+)\\]') AS marker, r.state::text AS state
          FROM access_requests r LEFT JOIN access_request_proposals p ON p.request_id = r.id
-        WHERE coalesce(p.purpose, r.business_reason) LIKE '[SV-R%'`,
+        WHERE r.state <> 'DRAFT' AND coalesce(p.purpose, r.business_reason) ~ '^\\[W8-[RG][0-9]'`,
     );
     return Object.fromEntries(rows.map((row) => [row.marker, row.state]));
   }
 
   beforeAll(async () => {
-    ctx = await createHttpTestApp();
+    await seedStorage.start();
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     const install = await NestFactory.createApplicationContext(
       (await import('../../../src/modules/installation/installation.module')).InstallationModule,
       { logger: false },
@@ -93,18 +109,23 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
-    const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-    demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+    const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+    demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
   }, 300000);
 
   afterAll(async () => {
     await demo?.close();
     await ctx?.close();
+    await seedStorage.stop();
   });
 
   it('refuses another organization, a wrong Super Admin password, an unknown fixture or an unreachable API, writing nothing', async () => {
@@ -116,6 +137,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args('apply'),
       secrets: { ...secrets, superAdminPassword: 'not the super admin password' },
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
     });
     expect(refusalOf(wrongPassword)).toContain('refused the Super Admin password');
     expect(refusalOf(await run('apply', { args: { fixture: 'shared-demo-v9' } }))).toContain('Unknown fixture');
@@ -135,7 +157,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
 
   it('refuses a second apply while another holds the lock of the fixture, writing nothing and leaving no lock', async () => {
     const before = await businessRows();
-    const other = await demo.get(DemoAccountsApi).holdApplyLock('shared-demo-v4');
+    const other = await demo.get(DemoAccountsApi).holdApplyLock('shared-demo-v5');
     expect(other).not.toBeNull();
     try {
       expect(await heldAdvisoryLocks()).toBe(1);
@@ -168,31 +190,41 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     const resumed = reportOf(await run('apply'));
     expect(resumed.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(resumed.exitCode).toBe(0);
-    expect(await requestStates()).toEqual(SHARED_DEMO_V4_REQUEST_STATES);
-    // Shared demo v4 records no invoice (no purchase-invoice route in this wave); every department with a Cost Center holds the approved
-    // budget of this year, and of next year Marketing's version waits for the spending approver and Sales' was sent back for changes.
+    // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed, not by a sweep.
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
+    // Every department with a Cost Center holds an approved version of this year and a next-year version across DRAFT/SENT/CHANGES_REQUESTED.
     const year = new Date().getFullYear();
     const versions = await ctx.sql.query<{ code: string; year: number; state: string }>(
       `SELECT c.code, v.year, v.state::text AS state FROM budget_versions v JOIN cost_centers c ON c.id = v.cost_center_id
         ORDER BY v.year, c.code`,
     );
-    const withUnit = SHARED_DEMO_V4.departments
-      .flatMap((department) => (department.costCenter ? [department.costCenter.code] : []))
-      .sort();
+    const unitOf = (code: string) => SHARED_DEMO_V5.departments.find((d) => d.code === code)?.costCenter?.code ?? '';
     expect(versions.rows).toEqual([
-      ...withUnit.map((code) => ({ code, year, state: 'APPROVED' })),
-      { code: 'CC-MKT', year: year + 1, state: 'SENT' },
-      { code: 'CC-SAL', year: year + 1, state: 'CHANGES_REQUESTED' },
+      ...SHARED_DEMO_V5.budgets
+        .map((b) => ({ code: unitOf(b.department), year, state: 'APPROVED' }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+      ...SHARED_DEMO_V5.nextYear
+        .map((b) => ({ code: unitOf(b.department), year: year + 1, state: b.stage }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
     ]);
-    // Engineering and Information Technology proposed next year and wait for Finance, with no version made from it.
     const proposals = await ctx.sql.query<{ code: string; state: string }>(
       `SELECT c.code, p.state::text AS state FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
-        WHERE p.year = $1 AND c.code IN ('CC-ENG', 'CC-ITO') ORDER BY c.code`,
+        WHERE p.year = $1 AND p.state = 'SUBMITTED' ORDER BY c.code`,
       [year + 1],
     );
-    expect(proposals.rows).toEqual([
-      { code: 'CC-ENG', state: 'SUBMITTED' },
-      { code: 'CC-ITO', state: 'SUBMITTED' },
+    // In shared demo v6, ENG and DES Y+1 versions are already SENT (consuming their BM-10 proposals), while FIN stays DRAFT (BM-10 still SUBMITTED); ITO has no head.
+    expect(proposals.rows).toEqual([{ code: unitOf('FIN'), state: 'SUBMITTED' }]);
+    // Both cycles are opened (`QĐ-111z`) and locked for good (their deadline has passed, the one of the next year moved to yesterday so Finance can send a version the same day).
+    const cycles = await ctx.sql.query<{ year: number; opened: boolean; locked: boolean }>(
+      `SELECT year, opened_at IS NOT NULL AS opened,
+              submission_deadline < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS locked
+         FROM budget_cycles ORDER BY year`,
+    );
+    expect(cycles.rows).toEqual([
+      { year, opened: true, locked: true },
+      { year: year + 1, opened: true, locked: true },
     ]);
     // Heads hold MANAGER as a direct grant and the spending approver holds SPENDING_APPROVER, nothing derived (QĐ-93a).
     const grants = await ctx.sql.query<{ code: string; role: string }>(
@@ -204,7 +236,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(grants.rows).toEqual(
       [
         { code: 'NV-CEO', role: 'SPENDING_APPROVER' },
-        ...SHARED_DEMO_V4.departments.flatMap((department) =>
+        ...SHARED_DEMO_V5.departments.flatMap((department) =>
           department.head ? [{ code: department.head, role: 'MANAGER' }] : [],
         ),
       ].sort((a, b) => a.code.localeCompare(b.code)),
@@ -221,12 +253,13 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     const rows = await ctx.sql.query<{ code: string; role: string }>(
       `SELECT e.employee_code AS code, g.role FROM employees e JOIN app_users u ON u.employee_id = e.id JOIN role_grants g ON g.app_user_id = u.id AND g.revoked_at IS NULL WHERE e.employee_code LIKE 'NV-%' ORDER BY e.employee_code`,
     );
-    const wanted = SHARED_DEMO_V4.people
+    const wanted = SHARED_DEMO_V5.people
       .filter((person) => person.account)
       .map((person) => ({
         code: person.code,
-        role: person.code === SHARED_DEMO_V4.approvalRoles.SPENDING_APPROVER ? 'SPENDING_APPROVER' : person.account,
+        role: person.code === SHARED_DEMO_V5.approvalRoles.SPENDING_APPROVER ? 'SPENDING_APPROVER' : person.account,
       }))
+      .concat(SHARED_DEMO_V5.accountStates.invited.map((code) => ({ code, role: 'EMPLOYEE' as const })))
       .concat([{ code: 'NV-SA', role: 'SUPER_ADMIN' as const }])
       .sort((a, b) => a.code.localeCompare(b.code));
     expect(rows.rows).toEqual(wanted);
@@ -255,35 +288,48 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     ).toBe(true);
     const audit = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM audit_events WHERE action = 'DEMO_DATASET.ACCOUNT_CREATED' AND operator_reference = $1`,
-      ['DEMO_DATASET:shared-demo-v4:TEST-DEMO-1'],
+      ['DEMO_DATASET:shared-demo-v5:TEST-DEMO-1'],
     );
     expect(Number(audit.rows[0].n)).toBe(demoAccounts);
     const doubled = await ctx.sql.query(
-      `SELECT business_reason FROM access_requests WHERE business_reason LIKE '[SV-%' GROUP BY business_reason HAVING count(*) > 1`,
+      `SELECT business_reason FROM access_requests WHERE business_reason LIKE '[W8-%' GROUP BY business_reason HAVING count(*) > 1`,
     );
     expect(doubled.rows).toEqual([]);
   }, 300000);
 
   it('reports a record of the dataset changed since as a conflict, and leaves it as it was', async () => {
-    // Finance changes the tax profile of the demo vendor: the dataset's record no longer matches the fixture.
-    const finance = await request(ctx.app.getHttpServer())
+    // An IT Admin publishes an allowlist with one more tool than the dataset declares (v5 declares no tax profile any more, Owner 02/12/2026, so the
+    // allowlist is the record that drifts): the dataset's record no longer matches the fixture.
+    const itAdmin = await request(ctx.app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email: 'phuc.trinh@saoviet.example', password: secrets.demoAccountPassword });
-    const financeToken = (finance.body as { data: { accessToken: string } }).data.accessToken;
-    const vendor = await ctx.sql.query<{ id: string }>(`SELECT id FROM vendors WHERE name = 'Figma'`);
-    await request(ctx.app.getHttpServer())
-      .put(`/api/v1/vendors/${vendor.rows[0].id}/tax-profile`)
-      .set('Authorization', `Bearer ${financeToken}`)
-      .send({ group: 'T1', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] })
+      .send({ email: 'quan.ly@saoviet.example', password: secrets.demoAccountPassword });
+    const itToken = (itAdmin.body as { data: { accessToken: string } }).data.accessToken;
+    const entries = await request(ctx.app.getHttpServer())
+      .get('/api/v1/collector-allowlist-entries?pageSize=100')
+      .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
+    const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
+    expect(tools.map((tool) => tool.key)).toEqual(['ANTIGRAVITY_CLI', 'CLAUDE_CODE', 'CODEX']);
+    const other = await ctx.sql.query<{ id: string }>(`SELECT id FROM applications WHERE name = 'Jira'`);
+    await request(ctx.app.getHttpServer())
+      .post('/api/v1/collector-allowlist-versions')
+      .set('Authorization', `Bearer ${itToken}`)
+      .send({
+        reason: 'Đổi tay sau seed',
+        aiTools: [
+          { tool: tools[0].key, applicationId: tools[0].application.id },
+          { tool: 'CLAUDE_CODE', applicationId: other.rows[0].id },
+        ],
+      })
+      .expect(201);
     const before = await businessRows();
 
     const report = reportOf(await run('apply'));
 
     expect(report.exitCode).toBe(4);
-    expect(report.steps.find((step) => step.key === 'finance.tax-profile')).toMatchObject({ status: 'conflict' });
+    expect(report.steps.find((step) => step.key === 'devices.allowlist')).toMatchObject({ status: 'conflict' });
     expect(report.steps.filter((step) => step.status === 'conflict').map((step) => step.key)).toEqual([
-      'finance.tax-profile',
+      'devices.allowlist',
     ]);
     expect(await businessRows()).toEqual(before);
   }, 300000);
@@ -293,20 +339,20 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .post('/api/v1/auth/login')
       .send({ email: INSTALLATION.loginEmail, password: SEED_PASSWORD });
     const token = (login.body as { data: { accessToken: string } }).data.accessToken;
-    const { rows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM departments WHERE code = 'OPS'`);
+    const { rows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM departments WHERE code = 'DES'`);
     await request(ctx.app.getHttpServer())
       .patch(`/api/v1/departments/${rows[0].id}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Vận hành (đổi tay)' })
+      .send({ name: 'Thiết kế (đổi tay)' })
       .expect(200);
 
     const report = reportOf(await run('apply'));
     expect(report.exitCode).toBe(4);
     const departments = report.steps.find((step) => step.key === 'org.departments');
     expect(departments?.status).toBe('conflict');
-    expect(departments?.detail).toContain('OPS');
+    expect(departments?.detail).toContain('DES');
     expect(report.steps.find((step) => step.key === 'org.employees')).toMatchObject({ status: 'blocked' });
-    const kept = await ctx.sql.query<{ name: string }>(`SELECT name FROM departments WHERE code = 'OPS'`);
-    expect(kept.rows[0].name).toBe('Vận hành (đổi tay)');
+    const kept = await ctx.sql.query<{ name: string }>(`SELECT name FROM departments WHERE code = 'DES'`);
+    expect(kept.rows[0].name).toBe('Thiết kế (đổi tay)');
   }, 300000);
 });

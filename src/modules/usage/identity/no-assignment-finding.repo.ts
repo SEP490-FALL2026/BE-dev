@@ -19,16 +19,28 @@ export class NoAssignmentFindingRepo {
       firstActivityDate: BusinessDate;
       lastActivityDate: BusinessDate;
       importId: string;
-    },
+    } & ({ kind: 'ACTIVITY' } | { kind: 'MEMBER'; memberOn: BusinessDate }),
   ): Promise<boolean> {
+    const memberOn = input.kind === 'MEMBER' ? input.memberOn : null;
     const rows = await tx.$queryRaw<{ inserted: boolean }[]>`
       INSERT INTO usage_no_assignment_findings (organization_id, application_id, employee_id, first_activity_date, last_activity_date,
-        last_import_id, status)
+        last_import_id, status, member_on, activity_seen)
       VALUES (${input.organizationId}::uuid, ${input.applicationId}::uuid, ${input.employeeId}::uuid,
-        ${input.firstActivityDate}::date, ${input.lastActivityDate}::date, ${input.importId}::uuid, 'OPEN')
+        ${memberOn ?? input.firstActivityDate}::date, ${memberOn ?? input.lastActivityDate}::date, ${input.importId}::uuid, 'OPEN',
+        ${memberOn}::date, ${input.kind === 'ACTIVITY'}::boolean)
       ON CONFLICT (organization_id, application_id, employee_id) WHERE status = 'OPEN'
-      DO UPDATE SET first_activity_date = LEAST(usage_no_assignment_findings.first_activity_date, EXCLUDED.first_activity_date),
-        last_activity_date = GREATEST(usage_no_assignment_findings.last_activity_date, EXCLUDED.last_activity_date),
+      DO UPDATE SET first_activity_date = CASE
+          WHEN NOT EXCLUDED.activity_seen AND usage_no_assignment_findings.activity_seen THEN usage_no_assignment_findings.first_activity_date
+          WHEN NOT EXCLUDED.activity_seen THEN GREATEST(usage_no_assignment_findings.member_on, EXCLUDED.member_on)
+          WHEN NOT usage_no_assignment_findings.activity_seen THEN EXCLUDED.first_activity_date
+          ELSE LEAST(usage_no_assignment_findings.first_activity_date, EXCLUDED.first_activity_date) END,
+        last_activity_date = CASE
+          WHEN NOT EXCLUDED.activity_seen AND usage_no_assignment_findings.activity_seen THEN usage_no_assignment_findings.last_activity_date
+          WHEN NOT EXCLUDED.activity_seen THEN GREATEST(usage_no_assignment_findings.member_on, EXCLUDED.member_on)
+          WHEN NOT usage_no_assignment_findings.activity_seen THEN EXCLUDED.last_activity_date
+          ELSE GREATEST(usage_no_assignment_findings.last_activity_date, EXCLUDED.last_activity_date) END,
+        member_on = GREATEST(usage_no_assignment_findings.member_on, EXCLUDED.member_on),
+        activity_seen = usage_no_assignment_findings.activity_seen OR EXCLUDED.activity_seen,
         last_import_id = EXCLUDED.last_import_id
       RETURNING (xmax = 0) AS inserted`;
 
@@ -82,11 +94,17 @@ export class NoAssignmentFindingRepo {
 
   async page(filter: {
     applicationId?: string;
+    /** Only the findings of these people (the ones the reader may read). */
+    employeeIds: readonly string[];
     status: 'OPEN' | 'CLOSED';
     skip: number;
     take: number;
   }): Promise<{ items: FindingRecord[]; total: number }> {
-    const where = { status: filter.status, ...(filter.applicationId ? { applicationId: filter.applicationId } : {}) };
+    const where = {
+      status: filter.status,
+      employeeId: { in: [...filter.employeeIds] },
+      ...(filter.applicationId ? { applicationId: filter.applicationId } : {}),
+    };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.usageNoAssignmentFinding.findMany({
         where,

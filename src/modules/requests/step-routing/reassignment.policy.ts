@@ -4,6 +4,7 @@
  * which steps an event may touch, and whether the holder stays, changes, or the step waits under control. Nothing here
  * approves, refuses or cancels a request, and an absence, a leave or a heavy backlog is not an event (`AC-5`).
  */
+import type { OneStepReason, RoutingDecision } from '../access-request/routing.policy';
 
 /** The kinds of step that are given to a person to decide. The task of the IT Admin to carry out a grant is not one of them (`BR-03.4`). */
 export type ReassignableStepKind = 'NEED' | 'SPEND_APPROVAL' | 'IT_ASSESSMENT';
@@ -41,14 +42,27 @@ export interface OpenStep {
   waitingReason: string | null;
 }
 
-/** Who the routing table gives the step on today's data: a person, or nobody and why. */
+/** Why the need step of free internal software needs nobody to decide it: the department has no head, or its requester is the head. */
+export type NeedNotRequiredReason = 'NO_DEPARTMENT_HEAD' | 'REQUESTER_IS_HEAD';
+
+/**
+ * Who the routing table gives the step on today's data: a person, nobody and why, or nobody because nobody needs to decide it. The last
+ * is the need step of free internal software in a department with no head and none recorded to follow: it has no spend step, so it goes straight to
+ * the IT Admin as one sent now would (`QĐ-111bc`, `routeNeedStep`); a paid request never gets it, it waits for a head (`QĐ-110i`), and neither does
+ * free software while a head is recorded to follow: what waits goes to that head the day the period starts (`QĐ-110h`). The same goes for free
+ * software whose requester has become the head: a head asking for themselves needs nobody (`QĐ-103p`, `US-05-24`).
+ */
 export type StepTarget =
-  { assigneeEmployeeId: string; routingRow: number | null } | { assigneeEmployeeId: null; reason: WaitingReasonCode };
+  | { assigneeEmployeeId: string; routingRow: number | null }
+  | { assigneeEmployeeId: null; reason: WaitingReasonCode }
+  | { assigneeEmployeeId: null; notRequired: NeedNotRequiredReason; routingRow: number };
 
 export type ReassignmentDecision =
   | { action: 'KEEP' }
   | { action: 'ASSIGN'; assigneeEmployeeId: string; routingRow: number | null }
   | { action: 'WAIT'; reason: WaitingReasonCode }
+  /** The need step ends without anybody deciding it and the request goes on in one step; written once, as the step is no longer open. */
+  | { action: 'END_NOT_REQUIRED'; oneStepReason: NeedNotRequiredReason; routingRow: number }
   /** A step that waits goes on waiting, for another reason: only the reason is written, the stretch and the deadline stay. */
   | { action: 'REWAIT'; reason: WaitingReasonCode };
 
@@ -91,11 +105,12 @@ export function touchesHeldStep(step: OpenStep, trigger: ReassignmentTrigger): b
 }
 
 /**
- * Keep, give, wait or wait again. A step that waits is tried again on every event: nobody holds it, so there is no holder to
+ * Keep, give, wait, wait again or end. A step that waits is tried again on every event: nobody holds it, so there is no holder to
  * protect and `FR-3.12` gives it as soon as somebody valid exists; when the table still names nobody but for another reason than
  * the step waits for, only the reason is written (`REWAIT`). A step somebody holds is looked at only when the event may touch it;
  * then it stays with the holder when the table still names them (the deadline is never reset by a holder who stays), goes to the
- * person the table names otherwise, and waits when the table names nobody.
+ * person the table names otherwise, and waits when the table names nobody. When the table says nobody needs to decide the step, it
+ * ends (`END_NOT_REQUIRED`), held or waiting alike.
  */
 export function decideReassignment(
   step: OpenStep,
@@ -106,16 +121,60 @@ export function decideReassignment(
     if (target.assigneeEmployeeId !== null) {
       return { action: 'ASSIGN', assigneeEmployeeId: target.assigneeEmployeeId, routingRow: target.routingRow };
     }
+    if ('notRequired' in target) return endNotRequired(target);
 
     return target.reason === step.waitingReason ? { action: 'KEEP' } : { action: 'REWAIT', reason: target.reason };
   }
   if (!touchesHeldStep(step, trigger)) return { action: 'KEEP' };
-  if (target.assigneeEmployeeId === null) return { action: 'WAIT', reason: target.reason };
+  if (target.assigneeEmployeeId === null) {
+    return 'notRequired' in target ? endNotRequired(target) : { action: 'WAIT', reason: target.reason };
+  }
   if (target.assigneeEmployeeId === step.holderEmployeeId && !step.holderGone) {
     return { action: 'KEEP' };
   }
 
   return { action: 'ASSIGN', assigneeEmployeeId: target.assigneeEmployeeId, routingRow: target.routingRow };
+}
+
+/**
+ * What the routing table of the need step says, as the target the reassignment reads. Free internal software of a department with no head
+ * needs nobody to decide it unless a head is recorded to follow (a pending successor takes it when their period starts), so it waits.
+ * When a requester heads the department today, any non-group request — free or individual paid — skips the need step as `REQUESTER_IS_HEAD`,
+ * whereas a group request line stays unchanged. Every other request that has no head waits for one.
+ */
+export function needStepTarget(
+  decision: RoutingDecision,
+  facts: { chainHasSpendStep: boolean; successorRecorded: boolean; isGroupRequest?: boolean },
+): StepTarget {
+  if (decision.outcome === 'ASSIGNED') {
+    return { assigneeEmployeeId: decision.assigneeEmployeeId, routingRow: decision.row };
+  }
+  if (decision.outcome === 'NOT_REQUIRED' && isNotRequired(decision.oneStepReason, facts)) {
+    return { assigneeEmployeeId: null, notRequired: decision.oneStepReason, routingRow: decision.row };
+  }
+
+  return {
+    assigneeEmployeeId: null,
+    reason: decision.outcome === 'NOT_REQUIRED' ? 'NO_DEPARTMENT_HEAD' : decision.reason,
+  };
+}
+
+/**
+ * Whether the need step needs nobody: free software with no pending successor head, a request whose requester is now head and which is not a group
+ * with a spend step, or a request for a group of free software, whose people are held by a head already (that group is not sent on to a spend step).
+ */
+function isNotRequired(
+  reason: OneStepReason,
+  facts: { chainHasSpendStep: boolean; successorRecorded: boolean; isGroupRequest?: boolean },
+): reason is NeedNotRequiredReason {
+  if (reason === 'REQUESTER_IS_HEAD') return !facts.isGroupRequest || !facts.chainHasSpendStep;
+  if (facts.chainHasSpendStep) return false;
+
+  return reason === 'NO_DEPARTMENT_HEAD' && !facts.successorRecorded;
+}
+
+function endNotRequired(target: Extract<StepTarget, { notRequired: unknown }>): ReassignmentDecision {
+  return { action: 'END_NOT_REQUIRED', oneStepReason: target.notRequired, routingRow: target.routingRow };
 }
 
 /**

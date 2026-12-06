@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { ApiAccount } from './api-accounts';
+import { DecisionChecklists } from './decision-checklist';
 import { pretendBusinessToday } from './pretend-today';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
 import { SeatHarness } from './seat-baseline-harness';
-
-const NO = { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false };
 
 export interface SourceWire {
   id: string;
@@ -72,8 +71,26 @@ export const EVENT_SOURCE = {
 /** The seat harness with the sources and the reports of vendor usage (`SBF-04a`) a suite needs. */
 export class UsageHarness extends SeatHarness {
   private machines = 0;
+  /** The checklists of the seven decision steps, read once the installation exists (`QĐ-111ap`). */
+  readonly checklists = new DecisionChecklists();
 
-  /** An application of the catalog with a plan and a subscription of 100 seats; `communication` makes it a messaging service. */
+  override async start(options: Parameters<SeatHarness['start']>[0] = {}): Promise<void> {
+    await super.start(options);
+    await this.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      this.seed.departmentId,
+      this.it1.employeeId,
+    ]);
+    await this.checklists.load(this.ctx.sql, this.seed.organizationId);
+  }
+
+  /** The fixed group Liên lạc of the organization (`QĐ-111bf`). */
+  async communicationGroupId(): Promise<string> {
+    return (
+      await this.ctx.sql.query<{ id: string }>(`SELECT id FROM functional_groups WHERE system_key = 'COMMUNICATION'`)
+    ).rows[0].id;
+  }
+
+  /** An application of the catalog with a plan and a subscription of 100 seats; `communication` makes it a messaging service (it stands in Liên lạc). */
   async usageApp(options: { communication?: boolean; kind?: 'SAAS' | 'INTERNAL' } = {}) {
     const kind = options.kind ?? 'SAAS';
     const applicationId = await declareApplication(this.ctx, this.it1.accessToken, {
@@ -81,7 +98,8 @@ export class UsageHarness extends SeatHarness {
       kind,
       ...(kind === 'INTERNAL' ? {} : { vendorName: this.unique('Vendor') }),
       dataSensitivity: 'LOW',
-      communication: options.communication ? { ...NO, personToPersonMessaging: true } : NO,
+      // QĐ-111e: a messaging service is one that stands in the group Liên lạc.
+      ...(options.communication ? { functionalGroupId: await this.communicationGroupId() } : {}),
     });
     if (kind === 'INTERNAL') return { applicationId, planId: null, subscriptionId: null };
     const planId = await declarePlan(this.ctx, this.it1.accessToken, {
@@ -92,7 +110,6 @@ export class UsageHarness extends SeatHarness {
       controlLevel: 'FULL',
     });
     const subscriptionId = await declareSubscription(this.ctx, this.it1.accessToken, {
-      ownerDepartmentId: this.seed.departmentId,
       planId,
       kind: 'TERM',
       unitPrice: { amount: '1000000', currency: 'VND' },
@@ -182,18 +199,31 @@ export class UsageHarness extends SeatHarness {
   async registrationOf(
     employeeId: string,
     today = '2026-09-02',
+    registeredBy: ApiAccount = this.it1,
   ): Promise<{ deviceId: string; registrationId: string }> {
     this.machines += 1;
     // The machine was already in the hands of its holder before the days a test sends: it is registered on an earlier day.
     const spy = pretendBusinessToday(this.ctx.app, '2026-01-05');
+    const placed = await this.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM employee_placements WHERE employee_id = $1 AND valid_to IS NULL LIMIT 1`,
+      [employeeId],
+    );
+    if (placed.rowCount === 0) {
+      await this.ctx.sql.query(
+        `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
+         VALUES (gen_random_uuid(), $1, $2, $3, '2020-01-01')`,
+        [this.seed.organizationId, employeeId, this.seed.departmentId],
+      );
+    }
     const response = await request(this.server())
       .post('/api/v1/devices')
-      .set(this.as(this.it1))
+      .set(this.as(registeredBy))
       .send({
-        assetCode: `UE-${this.machines}-${randomUUID().slice(0, 6)}`,
+        deviceType: 'LAP',
         hostname: `UE-${this.machines}`,
         os: 'Windows 11',
         holderEmployeeId: employeeId,
+        collectorInstalled: true,
       })
       .expect(201);
     spy.mockResolvedValue(today);

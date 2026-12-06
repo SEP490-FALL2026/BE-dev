@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { addMonths } from '../../../src/core/fiscal-year';
@@ -15,7 +16,10 @@ const body = (response: request.Response) => response.body as Wire;
 const dataOf = <T>(response: request.Response): T => (response.body as { data: T }).data;
 
 const decide = (account: ApiAccount, payload: object) =>
-  request(w.server()).post('/api/v1/ghost-seat-decisions').set(w.as(account)).send(payload);
+  request(w.server())
+    .post('/api/v1/ghost-seat-decisions')
+    .set(w.as(account))
+    .send(w.checklists.withYes('5.4', payload));
 const read = (account: ApiAccount, id: string) =>
   request(w.server()).get(`/api/v1/ghost-seat-recommendations/${id}`).set(w.as(account));
 const queue = (account: ApiAccount) => request(w.server()).get('/api/v1/ghost-seat-queue').set(w.as(account));
@@ -92,7 +96,17 @@ describe('the decision of the head on a recommendation (integration, real Postgr
 
     const pretend = pretendBusinessToday(w.ctx.app, notBefore);
     await w.claim(taskId, w.worldItAdmin.account).expect(200);
-    await w.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã gỡ' }, w.worldItAdmin.account).expect(200);
+    await w
+      .revoked(
+        taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã gỡ',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+        },
+        w.worldItAdmin.account,
+      )
+      .expect(200);
     pretend.mockRestore();
 
     expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });

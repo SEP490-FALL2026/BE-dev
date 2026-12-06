@@ -19,48 +19,60 @@ import type { AuthenticatedPrincipal } from '../../infrastructure/security/token
 import { OnboardingForbiddenError } from './onboarding.errors';
 import { OnboardingService } from './onboarding.service';
 
-const stepStatus = z.enum(['DONE', 'INCOMPLETE', 'BLOCKED', 'NOT_AVAILABLE']);
+const stepStatus = z.enum(['DONE', 'INCOMPLETE', 'BLOCKED']);
 
 const checklistSchema = z.strictObject({
   steps: z.array(
-    z.strictObject({
-      step: z.number().int().min(1).max(5),
-      key: z.string(),
-      status: stepStatus,
-      reasons: z.array(z.string()),
-      facts: z
-        .union([
-          z.strictObject({
-            activeDepartments: z.number().int().nonnegative(),
-            activeEmployees: z.number().int().nonnegative(),
-            departmentsWithoutCostCenter: z.number().int().nonnegative(),
-            latestImport: z
-              .strictObject({
-                id: z.uuid(),
-                status: z.enum(['PREVIEW', 'COMPLETED']),
-                errorRows: z.number().int().nonnegative(),
-              })
-              .nullable(),
-          }),
-          z.strictObject({ applications: z.number().int().nonnegative() }),
-          z.strictObject({ plans: z.number().int().nonnegative(), subscriptions: z.number().int().nonnegative() }),
-          z.strictObject({
-            assignments: z.number().int().nonnegative(),
-            closed: z.boolean(),
-            closedAt: z.iso.datetime().nullable(),
-          }),
-        ])
-        .optional(),
-      warnings: z
-        .array(
-          z.strictObject({
-            code: z.enum(['MISSING_HEAD', 'MISSING_IT_ADMIN', 'MISSING_COST_CENTER']),
-            departmentCode: z.string(),
-            departmentName: z.string(),
-          }),
-        )
-        .optional(),
-    }),
+    z.union([
+      z.strictObject({
+        step: z.literal(5),
+        key: z.literal('USAGE'),
+        status: z.enum(['DONE', 'INCOMPLETE']),
+        reasons: z.array(z.literal('NO_USAGE_YET')),
+      }),
+      z.strictObject({
+        step: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(6)]),
+        key: z.string(),
+        status: stepStatus,
+        reasons: z.array(z.string()),
+        facts: z
+          .union([
+            z.strictObject({
+              activeDepartments: z.number().int().nonnegative(),
+              activeEmployees: z.number().int().nonnegative(),
+              departmentsWithoutCostCenter: z.number().int().nonnegative(),
+              latestImport: z
+                .strictObject({
+                  id: z.uuid(),
+                  status: z.enum(['PREVIEW', 'COMPLETED']),
+                  errorRows: z.number().int().nonnegative(),
+                })
+                .nullable(),
+            }),
+            z.strictObject({ applications: z.number().int().nonnegative() }),
+            z.strictObject({ plans: z.number().int().nonnegative(), subscriptions: z.number().int().nonnegative() }),
+            z.strictObject({
+              assignments: z.number().int().nonnegative(),
+              closed: z.boolean(),
+              closedAt: z.iso.datetime().nullable(),
+            }),
+            z.strictObject({
+              initialRecords: z.number().int().nonnegative(),
+              signaturesMissing: z.number().int().nonnegative(),
+            }),
+          ])
+          .optional(),
+        warnings: z
+          .array(
+            z.strictObject({
+              code: z.enum(['MISSING_HEAD', 'MISSING_IT_ADMIN', 'MISSING_COST_CENTER']),
+              departmentCode: z.string(),
+              departmentName: z.string(),
+            }),
+          )
+          .optional(),
+      }),
+    ]),
   ),
 });
 
@@ -81,7 +93,7 @@ export class OnboardingController {
   @ApiSuccessResponse(OnboardingChecklistResponseDto, {
     message: 'ONBOARDING.CHECKLIST_FETCHED',
     description:
-      'The five steps and where each stands, judged from the data that exists. Step 1 says what is missing and which departments lack a head, an IT Admin in charge or a Cost Center (a warning that stops nothing: Finance creates it for a department that exists); step 2 (applications) and step 3 (subscriptions) are done when the catalog holds one; step 4 (seat baseline) is blocked until steps 1 and 3 are done, then ready, and done once closed; step 5 (usage) is not built yet and says so.',
+      'The six steps and where each stands, judged from the data that exists. Step 1 says what is missing and which departments lack a head, an IT Admin in charge or a Cost Center (a warning that stops nothing: Finance creates it for a department that exists); step 2 (applications) and step 3 (subscriptions) are done when the catalog holds one; step 4 (seat baseline) is blocked until steps 1 and 3 are done, then ready, and done once closed; step 5 (usage) is DONE once a usage import is COMPLETED or a collector day exists, otherwise INCOMPLETE with NO_USAGE_YET (it never blocks another step); step 6 (device initial records) is done once at least one initial device is recorded and no open registration lacks a BM-06 signature (it never blocks closing the seat baseline).',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,

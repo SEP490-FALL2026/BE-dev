@@ -1,3 +1,4 @@
+import type { GhostSeatEvidence } from './ghost-seat-evidence.json';
 import type { GhostSeatCloseReason, GhostSeatGroup, GhostSeatState, GhostSeatTier } from './ghost-seat.types';
 
 /**
@@ -84,15 +85,29 @@ export function settlementOf(input: SettlementInput): Settlement {
 }
 
 /**
- * `KPI-5` (`DA6-39`): the share of recommendations that were right, among those the IT Admin was asked to look at. The tier
- * _watch_ is only an observation of the IT Admin (`FR-4.12`), so it is not in the denominator; a `G1` has no tier and counts.
+ * Close reasons left out of both the numerator and the denominator of KPI-5: a recommendation left to expire, and one that a later recommendation for the same seat
+ * replaced (whatever it was: a pause, or one still open that the reclaim took over). The seat is counted once, in the recommendation that replaced it, never twice.
  */
-export function countsInKpi5(row: { group: GhostSeatGroup; tier: GhostSeatTier | null }): boolean {
+export const KPI5_EXCLUDED_REASONS: readonly GhostSeatCloseReason[] = ['LEFT_TO_EXPIRE', 'SUPERSEDED'];
+
+/**
+ * `KPI-5` (`DA6-39`, `QĐ-116ba`): the share of recommendations that did not hold (the head kept the seat, an exemption was granted, or the usage of the person showed
+ * it was in use), among those the IT Admin was asked to look at. The tier
+ * _watch_ is only an observation of the IT Admin (`FR-4.12`), so it is not in the denominator; a `G1` has no tier and counts.
+ * Recommendations closed as left to expire or superseded are also excluded from KPI-5.
+ */
+export function countsInKpi5(row: {
+  group: GhostSeatGroup;
+  tier: GhostSeatTier | null;
+  closeReason?: GhostSeatCloseReason | null;
+}): boolean {
+  if (row.closeReason != null && KPI5_EXCLUDED_REASONS.includes(row.closeReason)) return false;
+
   return row.group === 'G1' || row.group === 'G2' || row.tier === 'REVIEW' || row.tier === 'ACTION';
 }
 
-/** The reasons that make a recommendation _right_ for `KPI-5`; a later item adds its own values here. */
-export const KPI5_NUMERATOR_REASONS: readonly GhostSeatCloseReason[] = ['KEPT', 'NEGATED', 'SUPERSEDED'];
+/** The reasons that count in the numerator of `KPI-5`: the recommendation was refused or negated, so it did not hold (`QĐ-116ba`). */
+export const KPI5_NUMERATOR_REASONS: readonly GhostSeatCloseReason[] = ['KEPT', 'EXEMPTED', 'NEGATED'];
 
 export interface Kpi5Row {
   group: GhostSeatGroup;
@@ -128,5 +143,34 @@ export function kpi5Of(rows: readonly Kpi5Row[]): Kpi5Slice & { byGroup: Record<
   return {
     ...slice(counted),
     byGroup: Object.fromEntries(groups.map((group) => [group, slice(counted.filter((row) => row.group === group))])),
+  };
+}
+
+/**
+ * What a head reads of the evidence of a recommendation (`SoD-2`, `FR-4.12`, BRD 7.5): the state, the last day of activity, the days and the
+ * thresholds they were judged against, the confidence level, the end of a right and what was decided before, and of each source only its name,
+ * its kind and the days it covers. How the person was tied, how old each source was, what it reads as activity and why the confidence is what it
+ * is stay with the IT Admin. The evidence of a `G1` or a `G2` is the IT Admin's and is never a head's.
+ */
+export function headEvidenceOf(evidence: GhostSeatEvidence): Record<string, unknown> {
+  if (evidence.group !== 'G3' && evidence.group !== 'G4') return { group: evidence.group };
+
+  return {
+    group: evidence.group,
+    activityStatus: evidence.activityStatus,
+    lastActiveDate: evidence.lastActiveDate,
+    inactiveDays: evidence.inactiveDays,
+    coverageDays: evidence.coverageDays,
+    thresholds: evidence.thresholds,
+    confidence: { level: evidence.confidence.level },
+    timeBound: evidence.timeBound,
+    potentialSaving: evidence.potentialSaving,
+    previousDecision: evidence.previousDecision ?? null,
+    sources: evidence.sources.map((source) => ({
+      name: source.name,
+      kind: source.kind,
+      coverageFrom: source.coverageFrom,
+      coverageTo: source.coverageTo,
+    })),
   };
 }

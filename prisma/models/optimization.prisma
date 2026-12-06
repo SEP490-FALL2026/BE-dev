@@ -183,6 +183,7 @@ model GhostSeatRecommendation {
   // Paused while the holder is in a transfer that has taken effect and is not closed (QĐ-90c); the detection of G3/G4 belongs to g3-g4.
   pausedAt                 DateTime?                @map("paused_at") @db.Timestamptz(3)
   pauseTransferId          String?                  @map("pause_transfer_id") @db.Uuid
+  pausedForLeave           Boolean                  @default(false) @map("paused_for_leave")
   // G3/G4 (qd103-ghost-seat-g3-g4): the confidence, whether the person was ever active, the days covered without activity (not calendar days),
   // the last day of activity, the recommendation this one follows after a keep or an exemption, and the first activity after a reclaim was decided.
   confidence               GhostSeatConfidence?     @map("confidence")
@@ -296,4 +297,20 @@ model GhostSeatSeatState {
   @@index([organizationId, applicationId, status], map: "ghost_seat_seat_states_board")
   @@index([assessedRunId], map: "ghost_seat_seat_states_run")
   @@map("ghost_seat_seat_states")
+}
+
+// One batch of early pushes of the watch tier (QĐ-111ay) for one Idempotency-Key of a person: what it asked (a fingerprint, so the same key for
+// another list is refused), the note of the IT Admin, and what it answered, so the same key again answers the same result.
+model GhostSeatEscalation {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  requestedByAppUserId String   @map("requested_by_app_user_id") @db.Uuid
+  idempotencyKeyHash   String   @map("idempotency_key_hash")
+  requestHash          String   @map("request_hash")
+  note                 String?
+  results              Json     @default("[]")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, requestedByAppUserId, idempotencyKeyHash], map: "ghost_seat_escalations_key")
+  @@map("ghost_seat_escalations")
 }

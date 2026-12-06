@@ -26,6 +26,8 @@ export interface ReminderToWrite {
   standing: SlaStanding;
   recipients: readonly Recipient[];
   correlationId: string;
+  /** Extra notice params carried by `GRANT` reminders (`TC-1007`). */
+  grant?: { dueOn: BusinessDate; departmentId: string; beneficiaryCount: number };
 }
 
 /**
@@ -77,8 +79,10 @@ export class ReminderWriter {
             ageWorkingDays: input.standing.ageWorkingDays,
             overdueWorkingDays: input.standing.overdueWorkingDays,
             holderEmployeeId: input.holderEmployeeId,
+            ...(input.grant ?? {}),
           },
           recipient.cause,
+          recipient.role,
         ),
         eventKey: `SLA:${reminderId}`,
       });
@@ -88,7 +92,7 @@ export class ReminderWriter {
       actorKind: 'SYSTEM',
       actorAppUserId: null,
       actorRoles: [],
-      action: 'ACCESS_REQUEST.STEP_REMINDED',
+      action: input.subjectKind === 'GRANT' ? 'ACCESS_REQUEST.GRANT_SLA_REMINDED' : 'ACCESS_REQUEST.STEP_REMINDED',
       resourceType: input.subjectKind === 'STEP' ? 'ACCESS_REQUEST_STEP' : 'ACCESS_REQUEST',
       resourceId: input.subjectId,
       before: null,

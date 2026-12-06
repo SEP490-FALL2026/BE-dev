@@ -32,9 +32,11 @@ import {
   ConfirmUsageImportBodyDto,
   idempotencyKeySchema,
   ListUsageImportRowsQueryDto,
+  ListUsageImportsQueryDto,
   UploadUsageImportBodyDto,
   UsageImportConfirmationResponseDto,
   UsageImportIdParamDto,
+  UsageImportListResponseDto,
   UsageImportResponseDto,
   UsageImportRowsResponseDto,
 } from './vendor-import.dto';
@@ -43,10 +45,11 @@ import { toUsageImportApiException, USAGE_IMPORT_ERROR_EXAMPLES as EXAMPLES } fr
 import { VendorImportConfirmationService } from './confirmation/vendor-import-confirmation.service';
 import { VendorImportQueryService } from './vendor-import-query.service';
 import { VendorImportService } from './vendor-import.service';
-import { MAX_REPORT_BYTES, type ImportView, type StoredRow } from './vendor-import.types';
+import { MAX_REPORT_BYTES, type ImportListItem, type ImportView, type StoredRow } from './vendor-import.types';
 
 /** One file and three short fields, nothing else, of no more than the size of a report (`SEC-06`). */
-const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 3, fieldSize: 64, parts: 4 };
+// Busboy reaches its part limit at the closing boundary. Allow four fields and one file.
+const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 4, fieldSize: 64, parts: 6 };
 const UPLOAD_LIMIT_ERRORS = [
   {
     status: HttpStatus.BAD_REQUEST,
@@ -82,14 +85,28 @@ const NOT_FOUND = {
   description: 'The import does not exist (USAGE_IMPORT.NOT_FOUND).',
   examples: [EXAMPLES.NOT_FOUND],
 } as const;
+const MUTATION_ERRORS = [
+  COMMON_ERRORS[0],
+  {
+    ...COMMON_ERRORS[1],
+    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
+  },
+  COMMON_ERRORS[2],
+] as const;
 const INVALID_ID = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description: 'The identifier is not a UUID (VALIDATION_ERROR).',
   examples: [VALIDATION_EXAMPLE],
 } as const;
 
+const INVALID_QUERY = {
+  status: HttpStatus.UNPROCESSABLE_ENTITY,
+  description: 'The query is invalid (VALIDATION_ERROR).',
+  examples: [VALIDATION_EXAMPLE],
+} as const;
+
 const UPLOAD_ERRORS = [
-  ...COMMON_ERRORS,
+  ...MUTATION_ERRORS,
   ...UPLOAD_LIMIT_ERRORS,
   {
     status: HttpStatus.NOT_FOUND,
@@ -114,6 +131,9 @@ const UPLOAD_ERRORS = [
       EXAMPLES.SCHEMA_UNSUPPORTED,
       EXAMPLES.REPORT_INVALID,
       EXAMPLES.SOURCE_MISMATCH,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       EXAMPLES.WINDOW_REQUIRED,
       EXAMPLES.WINDOW_INVALID,
     ],
@@ -130,11 +150,17 @@ const CONFIRM_ERRORS = [
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The request or the Idempotency-Key is invalid (VALIDATION_ERROR), the report has types of event nobody sorted (USAGE_IMPORT.EVENT_TYPE_UNMAPPED), the holders of the first report were not told (TRACKING_NOTICE_REQUIRED), or the application became a communication service (USAGE_SOURCE.COMMUNICATION_APP).',
+      'The request or the Idempotency-Key is invalid (VALIDATION_ERROR), the report has types of event nobody sorted (USAGE_IMPORT.EVENT_TYPE_UNMAPPED), the holders of the first report were not told (TRACKING_NOTICE_REQUIRED), or the application of the source no longer allows an import: it does not exist (USAGE_SOURCE.APPLICATION_NOT_FOUND), is internal software (APPLICATION_INTERNAL), was retired (APPLICATION_RETIRED) or became a communication service (COMMUNICATION_APP).',
     examples: [
       VALIDATION_EXAMPLE,
+      USAGE_SOURCE_ERROR_EXAMPLES.APPLICATION_NOT_FOUND,
+      USAGE_SOURCE_ERROR_EXAMPLES.APPLICATION_INTERNAL,
+      USAGE_SOURCE_ERROR_EXAMPLES.APPLICATION_RETIRED,
       EXAMPLES.EVENT_TYPE_UNMAPPED,
       EXAMPLES.TRACKING_NOTICE_REQUIRED,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       USAGE_SOURCE_ERROR_EXAMPLES.COMMUNICATION_APP,
     ],
   },
@@ -144,6 +170,7 @@ export function importToWire(view: ImportView) {
   return {
     id: view.id,
     sourceId: view.sourceId,
+    rosterImportId: view.rosterImportId,
     format: view.format,
     status: view.status,
     previewVersion: view.previewVersion,
@@ -156,6 +183,22 @@ export function importToWire(view: ImportView) {
     cancelledAt: view.cancelledAt ? view.cancelledAt.toISOString() : null,
   };
 }
+
+const listItemToWire = (item: ImportListItem) => ({
+  id: item.id,
+  source: { id: item.sourceId, name: item.sourceName },
+  application: item.application,
+  status: item.status,
+  format: item.format,
+  coverage: { from: item.coverageFrom, to: item.coverageTo },
+  totalRows: item.totalRows,
+  matched: item.matched,
+  unmatched: item.unmatched,
+  ambiguous: item.ambiguous,
+  createdAt: item.createdAt.toISOString(),
+  confirmedAt: item.confirmedAt ? item.confirmedAt.toISOString() : null,
+  duplicateOfImportId: item.duplicateOfImportId,
+});
 
 const rowToWire = (row: StoredRow) => ({
   lineNumber: row.lineNumber,
@@ -191,6 +234,7 @@ export class VendorImportController {
       properties: {
         file: { type: 'string', format: 'binary' },
         sourceId: { type: 'string', format: 'uuid' },
+        rosterImportId: { type: 'string', format: 'uuid' },
         coverageFrom: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
         coverageTo: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       },
@@ -200,7 +244,7 @@ export class VendorImportController {
     status: HttpStatus.CREATED,
     message: 'USAGE_IMPORT.UPLOADED',
     description:
-      'The report was read and every row judged against the people and the seats as they are: nothing of the usage is written yet. The summary gives the window it covers, the rows not matched, the seats it affects, the groups it can detect and what counts as activity.',
+      'The report was read and every row judged against the people and the seats as they are: nothing of the usage is written yet. The summary gives the window it covers, the rows not matched, the seats it affects, the groups it can detect and what counts as activity. When a confirmed import of the same source holds exactly this file, the warnings say DUPLICATE_FILE and duplicateOfImportId names it: it is a warning, and the file can still be confirmed.',
   })
   @ApiErrorResponses(...UPLOAD_ERRORS)
   async upload(
@@ -215,10 +259,29 @@ export class VendorImportController {
         await this.imports.upload(actor, {
           sourceId: body.sourceId,
           bytes: file.buffer,
+          ...(body.rosterImportId ? { rosterImportId: body.rosterImportId } : {}),
           ...(body.coverageFrom ? { coverageFrom: body.coverageFrom } : {}),
           ...(body.coverageTo ? { coverageTo: body.coverageTo } : {}),
         }),
       );
+    } catch (error) {
+      throw toUsageImportApiException(error);
+    }
+  }
+
+  @Get()
+  @ApiOperation({ operationId: 'usageImportList', summary: 'List the usage imports' })
+  @ApiSuccessResponse(UsageImportListResponseDto, {
+    message: 'USAGE_IMPORT.LISTED',
+    description:
+      'The history of the imports, the newest first, filtered by source, application or status: the window each covers, how many rows were matched, not matched or ambiguous, when it was uploaded and confirmed, and duplicateOfImportId when an earlier confirmed import of the same source holds exactly the same file. The rows themselves are in the import.',
+  })
+  @ApiErrorResponses(...COMMON_ERRORS, INVALID_QUERY)
+  async list(@Query() query: ListUsageImportsQueryDto) {
+    try {
+      const page = await this.queries.list(query);
+
+      return { items: page.items.map(listItemToWire), pagination: page.pagination };
     } catch (error) {
       throw toUsageImportApiException(error);
     }
@@ -244,12 +307,16 @@ export class VendorImportController {
   @ApiSuccessResponse(UsageImportRowsResponseDto, {
     message: 'USAGE_IMPORT.ROWS_LISTED',
     description:
-      'A page of the rows in the order of the file, each with its days, who it was matched to and how, and the reasons it is wrong; outcome filters. An identifier that looks like a secret is shown masked.',
+      'A page of the rows in the order of the file, each with its days, how it was matched and the reasons it is wrong; outcome filters. A row matched to a person is shown only while that person is placed in a department the caller works; the rows nobody was matched to are shown to every IT Admin. An identifier that looks like a secret is shown masked.',
   })
   @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID)
-  async rows(@Param() params: UsageImportIdParamDto, @Query() query: ListUsageImportRowsQueryDto) {
+  async rows(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: UsageImportIdParamDto,
+    @Query() query: ListUsageImportRowsQueryDto,
+  ) {
     try {
-      const page = await this.queries.rows(params.id, query);
+      const page = await this.queries.rows(actor, params.id, query);
 
       return { items: page.items.map(rowToWire), pagination: page.pagination };
     } catch (error) {
@@ -271,7 +338,7 @@ export class VendorImportController {
     description:
       'The holders of the application were told, then the days of the preview that is still current were written, once. The same key again answers the same result with replayed.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
   async confirm(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: UsageImportIdParamDto,
@@ -305,7 +372,7 @@ export class VendorImportController {
     message: 'USAGE_IMPORT.CANCELLED',
     description: 'Nothing was written and nothing will be; cancelling twice is the same as once.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID, {
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, INVALID_ID, {
     status: HttpStatus.CONFLICT,
     description: 'The import was already confirmed (USAGE_IMPORT.NOT_PREVIEW).',
     examples: [EXAMPLES.NOT_PREVIEW],

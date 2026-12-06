@@ -1,17 +1,27 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AccessRequestReplyNoteRequiredError } from '../../../src/modules/requests/access-request/access-request.errors';
 import { ReserveConfirmationService } from '../../../src/modules/requests/reserve-confirmation/reserve-confirmation.service';
 import { SpendBatchService } from '../../../src/modules/requests/spend-submission/spend-batch.service';
 import { SpendBatchViewService } from '../../../src/modules/requests/spend-submission/spend-batch-view.service';
-import { SpendConfirmationNotInBatchError } from '../../../src/modules/requests/spend/spend.errors';
-import { SpendReserveRefusedError } from '../../../src/modules/requests/spend/spend.errors';
+import {
+  SpendConfirmationNotInBatchError,
+  SpendReserveRefusedError,
+} from '../../../src/modules/requests/spend/spend.errors';
+import {
+  PolicyChecklistHasNoError,
+  PolicyChecklistIncompleteError,
+  PolicyVersionChangedError,
+} from '../../../src/modules/policies/public/policy-checklist.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
 const ID = '8a4d7c1e-2b3f-4c5d-9e6f-0a1b2c3d4e5f';
 const OTHER = '9b5e8d2f-3c4a-4d6e-8f70-1b2c3d4e5f60';
 const PATH = `/api/v1/access-requests/${ID}/reserve-confirmation`;
+/** The checklist of the step (`QĐ-111ap`): the shape is judged here, the answers by the policy. */
+const CHECKLIST = { policyVersionId: ID, answers: [{ itemCode: '1.6-03', answer: 'YES' as const }] };
 
 /**
  * The contract of the confirmation of the reserve (`BR-MF1-06h`, `P0-04`, `RV-11`): who may call it, what the body is, and what each refusal
@@ -69,7 +79,7 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
 
   it('BR-MF1-06h: refuses every role but the head (MANAGER) with 403 and calls nothing', async () => {
     for (const roles of [['EMPLOYEE'], ['IT_ADMIN'], ['FINANCE'], ['SPENDING_APPROVER'], ['SUPER_ADMIN'], []]) {
-      const response = await post(PATH, roles, { reason: 'Gấp cho dự án' }).expect(403);
+      const response = await post(PATH, roles, { reason: 'Gấp cho dự án', checklist: CHECKLIST }).expect(403);
 
       expect(bodyOf(response).error.code).toBe('AUTHORIZATION.FORBIDDEN');
     }
@@ -90,9 +100,11 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
   });
 
   it('US-06-16 AC-1: a reason of 500 characters is taken, trimmed, and the result is given as it is', async () => {
-    const response = await post(PATH, ['MANAGER'], { reason: `  ${'x'.repeat(500)}  ` }).expect(200);
+    const response = await post(PATH, ['MANAGER'], { reason: `  ${'x'.repeat(500)}  `, checklist: CHECKLIST }).expect(
+      200,
+    );
 
-    expect(confirm).toHaveBeenCalledWith(expect.anything(), ID, 'x'.repeat(500));
+    expect(confirm).toHaveBeenCalledWith(expect.anything(), ID, { reason: 'x'.repeat(500), checklist: CHECKLIST });
     expect((bodyOf(response).data as Record<string, unknown>).reserveConfirmation).toMatchObject({
       result: 'SPEND_STEP_OPENED',
       confirmationKept: true,
@@ -100,14 +112,34 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
   });
 
   it.each([
-    ['SPEND.RESERVE_NOT_PENDING', new SpendReserveRefusedError('RESERVE_NOT_PENDING'), 409],
-    ['SPEND.RESERVE_CONFIRMER_IS_BENEFICIARY', new SpendReserveRefusedError('RESERVE_CONFIRMER_IS_BENEFICIARY'), 403],
-  ])('answers %s as the refusal it is (%s)', async (code, error, status) => {
+    ['SPEND.RESERVE_NOT_PENDING', new SpendReserveRefusedError('RESERVE_NOT_PENDING'), 409, undefined],
+    [
+      'SPEND.RESERVE_CONFIRMER_IS_BENEFICIARY',
+      new SpendReserveRefusedError('RESERVE_CONFIRMER_IS_BENEFICIARY'),
+      403,
+      undefined,
+    ],
+    [
+      'ACCESS_REQUEST.REPLY_NOTE_REQUIRED',
+      new AccessRequestReplyNoteRequiredError(OTHER),
+      422,
+      { returnedStepId: OTHER },
+    ],
+    ['POLICY.VERSION_CHANGED', new PolicyVersionChangedError('1.6', ID, 3), 409, undefined],
+    ['POLICY.CHECKLIST_INCOMPLETE', new PolicyChecklistIncompleteError('1.6', ['1.6-03'], []), 422, undefined],
+    [
+      'POLICY.CHECKLIST_HAS_NO',
+      new PolicyChecklistHasNoError('1.6', [{ code: '1.6-03', text: 'Seen the part over the base' }]),
+      422,
+      undefined,
+    ],
+  ])('answers %s as the refusal it is (%s)', async (code, error, status, details) => {
     confirm.mockRejectedValue(error);
 
-    const response = await post(PATH, ['MANAGER'], { reason: 'Gấp' }).expect(status);
+    const response = await post(PATH, ['MANAGER'], { reason: 'Gấp', checklist: CHECKLIST }).expect(status);
 
     expect(bodyOf(response).error.code).toBe(code);
+    if (details) expect(bodyOf(response).error.details).toEqual(details);
   });
 
   describe('RV-11: reserveConfirmations in the body of spendBatchSubmit', () => {
@@ -122,12 +154,14 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
       const response = await post(SUBMIT, ['MANAGER'], {
         requestIds: [ID],
         reserveConfirmations: [{ requestId: ID, reason: 'Cần cho đợt phát hành' }],
+        checklist: CHECKLIST,
       }).expect(201);
 
       expect(submit).toHaveBeenCalledWith(
         expect.anything(),
         [ID],
         [{ requestId: ID, reason: 'Cần cho đợt phát hành' }],
+        CHECKLIST,
       );
       expect((bodyOf(response).data as Record<string, unknown>).results).toEqual([
         { requestId: ID, outcome: 'SENT_TO_APPROVER', stopReason: null, reserveConfirmation: 'APPLIED' },
@@ -152,6 +186,10 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
         },
       ],
       ['an override, which no longer exists', { requestIds: [ID], override: { reason: 'x', years: [2026] } }],
+      [
+        'a confirmation of the reserve with no checklist of the step',
+        { requestIds: [ID], reserveConfirmations: [{ requestId: ID, reason: 'Gấp' }] },
+      ],
     ])('turns away %s with 422', async (_name, body) => {
       const response = await post(SUBMIT, ['MANAGER'], body).expect(422);
 
@@ -165,6 +203,7 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
       const response = await post(SUBMIT, ['MANAGER'], {
         requestIds: [ID],
         reserveConfirmations: [{ requestId: OTHER, reason: 'Gấp' }],
+        checklist: CHECKLIST,
       }).expect(422);
 
       expect(bodyOf(response).error).toMatchObject({

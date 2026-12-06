@@ -3,6 +3,10 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "assets": [
+      { "include": "cli/seed/assets/fonts/*", "outDir": "dist" },
+      { "include": "infrastructure/pdf/fonts/*", "outDir": "dist" }
+    ]
   }
 }

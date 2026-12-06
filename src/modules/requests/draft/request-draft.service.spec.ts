@@ -5,6 +5,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { RequestSenderService } from '../request-intake/request-sender.service';
+import { AccessRequestPlanBoundToDeviceError } from '../access-request/access-request.errors';
 import { RequestDraftRepo, type DraftRow } from '../request-draft/request-draft.repo';
 import { RequestDraftService } from './request-draft.service';
 
@@ -84,16 +85,14 @@ describe('RequestDraftService.readOwn', () => {
   });
 });
 
-/**
- * A draft of the kind `SERVICE_ACCOUNT` is saved as the plain request it is until it is sent: the row of that type needs its detail
- * row when the transaction commits, and a draft has none, so the type is `GRANT` and the kind it will be is kept with its content.
- */
+/** A draft is saved as the plain request it will be, with the kind it will be kept with its content (`QĐ-110m`: a service account is no kind of draft). */
 describe('RequestDraftService.save', () => {
   const tx = { name: 'tx' };
   const drafts = { insert: jest.fn() };
   const organization = {
     businessToday: jest.fn(),
     getOwningUnits: jest.fn(),
+    notStartedAmong: jest.fn(),
   };
   const sender = { lockEligible: jest.fn() };
   const catalog = { findPlanSeatTargets: jest.fn() };
@@ -105,18 +104,12 @@ describe('RequestDraftService.save', () => {
     sender.lockEligible.mockResolvedValue({ organizationId: 'o-1' });
     organization.businessToday.mockResolvedValue('2026-10-28');
     organization.getOwningUnits.mockResolvedValue(new Map([['e-owner', { departmentId: 'd-1', costCenter: null }]]));
+    organization.notStartedAmong.mockResolvedValue(new Set());
     catalog.findPlanSeatTargets.mockResolvedValue([{ planId: PLAN, applicationKind: 'INTERNAL' }]);
     drafts.insert.mockResolvedValue(
       row({
         policy: {
-          draft: {
-            kind: 'SERVICE_ACCOUNT',
-            planId: PLAN,
-            purpose: 'Build bot',
-            expectedIdentifier: 'ci-bot-1',
-            businessReason: 'Run the builds',
-            termMonths: 1,
-          },
+          draft: { kind: 'INDIVIDUAL', planId: PLAN, businessReason: 'Run the builds' },
         },
       }),
     );
@@ -134,21 +127,18 @@ describe('RequestDraftService.save', () => {
     service = module.get(RequestDraftService);
   });
 
-  it('writes the draft of a service account as a request of the type GRANT, with the branch of its plan, and answers its kind', async () => {
+  it('writes the draft of one person as a request of the type GRANT, with the branch of its plan, and answers its kind', async () => {
     const wire = await service.save(principal('e-owner'), {
-      kind: 'SERVICE_ACCOUNT',
+      kind: 'INDIVIDUAL',
       planId: PLAN,
-      purpose: 'Build bot',
-      expectedIdentifier: 'ci-bot-1',
       businessReason: 'Run the builds',
-      termMonths: 1,
     } as never);
 
     expect(drafts.insert).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ type: 'GRANT', branch: 'INTERNAL_FREE', planId: PLAN, departmentId: 'd-1' }),
     );
-    expect(wire).toMatchObject({ kind: 'SERVICE_ACCOUNT', departmentId: 'd-1', planId: PLAN, beneficiaryCount: 1 });
+    expect(wire).toMatchObject({ kind: 'INDIVIDUAL', departmentId: 'd-1', planId: PLAN, beneficiaryCount: 1 });
   });
 
   it('judges the sender alone for a draft of one person, and the sender with every line for a group draft (D-S21, OD-3)', async () => {
@@ -184,6 +174,56 @@ describe('RequestDraftService.save', () => {
       } as never),
     ).rejects.toThrow('refused');
 
+    expect(drafts.insert).not.toHaveBeenCalled();
+  });
+
+  it.each(['DEVICE_KEY', 'DEVICE_BUNDLED'] as const)(
+    'refuses saving a draft for a %s plan with AccessRequestPlanBoundToDeviceError (W2-18)',
+    async (keyBinding) => {
+      catalog.findPlanSeatTargets.mockResolvedValue([
+        { planId: PLAN, applicationKind: 'LICENSED', provisioningType: 'K4', keyBinding },
+      ]);
+
+      await expect(
+        service.save(principal('e-owner'), {
+          kind: 'INDIVIDUAL',
+          planId: PLAN,
+          businessReason: 'Need AutoCAD',
+        } as never),
+      ).rejects.toBeInstanceOf(AccessRequestPlanBoundToDeviceError);
+
+      expect(drafts.insert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects saving an individual draft when sender only has a future placement', async () => {
+    const { EmployeeNotStartedError } = await import('../../organization/public/organization.errors');
+    organization.getOwningUnits.mockResolvedValue(new Map());
+    organization.notStartedAmong.mockResolvedValue(new Set(['e-owner']));
+
+    await expect(
+      service.save(principal('e-owner'), {
+        kind: 'INDIVIDUAL',
+        planId: PLAN,
+        businessReason: 'Need license',
+      } as never),
+    ).rejects.toBeInstanceOf(EmployeeNotStartedError);
+    expect(drafts.insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects saving a group draft when any line employee only has a future placement', async () => {
+    const { EmployeeNotStartedError } = await import('../../organization/public/organization.errors');
+    organization.notStartedAmong.mockResolvedValue(new Set(['e-2']));
+
+    await expect(
+      service.save(principal('e-owner'), {
+        kind: 'GROUP',
+        planId: PLAN,
+        lines: [{ employeeId: 'e-1' }, { employeeId: 'e-2' }],
+        businessReason: 'Team license',
+        termMonths: 3,
+      } as never),
+    ).rejects.toBeInstanceOf(EmployeeNotStartedError);
     expect(drafts.insert).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,37 @@
+# CI1 — vòng sửa 1 trong scope
+
+Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-quick-check, verification-before-completion, systematic-debugging, ponytail-review, code-review-and-quality.
+
+CI 46358981786 head 06443d7c có lỗi mới quality (fixture row.flags), một gate HTTP (bốn UUID example), seed runtime (exit 4). Run đã kết thúc failure: 678 đỏ = 637 nền + 2 ngoại lệ C0/T4 + 39 đỏ mới khác; M2 migrate/drift skipped. Báo cáo từng test: CI-CLASSIFICATION-46358981786.md. Không dùng hai ngoại lệ C0/T4 để chấp nhận các lỗi mới này.
+
+## Sửa đúng phạm vi, không đổi assertion cũ
+
+- B5: commitment-monthly.service.spec.ts:29 thêm flags: [] vào fake row, đúng model M2. Không thêm fallback trong mapper, không đổi test Ca L hoặc assertion tiền/tháng/releases.
+- B2/B4/B12: chỉ đổi literal UUID ở ba nơi khai ví dụ sang request_example / employee_example. Runtime mapper, error code, question code và data thật không đổi. Bốn unit mới đọc constant/Swagger metadata thực; không boot HTTP app local.
+- TDD nhóm đầu: 4 fail/40 pass → 44/44 pass; bổ sung ca spend lẻ khi diff assertion phát hiện const riêng: 1 fail/12 pass → 13/13. Lint bắt một unbound-method của test mới, sửa cách đọc metadata qua property descriptor, không tắt rule.
+- Bộ kiểm cuối: 148 unit/17 spec pass, 352 gates/17 suites pass; typecheck, ESLint 12 TS, arch:check (3335 modules/18144 dependencies), rules (565 files/4243 links/0 errors), export và Prettier đều exit 0. Log thật NOTE MD/CodexCron/w5a-CI1-fix1-results.json.
+- OpenAPI assert: 479 operation, đúng bốn operation accessRequestNeedDecide / spendApprovalDecide / accessRequestLineNeedDecide / spendApprovalLineDecide thay sáu literal placeholder, không diff khác. File w5a-CI1-fix1-openapi-diff.json; export qua generator.
+
+## D-37 và fixture integration mới
+
+Owner đã duyệt đúng một dòng D-37; hash patch kiểm đúng, apply --check exit 0 và đã áp. Giữ mọi assertion và source seed; chưa được sửa nguyên nhân seed. Các dòng chờ bên dưới trong lịch sử đã được approval này thay thế.
+
+D-39 sửa fixture tại bốn spec mới: application trước thuộc OTHER, SPEC §6.2(2) loại OTHER nên expected 422 không phát sinh; groupTogether dựng nhóm thật. Hai file confirmation/multi dùng một harness/world lifecycle cho cả file để không mở lại database đã đóng. Giữ nguyên mọi it/expect, không sửa product query/guard. CI đầu là RED: 25 test mới fail; GREEN PostgreSQL còn cần CI tiếp theo. Không chạy HTTP/integration local.
+
+Bộ kiểm cuối cho đúng 12 TS (7 source/unit, 4 integration mới, 1 D-37): 148 unit/17 spec, 352 gates/17 suites, typecheck/lint/arch/rules/export/format đều exit 0. Không gộp số pass unit thành bằng chứng DB. Bản sửa này không thay ba test cũ ngoài scope hoặc source seed.
+
+## Lệnh và kết quả thật
+
+- `pnpm.cmd exec prettier --write src/modules/budgets/commitment/commitment-monthly.service.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.ts src/modules/requests/policy-cross-check/policy-cross-check.http-errors.ts src/modules/requests/policy-cross-check/policy-cross-check.policy.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.ts test/integration/_serial/seed-check-runtime.integration-spec.ts test/integration/budgets/commitment-flags.integration-spec.ts test/integration/requests/cross-check-confirmation.integration-spec.ts test/integration/requests/cross-check-group.integration-spec.ts test/integration/requests/cross-check-multi.integration-spec.ts` → exit 0; `w5a-CI1-fix1-format-write.log`.
+- `pnpm.cmd typecheck` → exit 0; `w5a-CI1-fix1-typecheck.log`.
+- `pnpm.cmd exec eslint src/modules/budgets/commitment/commitment-monthly.service.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.ts src/modules/requests/policy-cross-check/policy-cross-check.http-errors.ts src/modules/requests/policy-cross-check/policy-cross-check.policy.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.ts test/integration/_serial/seed-check-runtime.integration-spec.ts test/integration/budgets/commitment-flags.integration-spec.ts test/integration/requests/cross-check-confirmation.integration-spec.ts test/integration/requests/cross-check-group.integration-spec.ts test/integration/requests/cross-check-multi.integration-spec.ts` → exit 0; `w5a-CI1-fix1-lint.log`.
+- `pnpm.cmd arch:check` → exit 0; `w5a-CI1-fix1-arch.log`.
+- `pnpm.cmd rules:check` → exit 0; `w5a-CI1-fix1-rules.log`.
+- `pnpm.cmd openapi:export` → exit 0; `w5a-CI1-fix1-openapi.log`.
+- `pnpm.cmd test:gates` → exit 0; `w5a-CI1-fix1-gates.log`.
+- `pnpm.cmd test -- src/modules/budgets/commitment/commitment-monthly.service.spec.ts src/modules/budgets/commitment/commitment.service.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.spec.ts src/modules/requests/group-line-decisions/group-spend-decision.service.spec.ts src/modules/requests/group-line-decisions/group-spend-hold-submit.service.spec.ts src/modules/requests/group-line-decisions/group-spend-hold.service.spec.ts src/modules/requests/group-line-decisions/group-spend-record.service.spec.ts src/modules/requests/policy-cross-check/policy-cross-check.policy.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.spec.ts src/modules/requests/spend-approval/spend-decision-recorder.service.spec.ts src/modules/requests/spend-effects/spend-effects.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch-closing.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch-currency.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch-flags.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch-k1-annual.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch-monthly.service.spec.ts src/modules/requests/year-start-commitments/year-start-commitments-batch.service.spec.ts --runInBand` → exit 0; `w5a-CI1-fix1-unit.log`.
+- `pnpm.cmd exec prettier --check src/modules/budgets/commitment/commitment-monthly.service.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.spec.ts src/modules/requests/group-line-decisions/group-lines.controller.ts src/modules/requests/policy-cross-check/policy-cross-check.http-errors.ts src/modules/requests/policy-cross-check/policy-cross-check.policy.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.spec.ts src/modules/requests/spend-approval/spend-approvals.controller.ts test/integration/_serial/seed-check-runtime.integration-spec.ts test/integration/budgets/commitment-flags.integration-spec.ts test/integration/requests/cross-check-confirmation.integration-spec.ts test/integration/requests/cross-check-group.integration-spec.ts test/integration/requests/cross-check-multi.integration-spec.ts` → exit 0; `w5a-CI1-fix1-format.log`.
+
+Full test chỉ chạy trên CI GitHub.
+
+Commit/push vòng sửa 1: b271f66e8c53853dcb93fe85e82efa72f790c66b, git status -s rỗng sau commit. CI1 kiểm lại 46363270183 đang chạy; chưa khẳng định DB hoặc drift xanh. D-40/D-41 pending không thuộc commit này.

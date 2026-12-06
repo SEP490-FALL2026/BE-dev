@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import { AccessRequestGroupUsesLinesError, AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -10,12 +12,43 @@ import { BudgetCheckService, type CheckOutcome } from '../spend/budget-check.ser
 import { checkSpendDecider, judgeApproval } from '../spend/spend-decision.policy';
 import { SpendDecisionRefusedError } from '../spend/spend.errors';
 import { SpendStepRepo, type SpendStepRecord } from '../spend/spend-step.repo';
-import { SpendDecisionRecorder, type SpendDecisionResult } from './spend-decision-recorder.service';
+import { SpendDecisionRecorder, type SpendDecisionResult, type SpendDecided } from './spend-decision-recorder.service';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import type {
+  CrossCheckConfirmation,
+  CrossCheckOptions,
+  CrossCheckResult,
+} from '../policy-cross-check/policy-cross-check.types';
+import { recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 export interface SpendDecisionInput {
-  decision: 'APPROVE' | 'REJECT';
-  /** The reason of a refusal. */
+  decision: 'APPROVE' | 'REJECT' | 'RETURN';
+  /** The reason of a refusal or a return; left out, the answers No of the checklist give it. */
   reason?: string;
+  /** The checklist of the policy in force at the step (`QĐ-111ap`). */
+  checklist: ChecklistBody;
+  analysisId?: string;
+}
+
+interface SpendDecisionContext {
+  request: AccessRequestRecord;
+  step: SpendStepRecord;
+  now: Date;
+  analysisId?: string;
+  crossCheck?: SpendDecided['crossCheck'];
+}
+
+function metadataOf(of: SpendDecisionContext) {
+  return {
+    ...(of.analysisId === undefined ? {} : { analysisId: of.analysisId }),
+    ...(of.crossCheck === undefined ? {} : { crossCheck: of.crossCheck }),
+  };
+}
+
+/** The checklist of a decision already judged: the answers against the version in force, and the reason the decision is kept with. */
+export interface JudgedSpendChecklist {
+  verdict: ChecklistVerdict;
+  reason: string | null;
 }
 
 /**
@@ -36,31 +69,158 @@ export class SpendDecisionService {
     private readonly confirmations: ReserveConfirmationRepo,
     private readonly effects: SpendEffectsService,
     private readonly recorder: SpendDecisionRecorder,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
-  /** Throws AccessRequestNotFoundError and SpendDecisionRefusedError. */
+  /** Throws AccessRequestNotFoundError, SpendDecisionRefusedError and, unless the checklist was judged already, what the checklist refuses. */
   async decide(
     actor: AuthenticatedPrincipal,
     requestId: string,
     input: SpendDecisionInput,
+    judged: JudgedSpendChecklist | undefined,
+    crossCheck: CrossCheckOptions,
   ): Promise<SpendDecisionResult> {
     return this.runner.run(async (tx) => {
       const { request, step } = await this.lockDecidable(tx, actor, requestId);
+      // What the checklist refuses is told before the budget is checked: a No locks an approval, a refusal or a return takes its reason from it.
+      // A request of a batch is decided on the checklist the batch was judged by, once and before any of them (`QĐ-111aq`).
+      const { verdict, reason } =
+        judged ??
+        (await this.checklists.judge(tx, {
+          organizationId: request.organizationId,
+          stepCode: '1.7',
+          checklist: input.checklist,
+          decision: input.decision,
+          reason: input.reason,
+        }));
+      const results =
+        input.decision === 'APPROVE'
+          ? await this.recorder.crossCheck(tx, {
+              ...crossCheck,
+              stepCode: '1.7',
+              decision: input.decision,
+              items: [{ requestId: request.id }],
+              answers: verdict.answers,
+            })
+          : [];
       const now = new Date();
-      const outcome = await this.checks.run(tx, request, 'SPEND_DECISION', actor, now);
-      const of = { request, step, now };
-      if (input.decision === 'REJECT') {
-        return this.recorder.record(tx, actor, of, {
-          decision: 'REJECTED',
-          checkId: outcome.status === 'CHECKED' ? outcome.check.id : null,
-          reason: input.reason ?? null,
-          usesReserve: false,
-          reserveReason: null,
+      const result = await this.decideOn(
+        tx,
+        actor,
+        {
+          request,
+          step,
+          now,
+          ...(input.analysisId === undefined ? {} : { analysisId: input.analysisId }),
+          ...(results.length ? { crossCheck: { results, confirmations: crossCheck.confirmations } } : {}),
+        },
+        { decision: input.decision, reason },
+      );
+      // The answers are kept with a decision that was made; a request that went back because the check made again blocked it was not decided.
+      if (result.status === 'DECIDED') {
+        await this.recordChecklist(tx, actor, request, {
+          verdict,
+          decision: input.decision,
+          now,
+          results,
+          confirmations: crossCheck.confirmations,
         });
       }
 
-      return this.approve(tx, actor, of, outcome);
+      return result;
     });
+  }
+
+  /** Read-only guard pass for collections; each actual decision repeats the guards under its request lock. */
+  async preflight(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      requestIds: readonly string[];
+      eligibleRequestIds: ReadonlySet<string>;
+      answers: readonly ChecklistVerdict['answers'][number][];
+      confirmations: readonly CrossCheckConfirmation[];
+    },
+  ): Promise<{ errors: ReadonlyMap<string, unknown>; mismatches: readonly CrossCheckResult[] }> {
+    const errors = new Map<string, unknown>();
+    const items: { requestId: string }[] = [];
+    for (const requestId of input.requestIds) {
+      try {
+        await this.judge(tx, actor, await this.requests.findById(requestId, tx));
+        if (input.eligibleRequestIds.has(requestId)) items.push({ requestId });
+      } catch (error) {
+        errors.set(requestId, error);
+      }
+    }
+    try {
+      await this.recorder.crossCheck(tx, {
+        stepCode: '1.7',
+        decision: 'APPROVE',
+        mode: 'COLLECT',
+        items,
+        answers: input.answers,
+        confirmations: input.confirmations,
+      });
+      return { errors, mismatches: [] };
+    } catch (error) {
+      if (error instanceof PolicyCrossCheckUnconfirmedError) return { errors, mismatches: error.mismatches };
+      throw error;
+    }
+  }
+
+  private recordChecklist(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    input: {
+      verdict: ChecklistVerdict;
+      decision: SpendDecisionInput['decision'];
+      now: Date;
+      results: readonly CrossCheckResult[];
+      confirmations: readonly CrossCheckConfirmation[];
+    },
+  ) {
+    const kept = {
+      organizationId: request.organizationId,
+      verdict: input.verdict,
+      decision: input.decision,
+      decidedByEmployeeId: actor.employeeId,
+      decidedAt: input.now,
+      subjects: [{ kind: 'ACCESS_REQUEST' as const, id: request.id }],
+    };
+    return input.results.length
+      ? this.checklists.record(tx, kept, recordedCrossChecks(input.results, input.confirmations))
+      : this.checklists.record(tx, kept);
+  }
+
+  private async decideOn(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    of: SpendDecisionContext,
+    asked: { decision: 'APPROVE' | 'REJECT' | 'RETURN'; reason: string | null },
+  ): Promise<SpendDecisionResult> {
+    if (asked.decision === 'RETURN') {
+      const { requestState } = await this.effects.returnByApprover(tx, actor, of.request, of.step, {
+        now: of.now,
+        reason: asked.reason ?? '',
+        ...(of.analysisId === undefined ? {} : { analysisId: of.analysisId }),
+      });
+
+      return { status: 'DECIDED', decision: 'RETURNED', requestState };
+    }
+    const outcome = await this.checks.run(tx, of.request, 'SPEND_DECISION', actor, of.now);
+    if (asked.decision === 'REJECT') {
+      return this.recorder.record(tx, actor, of, {
+        decision: 'REJECTED',
+        checkId: outcome.status === 'CHECKED' ? outcome.check.id : null,
+        reason: asked.reason,
+        usesReserve: false,
+        reserveReason: null,
+        ...metadataOf(of),
+      });
+    }
+
+    return this.approve(tx, actor, of, outcome);
   }
 
   /**
@@ -107,8 +267,8 @@ export class SpendDecisionService {
   private async returnMissing(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    of: { request: AccessRequestRecord; step: SpendStepRecord; now: Date },
-    reason: 'PRICE_MISSING' | 'RATE_MISSING',
+    of: SpendDecisionContext,
+    reason: 'PRICE_MISSING',
   ): Promise<SpendDecisionResult> {
     if (of.request.routing?.mode !== 'ONE_STEP') throw new SpendDecisionRefusedError('NOT_CHECKABLE');
     await this.effects.sendBack(tx, actor, of.request, of.step, { now: of.now, reasons: [reason], check: null });
@@ -119,7 +279,7 @@ export class SpendDecisionService {
   private async approve(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    of: { request: AccessRequestRecord; step: SpendStepRecord; now: Date },
+    of: SpendDecisionContext,
     outcome: CheckOutcome,
   ): Promise<SpendDecisionResult> {
     const { request, step, now } = of;
@@ -144,6 +304,7 @@ export class SpendDecisionService {
       reason: null,
       usesReserve: verdict.usesReserve,
       reserveReason: verdict.usesReserve ? (confirmation?.reason ?? null) : null,
+      ...metadataOf(of),
     });
   }
 }

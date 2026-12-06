@@ -3,14 +3,16 @@ import { Page, pageOf } from '../../../core/application/pagination';
 import { formatAmount as formatMinor } from '../../../core/money/money';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
-import { BudgetCheckRepo } from '../spend/budget-check.repo';
+import { BudgetCheckRepo, type SubmissionDraw } from '../spend/budget-check.repo';
 import { SpendQueueOutcomeService } from './spend-queue-outcome.service';
 import { SlaQueueAgeService } from '../sla/sla-queue-age.service';
 import { SpendHeadService } from './spend-head.service';
 import { SpendWireViewService } from '../spend/spend-wire-view.service';
 import { SpendRequestRepo } from '../spend/spend-request.repo';
-import { queuedStatus } from '../spend/spend-status.service';
+import { queuedStatusFor, type QueuedCheck } from '../spend/spend-status.service';
 import type { QueueItemWire } from '../spend/spend-submission.dto';
+import type { TicketRef } from '../access-request/access-request.types';
+import { SpendReplyFactsService } from './spend-reply-facts.service';
 
 /**
  * The queue of the head (`US-05-04` AC-11, `US-06-14` AC-1, AC-13): the requests of their department that cost money and whose
@@ -30,6 +32,7 @@ export class SpendQueueService {
     private readonly catalog: CatalogApi,
     private readonly wireView: SpendWireViewService,
     private readonly age: SlaQueueAgeService,
+    private readonly replyFacts: SpendReplyFactsService,
   ) {}
 
   /** Throws SpendNotHeadError. */
@@ -38,8 +41,9 @@ export class SpendQueueService {
     const { rows, total } = await this.found.queuePage(departmentId, (query.page - 1) * query.pageSize, query.pageSize);
     const ids = rows.map((row) => row.id);
     const planIds = [...new Set(rows.map((row) => row.planId).filter((id): id is string => id !== null))];
-    const [checks, plans, people, units, ages, expected] = await Promise.all([
+    const [checks, draws, plans, people, units, ages, expected, replyAndReturnFacts] = await Promise.all([
       this.checks.latestOf(ids),
+      this.checks.latestSubmissionDraws(ids),
       planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
       this.wireView.people(
         rows.flatMap((row) => [
@@ -50,9 +54,10 @@ export class SpendQueueService {
       this.wireView.units(rows.map((row) => row.amountCurrency)),
       this.age.ageOf(rows.map((row) => ({ requestId: row.id, queuedAt: row.spendQueuedAt }))),
       this.outcomes.expectedFor(rows.filter((row) => row.pricingStatus === 'PRICED').map((row) => row.id)),
+      this.replyFacts.queueReplyAndReturnFacts(ids),
     ]);
     const items = rows.map((row): QueueItemWire => {
-      const status = queuedStatus(checks.get(row.id) ?? null);
+      const status = queueSpendStatus(checks.get(row.id) ?? null, row.id, replyAndReturnFacts.latestSpendReturns);
       const now = expected.get(row.id) ?? null;
       const plan = plans.find((candidate) => candidate.planId === row.planId);
       const requester = people.get(row.requesterEmployeeId);
@@ -81,15 +86,45 @@ export class SpendQueueService {
           now?.overByMinor == null
             ? null
             : { amount: formatMinor(now.overByMinor, units.get(now.currency) ?? 2), currency: now.currency },
+        ...queueReserveDrawFields(draws.get(row.id), units),
         readyToSubmit: priced,
         updatedAt: row.updatedAt.toISOString(),
         queuedAt: row.spendQueuedAt?.toISOString() ?? null,
         waitedWorkingDays: ages.get(row.id)?.waitedWorkingDays ?? 0,
         overdue: ages.get(row.id)?.overdue ?? false,
         reminders: ages.get(row.id)?.reminders ?? 0,
+        ...queueTicketAndReplyFields(row.id, replyAndReturnFacts.ticketRefs, replyAndReturnFacts.awaitingReplies),
       };
     });
 
     return pageOf(items, total, query.page, query.pageSize);
   }
+}
+
+function queueSpendStatus(check: QueuedCheck | null, requestId: string, latestSpendReturns: ReadonlyMap<string, Date>) {
+  return queuedStatusFor(check, latestSpendReturns.get(requestId) ?? null);
+}
+
+function queueReserveDrawFields(
+  draw: SubmissionDraw | undefined,
+  units: ReadonlyMap<string, number>,
+): Pick<QueueItemWire, 'reserveDraw' | 'reserveDrawCap'> {
+  if (!draw) return { reserveDraw: null, reserveDrawCap: null };
+  const money = (minor: bigint) => ({
+    amount: formatMinor(minor, units.get(draw.currency) ?? 2),
+    currency: draw.currency,
+  });
+
+  return { reserveDraw: money(draw.drawMinor), reserveDrawCap: money(draw.capMinor) };
+}
+
+function queueTicketAndReplyFields(
+  requestId: string,
+  ticketRefs: ReadonlyMap<string, TicketRef>,
+  awaitingReplies: ReadonlySet<string>,
+): Pick<QueueItemWire, 'ticketRef' | 'replyNoteRequired'> {
+  return {
+    ticketRef: ticketRefs.get(requestId) ?? null,
+    replyNoteRequired: awaitingReplies.has(requestId),
+  };
 }

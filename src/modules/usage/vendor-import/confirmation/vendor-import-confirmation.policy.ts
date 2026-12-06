@@ -1,6 +1,30 @@
 import type { BusinessDate } from '../../../../core/business-date';
 import type { NewDay } from '../vendor-import.repo';
-import type { MatchMethod, NoticeMode, StoredRow } from '../vendor-import.types';
+import type { MatchMethod, NoticeMode, RosterCandidate, StoredRow } from '../vendor-import.types';
+
+type RosterProblem =
+  | { code: 'ROSTER_REQUIRED' | 'ROSTER_NOT_ALLOWED'; reason?: never }
+  | { code: 'ROSTER_INVALID'; reason: 'NOT_A_ROSTER' | 'OTHER_APPLICATION' | 'NOT_COMPLETED' | 'DATE_MISMATCH' };
+
+export function judgeRoster(input: {
+  sourceNeedsRoster: boolean;
+  rosterImportIdGiven: boolean;
+  roster: RosterCandidate | null;
+  applicationId: string;
+  coverageTo: BusinessDate;
+}): RosterProblem | null {
+  const { sourceNeedsRoster, rosterImportIdGiven, roster, applicationId, coverageTo } = input;
+  if (!sourceNeedsRoster) return rosterImportIdGiven ? { code: 'ROSTER_NOT_ALLOWED' } : null;
+  if (!rosterImportIdGiven) return { code: 'ROSTER_REQUIRED' };
+  if (!roster || roster.sourceRowMeaning !== 'MEMBER_LIST' || roster.sourceRetired) {
+    return { code: 'ROSTER_INVALID', reason: 'NOT_A_ROSTER' };
+  }
+  if (roster.applicationId !== applicationId) return { code: 'ROSTER_INVALID', reason: 'OTHER_APPLICATION' };
+  if (roster.status !== 'COMPLETED') return { code: 'ROSTER_INVALID', reason: 'NOT_COMPLETED' };
+  if (roster.coverageTo !== coverageTo) return { code: 'ROSTER_INVALID', reason: 'DATE_MISMATCH' };
+
+  return null;
+}
 
 export interface WindowOfImport {
   id: string;
@@ -67,6 +91,7 @@ export function daysToWrite(rows: readonly StoredRow[]): NewDay[] {
         date: day.date,
         eventClass: day.eventClass,
         basis: day.basis,
+        ...(day.windowFrom === undefined ? {} : { windowFrom: day.windowFrom }),
       });
     }
   }
@@ -88,16 +113,26 @@ export interface SeatInterval {
   until: BusinessDate | null;
 }
 
+export interface ActivitySpan {
+  from: BusinessDate;
+  to: BusinessDate;
+}
+
 /** The activity of a person that no seat covers: the first and the last such day, or null when every day is covered (`FR-4.8`). */
 export function uncoveredActivity(
-  activityDates: readonly BusinessDate[],
+  activity: readonly (BusinessDate | ActivitySpan)[],
   seats: readonly SeatInterval[],
 ): { first: BusinessDate; last: BusinessDate } | null {
-  const uncovered = activityDates
-    .filter((date) => !seats.some((seat) => seat.from <= date && (seat.until === null || date < seat.until)))
-    .sort();
+  let gap: { first: BusinessDate; last: BusinessDate } | null = null;
+  for (const item of activity) {
+    const { from, to } = typeof item === 'string' ? { from: item, to: item } : item;
+    if (seats.some((seat) => seat.from <= to && (seat.until === null || from < seat.until))) continue;
+    gap ??= { first: from, last: to };
+    if (from < gap.first) gap.first = from;
+    if (to > gap.last) gap.last = to;
+  }
 
-  return uncovered.length === 0 ? null : { first: uncovered[0], last: uncovered[uncovered.length - 1] };
+  return gap;
 }
 
 /** Whether every day from `first` to `last` falls in one of the seats: what lets a finding of activity with no seat close (`FR-4.8`). */

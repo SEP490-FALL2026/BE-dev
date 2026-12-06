@@ -1,16 +1,18 @@
+import { toDateColumn } from '../../../../core/business-date';
 import {
   SubscriptionBillingCycleUnsupportedError,
   SubscriptionBillingLongerThanCommitmentError,
   SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
   SubscriptionK1MonthlyOnlyError,
+  SubscriptionK4PerpetualOnlyError,
   SubscriptionResponsibleRequiredError,
 } from '../subscription.errors';
+import { toSubscriptionApiException } from '../subscription.http-errors';
 import {
   assertDeclarableCycle,
   assertPoolTerms,
   assertResponsibleNamed,
-  defaultResponsibleOf,
   isLiveSubscription,
   isPooledPlan,
   liveIdsByPlan,
@@ -18,9 +20,23 @@ import {
   orderBySourcePreference,
   pickPriceSource,
   poolWarnings,
+  withoutPeriodsAhead,
   type LivenessFacts,
   type PriceSource,
 } from './subscription-pool.policy';
+
+const expectSubError = (run: () => unknown, ErrorClass: new (...args: never[]) => Error, code: string) => {
+  let caught: unknown;
+  try {
+    run();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(ErrorClass);
+  expect((toSubscriptionApiException(caught) as { getResponse?: () => unknown }).getResponse?.()).toMatchObject({
+    code,
+  });
+};
 
 describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01, R-G01)', () => {
   const term = {
@@ -32,8 +48,10 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
   };
 
   it('R-G01: refuses a term that becomes active with no commitment, and accepts one with a month or a year', () => {
-    expect(() => assertPoolTerms({ ...term, commitmentTermMonths: null, activating: true })).toThrow(
+    expectSubError(
+      () => assertPoolTerms({ ...term, commitmentTermMonths: null, activating: true }),
       SubscriptionCommitmentTermRequiredError,
+      'SUBSCRIPTION.COMMITMENT_TERM_REQUIRED',
     );
     expect(() => assertPoolTerms({ ...term, commitmentTermMonths: null })).not.toThrow();
     expect(() => assertPoolTerms({ ...term, activating: true })).not.toThrow();
@@ -43,15 +61,19 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
   });
 
   it('R-G01: a commitment of one month is not paid by the year, and a commitment of a year may be paid by the month', () => {
-    expect(() => assertPoolTerms({ ...term, commitmentTermMonths: 1 })).toThrow(
+    expectSubError(
+      () => assertPoolTerms({ ...term, commitmentTermMonths: 1 }),
       SubscriptionBillingLongerThanCommitmentError,
+      'SUBSCRIPTION.BILLING_LONGER_THAN_COMMITMENT',
     );
     expect(() => assertPoolTerms({ ...term, billingCycle: 'MONTHLY', commitmentTermMonths: 12 })).not.toThrow();
   });
 
   it('R-G01: a perpetual purchase commits to no term', () => {
-    expect(() => assertPoolTerms({ ...term, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: 12 })).toThrow(
+    expectSubError(
+      () => assertPoolTerms({ ...term, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: 12 }),
       SubscriptionCommitmentTermNotAllowedError,
+      'SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED',
     );
     expect(() =>
       assertPoolTerms({ ...term, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: null, activating: true }),
@@ -61,14 +83,39 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
   it('R-E01: a K1 plan is for one month and paid by the month', () => {
     const k1 = { ...term, planProvisioningType: 'K1' as const };
 
-    expect(() => assertPoolTerms({ ...k1, billingCycle: 'MONTHLY', commitmentTermMonths: 12 })).toThrow(
+    expectSubError(
+      () => assertPoolTerms({ ...k1, billingCycle: 'MONTHLY', commitmentTermMonths: 12 }),
       SubscriptionK1MonthlyOnlyError,
+      'SUBSCRIPTION.K1_MONTHLY_ONLY',
     );
-    expect(() => assertPoolTerms({ ...k1, billingCycle: 'ANNUAL', commitmentTermMonths: null })).toThrow(
+    expectSubError(
+      () => assertPoolTerms({ ...k1, billingCycle: 'ANNUAL', commitmentTermMonths: null }),
       SubscriptionK1MonthlyOnlyError,
+      'SUBSCRIPTION.K1_MONTHLY_ONLY',
     );
     expect(() =>
       assertPoolTerms({ ...k1, billingCycle: 'MONTHLY', commitmentTermMonths: 1, activating: true }),
+    ).not.toThrow();
+  });
+
+  it('B-5: a K4 plan is bought once, so what is written for it is a perpetual purchase and never a term', () => {
+    const k4 = { ...term, planProvisioningType: 'K4' as const, billingCycle: 'MONTHLY' as const };
+
+    expectSubError(
+      () => assertPoolTerms({ ...k4, commitmentTermMonths: 1 }),
+      SubscriptionK4PerpetualOnlyError,
+      'SUBSCRIPTION.K4_PERPETUAL_ONLY',
+    );
+    expectSubError(
+      () => assertPoolTerms({ ...k4, commitmentTermMonths: null, activating: false }),
+      SubscriptionK4PerpetualOnlyError,
+      'SUBSCRIPTION.K4_PERPETUAL_ONLY',
+    );
+    expect(() =>
+      assertPoolTerms({ ...k4, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: null, activating: true }),
+    ).not.toThrow();
+    expect(() =>
+      assertPoolTerms({ ...term, planProvisioningType: 'K2' as const, commitmentTermMonths: 12 }),
     ).not.toThrow();
   });
 
@@ -76,12 +123,24 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
     expect(() => assertDeclarableCycle(undefined)).not.toThrow();
     expect(() => assertDeclarableCycle('MONTHLY')).not.toThrow();
     expect(() => assertDeclarableCycle('ANNUAL')).not.toThrow();
-    expect(() => assertDeclarableCycle('QUARTERLY')).toThrow(SubscriptionBillingCycleUnsupportedError);
-    expect(() => assertDeclarableCycle('OTHER')).toThrow(SubscriptionBillingCycleUnsupportedError);
+    expectSubError(
+      () => assertDeclarableCycle('QUARTERLY'),
+      SubscriptionBillingCycleUnsupportedError,
+      'SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED',
+    );
+    expectSubError(
+      () => assertDeclarableCycle('OTHER'),
+      SubscriptionBillingCycleUnsupportedError,
+      'SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED',
+    );
   });
 
   it('R-E03: an active subscription names the IT Admin who answers for it; a draft need not', () => {
-    expect(() => assertResponsibleNamed(null, true)).toThrow(SubscriptionResponsibleRequiredError);
+    expectSubError(
+      () => assertResponsibleNamed(null, true),
+      SubscriptionResponsibleRequiredError,
+      'SUBSCRIPTION.RESPONSIBLE_REQUIRED',
+    );
     expect(() => assertResponsibleNamed(null, false)).not.toThrow();
     expect(() => assertResponsibleNamed('it-1', true)).not.toThrow();
   });
@@ -231,28 +290,44 @@ describe('the order a grant that names no subscription takes them (P0-05)', () =
   });
 });
 
-describe('the IT Admin a new subscription answers to when the declaration names none (QĐ-111g, BB-3)', () => {
-  const given = (over: Partial<Parameters<typeof defaultResponsibleOf>[0]> = {}) =>
-    defaultResponsibleOf({
-      named: undefined,
-      applicationResponsible: 'it-app',
-      applicationResponsibleIsUsable: true,
-      ...over,
-    });
+describe('withoutPeriodsAhead: the seats of the period that runs and of the next one recorded ahead are one pool, counted once (QĐ-111n)', () => {
+  const TODAY = '2026-11-15';
+  const period = (id: string, renewedFromId: string | null = null, startsOn: string | null = '2026-01-05') => ({
+    id,
+    renewedFromId,
+    startDate: startsOn === null ? null : toDateColumn(startsOn),
+  });
+  const idsOf = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
 
-  it('keeps the one the declaration names, whatever the application has', () => {
-    expect(given({ named: 'it-body' })).toBe('it-body');
-    expect(given({ named: 'it-body', applicationResponsible: null, applicationResponsibleIsUsable: false })).toBe(
-      'it-body',
-    );
+  it('keeps every period when none of them continues another, and answers nothing for nothing', () => {
+    expect(idsOf(withoutPeriodsAhead([period('a'), period('b')], TODAY))).toEqual(['a', 'b']);
+    expect(withoutPeriodsAhead([], TODAY)).toEqual([]);
   });
 
-  it('takes the IT Admin responsible for the application when none is named and they are still a usable IT Admin', () => {
-    expect(given()).toBe('it-app');
+  it('leaves out a next period that begins after today when the period it continues is among them', () => {
+    expect(idsOf(withoutPeriodsAhead([period('a'), period('b', 'a', '2026-12-15')], TODAY))).toEqual(['a']);
   });
 
-  it('leaves it NULL when the application names nobody, or the one it names is no longer a usable IT Admin', () => {
-    expect(given({ applicationResponsible: null, applicationResponsibleIsUsable: false })).toBeNull();
-    expect(given({ applicationResponsible: 'it-gone', applicationResponsibleIsUsable: false })).toBeNull();
+  it('keeps a next period that begins today or before: it has taken the pool over, the period it continues is no longer one of them', () => {
+    expect(idsOf(withoutPeriodsAhead([period('a'), period('b', 'a', TODAY)], TODAY))).toEqual(['a', 'b']);
+    expect(idsOf(withoutPeriodsAhead([period('a'), period('b', 'a', '2026-11-01')], TODAY))).toEqual(['a', 'b']);
+  });
+
+  it('keeps a next period whose previous one is not among them (it is over, or another IT Admin answers for it): the pool lives on it', () => {
+    expect(idsOf(withoutPeriodsAhead([period('b', 'a', '2026-12-15')], TODAY))).toEqual(['b']);
+  });
+
+  it('keeps only the period that runs of a chain of periods recorded ahead, in the order given', () => {
+    const chain = [period('c', 'b', '2027-12-15'), period('a'), period('b', 'a', '2026-12-15')];
+
+    expect(idsOf(withoutPeriodsAhead(chain, TODAY))).toEqual(['a']);
+  });
+
+  it('keeps a period with no start date: nothing says it is ahead', () => {
+    expect(idsOf(withoutPeriodsAhead([period('a'), period('b', 'a', null)], TODAY))).toEqual(['a', 'b']);
+  });
+
+  it('excludes a future period whose predecessor is in knownIds (already collected via subscription lines)', () => {
+    expect(idsOf(withoutPeriodsAhead([period('b', 'a', '2026-12-15')], TODAY, new Set(['a'])))).toEqual([]);
   });
 });

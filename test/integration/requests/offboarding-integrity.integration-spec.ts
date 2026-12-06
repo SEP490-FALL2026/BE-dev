@@ -63,6 +63,7 @@ describe('offboarding data and reads (integration, real PostgreSQL)', () => {
     });
     counter = QueryCounter.on(relay);
     des = await h.departmentWithUnit('P-INT');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 300000);
 
   afterAll(async () => {
@@ -132,7 +133,9 @@ describe('offboarding data and reads (integration, real PostgreSQL)', () => {
         ),
       ).toBe('55000');
       expect(await sqlState(`UPDATE offboarding_cases SET state = 'CANCELLED' WHERE id = $1`, [wire.id])).toBe('55000');
-      await h.lockAccount(wire.id, { note: 'khóa' }).expect(200);
+      await h
+        .lockAccount(wire.id, { note: 'khóa', evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       expect(await sqlState(`UPDATE offboarding_cases SET account_lock_note = 'sửa' WHERE id = $1`, [wire.id])).toBe(
         '55000',
       );

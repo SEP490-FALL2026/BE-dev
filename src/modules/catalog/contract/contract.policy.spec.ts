@@ -12,10 +12,13 @@ import {
 } from './contract.errors';
 import {
   LINK_TTL_SECONDS,
+  SIGNATURE_PREFIX_BYTES,
+  NEW_DOCUMENT_PURPOSES,
   assertAttachable,
   assertFileAllowed,
   assertMayChoosePurpose,
   assertPurposeAttachesTo,
+  assertProvisioningEvidencePurpose,
   assertPurposeAvailable,
   assertUploadMatches,
   cleanContractName,
@@ -24,6 +27,16 @@ import {
 } from './contract.policy';
 
 const MB = 1024 * 1024;
+const itEvidencePurposes = [
+  'CANCELLATION_EVIDENCE',
+  'ACCOUNT_LOCK_EVIDENCE',
+  'MAILBOX_LOCK_EVIDENCE',
+  'RENEWAL_EVIDENCE',
+  'DEVICE_EVIDENCE',
+  'SAAS_ISSUE_EVIDENCE',
+  'LICENSE_KEY_EVIDENCE',
+  'SEAT_CHANGE_EVIDENCE',
+] as const;
 const pdf = { fileName: 'hop-dong-k1.pdf', contentType: 'application/pdf', sizeBytes: 2 * MB, maxBytes: 10 * MB };
 
 describe('who chooses which purpose of a file (US-04-04 AC-6, AC-9)', () => {
@@ -36,6 +49,8 @@ describe('who chooses which purpose of a file (US-04-04 AC-6, AC-9)', () => {
     ['SIGNATURE_RECORD', ['IT_ADMIN']],
     ['IMPORT_SOURCE', ['IT_ADMIN']],
     ['COST_STATEMENT', ['FINANCE']],
+    ['PROVISIONING_EVIDENCE', ['IT_ADMIN']],
+    ['ACCESS_CUT_EVIDENCE', ['IT_ADMIN']],
   ] as const)('lets %s be chosen by %j', (purpose, roles) => {
     expect(() => {
       assertMayChoosePurpose(purpose, roles);
@@ -50,6 +65,8 @@ describe('who chooses which purpose of a file (US-04-04 AC-6, AC-9)', () => {
     ['PURCHASE_DOCUMENT', ['EMPLOYEE']],
     ['CONTRACT_ATTACHMENT', ['MANAGER']],
     ['CONTRACT_ATTACHMENT', []],
+    ['PROVISIONING_EVIDENCE', ['FINANCE']],
+    ['ACCESS_CUT_EVIDENCE', ['FINANCE']],
   ] as const)('refuses %s to %j', (purpose, roles) => {
     expect(() => {
       assertMayChoosePurpose(purpose, roles);
@@ -63,7 +80,38 @@ describe('who chooses which purpose of a file (US-04-04 AC-6, AC-9)', () => {
   });
 });
 
+describe('the purposes a new file may be declared with', () => {
+  it('US-04-04 AC-11: has no bank statement: a file kept before still reads as one, no new one is taken', () => {
+    expect(NEW_DOCUMENT_PURPOSES).toEqual([
+      'CONTRACT_ATTACHMENT',
+      'PURCHASE_DOCUMENT',
+      'TAX_PAYMENT_PROOF',
+      'SIGNATURE_RECORD',
+      'IMPORT_SOURCE',
+      'PROVISIONING_EVIDENCE',
+      'ACCESS_CUT_EVIDENCE',
+      ...itEvidencePurposes,
+    ]);
+    expect(NEW_DOCUMENT_PURPOSES).not.toContain('COST_STATEMENT');
+  });
+});
+
 describe('the purposes that have somewhere to be attached today', () => {
+  it.each(itEvidencePurposes)(
+    'allows IT to upload PDFs and images for %s and protects attached evidence',
+    (purpose) => {
+      expect(() => assertMayChoosePurpose(purpose, ['IT_ADMIN'])).not.toThrow();
+      for (const role of ['SUPER_ADMIN', 'FINANCE', 'EMPLOYEE']) {
+        expect(() => assertMayChoosePurpose(purpose, [role])).toThrow(DocumentPurposeForbiddenError);
+      }
+      expect(() => assertPurposeAvailable(purpose)).not.toThrow();
+      expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.webp', contentType: 'image/webp' })).not.toThrow();
+      expect(
+        mayOpen({ purpose, status: 'READY', uploaderAppUserId: 'u', actorAppUserId: 'u', roles: ['IT_ADMIN'] }),
+      ).toBe('HIDDEN');
+    },
+  );
+
   it('are the two that attach to a contract and the signed record that attaches to its signer', () => {
     expect(() => {
       assertPurposeAvailable('CONTRACT_ATTACHMENT');
@@ -95,6 +143,17 @@ describe('what a file is attached to', () => {
     expect(() => {
       assertPurposeAttachesTo('CONTRACT_ATTACHMENT', 'SIGNER');
     }).toThrow(DocumentPurposeMismatchError);
+  });
+
+  it('attaches only a purchase document to the purchase invoice it came with (PI-1)', () => {
+    expect(() => {
+      assertPurposeAttachesTo('PURCHASE_DOCUMENT', 'PURCHASE_INVOICE');
+    }).not.toThrow();
+    for (const purpose of ['CONTRACT_ATTACHMENT', 'SIGNATURE_RECORD', 'COST_STATEMENT', 'TAX_PAYMENT_PROOF'] as const) {
+      expect(() => {
+        assertPurposeAttachesTo(purpose, 'PURCHASE_INVOICE');
+      }).toThrow(DocumentPurposeMismatchError);
+    }
   });
 });
 
@@ -271,4 +330,48 @@ describe('who opens a signed record', () => {
     expect(mayOpen({ ...record, roles: ['IT_ADMIN'] })).toBe('OPEN');
     expect(mayOpen({ ...record, roles: ['FINANCE'] })).toBe('FORBIDDEN');
   });
+});
+
+describe('provisioning evidence files', () => {
+  it.each(['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const)('accepts %s only on a task', (purpose) => {
+    expect(() => assertPurposeAvailable(purpose)).not.toThrow();
+    expect(() => assertProvisioningEvidencePurpose(purpose, purpose)).not.toThrow();
+    expect(() => assertPurposeAttachesTo(purpose, 'CONTRACT')).toThrow(DocumentPurposeMismatchError);
+    expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.webp', contentType: 'image/webp' })).not.toThrow();
+    expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.png', contentType: 'image/webp' })).toThrow(
+      DocumentTypeNotAllowedError,
+    );
+  });
+
+  it('keeps WebP out of older purposes and refuses a contract file on a task', () => {
+    expect(() =>
+      assertFileAllowed({ ...pdf, purpose: 'CONTRACT_ATTACHMENT', fileName: 'a.webp', contentType: 'image/webp' }),
+    ).toThrow(DocumentTypeNotAllowedError);
+    expect(() => assertFileAllowed({ ...pdf, fileName: 'a.webp', contentType: 'image/webp' })).toThrow(
+      DocumentTypeNotAllowedError,
+    );
+    expect(() => assertProvisioningEvidencePurpose('CONTRACT_ATTACHMENT', 'PROVISIONING_EVIDENCE')).toThrow(
+      DocumentPurposeMismatchError,
+    );
+  });
+
+  it('recognizes WebP by both headers with arbitrary size bytes', () => {
+    const prefix = Uint8Array.from(Buffer.from('RIFF\x01\x02\x03\x04WEBP', 'latin1'));
+    expect(SIGNATURE_PREFIX_BYTES).toBeGreaterThanOrEqual(12);
+    expect(contentMatchesType('image/webp', prefix)).toBe(true);
+    expect(contentMatchesType('image/webp', prefix.slice(0, 11))).toBe(false);
+    expect(contentMatchesType('image/webp', Uint8Array.from(Buffer.from('RIFF1234WAVE')))).toBe(false);
+  });
+
+  it.each(['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const)(
+    'hides READY %s on the general document routes',
+    (purpose) => {
+      const base = { purpose, uploaderAppUserId: 'it', actorAppUserId: 'it' };
+      for (const roles of [['IT_ADMIN'], ['FINANCE']]) {
+        expect(mayOpen({ ...base, roles, status: 'READY' })).toBe('HIDDEN');
+        expect(mayOpen({ ...base, roles, status: 'PENDING_ATTACH' })).toBe('OPEN');
+        expect(mayOpen({ ...base, roles, status: 'PENDING_ATTACH', actorAppUserId: 'other' })).toBe('HIDDEN');
+      }
+    },
+  );
 });

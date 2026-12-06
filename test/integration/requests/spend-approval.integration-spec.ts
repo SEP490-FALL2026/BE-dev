@@ -1,4 +1,6 @@
 import { Client } from 'pg';
+import { declareSubscription } from '../../support/builders/catalog.builder';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -26,6 +28,12 @@ interface DetailWire {
   request: { state: string };
   need: { decidedBy: { employeeId: string } } | null;
   cost: {
+    label: string;
+    basis: string;
+    taxGroup: string | null;
+    preTax: { amount: string };
+    tax: { amount: string };
+    totalPayable: { amount: string };
     estimatedCost: { amount: string };
     deductibleTax: { amount: string };
     nonDeductibleTax: { amount: string };
@@ -147,6 +155,26 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
       expect((await years(second))[0].pending).toEqual({ amount: String(15 * M), currency: 'VND' });
     });
 
+    it('shows zero tax labelled NO_PROFILE for a vendor with no tax profile (AC-14, Owner 03/12/2026)', async () => {
+      const { u } = await example();
+      const bare = await h.planOf(await h.subscription(10)); // its vendor declares no tax profile
+      const id = await h.waitingForApprover(u, bare, { amount: 20 * M });
+
+      const view = await detail(id);
+
+      expect(view.cost).toMatchObject({
+        label: 'NO_PROFILE',
+        basis: 'NO_PROFILE',
+        taxGroup: null,
+        preTax: { amount: String(20 * M) },
+        tax: { amount: '0' },
+        deductibleTax: { amount: '0' },
+        nonDeductibleTax: { amount: '0' },
+        estimatedCost: { amount: String(20 * M) },
+        totalPayable: { amount: String(20 * M) },
+      });
+    });
+
     it('shows the estimate of the tax apart, and counts the price before tax as waiting (AC-14, FR-3.2, QĐ-109)', async () => {
       const { u } = await example();
       const first = await h.waitingForApprover(u, taxedPlan, { amount: 20 * M });
@@ -238,6 +266,50 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         [kept.check_id],
       );
       expect(trigger.rows[0].trigger).toBe('SPEND_DECISION');
+    });
+
+    it('UT F06-UTCID02: recalculates amount on approval date (QĐ-109e): 300,000/month approved on 05-03 with no end date holds 2,400,000 for 8 months', async () => {
+      const year = h.next;
+      const u = await unit();
+      await h.budgetFor(u, { total: 100 * M, year });
+      const monthlyPlan = await h.plan('K2');
+      await declareSubscription(h.ctx, h.it1.accessToken, {
+        planId: monthlyPlan,
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        startDate: `${year}-01-05`,
+        purchasedQuantity: 5,
+        unitPrice: { amount: '300000', currency: 'VND' },
+      });
+
+      let sentId: string;
+      const submitClock = pretendBusinessToday(h.ctx.app, `${year}-04-15`);
+      try {
+        const sent = await h.sent(u.member, monthlyPlan);
+        sentId = sent.id;
+        await h.decide(sentId, { decision: 'APPROVE' }, u.head.account).expect(200);
+        await h.sendOn([sentId], u.head.account).expect(201);
+      } finally {
+        submitClock.mockRestore();
+      }
+
+      const approveClock = pretendBusinessToday(h.ctx.app, `${year}-05-03`);
+      try {
+        await approve(sentId).expect(200);
+
+        const commitment = await h.ctx.sql.query<{ amount_minor: string; year: number }>(
+          `SELECT amount_minor, year FROM budget_commitments WHERE request_id = $1`,
+          [sentId],
+        );
+        const reqRow = await h.ctx.sql.query<{ amount_minor: string; amount_months: number }>(
+          `SELECT amount_minor, amount_months FROM access_requests WHERE id = $1`,
+          [sentId],
+        );
+        expect(commitment.rows).toEqual([{ amount_minor: '2400000', year }]);
+        expect(reqRow.rows).toEqual([{ amount_minor: '2400000', amount_months: 8 }]);
+      } finally {
+        approveClock.mockRestore();
+      }
     });
 
     it('does not decide a step twice', async () => {
@@ -406,7 +478,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
     /** 100 base, 20 held, 40 spent, a reserve of 10: 40 left of the base and 50 with the reserve. */
     const withReserve = async () => {
       const { u } = await example({ reserve: 10 * M });
-      const id = await h.paidRequest(u, plan, { amount: 45 * M });
+      const id = await h.paidRequest(u, plan, { amount: 42 * M });
 
       return { u, id };
     };
@@ -422,7 +494,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         reserve: { amount: String(10 * M) },
         remainingBase: { amount: String(40 * M) },
         remainingWithReserve: { amount: String(50 * M) },
-        overBaseBy: { amount: String(5 * M) },
+        overBaseBy: { amount: String(2 * M) },
         reserveConfirmation: { reason: 'The release cannot wait', confirmedBy: { employeeId: u.head.employeeId } },
         decisionSnapshotCheckId: null,
       });
@@ -443,7 +515,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         `SELECT amount_minor FROM budget_commitments WHERE request_id = $1`,
         [id],
       );
-      expect(commitment.rows.map((row) => row.amount_minor)).toEqual([String(45 * M)]);
+      expect(commitment.rows.map((row) => row.amount_minor)).toEqual([String(42 * M)]);
     });
 
     it('BR-MF1-07c: the confirmation of the endpoint opens the step too, and the approver approves it the same way', async () => {

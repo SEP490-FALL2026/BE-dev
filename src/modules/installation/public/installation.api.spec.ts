@@ -5,6 +5,9 @@ import type { IdentityAccessApi } from '../../identity-access/public/identity-ac
 import type { OrganizationApi } from '../../organization/public/organization.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AlreadyInstalledError, InstallationInputError } from './installation.errors';
+import type { CatalogBootstrapApi } from '../../catalog/public/catalog-bootstrap.api';
+import { InstallationInitialDataService } from '../installation-initial-data.service';
+import type { PoliciesBootstrapApi } from '../../policies/public/policies-bootstrap.api';
 import { InstallationApi } from './installation.api';
 
 /*
@@ -29,8 +32,9 @@ const INPUT = {
   environment: 'LOCAL_TEST',
 };
 
-function harness(options: { installed?: boolean } = {}) {
+function harness(options: { installed?: boolean; currencies?: string[] } = {}) {
   const calls: string[] = [];
+  const placements: (string | null)[] = [];
   const audits: { action: string; resourceType: string; after: unknown; [key: string]: unknown }[] = [];
   const TX = { name: 'the transaction' } as unknown as DbTx;
   const inTx = (tx: unknown) => (tx === TX ? 'tx' : 'NO-TX');
@@ -68,7 +72,11 @@ function harness(options: { installed?: boolean } = {}) {
       calls.push(`org.createDepartment(${inTx(tx)})`);
       return Promise.resolve({ id: 'dep-1' });
     },
-    createEmployeeWithPlacement: (tx: unknown, input: { employeeCode: string; jobTitle: string | null }) => {
+    createEmployeeWithPlacement: (
+      tx: unknown,
+      input: { employeeCode: string; jobTitle: string | null; departmentId: string | null },
+    ) => {
+      placements.push(input.departmentId);
       calls.push(`org.createEmployeeWithPlacement(${inTx(tx)}, ${input.employeeCode}, ${String(input.jobTitle)})`);
       return Promise.resolve({ id: id('emp') });
     },
@@ -98,7 +106,9 @@ function harness(options: { installed?: boolean } = {}) {
   };
 
   // Not recorded in `calls`: the currency table is read before anything else and changes nothing.
-  const finance = { findCurrency: (code: string) => Promise.resolve(['USD', 'VND'].includes(code) ? { code } : null) };
+  const finance = {
+    findCurrency: (code: string) => Promise.resolve((options.currencies ?? ['VND']).includes(code) ? { code } : null),
+  };
 
   const service = new InstallationApi(
     runner as unknown as TransactionRunner,
@@ -108,9 +118,15 @@ function harness(options: { installed?: boolean } = {}) {
     audit as unknown as AuditApi,
     repo,
     finance as unknown as FinanceApi,
+    new InstallationInitialDataService(
+      { seedStandardFunctionalGroups: () => Promise.resolve(7) } as unknown as CatalogBootstrapApi,
+      {
+        seedInitialPolicies: () => Promise.resolve({ policiesCreated: 8, versionsPublished: 8 }),
+      } as unknown as PoliciesBootstrapApi,
+    ),
   );
 
-  return { service, calls, audits };
+  return { service, calls, audits, placements };
 }
 
 describe('InstallationApi (QĐ-87f(1): organization, one department, the Super Admin)', () => {
@@ -158,6 +174,8 @@ describe('InstallationApi (QĐ-87f(1): organization, one department, the Super A
           timeZone: 'Asia/Ho_Chi_Minh',
           reportingCurrency: 'VND',
           environment: 'LOCAL_TEST',
+          standardFunctionalGroups: 7,
+          initialPolicies: 8,
           installationException: true,
         },
         actorKind: 'OPERATOR',
@@ -272,16 +290,30 @@ describe('InstallationApi (QĐ-87f(1): organization, one department, the Super A
     expect(h.calls).toEqual([]);
   });
 
-  it('refuses a reporting currency outside the currency table, before hashing or locking anything (DB-02)', async () => {
-    const h = harness();
+  it('QĐ-111an, R-4: refuses a reporting currency other than dong, even one the table has, before hashing or locking anything', async () => {
+    const h = harness({ currencies: ['USD', 'VND', 'MYR'] });
 
-    const error = await h.service
-      .install({ ...INPUT, reportingCurrency: 'MYR' }, 'a-long-enough-password')
-      .catch((thrown: unknown) => thrown);
+    for (const currency of ['USD', 'MYR']) {
+      const error = await h.service
+        .install({ ...INPUT, reportingCurrency: currency }, 'a-long-enough-password')
+        .catch((thrown: unknown) => thrown);
+
+      expect(error).toBeInstanceOf(InstallationInputError);
+      expect((error as InstallationInputError).issues).toEqual([
+        'reportingCurrency: must be VND: every amount is in dong and nothing is converted',
+      ]);
+    }
+    expect(h.calls).toEqual([]);
+  });
+
+  it('refuses dong when the currency table does not have it, before hashing or locking anything (DB-02)', async () => {
+    const h = harness({ currencies: ['USD'] });
+
+    const error = await h.service.install(INPUT, 'a-long-enough-password').catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(InstallationInputError);
     expect((error as InstallationInputError).issues).toEqual([
-      'reportingCurrency: MYR is not in the currency table of this installation',
+      'reportingCurrency: VND is not in the currency table of this installation',
     ]);
     expect(h.calls).toEqual([]);
   });
@@ -292,5 +324,58 @@ describe('InstallationApi (QĐ-87f(1): organization, one department, the Super A
     await h.service.install({ ...INPUT, loginEmail: 'login@example.test' }, 'a-long-enough-password');
 
     expect(h.calls[0]).toBe('identity.prepareCredential(login@example.test)');
+  });
+});
+
+/** The demo dataset alone leaves the Super Admin in no department (Owner 02/12/2026); an installation without the option does what it always did. */
+describe('InstallationApi with the option of the demo dataset: the Super Admin placed in no department', () => {
+  const employeeAudit = (audits: { action: string; after: unknown }[]) =>
+    audits.find((event) => event.action === 'INSTALLATION.EMPLOYEE_CREATED')?.after as Record<string, unknown>;
+
+  it('still makes the starting department and the same five installation records, and places the Super Admin nowhere', async () => {
+    const h = harness();
+
+    await h.service.install(INPUT, 'a-long-enough-password-1', { superAdminUnplaced: true });
+
+    expect(h.placements).toEqual([null]);
+    expect(h.audits.map((event) => event.action)).toEqual([
+      'INSTALLATION.ORGANIZATION_CREATED',
+      'INSTALLATION.DEPARTMENT_CREATED',
+      'INSTALLATION.EMPLOYEE_CREATED',
+      'INSTALLATION.SUPER_ADMIN_CREATED',
+      'ROLE.GRANTED',
+    ]);
+    expect(h.calls).toContain('org.createDepartment(tx)');
+  });
+
+  it('records the employee as unplaced, with no department code', async () => {
+    const h = harness();
+
+    await h.service.install(INPUT, 'a-long-enough-password-1', { superAdminUnplaced: true });
+
+    const after = employeeAudit(h.audits);
+    expect(after.unplaced).toBe(true);
+    expect(after).not.toHaveProperty('departmentCode');
+  });
+
+  it.each([[undefined], [{}], [{ superAdminUnplaced: false }]])(
+    'places the Super Admin in the starting department without the option (%j)',
+    async (options) => {
+      const h = harness();
+
+      await h.service.install(INPUT, 'a-long-enough-password-1', options);
+
+      expect(h.placements).toEqual(['dep-1']);
+      expect(employeeAudit(h.audits)).toMatchObject({ departmentCode: 'IT' });
+      expect(employeeAudit(h.audits)).not.toHaveProperty('unplaced');
+    },
+  );
+
+  it('refuses the option as a key of the input: the command is not given it', async () => {
+    const h = harness();
+
+    await expect(
+      h.service.install({ ...INPUT, superAdminUnplaced: true }, 'a-long-enough-password-1'),
+    ).rejects.toBeInstanceOf(InstallationInputError);
   });
 });

@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { buildActivatedAccount } from '../../support/builders/account.builder';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { UsageHarness } from '../../support/vendor-usage-harness';
 
 const h = new UsageHarness();
@@ -10,6 +12,10 @@ describe('the usage sources over HTTP (integration, real PostgreSQL)', () => {
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   describe('INV-11, FR-4.16: a source of an external application with an activity definition', () => {
@@ -59,6 +65,37 @@ describe('the usage sources over HTTP (integration, real PostgreSQL)', () => {
   });
 
   describe('FR-4.4, US-08-01 AC-2: what a source can tell', () => {
+    it('accepts positive-and-negative leaderboard sources and rejects invalid window templates', async () => {
+      const { applicationId } = await h.usageApp();
+      const leaderboard = {
+        template: { columns: { identifier: 'Email', activityAmount: 'Tokens' }, activityThreshold: 0 },
+        capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+        evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+      };
+
+      expect(await h.source(applicationId, leaderboard)).toMatchObject({
+        rowMeaning: 'ACTIVE_IN_WINDOW',
+        detectableGroups: ['G1', 'G2', 'G3', 'G4'],
+        canConcludeAbsence: true,
+      });
+
+      const badShape = await h
+        .createSource(h.sourceBody(applicationId, { ...leaderboard, reportShape: 'EVENT' }))
+        .expect(422);
+      expect(h.codeOf(badShape)).toBe('USAGE_SOURCE.TEMPLATE_INVALID');
+      expect(h.detailsOf(badShape)).toEqual({ reason: 'ACTIVE_IN_WINDOW_SHAPE' });
+
+      const badCapabilities = await h
+        .createSource(
+          h.sourceBody(applicationId, {
+            ...leaderboard,
+            capabilities: { ...leaderboard.capabilities, memberList: true },
+          }),
+        )
+        .expect(422);
+      expect(h.codeOf(badCapabilities)).toBe('USAGE_SOURCE.TEMPLATE_CAPABILITY_MISMATCH');
+      expect(h.detailsOf(badCapabilities)).toEqual({ reason: 'CAPABILITY_MISMATCH' });
+    });
     it('a source that only lists members detects G1 and G2, says so, and never concludes an absence', async () => {
       const { applicationId } = await h.usageApp();
 
@@ -107,6 +144,53 @@ describe('the usage sources over HTTP (integration, real PostgreSQL)', () => {
   });
 
   describe('listing, reading and changing a source', () => {
+    it('allows the responsible IT Admin of a granting subscription and rechecks authority when confirming', async () => {
+      pretendBusinessToday(h.ctx.app, '2026-09-02');
+      const { applicationId, subscriptionId } = await h.usageApp();
+      if (subscriptionId === null) throw new Error('Expected a subscription for the source');
+      const secondItAdmin = await buildActivatedAccount(h.ctx, h.seed, {
+        code: 'E-SOURCE-IT2',
+        email: 'source-it2@acme.vn',
+        role: 'IT_ADMIN',
+      });
+      const body = h.sourceBody(applicationId);
+      const forbidden = await h.createSource(body, secondItAdmin).expect(403);
+      expect(h.codeOf(forbidden)).toBe('USAGE_SOURCE.NOT_RESPONSIBLE');
+      expect(h.detailsOf(forbidden)).toEqual({ responsibleEmployeeId: h.it1.employeeId });
+
+      await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+        subscriptionId,
+        secondItAdmin.employeeId,
+      ]);
+      const source = h.dataOf<{ id: string }>(await h.createSource(body, secondItAdmin).expect(201));
+      const uploaded = await h
+        .uploadReport(
+          source.id,
+          h.report(['email', 'last_active'], [['vendor@example.com', '2026-08-01']]),
+          {
+            coverageFrom: '2026-08-01',
+            coverageTo: '2026-08-31',
+          },
+          secondItAdmin,
+        )
+        .expect(201);
+      const preview = h.dataOf<{ id: string; previewVersion: number }>(uploaded);
+
+      await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = NULL WHERE id = $1', [
+        subscriptionId,
+      ]);
+      const refused = await h
+        .confirmReport(preview.id, preview.previewVersion, { notice: 'SYSTEM_SENT' }, secondItAdmin)
+        .expect(403);
+      expect(h.codeOf(refused)).toBe('USAGE_IMPORT.NOT_RESPONSIBLE');
+      expect(h.detailsOf(refused)).toEqual({ responsibleEmployeeId: h.it1.employeeId });
+      const cancelled = await request(h.server())
+        .post(`/api/v1/usage-imports/${preview.id}/cancel`)
+        .set(h.as(secondItAdmin))
+        .expect(403);
+      expect(h.codeOf(cancelled)).toBe('USAGE_IMPORT.NOT_RESPONSIBLE');
+      await h.confirmReport(preview.id, preview.previewVersion, { notice: 'SYSTEM_SENT' }).expect(200);
+    });
     it('lists the sources of an application, reads one, and changes it for the imports that come after (audited, name unique)', async () => {
       const { applicationId } = await h.usageApp();
       const first = await h.source(applicationId);

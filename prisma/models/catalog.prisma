@@ -100,6 +100,8 @@ model Vendor {
   taxProfile      VendorTaxProfile?
   assessments     AccessRequestAssessment[]
   invoices        Invoice[]
+  contracts       Contract[]
+  workspaces      Workspace[]
 
   @@unique([organizationId, normalizedName])
   @@unique([organizationId, dictionaryGroupId])
@@ -113,6 +115,8 @@ model FunctionalGroup {
   name           String
   normalizedName String                @map("normalized_name")
   status         FunctionalGroupStatus @default(ACTIVE)
+  // QĐ-111bf: the two groups the system relies on (COMMUNICATION, OTHER) carry a key and are never renamed or switched off; null for the rest.
+  systemKey      String?               @map("system_key")
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -120,6 +124,7 @@ model FunctionalGroup {
   applications Application[]
 
   @@unique([organizationId, normalizedName])
+  @@unique([organizationId, systemKey])
   @@map("functional_groups")
 }
 
@@ -132,17 +137,22 @@ model Application {
   name                        String
   normalizedName              String          @map("normalized_name")
   dictionaryLineId            String?         @map("dictionary_line_id") @db.Uuid
-  functionalGroupId           String?         @map("functional_group_id") @db.Uuid
+  // QĐ-111d: always one; an application declared with none stands in the fixed group Khác.
+  functionalGroupId           String          @map("functional_group_id") @db.Uuid
   // QĐ-104 removed the Business Owner: null for an application declared since; older rows keep the person they named.
   businessOwnerEmployeeId     String?         @map("business_owner_employee_id") @db.Uuid
   // QĐ-111g: the IT Admin who answers for the application: the one who declared it, changed by a transfer of responsibility.
   // Null for an application whose creator is no longer a usable IT Admin; `needsResponsible` is read from this column and the account.
   responsibleItAdminEmployeeId String?        @map("responsible_it_admin_employee_id") @db.Uuid
-  dataSensitivity             DataSensitivity @map("data_sensitivity")
-  commPersonToPersonMessaging Boolean         @map("comm_person_to_person_messaging")
-  commCallsOrMeetings         Boolean         @map("comm_calls_or_meetings")
-  commMailbox                 Boolean         @map("comm_mailbox")
-  isCommunicationService      Boolean         @map("is_communication_service")
+  // QĐ-111f: may be left empty.
+  dataSensitivity             DataSensitivity? @map("data_sensitivity")
+  // CT-1.L1: an https link to the logo image, pasted by the IT Admin (nothing is uploaded, the server never fetches it); at most 500 characters (a CHECK).
+  logoUrl                     String?         @map("logo_url")
+  // QĐ-111e: no longer asked or written; the group COMMUNICATION says an application is a communication service. Kept (default false) for the rows written before.
+  commPersonToPersonMessaging Boolean         @default(false) @map("comm_person_to_person_messaging")
+  commCallsOrMeetings         Boolean         @default(false) @map("comm_calls_or_meetings")
+  commMailbox                 Boolean         @default(false) @map("comm_mailbox")
+  isCommunicationService      Boolean         @default(false) @map("is_communication_service")
   communicationNote           String?         @map("communication_note")
   domains                     String[]        @default([])
   catalogStatus               CatalogStatus   @default(APPROVED) @map("catalog_status")
@@ -156,7 +166,7 @@ model Application {
   organization              Organization                        @relation(fields: [organizationId], references: [id])
   vendor                    Vendor?                             @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   dictionaryLine            VendorServiceLine?                  @relation(fields: [dictionaryLineId], references: [id], onDelete: Restrict)
-  functionalGroup           FunctionalGroup?                    @relation(fields: [functionalGroupId], references: [id], onDelete: Restrict)
+  functionalGroup           FunctionalGroup                     @relation(fields: [functionalGroupId], references: [id], onDelete: Restrict)
   businessOwner             Employee?                           @relation("ApplicationLegacyBusinessOwner", fields: [businessOwnerEmployeeId], references: [id], onDelete: Restrict)
   responsibleItAdmin        Employee?                           @relation("ApplicationResponsibleItAdmin", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
   proposals                 VendorDictionaryProposal[]
@@ -164,11 +174,22 @@ model Application {
   applicationBusinessOwners ApplicationBusinessOwner[]
   retirementConfirmation    ApplicationRetirementConfirmation?  @relation("ApplicationRetiredOn", fields: [retirementConfirmationId], references: [id], onDelete: Restrict)
   retirementConfirmations   ApplicationRetirementConfirmation[] @relation("ApplicationConfirmed")
+  departmentSoftwareEntries   DepartmentSoftwareEntry[]
+  departmentSoftwareProposals DepartmentSoftwareProposal[]
+  shortProposals              AccessRequestProposal[]     @relation("ProposalExistingApplication")
 
   @@unique([organizationId, dictionaryLineId])
   @@index([functionalGroupId])
   @@index([responsibleItAdminEmployeeId])
   @@map("applications")
+}
+
+// How a K4 plan is bound once bought (null for every other plan): to an account (a seat of the person), to a machine by a key, or
+// bundled with the machine and with no key at all. K1 and K2 are never bound to a machine (a CHECK in the migration).
+enum PlanKeyBinding {
+  ACCOUNT
+  DEVICE_KEY
+  DEVICE_BUNDLED
 }
 
 enum ProvisioningType {
@@ -217,13 +238,25 @@ model Plan {
   revocationNote    String?          @map("revocation_note")
   dataLossOnRemoval Boolean          @default(false) @map("data_loss_on_removal")
   sharingPolicy     SharingPolicy?   @map("sharing_policy")
+  // R-53: a K4 plan the company administers through a console of the vendor needs two admins there (QĐ-110k). Only K4 may be true (a CHECK).
+  hasAdminConsole   Boolean          @default(false) @map("has_admin_console")
+  // QĐ-113a: the reference price in dong, before tax (K1/K2: one seat for one month; K4: one purchase). Both columns or none, VND, K1/K2/K4 only (CHECKs in the migration).
+  referencePriceMinor    BigInt?          @map("reference_price_minor")
+  referencePriceCurrency String?          @map("reference_price_currency") @db.Char(3)
+  // W3-02: default commitment term in months (1 or 12) for K1/K2 plans when creating a TERM subscription without specifying commitmentTermMonths.
+  referenceCommitmentMonths Int?          @map("reference_commitment_months") @db.SmallInt
+  // Set exactly on K4 plans (CHECK plans_key_binding_k4); a plan changes it only while nothing rests on it (trigger plans_keep_children_valid).
+  keyBinding        PlanKeyBinding?  @map("key_binding")
   createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization           Organization              @relation(fields: [organizationId], references: [id])
   application            Application               @relation(fields: [applicationId], references: [id])
   workspaceProfile       PlanWorkspaceProfile?
+  deviceActivations      DeviceActivation[]
   subscriptions          Subscription[]
+  subscriptionLines      SubscriptionLine[]
+  licenseLots            LicenseLot[]
   usageRate              PlanUsageRate?
   terms                  PlanTerms?
   termOpinions           PlanTermOpinion[]
@@ -236,6 +269,8 @@ model Plan {
   assessmentsAlternative AccessRequestAssessment[] @relation("AssessmentAlternativePlan")
   budgetProposalLines    BudgetProposalLine[]      @relation("BudgetProposalLinePlan")
   budgetVersionLines     BudgetVersionLine[]       @relation("BudgetVersionLinePlan")
+  departmentSoftwareEntries   DepartmentSoftwareEntry[]
+  departmentSoftwareProposals DepartmentSoftwareProposal[]
 
   @@unique([organizationId, applicationId, normalizedName])
   @@index([applicationId])
@@ -272,6 +307,9 @@ model PlanWorkspaceProfile {
   emergencyOccupiesSeat     Boolean?  @map("emergency_occupies_seat")
   emergencyHolderEmployeeId String?   @map("emergency_holder_employee_id") @db.Uuid
   emergencyLastReviewedOn   DateTime? @map("emergency_last_reviewed_on") @db.Date
+  // QĐ-110u: the email of the company account that stands as owner of the plan at the vendor (never a password), and a free note.
+  ownerAccountEmail         String?   @map("owner_account_email")
+  adminNote                 String?   @map("admin_note")
   createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -328,6 +366,7 @@ model Subscription {
   purchasedQuantity      Int?               @map("purchased_quantity")
   unitPriceMinor         BigInt?            @map("unit_price_minor")
   unitPriceCurrency      String?            @map("unit_price_currency") @db.Char(3)
+  monthlyUnitPriceMinor  BigInt?            @map("monthly_unit_price_minor")
   priceRecordedOn        DateTime?          @map("price_recorded_on") @db.Date
   priceRate              Decimal?           @map("price_rate") @db.Decimal(20, 10)
   priceRateDate          DateTime?          @map("price_rate_date") @db.Date
@@ -335,6 +374,9 @@ model Subscription {
   priceReportingMinor    BigInt?            @map("price_reporting_minor")
   priceReportingCurrency String?            @map("price_reporting_currency") @db.Char(3)
   priceExchangeRateId    String?            @map("price_exchange_rate_id") @db.Uuid
+  // The price a vendor quoted in another currency, kept beside the price in dong (QĐ-111an, R-44): the amount in the minor units of its own currency.
+  originalUnitPriceMinor BigInt?            @map("original_unit_price_minor")
+  originalCurrency       String?            @map("original_currency") @db.Char(3)
   billingCycle           BillingCycle?      @map("billing_cycle")
   // The months the purchase commits to, 1 or 12 (QĐ-103e); a perpetual purchase has none (a CHECK). A new active term needs it (checked by the application).
   commitmentTermMonths   Int?               @map("commitment_term_months") @db.SmallInt
@@ -352,54 +394,45 @@ model Subscription {
   // The subscription that prices the plan when there are several of it (Q-04): at most one per plan (a unique partial index).
   isPrimaryForPlan       Boolean            @default(false) @map("is_primary_for_plan")
   // The department that owns the purchase (QĐ-89a): nullable since gói 9 (phần cấp từ kho không được ghi phòng sở hữu).
-  ownerDepartmentId      String?            @map("owner_department_id") @db.Uuid
   // The period this one continues (QĐ-16): set once, when the outcome of a renewal is recorded; a period has at most one
   // successor (the unique index) and the link never changes (a trigger).
   renewedFromId          String?            @unique @map("renewed_from_id") @db.Uuid
+  // The workspace the subscription is held in (W3-11, QĐ-115c): null only for data older than the rule; the vendor of the workspace is the vendor of the plan.
+  workspaceId            String?            @map("workspace_id") @db.Uuid
+  // How the seats are counted: FIXED (a number bought) or MEMBERS (the members the vendor counts; one-month commitment only, QĐ-115g).
+  seatCounting           String             @default("FIXED") @map("seat_counting")
+  minimumSeatsTotal      Int?               @map("minimum_seats_total")
+  // The vendor invoices after the period (the flag "vendor invoices later", KHO-14).
+  invoicedLater          Boolean            @default(false) @map("invoiced_later")
+  // A subscription of a K1 plan, which has none since W3-17, is closed and kept as history (closed_reason K1_WITHOUT_SUBSCRIPTION).
+  closedAt               DateTime?          @map("closed_at") @db.Timestamptz(3)
+  closedReason           String?            @map("closed_reason")
   createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization        Organization                 @relation(fields: [organizationId], references: [id])
+  workspace           Workspace?                   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   plan                Plan                         @relation(fields: [planId], references: [id])
-  ownerDepartment     Department?                  @relation("SubscriptionOwnerDepartment", fields: [ownerDepartmentId], references: [id], onDelete: Restrict)
   responsibleItAdmin  Employee?                    @relation("SubscriptionResponsibleItAdmin", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
   renewedFrom         Subscription?                @relation("SubscriptionRenewalChain", fields: [renewedFromId], references: [id], onDelete: Restrict)
   renewedBy           Subscription?                @relation("SubscriptionRenewalChain")
   renewalCases        SubscriptionRenewal[]        @relation("RenewalOfPeriod")
   renewalNextOf       SubscriptionRenewal?         @relation("RenewalNextPeriod")
   deadlineEvent       SubscriptionDeadlineEvent?
-  ownerAssignment     SubscriptionOwnerAssignment?
   priceCurrency       Currency?                    @relation("SubscriptionPriceCurrency", fields: [unitPriceCurrency], references: [code], onDelete: Restrict)
+  originalCurrencyRecord Currency?                 @relation("SubscriptionOriginalCurrency", fields: [originalCurrency], references: [code], onDelete: Restrict)
   exchangeRate        ExchangeRate?                @relation(fields: [priceExchangeRateId], references: [id], onDelete: Restrict)
   seatBaselineImports SeatBaselineImport[]
   licenseAssignments  LicenseAssignment[]
   licenseKeys         LicenseKey[]
+  contractLink        ContractSubscription?
+  lines               SubscriptionLine[]
+  legacyLot           LicenseLot?
 
   @@index([planId])
-  @@index([ownerDepartmentId])
   @@index([responsibleItAdminEmployeeId])
+  @@index([workspaceId])
   @@map("subscriptions")
-}
-
-// The durable record of the basis on which an operator gave an existing subscription its owner department (QĐ-89e,
-// `pnpm ops:assign-subscription-owner`). Added to, never changed: the final release copies the department from here
-// into `subscriptions.owner_department_id` and keeps the row as the evidence.
-model SubscriptionOwnerAssignment {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  subscriptionId String   @unique @map("subscription_id") @db.Uuid
-  departmentId   String   @map("department_id") @db.Uuid
-  basisReference String   @map("basis_reference")
-  operatorRef    String   @map("operator_ref")
-  environment    String
-  assignedAt     DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
-
-  organization Organization @relation(fields: [organizationId], references: [id])
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-
-  @@index([departmentId])
-  @@map("subscription_owner_assignments")
 }
 
 // What IT read in the terms of a plan (US-04-11): a link, the date of the last review and the points of the checklist, as
@@ -484,6 +517,26 @@ enum DocumentPurpose {
   SIGNATURE_RECORD
   IMPORT_SOURCE
   COST_STATEMENT
+  PROVISIONING_EVIDENCE
+  ACCESS_CUT_EVIDENCE
+  CANCELLATION_EVIDENCE
+  ACCOUNT_LOCK_EVIDENCE
+  MAILBOX_LOCK_EVIDENCE
+  RENEWAL_EVIDENCE
+  DEVICE_EVIDENCE
+  SAAS_ISSUE_EVIDENCE
+  LICENSE_KEY_EVIDENCE
+  SEAT_CHANGE_EVIDENCE
+}
+
+enum EvidenceOwnerKind {
+  ACCESS_REQUEST
+  OFFBOARDING_CASE
+  SUBSCRIPTION_RENEWAL
+  MANAGED_DEVICE
+  SAAS_ISSUE
+  LICENSE_KEY
+  SUBSCRIPTION_LINE
 }
 
 enum DocumentStatus {
@@ -495,19 +548,53 @@ enum DocumentStatus {
   EXPIRED
 }
 
-// A contract, for now only a name (the Story of the contract itself is not written, OQ-B-17). Never changed or deleted.
+// A contract with a vendor (US-04-13, QĐ-111t). The fields beyond the name are optional in the table because the rows made when a contract was
+// only a name have none: such a contract reads as incomplete until the IT Admin fills them in. A contract that is made now has a vendor and an
+// effective-from day (the application checks it); an empty effective-to day means it never ends. There is no kind of contract and no renewal
+// date or terms here (they belong to the subscription and the plan). `numberKey` is the number as `searchKey` reads it, unique in the organization.
+// Never deleted; what a change touches is the fields below, and who made it, where and when stay (a trigger).
 model Contract {
-  id                 String   @id @default(uuid()) @db.Uuid
-  organizationId     String   @map("organization_id") @db.Uuid
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
   name               String
+  vendorId           String?   @map("vendor_id") @db.Uuid
+  number             String?
+  numberKey          String?   @map("number_key")
+  effectiveFrom      DateTime? @map("effective_from") @db.Date
+  effectiveTo        DateTime? @map("effective_to") @db.Date
+  note               String?
   // A value, not a foreign key: the record outlives the account (as the audit trail does).
-  createdByAppUserId String   @map("created_by_app_user_id") @db.Uuid
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdByAppUserId String    @map("created_by_app_user_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization         @relation(fields: [organizationId], references: [id])
-  documents    DocumentAttachment[]
+  organization  Organization           @relation(fields: [organizationId], references: [id])
+  vendor        Vendor?                @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  documents     DocumentAttachment[]
+  subscriptions ContractSubscription[]
+  licenseLots   LicenseLot[]
 
+  @@unique([organizationId, numberKey])
+  @@index([vendorId])
   @@map("contracts")
+}
+
+// The link of a subscription of a shared stock (K2 or K4) to the contract it rests on (QĐ-111t): a subscription has at most one contract (the
+// unique index), the contract and the subscription have the same vendor, and the plan is K2 or K4 (a trigger says no to the rest). A link is
+// made and unmade by the IT Admin, each with its audit event; the contract itself is never deleted.
+model ContractSubscription {
+  id                String   @id @default(uuid()) @db.Uuid
+  contractId        String   @map("contract_id") @db.Uuid
+  subscriptionId    String   @unique @map("subscription_id") @db.Uuid
+  // A value, not a foreign key, as on the contract.
+  linkedByAppUserId String   @map("linked_by_app_user_id") @db.Uuid
+  linkedAt          DateTime @default(now()) @map("linked_at") @db.Timestamptz(3)
+
+  contract     Contract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([contractId, linkedAt])
+  @@map("contract_subscriptions")
 }
 
 // A private file kept for a contract. The bytes are in the object storage; this row says where and what they are. It
@@ -528,6 +615,13 @@ model DocumentAttachment {
   contractId          String?         @map("contract_id") @db.Uuid
   // A `SIGNATURE_RECORD` belongs to the person who signed it, not to a contract (BM-06).
   signerEmployeeId    String?         @map("signer_employee_id") @db.Uuid
+  // A `PURCHASE_DOCUMENT` that came with a purchase invoice of the requests context belongs to it (PI-1): a value, not a foreign key.
+  purchaseInvoiceId   String?         @map("purchase_invoice_id") @db.Uuid
+  // The proof of payment a case outside the process (`SBF-07a`) was closed with belongs to it (RC-2): a value, not a foreign key.
+  outOfProcessCaseId  String?         @map("out_of_process_case_id") @db.Uuid
+  provisioningTaskId  String?         @map("provisioning_task_id") @db.Uuid
+  evidenceOwnerKind   EvidenceOwnerKind? @map("evidence_owner_kind")
+  evidenceOwnerId     String?         @map("evidence_owner_id") @db.Uuid
   attachedAt          DateTime?       @map("attached_at") @db.Timestamptz(3)
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -535,6 +629,206 @@ model DocumentAttachment {
   contract     Contract?    @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
   @@index([contractId])
+  @@index([purchaseInvoiceId])
+  @@index([outOfProcessCaseId])
+  @@index([provisioningTaskId])
+  @@index([evidenceOwnerKind, evidenceOwnerId, attachedAt], map: "document_attachments_evidence_owner_idx")
   @@index([uploadedByAppUserId, status])
   @@map("document_attachments")
+}
+
+// The workspace the company holds at one vendor (W3-10, QĐ-115c): who owns and administers it there, the company account that owns it, the
+// emergency account, and the IT Admin who answers for it. It replaces the profile of a plan (`plan_workspace_profiles`, kept as old data).
+// No secret is stored.
+model Workspace {
+  id                           String    @id @default(uuid(7)) @db.Uuid
+  organizationId               String    @map("organization_id") @db.Uuid
+  vendorId                     String    @map("vendor_id") @db.Uuid
+  name                         String
+  normalizedName               String    @map("normalized_name")
+  ownerAccountEmail            String?   @map("owner_account_email")
+  primaryOwnerEmployeeId       String?   @map("primary_owner_employee_id") @db.Uuid
+  // The person who created it; only the Super Admin (or the hand-over of an IT Admin who leaves) changes it. Null raises the flag NO_RESPONSIBLE.
+  responsibleItAdminEmployeeId String?   @map("responsible_it_admin_employee_id") @db.Uuid
+  ownerLimit                   Int?      @map("owner_limit")
+  adminLimit                   Int?      @map("admin_limit")
+  ownerTransferProcedure       String?   @map("owner_transfer_procedure")
+  emergencyIdentity            String?   @map("emergency_identity")
+  emergencyOccupiesSeat        Boolean?  @map("emergency_occupies_seat")
+  emergencyHolderEmployeeId    String?   @map("emergency_holder_employee_id") @db.Uuid
+  emergencyLastReviewedOn      DateTime? @map("emergency_last_reviewed_on") @db.Date
+  adminNote                    String?   @map("admin_note")
+  createdAt                    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  vendor             Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  primaryOwner       Employee?        @relation("WorkspaceOwnerOfWorkspace", fields: [primaryOwnerEmployeeId], references: [id], onDelete: Restrict)
+  responsibleItAdmin Employee?        @relation("WorkspaceInCharge", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
+  emergencyHolder    Employee?        @relation("WorkspaceEmergencyHolderOfWorkspace", fields: [emergencyHolderEmployeeId], references: [id], onDelete: Restrict)
+  admins             WorkspaceAdmin[]
+  subscriptions      Subscription[]
+  subscriptionLines  SubscriptionLine[]
+  licenseLots        LicenseLot[]
+
+  @@unique([organizationId, vendorId, normalizedName])
+  @@index([vendorId])
+  @@index([responsibleItAdminEmployeeId])
+  @@map("workspaces")
+}
+
+model WorkspaceAdmin {
+  workspaceId String        @map("workspace_id") @db.Uuid
+  employeeId  String        @map("employee_id") @db.Uuid
+  role        WorkspaceRole
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  employee  Employee  @relation("WorkspaceAdminOfWorkspace", fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@id([workspaceId, employeeId])
+  @@index([employeeId])
+  @@map("workspace_admins")
+}
+
+// One line of a subscription period: a plan of seats of the workspace, its price per seat-month and the least seats of its tier (W3-15).
+// The seats it serves on a day are its ledger up to that day (when the ledger has opened) or the quantity of the period. At most one line
+// per (workspace, plan) is live: a partial unique index in the migration (ADR-0005), as are the checks and triggers.
+model SubscriptionLine {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  subscriptionId        String    @map("subscription_id") @db.Uuid
+  workspaceId           String    @map("workspace_id") @db.Uuid
+  planId                String    @map("plan_id") @db.Uuid
+  monthlyUnitPriceMinor BigInt    @map("monthly_unit_price_minor")
+  minimumSeats          Int?      @map("minimum_seats")
+  // The day the ledger of the line opens; null = no ledger (a draft, a past period), the seats are the quantity of the period.
+  ledgerOpenedOn        DateTime? @map("ledger_opened_on") @db.Date
+  renewedFromLineId     String?   @unique @map("renewed_from_line_id") @db.Uuid
+  // The last day the line still serves, with why it stopped: RENEWED, ENDED or REMOVED (both null while it is live).
+  closedOn              DateTime? @map("closed_on") @db.Date
+  closedReason          String?   @map("closed_reason")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization         Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  subscription         Subscription             @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  workspace            Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  plan                 Plan                     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  renewedFromLine      SubscriptionLine?        @relation("SubscriptionLineRenewal", fields: [renewedFromLineId], references: [id], onDelete: Restrict)
+  renewedByLine        SubscriptionLine?        @relation("SubscriptionLineRenewal")
+  seatPurchases        SeatPurchase[]
+  seatChanges          SeatChange[]
+  targets              SubscriptionLineTarget[]
+  minimumTotalHolderOf SubscriptionRenewal[]    @relation("RenewalMinimumTotalHolder")
+
+  @@unique([subscriptionId, planId])
+  @@index([workspaceId])
+  @@index([planId])
+  @@map("subscription_lines")
+}
+
+// One purchase of seats on a line (a top-up or a step of the vendor's tier): written once, never changed (a trigger).
+model SeatPurchase {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  subscriptionLineId   String    @map("subscription_line_id") @db.Uuid
+  // MUA- and six digits, drawn from the sequence seat_purchase_code_seq.
+  code                 String
+  kind                 String
+  purchasedOn          DateTime  @map("purchased_on") @db.Date
+  quantity             Int
+  invoiceObligation    String    @map("invoice_obligation")
+  invoiceDueOn         DateTime? @map("invoice_due_on") @db.Date
+  recordedByEmployeeId String    @map("recorded_by_employee_id") @db.Uuid
+  recordedAt           DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  line         SubscriptionLine  @relation(fields: [subscriptionLineId], references: [id], onDelete: Restrict)
+  recordedBy   Employee          @relation("SeatPurchaseRecordedBy", fields: [recordedByEmployeeId], references: [id], onDelete: Restrict)
+  changes      SeatChange[]
+  purchaseInvoices PurchaseInvoice[]
+
+  @@unique([organizationId, code])
+  @@index([subscriptionLineId])
+  @@map("seat_purchases")
+}
+
+// The ledger of the seats of a line: added to and never changed (a trigger); the seats on a day are the sum of the deltas up to it.
+model SeatChange {
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  subscriptionLineId    String   @map("subscription_line_id") @db.Uuid
+  effectiveOn           DateTime @map("effective_on") @db.Date
+  delta                 Int
+  reason                String
+  source                String
+  basis                 String
+  requestId             String?  @map("request_id") @db.Uuid
+  beneficiaryEmployeeId String?  @map("beneficiary_employee_id") @db.Uuid
+  seatPurchaseId        String?  @map("seat_purchase_id") @db.Uuid
+  renewalId             String?  @map("renewal_id") @db.Uuid
+  refundedSeatChangeId  String?  @map("refunded_seat_change_id") @db.Uuid
+  note                  String?
+  outOfProcess          Boolean  @default(false) @map("out_of_process")
+  autoRecorded          Boolean  @default(false) @map("auto_recorded")
+  recordedByEmployeeId  String?  @map("recorded_by_employee_id") @db.Uuid
+  recordedAt            DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  line           SubscriptionLine     @relation(fields: [subscriptionLineId], references: [id], onDelete: Restrict)
+  request        AccessRequest?       @relation("SeatChangeOfRequest", fields: [requestId], references: [id], onDelete: Restrict)
+  beneficiary    Employee?            @relation("SeatChangeBeneficiary", fields: [beneficiaryEmployeeId], references: [id], onDelete: Restrict)
+  seatPurchase   SeatPurchase?        @relation(fields: [seatPurchaseId], references: [id], onDelete: Restrict)
+  renewal        SubscriptionRenewal? @relation("SeatChangeOfRenewal", fields: [renewalId], references: [id], onDelete: Restrict)
+  refundedChange SeatChange?          @relation("SeatChangeRefund", fields: [refundedSeatChangeId], references: [id], onDelete: Restrict)
+  refundedBy     SeatChange[]         @relation("SeatChangeRefund")
+  recordedBy     Employee?            @relation("SeatChangeRecordedBy", fields: [recordedByEmployeeId], references: [id], onDelete: Restrict)
+
+  // The partial unique index of the grant of an item and the triggers are SQL in the migration (ADR-0005).
+  @@index([subscriptionLineId, effectiveOn])
+  @@index([requestId])
+  @@map("seat_changes")
+}
+
+// One purchase of licenses of a K4 plan (W3-24): its own count of licenses, price, purpose and who answers for it. A lot born from a perpetual
+// purchase has the id of that subscription. The checks, the partial unique index of the lot of a request and the triggers are SQL in the migration (ADR-0005).
+model LicenseLot {
+  id                           String    @id @default(uuid(7)) @db.Uuid
+  organizationId               String    @map("organization_id") @db.Uuid
+  planId                       String    @map("plan_id") @db.Uuid
+  workspaceId                  String?   @map("workspace_id") @db.Uuid
+  purchasedOn                  DateTime  @map("purchased_on") @db.Date
+  licenseCount                 Int       @map("license_count")
+  // The price of one license before tax, in dong; the original price is a note of what the vendor quoted (QĐ-111an).
+  unitPriceMinor               BigInt    @map("unit_price_minor")
+  originalUnitPriceMinor       BigInt?   @map("original_unit_price_minor")
+  originalCurrency             String?   @map("original_currency") @db.Char(3)
+  // What Finance confirmed the invoice of the lot at; set by the system.
+  invoiceActualMinor           BigInt?   @map("invoice_actual_minor")
+  // OPENING, REQUEST, REPLACEMENT or STOCK (a CHECK).
+  purpose                      String
+  // A value, not a foreign key: the request belongs to another module.
+  requestId                    String?   @map("request_id") @db.Uuid
+  contractId                   String?   @map("contract_id") @db.Uuid
+  responsibleItAdminEmployeeId String?   @map("responsible_it_admin_employee_id") @db.Uuid
+  legacySubscriptionId         String?   @unique @map("legacy_subscription_id") @db.Uuid
+  note                         String?
+  createdAt                    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  workspace          Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  contract           Contract?          @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  responsibleItAdmin Employee?          @relation("LicenseLotInCharge", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
+  legacySubscription Subscription?      @relation(fields: [legacySubscriptionId], references: [id], onDelete: Restrict)
+  keys               LicenseKey[]
+  charges            LicenseLotCharge[]
+  purchaseInvoices   PurchaseInvoice[]
+
+  @@index([planId])
+  @@index([workspaceId])
+  @@index([contractId])
+  @@index([responsibleItAdminEmployeeId])
+  @@map("license_lots")
 }

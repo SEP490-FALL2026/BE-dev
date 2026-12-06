@@ -88,12 +88,14 @@ describe('recovery command (integration, spawned process)', () => {
         SMTP_HOST: 'smtp.example.com',
         SMTP_FROM: 'no-reply@licenses.example.com',
         SMTP_TLS: 'true',
+        TRUST_PROXY_HOPS: '1',
         REDIS_HOST: 'redis.internal',
         REDIS_PASSWORD: 'recovery-spec-redis-password',
         OBJECT_STORAGE_ENDPOINT: 'https://storage.example.com',
         OBJECT_STORAGE_BUCKET: 'recovery-bucket',
         OBJECT_STORAGE_ACCESS_KEY_ID: 'recovery-access',
         OBJECT_STORAGE_SECRET_ACCESS_KEY: 'recovery-secret',
+        MAIL_ALLOWED_RECIPIENTS: 'ops@acme.vn',
       });
 
       expect(result).toEqual({

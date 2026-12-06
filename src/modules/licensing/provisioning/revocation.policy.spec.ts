@@ -1,6 +1,5 @@
 import {
   AssignmentNotOpenError,
-  ProvisioningEvidenceRequiredError,
   ProvisioningTaskStateError,
   RevocationCompletionError,
   RevocationRefusedError,
@@ -33,7 +32,6 @@ const problemOf = (run: () => unknown): string | null => {
   } catch (error) {
     if (error instanceof RevocationCompletionError) return error.problem;
     if (error instanceof RevocationRefusedError) return error.problem;
-    if (error instanceof ProvisioningEvidenceRequiredError) return 'EVIDENCE_REQUIRED';
     if (error instanceof AssignmentNotOpenError) return 'NOT_OPEN';
     throw error;
   }
@@ -44,8 +42,9 @@ describe('the source of a revocation (US-07-05 AC-3, AC-11)', () => {
     expect(problemOf(() => assertRevocationSource(source))).toBe('SOURCE_REQUIRED');
   });
 
-  it('accepts each of the thirteen sources and no other', () => {
-    expect(REVOCATION_SOURCES).toHaveLength(13);
+  it('accepts each of the fifteen sources (including PLAN_SWITCH) and no other', () => {
+    expect(REVOCATION_SOURCES).toHaveLength(15);
+    expect(REVOCATION_SOURCES).toContain('PLAN_SWITCH');
     for (const source of REVOCATION_SOURCES) expect(assertRevocationSource(source)).toBe(source);
   });
 });
@@ -155,10 +154,8 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
       );
     });
 
-    it.each(['', '   '])('needs evidence that is not blank (%p)', (evidence) => {
-      expect(problemOf(() => planCompletion({ completion: 'ACCOUNT_REMOVED', evidence }, context('K2')))).toBe(
-        'EVIDENCE_REQUIRED',
-      );
+    it.each(['', '   '])('stores null for a blank optional note (%p)', (evidence) => {
+      expect(planCompletion({ completion: 'ACCOUNT_REMOVED', evidence }, context('K2')).evidence).toBeNull();
     });
 
     it('ends the seat of someone who began today tomorrow: its period is never empty', () => {
@@ -176,7 +173,7 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
   });
 
   describe('an account that was already gone (AC-4)', () => {
-    it('needs the note of who confirmed it, and takes it as the evidence when none is given', () => {
+    it('keeps the optional confirmation note in its own field', () => {
       const plan = planCompletion(
         { completion: 'ALREADY_GONE', evidence: '', note: ' người dùng tự xóa ' },
         context('K2'),
@@ -185,7 +182,7 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
       expect(plan).toMatchObject({
         completion: 'ALREADY_GONE',
         note: 'người dùng tự xóa',
-        evidence: 'người dùng tự xóa',
+        evidence: null,
       });
       expect(plan.endOn).toBe(TODAY);
     });
@@ -196,10 +193,8 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
       ).toMatchObject({ evidence: 'ảnh chụp danh sách', note: 'tự xóa' });
     });
 
-    it.each([undefined, '', '  '])('refuses a note of %p', (note) => {
-      expect(problemOf(() => planCompletion({ completion: 'ALREADY_GONE', evidence: 'x', note }, context('K2')))).toBe(
-        'NOTE_REQUIRED',
-      );
+    it.each([undefined, '', '  '])('accepts a confirmation note of %p', (note) => {
+      expect(planCompletion({ completion: 'ALREADY_GONE', evidence: 'x', note }, context('K2')).note).toBeNull();
     });
   });
 
@@ -269,12 +264,6 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
 
     it.each<[string, Partial<CompletionInput>, RevocationCompletionProblem]>([
       ['a cut with no day', { accessState: 'CUT', accessEvidence: 'x' }, 'ACCESS_STATE_REQUIRED'],
-      ['a cut with no evidence', { accessState: 'CUT', accessCutOn: '2026-10-20' }, 'ACCESS_STATE_REQUIRED'],
-      [
-        'a cut with blank evidence',
-        { accessState: 'CUT', accessCutOn: '2026-10-20', accessEvidence: ' ' },
-        'ACCESS_STATE_REQUIRED',
-      ],
       [
         'a cut on a day ahead',
         { accessState: 'CUT', accessCutOn: '2026-10-25', accessEvidence: 'x' },
@@ -294,10 +283,12 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
       expect(problemOf(() => planCompletion(renewal(extra), context('K1')))).toBe(problem);
     });
 
-    it('needs the evidence of the cancellation too', () => {
-      expect(
-        problemOf(() => planCompletion(renewal({ evidence: ' ', accessState: 'UNTIL_PAID_END' }), context('K1'))),
-      ).toBe('EVIDENCE_REQUIRED');
+    it.each([undefined, ' '])('accepts an optional cut note of %p with a valid day', (accessEvidence) => {
+      const done = planCompletion(
+        renewal({ evidence: ' ', accessState: 'CUT', accessCutOn: '2026-10-20', accessEvidence }),
+        context('K1'),
+      );
+      expect(done).toMatchObject({ accessEvidence: null, evidence: null });
     });
   });
 });
@@ -330,11 +321,11 @@ describe('the access of a terminating K1 seat cut early (US-07-05 AC-19)', () =>
     );
   });
 
-  it('refuses a day ahead and a cut with no evidence', () => {
+  it('refuses a day ahead and accepts a cut with a blank note', () => {
     expect(problemOf(() => planAccessCut({ accessCutOn: '2026-10-25', evidence: 'x' }, at))).toBe(
       'ACCESS_STATE_INVALID',
     );
-    expect(problemOf(() => planAccessCut({ accessCutOn: '2026-10-20', evidence: '  ' }, at))).toBe('EVIDENCE_REQUIRED');
+    expect(planAccessCut({ accessCutOn: '2026-10-20', evidence: '  ' }, at).accessEvidence).toBeNull();
   });
 });
 

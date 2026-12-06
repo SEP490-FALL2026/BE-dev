@@ -1,0 +1,17 @@
+{
+  "contractVersion": "2",
+  "invocationId": "00000000-0000-4000-8000-000000000042",
+  "modelId": "synthetic-model",
+  "modelRevision": "fixture-v1",
+  "promptVersion": "ara-prompt-v1",
+  "schemaVersion": "ara-schema-v1",
+  "promptText": "Synthetic contract fixture only.",
+  "rawResponse": "{",
+  "parseStatus": "INVALID_JSON",
+  "parsed": null,
+  "usage": {
+    "promptTokens": 100,
+    "completionTokens": 50
+  },
+  "latencyMs": 10
+}

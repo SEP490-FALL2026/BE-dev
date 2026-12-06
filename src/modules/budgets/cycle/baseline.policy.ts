@@ -1,25 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { BaselineVersionRefusal } from '../budget/budget.errors';
-import type { LineType } from '../budget/budget-line-zbb.json';
-
-/**
- * The monthly price of one seat from the unit price in the reporting currency and the cycle it is paid in (`R-I03`): a year's price
- * divided by 12, a quarter's by 3, rounded to the nearest minor unit (half up). A cycle that is not one of those (`OTHER`) or a price
- * not known gives none.
- */
-export function monthlyUnitPrice(unitPriceMinor: bigint | null, billingCycle: string | null): bigint | null {
-  if (unitPriceMinor === null) return null;
-  switch (billingCycle) {
-    case 'MONTHLY':
-      return unitPriceMinor;
-    case 'QUARTERLY':
-      return (unitPriceMinor * 2n + 3n) / 6n;
-    case 'ANNUAL':
-      return (unitPriceMinor * 2n + 12n) / 24n;
-    default:
-      return null;
-  }
-}
 
 /**
  * The months of `year` a subscription runs, counting each month it touches: no end date means it runs to the end of the year, no start
@@ -83,32 +63,48 @@ export function shouldSuggestRenewal(
   );
 }
 
-/**
- * What one subscription is estimated to cost over a year at the prices of today (`R-I03`): the seats it HOLDS (what is assigned; the
- * seats bought and idle are the shared pool's, `QĐ-103k`), the monthly price of a seat and the months it runs; a subscription that will
- * be renewed counts for the twelve months of the year (`Q-162`), any other only for the months it runs, to the day it stops.
- */
-export function subscriptionCost(
-  year: number,
-  today: BusinessDate,
-  seatsHeld: number,
-  subscription: RenewalFacts & { unitPriceReportingMinor: bigint | null; billingCycle: string | null },
-  terminated = false,
-): { monthlyMinor: bigint | null; months: number; costMinor: bigint | null } {
-  const monthlyMinor = monthlyUnitPrice(subscription.unitPriceReportingMinor, subscription.billingCycle);
-  const months = willRenew(today, subscription, terminated)
+/** The months of `year` a subscription counts for: twelve when it will be renewed (`Q-162`), otherwise the months it still runs. */
+function monthsCounted(year: number, today: BusinessDate, subscription: RenewalFacts, terminated: boolean): number {
+  return willRenew(today, subscription, terminated)
     ? 12
     : monthsRunning(year, subscription.startDate, endOf(subscription));
+}
 
-  return { monthlyMinor, months, costMinor: estimatedCost(seatsHeld, monthlyMinor, months) };
+/**
+ * What the seats held of one subscription are estimated to cost over a year when the period has several plans: each seat is charged the
+ * monthly price of its own plan (`priceOf`, the line that serves it), never the price of the first plan. Seats are the ones HELD (what
+ * is assigned; the seats bought and idle are the shared pool's, `QĐ-103k`); a subscription that will be renewed counts for the twelve
+ * months of the year (`Q-162`), any other only for the months it runs, to the day it stops. None when a plan that has seats has no price.
+ */
+export function subscriptionCostByPlan(
+  year: number,
+  today: BusinessDate,
+  seatsByPlan: ReadonlyMap<string, number>,
+  priceOf: (planId: string) => bigint | null,
+  subscription: RenewalFacts,
+  terminated = false,
+): { months: number; costMinor: bigint | null } {
+  const months = monthsCounted(year, today, subscription, terminated);
+  let total = 0n;
+  for (const [planId, seats] of seatsByPlan) {
+    const cost = estimatedCost(seats, priceOf(planId), months);
+    if (cost === null) return { months, costMinor: null };
+    total += cost;
+  }
+
+  return { months, costMinor: total };
 }
 
 /** The seats of each subscription held as of a day, for each department and in all: a seat is charged to the department of its holder (`QĐ-103k`). */
 export interface SeatAllocation {
   /** By department, the seats its people hold (or answer for, a service account), by subscription. */
   byDepartment: Map<string, Map<string, number>>;
+  /** The same seats by department, subscription and the plan of the seat: each plan of a period is priced by its own line. */
+  byDepartmentPlan: Map<string, Map<string, Map<string, number>>>;
   /** The seats held in all, by subscription, a holder placed in no department included. */
   held: Map<string, number>;
+  /** The same seats held in all, by subscription and the plan of the seat: what each plan of a period has left idle. */
+  heldByPlan: Map<string, Map<string, number>>;
 }
 
 /**
@@ -117,21 +113,31 @@ export interface SeatAllocation {
  * only (the seat is taken, so it is not idle), never in a department.
  */
 export function allocateSeats(
-  holdings: readonly { subscriptionId: string; employeeId: string; seats: number }[],
+  holdings: readonly { subscriptionId: string; planId: string; employeeId: string; seats: number }[],
   departmentOf: ReadonlyMap<string, string>,
 ): SeatAllocation {
   const byDepartment = new Map<string, Map<string, number>>();
+  const byDepartmentPlan = new Map<string, Map<string, Map<string, number>>>();
   const held = new Map<string, number>();
+  const heldByPlan = new Map<string, Map<string, number>>();
   for (const holding of holdings) {
     held.set(holding.subscriptionId, (held.get(holding.subscriptionId) ?? 0) + holding.seats);
+    const plansHeld = heldByPlan.get(holding.subscriptionId) ?? new Map<string, number>();
+    plansHeld.set(holding.planId, (plansHeld.get(holding.planId) ?? 0) + holding.seats);
+    heldByPlan.set(holding.subscriptionId, plansHeld);
     const departmentId = departmentOf.get(holding.employeeId);
     if (departmentId === undefined) continue;
     const seats = byDepartment.get(departmentId) ?? new Map<string, number>();
     seats.set(holding.subscriptionId, (seats.get(holding.subscriptionId) ?? 0) + holding.seats);
     byDepartment.set(departmentId, seats);
+    const plansOf = byDepartmentPlan.get(departmentId) ?? new Map<string, Map<string, number>>();
+    const plans = plansOf.get(holding.subscriptionId) ?? new Map<string, number>();
+    plans.set(holding.planId, (plans.get(holding.planId) ?? 0) + holding.seats);
+    plansOf.set(holding.subscriptionId, plans);
+    byDepartmentPlan.set(departmentId, plansOf);
   }
 
-  return { byDepartment, held };
+  return { byDepartment, byDepartmentPlan, held, heldByPlan };
 }
 
 /** A `K2` or `K4` purchase is the shared pool of the company (`QĐ-103d`): its idle seats belong to no department. */
@@ -150,32 +156,28 @@ export function poolIdleSeats(provisioningType: string, purchased: number | null
 }
 
 /**
- * Whether Finance may build the first version of a department from the baseline (`QĐ-100h`, `R-I05`): the cycle of the year was
- * published once and the department is in it (a ceiling there, in effect by the end of the year); the day is after the submission deadline; nobody heads the department today and nobody is to head it later (a
- * successor, a department made for next year included); and no proposal waits or is being reviewed. The first that fails is named.
+ * Whether Finance may build the version of a department from the baseline (`QĐ-111bb`, `R-11`): the cycle of the year is open and the
+ * department is in it (in effect by the end of the year); the day is after the submission deadline; and no proposal waits or is being
+ * reviewed. Whether somebody heads the department no longer matters: a head that submitted nothing by the deadline, and a department made
+ * after it, are built the same way. The first that fails is named.
  */
 export function baselineVersionRefusal(input: {
-  cyclePublishedOnce: boolean;
+  cycleOpen: boolean;
   inCycle: boolean;
   today: BusinessDate;
   submissionDeadline: BusinessDate;
-  headsToday: boolean;
-  headToCome: boolean;
   openProposal: boolean;
 }): BaselineVersionRefusal | null {
-  if (!input.cyclePublishedOnce) return 'CYCLE_NOT_PUBLISHED';
+  if (!input.cycleOpen) return 'CYCLE_NOT_OPEN';
   if (!input.inCycle) return 'DEPARTMENT_NOT_IN_CYCLE';
   if (input.today <= input.submissionDeadline) return 'BEFORE_DEADLINE';
-  if (input.headsToday) return 'HAS_HEAD';
-  if (input.headToCome) return 'HAS_SUCCESSOR';
   if (input.openProposal) return 'HAS_PROPOSAL';
 
   return null;
 }
 
 /**
- * The most departments a baseline or a package lists: a division of the ceiling names at most this many (`budgetDepartmentCeilingsSet`),
- * and the answer says how many there are in all (`departmentsTotal`) when it lists fewer.
+ * The most departments a baseline or a package lists; the answer says how many there are in all (`departmentsTotal`) when it lists fewer.
  */
 export const DEPARTMENTS_LISTED_MAX = 500;
 /** The most subscriptions the baseline lists for one department; `softwareTotal` says how many it owns. */
@@ -194,82 +196,4 @@ export function inOrderOf<T extends { id: string }>(ids: readonly string[], rows
   const position = new Map(ids.map((id, index) => [id, index]));
 
   return [...rows].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
-}
-
-/**
- * What ending a subscription saves in `year` (`FR-5.15`, `QĐ-109c`): the months of the year after the month it stops, at the seats it
- * holds and the monthly price of a seat. One that ends before the year saves the whole year, one with no end or that runs past the
- * year saves nothing, and one a later period follows saves nothing (that period carries the year). None when a figure is unknown.
- */
-export function cancelledCost(
-  year: number,
-  seatsHeld: number,
-  subscription: Pick<RenewalFacts, 'endDate' | 'renewalDate' | 'hasSuccessor'> & {
-    unitPriceReportingMinor: bigint | null;
-    billingCycle: string | null;
-  },
-): bigint | null {
-  const monthlyMinor = monthlyUnitPrice(subscription.unitPriceReportingMinor, subscription.billingCycle);
-  const end = endOf(subscription);
-  if (subscription.hasSuccessor === true || end === null || end > `${year}-12-31`) return 0n;
-  const monthsSaved = end < `${year}-01-01` ? 12 : 12 - Number(end.slice(5, 7));
-
-  return estimatedCost(seatsHeld, monthlyMinor, monthsSaved);
-}
-
-/** A line of a first version built from the baseline (`QĐ-100h`): what it estimates for one plan, and what kind of line it is. */
-export interface BaselineLine {
-  description: string;
-  planId: string;
-  seats: number | null;
-  amountMinor: bigint;
-  lineType: LineType;
-  zbb: null;
-  priorityRank: number;
-}
-
-/**
- * The lines of a version built from the baseline (`C4-14`, `QĐ-109c`): what a subscription still costs in the year is a `RENEW` line,
- * added to the base like the baseline adds it, the months that run before an ordered end included; what ending it saves is a `CANCEL`
- * line (shown, never added). The periods of one plan of one kind are one line, so that a period and the one that follows it do not
- * show twice: the amounts add up and the seats are the same people, counted once (the most of them). An unknown or empty amount gives
- * no line. Ranks follow the order, from 1.
- */
-export function baselineLinesOf(
-  entries: readonly {
-    planId: string;
-    /** The application and the plan, as the description names them. */
-    label: string;
-    seats: number | null;
-    /** What it costs in the year, as the baseline counts it. */
-    costMinor: bigint | null;
-    /** What ending it saves in the year (`cancelledCost`); zero or none when it runs on. */
-    cancelledMinor: bigint | null;
-  }[],
-): BaselineLine[] {
-  const merged = new Map<string, Omit<BaselineLine, 'priorityRank'>>();
-  const add = (entry: (typeof entries)[number], lineType: LineType, amountMinor: bigint | null): void => {
-    if (amountMinor === null || amountMinor <= 0n) return;
-    const key = `${lineType}:${entry.planId}`;
-    const known = merged.get(key);
-    merged.set(key, {
-      description: known?.description ?? `${lineType === 'CANCEL' ? 'Cancel' : 'Renew'} ${entry.label}`.slice(0, 200),
-      planId: entry.planId,
-      seats: known === undefined ? entry.seats : Math.max(known.seats ?? 0, entry.seats ?? 0),
-      amountMinor: (known?.amountMinor ?? 0n) + amountMinor,
-      lineType,
-      zbb: null,
-    });
-  };
-  for (const entry of entries) {
-    add(entry, 'RENEW', entry.costMinor);
-    add(entry, 'CANCEL', entry.cancelledMinor);
-  }
-  const lines = [...merged.values()];
-  const ordered = [
-    ...lines.filter((line) => line.lineType !== 'CANCEL'),
-    ...lines.filter((line) => line.lineType === 'CANCEL'),
-  ];
-
-  return ordered.map((line, index) => ({ ...line, priorityRank: index + 1 }));
 }

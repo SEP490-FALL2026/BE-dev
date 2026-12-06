@@ -14,7 +14,10 @@ const ROUTES: Array<[string, Call]> = [
   ['GET /operating-parameters', (server) => request(server).get('/api/v1/operating-parameters')],
   [
     'PUT /operating-parameters/{key}',
-    (server) => request(server).put('/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS').send({ value: 3 }),
+    (server) =>
+      request(server)
+        .put('/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS')
+        .send({ value: 3, reason: 'test change' }),
   ],
   [
     'GET /operating-parameters/{key}/history',
@@ -74,7 +77,7 @@ describe('operating parameter routes (e2e, no database)', () => {
     expect(refused.length).toBeGreaterThan(3);
 
     for (const [route, call] of refused) {
-      const response = await call(app.getHttpServer()).set(finance).send({ value: 3 });
+      const response = await call(app.getHttpServer()).set(finance).send({ value: 3, reason: 'test change' });
       expect({ route, status: response.status }).toEqual({ route, status: 403 });
     }
   });
@@ -83,9 +86,24 @@ describe('operating parameter routes (e2e, no database)', () => {
     const asAdmin = () => ({ Authorization: bearer(principal(['SUPER_ADMIN'])) });
 
     it.each([
-      ['a key in lower case', '/api/v1/operating-parameters/approval_sla', { value: 3 }],
-      ['no value', '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS', {}],
-      ['an unknown field', '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS', { value: 3, unit: 'days' }],
+      ['a key in lower case', '/api/v1/operating-parameters/approval_sla', { value: 3, reason: 'test change' }],
+      ['no value', '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS', { reason: 'test change' }],
+      [
+        'an unknown field',
+        '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS',
+        { value: 3, reason: 'test change', unit: 'days' },
+      ],
+      ['no reason', '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS', { value: 3 }],
+      [
+        'a whitespace-only reason',
+        '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS',
+        { value: 3, reason: '   ' },
+      ],
+      [
+        'a reason over 500 characters',
+        '/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS',
+        { value: 3, reason: 'x'.repeat(501) },
+      ],
     ])('turns away a parameter change with %s, 422', async (_name, path, body) => {
       const response = await request(app.getHttpServer()).put(path).set(asAdmin()).send(body).expect(422);
 
@@ -118,7 +136,7 @@ describe('operating parameter routes (e2e, no database)', () => {
       const response = await request(app.getHttpServer())
         [method.toLowerCase() as 'put' | 'patch'](path)
         .set('Authorization', bearer(principal(['SUPER_ADMIN'])))
-        .send({ value: 'UTC' });
+        .send({ value: 'UTC', reason: 'test change' });
 
       expect([404, 422]).toContain(response.status);
       expect(bodyOf(response).error.code).toMatch(/^(HTTP_NOT_FOUND|PARAMETER\.NOT_FOUND)$/);

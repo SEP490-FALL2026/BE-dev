@@ -2,17 +2,22 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AssignmentEndService } from '../assignment/assignment-end.service';
 import { SeatTargetNotFoundError } from '../public/licensing.errors';
-import type { OpenedRevocation, OpenRevocationInput } from '../public/licensing.types';
+import {
+  isSystemActor,
+  type OpenedRevocation,
+  type OpenRevocationInput,
+  type SystemActor,
+} from '../public/licensing.types';
 import { assertRevocable, assertRevocationSource, isOpenAssignment } from './revocation.policy';
 import { assertTiming } from './revocation-open.policy';
 import { ProvisioningTaskFrame } from './provisioning-task-frame.service';
 import { ProvisioningTaskReasonRepo } from './provisioning-task-reason.repo';
 import { ProvisioningTaskRepo } from './provisioning-task.repo';
+import { RevocationReadRepo } from './revocation-read.repo';
 import { RevocationRecorder } from './revocation-recorder.service';
-import { RevocationTaskFactory } from './revocation-task-factory.service';
+import { RevocationTaskFactory } from './revocation-open/provisioning-revocation-open.service';
 
 /**
  * The one gate that opens the revocation of a seat (`US-07-05` AC-3, AC-11, AC-12): every source (a return, a departure, a
@@ -30,18 +35,25 @@ export class RevocationService {
     private readonly reasons: ProvisioningTaskReasonRepo,
     private readonly ending: AssignmentEndService,
     private readonly catalog: CatalogApi,
-    private readonly organizationReads: OrganizationReadApi,
     private readonly frame: ProvisioningTaskFrame,
     private readonly factory: RevocationTaskFactory,
     private readonly recorder: RevocationRecorder,
+    private readonly queries: RevocationReadRepo,
   ) {}
+
+  selfExecutionMode(actor: AuthenticatedPrincipal, beneficiaryEmployeeId: string) {
+    return this.frame.selfExecutionMode(actor, beneficiaryEmployeeId);
+  }
 
   /**
    * Opens the revocation of a personal seat, or adds the reason to the one it has. Throws RevocationRefusedError,
-   * AssignmentNotFoundError, AssignmentNotOpenError, SeatTargetNotFoundError and ProvisioningAnotherItAdminNeededError (an IT
-   * Admin who asks for their own seat while another IT Admin can).
+   * AssignmentNotFoundError, AssignmentNotOpenError, and SeatTargetNotFoundError.
    */
-  async open(tx: DbTx, actor: AuthenticatedPrincipal, input: OpenRevocationInput): Promise<OpenedRevocation> {
+  async open(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal | SystemActor,
+    input: OpenRevocationInput,
+  ): Promise<OpenedRevocation> {
     const source = assertRevocationSource(input.source);
     const timing = assertTiming(input.timing);
     const now = input.now ?? new Date();
@@ -53,6 +65,10 @@ export class RevocationService {
     if (live && (await this.reasons.find(tx, live.id, source, referenceId))) {
       return { taskId: live.id, created: false, reasonAdded: false, status: live.status };
     }
+    if (!live && input.noReopenAfterFailure) {
+      const failed = await this.queries.findClosedFailedRevocationFor(tx, input.assignmentId, source, referenceId);
+      if (failed) return { taskId: failed.id, created: false, reasonAdded: false, status: 'CLOSED_FAILED' };
+    }
 
     const [plan] = await this.catalog.getPlanRevocationInfo([assignment.planId], tx);
     if (!plan) throw new SeatTargetNotFoundError('PLAN');
@@ -61,14 +77,20 @@ export class RevocationService {
       open: isOpenAssignment(assignment),
       provisioningType: plan.provisioningType,
     });
-    const selfExecuted = await this.selfExecuted(tx, actor, assignment.employeeId);
-    const organization = await this.organizationReads.getOrganization(tx);
-    if (!organization) throw new Error('A revocation was opened before installation');
+    const selfExecuted = await this.selfExecuted(actor, assignment.employeeId);
+    const organizationId = await this.frame.requireOrganizationId(tx);
 
     const task =
-      live ?? (await this.factory.create(tx, actor, { organizationId: organization.id, assignment, source, now }));
+      live ??
+      (await this.factory.create(tx, actor, {
+        organizationId,
+        assignment,
+        source,
+        notBefore: timing.notBefore,
+        now,
+      }));
     await this.recorder.record(tx, actor, {
-      organizationId: organization.id,
+      organizationId,
       task,
       reused: live !== null,
       assignmentId: assignment.id,
@@ -83,10 +105,10 @@ export class RevocationService {
     return { taskId: task.id, created: live === null, reasonAdded: live !== null, status: task.status };
   }
 
-  /** The rule of the IT Admin who is the one revoked (`QĐ-77m`); a person who is not an IT Admin is never restricted by it. */
-  private async selfExecuted(tx: DbTx, actor: AuthenticatedPrincipal, holderEmployeeId: string): Promise<boolean> {
-    if (!actor.roles.includes('IT_ADMIN')) return false;
+  /** Marks self-execution when an acting IT Admin opens a revocation on their own seat. */
+  private async selfExecuted(actor: AuthenticatedPrincipal | SystemActor, holderEmployeeId: string): Promise<boolean> {
+    if (isSystemActor(actor) || !actor.roles.includes('IT_ADMIN')) return false;
 
-    return (await this.frame.selfExecutionMode(actor, holderEmployeeId, tx)) === 'ALLOW_SELF_EXECUTED';
+    return (await this.frame.selfExecutionMode(actor, holderEmployeeId)) === 'ALLOW_SELF_EXECUTED';
   }
 }

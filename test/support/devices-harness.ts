@@ -8,13 +8,25 @@ import { DocumentHarness, PDF } from './document-harness';
 export interface DeviceWire {
   id: string;
   assetCode: string;
+  deviceType: 'LAP' | 'PC' | 'OTH';
+  serialNumber: string | null;
+  assetCodeOrigin: 'GENERATED' | 'LEGACY';
   hostname: string;
   os: string;
+  condition: 'USABLE' | 'IN_REPAIR' | 'BROKEN';
+  custody: 'IN_STOCK' | 'ASSIGNED' | 'AWAITING_RETURN' | 'RETIRED' | 'VOIDED';
+  retirementKind: 'DISPOSED' | 'LOST' | null;
+  currentDepartment: { id: string; name: string } | null;
   holder: { id: string; employeeCode: string; fullName: string } | null;
   registrationId: string | null;
   registeredFrom: string | null;
-  state: 'RETIRED' | 'UNREGISTERED' | 'COLLECTION_STOPPED' | 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT';
+  state: 'RETIRED' | 'UNREGISTERED' | 'NO_COLLECTOR' | 'COLLECTION_STOPPED' | 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT';
+  collection: {
+    state: 'RETIRED' | 'UNREGISTERED' | 'NO_COLLECTOR' | 'COLLECTION_STOPPED' | 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT';
+    lastAcceptedAt: string | null;
+  };
   signatureRecorded: boolean;
+  signatureMissing: boolean;
   retiredAt: string | null;
   acknowledgedFrom?: string | null;
   latestAcknowledgement?: { noticeVersionNumber: number; acknowledgedAt: string } | null;
@@ -26,6 +38,18 @@ export interface DeviceWire {
     endCause: string;
   } | null;
   retirementReason?: string | null;
+  conditionNote?: string | null;
+  voidedAt?: string | null;
+  voidReason?: string | null;
+  updatedAt?: string;
+  collectorInstalled?: boolean | null;
+  openReturnTask?: {
+    id: string;
+    dueOn: string;
+    departmentId: string | null;
+    actingItAdmins: Array<{ id: string; fullName: string }>;
+    waiting: boolean;
+  } | null;
 }
 
 export interface NoticeWire {
@@ -40,11 +64,27 @@ export interface MyDeviceWire {
   registrationId: string;
   deviceId: string;
   assetCode: string;
-  acknowledgementState: 'UNACKNOWLEDGED' | 'ACKNOWLEDGED' | 'STOPPED' | 'ENDED';
+  acknowledgementState: 'UNACKNOWLEDGED' | 'ACKNOWLEDGED' | 'STOPPED' | 'ENDED' | 'NOT_REQUIRED';
   acknowledgedVersionNumber: number | null;
   signatureRecorded: boolean;
   canAcknowledge: boolean;
   blockedReason: string | null;
+  stopRequestPending: boolean;
+}
+
+export interface StopRequestWire {
+  id: string;
+  registrationId: string;
+  deviceId: string;
+  holderEmployeeId: string;
+  state: 'OPEN' | 'COMPLETED' | 'INVALID';
+  invalidReason: 'DUPLICATE' | 'ALREADY_STOPPED' | 'REGISTRATION_ENDED' | null;
+  requestedAt: string;
+  dueAt: string;
+  handledAt: string | null;
+  handledByAppUserId: string | null;
+  selfHandled: boolean;
+  overdue: boolean;
 }
 
 export interface CredentialWire {
@@ -76,38 +116,68 @@ export const NOTICE_TEXT = {
 
 /** The installation with a storage in memory, plus the calls of the register of company machines, the notice and the holder. */
 export class DevicesHarness extends DocumentHarness {
-  private assets = 0;
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'DEVICE_EVIDENCE'] as const;
+  private writeLifecycle(id: string, operation: string, body: object, account: ApiAccount) {
+    return request(this.server())
+      .post(`/api/v1/devices/${id}/${operation}`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'DEVICE_EVIDENCE'));
+  }
 
-  /**
-   * The enrollment route allows ten exchanges a minute from one address, and every case of a file comes from the same one: the
-   * limit of the route is lifted for the suite, the global limit having been raised already. The limit itself is read off the route.
-   */
-  override async start(): Promise<void> {
-    await super.start();
+  private assets = 0;
+  /** Lift the enrollment throttle so the suite can make repeated calls from one address. */
+  override async start(options: Parameters<DocumentHarness['start']>[0] = {}): Promise<void> {
+    await super.start(options);
+    await this.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      this.seed.departmentId,
+      this.it1.employeeId,
+    ]);
     const route = Object.getOwnPropertyDescriptor(DeviceEnrollmentController.prototype, 'create')?.value as object;
     Reflect.defineMetadata('THROTTLER:LIMITdefault', 100_000, route);
   }
-
   private adminHeader = () => ({ Authorization: `Bearer ${this.admin}` });
-
   createDevice = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/devices').set(this.as(account)).send(body);
+  updateDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
+    request(this.server()).patch(`/api/v1/devices/${id}`).set(this.as(account)).send(body);
   listDevices = (query = '', account: ApiAccount = this.it1) =>
     request(this.server()).get(`/api/v1/devices${query}`).set(this.as(account));
   getDevice = (id: string, account: ApiAccount = this.it1) =>
     request(this.server()).get(`/api/v1/devices/${id}`).set(this.as(account));
-  changeHolder = (id: string, holderEmployeeId: string, account: ApiAccount = this.it1) =>
-    request(this.server())
-      .post(`/api/v1/devices/${id}/holder-changes`)
-      .set(this.as(account))
-      .send({ holderEmployeeId });
+  changeHolder = (id: string, holderEmployeeId: string, over: object = {}, account: ApiAccount = this.it1) =>
+    this.changeHolderRaw(
+      id,
+      { holderEmployeeId, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' }, ...over },
+      account,
+    );
+  changeHolderRaw = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'holder-changes', body, account);
+  returnDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'returns', body, account);
+  changeCondition = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'condition-changes', body, account);
   retire = (id: string, reason = 'The disk failed.', account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/retirements`).set(this.as(account)).send({ reason });
+    this.writeLifecycle(id, 'retirements', { reason }, account);
+  retireDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'retirements', body, account);
+  replaceDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'replacements', body, account);
+  voidDevice = (id: string, reason = 'Duplicate entry', account: ApiAccount = this.it1) =>
+    this.writeLifecycle(id, 'voids', { reason }, account);
+  activateDevice = (
+    deviceId: string,
+    body: { planId: string; licenseKeyId?: string },
+    account: ApiAccount = this.it1,
+  ) => request(this.server()).post(`/api/v1/devices/${deviceId}/activations`).set(this.as(account)).send(body);
   recordSignature = (registrationId: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/device-registrations/${registrationId}/signature-records`)
       .set(this.as(account))
       .send(body);
+  enableCollector = (registrationId: string, account: ApiAccount = this.it1) =>
+    request(this.server())
+      .post(`/api/v1/device-registrations/${registrationId}/collector-installation`)
+      .set(this.as(account));
   publishNotice = (body: object) =>
     request(this.server()).post('/api/v1/monitoring-notice-versions').set(this.adminHeader()).send(body);
   currentNotice = (account: ApiAccount = this.employee) =>
@@ -119,7 +189,15 @@ export class DevicesHarness extends DocumentHarness {
       .post(`/api/v1/me/device-registrations/${registrationId}/acknowledgements`)
       .set(this.as(account))
       .send({ noticeVersionId });
-
+  requestStop = (account: ApiAccount, registrationId: string, body: object = {}) =>
+    request(this.server())
+      .post(`/api/v1/me/device-registrations/${registrationId}/stop-requests`)
+      .set(this.as(account))
+      .send(body);
+  listStopRequests = (query = '', account: ApiAccount = this.it1) =>
+    request(this.server()).get(`/api/v1/device-stop-requests${query}`).set(this.as(account));
+  completeStop = (id: string, account: ApiAccount = this.it1, body: object = {}) =>
+    request(this.server()).post(`/api/v1/device-stop-requests/${id}/completion`).set(this.as(account)).send(body);
   createCode = (registrationId: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/device-registrations/${registrationId}/enrollment-codes`)
@@ -146,7 +224,6 @@ export class DevicesHarness extends DocumentHarness {
       .set(this.as(account));
   revokeCredential = (id: string, reason = 'The tool was reinstalled.', account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/device-credentials/${id}/revocations`).set(this.as(account)).send({ reason });
-
   allowlistPublish = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/collector-allowlist-versions').set(this.as(account)).send(body);
   allowlistEntries = (query = '', account: ApiAccount = this.it1) =>
@@ -161,6 +238,8 @@ export class DevicesHarness extends DocumentHarness {
       .post('/api/v1/ai-tool-status-snapshots')
       .set({ Authorization: `Bearer ${token}` })
       .send(body);
+  deviceRegistrations = (deviceId: string, query = '', account: ApiAccount = this.it1) =>
+    request(this.server()).get(`/api/v1/devices/${deviceId}/registrations${query}`).set(this.as(account));
   deviceUsage = (deviceId: string, query = '', account: ApiAccount = this.it1) =>
     request(this.server()).get(`/api/v1/devices/${deviceId}/usage${query}`).set(this.as(account));
   deviceStatus = (deviceId: string, query = '', account: ApiAccount = this.it1) =>
@@ -172,14 +251,25 @@ export class DevicesHarness extends DocumentHarness {
   myStatus = (account: ApiAccount, deviceId: string, query = '') =>
     request(this.server()).get(`/api/v1/me/devices/${deviceId}/tool-status${query}`).set(this.as(account));
 
-  /** An application of the catalog as the IT Admin declares it; `communication` makes it a messaging or meeting service. */
+  /**
+   * An application of the catalog as the IT Admin declares it; `communication` puts it in the functional group Liên lạc, which is what makes it
+   * a messaging or meeting service (`QĐ-111e`: the group, not an answer about messaging, decides).
+   */
   async catalogApplication(kind: 'SAAS' | 'LICENSED' | 'INTERNAL' = 'SAAS', communication = false): Promise<string> {
+    const group = communication
+      ? (
+          await this.ctx.sql.query<{ id: string }>(
+            `SELECT id FROM functional_groups WHERE system_key = 'COMMUNICATION'`,
+          )
+        ).rows[0].id
+      : undefined;
+
     return declareApplication(this.ctx, this.it1.accessToken, {
       name: this.unique('Tool'),
       kind,
       ...(kind === 'INTERNAL' ? {} : { vendorName: this.unique('Vendor') }),
       dataSensitivity: 'LOW',
-      communication: { personToPersonMessaging: communication, callsOrMeetings: false, mailbox: false },
+      ...(group === undefined ? {} : { functionalGroupId: group }),
     });
   }
 
@@ -222,16 +312,33 @@ export class DevicesHarness extends DocumentHarness {
   /** A new asset code each call, so cases do not collide. */
   assetCode = (): string => `AS-${String((this.assets += 1)).padStart(4, '0')}`;
 
-  /** A machine registered to `holderEmployeeId`, as the IT Admin does. */
-  async registered(holderEmployeeId: string, over: object = {}): Promise<DeviceWire> {
+  /** A machine registered to `holderEmployeeId`, as the IT Admin does (places unplaced fixtures into seed department for H17). */
+  async registered(holderEmployeeId: string, over: object = {}, account: ApiAccount = this.it1): Promise<DeviceWire> {
+    this.assets += 1;
+    const placed = await this.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM employee_placements WHERE employee_id = $1 AND valid_to IS NULL LIMIT 1`,
+      [holderEmployeeId],
+    );
+    if (placed.rowCount === 0) {
+      await this.ctx.sql.query(
+        `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
+         VALUES (gen_random_uuid(), $1, $2, $3, '2020-01-01')`,
+        [this.seed.organizationId, holderEmployeeId, this.seed.departmentId],
+      );
+    }
+
     return this.dataOf<DeviceWire>(
-      await this.createDevice({
-        assetCode: this.assetCode(),
-        hostname: `DES-${this.assets}`,
-        os: 'Windows 11',
-        holderEmployeeId,
-        ...over,
-      }).expect(201),
+      await this.createDevice(
+        {
+          deviceType: 'LAP',
+          hostname: `DES-${this.assets}`,
+          os: 'Windows 11',
+          holderEmployeeId,
+          collectorInstalled: true,
+          ...over,
+        },
+        account,
+      ).expect(201),
     );
   }
 

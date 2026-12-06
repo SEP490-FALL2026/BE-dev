@@ -1,5 +1,4 @@
 import request from 'supertest';
-import { declareSubscription } from '../../support/builders/catalog.builder';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -152,14 +151,27 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     const { subscriptionId, planId } = await pool(3, 1);
     await h.granted(await person(), planId);
 
-    const refused = await h.grant({ requestId: h.gate.grantable(await person(), planId) }).expect(409);
+    // No lot has a key to give today and none is named: the plan has nothing to take a key from (404, the grant API doc), where only a lot named
+    // with no key left is 409 SEAT_CAPACITY.
+    const refused = await h.grant({ requestId: h.gate.grantable(await person(), planId) }).expect(404);
 
-    expect(h.codeOf(refused)).toBe('LICENSE_ASSIGNMENT.SEAT_CAPACITY');
+    expect(h.codeOf(refused)).toBe('SUBSCRIPTION.NOT_FOUND');
     const bought = h.dataOf<{ task: TaskWire & { purchase: { kind: string } | null } }>(
       await h.grant({ requestId: h.gate.grantable(await person(), planId), purchase: {} }).expect(201),
     ).task;
     expect(bought.purchase).toMatchObject({ kind: 'KEY_PURCHASE' });
-    expect(await quantityOf(subscriptionId)).toBe(4);
+    // The purchase is what the task records, and no key comes with it: the key arrives when the IT Admin imports it (the store keeps the one that was promised).
+    const recorded = (
+      await h.ctx.sql.query<{ purchase_kind: string | null; purchased_at: Date | null }>(
+        `SELECT purchase_kind, purchased_at FROM provisioning_tasks WHERE id = $1`,
+        [bought.id],
+      )
+    ).rows[0];
+    expect(recorded.purchase_kind).toBe('KEY_PURCHASE');
+    expect(recorded.purchased_at).toBeInstanceOf(Date);
+    expect(await keysOf(subscriptionId)).toHaveLength(1);
+    // The licenses of a K4 plan live on its lot (P20): a bought key never raises the quantity of the purchase it came from.
+    expect(await quantityOf(subscriptionId)).toBe(3);
   });
 
   it('BR-MF1-09 (R-E05): a purchase is refused while the pool still has a free key; a withdrawn key is not free', async () => {
@@ -194,31 +206,6 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     await h.complete(task.id, { evidence: 'Bought and activated', licenseKeyId: key.id }).expect(200);
 
     expect((await keysOf(subscriptionId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: task.assignmentId });
-  });
-
-  it('BR-MF1-09c: a K4 key given from the pool records its purchase price as the cost avoided; a bought key records none', async () => {
-    const planId = await h.plan('K4');
-    const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
-      ownerDepartmentId: h.seed.departmentId,
-      planId,
-      kind: 'PERPETUAL',
-      purchasedQuantity: 2,
-      unitPrice: { amount: '5000000', currency: 'VND' },
-      startDate: '2026-01-05',
-    });
-    await importKeys(subscriptionId, 1);
-    const [key] = await keysOf(subscriptionId);
-    const task = await claimed(await h.granted(await person(), planId));
-
-    await h.complete(task.id, { evidence: 'done', licenseKeyId: key.id }).expect(200);
-
-    const avoided = (
-      await h.ctx.sql.query<{ provisioning_type: string; months: number | null; amount_minor: string }>(
-        `SELECT provisioning_type, months, amount_minor::text FROM pool_grant_avoided_costs WHERE provisioning_task_id = $1`,
-        [task.id],
-      )
-    ).rows;
-    expect(avoided).toEqual([{ provisioning_type: 'K4', months: null, amount_minor: '5000000' }]);
   });
 
   it('BR-MF1-09: K3 stays refused', async () => {

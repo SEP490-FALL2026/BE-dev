@@ -1,6 +1,7 @@
 import {
   PEOPLE,
   REQUEST_ID,
+  SELF_REQUEST_PEOPLE,
   STEP_ID,
   delegatedFacts,
   event,
@@ -26,7 +27,12 @@ describe('what the inbox tells the people of a request about how it is going and
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_SUBMITTED`, `${PEOPLE.head}:STEP_ASSIGNED`]);
       expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stage: 'WAITING_NEED_DECISION' });
-      expect(planned[1].params).toEqual({ requestId: REQUEST_ID, stepKind: 'NEED', cause: 'SUBMITTED' });
+      expect(planned[1].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'NEED',
+        cause: 'SUBMITTED',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells the requester that it waits under control when nobody holds the step, and nobody else', () => {
@@ -80,7 +86,12 @@ describe('what the inbox tells the people of a request about how it is going and
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_NEED_APPROVED`, `${PEOPLE.itAdmin}:STEP_ASSIGNED`]);
-      expect(planned[1].params).toEqual({ requestId: REQUEST_ID, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' });
+      expect(planned[1].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'IT_ASSESSMENT',
+        cause: 'ASSESSMENT',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells nobody of a step that waits for an IT Admin to hold it, and a renewal that it is applied at once', () => {

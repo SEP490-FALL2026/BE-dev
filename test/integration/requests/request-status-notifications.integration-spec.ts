@@ -1,5 +1,7 @@
+import request from 'supertest';
 import { StatusHarness, type NoticeRow } from '../../support/status-harness';
 import type { Unit } from '../../support/spend-harness';
+import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new StatusHarness();
 const M = 1_000_000;
@@ -12,10 +14,11 @@ interface TaskWire {
 /** What a notice says, without the ids that differ from one run to the next. */
 const said = (rows: NoticeRow[]) => rows.map((row) => row.code);
 
+afterEach(() => jest.restoreAllMocks());
+
 describe('the status of a request told to the people it concerns, over PostgreSQL (US-05-15)', () => {
   let plan: string;
   let figma: string;
-  let internalPlan: string;
   let subscriptionId: string;
   let counter = 0;
   let superAdminEmployeeId: string;
@@ -26,7 +29,6 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
     subscriptionId = await h.subscription(10);
     plan = await h.planOf(subscriptionId);
     figma = await h.planOf(await h.subscription(10));
-    internalPlan = await h.plan('K5');
     await h
       .declareTaxProfile((await h.vendorOf(plan)).id, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }])
       .expect(200);
@@ -77,6 +79,10 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         requestId: sent.id,
         stepKind: 'NEED',
         cause: 'SUBMITTED',
+        requesterEmployeeId: u.member.employeeId,
+        beneficiaryEmployeeId: null,
+        moreBeneficiaries: 0,
+        departmentId: u.department.id,
       });
 
       await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
@@ -322,8 +328,8 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
     it('tells the requester that a step they were waiting on waits for a head, the Super Admin alone of the alert and nobody else, and then that it is given', async () => {
       const u = await example();
       const successor = await h.staff(u.department, `NW-S${counter}`);
-      // An internal request keeps waiting for the successor; a paid one is turned into a one-step request instead (BR-MF1-02).
-      const sent = await h.sent(u.member, internalPlan, { termMonths: 1 });
+      // A paid request keeps waiting for the successor; free internal software goes on to the IT Admin instead (QĐ-111bc, D-78).
+      const sent = await h.sent(u.member, plan, { termMonths: 1 });
       await h.vacateHead(u.department.id).expect(200);
       await h.project();
 
@@ -361,8 +367,119 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         'REQUEST_WAITING_ENDED',
       ]);
       expect((await h.noticesOf(successor.employeeId, 'STEP_ASSIGNED')).map((row) => row.params)).toEqual([
-        { requestId: sent.id, stepKind: 'NEED', cause: 'WAIT_ENDED' },
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'WAIT_ENDED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
+    });
+  });
+
+  describe('a request sent again after it was returned, and a proposal of a head (B1, B4)', () => {
+    const resubmit = (id: string, account: Unit['member']['account'], body?: object) => {
+      const req = request(h.server()).post(`/api/v1/access-requests/${id}/resubmission`).set(h.as(account));
+      return body === undefined ? req : req.send(body);
+    };
+    const assigned = async (employeeId: string, id: string, cause: string) =>
+      (await h.noticesOf(employeeId, 'STEP_ASSIGNED'))
+        .filter((row) => row.subject_id === id && row.params.cause === cause)
+        .map((row) => row.params);
+
+    it('tells the head the need step is theirs again when the requester sends it again, and not the requester', async () => {
+      const u = await example();
+      const sent = await h.sent(u.member, plan, { termMonths: 1 });
+      await h.decide(sent.id, { decision: 'RETURN', reason: 'Say how many seats' }, u.head.account).expect(200);
+      await h.project();
+      expect(await assigned(u.head.employeeId, sent.id, 'RESUBMITTED')).toEqual([]);
+
+      await resubmit(sent.id, u.member.account, { replyNote: 'Need 3 seats' }).expect(200);
+      await h.project();
+
+      expect(await assigned(u.head.employeeId, sent.id, 'RESUBMITTED')).toEqual([
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
+      ]);
+      expect(await assigned(u.member.employeeId, sent.id, 'RESUBMITTED')).toEqual([]);
+    });
+
+    it('tells the IT Admin who holds the assessment that it is theirs again when the sender sends the proposal again', async () => {
+      const u = await example();
+      const proposed = await h.proposed(u.member);
+      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
+      // The holder of the step is read when the event is projected, so the approval is told before the step is closed by the return.
+      await h.project();
+      await h.saveAssessment(proposed.id, h.assessmentBody(), h.it1).expect(200);
+      await request(h.server())
+        .post(`/api/v1/access-requests/${proposed.id}/assessment/rejection`)
+        .set(h.as(h.it1))
+        .send({ decision: 'RETURN', reason: 'Name the vendor', checklist: h.checklists.yes('1.3') })
+        .expect(200);
+      await h.project();
+      expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
+
+      await resubmit(proposed.id, u.member.account, { replyNote: 'Vendor is Miro Inc.' }).expect(200);
+      await h.project();
+
+      expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
+      ]);
+      expect(await assigned(h.it1.employeeId, proposed.id, 'ASSESSMENT')).toHaveLength(1);
+      expect(await assigned(u.head.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
+    });
+
+    it('tells the IT Admin once that a head proposed new software for themselves, and the head nothing', async () => {
+      const u = await example();
+
+      const proposed = await h.proposed(u.head);
+      await h.project();
+      await h.project();
+
+      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
+      expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'SUBMITTED',
+          requesterEmployeeId: u.head.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
+      ]);
+      expect(await h.codesFor(u.head.employeeId, proposed.id)).not.toContain('STEP_ASSIGNED');
+    });
+
+    it('tells the IT Admin once, by the approval of the need and not by the proposal, when a member proposed it', async () => {
+      const u = await example();
+      const proposed = await h.proposed(u.member);
+      await h.project();
+      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual([]);
+
+      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
+      await h.project();
+
+      expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([]);
+      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
     });
   });
 
@@ -379,11 +496,14 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(u.head.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: sent.id,
         stepKind: 'NEED',
+        requesterEmployeeId: u.member.employeeId,
       });
       expect(await h.codesFor(u.member.employeeId, sent.id)).toEqual(['REQUEST_SUBMITTED']);
     });
 
     it('tells the approver who held the spend step that it was closed', async () => {
+      // QĐ-113d: this test withdraws after a decision, which only the system or the IT Admin can still do over HTTP.
+      liftWithdrawalAfterDecisionRefusal();
       const u = await example();
       const id = await h.waitingForApprover(u, plan, { amount: 5 * M });
 
@@ -394,13 +514,17 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(h.boss.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: id,
         stepKind: 'SPEND_APPROVAL',
+        requesterEmployeeId: u.member.employeeId,
       });
     });
 
     it('tells the IT Admin and Finance once that what was held went back, and the IT Admin that the task of the grant was cancelled', async () => {
+      // QĐ-113d: this test withdraws after a decision, which only the system or the IT Admin can still do over HTTP.
+      liftWithdrawalAfterDecisionRefusal();
       const u = await example();
       const id = await approved(u);
-      const task = await granted(id);
+      // Nobody has worked it: the grant takes the work for whoever presses it, so this is a task put back in the queue after a failure.
+      const task = await h.unclaimed((await granted(id)).id);
 
       await h.withdrawRequest(id, {}, u.member.account).expect(200);
       await h.project();
@@ -410,12 +534,23 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect(await released('COMMITMENT_RELEASED_BY_WITHDRAWAL', h.finance.employeeId)).toHaveLength(1);
       expect(await released('COMMITMENT_RELEASED_BY_WITHDRAWAL', h.it1.employeeId)).toHaveLength(1);
       const cancelled = await released('GRANT_TASK_CANCELLED', h.it1.employeeId);
-      expect(cancelled.map((row) => row.params)).toEqual([{ requestId: id, taskId: task.id }]);
+      expect(cancelled.map((row) => row.params)).toEqual([
+        {
+          requestId: id,
+          taskId: task.id,
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+          audience: 'IT_ADMIN',
+        },
+      ]);
       expect(await h.codesFor(u.member.employeeId, id)).not.toContain('REQUEST_WITHDRAWN');
       expect(JSON.stringify(await h.noticesAbout(id))).not.toMatch(/amount|minor|15000000/i);
     });
 
     it('gives the IT Admin the task to close when the grant had failed, and tells nobody the request ended before it did', async () => {
+      liftWithdrawalAfterDecisionRefusal();
       const u = await example();
       const id = await approved(u);
       const task = await granted(id);
@@ -426,7 +561,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect((await h.noticesOf(h.it1.employeeId, 'WITHDRAWAL_AWAITING_IT_CLOSE')).map((row) => row.params)).toEqual([
-        { requestId: id, taskId: task.id },
+        {
+          requestId: id,
+          taskId: task.id,
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+          audience: 'IT_ADMIN',
+        },
       ]);
       expect(await h.noticesOf(h.finance.employeeId, 'COMMITMENT_RELEASED_BY_WITHDRAWAL')).toEqual(
         expect.not.arrayContaining([expect.objectContaining({ subject_id: id })]),
@@ -477,6 +620,130 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect(await h.codesFor(colleague.employeeId, id)).toEqual(['REQUEST_WITHDRAWN']);
       expect(await h.codesFor(other.employeeId, id)).toEqual(['REQUEST_WITHDRAWN']);
       expect(await h.codesFor(u.head.employeeId, id)).toEqual(['REQUEST_SUBMITTED']);
+    });
+
+    it('tells the IT Admin who to grant to, by name and code, and the Super Admin to appoint a substitute when the department has none', async () => {
+      const u = await example();
+      const id = await approved(u);
+      await h.project();
+
+      const itRes = await h.inbox(h.it1).set('Accept-Language', 'vi').expect(200);
+      const itNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            message: string;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(itRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === id);
+      expect(itNotice).toBeDefined();
+      expect(itNotice?.message).toContain(`(P-N${counter}-E)`);
+      expect(itNotice?.message).toContain(', phòng ');
+      expect(itNotice?.params.audience).toBe('IT_ADMIN');
+      expect(itNotice?.target?.operationId).toBe('accessRequestGet');
+
+      counter += 1;
+      const noIt = await h.departmentWithHead(`P-NOIT${counter}`);
+      await h.budgetFor(noIt, { total: 100 * M, held: 20 * M, spent: 40 * M });
+      const noItId = await approved(noIt);
+      await h.project();
+
+      const saRes = await request(h.server())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .set('Accept-Language', 'vi')
+        .expect(200);
+      const saNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(saRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === noItId);
+      expect(saNotice).toBeDefined();
+      expect(saNotice?.params.audience).toBe('SUPER_ADMIN');
+      expect(saNotice?.target?.operationId).toBe('departmentItSubstituteList');
+    });
+
+    it('tells the Super Admin a withdrawn failed grant needs a substitute IT Admin when the department has none', async () => {
+      liftWithdrawalAfterDecisionRefusal();
+      const u = await example();
+      const id = await approved(u);
+      const task = await granted(id);
+      await h.claim(task.id).expect(200);
+      await h.fail(task.id, { reason: 'Vendor rejected' }).expect(200);
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [u.department.id]);
+
+      await h.withdrawRequest(id, { reason: 'Not needed' }, u.member.account).expect(200);
+      await h.project();
+
+      const saRes = await request(h.server())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .set('Accept-Language', 'vi')
+        .expect(200);
+      const notice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(saRes)
+        .items.find((item) => item.code === 'WITHDRAWAL_AWAITING_IT_CLOSE' && item.subject?.id === id);
+      expect(notice?.params.audience).toBe('SUPER_ADMIN');
+      expect(notice?.target?.operationId).toBe('departmentItSubstituteList');
+    });
+
+    it('names the person of each cancelled grant task when a group request is withdrawn', async () => {
+      liftWithdrawalAfterDecisionRefusal();
+      const u = await example();
+      counter += 1;
+      const first = await h.staff(u.department, `N-G1${counter}`);
+      const second = await h.staff(u.department, `N-G2${counter}`);
+      const id = await h.sentForPeople(plan, [first, second], u.head.account, {
+        businessReason: 'Group tools',
+      });
+      await h.setPayments(id, { amount: 10 * M });
+      await h.sendOn([id], u.head.account).expect(201);
+      await request(h.server())
+        .post(`/api/v1/access-requests/${id}/line-spend-decisions`)
+        .set(h.as(h.boss.account))
+        .send(
+          h.checklists.withYes('1.7', {
+            lines: [
+              { employeeId: first.employeeId, decision: 'APPROVE' },
+              { employeeId: second.employeeId, decision: 'APPROVE' },
+            ],
+          }),
+        )
+        .expect(200);
+      const firstTask = h.dataOf<{ task: TaskWire }>(
+        await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: first.employeeId }).expect(201),
+      ).task;
+      const secondTask = h.dataOf<{ task: TaskWire }>(
+        await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: second.employeeId }).expect(201),
+      ).task;
+      await h.unclaimed(firstTask.id);
+      await h.unclaimed(secondTask.id);
+
+      await h.withdrawRequest(id, { reason: 'Cancelled group' }, u.head.account).expect(200);
+      await h.project();
+
+      const cancelled = (await h.noticesOf(h.it1.employeeId, 'GRANT_TASK_CANCELLED')).filter(
+        (row) => row.subject_id === id,
+      );
+      expect(cancelled.map((row) => row.params.beneficiaryEmployeeId).sort()).toEqual(
+        [first.employeeId, second.employeeId].sort(),
+      );
+      expect(cancelled.every((row) => row.params.moreBeneficiaries === 0)).toBe(true);
     });
   });
 });

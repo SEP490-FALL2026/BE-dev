@@ -8,6 +8,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { PersonnelModule } from '../personnel/personnel.module';
+import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-facade.module';
 import { UsageModule } from '../usage/usage.module';
 import { BoardController } from './board/board.controller';
 import { BoardKpiService } from './board/board-kpi.service';
@@ -22,11 +23,18 @@ import { DecisionReclaimService } from './decision/decision-reclaim.service';
 import { DecisionReturnService } from './decision/decision-return.service';
 import { DecisionService } from './decision/decision.service';
 import { DecisionFollowUpService } from './decision/decision-follow-up.service';
+import { DecisionLeaveService } from './decision/decision-leave.service';
 import { DecisionFollowUpSweeper } from './decision/decision-follow-up.job';
 import { DecisionRoutingService } from './decision/decision-routing.service';
 import { DecisionTransferService } from './decision/decision-transfer.service';
+import { EscalationController } from './escalation/escalation.controller';
+import { EscalationFactsService } from './escalation/escalation-facts.service';
+import { EscalationRepo } from './escalation/escalation.repo';
+import { EscalationService } from './escalation/escalation.service';
 import { GhostSeatDecisionRepo } from './ghost-seat/ghost-seat-decision.repo';
+import { GhostSeatOpenWorkReader } from './ghost-seat/department-open-work.listener';
 import { GhostSeatSeatStateRepo } from './ghost-seat/ghost-seat-seat-state.repo';
+import { GhostSeatRunFacts } from './ghost-seat/ghost-seat-run-facts.service';
 import { GhostSeatRepo } from './ghost-seat/ghost-seat.repo';
 import { GhostSeatRevocationListener } from './ghost-seat/ghost-seat-revocation.listener';
 import { GhostSeatService } from './ghost-seat/ghost-seat.service';
@@ -67,8 +75,9 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     IdentityAccessFacadeModule,
     PersonnelModule,
     UsageModule,
+    PoliciesChecklistFacadeModule,
   ],
-  controllers: [BoardController, DecisionController, UsageRulesThresholdController],
+  controllers: [BoardController, DecisionController, EscalationController, UsageRulesThresholdController],
   providers: [
     BoardQueryService,
     BoardSummaryService,
@@ -78,6 +87,8 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     OptimizationApi,
     RuleRunQueryService,
     GhostSeatRepo,
+    GhostSeatRunFacts,
+    GhostSeatOpenWorkReader,
     GhostSeatService,
     GhostSeatRevocationListener,
     RuleRunRepo,
@@ -89,6 +100,7 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     DecisionRoutingService,
     DecisionTransferService,
     DecisionFollowUpService,
+    DecisionLeaveService,
     DecisionFollowUpSweeper,
     DecisionQueueService,
     DecisionReclaimService,
@@ -96,6 +108,9 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     DecisionReturnService,
     DecisionReminderService,
     GhostSeatDecisionRepo,
+    EscalationRepo,
+    EscalationFactsService,
+    EscalationService,
     UsageRulesRepo,
     GhostSeatSeatStateRepo,
     UsageNegationService,

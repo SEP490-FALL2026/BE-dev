@@ -1,9 +1,11 @@
 import request from 'supertest';
 import type { AssessmentQueueItemWire } from '../../../src/modules/requests/assessment-queue/assessment-queue.dto';
 import type { ApiAccount } from '../../support/api-accounts';
+import { withSubstitute } from '../../support/it-substitute';
 import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter, tablesOf } from '../../support/query-count';
 import { AccessRequestWire, Department, Person, RequestHarness } from '../../support/request-harness';
+import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new RequestHarness();
 
@@ -17,6 +19,8 @@ interface QueueWire {
  * IT Admin finds the proposals of the departments they work, with who holds them and how far the assessment has come, and goes on
  * with the routes of the request, which keep their rules. Nobody else reads it.
  */
+afterEach(() => jest.restoreAllMocks());
+
 describe('the proposals waiting for IT assessment (integration, real PostgreSQL)', () => {
   let relay: PgRelay;
   let counter: QueryCounter;
@@ -161,16 +165,11 @@ describe('the proposals waiting for IT assessment (integration, real PostgreSQL)
       expect(Date.parse(item?.waitingSince ?? '')).not.toBeNaN();
     });
 
-    it('opens a department nobody who works is in charge of to every IT Admin, as held by nobody', async () => {
+    it('does not open a department nobody who works is in charge of to any IT Admin: there is no common queue (QĐ-118d)', async () => {
       const proposed = await awaiting(noItStaff, noItHead);
 
-      for (const account of [itDesign.account, itOps.account]) {
-        expect(await itemOf(account, proposed.id)).toMatchObject({
-          holder: 'NOBODY',
-          assignee: null,
-          waitingReason: 'NO_IT_ADMIN_IN_CHARGE',
-          canAct: true,
-        });
+      for (const account of [itDesign.account, itOps.account, itOps2.account]) {
+        expect(await itemOf(account, proposed.id)).toBeUndefined();
       }
     });
 
@@ -186,6 +185,8 @@ describe('the proposals waiting for IT assessment (integration, real PostgreSQL)
     });
 
     it('drops a proposal that is completed, refused at the gate or withdrawn', async () => {
+      // QĐ-113d: this test withdraws after a decision, which only the system or the IT Admin can still do over HTTP.
+      liftWithdrawalAfterDecisionRefusal();
       const done = await inDesign();
       const refused = await inDesign();
       const withdrawn = await inDesign();
@@ -274,8 +275,10 @@ describe('the proposals waiting for IT assessment (integration, real PostgreSQL)
       const listed = await itemOf(itDesign.account, proposed.id);
       expect((await h.assessmentWire(proposed.id, itDesign.account)).requestId).toBe(listed?.requestId);
 
-      // Another IT Admin of the department completes it between the list and the action.
-      await complete(proposed.id, itOps.account).expect(200);
+      // Another IT Admin who works for the department (the one the Super Admin appointed to stand in) completes it between the list and the action.
+      await withSubstitute(h, design.id, itOps.employeeId, 'Cover while the list is read', async () => {
+        await complete(proposed.id, itOps.account).expect(200);
+      });
 
       expect(h.codeOf(await save(proposed.id, h.assessmentBody()).expect(409))).toBe(
         'ACCESS_REQUEST.NOT_AWAITING_ASSESSMENT',

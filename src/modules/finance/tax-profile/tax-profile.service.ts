@@ -1,27 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
-import { estimateTax } from '../../../core/money/tax-estimate';
 import { readSqlState, TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { financeAuditEvent } from '../finance-audit-event.mapper';
 import { TaxProfileVendorNotFoundError } from '../public/finance.errors';
-import {
-  DEFAULT_TAX_PROFILE,
-  cleanTaxLines,
-  defaultProfileView,
-  sameProfile,
-  toProfileView,
-} from './tax-profile.policy';
+import { cleanTaxLines, estimateByProfile, sameProfile, toProfileView } from './tax-profile.policy';
 import { TaxProfileRepo } from './tax-profile.repo';
-import type {
-  DefaultTaxProfileView,
-  TaxEstimateResult,
-  TaxGroup,
-  TaxLineInput,
-  TaxProfileView,
-} from '../public/finance.types';
+import type { TaxEstimateResult, TaxGroup, TaxLineInput, TaxProfileView } from '../public/finance.types';
 import type { TaxProfileContent } from './tax-profile.types';
 
 const snapshot = (profile: TaxProfileContent & { version: number }) => ({
@@ -31,16 +18,6 @@ const snapshot = (profile: TaxProfileContent & { version: number }) => ({
     (line) => `${line.taxType}|${line.rateBp}|${line.deductible ? 'deductible' : 'not deductible'}`,
   ),
 });
-
-function estimateFrom(current: TaxProfileContent | null, netMinor: bigint): TaxEstimateResult {
-  const profile: TaxProfileContent = current ?? DEFAULT_TAX_PROFILE;
-
-  return {
-    ...estimateTax(netMinor, profile.lines),
-    basis: current ? 'PROFILE' : 'DEFAULT_NO_PROFILE',
-    group: profile.group,
-  };
-}
 
 /**
  * The tax profile Finance declares for a vendor (`US-12-09`) and the estimate drawn from it. Every declaration that
@@ -59,20 +36,15 @@ export class TaxProfileService {
   ) {}
 
   /**
-   * The profile of the vendor as answered: `DECLARED` with the newest declaration, or `MISSING` with none and the
-   * default profile its estimates fall back on (`QĐ-60b`), so Finance sees what is still to declare.
+   * The profile of the vendor as answered: `DECLARED` with the newest declaration, or `MISSING` with none, so Finance
+   * sees what is still to declare. A vendor with none is not estimated (Owner 02/12/2026, replaces part of `QĐ-60b`).
    */
-  async view(vendorId: string): Promise<{
-    status: 'DECLARED' | 'MISSING';
-    profile: TaxProfileView | null;
-    defaultProfile: DefaultTaxProfileView;
-  }> {
+  async view(vendorId: string): Promise<{ status: 'DECLARED' | 'MISSING'; profile: TaxProfileView | null }> {
     const current = await this.repo.readCurrent(vendorId);
 
     return {
       status: current ? 'DECLARED' : 'MISSING',
       profile: current ? toProfileView(current) : null,
-      defaultProfile: defaultProfileView(),
     };
   }
 
@@ -133,11 +105,11 @@ export class TaxProfileService {
   }
 
   /**
-   * What the tax on a price before tax is estimated to be for this vendor, from its newest declaration, or from the
-   * default profile when it has none (`basis` says which, so the answer is never shown as more than an estimate).
+   * What the tax on a price before tax is estimated to be for this vendor, from its newest declaration. A vendor with
+   * none is not estimated: `basis` is `NO_PROFILE` and every tax amount is 0 (Owner 02/12/2026 and 03/12/2026, replaces part of `QĐ-60b`).
    */
   async estimate(vendorId: string, netMinor: bigint, tx?: DbTx): Promise<TaxEstimateResult> {
-    return estimateFrom(await this.repo.readCurrent(vendorId, tx), netMinor);
+    return estimateByProfile(await this.repo.readCurrent(vendorId, tx), netMinor);
   }
 
   /**
@@ -150,7 +122,7 @@ export class TaxProfileService {
   ): Promise<TaxEstimateResult[]> {
     const profiles = await this.repo.readCurrentMany([...new Set(items.map((item) => item.vendorId))], tx);
 
-    return items.map((item) => estimateFrom(profiles.get(item.vendorId) ?? null, item.netMinor));
+    return items.map((item) => estimateByProfile(profiles.get(item.vendorId) ?? null, item.netMinor));
   }
 
   /** For each of these vendors, the group and version of its newest declaration; those with none are absent. */

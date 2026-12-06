@@ -5,14 +5,22 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { BaselineSubscription } from '../public/catalog.types';
-import { orderBySourcePreference, pickPriceSource, type LivenessFacts } from './pool/subscription-pool.policy';
-import { livePricedOf, PLAN_KIND, PRICE_FIELDS, pricedOn, withPriceSource } from './subscription-priced.repo';
-import { notTakenOverOn } from './subscription-granting.repo';
+import { type LivenessFacts } from './pool/subscription-pool.policy';
+import { monthlyPriceOf } from './price/subscription-price.policy';
+import { derivedMonthlyUnitPriceMinor } from './subscription.policy';
+import {
+  findPricedCyclesInDb,
+  findPricedLineOfPlan,
+  findPricedSubscriptionOfPlan,
+  type PricedOfPlanResult,
+} from './subscription-priced.repo';
 import type {
   NewSubscription,
+  OriginalPriceRecord,
   PriceSnapshotRecord,
   SubscriptionKind,
   SubscriptionListFilter,
+  SubscriptionListScope,
   SubscriptionRecord,
   SubscriptionState,
   UnitPriceRecord,
@@ -20,45 +28,76 @@ import type {
 
 /** The plan, its application and the vendor of it, only as far as a subscription is answered with them. */
 const WITH_PLAN = {
+  workspace: { select: { id: true, name: true } },
   plan: {
     select: {
       name: true,
       pricingModel: true,
+      provisioningType: true,
+      hasAdminConsole: true,
       application: {
-        select: { id: true, name: true, kind: true, vendor: { select: { id: true, name: true } } },
+        select: { id: true, name: true, logoUrl: true, kind: true, vendor: { select: { id: true, name: true } } },
       },
     },
   },
 } as const;
 type Row = Prisma.SubscriptionGetPayload<{ include: typeof WITH_PLAN }>;
+/** The columns the payment days of a subscription are worked out from, including line closures (F-4) and invoicedLater (F-7). */
+export type PaidTermRow = Prisma.SubscriptionGetPayload<{
+  select: {
+    id: true;
+    planId: true;
+    responsibleItAdminEmployeeId: true;
+    billingCycle: true;
+    startDate: true;
+    endDate: true;
+    renewalDate: true;
+    autoRenew: true;
+    invoicedLater: true;
+    createdAt: true;
+    lines: { select: { closedOn: true; closedReason: true } };
+  };
+}>;
+/** A subscription that runs a period (`QĐ-111o`): not a purchase made once, not a draft, not a period a later one continues. */
+const RUNS_A_PERIOD: Prisma.SubscriptionWhereInput = { kind: 'TERM', status: 'ACTIVE', renewedBy: null };
 
 const date = (value: Date | null) => (value ? fromDateColumn(value) : null);
 const column = (value: string | null) => (value ? toDateColumn(value) : null);
 
-function toRecord(row: Row): SubscriptionRecord {
-  const unitPrice: UnitPriceRecord | null =
-    row.unitPriceMinor !== null && row.unitPriceCurrency !== null && row.priceRecordedOn !== null
-      ? {
-          amountMinor: row.unitPriceMinor,
-          currency: row.unitPriceCurrency,
-          recordedOn: fromDateColumn(row.priceRecordedOn),
-        }
-      : null;
-  const priceSnapshot: PriceSnapshotRecord | null =
-    row.priceRate !== null &&
+function unitPriceOf(row: Row): UnitPriceRecord | null {
+  return row.unitPriceMinor !== null && row.unitPriceCurrency !== null && row.priceRecordedOn !== null
+    ? {
+        amountMinor: row.unitPriceMinor,
+        currency: row.unitPriceCurrency,
+        recordedOn: fromDateColumn(row.priceRecordedOn),
+      }
+    : null;
+}
+
+function priceSnapshotOf(row: Row): PriceSnapshotRecord | null {
+  return row.priceRate !== null &&
     row.priceRateDate !== null &&
     row.priceRateSource !== null &&
     row.priceReportingMinor !== null &&
     row.priceReportingCurrency !== null
-      ? {
-          rate: parseRate(row.priceRate.toFixed(10)),
-          rateDate: fromDateColumn(row.priceRateDate),
-          rateSource: row.priceRateSource,
-          reportingMinor: row.priceReportingMinor,
-          reportingCurrency: row.priceReportingCurrency,
-          exchangeRateId: row.priceExchangeRateId,
-        }
-      : null;
+    ? {
+        rate: parseRate(row.priceRate.toFixed(10)),
+        rateDate: fromDateColumn(row.priceRateDate),
+        rateSource: row.priceRateSource,
+        reportingMinor: row.priceReportingMinor,
+        reportingCurrency: row.priceReportingCurrency,
+        exchangeRateId: row.priceExchangeRateId,
+      }
+    : null;
+}
+
+function originalPriceOf(row: Row): OriginalPriceRecord | null {
+  return row.originalUnitPriceMinor !== null && row.originalCurrency !== null
+    ? { amountMinor: row.originalUnitPriceMinor, currency: row.originalCurrency }
+    : null;
+}
+
+function toRecord(row: Row): SubscriptionRecord {
   const { application } = row.plan;
   if (!application.vendor) throw new Error('A subscription belongs to an application with a vendor');
 
@@ -67,16 +106,20 @@ function toRecord(row: Row): SubscriptionRecord {
     planId: row.planId,
     planName: row.plan.name,
     planPricingModel: row.plan.pricingModel,
-    ownerDepartmentId: row.ownerDepartmentId, // Gói 9: nullable kho chung
+    planProvisioningType: row.plan.provisioningType,
+    planHasAdminConsole: row.plan.hasAdminConsole,
     applicationId: application.id,
     applicationName: application.name,
+    applicationLogoUrl: application.logoUrl,
     applicationKind: application.kind,
     vendor: { id: application.vendor.id, name: application.vendor.name },
     kind: row.kind,
     status: row.status,
     purchasedQuantity: row.purchasedQuantity,
-    unitPrice,
-    priceSnapshot,
+    unitPrice: unitPriceOf(row),
+    monthlyUnitPriceMinor: row.monthlyUnitPriceMinor,
+    priceSnapshot: priceSnapshotOf(row),
+    originalPrice: originalPriceOf(row),
     billingCycle: row.billingCycle,
     commitmentTermMonths:
       row.commitmentTermMonths === 1 || row.commitmentTermMonths === 12 ? row.commitmentTermMonths : null,
@@ -91,6 +134,10 @@ function toRecord(row: Row): SubscriptionRecord {
     vendorMinimumSeats: row.vendorMinimumSeats,
     isPrimaryForPlan: row.isPrimaryForPlan,
     renewedFromId: row.renewedFromId,
+    workspace: row.workspace ? { id: row.workspace.id, name: row.workspace.name } : null,
+    seatCounting: row.seatCounting === 'MEMBERS' ? 'MEMBERS' : 'FIXED',
+    minimumSeatsTotal: row.minimumSeatsTotal,
+    invoicedLater: row.invoicedLater,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -103,6 +150,10 @@ function columnsOf(state: SubscriptionState) {
     purchasedQuantity: state.purchasedQuantity,
     unitPriceMinor: state.unitPrice?.amountMinor ?? null,
     unitPriceCurrency: state.unitPrice?.currency ?? null,
+    monthlyUnitPriceMinor:
+      state.monthlyUnitPriceMinor !== undefined
+        ? state.monthlyUnitPriceMinor
+        : derivedMonthlyUnitPriceMinor(state.unitPrice, state.billingCycle),
     priceRecordedOn: state.unitPrice ? toDateColumn(state.unitPrice.recordedOn) : null,
     priceRate: state.priceSnapshot ? formatRate(state.priceSnapshot.rate) : null,
     priceRateDate: state.priceSnapshot ? toDateColumn(state.priceSnapshot.rateDate) : null,
@@ -110,6 +161,8 @@ function columnsOf(state: SubscriptionState) {
     priceReportingMinor: state.priceSnapshot?.reportingMinor ?? null,
     priceReportingCurrency: state.priceSnapshot?.reportingCurrency ?? null,
     priceExchangeRateId: state.priceSnapshot?.exchangeRateId ?? null,
+    originalUnitPriceMinor: state.originalPrice?.amountMinor ?? null,
+    originalCurrency: state.originalPrice?.currency ?? null,
     billingCycle: state.billingCycle,
     commitmentTermMonths: state.commitmentTermMonths,
     startDate: column(state.startDate),
@@ -122,6 +175,10 @@ function columnsOf(state: SubscriptionState) {
     responsibleItAdminEmployeeId: state.responsibleItAdminEmployeeId,
     vendorMinimumSeats: state.vendorMinimumSeats,
     isPrimaryForPlan: state.isPrimaryForPlan,
+    ...(state.workspaceId === undefined ? {} : { workspaceId: state.workspaceId }),
+    ...(state.seatCounting === undefined ? {} : { seatCounting: state.seatCounting }),
+    ...(state.minimumSeatsTotal === undefined ? {} : { minimumSeatsTotal: state.minimumSeatsTotal }),
+    ...(state.invoicedLater === undefined ? {} : { invoicedLater: state.invoicedLater }),
   };
 }
 
@@ -131,14 +188,14 @@ export class SubscriptionRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   async insert(tx: DbTx, input: NewSubscription): Promise<SubscriptionRecord> {
-    const { organizationId, planId, ownerDepartmentId, kind, renewedFromId, ...state } = input;
+    const { organizationId, planId, kind, renewedFromId, ...state } = input;
     const row = await tx.subscription.create({
       data: {
         organizationId,
         planId,
-        ownerDepartmentId,
         kind,
         renewedFromId: renewedFromId ?? null,
+        createdAt: new Date(),
         ...columnsOf(state),
       },
       include: WITH_PLAN,
@@ -175,6 +232,29 @@ export class SubscriptionRepo {
     return new Map(rows.flatMap((row) => (row.renewedFromId ? [[row.renewedFromId, row.id] as const] : [])));
   }
 
+  /** The ids of the subscriptions this IT Admin answers for, in one statement. */
+  async idsResponsibleFor(employeeId: string, tx?: DbTx): Promise<string[]> {
+    const rows = await (tx ?? this.prisma).subscription.findMany({
+      where: { responsibleItAdminEmployeeId: employeeId },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
+  /** Distinct responsible IT Admin employee ids on active subscriptions of the plan, ordered by employee id. */
+  async findActiveResponsibleItAdminIdsOfPlan(planId: string, tx?: DbTx): Promise<string[]> {
+    const rows = await (tx ?? this.prisma).subscription.findMany({
+      where: { planId, status: 'ACTIVE', responsibleItAdminEmployeeId: { not: null } },
+      select: { responsibleItAdminEmployeeId: true },
+      distinct: ['responsibleItAdminEmployeeId'],
+      orderBy: { responsibleItAdminEmployeeId: 'asc' },
+    });
+
+    return rows.flatMap((row) => (row.responsibleItAdminEmployeeId !== null ? [row.responsibleItAdminEmployeeId] : []));
+  }
+
   /** The subscriptions with these ids, in one read; an id that does not exist is absent. */
   async findMany(ids: readonly string[], tx?: DbTx): Promise<SubscriptionRecord[]> {
     if (ids.length === 0) return [];
@@ -199,21 +279,74 @@ export class SubscriptionRepo {
     return this.find(id, tx);
   }
 
-  /** The subscriptions and perpetual purchases of these plans: only what a rule about their term needs. */
+  /**
+   * Locks every subscription currently marked primary for `planId` together with `extraIds` in one statement ordered by `id`,
+   * so concurrent primary changes or renewal completions serialize before locking the plan.
+   */
+  async lockPrimaryCandidates(tx: DbTx, planId: string, extraIds: readonly string[]): Promise<void> {
+    const uniqueIds = [...new Set(extraIds)];
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM subscriptions
+       WHERE (plan_id = ${planId}::uuid AND is_primary_for_plan = true)
+          OR id = ANY(${uniqueIds}::uuid[])
+       ORDER BY id FOR UPDATE`;
+  }
+
+  /**
+   * Hands every subscription that names `fromEmployeeId` responsible to `toEmployeeId` (`QĐ-111g`), in one statement: the rows are locked in
+   * id order first, so two handing overs of the same IT Admin queue up and the second finds none. Returns the ids it moved, in id order.
+   */
+  async reassignResponsible(tx: DbTx, fromEmployeeId: string, toEmployeeId: string): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      WITH held AS (
+        SELECT id FROM subscriptions WHERE responsible_it_admin_employee_id = ${fromEmployeeId}::uuid ORDER BY id FOR UPDATE)
+      UPDATE subscriptions s
+         SET responsible_it_admin_employee_id = ${toEmployeeId}::uuid, updated_at = now()
+        FROM held WHERE s.id = held.id
+      RETURNING s.id`;
+
+    return rows.map((row) => row.id).sort();
+  }
+
+  /**
+   * Names `employeeId` as the IT Admin who answers for the subscription (`QĐ-118f`). The caller holds the row `FOR UPDATE` and has judged the
+   * person; this only writes.
+   */
+  async setResponsible(tx: DbTx, id: string, employeeId: string): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE subscriptions SET responsible_it_admin_employee_id = ${employeeId}::uuid, updated_at = now() WHERE id = ${id}::uuid`;
+  }
+
+  /** How many subscriptions name each of these IT Admins responsible (`QĐ-111g`); one who answers for none is absent. */
+  async countResponsibleOf(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, number>> {
+    if (employeeIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).$queryRaw<{ employee_id: string; total: number }[]>`
+      SELECT responsible_it_admin_employee_id AS employee_id, count(*)::int AS total
+        FROM subscriptions WHERE responsible_it_admin_employee_id = ANY(${[...employeeIds]}::uuid[])
+       GROUP BY responsible_it_admin_employee_id`;
+
+    return new Map(rows.map((row) => [row.employee_id, row.total]));
+  }
+
+  /**
+   * The subscriptions and perpetual purchases of these plans: only what a rule about their term needs. A period belongs to a plan by its own
+   * plan and by each live line, and is named once: with its own plan when that is one of these, else the first plan of its live lines that is.
+   */
   async findOfPlans(
     planIds: readonly string[],
     tx?: DbTx,
   ): Promise<{ subscriptionId: string; planId: string; kind: SubscriptionKind; endDate: BusinessDate | null }[]> {
     if (planIds.length === 0) return [];
+    const live = { planId: { in: [...planIds] }, closedReason: null };
     const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: { planId: { in: [...planIds] } },
-      select: { id: true, planId: true, kind: true, endDate: true },
+      where: { OR: [{ planId: { in: [...planIds] } }, { lines: { some: live } }] },
+      select: { id: true, planId: true, kind: true, endDate: true, lines: { where: live, select: { planId: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
 
     return rows.map((row) => ({
       subscriptionId: row.id,
-      planId: row.planId,
+      planId: planIds.includes(row.planId) ? row.planId : row.lines.map((line) => line.planId).sort()[0],
       kind: row.kind,
       endDate: row.endDate ? fromDateColumn(row.endDate) : null,
     }));
@@ -227,73 +360,27 @@ export class SubscriptionRepo {
     if (planIds.length === 0) return [];
     const rows = await (tx ?? this.prisma).subscription.findMany({
       where: { planId: { in: [...planIds] }, plan: { provisioningType: { in: ['K2', 'K4'] } }, renewedBy: null },
-      select: { id: true, planId: true, status: true, kind: true, endDate: true },
+      select: {
+        id: true,
+        planId: true,
+        workspaceId: true,
+        status: true,
+        kind: true,
+        endDate: true,
+        lines: { select: { closedReason: true } },
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
 
     return rows.map((row) => ({
       id: row.id,
       planId: row.planId,
+      workspaceId: row.workspaceId,
       status: row.status,
       kind: row.kind,
       endDate: date(row.endDate),
-      renewed: false,
+      renewed: row.lines.length > 0 && row.lines.every((line) => line.closedReason !== null),
     }));
-  }
-
-  /** The subscriptions of one plan a seat can be taken from on `today`, in the order a grant takes them (see `findGrantableOfPlans`). */
-  async findGrantableOfPlan(planId: string, today: BusinessDate, tx?: DbTx) {
-    return (await this.findGrantableOfPlans([planId], today, tx)).get(planId) ?? [];
-  }
-
-  /**
-   * The same for many plans in one read, by plan (a plan with none is absent). A draft is left out (its seats cannot be granted), and so is
-   * a subscription whose period already ended or that a later period has taken over (active and started: `notTakenOverOn`); a period
-   * recorded ahead of its start is in, next to the one that still runs. Per plan the primary subscription comes first, then the one that
-   * would price the plan: the order a grant with no subscription named takes them.
-   */
-  async findGrantableOfPlans(
-    planIds: readonly string[],
-    today: BusinessDate,
-    tx?: DbTx,
-  ): Promise<Map<string, { subscriptionId: string; purchasedQuantity: number | null; isPrimaryForPlan: boolean }[]>> {
-    const grantable = new Map<
-      string,
-      { subscriptionId: string; purchasedQuantity: number | null; isPrimaryForPlan: boolean }[]
-    >();
-    if (planIds.length === 0) return grantable;
-    const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: {
-        planId: { in: [...planIds] },
-        status: 'ACTIVE',
-        AND: [notTakenOverOn(today), { OR: [{ endDate: null }, { endDate: { gte: toDateColumn(today) } }] }],
-      },
-      select: {
-        id: true,
-        planId: true,
-        purchasedQuantity: true,
-        startDate: true,
-        isPrimaryForPlan: true,
-        unitPriceMinor: true,
-        priceReportingMinor: true,
-        billingCycle: true,
-      },
-    });
-    type Source = ReturnType<typeof withPriceSource<(typeof rows)[number]>>;
-    const byPlan = new Map<string, Source[]>();
-    for (const row of rows) byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), withPriceSource(row)]);
-    for (const [planId, sources] of byPlan) {
-      grantable.set(
-        planId,
-        orderBySourcePreference(sources).map((row) => ({
-          subscriptionId: row.id,
-          purchasedQuantity: row.purchasedQuantity,
-          isPrimaryForPlan: row.isPrimaryForPlan,
-        })),
-      );
-    }
-
-    return grantable;
   }
 
   /**
@@ -305,65 +392,24 @@ export class SubscriptionRepo {
    */
   async findPricedOfPlan(
     planId: string,
+    today: BusinessDate,
     tx?: DbTx,
     on?: BusinessDate,
-  ): Promise<{
-    subscriptionKind: 'TERM' | 'PERPETUAL';
-    unitPriceMinor: bigint;
-    currency: string;
-    /** The unit price converted to the reporting currency when it was recorded; null when it was not converted. */
-    reporting: { amountMinor: bigint; currency: string } | null;
-    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
-    allowsMidTermReduction: boolean;
-  } | null> {
+  ): Promise<PricedOfPlanResult | null> {
     const db = tx ?? this.prisma;
-    const select = { id: true, startDate: true, isPrimaryForPlan: true, ...PRICE_FIELDS, ...PLAN_KIND } as const;
-    let row =
-      on === undefined
-        ? null
-        : pickPriceSource(
-            (await db.subscription.findMany({ where: { planId, ...pricedOn(on) }, select })).map(withPriceSource),
-          );
-    row ??= pickPriceSource(
-      (await db.subscription.findMany({ where: { planId, ...livePricedOf() }, select })).map(withPriceSource),
-    );
-    if (!row || row.unitPriceMinor === null || row.unitPriceCurrency === null) return null;
+    const fromLines = await findPricedLineOfPlan(db, planId, today, on);
+    if (fromLines) return fromLines;
 
-    return {
-      subscriptionKind: row.plan.provisioningType === 'K4' ? 'PERPETUAL' : row.kind,
-      unitPriceMinor: row.unitPriceMinor,
-      currency: row.unitPriceCurrency,
-      reporting:
-        row.priceReportingMinor !== null && row.priceReportingCurrency !== null
-          ? { amountMinor: row.priceReportingMinor, currency: row.priceReportingCurrency }
-          : null,
-      billingCycle: row.billingCycle,
-      allowsMidTermReduction: row.allowsMidTermReduction,
-    };
+    return findPricedSubscriptionOfPlan(db, planId, today, on);
   }
 
   /** The billing cycles of the main subscriptions pricing these plans, one per plan (`ONE_TIME` for a perpetual purchase); no department is asked. */
-  async findPricedCyclesOfPlans(
+  findPricedCyclesOfPlans(
     planIds: readonly string[],
+    today: BusinessDate,
     tx?: DbTx,
   ): Promise<Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
-    const cycles = new Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>();
-    if (planIds.length === 0) return cycles;
-    const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: { planId: { in: [...planIds] }, ...livePricedOf() },
-      select: { id: true, planId: true, startDate: true, isPrimaryForPlan: true, ...PRICE_FIELDS, ...PLAN_KIND },
-    });
-    const byPlan = new Map<string, Array<ReturnType<typeof withPriceSource> & { kind: SubscriptionKind }>>();
-    for (const row of rows) {
-      const kind: SubscriptionKind = row.plan.provisioningType === 'K4' ? 'PERPETUAL' : row.kind;
-      byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), { ...withPriceSource(row), kind }]);
-    }
-    for (const [planId, sources] of byPlan) {
-      const chosen = pickPriceSource(sources);
-      if (chosen) cycles.set(planId, chosen.kind === 'PERPETUAL' ? 'ONE_TIME' : chosen.billingCycle);
-    }
-
-    return cycles;
+    return findPricedCyclesInDb(tx ?? this.prisma, planIds, today);
   }
 
   async find(id: string, tx?: DbTx): Promise<SubscriptionRecord | null> {
@@ -412,36 +458,6 @@ export class SubscriptionRepo {
   }
 
   /**
-   * The ids of the term subscriptions a department owns that are not over on `day`, by id: those with no end date, an end date that
-   * has not passed, or that renew themselves (the catalog records no cancellation yet, so only an end date or switching the renewal
-   * off ends one). A draft counts: its data is incomplete, not its obligation.
-   */
-  async termIdsNotOverOf(departmentId: string, day: BusinessDate, tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: {
-        ownerDepartmentId: departmentId,
-        kind: 'TERM',
-        OR: [{ endDate: null }, { endDate: { gte: toDateColumn(day) } }, { autoRenew: true }],
-      },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-
-    return rows.map((row) => row.id);
-  }
-
-  /** The ids of the perpetual purchases a department owns, by id: one blocks it only while some seat of it is held. */
-  async perpetualIdsOf(departmentId: string, tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: { ownerDepartmentId: departmentId, kind: 'PERPETUAL' },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-
-    return rows.map((row) => row.id);
-  }
-
-  /**
    * Every active subscription of the company, with its plan and application, by id: one statement. Its cost follows the people who hold its
    * seats, not the department that may own it (`QĐ-103k`), so the baseline reads them all.
    */
@@ -453,6 +469,7 @@ export class SubscriptionRepo {
         planId: true,
         purchasedQuantity: true,
         priceReportingMinor: true,
+        monthlyUnitPriceMinor: true,
         billingCycle: true,
         startDate: true,
         endDate: true,
@@ -471,6 +488,7 @@ export class SubscriptionRepo {
       provisioningType: row.plan.provisioningType,
       purchasedQuantity: row.purchasedQuantity,
       unitPriceReportingMinor: row.priceReportingMinor,
+      monthlyPriceMinor: monthlyPriceOf(row),
       billingCycle: row.billingCycle,
       startDate: row.startDate ? fromDateColumn(row.startDate) : null,
       endDate: row.endDate ? fromDateColumn(row.endDate) : null,
@@ -479,33 +497,72 @@ export class SubscriptionRepo {
     }));
   }
 
-  /** The ids of every subscription and purchase a department owns, by id. */
-  async idsOwnedBy(departmentId: string, tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).subscription.findMany({
-      where: { ownerDepartmentId: departmentId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-
-    return rows.map((row) => row.id);
-  }
-
-  /** A short label for each of these subscriptions, by id: the application and the plan, never a price or a person. */
-  async labelsOf(ids: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+  /**
+   * A short label for each of these subscriptions, by id: the application and the plan, never a price or a person; "application / plan" unless
+   * `label` words them (the notification text uses `applicationPlanName`). An id that does not exist is absent.
+   */
+  async labelsOf(
+    ids: readonly string[],
+    tx?: DbTx,
+    label: (applicationName: string, planName: string) => string = (application, plan) => `${application} / ${plan}`,
+  ): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
     const rows = await (tx ?? this.prisma).subscription.findMany({
       where: { id: { in: [...ids] } },
       select: { id: true, plan: { select: { name: true, application: { select: { name: true } } } } },
     });
 
-    return new Map(rows.map((row) => [row.id, `${row.plan.application.name} / ${row.plan.name}`]));
+    return new Map(rows.map((row) => [row.id, label(row.plan.application.name, row.plan.name)]));
   }
 
-  /** One page by application, plan then creation, and the total for the same filter, from one snapshot. */
-  async list(filter: SubscriptionListFilter): Promise<{ items: SubscriptionRecord[]; total: number }> {
-    const conditions: Prisma.SubscriptionWhereInput[] = [
+  /**
+   * Every operating subscription the filters let through whose point of adjustment is read, to find the ones near or past it (`QĐ-111o`): not
+   * a purchase made once, a draft or a period a later one continues. Not paged: they are few, and the point is a rule of the policy.
+   */
+  async findExpiryCandidates(scope: SubscriptionListScope): Promise<SubscriptionRecord[]> {
+    const where: Prisma.SubscriptionWhereInput = { AND: [...this.conditionsOf(scope), RUNS_A_PERIOD] };
+
+    return (await this.prisma.subscription.findMany({ where, include: WITH_PLAN, orderBy: { id: 'asc' } })).map(
+      toRecord,
+    );
+  }
+
+  /**
+   * The subscriptions that run a period and are paid by a cycle from a start day, whose payment days an invoice follows (`PI-2`, `F-4`).
+   */
+  listPaidTerms(tx?: DbTx): Promise<PaidTermRow[]> {
+    return (tx ?? this.prisma).subscription.findMany({
+      where: {
+        ...RUNS_A_PERIOD,
+        startDate: { not: null },
+        billingCycle: { in: ['MONTHLY', 'QUARTERLY', 'ANNUAL'] },
+      },
+      select: {
+        id: true,
+        planId: true,
+        responsibleItAdminEmployeeId: true,
+        billingCycle: true,
+        startDate: true,
+        endDate: true,
+        renewalDate: true,
+        autoRenew: true,
+        invoicedLater: true,
+        createdAt: true,
+        lines: { select: { closedOn: true, closedReason: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  private conditionsOf(filter: SubscriptionListScope & { ids?: readonly string[] }): Prisma.SubscriptionWhereInput[] {
+    return [
+      ...(filter.ids ? [{ id: { in: [...filter.ids] } }] : []),
+      ...(filter.responsibleItAdminEmployeeId
+        ? [{ responsibleItAdminEmployeeId: filter.responsibleItAdminEmployeeId }]
+        : []),
       ...(filter.applicationId ? [{ plan: { applicationId: filter.applicationId } }] : []),
       ...(filter.planId ? [{ planId: filter.planId }] : []),
+      ...(filter.workspaceId ? [{ workspaceId: filter.workspaceId }] : []),
       ...(filter.status ? [{ status: filter.status }] : []),
       ...(filter.kind ? [{ kind: filter.kind }] : []),
       // The rule that derives the NO_ALERT_ANCHOR warning, as a filter: a term subscription with no declared deadline,
@@ -526,7 +583,11 @@ export class SubscriptionRepo {
           ]
         : []),
     ];
-    const where: Prisma.SubscriptionWhereInput = { AND: conditions };
+  }
+
+  /** One page by application, plan then creation, and the total for the same filter, from one snapshot. */
+  async list(filter: SubscriptionListFilter): Promise<{ items: SubscriptionRecord[]; total: number }> {
+    const where: Prisma.SubscriptionWhereInput = { AND: this.conditionsOf(filter) };
 
     return this.prisma.$transaction(
       async (tx) => {

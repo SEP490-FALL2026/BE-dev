@@ -5,6 +5,7 @@ import {
   canMove,
   duplicateTargetProblem,
   isReopenLapsed,
+  issueTitleOf,
   isResponseOverdue,
   messageProblem,
   occurredProblem,
@@ -63,14 +64,14 @@ describe('the state graph of a SaaS issue (US-07-11)', () => {
   });
 
   it.each([
-    ['a move off the graph', 'NEW', 'RESOLVED', null, null, 'INVALID_TRANSITION'],
-    ['no result to resolve (AC-2)', 'IN_PROGRESS', 'RESOLVED', null, null, 'RESOLUTION_REQUIRED'],
-    ['a result to resolve', 'IN_PROGRESS', 'RESOLVED', null, 'resent the invitation', null],
-    ['no question to wait for the reporter (AC-4)', 'IN_PROGRESS', 'WAITING_REPORTER', null, null, 'MESSAGE_REQUIRED'],
-    ['a question to wait for the reporter', 'IN_PROGRESS', 'WAITING_REPORTER', 'Which account?', null, null],
-    ['waiting for the vendor needs no text (AC-3)', 'IN_PROGRESS', 'WAITING_PROVIDER', null, null, null],
-  ] as const)('%s', (_name, from, to, message, resolution, expected) => {
-    expect(transitionProblem({ from, to, message, resolution })).toBe(expected);
+    ['a move off the graph', 'NEW', 'RESOLVED', null, 'INVALID_TRANSITION'],
+    ['resolving with no accompanying message (AC-2)', 'IN_PROGRESS', 'RESOLVED', null, null],
+    ['resolving with an accompanying message', 'IN_PROGRESS', 'RESOLVED', 'resent the invitation', null],
+    ['no question to wait for the reporter (AC-4)', 'IN_PROGRESS', 'WAITING_REPORTER', null, 'MESSAGE_REQUIRED'],
+    ['a question to wait for the reporter', 'IN_PROGRESS', 'WAITING_REPORTER', 'Which account?', null],
+    ['waiting for the vendor needs no text (AC-3)', 'IN_PROGRESS', 'WAITING_PROVIDER', null, null],
+  ] as const)('%s', (_name, from, to, message, expected) => {
+    expect(transitionProblem({ from, to, message })).toBe(expected);
   });
 });
 
@@ -100,20 +101,24 @@ describe('the right a person reports on (US-07-10 AC-2, AC-3)', () => {
 });
 
 describe('who a new report is given to', () => {
-  it('names the IT Admin in charge when they can act, else the first who can, else nobody', () => {
-    expect(assigneeOf({ inChargeEmployeeId: 'IT1', inChargeUsable: true, fallbackEmployeeId: 'IT0' })).toEqual({
+  it('gives the report to the appointed substitute when present, else the IT Admin in charge, else null', () => {
+    expect(assigneeOf({ inCharge: 'IT1', substitute: null })).toEqual({
       employeeId: 'IT1',
       byFallback: false,
     });
-    expect(assigneeOf({ inChargeEmployeeId: 'IT1', inChargeUsable: false, fallbackEmployeeId: 'IT0' })).toEqual({
-      employeeId: 'IT0',
+    expect(assigneeOf({ inCharge: 'IT1', substitute: 'IT2' })).toEqual({
+      employeeId: 'IT2',
       byFallback: true,
     });
-    expect(assigneeOf({ inChargeEmployeeId: null, inChargeUsable: false, fallbackEmployeeId: 'IT0' })).toEqual({
-      employeeId: 'IT0',
+    expect(assigneeOf({ inCharge: null, substitute: 'IT2' })).toEqual({
+      employeeId: 'IT2',
       byFallback: true,
     });
-    expect(assigneeOf({ inChargeEmployeeId: null, inChargeUsable: false, fallbackEmployeeId: null })).toBeNull();
+    expect(assigneeOf({ inCharge: 'IT1', substitute: 'IT1' })).toEqual({
+      employeeId: 'IT1',
+      byFallback: false,
+    });
+    expect(assigneeOf({ inCharge: null, substitute: null })).toBeNull();
   });
 });
 
@@ -172,5 +177,31 @@ describe('what is added to a report and what it duplicates (US-07-11 AC-5)', () 
       'DUPLICATE_TARGET_INVALID',
     );
     expect(duplicateTargetProblem({ issueId: 'P2', original: null })).toBe('DUPLICATE_TARGET_INVALID');
+  });
+});
+
+describe('the title of a SaaS issue: the first line of what the reporter wrote (`IA-1`)', () => {
+  it('is the first line that says something, trimmed', () => {
+    expect(issueTitleOf('  Figma does not open on my laptop  \nIt shows a blank page since Monday.')).toBe(
+      'Figma does not open on my laptop',
+    );
+    expect(issueTitleOf('\n\r\n   \nCannot sign in\r\nThe code never arrives')).toBe('Cannot sign in');
+  });
+
+  it('keeps a short description whole, and collapses the spaces inside the line', () => {
+    expect(issueTitleOf('Cannot   sign\tin')).toBe('Cannot sign in');
+  });
+
+  it('cuts a long first line to 120 characters, the last one a single ellipsis, and does not cut one that fits', () => {
+    const exact = 'a'.repeat(120);
+    const long = `${'b'.repeat(119)}XYZ`;
+
+    expect(issueTitleOf(exact)).toBe(exact);
+    expect(issueTitleOf(long)).toBe(`${'b'.repeat(119)}…`);
+    expect(issueTitleOf(long)).toHaveLength(120);
+  });
+
+  it('is never empty: a description of nothing but blanks (the form refuses it) gives a fixed word instead', () => {
+    expect(issueTitleOf('   \n \n')).toBe('(no description)');
   });
 });

@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { pretendBusinessToday } from '../support/pretend-today';
 import type { TaskWire } from '../support/provisioning-harness';
 import type { AccessRequestWire } from '../support/request-harness';
 import type { Unit } from '../support/spend-harness';
@@ -25,15 +26,19 @@ describe('a paid request from the employee to the seat (e2e, D-1)', () => {
 
   beforeAll(async () => {
     await h.start();
+    pretendBusinessToday(h.ctx.app, '2026-06-01');
+    jest.spyOn(h, 'today').mockReturnValue('2026-06-01');
     // The spending approver, named by the Super Admin: nobody takes their place (QĐ-93c).
     await h.withApprover();
     // A plan of the catalog at 1 000 000 VND per seat per month; the department of the request owns a subscription of it.
     subscriptionId = await h.subscription(10);
     planId = await h.planOf(subscriptionId);
     unit = await h.departmentWithHead('P-DES');
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 180000);
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
@@ -108,12 +113,11 @@ describe('a paid request from the employee to the seat (e2e, D-1)', () => {
     expect(waiting.items.map((item) => item.requestId)).toContain(requestId);
   });
 
-  it('the IT Admin grants, takes and completes the task: the employee holds the seat and the request is completed', async () => {
+  it('the IT Admin grants, which takes the task for them, and completes it: the employee holds the seat and the request is completed', async () => {
     task = h.dataOf<{ task: TaskWire }>(await h.grant({ requestId, subscriptionId }).expect(201)).task;
-    expect(task).toMatchObject({ kind: 'GRANT', status: 'QUEUED', requestId });
+    expect(task).toMatchObject({ kind: 'GRANT', status: 'IN_PROGRESS', requestId });
     expect((await requestOf(requestId)).state).toBe('EXECUTING');
 
-    await h.claim(task.id).expect(200);
     await h.complete(task.id, { evidence: 'Invited by work email' }).expect(200);
 
     expect((await requestOf(requestId)).state).toBe('COMPLETED');

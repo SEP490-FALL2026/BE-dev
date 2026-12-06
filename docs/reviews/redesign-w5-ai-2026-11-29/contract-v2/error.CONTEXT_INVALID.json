@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CONTEXT_INVALID",
+    "message": "Synthetic service refusal."
+  }
+}

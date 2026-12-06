@@ -13,6 +13,7 @@ import {
   EmployeeRecord,
   EmployeeWorkState,
   OfficialFieldsPatch,
+  EmployeePlacementSpan,
   PlacementInForce,
   ProfileNotice,
   ProfileNoticeRequest,
@@ -21,6 +22,7 @@ import {
 } from '../public/organization.types';
 import { EmployeeDepartureRepo } from './employee-departure.repo';
 import { EmployeeRepo } from './employee.repo';
+import { EmployeeWorkDepartmentService } from './work-department/employee-work-department.service';
 import { ImportLookupRepo } from './import-lookup.repo';
 
 /**
@@ -36,6 +38,7 @@ export class EmployeeRecordService {
     private readonly importLookup: ImportLookupRepo,
     private readonly departures: EmployeeDepartureRepo,
     private readonly departments: DepartmentRecordService,
+    private readonly workDepartments: EmployeeWorkDepartmentService,
   ) {}
 
   /**
@@ -75,6 +78,18 @@ export class EmployeeRecordService {
     input: { organizationId: string; employeeId: string; departmentId: string; effectiveFrom: BusinessDate },
   ): Promise<void> {
     return this.repo.insertFirstPlacement(tx, input);
+  }
+
+  placementsOf(tx: DbTx, employeeId: string): Promise<{ id: string; departmentId: string; validFrom: BusinessDate }[]> {
+    return this.repo.placementsOf(tx, employeeId);
+  }
+
+  correctFirstPlacement(
+    tx: DbTx,
+    placementId: string,
+    changes: { departmentId?: string; effectiveFrom?: BusinessDate },
+  ): Promise<void> {
+    return this.repo.correctFirstPlacement(tx, placementId, changes);
   }
 
   scheduledFirstPlacement(
@@ -126,6 +141,18 @@ export class EmployeeRecordService {
     return this.repo.lastPlacementIdsBy(employeeId, onDate, tx);
   }
 
+  workDepartmentsOf(employeeIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<Map<string, string>> {
+    return this.workDepartments.workDepartmentsOf(employeeIds, today, tx);
+  }
+
+  employeeIdsOfWorkDepartments(departmentIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<string[]> {
+    return this.workDepartments.employeeIdsOfWorkDepartments(departmentIds, today, tx);
+  }
+
+  notStartedAmong(employeeIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<Set<string>> {
+    return this.workDepartments.notStartedAmong(employeeIds, today, tx);
+  }
+
   findManyByCodes(employeeCodes: readonly string[], tx?: DbTx): Promise<EmployeeRecord[]> {
     return this.repo.findEmployeesByCodes(employeeCodes, tx);
   }
@@ -157,6 +184,15 @@ export class EmployeeRecordService {
 
   profile(employeeId: string, onDate: Date): Promise<EmployeeProfile | null> {
     return this.repo.findProfile(employeeId, onDate);
+  }
+
+  placementsBetween(
+    employeeIds: readonly string[],
+    from: BusinessDate,
+    to: BusinessDate,
+    tx?: DbTx,
+  ): Promise<EmployeePlacementSpan[]> {
+    return this.repo.placementsBetween(employeeIds, from, to, tx);
   }
 
   /** The database clock at the start of the caller's transaction: the instant the new employee's `created_at` gets. */

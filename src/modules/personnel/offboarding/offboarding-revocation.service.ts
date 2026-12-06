@@ -5,19 +5,18 @@ import { LicensingApi } from '../../licensing/public/licensing.api';
 import { userActor } from '../public/personnel.types';
 import { RevocationRefusedError, AssignmentNotOpenError } from '../../licensing/public/licensing.errors';
 import { OffboardingAuditService } from './offboarding-audit.service';
-import { OffboardingSources } from './offboarding-sources.service';
 import { OffboardingFrame } from './offboarding-frame.service';
 import { OffboardingLeftService } from './offboarding-left.service';
 import { OffboardingRefusedError } from './offboarding.errors';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import {
-  closeRefusal,
+  departureRevocationSource,
   isBlocked,
-  isRevocableType,
   ownBlock,
   revocationSelection,
   type RightFacts,
 } from './offboarding.policy';
+import { isRevocableType } from '../departure-deadline/departure-impact.policy';
 import { OffboardingRepo } from './offboarding.repo';
 import type { OffboardingRecord, OpenRevocationsInput } from './offboarding.types';
 
@@ -32,12 +31,11 @@ export interface RevocationsOpened {
 export const DEPARTURE_REVOCATION = 'DEPARTURE_REVOCATION';
 
 /**
- * The IT Admin takes the rights of a person who has left away, all at once from the list of the rights the case keeps, and closes the
- * case (`US-03-04` AC-4, AC-5, AC-16, AC-20, `QĐ-62i`, `QĐ-77i`). Nothing is taken away by itself: a task is made for a seat only when
- * the IT Admin asks for it, with the standard reason of a departure and the note they add (the server counts the rights), and
- * after the lock of the company account is written or together with it. Every task goes through the one gate of `licensing`, in one
- * transaction with the case. The case closes only when no personal right is left, the account is locked, and what the flows that come
- * after register is empty.
+ * The IT Admin takes the rights of a person who has left away, all at once from the list of the rights the case keeps (`US-03-04` AC-4,
+ * AC-5, AC-16, `QĐ-62i`, `QĐ-77i`). Nothing is taken away by itself: a task is made for a seat only when the IT Admin asks for it, with the
+ * standard reason of a departure and the note they add (the server counts the rights), and after the lock of the company account is written or
+ * together with it. Every task goes through the one gate of `licensing`, in one transaction with the case. Closing the case is not here: the
+ * system closes it when every revocation is completed and the lock of the mailbox for good is written (`departure-closure/`, `QĐ-110e`).
  */
 @Injectable()
 export class OffboardingRevocationService {
@@ -46,14 +44,13 @@ export class OffboardingRevocationService {
     private readonly repo: OffboardingRepo,
     private readonly licensing: LicensingApi,
     private readonly left: OffboardingLeftService,
-    private readonly sources: OffboardingSources,
     private readonly audit: OffboardingAuditService,
     private readonly identity: IdentityAccessApi,
   ) {}
 
   /** Opens the revocations the IT Admin chose. Throws OffboardingRefusedError. */
   openRevocations(actor: AuthenticatedPrincipal, id: string, input: OpenRevocationsInput): Promise<RevocationsOpened> {
-    return this.frame.runTechnical(actor, id, {}, async (tx, { held, today }) => {
+    return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
       const blocked = isBlocked(
         held,
         ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id),
@@ -62,7 +59,7 @@ export class OffboardingRevocationService {
       const seats = blocked ? await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx) : [];
       const rights: RightFacts[] = seats.map((seat) => ({
         assignmentId: seat.assignmentId,
-        hasTask: seat.revocation !== null,
+        subscriptionId: seat.subscriptionId,
         revocable: isRevocableType(seat.provisioningType),
         provisioningType: seat.provisioningType,
       }));
@@ -77,16 +74,23 @@ export class OffboardingRevocationService {
       if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
 
       // The lock of the company account goes first, or with the revocations, in the same transaction (`QĐ-77i`).
-      if (input.accountLock) await this.left.writeAccountLock(tx, actor, held, input.accountLock);
+      if (input.accountLock) {
+        await this.left.writeAccountLock(tx, actor, held, input.accountLock, {
+          bySubstitute,
+          evidenceField: 'accountLock.evidenceDocumentIds',
+        });
+      }
       const note = input.note?.trim();
       const reason = note ? `${DEPARTURE_REVOCATION}: ${note}` : DEPARTURE_REVOCATION;
       let created = 0;
       let reasonAdded = 0;
+      // Process seats in (subscriptionId, assignmentId) order to match the cross-seat revocation lock order.
       for (const assignmentId of selected) {
         const opened = await this.openOne(tx, actor, held, assignmentId, reason);
         if (opened.created) created += 1;
         else if (opened.reasonAdded) reasonAdded += 1;
       }
+      if (created + reasonAdded === 0) throw new OffboardingRefusedError('NOTHING_TO_REVOKE');
       await this.repo.insertChange(tx, {
         caseId: held.id,
         kind: 'REVOCATIONS_OPENED',
@@ -101,48 +105,15 @@ export class OffboardingRevocationService {
         reasonAdded,
         reason,
         source: this.sourceOf(held),
+        ...(bySubstitute ? { bySubstitute: true } : {}),
       });
 
       return { record: (await this.repo.find(held.id, tx)) ?? held, created, reasonAdded };
     });
   }
 
-  /** Closes the case when nothing keeps it open (`US-03-04` AC-20). Throws OffboardingRefusedError with the blockers. */
-  close(actor: AuthenticatedPrincipal, id: string): Promise<OffboardingRecord> {
-    return this.frame.runTechnical(actor, id, {}, async (tx, { held, today }) => {
-      const seats = held.state === 'LEFT' ? await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx) : [];
-      const terminating = new Set(
-        held.state === 'LEFT'
-          ? (await this.licensing.listTerminatingAccess([held.employeeId], tx)).map((access) => access.assignmentId)
-          : [],
-      );
-      const refusal = closeRefusal({
-        state: held.state,
-        closed: held.closedAt !== null,
-        lockRecorded: held.accountLockAt !== null,
-        openRights: seats.filter((seat) => !terminating.has(seat.assignmentId)).length,
-        accessRunsOn: seats.filter((seat) => terminating.has(seat.assignmentId)).length,
-        registered: await this.sources.blockersOf(held.employeeId, tx),
-      });
-      if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
-      if (!(await this.repo.close(tx, held.id, actor.appUserId)))
-        throw new OffboardingRefusedError('CONCURRENT_CHANGE');
-      await this.repo.insertChange(tx, {
-        caseId: held.id,
-        kind: 'CLOSED',
-        changedByAppUserId: actor.appUserId,
-        changedByTicketId: null,
-      });
-      await this.audit.changed(tx, userActor(actor), held, 'OFFBOARDING_CASE.CLOSED', null, {
-        employeeId: held.employeeId,
-      });
-
-      return (await this.repo.find(held.id, tx)) ?? held;
-    });
-  }
-
   private sourceOf(held: OffboardingRecord): 'DEPARTURE' | 'ABRUPT_DEPARTURE' {
-    return held.accessBlockMode === 'BLOCK_NOW' ? 'ABRUPT_DEPARTURE' : 'DEPARTURE';
+    return departureRevocationSource(held.accessBlockMode);
   }
 
   private async openOne(
@@ -164,6 +135,8 @@ export class OffboardingRevocationService {
           note: reason,
         },
         context: { ...(held.departmentId ? { departmentId: held.departmentId } : {}) },
+        // The task is due the day the case is (`QĐ-110c`, `M-09`): one deadline for every right of the person. A case closed before the rule has none.
+        ...(held.revocationDueOn ? { timing: { dueOn: held.revocationDueOn } } : {}),
       });
     } catch (error) {
       if (error instanceof RevocationRefusedError)

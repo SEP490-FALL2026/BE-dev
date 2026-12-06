@@ -8,6 +8,9 @@ import type { AiServiceSettings } from './ai-service.types';
  * unavailable. An address without its token is a mistake of the deployment and stops the start with a message that names the
  * variable, never its value: the token lives in the environment only.
  */
+/** The whole call, its retry included, may take this long at most (ms); a longer run is taken for stuck at 150 s. */
+export const DEFAULT_AI_SERVICE_TIMEOUT_MS = 120_000;
+
 const aiServiceKeys = {
   AI_SERVICE_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
@@ -15,7 +18,11 @@ const aiServiceKeys = {
     .default(''),
   AI_SERVICE_TOKEN: Joi.string().allow('').default(''),
   // The whole call, its retry included, ends before a run is taken for stuck (150 seconds).
-  AI_SERVICE_TIMEOUT_MS: Joi.number().integer().min(1_000).max(120_000).default(90_000),
+  AI_SERVICE_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1_000)
+    .max(DEFAULT_AI_SERVICE_TIMEOUT_MS)
+    .default(DEFAULT_AI_SERVICE_TIMEOUT_MS),
 };
 
 export const AI_SERVICE_ENVIRONMENT_KEYS = Object.keys(aiServiceKeys) as (keyof typeof aiServiceKeys)[];

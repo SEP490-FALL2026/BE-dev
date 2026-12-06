@@ -36,9 +36,78 @@ describe('validateEnvironment', () => {
     LICENSE_KEY_VAULT_KEY_ID: 'prod-vault-1',
     LICENSE_KEY_FINGERPRINT_PEPPER: 'production-fingerprint-pepper-0123',
     SMTP_HOST: 'smtp.example.com',
+    MAIL_ALLOWED_RECIPIENTS: 'finance@acme.vn,it@acme.vn',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    TRUST_PROXY_HOPS: '1',
   };
+
+  it.each(['development', 'test', 'production'])(
+    'VD-9: accepts external/authenticated SMTP in %s without MAIL_ALLOWED_RECIPIENTS (MX validation replaces allowlist)',
+    (NODE_ENV) => {
+      expect(() =>
+        validateEnvironment({
+          ...productionInfrastructure,
+          NODE_ENV,
+          SMTP_HOST: 'smtp.resend.com',
+          SMTP_USER: 'resend',
+          SMTP_PASSWORD: 'relay-password',
+          MAIL_ALLOWED_RECIPIENTS: undefined,
+        }),
+      ).not.toThrow();
+    },
+  );
+
+  it('VD-17: requires RESEND_API_KEY when MAIL_PROVIDER=resend and does not require SMTP_HOST or SMTP_TLS', () => {
+    expect(() =>
+      validateEnvironment({
+        ...productionInfrastructure,
+        NODE_ENV: 'production',
+        MAIL_PROVIDER: 'resend',
+        RESEND_API_KEY: '',
+        SMTP_HOST: undefined,
+        SMTP_TLS: 'false',
+      }),
+    ).toThrow('RESEND_API_KEY');
+
+    expect(() =>
+      validateEnvironment({
+        ...productionInfrastructure,
+        NODE_ENV: 'production',
+        MAIL_PROVIDER: 'resend',
+        RESEND_API_KEY: 're_prod_key_placeholder',
+        SMTP_HOST: undefined,
+        SMTP_TLS: 'false',
+        MAIL_ALLOWED_RECIPIENTS: undefined,
+      }),
+    ).not.toThrow();
+  });
+
+  it('VD-18: defaults MAIL_PROVIDER to smtp when unset', () => {
+    expect(validateEnvironment(OWN_SECRETS).MAIL_PROVIDER).toBe('smtp');
+  });
+
+  it.each(['not-an-address', 'finance@acme.vn,,it@acme.vn', ',', '*'])(
+    'rejects malformed recipient CSV without echoing it',
+    (MAIL_ALLOWED_RECIPIENTS) => {
+      const validate = () => validateEnvironment({ ...OWN_SECRETS, MAIL_ALLOWED_RECIPIENTS });
+      expect(validate).toThrow('MAIL_ALLOWED_RECIPIENTS');
+      try {
+        validate();
+      } catch (error) {
+        expect((error as Error).message).not.toContain(MAIL_ALLOWED_RECIPIENTS);
+      }
+    },
+  );
+
+  it.each(['*.acme.vn', 'acme.vn,,other.com', 'finance@acme.vn'])(
+    'rejects malformed domain CSV',
+    (MAIL_ALLOWED_RECIPIENT_DOMAINS) => {
+      expect(() => validateEnvironment({ ...OWN_SECRETS, MAIL_ALLOWED_RECIPIENT_DOMAINS })).toThrow(
+        'MAIL_ALLOWED_RECIPIENT_DOMAINS',
+      );
+    },
+  );
 
   it('applies safe development defaults', () => {
     const config = validateEnvironment(OWN_SECRETS);
@@ -114,7 +183,7 @@ describe('validateEnvironment', () => {
     expect(() => validateEnvironment({ NODE_ENV: 'production' })).toThrow('DATABASE_URL');
   });
 
-  it('neither requires nor reads the queue or object storage settings: the module that mounts them (the API, for the storage, ADR-0014) validates its own', () => {
+  it('validates Redis settings and leaves object storage validation to its module', () => {
     const {
       OBJECT_STORAGE_ENDPOINT: _endpoint,
       OBJECT_STORAGE_BUCKET: _bucket,
@@ -126,11 +195,25 @@ describe('validateEnvironment', () => {
     } = productionInfrastructure;
     void [_endpoint, _bucket, _accessKey, _secretKey, _host, _password];
 
-    const config = validateEnvironment({ NODE_ENV: 'production', ...active });
+    const config = validateEnvironment({
+      NODE_ENV: 'production',
+      ...active,
+      RATE_LIMIT_STORE: 'memory',
+      BACKGROUND_JOBS_TRANSPORT: 'poll',
+    });
 
-    expect(Object.keys(config).filter((key) => /^(REDIS|OBJECT_STORAGE)_/.test(key))).toEqual([]);
+    expect(Object.keys(config).filter((key) => key.startsWith('OBJECT_STORAGE_'))).toEqual([]);
+    expect(validateEnvironment({ NODE_ENV: 'production', ...productionInfrastructure })).toMatchObject({
+      REDIS_HOST: 'redis.internal',
+    });
     expect(() =>
-      validateEnvironment({ NODE_ENV: 'production', ...active, OBJECT_STORAGE_ENDPOINT: 'http://storage.example.com' }),
+      validateEnvironment({
+        NODE_ENV: 'production',
+        ...active,
+        REDIS_HOST: 'redis.internal',
+        REDIS_PASSWORD: 'redis-secret-password',
+        OBJECT_STORAGE_ENDPOINT: 'http://storage.example.com',
+      }),
     ).not.toThrow();
   });
 
@@ -209,6 +292,7 @@ describe('DATABASE_URL resolution through validateEnvironment', () => {
 describe('invitation email configuration', () => {
   const productionBase = {
     NODE_ENV: 'production',
+    TRUST_PROXY_HOPS: '1',
     CORS_ORIGINS: 'https://licenses.example.com',
     DATABASE_URL: 'postgresql://app:secret@database:5432/app',
     OBJECT_STORAGE_ENDPOINT: 'https://account-id.r2.cloudflarestorage.com',
@@ -228,6 +312,7 @@ describe('invitation email configuration', () => {
     SMTP_HOST: 'smtp.example.com',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
   };
 
   it('defaults the invitation lifetime to 72 hours and polls the outbox every 3 seconds', () => {
@@ -464,6 +549,7 @@ describe('installation environment (database keys only)', () => {
     SMTP_HOST: 'smtp.example.com',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
   };
 
   it('validates the installation config options with the installation validator (R-13)', () => {
@@ -543,7 +629,7 @@ describe('installation environment (database keys only)', () => {
   it('keeps the API and worker validator fail-closed on the same minimal environment', () => {
     let message = '';
     try {
-      validateEnvironment(minimal);
+      validateEnvironment({ ...minimal, REDIS_HOST: 'redis.internal', REDIS_PASSWORD: 'redis-secret-password' });
     } catch (error) {
       message = (error as Error).message;
     }

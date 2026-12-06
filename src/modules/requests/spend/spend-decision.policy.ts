@@ -33,7 +33,7 @@ export function checkSpendDecider(facts: {
 }
 
 /** Why an approval is not saved and the request goes back to its head: the check made again blocks it, or the reserve it uses is not confirmed. */
-export type ReturnReason = BlockReason | 'RESERVE_UNCONFIRMED' | 'PRICE_MISSING' | 'RATE_MISSING';
+export type ReturnReason = BlockReason | 'RESERVE_UNCONFIRMED' | 'PRICE_MISSING';
 
 export type ApprovalVerdict =
   /** The approval may be saved; `usesReserve` is whether the check made now needs the reserve (and the head confirmed it). */
@@ -74,11 +74,12 @@ export function spendDecisionRecordOf(
     /** The check the approval is on needed the reserve, and the line of reason the head gave when they confirmed it. */
     usesReserve: boolean;
     reserveReason: string | null;
+    analysisId?: string;
   },
 ): {
   deciderRole: 'SPENDING_APPROVER';
   requestState: 'AWAITING_EXECUTION' | 'REJECTED';
-  action: string;
+  action: 'ACCESS_REQUEST.SPEND_APPROVED' | 'ACCESS_REQUEST.SPEND_REJECTED';
   detail: { [key: string]: string | boolean | null };
 } {
   const deciderRole = 'SPENDING_APPROVER';
@@ -98,6 +99,7 @@ export function spendDecisionRecordOf(
       usesReserve: decided.usesReserve,
       reserveReason: decided.reserveReason,
       requestState,
+      ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
     },
   };
 }

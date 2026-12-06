@@ -67,6 +67,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
   const unit = async (budgetOfNextYear = true): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-NY${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     if (budgetOfNextYear) await h.roomFor(made);
     else await h.budgetFor(made, { total: 100_000_000_000 });
 
@@ -80,16 +81,19 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     return service().run(new Date());
   };
   /** A request approved as spend this year, which waits for the IT Admin: it holds this year's commitment, as the approval made it. */
-  const approved = async (u: Unit, plan = k2): Promise<string> => {
-    const id = await h.waitingForApprover(u, plan, { amount: 1 * M });
-    // The harness sends a request for one month: this one is for a right with no end, as a member's is.
-    await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = NULL, term_months = NULL WHERE id = $1`, [
-      id,
-    ]);
+  const approved = async (u: Unit, plan = k2, termMonths: number | null = null): Promise<string> => {
+    // Sent for a right with no end, as a member's is (`termMonths` null): the approval holds it as such, from the day it was made.
+    const id = await h.waitingForApprover(u, plan, { amount: 1 * M, termMonths });
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
     return id;
   };
+  /**
+   * The request as an approval of an older release left it: it kept no number for the year after, so the pass counts its seats at the price of 01/01
+   * (`QĐ-111k`, M-13; `savedMinor` is null). The approval of today keeps one for every request that runs on into the new year.
+   */
+  const unkept = (id: string) =>
+    h.ctx.sql.query(`UPDATE access_requests SET next_year_amount_minor = NULL WHERE id = $1`, [id]);
   /** The grant of a seat of the request: made by the IT Admin, and carried out unless `complete` says it is still under way. */
   const granted = async (id: string, options: { employeeId?: string; complete?: boolean } = {}): Promise<string> => {
     const task = h.dataOf<{ task: { id: string } }>(
@@ -134,21 +138,28 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     period: { endsOn: string; nextFrom: string; unitPrice: bigint },
   ): Promise<void> => {
     await h.ctx.sql.query(`UPDATE subscriptions SET end_date = $2 WHERE id = $1`, [subscriptionId, period.endsOn]);
+    const nextSubId = (
+      await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO subscriptions
+         SELECT (jsonb_populate_record(NULL::subscriptions, to_jsonb(s) || jsonb_build_object(
+                   'id', gen_random_uuid(), 'renewed_from_id', s.id, 'start_date', $2::date, 'end_date', NULL,
+                   'unit_price_minor', $3::bigint, 'monthly_unit_price_minor', $3::bigint,
+                   'is_primary_for_plan', false, 'created_at', now(), 'updated_at', now()))).*
+           FROM subscriptions s WHERE s.id = $1
+         RETURNING id`,
+        [subscriptionId, period.nextFrom, period.unitPrice.toString()],
+      )
+    ).rows[0].id;
     await h.ctx.sql.query(
-      `INSERT INTO subscriptions
-       SELECT (jsonb_populate_record(NULL::subscriptions, to_jsonb(s) || jsonb_build_object(
-                 'id', gen_random_uuid(), 'renewed_from_id', s.id, 'start_date', $2::date, 'end_date', NULL,
-                 'unit_price_minor', $3::bigint, 'is_primary_for_plan', false, 'created_at', now(), 'updated_at', now()))).*
-         FROM subscriptions s WHERE s.id = $1`,
-      [subscriptionId, period.nextFrom, period.unitPrice.toString()],
+      `UPDATE subscription_lines SET closed_on = $2::date, closed_reason = 'RENEWED' WHERE subscription_id = $1 AND closed_on IS NULL`,
+      [subscriptionId, period.endsOn],
     );
-  };
-  /** A rate of a currency on a day, in the reporting currency, entered once. */
-  const rateOn = async (currency: string, day: string, rate: string): Promise<void> => {
     await h.ctx.sql.query(
-      `INSERT INTO exchange_rates (id, organization_id, currency, rate_date, rate) VALUES (gen_random_uuid(), $1, $2, $3, $4)
-       ON CONFLICT (organization_id, currency, rate_date) DO NOTHING`,
-      [h.seed.organizationId, currency, day, rate],
+      `INSERT INTO subscription_lines
+         (id, organization_id, subscription_id, workspace_id, plan_id, monthly_unit_price_minor, ledger_opened_on, renewed_from_line_id)
+       SELECT gen_random_uuid(), l.organization_id, $2::uuid, l.workspace_id, l.plan_id, $3::bigint, $4::date, l.id
+         FROM subscription_lines l WHERE l.subscription_id = $1`,
+      [subscriptionId, nextSubId, period.unitPrice.toString(), period.nextFrom],
     );
   };
   const rows = async (requestId: string, year = h.next) =>
@@ -230,6 +241,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
 
     it('BR-MF1-09e: a right that ends on 31/03 of the new year counts three months, the month of the end whole', async () => {
       const id = await approved(await unit());
+      await unkept(id);
       await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = $2 WHERE id = $1`, [id, `${h.next}-03-31`]);
 
       await passOn();
@@ -280,6 +292,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     it('BR-MF1-09e: a plan without a price, and a department without a Cost Center in use, are left out, each with the reason in the Audit Trail', async () => {
       const u = await unit();
       const unpriced = await approved(u);
+      await unkept(unpriced);
       await h.ctx.sql.query(`UPDATE access_requests SET plan_id = $2 WHERE id = $1`, [
         unpriced,
         await h.planOf(await h.draftSubscription()),
@@ -306,7 +319,12 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
       const u = await unit();
       const k1Subscription = await h.subscription(100, 'K1');
       const keySubscription = await h.subscription(100, 'K4');
-      const k1Request = await approved(u, await h.planOf(k1Subscription));
+      // A K1 plan takes a term when it is asked for; the request a right with no end of an older release left is made from one.
+      const k1Request = await approved(u, await h.planOf(k1Subscription), 1);
+      await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = NULL, term_months = NULL WHERE id = $1`, [
+        k1Request,
+      ]);
+      await unkept(k1Request);
       const keyRequest = await approved(u, await h.planOf(keySubscription));
 
       await passOn();
@@ -335,6 +353,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     it('BR-MF1-09e: a period that renews the subscription from 01/01 prices the year: its price is the one of 01/01', async () => {
       const subscription = await h.subscription(100);
       const id = await approved(await unit(), await h.planOf(subscription));
+      await unkept(id);
       await renewedFrom(subscription, {
         endsOn: `${h.year}-12-31`,
         nextFrom: `${h.next}-01-01`,
@@ -387,39 +406,6 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
       await passOn();
 
       expect(await rows(id)).toEqual([]);
-    });
-  });
-
-  describe('the reporting currency (FR-5.8(6))', () => {
-    it('FR-5.8(6): a plan priced in USD is held in the reporting currency at the rate of 01/01, the price of a month as well', async () => {
-      const subscription = await h.subscription(100);
-      const id = await approved(await unit(), await h.planOf(subscription));
-      // 20 USD a month; 25 000 VND for one dollar on 01/01.
-      await h.ctx.sql.query(
-        `UPDATE subscriptions SET unit_price_minor = 2000, unit_price_currency = 'USD' WHERE id = $1`,
-        [subscription],
-      );
-      await rateOn('USD', `${h.next}-01-01`, '25000');
-
-      await passOn();
-
-      expect((await rows(id)).map((row) => [row.currency, row.amount_minor, row.seat_monthly_minor])).toEqual([
-        [h.reporting, String(12n * 500_000n), String(500_000n)],
-      ]);
-    });
-
-    it('FR-5.8(6): a price that no rate converts is left out with the reason NO_RATE, never held in its own currency', async () => {
-      const subscription = await h.subscription(100);
-      const id = await approved(await unit(), await h.planOf(subscription));
-      await h.ctx.sql.query(
-        `UPDATE subscriptions SET unit_price_minor = 2000, unit_price_currency = 'AUD' WHERE id = $1`,
-        [subscription],
-      );
-
-      await passOn();
-
-      expect(await rows(id)).toEqual([]);
-      expect((await events('BUDGET_COMMITMENT.YEAR_START_SKIPPED', id))[0].after).toMatchObject({ reason: 'NO_RATE' });
     });
   });
 

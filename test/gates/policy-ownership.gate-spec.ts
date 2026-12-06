@@ -26,6 +26,32 @@ interface PolicyContract {
 /** The exact public policy files another module shares, with their consumers: the single registry of shared policies. */
 const PUBLIC_ROOT_POLICY_FILES: ReadonlyMap<string, PolicyContract> = new Map([
   [
+    'catalog/public/catalog-duplicate.policy.ts',
+    {
+      reason:
+        'the IT Admin who declares an application and the employee who proposes software outside the catalog share what makes two entries the same software: the same name or the same domain',
+      entry: 'duplicateOf',
+      consumers: [
+        'catalog/application-intake/application-intake.service.ts',
+        // The proposal of software outside the catalog (case B, `QĐ-111b`) asks the catalog through `CatalogApi.findCatalogEntryOfSoftware`.
+        'catalog/catalog-entry/application-facts.service.ts',
+      ],
+    },
+  ],
+  [
+    'catalog/public/subscription-line-price.policy.ts',
+    {
+      reason:
+        'the baseline, the running uncommitted cost and the ceiling of a pool invoice price a seat of a plan on a period by the same line: the live line of the plan, otherwise the one closed last, the columns of the period only when it has no line',
+      entry: 'servingMonthlyPriceMinor',
+      consumers: [
+        'budgets/cycle/baseline-catalog-facts.service.ts',
+        'budgets/running-uncommitted/running-uncommitted-facts.service.ts',
+        'requests/purchase-invoice/pool-expectation/purchase-invoice-pool-expectation.service.ts',
+      ],
+    },
+  ],
+  [
     'organization/public/employee-placement.policy.ts',
     {
       reason:

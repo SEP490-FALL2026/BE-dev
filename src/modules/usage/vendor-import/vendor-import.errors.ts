@@ -8,6 +8,9 @@ export type UsageImportFileProblem =
   | 'SCHEMA_UNSUPPORTED'
   | 'REPORT_INVALID'
   | 'SOURCE_MISMATCH'
+  | 'ROSTER_REQUIRED'
+  | 'ROSTER_NOT_ALLOWED'
+  | 'ROSTER_INVALID'
   | 'WINDOW_REQUIRED'
   | 'WINDOW_INVALID';
 
@@ -26,6 +29,13 @@ export class UsageImportNotFoundError extends Error {
   constructor() {
     super('Usage import not found.');
     this.name = 'UsageImportNotFoundError';
+  }
+}
+
+export class UsageImportNotResponsibleError extends Error {
+  constructor(readonly responsibleEmployeeId: string | null) {
+    super('Only an IT Admin responsible for this application or an active subscription can change its usage imports.');
+    this.name = 'UsageImportNotResponsibleError';
   }
 }
 

@@ -1,3 +1,5 @@
+import type { K1ChecklistExpectation } from './licensing.types';
+
 /** The seat baseline is closed: an assignment without a request is no longer taken (`US-02-05` AC-6, `OI-10`). */
 export class SeatBaselineClosedError extends Error {
   constructor() {
@@ -40,8 +42,7 @@ export class SeatQuantityUnknownError extends Error {
   }
 }
 
-export type AssignmentConflict =
-  'OVERLAP' | 'IDENTIFIER_IN_USE' | 'SEAT_CAPACITY' | 'EXPECTED_END_REQUIRED' | 'SUBSCRIPTION_DEPARTMENT_MISMATCH';
+export type AssignmentConflict = 'OVERLAP' | 'IDENTIFIER_IN_USE' | 'SEAT_CAPACITY' | 'EXPECTED_END_REQUIRED';
 
 /** The database refused an assignment that the judgement had accepted: the data changed in between. */
 export class AssignmentConflictError extends Error {
@@ -50,6 +51,10 @@ export class AssignmentConflictError extends Error {
     readonly index: number,
     /** For `SEAT_CAPACITY` of a K2 or K4 grant: the seats still free in the other subscriptions of the plan, so the IT Admin grants from there (`BR-MF1-09a`). */
     readonly freeSeatsInPool?: number,
+    /** For `OVERLAP` and `IDENTIFIER_IN_USE`: the seat that blocks, when the site that throws knows it (the database does not say it). */
+    readonly conflictingAssignmentId?: string,
+    /** For `OVERLAP` blocked by a live revocation task that cannot be withdrawn automatically. */
+    readonly blockingRevocation?: { revocationTaskId: string; revocationStatus: string },
   ) {
     super(`An assignment conflicts with the data as it is now: ${conflict}.`);
     this.name = 'AssignmentConflictError';
@@ -65,42 +70,8 @@ export class AssignmentNotFoundError extends Error {
 
 export class AssignmentNotOpenError extends Error {
   constructor() {
-    super('The assignment has ended or is set to end: only an open one changes hands.');
+    super('The assignment has ended or is set to end: only an open one changes.');
     this.name = 'AssignmentNotOpenError';
-  }
-}
-
-export class AssignmentNotServiceAccountError extends Error {
-  constructor() {
-    super('Only the person responsible for a service account changes by this route.');
-    this.name = 'AssignmentNotServiceAccountError';
-  }
-}
-
-export type ResponsibleProblem =
-  'NOT_FOUND' | 'NOT_ACTIVE' | 'HANDING_OVER' | 'SAME_PERSON' | 'OUTSIDE_OWNING_DEPARTMENT';
-
-export class AssignmentResponsibleInvalidError extends Error {
-  constructor(readonly problem: ResponsibleProblem) {
-    super(`The person named cannot take over the service account: ${problem}.`);
-    this.name = 'AssignmentResponsibleInvalidError';
-  }
-}
-
-export type EffectiveDateProblem = 'NOT_AFTER_START' | 'IN_THE_PAST' | 'EXPECTED_END_BEFORE_START';
-
-export class AssignmentEffectiveDateInvalidError extends Error {
-  constructor(readonly problem: EffectiveDateProblem) {
-    super(`The date the change takes effect is not valid: ${problem}.`);
-    this.name = 'AssignmentEffectiveDateInvalidError';
-  }
-}
-
-/** A contractor, freelancer or intern holds the seat without an expected end date (`INV-07`). */
-export class AssignmentExpectedEndRequiredError extends Error {
-  constructor() {
-    super('A contractor, freelancer or intern needs an expected end date.');
-    this.name = 'AssignmentExpectedEndRequiredError';
   }
 }
 
@@ -121,6 +92,33 @@ export class ToolsDepartmentOutOfScopeError extends Error {
 }
 
 /**
+ * A place proposed for the list of software of a department, or added to it, is not what the catalog offers (`QĐ-110t`): an application that
+ * does not exist or is retired, or a plan that is not one of that application. Every such place is named. What the catalog does not have
+ * is asked for as new software (case B), never listed.
+ */
+export class DepartmentSoftwareNotInCatalogError extends Error {
+  constructor(readonly places: readonly { applicationId: string; planId: string | null }[]) {
+    super('The software is not in the catalog: ask for it as new software.');
+    this.name = 'DepartmentSoftwareNotInCatalogError';
+  }
+}
+
+/**
+ * The note given with a place of the list of software of a department is one the table would refuse: longer than 500 characters, or holding a
+ * NUL. It is judged before any statement, so the transaction of the caller is not aborted; the caller answers it as a 422.
+ */
+export class DepartmentSoftwareNoteInvalidError extends Error {
+  constructor(readonly reason: 'TOO_LONG' | 'ILLEGAL_CHARACTER') {
+    super(
+      reason === 'TOO_LONG'
+        ? 'The note of a place of the list is at most 500 characters.'
+        : 'The note of a place of the list holds a character no text keeps.',
+    );
+    this.name = 'DepartmentSoftwareNoteInvalidError';
+  }
+}
+
+/**
  * The request cannot be granted: the gate that answers for requests does not know it, has not seen it approved, has ended
  * it, it asks for software that is not in the catalog yet (`US-05-06` AC-8), or it is for a service account whose boundary
  * the IT Admin has not accepted (`US-05-21` AC-3).
@@ -135,7 +133,7 @@ export class GrantRequestRefusedError extends Error {
   }
 }
 
-/** The plan is K3 (specified only) or K4 (needs the key store and the company devices): no grant for it yet (`RB-4`). */
+/** The plan is K3 (SSO/SCIM, specified only): no grant for it yet (`RB-4`). K4 is granted from the key pool of its plan (`QĐ-103d`). */
 export class ProvisioningTypeNotSupportedError extends Error {
   constructor(readonly provisioningType: string) {
     super(`A ${provisioningType} plan cannot be granted yet.`);
@@ -143,16 +141,31 @@ export class ProvisioningTypeNotSupportedError extends Error {
   }
 }
 
-export type ProvisioningSubscriptionProblem = 'REQUIRED' | 'NOT_ALLOWED' | 'PLAN_MISMATCH' | 'NOT_GRANTABLE';
+export type ProvisioningSubscriptionProblem =
+  'REQUIRED' | 'NOT_ALLOWED' | 'PLAN_MISMATCH' | 'NOT_GRANTABLE' | 'NEXT_PERIOD_SEATS';
 
 /**
  * A grant names a subscription when it needs none (K5), none when it needs one (K1, K2), one of another plan, or one of the plan a seat
- * cannot be taken from today (its period ended, or a next period that runs took it over).
+ * cannot be taken from today (its period ended, a next period that runs took it over, or it was recorded as cancelled); or a seat the next period recorded ahead of
+ * its start buys no seat for (`NEXT_PERIOD_SEATS`: the seat goes on into it, so it needs one).
  */
 export class ProvisioningSubscriptionError extends Error {
   constructor(readonly problem: ProvisioningSubscriptionProblem) {
     super(`The subscription of the grant is not right: ${problem}.`);
     this.name = 'ProvisioningSubscriptionError';
+  }
+}
+
+/** Plan switch on the same subscription is deferred (Owner Q-6, SPEC §3.4): revoke the old plan first, then grant. */
+export class ProvisioningSwitchSameSubscriptionError extends Error {
+  constructor(
+    readonly subscriptionId: string,
+    readonly switchFromAssignmentId: string,
+  ) {
+    super(
+      'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+    );
+    this.name = 'ProvisioningSwitchSameSubscriptionError';
   }
 }
 
@@ -190,10 +203,21 @@ export class ProvisioningResponsibleInvalidError extends Error {
   }
 }
 
-/** The beneficiary has left: no task to grant starts for them (`QĐ-77f`). */
+/**
+ * The beneficiary has left, or a departure blocks their access from today: no task to grant starts for them (`QĐ-77f`, `QĐ-110d`). The
+ * reason says which, for a client that tells a person at work from one who is gone (`details.cause` on the wire; the field is not called
+ * `cause`, which would hide `Error.cause`).
+ */
 export class ProvisioningBeneficiaryDepartedError extends Error {
-  constructor(readonly requestId: string) {
-    super('The beneficiary has left the company.');
+  constructor(
+    readonly requestId: string,
+    readonly reason: 'LEFT' | 'ACCESS_BLOCKED' = 'LEFT',
+  ) {
+    super(
+      reason === 'LEFT'
+        ? 'The beneficiary has left the company.'
+        : 'The access of the beneficiary is blocked by their departure.',
+    );
     this.name = 'ProvisioningBeneficiaryDepartedError';
   }
 }
@@ -206,6 +230,17 @@ export class ProvisioningBeneficiaryNotStartedError extends Error {
   ) {
     super('The beneficiary has not started yet.');
     this.name = 'ProvisioningBeneficiaryNotStartedError';
+  }
+}
+
+/** The contract of a beneficiary with a term ended before the day of the grant: no seat is granted beyond it (`INV-07`, R-38). */
+export class ProvisioningContractEndedError extends Error {
+  constructor(
+    readonly requestId: string,
+    readonly contractEndDate: string,
+  ) {
+    super('The contract of the beneficiary ended: no seat is granted beyond it.');
+    this.name = 'ProvisioningContractEndedError';
   }
 }
 
@@ -244,14 +279,6 @@ export class ProvisioningTaskStateError extends Error {
   constructor(readonly problem: ProvisioningTaskStateProblem) {
     super(`The task is not in a state that allows this: ${problem}.`);
     this.name = 'ProvisioningTaskStateError';
-  }
-}
-
-/** A task is completed with a note of what was done, never without one (`US-07-02` AC-5, `OQ-D-02`). */
-export class ProvisioningEvidenceRequiredError extends Error {
-  constructor() {
-    super('The completion of a task needs the evidence of what was done.');
-    this.name = 'ProvisioningEvidenceRequiredError';
   }
 }
 
@@ -330,7 +357,7 @@ export type RevocationProblem = 'SOURCE_REQUIRED' | 'ASSIGNMENT_IS_SERVICE_ACCOU
 
 /**
  * The seat cannot be revoked: no source says why, the assignment is a service account (answered for by a person, not part
- * of the personal rights a departure takes away: `US-03-04` AC-17), or its kind of provisioning has no revocation (K3, K4).
+ * of the personal rights a departure takes away: `US-03-04` AC-17), or its kind of provisioning has no revocation (K3, which is specified only; K4 is revoked and its key goes back to the store, `QĐ-103d`).
  */
 export class RevocationRefusedError extends Error {
   constructor(
@@ -360,17 +387,26 @@ export class ProvisioningTaskNotBeforeError extends Error {
 
 export type RevocationCompletionProblem =
   | 'COMPLETION_NOT_ALLOWED'
-  | 'NOTE_REQUIRED'
   | 'PAID_THROUGH_REQUIRED'
   | 'ACCESS_STATE_REQUIRED'
   | 'ACCESS_STATE_INVALID'
   | 'WITHDRAWAL_REASON_REQUIRED'
   /** A K4 completion must say where the key goes (`QĐ-111p`). */
-  | 'KEY_DISPOSITION_REQUIRED';
+  | 'KEY_DISPOSITION_REQUIRED'
+  /** A K1 completion lacks a step of its checklist (not ticked, or ticked with no time) or the evidence (`QĐ-111az`). */
+  | 'K1_CHECKLIST_INCOMPLETE'
+  /** The steps of a K1 checklist were not ticked in their order: a step is timed before one that comes first (`QĐ-111az`, m-09). */
+  | 'K1_CHECKLIST_OUT_OF_ORDER';
 
-/** The way a revocation is completed does not fit its kind of provisioning, or lacks what the kind needs to be stored. */
+/**
+ * The way a revocation is completed does not fit its kind of provisioning, or lacks what the kind needs to be stored. A refusal of the checklist
+ * of a K1 revocation also carries what the server expects of it (`expected`, the `details` of the answer).
+ */
 export class RevocationCompletionError extends Error {
-  constructor(readonly problem: RevocationCompletionProblem) {
+  constructor(
+    readonly problem: RevocationCompletionProblem,
+    readonly expected?: K1ChecklistExpectation,
+  ) {
     super(`The completion of the revocation is not valid: ${problem}.`);
     this.name = 'RevocationCompletionError';
   }
@@ -395,8 +431,8 @@ export class AssignmentRenewalRefusedError extends Error {
 
 /**
  * A module that extends a revocation (a listener of `RevocationListeners`) refuses the step: the code is its own and stable, and the
- * refusal is answered as a conflict. Throw it at `BEFORE_WORK` to stop the task being completed (the handover of a return, the
- * confirmation of a departure) so the caller sees a code and not a failure of the server.
+ * refusal is answered as a conflict. Throw it at `BEFORE_WORK` to stop the task being taken or completed so the caller sees a code and not a failure of the
+ * server. No listener does so today: the confirmation of a handover that did is gone (`QĐ-110g`).
  */
 export class RevocationHookRefusedError extends Error {
   constructor(
@@ -406,5 +442,15 @@ export class RevocationHookRefusedError extends Error {
   ) {
     super(message);
     this.name = 'RevocationHookRefusedError';
+  }
+}
+
+/** A K4 plan changed from `ACCOUNT` to a device-bound mode after the Request was submitted, so no seat or store key can be granted (`W2-18`, S-4). */
+export class ProvisioningPlanBoundToDeviceError extends Error {
+  constructor() {
+    super(
+      'This plan is bound to a device, not a user account, and cannot be granted through a seat provisioning task.',
+    );
+    this.name = 'ProvisioningPlanBoundToDeviceError';
   }
 }

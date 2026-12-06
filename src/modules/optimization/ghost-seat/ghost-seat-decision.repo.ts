@@ -222,6 +222,25 @@ export class GhostSeatDecisionRepo {
     await tx.ghostSeatExemption.update({ where: { id }, data: { remindedAt: at } });
   }
 
+  /** Active exemptions whose seat chain has not yet ended (`US-10-08` AC-7). */
+  async openExemptions(organizationId: string, tx?: DbTx): Promise<{ id: string; seatChainId: string }[]> {
+    return (tx ?? this.prisma).ghostSeatExemption.findMany({
+      where: { organizationId, endedAt: null },
+      select: { id: true, seatChainId: true },
+    });
+  }
+
+  /** Marks the given active exemptions ended at `at`. Returns how many. */
+  async endByIds(ids: readonly string[], at: Date, tx?: DbTx): Promise<number> {
+    if (ids.length === 0) return 0;
+    const done = await (tx ?? this.prisma).ghostSeatExemption.updateMany({
+      where: { id: { in: [...ids] }, endedAt: null },
+      data: { endedAt: at },
+    });
+
+    return done.count;
+  }
+
   /** The exemptions whose last day is past are over: the rules of `G3`/`G4` judge the seat again (`US-10-08` AC-6, AC-7). Returns how many. */
   async endExpired(organizationId: string, today: BusinessDate, at: Date, tx?: DbTx): Promise<number> {
     const done = await (tx ?? this.prisma).ghostSeatExemption.updateMany({
@@ -251,17 +270,28 @@ export class GhostSeatDecisionRepo {
     return { items: rows.map(toDecision), total: await db.ghostSeatDecision.count({ where }) };
   }
 
-  /** One page of the exemptions with the seat they are about, newest first; limited to one department when the reader is its head. */
+  /**
+   * One page of the exemptions with the seat they are about, newest first. A head reads the ones decided for their department; an IT Admin
+   * reads the ones about a seat of their `departmentIds` or of no department, the same condition as the table of the recommendations.
+   */
   async exemptionsPage(
     organizationId: string,
-    filter: { departmentId?: string },
+    filter: { departmentId?: string; departmentIds?: readonly string[] },
     page: { skip: number; take: number },
     tx?: DbTx,
   ): Promise<{ items: ExemptionWithSeat[]; total: number }> {
     const db = tx ?? this.prisma;
-    const where = {
+    const where: Prisma.GhostSeatExemptionWhereInput = {
       organizationId,
+      endedAt: null,
       ...(filter.departmentId ? { recommendation: { deciderDepartmentId: filter.departmentId } } : {}),
+      ...(filter.departmentIds
+        ? {
+            recommendation: {
+              OR: [{ departmentId: null }, { departmentId: { in: [...filter.departmentIds] } }],
+            },
+          }
+        : {}),
     };
     const rows = await db.ghostSeatExemption.findMany({
       where,

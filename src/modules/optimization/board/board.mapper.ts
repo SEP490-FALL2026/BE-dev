@@ -1,6 +1,7 @@
+import { headEvidenceOf } from '../ghost-seat/ghost-seat-state.policy';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import type { RuleRunRecord } from '../rule-run/rule-run.repo';
-import { canReclaim, confidenceLabelOf, headEvidenceOf, labelsOf } from './board.policy';
+import { canReclaim, confidenceLabelOf, labelsOf } from './board.policy';
 
 /** The names a row of the table shows besides the ids it keeps. */
 export interface RowNames {

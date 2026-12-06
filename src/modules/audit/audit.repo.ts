@@ -13,6 +13,7 @@ import {
 
 interface ResourceRow {
   id: string;
+  resource_id: string;
   occurred_at: Date;
   action: string;
   actor_kind: ResourceEventSlice['actorKind'];
@@ -125,7 +126,7 @@ export class AuditRepo {
       { total: number }[]
     >`SELECT count(*)::int AS total FROM audit_events WHERE ${where}`;
     const rows = await tx.$queryRaw<ResourceRow[]>`
-      SELECT id, occurred_at, action, actor_kind, actor_app_user_id, actor_roles, after
+      SELECT id, resource_id, occurred_at, action, actor_kind, actor_app_user_id, actor_roles, after
         FROM audit_events
        WHERE ${where}
        ORDER BY occurred_at, id
@@ -135,6 +136,7 @@ export class AuditRepo {
       total: counted?.total ?? 0,
       rows: rows.map((row) => ({
         id: row.id,
+        resourceId: row.resource_id,
         occurredAt: row.occurred_at,
         action: row.action,
         actorKind: row.actor_kind,
@@ -154,5 +156,34 @@ export class AuditRepo {
     });
 
     return new Map(groups.map((group) => [group.action, group._count._all]));
+  }
+
+  /** Latest occurredAt among the named actions for an organization (used by VCB rate-sync spacing). */
+  async latestActionAt(tx: DbTx, organizationId: string, actions: readonly string[]): Promise<Date | null> {
+    const row = await tx.auditEvent.findFirst({
+      where: { organizationId, action: { in: [...actions] } },
+      orderBy: [{ occurredAt: 'desc' }],
+      select: { occurredAt: true },
+    });
+    return row?.occurredAt ?? null;
+  }
+
+  /** Recent events of the named actions for an organization, newest first, up to `limit` (optional `since`). */
+  async recentOrganizationActions(
+    tx: DbTx,
+    organizationId: string,
+    actions: readonly string[],
+    options: { since?: Date; limit: number },
+  ): Promise<Array<{ action: string; after: unknown }>> {
+    return tx.auditEvent.findMany({
+      where: {
+        organizationId,
+        action: { in: [...actions] },
+        ...(options.since ? { occurredAt: { gte: options.since } } : {}),
+      },
+      orderBy: [{ occurredAt: 'desc' }],
+      take: options.limit,
+      select: { action: true, after: true },
+    });
   }
 }

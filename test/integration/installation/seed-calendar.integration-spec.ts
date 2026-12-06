@@ -1,13 +1,20 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
+import { EmployeeRepo } from '../../../src/modules/organization/employee/employee.repo';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
+import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
+import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V4_REQUEST_STATES } from '../../support/seed-demo-v4-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` at the edges of the year, on a controlled clock: only `Date` is faked (the API and the command
@@ -15,6 +22,8 @@ import { SHARED_DEMO_V4_REQUEST_STATES } from '../../support/seed-demo-v4-states
  * work as usual. The database keeps its own clock, which no rule of the scenarios reads.
  */
 describe('ops:seed at the edges of the year (integration, real API and PostgreSQL, controlled date)', () => {
+  // The bytes the seed puts at upload links land in the storage the application reads (BM-10, files of a version).
+  const seedStorage = new SeedStorage();
   let ctx: HttpTestApp;
   let demo: INestApplicationContext;
   let baseUrl: string;
@@ -25,7 +34,7 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     runSeed({
       args: {
         mode,
-        fixture: 'shared-demo-v4',
+        fixture: 'shared-demo-v5',
         apiUrl: baseUrl,
         operator: 'TEST-CALENDAR',
         environment: 'LOCAL_TEST',
@@ -35,6 +44,10 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       } satisfies SeedCommandArguments,
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
     });
   const refusalOf = (outcome: DemoRunOutcome): string => ('refused' in outcome ? outcome.refused : 'not refused');
 
@@ -53,9 +66,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
 
   async function requestStates(): Promise<Record<string, string>> {
     const { rows } = await ctx.sql.query<{ marker: string; state: string }>(
-      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[SV-(R[0-9]+)\\]') AS marker, r.state::text AS state
+      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[W8-([RG][0-9]+)\\]') AS marker, r.state::text AS state
          FROM access_requests r LEFT JOIN access_request_proposals p ON p.request_id = r.id
-        WHERE coalesce(p.purpose, r.business_reason) LIKE '[SV-R%'`,
+        WHERE r.state <> 'DRAFT' AND coalesce(p.purpose, r.business_reason) ~ '^\\[W8-[RG][0-9]'`,
     );
     return Object.fromEntries(rows.map((row) => [row.marker, row.state]));
   }
@@ -80,7 +93,15 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       ],
       now: new Date('2026-12-01T03:00:00Z'),
     });
-    ctx = await createHttpTestApp();
+    await seedStorage.start();
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
+    jest
+      .spyOn(ctx.app.get(EmployeeRepo, { strict: false }), 'databaseNow')
+      .mockImplementation(() => Promise.resolve(new Date()));
     const install = await NestFactory.createApplicationContext(
       (await import('../../../src/modules/installation/installation.module')).InstallationModule,
       { logger: false },
@@ -88,18 +109,24 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
-    const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-    demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+    const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+    demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
   }, 300000);
 
   afterAll(async () => {
     await demo?.close();
     await ctx?.close();
+    await seedStorage.stop();
+    jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
@@ -118,22 +145,43 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     const budgets = await ctx.sql.query<{ year: number; n: number }>(
       'SELECT year, count(*)::int AS n FROM budget_versions GROUP BY year ORDER BY year',
     );
-    // Shared demo v4: every department with a Cost Center holds an approved version of 2026; of 2027 Marketing's waits for the spending
-    // approver and Sales' was sent back for changes (Engineering and IT stay at a proposal).
+    // Shared demo v6: every department with a Cost Center holds an approved version of 2026 and a next-year (2027) version across DRAFT/SENT/CHANGES_REQUESTED.
     expect(budgets.rows).toEqual([
-      { year: 2026, n: 8 },
-      { year: 2027, n: 2 },
+      { year: 2026, n: SHARED_DEMO_V5.budgets.length },
+      { year: 2027, n: SHARED_DEMO_V5.nextYear.length },
     ]);
-    // The seed opened and published the cycle of the year and of the next one (a head proposes only once it was published).
-    const cycles = await ctx.sql.query<{ year: number; published: boolean }>(
-      'SELECT year, first_published_at IS NOT NULL AS published FROM budget_cycles ORDER BY year',
+    // The seed opened the two cycles and locked for good both (the deadline moved to the day before the seed, so Finance can send a version the same day); there is no third.
+    const cycles = await ctx.sql.query<{ year: number; opened: boolean; deadline: string }>(
+      `SELECT year, opened_at IS NOT NULL AS opened, to_char(submission_deadline, 'YYYY-MM-DD') AS deadline
+         FROM budget_cycles ORDER BY year`,
     );
     expect(cycles.rows).toEqual([
-      { year: 2026, published: true },
-      { year: 2027, published: true },
+      { year: 2026, opened: true, deadline: '2026-11-30' },
+      { year: 2027, opened: true, deadline: '2026-11-30' },
     ]);
 
-    expect(await requestStates()).toEqual(SHARED_DEMO_V4_REQUEST_STATES);
+    // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed.
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
+  }, 600000);
+
+  it('runs again after midnight (the next business day): nothing to change, exit 2, nothing written (PLAN §2 item 9)', async () => {
+    // The first apply was at 10:00 on 01/12 (Ho Chi Minh); this one is 17:00 on 01/12 UTC = 00:00 on 02/12 there, the first minute of the next business day.
+    at('2026-12-01T17:00:00Z');
+    const before = await businessRows();
+    const outcome = await run('apply');
+
+    expect(refusalOf(outcome)).toBe('not refused');
+    const report = 'refused' in outcome ? null : outcome.report;
+    expect({
+      exitCode: report?.exitCode,
+      notPresent: report?.steps.filter((step) => step.status !== 'present'),
+    }).toEqual({ exitCode: 2, notPresent: [] });
+    expect(await businessRows()).toEqual(before);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
   }, 600000);
 
   it('refuses plan and apply once the year has turned, writing nothing', async () => {
