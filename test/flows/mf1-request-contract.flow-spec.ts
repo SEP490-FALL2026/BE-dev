@@ -32,7 +32,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
 
   beforeAll(async () => {
     world = await FlowWorld.open();
-    figma = await call().planId('Figma Professional');
+    figma = await call().planId('Figma Professional (Full seat)');
     pendingId = await call().submitRequest('NV-ENG3', figma);
   }, 300000);
 
@@ -103,8 +103,20 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     });
 
     it('ngân sách: BM-10 còn dòng hay khoảng mua, phiên bản còn ngưỡng giá trị cao ⟹ 422 #13 12b @B2', async () => {
-      // The year after the next: its cycle is the one the dataset leaves open, and Engineering has no BM-10 in it (the cycle of the next year is locked).
+      // Seed v6 only creates cycles Y and Y+1; open cycle Y+2 via API so Engineering can submit BM-10 cleanly.
       const year = Number(call().today().slice(0, 4)) + 2;
+      expect(
+        (
+          await call().post('NV-FIN1', '/budget-cycles', {
+            year,
+            submissionDeadline: call().inDays(30),
+            decisionDeadline: call().inDays(45),
+            annualCeiling: { amount: '600000000' },
+            sharedPoolReserve: { amount: '60000000' },
+          })
+        ).status,
+      ).toBe(201);
+      expect((await call().post('NV-FIN1', `/budget-cycles/${year}/opening`)).status).toBe(201);
       // BM-10 is one amount and its files (`QĐ-111ab`): the only difference between a refusal and the proposal is the retired key.
       const bm10 = await bm10Body(world, 'NV-ENGH', year, '1000000');
       for (const retired of [
@@ -184,7 +196,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const grant = async () =>
         call().post('NV-ITA1', '/provisioning-tasks', {
           requestId: pendingId,
-          subscriptionId: await call().subscriptionOf('Figma Professional'),
+          subscriptionId: await call().subscriptionOf('Figma Professional (Full seat)'),
         });
 
       const wrongHead = await call().submitBatch('NV-DESH', [pendingId]);
@@ -205,7 +217,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       // The department of the IT Admins has no head on purpose in the dataset (their Requests wait, `WAITING_CONTROLLED`): the Super Admin names one first.
       await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
       // Software the company buys (the dataset has no internal software): the head approves the need, sends it in a batch and the spending approver decides.
-      const canva = await call().planId('Canva Teams');
+      const canva = await call().planId('Canva Business');
       // NV-ITA3 answers for the department `ITO`: the work of the department is theirs, and an IT Admin of another department is not in charge of it.
       const own = await call().submitRequest('NV-ITA3', canva, { termMonths: 12 });
       expect((await call().approveNeed('NV-ITH1', own)).status).toBe(200);
@@ -242,11 +254,15 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
           WHERE c.code = 'CC-ENG' AND v.year = $1 AND v.state = 'APPROVED'`,
         [year],
       );
-      const total = BigInt(version.base_minor) + BigInt(version.reserve_minor);
-      // The base is gone; what is left is left only with the reserve.
-      await sql.query(`UPDATE budget_versions SET base_minor = 1, reserve_minor = $2 WHERE id = $1`, [
+      const mine = call().data<{ budget: { remainingBase: { amount: string } } }>(
+        await call().get('NV-ENGH', `/budgets/mine?year=${year}`),
+      );
+      const shift = BigInt(mine.budget.remainingBase.amount);
+      // Shift remainingBase into reserve so effective base stays >= 0 (after transfers out) while only reserve remains.
+      await sql.query(`UPDATE budget_versions SET base_minor = $2, reserve_minor = $3 WHERE id = $1`, [
         version.id,
-        String(total - 1n),
+        String(BigInt(version.base_minor) - shift),
+        String(BigInt(version.reserve_minor) + shift),
       ]);
       try {
         const id = await call().submitRequest('NV-ENG2', figma);
@@ -287,7 +303,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       // The head of Engineering holds GitHub, Jira and Microsoft 365: Canva is a plan they do not hold and have no Request open for (the group Request
       // G02 is sent by them for others, which names them in no line); Design's group of tools is one none of their seats belongs to.
       const sent = await call().post('NV-ENGH', '/access-requests', {
-        planId: await call().planId('Canva Teams'),
+        planId: await call().planId('Canva Business'),
         businessReason: 'Trưởng phòng dùng cho điều phối',
       });
       expect(sent.status).toBe(201);
@@ -306,9 +322,9 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     });
 
     it('trình lô, duyệt chi và hoàn tất cấp: lần hai là 409 và không thêm dòng #B0 @B0', async () => {
-      // NV-ENG1 waits for Figma already (R06) and for Jira, GitHub and Microsoft 365: ChatGPT Team is a plan of a group of tools none of their seats belongs to.
-      const chatgpt = await call().planId('ChatGPT Team');
-      const id = await call().submitRequest('NV-ENG1', chatgpt);
+      // NV-ENG3 holds M365 only and no project-management tool, so Jira Standard triggers no cross-check conflict in v6.
+      const jira = await call().planId('Jira Standard');
+      const id = await call().submitRequest('NV-ENG3', jira);
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
@@ -324,7 +340,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(call().codeOf(twice)).toBe('SPEND.NO_SPEND_STEP');
       expect(await world.facts.count('budget_commitments', 'request_id = $1', [id])).toBe(1);
 
-      const subscriptionId = await call().subscriptionOf('ChatGPT Team');
+      const subscriptionId = await call().subscriptionOf('Jira Standard');
       const task = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: id, subscriptionId });
       expect(task.status).toBe(201);
       const taskId = call().data<{ task: { id: string } }>(task).task.id;
@@ -340,10 +356,8 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(
         (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Lần hai' })).status,
       ).toBe(409);
-      const dev1 = await world.facts.employeeId('NV-ENG1');
-      expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev1, chatgpt])).toBe(
-        1,
-      );
+      const dev3 = await world.facts.employeeId('NV-ENG3');
+      expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev3, jira])).toBe(1);
     });
   });
 });

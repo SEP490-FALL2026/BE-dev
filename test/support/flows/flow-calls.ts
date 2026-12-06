@@ -114,7 +114,7 @@ export class FlowCalls {
     return bodyOf(response).error.details ?? {};
   }
 
-  /** The id of a plan of the catalog by the name it is requested under (`Figma Professional`…), as an employee sees it. */
+  /** The id of a plan of the catalog by the name it is requested under (`Figma Professional (Full seat)`…), as an employee sees it. */
   async planId(name: string): Promise<string> {
     const page = this.data<{ items: { id: string; name: string; application: { name: string } }[] }>(
       await this.get('NV-ENG3', '/requestable-plans?pageSize=100'),
