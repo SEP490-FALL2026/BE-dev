@@ -146,6 +146,9 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm check
 
+      - name: Verify targeted mutation anchors
+        run: node --test scripts/verify/targeted-mutation.test.mjs
+
       - name: Provision the test database role
         uses: ./.github/actions/test-database
         with:
