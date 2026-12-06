@@ -38,8 +38,12 @@ import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
 import { emptyInvoice, mapInvoice, spanToValue } from './invoice-span.policy';
 
+const EN_THOUSANDS = /(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
+const VI_THOUSANDS = /(?<![\d.,])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
+
 export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
   if (!parsed) return 'vi';
+  if (EN_THOUSANDS.test(parsed.sourceText) && !VI_THOUSANDS.test(parsed.sourceText)) return 'en';
   const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
   return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
 }
