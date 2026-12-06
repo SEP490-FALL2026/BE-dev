@@ -61,8 +61,13 @@ const PEOPLE: DemoPerson[] = [
   person('NV-FIN2', 'Dương Thị Thảo', 'thao.duong', 'FIN', 'EMPLOYEE', 'Kế toán tổng hợp', 540),
   // Engineering: the group of requests and the abrupt leaving (ENG4 has seats and open requests).
   person('NV-ENGH', 'Lê Minh Cường', 'cuong.le', 'ENG', 'MANAGER', 'Trưởng phòng Kỹ thuật', 1020),
-  person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư phần mềm cao cấp', 820),
-  person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE', 'Kỹ sư Backend', 690),
+  // ENG1, ENG2 and DES1 start their placement yesterday too, so that the Super Admin can record a transfer that takes effect on the day of the
+  // demo even when the dataset is seeded that morning (MF-3 live, Owner 06/12/2026).
+  {
+    ...person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư phần mềm cao cấp', 820),
+    placedDaysAgo: 1,
+  },
+  { ...person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE', 'Kỹ sư Backend', 690), placedDaysAgo: 1 },
   person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư Kiểm thử tự động', 485),
   person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE', 'Kỹ sư DevOps', 610),
   {
@@ -73,7 +78,10 @@ const PEOPLE: DemoPerson[] = [
   person('NV-ENG6', 'Đặng Minh Hải', 'hai.dang', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 310),
   // Design: budget tight, usage data for MF-5.
   person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER', 'Trưởng phòng Thiết kế', 910),
-  person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế UI/UX', 725),
+  {
+    ...person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế UI/UX', 725),
+    placedDaysAgo: 1,
+  },
   person('NV-DES2', 'Ngô Văn Mạnh', 'manh.ngo', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế đồ họa', 575),
   person('NV-DES3', 'Trương Thị Hoa', 'hoa.truong', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế sản phẩm', 395),
   // Transfer DES -> FIN effective tomorrow (MF-3), no Request open; the account is not activated yet (SEED-TABLE §1, §3.8).

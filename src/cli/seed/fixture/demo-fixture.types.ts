@@ -52,7 +52,7 @@ export interface DemoPerson {
   /**
    * The person's only placement starts this many days before today (Owner 02/12/2026): a person the seed enters today starts today, and a transfer
    * needs an effective day after that start, so a transfer that takes effect today needs a start yesterday. It is `1` and only `1` (the contract
-   * refuses any other), and only one person of a fixture has it (`DemoAccountsApi.backdatePlacement`, `org.placement-history`).
+   * refuses any other); the people who transfer today and those a live demo may transfer have it (`DemoAccountsApi.backdatePlacement`, `org.placement-history`).
    */
   placedDaysAgo?: 1;
 }
