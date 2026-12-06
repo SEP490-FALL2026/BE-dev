@@ -310,7 +310,11 @@ function endFloorOf(ctx: DatedContext): string {
 function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
   const floor = endFloorOf(ctx);
-  const dates = { startDate: `${year}-01-01`, endDate: lastDay < floor ? floor : lastDay };
+  // Start at the first day of the month ~95 days before D0 (clamped to Jan 1) so 3 ended months fit within the 20-OTP/hr signing cap while keeping MF-5 >= 90d.
+  const shifted = `${dayOffset(ctx.today, -95).slice(0, 7)}-01`;
+  const yearStart = `${year}-01-01`;
+  const startDate = shifted < yearStart ? yearStart : shifted;
+  const dates = { startDate, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
   const renewalDate = dayOffset(ctx.today, subscription.renewalInDays);
   const beforeRenewal = dayOffset(renewalDate, -1);

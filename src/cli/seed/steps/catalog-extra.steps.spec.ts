@@ -9,7 +9,7 @@ import { CATALOG_EXTRA_STEPS, planTermsBody } from './catalog-extra.steps';
  * does not train a model.
  */
 const TERMS: DemoPlanTerms[] = [
-  { plan: 'slack-pro', termsUrl: 'https://slack.example/terms', lastReviewedDaysAgo: 400 },
+  { plan: 'claude-team-standard', termsUrl: 'https://claude.example/terms', lastReviewedDaysAgo: 400 },
   {
     plan: 'm365-business-standard',
     lastReviewedDaysAgo: 10,
@@ -33,7 +33,7 @@ const termsOf = (plan: string) => TERMS.find((candidate) => candidate.plan === p
 
 describe('the body of the terms of a plan (SPEC S06)', () => {
   it('counts the day of the last review from today: a plan reviewed 400 days ago has its review long due', () => {
-    expect(planTermsBody(ctxOf(), termsOf('slack-pro'))).toMatchObject({ lastReviewedOn: '2025-10-13' });
+    expect(planTermsBody(ctxOf(), termsOf('claude-team-standard'))).toMatchObject({ lastReviewedOn: '2025-10-13' });
   });
 
   it('keeps a plan reviewed 10 days ago with the two points of the checklist it was given', () => {

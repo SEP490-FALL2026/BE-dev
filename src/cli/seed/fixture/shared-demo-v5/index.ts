@@ -50,7 +50,7 @@ export const SHARED_DEMO_V5: DemoFixture = {
     ...AFTER_ABRUPT_DEPARTURE,
   ],
   drafts: DRAFTS,
-  // Office keys: 8 bought, 30 activations each; the Visio store stays empty on purpose (R26 waits for IT to enter keys).
+  // Office keys (8 bought, 30 activations each); R56/R57 purchase and assign 2 Visio ACCOUNT keys for VD-8.
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],
   ...DEVICES_V5,
   ...SERVICE_V5,

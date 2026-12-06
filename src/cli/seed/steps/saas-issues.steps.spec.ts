@@ -5,17 +5,18 @@ import { issueCommands } from './saas-issues.steps';
 describe('SaaS issue scenarios', () => {
   const transition = (to: string) => ({ kind: 'TRANSITION', to });
 
-  it('reports nine SaaS issues on held seats with the expected states', () => {
+  it('reports ten SaaS issues on held seats with the expected states', () => {
     expect(fixture.saasIssues.map(({ key, reporter, plan, end }) => [key, reporter, plan, end])).toEqual([
-      ['S01', 'NV-ENG1', 'slack-pro', 'NEW'],
+      ['S01', 'NV-ENG1', 'claude-team-standard', 'NEW'],
       ['S02', 'NV-DES1', 'figma-professional', 'NEW'],
       ['S03', 'NV-ENG2', 'jira-standard', 'IN_PROGRESS'],
       ['S04', 'NV-FINH', 'figma-professional', 'WAITING_PROVIDER'],
       ['S05', 'NV-ENG3', 'm365-business-standard', 'RESOLVED'],
-      ['S06', 'NV-DES2', 'slack-pro', 'IN_PROGRESS'],
-      ['S07', 'NV-ENG2', 'slack-pro', 'RESOLVED'],
-      ['S08', 'NV-ENG1', 'slack-pro', 'DUPLICATE'],
+      ['S06', 'NV-DES2', 'm365-business-standard', 'IN_PROGRESS'],
+      ['S07', 'NV-ENG2', 'claude-team-standard', 'RESOLVED'],
+      ['S08', 'NV-ENG1', 'claude-team-standard', 'DUPLICATE'],
       ['S09', 'NV-DES1', 'figma-professional', 'DUPLICATE'],
+      ['S10', 'NV-ENGH', 'github-team', 'WAITING_PROVIDER'],
     ]);
   });
 

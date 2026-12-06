@@ -18,10 +18,11 @@ Nguồn: `docs/reviews/redesign-w8-2026-12-01/SEED-TABLE.md` §7. Email v4 đư�
 | NV-ITA3 (cũ)                                        | **bỏ**                                          | sang.doan@                                                      | không còn trong v5                                                                  |
 | NV-ITOH                                             | **bỏ**                                          | thanh.tran@                                                     | phòng ITO cố ý không có trưởng phòng                                                |
 | —                                                   | NV-ENG6, NV-ITO1                                | hai.dang@, yen.ho@                                              | mới ở v5 (02/12/2026), không có ở v4: nghỉ đột ngột / điều chuyển ITO → ENG hôm nay |
+| —                                                   | NV-ITO2, NV-ENG7, NV-DES5                       | huy.tran@, khoa.vo@, ha.le@                                     | mới ở v6: điều chuyển ITO → ENG hôm nay (`NV-ITO2`) / 2 nghỉ đột ngột đã đóng (`NV-ENG7`, `NV-DES5`) |
 | BOD, MKT, SAL, LGL, OPS và các người còn lại của v4 | **bỏ**                                          | —                                                               | phòng BOD/MKT/SAL/LGL/OPS không còn                                                 |
 
 Request v4 (`[SV-Rnn]`) không ánh xạ sang v5 (`[W8-Rnn]`): bộ Request mới hoàn toàn.
 
-## Danh sách mã v5 (20 người + Super Admin)
+## Danh sách mã v5 (23 người + Super Admin)
 
-NV-SA (installation), NV-CEO, NV-FINH, NV-FIN1, NV-FIN2, NV-ENGH, NV-ENG1, NV-ENG2, NV-ENG3, NV-ENG4, NV-ENG5, NV-DESH, NV-DES1, NV-DES2, NV-DES3, NV-DES4, NV-ITA1, NV-ITA2, NV-ITA3, NV-ENG6, NV-ITO1.
+NV-SA (installation), NV-CEO, NV-FINH, NV-FIN1, NV-FIN2, NV-ENGH, NV-ENG1, NV-ENG2, NV-ENG3, NV-ENG4, NV-ENG5, NV-ENG6, NV-ENG7, NV-DESH, NV-DES1, NV-DES2, NV-DES3, NV-DES4, NV-DES5, NV-ITA1, NV-ITA2, NV-ITA3, NV-ITO1, NV-ITO2.

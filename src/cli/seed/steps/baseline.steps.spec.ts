@@ -29,9 +29,12 @@ describe('the day a baseline seat was granted (T8)', () => {
   const seat = (subscription: string, holder: string) =>
     SHARED_DEMO_V5.seats.find((s) => s.subscription === subscription && s.holder === holder)!;
 
-  it('counts back from today by the days of the seat, 130 for a seat that names none', () => {
-    expect(grantedOnOf(ctxOn('2026-11-17'), seat('jira', 'NV-ENG5'))).toBe('2026-07-10');
+  it('counts back from today by the days of the seat, clamped to the subscription start for a seat that names none', () => {
+    // jira is monthly: on 2026-11-17, startDate is 2026-08-01 (first day of D0-100 month), later than D0-130 (2026-07-10).
+    expect(grantedOnOf(ctxOn('2026-11-17'), seat('jira', 'NV-ENG5'))).toBe('2026-08-01');
     expect(grantedOnOf(ctxOn('2026-11-17'), seat('figma', 'NV-FIN1'))).toBe('2026-11-12');
+    // Without a subscription start floor, default is 130 days before today.
+    expect(grantedOnOf(ctxOn('2026-11-17'), { subscription: 'unknown-sub', holder: 'NV-ENG5' })).toBe('2026-07-10');
   });
 
   it('never grants a seat before its subscription starts, whatever the days the seat names', () => {
@@ -44,10 +47,13 @@ describe('the day a baseline seat was granted (T8)', () => {
     }
   });
 
-  it('never grants a seat before the person was hired (400 days ago)', () => {
+  it('never grants a seat before the person was hired or before the subscription starts', () => {
     const old = { subscription: 'jira', holder: 'NV-ENG5', grantedDaysAgo: 900 };
 
-    expect(grantedOnOf(ctxOn('2026-11-17'), old)).toBe('2026-01-01');
+    expect(grantedOnOf(ctxOn('2026-11-17'), old)).toBe('2026-08-01');
+    expect(
+      grantedOnOf(ctxOn('2026-11-17'), { subscription: 'unknown-sub', holder: 'NV-ENG5', grantedDaysAgo: 900 }),
+    ).toBe('2025-09-13');
   });
 
   it.each(['2026-10-01', '2026-11-17', '2026-12-31'])(

@@ -194,8 +194,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     const states = requestStatesWithoutR52(await requestStates());
     expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
     expect(R52_STATES).toContain(states.r52);
-    // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year there is no
-    // version (Owner 02/12/2026): the heads sent BM-10 and the cycle is locked so Finance builds the versions the same day.
+    // Every department with a Cost Center holds an approved version of this year and a next-year version across DRAFT/SENT/CHANGES_REQUESTED.
     const year = new Date().getFullYear();
     const versions = await ctx.sql.query<{ code: string; year: number; state: string }>(
       `SELECT c.code, v.year, v.state::text AS state FROM budget_versions v JOIN cost_centers c ON c.id = v.cost_center_id
@@ -206,18 +205,17 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       ...SHARED_DEMO_V5.budgets
         .map((b) => ({ code: unitOf(b.department), year, state: 'APPROVED' }))
         .sort((a, b) => a.code.localeCompare(b.code)),
+      ...SHARED_DEMO_V5.nextYear
+        .map((b) => ({ code: unitOf(b.department), year: year + 1, state: b.stage }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
     ]);
     const proposals = await ctx.sql.query<{ code: string; state: string }>(
       `SELECT c.code, p.state::text AS state FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
         WHERE p.year = $1 AND p.state = 'SUBMITTED' ORDER BY c.code`,
       [year + 1],
     );
-    // The BM-10 of the three heads wait for Finance in the cycle of the next year (Owner 02/12/2026); ITO has no head and sent none; there is no cycle after it.
-    expect(proposals.rows).toEqual([
-      { code: unitOf('DES'), state: 'SUBMITTED' },
-      { code: unitOf('ENG'), state: 'SUBMITTED' },
-      { code: unitOf('FIN'), state: 'SUBMITTED' },
-    ]);
+    // In shared demo v6, ENG and DES Y+1 versions are already SENT (consuming their BM-10 proposals), while FIN stays DRAFT (BM-10 still SUBMITTED); ITO has no head.
+    expect(proposals.rows).toEqual([{ code: unitOf('FIN'), state: 'SUBMITTED' }]);
     // Both cycles are opened (`QĐ-111z`) and locked for good (their deadline has passed, the one of the next year moved to yesterday so Finance can send a version the same day).
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; locked: boolean }>(
       `SELECT year, opened_at IS NOT NULL AS opened,

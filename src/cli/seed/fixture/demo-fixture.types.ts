@@ -32,6 +32,10 @@ export interface DemoPerson {
   employmentType: 'STAFF' | 'CONTRACTOR' | 'FREELANCER' | 'INTERN';
   /** The one direct role of the person's sign-in account; null: no account (the Super Admin can create one to test). */
   account: DemoRole | null;
+  /** Vietnamese job title sent on `POST /employees`. */
+  jobTitle?: string;
+  /** Days before `today` the person was hired (defaults to `HIRE_DAYS_AGO`). */
+  hireDaysAgo?: number;
   /**
    * A person with a term (not `STAFF`): the contract ends this many days from today. The Super Admin writes it on the employee (D-21) and a
    * request, which names months, is cut there (`QĐ-111i`, R-38); a staff member has none (the API refuses one).
@@ -307,6 +311,13 @@ export interface DemoInvoice {
   request?: string;
   quantity: number;
   target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
+  /** Offset in calendar months from D0's month (e.g. -1 for the previous ended month; default 0). */
+  serviceMonthOffset?: number;
+  /** When set on a CONFIRMED invoice that opens a discrepancy case, Finance closes the case via API. */
+  closeDiscrepancy?: {
+    outcome: 'EXPLAINED' | 'OUT_OF_PROCESS_SUSPECTED' | 'EXCHANGE_RATE_LINE_PRICE_UPDATED';
+    reason: string;
+  };
   /** The IT Admin who sends it, when it is not the one who answers for the subscription or the lot. */
   responsible?: string;
   /** Optional non-deductible tax in VND (e.g., GTGT 10% on W9-INV-11). */
@@ -343,14 +354,16 @@ export interface DemoNextYear {
   /** The amount the head asks in `BM-10`. */
   requestedAmount: string;
   note?: string;
-  /** The proposal waits for Finance. */
-  stage: 'PROPOSAL_SUBMITTED';
+  /** Target stage in Y+1: proposal only, draft version, sent version, or returned (`CHANGES_REQUESTED`). */
+  stage: 'PROPOSAL_SUBMITTED' | 'DRAFT' | 'SENT' | 'CHANGES_REQUESTED';
   base: string;
   /**
-   * The amount (of `BM-10` and of the base of the version) is counted from the baseline seats of the department, a year of each (`nextYearBaselineAmount`), and
-   * `requestedAmount` and `base` are not read: what a department holds for the year then covers its seats by construction.
+   * The amount (of `BM-10` and of the base of the version) is counted from the baseline seats of the department, a year of each (`nextYearBaselineAmount`),
+   * plus `reserveBufferPercent` (default 10%), so what a department holds for the year covers its seats by construction.
    */
   fromBaselineSeats?: true;
+  /** Reserve buffer added on top of `nextYearBaselineAmount` when `fromBaselineSeats` is true (default 10). */
+  reserveBufferPercent?: number;
 }
 
 /** The states a scenario request is brought to, each by the actions of the people the routing names. */
@@ -559,7 +572,7 @@ export interface DemoGhostDecision {
  */
 export type DemoPersonnelEvent =
   | { kind: 'LONG_LEAVE'; employee: string; returnInDays: number }
-  | { kind: 'OFFBOARDING'; employee: string; lastDayInWorkingDays?: number }
+  | { kind: 'OFFBOARDING'; employee: string; lastDayInWorkingDays?: number; closeAfterBlock?: true }
   | { kind: 'TRANSFER'; employee: string; toDepartment: string; effectiveInDays: number };
 
 /** The software list of a department (`QĐ-111c`): what its people are shown first when they ask for software, written by its IT Admin. */

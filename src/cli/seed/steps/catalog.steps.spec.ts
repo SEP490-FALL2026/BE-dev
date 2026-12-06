@@ -61,7 +61,7 @@ describe('the body of a subscription the dataset declares', () => {
       commitmentTermMonths: 1,
       seatCounting: 'MEMBERS',
       invoicedLater: true,
-      startDate: '2026-01-01',
+      startDate: '2026-08-01',
       endDate: '2026-12-31',
       renewalDate: '2026-11-30',
     });
@@ -110,19 +110,15 @@ describe('the body of a subscription the dataset declares', () => {
     });
   });
 
-  it('writes the price in dong for monthly (Jira 190k, QĐ-119e) and annual plans', () => {
+  it('writes the price in dong for monthly (Jira 212k, QĐ-119e) and annual plans', () => {
     const jira = subscriptionBody(ctx, subscription('jira'), 'plan-1');
     expect(jira).toMatchObject({
-      monthlyUnitPrice: { amount: '190000', currency: 'VND' },
-      unitPrice: { amount: '190000', currency: 'VND' },
+      monthlyUnitPrice: { amount: '212000', currency: 'VND' },
+      unitPrice: { amount: '212000', currency: 'VND' },
     });
     expect(jira).not.toHaveProperty('originalPrice');
-    const original = subscriptionBody(
-      ctx,
-      { ...subscription('slack'), originalPrice: { amount: '7.25', currency: 'USD' } },
-      'plan-1',
-    );
-    expect(original).toMatchObject({ originalPrice: { amount: '7.25', currency: 'USD' } });
+    const original = subscriptionBody(ctx, subscription('github'), 'plan-1');
+    expect(original).toMatchObject({ originalPrice: { amount: '4.00', currency: 'USD' } });
     const annual = subscriptionBody(ctx, ANNUAL, 'plan-1');
     expect(annual).toMatchObject({ monthlyUnitPrice: { amount: '316667', currency: 'VND' } });
     expect(annual).not.toHaveProperty('unitPrice');
@@ -131,12 +127,14 @@ describe('the body of a subscription the dataset declares', () => {
   it('buys the seats of the baseline file and the free ones, or the sum of lines[]', () => {
     for (const declared of SHARED_DEMO_V5.subscriptions) {
       expect(purchasedQuantityOf(ctx, declared)).toBe(
-        declared.quantity ?? baselineSeatsOf(ctx, declared.key) + declared.freeAfterBaseline,
+        declared.lines
+          ? declared.lines.reduce((total, line) => total + (line.quantity ?? 0), 0)
+          : (declared.quantity ?? baselineSeatsOf(ctx, declared.key) + declared.freeAfterBaseline),
       );
     }
     expect(purchasedQuantityOf(ctx, TWO_LINES)).toBe(12);
     expect(purchasedQuantityOf(ctx, subscription('m365'))).toBe(12);
-    expect(purchasedQuantityOf(ctx, subscription('zoom'))).toBe(6);
+    expect(purchasedQuantityOf(ctx, subscription('claude'))).toBe(6);
   });
 });
 
@@ -156,7 +154,7 @@ describe('the workspace profile the dataset records for the plans that need admi
           SHARED_DEMO_V5.lots.some((lot) => lot.plan === p.key),
       );
     expect(needing).toHaveLength(10);
-    expect(needing.map((p) => p.key)).toContain('zoom-workplace-pro');
+    expect(needing.map((p) => p.key)).toContain('claude-team-standard');
     for (const needed of needing) {
       const body = workspaceProfileBody(ctx, needed)!;
       const responsible = (SHARED_DEMO_V5.subscriptions.find(
@@ -173,7 +171,9 @@ describe('the workspace profile the dataset records for the plans that need admi
   });
 
   it('records the company account at the vendor for every profile but the one left without it to show the flag (QĐ-110u)', () => {
-    expect(workspaceProfileBody(ctx, plan('zoom-workplace-pro'))).not.toHaveProperty('ownerAccountEmail');
+    expect(workspaceProfileBody(ctx, { ...plan('jira-standard'), withoutOwnerAccountEmail: true })).not.toHaveProperty(
+      'ownerAccountEmail',
+    );
     expect(workspaceProfileBody(ctx, plan('jira-standard'))?.ownerAccountEmail).toBe(
       'it-jira-standard@saoviet.example',
     );
@@ -205,7 +205,7 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   it('anchors the payment day of a monthly plan on today', () => {
     expect(subscriptionBody(ctxOn('2026-06-17'), monthly(20), 'p')).toMatchObject({
       renewalDate: '2026-07-07',
-      startDate: '2026-01-01',
+      startDate: '2026-03-01',
       endDate: '2026-12-31',
     });
   });
@@ -260,7 +260,7 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   it('leaves a monthly plan with no payment day on the calendar year', () => {
     const body = subscriptionBody(ctxOn('2026-06-17'), { ...declared('jira'), renewalInDays: undefined }, 'p');
 
-    expect(body).toMatchObject({ startDate: '2026-01-01', endDate: '2026-12-31' });
+    expect(body).toMatchObject({ startDate: '2026-03-01', endDate: '2026-12-31' });
     expect(body).not.toHaveProperty('renewalDate');
   });
 
@@ -281,9 +281,9 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
     },
   );
 
-  it('gives the ten monthly K2 plans a payment day 20 days away, except Zoom (5 days: its point of adjustment has come)', () => {
+  it('gives the eight monthly K2 plans a payment day 20 days away, except Canva and GitHub (5 days: their point of adjustment has come)', () => {
     for (const subscription of SHARED_DEMO_V5.subscriptions) {
-      expect(subscription.renewalInDays).toBe(subscription.key === 'zoom' ? 5 : 20);
+      expect(subscription.renewalInDays).toBe(['canva', 'github'].includes(subscription.key) ? 5 : 20);
     }
   });
 });
@@ -301,15 +301,20 @@ describe('the workspace profiles of the plans of the dataset', () => {
     for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024']) expect(withProfile).not.toContain(key);
   });
 
-  it('names the second IT Admin as the vendor admin of a plan that asks for one, and leaves Zoom without a company account', () => {
+  it('names the second IT Admin as the vendor admin of a plan that asks for one, and omits ownerAccountEmail when flagged', () => {
     const body = (key: string) =>
       workspaceProfileBody(
         ctx,
         plans.find((plan) => plan.key === key)!,
       )!;
 
-    expect(body('zoom-workplace-pro')).not.toHaveProperty('ownerAccountEmail');
-    expect(body('slack-pro').ownerAccountEmail).toBe('it-slack-pro@saoviet.example');
+    expect(
+      workspaceProfileBody(ctx, {
+        ...plans.find((plan) => plan.key === 'jira-standard')!,
+        withoutOwnerAccountEmail: true,
+      }),
+    ).not.toHaveProperty('ownerAccountEmail');
+    expect(body('claude-team-standard').ownerAccountEmail).toBe('it-claude-team-standard@saoviet.example');
     expect(
       body('jira-standard')
         .members.map((member) => member.role)
@@ -323,14 +328,14 @@ describe('the body of a plan the dataset declares', () => {
   const plan = (key: string) => SHARED_DEMO_V5.applications.flatMap((app) => app.plans).find((p) => p.key === key)!;
 
   it('writes the reference price of a paid plan in dong', () => {
-    expect(planBody('app-1', plan('slack-pro'))).toMatchObject({
-      referencePrice: { amount: '220000', currency: 'VND' },
+    expect(planBody('app-1', plan('figma-professional'))).toMatchObject({
+      referencePrice: { amount: '500000', currency: 'VND' },
     });
-    expect(planBody('app-1', plan('adobe-cc-all-apps'))).toMatchObject({
-      referencePrice: { amount: '1500000', currency: 'VND' },
+    expect(planBody('app-1', plan('canva-teams'))).toMatchObject({
+      referencePrice: { amount: '625000', currency: 'VND' },
     });
     expect(planBody('app-1', plan('m365-visio-2024'))).toMatchObject({
-      referencePrice: { amount: '2900000', currency: 'VND' },
+      referencePrice: { amount: '7750000', currency: 'VND' },
     });
   });
 
@@ -354,7 +359,7 @@ describe('the body of a plan the dataset declares', () => {
     expect(planBody('app-1', plan('m365-office-2024'))).toMatchObject({
       provisioningType: 'K4',
       keyBinding: 'DEVICE_KEY',
-      referencePrice: { amount: '3500000', currency: 'VND' },
+      referencePrice: { amount: '6250000', currency: 'VND' },
     });
     const bundled = planBody('app-1', {
       key: 'windows-11-pro-oem',
@@ -367,7 +372,7 @@ describe('the body of a plan the dataset declares', () => {
     expect(bundled).not.toHaveProperty('referencePrice');
     expect(bundled).not.toHaveProperty('hasAdminConsole');
     expect(planBody('app-1', plan('m365-visio-2024'))).toMatchObject({ keyBinding: 'ACCOUNT' });
-    expect(planBody('app-1', plan('slack-pro'))).not.toHaveProperty('keyBinding');
+    expect(planBody('app-1', plan('claude-team-standard'))).not.toHaveProperty('keyBinding');
   });
 });
 

@@ -7,7 +7,7 @@ import {
   type InvoicePeriodSeedSpec,
   type InvoicePeriodTarget,
 } from '../fixture/shared-demo-v5/invoice-period';
-import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import { purchasedQuantityOf, subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
 import type { InvoiceRow } from './demo-documents.steps';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -98,12 +98,13 @@ function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string) {
   const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subscriptionKey);
   if (!sub) throw new Error(`The fixture has no subscription ${subscriptionKey}`);
   const planKey = subscriptionPrimaryPlan(sub);
-  const vendorName =
-    ctx.fixture.applications.find((app) => app.plans.some((plan) => plan.key === planKey))?.vendorName ??
-    subscriptionKey;
-  const quantity = sub.quantity ?? sub.lines?.[0]?.quantity ?? 1;
+  const app = ctx.fixture.applications.find((candidate) => candidate.plans.some((plan) => plan.key === planKey));
+  const plan = app?.plans.find((candidate) => candidate.key === planKey);
+  const vendorName = app?.vendorName ?? subscriptionKey;
+  const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
+  const quantity = purchasedQuantityOf(ctx, sub);
   const unitPrice = BigInt(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, undefined));
-  return { responsible: sub.responsible, vendorName, quantity, unitPrice };
+  return { responsible: sub.responsible, vendorName, productName, quantity, unitPrice };
 }
 
 async function submitAndTransitionPeriodInvoice(
@@ -136,6 +137,7 @@ async function submitAndTransitionPeriodInvoice(
     const pdf = await invoicePdf({
       vendorInvoiceNumber: number,
       vendorName: facts.vendorName,
+      productName: facts.productName,
       issuedOn: ctx.today,
       servicePeriodMonth: slot.servicePeriodMonth,
       quantity: facts.quantity,
@@ -222,12 +224,12 @@ async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
 
   const allInvoicesPresent = INVOICE_PERIOD_SEEDS.every((spec) => specInvoicesSatisfied(spec, rows));
   if (checked.needBackdate.length === 0 && allInvoicesPresent) {
-    return { status: 'present', detail: '3 thuê bao đã lùi ngày, 4 hóa đơn kỳ (2 SUBMITTED, 2 RETURNED) đã sẵn sàng' };
+    return { status: 'present', detail: '2 thuê bao đã lùi ngày, 3 hóa đơn kỳ (2 SUBMITTED, 1 RETURNED) đã sẵn sàng' };
   }
   if (ctx.mode === 'plan') {
     return {
       status: 'planned',
-      detail: 'Lùi ngày tạo 3 thuê bao (Canva, Adobe, Jira) 80 ngày và tạo 4 hóa đơn kỳ P2/P3',
+      detail: 'Lùi ngày tạo 2 thuê bao (GitHub, Jira) 80 ngày và tạo 3 hóa đơn kỳ P2/P3',
     };
   }
   if (!ctx.accounts.backdateSubscription) {
@@ -253,14 +255,14 @@ async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
 
   return {
     status: wrote ? 'done' : 'present',
-    detail: 'Đã lùi 3 thuê bao 80 ngày, mở 4 tác vụ và nộp 4 hóa đơn kỳ (2 SUBMITTED, 2 RETURNED)',
+    detail: 'Đã lùi 2 thuê bao 80 ngày, mở 3 tác vụ và nộp 3 hóa đơn kỳ (2 SUBMITTED, 1 RETURNED)',
   };
 }
 
 export const DEMO_INVOICE_PERIOD_STEPS: readonly DemoStep[] = [
   {
     key: 'demo.invoice-period-tasks',
-    title: 'Lùi ngày 3 thuê bao (Canva, Adobe, Jira) và tạo 4 hóa đơn kỳ P2/P3 (IT Admin, Finance)',
+    title: 'Lùi ngày 2 thuê bao (GitHub, Jira) và tạo 3 hóa đơn kỳ P2/P3 (IT Admin, Finance)',
     needs: ['catalog.subscriptions', 'org.accounts', 'demo.purchase-invoices'],
     run: invoicePeriodTasks,
   },

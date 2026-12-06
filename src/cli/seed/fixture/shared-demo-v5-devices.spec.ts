@@ -70,7 +70,7 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
     }
   });
 
-  it('reports nine SaaS issues, each on a seat the reporter holds', () => {
+  it('reports ten SaaS issues, each on a seat the reporter holds', () => {
     expect(F.saasIssues.map((issue) => issue.end).sort()).toEqual([
       'DUPLICATE',
       'DUPLICATE',
@@ -81,12 +81,16 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
       'RESOLVED',
       'RESOLVED',
       'WAITING_PROVIDER',
+      'WAITING_PROVIDER',
     ]);
     const completed = new Set(
       F.requests.filter((r) => r.target === 'COMPLETED').map((r) => `${r.requester}:${r.plan}`),
     );
     const baseline = new Set(
-      F.seats.map((seat) => `${seat.holder}:${F.subscriptions.find((s) => s.key === seat.subscription)!.plan}`),
+      F.seats.map((seat) => {
+        const sub = F.subscriptions.find((s) => s.key === seat.subscription)!;
+        return `${seat.holder}:${sub.plan ?? sub.lines?.[0]?.plan}`;
+      }),
     );
     for (const issue of F.saasIssues) {
       expect(completed.has(`${issue.reporter}:${issue.plan}`) || baseline.has(`${issue.reporter}:${issue.plan}`)).toBe(
@@ -95,16 +99,22 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
     }
   });
 
-  it('returns three seats: ENG1 Slack and ENG2 Jira wait for IT, FIN2 Slack is taken away', () => {
+  it('returns four seats: ENG1 Claude and ENG2 Jira wait for IT, ITA3 Google Workspace and ITA2 Canva are taken away', () => {
     expect(F.returns.map((r) => [r.holder, r.subscription, r.complete])).toEqual([
-      ['NV-ENG1', 'slack', false],
+      ['NV-ENG1', 'claude', false],
       ['NV-ENG2', 'jira', false],
-      ['NV-FIN2', 'slack', true],
+      ['NV-ITA3', 'google-workspace', true],
+      ['NV-ITA2', 'canva', true],
     ]);
   });
 
-  it('records the outcome of the renewal of Zoom (renew as it is: Jira would have to revoke its excess first, D-28), whose payment day is close enough for its point of adjustment to have come', () => {
-    expect(F.renewals.map((r) => [r.subscription, r.outcome])).toEqual([['zoom', 'VENDOR_REFUSED']]);
-    expect(F.subscriptions.find((s) => s.key === 'zoom')!.renewalInDays).toBeLessThanOrEqual(7);
+  it('records the outcomes of the renewals of GitHub and Canva, whose payment days are close enough for their point of adjustment to have come', () => {
+    expect(F.renewals.map((r) => [r.subscription, r.outcome])).toEqual([
+      ['github', 'VENDOR_REFUSED'],
+      ['canva', 'VENDOR_REFUSED'],
+    ]);
+    for (const key of ['github', 'canva']) {
+      expect(F.subscriptions.find((s) => s.key === key)!.renewalInDays).toBeLessThanOrEqual(7);
+    }
   });
 });

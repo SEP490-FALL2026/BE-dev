@@ -13,12 +13,11 @@ export interface InvoicePeriodSeedSpec {
 }
 
 /**
- * SPEC S7.3: backdate Canva, Adobe, Jira by 80 days; open and invoice Canva P3 (SUBMITTED), Jira P3 (SUBMITTED),
- * Adobe P3 (RETURNED), Canva P2 (RETURNED). Adobe P2 and Jira P2 remain unpaid for the API sweep.
+ * Backdate GitHub and Jira by 80 days; open and invoice GitHub P3 (SUBMITTED) + P2 (RETURNED),
+ * Jira P3 (SUBMITTED). Jira P2 remains unpaid for the API sweep while keeping company timing difference <= 5%.
  */
 export const INVOICE_PERIOD_SEEDS: readonly InvoicePeriodSeedSpec[] = [
-  { subscriptionKey: 'canva', appCode: 'CANVA', p3Target: 'SUBMITTED', p2Target: 'RETURNED' },
-  { subscriptionKey: 'adobe', appCode: 'ADOBE', p3Target: 'RETURNED' },
+  { subscriptionKey: 'github', appCode: 'GITHUB', p3Target: 'SUBMITTED', p2Target: 'RETURNED' },
   { subscriptionKey: 'jira', appCode: 'JIRA', p3Target: 'SUBMITTED' },
 ];
 

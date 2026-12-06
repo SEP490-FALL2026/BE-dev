@@ -12,15 +12,15 @@ const adjustment: Adjustment = {
   suggestedChoice: 'REDUCE',
   lines: [{ subscriptionLineId: 'line-1', plan: { id: 'plan-1', name: 'Plan 1' }, seatsToday: 7, need: 4, target: 4 }],
 };
-/** The renewals the dataset records are Zoom's; the others are written here so that every outcome of the body is covered. */
+/** The renewals the dataset records are GitHub's and Canva's; a nextPeriod example on Figma is written here so every outcome of the body is covered. */
 const RENEWALS = [
   ...fixture.renewals,
   {
-    subscription: 'adobe',
+    subscription: 'figma',
     by: 'NV-ITA2',
     outcome: 'AS_DECIDED' as const,
     nextPeriod: true,
-    outcomeNote: '[W8-SBF20-ADOBE] Nhà cung cấp xác nhận số ghế cho kỳ tiếp theo.',
+    outcomeNote: '[W8-SBF20-FIGMA] Nhà cung cấp xác nhận số ghế cho kỳ tiếp theo.',
   },
 ];
 const spec = (key: string) => {
@@ -37,9 +37,9 @@ describe('the recorded subscription adjustments', () => {
       return Promise.resolve(path.startsWith('/subscription-renewals?') ? { items: [] } : { adjustment });
     });
     const ctx = {
-      fixture: { ...fixture, renewals: [RENEWALS[1]] },
+      fixture: { ...fixture, renewals: [RENEWALS[2]] },
       mode: 'apply',
-      ids: { subscriptions: new Map([['adobe', 'sub-1']]), plans: new Map([['adobe-cc-all-apps', 'plan-1']]) },
+      ids: { subscriptions: new Map([['figma', 'sub-1']]), plans: new Map([['figma-professional', 'plan-1']]) },
       api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
     } as unknown as DemoRunContext;
     await expect(RENEWAL_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
@@ -51,7 +51,7 @@ describe('the recorded subscription adjustments', () => {
     });
   });
   it('uses per-line target quantities and preserves line monthly unit prices in nextPeriod (W3-21)', () => {
-    expect(renewalBody(adjustment, spec('adobe'), new Map([['adobe-cc-all-apps', 'plan-1']]))).toMatchObject({
+    expect(renewalBody(adjustment, spec('figma'), new Map([['figma-professional', 'plan-1']]))).toMatchObject({
       subscriptionId: 'sub-1',
       choice: 'REDUCE',
       lines: [{ subscriptionLineId: 'line-1', quantity: 4 }],
@@ -61,7 +61,7 @@ describe('the recorded subscription adjustments', () => {
           {
             subscriptionLineId: 'line-1',
             quantity: 4,
-            monthlyUnitPrice: { amount: '1500000', currency: 'VND' },
+            monthlyUnitPrice: { amount: '500000', currency: 'VND' },
           },
         ],
         startDate: '2026-11-26',
@@ -80,29 +80,33 @@ describe('the recorded subscription adjustments', () => {
         target: 5,
         suggestedChoice: 'RENEW',
         lines: [
-          { subscriptionLineId: 'line-1', plan: { id: 'plan-z', name: 'Zoom' }, seatsToday: 5, need: 5, target: 5 },
+          { subscriptionLineId: 'line-1', plan: { id: 'plan-g', name: 'GitHub' }, seatsToday: 5, need: 5, target: 5 },
         ],
       },
-      spec('zoom'),
+      spec('github'),
     );
     expect(body).toMatchObject({
       choice: 'RENEW',
       lines: [{ subscriptionLineId: 'line-1', quantity: 5 }],
       outcome: 'VENDOR_REFUSED',
     });
-    expect(body.outcomeNote).toContain('[W8-SBF20-ZOOM]');
+    expect(body.outcomeNote).toContain('[W8-SBF20-GITHUB]');
     expect(body).not.toHaveProperty('nextPeriod');
   });
   it('refuses an unsupported cancellation, missing lines, or an unknown server choice', () => {
-    expect(() => renewalBody({ ...adjustment, target: 0, suggestedChoice: 'CANCEL' }, spec('adobe'))).toThrow(
+    expect(() => renewalBody({ ...adjustment, target: 0, suggestedChoice: 'CANCEL' }, spec('figma'))).toThrow(
       /target|cancel/i,
     );
-    expect(() => renewalBody({ ...adjustment, suggestedChoice: null }, spec('adobe'))).toThrow(/choice/i);
-    expect(() => renewalBody({ ...adjustment, lines: [] }, spec('adobe'))).toThrow(/lines/i);
+    expect(() => renewalBody({ ...adjustment, suggestedChoice: null }, spec('figma'))).toThrow(/choice/i);
+    expect(() => renewalBody({ ...adjustment, lines: [] }, spec('figma'))).toThrow(/lines/i);
   });
   it('records each renewal by the IT Admin responsible for its subscription, and runs after the rules and decisions', async () => {
-    expect(fixture.renewals.map(({ subscription, by }) => [subscription, by])).toEqual([['zoom', 'NV-ITA2']]);
-    expect(fixture.subscriptions.find((row) => row.key === 'zoom')!.responsible).toBe('NV-ITA2');
+    expect(fixture.renewals.map(({ subscription, by }) => [subscription, by])).toEqual([
+      ['github', 'NV-ITA1'],
+      ['canva', 'NV-ITA2'],
+    ]);
+    expect(fixture.subscriptions.find((row) => row.key === 'github')!.responsible).toBe('NV-ITA1');
+    expect(fixture.subscriptions.find((row) => row.key === 'canva')!.responsible).toBe('NV-ITA2');
     const keys = demoSteps(fixture).map(({ key }) => key);
     expect(keys.indexOf(RENEWAL_STEPS[0].key)).toBeGreaterThan(keys.indexOf('ghost.decisions'));
 
@@ -114,20 +118,20 @@ describe('the recorded subscription adjustments', () => {
         });
       return Promise.resolve(method === 'GET' ? { items: [], adjustment } : {});
     });
-    const zoomSub = fixture.subscriptions.find((row) => row.key === 'zoom')!;
+    const githubSub = fixture.subscriptions.find((row) => row.key === 'github')!;
     const ctx = {
       fixture: {
         ...fixture,
-        subscriptions: [zoomSub],
-        renewals: [{ ...spec('zoom'), by: 'NV-ITA2' }],
+        subscriptions: [githubSub],
+        renewals: [{ ...spec('github'), by: 'NV-ITA1' }],
       },
       mode: 'apply',
       today: '2026-12-03',
-      ids: { subscriptions: new Map([['zoom', 'zoom-id']]), plans: new Map([['zoom-workplace-pro', 'plan-z']]) },
+      ids: { subscriptions: new Map([['github', 'github-id']]), plans: new Map([['github-team', 'plan-g']]) },
       api: { call, putFile: jest.fn().mockResolvedValue(undefined), signIn: jest.fn().mockResolvedValue(undefined) },
     } as unknown as DemoRunContext;
     await expect(RENEWAL_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
-    const admin = fixture.people.find((person) => person.code === zoomSub.responsible)!;
+    const admin = fixture.people.find((person) => person.code === githubSub.responsible)!;
     const email = `${admin.email}@${fixture.emailDomain}`;
     expect(call).toHaveBeenCalledWith(
       email,
@@ -149,8 +153,8 @@ describe('the recorded subscription adjustments', () => {
       mode: 'apply',
       ids: {
         subscriptions: new Map([
-          ['adobe', 'adobe'],
-          ['zoom', 'zoom'],
+          ['github', 'github'],
+          ['canva', 'canva'],
         ]),
         plans: new Map(),
       },
@@ -163,7 +167,7 @@ describe('the recorded subscription adjustments', () => {
 
 describe('selecting the original subscription after recording a renewal', () => {
   it('keeps rows[0] and never creates, patches or completes a period when two active periods exist', async () => {
-    const subscription = fixture.subscriptions.find((row) => row.key === 'adobe')!;
+    const subscription = fixture.subscriptions.find((row) => row.key === 'figma')!;
     const call = jest.fn().mockResolvedValue({
       items: [
         { id: 'original', status: 'ACTIVE' },

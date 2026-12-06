@@ -19,7 +19,9 @@ import {
  */
 
 type Day = string;
-type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'>;
+type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'> & {
+  returns?: DemoFixture['returns'];
+};
 export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
 /** The share of the base the seed types as the reserve of a department when the fixture names none (the system has no default share, budget-lite H1). */
@@ -146,19 +148,68 @@ function runningUncommittedOf(fixture: Basis, today: Day, department: string): n
   );
 }
 
+function paidPlanMonthlyOf(fixture: Basis, planKey: string): number {
+  const plan = planOf(fixture, planKey);
+  if (plan?.provisioningType !== 'K1' && plan?.provisioningType !== 'K2') return 0;
+  if (plan.provisioningType === 'K2') {
+    const sub = fixture.subscriptions.find((candidate) => subscriptionHasPlan(candidate, plan.key));
+    if (sub) return monthlyPriceOf(sub, plan.key);
+  }
+  return Number(plan.referencePrice ?? 0);
+}
+
+function requestActiveMonthlyFor(fixture: Basis, department: string, request: DemoRequestScenario): number {
+  const allocates = request.target === 'COMPLETED' || (request.target === 'EXECUTING' && request.grant === 'POOL');
+  if (!allocates || !request.plan) return 0;
+  const unitMonthly = paidPlanMonthlyOf(fixture, request.plan);
+  if (unitMonthly <= 0) return 0;
+  const rejected = new Set(request.rejectedLines ?? []);
+  const beneficiaries = (request.beneficiaries ?? [request.requester]).filter((code) => !rejected.has(code));
+  const matches = beneficiaries.filter(
+    (code) => fixture.people.find((person) => person.code === code)?.department === department,
+  ).length;
+
+  return unitMonthly * matches;
+}
+
 /**
- * The amount of the budget of a whole year for a department that holds baseline seats: a year (12 months) of each of its K2 seats at the price of a month, whatever
- * the day of the seed (the budget of next year runs from the 1st of January). Finance and the head ask for this much, so the version the spending approver
- * decides never shows less than what the seats of the department cost by themselves.
+ * Annual cost of all active paid K1/K2 seats a department owns at D0 (FIX-1 A, VD-2):
+ * baseline K2 seats (excluding completed returns) plus active K1/K2 seats granted via seed Requests
+ * (COMPLETED, and EXECUTING pool grants whose seat is already allocated), including unrevoked leavers (ENG4, ENG6).
  */
 export function nextYearBaselineAmount(fixture: Basis, department: string): number {
+  const completedReturns = new Set(
+    (fixture.returns ?? []).filter((ret) => ret.complete).map((ret) => `${ret.holder}:${ret.subscription}`),
+  );
   let monthly = 0;
   for (const seat of fixture.seats) {
+    if (completedReturns.has(`${seat.holder}:${seat.subscription}`)) continue;
     const info = k2SeatInfo(fixture, department, seat);
     if (info) monthly += monthlyPriceOf(info.subscription, info.planKey);
   }
+  for (const request of fixture.requests) {
+    monthly += requestActiveMonthlyFor(fixture, department, request);
+  }
 
   return monthly * 12;
+}
+
+/** Realistic current-year annual ceiling: ceil_million((sum(dept base + reserve) + sharedPoolReserve) * 1.15) (FIX-1 B, VD-12). */
+export function currentYearCeilingFor(fixture: Basis & Pick<DemoFixture, 'cycle'>, today: Day): number {
+  const allocated = fixture.budgets.reduce((sum, entry) => {
+    const tight = tightPlanFor(fixture, entry.department, today);
+    const base = tight?.base ?? baseFor(fixture, entry.department, today)?.base ?? Number(entry.base);
+    const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
+    return sum + base + Math.round((base * pct) / 100);
+  }, 0);
+  const poolReserve = Number(fixture.cycle.sharedPoolReserve);
+  return roundUpTo(Math.ceil((allocated + poolReserve) * 1.15), 1_000_000);
+}
+/** Baseline seats annual cost plus a reserve buffer (default 10%), rounded up to whole thousands of dong (VD-2). */
+export function nextYearProposedAmount(fixture: Basis, department: string, bufferPercent = 10): number {
+  const base = nextYearBaselineAmount(fixture, department);
+
+  return roundUpTo(Math.round((base * (100 + bufferPercent)) / 100), 1_000);
 }
 
 /** The states of a request that hold its cost for the year, and those that wait for the decision on it. */
@@ -534,11 +585,11 @@ function satisfies(checks: readonly Check[], room: number, reserve: number): boo
   return true;
 }
 
-/** The sizes of the room (base left after the seats) worth trying: from the smallest the checks need to what all of them add up to, in steps of 5.000 dong. */
+/** The sizes of the room (base left after the seats) worth trying, largest first so remaining reserve stays wide enough for cap-blocked checks (H2). */
 function candidateRooms(checks: readonly Check[]): number[] {
   const total = checks.reduce((sum, check) => sum + Math.max(0, check.cost), 0);
   const rooms: number[] = [];
-  for (let room = MIN_BASE; room <= total + 1_000_000; room += 5_000) rooms.push(room);
+  for (let room = Math.floor((total + 1_000_000) / 5_000) * 5_000; room >= MIN_BASE; room -= 5_000) rooms.push(room);
 
   return rooms;
 }

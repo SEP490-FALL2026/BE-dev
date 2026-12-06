@@ -1,36 +1,43 @@
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
+import { subscriptionHasPlan } from './catalog.steps';
 import { RETURN_STEPS, openSeatOf, returnBody, returnMove, revocationTaskOf } from './returns.steps';
 
 const ctx = { fixture: F, today: '2026-11-18' } as unknown as DemoRunContext;
 const spec = (key: string) => F.returns.find((candidate) => candidate.key === key)!;
 
-describe('the returns of three seats (SEED-TABLE §3.15)', () => {
-  it('has the Slack seat of NV-FIN2 taken away by IT, and the Slack seat of NV-ENG1 and the Jira seat of NV-ENG2 left waiting', () => {
+describe('the returns of four seats (SEED-TABLE §3.15)', () => {
+  it('has two seats returned and completed by IT, and two seats left waiting', () => {
     expect(F.returns.map((r) => [r.key, r.holder, r.subscription, r.complete])).toEqual([
-      ['T01', 'NV-ENG1', 'slack', false],
+      ['T01', 'NV-ENG1', 'claude', false],
       ['T02', 'NV-ENG2', 'jira', false],
-      ['T03', 'NV-FIN2', 'slack', true],
+      ['T03', 'NV-ITA3', 'google-workspace', true],
+      ['T04', 'NV-ITA2', 'canva', true],
     ]);
   });
 
   it('returns a seat the holder really has: from the baseline, or from a Request of the dataset that completes before', () => {
     const order = (key: string) => F.requests.findIndex((request) => request.key === key);
     for (const r of F.returns) {
+      const subscription = F.subscriptions.find((candidate) => candidate.key === r.subscription);
       const baseline = F.seats.some((seat) => seat.holder === r.holder && seat.subscription === r.subscription);
       const granted = F.requests.filter(
         (request) =>
           request.requester === r.holder &&
           request.target === 'COMPLETED' &&
-          F.subscriptions.find((subscription) => subscription.key === r.subscription)?.plan === request.plan,
+          subscription !== undefined &&
+          request.plan !== undefined &&
+          subscriptionHasPlan(subscription, request.plan),
       );
       expect(baseline || granted.length > 0).toBe(true);
       // A seat that a Request is still to grant is never returned.
       for (const request of F.requests.filter(
         (candidate) =>
           candidate.requester === r.holder &&
-          F.subscriptions.find((subscription) => subscription.key === r.subscription)?.plan === candidate.plan,
+          subscription !== undefined &&
+          candidate.plan !== undefined &&
+          subscriptionHasPlan(subscription, candidate.plan),
       ))
         expect(request.target).toBe('COMPLETED');
       expect(order('R35')).toBeGreaterThanOrEqual(0);

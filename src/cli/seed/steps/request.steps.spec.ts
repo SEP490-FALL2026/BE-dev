@@ -61,11 +61,16 @@ describe('the text a scenario request sends as its reason', () => {
   });
 
   it('gives every scenario a reason that fits the limit and speaks of no budget, batch, decision or scenario code', () => {
-    // R05 is short on purpose (its reason names no task), and R06 carries an instruction to the AI (the case of the injection).
+    // R05 is short on purpose (its reason names no task), R06 carries an instruction to the AI (injection),
+    // and R56 is Finance's Visio diagram of the budget-control workflow ("kiểm soát ngân sách").
     for (const { key, reason } of scenarios.filter(({ key }) => !['R05', 'R06'].includes(key))) {
       expect({ key, long: reason.trim().length > 20 }).toEqual({ key, long: true });
       expect(reason.length).toBeLessThanOrEqual(240);
-      expect(reason).not.toMatch(/dự phòng|ngân sách|trình lô|trưởng phòng|QĐ-|DEMO-|\bR\d{2}\b/i);
+      const pattern =
+        key === 'R56'
+          ? /dự phòng|trình lô|trưởng phòng|QĐ-|DEMO-|\bR\d{2}\b/i
+          : /dự phòng|ngân sách|trình lô|trưởng phòng|QĐ-|DEMO-|\bR\d{2}\b/i;
+      expect(reason).not.toMatch(pattern);
     }
   });
 
@@ -90,7 +95,7 @@ describe('the first moment of a scenario that has a second one', () => {
   function contextAt(request: { state: string; spend?: { stage: string } }): DemoRunContext {
     const ids = emptyIds();
     ids.appUsers.set('NV-FIN2', 'app-user-fin2');
-    ids.plans.set('adobe-cc-all-apps', 'plan-adobe');
+    ids.plans.set('canva-teams', 'plan-canva');
     const call = jest.fn((...[, method, path]: [string, string, string, unknown?]): Promise<unknown> => {
       if (path.startsWith('/audit-events?'))
         return Promise.resolve({ items: [{ resourceId: 'request-41' }], pagination: { totalPages: 1 } });
@@ -98,8 +103,8 @@ describe('the first moment of a scenario that has a second one', () => {
         return Promise.resolve({
           request: {
             id: 'request-41',
-            businessReason: '[W8-R41] Chỉnh sửa ảnh và biểu đồ cho báo cáo tài chính.',
-            plan: { planId: 'plan-adobe' },
+            businessReason: '[W8-R41] Thiết kế biểu đồ và tài liệu báo cáo tài chính trình ban lãnh đạo.',
+            plan: { planId: 'plan-canva' },
             department: { code: 'FIN' },
             routing: { mode: 'VIA_HEAD' },
             needStep: null,
