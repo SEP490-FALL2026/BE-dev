@@ -86,7 +86,8 @@ const SOURCES: DemoUsageSource[] = [
       [
         row('NV-ITA1', 1),
         row('NV-ITA2', null),
-        row('NV-ENGH', 3),
+        // Idle 46 days (Watch): with ENGH·Jira, the IT Admin of Engineering (ITA1) and its head (ENGH) can show the push early twice alone.
+        row('NV-ENGH', 47),
         row('NV-FINH', 4),
         // Idle 40 days: between the Watch (30) and Review (60) thresholds, a MONITOR recommendation only the IT Admin sees, for the push early to the head.
         row('NV-FIN1', 41),

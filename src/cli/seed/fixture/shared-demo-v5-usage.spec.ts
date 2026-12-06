@@ -23,7 +23,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     }
   });
 
-  it('gives Microsoft 365 a recent row for every holder but the G3/G4/T2 cases (ITA2 and ITA3 never used, DESH idle 79 days, FIN1 idle 40 days, CEO idle 44 days, DES2 long leave); ENG3, granted today, has none', () => {
+  it('gives Microsoft 365 a recent row for every holder but the G3/G4/T2 cases (ITA2 and ITA3 never used, DESH idle 79 days, FIN1 idle 40 days, CEO idle 44 days, ENGH idle 46 days, DES2 long leave); ENG3, granted today, has none', () => {
     const holders = F.seats.filter((seat) => seat.subscription === 'm365').map((seat) => seat.holder);
     for (const code of holders) expect(rowOf('m365', code)).toBeDefined();
     expect(rowOf('m365', 'NV-ITA2')?.lastActivityDaysAgo).toBeNull();
@@ -31,7 +31,10 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('m365', 'NV-FIN1')?.lastActivityDaysAgo).toBe(41);
     expect(rowOf('m365', 'NV-CEO')?.lastActivityDaysAgo).toBe(45);
-    for (const code of holders.filter((code) => !['NV-ITA2', 'NV-DESH', 'NV-FIN1', 'NV-CEO', 'NV-DES2'].includes(code)))
+    expect(rowOf('m365', 'NV-ENGH')?.lastActivityDaysAgo).toBe(47);
+    for (const code of holders.filter(
+      (code) => !['NV-ITA2', 'NV-DESH', 'NV-FIN1', 'NV-CEO', 'NV-ENGH', 'NV-DES2'].includes(code),
+    ))
       expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
     expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
   });
