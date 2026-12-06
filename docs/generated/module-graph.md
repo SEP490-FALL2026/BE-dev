@@ -123,7 +123,7 @@ flowchart BT
   optimization -->|7| audit
   optimization -->|9| catalog
   optimization -->|9| identity_access
-  optimization -->|25| licensing
+  optimization -->|26| licensing
   optimization -->|7| notifications
   optimization -->|6| operating_parameters
   optimization -->|27| organization
@@ -152,13 +152,13 @@ flowchart BT
   requests -->|12| finance
   requests -->|50| identity_access
   requests -->|79| licensing
-  requests -->|19| notifications
+  requests -->|20| notifications
   requests -->|19| operating_parameters
   requests -->|124| organization
   requests -->|46| policies
   usage -->|13| audit
   usage -->|3| budgets
-  usage -->|17| catalog
+  usage -->|20| catalog
   usage -->|17| devices
   usage -->|3| finance
   usage -->|4| identity_access
