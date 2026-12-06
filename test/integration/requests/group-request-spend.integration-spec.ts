@@ -135,10 +135,6 @@ describe('the spend of the people of a request for a group, decided one by one o
         await h.budgetFor(u, { total: 100_000 * M });
         await h.budgetFor(u, { total: 100_000 * M, year: h.next });
         const [e1, e2, e3] = await h.colleagues(u, 3);
-        await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [
-          e3.employeeId,
-          contractEnd,
-        ]);
         // The people are made on the real day: they are backdated to the first of the year so that the fixed day, which may come before the
         // real one, finds them in their department. The day is fixed for the sending and the decision.
         const first = `${h.year}-01-01`;
@@ -146,6 +142,10 @@ describe('the spend of the people of a request for a group, decided one by one o
           `UPDATE employees SET hire_date = $2 WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
           [u.department.id, first],
         );
+        await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [
+          e3.employeeId,
+          contractEnd,
+        ]);
         await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE department_id = $1`, [
           u.department.id,
           first,
