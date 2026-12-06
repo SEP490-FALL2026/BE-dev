@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { classifyJest, createDisposableCopy, MUTANTS, runTargetedMutations } from './targeted-mutation.mjs';
 
 const green = {
@@ -211,3 +212,16 @@ test('restore failure has its own status and never retains KILLED', async () =>
     assert.equal(result.ownerUnchanged, true);
     assert.equal(result.cleaned, true);
   }));
+
+test('VD-7: every MUTANTS entry matches its real repository source file exactly once', async () => {
+  const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+  for (const mutant of MUTANTS) {
+    const source = await readFile(path.join(repoRoot, mutant.file), 'utf8');
+    const occurrences = source.split(mutant.before).length - 1;
+    assert.equal(
+      occurrences,
+      1,
+      `Expected mutant "${mutant.id}" anchor in ${mutant.file} to occur exactly once, found ${occurrences}`,
+    );
+  }
+});

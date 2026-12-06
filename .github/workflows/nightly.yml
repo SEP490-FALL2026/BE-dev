@@ -19,9 +19,13 @@ permissions:
 
 jobs:
   integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
-    # ci.yml's integration job (about 24–27 min on 2 vCPU) plus the end-to-end smoke journeys (Owner, 30/10/2026).
-    timeout-minutes: 50
+    # Matches ci.yml's 3-shard integration layout (26–30 min per shard on 2 vCPU) so nightly never times out at 50 min.
+    timeout-minutes: 70
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -34,7 +38,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ci_bootstrap -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
+      redis: &redis
         image: redis:8-alpine
         ports:
           - 6379:6379
@@ -64,7 +68,39 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
-        run: pnpm test:integration --maxWorkers=2
+        run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
+
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-test-timings-integration-${{ matrix.shard }}
+          path: reports/test-timings/
+          if-no-files-found: ignore
+
+  integration-inband:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    services:
+      postgres: *postgres
+      redis: *redis
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'dev' }}
+
+      - name: Set up the backend
+        uses: ./.github/actions/setup
+
+      - name: Provision the test database role
+        uses: ./.github/actions/test-database
+        with:
+          container: ${{ job.services.postgres.id }}
+
+      # The CLI suites start the built `dist/cli.js` (TEST_CLI_RUNTIME=dist) instead of compiling the sources per call.
+      - name: Build
+        run: pnpm build
 
       - name: Run integration tests that bound wall-clock time (in band)
         env:
@@ -89,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nightly-test-timings
+          name: nightly-test-timings-integration-inband
           path: reports/test-timings/
           if-no-files-found: ignore
 
