@@ -93,7 +93,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED.substitute': { values: ['true', 'false'], viaOtherwise: ['false'] },
   // An IT Admin who moved the report (`IT_ACTION`) is the plain sentence: the `otherwise`.
   'SAAS_ISSUE_STATE_CHANGED.trigger': {
-    values: ['IT_ACTION', 'REPORTER_REPLY', 'REPORTER_REOPEN', 'REOPEN_WINDOW_LAPSED'],
+    values: ['IT_ACTION', 'REPORTER_REPLY', 'REPORTER_REOPEN', 'REOPEN_WINDOW_LAPSED', 'RIGHT_ENDED', 'REPORTER_LEFT'],
     viaOtherwise: ['IT_ACTION'],
   },
   // A stock task of a subscription is the plain sentence about seats: the `otherwise`.

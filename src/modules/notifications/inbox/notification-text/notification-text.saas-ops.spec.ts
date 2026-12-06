@@ -101,6 +101,8 @@ describe('a report of an error in a SaaS right', () => {
     ['REPORTER_REPLY', 'Người báo vừa trả lời.', 'The reporter replied.'],
     ['REPORTER_REOPEN', 'Người báo đã mở lại phiếu.', 'The reporter reopened it.'],
     ['REOPEN_WINDOW_LAPSED', 'Phiếu tự đóng vì hết thời gian mở lại.', 'It closed because the reopen window ended.'],
+    ['RIGHT_ENDED', 'Phiếu tự đóng vì quyền đã kết thúc.', 'It closed because the right ended.'],
+    ['REPORTER_LEFT', 'Phiếu tự đóng vì người báo đã nghỉ việc.', 'It closed because the reporter left.'],
   ])('adds what the trigger %s says to the sentence', (trigger, vi, en) => {
     const params = { issueId: UUID, issueCode: 'ISS-7', fromState: 'RESOLVED', toState: 'CLOSED', trigger };
     expect(render('SAAS_ISSUE_STATE_CHANGED', params, 'vi').message).toBe(

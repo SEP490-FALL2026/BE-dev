@@ -59,17 +59,18 @@ describe('the reports of SaaS errors by department (integration, real PostgreSQL
 
   describe('the rows', () => {
     it('say the department of the reporter and a title: the first line of what they wrote', async () => {
-      const rows = (await read(h.it1, '&scope=all')).items;
+      const rowsA = (await read(h.it1, '&scope=all')).items;
+      const rowsB = (await read(itTwo.account, '&scope=all')).items;
 
-      expect(rows.find((row) => row.id === reportA.id)).toMatchObject({
+      expect(rowsA.find((row) => row.id === reportA.id)).toMatchObject({
         title: 'Figma does not open on my laptop',
         department: { id: a.department.id },
       });
-      expect(rows.find((row) => row.id === reportB.id)).toMatchObject({
+      expect(rowsB.find((row) => row.id === reportB.id)).toMatchObject({
         title: 'Cannot sign in',
         department: { id: b.department.id },
       });
-      expect(rows.find((row) => row.id === reportA.id)?.department?.name).toEqual(expect.any(String));
+      expect(rowsA.find((row) => row.id === reportA.id)?.department?.name).toEqual(expect.any(String));
     });
 
     it('carry the logo of the application of the plan, null when none is set', async () => {
@@ -98,11 +99,12 @@ describe('the reports of SaaS errors by department (integration, real PostgreSQL
       expect(await idsOf(h.it1, `&scope=all&state=RESOLVED&departmentId=${a.department.id}`)).toEqual([]);
     });
 
-    it('answers an empty page, not an error, for a department the IT Admin does not work, though the whole list is theirs to read', async () => {
+    it('answers an empty page, not an error, for a department the IT Admin does not work, and hides outside departments in scope=all (QĐ-118d)', async () => {
       const everything = await idsOf(h.it1, '&scope=all');
       const outside = await read(h.it1, '&scope=all&departmentId=' + b.department.id);
 
-      expect(everything).toEqual(expect.arrayContaining([reportA.id, reportB.id]));
+      expect(everything).toContain(reportA.id);
+      expect(everything).not.toContain(reportB.id);
       expect(outside.items).toEqual([]);
       expect(outside.pagination.totalItems).toBe(0);
     });
@@ -123,9 +125,9 @@ describe('the reports of SaaS errors by department (integration, real PostgreSQL
   });
 
   describe('the IT Admin who is not in charge', () => {
-    it('reads the report of another department with scope=all, but does not move it: 403 NOT_IN_CHARGE (QĐ-118d, QĐ-118g)', async () => {
+    it('does not read the report of another department with scope=all, and does not move it: 403 NOT_IN_CHARGE (QĐ-118d, QĐ-118g)', async () => {
       expect(await idsOf(h.it1)).toEqual([reportA.id]);
-      expect(await idsOf(h.it1, '&scope=all')).toContain(reportB.id);
+      expect(await idsOf(h.it1, '&scope=all')).not.toContain(reportB.id);
 
       const refused = await h.moveIssue(reportB.id, { to: 'IN_PROGRESS' }, h.it1).expect(403);
 

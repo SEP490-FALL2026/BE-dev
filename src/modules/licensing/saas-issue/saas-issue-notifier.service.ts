@@ -6,7 +6,8 @@ import type { SaasIssueState } from './saas-issue.policy';
 import type { EntryRecord, SaasIssueRecord } from './saas-issue.repo';
 
 /** What moved a report to its new state, and so who is told of it. */
-export type StateChangeTrigger = 'IT_ACTION' | 'REPORTER_REPLY' | 'REPORTER_REOPEN' | 'REOPEN_WINDOW_LAPSED';
+export type StateChangeTrigger =
+  'IT_ACTION' | 'REPORTER_REPLY' | 'REPORTER_REOPEN' | 'REOPEN_WINDOW_LAPSED' | 'RIGHT_ENDED' | 'REPORTER_LEFT';
 
 /**
  * Tells of a report of an error in a SaaS right (`FR-2.15`, `QĐ-108f`): the IT Admin it is given to when it is sent, when its day to be
@@ -100,7 +101,7 @@ export class SaasIssueNotifier {
     tx: DbTx,
     issue: SaasIssueRecord,
     entry: EntryRecord,
-    trigger: Exclude<StateChangeTrigger, 'REOPEN_WINDOW_LAPSED'>,
+    trigger: Exclude<StateChangeTrigger, 'REOPEN_WINDOW_LAPSED' | 'RIGHT_ENDED' | 'REPORTER_LEFT'>,
     actorEmployeeId: string,
   ): Promise<void> {
     const recipient = trigger === 'IT_ACTION' ? issue.reporterEmployeeId : issue.assignedItAdminEmployeeId;
@@ -127,6 +128,27 @@ export class SaasIssueNotifier {
       'CLOSED',
       'REOPEN_WINDOW_LAPSED',
       `${issue.id}:CLOSED`,
+    );
+  }
+
+  /** The assigned IT Admin (if any), once, when the sweep auto-closes an open report because the right ended or the reporter left (`QĐ-108h`). */
+  async autoClosed(
+    tx: DbTx,
+    issue: SaasIssueRecord,
+    entry: EntryRecord,
+    trigger: 'RIGHT_ENDED' | 'REPORTER_LEFT',
+  ): Promise<void> {
+    if (issue.assignedItAdminEmployeeId === null) return;
+    if (!entry.fromState || !entry.toState)
+      throw new Error('A change of state of a SaaS issue was written without its states');
+    await this.sendStateChanged(
+      tx,
+      issue,
+      issue.assignedItAdminEmployeeId,
+      entry.fromState,
+      entry.toState,
+      trigger,
+      entry.id,
     );
   }
 

@@ -49,7 +49,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   beforeAll(async () => {
     world = await FlowWorld.open();
     jira = await call().planId('Jira Standard');
-    figma = await call().planId('Figma Professional');
+    figma = await call().planId('Figma Professional (Full seat)');
     github = await call().planId('GitHub Team');
   }, 300000);
 
@@ -205,7 +205,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     expect(decided.status).toBe(200);
     expect(await stateOf(id)).toBe('AWAITING_EXECUTION');
 
-    const subscription = await call().subscriptionOf('Figma Professional');
+    const subscription = await call().subscriptionOf('Figma Professional (Full seat)');
     await grantLine(id, subscription, contractor);
     await grantLine(id, subscription, dev1);
 

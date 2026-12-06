@@ -70,9 +70,10 @@ const queueItemSchema = z.strictObject({
     .strictObject({ choice, reason: z.string(), decidedOn: responseBusinessDate })
     .nullable()
     .meta({ description: 'What the head chose before the IT Admin returned it.' }),
-  evidence: z
-    .record(z.string(), z.unknown())
-    .meta({ description: 'What the recommendation was made from (no usage volume).' }),
+  evidence: z.record(z.string(), z.unknown()).meta({
+    description:
+      'Shortened evidence for the head (SoD-2): activity status, inactive days, thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons.',
+  }),
   createdAt: z.iso.datetime(),
 });
 

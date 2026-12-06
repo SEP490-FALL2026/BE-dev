@@ -115,6 +115,11 @@ export class PlanFactsService implements ApplicationPlans {
     );
   }
 
+  /** Declared emergency account identities for an application (`QĐ-104g`). */
+  emergencyIdentitiesOfApplication(applicationId: string, tx?: DbTx): Promise<string[]> {
+    return this.usage.findEmergencyIdentitiesOfApplication(applicationId, tx);
+  }
+
   /** The plans with these ids as `LockedPlan`s without a lock, in one read. */
   lookups(ids: readonly string[], tx?: DbTx): Promise<LockedPlan[]> {
     return this.plans.findLookups(ids, tx);

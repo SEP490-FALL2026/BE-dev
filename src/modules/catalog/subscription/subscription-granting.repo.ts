@@ -46,7 +46,7 @@ const GRANTABLE_LINE_SELECT = {
   },
 } as const;
 
-/** The plan row of a stock page as the stock plan it is: a K2 plan over the subscriptions of its pool, a K4 plan over its lots (the id of the lot as the purchase). */
+/** The plan row of a stock page as the stock plan it is: a K2 plan over its serving lines (or legacy subscriptions), a K4 plan over its lots. */
 function stockPlanOf(
   row: {
     id: string;
@@ -54,15 +54,9 @@ function stockPlanOf(
     provisioningType: string;
     keyBinding: StockPlan['keyBinding'];
     application: { id: string; name: string; logoUrl: string | null };
-    subscriptions: {
-      id: string;
-      purchasedQuantity: number | null;
-      renewedFromId: string | null;
-      startDate: Date | null;
-    }[];
     licenseLots: { id: string; licenseCount: number }[];
   },
-  today: BusinessDate,
+  k2Sources: readonly PoolSubscription[],
 ): StockPlan {
   return {
     planId: row.id,
@@ -76,9 +70,9 @@ function stockPlanOf(
     subscriptions:
       row.provisioningType === 'K4'
         ? row.licenseLots.map((lot) => ({ subscriptionId: lot.id, purchasedQuantity: lot.licenseCount }))
-        : withoutPeriodsAhead(row.subscriptions, today).map((subscription) => ({
-            subscriptionId: subscription.id,
-            purchasedQuantity: subscription.purchasedQuantity,
+        : k2Sources.map((source) => ({
+            subscriptionId: source.subscriptionId,
+            purchasedQuantity: source.purchasedQuantity,
           })),
   };
 }
@@ -116,6 +110,51 @@ function filterServingLines(lineRows: readonly GrantableLineRow[], today: Busine
   );
 }
 
+function stockPlanWhere(filter: StockPlanFilter): {
+  where: Prisma.PlanWhereInput;
+  lots: Prisma.LicenseLotWhereInput;
+} {
+  const day = toDateColumn(filter.today);
+  const itFilter = filter.responsibleItAdminEmployeeId
+    ? { responsibleItAdminEmployeeId: filter.responsibleItAdminEmployeeId }
+    : {};
+  const servingLine: Prisma.SubscriptionLineWhereInput = {
+    AND: [
+      { OR: [{ ledgerOpenedOn: null }, { ledgerOpenedOn: { lte: day } }] },
+      { OR: [{ closedOn: null }, { closedOn: { gte: day } }] },
+    ],
+    subscription: {
+      status: 'ACTIVE',
+      closedAt: null,
+      kind: 'TERM',
+      ...itFilter,
+      AND: [
+        notTakenOverOn(filter.today),
+        { OR: [{ startDate: null }, { startDate: { lte: day } }] },
+        { OR: [{ endDate: null }, { endDate: { gte: day } }] },
+      ],
+    },
+  };
+  const legacyGrantable: Prisma.SubscriptionWhereInput = {
+    status: 'ACTIVE',
+    closedAt: null,
+    ...itFilter,
+    lines: { none: {} },
+    AND: [notTakenOverOn(filter.today), { OR: [{ endDate: null }, { endDate: { gte: day } }] }],
+  };
+  const lots: Prisma.LicenseLotWhereInput = itFilter;
+  const where: Prisma.PlanWhereInput = {
+    ...(filter.planId ? { id: filter.planId } : {}),
+    OR: [
+      { provisioningType: 'K2', subscriptionLines: { some: servingLine } },
+      { provisioningType: 'K2', subscriptions: { some: legacyGrantable } },
+      { provisioningType: 'K4', licenseLots: { some: lots } },
+    ],
+  };
+
+  return { where, lots };
+}
+
 @Injectable()
 export class SubscriptionGrantingRepo {
   constructor(
@@ -137,17 +176,19 @@ export class SubscriptionGrantingRepo {
     planIds: readonly string[],
     today: BusinessDate,
     tx?: DbTx,
+    responsibleItAdminEmployeeId?: string,
   ): Promise<Map<string, PoolSubscription[]>> {
     const grantable = new Map<string, PoolSubscription[]>();
     if (planIds.length === 0) return grantable;
 
-    const linedSubIds = await this.collectGrantableLines(planIds, today, grantable, tx);
+    const linedSubIds = await this.collectGrantableLines(planIds, today, grantable, tx, responsibleItAdminEmployeeId);
 
     const rows = await (tx ?? this.prisma).subscription.findMany({
       where: {
         planId: { in: [...planIds] },
         status: 'ACTIVE',
         closedAt: null,
+        ...(responsibleItAdminEmployeeId ? { responsibleItAdminEmployeeId } : {}),
         plan: { provisioningType: { not: 'K1' } },
         lines: { none: {} },
         AND: [notTakenOverOn(today), { OR: [{ endDate: null }, { endDate: { gte: toDateColumn(today) } }] }],
@@ -186,6 +227,7 @@ export class SubscriptionGrantingRepo {
     today: BusinessDate,
     grantable: Map<string, PoolSubscription[]>,
     tx?: DbTx,
+    responsibleItAdminEmployeeId?: string,
   ): Promise<ReadonlySet<string>> {
     const day = toDateColumn(today);
     const lineRows = await (tx ?? this.prisma).subscriptionLine.findMany({
@@ -196,6 +238,7 @@ export class SubscriptionGrantingRepo {
           status: 'ACTIVE',
           closedAt: null,
           kind: 'TERM',
+          ...(responsibleItAdminEmployeeId ? { responsibleItAdminEmployeeId } : {}),
           AND: [
             notTakenOverOn(today),
             { OR: [{ startDate: null }, { startDate: { lte: day } }] },
@@ -249,27 +292,7 @@ export class SubscriptionGrantingRepo {
    * only what that person answers for counts, so the plans of the others do not appear. By application, plan then id, and the total for the same filter, from one snapshot.
    */
   async pageStockPlans(filter: StockPlanFilter): Promise<StockPlanPage> {
-    const grantable: Prisma.SubscriptionWhereInput = {
-      status: 'ACTIVE',
-      closedAt: null,
-      ...(filter.responsibleItAdminEmployeeId
-        ? { responsibleItAdminEmployeeId: filter.responsibleItAdminEmployeeId }
-        : {}),
-      AND: [
-        notTakenOverOn(filter.today),
-        { OR: [{ endDate: null }, { endDate: { gte: toDateColumn(filter.today) } }] },
-      ],
-    };
-    const lots: Prisma.LicenseLotWhereInput = filter.responsibleItAdminEmployeeId
-      ? { responsibleItAdminEmployeeId: filter.responsibleItAdminEmployeeId }
-      : {};
-    const where: Prisma.PlanWhereInput = {
-      ...(filter.planId ? { id: filter.planId } : {}),
-      OR: [
-        { provisioningType: 'K2', subscriptions: { some: grantable } },
-        { provisioningType: 'K4', licenseLots: { some: lots } },
-      ],
-    };
+    const { where, lots } = stockPlanWhere(filter);
 
     return this.prisma.$transaction(
       async (tx) => {
@@ -281,20 +304,22 @@ export class SubscriptionGrantingRepo {
             provisioningType: true,
             keyBinding: true,
             application: { select: { id: true, name: true, logoUrl: true } },
-            subscriptions: {
-              where: grantable,
-              select: { id: true, purchasedQuantity: true, renewedFromId: true, startDate: true },
-              orderBy: { id: 'asc' },
-            },
             licenseLots: { where: lots, select: { id: true, licenseCount: true }, orderBy: { id: 'asc' } },
           },
           orderBy: [{ application: { normalizedName: 'asc' } }, { normalizedName: 'asc' }, { id: 'asc' }],
           skip: filter.skip,
           take: filter.take,
         });
+        const k2PlanIds = rows.filter((row) => row.provisioningType === 'K2').map((row) => row.id);
+        const k2Sources = await this.findGrantableOfPlans(
+          k2PlanIds,
+          filter.today,
+          tx,
+          filter.responsibleItAdminEmployeeId,
+        );
 
         return {
-          items: rows.map((row) => stockPlanOf(row, filter.today)),
+          items: rows.map((row) => stockPlanOf(row, k2Sources.get(row.id) ?? [])),
           total: await tx.plan.count({ where }),
         };
       },

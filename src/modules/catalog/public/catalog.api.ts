@@ -321,6 +321,11 @@ export class CatalogApi {
     return this.plans.vendorIdsOf(planIds);
   }
 
+  /** Declared emergency account identities of the application's plans/workspaces (`QĐ-104g`). */
+  getEmergencyAccountIdentitiesOfApplication(applicationId: string, tx?: DbTx): Promise<string[]> {
+    return this.plans.emergencyIdentitiesOfApplication(applicationId, tx);
+  }
+
   /** The IT Admin responsible for the application now (`QĐ-111g`), or null when it does not exist. */
   getApplicationResponsibleItAdminId(applicationId: string, tx?: DbTx): Promise<string | null> {
     return this.applicationLookup.responsibleItAdminIdOf(applicationId, tx);

@@ -185,8 +185,8 @@ export async function buildAnnualSubscription(world: FlowWorld): Promise<AnnualS
 
   for (const holder of HOLDERS) await holdSeat(world, subscription.id, holder.code, holder.endInDays);
 
-  // The head of Design already decided to take back the seat of NV-DES2, as the dataset v4 did for NV-DES11: its revocation waits for the grace.
-  const decided = await recommendIdleSeat(world, subscription.id, 'NV-DES2');
+  // The head of Design already decided to take back their own seat (NV-DESH), since NV-DES2 is on long leave in v6: its revocation waits for the grace.
+  const decided = await recommendIdleSeat(world, subscription.id, 'NV-DESH');
   await world.clock.sweep('ghostSeatQueue');
   const decision = await calls.post('NV-DESH', '/ghost-seat-decisions', {
     items: [{ recommendationId: decided.id }],

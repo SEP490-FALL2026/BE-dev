@@ -26,7 +26,7 @@ const stockSchema = z.discriminatedUnion('kind', [
     kind: z.literal('SEATS'),
     purchased: z.number().int().nonnegative().nullable().meta({
       description:
-        'The seats bought; null while a subscription of the plan has no quantity (a flat rate), when the seats are not known.',
+        'The seats bought today from the seat ledger across the plan’s serving subscription lines; null while a line/subscription of the plan has no quantity (a flat rate), when the seats are not known.',
     }),
     assigned: z.number().int().nonnegative().meta({
       description:

@@ -51,17 +51,24 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     number: string,
     quantity: number,
     unitPrice: number,
+    servicePeriodMonth: string = call().today().slice(0, 7),
   ) => ({
     link,
     vendorInvoiceNumber: number,
     issuedOn: call().today(),
-    servicePeriodMonth: call().today().slice(0, 7),
+    servicePeriodMonth,
     quantity,
     unitPriceOriginal: { amount: String(unitPrice), currency: 'VND' },
     netAmount: { amount: String(quantity * unitPrice) },
     paymentSource: 'COMPANY_CARD',
     documentIds: [await document(code)],
   });
+
+  const shiftMonth = (today: string, deltaMonths: number): string => {
+    const [y, m] = today.slice(0, 7).split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
 
   const stateOf = async (id: string) =>
     (await world.facts.one<{ state: string }>(`SELECT state::text FROM purchase_invoices WHERE id = $1`, [id])).state;
@@ -75,11 +82,12 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
   });
 
   it('hóa đơn thuê bao kho: IT nộp, Finance ký ⟹ thực chi của tháng kỳ ở kho chung; người nộp không tự ký #PI1 @B2', async () => {
-    const subscriptionId = await call().subscriptionOf('Canva Teams');
+    const subscriptionId = await call().subscriptionOf('Canva Business');
+    const freeMonth = shiftMonth(call().today(), -2);
     const sent = await call().post(
       'NV-ITA2',
       '/purchase-invoices',
-      await invoiceBody('NV-ITA2', { subscriptionId }, 'FLOW-PI-001', 6, 250000),
+      await invoiceBody('NV-ITA2', { subscriptionId }, 'FLOW-PI-001', 6, 625000, freeMonth),
     );
     expect(sent.status).toBe(201);
     const id = wire<{ id: string }>(sent).id;
@@ -95,15 +103,43 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
          FROM invoices WHERE purchase_invoice_id = $1`,
       [id],
     );
-    expect(spent).toEqual({ month: `${call().today().slice(0, 7)}-01`, net: '1500000', unit: null });
+    expect(spent).toEqual({ month: `${freeMonth}-01`, net: '3750000', unit: null });
+  });
+
+  it('VD-20: mọi gói K2 trên seed v6 có stock-summary.purchased = tổng seatsToday các dòng của gói trong GET /subscriptions/:id', async () => {
+    const summary = wire<{
+      items: {
+        plan: { planId: string; provisioningType: string };
+        stock: { kind: string; purchased: number | null };
+      }[];
+    }>(await call().get('NV-ITA1', '/stock-summary?pageSize=100'));
+    const subs = wire<{ items: { id: string }[] }>(await call().get('NV-FIN1', '/subscriptions?pageSize=100'));
+    const expectedByPlan = new Map<string, number>();
+    for (const sub of subs.items) {
+      const detail = wire<{ status: string; lines?: { plan: { id: string }; seatsToday?: number }[] }>(
+        await call().get('NV-FIN1', `/subscriptions/${sub.id}`),
+      );
+      if (detail.status !== 'ACTIVE') continue;
+      for (const line of detail.lines ?? []) {
+        if (typeof line.seatsToday === 'number') {
+          expectedByPlan.set(line.plan.id, (expectedByPlan.get(line.plan.id) ?? 0) + line.seatsToday);
+        }
+      }
+    }
+    const k2Items = summary.items.filter((item) => item.plan.provisioningType === 'K2');
+    expect(k2Items.length).toBeGreaterThan(0);
+    for (const item of k2Items) {
+      expect(item.stock.purchased).toBe(expectedByPlan.get(item.plan.planId));
+    }
   });
 
   it('Finance trả hóa đơn kèm lý do; IT nộp lại; Finance ký #PI1 @B2', async () => {
-    const subscriptionId = await call().subscriptionOf('Figma Professional');
+    const subscriptionId = await call().subscriptionOf('Jira Standard');
+    const freeMonth = shiftMonth(call().today(), -2);
     const sent = await call().post(
-      'NV-ITA2',
+      'NV-ITA1',
       '/purchase-invoices',
-      await invoiceBody('NV-ITA2', { subscriptionId }, 'FLOW-PI-002', 18, 375000),
+      await invoiceBody('NV-ITA1', { subscriptionId }, 'FLOW-PI-002', 8, 212000, freeMonth),
     );
     expect(sent.status).toBe(201);
     const id = wire<{ id: string }>(sent).id;
@@ -117,9 +153,9 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     expect(await stateOf(id)).toBe('RETURNED');
 
     // Sent again it names no link: it is the same subscription as the one returned, with everything else said again.
-    const { link, ...resent0 } = await invoiceBody('NV-ITA2', { subscriptionId }, 'FLOW-PI-002B', 18, 375000);
+    const { link, ...resent0 } = await invoiceBody('NV-ITA1', { subscriptionId }, 'FLOW-PI-002B', 8, 212000, freeMonth);
     expect(link).toEqual({ subscriptionId });
-    const again = await call().post('NV-ITA2', `/purchase-invoices/${id}/resubmission`, resent0);
+    const again = await call().post('NV-ITA1', `/purchase-invoices/${id}/resubmission`, resent0);
     expect(again.status).toBe(201);
     const resent = wire<{ id: string }>(again).id;
     expect(await stateOf(resent)).toBe('SUBMITTED');

@@ -32,11 +32,11 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
   beforeAll(async () => {
     world = await FlowWorld.open();
     lastDay = addWorkingDays(call().today(), 3, new Set());
-    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-ENG3', 'NV-ENG2', 'NV-ENG1');
+    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-ITA2', 'NV-DES1', 'NV-ENG2', 'NV-ENG1');
     heldRights = await world.facts.count(
       'license_assignments',
       'employee_id = $1 AND valid_until IS NULL AND cancelled_at IS NULL',
-      [await world.facts.employeeId('NV-ENG3')],
+      [await world.facts.employeeId('NV-DES1')],
     );
     leftBefore = await world.facts.count('offboarding_cases', "state = 'LEFT'");
   }, 300000);
@@ -128,9 +128,9 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
 
   describe('F2-01 có ngày cuối: tự chặn hết ngày cuối, không bấm "đã nghỉ" @MF2 @D1', () => {
     it('ghi hồ sơ: HANDING_OVER, dòng chặn có hiệu lực từ ngày sau ngày cuối; IT chưa mở được gì #2 #3 #24 @B2', async () => {
-      const dev1 = await world.facts.employeeId('NV-ENG3');
+      const target = await world.facts.employeeId('NV-DES1');
       const recorded = await call().post('NV-SA', '/offboarding-cases', {
-        employeeId: dev1,
+        employeeId: target,
         lastWorkingDay: lastDay,
         accessBlockMode: 'WITH_LAST_DAY',
         groundsNote,
@@ -151,23 +151,23 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
       expect(
         await world.facts.one<{ cause: string; releasable: boolean }>(
           `SELECT cause::text, releasable FROM employee_access_blocks WHERE employee_id = $1`,
-          [dev1],
+          [target],
         ),
       ).toEqual({ cause: 'DEPARTURE_LAST_DAY', releasable: false });
 
       // Until the block takes effect the IT Admin can lock nothing and revoke nothing.
-      const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
-        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
+      const lock = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA2', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Khóa tài khoản',
       });
-      const revoke = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
+      const revoke = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/revocations`, {});
       expect([lock.status, call().codeOf(lock)]).toEqual([409, 'OFFBOARDING_CASE.CASE_NOT_BLOCKED']);
       expect([revoke.status, call().codeOf(revoke)]).toEqual([409, 'OFFBOARDING_CASE.CASE_NOT_BLOCKED']);
       expect(
         await world.facts.count(
           'provisioning_tasks',
           "kind = 'REVOKE' AND assignment_id IN (SELECT id FROM license_assignments WHERE employee_id = $1)",
-          [dev1],
+          [target],
         ),
       ).toBe(0);
     });
@@ -175,20 +175,20 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
     it('đến hết ngày cuối: người đó vẫn đăng nhập và làm việc được #2 @B2', async () => {
       world.clock.jumpTo(lastDay);
 
-      expect((await login('NV-ENG3')).status).toBe(200);
-      await world.actors.signIn('NV-ENG3');
-      expect((await call().get('NV-ENG3', '/me')).status).toBe(200);
+      expect((await login('NV-DES1')).status).toBe(200);
+      await world.actors.signIn('NV-DES1');
+      expect((await call().get('NV-DES1', '/me')).status).toBe(200);
       await world.actors.signIn('NV-SA');
       expect((await caseOf()).accessBlocked).toBe(false);
     });
 
     it('sang ngày sau ngày cuối: đăng nhập, làm mới phiên và gọi API đều bị từ chối; hồ sơ chưa "đã nghỉ" #2 @B2', async () => {
-      const oldRefresh = (await world.actors.session('NV-ENG3')).refreshToken;
+      const oldRefresh = (await world.actors.session('NV-DES1')).refreshToken;
       world.clock.jumpTo(addDays(lastDay, 1));
 
-      const signIn = await login('NV-ENG3');
-      const refresh = await world.actors.refresh('NV-ENG3', oldRefresh);
-      const me = await call().get('NV-ENG3', '/me');
+      const signIn = await login('NV-DES1');
+      const refresh = await world.actors.refresh('NV-DES1', oldRefresh);
+      const me = await call().get('NV-DES1', '/me');
 
       expect(signIn.status).toBe(401);
       expect(refresh.status).toBe(401);
@@ -199,39 +199,37 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
     });
 
     it('khi đã chặn, IT Admin ghi khóa tài khoản và mở thu hồi quyền: tác vụ nguồn DEPARTURE, ghế còn nguyên #1 #24 @B2', async () => {
-      await world.actors.signIn('NV-ITA1');
-      const rights = await call().get('NV-ITA1', `/offboarding-cases/${caseId}/rights`);
+      await world.actors.signIn('NV-ITA2');
+      const rights = await call().get('NV-ITA2', `/offboarding-cases/${caseId}/rights`);
       expect(call().data<{ items: unknown[] }>(rights).items).toHaveLength(heldRights);
 
-      const withoutLock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
+      const withoutLock = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/revocations`, {});
       expect(call().codeOf(withoutLock)).toBe('OFFBOARDING_CASE.ACCOUNT_LOCK_NOT_RECORDED');
-      const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
-        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
+      const lock = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA2', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Đã khóa tài khoản công ty',
       });
       expect(lock.status).toBe(200);
-      const opened = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
+      const opened = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/revocations`, {});
       expect(opened.status).toBe(200);
       expect(call().data<{ revocations: { created: number } }>(opened).revocations.created).toBe(heldRights);
 
-      // Every right of the person gets a task of its own, from the departure, queued; the tasks the dataset already has (the departure of
-      // NV-ENG4, the returned seats of NV-ENG1 and NV-ENG2, the reclaim of NV-FINH) are other people's.
       expect(
         await world.facts.rows<{ revocation_source: string; status: string }>(
           `SELECT t.revocation_source::text, t.status::text
              FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
             WHERE t.kind = 'REVOKE' AND a.employee_id = $1`,
-          [await world.facts.employeeId('NV-ENG3')],
+          [await world.facts.employeeId('NV-DES1')],
         ),
       ).toEqual(Array.from({ length: heldRights }, () => ({ revocation_source: 'DEPARTURE', status: 'QUEUED' })));
       expect(
         await world.facts.count(
           'license_assignments',
           'employee_id = $1 AND valid_until IS NULL AND cancelled_at IS NULL',
-          [await world.facts.employeeId('NV-ENG3')],
+          [await world.facts.employeeId('NV-DES1')],
         ),
       ).toBe(heldRights);
-      const again = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, { note: 'lần hai' });
+      const again = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/account-lock`, { note: 'lần hai' });
       expect(call().codeOf(again)).toBe('OFFBOARDING_CASE.ALREADY_RECORDED');
     });
   });

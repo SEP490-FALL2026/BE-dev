@@ -89,8 +89,8 @@ export class VendorAccountDiscrepanciesController {
     {
       ...FORBIDDEN,
       description:
-        'Only the IT Admin reviews the accounts at the vendors and cannot decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).',
-      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.OWN_DISCREPANCY],
+        'Only the IT Admin in charge of the application (when one is assigned) may decide its discrepancies (VENDOR_ACCOUNT_REVIEW.NOT_IN_CHARGE), and no IT Admin may decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_IN_CHARGE, EXAMPLES.OWN_DISCREPANCY],
     },
     {
       status: HttpStatus.NOT_FOUND,

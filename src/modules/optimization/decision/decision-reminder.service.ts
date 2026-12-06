@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isWorkingDay } from '../../../core/working-days';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { describeForOperator } from '../../../infrastructure/observability/operator-error';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { LicensingGhostSeatApi } from '../../licensing/public/licensing-ghost-seat.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { GhostSeatDecisionRepo, type GhostSeatExemptionRecord } from '../ghost-seat/ghost-seat-decision.repo';
@@ -24,6 +25,9 @@ const SUBJECT = 'GHOST_SEAT_RECOMMENDATION';
 @Injectable()
 export class DecisionReminderService {
   private readonly logger = new Logger(DecisionReminderService.name);
+
+  @Inject(LicensingGhostSeatApi)
+  private readonly licensing!: LicensingGhostSeatApi;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -95,9 +99,17 @@ export class DecisionReminderService {
     return acting?.defaultAssignee ?? (await this.identity.findUsableSuperAdminEmployeeId(tx));
   }
 
-  /** Ends the exemptions that are over, then tells the ones about to end; returns how many it told. */
+  /** Ends the exemptions that are over (expired or whose seat chain closed), then tells the ones about to end; returns how many it told. */
   async remindExemptions(day: FollowUpDay): Promise<number> {
     await this.decisions.endExpired(day.organizationId, day.today, day.now);
+    const active = await this.decisions.openExemptions(day.organizationId);
+    if (active.length > 0) {
+      const openChains = new Set(
+        (await this.licensing.listSeatsForRules({ asOf: day.today })).map((seat) => seat.chainRootId),
+      );
+      const endedIds = active.filter((ex) => !openChains.has(ex.seatChainId)).map((ex) => ex.id);
+      if (endedIds.length > 0) await this.decisions.endByIds(endedIds, day.now);
+    }
     let told = 0;
     for (const exemption of await this.decisions.exemptionsToRemind(day.organizationId, day.today)) {
       try {
