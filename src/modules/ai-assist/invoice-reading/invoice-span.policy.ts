@@ -41,20 +41,7 @@ const currencySymbols = new Map([
   ['Đ', 'VND'],
   ['VNĐ', 'VND'],
 ]);
-const monthNames = [
-  'january',
-  'february',
-  'march',
-  'april',
-  'may',
-  'june',
-  'july',
-  'august',
-  'september',
-  'october',
-  'november',
-  'december',
-];
+const monthNames = 'january february march april may june july august september october november december'.split(' ');
 const monthByName = new Map(
   monthNames.flatMap((month, index) => [
     [month, String(index + 1)],
@@ -155,11 +142,12 @@ function numberOf(value: string, locale: InvoiceLocale, allowNegative: boolean):
   return (negative ? decimal.negated() : decimal).toFixed();
 }
 
-function vndDotNumberOf(value: string, allowNegative: boolean): string | null {
+function vndGroupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolean): string | null {
   const { unsigned, negative } = stripSign(value);
   if (negative && !allowNegative) return null;
-  if (!/^\d{1,3}(?:\.\d{3})+$/u.test(unsigned)) return null;
-  const decimal = new Prisma.Decimal(unsigned.replaceAll('.', ''));
+  const pattern = sep === '.' ? /^\d{1,3}(?:\.\d{3})+$/u : /^\d{1,3}(?:,\d{3})+$/u;
+  if (!pattern.test(unsigned)) return null;
+  const decimal = new Prisma.Decimal(unsigned.replaceAll(sep, ''));
   return (negative ? decimal.negated() : decimal).toFixed();
 }
 
@@ -189,7 +177,8 @@ const parse = (
     case 'date':
       return dateOf(value);
     case 'number':
-      if (vndAmount && value.includes('.')) return vndDotNumberOf(value, allowNegative);
+      if (vndAmount && value.includes('.')) return vndGroupedNumberOf(value, '.', allowNegative);
+      if (vndAmount && value.includes(',')) return vndGroupedNumberOf(value, ',', allowNegative);
       return numberOf(value, locale, allowNegative);
     case 'currency':
       return currencyOf(value, sourceText);
@@ -214,7 +203,11 @@ export function spanToValue(
     kind === 'number' &&
     allowNegative &&
     negative &&
-    [`-${unsigned}`, `\u2212${unsigned}`, `(${unsigned})`].some((form) => numberPattern(form).test(source));
+    ['', ...currencySymbols.keys()].some((symbol) =>
+      [`-${symbol}${unsigned}`, `\u2212${symbol}${unsigned}`, `(${symbol}${unsigned})`].some((form) =>
+        numberPattern(form).test(source),
+      ),
+    );
   const verbatim = kind === 'number' ? numberPattern(text).test(source) : source.includes(fold(text, true));
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
