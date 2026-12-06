@@ -32,7 +32,7 @@ const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
  * counted from its end (a row of N days ago is N - 1 days idle). Thresholds: 30, 60, 90 days. What each vendor can tell sets what its file can detect:
  *
  * - Microsoft 365 (`Exchange Last Activity Date`, activity and absence): every holder has a recent row except the two cases. G3 (never used): ITA2, a member
- *   with an empty date. G4 (idle for long): DESH, 79 days (Review). ENG3's seat is granted today, so it has no row and is too new to judge.
+ *   with an empty date. G4 (idle for long): DESH, 79 days (Review); FIN1 40 days and CEO 44 days (Watch: only IT sees them and may push them early to the head). ENG3's seat is granted today, so it has no row and is too new to judge.
  * - Jira (`Last seen in Jira`): G3 ENG5 (the word "Never": a row the template cannot read as a date, left out of the import, so absent), G4 FIN1 65 days
  *   (Review, exempted for 90 days by the head); ENG2 holds a seat granted today, with an empty date: too new. The grant for DES2 failed in R45.
  * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
@@ -88,8 +88,10 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-ITA2', null),
         row('NV-ENGH', 3),
         row('NV-FINH', 4),
-        row('NV-FIN1', 5),
-        row('NV-CEO', 2),
+        // Idle 40 days: between the Watch (30) and Review (60) thresholds, a MONITOR recommendation only the IT Admin sees, for the push early to the head.
+        row('NV-FIN1', 41),
+        // Idle 44 days (Watch): a second case of the IT push early, to the queue of the head of Finance.
+        row('NV-CEO', 45),
         row('NV-ITA3', 6),
         row('NV-DESH', 80),
         row('NV-DES2', 93),
@@ -106,7 +108,8 @@ const SOURCES: DemoUsageSource[] = [
       'Xem workspace Jira ít nhất 2 giây; ngày cuối đọc từ cột Last seen in Jira.',
       [
         row('NV-ITA1', 1),
-        row('NV-ENGH', 3),
+        // Idle 35 days (Watch): a third case of the push early, to the head's own queue (a head decides their own seat with a reason).
+        row('NV-ENGH', 36),
         row('NV-FIN1', 66),
         row('NV-ITA2', 93),
         never('NV-ENG5'),
