@@ -23,15 +23,15 @@ export const MUTANTS = [
   {
     id: 'authorization',
     file: 'src/infrastructure/security/guards/authorization.guard.ts',
-    before: 'if (!principal || !required.some((role) => principal.roles.includes(role))) {',
-    after: 'if (false) { // mutant: omit authorization check',
+    before: '    if (!admitted) {',
+    after: '    if (false) { // mutant: omit authorization check',
     probes: [{ file: 'src/infrastructure/security/guards/access-guards.spec.ts' }],
   },
   {
     id: 'invitation-invalidation',
-    file: 'src/modules/identity-access/accounts/app-users/account-invitation.service.ts',
-    before: "await this.accounts.revokeTokens(tx, hashes, 'SUPERSEDED', now);",
-    after: 'void hashes; // mutant: omit superseded invitation revocation',
+    file: 'src/modules/identity-access/accounts/app-users/invitation-mail.service.ts',
+    before: "    await this.revocation.revokeUsable(tx, appUserId, 'SUPERSEDED', now);",
+    after: '    void appUserId; // mutant: omit superseded invitation revocation',
     probes: [
       {
         config: 'test/config/jest.integration.cjs',
