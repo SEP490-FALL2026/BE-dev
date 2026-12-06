@@ -52,11 +52,14 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
     expect(person('NV-DES4').account).toBeNull();
   });
 
-  // Owner 02/12/2026 (O-4) + VD-8: the two people whose placement starts yesterday are the two who transfer today.
-  it('gives two people an earlier start of placement, one day, and they are NV-ITO1 and NV-ITO2 of ITO', () => {
+  // Owner 02/12/2026 (O-4) + VD-8: the two who transfer today; Owner 06/12/2026: the three a live demo may transfer today, even when seeded that morning.
+  it('gives an earlier start of placement, one day, to the two who transfer today and the three a live demo may transfer', () => {
     const earlier = O.people.filter((p) => p.placedDaysAgo !== undefined);
 
     expect(earlier.map((p) => [p.code, p.department, p.placedDaysAgo])).toEqual([
+      ['NV-ENG1', 'ENG', 1],
+      ['NV-ENG2', 'ENG', 1],
+      ['NV-DES1', 'DES', 1],
       ['NV-ITO1', 'ITO', 1],
       ['NV-ITO2', 'ITO', 1],
     ]);
