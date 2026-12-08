@@ -23,3 +23,21 @@ Reviewer: agent Sonnet ngữ cảnh mới, đọc code `origin/dev` `eb0f61cb4`.
 | I13 | Important | Đã có 503 chung; mã thiếu tiền tố | Owner D-5: 503 chung; 2 mã 409 ghi đủ tiền tố |
 | I14 | Important | Cần cập nhật ADR-0020 | SPEC 10, PLAN Task 5 |
 | Minor | — | VD-9/11/12/21 diễn đạt; thiếu VD (cooldown/quota, email, statement trước, mask SQL, LOCKED không thay); ghi chú email ở Redis, rollback sau Lua, gate kích thước, sao lưu trước migrate, `maxmemory` | Sửa VD-9/11/12, thêm VD-2b, 3b, 4b, 16b, 19b, 19c, 20b; mục 4.6; SPEC 8, 10 |
+
+## Vòng 2 — điều phối tự review SPEC 1.1 (08/12/2026), xử lý trong 1.2
+
+Mô phỏng VD trên code người gọi thật (`budget-review-signature.service.ts:65-117`, `version-issuance.service.ts:100-130`,
+`budget-adjustment-create.service.ts:46-58`, `purchase-invoice-confirmation.service.ts:63-96`) và kiểm hạ tầng, gate, CI.
+
+| Mã | Phát hiện | Xử lý trong 1.2 |
+| --- | --- | --- |
+| R2-1 | Hai yêu cầu ký cùng mã: yêu cầu sau chờ khóa dòng, tới Lua khi yêu cầu đầu đã commit nhưng chưa `settle` ⟹ nhận nhầm 409 `IN_PROGRESS` thay vì `CODE_EXPIRED` như cũ | 4.4 bước 2: kiểm `confirmation_uses` trong `tx` trước Lua; sửa VD-11, VD-12; thêm MUT-16 |
+| R2-2 | Client Redis mới chưa có vòng đời (kết nối, đóng khi tắt app) | C-13 theo mẫu `FallbackThrottlerStorage` (`connectQuietly`, `quit`); không vào readiness |
+| R2-3 | FK mới phải trùng tên/hành vi Prisma tự sinh để CI không báo lệch; Prisma cần trường ngược trên `ConfirmationUse` | 4.5 bước 5 ghi rõ tên `…_signing_challenge_id_fkey`, `ON UPDATE CASCADE`, trường ngược |
+| R2-4 | Hai lần xin mã sát nhau trừ 2 lượt quota | Ghi vào 4.6 (chấp nhận) |
+| R2-5 | `reset-installation` không chạm `confirmation_uses` (không FK tới `organizations`) | Ghi vào 4.6; như bảng cũ |
+
+Đã kiểm, đúng: gate `architecture-boundaries` cho phép **định nghĩa** quan hệ Prisma chéo module, chỉ cấm truy cập qua quan hệ
+(dòng 690); `reset-installation` tắt trigger theo `pg_trigger` nên bảng mới có trigger vẫn reset được; nightly `flows` không có Redis
+nhưng chạy `NODE_ENV=test` ⟹ store `memory` trong cùng tiến trình; `version-issuance` khóa phiên bản trước `verify` nên lần ký thứ hai
+nhận `BudgetVersionNotAwaitingIssueError` như cũ; thiếu `statementVersion` ở body hóa đơn vẫn ra `STATEMENT_OUTDATED` như cũ.

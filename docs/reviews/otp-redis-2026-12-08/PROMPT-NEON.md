@@ -1,11 +1,11 @@
-# PROMPT cho Neon — gói `feat/otp-redis` (SPEC 1.1, PLAN 1.1)
+# PROMPT cho Neon — gói `feat/otp-redis` (SPEC 1.2, PLAN 1.2)
 
 Bạn code gói chuyển mã xác nhận qua email (OTP) từ PostgreSQL sang Redis cho BE SaaS-Sentry.
 
 ## Đọc trước (theo thứ tự)
 
-1. `docs/reviews/otp-redis-2026-12-08/SPEC.md` — **SPEC 1.1** (nguồn sự thật; mục 2 quyết định, 5 hành vi đúng, 6 `VD-n`, 7 `MUT-n`).
-2. `docs/reviews/otp-redis-2026-12-08/PLAN.md` — **PLAN 1.1** (5 task, làm tuần tự).
+1. `docs/reviews/otp-redis-2026-12-08/SPEC.md` — **SPEC 1.2** (nguồn sự thật; mục 2 quyết định, 5 hành vi đúng, 6 `VD-n`, 7 `MUT-n`).
+2. `docs/reviews/otp-redis-2026-12-08/PLAN.md` — **PLAN 1.2** (5 task, làm tuần tự).
 3. `AGENTS.md`, `CONTRIBUTING.md`, `docs/guides/quy-trinh-code-ai.md` (kiểm nhanh, CI, mutation).
 
 ## Nhánh
@@ -41,14 +41,14 @@ Bạn code gói chuyển mã xác nhận qua email (OTP) từ PostgreSQL sang Re
 10. **Chạy một mình qua đêm:** cần chọn ⟹ chọn phương án an toàn nhất khớp SPEC, ghi `OVERNIGHT-DECISIONS.md` (quyết định, lý do, cách
     đảo lại) rồi làm tiếp. Chỉ dừng khi: phải xóa test/code chưa được duyệt, đổi nghiệp vụ ngoài SPEC, push `dev`/`main`, thao tác phá
     dữ liệu ngoài migration của SPEC.
-11. Phiên bản: tài liệu này là **SPEC 1.1 / PLAN 1.1 / PROMPT 1.1**; mọi ghi chú tham chiếu đúng số này. Không đặt tên phiên bản trùng.
+11. Phiên bản: tài liệu này là **SPEC 1.2 / PLAN 1.2 / PROMPT 1.2**; mọi ghi chú tham chiếu đúng số này. Không đặt tên phiên bản trùng.
 12. Kill tiến trình chỉ theo PID, không `taskkill /IM node.exe`.
 13. Commit bằng git identity của bạn; **không** dòng co-author/attribution AI; message `feat(…)`, `fix(…)`, `refactor(…)`.
     Mô tả OpenAPI không chứa mã nội bộ (`QĐ-`, `C-`, `VD-`).
 
 ## Đột biến (`MUT-n`)
 
-Ở Task 5, chạy 15 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy spec cạnh file (đột biến Lua: spec Redis của store với container
+Ở Task 5, chạy 16 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy spec cạnh file (đột biến Lua: spec Redis của store với container
 `otp-redis-test`; đột biến TS: unit spec), khôi phục bằng `git checkout -- <file>`. Không tạo nhánh tạm, không đẩy đột biến lên CI.
 Sống sót ⟹ thêm test tới khi chết; **không** sửa code sản phẩm cho khớp. Báo bảng `MUT-n → chết/sống → test` ở `MUTATION.md`.
 
