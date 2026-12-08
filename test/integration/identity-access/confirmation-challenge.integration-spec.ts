@@ -306,7 +306,7 @@ describe('confirmation codes by email (integration, real PostgreSQL)', () => {
     await expect(change(`DELETE FROM confirmation_uses WHERE challenge_id = $1`)).rejects.toMatchObject({
       constraint: 'confirmation_uses_append_only',
     });
-    await expect(ctx.sql.query('TRUNCATE confirmation_uses')).rejects.toMatchObject({
+    await expect(ctx.sql.query('TRUNCATE confirmation_uses CASCADE')).rejects.toMatchObject({
       constraint: 'confirmation_uses_append_only',
     });
   });

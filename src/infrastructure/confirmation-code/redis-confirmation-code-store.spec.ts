@@ -41,4 +41,17 @@ describe('ConfirmationCodeStoreModule store selection', () => {
     expect(store).toBeInstanceOf(RedisConfirmationCodeStore);
     await moduleRef.close();
   });
+
+  it('falls back cleanly when mounted under InstallationConfigurationModule (unvalidated Redis keys)', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }), ConfirmationCodeStoreModule],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(new ConfigService({ NODE_ENV: 'test' }))
+      .compile();
+
+    const store = moduleRef.get<ConfirmationCodeStore>(CONFIRMATION_CODE_STORE);
+    expect(store).toBeInstanceOf(MemoryConfirmationCodeStore);
+    await moduleRef.close();
+  });
 });
