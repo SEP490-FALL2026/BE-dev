@@ -145,30 +145,17 @@ describe('judgeSeparation', () => {
         },
       ]);
     }
-    expect(RUNTIME_TABLE_EXCEPTIONS['purchase_invoice_signing_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
-    const withChallenges = (privileges: string[]): SeparationFacts => ({
+    // Append-only single-use backstop for confirmed email OTP codes (live codes live in Redis).
+    expect(RUNTIME_TABLE_EXCEPTIONS['confirmation_uses']).toEqual(['INSERT', 'SELECT']);
+    const withUses = (privileges: string[]): SeparationFacts => ({
       ...healthy(),
-      tables: [...healthy().tables, { name: 'purchase_invoice_signing_challenges', privileges }],
+      tables: [...healthy().tables, { name: 'confirmation_uses', privileges }],
     });
-    expect(judgeSeparation(withChallenges(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
-    expect(judgeSeparation(withChallenges([...DML]))).toEqual([
+    expect(judgeSeparation(withUses(['INSERT', 'SELECT']))).toEqual([]);
+    expect(judgeSeparation(withUses([...DML]))).toEqual([
       {
         code: 'RUNTIME_TABLE_PRIVILEGES',
-        subject:
-          'purchase_invoice_signing_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
-      },
-    ]);
-    // The shared confirmation codes (budget-review-v2) are kept the same way: never deleted.
-    expect(RUNTIME_TABLE_EXCEPTIONS['confirmation_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
-    const withConfirmations = (privileges: string[]): SeparationFacts => ({
-      ...healthy(),
-      tables: [...healthy().tables, { name: 'confirmation_challenges', privileges }],
-    });
-    expect(judgeSeparation(withConfirmations(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
-    expect(judgeSeparation(withConfirmations([...DML]))).toEqual([
-      {
-        code: 'RUNTIME_TABLE_PRIVILEGES',
-        subject: 'confirmation_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
+        subject: 'confirmation_uses: expected INSERT, SELECT, has DELETE, INSERT, SELECT, UPDATE',
       },
     ]);
     expect(codes(tables({ app_users: [...DML, 'TRUNCATE'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);

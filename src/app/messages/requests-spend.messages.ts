@@ -178,6 +178,11 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'The invoice signing verification code is locked after too many failed attempts.',
     rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_LOCKED.'],
   },
+  'PURCHASE_INVOICE.SIGNING_CODE_IN_PROGRESS': {
+    vi: 'Mã xác thực ký hóa đơn đang được xử lý. Vui lòng đợi trong giây lát rồi thử lại.',
+    en: 'This invoice signing verification code is already being processed. Wait a moment and retry.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_IN_PROGRESS.'],
+  },
   'PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED': {
     vi: 'Bạn đã yêu cầu gửi mã xác thực quá nhanh hoặc vượt giới hạn; vui lòng thử lại sau.',
     en: 'Too many signing verification code requests; please wait before trying again.',

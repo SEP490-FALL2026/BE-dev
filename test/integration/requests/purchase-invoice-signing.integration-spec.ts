@@ -3,20 +3,36 @@ import request from 'supertest';
 import { addMonths } from '../../../src/core/fiscal-year';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { issueSigningChallenge, signPurchaseInvoice } from '../../support/purchase-invoice-signing';
+import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 
 const h = new InvoiceHarness();
 
-describe('Purchase invoice OTP signing concurrency and append-only guards (integration; B7/B8/B9)', () => {
+describe('Purchase invoice OTP signing with Redis store, concurrency, and append-only guards (integration)', () => {
   let subscriptionId: string;
   let seq = 0;
+  let redisCleanup: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
-    await h.start();
+    const redis = await withRedisPrefix();
+    redisCleanup = () => redis.cleanup();
+    const settings = redisTestSettings(redis.prefix);
+    await h.start({
+      env: {
+        CONFIRMATION_CODE_STORE: 'redis',
+        REDIS_HOST: settings.host,
+        REDIS_PORT: String(settings.port),
+        REDIS_USERNAME: settings.username,
+        REDIS_PASSWORD: settings.password,
+        REDIS_TLS: String(settings.tls),
+        REDIS_KEY_PREFIX: settings.keyPrefix,
+      },
+    });
     subscriptionId = await h.subscription(10, 'K2');
   });
 
   afterAll(async () => {
     await h.stop();
+    await redisCleanup?.();
   });
 
   async function submitInvoice() {
@@ -56,15 +72,15 @@ describe('Purchase invoice OTP signing concurrency and append-only guards (integ
     const limited = a.status === 429 ? a : b;
     expect((limited.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED');
     expect(limited.headers['retry-after']).toBeDefined();
-    const open = await h.ctx.sql.query<{ id: string }>(
-      `SELECT id FROM purchase_invoice_signing_challenges
-        WHERE purchase_invoice_id = $1 AND consumed_at IS NULL AND superseded_at IS NULL AND locked_at IS NULL`,
+
+    const sentAudits = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM audit_events WHERE action = 'CONFIRMATION.CODE_SENT' AND resource_type = 'PURCHASE_INVOICE' AND resource_id = $1`,
       [invoiceId],
     );
-    expect(open.rows).toHaveLength(1);
+    expect(sentAudits.rows).toHaveLength(1);
   });
 
-  it('caps 10 concurrent wrong OTP submissions at 5 attempts with no 500s and locks the challenge (C1)', async () => {
+  it('VD-8: caps 10 concurrent wrong OTP submissions at 5 attempts with no 500s and locks the challenge', async () => {
     const invoiceId = await submitInvoice();
     const issued = await issueSigningChallenge(h, invoiceId, h.finance);
     const wrongCode = issued.code === '000000' ? '999999' : '000000';
@@ -83,20 +99,61 @@ describe('Purchase invoice OTP signing concurrency and append-only guards (integ
     expect(codes.filter((c) => c === 'PURCHASE_INVOICE.SIGNING_CODE_INVALID')).toHaveLength(4);
     expect(codes.filter((c) => c === 'PURCHASE_INVOICE.SIGNING_CODE_LOCKED')).toHaveLength(6);
 
-    const row = (
-      await h.ctx.sql.query<{ attempts: number; locked_at: Date | null }>(
-        `SELECT attempts, locked_at FROM purchase_invoice_signing_challenges WHERE id = $1`,
-        [issued.challengeId],
-      )
-    ).rows[0];
-    expect(row.attempts).toBe(5);
-    expect(row.locked_at).not.toBeNull();
+    const rejected = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM audit_events WHERE action = 'CONFIRMATION.CODE_REJECTED' AND resource_type = 'PURCHASE_INVOICE' AND resource_id = $1`,
+      [invoiceId],
+    );
+    expect(rejected.rows).toHaveLength(5);
   });
 
-  it('writes immutable decision record, enforces append-only triggers and exchange CHECK constraints', async () => {
+  it('VD-11: concurrent confirm requests with the same valid code confirm once and reject the second', async () => {
+    const invoiceId = await submitInvoice();
+    const issued = await issueSigningChallenge(h, invoiceId, h.finance);
+    const body = {
+      challengeId: issued.challengeId,
+      code: issued.code,
+      statementVersion: issued.statement.version,
+      statementAccepted: true,
+    };
+    const [a, b] = await Promise.all([
+      request(h.server()).post(`/api/v1/purchase-invoices/${invoiceId}/confirmation`).set(h.as(h.finance)).send(body),
+      request(h.server()).post(`/api/v1/purchase-invoices/${invoiceId}/confirmation`).set(h.as(h.finance)).send(body),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses[0]).toBe(201);
+    expect([409, 422]).toContain(statuses[1]);
+    const loser = a.status === 201 ? b : a;
+    expect(['PURCHASE_INVOICE.SIGNING_CODE_EXPIRED', 'PURCHASE_INVOICE.SIGNING_CODE_IN_PROGRESS']).toContain(
+      (loser.body as { error: { code: string } }).error.code,
+    );
+
+    const uses = await h.ctx.sql.query<{ challenge_id: string }>(
+      `SELECT challenge_id FROM confirmation_uses WHERE challenge_id = $1`,
+      [issued.challengeId],
+    );
+    expect(uses.rows).toHaveLength(1);
+  });
+
+  it('VD-19c: writes immutable decision record with full email, confirmation_uses with masked email, and enforces append-only guards', async () => {
     const invoiceId = await submitInvoice();
     const signed = await signPurchaseInvoice(h, invoiceId, h.finance);
     expect(signed.status).toBe(201);
+
+    const dec = (
+      await h.ctx.sql.query<{ signing_challenge_id: string; verified_email: string }>(
+        `SELECT signing_challenge_id, verified_email FROM purchase_invoice_decision_records WHERE purchase_invoice_id = $1`,
+        [invoiceId],
+      )
+    ).rows[0];
+    expect(dec.verified_email).toBe(h.finance.email);
+
+    const useRow = (
+      await h.ctx.sql.query<{ sent_to_masked: string }>(
+        `SELECT sent_to_masked FROM confirmation_uses WHERE challenge_id = $1`,
+        [dec.signing_challenge_id],
+      )
+    ).rows[0];
+    expect(useRow.sent_to_masked).toContain('***@');
 
     await expect(
       h.ctx.sql.query(

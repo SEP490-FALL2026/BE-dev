@@ -1,19 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { fromDateColumn } from '../../../../core/business-date';
 import { formatAmount } from '../../../../core/money/money';
-import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../../audit/public/audit.api';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
+import { ConfirmationChallengesApi } from '../../../identity-access/public/confirmation-challenges.api';
+import { ConfirmationRefusedError } from '../../../identity-access/public/confirmation.errors';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import type { PurchaseInvoiceRow } from '../purchase-invoice.repo';
 import { PurchaseInvoiceSigningRepo } from './purchase-invoice-signing.repo';
-import { SIGNING_CODE_MAX_ATTEMPTS, verifySigningCode } from './signing-code.policy';
+import { mapConfirmationRefusalToInvoice, PURCHASE_INVOICE_SIGN_PURPOSE } from './signing-code.policy';
 import { CURRENT_SIGNING_STATEMENT_VERSION, signingStatementOf } from './signing-statement.policy';
 
 export interface PurchaseInvoiceConfirmInput {
@@ -27,6 +26,7 @@ export interface VerifiedSigningChallenge {
   id: string;
   statementVersion: string;
   sentTo: string;
+  settleToken: string;
 }
 
 export type VerifyChallengeOutcome =
@@ -38,19 +38,16 @@ export type VerifyChallengeOutcome =
 export class PurchaseInvoiceSigningVerifyService {
   constructor(
     private readonly signing: PurchaseInvoiceSigningRepo,
+    private readonly confirmations: ConfirmationChallengesApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
     private readonly notifications: NotificationsApi,
-    private readonly audit: AuditApi,
-    private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly catalog: CatalogApi,
   ) {}
 
-  /** Whether `challengeId` belongs to `invoiceId` and was already consumed (so reusing it reports `SIGNING_CODE_EXPIRED`). */
-  async isConsumedChallengeForInvoice(tx: DbTx, challengeId: string, invoiceId: string): Promise<boolean> {
-    const challenge = await this.signing.lockChallenge(tx, challengeId);
-
-    return challenge !== null && challenge.purchaseInvoiceId === invoiceId && challenge.consumedAt !== null;
+  /** Whether `challengeId` was already used to sign `invoiceId` (so reusing it reports `SIGNING_CODE_EXPIRED`). */
+  isConsumedChallengeForInvoice(tx: DbTx, challengeId: string, invoiceId: string): Promise<boolean> {
+    return this.confirmations.wasUsed(tx, challengeId, PURCHASE_INVOICE_SIGN_PURPOSE, invoiceId);
   }
 
   async verifyChallenge(
@@ -66,15 +63,43 @@ export class PurchaseInvoiceSigningVerifyService {
     if (!body.challengeId || !body.code) {
       return { kind: 'REFUSE', error: new PurchaseInvoiceRefusedError('SIGNING_CODE_REQUIRED') };
     }
-    const challenge = await this.signing.lockChallenge(tx, body.challengeId);
-    const refusal = this.checkChallengeState(challenge, row.id, actor.employeeId, body.statementVersion, now);
-    if (refusal) return { kind: 'REFUSE', error: refusal };
-    const valid = challenge!;
-    const pepper = this.config.get('AUTH_THROTTLE_PEPPER', { infer: true });
-    if (!verifySigningCode(pepper, valid.id, body.code, valid.codeHash)) {
-      return this.recordWrongAttempt(tx, actor, row, valid, now);
+
+    try {
+      const outcome = await this.confirmations.verify(tx, {
+        organizationId: row.organizationId,
+        actor,
+        purpose: PURCHASE_INVOICE_SIGN_PURPOSE,
+        subjectKey: row.id,
+        currentStatementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
+        fields: {
+          challengeId: body.challengeId,
+          code: body.code,
+          statementVersion: body.statementVersion ?? '',
+          statementAccepted: true,
+        },
+        auditResource: { type: 'PURCHASE_INVOICE', id: row.id },
+        now,
+      });
+      if (outcome.kind === 'WRONG') return outcome;
+      return {
+        kind: 'OK',
+        challenge: {
+          id: outcome.challengeId,
+          statementVersion: outcome.statementVersion,
+          sentTo: outcome.sentTo,
+          settleToken: outcome.settleToken,
+        },
+      };
+    } catch (error) {
+      if (error instanceof ConfirmationRefusedError) {
+        return { kind: 'REFUSE', error: mapConfirmationRefusalToInvoice(error) };
+      }
+      throw error;
     }
-    return { kind: 'OK', challenge: valid };
+  }
+
+  settleChallenge(challengeId: string, settleToken: string, committed: boolean): Promise<void> {
+    return this.confirmations.settle(challengeId, settleToken, committed);
   }
 
   async recordConfirmedDecision(
@@ -107,7 +132,6 @@ export class PurchaseInvoiceSigningVerifyService {
       verifiedVia: 'EMAIL_OTP',
       verifiedEmail: challenge.sentTo,
     });
-    await this.signing.markConsumed(tx, challenge.id, now);
     await this.enqueueReceiptEmails(tx, row, signer, challenge, statement, now);
     return { decisionRecordId: decisionRecord.id, statement };
   }
@@ -137,61 +161,6 @@ export class PurchaseInvoiceSigningVerifyService {
 
   notifyInApp(tx: DbTx, input: Parameters<NotificationsApi['notifyInApp']>[1]): Promise<boolean> {
     return this.notifications.notifyInApp(tx, input);
-  }
-
-  private checkChallengeState(
-    challenge: Awaited<ReturnType<PurchaseInvoiceSigningRepo['lockChallenge']>>,
-    invoiceId: string,
-    employeeId: string,
-    statementVersion: string | undefined,
-    now: Date,
-  ): PurchaseInvoiceRefusedError | null {
-    if (
-      !challenge ||
-      challenge.purchaseInvoiceId !== invoiceId ||
-      challenge.actorEmployeeId !== employeeId ||
-      challenge.expiresAt <= now ||
-      challenge.consumedAt !== null ||
-      challenge.supersededAt !== null
-    ) {
-      return new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED');
-    }
-    if (challenge.lockedAt !== null) return new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED');
-    if (
-      statementVersion !== challenge.statementVersion ||
-      challenge.statementVersion !== CURRENT_SIGNING_STATEMENT_VERSION
-    ) {
-      return new PurchaseInvoiceRefusedError('STATEMENT_OUTDATED', undefined, {
-        currentVersion: CURRENT_SIGNING_STATEMENT_VERSION,
-      });
-    }
-    return null;
-  }
-
-  private async recordWrongAttempt(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    row: PurchaseInvoiceRow,
-    challenge: { id: string; attempts: number },
-    now: Date,
-  ): Promise<{ kind: 'WRONG'; attemptsLeft: number }> {
-    const nextAttempts = challenge.attempts + 1;
-    const lockedAt = nextAttempts >= SIGNING_CODE_MAX_ATTEMPTS ? now : null;
-    const attemptsLeft = Math.max(0, SIGNING_CODE_MAX_ATTEMPTS - nextAttempts);
-    await this.signing.recordFailedAttempt(tx, challenge.id, nextAttempts, lockedAt);
-    await this.audit.record(tx, {
-      organizationId: row.organizationId,
-      actorKind: 'USER',
-      actorAppUserId: actor.appUserId,
-      actorRoles: actor.roles,
-      action: 'PURCHASE_INVOICE.SIGNING_CODE_REJECTED',
-      resourceType: 'PURCHASE_INVOICE',
-      resourceId: row.id,
-      before: null,
-      after: { challengeId: challenge.id, outcome: lockedAt ? 'LOCKED' : 'INVALID', attemptsLeft },
-      correlationId: actor.sessionId,
-    });
-    return { kind: 'WRONG', attemptsLeft };
   }
 
   private async actorSnapshot(employeeId: string, tx: DbTx): Promise<{ fullName: string; employeeCode: string }> {
@@ -248,13 +217,15 @@ export class PurchaseInvoiceSigningVerifyService {
 function formatExchangeSummary(
   exchange: {
     currency: string;
-    rate: { toFixed(): string };
+    rate: { toString(): string };
     rateDate: Date;
     source: string;
+    netOriginalMinor: bigint;
     cardFeeBp: number;
   } | null,
-): string {
-  if (!exchange) return '';
-  const feeSuffix = exchange.cardFeeBp > 0 ? `, +${(exchange.cardFeeBp / 100).toFixed(2)}%` : '';
-  return `${exchange.currency.trim()} ${exchange.rate.toFixed()} (${fromDateColumn(exchange.rateDate)}, ${exchange.source}${feeSuffix})`;
+): string | null {
+  if (!exchange) return null;
+  const sourceLabel = exchange.source === 'RATE_TABLE' ? 'bảng tỷ giá VCB' : 'nhập tay';
+  const feePct = (exchange.cardFeeBp / 100).toFixed(2);
+  return `${formatAmount(exchange.netOriginalMinor, 2)} ${exchange.currency} × ${exchange.rate.toString()} (${sourceLabel} ngày ${fromDateColumn(exchange.rateDate)}, phí thẻ ${feePct}%)`;
 }

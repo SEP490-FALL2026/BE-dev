@@ -50,10 +50,6 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   exchange_rates: ['INSERT', 'SELECT'],
   purchase_invoice_decision_records: ['INSERT', 'SELECT'],
   purchase_invoice_exchange_records: ['INSERT', 'SELECT'],
-  // Signing challenges are never deleted; updates only advance attempts or set one terminal timestamp.
-  purchase_invoice_signing_challenges: ['INSERT', 'SELECT', 'UPDATE'],
-  // The same for the shared codes that confirm an act of Finance (budget-review-v2).
-  confirmation_challenges: ['INSERT', 'SELECT', 'UPDATE'],
   // Append-only single-use backstop for confirmed email OTP codes (trigger refuses UPDATE/DELETE/TRUNCATE).
   confirmation_uses: ['INSERT', 'SELECT'],
 };

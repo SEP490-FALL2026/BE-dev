@@ -252,31 +252,6 @@ model AvatarPurge {
   @@map("avatar_purges")
 }
 
-// One emailed code that confirms an act of its actor about one subject (budget-review-v2): the caller owns the purpose, the subject key and
-// the statement. The database lets a row only count a wrong attempt or take one of its three ends, and never lets it be deleted (triggers).
-// No relation: the row is evidence beside the outbox row that carried the code.
-model ConfirmationChallenge {
-  id               String    @id @default(uuid(7)) @db.Uuid
-  organizationId   String    @map("organization_id") @db.Uuid
-  purpose          String
-  subjectKey       String    @map("subject_key")
-  actorEmployeeId  String    @map("actor_employee_id") @db.Uuid
-  actorAppUserId   String    @map("actor_app_user_id") @db.Uuid
-  sentTo           String    @map("sent_to")
-  codeHash         String    @map("code_hash")
-  statementVersion String    @map("statement_version")
-  emailOutboxId    String    @map("email_outbox_id") @db.Uuid
-  attempts         Int       @default(0) @db.SmallInt
-  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
-  consumedAt       DateTime? @map("consumed_at") @db.Timestamptz(3)
-  supersededAt     DateTime? @map("superseded_at") @db.Timestamptz(3)
-  lockedAt         DateTime? @map("locked_at") @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  @@index([actorEmployeeId, purpose, subjectKey, createdAt(sort: Desc)], map: "confirmation_challenges_actor_subject_created_idx")
-  @@map("confirmation_challenges")
-}
-
 // Append-only single-use record of every email confirmation code that confirmed an act (live codes live in Redis).
 model ConfirmationUse {
   challengeId      String   @id @map("challenge_id") @db.Uuid
@@ -290,6 +265,8 @@ model ConfirmationUse {
   statementVersion String   @map("statement_version")
   issuedAt         DateTime @map("issued_at") @db.Timestamptz(3)
   usedAt           DateTime @map("used_at") @db.Timestamptz(3)
+
+  purchaseInvoiceDecisionRecords PurchaseInvoiceDecisionRecord[]
 
   @@index([actorEmployeeId, usedAt(sort: Desc)], map: "confirmation_uses_actor_used_idx")
   @@index([organizationId, purpose, subjectKey], map: "confirmation_uses_org_purpose_subject_idx")
