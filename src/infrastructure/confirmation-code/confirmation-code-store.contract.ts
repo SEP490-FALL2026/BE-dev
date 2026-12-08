@@ -233,7 +233,7 @@ export function describeConfirmationCodeStoreContract(
     });
 
     afterEach(async () => {
-      await fixture.cleanup?.();
+      await fixture?.cleanup?.();
     });
 
     const getStore = () => store;
