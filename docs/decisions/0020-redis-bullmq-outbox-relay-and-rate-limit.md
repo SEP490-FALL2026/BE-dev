@@ -67,6 +67,7 @@ phê duyệt.
 12. Dùng lớp `Queue`/`Worker` của `bullmq` 6 trực tiếp trong provider có vòng đời tường minh; gỡ `@nestjs/bullmq`; thêm `ioredis` (peer của `bullmq` 6 và của thư viện
     storage). Kết nối của BullMQ chỉ khởi tạo **một lần** khi dựng `Queue`/`Worker`, nên mọi `Queue` dựng ở chế độ "lỗi nhanh" (`skipWaitingForReady`,
     `skipVersionCheck`, client không chặn) và client của `Worker` không dùng kết nối lười — để Redis chết lúc khởi động không làm hàng hỏng tới khi khởi động lại.
+13. **Mã xác nhận qua email (OTP) lưu ở Redis** (`ConfirmationCodeStore` ở `src/infrastructure/confirmation-code/`): mã đang sống (hash HMAC, số lần sai, trạng thái `PENDING`/`VERIFYING`/`LOCKED`, hạn 10 phút), cooldown 60 s và bộ đếm 5 mã/giờ/đối tượng lưu trong Redis (client `commandTimeout: 1000 ms`, 4 script Lua nguyên tử); **không** lùi về DB khi Redis sập — trả **503 `SERVICE_UNAVAILABLE`** chung (`ConfirmationStoreUnavailableError`). Bộ nhớ trong tiến trình (`CONFIRMATION_CODE_STORE=memory`) chỉ cho test; production bắt buộc `CONFIRMATION_CODE_STORE=redis` nên production luôn cần Redis. Chốt chặn dùng một lần và dấu vết nằm ở PostgreSQL (`confirmation_uses` chỉ-thêm + `audit_events`).
 
 ## Hệ quả
 

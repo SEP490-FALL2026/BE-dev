@@ -52,6 +52,11 @@
   fallback. The logical key is `ai:ai-invoice-reading:<appUserId>` under the rate-limit prefix. Only user-requested invoice
   readings consume this bucket (including simulation); background analysis, read-side scheduling and job retries do not.
   The caller supplies the fixed limit/window and receives `allowed` plus `retryAfterMs`; no document bytes or names enter keys.
+- Email confirmation OTP codes (purchase invoice signing and the three budget flows) live in Redis via
+  `ConfirmationCodeStore` (`src/infrastructure/confirmation-code/`, 4 atomic Lua scripts, `commandTimeout` 1000 ms): live
+  hash, wrong-attempt count, 30 s `VERIFYING` lease, 60 s cooldown, and 5/hour/subject window. Redis outages fail closed
+  with 503 `SERVICE_UNAVAILABLE` (no DB fallback). Production requires `CONFIRMATION_CODE_STORE=redis`; `memory` is test-only.
+  PostgreSQL keeps the append-only single-use backstop `confirmation_uses` (PK `challenge_id`) and `audit_events`.
 
 ## Storage and jobs
 

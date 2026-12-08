@@ -89,8 +89,10 @@ export class VersionIssuanceService {
         actor,
         purpose: BUDGET_VERSION_ISSUE_PURPOSE,
         subjectKey: subjectKeyOf(ids),
+        supersedeScope: 'PURPOSE',
+        accountBucket: 'confirmation-code',
         statement: BUDGET_VERSION_ISSUE_STATEMENT,
-        mail: { title: 'Ban hành ngân sách', lines },
+        mail: { kind: 'GENERIC', title: 'Ban hành ngân sách', lines },
         now,
       }),
     );
@@ -104,32 +106,43 @@ export class VersionIssuanceService {
     this.facts.requireFinance(actor);
     const ids = sortedIds(body.versionIds);
     const now = new Date();
-    const outcome = await this.runner.run(async (tx) => {
-      const versions = named(ids, await this.versions.lockAwaitingIssue(tx, ids));
-      await this.lockYears(tx, versions);
-      const verified = await this.confirmations.verify(tx, {
-        organizationId: versions[0].organizationId,
-        actor,
-        purpose: BUDGET_VERSION_ISSUE_PURPOSE,
-        subjectKey: subjectKeyOf(ids),
-        currentStatementVersion: BUDGET_VERSION_ISSUE_STATEMENT.version,
-        fields: body,
-        now,
+    const pendingSettle: { challengeId?: string; settleToken?: string } = {};
+    let committed = false;
+    try {
+      const outcome = await this.runner.run(async (tx) => {
+        const versions = named(ids, await this.versions.lockAwaitingIssue(tx, ids));
+        await this.lockYears(tx, versions);
+        const verified = await this.confirmations.verify(tx, {
+          organizationId: versions[0].organizationId,
+          actor,
+          purpose: BUDGET_VERSION_ISSUE_PURPOSE,
+          subjectKey: subjectKeyOf(ids),
+          currentStatementVersion: BUDGET_VERSION_ISSUE_STATEMENT.version,
+          fields: body,
+          now,
+        });
+        // A wrong code leaves the transaction with a result, so that the attempt is committed.
+        if (verified.kind === 'WRONG') return verified;
+        pendingSettle.challengeId = verified.challengeId;
+        pendingSettle.settleToken = verified.settleToken;
+        const today = await this.facts.today(now, tx);
+        requireIssuable(versions, today);
+        const issued: VersionRecord[] = [];
+        for (const version of versions) {
+          issued.push(await this.writer.write(tx, actor, version, { challengeId: verified.challengeId, today, now }));
+        }
+
+        return { kind: 'DONE' as const, issued };
       });
-      // A wrong code leaves the transaction with a result, so that the attempt is committed.
-      if (verified.kind === 'WRONG') return verified;
-      const today = await this.facts.today(now, tx);
-      requireIssuable(versions, today);
-      const issued: VersionRecord[] = [];
-      for (const version of versions) {
-        issued.push(await this.writer.write(tx, actor, version, { challengeId: verified.challengeId, today, now }));
+      committed = outcome.kind !== 'WRONG';
+      if (outcome.kind === 'WRONG') throw this.confirmations.refusalOf(outcome);
+
+      return this.views.wires(outcome.issued);
+    } finally {
+      if (pendingSettle.challengeId && pendingSettle.settleToken) {
+        await this.confirmations.settle(pendingSettle.challengeId, pendingSettle.settleToken, committed);
       }
-
-      return { kind: 'DONE' as const, issued };
-    });
-    if (outcome.kind === 'WRONG') throw this.confirmations.refusalOf(outcome);
-
-    return this.views.wires(outcome.issued);
+    }
   }
 
   private async lockYears(tx: DbTx, versions: readonly VersionRecord[]): Promise<void> {

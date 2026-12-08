@@ -54,8 +54,14 @@ export class BudgetReviewSignatureService {
         actor,
         purpose: SIGN_PURPOSE,
         subjectKey: period.id,
+        supersedeScope: 'PURPOSE',
+        accountBucket: 'confirmation-code',
         statement: SIGN_STATEMENT,
-        mail: { title: 'Ký biên bản rà soát quý', lines: [`Kỳ rà soát quý tháng ${period.month}/${period.year}`] },
+        mail: {
+          kind: 'GENERIC',
+          title: 'Ký biên bản rà soát quý',
+          lines: [`Kỳ rà soát quý tháng ${period.month}/${period.year}`],
+        },
         now,
       });
     });
@@ -69,52 +75,73 @@ export class BudgetReviewSignatureService {
     now: Date = new Date(),
   ): Promise<ReviewPeriodWire> {
     this.facts.requireFinance(actor);
-    const outcome = await this.runner.run(async (tx) => {
-      const period = await this.repo.findExclusiveLocked(tx, id);
-      if (!period) throw new BudgetReviewNotFoundError();
-      // The code is judged after the lock of the period. A wrong one leaves the transaction as a result, so that the attempt commits; whatever
-      // fails after a right one rolls back with it, and the code is not used up.
-      const verified = await this.confirmations.verify(tx, {
-        organizationId: period.organizationId,
-        actor,
-        purpose: SIGN_PURPOSE,
-        subjectKey: period.id,
-        currentStatementVersion: SIGN_STATEMENT.version,
-        fields: body,
-        now,
-      });
-      if (verified.kind === 'WRONG') return verified;
-      await this.closeUnanswered(tx, period);
-      if (!(await this.repo.sign(tx, id, { employeeId: actor.employeeId, at: now, note: body.note ?? null }))) {
-        throw new BudgetReviewSignedError();
-      }
-      await this.audit.record(
-        tx,
-        budgetAuditEvent(
+    const pendingSettle: { challengeId?: string; settleToken?: string } = {};
+    let committed = false;
+    try {
+      const outcome = await this.runner.run(async (tx) => {
+        const period = await this.repo.findExclusiveLocked(tx, id);
+        if (!period) throw new BudgetReviewNotFoundError();
+        // The code is judged after the lock of the period. A wrong one leaves the transaction as a result, so that the attempt commits; whatever
+        // fails after a right one rolls back with it, and the code is not used up.
+        const verified = await this.confirmations.verify(tx, {
+          organizationId: period.organizationId,
           actor,
-          period.organizationId,
-          'BUDGET_REVIEW.PERIOD_SIGNED',
-          'BudgetReviewPeriod',
-          id,
-          {
-            year: period.year,
-            month: period.month,
-            kind: period.kind,
-            state: 'SIGNED',
-            note: body.note ?? null,
-            challengeId: verified.challengeId,
-            verifiedEmail: verified.verifiedEmail,
-          },
-          { state: period.state },
-        ),
-      );
-      await this.tellSpendingApprover(tx, id);
+          purpose: SIGN_PURPOSE,
+          subjectKey: period.id,
+          currentStatementVersion: SIGN_STATEMENT.version,
+          fields: body,
+          now,
+        });
+        if (verified.kind === 'WRONG') return verified;
+        pendingSettle.challengeId = verified.challengeId;
+        pendingSettle.settleToken = verified.settleToken;
+        await this.closeUnanswered(tx, period);
+        if (!(await this.repo.sign(tx, id, { employeeId: actor.employeeId, at: now, note: body.note ?? null }))) {
+          throw new BudgetReviewSignedError();
+        }
+        await this.recordSigned(tx, actor, period, body.note ?? null, verified);
+        await this.tellSpendingApprover(tx, id);
 
-      return { kind: 'SIGNED' as const, period: (await this.repo.findById(id, tx)) ?? period };
-    });
-    if (outcome.kind === 'WRONG') throw this.confirmations.refusalOf(outcome);
+        return { kind: 'SIGNED' as const, period: (await this.repo.findById(id, tx)) ?? period };
+      });
+      committed = outcome.kind !== 'WRONG';
+      if (outcome.kind === 'WRONG') throw this.confirmations.refusalOf(outcome);
 
-    return this.query.wireOf(actor, outcome.period);
+      return this.query.wireOf(actor, outcome.period);
+    } finally {
+      if (pendingSettle.challengeId && pendingSettle.settleToken) {
+        await this.confirmations.settle(pendingSettle.challengeId, pendingSettle.settleToken, committed);
+      }
+    }
+  }
+
+  private recordSigned(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    period: ReviewPeriodRecord,
+    note: string | null,
+    verified: { challengeId: string; verifiedEmail: string },
+  ): Promise<void> {
+    return this.audit.record(
+      tx,
+      budgetAuditEvent(
+        actor,
+        period.organizationId,
+        'BUDGET_REVIEW.PERIOD_SIGNED',
+        'BudgetReviewPeriod',
+        period.id,
+        {
+          year: period.year,
+          month: period.month,
+          kind: period.kind,
+          state: 'SIGNED',
+          note,
+          challengeId: verified.challengeId,
+          verifiedEmail: verified.verifiedEmail,
+        },
+        { state: period.state },
+      ),
+    );
   }
 
   /**

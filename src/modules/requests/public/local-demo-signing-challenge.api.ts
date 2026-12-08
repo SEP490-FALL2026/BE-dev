@@ -1,12 +1,15 @@
-import { Injectable } from '@nestjs/common';
-import { PurchaseInvoiceSigningRepo } from '../purchase-invoice/signing/purchase-invoice-signing.repo';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  CONFIRMATION_CODE_STORE,
+  type ConfirmationCodeStore,
+} from '../../../infrastructure/confirmation-code/confirmation-code-store.port';
 
-/** Seed-only facade to resolve a signing challenge's outbox row id without touching Prisma outside `requests`. */
+/** Seed-only facade to resolve a signing challenge's outbox row id from the confirmation code store. */
 @Injectable()
 export class LocalDemoSigningChallengeApi {
-  constructor(private readonly signing: PurchaseInvoiceSigningRepo) {}
+  constructor(@Inject(CONFIRMATION_CODE_STORE) private readonly store: ConfirmationCodeStore) {}
 
   findOutboxId(challengeId: string): Promise<string | null> {
-    return this.signing.findChallengeOutboxId(challengeId);
+    return this.store.findOutboxId(challengeId);
   }
 }

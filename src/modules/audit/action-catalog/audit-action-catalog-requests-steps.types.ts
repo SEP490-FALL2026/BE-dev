@@ -162,12 +162,14 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
     label: 'Nhập sai mã xác thực ký hóa đơn',
     module: 'requests',
     resourceTypes: ['PURCHASE_INVOICE'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'PURCHASE_INVOICE.SIGNING_CODE_SENT',
     label: 'Gửi mã xác thực ký hóa đơn qua email',
     module: 'requests',
     resourceTypes: ['PURCHASE_INVOICE'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'PURCHASE_INVOICE.SUBMITTED',

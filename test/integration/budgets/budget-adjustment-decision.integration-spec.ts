@@ -129,11 +129,11 @@ describe('a transfer moves the budget the way the story says, and the moment it 
     expect(c.details(refused)).toMatchObject({ afterMinor: String(160 * M) });
     expect(Number(c.details(refused).floorMinor)).toBeGreaterThan(160 * M);
     expect((await c.facts(floor))?.baseMinor).toBe(before?.baseMinor);
-    const challenge = await h.ctx.sql.query<{ consumed_at: Date | null }>(
-      `SELECT consumed_at FROM confirmation_challenges WHERE id = $1`,
+    const challenge = await h.ctx.sql.query<{ used_at: Date }>(
+      `SELECT used_at FROM confirmation_uses WHERE challenge_id = $1`,
       [ready.challengeId],
     );
-    expect(challenge.rows[0].consumed_at).toBeNull();
+    expect(challenge.rows).toHaveLength(0);
   });
 
   it('a year that has ended is not adjusted any more: on 10 January of the year after, a transfer and its code are 422 BUDGET.YEAR_ENDED, and a decision is retired as on any day (AD1-07)', async () => {

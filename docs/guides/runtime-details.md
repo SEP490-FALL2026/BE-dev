@@ -26,7 +26,9 @@ Lỗi DB tạm thời sau khi guard đã thành công tại `/me` được contr
 thất bại cũng trả 503 với mã này. Lỗi không được nhận diện là tạm thời vẫn là 500, không bị che thành lỗi availability.
 
 Rate limit dùng Redis để chia sẻ bộ đếm **theo từng route và IP** giữa các API. Nếu Redis lỗi, mỗi tiến trình dùng bộ
-đếm bộ nhớ và thử Redis lại sau 5 giây. `RATE_LIMIT_STORE=memory` chọn bộ nhớ trực tiếp. Throttle đăng nhập theo email
+đếm bộ nhớ và thử Redis lại sau 5 giây. `RATE_LIMIT_STORE=memory` chọn bộ nhớ trực tiếp. Mã xác nhận qua email (OTP) dùng
+`ConfirmationCodeStore` trên Redis (`CONFIRMATION_CODE_STORE=redis` bắt buộc ở production, `memory` chỉ cho test; Redis sập trả
+503 `SERVICE_UNAVAILABLE`, không lùi về DB; chốt chặn một lần ở bảng `confirmation_uses`). Throttle đăng nhập theo email
 tăng bộ đếm bằng một câu lệnh nguyên tử sau khi kiểm mật khẩu thất bại. Production yêu cầu `TRUST_PROXY_HOPS` ít nhất
 là 1. Caddy thay header request ID do client gửi.
 

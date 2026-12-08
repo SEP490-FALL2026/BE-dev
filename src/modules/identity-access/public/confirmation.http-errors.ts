@@ -20,6 +20,10 @@ const ANSWERS: Record<ConfirmationRefusal, { status: HttpStatus; message: string
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     message: 'The code is locked after 5 wrong attempts. Ask for a new code.',
   },
+  CODE_IN_PROGRESS: {
+    status: HttpStatus.CONFLICT,
+    message: 'This confirmation code is already being processed. Wait a moment and retry.',
+  },
   SUBJECT_MISMATCH: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     message: 'What is confirmed has changed since the code was sent. Ask for a new code.',
@@ -53,6 +57,7 @@ export const CONFIRMATION_ERROR_EXAMPLES = {
   CODE_INVALID: example('CODE_INVALID', { attemptsLeft: 4 }),
   CODE_EXPIRED: example('CODE_EXPIRED'),
   CODE_LOCKED: example('CODE_LOCKED'),
+  CODE_IN_PROGRESS: example('CODE_IN_PROGRESS'),
   SUBJECT_MISMATCH: example('SUBJECT_MISMATCH'),
   RATE_LIMITED: example('RATE_LIMITED', { retryAfterSeconds: 60 }),
   NO_LOGIN_EMAIL: example('NO_LOGIN_EMAIL'),

@@ -36,6 +36,10 @@ export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> =
     vi: 'Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau ít phút.',
     en: 'The service is temporarily unavailable. Retry shortly.',
   },
+  'CONFIRMATION.CODE_IN_PROGRESS': {
+    vi: 'Mã xác nhận này đang được xử lý. Vui lòng đợi trong giây lát rồi thử lại.',
+    en: 'This confirmation code is already being processed. Wait a moment and retry.',
+  },
   'AUTHORIZATION.FORBIDDEN': {
     vi: 'Bạn không có quyền thực hiện thao tác này.',
     en: 'You do not have permission to perform this action.',

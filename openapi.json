@@ -56362,7 +56362,7 @@
             }
           },
           "409": {
-            "description": "One of the versions is not APPROVED_AWAITING_ISSUE (BUDGET_VERSION.NOT_AWAITING_ISSUE, details.versionId and details.state).",
+            "description": "One of the versions is not APPROVED_AWAITING_ISSUE (BUDGET_VERSION.NOT_AWAITING_ISSUE, details.versionId and details.state); or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -56375,6 +56375,17 @@
                         "code": "BUDGET_VERSION.NOT_AWAITING_ISSUE",
                         "message": "The version is SENT, so it does not wait to be issued.",
                         "details": { "versionId": "<version-id>", "state": "SENT" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_IN_PROGRESS": {
+                    "summary": "This confirmation code is already being processed. Wait a moment and retry.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_IN_PROGRESS",
+                        "message": "This confirmation code is already being processed. Wait a moment and retry.",
                         "requestId": "req_example"
                       }
                     }
@@ -63876,7 +63887,7 @@
             }
           },
           "409": {
-            "description": "The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED).",
+            "description": "The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED), or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -63888,6 +63899,17 @@
                       "error": {
                         "code": "BUDGET_REVIEW.ALREADY_SIGNED",
                         "message": "The review period was signed already.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_IN_PROGRESS": {
+                    "summary": "This confirmation code is already being processed. Wait a moment and retry.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_IN_PROGRESS",
+                        "message": "This confirmation code is already being processed. Wait a moment and retry.",
                         "requestId": "req_example"
                       }
                     }
@@ -64731,7 +64753,7 @@
             }
           },
           "409": {
-            "description": "The budget cycle of the year is not open yet (BUDGET_CYCLE.NOT_OPEN) or still takes proposals, so no budget of the year is made to adjust (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED: asked once the cycle is locked, the day after its submission deadline); the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION); or the request it answers was answered already (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN, details.state).",
+            "description": "The budget cycle of the year is not open yet (BUDGET_CYCLE.NOT_OPEN) or still takes proposals, so no budget of the year is made to adjust (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED: asked once the cycle is locked, the day after its submission deadline); the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION); or the request it answers was answered already (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN, details.state); or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -64804,6 +64826,17 @@
                         "code": "BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN",
                         "message": "The request for a transfer was answered already.",
                         "details": { "state": "DECLINED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_IN_PROGRESS": {
+                    "summary": "This confirmation code is already being processed. Wait a moment and retry.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_IN_PROGRESS",
+                        "message": "This confirmation code is already being processed. Wait a moment and retry.",
                         "requestId": "req_example"
                       }
                     }
@@ -106174,7 +106207,7 @@
             }
           },
           "409": {
-            "description": "The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED), the person signing is the one who submitted it (PURCHASE_INVOICE.SAME_PERSON), the vendor already has an invoice with this number, whatever the case and the white space of either number (PURCHASE_INVOICE.NUMBER_TAKEN), the license lot already has a confirmed invoice (PURCHASE_INVOICE.LOT_ALREADY_INVOICED), or there is nowhere to book it (PURCHASE_INVOICE.NO_PLACE).",
+            "description": "The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED), the person signing is the one who submitted it (PURCHASE_INVOICE.SAME_PERSON), the vendor already has an invoice with this number, whatever the case and the white space of either number (PURCHASE_INVOICE.NUMBER_TAKEN), the license lot already has a confirmed invoice (PURCHASE_INVOICE.LOT_ALREADY_INVOICED), there is nowhere to book it (PURCHASE_INVOICE.NO_PLACE), or the signing code is already being processed (PURCHASE_INVOICE.SIGNING_CODE_IN_PROGRESS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -106230,6 +106263,17 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.NO_PLACE",
                         "message": "The purchase invoice was refused: NO_PLACE.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_IN_PROGRESS": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_IN_PROGRESS.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_IN_PROGRESS",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_IN_PROGRESS.",
                         "requestId": "req_example"
                       }
                     }

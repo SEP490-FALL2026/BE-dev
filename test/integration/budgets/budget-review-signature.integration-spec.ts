@@ -12,6 +12,7 @@ import { OperatingParametersApi } from '../../../src/modules/operating-parameter
 import { reviewSigningFields } from '../../support/budget-review-signing';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
+import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
@@ -40,6 +41,7 @@ interface NoticeRow {
  */
 describe('Finance signs a month closed and is reminded to close the next (integration; RV-1.4)', () => {
   let a: Unit;
+  let redisCleanup: (() => Promise<void>) | undefined;
   const year = () => h.year;
   const afterYear = () => `${h.year + 1}`;
   const closing = (body: Record<string, unknown>) =>
@@ -57,11 +59,10 @@ describe('Finance signs a month closed and is reminded to close the next (integr
       .state;
   const usedAt = async (challengeId: string): Promise<Date | null> =>
     (
-      await h.ctx.sql.query<{ consumed_at: Date | null }>(
-        `SELECT consumed_at FROM confirmation_challenges WHERE id = $1`,
-        [challengeId],
-      )
-    ).rows[0].consumed_at;
+      await h.ctx.sql.query<{ used_at: Date }>(`SELECT used_at FROM confirmation_uses WHERE challenge_id = $1`, [
+        challengeId,
+      ])
+    ).rows[0]?.used_at ?? null;
   /** A period of a month that is no quarter, as they were closed before only quarters were reviewed: it is signed with a code the same way. */
   const monthClosedBefore = (month: number) => {
     const repo = h.ctx.app.get(BudgetReviewRepo, { strict: false });
@@ -96,7 +97,20 @@ describe('Finance signs a month closed and is reminded to close the next (integr
   const reminders = () => h.ctx.app.get(BudgetReviewReminderService, { strict: false });
 
   beforeAll(async () => {
-    await h.start();
+    const redis = await withRedisPrefix();
+    redisCleanup = () => redis.cleanup();
+    const settings = redisTestSettings(redis.prefix);
+    await h.start({
+      env: {
+        CONFIRMATION_CODE_STORE: 'redis',
+        REDIS_HOST: settings.host,
+        REDIS_PORT: String(settings.port),
+        REDIS_USERNAME: settings.username,
+        REDIS_PASSWORD: settings.password,
+        REDIS_TLS: String(settings.tls),
+        REDIS_KEY_PREFIX: settings.keyPrefix,
+      },
+    });
     await h.withApprover();
     a = await h.departmentWithHead('P-RV1S');
     await h.budgetFor(a, { total: 300 * M, reserve: 30 * M });
@@ -107,6 +121,7 @@ describe('Finance signs a month closed and is reminded to close the next (integr
   afterAll(async () => {
     jest.restoreAllMocks();
     await h.stop();
+    await redisCleanup?.();
   });
 
   it('Finance signs a period: who, when and the note are kept, the period is signed for good, and the spending approver is told how many Cost Centers have each light', async () => {
@@ -154,7 +169,7 @@ describe('Finance signs a month closed and is reminded to close the next (integr
     expect(errorOf(refused)).toMatchObject({ code: 'CONFIRMATION.CODE_INVALID', details: { attemptsLeft: 4 } });
     expect(await stateOf(month.id)).toBe('AWAITING_EXPLANATIONS');
     const kept = await h.ctx.sql.query<{ attempts: number }>(
-      `SELECT attempts FROM confirmation_challenges WHERE id = $1`,
+      `SELECT count(*)::int AS attempts FROM audit_events WHERE action = 'CONFIRMATION.CODE_REJECTED' AND resource_id = $1`,
       [confirmation.challengeId],
     );
     expect(kept.rows[0].attempts).toBe(1);

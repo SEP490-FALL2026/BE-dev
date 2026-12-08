@@ -1,21 +1,28 @@
 import type { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
+import { MemoryConfirmationCodeStore } from '../../../../infrastructure/confirmation-code/memory-confirmation-code-store';
 import type { DbTx, TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../../audit/public/audit.api';
 import type { BudgetsApi } from '../../../budgets/public/budgets.api';
 import { PurchaseInvoiceRecordRefusedError } from '../../../budgets/public/budgets.errors';
+import type { CatalogApi } from '../../../catalog/public/catalog.api';
+import type { AccountRecordService } from '../../../identity-access/accounts/account-record.service';
+import type { NewConfirmationUse } from '../../../identity-access/confirmation/confirmation-challenge.repo';
+import { ConfirmationChallengeService } from '../../../identity-access/confirmation/confirmation-challenge.service';
+import { hashConfirmationCode } from '../../../identity-access/confirmation/confirmation-code.policy';
+import { ConfirmationChallengesApi } from '../../../identity-access/public/confirmation-challenges.api';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
+import type { LicensingApi } from '../../../licensing/public/licensing.api';
 import type { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import type { LicensingApi } from '../../../licensing/public/licensing.api';
 import type { InvoiceDiscrepancyOpeningService } from '../../invoice-discrepancy/invoice-discrepancy-opening.service';
 import { PurchaseInvoiceReconciliationSnapshotHook } from '../../public/requests.extension-points';
 import type { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
 import type { PurchaseInvoiceRepo, PurchaseInvoiceRow } from '../purchase-invoice.repo';
 import type { PurchaseInvoiceSigningRepo } from '../signing/purchase-invoice-signing.repo';
-import { hashSigningCode } from '../signing/signing-code.policy';
+import { PURCHASE_INVOICE_SIGN_PURPOSE } from '../signing/signing-code.policy';
 import { CURRENT_SIGNING_STATEMENT_VERSION, SIGNING_STATEMENTS } from '../signing/signing-statement.policy';
 import { PurchaseInvoiceSigningVerifyService } from '../signing/purchase-invoice-verify-signing.service';
 import { ConfirmationSettlementService } from './confirmation-settlement.service';
@@ -25,6 +32,10 @@ import {
 } from './purchase-invoice-confirmation.service';
 
 const TX = {} as DbTx;
+const NOW = new Date('2026-11-15T12:00:00.000Z');
+const TEST_PEPPER = 'unit-test-pepper';
+const TEST_CHALLENGE_ID = '00000000-0000-4000-8000-000000000099';
+const TEST_CODE = '123456';
 const ACTOR = {
   subject: 'u-fin',
   appUserId: 'u-fin',
@@ -33,6 +44,13 @@ const ACTOR = {
   directRoles: ['FINANCE'],
   roles: ['FINANCE'],
 } as unknown as AuthenticatedPrincipal;
+
+const VALID_CONFIRM_BODY: PurchaseInvoiceConfirmInput = {
+  challengeId: TEST_CHALLENGE_ID,
+  code: TEST_CODE,
+  statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
+  statementAccepted: true,
+};
 
 function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
   return {
@@ -80,54 +98,74 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
   };
 }
 
-const TEST_PEPPER = 'unit-test-pepper';
-const TEST_CHALLENGE_ID = '00000000-0000-4000-8000-000000000099';
-const TEST_CODE = '123456';
-const VALID_CONFIRM_BODY: PurchaseInvoiceConfirmInput = {
-  challengeId: TEST_CHALLENGE_ID,
-  code: TEST_CODE,
-  statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
-  statementAccepted: true,
-};
-
-function makeChallenge(over: Record<string, unknown> = {}) {
-  return {
-    id: TEST_CHALLENGE_ID,
-    organizationId: 'org-1',
-    purchaseInvoiceId: 'pi-1',
-    actorEmployeeId: 'emp-fin',
-    actorAppUserId: 'u-fin',
-    sentTo: 'fin@acme.vn',
-    codeHash: hashSigningCode(TEST_PEPPER, TEST_CHALLENGE_ID, TEST_CODE),
-    statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
-    emailOutboxId: 'outbox-1',
-    attempts: 0,
-    expiresAt: new Date('2026-11-15T12:10:00.000Z'),
-    consumedAt: null,
-    supersededAt: null,
-    lockedAt: null,
-    createdAt: new Date('2026-11-15T12:00:00.000Z'),
-    ...over,
-  };
-}
-
-function build(
+async function build(
   opts: {
     row?: PurchaseInvoiceRow | null;
-    poolFacts?: unknown;
-    threshold?: number;
-    challenge?: ReturnType<typeof makeChallenge> | null;
     submitterEmail?: string | null;
+    seedChallenge?: {
+      subjectKey?: string;
+      expiresAt?: Date;
+      statementVersion?: string;
+      wrongAttempts?: number;
+    } | null;
   } = {},
 ) {
+  MemoryConfirmationCodeStore.resetForTests();
+  const store = new MemoryConfirmationCodeStore('slm-pi-unit');
+  const usedRows = new Map<string, NewConfirmationUse>();
+
+  if (opts.seedChallenge !== null) {
+    const ch = opts.seedChallenge ?? {};
+    const subjectKey = ch.subjectKey ?? 'pi-1';
+    const statementVersion = ch.statementVersion ?? CURRENT_SIGNING_STATEMENT_VERSION;
+    await store.issue(
+      {
+        challengeId: TEST_CHALLENGE_ID,
+        organizationId: 'org-1',
+        actorEmployeeId: 'emp-fin',
+        actorAppUserId: 'u-fin',
+        purpose: PURCHASE_INVOICE_SIGN_PURPOSE,
+        subjectKey,
+        scope: 'SUBJECT',
+        sentTo: 'fin@acme.vn',
+        codeHash: hashConfirmationCode(TEST_PEPPER, {
+          purpose: PURCHASE_INVOICE_SIGN_PURPOSE,
+          subjectKey,
+          challengeId: TEST_CHALLENGE_ID,
+          code: TEST_CODE,
+        }),
+        statementVersion,
+        emailOutboxId: 'outbox-1',
+        issuedAt: NOW,
+        expiresAt: ch.expiresAt ?? new Date(NOW.getTime() + 600_000),
+      },
+      NOW,
+    );
+    for (let i = 0; i < (ch.wrongAttempts ?? 0); i += 1) {
+      await store.verify({
+        challengeId: TEST_CHALLENGE_ID,
+        organizationId: 'org-1',
+        actorEmployeeId: 'emp-fin',
+        purpose: PURCHASE_INVOICE_SIGN_PURPOSE,
+        subjectKey,
+        statementVersion,
+        currentStatementVersion: statementVersion,
+        candidateHash: 'wrong',
+        now: NOW,
+      });
+    }
+  }
+
   const row = opts.row === undefined ? makeRow() : opts.row;
   const confirmedRow = row ? { ...row, state: 'CONFIRMED' as const, invoiceId: 'inv-1' } : null;
-  const lock = jest.fn().mockResolvedValue(row);
-  const find = jest.fn().mockResolvedValue(confirmedRow);
-  const markConfirmed = jest.fn().mockResolvedValue(true);
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
   reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [] }) });
-  const isBeneficiary = jest.fn().mockResolvedValue(false);
+
+  const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, Record<string, unknown>]>().mockResolvedValue({
+    id: 'outbox-receipt',
+  });
+  const auditRecord = jest.fn<Promise<void>, [DbTx, Record<string, unknown>]>().mockResolvedValue(undefined);
+  const createDecisionRecord = jest.fn().mockResolvedValue({ id: 'dec-1' });
   const recordPurchaseInvoice = jest.fn().mockResolvedValue({
     invoiceId: 'inv-1',
     booking: 'SUBSCRIPTION',
@@ -136,89 +174,92 @@ function build(
     subscriptionId: 'sub-1',
     actualCostMinor: row ? row.netMinor + row.nonDeductibleTaxMinor : 0n,
     appliedMinor: 0n,
-    matchResult: row?.matchResult === 'PRICE_QUANTITY_EXCEPTION' ? 'PRICE_QUANTITY_EXCEPTION' : 'MATCHED',
+    matchResult: 'MATCHED',
   });
-  const openDiscrepancy = jest.fn().mockResolvedValue('case-1');
-  const k1AnnualAllocationFactsOf = jest.fn().mockResolvedValue(null);
-  const poolExpectationFactsOf = jest.fn().mockResolvedValue(
-    opts.poolFacts ?? {
-      isK2: true,
-      poolSubscriptionId: 'sub-1',
-      timeZone: 'Asia/Ho_Chi_Minh',
-      source: {
-        kind: 'SUBSCRIPTION',
-        billingCycle: 'ANNUAL',
-        purchasedQuantity: 11,
-        monthlyPriceMinor: 500_000n,
-      },
-    },
-  );
-  const getValue = jest.fn().mockResolvedValue(opts.threshold ?? 5);
-  const recordRealisedSaving = jest.fn().mockResolvedValue({ recorded: false });
-  const runner = {
-    run: jest.fn((work: (tx: DbTx) => Promise<unknown>) => work(TX)),
-  } as unknown as TransactionRunner;
-  const settlement = new ConfirmationSettlementService(
-    { open: openDiscrepancy } as unknown as InvoiceDiscrepancyOpeningService,
-    { recordRealisedSaving } as unknown as LicensingApi,
-  );
 
-  const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, Record<string, unknown>]>().mockResolvedValue({
-    id: 'outbox-receipt',
-  });
-  const auditRecord = jest.fn<Promise<void>, [DbTx, Record<string, unknown>]>().mockResolvedValue(undefined);
-  const lockChallenge = jest.fn().mockResolvedValue(opts.challenge === undefined ? makeChallenge() : opts.challenge);
-  const recordFailedAttempt = jest.fn().mockResolvedValue(undefined);
-  const markConsumed = jest.fn().mockResolvedValue(undefined);
-  const createDecisionRecord = jest.fn().mockResolvedValue({ id: 'dec-1' });
-  const markReturned = jest.fn().mockResolvedValue(true);
-  const findLoginEmailOfEmployee = jest
-    .fn()
-    .mockResolvedValue(opts.submitterEmail === undefined ? 'it@acme.vn' : opts.submitterEmail);
-  const getEmployee = jest.fn().mockResolvedValue({ fullName: 'Nguyen Van Fin', employeeCode: 'NV-FIN1' });
+  const usesRepo = {
+    hasUsed: jest.fn((_tx: DbTx, id: string) => Promise.resolve(usedRows.has(id))),
+    wasUsed: jest.fn((_tx: DbTx, id: string, purpose: string, subjectKey: string) => {
+      const found = usedRows.get(id);
+      return Promise.resolve(found !== undefined && found.purpose === purpose && found.subjectKey === subjectKey);
+    }),
+    recordUse: jest.fn((_tx: DbTx, data: NewConfirmationUse) => {
+      usedRows.set(data.challengeId, data);
+      return Promise.resolve();
+    }),
+  };
+
+  const confirmationService = new ConfirmationChallengeService(
+    store,
+    usesRepo,
+    { findLoginEmail: jest.fn().mockResolvedValue('fin@acme.vn') } as unknown as AccountRecordService,
+    {
+      getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+    } as unknown as OrganizationReadApi,
+    { enqueueEmail } as unknown as NotificationsApi,
+    { record: auditRecord } as unknown as AuditApi,
+    { consume: jest.fn().mockResolvedValue({ allowed: true, retryAfterMs: 0 }) },
+    { get: () => TEST_PEPPER } as unknown as ConfigService<EnvironmentVariables, true>,
+  );
+  const confirmationsApi = new ConfirmationChallengesApi(confirmationService);
+  const settleSpy = jest.spyOn(confirmationsApi, 'settle');
+
+  const runner = {
+    run: jest.fn(async (work: (tx: DbTx) => Promise<unknown>) => {
+      const snapshot = new Map(usedRows);
+      try {
+        return await work(TX);
+      } catch (err) {
+        usedRows.clear();
+        for (const [k, v] of snapshot) usedRows.set(k, v);
+        throw err;
+      }
+    }),
+  } as unknown as TransactionRunner;
 
   const signingVerify = new PurchaseInvoiceSigningVerifyService(
     {
-      lockChallenge,
-      recordFailedAttempt,
-      markConsumed,
       createDecisionRecord,
       findExchangeRecord: jest.fn().mockResolvedValue(null),
     } as unknown as PurchaseInvoiceSigningRepo,
+    confirmationsApi,
     {
-      getEmployee,
+      getEmployee: jest.fn().mockResolvedValue({ fullName: 'Nguyen Van Fin', employeeCode: 'NV-FIN1' }),
       getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
     } as unknown as OrganizationReadApi,
-    { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
-    { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
-    { record: auditRecord } as unknown as AuditApi,
-    { get: () => TEST_PEPPER } as unknown as ConfigService<EnvironmentVariables, true>,
     {
-      getVendorName: jest.fn().mockResolvedValue('Vendor Demo'),
-    } as unknown as import('../../../catalog/public/catalog.api').CatalogApi,
+      findLoginEmailOfEmployee: jest
+        .fn()
+        .mockResolvedValue(opts.submitterEmail === undefined ? 'it@acme.vn' : opts.submitterEmail),
+    } as unknown as IdentityAccessApi,
+    { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
+    { getVendorName: jest.fn().mockResolvedValue('Vendor Demo') } as unknown as CatalogApi,
   );
 
   const service = new PurchaseInvoiceConfirmationService(
     runner,
     {
-      lock,
-      find,
-      markConfirmed,
-      markReturned,
-      isBeneficiary,
+      lock: jest.fn().mockResolvedValue(row),
+      find: jest.fn().mockResolvedValue(confirmedRow),
+      markConfirmed: jest.fn().mockResolvedValue(true),
+      markReturned: jest.fn().mockResolvedValue(true),
+      isBeneficiary: jest.fn().mockResolvedValue(false),
       requestFacts: jest.fn(),
     } as unknown as PurchaseInvoiceRepo,
     { recordPurchaseInvoice } as unknown as BudgetsApi,
     { record: auditRecord } as unknown as AuditApi,
-    settlement,
+    new ConfirmationSettlementService(
+      { open: jest.fn().mockResolvedValue('case-1') } as unknown as InvoiceDiscrepancyOpeningService,
+      { recordRealisedSaving: jest.fn().mockResolvedValue({ recorded: false }) } as unknown as LicensingApi,
+    ),
     {
-      poolExpectationFactsOf,
+      poolExpectationFactsOf: jest.fn().mockResolvedValue({ isK2: false }),
       poolSubscriptionOfRequest: jest.fn(),
-      k1AnnualAllocationFactsOf,
+      k1AnnualAllocationFactsOf: jest.fn().mockResolvedValue(null),
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
       recipientOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve(r.submittedByEmployeeId)),
     } as unknown as PurchaseInvoicePlanService,
-    { getValue } as unknown as OperatingParametersApi,
+    { getValue: jest.fn().mockResolvedValue(5) } as unknown as OperatingParametersApi,
     signingVerify,
   );
   Object.assign(service, { invoiceTasks: { afterInvoiceChanged: jest.fn(() => Promise.resolve()) } });
@@ -229,110 +270,123 @@ function build(
         service.confirm(actor, id, body, reconciliation),
       giveBack: (actor: AuthenticatedPrincipal, id: string, reason: string) => service.giveBack(actor, id, reason),
     },
+    store,
+    usedRows,
+    settleSpy,
     recordPurchaseInvoice,
-    openDiscrepancy,
-    recordRealisedSaving,
-    getValue,
-    poolExpectationFactsOf,
-    k1AnnualAllocationFactsOf,
-    lockChallenge,
-    recordFailedAttempt,
-    markConsumed,
     createDecisionRecord,
     enqueueEmail,
     auditRecord,
   };
 }
 
-describe('PurchaseInvoiceConfirmationService (W3-05)', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00.000Z')));
+describe('PurchaseInvoiceConfirmationService (shared confirmation store)', () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
   afterEach(() => jest.useRealTimers());
-  describe('B9 OTP signing, immutable decision records, and receipts', () => {
-    it('enforces refusal order: STATEMENT_NOT_ACCEPTED, SIGNING_CODE_REQUIRED, EXPIRED, LOCKED, STATEMENT_OUTDATED', async () => {
-      const b1 = build();
-      await expect(b1.service.confirm(ACTOR, 'pi-1', {})).rejects.toMatchObject({ reason: 'STATEMENT_NOT_ACCEPTED' });
-      await expect(b1.service.confirm(ACTOR, 'pi-1', { statementAccepted: true })).rejects.toMatchObject({
-        reason: 'SIGNING_CODE_REQUIRED',
-      });
 
-      const bExpired = build({ challenge: makeChallenge({ expiresAt: new Date('2026-11-15T11:59:59.000Z') }) });
-      await expect(bExpired.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({
-        reason: 'SIGNING_CODE_EXPIRED',
-      });
-
-      const bLocked = build({
-        challenge: makeChallenge({ attempts: 5, lockedAt: new Date('2026-11-15T12:01:00.000Z') }),
-      });
-      await expect(bLocked.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({
-        reason: 'SIGNING_CODE_LOCKED',
-      });
-
-      const bOutdated = build({ challenge: makeChallenge({ statementVersion: 'PI-SIGN-0' }) });
-      await expect(
-        bOutdated.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, statementVersion: 'PI-SIGN-0' }),
-      ).rejects.toMatchObject({
-        reason: 'STATEMENT_OUTDATED',
-        extra: { currentVersion: CURRENT_SIGNING_STATEMENT_VERSION },
-      });
+  it('enforces refusal order: STATEMENT_NOT_ACCEPTED, SIGNING_CODE_REQUIRED, EXPIRED, LOCKED, SUBJECT_MISMATCH->EXPIRED, STATEMENT_OUTDATED', async () => {
+    const b1 = await build();
+    await expect(b1.service.confirm(ACTOR, 'pi-1', {})).rejects.toMatchObject({ reason: 'STATEMENT_NOT_ACCEPTED' });
+    await expect(b1.service.confirm(ACTOR, 'pi-1', { statementAccepted: true })).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_REQUIRED',
     });
 
-    it('commits wrong OTP attempt + audit inside tx and locks on 5th attempt', async () => {
-      const b1 = build({ challenge: makeChallenge({ attempts: 0 }) });
-      await expect(b1.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, code: '000000' })).rejects.toMatchObject({
-        reason: 'SIGNING_CODE_INVALID',
-        extra: { attemptsLeft: 4 },
-      });
-      expect(b1.recordFailedAttempt).toHaveBeenCalledWith(TX, TEST_CHALLENGE_ID, 1, null);
-      expect(b1.auditRecord).toHaveBeenCalledWith(
-        TX,
-        expect.objectContaining({
-          action: 'PURCHASE_INVOICE.SIGNING_CODE_REJECTED',
-          after: expect.objectContaining({ outcome: 'INVALID', attemptsLeft: 4 }) as Record<string, unknown>,
-        }),
-      );
-
-      const b5 = build({ challenge: makeChallenge({ attempts: 4 }) });
-      await expect(b5.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, code: '000000' })).rejects.toMatchObject({
-        reason: 'SIGNING_CODE_LOCKED',
-      });
-      expect(b5.recordFailedAttempt).toHaveBeenCalledWith(TX, TEST_CHALLENGE_ID, 5, expect.any(Date));
+    const bExpired = await build({ seedChallenge: { expiresAt: new Date(NOW.getTime() - 1000) } });
+    await expect(bExpired.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_EXPIRED',
     });
 
-    it('does not consume challenge when business signing fails with NO_PLACE', async () => {
-      const b = build();
-      b.recordPurchaseInvoice.mockRejectedValueOnce(new PurchaseInvoiceRecordRefusedError('NO_PLACE'));
-      await expect(b.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({ reason: 'NO_PLACE' });
-      expect(b.markConsumed).not.toHaveBeenCalled();
+    const bLocked = await build({ seedChallenge: { wrongAttempts: 5 } });
+    await expect(bLocked.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_LOCKED',
     });
 
-    it('writes CONFIRMED decision record, consumes challenge, sends 2 receipts (or 1 when same email), and never leaks OTP', async () => {
-      const b = build({ submitterEmail: 'it@acme.vn' });
-      await b.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY);
-      expect(b.createDecisionRecord).toHaveBeenCalledWith(
-        TX,
-        expect.objectContaining({
-          decision: 'CONFIRMED',
-          actorRole: 'FINANCE',
-          statement: SIGNING_STATEMENTS[CURRENT_SIGNING_STATEMENT_VERSION],
-          verifiedEmail: 'fin@acme.vn',
-        }),
-      );
-      expect(b.markConsumed).toHaveBeenCalledWith(TX, TEST_CHALLENGE_ID, expect.any(Date));
-      expect(b.enqueueEmail).toHaveBeenCalledTimes(2);
-      expect(JSON.stringify(b.auditRecord.mock.calls)).not.toContain(TEST_CODE);
-
-      const bSame = build({ submitterEmail: 'FIN@acme.vn' });
-      await bSame.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY);
-      expect(bSame.enqueueEmail).toHaveBeenCalledTimes(1);
+    const bOtherInvoice = await build({ seedChallenge: { subjectKey: 'pi-other' } });
+    await expect(bOtherInvoice.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_EXPIRED',
     });
 
-    it('writes RETURNED decision record on giveBack', async () => {
-      const b = build();
-      await b.service.giveBack(ACTOR, 'pi-1', 'Sai so tien');
-      expect(b.createDecisionRecord).toHaveBeenCalledWith(
-        TX,
-        expect.objectContaining({ decision: 'RETURNED', actorRole: 'FINANCE', returnReason: 'Sai so tien' }),
-      );
+    const bOutdated = await build({ seedChallenge: { statementVersion: 'PI-SIGN-0' } });
+    await expect(
+      bOutdated.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, statementVersion: 'PI-SIGN-0' }),
+    ).rejects.toMatchObject({
+      reason: 'STATEMENT_OUTDATED',
+      extra: { currentVersion: CURRENT_SIGNING_STATEMENT_VERSION },
     });
+  });
+
+  it('VD-7 & VD-8: records CONFIRMATION.CODE_REJECTED attached to PURCHASE_INVOICE and locks on 5th attempt', async () => {
+    const b1 = await build();
+    await expect(b1.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, code: '000000' })).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_INVALID',
+      extra: { attemptsLeft: 4 },
+    });
+    expect(b1.auditRecord).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({
+        action: 'CONFIRMATION.CODE_REJECTED',
+        resourceType: 'PURCHASE_INVOICE',
+        resourceId: 'pi-1',
+        after: expect.objectContaining({ outcome: 'INVALID', attemptsLeft: 4 }) as Record<string, unknown>,
+      }),
+    );
+
+    const b5 = await build({ seedChallenge: { wrongAttempts: 4 } });
+    await expect(b5.service.confirm(ACTOR, 'pi-1', { ...VALID_CONFIRM_BODY, code: '000000' })).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_LOCKED',
+    });
+    expect(b5.auditRecord).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({
+        action: 'CONFIRMATION.CODE_REJECTED',
+        resourceType: 'PURCHASE_INVOICE',
+        resourceId: 'pi-1',
+        after: expect.objectContaining({ outcome: 'LOCKED', attemptsLeft: 0 }) as Record<string, unknown>,
+      }),
+    );
+  });
+
+  it('VD-10: settles(false) and keeps code usable when business signing fails with NO_PLACE', async () => {
+    const b = await build();
+    b.recordPurchaseInvoice.mockRejectedValueOnce(new PurchaseInvoiceRecordRefusedError('NO_PLACE'));
+    await expect(b.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY)).rejects.toMatchObject({ reason: 'NO_PLACE' });
+    expect(b.usedRows.size).toBe(0);
+    expect(b.settleSpy).toHaveBeenCalledWith(TEST_CHALLENGE_ID, expect.any(String), false);
+
+    // Retry immediately with the same code succeeds
+    await b.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY);
+    expect(b.usedRows.has(TEST_CHALLENGE_ID)).toBe(true);
+    expect(b.settleSpy).toHaveBeenCalledWith(TEST_CHALLENGE_ID, expect.any(String), true);
+  });
+
+  it('VD-19c: writes full email in decisionRecord.verifiedEmail, masked email in confirmation_uses, settles(true), and sends receipts', async () => {
+    const b = await build({ submitterEmail: 'it@acme.vn' });
+    await b.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY);
+    expect(b.createDecisionRecord).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({
+        decision: 'CONFIRMED',
+        actorRole: 'FINANCE',
+        statement: SIGNING_STATEMENTS[CURRENT_SIGNING_STATEMENT_VERSION],
+        verifiedEmail: 'fin@acme.vn',
+      }),
+    );
+    expect(b.usedRows.get(TEST_CHALLENGE_ID)?.sentToMasked).toBe('fi***@acme.vn');
+    expect(await b.store.findOutboxId(TEST_CHALLENGE_ID)).toBeNull();
+    expect(b.enqueueEmail).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(b.auditRecord.mock.calls)).not.toContain(TEST_CODE);
+
+    const bSame = await build({ submitterEmail: 'FIN@acme.vn' });
+    await bSame.service.confirm(ACTOR, 'pi-1', VALID_CONFIRM_BODY);
+    expect(bSame.enqueueEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes RETURNED decision record on giveBack', async () => {
+    const b = await build();
+    await b.service.giveBack(ACTOR, 'pi-1', 'Sai so tien');
+    expect(b.createDecisionRecord).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({ decision: 'RETURNED', actorRole: 'FINANCE', returnReason: 'Sai so tien' }),
+    );
   });
 });

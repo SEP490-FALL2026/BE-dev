@@ -39,7 +39,7 @@ export async function keysUnder(admin: Redis, prefix: string): Promise<string[]>
 }
 
 export async function withRedisPrefix(): Promise<{ prefix: string; admin: Redis; cleanup(): Promise<void> }> {
-  const prefix = `slm-test-${randomUUID()}`;
+  const prefix = `slm-t-${randomUUID().replace(/-/g, '').slice(0, 16)}`;
   const admin = new Redis(redisTestUrl(), { lazyConnect: true, retryStrategy: () => null, commandTimeout: 1_000 });
   try {
     await admin.connect();

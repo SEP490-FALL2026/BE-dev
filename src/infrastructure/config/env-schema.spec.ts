@@ -198,6 +198,8 @@ describe('validateEnvironment', () => {
     const config = validateEnvironment({
       NODE_ENV: 'production',
       ...active,
+      REDIS_HOST: 'redis.internal',
+      REDIS_PASSWORD: 'redis-secret-password',
       RATE_LIMIT_STORE: 'memory',
       BACKGROUND_JOBS_TRANSPORT: 'poll',
     });

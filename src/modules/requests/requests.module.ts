@@ -10,6 +10,7 @@ import { LicensingModule } from '../licensing/licensing.module';
 import { DevicesModule } from '../devices/devices.module';
 import { PolicyCrossCheckService } from './policy-cross-check/policy-cross-check.service';
 import { FinanceModule } from '../finance/finance.module';
+import { IdentityAccessConfirmationFacadeModule } from '../identity-access/identity-access-confirmation-facade.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -322,6 +323,7 @@ const HTTP_FACING_SERVICES = [
     NotificationsModule,
     OrganizationModule,
     IdentityAccessFacadeModule,
+    IdentityAccessConfirmationFacadeModule,
     CatalogModule,
     FinanceModule,
     BudgetsModule,

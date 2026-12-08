@@ -1,20 +1,16 @@
-import type { ConfigService } from '@nestjs/config';
-import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
+import { ConfirmationStoreUnavailableError } from '../../../../infrastructure/confirmation-code/confirmation-code-store.port';
 import type { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import type { AuditApi } from '../../../audit/public/audit.api';
-import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
+import type { CatalogApi } from '../../../catalog/public/catalog.api';
+import type { ConfirmationChallengesApi } from '../../../identity-access/public/confirmation-challenges.api';
+import { ConfirmationRefusedError } from '../../../identity-access/public/confirmation.errors';
+import type { IssueConfirmationInput } from '../../../identity-access/public/confirmation.types';
 import type { NotificationsApi } from '../../../notifications/public/notifications.api';
+import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import type { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
 import { PurchaseInvoiceSigningMailService } from './purchase-invoice-signing-mail.service';
-import type { PurchaseInvoiceSigningRepo } from './purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice-signing.service';
-import { Prisma } from '../../../../generated/prisma/client';
-import type { CatalogApi } from '../../../catalog/public/catalog.api';
-import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import type { PurchaseInvoiceRow } from '../purchase-invoice.repo';
-import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice-verify-signing.service';
-import { CURRENT_SIGNING_STATEMENT_VERSION, SIGNING_STATEMENTS } from './signing-statement.policy';
+import { CURRENT_SIGNING_STATEMENT_VERSION } from './signing-statement.policy';
 
 const actor = {
   appUserId: 'acc-fin',
@@ -36,227 +32,107 @@ const submittedInvoice = {
 function setup(
   overrides: {
     invoice?: typeof submittedInvoice | null;
-    recent?: { createdAt: Date }[];
-    quotaAllowed?: boolean;
-    vendorName?: string | null;
+    issueImpl?: (tx: unknown, input: IssueConfirmationInput) => Promise<unknown>;
   } = {},
 ) {
   const lock = jest.fn().mockResolvedValue(overrides.invoice === undefined ? submittedInvoice : overrides.invoice);
-  const findRecentForInvoiceActor = jest.fn().mockResolvedValue(overrides.recent ?? []);
-  const supersedeOpen = jest.fn().mockResolvedValue(undefined);
-  const createChallenge = jest.fn<Promise<void>, [unknown, Record<string, unknown>]>().mockResolvedValue(undefined);
-  const findLoginEmailOfEmployee = jest.fn().mockResolvedValue('finance@acme.vn');
-  const enqueueEmail = jest
-    .fn<Promise<{ id: string }>, [unknown, { payload: { code: string } }]>()
-    .mockResolvedValue({ id: 'outbox-1' });
-  const auditRecord = jest.fn<Promise<void>, [unknown, Record<string, unknown>]>().mockResolvedValue(undefined);
-  const consume = jest
-    .fn()
-    .mockResolvedValue(
-      overrides.quotaAllowed === false ? { allowed: false, retryAfterMs: 120_000 } : { allowed: true, retryAfterMs: 0 },
-    );
-  const getVendorName = jest
-    .fn()
-    .mockResolvedValue(overrides.vendorName === undefined ? 'Vendor Demo' : overrides.vendorName);
-  const getOrganization = jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' });
+  const enqueueEmail = jest.fn().mockResolvedValue({ id: 'outbox-1' });
+  const issue = jest.fn(
+    overrides.issueImpl ??
+      (async (tx: unknown, input: IssueConfirmationInput) => {
+        if (input.mail.kind === 'CUSTOM') {
+          await input.mail.enqueue(tx as never, {
+            recipient: 'finance@acme.vn',
+            code: '123456',
+            expiresAt: new Date('2026-12-08T10:10:00.000Z'),
+          });
+        }
+        return {
+          challengeId: 'ch-1',
+          expiresAt: '2026-12-08T10:10:00.000Z',
+          resendAvailableAt: '2026-12-08T10:01:00.000Z',
+          sentTo: 'fi***@acme.vn',
+          statement: input.statement,
+        };
+      }),
+  );
   const txObj = {};
   const runner = { run: jest.fn((fn: (tx: object) => Promise<unknown>) => fn(txObj)) } as unknown as TransactionRunner;
   const signingMail = new PurchaseInvoiceSigningMailService(
     { enqueueEmail } as unknown as NotificationsApi,
-    { getVendorName } as unknown as CatalogApi,
-    { getOrganization } as unknown as OrganizationReadApi,
+    { getVendorName: jest.fn().mockResolvedValue('Vendor Demo') } as unknown as CatalogApi,
+    {
+      getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+    } as unknown as OrganizationReadApi,
   );
   const service = new PurchaseInvoiceSigningService(
     runner,
     { lock } as unknown as PurchaseInvoiceRepo,
-    { findRecentForInvoiceActor, supersedeOpen, createChallenge } as unknown as PurchaseInvoiceSigningRepo,
-    { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
+    { issue } as unknown as ConfirmationChallengesApi,
     signingMail,
-    { record: auditRecord } as unknown as AuditApi,
-    { consume },
-    { get: () => 'test-pepper' } as unknown as ConfigService<EnvironmentVariables, true>,
   );
-  return {
-    service,
-    txObj,
-    lock,
-    findRecentForInvoiceActor,
-    supersedeOpen,
-    createChallenge,
-    enqueueEmail,
-    auditRecord,
-    consume,
-    getVendorName,
-    getOrganization,
-  };
+  return { service, txObj, lock, issue, enqueueEmail };
 }
 
 describe('PurchaseInvoiceSigningService', () => {
-  it('refuses SAME_PERSON before writing outbox or challenge', async () => {
-    const { service, enqueueEmail, createChallenge } = setup({
-      invoice: { ...submittedInvoice, submittedByEmployeeId: actor.employeeId },
-    });
-    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({ reason: 'SAME_PERSON' });
-    expect(enqueueEmail).not.toHaveBeenCalled();
-    expect(createChallenge).not.toHaveBeenCalled();
-  });
+  it('VD-1: issues via shared ConfirmationChallengesApi with SUBJECT scope, invoice bucket, CUSTOM mail, and PURCHASE_INVOICE auditResource', async () => {
+    const { service, issue, enqueueEmail } = setup();
+    const issued = await service.issueChallenge(actor, 'inv-1');
 
-  it('enforces the 60s resend cooldown and 5/hour per-invoice limit with retryAfterSeconds', async () => {
-    const now = Date.now();
-    const cooldown = setup({ recent: [{ createdAt: new Date(now - 20_000) }] });
-    await expect(cooldown.service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
-      reason: 'SIGNING_CODE_RATE_LIMITED',
-      extra: { retryAfterSeconds: expect.any(Number) as number },
-    });
-    expect(cooldown.enqueueEmail).not.toHaveBeenCalled();
-    expect(cooldown.consume).not.toHaveBeenCalled();
-    expect(cooldown.createChallenge).not.toHaveBeenCalled();
-
-    const hourly = setup({
-      recent: [
-        { createdAt: new Date(now - 2 * 60_000) },
-        { createdAt: new Date(now - 5 * 60_000) },
-        { createdAt: new Date(now - 10 * 60_000) },
-        { createdAt: new Date(now - 20 * 60_000) },
-        { createdAt: new Date(now - 30 * 60_000) },
-      ],
-    });
-    await expect(hourly.service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
-      reason: 'SIGNING_CODE_RATE_LIMITED',
-      extra: { retryAfterSeconds: expect.any(Number) as number },
-    });
-    expect(hourly.consume).not.toHaveBeenCalled();
-    expect(hourly.createChallenge).not.toHaveBeenCalled();
-    expect(hourly.enqueueEmail).not.toHaveBeenCalled();
-  });
-
-  it('refuses an exhausted account quota after invoice limits without creating or mailing a challenge', async () => {
-    const { service, consume, findRecentForInvoiceActor, createChallenge, enqueueEmail, supersedeOpen } = setup({
-      quotaAllowed: false,
-    });
-    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
-      reason: 'SIGNING_CODE_RATE_LIMITED',
-      extra: { retryAfterSeconds: 120 },
-    });
-    expect(findRecentForInvoiceActor).toHaveBeenCalledTimes(1);
-    expect(consume).toHaveBeenCalledWith({
-      bucket: 'purchase-invoice-signing-code',
-      appUserId: actor.appUserId,
-      limit: 20,
-      windowMs: 3_600_000,
-    });
-    expect(findRecentForInvoiceActor.mock.invocationCallOrder[0]).toBeLessThan(consume.mock.invocationCallOrder[0]);
-    expect(createChallenge).not.toHaveBeenCalled();
-    expect(enqueueEmail).not.toHaveBeenCalled();
-    expect(supersedeOpen).not.toHaveBeenCalled();
+    expect(issued.challengeId).toBe('ch-1');
+    expect(issue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        organizationId: 'org-1',
+        actor,
+        purpose: 'PURCHASE_INVOICE_SIGN',
+        subjectKey: 'inv-1',
+        supersedeScope: 'SUBJECT',
+        accountBucket: 'purchase-invoice-signing-code',
+        statement: expect.objectContaining({ version: CURRENT_SIGNING_STATEMENT_VERSION }) as unknown,
+        auditResource: { type: 'PURCHASE_INVOICE', id: 'inv-1' },
+      }),
+    );
+    expect(enqueueEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ template: 'PURCHASE_INVOICE_SIGNING_CODE', recipient: 'finance@acme.vn' }),
+    );
   });
 
   it.each([
     [null, 'NOT_FOUND'],
     [{ ...submittedInvoice, state: 'DRAFT' }, 'NOT_SUBMITTED'],
     [{ ...submittedInvoice, submittedByEmployeeId: actor.employeeId }, 'SAME_PERSON'],
-  ])('preserves invoice refusal %s before consuming an exhausted account quota', async (invoice, reason) => {
-    const { service, consume, createChallenge, enqueueEmail } = setup({ invoice, quotaAllowed: false });
+  ])('preserves invoice refusal %s before calling ConfirmationChallengesApi.issue', async (invoice, reason) => {
+    const { service, issue } = setup({ invoice });
     await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({ reason });
-    expect(consume).not.toHaveBeenCalled();
-    expect(createChallenge).not.toHaveBeenCalled();
-    expect(enqueueEmail).not.toHaveBeenCalled();
+    expect(issue).not.toHaveBeenCalled();
   });
 
-  it('supersedes open challenges, stores full sent_to, enqueues mail with actionTokenHash=null, and never leaks raw code to DB/Audit/response', async () => {
-    const { service, supersedeOpen, createChallenge, enqueueEmail, auditRecord } = setup();
-    const res = await service.issueChallenge(actor, 'inv-1');
-
-    expect(supersedeOpen).toHaveBeenCalledTimes(1);
-    expect(enqueueEmail).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        template: 'PURCHASE_INVOICE_SIGNING_CODE',
-        recipient: 'finance@acme.vn',
-        actionTokenHash: null,
-      }),
-    );
-    const rawCode = enqueueEmail.mock.calls[0][1].payload.code;
-    expect(rawCode).toMatch(/^\d{6}$/);
-
-    const persisted = createChallenge.mock.calls[0][1];
-    expect(persisted.sentTo).toBe('finance@acme.vn');
-    expect(persisted.emailOutboxId).toBe('outbox-1');
-    expect(JSON.stringify(persisted)).not.toContain(rawCode);
-    expect(JSON.stringify(auditRecord.mock.calls[0][1])).not.toContain(rawCode);
-    expect(JSON.stringify(res)).not.toContain(rawCode);
-    expect(res.sentTo).toBe('fi***@acme.vn');
-    expect(res.statement).toEqual({
-      version: CURRENT_SIGNING_STATEMENT_VERSION,
-      text: SIGNING_STATEMENTS[CURRENT_SIGNING_STATEMENT_VERSION],
+  it('VD-19b: maps NO_LOGIN_EMAIL to SIGNING_CODE_EXPIRED with SIGNER_EMAIL_MISSING', async () => {
+    const { service } = setup({
+      issueImpl: () => Promise.reject(new ConfirmationRefusedError('NO_LOGIN_EMAIL')),
+    });
+    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_EXPIRED',
+      problem: 'SIGNER_EMAIL_MISSING',
     });
   });
 
-  it('includes vendorName and exchangeSummary in signing code and signed receipt email payloads (M-6)', async () => {
-    const { service, enqueueEmail, getVendorName, txObj } = setup({
-      vendorName: 'Microsoft Vietnam',
+  it('VD-2: maps RATE_LIMITED to SIGNING_CODE_RATE_LIMITED with retryAfterSeconds', async () => {
+    const { service } = setup({
+      issueImpl: () => Promise.reject(new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds: 30 })),
     });
-
-    await service.issueChallenge(actor, 'inv-1');
-    expect(getVendorName).toHaveBeenCalledWith('vendor-1', txObj);
-    expect(enqueueEmail.mock.calls[0][1].payload).toMatchObject({
-      vendorName: 'Microsoft Vietnam',
-      timeZone: 'Asia/Ho_Chi_Minh',
+    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_RATE_LIMITED',
+      extra: { retryAfterSeconds: 30 },
     });
+  });
 
-    const verifyGetVendorName = jest.fn().mockResolvedValue('Microsoft Vietnam');
-    const catalog = { getVendorName: verifyGetVendorName } as unknown as CatalogApi;
-    const receiptEnqueue = jest.fn().mockResolvedValue({ id: 'outbox-2' });
-    const verifyTx = {} as never;
-    const verifyService = new PurchaseInvoiceSigningVerifyService(
-      {
-        createDecisionRecord: jest.fn().mockResolvedValue({ id: 'dec-1' }),
-        markConsumed: jest.fn().mockResolvedValue(undefined),
-        findExchangeRecord: jest.fn().mockResolvedValue({
-          currency: 'USD',
-          rate: new Prisma.Decimal('26350'),
-          rateDate: new Date(Date.UTC(2026, 11, 1)),
-          source: 'RATE_TABLE',
-          cardFeeBp: 250,
-        }),
-      } as unknown as PurchaseInvoiceSigningRepo,
-      {
-        getEmployee: jest.fn().mockResolvedValue({ fullName: 'Tran Thi Hoa', employeeCode: 'NV-FIN1' }),
-        getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
-      } as unknown as OrganizationReadApi,
-      { findLoginEmailOfEmployee: jest.fn().mockResolvedValue('it@acme.vn') } as unknown as IdentityAccessApi,
-      { enqueueEmail: receiptEnqueue } as unknown as NotificationsApi,
-      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
-      { get: () => 'test-pepper' } as unknown as ConfigService<EnvironmentVariables, true>,
-      catalog,
-    );
-
-    await verifyService.recordConfirmedDecision(
-      verifyTx,
-      actor,
-      {
-        id: 'inv-1',
-        organizationId: 'org-1',
-        vendorId: 'vendor-1',
-        number: 'INV-2026-01',
-        netMinor: 2_635_000n,
-        submittedByEmployeeId: 'emp-it',
-      } as unknown as PurchaseInvoiceRow,
-      { id: 'chal-1', statementVersion: CURRENT_SIGNING_STATEMENT_VERSION, sentTo: 'finance@acme.vn' },
-      new Date('2026-12-02T10:00:00Z'),
-    );
-
-    expect(verifyGetVendorName).toHaveBeenCalledWith('vendor-1', verifyTx);
-    expect(receiptEnqueue).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        template: 'PURCHASE_INVOICE_SIGNED_RECEIPT',
-        payload: expect.objectContaining({
-          vendorName: 'Microsoft Vietnam',
-          exchangeSummary: 'USD 26350 (2026-12-01, RATE_TABLE, +2.50%)',
-          timeZone: 'Asia/Ho_Chi_Minh',
-        }) as Record<string, unknown>,
-      }),
-    );
+  it('VD-17: propagates ConfirmationStoreUnavailableError (503) without swallowing', async () => {
+    const { service } = setup({
+      issueImpl: () => Promise.reject(new ConfirmationStoreUnavailableError()),
+    });
+    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toBeInstanceOf(ConfirmationStoreUnavailableError);
   });
 });

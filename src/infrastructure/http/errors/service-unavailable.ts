@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
+import { ConfirmationStoreUnavailableError } from '../../confirmation-code/confirmation-code-store.port';
 import { TransientDatabaseError, toTransientError } from '../../database/transaction-runner';
 import { ObjectStorageUnavailableError } from '../../object-storage/object-storage.errors';
 import { ApiException, type ApiErrorBody } from './api.exception';
@@ -18,6 +19,7 @@ export function toUnavailableApiException(error: unknown): ApiException | undefi
   if (
     !(error instanceof TransientDatabaseError) &&
     !(error instanceof ObjectStorageUnavailableError) &&
+    !(error instanceof ConfirmationStoreUnavailableError) &&
     !toTransientError(error)
   ) {
     return undefined;

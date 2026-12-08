@@ -1,6 +1,8 @@
 import type { ConfigService } from '@nestjs/config';
-import type { ConfirmationChallenge } from '../../../generated/prisma/client';
+import { Prisma } from '../../../generated/prisma/client';
 import type { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
+import { ConfirmationStoreUnavailableError } from '../../../infrastructure/confirmation-code/confirmation-code-store.port';
+import { MemoryConfirmationCodeStore } from '../../../infrastructure/confirmation-code/memory-confirmation-code-store';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
@@ -8,14 +10,13 @@ import type { NotificationsApi } from '../../notifications/public/notifications.
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AccountRecordService } from '../accounts/account-record.service';
 import { ConfirmationRefusedError } from '../public/confirmation.errors';
-import type { ConfirmationFields, VerifyConfirmationInput } from '../public/confirmation.types';
-import type { ConfirmationChallengeRepo, NewConfirmationChallenge } from './confirmation-challenge.repo';
+import { toConfirmationApiException } from '../public/confirmation.http-errors';
+import type { ConfirmationFields, IssueConfirmationInput, VerifyConfirmationInput } from '../public/confirmation.types';
+import type { NewConfirmationUse } from './confirmation-challenge.repo';
 import { ConfirmationChallengeService } from './confirmation-challenge.service';
-import { hashConfirmationCode } from './confirmation-code.policy';
 
-const NOW = new Date('2026-12-04T02:00:00.000Z');
+const NOW = new Date('2026-12-08T02:00:00.000Z');
 const PEPPER = 'test-pepper';
-const CHALLENGE_ID = '00000000-0000-4000-8000-000000000001';
 const tx = {} as DbTx;
 const actor: AuthenticatedPrincipal = {
   subject: 'acc-fin',
@@ -25,78 +26,61 @@ const actor: AuthenticatedPrincipal = {
   directRoles: ['FINANCE'],
   roles: ['FINANCE'],
 };
-const secondsAfter = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
-
-function storedChallenge(change: Partial<ConfirmationChallenge> = {}): ConfirmationChallenge {
-  return {
-    id: CHALLENGE_ID,
-    organizationId: 'org-1',
-    purpose: 'BUDGET_TRANSFER',
-    subjectKey: 'subject-1',
-    actorEmployeeId: actor.employeeId,
-    actorAppUserId: actor.appUserId,
-    sentTo: 'finance@acme.vn',
-    codeHash: hashConfirmationCode(PEPPER, {
-      purpose: 'BUDGET_TRANSFER',
-      subjectKey: 'subject-1',
-      challengeId: CHALLENGE_ID,
-      code: '042719',
-    }),
-    statementVersion: 'BT-EXEC-1',
-    emailOutboxId: 'outbox-1',
-    attempts: 0,
-    expiresAt: secondsAfter(600),
-    consumedAt: null,
-    supersededAt: null,
-    lockedAt: null,
-    createdAt: NOW,
-    ...change,
-  };
-}
+const afterSec = (s: number) => new Date(NOW.getTime() + s * 1000);
 
 function setup(
   options: {
-    challenge?: ConfirmationChallenge | null;
-    recent?: Date[];
-    retryAfterMs?: number;
     email?: string | null;
+    retryAfterMs?: number;
+    hasUsed?: boolean;
+    recordUseError?: Error;
+    auditError?: Error;
   } = {},
 ) {
-  const calls: string[] = [];
-  const step =
-    <T>(name: string, value: T) =>
-    () => {
-      calls.push(name);
-      return Promise.resolve(value);
-    };
-  const repo = {
-    lockActorPurpose: jest.fn(step('lockActorPurpose', undefined)),
-    findRecent: jest.fn(
-      step(
-        'findRecent',
-        (options.recent ?? []).map((createdAt) => ({ createdAt })),
-      ),
-    ),
-    supersedeOpen: jest.fn(step('supersedeOpen', undefined)),
-    create: jest.fn<Promise<void>, [DbTx, NewConfirmationChallenge]>(step('create', undefined)),
-    lockById: jest.fn(step('lockById', options.challenge === undefined ? storedChallenge() : options.challenge)),
-    recordFailedAttempt: jest.fn(step('recordFailedAttempt', undefined)),
-    markConsumed: jest.fn(step('markConsumed', undefined)),
+  MemoryConfirmationCodeStore.resetForTests();
+  const store = new MemoryConfirmationCodeStore('slm-unit');
+  const usedIds = new Set<string>();
+  const uses = {
+    hasUsed: jest.fn((_tx: DbTx, id: string) => Promise.resolve(options.hasUsed ?? usedIds.has(id))),
+    wasUsed: jest.fn((_tx: DbTx, id: string) => Promise.resolve(usedIds.has(id))),
+    recordUse: jest.fn((_tx: DbTx, data: NewConfirmationUse) => {
+      if (options.recordUseError) return Promise.reject(options.recordUseError);
+      usedIds.add(data.challengeId);
+      return Promise.resolve();
+    }),
   };
-  const consume = jest.fn(() => {
-    calls.push('consume');
-    const retryAfterMs = options.retryAfterMs ?? 0;
-    return Promise.resolve({ allowed: retryAfterMs === 0, retryAfterMs });
+  const bucketCounts = new Map<string, number>();
+  const consume = jest.fn((req: { bucket: string; limit: number }) => {
+    if (options.retryAfterMs && options.retryAfterMs > 0) {
+      return Promise.resolve({ allowed: false, retryAfterMs: options.retryAfterMs });
+    }
+    const count = (bucketCounts.get(req.bucket) ?? 0) + 1;
+    bucketCounts.set(req.bucket, count);
+    return Promise.resolve(
+      count <= req.limit ? { allowed: true, retryAfterMs: 0 } : { allowed: false, retryAfterMs: 3_600_000 },
+    );
   });
-  const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, { payload: Record<string, unknown> }]>(
-    step('enqueueEmail', { id: 'outbox-1' }),
+  const mailedCodes: string[] = [];
+  const enqueueEmail = jest.fn((_tx: DbTx, msg: { payload: Record<string, unknown> }) => {
+    mailedCodes.push(String(msg.payload.code));
+    return Promise.resolve({ id: `outbox-${mailedCodes.length}` });
+  });
+  const audits: Array<{ action: string; resourceType: string; resourceId: string; after: Record<string, unknown> }> =
+    [];
+  const record = jest.fn(
+    (_tx: DbTx, ev: { action: string; resourceType: string; resourceId: string; after: Record<string, unknown> }) => {
+      if (options.auditError) return Promise.reject(options.auditError);
+      audits.push(ev);
+      return Promise.resolve();
+    },
   );
-  const record = jest.fn<Promise<void>, [DbTx, Record<string, unknown>]>(step('audit', undefined));
-  const findLoginEmail = jest.fn(
-    step('findLoginEmail', options.email === undefined ? 'finance@acme.vn' : options.email),
+  const findLoginEmail = jest.fn(() =>
+    Promise.resolve(options.email === undefined ? 'finance@acme.vn' : options.email),
   );
+
   const service = new ConfirmationChallengeService(
-    repo as unknown as ConfirmationChallengeRepo,
+    store,
+    uses,
     { findLoginEmail } as unknown as AccountRecordService,
     { getOrganization: () => Promise.resolve({ timeZone: 'Asia/Ho_Chi_Minh' }) } as unknown as OrganizationReadApi,
     { enqueueEmail } as unknown as NotificationsApi,
@@ -105,38 +89,39 @@ function setup(
     { get: () => PEPPER } as unknown as ConfigService<EnvironmentVariables, true>,
   );
 
-  return { service, repo, consume, enqueueEmail, record, findLoginEmail, calls };
+  return { service, store, uses, consume, enqueueEmail, record, mailedCodes, audits, usedIds };
 }
 
-const issueInput = {
-  organizationId: 'org-1',
-  actor,
-  purpose: 'BUDGET_TRANSFER',
-  subjectKey: 'subject-1',
-  statement: { version: 'BT-EXEC-1', text: 'Tôi xác nhận.' },
-  mail: { title: 'Chuyển ngân sách', lines: ['Từ ENG', 'Sang DES'] },
-  now: NOW,
-};
+function makeIssue(overrides: Partial<IssueConfirmationInput> = {}): IssueConfirmationInput {
+  return {
+    organizationId: 'org-1',
+    actor,
+    purpose: 'BUDGET_REVIEW_SIGN',
+    subjectKey: 'period-1',
+    supersedeScope: 'PURPOSE',
+    accountBucket: 'confirmation-code',
+    statement: { version: 'BR-SIGN-1', text: 'Tôi xác nhận.' },
+    mail: { kind: 'GENERIC', title: 'Ký biên bản', lines: ['Kỳ Q4'] },
+    now: NOW,
+    ...overrides,
+  };
+}
 
-function verifyInput(
-  fields: Partial<ConfirmationFields> = {},
-  change: Partial<VerifyConfirmationInput> = {},
+function makeVerify(
+  challengeId: string,
+  code: string,
+  overrides: Partial<VerifyConfirmationInput> = {},
+  fieldOverrides: Partial<ConfirmationFields> = {},
 ): VerifyConfirmationInput {
   return {
     organizationId: 'org-1',
     actor,
-    purpose: 'BUDGET_TRANSFER',
-    subjectKey: 'subject-1',
-    currentStatementVersion: 'BT-EXEC-1',
-    fields: {
-      challengeId: CHALLENGE_ID,
-      code: '042719',
-      statementVersion: 'BT-EXEC-1',
-      statementAccepted: true,
-      ...fields,
-    },
-    now: NOW,
-    ...change,
+    purpose: 'BUDGET_REVIEW_SIGN',
+    subjectKey: 'period-1',
+    currentStatementVersion: 'BR-SIGN-1',
+    fields: { challengeId, code, statementVersion: 'BR-SIGN-1', statementAccepted: true, ...fieldOverrides },
+    now: afterSec(5),
+    ...overrides,
   };
 }
 
@@ -145,253 +130,192 @@ async function refusalOf(work: Promise<unknown>): Promise<ConfirmationRefusedErr
     () => null,
     (thrown: unknown) => thrown,
   );
-  if (!(error instanceof ConfirmationRefusedError)) throw new Error(`expected a refusal, got ${String(error)}`);
-
+  if (!(error instanceof ConfirmationRefusedError))
+    throw new Error(`expected ConfirmationRefusedError, got ${String(error)}`);
   return error;
 }
 
 describe('ConfirmationChallengeService.issue', () => {
-  it('locks, limits the act, counts the account quota, then supersedes, mails, stores and audits (SPEC 3.0, R-3)', async () => {
+  it('VD-1: issues a code in the store, queues CONFIRMATION_CODE mail, and records CONFIRMATION.CODE_SENT', async () => {
     const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
 
-    const issued = await h.service.issue(tx, issueInput);
-
-    expect(h.calls).toEqual([
-      'lockActorPurpose',
-      'findRecent',
-      'consume',
-      'findLoginEmail',
-      'supersedeOpen',
-      'enqueueEmail',
-      'create',
-      'audit',
-    ]);
-    expect(h.consume).toHaveBeenCalledWith({
-      bucket: 'confirmation-code',
-      appUserId: 'acc-fin',
-      limit: 20,
-      windowMs: 3_600_000,
-    });
-    expect(h.repo.findRecent).toHaveBeenCalledWith(tx, 'emp-fin', 'BUDGET_TRANSFER', 'subject-1', secondsAfter(-3600));
-    expect(h.repo.supersedeOpen).toHaveBeenCalledWith(tx, 'emp-fin', 'BUDGET_TRANSFER', NOW);
-    expect(issued).toEqual({
-      challengeId: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
-      expiresAt: secondsAfter(600).toISOString(),
-      resendAvailableAt: secondsAfter(60).toISOString(),
-      sentTo: 'fi***@acme.vn',
-      statement: issueInput.statement,
-    });
-  });
-
-  it('mails the code to the login email of the actor and stores only its bound hash', async () => {
-    const h = setup();
-
-    const issued = await h.service.issue(tx, issueInput);
-
-    const [, mail] = h.enqueueEmail.mock.calls[0];
-    const code = String(mail.payload.code);
-    expect(code).toMatch(/^\d{6}$/);
-    expect(mail).toEqual({
-      organizationId: 'org-1',
-      recipient: 'finance@acme.vn',
-      template: 'CONFIRMATION_CODE',
-      locale: 'vi',
-      actionTokenHash: null,
-      payload: {
-        code,
-        expiresAt: issued.expiresAt,
-        title: 'Chuyển ngân sách',
-        lines: ['Từ ENG', 'Sang DES'],
-        statement: 'Tôi xác nhận.',
-        timeZone: 'Asia/Ho_Chi_Minh',
-      },
-    });
-    expect(h.repo.create).toHaveBeenCalledWith(tx, {
-      id: issued.challengeId,
-      organizationId: 'org-1',
-      purpose: 'BUDGET_TRANSFER',
-      subjectKey: 'subject-1',
-      actorEmployeeId: 'emp-fin',
-      actorAppUserId: 'acc-fin',
-      sentTo: 'finance@acme.vn',
-      codeHash: hashConfirmationCode(PEPPER, {
-        purpose: 'BUDGET_TRANSFER',
-        subjectKey: 'subject-1',
-        challengeId: issued.challengeId,
-        code,
-      }),
-      statementVersion: 'BT-EXEC-1',
-      emailOutboxId: 'outbox-1',
-      expiresAt: secondsAfter(600),
-      createdAt: NOW,
-    });
-    const [, event] = h.record.mock.calls[0];
-    expect(event).toEqual({
-      organizationId: 'org-1',
-      actorKind: 'USER',
-      actorAppUserId: 'acc-fin',
-      actorRoles: ['FINANCE'],
+    expect(await h.store.findOutboxId(issued.challengeId)).toBe('outbox-1');
+    expect(h.mailedCodes[0]).toMatch(/^\d{6}$/);
+    expect(h.audits).toHaveLength(1);
+    expect(h.audits[0]).toMatchObject({
       action: 'CONFIRMATION.CODE_SENT',
       resourceType: 'CONFIRMATION_CHALLENGE',
       resourceId: issued.challengeId,
-      before: null,
-      after: {
-        purpose: 'BUDGET_TRANSFER',
-        subjectKey: 'subject-1',
-        statementVersion: 'BT-EXEC-1',
-        expiresAt: issued.expiresAt,
-        sentToMasked: 'fi***@acme.vn',
-      },
-      correlationId: 'sess-1',
+      after: { purpose: 'BUDGET_REVIEW_SIGN', subjectKey: 'period-1', sentToMasked: 'fi***@acme.vn' },
     });
   });
 
-  it.each([
-    ['the account quota is spent', { retryAfterMs: 120_000 }, 120],
-    ['a code was asked less than 60 s ago', { recent: [secondsAfter(-30)] }, 30],
-    ['5 codes were asked for this act within the hour', { recent: [-61, -62, -63, -64, -3000].map(secondsAfter) }, 600],
-  ])('refuses RATE_LIMITED when %s, and sends nothing', async (_case, options, retryAfterSeconds) => {
-    const h = setup(options);
-
-    const error = await refusalOf(h.service.issue(tx, issueInput));
-
-    expect([error.reason, error.details]).toEqual(['RATE_LIMITED', { retryAfterSeconds }]);
-    expect(h.consume).toHaveBeenCalledTimes('retryAfterMs' in options ? 1 : 0); // review R-3: a refused resend costs no quota
-    expect(h.enqueueEmail).not.toHaveBeenCalled();
-    expect(h.repo.supersedeOpen).not.toHaveBeenCalled();
-    expect(h.repo.create).not.toHaveBeenCalled();
-  });
-
-  it('allows another code 60 s after the last one', async () => {
-    const h = setup({ recent: [secondsAfter(-60)] });
-
-    await expect(h.service.issue(tx, issueInput)).resolves.toHaveProperty('challengeId');
-  });
-
-  it('refuses NO_LOGIN_EMAIL for an actor without a login email, and keeps their open codes', async () => {
-    const h = setup({ email: null });
-
-    const error = await refusalOf(h.service.issue(tx, issueInput));
-
-    expect(error.reason).toBe('NO_LOGIN_EMAIL');
-    expect(h.findLoginEmail).toHaveBeenCalledWith('acc-fin');
-    expect(h.repo.supersedeOpen).not.toHaveBeenCalled();
-    expect(h.enqueueEmail).not.toHaveBeenCalled();
-  });
-});
-
-describe('ConfirmationChallengeService.verify', () => {
-  it('locks the row, consumes the right code and answers with the masked address (SPEC 3.0)', async () => {
+  it('VD-3b: 25 resends within cooldown never burn the account quota and t0+61s succeeds', async () => {
     const h = setup();
+    const first = await h.service.issue(tx, makeIssue({ now: NOW }));
+    expect(h.consume).toHaveBeenCalledTimes(1);
 
-    await expect(h.service.verify(tx, verifyInput())).resolves.toEqual({
-      kind: 'OK',
-      challengeId: CHALLENGE_ID,
-      verifiedEmail: 'fi***@acme.vn',
-      statementVersion: 'BT-EXEC-1',
-    });
-    expect(h.repo.lockById).toHaveBeenCalledWith(tx, CHALLENGE_ID);
-    expect(h.repo.markConsumed).toHaveBeenCalledWith(tx, CHALLENGE_ID, NOW);
-    expect(h.repo.recordFailedAttempt).not.toHaveBeenCalled();
+    for (let i = 1; i <= 25; i += 1) {
+      const err = await refusalOf(h.service.issue(tx, makeIssue({ now: afterSec(i) })));
+      expect(err.reason).toBe('RATE_LIMITED');
+    }
+    expect(h.consume).toHaveBeenCalledTimes(1);
+
+    const second = await h.service.issue(tx, makeIssue({ now: afterSec(61) }));
+    expect(second.challengeId).not.toBe(first.challengeId);
+    expect(h.consume).toHaveBeenCalledTimes(2);
+    expect(h.audits.some((e) => e.action === 'CONFIRMATION.CODE_SUPERSEDED')).toBe(true);
   });
 
-  it.each<[string, Parameters<typeof setup>[0], VerifyConfirmationInput, string]>([
-    [
-      'the statement not accepted, before anything about the code',
-      { challenge: null },
-      verifyInput({ statementAccepted: false }),
-      'STATEMENT_NOT_ACCEPTED',
-    ],
-    ['no such challenge', { challenge: null }, verifyInput(), 'CODE_EXPIRED'],
-    [
-      'a challenge of another person',
-      { challenge: storedChallenge({ actorEmployeeId: 'emp-2' }) },
-      verifyInput(),
-      'CODE_EXPIRED',
-    ],
-    ['a challenge of another purpose', {}, verifyInput({}, { purpose: 'BUDGET_REVIEW_SIGN' }), 'CODE_EXPIRED'],
-    ['a challenge of another organization', {}, verifyInput({}, { organizationId: 'org-2' }), 'CODE_EXPIRED'],
-    ['a challenge at its expiry', { challenge: storedChallenge({ expiresAt: NOW }) }, verifyInput(), 'CODE_EXPIRED'],
-    ['a consumed challenge', { challenge: storedChallenge({ consumedAt: NOW }) }, verifyInput(), 'CODE_EXPIRED'],
-    ['a superseded challenge', { challenge: storedChallenge({ supersededAt: NOW }) }, verifyInput(), 'CODE_EXPIRED'],
-    [
-      'an expired challenge that is also locked',
-      { challenge: storedChallenge({ expiresAt: NOW, lockedAt: NOW, attempts: 5 }) },
-      verifyInput(),
-      'CODE_EXPIRED',
-    ],
-    [
-      'a locked challenge, before its subject',
-      { challenge: storedChallenge({ lockedAt: NOW, attempts: 5 }) },
-      verifyInput({}, { subjectKey: 'subject-2' }),
-      'CODE_LOCKED',
-    ],
-    [
-      'another subject, before the statement version',
-      {},
-      verifyInput({ statementVersion: 'OLD' }, { subjectKey: 'subject-2' }),
-      'SUBJECT_MISMATCH',
-    ],
-    [
-      'a body naming another statement version than the code was sent with',
-      {},
-      verifyInput({ statementVersion: 'BT-EXEC-0' }),
-      'STATEMENT_OUTDATED',
-    ],
-    [
-      'a code sent with a statement that is no longer current',
-      {},
-      verifyInput({}, { currentStatementVersion: 'BT-EXEC-2' }),
-      'STATEMENT_OUTDATED',
-    ],
-  ])('refuses %s, without counting an attempt', async (_case, options, input, reason) => {
-    const h = setup(options);
-
-    const error = await refusalOf(h.service.verify(tx, input));
-
-    expect(error.reason).toBe(reason);
-    expect(error.details).toEqual(
-      reason === 'STATEMENT_OUTDATED' ? { currentVersion: input.currentStatementVersion } : undefined,
+  it('VD-6: PURPOSE scope supersedes another subject of the same purpose while keeping other purposes alive', async () => {
+    const h = setup();
+    const p1 = await h.service.issue(tx, makeIssue({ purpose: 'BUDGET_REVIEW_SIGN', subjectKey: 'P1', now: NOW }));
+    const tr = await h.service.issue(tx, makeIssue({ purpose: 'BUDGET_TRANSFER', subjectKey: 'T1', now: afterSec(1) }));
+    const p2 = await h.service.issue(
+      tx,
+      makeIssue({ purpose: 'BUDGET_REVIEW_SIGN', subjectKey: 'P2', now: afterSec(2) }),
     );
-    expect(h.repo.recordFailedAttempt).not.toHaveBeenCalled();
-    expect(h.repo.markConsumed).not.toHaveBeenCalled();
-    expect(h.record).not.toHaveBeenCalled();
+
+    expect((await refusalOf(h.service.verify(tx, makeVerify(p1.challengeId, h.mailedCodes[0])))).reason).toBe(
+      'CODE_EXPIRED',
+    );
+    const trOut = await h.service.verify(
+      tx,
+      makeVerify(tr.challengeId, h.mailedCodes[1], { purpose: 'BUDGET_TRANSFER', subjectKey: 'T1' }),
+    );
+    expect(trOut.kind).toBe('OK');
+    const p2Out = await h.service.verify(tx, makeVerify(p2.challengeId, h.mailedCodes[2], { subjectKey: 'P2' }));
+    expect(p2Out.kind).toBe('OK');
   });
 
-  it.each([
-    [0, 4, null, 'INVALID'],
-    [3, 1, null, 'INVALID'],
-    [4, 0, NOW, 'LOCKED'],
-  ])(
-    'counts a wrong code on a challenge with %i attempts, audits it and returns %i left without throwing',
-    async (attempts, attemptsLeft, lockedAt, outcome) => {
-      const h = setup({ challenge: storedChallenge({ attempts }) });
+  it('VD-19: 20 budget codes exhaust confirmation-code bucket while invoice bucket still allows issuing', async () => {
+    const h = setup();
+    for (let i = 0; i < 20; i += 1) {
+      await h.service.issue(tx, makeIssue({ subjectKey: `sub-${i}`, now: afterSec(i) }));
+    }
+    const blocked = await refusalOf(h.service.issue(tx, makeIssue({ subjectKey: 'sub-20', now: afterSec(20) })));
+    expect(blocked.reason).toBe('RATE_LIMITED');
 
-      await expect(h.service.verify(tx, verifyInput({ code: '000000' }))).resolves.toEqual({
-        kind: 'WRONG',
-        attemptsLeft,
-      });
-      expect(h.repo.recordFailedAttempt).toHaveBeenCalledWith(tx, CHALLENGE_ID, attempts + 1, lockedAt);
-      expect(h.repo.markConsumed).not.toHaveBeenCalled();
-      expect(h.record.mock.calls[0][1]).toMatchObject({
-        action: 'CONFIRMATION.CODE_REJECTED',
-        resourceType: 'CONFIRMATION_CHALLENGE',
-        resourceId: CHALLENGE_ID,
-        before: null,
-        after: { purpose: 'BUDGET_TRANSFER', subjectKey: 'subject-1', outcome, attemptsLeft },
-      });
-    },
-  );
+    const invoiceIssued = await h.service.issue(
+      tx,
+      makeIssue({
+        purpose: 'PURCHASE_INVOICE_SIGN',
+        subjectKey: 'inv-1',
+        supersedeScope: 'SUBJECT',
+        accountBucket: 'purchase-invoice-signing-code',
+        now: afterSec(21),
+      }),
+    );
+    expect(invoiceIssued.challengeId).toBeTruthy();
+  });
+
+  it('VD-19b: throws NO_LOGIN_EMAIL when actor has no login email', async () => {
+    const h = setup({ email: null });
+    const err = await refusalOf(h.service.issue(tx, makeIssue()));
+    expect(err.reason).toBe('NO_LOGIN_EMAIL');
+  });
 });
 
-describe('ConfirmationChallengeService.refusalOf', () => {
-  it('names a wrong code with attempts left CODE_INVALID, and the last one CODE_LOCKED', () => {
+describe('ConfirmationChallengeService.verify and settle', () => {
+  it('VD-9: wrong attempt persists in store even when audit CODE_REJECTED fails in tx', async () => {
     const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
+    h.record.mockRejectedValueOnce(new Error('audit tx rollback'));
 
-    const invalid = h.service.refusalOf({ kind: 'WRONG', attemptsLeft: 2 });
-    const locked = h.service.refusalOf({ kind: 'WRONG', attemptsLeft: 0 });
+    await expect(h.service.verify(tx, makeVerify(issued.challengeId, '000000'))).rejects.toThrow('audit tx rollback');
 
-    expect([invalid.reason, invalid.details]).toEqual(['CODE_INVALID', { attemptsLeft: 2 }]);
-    expect([locked.reason, locked.details]).toEqual(['CODE_LOCKED', undefined]);
+    const second = await h.service.verify(tx, makeVerify(issued.challengeId, '000000', { now: afterSec(6) }));
+    expect(second).toEqual({ kind: 'WRONG', attemptsLeft: 3 });
+  });
+
+  it('VD-10: settle(false) reverts VERIFYING to PENDING so the same code succeeds immediately after rollback', async () => {
+    const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
+    const first = await h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0]));
+    if (first.kind !== 'OK') throw new Error('expected OK');
+    // Simulate DB transaction rollback: remove from confirmation_uses and settle(false).
+    h.usedIds.delete(issued.challengeId);
+    await h.service.settle(first.challengeId, first.settleToken, false);
+
+    const second = await h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { now: afterSec(6) }));
+    expect(second.kind).toBe('OK');
+  });
+
+  it('VD-12: step 2 checks confirmation_uses before store; 31 s later without settle still returns CODE_EXPIRED and cleans store', async () => {
+    const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
+    const first = await h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { now: afterSec(5) }));
+    expect(first.kind).toBe('OK');
+    expect(h.uses.recordUse).toHaveBeenCalledTimes(1);
+
+    // Do NOT call settle; wait 31 s past verifyingUntil.
+    const err = await refusalOf(
+      h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { now: afterSec(36) })),
+    );
+    expect(err.reason).toBe('CODE_EXPIRED');
+    expect(await h.store.findOutboxId(issued.challengeId)).toBeNull();
+  });
+
+  it('VD-12 (PK race): unique violation on INSERT confirmation_uses settles store and throws CODE_EXPIRED', async () => {
+    const pkError = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: '7.0.0',
+      meta: { target: ['challenge_id'] },
+    });
+    const h = setup({ recordUseError: pkError });
+    const issued = await h.service.issue(tx, makeIssue());
+
+    const err = await refusalOf(h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0])));
+    expect(err.reason).toBe('CODE_EXPIRED');
+    expect(await h.store.findOutboxId(issued.challengeId)).toBeNull();
+  });
+
+  it('VD-15, VD-16, VD-16b: enforces SUBJECT_MISMATCH, STATEMENT_OUTDATED, and STATEMENT_NOT_ACCEPTED without counting attempts', async () => {
+    const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
+
+    const notAccepted = await refusalOf(
+      h.service.verify(tx, makeVerify(issued.challengeId, '000000', {}, { statementAccepted: false })),
+    );
+    expect(notAccepted.reason).toBe('STATEMENT_NOT_ACCEPTED');
+    // Still 4 attempts left on first real wrong code (not 3).
+    expect(await h.service.verify(tx, makeVerify(issued.challengeId, '000000'))).toEqual({
+      kind: 'WRONG',
+      attemptsLeft: 4,
+    });
+
+    expect(
+      (await refusalOf(h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { subjectKey: 'other' }))))
+        .reason,
+    ).toBe('SUBJECT_MISMATCH');
+    const outdated = await refusalOf(
+      h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { currentStatementVersion: 'BR-SIGN-2' })),
+    );
+    expect(outdated.reason).toBe('STATEMENT_OUTDATED');
+    expect(outdated.details).toEqual({ currentVersion: 'BR-SIGN-2' });
+  });
+
+  it('maps IN_PROGRESS to 409 CONFIRMATION.CODE_IN_PROGRESS', async () => {
+    const h = setup();
+    const issued = await h.service.issue(tx, makeIssue());
+    await h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { now: afterSec(5) }));
+    h.usedIds.delete(issued.challengeId); // Simulate tx1 still open (not yet committed)
+
+    const err = await refusalOf(
+      h.service.verify(tx, makeVerify(issued.challengeId, h.mailedCodes[0], { now: afterSec(6) })),
+    );
+    expect(err.reason).toBe('CODE_IN_PROGRESS');
+    const http = toConfirmationApiException(err);
+    expect(http?.getStatus()).toBe(409);
+    expect(http?.getResponse()).toMatchObject({ code: 'CONFIRMATION.CODE_IN_PROGRESS' });
+  });
+
+  it('VD-18: propagates ConfirmationStoreUnavailableError when store is unreachable', async () => {
+    const h = setup();
+    jest.spyOn(h.store, 'verify').mockRejectedValueOnce(new ConfirmationStoreUnavailableError());
+    await expect(h.service.verify(tx, makeVerify('ch-1', '123456'))).rejects.toBeInstanceOf(
+      ConfirmationStoreUnavailableError,
+    );
   });
 });

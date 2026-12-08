@@ -5,23 +5,9 @@ import type {
   PurchaseInvoiceDecisionRecord,
   PurchaseInvoiceExchangeRecord,
   PurchaseInvoiceExchangeSource,
-  PurchaseInvoiceSigningChallenge,
 } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
-
-export interface NewSigningChallenge {
-  id: string;
-  organizationId: string;
-  purchaseInvoiceId: string;
-  actorEmployeeId: string;
-  actorAppUserId: string;
-  sentTo: string;
-  codeHash: string;
-  statementVersion: string;
-  emailOutboxId: string;
-  expiresAt: Date;
-}
 
 export interface NewDecisionRecord {
   organizationId: string;
@@ -57,57 +43,6 @@ export interface NewExchangeRecord {
 export class PurchaseInvoiceSigningRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  findRecentForInvoiceActor(
-    tx: DbTx,
-    purchaseInvoiceId: string,
-    actorEmployeeId: string,
-    since: Date,
-  ): Promise<PurchaseInvoiceSigningChallenge[]> {
-    return tx.purchaseInvoiceSigningChallenge.findMany({
-      where: { purchaseInvoiceId, actorEmployeeId, createdAt: { gte: since } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-  }
-
-  async supersedeOpen(tx: DbTx, purchaseInvoiceId: string, actorEmployeeId: string, at: Date): Promise<void> {
-    await tx.purchaseInvoiceSigningChallenge.updateMany({
-      where: {
-        purchaseInvoiceId,
-        actorEmployeeId,
-        consumedAt: null,
-        supersededAt: null,
-        lockedAt: null,
-      },
-      data: { supersededAt: at },
-    });
-  }
-
-  createChallenge(tx: DbTx, data: NewSigningChallenge): Promise<PurchaseInvoiceSigningChallenge> {
-    return tx.purchaseInvoiceSigningChallenge.create({ data });
-  }
-
-  async lockChallenge(tx: DbTx, challengeId: string): Promise<PurchaseInvoiceSigningChallenge | null> {
-    const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM purchase_invoice_signing_challenges WHERE id = ${challengeId}::uuid FOR UPDATE
-    `;
-    if (locked.length === 0) return null;
-    return tx.purchaseInvoiceSigningChallenge.findUnique({ where: { id: challengeId } });
-  }
-
-  async recordFailedAttempt(tx: DbTx, id: string, nextAttempts: number, lockedAt: Date | null): Promise<void> {
-    await tx.purchaseInvoiceSigningChallenge.update({
-      where: { id },
-      data: lockedAt ? { attempts: nextAttempts, lockedAt } : { attempts: nextAttempts },
-    });
-  }
-
-  async markConsumed(tx: DbTx, id: string, at: Date): Promise<void> {
-    await tx.purchaseInvoiceSigningChallenge.update({
-      where: { id },
-      data: { consumedAt: at },
-    });
-  }
-
   createDecisionRecord(tx: DbTx, data: NewDecisionRecord): Promise<PurchaseInvoiceDecisionRecord> {
     return tx.purchaseInvoiceDecisionRecord.create({ data });
   }
@@ -118,12 +53,6 @@ export class PurchaseInvoiceSigningRepo {
 
   createExchangeRecord(tx: DbTx, data: NewExchangeRecord): Promise<PurchaseInvoiceExchangeRecord> {
     return tx.purchaseInvoiceExchangeRecord.create({ data });
-  }
-
-  findChallengeOutboxId(challengeId: string, tx?: DbTx): Promise<string | null> {
-    return (tx ?? this.prisma).purchaseInvoiceSigningChallenge
-      .findUnique({ where: { id: challengeId }, select: { emailOutboxId: true } })
-      .then((row) => row?.emailOutboxId ?? null);
   }
 
   findExchangeRecord(purchaseInvoiceId: string, tx?: DbTx): Promise<PurchaseInvoiceExchangeRecord | null> {

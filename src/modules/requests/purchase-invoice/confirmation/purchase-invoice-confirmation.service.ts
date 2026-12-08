@@ -68,32 +68,43 @@ export class PurchaseInvoiceConfirmationService {
     body: PurchaseInvoiceConfirmInput,
     reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ): Promise<PurchaseInvoiceRow> {
-    const outcome = await this.runner.run<ConfirmOutcome>(async (tx) => {
-      const row = await this.invoices.lock(tx, id);
-      if (!row) throw new PurchaseInvoiceRefusedError('NOT_FOUND');
-      if (row.state !== 'SUBMITTED') {
-        if (
-          body.challengeId &&
-          (await this.signingVerify.isConsumedChallengeForInvoice(tx, body.challengeId, row.id))
-        ) {
-          return { kind: 'REFUSE', error: new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED') };
+    const pendingSettle: { challengeId?: string; settleToken?: string } = {};
+    let committed = false;
+    try {
+      const outcome = await this.runner.run<ConfirmOutcome>(async (tx) => {
+        const row = await this.invoices.lock(tx, id);
+        if (!row) throw new PurchaseInvoiceRefusedError('NOT_FOUND');
+        if (row.state !== 'SUBMITTED') {
+          if (
+            body.challengeId &&
+            (await this.signingVerify.isConsumedChallengeForInvoice(tx, body.challengeId, row.id))
+          ) {
+            return { kind: 'REFUSE', error: new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED') };
+          }
+          throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
         }
-        throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
+        if (row.submittedByEmployeeId === actor.employeeId) throw new PurchaseInvoiceRefusedError('SAME_PERSON');
+        const now = new Date();
+        const verified = await this.signingVerify.verifyChallenge(tx, actor, row, body, now);
+        if (verified.kind !== 'OK') return verified;
+        pendingSettle.challengeId = verified.challenge.id;
+        pendingSettle.settleToken = verified.challenge.settleToken;
+        const signed = await this.completeConfirm(tx, actor, row, verified.challenge, now, reconciliation);
+        return { kind: 'SIGNED', row: signed };
+      });
+      committed = outcome.kind === 'SIGNED';
+      if (outcome.kind === 'REFUSE') throw outcome.error;
+      if (outcome.kind === 'WRONG') {
+        throw outcome.attemptsLeft > 0
+          ? new PurchaseInvoiceRefusedError('SIGNING_CODE_INVALID', undefined, { attemptsLeft: outcome.attemptsLeft })
+          : new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED');
       }
-      if (row.submittedByEmployeeId === actor.employeeId) throw new PurchaseInvoiceRefusedError('SAME_PERSON');
-      const now = new Date();
-      const verified = await this.signingVerify.verifyChallenge(tx, actor, row, body, now);
-      if (verified.kind !== 'OK') return verified;
-      const signed = await this.completeConfirm(tx, actor, row, verified.challenge, now, reconciliation);
-      return { kind: 'SIGNED', row: signed };
-    });
-    if (outcome.kind === 'REFUSE') throw outcome.error;
-    if (outcome.kind === 'WRONG') {
-      throw outcome.attemptsLeft > 0
-        ? new PurchaseInvoiceRefusedError('SIGNING_CODE_INVALID', undefined, { attemptsLeft: outcome.attemptsLeft })
-        : new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED');
+      return outcome.row;
+    } finally {
+      if (pendingSettle.challengeId && pendingSettle.settleToken) {
+        await this.signingVerify.settleChallenge(pendingSettle.challengeId, pendingSettle.settleToken, committed);
+      }
     }
-    return outcome.row;
   }
 
   private async completeConfirm(

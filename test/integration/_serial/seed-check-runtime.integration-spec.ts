@@ -1,4 +1,5 @@
 import { SeedStorage } from '../../support/flows/seed-storage';
+import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 import { relative } from 'node:path';
 import { Readable } from 'node:stream';
 import type { AddressInfo, Server } from 'node:net';
@@ -198,10 +199,24 @@ if (process.argv[2] === '--runtime-seed-driver') {
     let ctx: HttpTestApp;
     let cwd: string;
     let apiUrl: string;
+    let redisEnv: Record<string, string>;
+    let redisCleanup: (() => Promise<void>) | undefined;
     // The bytes the seed (a child process) puts at upload links land in the storage the application reads (BM-10, files of a version).
     const seedStorage = new SeedStorage();
     beforeAll(async () => {
       await seedStorage.start();
+      const redis = await withRedisPrefix();
+      redisCleanup = () => redis.cleanup();
+      const settings = redisTestSettings(redis.prefix);
+      redisEnv = {
+        CONFIRMATION_CODE_STORE: 'redis',
+        REDIS_HOST: settings.host,
+        REDIS_PORT: String(settings.port),
+        REDIS_USERNAME: settings.username,
+        REDIS_PASSWORD: settings.password,
+        REDIS_TLS: String(settings.tls),
+        REDIS_KEY_PREFIX: settings.keyPrefix,
+      };
       cwd = cliWorkingDirectory('slm-seed-apply-runtime');
       database = await prepareRoleDatabase();
       const outboxKey = {
@@ -213,7 +228,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
         appDatabaseUrl: () => database.runtime.url,
         providerOverrides: [seedStorage.override],
         // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
-        env: { AI_ANALYSIS_LOOP_ENABLED: '1', ...outboxKey },
+        env: { AI_ANALYSIS_LOOP_ENABLED: '1', ...outboxKey, ...redisEnv },
       });
       apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     }, 300000);
@@ -221,6 +236,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
       stopCliProcesses();
       await ctx?.close();
       await seedStorage.stop();
+      await redisCleanup?.();
       if (database) await dropRoleSeparatedDatabase(database);
     });
     it('bootstraps and applies as the runtime role without migration-history privileges, then reruns unchanged', async () => {
@@ -234,6 +250,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
             DATABASE_URL: database.runtime.url,
             OUTBOX_PAYLOAD_KEY_ID: 'test',
             OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
+            ...redisEnv,
           },
           timeoutMs: 600000,
         });

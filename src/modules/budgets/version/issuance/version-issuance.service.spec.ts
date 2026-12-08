@@ -103,9 +103,17 @@ function setup(options: { versions?: VersionRecord[]; outcome?: ConfirmationOutc
       step(
         () => 'verify',
         (): ConfirmationOutcome =>
-          options.outcome ?? { kind: 'OK', challengeId: 'ch-1', verifiedEmail: 'f***', statementVersion: 'BV-ISSUE-1' },
+          options.outcome ?? {
+            kind: 'OK',
+            challengeId: 'ch-1',
+            verifiedEmail: 'f***',
+            sentTo: 'fin@acme.vn',
+            statementVersion: 'BV-ISSUE-1',
+            settleToken: 'tok-1',
+          },
       ),
     ),
+    settle: jest.fn().mockResolvedValue(undefined),
     refusalOf: jest.fn(() => new ConfirmationRefusedError('CODE_INVALID', { attemptsLeft: 4 })),
   };
   const commitments = {
@@ -166,7 +174,7 @@ describe('asking for the code', () => {
         purpose: 'BUDGET_VERSION_ISSUE',
         subjectKey: subjectKeyOf([V1, V2]),
         statement: BUDGET_VERSION_ISSUE_STATEMENT,
-        mail: { title: 'Ban hành ngân sách', lines: ['CC-A năm 2027', 'CC-B năm 2027'] },
+        mail: { kind: 'GENERIC', title: 'Ban hành ngân sách', lines: ['CC-A năm 2027', 'CC-B năm 2027'] },
       }),
     );
     expect(BUDGET_VERSION_ISSUE_STATEMENT.version).toBe('BV-ISSUE-1');

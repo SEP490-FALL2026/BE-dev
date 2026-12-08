@@ -267,17 +267,29 @@ export const IDENTITY_AND_ORG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'organization',
     resourceTypes: ['UnplacedWorkItDesignation'],
   },
-  // identity-access: the codes by email that confirm an act (budget-review-v2).
+  // identity-access: the codes by email that confirm an act (budget-review-v2 & purchase invoice signing).
   {
     action: 'CONFIRMATION.CODE_REJECTED',
     label: 'Nhập sai mã xác nhận gửi qua email',
     module: 'identity-access',
-    resourceTypes: ['CONFIRMATION_CHALLENGE'],
+    resourceTypes: ['CONFIRMATION_CHALLENGE', 'PURCHASE_INVOICE'],
   },
   {
     action: 'CONFIRMATION.CODE_SENT',
     label: 'Gửi mã xác nhận qua email',
     module: 'identity-access',
-    resourceTypes: ['CONFIRMATION_CHALLENGE'],
+    resourceTypes: ['CONFIRMATION_CHALLENGE', 'PURCHASE_INVOICE'],
+  },
+  {
+    action: 'CONFIRMATION.CODE_SUPERSEDED',
+    label: 'Thay thế mã xác nhận cũ bằng mã mới',
+    module: 'identity-access',
+    resourceTypes: ['CONFIRMATION_CHALLENGE', 'PURCHASE_INVOICE'],
+  },
+  {
+    action: 'CONFIRMATION.CODE_USED',
+    label: 'Dùng mã xác nhận thành công',
+    module: 'identity-access',
+    resourceTypes: ['CONFIRMATION_CHALLENGE', 'PURCHASE_INVOICE'],
   },
 ];
