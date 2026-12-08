@@ -1,12 +1,27 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../config/env-schema';
-import type { RedisSettings } from '../redis/redis.config';
+import { redisSettingsFrom, type RedisSettings } from '../redis/redis.config';
 import { CONFIRMATION_CODE_STORE, type ConfirmationCodeStore } from './confirmation-code-store.port';
 import { MemoryConfirmationCodeStore } from './memory-confirmation-code-store';
 import { RedisConfirmationCodeStore } from './redis-confirmation-code-store';
 
-function resolveRedisSettings(config: ConfigService<EnvironmentVariables, true>): RedisSettings {
+function hasValidatedRedisConfig(config: ConfigService<EnvironmentVariables, true>): boolean {
+  return (
+    typeof config.get<unknown>('REDIS_HOST') === 'string' &&
+    typeof config.get<unknown>('REDIS_PORT') === 'number' &&
+    typeof config.get<unknown>('REDIS_USERNAME') === 'string' &&
+    typeof config.get<unknown>('REDIS_PASSWORD') === 'string' &&
+    typeof config.get<unknown>('REDIS_TLS') === 'boolean' &&
+    typeof config.get<unknown>('REDIS_KEY_PREFIX') === 'string'
+  );
+}
+
+/**
+ * Fallback used only by the seed CLI graph (`InstallationConfigurationModule`), which intentionally skips Redis
+ * environment validation. API and worker graphs always pass validated config through `redisSettingsFrom`.
+ */
+function readUnvalidatedSeedRedisSettings(config: ConfigService<EnvironmentVariables, true>): RedisSettings {
   const rawPort = config.get<unknown>('REDIS_PORT');
   const rawTls = config.get<unknown>('REDIS_TLS');
   return {
@@ -17,6 +32,11 @@ function resolveRedisSettings(config: ConfigService<EnvironmentVariables, true>)
     tls: rawTls === true || rawTls === 'true',
     keyPrefix: config.get<string>('REDIS_KEY_PREFIX') ?? 'slm',
   };
+}
+
+function resolveRedisSettings(config: ConfigService<EnvironmentVariables, true>): RedisSettings {
+  if (hasValidatedRedisConfig(config)) return redisSettingsFrom(config);
+  return readUnvalidatedSeedRedisSettings(config);
 }
 
 @Module({
