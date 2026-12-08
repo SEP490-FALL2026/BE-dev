@@ -224,8 +224,9 @@ export class BudgetReviewController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: 'The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED).',
-      examples: [EXAMPLES.ALREADY_SIGNED],
+      description:
+        'The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED), or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).',
+      examples: [EXAMPLES.ALREADY_SIGNED, CONFIRMATION_ERROR_EXAMPLES.CODE_IN_PROGRESS],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,

@@ -1,33 +1,28 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import type { ConfirmationRefusedError } from '../../../identity-access/public/confirmation.errors';
+import type { ConfirmationRefusal } from '../../../identity-access/public/confirmation.types';
+import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 
-export const SIGNING_CODE_TTL_MS = 10 * 60 * 1000;
-export const SIGNING_CODE_RESEND_COOLDOWN_MS = 60 * 1000;
-export const SIGNING_CODE_HOURLY_PER_INVOICE_LIMIT = 5;
-export const SIGNING_CODE_HOURLY_PER_ACCOUNT_LIMIT = 20;
-export const SIGNING_CODE_HOURLY_WINDOW_MS = 60 * 60 * 1000;
-export const SIGNING_CODE_MAX_ATTEMPTS = 5;
+export const PURCHASE_INVOICE_SIGN_PURPOSE = 'PURCHASE_INVOICE_SIGN';
+export const PURCHASE_INVOICE_SIGN_BUCKET = 'purchase-invoice-signing-code' as const;
 
-const HASH_PREFIX = 'purchase-invoice-signing:v1:';
+const REFUSAL_MAP: Record<ConfirmationRefusal, (error: ConfirmationRefusedError) => PurchaseInvoiceRefusedError> = {
+  CODE_EXPIRED: () => new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED'),
+  SUBJECT_MISMATCH: () => new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED'),
+  CODE_LOCKED: () => new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED'),
+  CODE_INVALID: (e) =>
+    new PurchaseInvoiceRefusedError('SIGNING_CODE_INVALID', undefined, { attemptsLeft: e.details?.attemptsLeft }),
+  CODE_IN_PROGRESS: () => new PurchaseInvoiceRefusedError('SIGNING_CODE_IN_PROGRESS'),
+  RATE_LIMITED: (e) =>
+    new PurchaseInvoiceRefusedError('SIGNING_CODE_RATE_LIMITED', undefined, {
+      retryAfterSeconds: e.details?.retryAfterSeconds,
+    }),
+  STATEMENT_NOT_ACCEPTED: () => new PurchaseInvoiceRefusedError('STATEMENT_NOT_ACCEPTED'),
+  STATEMENT_OUTDATED: (e) =>
+    new PurchaseInvoiceRefusedError('STATEMENT_OUTDATED', undefined, { currentVersion: e.details?.currentVersion }),
+  NO_LOGIN_EMAIL: () => new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED', 'SIGNER_EMAIL_MISSING'),
+};
 
-export function generateSigningCode(): string {
-  return String(randomInt(0, 1_000_000)).padStart(6, '0');
-}
-
-export function hashSigningCode(pepper: string, challengeId: string, code: string): string {
-  return createHmac('sha256', pepper).update(`${HASH_PREFIX}${challengeId}:${code}`).digest('hex');
-}
-
-export function verifySigningCode(pepper: string, challengeId: string, code: string, expectedHash: string): boolean {
-  const actual = Buffer.from(hashSigningCode(pepper, challengeId, code), 'utf8');
-  const expected = Buffer.from(expectedHash, 'utf8');
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-export function maskEmail(email: string): string {
-  const at = email.indexOf('@');
-  if (at <= 0) return '***';
-  const local = email.slice(0, at);
-  const domain = email.slice(at);
-  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
-  return `${visible}***${domain}`;
+/** Maps shared confirmation refusals to the purchase invoice HTTP/domain error codes (SPEC 1.2 §4.7). */
+export function mapConfirmationRefusalToInvoice(error: ConfirmationRefusedError): PurchaseInvoiceRefusedError {
+  return REFUSAL_MAP[error.reason](error);
 }

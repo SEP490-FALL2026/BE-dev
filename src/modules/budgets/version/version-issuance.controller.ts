@@ -102,8 +102,8 @@ export class VersionIssuanceController {
     ...COMMON_ERRORS,
     {
       status: HttpStatus.CONFLICT,
-      description: `${NOT_AWAITING_DESCRIPTION}.`,
-      examples: [EXAMPLES.VERSION_NOT_AWAITING_ISSUE],
+      description: `${NOT_AWAITING_DESCRIPTION}; or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).`,
+      examples: [EXAMPLES.VERSION_NOT_AWAITING_ISSUE, CONFIRMATION.CODE_IN_PROGRESS],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,

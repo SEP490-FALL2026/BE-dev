@@ -13,6 +13,7 @@ export interface RedisEnvironmentVariables {
 
 export interface RedisFeatureEnvironmentVariables {
   RATE_LIMIT_STORE: 'redis' | 'memory';
+  CONFIRMATION_CODE_STORE: 'redis' | 'memory';
   BACKGROUND_JOBS_TRANSPORT: 'bullmq' | 'poll';
   QUEUE_RELAY_INTERVAL_MS: number;
   EMAIL_QUEUE_CONCURRENCY: number;
@@ -52,6 +53,17 @@ export const redisFeatureKeys = {
       then: Joi.any().default('memory'),
       otherwise: Joi.any().default('redis'),
     }),
+  CONFIRMATION_CODE_STORE: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().valid('redis').default('redis'),
+    otherwise: Joi.string()
+      .valid('redis', 'memory')
+      .when('NODE_ENV', {
+        is: 'test',
+        then: Joi.any().default('memory'),
+        otherwise: Joi.any().default('redis'),
+      }),
+  }),
   BACKGROUND_JOBS_TRANSPORT: Joi.string()
     .valid('bullmq', 'poll')
     .when('NODE_ENV', {
@@ -68,16 +80,22 @@ export const redisFeatureKeys = {
 
 type RedisFeatures = Pick<
   RedisFeatureEnvironmentVariables,
-  'RATE_LIMIT_STORE' | 'BACKGROUND_JOBS_TRANSPORT' | 'QUEUE_BOARD_ENABLED'
+  'RATE_LIMIT_STORE' | 'CONFIRMATION_CODE_STORE' | 'BACKGROUND_JOBS_TRANSPORT' | 'QUEUE_BOARD_ENABLED'
 >;
 
 export function usesRedis(env: RedisFeatures): boolean {
-  return env.RATE_LIMIT_STORE === 'redis' || env.BACKGROUND_JOBS_TRANSPORT === 'bullmq' || env.QUEUE_BOARD_ENABLED;
+  return (
+    env.RATE_LIMIT_STORE === 'redis' ||
+    env.CONFIRMATION_CODE_STORE === 'redis' ||
+    env.BACKGROUND_JOBS_TRANSPORT === 'bullmq' ||
+    env.QUEUE_BOARD_ENABLED
+  );
 }
 
 const production = Joi.object({ NODE_ENV: Joi.valid('production').required() }).unknown();
 const withoutRedis = Joi.object({
   RATE_LIMIT_STORE: Joi.valid('memory').required(),
+  CONFIRMATION_CODE_STORE: Joi.valid('memory').required(),
   BACKGROUND_JOBS_TRANSPORT: Joi.valid('poll').required(),
   QUEUE_BOARD_ENABLED: Joi.boolean().valid(false),
 }).unknown();

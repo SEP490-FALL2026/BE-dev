@@ -7,6 +7,7 @@ import type { VersionWire } from '../../support/budget-harness';
 import { preparedIssuance } from '../../support/budget-issuance';
 import { confirmationBody, decryptConfirmationCode } from '../../support/confirmation-challenge';
 import { waitForLockWaiters } from '../../support/lock-wait';
+import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -19,15 +20,30 @@ const M = 1_000_000;
 describe('the issuing of approved budget versions (integration, real PostgreSQL)', () => {
   let plan: string;
   let counter = 0;
+  let redisCleanup: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
-    await h.start();
+    const redis = await withRedisPrefix();
+    redisCleanup = () => redis.cleanup();
+    const settings = redisTestSettings(redis.prefix);
+    await h.start({
+      env: {
+        CONFIRMATION_CODE_STORE: 'redis',
+        REDIS_HOST: settings.host,
+        REDIS_PORT: String(settings.port),
+        REDIS_USERNAME: settings.username,
+        REDIS_PASSWORD: settings.password,
+        REDIS_TLS: String(settings.tls),
+        REDIS_KEY_PREFIX: settings.keyPrefix,
+      },
+    });
     await h.withApprover();
     plan = await h.planOf(await h.subscription(100));
   }, 240000);
 
   afterAll(async () => {
     await h.stop();
+    await redisCleanup?.();
   });
 
   const sentVersion = async (year = h.year, extra: Record<string, unknown> = {}) => {
@@ -53,13 +69,16 @@ describe('the issuing of approved budget versions (integration, real PostgreSQL)
   const stateOf = async (id: string) =>
     (await h.ctx.sql.query<{ state: string }>(`SELECT state::text FROM budget_versions WHERE id = $1`, [id])).rows[0]
       .state;
-  const challengeRow = async (id: string) =>
-    (
-      await h.ctx.sql.query<{ attempts: number; consumed_at: Date | null }>(
-        `SELECT attempts, consumed_at FROM confirmation_challenges WHERE id = $1`,
+  const challengeRow = async (id: string) => {
+    const [used, rejected] = await Promise.all([
+      h.ctx.sql.query<{ used_at: Date }>(`SELECT used_at FROM confirmation_uses WHERE challenge_id = $1`, [id]),
+      h.ctx.sql.query<{ attempts: number }>(
+        `SELECT count(*)::int AS attempts FROM audit_events WHERE action = 'CONFIRMATION.CODE_REJECTED' AND resource_id = $1`,
         [id],
-      )
-    ).rows[0];
+      ),
+    ]);
+    return { attempts: rejected.rows[0].attempts, consumed_at: used.rows[0]?.used_at ?? null };
+  };
   const waitingCommitment = async (costCenterId: string) =>
     (
       await h.ctx.sql.query<{ id: string }>(

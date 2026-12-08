@@ -59,8 +59,11 @@ export class BudgetTransferConfirmationService {
         actor,
         purpose: BUDGET_TRANSFER_PURPOSE,
         subjectKey: subjectKeyOf(body, shape),
+        supersedeScope: 'PURPOSE',
+        accountBucket: 'confirmation-code',
         statement: transferStatementOf(shape.kind),
         mail: {
+          kind: 'GENERIC',
           title: 'Chuyển ngân sách',
           lines: [
             `Từ ${shape.fromCostCenterId === null ? 'kho dùng chung' : codes.get(shape.fromCostCenterId)}`,
@@ -140,6 +143,10 @@ export class BudgetTransferConfirmationService {
       fields: body,
       now: new Date(),
     });
+  }
+
+  settle(challengeId: string, settleToken: string, committed: boolean): Promise<void> {
+    return this.confirmations.settle(challengeId, settleToken, committed);
   }
 
   /** What a wrong code answers, once its attempt is committed. */

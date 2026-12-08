@@ -117,7 +117,11 @@ export class BudgetAdjustmentController {
     ...AUTH_ERRORS,
     FINANCE_ONLY,
     TRANSFER_NOT_FOUND,
-    { status: HttpStatus.CONFLICT, description: `${TRANSFER_CONFLICT}.`, examples: [...TRANSFER_CONFLICT_EXAMPLES] },
+    {
+      status: HttpStatus.CONFLICT,
+      description: `${TRANSFER_CONFLICT}; or the confirmation code is already being processed (CONFIRMATION.CODE_IN_PROGRESS).`,
+      examples: [...TRANSFER_CONFLICT_EXAMPLES, CONFIRMATION.CODE_IN_PROGRESS],
+    },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description: `${TRANSFER_REFUSED}. Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).`,

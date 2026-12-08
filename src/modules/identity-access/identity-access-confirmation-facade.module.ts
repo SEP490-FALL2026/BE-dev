@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfirmationCodeStoreModule } from '../../infrastructure/confirmation-code/confirmation-code-store.module';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AccountRateLimitModule } from '../../infrastructure/security/account-rate-limit.module';
 import { AuditModule } from '../audit/audit.module';
@@ -9,10 +10,11 @@ import { ConfirmationChallengeService } from './confirmation/confirmation-challe
 import { IdentityAccessFacadeModule } from './identity-access-facade.module';
 import { ConfirmationChallengesApi } from './public/confirmation-challenges.api';
 
-/** The codes by email that confirm an act, for the graphs whose modules ask for them (budgets). Only the facade is exported. */
+/** The codes by email that confirm an act, for the graphs whose modules ask for them (budgets, requests). */
 @Module({
   imports: [
     DatabaseModule,
+    ConfirmationCodeStoreModule,
     AuditModule,
     NotificationsModule,
     OrganizationModule,

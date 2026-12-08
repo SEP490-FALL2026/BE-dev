@@ -1323,7 +1323,6 @@ model PurchaseInvoice {
   discrepancyCase InvoiceDiscrepancyCase?
   seatPurchase      SeatPurchase?                    @relation(fields: [seatPurchaseId], references: [id], onDelete: Restrict)
   licenseLot        LicenseLot?                      @relation(fields: [licenseLotId], references: [id], onDelete: Restrict)
-  signingChallenges PurchaseInvoiceSigningChallenge[]
   decisionRecord    PurchaseInvoiceDecisionRecord?
   exchangeRecord    PurchaseInvoiceExchangeRecord?
 
@@ -1356,32 +1355,6 @@ enum PurchaseInvoiceExchangeSource {
   MANUAL
 }
 
-// One emailed 6-digit OTP challenge issued to a Finance signer for a submitted purchase invoice (SPEC §4.3, §6).
-model PurchaseInvoiceSigningChallenge {
-  id                String    @id @default(uuid(7)) @db.Uuid
-  organizationId    String    @map("organization_id") @db.Uuid
-  purchaseInvoiceId String    @map("purchase_invoice_id") @db.Uuid
-  actorEmployeeId   String    @map("actor_employee_id") @db.Uuid
-  actorAppUserId    String    @map("actor_app_user_id") @db.Uuid
-  sentTo            String    @map("sent_to")
-  codeHash          String    @map("code_hash")
-  statementVersion  String    @map("statement_version")
-  emailOutboxId     String    @map("email_outbox_id") @db.Uuid
-  attempts          Int       @default(0) @db.SmallInt
-  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
-  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
-  supersededAt      DateTime? @map("superseded_at") @db.Timestamptz(3)
-  lockedAt          DateTime? @map("locked_at") @db.Timestamptz(3)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  purchaseInvoice PurchaseInvoice                @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
-  decisionRecords PurchaseInvoiceDecisionRecord[]
-
-  @@index([purchaseInvoiceId, actorEmployeeId, createdAt], map: "pi_signing_challenges_invoice_actor_created_idx")
-  @@index([organizationId, purchaseInvoiceId], map: "pi_signing_challenges_org_invoice_idx")
-  @@map("purchase_invoice_signing_challenges")
-}
-
 // Immutable record of Finance's confirmation (with commitment statement + verified email OTP) or return (SPEC §4.5, §6).
 model PurchaseInvoiceDecisionRecord {
   id                 String                  @id @default(uuid(7)) @db.Uuid
@@ -1402,8 +1375,8 @@ model PurchaseInvoiceDecisionRecord {
   returnReason       String?                 @map("return_reason")
   createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  purchaseInvoice  PurchaseInvoice                  @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
-  signingChallenge PurchaseInvoiceSigningChallenge? @relation(fields: [signingChallengeId], references: [id], onDelete: Restrict)
+  purchaseInvoice  PurchaseInvoice  @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
+  signingChallenge ConfirmationUse? @relation(fields: [signingChallengeId], references: [challengeId], onDelete: Restrict)
 
   @@map("purchase_invoice_decision_records")
 }

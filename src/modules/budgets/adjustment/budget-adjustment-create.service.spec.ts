@@ -75,9 +75,12 @@ const build = (request: { id: string } | null = null) => {
         kind: 'OK',
         challengeId: 'ch-1',
         verifiedEmail: 'fi***@x.vn',
+        sentTo: 'finance@x.vn',
         statementVersion: 'BT-EXEC-1',
+        settleToken: 'tok-1',
       }),
     ),
+    settle: jest.fn(() => step('settle')),
     refusalOf: jest.fn(
       (outcome: { attemptsLeft: number }) =>
         new ConfirmationRefusedError('CODE_INVALID', { attemptsLeft: outcome.attemptsLeft }),
@@ -189,6 +192,7 @@ describe('Finance makes a transfer at once with the code of the mail (budget-rev
       'audit',
       'notify',
       'commit',
+      'settle',
     ]);
     expect(built.confirmations.verify).toHaveBeenCalledWith(
       expect.anything(),
@@ -256,6 +260,7 @@ describe('Finance makes a transfer at once with the code of the mail (budget-rev
 
     expect(answer.getResponse().code).toBe('BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR');
     expect(built.steps).not.toContain('commit');
+    expect(built.confirmations.settle).toHaveBeenCalledWith('ch-1', 'tok-1', false);
   });
 
   it('sends a code for the same content after the same checks, with what is moved in the mail, and writes no adjustment', async () => {
@@ -273,6 +278,7 @@ describe('Finance makes a transfer at once with the code of the mail (budget-rev
         subjectKey: SUBJECT,
         statement: expect.objectContaining({ version: 'BT-EXEC-1' }) as unknown,
         mail: {
+          kind: 'GENERIC',
           title: 'Chuyển ngân sách',
           lines: ['Từ CODE-cc-1', 'Sang CODE-cc-2', 'Số tiền 40000000 VND', 'Lý do: Chuyển phần chưa dùng'],
         },

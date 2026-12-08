@@ -1,10 +1,9 @@
-import type { ConfigService } from '@nestjs/config';
-import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
 import type { DbTx, TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../../audit/public/audit.api';
 import type { BudgetsApi } from '../../../budgets/public/budgets.api';
 import type { PurchaseInvoiceRecordInput } from '../../../budgets/public/budgets.types';
+import type { ConfirmationChallengesApi } from '../../../identity-access/public/confirmation-challenges.api';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import type { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
@@ -15,7 +14,6 @@ import { PurchaseInvoiceReconciliationSnapshotHook } from '../../public/requests
 import type { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
 import type { PurchaseInvoiceRepo, PurchaseInvoiceRow } from '../purchase-invoice.repo';
 import type { PurchaseInvoiceSigningRepo } from '../signing/purchase-invoice-signing.repo';
-import { hashSigningCode } from '../signing/signing-code.policy';
 import { CURRENT_SIGNING_STATEMENT_VERSION } from '../signing/signing-statement.policy';
 import { PurchaseInvoiceSigningVerifyService } from '../signing/purchase-invoice-verify-signing.service';
 import { ConfirmationSettlementService } from './confirmation-settlement.service';
@@ -80,7 +78,6 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
   };
 }
 
-const TEST_PEPPER = 'unit-test-pepper';
 const TEST_CHALLENGE_ID = '00000000-0000-4000-8000-000000000099';
 const TEST_CODE = '123456';
 const VALID_CONFIRM_BODY: PurchaseInvoiceConfirmInput = {
@@ -98,7 +95,6 @@ function makeChallenge(over: Record<string, unknown> = {}) {
     actorEmployeeId: 'emp-fin',
     actorAppUserId: 'u-fin',
     sentTo: 'fin@acme.vn',
-    codeHash: hashSigningCode(TEST_PEPPER, TEST_CHALLENGE_ID, TEST_CODE),
     statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
     emailOutboxId: 'outbox-1',
     attempts: 0,
@@ -177,22 +173,31 @@ function build(
     .mockResolvedValue(opts.submitterEmail === undefined ? 'it@acme.vn' : opts.submitterEmail);
   const getEmployee = jest.fn().mockResolvedValue({ fullName: 'Nguyen Van Fin', employeeCode: 'NV-FIN1' });
 
+  const confirmations = {
+    verify: jest.fn().mockResolvedValue({
+      kind: 'OK',
+      challengeId: TEST_CHALLENGE_ID,
+      verifiedEmail: 'fi***@acme.vn',
+      sentTo: 'fin@acme.vn',
+      statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
+      settleToken: 'tok-1',
+    }),
+    settle: jest.fn().mockResolvedValue(undefined),
+    wasUsed: jest.fn().mockResolvedValue(false),
+  } as unknown as ConfirmationChallengesApi;
+
   const signingVerify = new PurchaseInvoiceSigningVerifyService(
     {
-      lockChallenge,
-      recordFailedAttempt,
-      markConsumed,
       createDecisionRecord,
       findExchangeRecord: jest.fn().mockResolvedValue(null),
     } as unknown as PurchaseInvoiceSigningRepo,
+    confirmations,
     {
       getEmployee,
       getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
     } as unknown as OrganizationReadApi,
     { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
-    { record: auditRecord } as unknown as AuditApi,
-    { get: () => TEST_PEPPER } as unknown as ConfigService<EnvironmentVariables, true>,
     {
       getVendorName: jest.fn().mockResolvedValue('Vendor Demo'),
     } as unknown as import('../../../catalog/public/catalog.api').CatalogApi,
