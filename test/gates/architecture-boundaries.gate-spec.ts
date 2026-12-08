@@ -225,6 +225,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   AccountActionToken: 'identity-access',
   EmployeeAccessBlock: 'identity-access',
   ConfirmationChallenge: 'identity-access',
+  ConfirmationUse: 'identity-access',
   EmailOutbox: 'notifications',
   InAppNotification: 'notifications',
   HeldDepartmentNotification: 'notifications',

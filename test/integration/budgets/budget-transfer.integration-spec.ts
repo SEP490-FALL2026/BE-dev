@@ -4,6 +4,7 @@ import { adjustmentCalls } from '../../support/adjustment-calls';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
+import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
@@ -27,6 +28,7 @@ describe('Finance transfers budget with a code by email (integration, real Postg
   let old: Unit;
   let fresh: Unit;
   let newcomer: Unit;
+  let redisCleanup: (() => Promise<void>) | undefined;
 
   const send = (unit: Unit, body: Record<string, unknown>, account: ApiAccount = unit.head.account) =>
     request(h.server())
@@ -62,17 +64,33 @@ describe('Finance transfers budget with a code by email (integration, real Postg
         [code, key, id],
       )
     ).rows;
-  const challengeRow = async (id: unknown) =>
-    (
-      await h.ctx.sql.query<{ attempts: number; consumed_at: Date | null }>(
-        `SELECT attempts, consumed_at FROM confirmation_challenges WHERE id = $1`,
+  const challengeRow = async (id: unknown) => {
+    const [used, rejected] = await Promise.all([
+      h.ctx.sql.query<{ used_at: Date }>(`SELECT used_at FROM confirmation_uses WHERE challenge_id = $1`, [id]),
+      h.ctx.sql.query<{ attempts: number }>(
+        `SELECT count(*)::int AS attempts FROM audit_events WHERE action = 'CONFIRMATION.CODE_REJECTED' AND resource_id = $1`,
         [id],
-      )
-    ).rows[0];
+      ),
+    ]);
+    return { attempts: rejected.rows[0].attempts, consumed_at: used.rows[0]?.used_at ?? null };
+  };
   const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
 
   beforeAll(async () => {
-    await h.start();
+    const redis = await withRedisPrefix();
+    redisCleanup = () => redis.cleanup();
+    const settings = redisTestSettings(redis.prefix);
+    await h.start({
+      env: {
+        CONFIRMATION_CODE_STORE: 'redis',
+        REDIS_HOST: settings.host,
+        REDIS_PORT: String(settings.port),
+        REDIS_USERNAME: settings.username,
+        REDIS_PASSWORD: settings.password,
+        REDIS_TLS: String(settings.tls),
+        REDIS_KEY_PREFIX: settings.keyPrefix,
+      },
+    });
     await h.withApprover();
     eng = await h.departmentWithHead('P-TR-ENG');
     des = await h.departmentWithHead('P-TR-DES');
@@ -88,6 +106,7 @@ describe('Finance transfers budget with a code by email (integration, real Postg
 
   afterAll(async () => {
     await h.stop();
+    await redisCleanup?.();
   });
 
   it('AC-8: 60 tr from ENG would leave it below its forecast (422, nothing changes); 40 tr with the code is approved at once, decided by Finance, the totals unchanged, and the spending approver and both heads are told', async () => {

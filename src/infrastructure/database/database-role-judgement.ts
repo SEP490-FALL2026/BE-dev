@@ -54,6 +54,8 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   purchase_invoice_signing_challenges: ['INSERT', 'SELECT', 'UPDATE'],
   // The same for the shared codes that confirm an act of Finance (budget-review-v2).
   confirmation_challenges: ['INSERT', 'SELECT', 'UPDATE'],
+  // Append-only single-use backstop for confirmed email OTP codes (trigger refuses UPDATE/DELETE/TRUNCATE).
+  confirmation_uses: ['INSERT', 'SELECT'],
 };
 
 /** Sequence privileges the runtime role holds on every sequence of `public`: drawing numbers (`nextval`) and `currval`. */

@@ -1,10 +1,26 @@
 import { z } from 'zod';
+import type { SupersedeScope } from '../../../infrastructure/confirmation-code/confirmation-code-store.port';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+
+export type { SupersedeScope };
 
 /** The sentence a person accepts when they confirm: the caller owns its words and gives it a new version when they change. */
 export interface ConfirmationStatement {
   version: string;
   text: string;
+}
+
+export type ConfirmationMail =
+  | { kind: 'GENERIC'; title: string; lines: readonly string[] }
+  | {
+      kind: 'CUSTOM';
+      enqueue: (tx: DbTx, payload: { recipient: string; code: string; expiresAt: Date }) => Promise<{ id: string }>;
+    };
+
+export interface ConfirmationAuditResource {
+  type: string;
+  id: string;
 }
 
 export interface IssueConfirmationInput {
@@ -15,9 +31,12 @@ export interface IssueConfirmationInput {
   purpose: string;
   /** What exactly is confirmed (an id, or a digest of the content): a code confirms nothing else. At most 200 characters. */
   subjectKey: string;
+  supersedeScope: SupersedeScope;
+  accountBucket: 'confirmation-code' | 'purchase-invoice-signing-code';
   statement: ConfirmationStatement;
-  /** What the mail says the code is for. No secret; it may carry amounts, because the mail goes to the person who signs only. */
-  mail: { title: string; lines: readonly string[] };
+  /** What the mail says the code is for, or a custom template enqueue function. */
+  mail: ConfirmationMail;
+  auditResource?: ConfirmationAuditResource;
   now: Date;
 }
 
@@ -44,12 +63,20 @@ export interface VerifyConfirmationInput {
   subjectKey: string;
   currentStatementVersion: string;
   fields: ConfirmationFields;
+  auditResource?: ConfirmationAuditResource;
   now: Date;
 }
 
 export type ConfirmationOutcome =
-  /** `verifiedEmail` is the address the code had gone to, masked: it can be written to the audit trail as it is. */
-  | { kind: 'OK'; challengeId: string; verifiedEmail: string; statementVersion: string }
+  /** `verifiedEmail` is masked; `sentTo` is the full address (for decision records); `settleToken` settles the store in `finally`. */
+  | {
+      kind: 'OK';
+      challengeId: string;
+      verifiedEmail: string;
+      sentTo: string;
+      statementVersion: string;
+      settleToken: string;
+    }
   | { kind: 'WRONG'; attemptsLeft: number };
 
 export type ConfirmationRefusal =
@@ -58,6 +85,7 @@ export type ConfirmationRefusal =
   | 'CODE_INVALID'
   | 'CODE_EXPIRED'
   | 'CODE_LOCKED'
+  | 'CODE_IN_PROGRESS'
   | 'SUBJECT_MISMATCH'
   | 'RATE_LIMITED'
   | 'NO_LOGIN_EMAIL';

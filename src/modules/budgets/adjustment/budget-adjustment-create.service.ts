@@ -43,17 +43,28 @@ export class BudgetAdjustmentCreateService {
    */
   async create(actor: AuthenticatedPrincipal, body: CreateAdjustmentBodyDto): Promise<AdjustmentWire> {
     const shape = await this.transfers.shapeOf(actor, body);
-    const outcome = await this.runner.run(async (tx) => {
-      const locked = await this.transfers.lock(tx, body, shape);
-      const verified = await this.transfers.verify(tx, actor, locked.organizationId, body, shape);
-      if (verified.kind === 'WRONG') return verified;
-      await this.transfers.require(tx, locked, shape);
+    const pendingSettle: { challengeId?: string; settleToken?: string } = {};
+    let committed = false;
+    try {
+      const outcome = await this.runner.run(async (tx) => {
+        const locked = await this.transfers.lock(tx, body, shape);
+        const verified = await this.transfers.verify(tx, actor, locked.organizationId, body, shape);
+        if (verified.kind === 'WRONG') return verified;
+        pendingSettle.challengeId = verified.challengeId;
+        pendingSettle.settleToken = verified.settleToken;
+        await this.transfers.require(tx, locked, shape);
 
-      return { kind: 'MADE' as const, record: await this.make(tx, actor, locked, { ...body, ...shape }, verified) };
-    });
-    if (outcome.kind === 'WRONG') throw this.transfers.refusalOf(outcome);
+        return { kind: 'MADE' as const, record: await this.make(tx, actor, locked, { ...body, ...shape }, verified) };
+      });
+      committed = outcome.kind !== 'WRONG';
+      if (outcome.kind === 'WRONG') throw this.transfers.refusalOf(outcome);
 
-    return (await this.queries.wires([outcome.record]))[0];
+      return (await this.queries.wires([outcome.record]))[0];
+    } finally {
+      if (pendingSettle.challengeId && pendingSettle.settleToken) {
+        await this.transfers.settle(pendingSettle.challengeId, pendingSettle.settleToken, committed);
+      }
+    }
   }
 
   /**

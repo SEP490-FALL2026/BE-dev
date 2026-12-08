@@ -1,8 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
+import {
+  CONFIRMATION_CODE_STORE,
+  type CodeKey,
+  type ConfirmationCodeStore,
+  type VerifyResult,
+} from '../../../infrastructure/confirmation-code/confirmation-code-store.port';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
+import { describeForOperator } from '../../../infrastructure/observability/operator-error';
 import { AccountRateLimiter } from '../../../infrastructure/security/account-rate-limit';
 import { AuditApi } from '../../audit/public/audit.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
@@ -10,6 +18,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { AccountRecordService } from '../accounts/account-record.service';
 import { ConfirmationRefusedError } from '../public/confirmation.errors';
 import type {
+  ConfirmationAuditResource,
   ConfirmationOutcome,
   IssueConfirmationInput,
   IssuedConfirmation,
@@ -18,31 +27,50 @@ import type {
 import {
   CONFIRMATION_CODE_HOURLY_PER_ACCOUNT_LIMIT,
   CONFIRMATION_CODE_HOURLY_WINDOW_MS,
-  CONFIRMATION_CODE_MAX_ATTEMPTS,
   CONFIRMATION_CODE_RESEND_COOLDOWN_MS,
   CONFIRMATION_CODE_TTL_MS,
-  confirmationRefusalOf,
   generateConfirmationCode,
   hashConfirmationCode,
   maskEmail,
-  resendWaitSeconds,
-  verifyConfirmationCode,
 } from './confirmation-code.policy';
 import { ConfirmationChallengeRepo } from './confirmation-challenge.repo';
 
 const RESOURCE_TYPE = 'CONFIRMATION_CHALLENGE';
-
-/** The time zone a mail is written in when the organization names none: the one of the installation. */
 const DEFAULT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
+type ConfirmationAuditAction =
+  'CONFIRMATION.CODE_SENT' | 'CONFIRMATION.CODE_REJECTED' | 'CONFIRMATION.CODE_SUPERSEDED' | 'CONFIRMATION.CODE_USED';
+
+function refusalErrorOf(
+  result: Exclude<VerifyResult, { kind: 'OK' | 'WRONG' }>,
+  currentStatementVersion: string,
+): ConfirmationRefusedError {
+  switch (result.kind) {
+    case 'EXPIRED':
+      return new ConfirmationRefusedError('CODE_EXPIRED');
+    case 'LOCKED':
+      return new ConfirmationRefusedError('CODE_LOCKED');
+    case 'SUBJECT_MISMATCH':
+      return new ConfirmationRefusedError('SUBJECT_MISMATCH');
+    case 'STATEMENT_OUTDATED':
+      return new ConfirmationRefusedError('STATEMENT_OUTDATED', { currentVersion: currentStatementVersion });
+    case 'IN_PROGRESS':
+      return new ConfirmationRefusedError('CODE_IN_PROGRESS');
+  }
+}
+
 /**
- * Codes by email that confirm an act (budget-review-v2). Both operations run in the transaction of the caller: a code exists exactly when
- * its mail is queued, and it is used exactly when the act it confirmed commits.
+ * Shared email OTP confirmation service for all four signing/confirmation flows. Live codes and rate-limit state live
+ * in `ConfirmationCodeStore` (Redis in production, shared memory in tests); `confirmation_uses` in PostgreSQL is the
+ * append-only single-use backstop written inside the caller's transaction.
  */
 @Injectable()
 export class ConfirmationChallengeService {
+  private readonly logger = new Logger(ConfirmationChallengeService.name);
+
   constructor(
-    private readonly challenges: ConfirmationChallengeRepo,
+    @Inject(CONFIRMATION_CODE_STORE) private readonly store: ConfirmationCodeStore,
+    private readonly uses: ConfirmationChallengeRepo,
     private readonly accounts: AccountRecordService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly notifications: NotificationsApi,
@@ -51,40 +79,45 @@ export class ConfirmationChallengeService {
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  /** Sends a new code and closes every open one of the same actor and purpose. Throws RATE_LIMITED or NO_LOGIN_EMAIL. */
   async issue(tx: DbTx, input: IssueConfirmationInput): Promise<IssuedConfirmation> {
     const { actor, purpose, subjectKey, statement, now } = input;
-    await this.enforceLimits(tx, input);
+    const key: CodeKey = {
+      organizationId: input.organizationId,
+      actorEmployeeId: actor.employeeId,
+      purpose,
+      subjectKey,
+      scope: input.supersedeScope,
+    };
+    await this.enforceLimits(key, input);
+
     const email = await this.accounts.findLoginEmail(actor.appUserId);
     if (!email) throw new ConfirmationRefusedError('NO_LOGIN_EMAIL');
 
-    await this.challenges.supersedeOpen(tx, actor.employeeId, purpose, now);
     const challengeId = randomUUID();
     const code = generateConfirmationCode();
     const expiresAt = new Date(now.getTime() + CONFIRMATION_CODE_TTL_MS);
-    const { id: emailOutboxId } = await this.mail(tx, input, email, code, expiresAt);
-    await this.challenges.create(tx, {
-      id: challengeId,
-      organizationId: input.organizationId,
-      purpose,
-      subjectKey,
-      actorEmployeeId: actor.employeeId,
-      actorAppUserId: actor.appUserId,
-      sentTo: email,
-      codeHash: hashConfirmationCode(this.pepper(), { purpose, subjectKey, challengeId, code }),
-      statementVersion: statement.version,
-      emailOutboxId,
-      expiresAt,
-      createdAt: now,
-    });
+    const { id: emailOutboxId } = await this.enqueueMail(tx, input, email, code, expiresAt);
+
+    const issued = await this.store.issue(
+      {
+        ...key,
+        challengeId,
+        actorAppUserId: actor.appUserId,
+        sentTo: email,
+        codeHash: hashConfirmationCode(this.pepper(), { purpose, subjectKey, challengeId, code }),
+        statementVersion: statement.version,
+        emailOutboxId,
+        issuedAt: now,
+        expiresAt,
+      },
+      now,
+    );
+    if (issued.kind === 'RATE_LIMITED') {
+      throw new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds: issued.retryAfterSeconds });
+    }
+
     const sentTo = maskEmail(email);
-    await this.record(tx, input, 'CONFIRMATION.CODE_SENT', challengeId, {
-      purpose,
-      subjectKey,
-      statementVersion: statement.version,
-      expiresAt: expiresAt.toISOString(),
-      sentToMasked: sentTo,
-    });
+    await this.recordIssuedAudit(tx, input, challengeId, issued.supersededId, expiresAt, sentTo);
 
     return {
       challengeId,
@@ -95,62 +128,65 @@ export class ConfirmationChallengeService {
     };
   }
 
-  /**
-   * Judges the code under the lock of its row. A wrong code is returned, not thrown: the caller returns it out of its transaction so that the
-   * attempt commits, then throws `refusalOf`. Every other refusal throws.
-   */
   async verify(tx: DbTx, input: VerifyConfirmationInput): Promise<ConfirmationOutcome> {
-    const challenge = await this.challenges.lockById(tx, input.fields.challengeId);
-    const refusal = confirmationRefusalOf(challenge, input);
-    if (refusal || !challenge) {
-      throw new ConfirmationRefusedError(
-        refusal ?? 'CODE_EXPIRED',
-        refusal === 'STATEMENT_OUTDATED' ? { currentVersion: input.currentStatementVersion } : undefined,
-      );
+    if (input.fields.statementAccepted !== true) {
+      throw new ConfirmationRefusedError('STATEMENT_NOT_ACCEPTED');
     }
-    const binding = {
-      purpose: challenge.purpose,
-      subjectKey: challenge.subjectKey,
-      challengeId: challenge.id,
+
+    // Step 2 (SPEC 4.4): check confirmation_uses before Lua so a second request after commit gets CODE_EXPIRED.
+    if (await this.uses.hasUsed(tx, input.fields.challengeId)) {
+      await this.settle(input.fields.challengeId, '', true, input.now);
+      throw new ConfirmationRefusedError('CODE_EXPIRED');
+    }
+
+    const candidateHash = hashConfirmationCode(this.pepper(), {
+      purpose: input.purpose,
+      subjectKey: input.subjectKey,
+      challengeId: input.fields.challengeId,
       code: input.fields.code,
-    };
-    if (!verifyConfirmationCode(this.pepper(), binding, challenge.codeHash)) {
-      return this.countWrongAttempt(tx, input, challenge);
+    });
+    const result = await this.store.verify({
+      challengeId: input.fields.challengeId,
+      organizationId: input.organizationId,
+      actorEmployeeId: input.actor.employeeId,
+      purpose: input.purpose,
+      subjectKey: input.subjectKey,
+      statementVersion: input.fields.statementVersion,
+      currentStatementVersion: input.currentStatementVersion,
+      candidateHash,
+      now: input.now,
+    });
+
+    if (result.kind === 'WRONG') {
+      await this.record(
+        tx,
+        input,
+        'CONFIRMATION.CODE_REJECTED',
+        input.auditResource ?? { type: RESOURCE_TYPE, id: input.fields.challengeId },
+        {
+          purpose: input.purpose,
+          subjectKey: input.subjectKey,
+          outcome: result.locked ? 'LOCKED' : 'INVALID',
+          attemptsLeft: result.attemptsLeft,
+        },
+      );
+      return { kind: 'WRONG', attemptsLeft: result.attemptsLeft };
     }
-    await this.challenges.markConsumed(tx, challenge.id, input.now);
+    if (result.kind !== 'OK') {
+      throw refusalErrorOf(result, input.currentStatementVersion);
+    }
 
-    return {
-      kind: 'OK',
-      challengeId: challenge.id,
-      verifiedEmail: maskEmail(challenge.sentTo),
-      statementVersion: challenge.statementVersion,
-    };
+    return this.recordUseAndConfirm(tx, input, result);
   }
 
-  /** The refusal a wrong code answers with, to throw once its attempt is committed. */
-  refusalOf(outcome: { kind: 'WRONG'; attemptsLeft: number }): ConfirmationRefusedError {
-    return outcome.attemptsLeft > 0
-      ? new ConfirmationRefusedError('CODE_INVALID', { attemptsLeft: outcome.attemptsLeft })
-      : new ConfirmationRefusedError('CODE_LOCKED');
-  }
-
-  /**
-   * The cooldown and the hourly limit of this one act, then the quota of the account for every act together: a code refused for the first
-   * costs nothing of the second, so asking again too soon cannot lock the account out (review R-3).
-   */
-  private async enforceLimits(tx: DbTx, input: IssueConfirmationInput): Promise<void> {
-    const { actor, purpose, subjectKey, now } = input;
-    await this.challenges.lockActorPurpose(tx, actor.employeeId, purpose);
-    const since = new Date(now.getTime() - CONFIRMATION_CODE_HOURLY_WINDOW_MS);
-    const recent = await this.challenges.findRecent(tx, actor.employeeId, purpose, subjectKey, since);
-    const retryAfterSeconds = resendWaitSeconds(
-      recent.map((challenge) => challenge.createdAt),
-      now,
-    );
-    if (retryAfterSeconds > 0) throw new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds });
+  private async enforceLimits(key: CodeKey, input: IssueConfirmationInput): Promise<void> {
+    const limit = await this.store.checkLimits(key, input.now);
+    if (limit.kind === 'RATE_LIMITED') {
+      throw new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds: limit.retryAfterSeconds });
+    }
     const quota = await this.rateLimiter.consume({
-      bucket: 'confirmation-code',
-      appUserId: actor.appUserId,
+      bucket: input.accountBucket,
+      appUserId: input.actor.appUserId,
       limit: CONFIRMATION_CODE_HOURLY_PER_ACCOUNT_LIMIT,
       windowMs: CONFIRMATION_CODE_HOURLY_WINDOW_MS,
     });
@@ -161,15 +197,127 @@ export class ConfirmationChallengeService {
     }
   }
 
-  private async mail(
+  private async recordIssuedAudit(
+    tx: DbTx,
+    input: IssueConfirmationInput,
+    challengeId: string,
+    supersededId: string | null,
+    expiresAt: Date,
+    sentTo: string,
+  ): Promise<void> {
+    if (supersededId) {
+      await this.record(
+        tx,
+        input,
+        'CONFIRMATION.CODE_SUPERSEDED',
+        input.auditResource ?? { type: RESOURCE_TYPE, id: supersededId },
+        {
+          purpose: input.purpose,
+          subjectKey: input.subjectKey,
+          supersededChallengeId: supersededId,
+          replacedByChallengeId: challengeId,
+        },
+      );
+    }
+    await this.record(
+      tx,
+      input,
+      'CONFIRMATION.CODE_SENT',
+      input.auditResource ?? { type: RESOURCE_TYPE, id: challengeId },
+      {
+        purpose: input.purpose,
+        subjectKey: input.subjectKey,
+        statementVersion: input.statement.version,
+        expiresAt: expiresAt.toISOString(),
+        sentToMasked: sentTo,
+      },
+    );
+  }
+
+  private async recordUseAndConfirm(
+    tx: DbTx,
+    input: VerifyConfirmationInput,
+    result: Extract<VerifyResult, { kind: 'OK' }>,
+  ): Promise<ConfirmationOutcome> {
+    const verifiedEmail = maskEmail(result.code.sentTo);
+    try {
+      await this.uses.recordUse(tx, {
+        challengeId: result.code.challengeId,
+        organizationId: result.code.organizationId,
+        purpose: result.code.purpose,
+        subjectKey: result.code.subjectKey,
+        actorEmployeeId: result.code.actorEmployeeId,
+        actorAppUserId: result.code.actorAppUserId,
+        sentToMasked: verifiedEmail,
+        emailOutboxId: result.code.emailOutboxId,
+        statementVersion: result.code.statementVersion,
+        issuedAt: result.code.issuedAt,
+        usedAt: input.now,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'challenge_id', 'challengeId', 'confirmation_uses')) {
+        await this.settle(result.code.challengeId, result.settleToken, true, input.now);
+        throw new ConfirmationRefusedError('CODE_EXPIRED');
+      }
+      throw error;
+    }
+
+    await this.record(
+      tx,
+      input,
+      'CONFIRMATION.CODE_USED',
+      input.auditResource ?? { type: RESOURCE_TYPE, id: result.code.challengeId },
+      {
+        purpose: input.purpose,
+        subjectKey: input.subjectKey,
+        statementVersion: result.code.statementVersion,
+        challengeId: result.code.challengeId,
+        verifiedEmail,
+      },
+    );
+
+    return {
+      kind: 'OK',
+      challengeId: result.code.challengeId,
+      verifiedEmail,
+      sentTo: result.code.sentTo,
+      statementVersion: result.code.statementVersion,
+      settleToken: result.settleToken,
+    };
+  }
+
+  /** Settles the store outside the transaction (C-5); errors are logged only. */
+  async settle(challengeId: string, settleToken: string, committed: boolean, now: Date = new Date()): Promise<void> {
+    try {
+      await this.store.settle(challengeId, settleToken, committed, now);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to settle confirmation code ${challengeId} (committed=${String(committed)}): ${describeForOperator(error)}`,
+      );
+    }
+  }
+
+  wasUsed(tx: DbTx, challengeId: string, purpose: string, subjectKey: string): Promise<boolean> {
+    return this.uses.wasUsed(tx, challengeId, purpose, subjectKey);
+  }
+
+  refusalOf(outcome: { kind: 'WRONG'; attemptsLeft: number }): ConfirmationRefusedError {
+    return outcome.attemptsLeft > 0
+      ? new ConfirmationRefusedError('CODE_INVALID', { attemptsLeft: outcome.attemptsLeft })
+      : new ConfirmationRefusedError('CODE_LOCKED');
+  }
+
+  private async enqueueMail(
     tx: DbTx,
     input: IssueConfirmationInput,
     recipient: string,
     code: string,
     expiresAt: Date,
   ): Promise<{ id: string }> {
+    if (input.mail.kind === 'CUSTOM') {
+      return input.mail.enqueue(tx, { recipient, code, expiresAt });
+    }
     const organization = await this.organizationReads.getOrganization(tx);
-
     return this.notifications.enqueueEmail(tx, {
       organizationId: input.organizationId,
       recipient,
@@ -187,30 +335,11 @@ export class ConfirmationChallengeService {
     });
   }
 
-  private async countWrongAttempt(
-    tx: DbTx,
-    input: VerifyConfirmationInput,
-    challenge: { id: string; attempts: number },
-  ): Promise<ConfirmationOutcome> {
-    const attempts = challenge.attempts + 1;
-    const lockedAt = attempts >= CONFIRMATION_CODE_MAX_ATTEMPTS ? input.now : null;
-    const attemptsLeft = Math.max(0, CONFIRMATION_CODE_MAX_ATTEMPTS - attempts);
-    await this.challenges.recordFailedAttempt(tx, challenge.id, attempts, lockedAt);
-    await this.record(tx, input, 'CONFIRMATION.CODE_REJECTED', challenge.id, {
-      purpose: input.purpose,
-      subjectKey: input.subjectKey,
-      outcome: lockedAt ? 'LOCKED' : 'INVALID',
-      attemptsLeft,
-    });
-
-    return { kind: 'WRONG', attemptsLeft };
-  }
-
   private record(
     tx: DbTx,
     input: IssueConfirmationInput | VerifyConfirmationInput,
-    action: 'CONFIRMATION.CODE_SENT' | 'CONFIRMATION.CODE_REJECTED',
-    challengeId: string,
+    action: ConfirmationAuditAction,
+    resource: ConfirmationAuditResource,
     after: Record<string, string | number>,
   ): Promise<void> {
     return this.audit.record(tx, {
@@ -219,8 +348,8 @@ export class ConfirmationChallengeService {
       actorAppUserId: input.actor.appUserId,
       actorRoles: input.actor.roles,
       action,
-      resourceType: RESOURCE_TYPE,
-      resourceId: challengeId,
+      resourceType: resource.type,
+      resourceId: resource.id,
       before: null,
       after,
       correlationId: input.actor.sessionId,
