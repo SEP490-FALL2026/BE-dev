@@ -1,4 +1,4 @@
-# PLAN 1.1 — OTP sang Redis (thực hiện SPEC 1.1)
+# PLAN 1.2 — OTP sang Redis (thực hiện SPEC 1.2)
 
 > **Cho agent code:** làm tuần tự bằng `superpowers:executing-plans` + `superpowers:test-driven-development`; trước khi báo xong mỗi
 > task: `superpowers:verification-before-completion`. Đánh dấu `- [ ]` khi xong. Không worktree, không agent con.
@@ -8,7 +8,7 @@
 **Architecture:** port `ConfirmationCodeStore` ở `src/infrastructure/confirmation-code/` (Redis + Lua, Memory cho test);
 `ConfirmationChallengeService` viết lại trên port; luồng hóa đơn chuyển sang service chung cùng lúc đổi FK; 2 migration.
 
-**Tech:** NestJS 11, Prisma 7, ioredis 5.11, Jest. **Spec:** `docs/reviews/otp-redis-2026-12-08/SPEC.md` (**SPEC 1.1**).
+**Tech:** NestJS 11, Prisma 7, ioredis 5.11, Jest. **Spec:** `docs/reviews/otp-redis-2026-12-08/SPEC.md` (**SPEC 1.2**).
 Nhánh `feat/otp-redis` từ `origin/dev` mới nhất.
 
 ## Global Constraints
@@ -73,7 +73,7 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 - [ ] **Step 1:** bộ hợp đồng phủ VD-2, VD-2b, VD-3, VD-4, VD-4b, VD-5, VD-6, VD-7/VD-8 (mức store), VD-13, VD-14, VD-15, VD-16,
   `IN_PROGRESS` trong 30 s, quá 30 s so lại, `settle(false)` ⟹ dùng lại được, `settle(true)` ⟹ `EXPIRED`, `findOutboxId`.
 - [ ] **Step 2:** `pnpm jest src/infrastructure/confirmation-code/memory-confirmation-code-store.spec.ts` ⟹ FAIL.
-- [ ] **Step 3:** cài Memory store (Map + `now`), thứ tự kiểm SPEC 4.4 bước 2; cấu hình + 503 (VD-23).
+- [ ] **Step 3:** cài Memory store (Map + `now`), thứ tự kiểm SPEC 4.4 bước 3; cấu hình + 503 (VD-23).
 - [ ] **Step 4:** PASS; kiểm nhanh; commit `feat(infra): confirmation code store port with an in-memory store`.
 
 ### Task 2: Redis store (Lua)
@@ -84,7 +84,7 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 
 - [ ] **Step 1:** spec Redis = bộ hợp đồng + VD-11 (2 `verify` đồng thời ⟹ đúng một `OK`) + Redis không truy cập được ⟹ mọi hàm ném
   `ConfirmationStoreUnavailableError` trong ≤ 1 500 ms.
-- [ ] **Step 2:** cài: client riêng không `keyPrefix` (tự ghép, tiền tố qua `ARGV`), `commandTimeout` 1 000 ms, mỗi thao tác một
+- [ ] **Step 2:** cài: client `createFailFastRedisClient(settings, 'confirmation-code', { lazyConnect: true, commandTimeoutMs: 1000 })` không `keyPrefix`; store cài `OnApplicationBootstrap` (`connectQuietly`) + `OnApplicationShutdown` (`quit`) như `FallbackThrottlerStorage` (C-13); (tự ghép, tiền tố qua `ARGV`), `commandTimeout` 1 000 ms, mỗi thao tác một
   `EVALSHA` (nạp lại khi `NOSCRIPT`); member ZSET = `challengeId`; TTL bằng `PEXPIRE` tương đối có đệm 60 000 ms.
 - [ ] **Step 3:** chạy local theo D-7: `docker run -d --name otp-redis-test -p 56379:6379 redis:8-alpine` rồi
   `pnpm jest <spec Redis>`; xong `docker rm -f otp-redis-test`.
@@ -135,6 +135,6 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 - [ ] `pnpm openapi:export`, commit `openapi.json` (2 mã 409; 503 chung; không mã nội bộ).
 - [ ] Tài liệu BE: `docs/decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md` (mục OTP), `docs/rules/security-jobs.md`,
   `docs/guides/runtime-details.md`, `.env.example`.
-- [ ] Chạy 15 `MUT-n` (SPEC mục 7) ⟹ `MUTATION.md` (Lua chạy với Redis local theo D-7).
+- [ ] Chạy 16 `MUT-n` (SPEC mục 7) ⟹ `MUTATION.md` (Lua chạy với Redis local theo D-7).
 - [ ] Push `feat/otp-redis`; `gh workflow run ci.yml --ref feat/otp-redis`; nightly `gh workflow run nightly.yml -f ref=<SHA 40 ký tự>`;
   ghi link + kết quả từng job vào `PROGRESS.md`.

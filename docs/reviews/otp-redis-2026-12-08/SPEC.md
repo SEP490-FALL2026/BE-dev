@@ -1,9 +1,10 @@
-# SPEC 1.1 — Mã xác nhận qua email (OTP) chuyển sang Redis, DB giữ dấu vết và chốt chặn
+# SPEC 1.2 — Mã xác nhận qua email (OTP) chuyển sang Redis, DB giữ dấu vết và chốt chặn
 
-- Phiên bản: **SPEC 1.1** (08/12/2026). Nền: `origin/dev` `eb0f61cb4` (= code `main` `41e7196fe` + seed).
+- Phiên bản: **SPEC 1.2** (08/12/2026). Nền: `origin/dev` `eb0f61cb4` (= code `main` `41e7196fe` + seed).
 - 1.1 sửa theo review độc lập (`REVIEW-SPEC-1.0.md`): vị trí file, thứ tự quota, đồng hồ/TTL Lua, tiền tố khóa, migration hai bước,
   quyền DB role, audit hóa đơn, mã lỗi, danh sách file. Owner chốt thêm `D-5`…`D-7`.
-- Người code: Neon (`PROMPT-NEON.md` 1.1). Review: điều phối. Owner duyệt trước khi giao.
+- 1.2: điều phối tự review vòng 2 (mô phỏng VD trên code người gọi thật): kiểm `confirmation_uses` trước Lua, vòng đời client Redis, tên FK, chấp nhận thêm 2 ca.
+- Người code: Neon (`PROMPT-NEON.md` 1.2). Review: điều phối. Owner duyệt trước khi giao.
 
 ## 1. Mục tiêu
 
@@ -48,6 +49,7 @@ Sau gói này:
 | `C-10` | Chỉ thay mã cũ đang `PENDING`. Mã `LOCKED` và `VERIFYING` giữ nguyên tới hết hạn (con trỏ `cur` vẫn chuyển sang mã mới) | Như cũ: `supersedeOpen` chỉ đóng mã chưa dùng, chưa thay, chưa khóa |
 | `C-11` | FK `purchase_invoice_decision_records.signing_challenge_id` ⟹ `confirmation_uses(challenge_id)`, giữ quan hệ Prisma (chéo module, **không** repo nào `select`/`include` qua quan hệ này). Module `requests` hỏi "mã đã dùng chưa" qua `ConfirmationChallengesApi.wasUsed` | Giữ toàn vẹn; đúng luật module |
 | `C-12` | Tên migration: `20261231000100_confirmation_uses` (tạo bảng), `20261231000200_drop_otp_tables` (chép dữ liệu, trỏ lại FK, xóa trigger/function/2 bảng) | Phải đứng sau migration mới nhất `20261230000100_…` |
+| `C-13` | Client Redis của store: `createFailFastRedisClient(..., { lazyConnect: true, commandTimeoutMs: 1000 })`, store cài `OnApplicationBootstrap` (`connectQuietly`) và `OnApplicationShutdown` (`quit`) như `FallbackThrottlerStorage`; **không** đưa vào readiness health (Redis sập chỉ làm OTP trả 503) | Theo mẫu repo |
 
 ## 3. Hiện trạng (đã đối chiếu `origin/dev` `eb0f61cb4`)
 
@@ -122,15 +124,17 @@ Input thêm: `supersedeScope`, `accountBucket`, `mail` (C-2), `auditResource?: {
 ### 4.4. Ký — `verify(tx, input)` rồi `settle`
 
 1. `statementAccepted !== true` ⟹ `STATEMENT_NOT_ACCEPTED` (trước mọi thứ; hóa đơn: rồi `SIGNING_CODE_REQUIRED` như cũ).
-2. TS tính `candidateHash`. **Lua `verify`** theo đúng thứ tự `confirmationRefusalOf`: không có hash / khác `org` / `actorEmp` /
+2. **Trong `tx`, trước Lua:** `confirmation_uses` đã có `challengeId` ⟹ gọi `store.settle(…, committed=true)` (dọn Redis) rồi ném
+   `CODE_EXPIRED`. Nhờ vậy yêu cầu thứ hai chờ khóa dòng của yêu cầu đầu nhận `CODE_EXPIRED` (như cũ), không nhận nhầm `IN_PROGRESS`.
+3. TS tính `candidateHash`. **Lua `verify`** theo đúng thứ tự `confirmationRefusalOf`: không có hash / khác `org` / `actorEmp` /
    `purpose` / `expiresAt <= now` ⟹ `EXPIRED`; `LOCKED` ⟹ `LOCKED`; khác `subject` ⟹ `SUBJECT_MISMATCH`; `stmtVer` khác bản gửi lên
    hoặc khác bản hiện hành ⟹ `STATEMENT_OUTDATED`; `VERIFYING` và `verifyingUntil > now` ⟹ `IN_PROGRESS`; hash khác ⟹
    `attempts += 1` (đủ 5 ⟹ `LOCKED`) trả `WRONG` + `attemptsLeft`; hash đúng ⟹ `VERIFYING`, `verifyToken` mới,
    `verifyingUntil = now + 30 000`, trả `OK`.
-3. `WRONG` ⟹ audit `CONFIRMATION.CODE_REJECTED` (`outcome`, `attemptsLeft`) trong `tx`, trả `WRONG` như cũ. Lần sai đã đếm ở Redis.
-4. `OK` ⟹ `INSERT confirmation_uses` trong `tx`; trùng PK ⟹ `store.settle(…, committed=true)` rồi ném `CODE_EXPIRED`; audit
+4. `WRONG` ⟹ audit `CONFIRMATION.CODE_REJECTED` (`outcome`, `attemptsLeft`) trong `tx`, trả `WRONG` như cũ. Lần sai đã đếm ở Redis.
+5. `OK` ⟹ `INSERT confirmation_uses` trong `tx`; trùng PK (đua hiếm sau bước 2) ⟹ `store.settle(…, committed=true)` rồi ném `CODE_EXPIRED`; audit
    `CONFIRMATION.CODE_USED`; trả `{ kind:'OK', challengeId, verifiedEmail (masked), sentTo (đầy đủ), statementVersion, settleToken }`.
-5. Người gọi: `let settle` khai **ngoài** closure; `finally` sau `runner.run`: commit xong ⟹ `settle(true)`; mọi lỗi (kể cả
+6. Người gọi: `let settle` khai **ngoài** closure; `finally` sau `runner.run`: commit xong ⟹ `settle(true)`; mọi lỗi (kể cả
    `TransientDatabaseError` lúc COMMIT, kết quả không rõ) ⟹ `settle(false)` — an toàn vì PK `confirmation_uses` chặn dùng lại.
    `settle(true)`: xóa `ch`, xóa `cur` nếu còn trỏ tới mã này. `settle(false)`: nếu `verifyToken` khớp ⟹ `PENDING`.
 
@@ -158,7 +162,9 @@ CREATE TABLE confirmation_uses (
    `***`; phần trước `@` dài ≤ 2 ⟹ 1 ký tự, ngược lại 2 ký tự; + `***` + `@domain`; `created_at` ⟹ `issued_at`, `consumed_at` ⟹ `used_at`).
 3. Chép `purchase_invoice_signing_challenges` có `consumed_at IS NOT NULL`, `purpose = 'PURCHASE_INVOICE_SIGN'`, `subject_key = purchase_invoice_id::text`.
 4. Kiểm: mọi `purchase_invoice_decision_records.signing_challenge_id` khác NULL có dòng ở `confirmation_uses` ⟹ thiếu ⟹ `RAISE EXCEPTION`.
-5. Bỏ FK cũ, thêm FK `signing_challenge_id` ⟹ `confirmation_uses(challenge_id)` `ON DELETE RESTRICT`.
+5. Bỏ FK cũ, thêm FK **cùng tên** `purchase_invoice_decision_records_signing_challenge_id_fkey` ⟹ `confirmation_uses(challenge_id)`
+   `ON DELETE RESTRICT ON UPDATE CASCADE` (tên và hành vi Prisma tự sinh, để CI không báo lệch). Prisma: `ConfirmationUse` có trường
+   ngược `purchaseInvoiceDecisionRecords PurchaseInvoiceDecisionRecord[]` (định nghĩa chéo module được phép; truy cập qua quan hệ thì không).
 6. `DROP TRIGGER`, `DROP FUNCTION confirmation_challenges_guard()`, `pi_signing_challenges_guard()`, `DROP TABLE` 2 bảng.
 
 - SQL viết tay khớp Prisma schema; CI job `quality` kiểm drift + chạy trên DB rỗng.
@@ -171,6 +177,9 @@ CREATE TABLE confirmation_uses (
   ZSET/cooldown đã đếm (có thể phải chờ 60 s dù không nhận thư).
 - Lệnh Redis timeout mà Lua đã chạy: trạng thái Redis đã đổi, người dùng nhận 503 và thử lại.
 - `WRONG` đếm ở Redis; nếu ghi audit `CODE_REJECTED` lỗi thì mất dòng audit đó (số lần sai vẫn đúng).
+- Hai lần bấm "xin mã" gần như cùng lúc: cả hai qua `checkLimits` và trừ quota, Lua chỉ nhận một (lần kia 429, thư rollback) ⟹
+  mất 1 lượt quota.
+- `confirmation_uses` không có FK tới `organizations` nên `test/support/reset-installation.ts` không xóa nó (như bảng cũ); test dùng id riêng.
 
 ### 4.7. Đổi ở người gọi
 
@@ -227,8 +236,8 @@ Thêm vào kiểu `ConfirmationRefusal`, `PurchaseInvoiceRefusal`, bảng HTTP s
 | `VD-8` | F1 nhập sai 5 lần, lần 6 đúng | lần 5 `SIGNING_CODE_LOCKED` (`outcome LOCKED`); lần 6 `SIGNING_CODE_LOCKED` |
 | `VD-9` | Lua đếm sai lần 1, rồi ghi audit `CODE_REJECTED` trong tx bị lỗi (giả lập) | số lần sai vẫn 1 (lần sau `attemptsLeft 3`) |
 | `VD-10` | Ký P1: mã đúng, transaction lỗi nghiệp vụ sau `verify` | lỗi nghiệp vụ như cũ; `settle(false)` ⟹ `PENDING`; nhập lại đúng mã **ngay** ⟹ ký được |
-| `VD-11` | Hai yêu cầu ký P1 cùng mã đúng, đồng thời | đúng một thành công; yêu cầu kia 409 `CONFIRMATION.CODE_IN_PROGRESS` (nếu tới khi mã còn `VERIFYING`) hoặc `CONFIRMATION.CODE_EXPIRED` (nếu tới sau `settle`); `confirmation_uses` 1 dòng. Hóa đơn tương tự nhưng yêu cầu sau thường dừng ở khóa dòng ⟹ `SIGNING_CODE_EXPIRED` |
-| `VD-12` | Ký P1 thành công, **không** gọi `settle`; 31″ sau gửi lại cùng mã | Lua `OK`, `INSERT` trùng ⟹ `CONFIRMATION.CODE_EXPIRED`; Redis không còn mã (tự `settle(true)`); không có lần ký thứ hai |
+| `VD-11` | Hai yêu cầu ký P1 cùng mã đúng, đồng thời | yêu cầu đầu ký; yêu cầu sau (chờ khóa kỳ) nhận `CONFIRMATION.CODE_EXPIRED` (bước 2 thấy `confirmation_uses`); `confirmation_uses` 1 dòng. Hóa đơn: yêu cầu sau `SIGNING_CODE_EXPIRED`. Mức store (không khóa dòng): hai `verify` đồng thời ⟹ đúng một `OK`, kia `IN_PROGRESS` |
+| `VD-12` | Ký P1 thành công, **không** gọi `settle`; 31″ sau gửi lại cùng mã | bước 2 thấy `confirmation_uses` ⟹ `CONFIRMATION.CODE_EXPIRED`; Redis không còn mã; không có lần ký thứ hai |
 | `VD-13` | Dùng mã lúc t0+10′ | `EXPIRED` |
 | `VD-14` | F2 dùng `challengeId` của F1 | `EXPIRED` |
 | `VD-15` | *Chuyển*: xin mã cho nội dung A, ký nội dung B | `SUBJECT_MISMATCH` như cũ |
@@ -265,6 +274,7 @@ Thêm vào kiểu `ConfirmationRefusal`, `PurchaseInvoiceRefusal`, bảng HTTP s
 | `MUT-13` | Map lỗi hóa đơn | `SUBJECT_MISMATCH` ⟹ trả nguyên `SUBJECT_MISMATCH` |
 | `MUT-14` | Memory store | bỏ kiểm `subject` (bộ hợp đồng phải bắt cho cả hai store) |
 | `MUT-15` | Chọn store | production nhận `memory` |
+| `MUT-16` | `verify` (TS) | bỏ bước 2 (kiểm `confirmation_uses` trước Lua) |
 
 ## 8. Kiểm thử
 
