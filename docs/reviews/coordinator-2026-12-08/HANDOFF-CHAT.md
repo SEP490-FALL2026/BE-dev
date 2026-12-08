@@ -53,7 +53,7 @@
 ## 5. Chưa push
 
 - Nhánh `docs/coordinator-2026-12-08` (từ `origin/dev` `32316c7ea`): cherry-pick 5 commit của `docs/coordinator-2026-12-06-r10` (nợ #96–#99,
-  handoff 06b) + 7 commit tài liệu gói OTP (`docs/otp-redis-2026-12-08`) + file này. **Hỏi Owner** trước khi push/mở PR.
+  handoff 06b) + 5 commit tài liệu gói OTP (`docs/otp-redis-2026-12-08`) + file này. **Hỏi Owner** trước khi push/mở PR.
 
 ## 6. Prompt mở chat điều phối mới (Owner dán)
 
