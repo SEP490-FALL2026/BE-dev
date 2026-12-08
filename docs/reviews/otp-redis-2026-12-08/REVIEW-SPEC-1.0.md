@@ -35,6 +35,7 @@ Mô phỏng VD trên code người gọi thật (`budget-review-signature.servic
 | R2-2 | Client Redis mới chưa có vòng đời (kết nối, đóng khi tắt app) | C-13 theo mẫu `FallbackThrottlerStorage` (`connectQuietly`, `quit`); không vào readiness |
 | R2-3 | FK mới phải trùng tên/hành vi Prisma tự sinh để CI không báo lệch; Prisma cần trường ngược trên `ConfirmationUse` | 4.5 bước 5 ghi rõ tên `…_signing_challenge_id_fkey`, `ON UPDATE CASCADE`, trường ngược |
 | R2-4 | Hai lần xin mã sát nhau trừ 2 lượt quota | Ghi vào 4.6 (chấp nhận) |
+| R2-6 | Seed trong test chạy API và `SeedGraphModule` là hai app context cùng tiến trình (`test/support/flows/flow-template.ts:86-142`, `seed*.integration-spec.ts`); store `memory` theo instance thì seed không đọc được mã ⟹ seed và nightly `flows` đỏ | C-14: Memory store dùng chung tiến trình; VD-22b; MUT-17 |
 | R2-5 | `reset-installation` không chạm `confirmation_uses` (không FK tới `organizations`) | Ghi vào 4.6; như bảng cũ |
 
 Đã kiểm, đúng: gate `architecture-boundaries` cho phép **định nghĩa** quan hệ Prisma chéo module, chỉ cấm truy cập qua quan hệ

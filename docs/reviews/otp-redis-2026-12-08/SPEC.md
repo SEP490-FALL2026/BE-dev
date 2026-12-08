@@ -49,6 +49,7 @@ Sau gói này:
 | `C-10` | Chỉ thay mã cũ đang `PENDING`. Mã `LOCKED` và `VERIFYING` giữ nguyên tới hết hạn (con trỏ `cur` vẫn chuyển sang mã mới) | Như cũ: `supersedeOpen` chỉ đóng mã chưa dùng, chưa thay, chưa khóa |
 | `C-11` | FK `purchase_invoice_decision_records.signing_challenge_id` ⟹ `confirmation_uses(challenge_id)`, giữ quan hệ Prisma (chéo module, **không** repo nào `select`/`include` qua quan hệ này). Module `requests` hỏi "mã đã dùng chưa" qua `ConfirmationChallengesApi.wasUsed` | Giữ toàn vẹn; đúng luật module |
 | `C-12` | Tên migration: `20261231000100_confirmation_uses` (tạo bảng), `20261231000200_drop_otp_tables` (chép dữ liệu, trỏ lại FK, xóa trigger/function/2 bảng) | Phải đứng sau migration mới nhất `20261230000100_…` |
+| `C-14` | `MemoryConfirmationCodeStore` giữ trạng thái **dùng chung cho cả tiến trình** (một `Map` cấp module, khóa có tiền tố `REDIS_KEY_PREFIX`), không theo từng instance; có hàm `resetForTests()` | Seed trong test (`test/support/flows/flow-template.ts:86-142`, `test/integration/installation/seed*.integration-spec.ts`) chạy API (`createHttpTestApp`) và `SeedGraphModule` là **hai** app context trong một tiến trình: seed đọc mã qua `findOutboxId` của context kia |
 | `C-13` | Client Redis của store: `createFailFastRedisClient(..., { lazyConnect: true, commandTimeoutMs: 1000 })`, store cài `OnApplicationBootstrap` (`connectQuietly`) và `OnApplicationShutdown` (`quit`) như `FallbackThrottlerStorage`; **không** đưa vào readiness health (Redis sập chỉ làm OTP trả 503) | Theo mẫu repo |
 
 ## 3. Hiện trạng (đã đối chiếu `origin/dev` `eb0f61cb4`)
@@ -253,6 +254,7 @@ Thêm vào kiểu `ConfirmationRefusal`, `PurchaseInvoiceRefusal`, bảng HTTP s
 | `VD-20b` | Mask SQL: `ab@x.vn`, `abc@x.vn`, `@x.vn`, `noat` | `a***@x.vn`, `ab***@x.vn`, `***`, `***` |
 | `VD-21` | `UPDATE`/`DELETE`/`TRUNCATE` `confirmation_uses` | DB từ chối (trigger) — test integration |
 | `VD-22` | Seed local (store `redis`) ký hóa đơn và kỳ rà soát | seed chạy hết, đọc được mã qua `outboxId` từ store |
+| `VD-22b` | Seed trong test (store `memory`, API và `SeedGraphModule` là hai app context cùng tiến trình): `seed*.integration-spec.ts`, nightly `flows` | seed chạy hết; context seed đọc được mã do context API sinh |
 | `VD-23` | `NODE_ENV=production`, `CONFIRMATION_CODE_STORE=memory` | khởi động bị từ chối |
 
 ## 7. Đột biến bắt buộc (`MUT-n`)
@@ -275,6 +277,7 @@ Thêm vào kiểu `ConfirmationRefusal`, `PurchaseInvoiceRefusal`, bảng HTTP s
 | `MUT-14` | Memory store | bỏ kiểm `subject` (bộ hợp đồng phải bắt cho cả hai store) |
 | `MUT-15` | Chọn store | production nhận `memory` |
 | `MUT-16` | `verify` (TS) | bỏ bước 2 (kiểm `confirmation_uses` trước Lua) |
+| `MUT-17` | Memory store | trạng thái theo instance thay vì dùng chung tiến trình (VD-22b phải đỏ) |
 
 ## 8. Kiểm thử
 

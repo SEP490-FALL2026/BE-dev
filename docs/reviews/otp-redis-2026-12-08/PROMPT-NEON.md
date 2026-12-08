@@ -48,7 +48,7 @@ Bạn code gói chuyển mã xác nhận qua email (OTP) từ PostgreSQL sang Re
 
 ## Đột biến (`MUT-n`)
 
-Ở Task 5, chạy 16 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy spec cạnh file (đột biến Lua: spec Redis của store với container
+Ở Task 5, chạy 17 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy spec cạnh file (đột biến Lua: spec Redis của store với container
 `otp-redis-test`; đột biến TS: unit spec), khôi phục bằng `git checkout -- <file>`. Không tạo nhánh tạm, không đẩy đột biến lên CI.
 Sống sót ⟹ thêm test tới khi chết; **không** sửa code sản phẩm cho khớp. Báo bảng `MUT-n → chết/sống → test` ở `MUTATION.md`.
 
