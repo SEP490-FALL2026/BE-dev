@@ -73,7 +73,7 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 - [ ] **Step 1:** bộ hợp đồng phủ VD-2, VD-2b, VD-3, VD-4, VD-4b, VD-5, VD-6, VD-7/VD-8 (mức store), VD-13, VD-14, VD-15, VD-16,
   `IN_PROGRESS` trong 30 s, quá 30 s so lại, `settle(false)` ⟹ dùng lại được, `settle(true)` ⟹ `EXPIRED`, `findOutboxId`.
 - [ ] **Step 2:** `pnpm jest src/infrastructure/confirmation-code/memory-confirmation-code-store.spec.ts` ⟹ FAIL.
-- [ ] **Step 3:** cài Memory store (Map + `now`), thứ tự kiểm SPEC 4.4 bước 3; cấu hình + 503 (VD-23).
+- [ ] **Step 3:** cài Memory store (`Map` cấp module dùng chung tiến trình, khóa có tiền tố, `resetForTests()` — C-14; thời gian từ `now`), thứ tự kiểm SPEC 4.4 bước 3; cấu hình + 503 (VD-23).
 - [ ] **Step 4:** PASS; kiểm nhanh; commit `feat(infra): confirmation code store port with an in-memory store`.
 
 ### Task 2: Redis store (Lua)
@@ -106,7 +106,7 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 `IssueConfirmationInput` thêm `supersedeScope`, `accountBucket`, `mail`, `auditResource?`.
 
 - [ ] **Step 1:** test: VD-1 (phần ngân sách), VD-3b, VD-6, VD-9, VD-10, VD-11 (ngân sách), VD-12, VD-15, VD-16, VD-16b, VD-18, VD-19,
-  VD-19b (ngân sách), VD-21, VD-22 (phần kỳ rà soát); ≥ 1 integration mỗi luồng ngân sách với `CONFIRMATION_CODE_STORE: 'redis'`.
+  VD-19b (ngân sách), VD-21, VD-22 (phần kỳ rà soát), VD-22b (`test/integration/installation/seed*.integration-spec.ts` xanh với store `memory`); ≥ 1 integration mỗi luồng ngân sách với `CONFIRMATION_CODE_STORE: 'redis'`.
 - [ ] **Step 2:** FAIL. **Step 3:** cài theo SPEC 4.3/4.4/4.7; `settleToken` ngoài closure + `finally` ở 3 file chứa `runner.run`.
 - [ ] **Step 4:** PASS; commit message liệt kê **mọi kiểm cũ** (`confirmationRefusalOf`, `enforceLimits` + thứ tự quota, `NO_LOGIN_EMAIL`,
   khóa advisory ⟹ Lua, mẫu trả `WRONG` ra khỏi tx) và chỗ giữ chúng.
@@ -135,6 +135,6 @@ export const CONFIRMATION_CODE_STORE = Symbol('CONFIRMATION_CODE_STORE');
 - [ ] `pnpm openapi:export`, commit `openapi.json` (2 mã 409; 503 chung; không mã nội bộ).
 - [ ] Tài liệu BE: `docs/decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md` (mục OTP), `docs/rules/security-jobs.md`,
   `docs/guides/runtime-details.md`, `.env.example`.
-- [ ] Chạy 16 `MUT-n` (SPEC mục 7) ⟹ `MUTATION.md` (Lua chạy với Redis local theo D-7).
+- [ ] Chạy 17 `MUT-n` (SPEC mục 7) ⟹ `MUTATION.md` (Lua chạy với Redis local theo D-7).
 - [ ] Push `feat/otp-redis`; `gh workflow run ci.yml --ref feat/otp-redis`; nightly `gh workflow run nightly.yml -f ref=<SHA 40 ký tự>`;
   ghi link + kết quả từng job vào `PROGRESS.md`.
