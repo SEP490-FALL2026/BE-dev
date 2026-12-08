@@ -32,10 +32,13 @@ describe('Migration 2 (20261231000200_drop_otp_tables) backfill, SQL email maski
 
         const orgId = randomUUID();
         const empId = randomUUID();
+        const submitterId = randomUUID();
         const userId = randomUUID();
         const outboxId = randomUUID();
         const vendorId = randomUUID();
+        const subscriptionId = randomUUID();
         const invoiceId = randomUUID();
+        const bookedInvoiceId = randomUUID();
         await sql.query(
           `INSERT INTO organizations (id, name, time_zone, reporting_currency) VALUES ($1, 'Acme', 'UTC', 'VND')`,
           [orgId],
@@ -45,9 +48,9 @@ describe('Migration 2 (20261231000200_drop_otp_tables) backfill, SQL email maski
           [vendorId, orgId],
         );
         await sql.query(
-          `INSERT INTO purchase_invoices (id, organization_id, link_kind, vendor_id, number, number_normalized, issued_on, service_month, label, quantity, unit_price_original_minor, unit_price_original_currency, net_minor, deductible_tax_minor, non_deductible_tax_minor, match_result, payment_source, state, submitted_by_employee_id, submitted_at, updated_at)
-           VALUES ($1, $2, 'SUBSCRIPTION', $3, 'INV-MIG-1', 'inv-mig-1', CURRENT_DATE, date_trunc('month', CURRENT_DATE)::date, 'RENEWAL', 1, 1000, 'VND', 1000, 0, 0, 'MATCHED', 'COMPANY_CARD', 'CONFIRMED', $4, now(), now())`,
-          [invoiceId, orgId, vendorId, empId],
+          `INSERT INTO purchase_invoices (id, organization_id, link_kind, subscription_id, vendor_id, number, issued_on, service_month, label, quantity, unit_price_original_minor, unit_price_original_currency, net_minor, deductible_tax_minor, non_deductible_tax_minor, match_result, payment_source, state, submitted_by_employee_id, submitted_at, decided_by_employee_id, decided_at, invoice_id)
+           VALUES ($1, $2, 'SUBSCRIPTION', $3, $4, 'INV-MIG-1', CURRENT_DATE, date_trunc('month', CURRENT_DATE)::date, 'RENEWAL', 1, 1000, 'VND', 1000, 0, 0, 'MATCHED', 'COMPANY_CARD', 'CONFIRMED', $5, now(), $6, now(), $7)`,
+          [invoiceId, orgId, subscriptionId, vendorId, submitterId, empId, bookedInvoiceId],
         );
 
         // Seed 4 consumed confirmation_challenges covering VD-20b edge cases + 1 unconsumed (must NOT be copied)
