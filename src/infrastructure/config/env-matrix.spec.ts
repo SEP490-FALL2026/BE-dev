@@ -69,7 +69,11 @@ describe('environment matrix by NODE_ENV (H6.3 characterization)', () => {
     const config = validateEnvironment({ NODE_ENV: 'test' });
 
     expect(missing({ NODE_ENV: 'test' })).toEqual([]);
-    expect(config).toMatchObject({ RATE_LIMIT_STORE: 'memory', BACKGROUND_JOBS_TRANSPORT: 'poll' });
+    expect(config).toMatchObject({
+      RATE_LIMIT_STORE: 'memory',
+      CONFIRMATION_CODE_STORE: 'memory',
+      BACKGROUND_JOBS_TRANSPORT: 'poll',
+    });
     for (const key of SECRETS) expect(config[key as keyof typeof config]).toEqual(expect.any(String));
   });
 
@@ -134,20 +138,25 @@ describe('environment matrix by NODE_ENV (H6.3 characterization)', () => {
     expect(config).toMatchObject({ REDIS_HOST: 'redis.internal' });
   });
 
-  it.each([{}, { QUEUE_BOARD_ENABLED: 'false' }])(
-    'production can run without Redis when all Redis-backed features are off (%j)',
-    (board) => {
-      const { REDIS_HOST: _host, REDIS_PASSWORD: _password, ...active } = PRODUCTION_ACTIVE;
-      void [_host, _password];
-      expect(() =>
-        validateEnvironment({ ...active, RATE_LIMIT_STORE: 'memory', BACKGROUND_JOBS_TRANSPORT: 'poll', ...board }),
-      ).not.toThrow();
-    },
-  );
+  it('VD-23: production refuses CONFIRMATION_CODE_STORE=memory and always requires Redis', () => {
+    expect(() => validateEnvironment({ ...PRODUCTION_ACTIVE, CONFIRMATION_CODE_STORE: 'memory' })).toThrow(
+      EnvironmentValidationError,
+    );
+    expect(() => validateEnvironment({ ...PRODUCTION_ACTIVE, CONFIRMATION_CODE_STORE: 'memory' })).toThrow(
+      'CONFIRMATION_CODE_STORE',
+    );
+
+    const { REDIS_HOST: _host, REDIS_PASSWORD: _password, ...active } = PRODUCTION_ACTIVE;
+    void [_host, _password];
+    expect(() =>
+      validateEnvironment({ ...active, RATE_LIMIT_STORE: 'memory', BACKGROUND_JOBS_TRANSPORT: 'poll' }),
+    ).toThrow('REDIS_HOST');
+  });
 
   it.each(['development', 'production'])('%s defaults to Redis and BullMQ', (NODE_ENV) => {
     expect(validateEnvironment({ ...PRODUCTION_ACTIVE, NODE_ENV })).toMatchObject({
       RATE_LIMIT_STORE: 'redis',
+      CONFIRMATION_CODE_STORE: 'redis',
       BACKGROUND_JOBS_TRANSPORT: 'bullmq',
     });
   });
