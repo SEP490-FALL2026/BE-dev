@@ -19,6 +19,9 @@
 - Hội đồng (D12-34): Thầy 1 = Chủ tịch Thầy Đặng Ngọc Minh Đức; Thầy 2 = Ủy viên Thầy Lê Vũ Trường; Cô = Thư ký Cô Thân Thị Ngọc Vân. Kết quả
   07/12: **Sửa lại để bảo vệ lần 2** (dự kiến tuần 19–20). Nguồn góp ý chính thức: PDF biên bản; mã việc `FB-01 … FB-30` (xlsx của Neon).
 
+> **Owner 12/12 (D12-42): làm HẾT mọi đợt Đ1 → Đ9 trước buổi bảo vệ lần 2, không bỏ sót mục nào** — buổi bảo vệ là kết thúc dự án;
+> không còn "để sau bảo vệ". Đ9 trong `TONG-HOP-VIEC.md` thành việc phải làm, xếp sau Đ7 nhưng xong trước vòng test cuối.
+
 ## 2. Trạng thái (12/12/2026 cuối ngày)
 
 | Việc | Trạng thái |

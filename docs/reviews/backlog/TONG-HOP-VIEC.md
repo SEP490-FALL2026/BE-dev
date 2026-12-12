@@ -173,7 +173,7 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 | NEW-08 | `Định nghĩa phạm vi` §7.1: `ND-2`, `ND-3` (bản nháp chờ review), `ND-5` (thiết kế kỹ thuật) còn mở | T | ✔ đọc | Docs | — | |
 | NEW-09 | BRD 10.1: `OQ-35` hóa đơn XML chưa đối chiếu Công báo | T | ✔ đọc | Docs | — | Chỉ ghi giới hạn |
 
-### Đ9 — Để sau buổi bảo vệ / ghi giới hạn (đề xuất, Owner duyệt ở Q-23)
+### Đ9 — Nợ còn lại: **Owner 12/12 (D12-42) — làm hết trước buổi bảo vệ**, không để sau
 
 | Nhóm | Mã | Lý do để sau |
 | --- | --- | --- |
