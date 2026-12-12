@@ -87,3 +87,6 @@ Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối t�
 | D12-36 | Lớp lỗi không ném, tệp mồ côi, tham số không tác dụng | Xóa 4 lớp lỗi, 2 tệp, 2 tham số (`ACTIVITY_WINDOW_MINUTES`, `FORECAST_ERROR_THRESHOLD_PERCENT`); phần trong vùng Đợt 1 để lượt 2 |
 | D12-37 (Q-15) | Nhắc/thu lại lời mời nhà cung cấp chưa nhận (`QĐ-62j`, `QĐ-121f`, SD-19, BUG-04, TC-1005) | **Bỏ hẳn** (hệ thống không đọc được trạng thái chấp nhận từ hãng); xóa 2 tham số `INVITATION_*`; đóng SD-19/BL-#48; ghi QĐ mới ở Docs |
 | D12-38 | Gói dọn code đủ chưa | Bổ sung quét tầng DB, lớp lỗi, tệp mồ côi, tham số (kiểm kê 0.4). Phần **đọc từng dòng** (nhánh không tới được bên trong hàm còn dùng) thuộc review Prompt 4 ở chat khác |
+| D12-39 | Thứ tự hai gói | **Dọn code làm trước, Đợt 1 sau** (thay D12-8, D12-30): gộp lượt 1 + lượt 2 thành một gói (pha A), bỏ vùng cấm; Đợt 1 tách từ `dev` sau khi pha A merge |
+| D12-40 | Xóa cột chết trên bảng còn dùng | **2 bước theo quy ước repo**: pha A đánh dấu `@ignore` (bản mới không đọc), pha B (PR riêng sau khi pha A deploy) `DROP COLUMN`; 14 bảng và giá trị enum xóa ở pha A; migration tự từ chối `P0001` khi còn dữ liệu |
+| D12-41 | Cột chết có giá trị mặc định (`announced_at` 11 dòng `now()`, `override_years` 26 dòng `{}`) | Xóa cả hai; migration chỉ từ chối khi có dữ liệu thật |

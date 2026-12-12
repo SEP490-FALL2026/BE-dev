@@ -1,6 +1,6 @@
 # SPEC 1.2 — Đợt Đ1: số liệu khớp giữa các màn (góp ý hội đồng T-01, T-02, T-03, T-04, NEW-01)
 
-> Viết 12/12/2026 (chat điều phối). **1.1:** mọi lựa chọn ở §2.2 do Owner chốt (lượt 2, 12/12) — không còn lựa chọn của điều phối. **1.2:** thêm phần F (FB-19) và chặn gửi/ban hành khi còn khoản chờ duyệt chi (FB-07), Owner chốt lượt 3 (D12-21 → D12-23); mã góp ý theo xlsx `FB-xx` ([đối chiếu](../../backlog/REVIEW3-DOI-CHIEU.md)). Nguồn quyết định: [D12-1 → D12-5](../../coordinator/2026-12-12/DECISIONS.md) (Owner 12/12/2026,
+> Viết 12/12/2026 (chat điều phối). **1.1:** mọi lựa chọn ở §2.2 do Owner chốt (lượt 2, 12/12) — không còn lựa chọn của điều phối. **Thứ tự (D12-39):** code **sau** gói dọn code pha A. **1.2:** thêm phần F (FB-19) và chặn gửi/ban hành khi còn khoản chờ duyệt chi (FB-07), Owner chốt lượt 3 (D12-21 → D12-23); mã góp ý theo xlsx `FB-xx` ([đối chiếu](../../backlog/REVIEW3-DOI-CHIEU.md)). Nguồn quyết định: [D12-1 → D12-5](../../coordinator/2026-12-12/DECISIONS.md) (Owner 12/12/2026,
 > chưa phải xác nhận GVHD/hội đồng). Danh sách việc: [TONG-HOP-VIEC.md Đ1](../../backlog/TONG-HOP-VIEC.md). Hiện trạng đối chiếu
 > `origin/dev` `cd7b42952` (= `main` `2fd0c5cd9` + tài liệu) và DB VPS (chỉ đọc) 12/12/2026.
 

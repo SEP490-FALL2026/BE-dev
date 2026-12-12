@@ -121,5 +121,5 @@ Cách quét: tên được `export` chỉ xuất hiện đúng một lần trong
 
 ## 3. Kết quả
 
-Owner đã duyệt các nhóm xóa (D12-26 → D12-30). Gói code: [`packages/don-code-2026-12-12/`](../../packages/don-code-2026-12-12/SPEC.md) — lượt 1
-chạy song song Đợt 1, lượt 2 (trạng thái ma + 17 export trong vùng Đợt 1) sau khi Đợt 1 merge.
+Owner đã duyệt các nhóm xóa (D12-26 → D12-30). Gói code: [`packages/don-code-2026-12-12/`](../../packages/don-code-2026-12-12/SPEC.md) — pha A (code + bảng + giá trị enum + `@ignore` cột) làm
+trước Đợt 1; pha B (`DROP COLUMN`) sau khi pha A deploy (D12-39 → D12-41).

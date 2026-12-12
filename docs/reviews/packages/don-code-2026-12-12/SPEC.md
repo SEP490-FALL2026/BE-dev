@@ -1,13 +1,14 @@
-# SPEC 1.1 — Dọn code thừa (BUG-11), lượt 1 — chạy song song Đợt 1
+# SPEC 2.0 — Dọn code thừa (BUG-11) — làm **trước** Đợt 1, một nhánh
 
 > Viết 12/12/2026 (chat điều phối). Nguồn: [kiểm kê 0.3](../../audits/dead-code-2026-12-12/INVENTORY.md), quyết định Owner D12-26 → D12-33
-> ([DECISIONS](../../coordinator/2026-12-12/DECISIONS.md) mục 4). Đối chiếu `origin/dev` `751414312` + DB VPS (chỉ đọc) 12/12. **1.1:** thêm X-10, X-11 (lớp lỗi, tệp mồ côi) và lượt 2 tầng DB (D12-35 → D12-38). **Mọi mục xóa đều đã
+> ([DECISIONS](../../coordinator/2026-12-12/DECISIONS.md) mục 4). Đối chiếu `origin/dev` `751414312` + DB VPS (chỉ đọc) 12/12. **1.1:** thêm X-10, X-11 (lớp lỗi, tệp mồ côi) và lượt 2 tầng DB (D12-35 → D12-38). **2.0:** Owner đổi thứ tự (D12-39) — gói này code **trước**, Đợt 1 sau, nên **gộp lượt 1 và lượt 2 vào một gói**, bỏ vùng cấm; cột chết xóa **2 bước** (D12-40), hai cột có giá trị mặc định xử lý theo D12-41. **Mọi mục xóa đều đã
 > được Owner duyệt**; không có lựa chọn nào do điều phối tự quyết.
 
 ## 1. Mục tiêu
 
-Xóa code không còn luồng nào chạy tới, để `src` gọn, không còn code chết — **không đổi hành vi nghiệp vụ đang chạy** (trừ các thay đổi contract Owner
-đã duyệt ở §3). Chạy **song song** với Đợt 1 (`feat/d1-so-lieu`), nên lượt 1 **không** sửa tệp nào Đợt 1 sửa (§4).
+Xóa code và đối tượng DB không còn luồng nào chạy tới, để `src` và schema gọn, không còn code chết — **không đổi hành vi nghiệp vụ đang chạy** (trừ các
+thay đổi contract Owner đã duyệt ở §3). Gói làm **trước** Đợt 1 (`feat/d1-so-lieu` tách từ `dev` **sau** khi gói này merge), nên không có vùng cấm.
+Gồm **pha A** (nhánh `chore/don-code`, một PR) và **pha B** (PR nhỏ sau khi pha A đã deploy lên VPS: xóa cột — §4.4).
 
 ## 2. Giữ — tuyệt đối không xóa, không sửa (D12-9, D12-10)
 
@@ -19,7 +20,7 @@ Xóa code không còn luồng nào chạy tới, để `src` gọn, không còn 
   `HANDOVER_CONFIRMATION_OVERDUE`.
 - Hành động audit còn dòng trong DB: `BUDGET_VERSION.APPROVED`, `BUDGET_VERSION.CHANGES_REQUESTED` (đọc nhật ký cũ).
 
-## 3. Xóa ở lượt 1 (Owner duyệt)
+## 3. Xóa ở pha A — phần code (Owner duyệt)
 
 | Mã | Xóa | Nơi | Contract FE đổi | Quyết định |
 | --- | --- | --- | --- | --- |
@@ -31,14 +32,14 @@ Xóa code không còn luồng nào chạy tới, để `src` gọn, không còn 
 | X-6 | Mục "nợ 7 ngày" `DEBT_AFTER_DAYS`, `isDebt`, tham số lọc `debt` và trường `debt` của hàng hết hạn | `licensing/expiry/expiry.policy.ts`, `expiry-queue.service.ts`, DTO hàng hết hạn | Bỏ query `debt` và trường `debt` | D12-28 (`QĐ-121m`) |
 | X-7 | Trường `loginEmail` khi tạo tài khoản (đã đánh dấu bỏ) và lỗi `APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL` (lớp lỗi, ví dụ `ACCOUNT_ERROR_EXAMPLES`, mô tả ở `app-users.controller.ts:144`, câu thông báo) | `identity-access/accounts/account-management.dto.ts` + service | Gửi `loginEmail` ⟹ `422 VALIDATION_ERROR` (body strict) | D12-28 |
 | X-8 | Giá trị `RE_EXECUTION` trong kiểu nguồn thu hồi TypeScript | `licensing/public/licensing.types.ts:299` | Không (chưa bao giờ trả ra) | D12-28 |
-| X-10 | 3 lớp lỗi không bao giờ được ném ngoài vùng Đợt 1: `LicenseLotFixedError` (`catalog/license-lot/license-lot.errors.ts`), `RevocationHookRefusedError` (`licensing/public/licensing.errors.ts`), `ReportingCurrencyNotSupportedError` (`src/core/money/money.errors.ts`, chỉ test dùng — xóa cả test) + ví dụ OpenAPI/câu thông báo/nhánh `http-errors` chỉ chúng dùng | các tệp nêu | Bớt mã lỗi chưa bao giờ trả ra | D12-36 |
+| X-10 | 3 lớp lỗi không bao giờ được ném: `LicenseLotFixedError` (`catalog/license-lot/license-lot.errors.ts`), `RevocationHookRefusedError` (`licensing/public/licensing.errors.ts`), `ReportingCurrencyNotSupportedError` (`src/core/money/money.errors.ts`, chỉ test dùng — xóa cả test) + ví dụ OpenAPI/câu thông báo/nhánh `http-errors` chỉ chúng dùng | các tệp nêu | Bớt mã lỗi chưa bao giờ trả ra | D12-36 |
 | X-11 | 2 tệp không ai import: `ai-assist/invocation/invocation-error-codes.types.ts`, `budgets/seat-month/seat-month-pool.policy.ts` (+ spec của nó) | các tệp nêu | Không | D12-36 |
-| X-9 | 46 export không nơi nào trong `src` dùng (`DEAD`) hoặc chỉ test dùng (`TEST-ONLY`) ngoài vùng Đợt 1 — bảng §3.1 | nhiều module | Không (nội bộ) | D12-29 |
+| X-9 | 65 export (gồm 19 export trước là "lượt 2") không nơi nào trong `src` dùng (`DEAD`) hoặc chỉ test dùng (`TEST-ONLY`) ngoài vùng Đợt 1 — bảng §3.1 | nhiều module | Không (nội bộ) | D12-29 |
 
 Lưu ý X-4: ADR/quy ước có thể yêu cầu route nghỉ trả `410` thay vì xóa — nếu gate (`test:gates`, manifest ví dụ OpenAPI) bắt buộc giữ, **dừng**, ghi
 `D-n cần Owner`, không tự giữ route.
 
-### 3.1. Bảng export (X-9, lượt 1)
+### 3.1. Bảng export (X-9)
 
 `DEAD`: xóa khai báo (và import thừa). `TEST-ONLY`: đọc hàm — **luật cũ còn sót** (không luồng sản phẩm nào gọi, luật đã đổi) ⟹ xóa hàm + test của
 nó; **hàm kiểm thử có chủ ý** (helper chung cho test, gate) hoặc **nghi ngờ** ⟹ giữ, ghi `D-n` (tên, lý do) trong `PROGRESS.md` cho Owner.
@@ -91,44 +92,6 @@ nó; **hàm kiểm thử có chủ ý** (helper chung cho test, gate) hoặc **n
 | TEST-ONLY | `kindOfType` | `src/modules/requests/request-draft/request-draft.policy.ts` |
 | TEST-ONLY | `lacksInvoice` | `src/modules/requests/purchase-invoice/purchase-invoice-missing-periods.policy.ts` |
 | DEAD | `IdentifierRef` | `src/modules/usage/vendor-import/vendor-import.types.ts` |
-
-## 4. Không sửa ở lượt 1 (vùng Đợt 1 — D12-30)
-
-Không sửa bất kỳ tệp nào dưới đây; mục xóa nằm trong đó để **lượt 2** (sau khi `feat/d1-so-lieu` merge vào `dev`):
-`src/core/term-limit.ts`; `src/modules/requests/{access-request,group-request,group-request-submission,assessment,renewal-request,grant,grant-queue,cancellation,year-start-commitments,spend,public}/**`;
-`src/modules/personnel/{transfer,transfer-grace,impact-preview}/**`; `src/modules/budgets/{version,proposal,cycle,budget,public,attachment}/**`; `src/modules/policies/import-template/**`;
-`src/modules/operating-parameters/**`; `src/modules/ai-assist/decision-analysis/**`; `src/cli/seed/**`; `src/app/messages/requests-need.messages.ts` và
-tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 không có migration).
-
-**Lượt 2 (ghi sẵn, làm sau khi Đợt 1 merge — PROMPT riêng sẽ viết khi tới lượt):**
-
-1. Trạng thái ma `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET` — xóa hàm đổi tên ở `access-request.policy.ts:39-41` + bỏ 2 giá trị enum (D12-29).
-2. `GroupRequestLineNotFoundError` (lớp lỗi không bao giờ ném, `requests/group-request/`) (D12-36).
-3. 4 tham số vận hành không code nào đọc: `ACTIVITY_WINDOW_MINUTES`, `FORECAST_ERROR_THRESHOLD_PERCENT` (D12-36), `INVITATION_REMINDER_DAYS`,
-   `INVITATION_WITHDRAW_DAYS` (D12-37: bỏ hẳn luồng nhắc/thu lại lời mời nhà cung cấp, đóng SD-19/BL-#48).
-4. **Tầng DB chết (D12-35)** — VPS 12/12: mọi bảng dưới đây **0 dòng**, không code nào (kể cả SQL thô) đọc/ghi; Neon kiểm lại từng mục (0 dòng trên DB
-   CI, không tham chiếu trong `src`, `test`, `scripts`, view/trigger SQL) trước khi viết migration; mỗi nhóm luồng một migration; xóa luôn trường quan hệ
-   Prisma trỏ tới bảng bị xóa.
-   - Bảng (14): `budget_proposal_lines`, `budget_version_lines`, `budget_version_line_changes`, `budget_department_ceilings`, `plan_term_opinions`,
-     `plan_workspace_admins`, `application_business_owners`, `application_retirement_confirmations`, `handover_duties`, `service_account_duty_notices`,
-     `transfer_reviews`, `transfer_review_items`, `request_finance_reviews`, `budget_information_requests`.
-   - Cột không code nào dùng (ngoài các bảng trên): `budget_cycles.published_by_employee_id`, `.first_published_at`; `applications.business_owner_employee_id`,
-     `.comm_person_to_person_messaging`, `.comm_calls_or_meetings`, `.comm_mailbox`, `.communication_note`; `device_stop_requests.invalid_note`;
-     `subscription_renewals.business_owner_opinion`; `organization_change_announcements.announced_at`; `department_transfers.from_job_title_name`,
-     `.to_job_title_name` (**kiểm kỹ**: DB VPS có giá trị ở cột snapshot? đọc trước khi xóa); `access_requests.many_paid_software`, `.many_paid_software_count`,
-     `.many_paid_software_reason`, `.delegated_batch_id`; `access_request_lines.many_paid_software*` (3); `access_request_steps.no_independent_review`;
-     `approval_records.term_confirmation_reason`; `access_request_assessments.proposed_business_owner_employee_id`, `.payment_frequency`, `.first_payment_on`;
-     `request_supplements.before_expected_spend_on`, `.after_expected_spend_on`; `spend_decisions.override_reason`, `.override_years`.
-   - Giá trị enum không dùng: `HandoverConfirmedRole.DESIGNATED_SUCCESSOR`, `HandoverValue.HANDED_OVER`/`HANDLED`, `TransferReviewDecision.NEEDS_NEW_TOOL`,
-     `OffboardingRoleFlag.SUBSTITUTE_APPROVER`/`FALLBACK_APPROVER`, `BudgetInformationState.ANSWERED`, `BudgetInformationAnswer.WITHIN_LIMIT`/`OVER_LIMIT`,
-     `BudgetInformationCloseReason.STEP_CLOSED`, `ApprovalDeciderRole.FALLBACK_APPROVER`, `PaymentFrequency.UPFRONT_ONCE`,
-     `FinanceReviewOutcome.ASSESSED`/`BUDGET_REVISION_NEEDED`, `FinanceDirection.RECOMMEND_*` (3); enum chỉ phục vụ bảng bị xóa thì xóa cả kiểu.
-   - Cột có giá trị trong DB (khác 0/null) ⟹ **dừng mục đó**, ghi `D-n cần Owner`.
-   - Sau lượt 2: ERD Docs (Conceptual/Logical) sửa theo (điều phối).
-5. 19 export trong vùng Đợt 1:
-
-| Loại | Tên | Tệp |
-| --- | --- | --- |
 | DEAD | `LINE_DESCRIPTION_MAX` | `src/modules/budgets/budget/budget.policy.ts` |
 | TEST-ONLY | `RunningUncommittedReader` | `src/modules/budgets/public/budgets-read.api.ts` |
 | TEST-ONLY | `cycleAcceptsWork` | `src/modules/budgets/cycle/cycle.policy.ts` |
@@ -149,6 +112,62 @@ tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 khôn
 | DEAD | `MAX_SUBMIT_ATTACHMENT_IDS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
 | DEAD | `VALID_TRANSITIONS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
 
+## 4. Pha A — phần còn lại và tầng DB (Owner duyệt)
+
+| Mã | Xóa | Nơi | Quyết định |
+| --- | --- | --- | --- |
+| X-12 | Trạng thái ma `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET` của `AccessRequestState`: hàm đổi tên cũ ⟹ mới (`access-request.policy.ts:39-41`) + bỏ 2 giá trị enum (migration tạo lại kiểu, §4.2) | `requests/access-request/*`, `prisma/models/requests.prisma` | D12-29 |
+| X-13 | Lớp lỗi `GroupRequestLineNotFoundError` (không bao giờ ném) + ví dụ/câu thông báo chỉ nó dùng | `requests/group-request/*` | D12-36 |
+| X-14 | 4 tham số vận hành không code nào đọc: `ACTIVITY_WINDOW_MINUTES`, `FORECAST_ERROR_THRESHOLD_PERCENT`, `INVITATION_REMINDER_DAYS`, `INVITATION_WITHDRAW_DAYS` (+ dòng giá trị đã lưu của chúng nếu bảng tham số giữ theo khóa — kiểm repo `operating-parameters`) | `operating-parameters/*` | D12-36, D12-37 |
+| X-15 | 14 bảng chết (§4.1) + trường quan hệ Prisma trỏ tới chúng + kiểu enum chỉ chúng dùng | `prisma/models/*`, migration | D12-35 |
+| X-16 | Giá trị enum chết trên kiểu còn dùng (§4.2) | `prisma/models/*`, migration | D12-35 |
+| X-17 | Cột chết trên bảng còn dùng: **pha A** chỉ đánh dấu `@ignore` trong Prisma (client không đọc/ghi nữa, DB giữ cột); **pha B** mới `DROP COLUMN` (§4.3, §4.4) | `prisma/models/*` | D12-40, D12-41 |
+
+### 4.1. Bảng xóa (pha A, mỗi nhóm luồng một migration)
+
+VPS 12/12: mọi bảng **0 dòng**; không code nào trong `src` (kể cả SQL thô) đọc/ghi. Bản đang chạy không đọc chúng ⟹ quay về bản trước vẫn an toàn.
+
+| Migration | Bảng | Kiểu enum chỉ chúng dùng (xóa cùng) |
+| --- | --- | --- |
+| `…_budgets_drop_proposal_lines` | `budget_proposal_lines`, `budget_version_lines`, `budget_version_line_changes`, `budget_department_ceilings` | `BudgetRepeatCycle` nếu chỉ các bảng này dùng |
+| `…_catalog_drop_business_owner` | `application_business_owners`, `application_retirement_confirmations`, `plan_term_opinions`, `plan_workspace_admins` | kiểm |
+| `…_licensing_drop_handover_duties` | `handover_duties`, `service_account_duty_notices` | `HandoverConfirmedRole`, `HandoverValue`, `HandoverConfirmerRole` nếu chỉ chúng dùng |
+| `…_personnel_drop_transfer_reviews` | `transfer_reviews`, `transfer_review_items` | `TransferReviewDecision` nếu chỉ chúng dùng |
+| `…_requests_drop_finance_review` | `request_finance_reviews`, `budget_information_requests` | `FinanceReviewOutcome`, `FinanceDirection`, `BudgetInformationState`, `BudgetInformationAnswer`, `BudgetInformationCloseReason` nếu chỉ chúng dùng |
+
+Mỗi migration **tự từ chối trước khi xóa** theo quy ước repo (`docs/guides/containers.md` mục "Releasing the removal…"): còn dòng nào ⟹ `RAISE EXCEPTION`
+mã `P0001`, nêu bảng và số dòng; không xóa dữ liệu. Xóa kèm trigger/hàm/chỉ mục/khóa ngoại của bảng; khóa ngoại từ bảng khác trỏ tới thì xóa ràng buộc đó
+trước. Không `down` (`DB-05`).
+
+### 4.2. Giá trị enum xóa (pha A)
+
+`AccessRequestState.AWAITING_FINANCE_REVIEW`, `.AWAITING_BUDGET`; `OffboardingRoleFlag.SUBSTITUTE_APPROVER`, `.FALLBACK_APPROVER`;
+`ApprovalDeciderRole.FALLBACK_APPROVER` (giá trị trên kiểu enum của bảng bị xóa thì đi cùng §4.1). PostgreSQL không xóa được một giá trị enum: migration
+đổi tên kiểu cũ, tạo kiểu mới không có giá trị đó, `ALTER COLUMN … TYPE … USING col::text::<kiểu mới>` cho **mọi** cột dùng kiểu (kể cả mảng, view, hàm,
+`CHECK`, giá trị mặc định), rồi xóa kiểu cũ. Còn dòng mang giá trị bị xóa ⟹ `P0001`. Bản đang chạy không ghi các giá trị này ⟹ quay về vẫn an toàn.
+`PaymentFrequency.UPFRONT_ONCE`: kiểu chỉ cột chết `access_request_assessments.payment_frequency` dùng ⟹ để **pha B** xóa cả cột và kiểu.
+
+### 4.3. Cột chết — pha A đánh dấu `@ignore`
+
+Pha A thêm `@ignore` cho từng cột dưới đây trong `prisma/models/*` (không migration — schema vẫn khớp DB, CI drift xanh), xóa mọi tham chiếu còn sót
+(không có theo kiểm kê). Bản pha A deploy xong là bản đầu tiên **không** đọc các cột này.
+
+`budget_cycles.published_by_employee_id`, `.first_published_at`; `applications.business_owner_employee_id`, `.comm_person_to_person_messaging`,
+`.comm_calls_or_meetings`, `.comm_mailbox`, `.communication_note`; `device_stop_requests.invalid_note`; `subscription_renewals.business_owner_opinion`;
+`organization_change_announcements.announced_at` (D12-41: giá trị chỉ là mặc định `now()`, `created_at` đã giữ thời điểm); `department_transfers.from_job_title_name`,
+`.to_job_title_name`; `access_requests.many_paid_software`, `.many_paid_software_count`, `.many_paid_software_reason`, `.delegated_batch_id`;
+`access_request_lines.many_paid_software`, `.many_paid_software_count`, `.many_paid_software_reason`; `access_request_steps.no_independent_review`;
+`approval_records.term_confirmation_reason`; `access_request_assessments.proposed_business_owner_employee_id`, `.payment_frequency`, `.first_payment_on`;
+`request_supplements.before_expected_spend_on`, `.after_expected_spend_on`; `spend_decisions.override_reason`, `.override_years`.
+
+Cột có `NOT NULL` không mặc định ⟹ `@ignore` làm Prisma không ghi được dòng mới ⟹ **dừng cột đó**, ghi `D-n cần Owner` (không tự thêm mặc định).
+
+### 4.4. Pha B — xóa cột (PR riêng, chỉ sau khi pha A đã deploy lên VPS)
+
+Một migration `…_drop_dead_columns`: với mỗi cột §4.3, **từ chối** (`P0001`) nếu có dữ liệu thật — giá trị không null, trừ `override_years = '{}'` (mảng rỗng)
+và `announced_at` (mặc định `now()`, D12-41) —, rồi `DROP COLUMN` (kèm chỉ mục/khóa ngoại/`CHECK` của cột) và xóa field khỏi Prisma; xóa kiểu
+`PaymentFrequency`. Điều kiện deploy: bản đang chạy là pha A hoặc mới hơn (ghi trong mô tả PR và `docs/guides/containers.md` như mục project/approval-role).
+
 ## 5. Ví dụ kiểm (`VD-n`) — mỗi dòng ≥ 1 test, không sửa kỳ vọng
 
 | VD | Đầu vào | Kết quả mong đợi |
@@ -162,13 +181,19 @@ tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 khôn
 | VD-7 | `GET /audit-actions` | Không còn 6 hành động X-2; `BUDGET_VERSION.APPROVED` vẫn còn |
 | VD-8 | Kiểm danh mục thông báo (test policy có sẵn) | Không còn 15 loại X-1; 4 loại giữ vẫn còn; mọi loại còn lại vẫn có chữ vi/en |
 | VD-10 | Typecheck sau khi xóa X-10, X-11 | Xanh; không còn import tới tệp/lớp đã xóa |
+| VD-11 | Chạy toàn bộ migration trên DB rỗng (CI job `quality`) | Xanh, không drift giữa Prisma và migration |
+| VD-12 | DB có 1 dòng trong `transfer_reviews` (test tích hợp migration, mẫu test migration có sẵn) rồi chạy migration xóa bảng | `P0001`, nêu bảng; bảng còn nguyên |
+| VD-13 | DB có 1 `access_requests` ở `AWAITING_BUDGET` rồi chạy migration enum | `P0001`; kiểu enum giữ nguyên |
+| VD-14 | `GET /operating-parameters` | Không còn 4 tham số X-14 |
+| VD-15 | Typecheck pha A | Không type Prisma nào còn trường của cột `@ignore` hay bảng đã xóa |
+| VD-16 | Pha B trên DB có `spend_decisions.override_reason` khác null | `P0001`; cột còn nguyên. `override_years = '{}'` và `announced_at` có giá trị ⟹ không chặn |
 | VD-9 | Gate thông điệp (mỗi mã lỗi có câu, mỗi câu có mã) nếu có | Xanh sau khi bỏ X-3 |
 
-Không có `MUT-n`: gói chỉ xóa, không thêm luật tiền/quyền. Bằng chứng thay thế: typecheck, lint, arch, rules, gates, openapi export, CI đầy đủ xanh.
+Không có `MUT-n`: gói chỉ xóa, không thêm luật tiền/quyền (chặn `P0001` của migration kiểm bằng VD-12, VD-13, VD-16). Bằng chứng thay thế: typecheck, lint, arch, rules, gates, openapi export, CI đầy đủ xanh.
 
 ## 6. Kiểm thử
 
-`pnpm typecheck` → `pnpm lint` (tệp đã sửa) → `pnpm arch:check` → `pnpm rules:check` → `pnpm test:gates` → `pnpm openapi:export` + `git diff --stat
+`pnpm prisma:validate` → `pnpm typecheck` → `pnpm lint` (tệp đã sửa) → `pnpm arch:check` → `pnpm rules:check` → `pnpm test:gates` → `pnpm openapi:export` + `git diff --stat
 openapi.json` → `pnpm jest <spec đã sửa>`; CI đầy đủ + nightly trên GitHub sau commit cuối.
 
 ## 7. Việc đi kèm (điều phối)
