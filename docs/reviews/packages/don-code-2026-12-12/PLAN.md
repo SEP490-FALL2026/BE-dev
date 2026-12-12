@@ -11,7 +11,7 @@
 | R4 | X-4, X-5 | Route duyệt điều chỉnh + nhánh 3 kiểu đã nghỉ | VD-1 → VD-3 |
 | R5 | X-6 | Nợ 7 ngày của hàng hết hạn | VD-4, VD-5 |
 | R6 | X-7, X-8 | `loginEmail`, `RE_EXECUTION` | VD-6 |
-| R7 | X-9 | 48 export (đọc từng `TEST-ONLY`) | — |
+| R7 | X-9 | 46 export (đọc từng `TEST-ONLY`) | — |
 | R7b | X-10, X-11 | 3 lớp lỗi, 2 tệp mồ côi | VD-10 |
 | R8 | §6 | `openapi:export`, push, CI đầy đủ + nightly, báo cáo | — |
 

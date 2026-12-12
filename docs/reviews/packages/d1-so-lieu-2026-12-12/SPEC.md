@@ -131,9 +131,9 @@ Super Admin đã đặt, không có thì mặc định.
 
 1. `termRuleOf`: `K2`, `K5` ⟹ `longTermAllowed: false`. `checkNoMonths`: `null` ⟹ `TERM_LONG_TERM_NOT_ALLOWED` với mọi người; `undefined` ⟹
    **không lỗi**, người gọi điền mặc định (bước 2). `K4` không đổi (không hỏi tháng). `K1` năm không đổi.
-1b. Request tiếp tục sử dụng: trường `longTerm: true` ⟹ `422 TERM_LONG_TERM_NOT_ALLOWED` (giữ trường trong schema, đánh dấu deprecated, để FE cũ nhận đúng mã thay vì 400).
+1b. Request tiếp tục sử dụng: trường `longTerm: true` ⟹ `422 TERM_LONG_TERM_NOT_ALLOWED` (giữ trường trong schema, đánh dấu deprecated, để FE cũ nhận đúng mã thay vì `422 VALIDATION_ERROR`).
 2. Hàm thuần `defaultTermMonths(start: BusinessDate): number = 13 − tháng(start)` ở `src/core/term-limit.ts`. Gọi ở **mọi** nơi nhận số tháng khi
-   form không gửi: gửi Request cá nhân, Request nhóm (từng dòng), IT đánh giá Request, Request tiếp tục sử dụng (ngày bắt đầu = ngày sau ngày kết
+   form không gửi: gửi Request cá nhân, Request nhóm (một thời hạn cho cả Request), IT đánh giá Request, Request tiếp tục sử dụng (ngày bắt đầu = ngày sau ngày kết
    thúc quyền đang có). Số tháng điền vào được **lưu** (`term_months`) và đi tiếp như số người gửi tự nhập (định giá, kiểm ngân sách, AI).
    Coder liệt kê mọi nơi gọi `checkTermMonths`/`termRuleOf` trong `PROGRESS.md` và chỉ ra chỗ điền mặc định của từng nơi.
 3. Câu thông báo `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (vi/en) đổi thành "Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không
@@ -143,6 +143,8 @@ Super Admin đã đặt, không có thì mặc định.
 4. **Migration (D12-3b)** — SQL tay, một tệp, chạy lại an toàn:
    - Request `GRANT`/`GROUP_GRANT`/`RENEWAL` kiểu cấp `K1`/`K2`/`K5`, `term_months IS NULL`, **chưa kết thúc** hoặc đã `COMPLETED` mà quyền nó tạo còn chạy ⟹ `term_months = 13 − tháng(ngày bắt
      đầu)` (C-11: ngày bắt đầu = `granted_on` của quyền nếu đã cấp, không thì ngày gửi), `next_year_amount_minor = 0`.
+   - Dòng Request nhóm (`access_request_lines`) của các Request trên còn chạy mà `expected_end_date IS NULL` ⟹ `expected_end_date = 31/12` của năm
+     tài chính hiện hành.
    - Quyền (`license_assignments`) đang chạy (`valid_until IS NULL`, chưa hủy/thất bại) kiểu `K1`/`K2`/`K5`, `expected_end_date IS NULL` ⟹
      `expected_end_date = 31/12` của năm tài chính hiện hành (ngày theo múi giờ tổ chức).
    - **Không** đụng cam kết năm nay đã giữ, `K4`, quyền đã kết thúc. Ghi số dòng đổi vào log migration (`RAISE NOTICE`).
@@ -239,9 +241,9 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | VD-21 | Gửi Request `K1` tháng ngày 15/06/2026, không gửi `termMonths` | `term_months` 7 (trước đây `TERM_REQUIRED`) |
 | VD-22 | Gửi Request `K5` nội bộ không gửi `termMonths` ngày 01/10/2026 | `term_months` 3; tiền `NOT_APPLICABLE` như cũ |
 | VD-23 | Gửi Request `K4` với `termMonths: 6` | `TERM_NOT_ASKED` như cũ; không gửi ⟹ không lỗi, `term_months` null |
-| VD-24 | Request nhóm `K2` gửi 15/06/2026: (a) dòng không gửi tháng; (b) một dòng `termMonths: null` | (a) dòng lưu `term_months` 7; (b) cả Request bị từ chối `TERM_LONG_TERM_NOT_ALLOWED` chỉ đúng dòng đó (theo cách báo lỗi dòng của Request nhóm hiện có) |
+| VD-24 | Request nhóm `K2` gửi 15/06/2026 (thời hạn là của **cả Request**, `groupBodySchema.termMonths`): (a) không gửi `termMonths`; (b) `termMonths: null` | (a) Request lưu `term_months` 7, mọi dòng theo thời hạn đó; (b) `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED`, không tạo Request |
 | VD-25 | IT đánh giá Request đặt `termMonths: null` | `TERM_LONG_TERM_NOT_ALLOWED` |
-| VD-26a | Request tiếp tục sử dụng gửi `longTerm: true` | `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (hoặc mã tương ứng của route gia hạn có sẵn) |
+| VD-26a | Request tiếp tục sử dụng gửi `longTerm: true` | `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (route gia hạn đã ném `AccessRequestTermRefusedError`, `renewal-request-writer.service.ts:79`) |
 | VD-26 | Request tiếp tục sử dụng cho quyền `K2` kết thúc 31/12/2026, không gửi tháng | Ngày bắt đầu 01/01/2027 ⟹ `term_months` 12 |
 | VD-27 | Migration: Request `K2` null tháng, quyền cấp `granted_on` 10/10/2026, đang chạy, `next_year_amount_minor` 7.500.000 | Request `term_months` 3, `next_year_amount_minor` 0; quyền `expected_end_date` 31/12/2026; cam kết 2026 không đổi |
 | VD-28 | Migration: quyền `K4`, quyền đã thu hồi (`valid_until` có), Request đã `COMPLETED` từ năm trước không có quyền đang chạy | Không đổi gì |
@@ -292,8 +294,7 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | MUT-10 | `pendingCarryOf` | bỏ điều kiện bước `SPEND_APPROVAL` đang mở (đếm cả Request đã duyệt) | VD-10 |
 | MUT-11 | `defaultTermMonths` | `12 − tháng` | VD-19, VD-20 |
 | MUT-12 | `checkNoMonths` | cho `null` qua với người không có hạn hợp đồng | VD-18 |
-| MUT-13 | Request tiếp tục sử dụng | ngày bắt đầu = hôm nay thay ngày sau ngày kết thúc | VD-26a | Request tiếp tục sử dụng gửi `longTerm: true` | `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (hoặc mã tương ứng của route gia hạn có sẵn) |
-| VD-26 |
+| MUT-13 | Request tiếp tục sử dụng | ngày bắt đầu = hôm nay thay ngày sau ngày kết thúc | VD-26 |
 | MUT-14 | kiểm dòng BM-10 | bỏ thừa số *số tháng* | VD-31, VD-33 |
 | MUT-15 | kiểm tổng BM-10 | so với dòng Tổng cộng thay vì số gõ tay | VD-32 |
 | MUT-16 | đọc BM-10 | bỏ qua tệp thứ hai | VD-36 |

@@ -33,7 +33,7 @@ Xóa code không còn luồng nào chạy tới, để `src` gọn, không còn 
 | X-8 | Giá trị `RE_EXECUTION` trong kiểu nguồn thu hồi TypeScript | `licensing/public/licensing.types.ts:299` | Không (chưa bao giờ trả ra) | D12-28 |
 | X-10 | 3 lớp lỗi không bao giờ được ném ngoài vùng Đợt 1: `LicenseLotFixedError` (`catalog/license-lot/license-lot.errors.ts`), `RevocationHookRefusedError` (`licensing/public/licensing.errors.ts`), `ReportingCurrencyNotSupportedError` (`src/core/money/money.errors.ts`, chỉ test dùng — xóa cả test) + ví dụ OpenAPI/câu thông báo/nhánh `http-errors` chỉ chúng dùng | các tệp nêu | Bớt mã lỗi chưa bao giờ trả ra | D12-36 |
 | X-11 | 2 tệp không ai import: `ai-assist/invocation/invocation-error-codes.types.ts`, `budgets/seat-month/seat-month-pool.policy.ts` (+ spec của nó) | các tệp nêu | Không | D12-36 |
-| X-9 | 48 export không nơi nào trong `src` dùng (`DEAD`) hoặc chỉ test dùng (`TEST-ONLY`) ngoài vùng Đợt 1 — bảng §3.1 | nhiều module | Không (nội bộ) | D12-29 |
+| X-9 | 46 export không nơi nào trong `src` dùng (`DEAD`) hoặc chỉ test dùng (`TEST-ONLY`) ngoài vùng Đợt 1 — bảng §3.1 | nhiều module | Không (nội bộ) | D12-29 |
 
 Lưu ý X-4: ADR/quy ước có thể yêu cầu route nghỉ trả `410` thay vì xóa — nếu gate (`test:gates`, manifest ví dụ OpenAPI) bắt buộc giữ, **dừng**, ghi
 `D-n cần Owner`, không tự giữ route.
@@ -52,8 +52,6 @@ nó; **hàm kiểm thử có chủ ý** (helper chung cho test, gate) hoặc **n
 | DEAD | `RUN_STUCK_AFTER_MS` | `src/modules/ai-assist/invocation/invocation-error-codes.types.ts` |
 | TEST-ONLY | `aiServiceErrorV2Schema` | `src/modules/ai-assist/ai-service/ai-contract-v2.types.ts` |
 | TEST-ONLY | `DYNAMIC_ACTION_FAMILIES` | `src/modules/audit/action-catalog/audit-action-catalog.policy.ts` |
-| DEAD | `MAX_SUBMIT_ATTACHMENT_IDS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
-| DEAD | `VALID_TRANSITIONS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
 | TEST-ONLY | `applyToMonth` | `src/modules/budgets/commitment/month/commitment-month.policy.ts` |
 | TEST-ONLY | `daysPaidOf` | `src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts` |
 | TEST-ONLY | `isPoolOverReserve` | `src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts` |
@@ -98,7 +96,7 @@ nó; **hàm kiểm thử có chủ ý** (helper chung cho test, gate) hoặc **n
 
 Không sửa bất kỳ tệp nào dưới đây; mục xóa nằm trong đó để **lượt 2** (sau khi `feat/d1-so-lieu` merge vào `dev`):
 `src/core/term-limit.ts`; `src/modules/requests/{access-request,group-request,group-request-submission,assessment,renewal-request,grant,grant-queue,cancellation,year-start-commitments,spend,public}/**`;
-`src/modules/personnel/{transfer,transfer-grace,impact-preview}/**`; `src/modules/budgets/{version,proposal,cycle,budget,public}/**`;
+`src/modules/personnel/{transfer,transfer-grace,impact-preview}/**`; `src/modules/budgets/{version,proposal,cycle,budget,public,attachment}/**`; `src/modules/policies/import-template/**`;
 `src/modules/operating-parameters/**`; `src/modules/ai-assist/decision-analysis/**`; `src/cli/seed/**`; `src/app/messages/requests-need.messages.ts` và
 tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 không có migration).
 
@@ -127,7 +125,7 @@ tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 khôn
      `FinanceReviewOutcome.ASSESSED`/`BUDGET_REVISION_NEEDED`, `FinanceDirection.RECOMMEND_*` (3); enum chỉ phục vụ bảng bị xóa thì xóa cả kiểu.
    - Cột có giá trị trong DB (khác 0/null) ⟹ **dừng mục đó**, ghi `D-n cần Owner`.
    - Sau lượt 2: ERD Docs (Conceptual/Logical) sửa theo (điều phối).
-5. 17 export trong vùng Đợt 1:
+5. 19 export trong vùng Đợt 1:
 
 | Loại | Tên | Tệp |
 | --- | --- | --- |
@@ -148,6 +146,8 @@ tệp message của budgets mà Đợt 1 thêm mã; `prisma/**` (lượt 1 khôn
 | TEST-ONLY | `lateGrantShare` | `src/modules/requests/grant/seat-release.policy.ts` |
 | TEST-ONLY | `refusalsWithoutReason` | `src/modules/requests/group-request/group-line-decision.policy.ts` |
 | TEST-ONLY | `revocationEndsOn` | `src/modules/requests/grant/seat-release.policy.ts` |
+| DEAD | `MAX_SUBMIT_ATTACHMENT_IDS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
+| DEAD | `VALID_TRANSITIONS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
 
 ## 5. Ví dụ kiểm (`VD-n`) — mỗi dòng ≥ 1 test, không sửa kỳ vọng
 

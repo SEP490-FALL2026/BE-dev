@@ -6,11 +6,11 @@
 | Task | Phần SPEC | Việc | VD | Cỡ |
 | --- | --- | --- | --- | --- |
 | T1 | 4.5 | Trần kho mặc định 30 % | VD-42 → VD-44 | S |
-| T2 | 4.3 (1–3) | Bỏ "Dùng lâu dài", mặc định số tháng, câu thông báo, chữ AI, mẫu BM-10 cột *Số tháng*, seed | VD-18 → VD-26 | M |
+| T2 | 4.3 (1–3) | Bỏ "Dùng lâu dài", mặc định số tháng, câu thông báo, chữ AI, mẫu BM-10 cột *Số tháng*, seed | VD-18 → VD-26, VD-26a | M |
 | T3 | 4.3 (4) | Migration quyền/Request cũ không hạn | VD-27 → VD-30 | S–M |
 | T4 | 4.1, 4.7 | Tiền trả về khi điều chuyển: phép tính chung, `moneyBack`, ảnh chụp, lịch sử; `grantStage` + `grantSummary` | VD-1 → VD-7, VD-45 → VD-46 | M |
 | T5 | 4.2, 4.8 | Chuyển năm: chặn `BELOW_CARRIED_OVER`, `pendingCarriedOver`, route đối chiếu, chặn gửi/ký ban hành khi còn khoản chờ | VD-8 → VD-17, VD-47 → VD-50 | M |
-| T6 | 4.4 | BM-10: đọc, kiểm, `form-check`, cột `form_lines` | VD-31 → VD-41 | M–L |
+| T6 | 4.4 | BM-10: đọc, kiểm, `form-check`, cột `form_lines` | VD-31 → VD-41 (gồm VD-39a → VD-39d) | M–L |
 | T7 | 7, 8 | `openapi:export`, đột biến `MUT-1 → MUT-22`, `MUTATION.md`, CI đầy đủ + nightly | — | M |
 
 ## T1 — trần kho

@@ -7,7 +7,7 @@ sửa tệp nào thuộc vùng Đợt 1 (SPEC §4).
 
 1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` — **SPEC 1.1** (§2 giữ, §3 xóa, §4 vùng cấm, §5 `VD-n`). Đọc trên đĩa,
    **không** sửa gì trong `coord-1204`.
-2. `…/don-code-2026-12-12/PLAN.md` — **PLAN 1.1** (8 task R1 → R8).
+2. `…/don-code-2026-12-12/PLAN.md` — **PLAN 1.1** (9 task: R1 → R8 và R7b).
 3. `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/guides/quy-trinh-code-ai.md`.
 
 ## Nhánh
