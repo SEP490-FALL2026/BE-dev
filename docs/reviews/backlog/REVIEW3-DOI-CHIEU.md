@@ -12,8 +12,8 @@
 | **danh-sach-chinh-sua-he-thong.md** (07/12) | Bạn của Owner | 15 ý tóm tắt | **Thấp** — thiếu nhiều ý, có ý sai (mục 4) |
 
 Lưu ý: các thầy cô trong NoteGhiAm/xlsx ghi nhãn "Thầy 1 / Thầy 2 / Cô" theo giọng; PDF cho tên thật của hội đồng (Chủ tịch, Thư ký, Ủy viên).
-Cô Nguyễn Thị Cẩm Hương là mentor, không nằm trong hội đồng này. Tab "Cấu hình" của xlsx đổi được nhãn sang tên thật — **Owner xác nhận ai là
-Thầy 1 / Thầy 2 / Cô** trước khi ghi tên vào tài liệu nộp.
+Cô Nguyễn Thị Cẩm Hương là mentor, không nằm trong hội đồng này. Tab "Cấu hình" của xlsx đổi được nhãn sang tên thật — **Owner xác nhận 12/12 (D12-34):** Thầy 1 = Chủ tịch
+Thầy Đặng Ngọc Minh Đức; Thầy 2 = Ủy viên Thầy Lê Vũ Trường; Cô = Thư ký Cô Thân Thị Ngọc Vân.
 
 ## 2. Ý có trong PDF chính thức (bắt buộc sửa)
 
@@ -22,7 +22,7 @@ Thầy 1 / Thầy 2 / Cô** trước khi ghi tên vào tài liệu nộp.
 | Nộp tài liệu EduNext không đúng hướng dẫn, nộp lại | FB-01 | NoteGhiAm thêm: thư mục **Progress Report**, trước ít nhất 1 ngày |
 | F1 duyệt chi dựa vào field gì; cần **màn hiển thị chi tiêu, dự toán** để duyệt; Excel chưa số hóa, số trên màn và trong file không liên quan vẫn qua | FB-04, FB-05 | |
 | F1 "hạn nộp đề xuất" ⟹ "bắt đầu nộp đề xuất"; quá hạn mà phòng chưa xong thì sao (nhóm: "để người có trách nhiệm tự duyệt luôn") | FB-08, FB-10 | Câu trả lời trong biên bản **khác** câu nhóm nói trong ghi âm (Finance lập theo số liệu nền) — phải chốt một luật và trả lời thống nhất |
-| F1 phiên bản ngân sách: **phòng nhận ngân sách sẽ xác nhận ngân sách nhận** | — | Chỉ có trong PDF; có vẻ là mô tả luồng nhóm demo, không phải yêu cầu — **Owner xác nhận** |
+| F1 phiên bản ngân sách: **phòng nhận ngân sách sẽ xác nhận ngân sách nhận** | — | Code không có bước này, BRD không có luật ⟹ nhóm nói sai lúc demo; **không thêm bước, sửa lời trình bày** (D12-33) |
 | F1 cam kết chuyển năm "55.036.00": chỗ nào cho thấy chuyển số tiền này? không có chức năng; số trên màn ngân sách 2026 không khớp màn sửa kỳ | FB-06, FB-07 | NoteGhiAm thêm: 62 triệu, chờ duyệt chi >3 triệu, "chưa chốt khoản chờ duyệt mà đã ban hành năm mới là sai nghiệp vụ" |
 | F2 "không tính được tổng" do "thời gian lâu dài" ⟹ theo năm tài chính/gói | FB-11 | |
 | F2 Kho dùng chung "đang thu hồi": lý do (1/3) ở đâu, khi nào thu hồi (Phạm Thu Dung) | FB-12 | |

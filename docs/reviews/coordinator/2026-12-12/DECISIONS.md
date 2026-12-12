@@ -69,3 +69,17 @@ Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối t�
 | D12-23 | Chặn ở bước nào | Finance **gửi** phiên bản và Finance **ký ban hành** |
 | D12-24 | Mã chuẩn góp ý review 3 | PDF biên bản là nguồn chính thức; xlsx `FB-01 … FB-30` là mã việc; tệp `danh-sach-chinh-sua-he-thong.md` không dùng |
 | D12-25 | Câu PDF "phòng nhận ngân sách sẽ xác nhận ngân sách nhận" | Mô tả luồng nhóm demo; điều phối kiểm code xem có đúng |
+
+## 4. Lượt 4 (12/12/2026) — gói dọn code và tên hội đồng
+
+| Mã | Câu hỏi | Owner chọn |
+| --- | --- | --- |
+| D12-26 | 19 loại thông báo không nơi phát | Xóa 15; giữ `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`, `HANDOVER_CONFIRMATION_DUE/OVERDUE` và ghi nợ kiểm luật |
+| D12-27 | Audit + câu lỗi | Xóa 4 hành động audit không nơi ghi; xóa 7 câu lỗi không mã dùng; **không** thêm audit đổi/đặt lại mật khẩu ⟹ xóa luôn `APP_USER.PASSWORD_CHANGED`, `APP_USER.PASSWORD_RESET` khỏi danh mục |
+| D12-28 | Luồng/route đã nghỉ | Xóa route duyệt điều chỉnh + nhánh 3 kiểu cũ; xóa nợ 7 ngày (`debt`); xóa `loginEmail`; xóa `RE_EXECUTION` |
+| D12-29 | Trạng thái ma + export | Xóa `AWAITING_FINANCE_REVIEW`/`AWAITING_BUDGET` kèm migration enum (lượt 2); xóa 36 export chết; xử 29 export chỉ test dùng (Neon đọc từng mục) |
+| D12-30 | Song song với Đợt 1 | Chia tệp: gói dọn không sửa tệp Đợt 1 sửa (mục trong đó để lượt 2); gói merge sau thì rebase và sinh lại `openapi.json` |
+| D12-31 | Lựa chọn `OUT_OF_PROCESS` ở hàng đợi SBF-08 | FE ẩn, BE giữ |
+| D12-32 | Khối thuế ước tính khi không có hồ sơ thuế | FE ẩn khối `taxEstimate`, BE giữ |
+| D12-33 | "Phòng nhận ngân sách xác nhận ngân sách nhận" (PDF) | Không thêm bước; sửa lời trình bày (code không có bước này, BRD không có luật) |
+| D12-34 | Tên hội đồng | Thầy 1 = Chủ tịch Thầy Đặng Ngọc Minh Đức; Thầy 2 = Ủy viên Thầy Lê Vũ Trường; Cô = Thư ký Cô Thân Thị Ngọc Vân |

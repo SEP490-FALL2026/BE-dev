@@ -1,4 +1,4 @@
-# Kiểm kê code thừa — bản 0.2 (12/12/2026, đang làm)
+# Kiểm kê code thừa — bản 0.3 (12/12/2026, xong lượt kiểm kê; gói code: `../../packages/don-code-2026-12-12/`)
 
 > Chỉ đọc. Đối chiếu `origin/dev` `751414312` và DB VPS (chỉ đọc, 12/12). Nhãn theo luật Prompt 4+6: `HIỆN TẠI` (luồng hiện hành sinh ra được) /
 > `DỮ LIỆU CŨ` (chỉ bản ghi cũ hoặc seed) / `LÝ THUYẾT` (không đường nào sinh ra). **Chưa có mục nào được duyệt xóa** — Owner chọn ở bước 2 của
@@ -14,8 +14,8 @@
 | Q4 — route/field "đã nghỉ" | mọi controller/DTO có `deprecated` | xong |
 | Q5 — trạng thái/kiểu ma (enum còn trong DB, không còn luồng sinh) | requests, budgets, licensing | xong một phần |
 | Q6a — export không ai dùng / chỉ test dùng, từng module (20) | toàn `src/modules` | xong (§1b) |
-| Q6b — mỗi route/job còn trong phạm vi nghiệp vụ không (đối chiếu BRD/QĐ) | 20 module, 31 job | **chưa** |
-| Q7 — luồng giữ: ảnh hưởng khi seed không sinh dữ liệu | SBF-07a, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp | **mới bắt đầu** |
+| Q6b — mỗi route/job còn trong phạm vi nghiệp vụ không | 507 route (theo `docs/generated/routes.md`), 31 job | xong — không họ route/job nào thuộc luồng đã bỏ; route nghỉ duy nhất là K-5 |
+| Q7 — luồng giữ: ảnh hưởng khi seed không sinh dữ liệu | SBF-07a, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp | xong (§2) |
 
 ## 1. Ứng viên đã verify
 
@@ -107,15 +107,16 @@ Cách quét: tên được `export` chỉ xuất hiện đúng một lần trong
 | TEST-ONLY | `refusalsWithoutReason` | `src/modules/requests/group-request/group-line-decision.policy.ts` |
 | TEST-ONLY | `revocationEndsOn` | `src/modules/requests/grant/seat-release.policy.ts` |
 
-## 2. Luồng giữ — ảnh hưởng khi seed không sinh dữ liệu (Q7, đang làm)
+## 2. Luồng giữ — ảnh hưởng khi seed không sinh dữ liệu (Q7, xong)
 
-| Luồng giữ | VPS hôm nay | Nơi code khác đọc tới | Cần verify |
+| Luồng giữ | Seed / VPS | Ảnh hưởng | Owner chọn |
 | --- | --- | --- | --- |
-| Hồ sơ thuế nhà cung cấp (Finance) | `vendor_tax_profiles` **0** dòng (seed đã không sinh) | `FinanceApi.estimateTax*` dùng ở 6 nơi: `subscription-view`, `subscription-pricing`, `plan.service`, `license-lot-price`, `budget-facts`, `invoice-prefill` (AI) | Không có hồ sơ ⟹ nhãn `NO_PROFILE`, thuế ước tính 0, chi phí sau thuế = giá (`subscription-view.service.ts:299`). Hóa đơn thật có VAT ⟹ **có thể lệch "ước tính ↔ hóa đơn" bằng đúng tiền thuế** ở các màn so sánh. Phải đọc từng nơi trong 6 nơi để biết số nào hiện ra và có bật cờ lệch không |
-| SBF-07a hồ sơ ngoài quy trình | `out_of_process_cases` **0** dòng | hàng đợi rà soát tài khoản nhà cung cấp (lựa chọn `OUT_OF_PROCESS`), dashboard IT (3 tệp), `budgets/invoice` | Lựa chọn `OUT_OF_PROCESS` vẫn hiện trong hàng đợi SBF-08 đang demo ⟹ IT bấm nhầm sẽ mở luồng ẩn; ô dashboard IT đếm 0 |
-| Nguồn `COLLECTOR_UNLISTED` | chưa đếm | intake rà soát tài khoản (`vendor-account-intake.service.ts`), nhãn thông báo, seed thiết bị (`demo-device-fixture.types.ts`) | Seed thiết bị có nhắc nguồn này ⟹ kiểm seed có sinh hồ sơ `COLLECTOR_UNLISTED` không |
+| Hồ sơ thuế nhà cung cấp | Seed `taxProfiles: []`; VPS 0 hồ sơ | Chỉ **một** nơi dùng thuế: khối `taxEstimate` ở màn chi tiết thuê bao (`subscription-view.service.ts:243-303`) ⟹ nhãn `NO_PROFILE`, thuế 0, "chi phí sau thuế" = giá. 5 nơi còn lại chỉ dùng `parseMoney`/`rateOn`, không liên quan thuế. Không nơi nào so ước tính với hóa đơn | FE ẩn khối `taxEstimate` (D12-32) |
+| SBF-07a hồ sơ ngoài quy trình | Seed không sinh; VPS 0 hồ sơ | Lựa chọn `OUT_OF_PROCESS` vẫn có ở quyết định hàng đợi SBF-08 (`vendor-account-decision.service.ts:50,126`); VPS có 3 hồ sơ SBF-08 đang mở (2 `NO_ASSIGNMENT`, 1 `UNMATCHED_IDENTITY`) ⟹ IT bấm sẽ mở luồng ẩn | FE ẩn lựa chọn (D12-31) |
+| Nguồn `COLLECTOR_UNLISTED` | Fixture v5 không đặt `unlistedTools` (spec seed khẳng định) | Không sinh hồ sơ nào | Giữ, không việc |
+| Câu PDF "phòng nhận ngân sách xác nhận" | — | Code không có bước trưởng phòng xác nhận phiên bản (chỉ Finance tạo/sửa/gửi, Người duyệt chi duyệt, Finance ký ban hành); BRD không có luật | Không thêm; sửa lời trình bày (D12-33) |
 
-## 3. Việc tiếp
+## 3. Kết quả
 
-Q6b (route/job còn trong phạm vi không), Q7 đọc 6 nơi dùng thuế + seed thiết bị + lựa chọn `OUT_OF_PROCESS` trong hàng đợi SBF-08, kiểm câu PDF "phòng xác nhận ngân sách nhận" (D12-25); xong thì gom câu hỏi Owner (mỗi nhóm xóa một câu, có ví dụ và
-khuyến nghị).
+Owner đã duyệt các nhóm xóa (D12-26 → D12-30). Gói code: [`packages/don-code-2026-12-12/`](../../packages/don-code-2026-12-12/SPEC.md) — lượt 1
+chạy song song Đợt 1, lượt 2 (trạng thái ma + 17 export trong vùng Đợt 1) sau khi Đợt 1 merge.
