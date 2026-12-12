@@ -1,6 +1,6 @@
-# SPEC 1.0 — Đợt Đ1: số liệu khớp giữa các màn (góp ý hội đồng T-01, T-02, T-03, T-04, NEW-01)
+# SPEC 1.2 — Đợt Đ1: số liệu khớp giữa các màn (góp ý hội đồng T-01, T-02, T-03, T-04, NEW-01)
 
-> Viết 12/12/2026 (chat điều phối). Nguồn quyết định: [D12-1 → D12-5](../../coordinator/2026-12-12/DECISIONS.md) (Owner 12/12/2026,
+> Viết 12/12/2026 (chat điều phối). **1.1:** mọi lựa chọn ở §2.2 do Owner chốt (lượt 2, 12/12) — không còn lựa chọn của điều phối. **1.2:** thêm phần F (FB-19) và chặn gửi/ban hành khi còn khoản chờ duyệt chi (FB-07), Owner chốt lượt 3 (D12-21 → D12-23); mã góp ý theo xlsx `FB-xx` ([đối chiếu](../../backlog/REVIEW3-DOI-CHIEU.md)). Nguồn quyết định: [D12-1 → D12-5](../../coordinator/2026-12-12/DECISIONS.md) (Owner 12/12/2026,
 > chưa phải xác nhận GVHD/hội đồng). Danh sách việc: [TONG-HOP-VIEC.md Đ1](../../backlog/TONG-HOP-VIEC.md). Hiện trạng đối chiếu
 > `origin/dev` `cd7b42952` (= `main` `2fd0c5cd9` + tài liệu) và DB VPS (chỉ đọc) 12/12/2026.
 
@@ -10,13 +10,14 @@ Hội đồng 07/12 cho bảo vệ lại vì **số liệu lệch giữa các m�
 
 | Mã | Việc | Quyết định |
 | --- | --- | --- |
-| A (T-04a) | Tiền trả về phòng cũ khi điều chuyển: xem trước và lịch sử hiện **cùng ba dòng** | D12-1 |
-| B (T-02) | Cam kết chuyển sang năm sau: hệ thống tính, Finance **không lập ngân sách thấp hơn**, tách **khoản đang chờ duyệt chi**, có danh sách đối chiếu | D12-2 |
-| C (T-03) | Bỏ **"Dùng lâu dài"** ở mọi Request; mặc định số tháng tới hết năm; quyền cũ không hạn gán hạn 31/12 | D12-3, D12-3b |
-| D (T-01) | Đọc file **BM-10** trưởng phòng nộp, hiện các dòng, đối chiếu với số đề nghị; lệch ⟹ chặn | D12-4 |
-| E (NEW-01) | Trần dự phòng kho dùng chung **30 %** (cảnh báo giữ 10 %) | D12-5 |
+| A (FB-20) | Tiền trả về phòng cũ khi điều chuyển: xem trước và lịch sử hiện **cùng ba dòng** | D12-1 |
+| B (FB-06, FB-07) | Cam kết chuyển sang năm sau: hệ thống tính, Finance **không lập ngân sách thấp hơn**, tách **khoản đang chờ duyệt chi**, có danh sách đối chiếu | D12-2 |
+| C (FB-11) | Bỏ **"Dùng lâu dài"** ở mọi Request; mặc định số tháng tới hết năm; quyền cũ không hạn gán hạn 31/12 | D12-3, D12-3b |
+| D (FB-04, FB-05) | Đọc file **BM-10** trưởng phòng nộp, hiện các dòng, đối chiếu với số đề nghị; lệch ⟹ chặn | D12-4 |
+| E (bugsBE "≤ 30 %") | Trần dự phòng kho dùng chung **30 %** (cảnh báo giữ 10 %) | D12-5 |
+| F (FB-19) | Xem trước điều chuyển ghi **trạng thái cấp quyền** của từng Request theo đúng chữ của hàng việc IT (Chờ cấp / Đang cấp / Chưa duyệt) và dòng tóm tắt | D12-21 |
 
-**Không thuộc đợt này:** T-04b (màn nào báo "1" và màn nào báo "2" Request chờ cấp — chờ Owner chỉ đúng hai màn trong ghi âm); các nợ
+**Không thuộc đợt này:** các nợ
 BL-#15, #16, #58, #87 (để Đ1b nếu còn thời gian); mọi sửa FE (FE theo tài liệu API sau đợt).
 
 ## 2. Quyết định
@@ -34,17 +35,23 @@ BL-#15, #16, #58, #87 (để Đ1b nếu còn thời gian); mọi sửa FE (FE th
   *Tổng = số đề nghị gõ tay*; lệch ⟹ **chặn gửi**, chỉ đúng dòng lệch; sai mẫu ⟹ lỗi mẫu; file vẫn lưu làm minh chứng.
 - **D12-5:** chặn ở 30 % trần ngân sách năm, cảnh báo ở 10 %.
 
-### 2.2. Điều phối chọn (Owner xem, sửa được)
+### 2.2. Owner chốt thêm (12/12/2026, lượt 2 — thay bảng "điều phối chọn" của 1.0)
 
-| Mã | Chọn | Lý do |
+| Mã | Owner chốt | Ghi chú |
 | --- | --- | --- |
-| C-1 | Mức "không thấp hơn" của D12-2 so **cơ sở + dự phòng của phòng** (tổng phiên bản) với số chuyển năm — đúng phép so của cờ `belowCarriedOver` đang có | Một định nghĩa cho cờ và cho lệnh chặn |
-| C-2 | Chỉ **chặn khi Finance ghi** (tạo/sửa phiên bản). Số chuyển năm tăng sau đó (Request mới được duyệt) **không** chặn gì, chỉ bật cờ đỏ như hiện nay | Không khóa phiên bản đã gửi/đã duyệt vì việc của người khác |
-| C-3 | "Đang chờ duyệt chi" của năm Y = tổng `next_year_amount_minor` của Request **đang chờ Người duyệt chi** (cùng định nghĩa "đang chờ" của kiểm ngân sách) có `budget_year = Y − 1` | Request chờ chưa qua lượt 01/01 nên dùng số tiền năm sau đã tính lúc định giá |
-| C-4 | Số tháng mặc định = **số tháng bắt đầu trong năm tài chính của ngày bắt đầu**: `13 − tháng(ngày bắt đầu)`; ngày bắt đầu = hôm nay (Request mới) hoặc ngày sau ngày kết thúc quyền đang có (Request tiếp tục sử dụng). `K1` năm (12 tháng cố định) giữ nguyên | Đúng luật "mỗi tháng thuộc năm nó bắt đầu" (`termRunOf`), nên cả thời hạn mặc định nằm trong năm nay |
-| C-5 | `null` (dùng lâu dài) bị từ chối với mã có sẵn `TERM_LONG_TERM_NOT_ALLOWED` cho **mọi người** (sửa câu thông báo) | Không thêm mã mới cho FE |
-| C-6 | BM-10: **đúng một** tệp đính kèm là tệp mẫu BM-10 (`.xlsx` đúng tiêu đề cột); các tệp khác tự do. Dòng đọc được lưu cùng đề xuất (cột JSON) để màn Finance đọc lại không cần mở tệp | Hiện bảng nhanh, không đọc tệp mỗi lần |
-| C-7 | Lịch sử điều chuyển ghi **trước** đợt này (không có dòng "Request bị hủy" trong ảnh chụp) ⟹ dòng đó và dòng tổng trả `null` (FE hiện "—") | Không đoán số cho bản ghi cũ; seed làm lại ở Đ7 |
+| C-1 | Chặn khi **cơ sở + dự phòng của phòng** (tổng phiên bản) thấp hơn số chuyển năm; báo số chuyển năm và số thiếu | Cùng phép so của cờ `belowCarriedOver` |
+| C-2 | Chỉ **chặn khi Finance ghi** (tạo/sửa phiên bản). Số chuyển năm tăng sau đó ⟹ không chặn, chỉ cờ đỏ + số thiếu | |
+| C-3 | "Đang chờ Người duyệt chi" của năm Y = tổng `next_year_amount_minor` của Request đang chờ (định nghĩa "đang chờ" của kiểm ngân sách) có `budget_year = Y − 1` | |
+| C-4 | Chỉ còn nhập **số tháng 1–12**; không gửi ⟹ mặc định `13 − tháng(ngày bắt đầu)`; ngày bắt đầu = hôm nay (Request mới) hoặc ngày sau ngày kết thúc quyền đang có (Request tiếp tục sử dụng). Bỏ lựa chọn `longTerm` của Request tiếp tục sử dụng. `K1` năm giữ nguyên | |
+| C-5 | Gửi "dùng lâu dài" (`termMonths: null` hoặc `longTerm: true`) ⟹ mã có sẵn `TERM_LONG_TERM_NOT_ALLOWED`, câu thông báo đổi thành "Chọn số tháng sử dụng (1–12)…"; **không** thêm mã mới | |
+| C-6 | **Đúng một** tệp BM-10 mỗi đề xuất; các dòng đọc được **lưu** kèm đề xuất (cột JSON) — chỉ để xem, không dùng tính tiền | Thay phần "không đọc dòng" của `QĐ-111as` |
+| C-7 | Điều chuyển ghi trước đợt này ⟹ dòng "Request bị hủy" và "Tổng" trả `null` (FE hiện "—") | Không viết code bù cho dữ liệu cũ |
+| C-8 | API: **có** danh sách đối chiếu chuyển năm (Finance, Người duyệt chi: mọi phòng; trưởng phòng: phòng mình); **có** route xem trước BM-10; **bỏ** trường cũ `commitmentToRelease` (xem trước điều chuyển) và `commitmentsReleased` (lịch sử điều chuyển), chỉ còn khối `moneyBack` 3 dòng — FE sửa theo tài liệu API | `DepartureImpact.commitmentToRelease` của **nghỉ việc** (MF-2) không đổi |
+| C-10 | Đọc BM-10: nhận số có dấu ngăn nghìn (`375.000`); ô công thức lấy giá trị đã tính, thiếu thì tự tính; **dòng trống giữa bảng là lỗi** (không bỏ qua); số tháng 1–12 (sai ⟹ lỗi dòng); số seat vượt số người đang xếp vào phòng ngày nộp ⟹ **chỉ cảnh báo** (cờ dòng), không chặn | Phòng mới từ 01/01 (0 người) và phòng tuyển thêm vẫn nộp được |
+| C-11 | Migration: số tháng ghi lại tính từ **ngày cấp** (`granted_on`), chưa cấp thì **ngày gửi**; quyền kết thúc 31/12 năm nay | |
+| C-12 (D12-21) | FB-19: xem trước điều chuyển thêm trạng thái cấp quyền mỗi Request (`grantStage`: `NOT_APPROVED` / `WAITING_GRANT` / `GRANTING`, cùng định nghĩa "Chờ cấp/Đang cấp" của hàng việc cấp quyền IT) và khối tóm tắt `{ notApproved, waitingGrant, granting, willCancel, itCheck }` | Ca Em: Chưa duyệt 1 · Chờ cấp 2 · Đang cấp 1 ⟹ sẽ hủy 3, IT kiểm tra 1 |
+| C-13 (D12-22, D12-23) | FB-07: **chặn** Finance **gửi** phiên bản năm Y của một Cost Center và **ký ban hành** nó khi còn Request **đang chờ Người duyệt chi** có phần tiền năm Y (định nghĩa C-3); báo danh sách Request | Hai cổng: gửi và ký ban hành |
+| C-9 | Nguyên tắc SOLID cho API: route mới làm **một việc**; không nhồi thêm luồng/chức năng vào route có sẵn đang gánh nhiều luồng | Owner 12/12 — áp từ đợt này |
 
 ## 3. Hiện trạng (đã đọc code và DB 12/12)
 
@@ -97,17 +104,17 @@ Super Admin đã đặt, không có thì mặc định.
 3. **Xem trước** (`TransferImpact`, cả `POST /department-transfers/preview` và phản hồi ghi điều chuyển) thêm khối
    `moneyBack: { cancelledRequests: Money[]; unusedRightMonths: Money[]; total: Money[] }` — `cancelledRequests` = `commitmentToRelease` hiện có,
    `unusedRightMonths` = `previewReleaseForTransfer` với `rights` = đúng tập `TransferEffectsService` sẽ dùng (`heldOnOrBefore(seats, effectiveOn)`)
-   và ngày hiệu lực của điều chuyển. Giữ `commitmentToRelease` (tương thích), mô tả OpenAPI ghi "= moneyBack.cancelledRequests".
+   và ngày hiệu lực của điều chuyển. **Bỏ** trường `commitmentToRelease` khỏi `TransferImpact`/DTO điều chuyển (C-8); kiểu chung với nghỉ việc (`DepartureImpact`) giữ nguyên cho nghỉ việc.
 4. **Lịch sử:** ảnh chụp `TransferSnapshotBefore` thêm `requestsReleased: Money[]` (từ `released` ở bước 2); `GET /department-transfers/:id`
-   thêm cùng khối `moneyBack` (`unusedRightMonths` = `commitmentsReleased` đã có). Ảnh chụp cũ không có `requestsReleased` ⟹
-   `cancelledRequests: null`, `total: null` (C-7). Giữ `commitmentsReleased`. IT Admin đọc bản tối giản: `moneyBack: null` (như các trường tiền khác).
+   thêm cùng khối `moneyBack` (`unusedRightMonths` = giá trị `commitmentsReleased` lưu trong ảnh chụp). Ảnh chụp cũ không có `requestsReleased` ⟹
+   `cancelledRequests: null`, `total: null` (C-7). **Bỏ** trường `commitmentsReleased` khỏi DTO lịch sử (C-8; ảnh chụp trong DB giữ khóa cũ). IT Admin đọc bản tối giản: `moneyBack: null` (như các trường tiền khác).
 5. **Kiểm chéo (T-04c):** test tích hợp: xem trước ngày D ⟹ cho điều chuyển hiệu lực ⟹ đọc lịch sử: ba dòng bằng nhau từng đồng (dữ liệu không đổi giữa hai lúc).
 
 ### 4.2. B — cam kết chuyển năm
 
 1. **Chặn khi ghi (C-1, C-2):** tạo phiên bản (`version-creation`, cả bản dựng từ số liệu nền `version-baseline-creation`) và sửa số
    (`version-figures` patch) ⟹ nếu `base + reserve < carriedOver` của Cost Center và năm ⟹ `422 BUDGET.BELOW_CARRIED_OVER`
-   (`details: { carriedOver, total }`). Không gửi `base` ⟹ vẫn lấy bằng số chuyển năm (như nay). Cờ `belowCarriedOver`/`carriedOverShortfall`
+   (`details: { carriedOver, total, shortfall }`). Không gửi `base` ⟹ vẫn lấy bằng số chuyển năm (như nay). Cờ `belowCarriedOver`/`carriedOverShortfall`
    giữ cho trường hợp số chuyển năm tăng sau khi ghi.
 2. **Khoản đang chờ (C-3):** thêm vào điểm mở rộng `CarriedOverContribution` (hoặc một điểm mới cùng kiểu, ADR-0016 — budgets không import
    requests) cách đọc `pendingCarryOf(costCenterIds, year)`; phía `requests` tính theo đúng điều kiện "đang chờ Người duyệt chi" của
@@ -124,8 +131,9 @@ Super Admin đã đặt, không có thì mặc định.
 
 1. `termRuleOf`: `K2`, `K5` ⟹ `longTermAllowed: false`. `checkNoMonths`: `null` ⟹ `TERM_LONG_TERM_NOT_ALLOWED` với mọi người; `undefined` ⟹
    **không lỗi**, người gọi điền mặc định (bước 2). `K4` không đổi (không hỏi tháng). `K1` năm không đổi.
+1b. Request tiếp tục sử dụng: trường `longTerm: true` ⟹ `422 TERM_LONG_TERM_NOT_ALLOWED` (giữ trường trong schema, đánh dấu deprecated, để FE cũ nhận đúng mã thay vì `422 VALIDATION_ERROR`).
 2. Hàm thuần `defaultTermMonths(start: BusinessDate): number = 13 − tháng(start)` ở `src/core/term-limit.ts`. Gọi ở **mọi** nơi nhận số tháng khi
-   form không gửi: gửi Request cá nhân, Request nhóm (từng dòng), IT đánh giá Request, Request tiếp tục sử dụng (ngày bắt đầu = ngày sau ngày kết
+   form không gửi: gửi Request cá nhân, Request nhóm (một thời hạn cho cả Request), IT đánh giá Request, Request tiếp tục sử dụng (ngày bắt đầu = ngày sau ngày kết
    thúc quyền đang có). Số tháng điền vào được **lưu** (`term_months`) và đi tiếp như số người gửi tự nhập (định giá, kiểm ngân sách, AI).
    Coder liệt kê mọi nơi gọi `checkTermMonths`/`termRuleOf` trong `PROGRESS.md` và chỉ ra chỗ điền mặc định của từng nơi.
 3. Câu thông báo `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (vi/en) đổi thành "Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không
@@ -134,7 +142,9 @@ Super Admin đã đặt, không có thì mặc định.
    fixture) không sinh Request/quyền không hạn.
 4. **Migration (D12-3b)** — SQL tay, một tệp, chạy lại an toàn:
    - Request `GRANT`/`GROUP_GRANT`/`RENEWAL` kiểu cấp `K1`/`K2`/`K5`, `term_months IS NULL`, **chưa kết thúc** hoặc đã `COMPLETED` mà quyền nó tạo còn chạy ⟹ `term_months = 13 − tháng(ngày bắt
-     đầu)` (ngày bắt đầu = `granted_on` của quyền nếu đã cấp, không thì ngày gửi), `next_year_amount_minor = 0`.
+     đầu)` (C-11: ngày bắt đầu = `granted_on` của quyền nếu đã cấp, không thì ngày gửi), `next_year_amount_minor = 0`.
+   - Dòng Request nhóm (`access_request_lines`) của các Request trên còn chạy mà `expected_end_date IS NULL` ⟹ `expected_end_date = 31/12` của năm
+     tài chính hiện hành.
    - Quyền (`license_assignments`) đang chạy (`valid_until IS NULL`, chưa hủy/thất bại) kiểu `K1`/`K2`/`K5`, `expected_end_date IS NULL` ⟹
      `expected_end_date = 31/12` của năm tài chính hiện hành (ngày theo múi giờ tổ chức).
    - **Không** đụng cam kết năm nay đã giữ, `K4`, quyền đã kết thúc. Ghi số dòng đổi vào log migration (`RAISE NOTICE`).
@@ -142,14 +152,16 @@ Super Admin đã đặt, không có thì mặc định.
 
 ### 4.4. D — đọc BM-10
 
-1. **Đọc tệp:** hàm đọc `.xlsx` theo **định nghĩa mẫu** `BUDGET_PROPOSAL_TEMPLATE` (không viết tay vị trí cột): tìm hàng tiêu đề khớp nhãn cột,
-   đọc từng dòng tới dòng có nhãn `form.totalLabel`; ô số nhận số hoặc chuỗi chữ số có dấu ngăn nghìn `.`/`,`; ô công thức đọc **giá trị đã tính**
-   (`result`), không có giá trị ⟹ tự tính từ các ô. Dòng trống hoàn toàn bỏ qua. VND nguyên, không làm tròn.
+1. **Đọc tệp (C-10):** hàm đọc `.xlsx` theo **định nghĩa mẫu** `BUDGET_PROPOSAL_TEMPLATE` (không viết tay vị trí cột): tìm hàng tiêu đề khớp nhãn
+   cột, đọc từng dòng tới dòng có nhãn `form.totalLabel`; ô số nhận số hoặc chuỗi chữ số có dấu ngăn nghìn `.`/`,`; ô công thức đọc **giá trị đã
+   tính** (`result`), không có giá trị ⟹ tự tính từ các ô. **Dòng trống giữa hàng tiêu đề và dòng Tổng cộng là lỗi** (`PROPOSAL_FORM_INVALID`, lý do
+   "dòng trống"). VND nguyên, không làm tròn.
 2. **Kiểm (theo thứ tự, gom hết lỗi rồi trả một lần):** (a) đúng một tệp đính kèm đọc được là BM-10 — không có ⟹ `422 BUDGET.PROPOSAL_FORM_MISSING`,
-   từ hai ⟹ `422 BUDGET.PROPOSAL_FORM_DUPLICATE`; (b) thiếu cột bắt buộc/ô bắt buộc trống/sai kiểu ⟹ `422 BUDGET.PROPOSAL_FORM_INVALID`
+   từ hai ⟹ `422 BUDGET.PROPOSAL_FORM_DUPLICATE`; (b) thiếu cột bắt buộc/ô bắt buộc trống/sai kiểu/dòng trống/số tháng ngoài 1–12 ⟹ `422 BUDGET.PROPOSAL_FORM_INVALID`
    (`details.rows[]`: hàng Excel, cột, lý do); (c) *thành tiền ≠ seat × đơn giá × tháng* ở dòng nào ⟹ `422 BUDGET.PROPOSAL_FORM_LINE_MISMATCH`
    (`details.rows[]`: hàng, kỳ vọng, trong tệp); (d) ô *Tổng cộng* ≠ cộng các dòng ⟹ `422 BUDGET.PROPOSAL_FORM_TOTAL_ROW_MISMATCH`;
    (e) *Tổng cộng* ≠ số đề nghị gõ tay ⟹ `422 BUDGET.PROPOSAL_FORM_TOTAL_MISMATCH` (`details: { formTotal, amount }`).
+2b. **Cảnh báo (không chặn):** số seat của dòng > số nhân viên đang xếp vào phòng của Cost Center ngày nộp ⟹ dòng mang `warnings: ['SEATS_OVER_HEADCOUNT']` kèm số người hiện có; lưu cùng `formLines` để Finance/Người duyệt chi thấy.
 3. **Áp ở:** `POST /budget-proposals`, nộp lại (`resubmission`). Không lưu gì khi có lỗi.
 4. **Xem trước không lưu:** `POST /budget-proposals/form-check` `{ attachmentId, amount? }` (vai `MANAGER`) ⟹ `{ lines[], linesTotal, formTotal,
    problems[] }` — cùng hàm đọc và kiểm, để FE hiện bảng ngay khi tải tệp.
@@ -159,6 +171,19 @@ Super Admin đã đặt, không có thì mặc định.
 ### 4.5. E — trần kho
 
 `SHARED_POOL_RESERVE_CAP_PERCENT` mặc định 25 ⟹ **30**. Không đổi logic, không ghi đè giá trị Super Admin đã đặt. Cập nhật test có số 25.
+
+### 4.7. F — trạng thái cấp quyền trong xem trước điều chuyển (FB-19)
+
+1. Mỗi mục của `openRequestsToCancel` và `provisioningInFlight` (xem trước và phản hồi ghi điều chuyển) thêm `grantStage`. Định nghĩa lấy từ **một chỗ**
+   với hàng việc cấp quyền (`requests/grant-queue/grant-queue.repo.ts`, trạng thái `WAITING`/`EXECUTING`): `WAITING` ⟹ `WAITING_GRANT`, `EXECUTING` ⟹
+   `GRANTING`; Request (hoặc dòng của người đó trong Request nhóm) chưa tới bước cấp ⟹ `NOT_APPROVED`. Không viết điều kiện thứ hai — tách hàm dùng chung.
+2. Thêm `grantSummary: { notApproved, waitingGrant, granting, willCancel, itCheck }` (số đếm) vào `TransferImpact`.
+
+### 4.8. B bổ sung — chặn gửi và ký ban hành khi còn khoản chờ (FB-07)
+
+`budget-versions` gửi (`send`) và `version-issuance` ký ban hành: trước khi ghi, đọc khoản chờ của **đúng Cost Center và năm Y của phiên bản** theo
+định nghĩa C-3 (Request đang chờ Người duyệt chi, `budget_year = Y − 1`, có `next_year_amount_minor > 0`) ⟹ có ⟹ `409 BUDGET.PENDING_SPEND_DECISIONS`
+(`details.requests[]`: id, phần mềm, số tiền phần năm Y). Request chờ duyệt của **chính năm Y** không chặn (chúng đi qua kiểm ngân sách như mọi Request).
 
 ### 4.6. Chấp nhận (ghi để không ai "sửa")
 
@@ -175,13 +200,13 @@ Luật trả tiền khi thu hồi/điều chuyển; luật lượt 01/01; kiểm
 
 ### 5.2. Đổi
 
-A: `moneyBack` ở xem trước/ghi/lịch sử điều chuyển; ảnh chụp lưu `requestsReleased`. B: chặn `BELOW_CARRIED_OVER` khi Finance ghi; trường
-`pendingCarriedOver`; route đối chiếu. C: không còn Request/quyền không hạn; mặc định số tháng; migration dữ liệu cũ. D: đọc và chặn BM-10, route
+A: `moneyBack` ở xem trước/ghi/lịch sử điều chuyển thay `commitmentToRelease`/`commitmentsReleased`; ảnh chụp lưu `requestsReleased`. B: chặn `BELOW_CARRIED_OVER` khi Finance ghi; trường
+`pendingCarriedOver`; route đối chiếu; chặn gửi/ký ban hành khi còn khoản chờ (`PENDING_SPEND_DECISIONS`). F: `grantStage`, `grantSummary`. C: không còn Request/quyền không hạn; mặc định số tháng; migration dữ liệu cũ. D: đọc và chặn BM-10, route
 `form-check`, cột `form_lines`. E: mặc định 30 %.
 
 ### 5.3. Mã lỗi mới (FE)
 
-`BUDGET.BELOW_CARRIED_OVER` (422), `BUDGET.PROPOSAL_FORM_MISSING` · `_DUPLICATE` · `_INVALID` · `_LINE_MISMATCH` · `_TOTAL_ROW_MISMATCH` ·
+`BUDGET.BELOW_CARRIED_OVER` (422), `BUDGET.PENDING_SPEND_DECISIONS` (409), `BUDGET.PROPOSAL_FORM_MISSING` · `_DUPLICATE` · `_INVALID` · `_LINE_MISMATCH` · `_TOTAL_ROW_MISMATCH` ·
 `_TOTAL_MISMATCH` (422). Mỗi mã có câu vi/en trong `src/app/messages`, khai ở `http-errors` của route, có ví dụ OpenAPI.
 
 ## 6. Ví dụ nghiệp vụ (`VD-n`) — mỗi dòng ≥ 1 test, **không sửa kỳ vọng**
@@ -192,11 +217,11 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | --- | --- | --- |
 | **A — điều chuyển** | | |
 | VD-1 | Một người ở phòng cũ có: 2 Request `GRANT` trả phí đã duyệt chi, chưa cấp (`AWAITING_EXECUTION`), mỗi Request giữ 500.000 năm 2026; 3 quyền `K2` 1 tháng cấp 01/12/2026, giá tháng 625.000, 420.000, 212.000 (cam kết 2026 còn giữ đủ); điều chuyển hiệu lực 07/12/2026, xem trước ngày 06/12 | `cancelledRequests` 1.000.000 · `unusedRightMonths` 1.013.710 (= 504.032 + 338.710 + 170.968, tức giá tháng × 25/31 làm tròn theo `releaseOnRevocation` hiện có — đúng các số VPS của ca Hoàng Văn Em) · `total` 2.013.710 |
-| VD-2 | Như VD-1, cho điều chuyển hiệu lực (job hiệu lực) rồi `GET /department-transfers/:id` | `moneyBack` = đúng ba số VD-1; `commitmentsReleased` = 1.013.710; sổ cam kết có 2 dòng `REQUEST_CANCELLED` 500.000 và 3 dòng `TRANSFER_EFFECTIVE` |
+| VD-2 | Như VD-1, cho điều chuyển hiệu lực (job hiệu lực) rồi `GET /department-transfers/:id` | `moneyBack` = đúng ba số VD-1; phản hồi **không** còn `commitmentsReleased`/`commitmentToRelease`; sổ cam kết có 2 dòng `REQUEST_CANCELLED` 500.000 và 3 dòng `TRANSFER_EFFECTIVE` |
 | VD-3 | Gọi xem trước VD-1 hai lần | Hai câu trả lời bằng nhau; số dòng `budget_commitment_releases`, `access_requests.state`, audit, thông báo **không đổi** |
 | VD-4 | Người chỉ có quyền `K4`, `K5` và không có Request trả phí | Ba dòng là mảng rỗng (không phải `null`) |
 | VD-5 | Quyền `K1` 12 tháng (`personalCommitmentMonths = 12`) | Không có tiền ở `unusedRightMonths` cho quyền đó, ở cả xem trước và lịch sử |
-| VD-6 | Lịch sử của điều chuyển ghi trước đợt này (ảnh chụp không có `requestsReleased`) | `cancelledRequests: null`, `total: null`, `unusedRightMonths` = `commitmentsReleased` cũ |
+| VD-6 | Lịch sử của điều chuyển ghi trước đợt này (ảnh chụp không có `requestsReleased`) | `cancelledRequests: null`, `total: null`, `unusedRightMonths` = số lưu trong ảnh chụp cũ |
 | VD-7 | IT Admin đọc `GET /department-transfers/:id` | `moneyBack: null` |
 | **B — chuyển năm** | | |
 | VD-8 | Request `K2` 9 tháng, bắt đầu 15/06/2026, 1.000.000/tháng, **đã duyệt chi** | Năm 2026 giữ 7.000.000; `carriedOverNextYear` 2027 của Cost Center = 2.000.000; danh sách đối chiếu 2027 có 1 dòng `APPROVED` 2.000.000 |
@@ -216,8 +241,9 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | VD-21 | Gửi Request `K1` tháng ngày 15/06/2026, không gửi `termMonths` | `term_months` 7 (trước đây `TERM_REQUIRED`) |
 | VD-22 | Gửi Request `K5` nội bộ không gửi `termMonths` ngày 01/10/2026 | `term_months` 3; tiền `NOT_APPLICABLE` như cũ |
 | VD-23 | Gửi Request `K4` với `termMonths: 6` | `TERM_NOT_ASKED` như cũ; không gửi ⟹ không lỗi, `term_months` null |
-| VD-24 | Request nhóm `K2` gửi 15/06/2026: (a) dòng không gửi tháng; (b) một dòng `termMonths: null` | (a) dòng lưu `term_months` 7; (b) cả Request bị từ chối `TERM_LONG_TERM_NOT_ALLOWED` chỉ đúng dòng đó (theo cách báo lỗi dòng của Request nhóm hiện có) |
+| VD-24 | Request nhóm `K2` gửi 15/06/2026 (thời hạn là của **cả Request**, `groupBodySchema.termMonths`): (a) không gửi `termMonths`; (b) `termMonths: null` | (a) Request lưu `term_months` 7, mọi dòng theo thời hạn đó; (b) `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED`, không tạo Request |
 | VD-25 | IT đánh giá Request đặt `termMonths: null` | `TERM_LONG_TERM_NOT_ALLOWED` |
+| VD-26a | Request tiếp tục sử dụng gửi `longTerm: true` | `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (route gia hạn đã ném `AccessRequestTermRefusedError`, `renewal-request-writer.service.ts:79`) |
 | VD-26 | Request tiếp tục sử dụng cho quyền `K2` kết thúc 31/12/2026, không gửi tháng | Ngày bắt đầu 01/01/2027 ⟹ `term_months` 12 |
 | VD-27 | Migration: Request `K2` null tháng, quyền cấp `granted_on` 10/10/2026, đang chạy, `next_year_amount_minor` 7.500.000 | Request `term_months` 3, `next_year_amount_minor` 0; quyền `expected_end_date` 31/12/2026; cam kết 2026 không đổi |
 | VD-28 | Migration: quyền `K4`, quyền đã thu hồi (`valid_until` có), Request đã `COMPLETED` từ năm trước không có quyền đang chạy | Không đổi gì |
@@ -233,8 +259,20 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | VD-37 | `.xlsx` thiếu cột *Số seat* | `422 BUDGET.PROPOSAL_FORM_INVALID` (cột thiếu) |
 | VD-38 | Ô đơn giá là chuỗi `"375.000"` | Đọc 375.000, hợp lệ |
 | VD-39 | Ô Thành tiền là công thức `=C5*D5*E5` có giá trị tính sẵn | Dùng giá trị tính sẵn; không có giá trị ⟹ tự tính |
+| VD-39a | Bảng có một dòng trống giữa Figma và Jira | `422 BUDGET.PROPOSAL_FORM_INVALID`, lý do dòng trống, chỉ đúng hàng Excel |
+| VD-39b | Dòng Jira ghi Số tháng 13 | `422 BUDGET.PROPOSAL_FORM_INVALID` dòng Jira |
+| VD-39c | Phòng có 8 người đang xếp phòng, dòng Jira 20 seat, mọi số khớp | Nộp được; dòng Jira mang cảnh báo `SEATS_OVER_HEADCOUNT` (8) |
+| VD-39d | Đề xuất cho phòng mới bắt đầu 01/01 (0 người), mọi số khớp | Nộp được; mọi dòng mang cảnh báo, không lỗi |
 | VD-40 | `POST /budget-proposals/form-check` với tệp VD-33 | `200`, `problems` có 1 mục dòng Figma; **không** tạo đề xuất |
 | VD-41 | Nộp lại (`resubmission`) với tệp VD-32 | Cùng lỗi `PROPOSAL_FORM_TOTAL_MISMATCH` |
+| **F — trạng thái cấp quyền (FB-19)** | | |
+| VD-45 | Dựng ca Em trước điều chuyển: 2 Request đã duyệt chi chờ IT cấp, 1 Request IT đang cấp, 1 Request chờ trưởng phòng (đều trả phí, phòng cũ) | Xem trước: `grantSummary` = `{ notApproved: 1, waitingGrant: 2, granting: 1, willCancel: 3, itCheck: 1 }`; mỗi mục có `grantStage` đúng |
+| VD-46 | Cùng dữ liệu VD-45, đọc hàng việc cấp quyền IT lọc theo người đó | Số `WAITING` = `waitingGrant` (2), số `EXECUTING` = `granting` (1) |
+| **B bổ sung — chặn khi còn khoản chờ (FB-07)** | | |
+| VD-47 | VD-9 (Request chờ Người duyệt chi, phần năm 2027 = 2.000.000); Finance gửi phiên bản 2027 của Cost Center đó | `409 BUDGET.PENDING_SPEND_DECISIONS`, `details.requests` có Request đó, 2.000.000 |
+| VD-48 | VD-47 sau khi Người duyệt chi duyệt Request; tổng phiên bản ≥ số chuyển năm | Gửi được |
+| VD-49 | Phiên bản đã duyệt; trước khi Finance ký ban hành, một Request mới vào hàng chờ Người duyệt chi có phần năm đó | Ký ban hành bị `409 BUDGET.PENDING_SPEND_DECISIONS` |
+| VD-50 | Request đang chờ thuộc Cost Center **khác** | Không chặn phiên bản của Cost Center này |
 | **E — trần kho** | | |
 | VD-42 | Trần năm 1.000.000.000, dự phòng 300.000.000, không có giá trị Super Admin đặt | Lưu được (30 %) |
 | VD-43 | Như VD-42, dự phòng 300.000.001 | Lỗi trần dự phòng có sẵn (`capPercent` 30) |
@@ -261,6 +299,11 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 | MUT-15 | kiểm tổng BM-10 | so với dòng Tổng cộng thay vì số gõ tay | VD-32 |
 | MUT-16 | đọc BM-10 | bỏ qua tệp thứ hai | VD-36 |
 | MUT-17 | `form-check` | lưu đề xuất | VD-40 |
+| MUT-18 | đọc BM-10 | bỏ qua dòng trống thay vì báo lỗi | VD-39a |
+| MUT-19 | cảnh báo seat | đổi cảnh báo thành lỗi chặn | VD-39d |
+| MUT-20 | `grantStage` | `WAITING` ⟹ `GRANTING` | VD-45, VD-46 |
+| MUT-21 | chặn gửi khi còn khoản chờ | bỏ kiểm ở ký ban hành | VD-49 |
+| MUT-22 | chặn gửi khi còn khoản chờ | không lọc theo Cost Center | VD-50 |
 
 Đột biến migration không chạy được bằng unit; thay bằng test tích hợp VD-27 → VD-29 (CI).
 
@@ -268,7 +311,7 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 
 - Unit cạnh file: `term-limit.spec.ts` (VD-18 → VD-26 phần luật), policy đọc/kiểm BM-10 (VD-31 → VD-39 bằng tệp `.xlsx` sinh trong test từ
   định nghĩa mẫu), phần tính chung của tiền trả về (VD-1, VD-5), chặn chuyển năm (VD-11 → VD-15).
-- Tích hợp (CI): VD-1 → VD-4, VD-6, VD-7 (điều chuyển đầu-cuối), VD-8 → VD-10, VD-16, VD-17, VD-27 → VD-30 (migration), VD-40 → VD-41.
+- Tích hợp (CI): VD-1 → VD-4, VD-6, VD-7, VD-45, VD-46 (điều chuyển đầu-cuối), VD-8 → VD-10, VD-16, VD-17, VD-47 → VD-50 (chuyển năm, chặn gửi/ký ban hành), VD-26a, VD-27 → VD-30 (migration), VD-39a → VD-39d, VD-40 → VD-41.
 - `pnpm openapi:export` cập nhật `openapi.json`; test contract HTTP của các route đổi.
 
 ## 9. Ngoài phạm vi

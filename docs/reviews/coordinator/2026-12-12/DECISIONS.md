@@ -44,3 +44,46 @@ Số trên VPS 12/12: phần năm sau của Request đã cấp = **62.005.000đ*
 **54.996.000đ** (gần "55.036.000đ" trong biên bản — dữ liệu đổi sau demo). Hội đồng thấy hai số mà không có giải thích ⟹ D12-2 tách dòng và thêm màn đối chiếu.
 
 Với "Dùng lâu dài" (trước D12-3): phần năm sau luôn tính đủ 12 tháng giá tháng ⟹ số chuyển năm phình ra và tổng tiền "chưa tính được" — một lý do nữa để bỏ.
+
+## 3. Lượt 2 (12/12/2026) — chốt mọi lựa chọn còn lại của Đợt 1 và gói dọn code
+
+Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối tự quyết: mọi QĐ/câu hỏi (cả lựa chọn kỹ thuật) phải review, verify rồi đưa Owner chọn.
+
+| Mã | Câu hỏi | Owner chọn |
+| --- | --- | --- |
+| D12-8 | Thứ tự gói | Đợt 1 code trước; kiểm kê code thừa song song (chỉ đọc); Neon dọn sau khi Đợt 1 merge |
+| D12-9 | Giữ gì khi dọn code | Giữ **cả** SBF-07a (hồ sơ ngoài quy trình) **và** nguồn `COLLECTOR_UNLISTED` (Shadow IT từ bộ thu thập), **và** hồ sơ thuế nhà cung cấp của Finance. **Seed không sinh dữ liệu** cho các luồng này; điều phối phải verify ảnh hưởng (dù nhỏ) nếu để code chạy mà không có dữ liệu, rồi đưa phương án |
+| D12-10 | "Ẩn khỏi phạm vi" | Chỉ ẩn trong tài liệu (BRD, phạm vi, tài liệu API cho FE); code và route giữ nguyên |
+| D12-11 (C-1) | Chặn chuyển năm so gì | Tổng cơ sở + dự phòng; chặn, báo số thiếu |
+| D12-12 (C-2) | Khi nào chặn | Chỉ khi Finance ghi phiên bản |
+| D12-13 (C-3) | Khoản đang chờ | Phần năm sau đã lưu lúc định giá của Request đang chờ (định nghĩa "đang chờ" của kiểm ngân sách) |
+| D12-14 (C-4, C-5) | Số tháng | Chỉ nhập 1–12; trống ⟹ `13 − tháng bắt đầu`; bỏ `longTerm` của Request tiếp tục sử dụng; dùng mã có sẵn `TERM_LONG_TERM_NOT_ALLOWED` |
+| D12-15 (C-6) | BM-10 | Đúng một tệp; lưu bản đọc (cột JSON) |
+| D12-16 (C-7) | Lịch sử điều chuyển cũ | Dòng thiếu hiện "—" |
+| D12-17 (C-8) | API Đợt 1 | Có danh sách đối chiếu chuyển năm (Finance, Người duyệt chi mọi phòng; trưởng phòng phòng mình); có route xem trước BM-10; **bỏ** trường cũ `commitmentToRelease`/`commitmentsReleased` của điều chuyển, chỉ còn `moneyBack` |
+| D12-18 (C-9) | Nguyên tắc API | SOLID: route mới một việc; không nhồi luồng vào route nhiều luồng (API nộp hóa đơn sẽ tách sau, trước đó sửa lỗi nghiệp vụ và rà lại luồng workspace, gói) |
+| D12-19 (C-10) | Đọc BM-10 | Nhận số có dấu ngăn nghìn; công thức lấy giá trị đã tính, thiếu thì tự tính; dòng trống là lỗi; số tháng 1–12; seat vượt số người phòng chỉ cảnh báo |
+| D12-20 (C-11) | Migration "lâu dài" cũ | Số tháng tính từ ngày cấp, chưa cấp thì ngày gửi; quyền kết thúc 31/12 năm nay |
+| D12-21 | FB-19 sửa thế nào | Xem trước điều chuyển hiện trạng thái cấp quyền từng Request theo chữ của hàng việc IT (Chờ cấp / Đang cấp / Chưa duyệt) + dòng tóm tắt (SPEC 1.2 §4.7) |
+| D12-22 | FB-07 khoản chờ duyệt chi khi ban hành ngân sách năm sau | **Chặn** khi còn Request chờ Người duyệt chi có phần tiền rơi vào năm của phiên bản |
+| D12-23 | Chặn ở bước nào | Finance **gửi** phiên bản và Finance **ký ban hành** |
+| D12-24 | Mã chuẩn góp ý review 3 | PDF biên bản là nguồn chính thức; xlsx `FB-01 … FB-30` là mã việc; tệp `danh-sach-chinh-sua-he-thong.md` không dùng |
+| D12-25 | Câu PDF "phòng nhận ngân sách sẽ xác nhận ngân sách nhận" | Mô tả luồng nhóm demo; điều phối kiểm code xem có đúng |
+
+## 4. Lượt 4 (12/12/2026) — gói dọn code và tên hội đồng
+
+| Mã | Câu hỏi | Owner chọn |
+| --- | --- | --- |
+| D12-26 | 19 loại thông báo không nơi phát | Xóa 15; giữ `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`, `HANDOVER_CONFIRMATION_DUE/OVERDUE` và ghi nợ kiểm luật |
+| D12-27 | Audit + câu lỗi | Xóa 4 hành động audit không nơi ghi; xóa 7 câu lỗi không mã dùng; **không** thêm audit đổi/đặt lại mật khẩu ⟹ xóa luôn `APP_USER.PASSWORD_CHANGED`, `APP_USER.PASSWORD_RESET` khỏi danh mục |
+| D12-28 | Luồng/route đã nghỉ | Xóa route duyệt điều chỉnh + nhánh 3 kiểu cũ; xóa nợ 7 ngày (`debt`); xóa `loginEmail`; xóa `RE_EXECUTION` |
+| D12-29 | Trạng thái ma + export | Xóa `AWAITING_FINANCE_REVIEW`/`AWAITING_BUDGET` kèm migration enum (lượt 2); xóa 36 export chết; xử 29 export chỉ test dùng (Neon đọc từng mục) |
+| D12-30 | Song song với Đợt 1 | Chia tệp: gói dọn không sửa tệp Đợt 1 sửa (mục trong đó để lượt 2); gói merge sau thì rebase và sinh lại `openapi.json` |
+| D12-31 | Lựa chọn `OUT_OF_PROCESS` ở hàng đợi SBF-08 | FE ẩn, BE giữ |
+| D12-32 | Khối thuế ước tính khi không có hồ sơ thuế | FE ẩn khối `taxEstimate`, BE giữ |
+| D12-33 | "Phòng nhận ngân sách xác nhận ngân sách nhận" (PDF) | Không thêm bước; sửa lời trình bày (code không có bước này, BRD không có luật) |
+| D12-34 | Tên hội đồng | Thầy 1 = Chủ tịch Thầy Đặng Ngọc Minh Đức; Thầy 2 = Ủy viên Thầy Lê Vũ Trường; Cô = Thư ký Cô Thân Thị Ngọc Vân |
+| D12-35 | Tầng DB chết (14 bảng 0 dòng, ~30 cột, ~17 giá trị enum không code nào dùng) | Xóa hết ở lượt 2 dọn code (sau Đợt 1 merge), mỗi nhóm luồng một migration, kiểm lại 0 dòng/không tham chiếu trước khi xóa |
+| D12-36 | Lớp lỗi không ném, tệp mồ côi, tham số không tác dụng | Xóa 4 lớp lỗi, 2 tệp, 2 tham số (`ACTIVITY_WINDOW_MINUTES`, `FORECAST_ERROR_THRESHOLD_PERCENT`); phần trong vùng Đợt 1 để lượt 2 |
+| D12-37 (Q-15) | Nhắc/thu lại lời mời nhà cung cấp chưa nhận (`QĐ-62j`, `QĐ-121f`, SD-19, BUG-04, TC-1005) | **Bỏ hẳn** (hệ thống không đọc được trạng thái chấp nhận từ hãng); xóa 2 tham số `INVITATION_*`; đóng SD-19/BL-#48; ghi QĐ mới ở Docs |
+| D12-38 | Gói dọn code đủ chưa | Bổ sung quét tầng DB, lớp lỗi, tệp mồ côi, tham số (kiểm kê 0.4). Phần **đọc từng dòng** (nhánh không tới được bên trong hàm còn dùng) thuộc review Prompt 4 ở chat khác |
