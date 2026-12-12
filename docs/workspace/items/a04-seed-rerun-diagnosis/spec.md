@@ -1,8 +1,8 @@
 # Spec: chẩn đoán lỗi chạy lại `ops:demo-dataset` (A-04, RA-08)
 
 - Phụ trách: AI theo giao việc Dev A (backlog 31/10/2026).
-- Thiết kế ban đầu bởi: AI theo giao việc Dev A; đầu vào [DEV-A A-04](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md)
-  và finding RA-08 của [báo cáo 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md).
+- Thiết kế ban đầu bởi: AI theo giao việc Dev A; đầu vào [DEV-A A-04](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md)
+  và finding RA-08 của [báo cáo 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md).
 - Thiết kế: `draft`. Owner review: chưa review.
 - Nguồn: Docs `578f442` (cùng baseline của `shared-demo-dataset`; hạng mục vận hành, không dùng Story/AC nghiệp vụ), BE
   `6eb12d1`.

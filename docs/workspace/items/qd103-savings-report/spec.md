@@ -1,13 +1,13 @@
 # Spec: qd103-savings-report — báo cáo tiết kiệm ba con số tách riêng (tiềm năng, tránh được, thực) + căn cứ; tiết kiệm thực của gói `K1`
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: subagent số 2 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: subagent số 2 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `blocked` (chờ Owner chọn gói W8b — Q-160). Đã sửa theo cổng thiết kế W8 ngày 09/11/2026 (DA8-06, DA8-07, DA8-13, DA8-21,
   DA8-22). Owner review: chưa review. **Không giao code** tới khi Owner mở gói.
 - Gói: **W8b** (chỉ giữ thiết kế).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-4.15`, `FR-5.9`, 5.5.3 bảng _Ai xem báo cáo nào_; `QĐ-24`, `QĐ-66w`, `QĐ-94h`, `QĐ-99h`, `QĐ-103j`, `QĐ-103t`(3),
   `QĐ-106e`; BRD dòng 904, QT v1.7 dòng 1051 — _`K1` có thực khi kỳ sau không còn bị trừ tiền_), BE `bc10bd1c` (đọc ở `46b6a94e`). ID nguồn:
-  gap (bảng `API-GAP-W8.md` trong thư mục tracker) B#42, C#50, C#49 = ledger L3-32 (Q-59 vế `K1` trong [QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  gap (bảng `API-GAP-W8.md` trong thư mục tracker) B#42, C#50, C#49 = ledger L3-32 (Q-59 vế `K1` trong [QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
   Câu tạm chọn: Q-148, Q-149 (cuối spec).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment` (đợt W8).
 - [Kế hoạch](plan.md).

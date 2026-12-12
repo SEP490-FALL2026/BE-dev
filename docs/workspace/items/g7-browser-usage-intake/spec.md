@@ -2,7 +2,7 @@
 
 - Phụ trách: chưa giao — khung do AI (điều phối viên đăng ký) lập 05/11/2026 để AC `deferred` của scope map có chủ đăng ký.
 - Thiết kế ban đầu bởi: Owner + Claude (thiết kế G7 05/11/2026, lát S2b); khung spec do AI (điều phối viên).
-- Thiết kế: `draft`. Owner review: lát S2b có trong [DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md) §12
+- Thiết kế: `draft`. Owner review: lát S2b có trong [DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md) §12
   (Owner duyệt 05/11/2026); spec chưa review. **Khung — chưa thiết kế chi tiết (Đợt sau).**
 - Nguồn: Docs `5dad7b6` (= `3d73a7f` + `QĐ-101`; `BE-UserStory/src/EP-08.md`, `EP-09.md`), BE `3e4553b9`.
 - Nhóm roadmap: G7 — chỉ là planning container (xem `## Sizing decision`).
@@ -38,7 +38,7 @@ sau S2a). Kiểm được bằng HTTP + integration. Chi tiết: chưa thiết k
 
 ## Supporting references
 
-- [DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md) §2, §12 (S2b phụ thuộc S2a; T1/T2 phía tool).
+- [DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md) §2, §12 (S2b phụ thuộc S2a; T1/T2 phía tool).
 
 ## Explicit out of scope
 

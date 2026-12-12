@@ -11,7 +11,7 @@ import { FlowWorld } from '../support/flows/flow-world';
  * names below are v4's until the MF-2/MF-3 round rewrites the file on v5.
  *
  * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the review of the new head,
- * which MF3-A of `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` removes (`transferReview*` → 410).
+ * which MF3-A of `docs/reviews/packages/mf2-mf3-2026-11-10/SPEC.md` removes (`transferReview*` → 410).
  */
 describe('MF-3 điều chuyển: quyết định công cụ của trưởng phòng mới @MF3 @D1', () => {
   let world: FlowWorld;

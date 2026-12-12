@@ -1,11 +1,11 @@
 # Spec: qd103-seed-demo-v4-mf5 — dataset demo v4 cho MF-5: nguồn usage Figma/Jira/Canva, hồ sơ G1–G4, bẫy TC-2, nghỉ việc/nghỉ dài/điều chuyển, phòng không trưởng phòng, chốt lượt job đầu
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow`; chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W7 `design-audit-w7.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 2.4 `TC-1`→`TC-4`, 5.10.1 `BR-MF5-01`→`BR-MF5-04`, 6.3; QT v1.7 mục 5.1–5.5, A.4), BE `d9e83c86`; tệp nghiên cứu
   `Docs/Research-AI/tool-vendor-usage-research-backlog.md` (BRD 6.3 trỏ tới: hồ sơ _chưa từng dùng_, tầng B Atlassian/Figma). Câu tạm chọn: Q-99,
-  Q-100, Q-102, Q-106 ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_); dùng Q-82 → Q-96
+  Q-100, Q-102, Q-106 ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_); dùng Q-82 → Q-96
   của W6.
 - Nhóm roadmap: không — bó finding `qd103-108-alignment` (đợt W7).
 - [Kế hoạch](plan.md). Nền: `qd103-seed-demo-v4` (seat Figma/Jira nền, luật thứ tự dòng flow), `qd103-seed-demo-v4-mf1`.

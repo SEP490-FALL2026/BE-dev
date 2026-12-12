@@ -1,7 +1,7 @@
 # Spec: qd103-role-dashboards-digest — trang tổng quan Finance và Người duyệt chi, bản tóm tắt định kỳ, hai thông báo ngân sách còn thiếu
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent số 3 soạn W8), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08–09/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent số 3 soạn W8), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08–09/11/2026.
 - Thiết kế: `blocked` (chờ Owner chọn gói W8b — Q-160). Đã sửa theo cổng thiết kế W8 ngày 09/11/2026 (DA8-13, DA8-17, DA8-21, DA8-22).
   Owner review: chưa review. **Không giao code** tới khi Owner mở gói.
 - Gói: **W8b** (chỉ giữ thiết kế).

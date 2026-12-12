@@ -1,12 +1,12 @@
 # Spec: qd103-subscription-adjustment-point — điểm điều chỉnh mỗi kỳ, số seat cần, IT ghi đúng số; bỏ propose/decide/ranking; drop phòng sở hữu
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W5 `design-audit-w5.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-1.3`, `FR-1.4`, `FR-1.12`(2)(3)(4)(6)(8)(9)(10)(13), `FR-8.2`; `QĐ-103e`, `QĐ-103q`, `QĐ-103v`(2)(6)(8),
   `QĐ-104d`, `QĐ-106h`(2), `QĐ-106i`(1)(2)(3), `QĐ-89e`; QT v1.7 C.2.1, C.2.2, A.4), BE `712044f9`. Ledger: L3-01, L3-02, L3-03, L3-04, L3-10,
   L3-11, L3-14, L3-20, L4-18, L3-29 + vế _drop_ của L3-06. Luật R-G01→R-G04, R-G06 (vế _ngừng cấp mới_), R-K01→R-K03, R-E02 (vế drop).
-  Câu tạm chọn: Q-71, Q-72, Q-81 ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-53, Q-54, Q-73, Q-75,
+  Câu tạm chọn: Q-71, Q-72, Q-81 ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-53, Q-54, Q-73, Q-75,
   Q-76, Q-09 (W1-N4/N6); kỹ thuật (chốt ở đây): Q-74.
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).

@@ -27,7 +27,7 @@
 
 - Đọc [AGENTS.md](../../../../AGENTS.md), [module structure](../../../rules/module-structure.md),
   [test guide](../../../../test/README.md), [spec](spec.md) mục _Luật đích_ và _Đích của `requests`_,
-  [review 30/10/2026](../../../reviews/be-architecture-readability-review-2026-10-30/README.md).
+  [review 30/10/2026](../../../reviews/foundation-oct/be-architecture-readability-review-2026-10-30/README.md).
 - Bắt đầu từ BE `f498c74` trở đi; `git status` sạch hoặc chỉ có thay đổi của chính task. Chạy `pnpm arch:capabilities`
   (Task 0.1) để đo lại bảng mốc; số khác thì cập nhật bảng trước khi làm tiếp.
 
@@ -302,7 +302,7 @@ test('finds no cycle in a chain', () => {
 
 ### Task 0.3: đóng việc mở của nghiệm thu 29/10/2026
 
-- Files: `docs/reviews/be-architecture-test-acceptance-2026-10-29/README.md` (bảng O6, O7; §5 dòng P5; §8 cột kết quả);
+- Files: `docs/reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md` (bảng O6, O7; §5 dòng P5; §8 cột kết quả);
   `docs/workspace/items/be-architecture-boundaries-restructure/plan.md`,
   `docs/workspace/items/be-test-architecture-redesign/plan.md` (mục _Verification and handoff_); roadmap (cột bằng chứng
   hai hạng mục); bảng _Đối chiếu_ trong review 30/10/2026.

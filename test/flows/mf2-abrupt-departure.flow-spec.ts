@@ -13,7 +13,7 @@ import { FlowWorld } from '../support/flows/flow-world';
  * this file's cases, never of the table.
  *
  * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the `BLOCK_NOW` case with a
- * last working day ahead and the closure by the IT Admin, which MF2-B and MF2-G of `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` replace. The
+ * last working day ahead and the closure by the IT Admin, which MF2-B and MF2-G of `docs/reviews/packages/mf2-mf3-2026-11-10/SPEC.md` replace. The
  * check that the retired field `abrupt` is refused does not depend on either and stays.
  */
 describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {

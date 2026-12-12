@@ -64,7 +64,7 @@ Mỗi task theo TDD: viết test đỏ, xem nó đỏ đúng lý do, viết mã 
 
 ### Task 8: bổ sung đợt hoàn tất G2–G4 (21/10/2026)
 
-- Trạng thái: đã làm (theo [audit](../../../reviews/g2-g4-completion-2026-10-21/README.md), quyết định D1).
+- Trạng thái: đã làm (theo [audit](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md), quyết định D1).
 - Files: `src/modules/data-import/seat-baseline-import/seat-baseline-rows.policy.ts` + `seat-baseline-import.types.ts` (mã `EFFECTIVE_BEFORE_HIRE`), `seat-baseline-rows.spec.ts`, `test/integration/data-import/seat-baseline-import-http.integration-spec.ts`, harness test tạo người hiện trạng với ngày vào làm 2020-01-01, mô tả OpenAPI của controller tải lên/xác nhận (`SEAT_TARGET.APPLICATION_RETIRED`, `SEAT_TARGET.SUBSCRIPTION_DRAFT`).
 - Depends on: Task 5, Task 6.
 - Acceptance: không dòng nào cho một seat bắt đầu trước ngày vào làm của người giữ (`US-02-02` AC-15); dòng đã bị `GRANTED_ON_INVALID`/`GRANTED_ON_IN_FUTURE` không bị gắn thêm mã này.

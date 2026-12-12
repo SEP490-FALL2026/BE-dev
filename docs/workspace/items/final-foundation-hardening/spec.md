@@ -2,9 +2,9 @@
 
 - Phụ trách: AI theo giao việc Owner (Prompt 24, 20/10/2026).
 - Thiết kế ban đầu bởi: Owner — finding `CP0-09`, `CP0-10` của
-  [review CP-0](../../../reviews/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md), F-18, F-30, F-31 của
-  [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md) và
-  [reconciliation H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md), `TEST-HARDEN.1`,
+  [review CP-0](../../../reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md), F-18, F-30, F-31 của
+  [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) và
+  [reconciliation H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md), `TEST-HARDEN.1`,
   `ROOT-HARDEN.1`, `OPENAPI-EXPORT.1` của tracker (review Prompt 22/23), Prompt 24.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không Story/AC mới; policy mật khẩu 12–128 của `US-01-10` đã pin), BE `bf9db0d` (`dev` =
@@ -48,9 +48,9 @@ PostgreSQL không còn cảnh báo deprecation; mỗi hợp đồng injectable c
 
 ## Supporting references
 
-- [Review CP-0](../../../reviews/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md) (CP0-09, CP0-10);
-  [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md) (F-18, F-30, F-31);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md).
+- [Review CP-0](../../../reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md) (CP0-09, CP0-10);
+  [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) (F-18, F-30, F-31);
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md).
 - [Operations Foundation](../operations-foundation-h6-3-h6-4-root1/spec.md) (export `NODE_ENV=test`, `EmailDeliveryService`
   trong `notifications.service.ts`); [Installation & Local Data](../installation-local-data-h6-1-h6-2/spec.md) (hai lớp
   injectable thứ hai, ba trong `identity-access.service.ts`).

@@ -32,7 +32,7 @@ API từ chối chạy (ngoài `NODE_ENV=test`) khi:
 
 **Giới hạn hiện tại:** chưa có lệnh niêm lại các dòng cũ bằng khóa mới, nên **không được xóa** khóa cũ khỏi
 `LICENSE_KEY_VAULT_PREVIOUS_KEYS` khi còn dòng mang `cipher_key_id` của nó — những dòng đó sẽ không mở được nữa. Việc
-cần lệnh niêm lại là một câu hỏi mở cho Owner ([review 21/10/2026](../reviews/g2-g4-completion-2026-10-21/README.md), Q8).
+cần lệnh niêm lại là một câu hỏi mở cho Owner ([review 21/10/2026](../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md), Q8).
 
 ## Sao lưu và mất khóa
 

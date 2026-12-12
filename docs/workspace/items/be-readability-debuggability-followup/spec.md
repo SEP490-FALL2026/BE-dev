@@ -3,7 +3,7 @@
 - Phụ trách: chưa phân công (đề xuất: người giữ gate kiến trúc BE; Phase 2 cần người quen `requests`, `personnel`,
   `data-import`).
 - Thiết kế ban đầu bởi: AI theo yêu cầu Owner (31/10/2026) — review tĩnh trên BE `bbbbe81`, không chạy jest
-  ([review](../../../reviews/be-architecture-readability-review-2026-10-30/README.md) là lượt 1; lượt 2 ghi trong
+  ([review](../../../reviews/foundation-oct/be-architecture-readability-review-2026-10-30/README.md) là lượt 1; lượt 2 ghi trong
   `## Supporting references`).
 - Thiết kế: `ready` (Owner duyệt spec/plan và `OD-F1` → `OD-F5` = A ngày 31/10/2026, mục _Owner decisions_). Triển khai:
   `verified` — local: `local-implementation-verified`. Phase 0–6 `implemented-local` trên BE `bbbbe81` cộng cây chưa commit (số liệu ở _Test matrix_ và
@@ -43,9 +43,9 @@ cửa nào dành cho ai thay vì một lớp 47 phương thức. Không đổi h
 
 ## Primary Story/AC
 
-| Story | AC        | Coverage | Phần còn lại thuộc                                                                                                                                                                                                                                            |
-| ----- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| —     | `ARCH-R4` | n/a      | gỡ chặn các hạng mục API GAP/G5 mà dev A/B nhận theo [audit 31/10/2026](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md), trước hết `g5-request-submission-and-routing` và `catalog-application-plan-read-contracts`, trên code đọc và gỡ lỗi được |
+| Story | AC        | Coverage | Phần còn lại thuộc                                                                                                                                                                                                                                                           |
+| ----- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —     | `ARCH-R4` | n/a      | gỡ chặn các hạng mục API GAP/G5 mà dev A/B nhận theo [audit 31/10/2026](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md), trước hết `g5-request-submission-and-routing` và `catalog-application-plan-read-contracts`, trên code đọc và gỡ lỗi được |
 
 `ARCH-R4`: lỗi của job/listener có ngữ cảnh gỡ lỗi; cột JSON có codec kiểm khi đọc; tên Nest module nói graph; từ vựng
 service đọc có trong rule; facade `organization` tách theo người dùng. Mọi điều kiểm được bằng gate hoặc grep ghi trong
@@ -72,7 +72,7 @@ service đọc có trong rule; facade `organization` tách theo người dùng. 
   `<m>-<phần>-facade` với phần để trống); hậu tố service đọc cũ **17** file (`directory` 6, `lookup` 6, `read` 3, `reader` 1,
   `support` 1). Bốn luật L1–L4 đã đỏ đúng các số này trên cây thật (xem _Verification and handoff_ của plan).
 - Finding lượt 1 đã đóng trong `eb41f9c`: AR-01 → AR-14, AT-02 (bảng _Kết quả sau Prompt 09_ của
-  [review 30/10/2026](../../../reviews/be-architecture-readability-review-2026-10-30/README.md)). Còn mở ngoài hạng mục
+  [review 30/10/2026](../../../reviews/foundation-oct/be-architecture-readability-review-2026-10-30/README.md)). Còn mở ngoài hạng mục
   này: AT-01/AT-04 (tháp test, timeout CI 40 so quy tắc ≈ 47 phút — Owner), O7 walkthrough dev mới, review ADR-0019
   (`Proposed`), 7/15 ADR còn `Proposed`.
 - [Module structure](../../../rules/module-structure.md), [security/jobs](../../../rules/security-jobs.md) ("a failed pass

@@ -48,7 +48,7 @@ The claim that `catalog` is the reference module is superseded. Its source, sche
 `CatalogModule` is not mounted, has no access declarations and does not follow the current
 [module structure](../rules/module-structure.md) rules, so it is no template. New code follows that rule and the
 architecture gates. G3 decides whether to keep, replace or remove the module and its table (Owner decision E1 = A in
-the [H4.0 audit](../reviews/be-full-src-architecture-audit-2026-10-19/README.md#quyết-định-owner-09b)). The rest of
+the [H4.0 audit](../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md#quyết-định-owner-09b)). The rest of
 this decision is unchanged and remains accepted.
 
 ## Consequences

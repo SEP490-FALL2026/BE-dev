@@ -10,7 +10,7 @@
   `FR-8.1`, `FR-8.3`, `FR-8.6`, `FR-8.8`, `FR-8.9`, `FR-8.11` (a)→(i), `INV-05`; `QĐ-46a`→`QĐ-46d`, `QĐ-39c`/`39d`,
   `QĐ-41a`, `QĐ-47`, `QĐ-72`, `QĐ-73a`. AC-12 (`QĐ-73a`) là quyết định Owner **sau** `QĐ-72`, không nằm trong phần GVHD
   đã duyệt (`project-decisions.md`, dòng `QĐ-73a`).
-- _Đính chính 18/10/2026 ([audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md)):_ AC đã giao — căn cứ là bảng nghiệm thu bên dưới: `US-01-10` AC-3, AC-4, AC-5, AC-6 (vế đặt lại/đổi; nghỉ việc bằng fixture tới G6), AC-7 (vế đặt lại khi bị từ chối tạm thời), AC-9 (sự kiện của lát), AC-12; AC-8 chỉ là hồi quy.
+- _Đính chính 18/10/2026 ([audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md)):_ AC đã giao — căn cứ là bảng nghiệm thu bên dưới: `US-01-10` AC-3, AC-4, AC-5, AC-6 (vế đặt lại/đổi; nghỉ việc bằng fixture tới G6), AC-7 (vế đặt lại khi bị từ chối tạm thời), AC-9 (sự kiện của lát), AC-12; AC-8 chỉ là hồi quy.
 - Trạng thái yêu cầu: `US-01-10` `BASELINED`, P0 (`QĐ-72`). Giá trị thời hạn, giới hạn tần suất, chính sách mật khẩu là
   thiết kế kỹ thuật BE, "phải chốt trong thiết kế lát BE mới và được dev khác review" (_Business rules_ `US-01-10`) — chốt
   ở bảng `T-*` dưới đây; review của dev khác là điều kiện trước khi giao lên `dev` ([plan](plan.md), DoD mục 11).

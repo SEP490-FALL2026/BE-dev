@@ -1,7 +1,7 @@
 # Spec: qd103-request-single-step-routing — Request một bước (trưởng phòng tự gửi, phòng không có trưởng phòng và chưa có kế nhiệm), chuyển một bước khi mất trưởng phòng, nội bộ cấp thẳng
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `draft` (sửa theo audit thiết kế W3, chờ cổng thiết kế). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.3`, `FR-3.4` nhánh (a)(b), `FR-3.6`, `FR-3.13`, `FR-3.19`, `FR-3.20` _Request một bước_,
   `FR-3.21`, `BR-MF1-02`, `BR-MF1-04`, `BR-MF1-05`; `QĐ-103b`, `QĐ-103o`, `QĐ-103p`, `QĐ-103u`(2)(7)(8), `QĐ-104f`, `QĐ-104l`,
@@ -52,7 +52,7 @@ phải kèm phương án thay thế.
 AC-6; `US-06-12` AC-30, AC-31; `US-06-14` AC-8, AC-18, AC-20; `US-06-16` AC-7, AC-10; `US-05-14` AC-16; `US-05-18`. Spec cũ
 `qd96-100-request-sender-rules`, `-head-group-request-queue` chỉ đọc tham khảo (bỏ: chặn trưởng phòng tự gửi, dòng trưởng phòng trong nhóm).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-01, L2-02, L2-03, L2-15, L2-34, L2-06 (vế `HEAD_IN_GROUP`) — gỡ chặn `qd103-request-limits-gh`, W8 `qd103-request-history-by-role`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-01, L2-02, L2-03, L2-15, L2-34, L2-06 (vế `HEAD_IN_GROUP`) — gỡ chặn `qd103-request-limits-gh`, W8 `qd103-request-history-by-role`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

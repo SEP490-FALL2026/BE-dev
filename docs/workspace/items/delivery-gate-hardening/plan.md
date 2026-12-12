@@ -9,7 +9,7 @@
 ## Before coding
 
 Đọc CONTRIBUTING.md, test/README.md, `.github/workflows/ci.yml`, `deploy.yml`, [database và nghiệp vụ](../../../rules/database-business.md).
-Ghi bằng chứng lỗi ở [review mục 6](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#6-lệnh-và-kết-quả-trên-cây-cuối).
+Ghi bằng chứng lỗi ở [review mục 6](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#6-lệnh-và-kết-quả-trên-cây-cuối).
 
 ## Tasks
 

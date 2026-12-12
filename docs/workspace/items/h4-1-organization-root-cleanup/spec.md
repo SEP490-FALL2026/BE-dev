@@ -1,7 +1,7 @@
 # Spec: H4.1 — dọn coupling nhỏ ở root `organization`
 
 - Phụ trách: AI theo giao việc Owner (Prompt 13, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 9.2 (lát H4.1) và quyết định `E4 = A` ở mục 12.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `8fca0a4` (`dev`, sau GATE.1
@@ -25,7 +25,7 @@ Kiểm bằng characterization test của error mapper và project mapper, test 
 ## Supporting references
 
 - Audit H4.0: mục 4 (hotspot), 7 (gate), 9.2 (bảng lát organization), 12 (`E4 = A`);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-11` → `F-13`.
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-11` → `F-13`.
 - [Module structure](../../../rules/module-structure.md) (folder dùng chung `mappers/`, allowlist export, ledger).
 - `US-03-06`, `US-04-09`, `US-01-11` chỉ để truy vết hành vi phải giữ; không có AC mới.
 

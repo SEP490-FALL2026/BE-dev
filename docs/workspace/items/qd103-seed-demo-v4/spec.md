@@ -1,11 +1,11 @@
 # Spec: qd103-seed-demo-v4 — dataset demo `shared-demo-v4`: tổ chức, kho dùng chung, ngân sách MF-4, thuê bao SBF-20 và bảng kịch bản demo cho W9
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W7 `design-audit-w7.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 mục 3.4 _Hồ sơ tổ chức mục tiêu_, 2.4 `TC-1`/`TC-2`, 5.10.1 `BR-MF1-01`→`BR-MF1-09`, `BR-MF4-01`→`BR-MF4-06`,
   `BR-MF5-01`→`BR-MF5-04`, 6.3, `FR-9.5`; QT v1.7 A.4, B (MF-1, MF-4, MF-5), C.1, C.2), BE `d9e83c86` (nhánh `feat/qd103-108-mf145` sau W6 PASS).
-  Câu tạm chọn: Q-97 → Q-110 ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_).
+  Câu tạm chọn: Q-97 → Q-110 ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment` (đợt W7).
 - [Kế hoạch](plan.md). Hai hạng mục cùng đợt: `qd103-seed-demo-v4-mf1`, `qd103-seed-demo-v4-mf5`.
 
@@ -46,7 +46,7 @@ ca từ chối) trên chính dữ liệu đó. Kiểm bằng unit fixture, integ
   `FlowClock` (Q-100); W9 gọi tay chỉ các dòng `D0` của bảng.
 - Không route chạy job thủ công, không biến env đổi độ trễ lượt đầu của sweeper (đề xuất ở W8 nếu cần — Q-99). Không tài liệu demo ở repo Docs.
 - `FR-9.5` (_chạy ngay `G1`/`G2` đầu tiên sau bước 4_ và _hồ sơ đã nghỉ việc lịch sử_ trong file nhân sự bước 1 — ledger L4-23 gán W7): cần đổi `src`
-  (listener sau `seatBaselineClose`, cột ngày nghỉ của import nhân sự hiện chưa có) ⟹ ngoài hạng mục seed; chat review xếp lại dòng L4-23 ở [LEDGER](../../../reviews/qd103-108-alignment-2026-11-08/LEDGER.md).
+  (listener sau `seatBaselineClose`, cột ngày nghỉ của import nhân sự hiện chưa có) ⟹ ngoài hạng mục seed; chat review xếp lại dòng L4-23 ở [LEDGER](../../../reviews/audits/qd103-108-alignment-2026-11-08/LEDGER.md).
 - Không đổi `MF-2`, `MF-3` ngoài việc seed dùng API hiện có.
 
 ## Dependencies and blockers

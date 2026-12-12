@@ -2,7 +2,7 @@
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (Task 1–4 trong repo BE); chat review (kiểm bảng, soạn khối prompt Docs); bước sinh
   tài liệu ở repo Docs chạy **sau khi Owner deploy** và cho phép ghi Docs.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
 - Thiết kế: `ready` (sửa theo cổng thiết kế W8 ngày 09/11/2026 — DA8-15, DA8-21). Owner review: chưa review (chế độ tự chạy).
 - Gói: **W8** (giao code), hạng mục cuối của đợt.
 - Nguồn: Docs `9c7f386`; BE `bc10bd1c` (đầu đợt: `1c41354e` — pin tracker, `openapi.json` gốc để so). Tài liệu FE
@@ -23,7 +23,7 @@ nhật bộ tài liệu `API-Integration` sau khi Owner deploy; và bằng chứ
 
 - Container: bó finding `qd103-108-alignment` (đợt W8, hạng mục cuối), ngoài nhóm G.
 - Mode: `technical-enabler`.
-- Outcome and owner: tài liệu `docs/reviews/qd103-108-alignment-2026-11-08/fe-batch/` (BE repo) + test hồi quy `test/flows/`; không đổi `src/`.
+- Outcome and owner: tài liệu `docs/reviews/audits/qd103-108-alignment-2026-11-08/fe-batch/` (BE repo) + test hồi quy `test/flows/`; không đổi `src/`.
 - Boundaries: không migration, không operation mới; chỉ đọc `openapi.json` hai revision; một flow test mới; repo Docs **không** ghi trong lượt chat code; ước ~6 file.
 - Not larger: sửa logic MF-2/MF-3 (ngoài phạm vi — lệch thấy được ghi ledger `NGOÀI-PHẠM-VI`); full suite (W9).
 - Not smaller: bảng thay đổi và hồi quy cùng chốt một revision cuối đợt; tách ra thì bảng mô tả revision chưa được kiểm hồi quy.
@@ -54,8 +54,8 @@ Mọi hạng mục W1–W7 và bốn hạng mục W8 khác (gói W8) PASS (bản
 
 ## Ownership: module, data, API
 
-- Mới (BE repo): `docs/reviews/qd103-108-alignment-2026-11-08/fe-batch/FIELD-CHANGES-W1-W8.md`,
-  `docs/reviews/qd103-108-alignment-2026-11-08/fe-batch/PROMPT-FE-DOCS-W8.md`, `test/flows/mf2-mf3-qd103-regression.flow-spec.ts`.
+- Mới (BE repo): `docs/reviews/audits/qd103-108-alignment-2026-11-08/fe-batch/FIELD-CHANGES-W1-W8.md`,
+  `docs/reviews/audits/qd103-108-alignment-2026-11-08/fe-batch/PROMPT-FE-DOCS-W8.md`, `test/flows/mf2-mf3-qd103-regression.flow-spec.ts`.
 - Đọc: `openapi.json` ở `1c41354e` (`git show 1c41354e:openapi.json`) và ở HEAD; spec/plan mục _Ownership_ + _Lệch_ của mọi `qd103-*`.
 - Không đổi operation. `test/support/api-coverage-manifest.ts`, `openapi-example-manifest.ts` chỉ kiểm khớp (mỗi hạng mục đã tự cập nhật).
 

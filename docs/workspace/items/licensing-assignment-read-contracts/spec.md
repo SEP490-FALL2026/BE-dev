@@ -6,7 +6,7 @@
   (điểm 5 của `api-list-detail-contract-remediation`); thứ tự theo mã nhân viên cần đọc qua facade `organization`.
 - Nguồn: Docs `72e1480` (`US-02-05`, `US-03-06` AC-13/17, `US-04-12` — AC không đổi), BE `69f4891`; defect `LD-09`,
   `LD-10`, `LD-11` (phần kho khóa) của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: licensing — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

@@ -1,7 +1,7 @@
 # Spec: qd103-mf5-followups — phần MF-5/SBF-04a/SBF-20 còn thiếu: báo theo dõi khi cấp, độ mới nguồn, thư cảnh báo đỏ, khuyến nghị ở điểm điều chỉnh
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent số 3 soạn W8), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08–09/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent số 3 soạn W8), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08–09/11/2026.
 - Thiết kế: `ready` (thu hẹp theo cổng thiết kế W8 ngày 09/11/2026 — DA8-01, DA8-07, DA8-12, DA8-14, DA8-21). Owner review: chưa review (chế độ tự chạy).
 - Gói: **W8** (giao code). Báo cáo hiệu suất sử dụng `US-12-05` (C#33) **bỏ** khỏi hạng mục — ledger `NGOÀI-PHẠM-VI` (DA8-07).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.11`, `FR-1.4`, `FR-4.10`, `FR-4.12`, `FR-5.10`, `FR-5.10a`, `FR-10.4`, `KPI-3`, `INV-01`; `QĐ-103e`, `QĐ-103k`,

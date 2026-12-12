@@ -116,7 +116,7 @@ The installation command needs a terminal (`-it`) because the Super Admin passwo
 refuses to read it from arguments, the environment or a pipe. The one exception is the explicit switch `--password-stdin`
 (Owner, 28/10/2026), used by the [bootstrap wrapper](#bootstrap-wrapper-prompt-06): it reads one bounded record from a pipe, never
 an argument or an environment variable. The consolidated
-[G0/G1 review](../reviews/g0-g1-remediation-2026-10-15/README.md) records the Linux PTY verification
+[G0/G1 review](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md) records the Linux PTY verification
 through the remediation revision; manual interactive PowerShell verification is still pending.
 The worker uses the same runtime image with command `node dist/worker.js` and has 40 seconds to stop. Set
 `BACKGROUND_JOBS_TRANSPORT=poll` and restart the worker to switch email delivery back to PostgreSQL polling.

@@ -1,11 +1,11 @@
 # Spec: be-bugfix-2026-11-12 — sửa bug BE trước đợt MF-2/MF-3 (BUG-A, BUG-B)
 
 - Phụ trách: chat code (Sonnet) theo giao việc Owner (12/11/2026); Owner review cuối.
-- Thiết kế ban đầu bởi: Owner cùng AI điều phối (12–13/11/2026); spec và plan đầy đủ ở [reviews/be-bugfix-2026-11-12](../../../reviews/be-bugfix-2026-11-12/SPEC.md).
+- Thiết kế ban đầu bởi: Owner cùng AI điều phối (12–13/11/2026); spec và plan đầy đủ ở [reviews/be-bugfix-2026-11-12](../../../reviews/packages/be-bugfix-2026-11-12/SPEC.md).
 - Thiết kế: `draft`. Owner review: chưa review.
 - Nguồn: Docs `373bb6b` (BRD 4.12, US 0.16, `QĐ-111g`, `QĐ-111p`, `QĐ-111aw`, `QĐ-104l`; không dùng Story/AC mới), BE `b71ed330`.
 - Nhóm roadmap: sửa lỗi ngoài nhóm G — chỉ là container (xem `## Sizing decision`).
-- [Kế hoạch](plan.md) · [SPEC chi tiết](../../../reviews/be-bugfix-2026-11-12/SPEC.md) · [bàn giao](../../../reviews/be-bugfix-2026-11-12/HANDOFF-CODE.md).
+- [Kế hoạch](plan.md) · [SPEC chi tiết](../../../reviews/packages/be-bugfix-2026-11-12/SPEC.md) · [bàn giao](../../../reviews/packages/be-bugfix-2026-11-12/HANDOFF-CODE.md).
 
 ## Business outcome
 
@@ -33,11 +33,11 @@ riêng) và không còn Business Owner trong code đang chạy. Kiểm bằng te
 | ----- | -------- | -------- | -------------------------------------------------------------------------------------------- |
 | —     | `BUG-01` | n/a      | gỡ chặn `qd103-remove-business-owner`: gỡ hẳn Business Owner khỏi code đang chạy (`QĐ-111g`) |
 
-`BUG-01` = sáu bug B1–B5, B7 của [SPEC](../../../reviews/be-bugfix-2026-11-12/SPEC.md) §2 và các điều kiện xong D1–D7.
+`BUG-01` = sáu bug B1–B5, B7 của [SPEC](../../../reviews/packages/be-bugfix-2026-11-12/SPEC.md) §2 và các điều kiện xong D1–D7.
 
 ## Supporting references
 
-`US-09-01` AC-2, `US-07-05` AC-6/AC-7, `US-04-06` AC-7/AC-8, BRD §7.5, `OQ-03`, R-20, R-26; [PLAN](../../../reviews/be-bugfix-2026-11-12/PLAN.md).
+`US-09-01` AC-2, `US-07-05` AC-6/AC-7, `US-04-06` AC-7/AC-8, BRD §7.5, `OQ-03`, R-20, R-26; [PLAN](../../../reviews/packages/be-bugfix-2026-11-12/PLAN.md).
 
 ## Explicit out of scope
 
@@ -50,17 +50,17 @@ Không có blocker. Chạy trước gói MF-2/MF-3 và feedback FE trên nhánh 
 
 ## Ownership: module, data, API
 
-Theo SPEC §2–§4 ở [reviews](../../../reviews/be-bugfix-2026-11-12/SPEC.md): bảng ghi `applications` (cột mới), route đổi ở SPEC §3.
+Theo SPEC §2–§4 ở [reviews](../../../reviews/packages/be-bugfix-2026-11-12/SPEC.md): bảng ghi `applications` (cột mới), route đổi ở SPEC §3.
 
 ## Behavior and design
 
-Toàn bộ luật, API, migration và tương thích ở [SPEC](../../../reviews/be-bugfix-2026-11-12/SPEC.md); không nhắc lại ở đây.
+Toàn bộ luật, API, migration và tương thích ở [SPEC](../../../reviews/packages/be-bugfix-2026-11-12/SPEC.md); không nhắc lại ở đây.
 
 ## Test matrix
 
-| AC / rủi ro | Tình huống (gồm từ chối, edge case) | Cấp test                | Kết quả mong đợi | Bằng chứng sau implement                                              |
-| ----------- | ----------------------------------- | ----------------------- | ---------------- | --------------------------------------------------------------------- |
-| BUG-01      | Theo SPEC §6 (mỗi bug một dòng)     | unit, HTTP, integration | xanh             | [HANDOFF-CODE](../../../reviews/be-bugfix-2026-11-12/HANDOFF-CODE.md) |
+| AC / rủi ro | Tình huống (gồm từ chối, edge case) | Cấp test                | Kết quả mong đợi | Bằng chứng sau implement                                                       |
+| ----------- | ----------------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------------------------ |
+| BUG-01      | Theo SPEC §6 (mỗi bug một dòng)     | unit, HTTP, integration | xanh             | [HANDOFF-CODE](../../../reviews/packages/be-bugfix-2026-11-12/HANDOFF-CODE.md) |
 
 ## Definition of Done
 

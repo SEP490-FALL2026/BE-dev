@@ -24,7 +24,7 @@
 
 - Phụ trách: chưa phân công (đề xuất: người giữ gate kiến trúc BE cho Phase 0–3, 5–7; người quen `requests` cho Phase 4).
 - Thiết kế ban đầu bởi: AI theo yêu cầu Owner (30/10/2026) — review tĩnh, không chạy test
-  ([review](../../../reviews/be-architecture-readability-review-2026-10-30/README.md)).
+  ([review](../../../reviews/foundation-oct/be-architecture-readability-review-2026-10-30/README.md)).
 - Thiết kế: `draft`. Owner review: chưa review. Chờ Owner: `OD-R1` → `OD-R10` (mục _Owner decisions_) và bảng tầng của
   `requests` (Task 4.0 của plan).
 - Nguồn: Docs `578f442` (BRD v3.57 mục 6.1), BE `25d5244` (review; cây làm việc có WIP `shared-demo-dataset`, Owner commit
@@ -39,7 +39,7 @@ Sau hạng mục này, một dev mới mở bất kỳ capability nào — kể 
 SQL của nó, biết đặt file mới ở đâu và đăng ký provider vào Nest module nào; máy chặn vòng giữa capability, thư mục tầng
 kỹ thuật, listener vắng mặt trong một tiến trình, truy vấn đồng thời trên một transaction và nợ kích thước mới. Kiểm bằng
 `pnpm check` (gate mới) và số đo `pnpm arch:capabilities` trước/sau. Mọi việc còn mở của
-[nghiệm thu 29/10/2026](../../../reviews/be-architecture-test-acceptance-2026-10-29/README.md) có chủ và bằng chứng. Không
+[nghiệm thu 29/10/2026](../../../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md) có chủ và bằng chứng. Không
 đổi hành vi nghiệp vụ, HTTP contract hay schema — trừ đúng một chỗ có quyết định riêng: lỗi của hook hồ sơ nhân sự
 (AR-14, `OD-R10`).
 
@@ -72,10 +72,10 @@ không truy vấn đồng thời trên một transaction, ESLint chặn vi phạ
 
 ## Supporting references
 
-- Review [be-architecture-readability-review-2026-10-30](../../../reviews/be-architecture-readability-review-2026-10-30/README.md):
+- Review [be-architecture-readability-review-2026-10-30](../../../reviews/foundation-oct/be-architecture-readability-review-2026-10-30/README.md):
   finding AR-01 → AR-14, AT-01 → AT-04 (mỗi finding trỏ tới task sửa) và bảng _Đối chiếu với nghiệm thu 29/10/2026_ (mỗi
   điểm mở của nghiệm thu → task ở đây).
-- [Nghiệm thu 29/10/2026](../../../reviews/be-architecture-test-acceptance-2026-10-29/README.md): O1–O7, S1–S13, §4 bảy file
+- [Nghiệm thu 29/10/2026](../../../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md): O1–O7, S1–S13, §4 bảy file
   ưu tiên, §5 P5/P7/P8, §8 bước GitHub/VPS, §9–§10 sửa harness và ngân sách thời gian CI.
 - [ADR-0019](../../../decisions/0019-module-tiers-and-public-api.md) (Proposed, chấp nhận một phần).
 - [Module structure](../../../rules/module-structure.md), [test guide](../../../../test/README.md).
@@ -117,7 +117,7 @@ không truy vấn đồng thời trên một transaction, ESLint chặn vi phạ
 - Ngoài `src/`: `Dockerfile`, `package.json` (`prisma` sang `dependencies` nếu `OD-R9` = A; giữ `bullmq`, `@nestjs/bullmq`
   theo Owner `OD-R5`), `.env.example`, `compose.yaml`, `.github/workflows/ci.yml`, `.github/workflows/nightly.yml` (`OD-R8`),
   `docs/guides/runtime-details.md` (ràng buộc đồng hồ), spec/plan của `be-test-architecture-redesign` (quy tắc timeout),
-  [nghiệm thu](../../../reviews/be-architecture-test-acceptance-2026-10-29/README.md) §5/§8 (điền bằng chứng Owner gửi).
+  [nghiệm thu](../../../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md) §5/§8 (điền bằng chứng Owner gửi).
 
 ## Behavior and design
 

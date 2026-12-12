@@ -1,7 +1,7 @@
 # Spec: qd103-budget-baseline-annual-check — số liệu nền B1, kiểm B4 theo Trần năm, gói tổng hợp, phiên bản từ số liệu nền, nhắc hạn
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W2 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W2 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready`. Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.15`(0)(1)(2)(6), `FR-5.16`(4)(5)(6), `BR-MF4-02`, `BR-MF4-03`; `QĐ-103i`, `QĐ-104f`,
   `QĐ-106k`, `QĐ-100v`, `QĐ-100h`, `QĐ-108e`, `QĐ-92d`; quy trình v1.7 mục 4.2, 4.6, 4.7, 4.9; L1 MF-4 bước 7–9 và _Quá hạn_;
@@ -46,7 +46,7 @@ nhắc liên kết Cost Center cho phòng thiếu.
 phòng **kèm lý do** hoặc trả đề xuất. `FR-5.15`(6): Finance và Người duyệt chi thấy toàn bộ. Spec cũ
 `qd96-100-annual-budget-reserve-and-floor` chỉ đọc tham khảo (bỏ sàn cam kết chuyển tiếp).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-09, L1-10, L1-11 — gỡ chặn `qd103-budget-proposal-lines-cleanup`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-09, L1-10, L1-11 — gỡ chặn `qd103-budget-proposal-lines-cleanup`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

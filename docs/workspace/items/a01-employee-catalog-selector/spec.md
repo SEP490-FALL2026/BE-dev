@@ -1,7 +1,7 @@
 # Spec: Employee tìm và chọn phần mềm/gói trước khi xem trước Request
 
 - Phụ trách: Dev A (AI theo giao việc của người dùng, 31/10/2026) — backlog `A-01`, finding `RA-01`/`API-GAP-02`.
-- Thiết kế ban đầu bởi: AI theo giao việc của người dùng (31/10/2026), từ [DEV-A](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md) mục `A-01` và [audit](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md).
+- Thiết kế ban đầu bởi: AI theo giao việc của người dùng (31/10/2026), từ [DEV-A](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md) mục `A-01` và [audit](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `726219a0d7a545c4da71af45eecee6b61c5d45ae` (BRD v3.57, US v0.15 — `US-05-01` main flow, preconditions, AC-8; `QĐ-82m`, `QĐ-82n`, `QĐ-87g`, `QĐ-87h`), BE `6eb12d19f704d25d90fbab164c2476eff0a0121f`.
 - Nhóm roadmap: G5 — chỉ là planning container, không phải phạm vi của hạng mục này (xem `## Sizing decision`).

@@ -1,7 +1,7 @@
 # Spec: organization Wave 2 — capability `job-title`, `employee`, `cost-center` (H4.3b, H4.4, H4.5)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 16, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 4, 7, 9.2, 9.7 và `E4 = A`; Owner làm rõ Prompt 16 trong phiên (xem _Dependencies and blockers_).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `0d2ac58` (`dev`, H4.2; trước đó
@@ -25,7 +25,7 @@ Center) và `A4-08` cho `job_titles`, `cost_centers` khép: mỗi capability m�
 ## Supporting references
 
 - Audit H4.0: mục 4 (hotspot), 7 (gate), 9.2 (H4.3b, H4.4, H4.5), 9.7, 12 (`E4 = A`);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-23`.
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-23`.
 - [Module structure](../../../rules/module-structure.md): bề mặt công khai `*.service.ts`/`*.types.ts`, root không public
   mặc định, ledger chỉ co lại.
 - [H4.1](../h4-1-organization-root-cleanup/spec.md), [H4.3a](../h4-3a-core-display-name/spec.md),

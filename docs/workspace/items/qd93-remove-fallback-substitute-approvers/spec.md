@@ -104,7 +104,7 @@ AC ghi `partial` vì vế _nhân viên chưa xếp phòng_ (`QĐ-93g`(4)) cần 
 chi của chúng làm đủ ở đây. `US-05-21` AC-8 vế _IT Admin chỉ định người chịu trách nhiệm mới_ là đường cấp phát
 `POST /provisioning-tasks` (`responsibleEmployeeId`) — không phải `POST /license-assignments/{id}/responsible-changes`.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-02` AC-15 (partial); `US-11-02` AC-23 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-02` `QĐ-100t`, `US-11-02` `QĐ-94c`(1)); code đã merge là lịch sử, khóa ở scope map là `not affected`.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-02` AC-15 (partial); `US-11-02` AC-23 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-02` `QĐ-100t`, `US-11-02` `QĐ-94c`(1)); code đã merge là lịch sử, khóa ở scope map là `not affected`.
 
 ## Supporting references
 

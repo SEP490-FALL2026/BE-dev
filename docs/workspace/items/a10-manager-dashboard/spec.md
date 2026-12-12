@@ -1,7 +1,7 @@
 # Spec: a10-manager-dashboard — trang tổng quan trưởng phòng (phần vận hành)
 
 - Phụ trách: AI implementer theo giao việc Dev A (`A-10`).
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-12-15` AC-3, _Phạm vi quyền_ của trưởng phòng; `QĐ-87h`(2), `QĐ-87` `D-14`,
   `QĐ-82l`(6), `QĐ-82m` `INF-06`, `FR-0.3`), BE `6eb12d1` + diff `A-02`.

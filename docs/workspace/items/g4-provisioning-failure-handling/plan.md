@@ -59,7 +59,7 @@ Mỗi task theo TDD: viết test đỏ, xem nó đỏ đúng lý do, viết mã 
 
 ### Task 6: bổ sung đợt hoàn tất G2–G4 (21/10/2026)
 
-- Trạng thái: đã làm (theo [audit](../../../reviews/g2-g4-completion-2026-10-21/README.md), quyết định D2).
+- Trạng thái: đã làm (theo [audit](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md), quyết định D2).
 - Files: migration `20261021100000_licensing_provisioning_task_max_attempts` (cột `max_attempts`, CHECK 1..11, điền ngược, trigger bất biến từ chối đổi); `provisioning.service.ts` (`grant` đọc `PROVISIONING_RETRY_COUNT` một lần), `provisioning-failure.service.ts` và `provisioning-task-view.service.ts` (dùng `task.maxAttempts`), `provisioning-task.repo.ts`; `test/integration/licensing/provisioning-failure-http.integration-spec.ts`, `provisioning-task-constraints.integration-spec.ts`, `provisioning-decision-http.integration-spec.ts`.
 - Depends on: Task 1 đến Task 4; migration `20261021100000_licensing_provisioning_task_max_attempts` đi trước mã đọc cột.
 - Acceptance: `US-01-04` AC-13 — giới hạn thử lại cố định trên tác vụ lúc tạo, đổi tham số chỉ đến tác vụ tạo sau; `selfExecuted: true` được kiểm cho retry, hand-off, close; AC-11 đi qua `recordFailure`; test `decides on a failed task only` đạt `RETRY_SCHEDULED` qua `recordFailure`.

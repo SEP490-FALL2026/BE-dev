@@ -1,7 +1,7 @@
 # Spec: dịch nội dung động EN–VI
 
 - Phụ trách: chưa phân công; reviewer: chưa phân công (một dev khác, ngang quyền).
-- Thiết kế: **draft**, cập nhật sau [review spike và finalization](../../../reviews/dynamic-content-translation-2026-10-15/README.md). Review: chưa có dev review. Kết quả review của AI không thay xác nhận của dev.
+- Thiết kế: **draft**, cập nhật sau [review spike và finalization](../../../reviews/foundation-oct/dynamic-content-translation-2026-10-15/README.md). Review: chưa có dev review. Kết quả review của AI không thay xác nhận của dev.
 - Loại hạng mục: technical enabler gắn lát G5. **Chưa** đưa module, `env-schema`, migration hay route dịch vào product.
 - **Stale — trùng số — chờ thẩm quyền (18/10/2026):** mã đề xuất "`QĐ-74`" và `QĐ-74a`–`i` trong hạng mục này là đề xuất cũ, **chưa** từng vào sổ quyết định. Sổ Docs nay dùng `QĐ-74` cho phương pháp thu thập usage (16/10/2026). Đọc mọi chỗ ghi `QĐ-74` ở đây là _đề xuất dịch EN↔VI chưa có số_; không cấp số mới, không coi là Accepted; evidence giữ nguyên. **E-2 = B, Owner 18/10/2026:** giữ `draft`, không giao implement, không cấp số mới trong repo BE; hạng mục bị chặn implement tới khi một quyết định Docs có thẩm quyền cấp số hợp lệ và giải quyết quan hệ với `QĐ-69`/`QĐ-78`. Research và evidence giữ nguyên ([remediation](../baseline-impact-and-remediation-2026-10-17/spec.md)).
 - Nguồn:
@@ -504,7 +504,7 @@ Không nhãn nào là bằng chứng của implementation product. Mọi AC đ�
   - Dependency 4.3.1 và regression token.
   - Bỏ `QĐ-71`; đề xuất `QĐ-74`.
   - Spike tái chạy được.
-- 15/10/2026 (lượt 3, khép [translation spike review](../../../reviews/dynamic-content-translation-2026-10-15/spike-review.md) V-1 → V-5):
+- 15/10/2026 (lượt 3, khép [translation spike review](../../../reviews/foundation-oct/dynamic-content-translation-2026-10-15/spike-review.md) V-1 → V-5):
   - Adapter 4.3.1 tra token ngôn ngữ và fail closed; `forced_eos_token_id: null`.
   - Segment 128 token đếm thật; cổng cực tính; fallback cả trường; ngày giữ nguyên văn.
   - Đồng hồ tính toán tính từ `run`; xử lý spawn lỗi; hook `res` `close`; tách nguồn đã lưu / nguồn hiệu lực; lock probe.

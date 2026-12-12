@@ -23,8 +23,8 @@ dùng fixture seed v2 và mật khẩu do người vận hành cung cấp qua st
 
 Có trong code không có nghĩa đã review hoặc nghiệm thu; một lát có thể mới phủ một phần Story. Trạng thái từng lát,
 revision/PR và kết quả kiểm chứng nằm ở [roadmap](docs/roadmap.md), bằng chứng ở
-[audit nền tảng](docs/reviews/be-foundation-audit-2026-10-18/README.md) và
-[review G0/G1](docs/reviews/g0-g1-remediation-2026-10-15/README.md). Danh sách operation HTTP: `openapi.json`. Trạng
+[audit nền tảng](docs/reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) và
+[review G0/G1](docs/reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md). Danh sách operation HTTP: `openapi.json`. Trạng
 thái ADR: [chỉ mục tài liệu](docs/README.md).
 
 ## Cài mới và bootstrap trên VPS

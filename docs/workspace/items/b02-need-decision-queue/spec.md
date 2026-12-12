@@ -1,6 +1,6 @@
 # Spec: B-02 — hàng đợi bước nhu cầu theo người giữ hiện hành
 
-- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục B-02 của [backlog Dev B](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-B.md#b-02--hàng-đợi-duyệt-nhu-cầu-p0-api-gap-03a).
+- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục B-02 của [backlog Dev B](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-B.md#b-02--hàng-đợi-duyệt-nhu-cầu-p0-api-gap-03a).
 - Thiết kế ban đầu bởi: AI A-08 (yêu cầu contract, [b02-b10](../a08-mobile-approver-flows/b02-b10-approval-queue-requirement.md)); AI B-02 chốt thiết kế và implement (31/10/2026).
 - Thiết kế: `ready`. Owner review: chưa review. Các mặc định ở mục "Quyết định chờ xác nhận" là đề xuất, chưa được Owner duyệt.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-05-04`, `US-05-03`, `US-05-11`, `US-05-17` AC-3, AC-4, `US-16-02` AC-3, `US-16-03` AC-4, AC-5; `QĐ-82m` `INF-06`, `QĐ-87h`; `SoD-2`, `SoD-4`), BE `6eb12d1` + cây chưa commit của đợt B-01…B-04.
@@ -34,7 +34,7 @@ thì danh sách đổi ở lần đọc kế tiếp, còn quyết định vẫn 
 
 ## Supporting references
 
-`US-05-04` (quyết bước nhu cầu: mở hàng đợi → chi tiết → quyết, theo [DEV-B](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-B.md#b-02--hàng-đợi-duyệt-nhu-cầu-p0-api-gap-03a)); `US-05-03` (bảng định tuyến: ai giữ bước); `US-05-11` (bước chờ có kiểm soát: không ai giữ nên không ở hàng đợi nào); `US-05-17` AC-3, AC-4 (nhóm: quyết theo dòng); `US-16-02` AC-3, `US-16-03` AC-4, AC-5 (nơi Mobile dùng); `QĐ-82m` `INF-06` (người duyệt nhu cầu không thấy số liệu ngân sách), `QĐ-87h` (cờ "ngoài bộ chuẩn" ở hạng mục khác), `SoD-2` (không đọc usage thô), `SoD-4` (không ai quyết Request của mình).
+`US-05-04` (quyết bước nhu cầu: mở hàng đợi → chi tiết → quyết, theo [DEV-B](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-B.md#b-02--hàng-đợi-duyệt-nhu-cầu-p0-api-gap-03a)); `US-05-03` (bảng định tuyến: ai giữ bước); `US-05-11` (bước chờ có kiểm soát: không ai giữ nên không ở hàng đợi nào); `US-05-17` AC-3, AC-4 (nhóm: quyết theo dòng); `US-16-02` AC-3, `US-16-03` AC-4, AC-5 (nơi Mobile dùng); `QĐ-82m` `INF-06` (người duyệt nhu cầu không thấy số liệu ngân sách), `QĐ-87h` (cờ "ngoài bộ chuẩn" ở hạng mục khác), `SoD-2` (không đọc usage thô), `SoD-4` (không ai quyết Request của mình).
 
 ## Explicit out of scope
 

@@ -1,11 +1,11 @@
 # Spec: identity-access Wave B — capability surface, session ownership của recovery và repo theo aggregate (H5.5 → H5.7)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 19, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 5, 7, 9.3 (H5.5 → H5.7), finding F-19, F-25, A4-16, A4-20, A4-21; quyết định E5 = A (tách `AccountRepo` theo
   aggregate), E6 = A (`SessionRepo` khai trong `RecoveryModule`), E7 = B (implementation recovery vào `recovery/`, entry
   ghép giữ ở root). Hardening test `CP0-05` → `CP0-08` theo
-  [CP-0A](../../../reviews/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md).
+  [CP-0A](../../../reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `19cf3b1` (`dev` = `origin/dev`,
   Wave A). ADR-0011 (phiên nội bộ) và ADR-0012 (thư tài khoản) vẫn `Proposed`; lát này không đổi chúng.
@@ -31,7 +31,7 @@ trúc của module về 0.
 ## Supporting references
 
 - Audit H4.0: mục 5 (đồ thị nội module, 21 cạnh), 7 (gate), 9.3, 12 (E5–E7);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-19, F-25.
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-19, F-25.
 - [Wave A](../h5-wave-a-identity-access-contract-layout/spec.md) (layout DTO/lỗi/mapper/policy, `19cf3b1`).
 - [Spec nền](../foundation-org-identity-boundary/spec.md) (giao thức khóa), [lát 1a](../us-01-bootstrap-login-session/spec.md),
   [lát 1b](../us-01-account-invitation-activation/spec.md), [lát 1c](../us-01-password-self-service/spec.md),

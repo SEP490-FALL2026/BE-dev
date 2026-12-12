@@ -1,6 +1,6 @@
 # Shared demo v5
 
-Bộ dữ liệu demo duy nhất của lệnh `seed` (redesign W8, công ty giả "Công ty Cổ phần Công nghệ Sao Việt"). Nguồn thiết kế: `docs/reviews/redesign-w8-2026-12-01/SEED-TABLE.md` (bảng), `SPEC` cùng thư mục; mọi quyết định tự chốt ở `OVERNIGHT-DECISIONS-w8-seed.md` (D-1 … D-n). Thay hoàn toàn `shared-demo-v4`; ánh xạ mã người v4 → v5 ở [V4-V5-MAPPING.md](V4-V5-MAPPING.md).
+Bộ dữ liệu demo duy nhất của lệnh `seed` (redesign W8, công ty giả "Công ty Cổ phần Công nghệ Sao Việt"). Nguồn thiết kế: `docs/reviews/redesign/w8-2026-12-01/SEED-TABLE.md` (bảng), `SPEC` cùng thư mục; mọi quyết định tự chốt ở `OVERNIGHT-DECISIONS-w8-seed.md` (D-1 … D-n). Thay hoàn toàn `shared-demo-v4`; ánh xạ mã người v4 → v5 ở [V4-V5-MAPPING.md](V4-V5-MAPPING.md).
 
 Mọi bản ghi đi qua **HTTP API đúng vai** (Super Admin, Finance, IT Admin, trưởng phòng, Người duyệt chi, nhân viên) hoặc qua đường hợp đồng `DemoAccountsApi` (tài khoản, khóa ngày chốt kỳ ngân sách, đánh dấu tháng đã đóng của `seat_month_runs`, lùi một ngày ngày bắt đầu xếp phòng của đúng một người `NV-ITO1` để điều chuyển hiệu lực hôm nay — audit `DEMO_DATASET.PLACEMENT_BACKDATED`); không có SQL vào bảng nghiệp vụ. Mọi ngày là `D0 ± k` theo ngày chạy seed (múi giờ tổ chức `Asia/Ho_Chi_Minh`), nên chạy hôm nào cũng ra đúng các trạng thái; số đo thật ghi dưới đây lấy ngày 01/12/2026 (thứ Ba). Danh tính, email, giá đều **hư cấu/mô phỏng**; không có phần mềm nội bộ (chỉ SaaS/phần mềm có giấy phép công ty mua).
 
@@ -77,7 +77,7 @@ Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm y�
 
 - **Hóa đơn GTGT giả định:** Mọi PDF hóa đơn do nhà phân phối giả định **Công ty TNHH Giải pháp Phần mềm Nova Việt (Nhà phân phối giả định — dữ liệu demo)** (MST `0109998881`, ký hiệu `1C26TNV`) phát hành cho **Công ty Cổ phần Công nghệ Sao Việt** (MST `0108887772`), nhúng font `NotoSans-Regular.ttf` (SIL OFL 1.1) có đầy đủ lớp chữ tiếng Việt đúng dấu (`Hóa đơn giá trị gia tăng`, `Mã số thuế`), thuế GTGT 10%, số lượng và tổng tiền khớp DB; hóa đơn `W8-INV-05` của Claude Team có đủ 2 dòng `Team (Standard)` và `Team (Premium)`.
 - **Ứng dụng đã ngừng dùng:** Skype for Business (1 gói K2, 0 thuê bao, 0 ghế), IT đã `retire` (`catalog.retirement`).
-- **Số đo chi tiết v6:** Xem `docs/reviews/seed-demo-2026-12-05/SEED-RUN-V6.md`.
+- **Số đo chi tiết v6:** Xem `docs/reviews/packages/seed-demo-2026-12-05/SEED-RUN-V6.md`.
 
 ## 5. Ngân sách
 
@@ -216,7 +216,7 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 
 ## 11. Không dựng được qua API (và vì sao)
 
-Chi tiết ở `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md`: R36 (Request Office gắn máy, `PLAN_BOUND_TO_DEVICE`); R46, R47 và `AWAITING_IT_CLOSE` của Request đơn lẻ (chỉ dòng nhóm có trạng thái này); `BASELINE_NO_HEAD` (không API nào ghi, dùng `BASELINE_NO_PROPOSAL`); tác vụ `RETRY_SCHEDULED` (chỉ bộ kết nối); gia hạn `PROPOSED`/`DECIDED` (luật cũ); trạng thái điều chỉnh `DRAFT`; phiên bản `CHANGES_REQUESTED` lịch sử của năm hiện hành; đèn kỳ chốt (`demo.budget-reviews` cần cả năm chi tiêu); ca collector STALE; ân hạn **đã hết** của điều chuyển và tác vụ thu hồi quyền cũ của ITO1 (cần job sau ngày làm việc thứ 5). Phần chờ gói tool-vendor: xem §8.
+Chi tiết ở `docs/reviews/redesign/w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md`: R36 (Request Office gắn máy, `PLAN_BOUND_TO_DEVICE`); R46, R47 và `AWAITING_IT_CLOSE` của Request đơn lẻ (chỉ dòng nhóm có trạng thái này); `BASELINE_NO_HEAD` (không API nào ghi, dùng `BASELINE_NO_PROPOSAL`); tác vụ `RETRY_SCHEDULED` (chỉ bộ kết nối); gia hạn `PROPOSED`/`DECIDED` (luật cũ); trạng thái điều chỉnh `DRAFT`; phiên bản `CHANGES_REQUESTED` lịch sử của năm hiện hành; đèn kỳ chốt (`demo.budget-reviews` cần cả năm chi tiêu); ca collector STALE; ân hạn **đã hết** của điều chuyển và tác vụ thu hồi quyền cũ của ITO1 (cần job sau ngày làm việc thứ 5). Phần chờ gói tool-vendor: xem §8.
 
 ## 12. Tác vụ nộp hóa đơn từng kỳ (gói hóa đơn kỳ, T5B.3)
 
@@ -230,4 +230,4 @@ Fixture bổ sung ba bẫy: `NV-ITA2·Jira` (tài khoản máy → `EXCLUDED SER
 
 Collector có sáu máy `ACTIVE` (`SV-LT-001` ENG1, `002` ENG2, `006` ITA1, `007` ENGH, `008` DESH `STALE` 14 ngày `lastAcceptedAt` D0−16 08:00 +07, `009` FIN1; `ANTIGRAVITY_CLI: 107`, `CLAUDE_CODE: 31`, `CODEX: 155`; bản chụp `PRIMARY:96`, `DAILY:100`, `LOGGED_OUT`). DES1 trên `SV-LT-003` và DES3 trên `SV-LT-004` là người dùng Antigravity nhưng máy đang chờ xác nhận/yêu cầu dừng nên chưa gửi. Claude và Antigravity mỗi ứng dụng có một gói K1, không thuê bao và không ghế (`applications: 12`, `plans: 15`). `COLLECTOR_UNLISTED` giảm `1 → 0`.
 
-Facade chỉ dùng cho seed (`UsageLocalSeedFacadeModule`, `DevicesLocalSeedFacadeModule` nạp qua `SeedGraphModule`) ghi audit `DEMO_DATASET.COLLECTION_BACKDATED` ×6, `ALLOWLIST_PUBLISHED_AS_OF` ×1, `LAST_ACCEPTED_SET` ×1; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed (R-17). Chi tiết số đo trước/sau xem `docs/reviews/tool-vendor-2026-12-02/v2/SEED-RUN.md`.
+Facade chỉ dùng cho seed (`UsageLocalSeedFacadeModule`, `DevicesLocalSeedFacadeModule` nạp qua `SeedGraphModule`) ghi audit `DEMO_DATASET.COLLECTION_BACKDATED` ×6, `ALLOWLIST_PUBLISHED_AS_OF` ×1, `LAST_ACCEPTED_SET` ×1; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed (R-17). Chi tiết số đo trước/sau xem `docs/reviews/packages/tool-vendor-2026-12-02/v2/SEED-RUN.md`.

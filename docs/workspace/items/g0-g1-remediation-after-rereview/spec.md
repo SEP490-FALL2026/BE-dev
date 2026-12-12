@@ -6,7 +6,7 @@
 - Base đã review lại: `dev` tại `a8ba88f`.
 - Bản implement: nhánh `fix/g0-g1-remediation-2026-10-15`, commit `a0cf5f1`.
 - Trạng thái: đã implement và kiểm chứng bằng AI; đã vào `origin/dev` qua PR #7/#8, chưa được dev khác review hoặc nghiệm thu.
-- Báo cáo duy nhất: [review G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md).
+- Báo cáo duy nhất: [review G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md).
 - ADR-0011 và ADR-0012 vẫn `Proposed`.
 
 ## Phạm vi sửa
