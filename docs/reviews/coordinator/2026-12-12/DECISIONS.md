@@ -44,3 +44,23 @@ Số trên VPS 12/12: phần năm sau của Request đã cấp = **62.005.000đ*
 **54.996.000đ** (gần "55.036.000đ" trong biên bản — dữ liệu đổi sau demo). Hội đồng thấy hai số mà không có giải thích ⟹ D12-2 tách dòng và thêm màn đối chiếu.
 
 Với "Dùng lâu dài" (trước D12-3): phần năm sau luôn tính đủ 12 tháng giá tháng ⟹ số chuyển năm phình ra và tổng tiền "chưa tính được" — một lý do nữa để bỏ.
+
+## 3. Lượt 2 (12/12/2026) — chốt mọi lựa chọn còn lại của Đợt 1 và gói dọn code
+
+Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối tự quyết: mọi QĐ/câu hỏi (cả lựa chọn kỹ thuật) phải review, verify rồi đưa Owner chọn.
+
+| Mã | Câu hỏi | Owner chọn |
+| --- | --- | --- |
+| D12-8 | Thứ tự gói | Đợt 1 code trước; kiểm kê code thừa song song (chỉ đọc); Neon dọn sau khi Đợt 1 merge |
+| D12-9 | Giữ gì khi dọn code | Giữ **cả** SBF-07a (hồ sơ ngoài quy trình) **và** nguồn `COLLECTOR_UNLISTED` (Shadow IT từ bộ thu thập), **và** hồ sơ thuế nhà cung cấp của Finance. **Seed không sinh dữ liệu** cho các luồng này; điều phối phải verify ảnh hưởng (dù nhỏ) nếu để code chạy mà không có dữ liệu, rồi đưa phương án |
+| D12-10 | "Ẩn khỏi phạm vi" | Chỉ ẩn trong tài liệu (BRD, phạm vi, tài liệu API cho FE); code và route giữ nguyên |
+| D12-11 (C-1) | Chặn chuyển năm so gì | Tổng cơ sở + dự phòng; chặn, báo số thiếu |
+| D12-12 (C-2) | Khi nào chặn | Chỉ khi Finance ghi phiên bản |
+| D12-13 (C-3) | Khoản đang chờ | Phần năm sau đã lưu lúc định giá của Request đang chờ (định nghĩa "đang chờ" của kiểm ngân sách) |
+| D12-14 (C-4, C-5) | Số tháng | Chỉ nhập 1–12; trống ⟹ `13 − tháng bắt đầu`; bỏ `longTerm` của Request tiếp tục sử dụng; dùng mã có sẵn `TERM_LONG_TERM_NOT_ALLOWED` |
+| D12-15 (C-6) | BM-10 | Đúng một tệp; lưu bản đọc (cột JSON) |
+| D12-16 (C-7) | Lịch sử điều chuyển cũ | Dòng thiếu hiện "—" |
+| D12-17 (C-8) | API Đợt 1 | Có danh sách đối chiếu chuyển năm (Finance, Người duyệt chi mọi phòng; trưởng phòng phòng mình); có route xem trước BM-10; **bỏ** trường cũ `commitmentToRelease`/`commitmentsReleased` của điều chuyển, chỉ còn `moneyBack` |
+| D12-18 (C-9) | Nguyên tắc API | SOLID: route mới một việc; không nhồi luồng vào route nhiều luồng (API nộp hóa đơn sẽ tách sau, trước đó sửa lỗi nghiệp vụ và rà lại luồng workspace, gói) |
+| D12-19 (C-10) | Đọc BM-10 | Nhận số có dấu ngăn nghìn; công thức lấy giá trị đã tính, thiếu thì tự tính; dòng trống là lỗi; số tháng 1–12; seat vượt số người phòng chỉ cảnh báo |
+| D12-20 (C-11) | Migration "lâu dài" cũ | Số tháng tính từ ngày cấp, chưa cấp thì ngày gửi; quyền kết thúc 31/12 năm nay |
