@@ -7,8 +7,12 @@
 
 | Nhóm | Code chính | Ghi chú |
 | --- | --- | --- |
-| Rà soát tài khoản ngoài quy trình (`SBF-07a`, hồ sơ ngoài quy trình) | `usage/vendor-account-review*`, bảng `out_of_process_cases`, quyết định `OUT_OF_PROCESS`, nhãn `COLLECTOR_UNLISTED`, phần hóa đơn của hồ sơ ở `budgets/invoice`, ô dashboard IT | Trước đây sổ nợ BL-#54 (PD-6) ghi "gỡ SBF-07a" — **đảo lại theo Owner 12/12**: giữ |
+| Rà soát tài khoản ngoài quy trình (`SBF-07a`, hồ sơ ngoài quy trình) **và** nguồn Shadow IT `COLLECTOR_UNLISTED` (Owner D12-9) | `usage/vendor-account-review*`, bảng `out_of_process_cases`, quyết định `OUT_OF_PROCESS`, nhãn `COLLECTOR_UNLISTED`, phần hóa đơn của hồ sơ ở `budgets/invoice`, ô dashboard IT | Trước đây sổ nợ BL-#54 (PD-6) ghi "gỡ SBF-07a" — **đảo lại theo Owner 12/12**: giữ |
 | Khai báo hồ sơ thuế nhà cung cấp của Finance | `finance/tax-profile/*`, bảng `vendor_tax_profile*` | Giữ |
+
+**Seed (Owner D12-9):** seed **không** sinh dữ liệu cho các luồng giữ ở trên. Điều phối phải verify: code của các luồng này còn chạy (job, listener,
+màn dashboard, tính thuế hóa đơn khi không có hồ sơ thuế…) thì có làm lệch số liệu/luồng khác khi không có dữ liệu không — ảnh hưởng dù nhỏ cũng
+báo Owner kèm phương án. Kết quả ở `INVENTORY.md` mục "Luồng giữ — ảnh hưởng khi không seed".
 
 ## 2. Cách làm
 
