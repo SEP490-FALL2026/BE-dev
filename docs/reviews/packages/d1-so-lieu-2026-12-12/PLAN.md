@@ -1,6 +1,6 @@
-# PLAN 1.1 — Đợt Đ1: số liệu khớp
+# PLAN 1.2 — Đợt Đ1: số liệu khớp
 
-> Theo [SPEC 1.1](SPEC.md). Một nhánh `feat/d1-so-lieu` từ `origin/dev`, một người code (Neon), làm **tuần tự** 7 task. Mỗi task: code ⟹ tự đọc
+> Theo [SPEC 1.2](SPEC.md). Một nhánh `feat/d1-so-lieu` từ `origin/dev`, một người code (Neon), làm **tuần tự** 7 task. Mỗi task: code ⟹ tự đọc
 > diff theo SPEC ⟹ kiểm nhanh ⟹ commit ⟹ một dòng `PROGRESS.md`.
 
 | Task | Phần SPEC | Việc | VD | Cỡ |
@@ -8,10 +8,10 @@
 | T1 | 4.5 | Trần kho mặc định 30 % | VD-42 → VD-44 | S |
 | T2 | 4.3 (1–3) | Bỏ "Dùng lâu dài", mặc định số tháng, câu thông báo, chữ AI, mẫu BM-10 cột *Số tháng*, seed | VD-18 → VD-26 | M |
 | T3 | 4.3 (4) | Migration quyền/Request cũ không hạn | VD-27 → VD-30 | S–M |
-| T4 | 4.1 | Tiền trả về khi điều chuyển: phép tính chung, `moneyBack`, ảnh chụp, lịch sử | VD-1 → VD-7 | M |
-| T5 | 4.2 | Chuyển năm: chặn `BELOW_CARRIED_OVER`, `pendingCarriedOver`, route đối chiếu | VD-8 → VD-17 | M |
+| T4 | 4.1, 4.7 | Tiền trả về khi điều chuyển: phép tính chung, `moneyBack`, ảnh chụp, lịch sử; `grantStage` + `grantSummary` | VD-1 → VD-7, VD-45 → VD-46 | M |
+| T5 | 4.2, 4.8 | Chuyển năm: chặn `BELOW_CARRIED_OVER`, `pendingCarriedOver`, route đối chiếu, chặn gửi/ký ban hành khi còn khoản chờ | VD-8 → VD-17, VD-47 → VD-50 | M |
 | T6 | 4.4 | BM-10: đọc, kiểm, `form-check`, cột `form_lines` | VD-31 → VD-41 | M–L |
-| T7 | 7, 8 | `openapi:export`, đột biến `MUT-1 → MUT-19`, `MUTATION.md`, CI đầy đủ + nightly | — | M |
+| T7 | 7, 8 | `openapi:export`, đột biến `MUT-1 → MUT-22`, `MUTATION.md`, CI đầy đủ + nightly | — | M |
 
 ## T1 — trần kho
 
@@ -63,5 +63,5 @@
 ## T7 — khép gói
 
 - `pnpm openapi:export`, xem `git diff --stat openapi.json` khớp các route/trường đổi.
-- Chạy `MUT-1 → MUT-19` (SPEC 7) bằng unit spec cạnh file; bảng `MUTATION.md`.
+- Chạy `MUT-1 → MUT-22` (SPEC 7) bằng unit spec cạnh file; bảng `MUTATION.md`.
 - Push nhánh, `gh workflow run ci.yml --ref feat/d1-so-lieu`, nightly với SHA đủ 40 ký tự; ghi link + kết quả từng job vào `PROGRESS.md`.

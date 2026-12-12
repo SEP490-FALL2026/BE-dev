@@ -64,3 +64,8 @@ Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối t�
 | D12-18 (C-9) | Nguyên tắc API | SOLID: route mới một việc; không nhồi luồng vào route nhiều luồng (API nộp hóa đơn sẽ tách sau, trước đó sửa lỗi nghiệp vụ và rà lại luồng workspace, gói) |
 | D12-19 (C-10) | Đọc BM-10 | Nhận số có dấu ngăn nghìn; công thức lấy giá trị đã tính, thiếu thì tự tính; dòng trống là lỗi; số tháng 1–12; seat vượt số người phòng chỉ cảnh báo |
 | D12-20 (C-11) | Migration "lâu dài" cũ | Số tháng tính từ ngày cấp, chưa cấp thì ngày gửi; quyền kết thúc 31/12 năm nay |
+| D12-21 | FB-19 sửa thế nào | Xem trước điều chuyển hiện trạng thái cấp quyền từng Request theo chữ của hàng việc IT (Chờ cấp / Đang cấp / Chưa duyệt) + dòng tóm tắt (SPEC 1.2 §4.7) |
+| D12-22 | FB-07 khoản chờ duyệt chi khi ban hành ngân sách năm sau | **Chặn** khi còn Request chờ Người duyệt chi có phần tiền rơi vào năm của phiên bản |
+| D12-23 | Chặn ở bước nào | Finance **gửi** phiên bản và Finance **ký ban hành** |
+| D12-24 | Mã chuẩn góp ý review 3 | PDF biên bản là nguồn chính thức; xlsx `FB-01 … FB-30` là mã việc; tệp `danh-sach-chinh-sua-he-thong.md` không dùng |
+| D12-25 | Câu PDF "phòng nhận ngân sách sẽ xác nhận ngân sách nhận" | Mô tả luồng nhóm demo; điều phối kiểm code xem có đúng |

@@ -1,5 +1,9 @@
 # Tổng hợp việc còn lại tới buổi bảo vệ lần 2 — SaaS-Sentry
 
+> **12/12 lượt 3:** mã góp ý đổi sang `FB-01 … FB-30` của xlsx bản 22:32 (Owner chốt; nguồn chính thức là PDF biên bản) — xem
+> [REVIEW3-DOI-CHIEU.md](REVIEW3-DOI-CHIEU.md). Việc mới trong xlsx: FB-03 (Feature của hệ thống hay nhóm), FB-10 (quá hạn nộp đề xuất), FB-23
+> (cột "Thao tác" trống). Mục "nút Lịch sử điều chuyển dễ thấy" của xlsx cũ không còn trong xlsx mới và ghi âm — Owner quyết giữ hay bỏ.
+
 > Lập 12/12/2026 (chat điều phối). Một file gom **mọi việc còn mở**: góp ý hội đồng 07/12 (`REVIEW 3`), lỗi Owner tự tìm (`bugsBE.txt`),
 > sổ nợ sau demo (`backlog/BACKLOG.md` #1–#99) và các nợ rải rác tìm thêm khi quét workspace. Chi tiết từng việc vẫn nằm ở nguồn;
 > file này là **chỉ mục + thứ tự làm**. Quyết định trong file là của Owner, chưa phải xác nhận GVHD/hội đồng.
@@ -19,12 +23,12 @@
 
 | Nhóm | Tổng dòng | Mở | Đã xong / trùng (phát hiện lượt này) |
 | --- | --- | --- | --- |
-| Góp ý hội đồng `R3-T01…T21` | 21 | 20 | 1 xong (`R3-T11` OTP → Redis, deploy 08/12) |
+| Góp ý hội đồng `FB-04, FB-05…T21` | 21 | 20 | 1 xong (`FB-24` OTP → Redis, deploy 08/12) |
 | `bugsBE.txt` (`BUG-01…15`) | 15 | 12 | 2 xong (`BUG-05` nhắc SLA cấp, `BUG-13` kho dùng chung); 1 trùng (`BUG-12` = `BL-#96`) |
 | Sổ nợ `BL-#1…#99` (không có #73) | 98 | 92 | 6 xong (`#80 #85 #86 #89 #90 #91` qua PR #181); `#84` mới xong một phần (#185) |
 | Tìm thêm `NEW-01…09` | 9 | 9 | — |
 
-Tổng việc mở: **~130** sau khi gộp trùng (`BUG-03` = `R3-T03`, `BUG-10` = `NEW-01`, `BUG-15` = `BL-#76`). Phần lớn (Đ9) đề xuất để sau buổi bảo vệ.
+Tổng việc mở: **~130** sau khi gộp trùng (`BUG-03` = `FB-11`, `BUG-10` = `NEW-01`, `BUG-15` = `BL-#76`). Phần lớn (Đ9) đề xuất để sau buổi bảo vệ.
 
 ## 2. Thứ tự làm đề xuất (8 đợt)
 
@@ -33,14 +37,14 @@ Nguyên tắc xếp: (1) cái hội đồng chấm lại trước — số liệ
 
 | Đợt | Tên | Gồm | Vì sao thứ tự này | Cỡ |
 | --- | --- | --- | --- | --- |
-| **Đ1** | Số liệu khớp (ngân sách, Request) | R3-T04, R3-T02, R3-T03, R3-T01, NEW-01, BUG-03, BL-#15, #16, #58, #87 | Lý do chính bị bảo vệ lại; T-03 đổi cách tính tiền Request ⟹ làm trước seed | L |
-| **Đ2** | Thu hồi khi nghỉ việc / điều chuyển | R3-T05, T06, T07, T08, T10, BL-#47, #56, #99, #46, NEW-02 | Cùng vùng `personnel` + `licensing/revocation`; hội đồng hỏi trực tiếp | M–L |
-| **Đ3** | Luật Request, danh mục, gói | R3-T09, BUG-01, 06, 07, 08, 10, 14, 15, BL-#96, #76, #44, #52 | Luật nghiệp vụ Owner tự tìm; cần chốt Q trước | M |
-| **Đ4** | Chữ và màn hình (BE + FE) | R3-T12, T13, T14, BUG-09 | Phần BE là chữ thông báo/nhãn tham số; FE đổi màn | S–M |
+| **Đ1** | Số liệu khớp (ngân sách, Request) | FB-19, FB-20, FB-06, FB-07, FB-11, FB-04, FB-05, NEW-01, BUG-03, BL-#15, #16, #58, #87 | Lý do chính bị bảo vệ lại; T-03 đổi cách tính tiền Request ⟹ làm trước seed | L |
+| **Đ2** | Thu hồi khi nghỉ việc / điều chuyển | FB-15, T06, T07, T08, T10, BL-#47, #56, #99, #46, NEW-02 | Cùng vùng `personnel` + `licensing/revocation`; hội đồng hỏi trực tiếp | M–L |
+| **Đ3** | Luật Request, danh mục, gói | FB-13, BUG-01, 06, 07, 08, 10, 14, 15, BL-#96, #76, #44, #52 | Luật nghiệp vụ Owner tự tìm; cần chốt Q trước | M |
+| **Đ4** | Chữ và màn hình (BE + FE) | FB-08, FB-09, FB-17, FB-18, T13, T14, BUG-09 | Phần BE là chữ thông báo/nhãn tham số; FE đổi màn | S–M |
 | **Đ5** | MF-5 nối Tool + vendor | BL-#27–#39, #22, #43, #57, NEW-03 | Owner giao riêng; độc lập với Đ1–Đ4 ⟹ chạy song song được (Bảo/Owner) | L |
 | **Đ6** | Prompt 4 (+6): review toàn hệ thống, dọn code | BUG-02, 11, BL-#50, #53, #54, #55, NEW-04, NEW-05 | Chạy **sau** Đ1–Đ3 để không review code sắp đổi | L |
-| **Đ7** | Seed chuẩn + test liên tục | R3-T19, T21, BL-#79, #83, #84, #97, #98, NEW-06, NEW-07 | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
-| **Đ8** | Tài liệu, sơ đồ, slide, nộp bài | R3-T15–T18, T20, BL-#94, #18, #68–#75, #81, NEW-08, NEW-09 | Điều phối làm song song từ bây giờ; chốt sau Đ7 | M |
+| **Đ7** | Seed chuẩn + test liên tục | FB-28, FB-29, T21, BL-#79, #83, #84, #97, #98, NEW-06, NEW-07 | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
+| **Đ8** | Tài liệu, sơ đồ, slide, nộp bài | FB-01–T18, T20, BL-#94, #18, #68–#75, #81, NEW-08, NEW-09 | Điều phối làm song song từ bây giờ; chốt sau Đ7 | M |
 | **Đ9** | Nợ để sau buổi bảo vệ / ghi giới hạn | hóa đơn BL-#1–#14, #19, mobile #59–#67, WS-#20–#26, #92, #93, flow phụ #45, #48–#51, #57, #77, #78, #82, #88, #95 | Không nằm trong góp ý; hệ thống đã xử lý an toàn (BRD 10.4) | — |
 
 Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự bắt buộc: Đ1 → (Đ2, Đ3) → Đ4 → Đ6 → Đ7 vòng cuối.
@@ -51,12 +55,12 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T04a | Lệch tiền trả về khi điều chuyển: xem trước chỉ hiện tiền **Request bị hủy** (1.000.000đ), lịch sử chỉ hiện tiền **phần chưa dùng của quyền đã cấp** (1.013.710đ); tổng thật 2.013.710đ không màn nào hiện | RC | ✔ VPS ✔ code | BE + FE | Q-1 | `transfer-impact.service.ts` (`commitmentToRelease` từ `previewBeneficiaryGone`) vs `transfer-effects.service.ts:36-49` (`releaseForTransfer`). Ca thật: Hoàng Văn Em, điều chuyển 07/12. = nợ cũ B-1/D-36 (18/11) chưa từng làm |
-| R3-T04b | Lệch số Request chờ cấp (màn điều chuyển 1, màn admin 2) | RC | ✔ code (một phần) | BE/FE | — | Hai màn đếm hai tập: xem trước đếm Request **trả phí của phòng cũ** (+ riêng `provisioningInFlight`), màn thành viên phòng đếm **mọi** Request mở (`department-member-query.service.ts:59`). Cần Owner chỉ đúng hai màn trong ghi âm để chốt |
-| R3-T04c | Viết test chéo: cùng dữ liệu, các màn trả cùng số | RC | — | BE | — | Ghi chú xlsx: "cần viết unit/integration check chéo" |
-| R3-T02 | Cam kết chuyển sang năm sau phải **tự tính** từ dữ liệu năm trước, không nhập tay; xử lý khoản đang chờ duyệt chi; màn đối chiếu năm cũ – năm mới (ca 2026: 62 triệu, chờ chi ~3 triệu, lệch 55.036.000đ) | RC | — | BE + FE | Q-2 | Liên quan `year_start_commitment_runs`, `next_year_amount_minor`. Kiểm số 55.036.000đ trên VPS trước khi SPEC |
-| R3-T03 | Bỏ kiểu "Lâu dài" (không thời hạn ⟹ "Chưa tính được tổng"); bắt buộc thời hạn cụ thể (tới hết năm tài chính hoặc theo kỳ gói/hợp đồng) để tính tổng tiền | RC | — | BE + FE | Q-3 | = BUG-03 (làm rõ đăng ký theo tháng/năm). Ảnh hưởng `term_months`, `pricing_status`, kiểm ngân sách, seed |
-| R3-T01 | Import sheet *summary* của Excel dự toán (BM-10), hiện lên màn, tự đối chiếu với số khai tay; chặn/cảnh báo khi lệch; giữ sheet chi tiết làm minh chứng | RC | — | BE + FE | Q-4 | Hiện chỉ upload lưu file. Cần mẫu Excel cố định (tên sheet, ô tổng) |
+| FB-20 | Lệch tiền trả về khi điều chuyển: xem trước chỉ hiện tiền **Request bị hủy** (1.000.000đ), lịch sử chỉ hiện tiền **phần chưa dùng của quyền đã cấp** (1.013.710đ); tổng thật 2.013.710đ không màn nào hiện | RC | ✔ VPS ✔ code | BE + FE | Q-1 | `transfer-impact.service.ts` (`commitmentToRelease` từ `previewBeneficiaryGone`) vs `transfer-effects.service.ts:36-49` (`releaseForTransfer`). Ca thật: Hoàng Văn Em, điều chuyển 07/12. = nợ cũ B-1/D-36 (18/11) chưa từng làm |
+| FB-19 | Lệch số Request chờ cấp (màn điều chuyển 1, màn admin 2) | RC | ✔ code (một phần) | BE/FE | — | Hai màn đếm hai tập: xem trước đếm Request **trả phí của phòng cũ** (+ riêng `provisioningInFlight`), màn thành viên phòng đếm **mọi** Request mở (`department-member-query.service.ts:59`). Cần Owner chỉ đúng hai màn trong ghi âm để chốt |
+| FB-19, FB-20 (kiểm chéo) | Viết test chéo: cùng dữ liệu, các màn trả cùng số | RC | — | BE | — | Ghi chú xlsx: "cần viết unit/integration check chéo" |
+| FB-06, FB-07 | Cam kết chuyển sang năm sau phải **tự tính** từ dữ liệu năm trước, không nhập tay; xử lý khoản đang chờ duyệt chi; màn đối chiếu năm cũ – năm mới (ca 2026: 62 triệu, chờ chi ~3 triệu, lệch 55.036.000đ) | RC | — | BE + FE | Q-2 | Liên quan `year_start_commitment_runs`, `next_year_amount_minor`. Kiểm số 55.036.000đ trên VPS trước khi SPEC |
+| FB-11 | Bỏ kiểu "Lâu dài" (không thời hạn ⟹ "Chưa tính được tổng"); bắt buộc thời hạn cụ thể (tới hết năm tài chính hoặc theo kỳ gói/hợp đồng) để tính tổng tiền | RC | — | BE + FE | Q-3 | = BUG-03 (làm rõ đăng ký theo tháng/năm). Ảnh hưởng `term_months`, `pricing_status`, kiểm ngân sách, seed |
+| FB-04, FB-05 | Import sheet *summary* của Excel dự toán (BM-10), hiện lên màn, tự đối chiếu với số khai tay; chặn/cảnh báo khi lệch; giữ sheet chi tiết làm minh chứng | RC | — | BE + FE | Q-4 | Hiện chỉ upload lưu file. Cần mẫu Excel cố định (tên sheet, ô tổng) |
 | NEW-01 | Ngưỡng dự phòng kho: code chặn ở **25 %** trần (`SHARED_POOL_RESERVE_CAP_PERCENT`, cảnh báo 10 %), Owner ghi "≤ 30 %" | V | ✔ code | BE | Q-5 | = BUG-10. `parameter-definitions-budget.types.ts:52-72`. Có thể chỉ cần đổi mặc định tham số |
 | BL-#15 | Ngày giữ seat không có bản ghi xếp phòng ⟹ chi phí rơi khỏi seat-tháng lẫn seat Trống (M-3 MONEY) | C | — | BE | — | Lệch số tổng chi phí phòng — cùng nhóm "số liệu khớp" |
 | BL-#16 | Bộ lọc cam kết K1/K4 còn giữ thừa sau khi Request kết thúc (M-4) | V | — | BE | — | Số "đang giữ" sai làm lệch màn ngân sách |
@@ -67,14 +71,14 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T05 | Cảnh báo chủ động khi IT chưa thu hồi đủ 100 % quyền của người nghỉ việc (thông báo theo ngưỡng ngày + màn tập trung các ca chưa xong); kích hoạt khi số đã thu < số đang cấp, dù thiếu 1 hay nhiều | C | — | BE + FE | — | = góp ý "cơ chế chuông thông báo" (md §2); đối chiếu ghi âm mục 3. Gần với BL-#47 |
-| R3-T06 | Thống nhất "hạn" và "ân hạn": điều chuyển = *thu hồi trong vòng 5 ngày* (cho thu sớm) có hạn chót rõ; đồng bộ với hạn thu hồi 1 ngày của nghỉ việc | C | — | BE + FE | Q-6 | Tham số `TRANSFER_GRACE_WORKING_DAYS`, `REVOCATION_DUE_WORKING_DAYS`; nhãn ở R3-T12 |
-| R3-T07 | Lưu và hiện **lý do thu hồi** (nghỉ việc / chuyển phòng / mức sử dụng không đạt) + hạn hoàn tất ở Kho dùng chung, hàng đợi và chi tiết từng người | C | — | BE + FE | — | Nguồn thu hồi đã có (`revocation_source`); cần đưa ra API/màn |
-| R3-T08 | Danh sách "Người kế nhiệm" lọc theo phòng/cấp (không đổ cả công ty, không CEO); ẩn khi không cần; giống nhau ở nghỉ việc và điều chuyển | C | — | BE + FE | Q-7 | `personnel-successor.policy.ts` |
-| R3-T10 | Kiểm ngày nhất quán: "Ngày làm việc cuối" (≥ hôm nay) ở nghỉ việc và "Ngày hiệu lực" ở điều chuyển | V | — | BE | Q-8 | Nhóm phải trả lời được luật khi bị hỏi |
-| BL-#47 | Hạn thu hồi + nhắc quá hạn cho 3 nguồn: hết hạn, hoàn trả, hết ân hạn điều chuyển (SD-18) | V | — | BE | — | Gộp với R3-T05 |
+| FB-15 | Cảnh báo chủ động khi IT chưa thu hồi đủ 100 % quyền của người nghỉ việc (thông báo theo ngưỡng ngày + màn tập trung các ca chưa xong); kích hoạt khi số đã thu < số đang cấp, dù thiếu 1 hay nhiều | C | — | BE + FE | — | = góp ý "cơ chế chuông thông báo" (md §2); đối chiếu ghi âm mục 3. Gần với BL-#47 |
+| FB-21, FB-22 | Thống nhất "hạn" và "ân hạn": điều chuyển = *thu hồi trong vòng 5 ngày* (cho thu sớm) có hạn chót rõ; đồng bộ với hạn thu hồi 1 ngày của nghỉ việc | C | — | BE + FE | Q-6 | Tham số `TRANSFER_GRACE_WORKING_DAYS`, `REVOCATION_DUE_WORKING_DAYS`; nhãn ở FB-08, FB-09, FB-17, FB-18 |
+| FB-12 | Lưu và hiện **lý do thu hồi** (nghỉ việc / chuyển phòng / mức sử dụng không đạt) + hạn hoàn tất ở Kho dùng chung, hàng đợi và chi tiết từng người | C | — | BE + FE | — | Nguồn thu hồi đã có (`revocation_source`); cần đưa ra API/màn |
+| FB-16 | Danh sách "Người kế nhiệm" lọc theo phòng/cấp (không đổ cả công ty, không CEO); ẩn khi không cần; giống nhau ở nghỉ việc và điều chuyển | C | — | BE + FE | Q-7 | `personnel-successor.policy.ts` |
+| FB-16, FB-23 (ngày) | Kiểm ngày nhất quán: "Ngày làm việc cuối" (≥ hôm nay) ở nghỉ việc và "Ngày hiệu lực" ở điều chuyển | V | — | BE | Q-8 | Nhóm phải trả lời được luật khi bị hỏi |
+| BL-#47 | Hạn thu hồi + nhắc quá hạn cho 3 nguồn: hết hạn, hoàn trả, hết ân hạn điều chuyển (SD-18) | V | — | BE | — | Gộp với FB-15 |
 | BL-#99 | Tác vụ thu hồi mở từ bảng ghost seat G2 không có hạn | V | — | BE | — | Cùng cơ chế hạn |
-| NEW-02 | Tác vụ thu hồi nguồn `RETURN` của Hoàng Văn Em nằm `QUEUED` từ 06/12, không ai nhắc | V | ✔ VPS | BE | — | Ví dụ thật cho R3-T05/BL-#47 (tác vụ hoàn trả không có hạn — `QĐ-121e`) |
+| NEW-02 | Tác vụ thu hồi nguồn `RETURN` của Hoàng Văn Em nằm `QUEUED` từ 06/12, không ai nhắc | V | ✔ VPS | BE | — | Ví dụ thật cho FB-15/BL-#47 (tác vụ hoàn trả không có hạn — `QĐ-121e`) |
 | BL-#56 | Tự chuyển hồ sơ nghỉ việc sang *đã nghỉ việc* sau ngày làm việc cuối (SD-21) | V | — | BE | — | |
 | BL-#46 | Điều chuyển sinh việc thu máy PC cho IT phòng cũ (SD-17) | V | — | BE | — | Có thể để Đ9 nếu thiếu thời gian |
 
@@ -82,7 +86,7 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T09 | Giới hạn 10 Request cấp mới/tuần: bỏ, hoặc cấu hình theo quy mô phòng | V | ✔ code | BE | Q-9 | Hiện là tham số chung `REQUEST_OPEN_NEW_LIMIT` (1–20, mặc định 10) |
+| FB-13 | Giới hạn 10 Request cấp mới/tuần: bỏ, hoặc cấu hình theo quy mô phòng | V | ✔ code | BE | Q-9 | Hiện là tham số chung `REQUEST_OPEN_NEW_LIMIT` (1–20, mặc định 10) |
 | BUG-01 | Bỏ field "Thu hồi quyền làm mất dữ liệu" (`dataLossOnRemoval`) khi tạo gói | V | ✔ code | BE + FE | Q-10 | Field có ở 27 file non-spec; gắn lưu ý trước khi thu hồi (`FR-1.9`, `SBF-18`). Bỏ hẳn hay chỉ bỏ khỏi form |
 | BUG-06 | Thiếu bước nộp tài liệu trong luồng rà soát; kiểm lại luồng điều chuyển giữa phòng và kho | V | — | BE | Q-11 | Cần Owner nói rõ "rà soát" nào (rà soát ngân sách quý, rà soát kho, MF-5) |
 | BUG-07 | Đề xuất phần mềm mới chỉ cho trưởng phòng; trưởng phòng tách rõ "đã có trong danh mục" / "chưa có" | V | — | BE + FE | Q-12 | Đổi luật `QĐ` hiện hành (mọi vai gửi được) ⟹ cần ghi QĐ mới |
@@ -98,9 +102,9 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T12 | Rà toàn bộ thuật ngữ: "Hạn nộp đề xuất" ⟹ "Ngày bắt đầu nộp đề xuất"; "thuê bao tem" ⟹ "Gói Team"; nút "Mở" (thu hồi) ⟹ "Thu hồi"; nhãn 750 triệu ⟹ "Tổng ngân sách còn lại cho tất cả phòng ban"; "Căn cứ có thẩm quyền" ⟹ "Mã quyết định nghỉ việc"; "Xem trước tác động" ⟹ "Tóm tắt phần mềm & yêu cầu bị ảnh hưởng"; nhãn tham số F3/F4; tên F5 | C | — | FE (+ BE chữ thông báo, nhãn tham số) | — | 15 dòng ở tab `Bang_Thuat_Ngu_UI`. BE giữ nhãn tham số (`parameter-definitions*.ts`) và chữ thông báo ⟹ phải đổi cùng |
-| R3-T13 | Màn chi tiết dùng Claude: "tối đa 366 ngày" (giải thích hoặc 365), trạng thái "Dữ liệu chưa đầy đủ" khi demo | V | — | BE/FE + seed | Q-16 | Seed đủ dữ liệu usage (Đ7) |
-| R3-T14 | Nút "Lịch sử điều chuyển" dễ thấy hơn | V | — | FE | — | |
+| FB-08, FB-09, FB-17, FB-18 | Rà toàn bộ thuật ngữ: "Hạn nộp đề xuất" ⟹ "Ngày bắt đầu nộp đề xuất"; "thuê bao tem" ⟹ "Gói Team"; nút "Mở" (thu hồi) ⟹ "Thu hồi"; nhãn 750 triệu ⟹ "Tổng ngân sách còn lại cho tất cả phòng ban"; "Căn cứ có thẩm quyền" ⟹ "Mã quyết định nghỉ việc"; "Xem trước tác động" ⟹ "Tóm tắt phần mềm & yêu cầu bị ảnh hưởng"; nhãn tham số F3/F4; tên F5 | C | — | FE (+ BE chữ thông báo, nhãn tham số) | — | 15 dòng ở tab `Bang_Thuat_Ngu_UI`. BE giữ nhãn tham số (`parameter-definitions*.ts`) và chữ thông báo ⟹ phải đổi cùng |
+| FB-14 | Màn chi tiết dùng Claude: "tối đa 366 ngày" (giải thích hoặc 365), trạng thái "Dữ liệu chưa đầy đủ" khi demo | V | — | BE/FE + seed | Q-16 | Seed đủ dữ liệu usage (Đ7) |
+| (không còn trong xlsx mới) | Nút "Lịch sử điều chuyển" dễ thấy hơn | V | — | FE | — | |
 | BUG-09 | Bỏ/ẩn các luồng ngoài quy trình của từng vai | V | — | FE (+ BE nếu bỏ route) | Q-17 | Gắn với Đ6 (dọn luồng) |
 
 ### Đ5 — MF-5 nối Tool và vendor
@@ -144,8 +148,8 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T21 | Kịch bản demo chi tiết + seed đúng dữ liệu từng flow (không chọn người rỗng), không nhảy năm ở F1, demo 3 tính năng AI, slide chuyển cảnh trước mỗi flow, đối khớp mọi con số trước giờ G; dry-run ≥ 2 lần | C | — | Nhóm + seed BE | — | Seed v6 làm lại theo luật Đ1–Đ3 |
-| R3-T19 | Test Report: đổi tên sheet theo **tên tính năng**; chạy thật đủ Round 1, 2, 3 có số lượng/ngày thật và minh chứng; Unit Test file | RC | — | Nhóm (+ điều phối lập ca) | — | Workbook `Docs/Reports` (sửa qua Excel COM — memory `project_test_report_workbooks_v14`). Hội đồng sẽ gọi ngẫu nhiên từng bạn test tại chỗ |
+| FB-30 | Kịch bản demo chi tiết + seed đúng dữ liệu từng flow (không chọn người rỗng), không nhảy năm ở F1, demo 3 tính năng AI, slide chuyển cảnh trước mỗi flow, đối khớp mọi con số trước giờ G; dry-run ≥ 2 lần | C | — | Nhóm + seed BE | — | Seed v6 làm lại theo luật Đ1–Đ3 |
+| FB-28, FB-29 | Test Report: đổi tên sheet theo **tên tính năng**; chạy thật đủ Round 1, 2, 3 có số lượng/ngày thật và minh chứng; Unit Test file | RC | — | Nhóm (+ điều phối lập ca) | — | Workbook `Docs/Reports` (sửa qua Excel COM — memory `project_test_report_workbooks_v14`). Hội đồng sẽ gọi ngẫu nhiên từng bạn test tại chỗ |
 | BL-#83 | Seed nhỏ còn thiếu: không ai giữ ChatGPT Plus, thực chi theo phòng = 0, `seat_month_runs` tới 01/10, không có thuê bao cam kết 12 tháng, không có phần mềm nội bộ | V | — | BE seed | — | AUD-A1 |
 | BL-#97 | `SEED_DEMO_FINANCE_EMAIL` làm seed thoát mã 4 (file vendor vẫn dùng email fixture) | V | — | BE seed | — | |
 | BL-#98 | Seed xếp mọi người từ D0 ⟹ không ghi được điều chuyển hiệu lực trong ngày seed | V | — | BE seed | — | |
@@ -158,11 +162,11 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| R3-T15 | Nộp đúng file, đúng bản mới, đúng mục EduNext (Project Report); sửa mục lục, format; một bạn tải về kiểm lại | RC | — | Nhóm | — | Chờ email Khảo thí báo hạn |
-| R3-T16 | Vẽ lại đúng cú pháp **Feature Tree** và **Context Diagram** (ghi âm nói Feature Tree, biên bản ghi Context) | C | — | Docs | — | `Docs/Diagrams/functional-decomposition-diagram/`, `context-diagram/` |
-| R3-T17 | Vẽ lại System Architecture: khung lớn hệ thống nhóm, AI API/FastAPI nằm trong khung (tự host), khung Third-party riêng, Client trái ⟹ Server giữa ⟹ DB dưới; hình Report = hình Slide | C | — | Docs | — | `Docs/Diagrams/system-architecture/` (08/12 mới thêm nhãn Redis) |
-| R3-T18 | Use Case Diagram: ảnh độ phân giải cao hoặc tách theo nhóm chức năng | V | — | Docs | — | Owner đã sửa file use case 08/12 (`72ca8be1`) |
-| R3-T20 | Slide: "User Classes" ⟹ "Actor" (hoặc lý do); tên tiếng Việt F5; gọi tính năng nhất quán | V | — | Nhóm | Q-21 | |
+| FB-01 | Nộp đúng file, đúng bản mới, đúng mục EduNext (Project Report); sửa mục lục, format; một bạn tải về kiểm lại | RC | — | Nhóm | — | Chờ email Khảo thí báo hạn |
+| FB-25 | Vẽ lại đúng cú pháp **Feature Tree** và **Context Diagram** (ghi âm nói Feature Tree, biên bản ghi Context) | C | — | Docs | — | `Docs/Diagrams/functional-decomposition-diagram/`, `context-diagram/` |
+| FB-26 | Vẽ lại System Architecture: khung lớn hệ thống nhóm, AI API/FastAPI nằm trong khung (tự host), khung Third-party riêng, Client trái ⟹ Server giữa ⟹ DB dưới; hình Report = hình Slide | C | — | Docs | — | `Docs/Diagrams/system-architecture/` (08/12 mới thêm nhãn Redis) |
+| FB-27 | Use Case Diagram: ảnh độ phân giải cao hoặc tách theo nhóm chức năng | V | — | Docs | — | Owner đã sửa file use case 08/12 (`72ca8be1`) |
+| FB-02, FB-03, FB-30 | Slide: "User Classes" ⟹ "Actor" (hoặc lý do); tên tiếng Việt F5; gọi tính năng nhất quán | V | — | Nhóm | Q-21 | |
 | — | Ghi âm mục 4: quá hạn nộp ngân sách — Finance nộp thay rồi vẫn gửi Người duyệt chi duyệt, hay khóa? Chốt và viết khớp tài liệu | C | — | Owner + Docs | Q-22 | Tab `Doi_Chieu_Ghi_Am` mục 4 |
 | BL-#94 | Cập nhật Docs nghiệp vụ theo mọi logic đổi từ 05/12 (budget-pool, R1/R1b, seed) + mọi QĐ mới của Đ1–Đ5 | C | — | Docs | — | |
 | BL-#68–#75, #81, #18 | Nợ tài liệu cũ: 85 phát hiện US, 10 câu Owner US, ERD ProvisioningTask, BRD 5.12.3 lệch code, QĐ-122k ở MF-4, mainflows/UC chưa rà toàn văn, BRD 10.4, US-03-01 AC-6, chú thích budgets | T–V | — | Docs | — | Làm khi đồng bộ lần cuối |
@@ -185,7 +189,7 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 
 | Mã | Đóng bởi | Kiểm |
 | --- | --- | --- |
-| R3-T11 OTP → Redis | PR #194/#195 ⟹ `main` `2fd0c5cd9`, deploy run `48099509317`; VPS: 2 bảng cũ đã xóa, `confirmation_uses` 18 dòng | ✔ VPS |
+| FB-24 OTP → Redis | PR #194/#195 ⟹ `main` `2fd0c5cd9`, deploy run `48099509317`; VPS: 2 bảng cũ đã xóa, `confirmation_uses` 18 dòng | ✔ VPS |
 | BL-#80, #85, #86, #89, #90, #91 | PR #181 (R1, Task 5) | ✔ gh |
 | BL-#84 (một phần) | PR #185 (nightly mutation anchors, integration chia nhóm) | ✔ gh |
 | BUG-05 nhắc khi cấp quá SLA (D-1 nhắc lặp, D-2 không tính lại hạn cũ) | PR #134, #137 (`GRANT_SLA_REMINDER`) | ✔ code — Owner xác nhận còn muốn gì thêm |
@@ -232,7 +236,7 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 | BE handoff 06, 06b, 08; `PROMPT-4-6-TASKS.md`; `packages/tool-vendor-2026-12-02/v2/`; `SBF-REMAINING-v2` | Trạng thái Đ5, Đ6 |
 | Docs BRD 10.1, 10.3, 10.4; `Định nghĩa phạm vi` 7.1; `Diagrams/open-items.md` | 10.4 trùng BACKLOG; NEW-08, NEW-09 |
 | `Docs/Research-AI/redesign-2026-11-21/` | Câu còn mở chỉ ở W5/V5 (gắn BUG-02) |
-| `NOTE MD/QD-cho-duyet-truoc-prompt4.md` | Đã xử lý (QĐ-114, OLD-QD-A/B); mục B-1/D-36 = R3-T04a |
+| `NOTE MD/QD-cho-duyet-truoc-prompt4.md` | Đã xử lý (QĐ-114, OLD-QD-A/B); mục B-1/D-36 = FB-20 |
 | `NOTE MD/schedule.txt`, `TasksNote.txt` | Ghi chú lịch sử 10–11/2026, việc đã làm hoặc đã thay bằng QĐ — không tính lại |
 | GitHub BE: PR mở (0), issue mở (0), nightly; `Tool-SEP`, `AI-module-SEP` | Không có PR treo; Tool chưa có TV-T |
 | `src` BE: `TODO`/`FIXME` | 0 dòng còn ý nghĩa |

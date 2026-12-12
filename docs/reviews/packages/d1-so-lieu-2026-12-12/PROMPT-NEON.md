@@ -1,13 +1,13 @@
-# PROMPT cho Neon — đợt Đ1 `feat/d1-so-lieu` (SPEC 1.1, PLAN 1.1)
+# PROMPT cho Neon — đợt Đ1 `feat/d1-so-lieu` (SPEC 1.2, PLAN 1.2)
 
 Bạn code đợt Đ1 "số liệu khớp giữa các màn" cho BE SaaS-Sentry (góp ý hội đồng 07/12/2026: tiền trả về khi điều chuyển, cam kết chuyển năm, bỏ
 "Dùng lâu dài", đọc tệp BM-10, trần dự phòng kho).
 
 ## Đọc trước (theo thứ tự)
 
-1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` — **SPEC 1.1** (nguồn sự thật: mục 2 quyết định, 4 thiết
+1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` — **SPEC 1.2** (nguồn sự thật: mục 2 quyết định, 4 thiết
    kế, 5 hành vi, 6 `VD-n`, 7 `MUT-n`). Đọc trên đĩa (nhánh `docs/coordinator-2026-12-12`, PR #198 có thể chưa merge); **không** sửa gì trong `coord-1204`.
-2. `…/d1-so-lieu-2026-12-12/PLAN.md` — **PLAN 1.1** (7 task, làm tuần tự T1 → T7).
+2. `…/d1-so-lieu-2026-12-12/PLAN.md` — **PLAN 1.2** (7 task, làm tuần tự T1 → T7).
 3. `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/guides/quy-trinh-code-ai.md` (kiểm nhanh, CI, mutation), ADR-0016/0019 (điểm mở rộng,
    module không import ngược).
 
@@ -46,7 +46,7 @@ con/fork, không chạy song song.
 11. **Chạy một mình qua đêm:** cần chọn ⟹ chọn phương án an toàn nhất khớp SPEC, ghi `OVERNIGHT-DECISIONS.md` (quyết định, lý do, cách đảo lại) rồi
     làm tiếp. Chỉ dừng khi: phải xóa test/code chưa được duyệt, đổi nghiệp vụ ngoài SPEC, lệch `VD-n`, push `dev`/`main`, thao tác phá dữ liệu ngoài
     migration của SPEC.
-12. Phiên bản: **SPEC 1.1 / PLAN 1.1 / PROMPT 1.1**; mọi ghi chú tham chiếu đúng số này.
+12. Phiên bản: **SPEC 1.2 / PLAN 1.2 / PROMPT 1.2**; mọi ghi chú tham chiếu đúng số này.
 13. Kill tiến trình chỉ theo PID, không `taskkill /IM node.exe`.
 14. **SOLID cho API (Owner 12/12):** route mới làm một việc (`form-check`, danh sách đối chiếu là route riêng); **không** nhồi thêm luồng vào route có sẵn đang gánh nhiều luồng; bỏ trường cũ đúng như SPEC C-8, không giữ song song.
 15. Commit bằng git identity của bạn; **không** dòng co-author/attribution AI; message `feat(…)`, `fix(…)`, `refactor(…)`. Mô tả OpenAPI và message
@@ -54,7 +54,7 @@ con/fork, không chạy song song.
 
 ## Đột biến (`MUT-n`)
 
-Ở T7, chạy 19 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy unit spec cạnh file, khôi phục bằng `git checkout -- <file>`. Không tạo nhánh tạm,
+Ở T7, chạy 22 `MUT-n` của SPEC mục 7: sửa tạm đúng chỗ, chạy unit spec cạnh file, khôi phục bằng `git checkout -- <file>`. Không tạo nhánh tạm,
 không đẩy đột biến lên CI. Sống sót ⟹ thêm test tới khi chết; **không** sửa code sản phẩm cho khớp. Đột biến chỉ test tích hợp bắt được ⟹ ghi
 "chỉ CI" và thêm unit nếu tách được. Bảng `MUT-n → chết/sống → test` ở `MUTATION.md`.
 
