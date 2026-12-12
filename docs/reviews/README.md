@@ -77,6 +77,7 @@ Mỗi gói: SPEC/PLAN, review SPEC, prompt cho coder, log/quyết định qua đ
 | [budget-lite-2026-12-03](packages/budget-lite-2026-12-03/) | [SPEC.md](packages/budget-lite-2026-12-03/SPEC.md) | 13 | SPEC 1.1 — Gói ngân sách gọn (budget-lite): dự phòng nhập số, trần 20 % dự phòng/Request, Manager rà tháng + đề nghị điề |
 | [budget-next-year-r3-2026-12-02](packages/budget-next-year-r3-2026-12-02/) | [DECISIONS-CODER.md](packages/budget-next-year-r3-2026-12-02/DECISIONS-CODER.md) | 1 | Quyết định của coder: sửa R-1/R-2/R-3 (budget next-year, redesign W8 B1-R1 R3) |
 | [budget-pool-2026-12-05](packages/budget-pool-2026-12-05/) | [SPEC.md](packages/budget-pool-2026-12-05/SPEC.md) | 3 | SPEC — Dự phòng kho dùng chung: sửa sau khóa kỳ, Chuyển hai chiều phòng ↔ kho, ngưỡng % (05/12/2026) |
+| [d1-so-lieu-2026-12-12](packages/d1-so-lieu-2026-12-12/) | [SPEC.md](packages/d1-so-lieu-2026-12-12/SPEC.md) | 3 | SPEC 1.0 — Đợt Đ1: số liệu khớp giữa các màn (T-01, T-02, T-03, T-04, NEW-01) |
 | [budget-review-v2-2026-12-03](packages/budget-review-v2-2026-12-03/) | [SPEC.md](packages/budget-review-v2-2026-12-03/SPEC.md) | 9 | SPEC 1.1 — Rà soát ngân sách v2 (`budget-review-v2`): chỉ rà soát quý, chỉ _Chuyển_, Finance ký bằng OTP, ban hành phiên |
 | [dec-date-tests-2026-12-02](packages/dec-date-tests-2026-12-02/) | [FIX-TEST.md](packages/dec-date-tests-2026-12-02/FIX-TEST.md) | 1 | FIX-TEST — test phụ thuộc ngày lịch (từ 02/12/2026) |
 | [f1-boundary-month-2026-12-03](packages/f1-boundary-month-2026-12-03/) | [SPEC.md](packages/f1-boundary-month-2026-12-03/SPEC.md) | 9 | SPEC 2.1 — F-1: tháng ranh giới giữa quyền cũ và Request tiếp tục chỉ tính một lần (B1 có điều kiện) |
@@ -107,6 +108,7 @@ Rà soát toàn hệ thống trước demo, ma trận ca, đồng bộ tài li�
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
 | [ai-review-2026-11-16](audits/ai-review-2026-11-16/) | [SEP.md](audits/ai-review-2026-11-16/SEP.md) | 3 | Review phần AI — đồ án SEP (SaaS-Sentry) — 16/11/2026 |
+| [dead-code-2026-12-12](audits/dead-code-2026-12-12/) | [PLAN.md](audits/dead-code-2026-12-12/PLAN.md) | 1 | Dọn code thừa và luồng phụ đã bỏ — kế hoạch, danh sách giữ (SBF-07a, hồ sơ thuế nhà cung cấp) |
 | [budget-audit-2026-12-02](audits/budget-audit-2026-12-02/) | [SPEC.md](audits/budget-audit-2026-12-02/SPEC.md) | 8 | SPEC — sửa lỗi audit ngân sách (budget-audit, 02/12/2026) |
 | [case-matrix-2026-12-03](audits/case-matrix-2026-12-03/) | [CASE-MATRIX-A.md](audits/case-matrix-2026-12-03/CASE-MATRIX-A.md) | 2 | Ma trận ca kiểm — Nửa A (Request, tiền, kho) — 03/12/2026 |
 | [docs-sync-2026-12-04](audits/docs-sync-2026-12-04/) | [DECISION-INVENTORY.md](audits/docs-sync-2026-12-04/DECISION-INVENTORY.md) | 20 | Kiểm kê quyết định sau `QĐ-120` (25/11 → 04/12/2026) — đầu vào lượt đồng bộ tài liệu QĐ-121+ |

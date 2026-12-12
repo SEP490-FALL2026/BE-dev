@@ -131,9 +131,9 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 
 | Mã | Việc | Mức | Kiểm | Người | Quyết | Nguồn / ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
-| BUG-11 | Liệt kê, audit, review code logic và flow phụ để xóa phần thừa | C | — | Điều phối review ⟹ BE xóa | — | Chính là Prompt 4+6 phần B |
+| BUG-11 | Liệt kê, audit, review code logic và flow phụ để xóa phần thừa | C | — | Điều phối review ⟹ BE xóa | — | **Owner 12/12: làm ngay**, kế hoạch `../audits/dead-code-2026-12-12/PLAN.md`; giữ SBF-07a và hồ sơ thuế nhà cung cấp (ẩn khỏi phạm vi) |
 | BUG-02 | Tách API cấp phát, hóa đơn, thu hồi, kho, thuê bao, gói, workspace cho rõ (khó demo, khó kiểm soát) | V | — | BE | Q-19 | Đã có nghiên cứu `Docs/Research-AI/redesign-2026-11-21/W5-tach-api.md`, `V5-solid-tach-api.md` (còn câu W1, W2, V5-Q2). **Đổi contract FE lớn** ⟹ khuyến nghị chỉ tách tài liệu API theo nhóm, không đổi route trước buổi bảo vệ |
-| BL-#54 | Gỡ code Shadow IT (SBF-07a, `COLLECTOR_UNLISTED`, `ACCOUNT_COUNT`, `RE_EXECUTION`) | V | — | BE | — | PD-6 |
+| BL-#54 | Gỡ code Shadow IT — **trừ SBF-07a rà soát ngoài quy trình (Owner 12/12: giữ, chỉ ẩn khỏi phạm vi/tài liệu)**: còn `ACCOUNT_COUNT`, `RE_EXECUTION` | V | — | BE | — | PD-6; kiểm kê ở `../audits/dead-code-2026-12-12/` |
 | BL-#55 | Gỡ code phần đã bỏ (SBF-09, SBF-11, cột QĐ-116z, tóm tắt tháng, `ROLE_RIGHT` cũ) | T | — | BE | — | PD-7 |
 | BL-#50 | Gỡ mục nợ 7 ngày (`DEBT_AFTER_DAYS`) | T | — | BE | — | SD-22 |
 | BL-#53 | Route lịch sử gọi AI: mở lại hay bỏ (QĐ-118b) | T | — | Owner | Q-20 | |
