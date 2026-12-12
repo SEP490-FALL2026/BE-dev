@@ -1,4 +1,4 @@
-# Kiểm kê code thừa — bản 0.1 (12/12/2026, đang làm)
+# Kiểm kê code thừa — bản 0.2 (12/12/2026, đang làm)
 
 > Chỉ đọc. Đối chiếu `origin/dev` `751414312` và DB VPS (chỉ đọc, 12/12). Nhãn theo luật Prompt 4+6: `HIỆN TẠI` (luồng hiện hành sinh ra được) /
 > `DỮ LIỆU CŨ` (chỉ bản ghi cũ hoặc seed) / `LÝ THUYẾT` (không đường nào sinh ra). **Chưa có mục nào được duyệt xóa** — Owner chọn ở bước 2 của
@@ -11,9 +11,10 @@
 | Q1 — loại thông báo không có nơi phát | toàn `src` (167 loại) | xong |
 | Q2 — hành động audit không có nơi ghi | toàn `src` (409 hành động) | xong |
 | Q3 — câu thông báo lỗi không có mã nào dùng | `src/app/messages` (281 khóa) | xong |
-| Q4 — route "đã nghỉ" chỉ còn trả lỗi | các controller có `deprecated`/`Retired` | xong một phần (budgets) |
+| Q4 — route/field "đã nghỉ" | mọi controller/DTO có `deprecated` | xong |
 | Q5 — trạng thái/kiểu ma (enum còn trong DB, không còn luồng sinh) | requests, budgets, licensing | xong một phần |
-| Q6 — đi từng module (19) theo sổ phủ | ai-assist … usage | **chưa** |
+| Q6a — export không ai dùng / chỉ test dùng, từng module (20) | toàn `src/modules` | xong (§1b) |
+| Q6b — mỗi route/job còn trong phạm vi nghiệp vụ không (đối chiếu BRD/QĐ) | 20 module, 31 job | **chưa** |
 | Q7 — luồng giữ: ảnh hưởng khi seed không sinh dữ liệu | SBF-07a, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp | **mới bắt đầu** |
 
 ## 1. Ứng viên đã verify
@@ -30,6 +31,81 @@
 | K-8 | `RE_EXECUTION` (nguồn thu hồi) | Chỉ còn trong danh sách kiểu `licensing/public/licensing.types.ts:299`; SBF-08 thực thi lại đã bỏ phạm vi | `LÝ THUYẾT` (cần kiểm enum DB) | Xóa khỏi kiểu; enum DB kiểm ở Q6 |
 | K-9 | Mục nợ 7 ngày `DEBT_AFTER_DAYS` (`QĐ-121m` bỏ luật) | `expiry.policy.ts:6,29` `isDebt`; còn dùng ở `expiry-queue.service.ts:68,171` (tham số lọc `debt` và trường `debt` trong phản hồi) | `HIỆN TẠI` nhưng trái luật hiện hành | Xóa luật + tham số `debt` + trường `debt` (đổi contract FE) — = SD-22 / BL-#50 |
 | K-10 | `FLOWS-V4-REPORT.md` ở gốc BE; `docs/guides/quy-trinh-code-ai.md` còn ghi Sonnet/Gemini code | Tài liệu | — | Điều phối sửa (không cần Neon) |
+| K-11 | Trường `loginEmail` khi tạo tài khoản (`account-management.dto.ts:16-20`) ghi "Deprecated, to be removed" | Gửi thì phải bằng email công việc, không gửi vẫn chạy | `HIỆN TẠI` (FE cũ có thể còn gửi) | Xóa trường (đổi contract FE: gửi sẽ thành 400) hoặc giữ — Owner chọn |
+
+## 1b. Export khai báo mà không nơi nào trong `src` dùng (Q6a)
+
+Cách quét: tên được `export` chỉ xuất hiện đúng một lần trong toàn `src` (chính chỗ khai báo). `DEAD` = test cũng không dùng; `TEST-ONLY` = chỉ test dùng (code sản phẩm không gọi — loại "test-only wiring" của Prompt 4+6, phải đọc từng mục: có thể là luật cũ còn sót, hoặc hàm kiểm thử có chủ ý).
+
+Đáng chú ý: `confirmationRefusalOf`, `verifyConfirmationCode`, `CONFIRMATION_CODE_MAX_ATTEMPTS`, `resendWaitSeconds` (policy OTP cũ còn sót sau gói OTP → Redis); `routeRequest` (định tuyến Request cũ); `isOpenForLeaver`, `plansLeftWithoutAdmin`, `canTakeOver` (luật chỉ test gọi).
+
+| Loại | Tên | Tệp |
+| --- | --- | --- |
+| DEAD | `AI_CONTRACT_VERSION_V2` | `src/modules/ai-assist/ai-service/ai-contract-v2.types.ts` |
+| DEAD | `InvocationErrorCode` | `src/modules/ai-assist/invocation/invocation-error-codes.types.ts` |
+| DEAD | `InvoiceTaxLineV2` | `src/modules/ai-assist/ai-service/ai-contract-v2.types.ts` |
+| DEAD | `PrefillReview` | `src/modules/ai-assist/invoice-reading/prefill/invoice-prefill.types.ts` |
+| DEAD | `RUN_STUCK_AFTER_MS` | `src/modules/ai-assist/invocation/invocation-error-codes.types.ts` |
+| DEAD | `LINE_DESCRIPTION_MAX` | `src/modules/budgets/budget/budget.policy.ts` |
+| DEAD | `MAX_SUBMIT_ATTACHMENT_IDS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
+| DEAD | `VALID_TRANSITIONS` | `src/modules/budgets/attachment/budget-attachment.policy.ts` |
+| DEAD | `DEFAULT_GROUP_KEY` | `src/modules/catalog/functional-group/functional-group-standard.policy.ts` |
+| DEAD | `VendorMatchMethod` | `src/modules/catalog/vendor-dictionary/vendor-matcher.policy.ts` |
+| DEAD | `WorkspaceAdminFlag` | `src/modules/catalog/workspace/workspace.types.ts` |
+| DEAD | `seatPurchasePeriodCutoff` | `src/modules/catalog/subscription-line/purchase/seat-purchase.policy.ts` |
+| DEAD | `CONFIRMATION_CODE_MAX_ATTEMPTS` | `src/modules/identity-access/confirmation/confirmation-code.policy.ts` |
+| DEAD | `confirmationRefusalOf` | `src/modules/identity-access/confirmation/confirmation-code.policy.ts` |
+| DEAD | `resendWaitSeconds` | `src/modules/identity-access/confirmation/confirmation-code.policy.ts` |
+| DEAD | `StockSummaryItemWire` | `src/modules/licensing/stock-summary/stock-summary.dto.ts` |
+| DEAD | `GhostSeatG1Evidence` | `src/modules/optimization/ghost-seat/ghost-seat-evidence.json.ts` |
+| DEAD | `GhostSeatG2Evidence` | `src/modules/optimization/ghost-seat/ghost-seat-evidence.json.ts` |
+| DEAD | `GraceWire` | `src/modules/personnel/transfer-grace/transfer-grace.dto.ts` |
+| DEAD | `OffboardingRevocationsOpenedWire` | `src/modules/personnel/offboarding/offboarding.dto.ts` |
+| DEAD | `TransferPhaseWire` | `src/modules/personnel/transfer-grace/transfer-grace.dto.ts` |
+| DEAD | `isBasisNote` | `src/modules/personnel/public/super-admin-event.types.ts` |
+| DEAD | `optionalGroundsBodySchema` | `src/modules/personnel/personnel-grounds.dto.ts` |
+| DEAD | `GroupCheckWire` | `src/modules/requests/group-request/group-request.dto.ts` |
+| DEAD | `MyRequestPageWire` | `src/modules/requests/my-requests/my-requests.dto.ts` |
+| DEAD | `OVERSIGHT_ROLES` | `src/modules/requests/request-history/request-history.types.ts` |
+| DEAD | `ReserveConfirmationResultWire` | `src/modules/requests/spend/spend-submission.dto.ts` |
+| DEAD | `SpendDecisionBody` | `src/modules/requests/spend-approval-view/spend-approval.dto.ts` |
+| DEAD | `SubmitBatchBody` | `src/modules/requests/spend/spend-submission.dto.ts` |
+| DEAD | `SubmitResultWire` | `src/modules/requests/spend/spend-submission.dto.ts` |
+| DEAD | `TicketItemRefusalWire` | `src/modules/requests/request-ticket/request-ticket.dto.ts` |
+| DEAD | `TicketRefWire` | `src/modules/requests/request-ticket/request-ticket.dto.ts` |
+| DEAD | `TicketWithdrawBody` | `src/modules/requests/request-ticket/request-ticket.dto.ts` |
+| DEAD | `isK1AnnualPlan` | `src/modules/requests/access-request/access-request.policy.ts` |
+| DEAD | `routeRequest` | `src/modules/requests/access-request/routing.policy.ts` |
+| DEAD | `IdentifierRef` | `src/modules/usage/vendor-import/vendor-import.types.ts` |
+| TEST-ONLY | `aiServiceErrorV2Schema` | `src/modules/ai-assist/ai-service/ai-contract-v2.types.ts` |
+| TEST-ONLY | `DYNAMIC_ACTION_FAMILIES` | `src/modules/audit/action-catalog/audit-action-catalog.policy.ts` |
+| TEST-ONLY | `RunningUncommittedReader` | `src/modules/budgets/public/budgets-read.api.ts` |
+| TEST-ONLY | `applyToMonth` | `src/modules/budgets/commitment/month/commitment-month.policy.ts` |
+| TEST-ONLY | `cycleAcceptsWork` | `src/modules/budgets/cycle/cycle.policy.ts` |
+| TEST-ONLY | `daysPaidOf` | `src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts` |
+| TEST-ONLY | `isPoolOverReserve` | `src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts` |
+| TEST-ONLY | `runningUncommittedByCostCenter` | `src/modules/budgets/running-uncommitted/running-uncommitted.policy.ts` |
+| TEST-ONLY | `totalOf` | `src/modules/budgets/budget/budget.policy.ts` |
+| TEST-ONLY | `liveIdsByPlan` | `src/modules/catalog/subscription/pool/subscription-pool.policy.ts` |
+| TEST-ONLY | `liveSiblingsOf` | `src/modules/catalog/subscription/pool/subscription-pool.policy.ts` |
+| TEST-ONLY | `systemKeyOfStandardName` | `src/modules/catalog/functional-group/functional-group-standard.policy.ts` |
+| TEST-ONLY | `verifyConfirmationCode` | `src/modules/identity-access/confirmation/confirmation-code.policy.ts` |
+| TEST-ONLY | `reminderDayOf` | `src/modules/licensing/expiry/expiry.policy.ts` |
+| TEST-ONLY | `revocationOpensOn` | `src/modules/licensing/expiry/expiry.policy.ts` |
+| TEST-ONLY | `usableOrNull` | `src/modules/licensing/licensing-alerts.policy.ts` |
+| TEST-ONLY | `validateOutcomeLines` | `src/modules/licensing/subscription-renewal/lines/subscription-renewal-lines.policy.ts` |
+| TEST-ONLY | `templateSyntaxIssues` | `src/modules/notifications/inbox/notification-text/inbox-notification-text.policy.ts` |
+| TEST-ONLY | `templateVariables` | `src/modules/notifications/inbox/notification-text/inbox-notification-text.policy.ts` |
+| TEST-ONLY | `canTakeOver` | `src/modules/optimization/rule-run/rule-run.policy.ts` |
+| TEST-ONLY | `personnelWriterRefusal` | `src/modules/personnel/personnel-self-action.policy.ts` |
+| TEST-ONLY | `plansLeftWithoutAdmin` | `src/modules/personnel/it-handover/it-handover.policy.ts` |
+| TEST-ONLY | `hasGrantTask` | `src/modules/requests/group-request/group-withdrawal.policy.ts` |
+| TEST-ONLY | `isOpenForLeaver` | `src/modules/requests/cancellation/cancellation.policy.ts` |
+| TEST-ONLY | `kindOfType` | `src/modules/requests/request-draft/request-draft.policy.ts` |
+| TEST-ONLY | `lacksInvoice` | `src/modules/requests/purchase-invoice/purchase-invoice-missing-periods.policy.ts` |
+| TEST-ONLY | `lateGrantShare` | `src/modules/requests/grant/seat-release.policy.ts` |
+| TEST-ONLY | `refusalsWithoutReason` | `src/modules/requests/group-request/group-line-decision.policy.ts` |
+| TEST-ONLY | `revocationEndsOn` | `src/modules/requests/grant/seat-release.policy.ts` |
 
 ## 2. Luồng giữ — ảnh hưởng khi seed không sinh dữ liệu (Q7, đang làm)
 
@@ -41,5 +117,5 @@
 
 ## 3. Việc tiếp
 
-Q4 (các module còn lại), Q5, Q6 đi từng module, Q7 đọc 6 nơi dùng thuế + seed thiết bị; xong thì gom câu hỏi Owner (mỗi nhóm xóa một câu, có ví dụ và
+Q6b (route/job còn trong phạm vi không), Q7 đọc 6 nơi dùng thuế + seed thiết bị + lựa chọn `OUT_OF_PROCESS` trong hàng đợi SBF-08, kiểm câu PDF "phòng xác nhận ngân sách nhận" (D12-25); xong thì gom câu hỏi Owner (mỗi nhóm xóa một câu, có ví dụ và
 khuyến nghị).
