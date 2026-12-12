@@ -96,7 +96,7 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 | BL-#96 | Hóa đơn K2 nộp theo `requestId` không bị chặn khi Request không có lần mua ghế | C | ✔ code | BE | — | = BUG-12 (`image4.png`); `purchase-invoice-plan.service.ts:270-280` |
 | BL-#44 | Quyền theo vai thu gọn: IT ghi thẳng quyền cho Super Admin/Người duyệt chi (SD-15) | C | — | BE | — | Có thể Đ9 nếu không demo |
 | BL-#52 | `planSwitch` trên 4 danh sách (D-7 BKLG) | V | — | BE | — | Nguồn chỉ một dòng; kiểm khi làm |
-| BUG-04 | Bỏ nhắc lời mời nhà cung cấp (TC-1005) | T | — | Docs | Q-15 | **Trái** BL-#48 (SD-19: nhắc sau 3 ngày, thu lại sau 14 ngày). Owner chọn một |
+| BUG-04 | Bỏ nhắc lời mời nhà cung cấp (TC-1005) — **Owner 12/12 D12-37: bỏ hẳn**, đóng BL-#48 | T | — | Docs + gói dọn code lượt 2 | ✔ | **Trái** BL-#48 (SD-19: nhắc sau 3 ngày, thu lại sau 14 ngày). Owner chọn một |
 
 ### Đ4 — Chữ và màn hình
 

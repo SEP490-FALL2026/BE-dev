@@ -83,3 +83,7 @@ Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối t�
 | D12-32 | Khối thuế ước tính khi không có hồ sơ thuế | FE ẩn khối `taxEstimate`, BE giữ |
 | D12-33 | "Phòng nhận ngân sách xác nhận ngân sách nhận" (PDF) | Không thêm bước; sửa lời trình bày (code không có bước này, BRD không có luật) |
 | D12-34 | Tên hội đồng | Thầy 1 = Chủ tịch Thầy Đặng Ngọc Minh Đức; Thầy 2 = Ủy viên Thầy Lê Vũ Trường; Cô = Thư ký Cô Thân Thị Ngọc Vân |
+| D12-35 | Tầng DB chết (14 bảng 0 dòng, ~30 cột, ~17 giá trị enum không code nào dùng) | Xóa hết ở lượt 2 dọn code (sau Đợt 1 merge), mỗi nhóm luồng một migration, kiểm lại 0 dòng/không tham chiếu trước khi xóa |
+| D12-36 | Lớp lỗi không ném, tệp mồ côi, tham số không tác dụng | Xóa 4 lớp lỗi, 2 tệp, 2 tham số (`ACTIVITY_WINDOW_MINUTES`, `FORECAST_ERROR_THRESHOLD_PERCENT`); phần trong vùng Đợt 1 để lượt 2 |
+| D12-37 (Q-15) | Nhắc/thu lại lời mời nhà cung cấp chưa nhận (`QĐ-62j`, `QĐ-121f`, SD-19, BUG-04, TC-1005) | **Bỏ hẳn** (hệ thống không đọc được trạng thái chấp nhận từ hãng); xóa 2 tham số `INVITATION_*`; đóng SD-19/BL-#48; ghi QĐ mới ở Docs |
+| D12-38 | Gói dọn code đủ chưa | Bổ sung quét tầng DB, lớp lỗi, tệp mồ côi, tham số (kiểm kê 0.4). Phần **đọc từng dòng** (nhánh không tới được bên trong hàm còn dùng) thuộc review Prompt 4 ở chat khác |

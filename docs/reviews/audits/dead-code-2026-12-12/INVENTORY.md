@@ -1,4 +1,4 @@
-# Kiểm kê code thừa — bản 0.3 (12/12/2026, xong lượt kiểm kê; gói code: `../../packages/don-code-2026-12-12/`)
+# Kiểm kê code thừa — bản 0.4 (12/12/2026, xong lượt kiểm kê; gói code: `../../packages/don-code-2026-12-12/`)
 
 > Chỉ đọc. Đối chiếu `origin/dev` `751414312` và DB VPS (chỉ đọc, 12/12). Nhãn theo luật Prompt 4+6: `HIỆN TẠI` (luồng hiện hành sinh ra được) /
 > `DỮ LIỆU CŨ` (chỉ bản ghi cũ hoặc seed) / `LÝ THUYẾT` (không đường nào sinh ra). **Chưa có mục nào được duyệt xóa** — Owner chọn ở bước 2 của
@@ -15,6 +15,9 @@
 | Q5 — trạng thái/kiểu ma (enum còn trong DB, không còn luồng sinh) | requests, budgets, licensing | xong một phần |
 | Q6a — export không ai dùng / chỉ test dùng, từng module (20) | toàn `src/modules` | xong (§1b) |
 | Q6b — mỗi route/job còn trong phạm vi nghiệp vụ không | 507 route (theo `docs/generated/routes.md`), 31 job | xong — không họ route/job nào thuộc luồng đã bỏ; route nghỉ duy nhất là K-5 |
+| Q8 — tầng DB: bảng/cột/giá trị enum không code nào dùng | 20 tệp `prisma/models` + VPS | xong — 14 bảng (0 dòng), ~30 cột, ~17 giá trị enum ⟹ gói dọn code lượt 2 (D12-35) |
+| Q9 — lớp lỗi không ném, tệp không ai import, tham số không ai đọc | `src` | xong — 4 lớp lỗi, 2 tệp, 4 tham số (D12-36, D12-37) |
+| Q10 — đọc từng dòng (nhánh không tới được trong hàm còn dùng) | toàn `src` | **không thuộc gói này** — review Prompt 4 ở chat khác (D12-38) |
 | Q7 — luồng giữ: ảnh hưởng khi seed không sinh dữ liệu | SBF-07a, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp | xong (§2) |
 
 ## 1. Ứng viên đã verify

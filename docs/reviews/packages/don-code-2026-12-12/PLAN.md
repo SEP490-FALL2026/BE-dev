@@ -1,6 +1,6 @@
-# PLAN 1.0 — Dọn code thừa, lượt 1
+# PLAN 1.1 — Dọn code thừa, lượt 1
 
-> Theo [SPEC 1.0](SPEC.md). Một nhánh `chore/don-code-r1` từ `origin/dev`, một người code (Neon chat thứ hai — **khác** chat đang làm Đợt 1), tuần tự.
+> Theo [SPEC 1.1](SPEC.md). Một nhánh `chore/don-code-r1` từ `origin/dev`, một người code (Neon chat thứ hai — **khác** chat đang làm Đợt 1), tuần tự.
 > Mỗi task: xóa ⟹ tự đọc diff ⟹ kiểm nhanh ⟹ commit (message liệt kê thứ đã xóa) ⟹ một dòng `PROGRESS.md`.
 
 | Task | Mã SPEC | Việc | VD |
@@ -12,6 +12,7 @@
 | R5 | X-6 | Nợ 7 ngày của hàng hết hạn | VD-4, VD-5 |
 | R6 | X-7, X-8 | `loginEmail`, `RE_EXECUTION` | VD-6 |
 | R7 | X-9 | 48 export (đọc từng `TEST-ONLY`) | — |
+| R7b | X-10, X-11 | 3 lớp lỗi, 2 tệp mồ côi | VD-10 |
 | R8 | §6 | `openapi:export`, push, CI đầy đủ + nightly, báo cáo | — |
 
 Trước khi merge (Owner): nếu `feat/d1-so-lieu` đã vào `dev` trước, rebase `origin/dev` rồi chạy lại `pnpm openapi:export`, commit `openapi.json`.

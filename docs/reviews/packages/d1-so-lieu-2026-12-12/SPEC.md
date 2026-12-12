@@ -199,7 +199,7 @@ Luật trả tiền khi thu hồi/điều chuyển; luật lượt 01/01; kiểm
 ### 5.2. Đổi
 
 A: `moneyBack` ở xem trước/ghi/lịch sử điều chuyển thay `commitmentToRelease`/`commitmentsReleased`; ảnh chụp lưu `requestsReleased`. B: chặn `BELOW_CARRIED_OVER` khi Finance ghi; trường
-`pendingCarriedOver`; route đối chiếu. C: không còn Request/quyền không hạn; mặc định số tháng; migration dữ liệu cũ. D: đọc và chặn BM-10, route
+`pendingCarriedOver`; route đối chiếu; chặn gửi/ký ban hành khi còn khoản chờ (`PENDING_SPEND_DECISIONS`). F: `grantStage`, `grantSummary`. C: không còn Request/quyền không hạn; mặc định số tháng; migration dữ liệu cũ. D: đọc và chặn BM-10, route
 `form-check`, cột `form_lines`. E: mặc định 30 %.
 
 ### 5.3. Mã lỗi mới (FE)
@@ -310,7 +310,7 @@ Giá VND chưa thuế. "Năm" = năm tài chính = năm dương lịch (`QĐ-103
 
 - Unit cạnh file: `term-limit.spec.ts` (VD-18 → VD-26 phần luật), policy đọc/kiểm BM-10 (VD-31 → VD-39 bằng tệp `.xlsx` sinh trong test từ
   định nghĩa mẫu), phần tính chung của tiền trả về (VD-1, VD-5), chặn chuyển năm (VD-11 → VD-15).
-- Tích hợp (CI): VD-1 → VD-4, VD-6, VD-7 (điều chuyển đầu-cuối), VD-8 → VD-10, VD-16, VD-17, VD-27 → VD-30 (migration), VD-40 → VD-41.
+- Tích hợp (CI): VD-1 → VD-4, VD-6, VD-7, VD-45, VD-46 (điều chuyển đầu-cuối), VD-8 → VD-10, VD-16, VD-17, VD-47 → VD-50 (chuyển năm, chặn gửi/ký ban hành), VD-26a, VD-27 → VD-30 (migration), VD-39a → VD-39d, VD-40 → VD-41.
 - `pnpm openapi:export` cập nhật `openapi.json`; test contract HTTP của các route đổi.
 
 ## 9. Ngoài phạm vi

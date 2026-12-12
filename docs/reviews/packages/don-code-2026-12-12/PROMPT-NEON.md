@@ -1,13 +1,13 @@
-# PROMPT cho Neon (chat thứ hai) — dọn code thừa lượt 1 `chore/don-code-r1` (SPEC 1.0, PLAN 1.0)
+# PROMPT cho Neon (chat thứ hai) — dọn code thừa lượt 1 `chore/don-code-r1` (SPEC 1.1, PLAN 1.1)
 
 Bạn xóa code không còn luồng nào chạy tới trong BE SaaS-Sentry. **Một chat Neon khác đang code Đợt 1** (`feat/d1-so-lieu`) cùng lúc — bạn **không** được
 sửa tệp nào thuộc vùng Đợt 1 (SPEC §4).
 
 ## Đọc trước
 
-1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` — **SPEC 1.0** (§2 giữ, §3 xóa, §4 vùng cấm, §5 `VD-n`). Đọc trên đĩa,
+1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` — **SPEC 1.1** (§2 giữ, §3 xóa, §4 vùng cấm, §5 `VD-n`). Đọc trên đĩa,
    **không** sửa gì trong `coord-1204`.
-2. `…/don-code-2026-12-12/PLAN.md` — **PLAN 1.0** (8 task R1 → R8).
+2. `…/don-code-2026-12-12/PLAN.md` — **PLAN 1.1** (8 task R1 → R8).
 3. `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/guides/quy-trinh-code-ai.md`.
 
 ## Nhánh
@@ -33,7 +33,7 @@ không dùng `coord-1204`. Không agent con, không chạy song song trong chat 
    không push/merge `dev`/`main`.
 9. Không in/ghi secret; không đọc `.env`. Kill tiến trình theo PID.
 10. Chạy qua đêm: cần chọn ⟹ chọn an toàn nhất (giữ code), ghi `OVERNIGHT-DECISIONS.md`. Chỉ dừng khi: phải xóa thứ ngoài SPEC, sửa vùng cấm, lệch `VD-n`.
-11. Phiên bản **SPEC 1.0 / PLAN 1.0 / PROMPT 1.0**. Commit bằng identity của bạn, không dòng attribution AI; message `refactor(…)`/`chore(…)`.
+11. Phiên bản **SPEC 1.1 / PLAN 1.1 / PROMPT 1.1**. Commit bằng identity của bạn, không dòng attribution AI; message `refactor(…)`/`chore(…)`.
 12. SOLID cho API: không gộp/nhồi route khi xóa.
 
 ## Báo cáo
