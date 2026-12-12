@@ -18,7 +18,7 @@
       "docs/guides/ai-tools.md",
       "docs/guides/quy-trinh-code-ai.md",
       "docs/guides/huong-dan-dev-moi.md",
-      "docs/reviews/backend-baseline-review.md",
+      "docs/reviews/foundation-oct/backend-baseline-review.md",
       "test/README.md",
       "scripts/README.md",
       "docs/guides/containers.md",
@@ -47,7 +47,7 @@
       "src/modules/personnel/README.md",
       "src/modules/policies/README.md",
       "src/modules/requests/README.md",
-      "docs/reviews/be-architecture-test-acceptance-2026-10-29/README.md"
+      "docs/reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md"
     ],
     "siblings": [],
     "requiredEdges": [

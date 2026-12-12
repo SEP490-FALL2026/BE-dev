@@ -50,6 +50,6 @@ This starts simply but creates god services, high merge-conflict rates and diffi
 - ~~`catalog` is the reference module for this layout. Copy its shape rather than re-deriving one.~~ _Superseded
   2026-10-19:_ `catalog` is not mounted and does not follow the current rules, so it is no template. Place files by
   [module structure](../rules/module-structure.md) and the architecture gates; G3 decides the module's future (Owner
-  decision E1 = A, [H4.0 audit](../reviews/be-full-src-architecture-audit-2026-10-19/README.md#quyết-định-owner-09b)).
+  decision E1 = A, [H4.0 audit](../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md#quyết-định-owner-09b)).
 - When a root service becomes mostly unrelated methods, workflows must be extracted into `services/` while preserving the facade contract.
 - Existing documentation and AI rules must use this layout and must not regenerate the superseded deep structure.

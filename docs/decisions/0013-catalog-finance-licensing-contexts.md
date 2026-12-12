@@ -4,7 +4,7 @@
 
 **Proposed** — 20/10/2026, do người phụ trách G3/G4 (AI theo giao việc Owner) đề xuất khi lập
 [`g3-catalog-foundation`](../workspace/items/g3-catalog-foundation/spec.md). Owner đã chọn hướng "G3 quyết giữ, thay hay
-loại" (E1 = A, [audit H4.0](../reviews/be-full-src-architecture-audit-2026-10-19/README.md)). Proposed chưa phải Accepted
+loại" (E1 = A, [audit H4.0](../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md)). Proposed chưa phải Accepted
 và chưa phải đã triển khai: chỉ mẫu cũ được gỡ ở lát này; ba module mới xuất hiện cùng lát Story đầu tiên dùng chúng.
 
 > _Annotation trạng thái triển khai (22/10/2026, `delivery-gate-hardening`, `DB-17`):_ câu _chưa phải đã triển khai_ ở trên

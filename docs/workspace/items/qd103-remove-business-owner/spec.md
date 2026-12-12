@@ -1,11 +1,11 @@
 # Spec: qd103-remove-business-owner — bỏ thuộc tính Business Owner; IT Admin phụ trách là người chịu trách nhiệm duy nhất của mục danh mục và thuê bao
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W5 `design-audit-w5.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 mục 4.4 dòng 326, `FR-1.1` dòng 409, `FR-1.10` dòng 430, `FR-1.12`(1); `QĐ-104l`(1), `QĐ-103v`(4), `QĐ-103p`, `INV-06`;
   QT v1.7 C.2 _Chính sách_), BE `712044f9`. Ledger: L3-13, L2-36. Luật R-E03. Câu tạm chọn: Q-68, Q-70
-  ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-66, Q-67, `FR-1.7` cũ bỏ, _ai tạo/đề xuất mục_ đọc từ Audit
+  ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-66, Q-67, `FR-1.7` cũ bỏ, _ai tạo/đề xuất mục_ đọc từ Audit
   Trail (`FR-8.3`), ý kiến dữ liệu nhạy cảm cao là của **trưởng phòng người yêu cầu** (BRD dòng 326); Q-69 không phải câu Owner (ledger `NGOÀI-PHẠM-VI`).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).

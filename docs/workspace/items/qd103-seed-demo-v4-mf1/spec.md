@@ -1,10 +1,10 @@
 # Spec: qd103-seed-demo-v4-mf1 — dataset demo v4 cho MF-1: Request ở mọi trạng thái, GH-1…3, ba kết quả ngân sách, Request một bước, cấp từ kho/mua thêm, kho khóa K4, quyền theo vai, hóa đơn SBF-19
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow`; chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI (subagent của chat review `SEP-Start 114`), đợt W7 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W7 `design-audit-w7.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 5.10.1 `BR-MF1-01`→`BR-MF1-09`; QT v1.7 mục 1.1–1.11, C.1, A.4), BE `d9e83c86`. Câu tạm chọn: Q-100, Q-103, Q-106,
-  Q-108, Q-109 ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_).
+  Q-108, Q-109 ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md), mục _Câu tạm chọn khi thiết kế W7_).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment` (đợt W7).
 - [Kế hoạch](plan.md). Nền: `qd103-seed-demo-v4` (tổ chức, kho, ngân sách, ngày tương đối, luật thứ tự dòng flow).
 

@@ -1,8 +1,8 @@
 # Spec: b04-it-assessment-work-list — Khám phá công việc IT assessment
 
 - Phụ trách: AI implementer theo giao việc Dev B (`B-04`, `API-GAP-03b`, `RA-05`), sở hữu thiết kế, implementation, test và cập nhật plan/evidence.
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-B B-04](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-B.md) và
-  [báo cáo audit 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-B B-04](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-B.md) và
+  [báo cáo audit 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có. **Mọi điểm ở mục `## Scope decision` là đề xuất mặc định để
   làm tiếp trong cùng phiên; chưa có điểm nào được Owner xác nhận.**
 - Nguồn: Docs `d6d868c` (BRD v3.57, US v0.15 — `US-05-06` làm nguồn nghiệp vụ, không claim AC), BE `6eb12d1`.

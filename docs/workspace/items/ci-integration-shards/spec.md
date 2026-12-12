@@ -70,7 +70,7 @@ Implementer làm OD-CI1 → OD-CI5; OD-CI6 không làm.
 - **Không có luật bảo vệ nhánh:** `protected: false` ở `main`/`dev`; API rulesets/branch protection trả 403 "Upgrade to GitHub Pro"
   ở cả hai repo. Thứ đọc tên job/artifact: `deploy.needs` (ci.yml), `test/gates/deployment-roles.gate-spec.ts:265` (chỉ khớp chuỗi
   `uses: deploy.yml` / `mode: deploy`), `scripts/verify/check-script-order.test.mjs` (lấy văn bản từ `\n  integration:` tới cuối
-  file), tài liệu `test/README.md:132–158`, `docs/reviews/be-architecture-test-acceptance-2026-10-29/README.md:283–286`
+  file), tài liệu `test/README.md:132–158`, `docs/reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md:283–286`
   (`test-timings-integration`). `scripts/verify/affected-modules.test.mjs` chỉ liệt kê đường dẫn, không đọc tên job.
 - **Hai repo:** PR vào `dev` chỉ có ở `SEP490-FALL2026/BE-dev`; deploy và nightly chỉ chạy ở `WDP301-FA26-GR8/BE` (nhánh mặc định
   `main` của BE-dev không có `nightly.yml`). ci/nightly/deploy.yml trên `main` của repo deploy giống hệt `d7b8fe8d`.

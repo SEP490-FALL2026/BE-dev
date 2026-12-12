@@ -1,7 +1,7 @@
 # Spec: Data Import Wave — capability `employee-import`, mapper HTTP và facade cho onboarding (H8.1 → H8.3)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 21, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner — mục 9.5 của [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md)
+- Thiết kế ban đầu bởi: Owner — mục 9.5 của [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md)
   (H8.1 → H8.3; finding F-24, F-26, A4-10, A4-12) và Prompt 21.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (chỉ để xác minh hành vi phải giữ của `US-02-01` → `US-02-04`; không Story/AC mới), BE
@@ -51,8 +51,8 @@ transaction, khóa, idempotency, OpenAPI — không đổi: characterization ghi
   nguyên; lát này không hiện thực hay đổi AC nào. Hành vi gốc ở
   [g2-employee-import-preview-confirm](../g2-employee-import-preview-confirm/spec.md) và
   [g2-onboarding-checklist](../g2-onboarding-checklist/spec.md).
-- [Audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md) mục 4 (A4-11, A4-12), 5, 7, 9.5
-  và [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-24, F-26).
+- [Audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md) mục 4 (A4-11, A4-12), 5, 7, 9.5
+  và [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-24, F-26).
 - [Module structure](../../../rules/module-structure.md), [work-item sizing](../../../rules/work-item-sizing.md),
   [GOV.1/GATE.2](../gov1-gate2-story-sizing-and-capability-contracts/spec.md) (registry `INTRA_MODULE_CONTRACTS`).
 - Tracker điều phối ngoài repo: `Prompts/BE-audit-and-architecture-2026-10-18/BE-WORKSTREAM-TRACKER.md`.

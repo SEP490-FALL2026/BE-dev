@@ -1,13 +1,13 @@
 # Spec: qd103-purchase-invoice-sbf19 — `SBF-19`: IT Admin nộp hóa đơn mua hàng, Finance xác nhận hoặc trả lại
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (qua cổng thiết kế W4, đã sửa theo audit). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.8`(2)(3), `FR-5.8a`; `QĐ-103l`, `QĐ-103w`, `QĐ-104c`(3), `QĐ-104d`(1), `QĐ-104e`(2), `QĐ-104g`, `QĐ-104h`,
   `QĐ-104k`(2)(4), `QĐ-103r`, `QĐ-34b`, `QĐ-53a`, `QĐ-55a`; QT v1.7 `C-16`, mục 1.10, C.1 `SBF-19`, A.4 _Hạn nộp và xác nhận hóa đơn_), BE `5fd5f594`.
   Ledger: L2-32, L2-33 (giữ chặn trùng), L2-31, L1-24. Luật R-F01→R-F03, R-E07, R-E08, R-H04, R-C05 (vế hóa đơn), R-K01/R-K03. Theo nguồn:
   bỏ route Finance ghi thẳng (`QĐ-103l` — Q-44), đích hóa đơn `K1` theo vai (`QĐ-104g`). Câu TẠM CHỌN: Q-43, Q-45 = B, Q-46 = B'
-  ([REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  ([REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 
@@ -171,4 +171,4 @@ servicePeriod?: { start, end }, currency, netAmount, deductibleTax?, nonDeductib
 
 - 08/11/2026: tạo ở W4 (subagent soạn). Chưa qua cổng audit thiết kế. Chưa nghiệm thu.
 - 08/11/2026: sửa theo audit thiết kế W4: DA4-10, DA4-17, DA4-27, DA4-28, DA4-29, DA4-30, DA4-31, DA4-32, DA4-33, DA4-34 sửa. Q-44 theo nguồn; Q-45 → B;
-  Q-46 → B'. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.
+  Q-46 → B'. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.

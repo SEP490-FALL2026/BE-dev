@@ -30,7 +30,7 @@
   `test/support/api-collection-registry-exceptions.ts` (mục `operatingParameterList`), `api-collection-registry-nested-first-half.ts`,
   `api-collection-registry-events.ts` (`boundedNested` cố định ngày — không dùng), `api-collection-registry.ts` (`RegistryEvent`);
   gate `test/gates/api-collection-contract.gate-spec.ts` (`FINDING`, `eventHygiene`, `nestedEventProblems`); ledger `LD-*` của
-  `docs/reviews/g0-g4-post-merge-review-2026-10-22/README.md`; test
+  `docs/reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md`; test
   `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts`, `test/http/operating-parameters/operating-parameters.http-spec.ts`.
 - Khóa registry `operatingParameterList#constraints.options` đã được Owner duyệt 01/11/2026 (spec, mục Dependencies).
 - `api-collection-registry-nested-first-half.ts` có 374 dòng ở `1a77ffe8` (trần `test/support` 400 dòng, R9): khóa mới (~12 dòng)
@@ -59,7 +59,7 @@
   `test/support/api-collection-registry-nested-first-half.ts` (khóa `operatingParameterList#constraints.options`),
   `test/support/api-collection-registry-events.ts` (sự kiện `added` dạng object literal: `finding: 'LD-17'`,
   `bound: 'ENUM_OPTIONS_MAX'`, `date` = ngày viết, `item` = thư mục này — spec mục 4),
-  `docs/reviews/g0-g4-post-merge-review-2026-10-22/README.md` (một dòng `LD-17` trong bảng defect `LD-*`; kiểm `git grep "LD-17"`
+  `docs/reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md` (một dòng `LD-17` trong bảng defect `LD-*`; kiểm `git grep "LD-17"`
   trước — đã dùng thì lấy số kế tiếp và sửa cả spec), `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts`,
   `test/http/operating-parameters/operating-parameters.http-spec.ts`, `openapi.json` (sinh).
 - Depends on: Task 1.

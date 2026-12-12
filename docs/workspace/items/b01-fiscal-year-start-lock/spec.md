@@ -1,8 +1,8 @@
 # Spec: b01-fiscal-year-start-lock — khóa đổi tháng bắt đầu năm tài chính khi đã có phiên bản ngân sách
 
 - Phụ trách: AI implementer theo giao việc Dev B (`B-01`), sở hữu thiết kế, implementation, test và cập nhật plan/evidence.
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-B B-01](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-B.md) và
-  [báo cáo audit 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md) (`RA-04`).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-B B-01](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-B.md) và
+  [báo cáo audit 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md) (`RA-04`).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `d6d868c` (BRD v3.57, US v0.15 — `US-01-04` AC-8; `QĐ-82e`, `QĐ-82l`(23), `FR-5.1`, `FR-8.2`), BE `6eb12d1`.
 - Nhóm roadmap: G2 — chỉ là planning container, không phải phạm vi (xem `## Sizing decision`). Lấy vế "khóa" ra khỏi khung

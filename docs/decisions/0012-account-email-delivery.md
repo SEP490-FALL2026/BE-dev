@@ -67,6 +67,6 @@ this historical limitation does not describe the later review environment.
 
 ## Verification
 
-The [G0/G1 remediation review](../reviews/g0-g1-remediation-2026-10-15/README.md) records
+The [G0/G1 remediation review](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md) records
 API and worker checks as separate processes with an SMTP sink, including graceful shutdown.
 SMTP provider deliverability was not verified.

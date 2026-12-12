@@ -1,12 +1,12 @@
 # Spec: qd103-role-based-access — quyền theo vai (birthright): IT ghi trực tiếp, mua khi kho hết, giữ 5 ngày làm việc sau thôi vai
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (qua cổng thiết kế W4, đã sửa theo audit). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-2.3` _Quyền theo vai_, `FR-9.4`; `QĐ-104g`, `QĐ-106f`, `QĐ-106c`, `QĐ-108c`, `QĐ-104k`(2), `QĐ-77m`, `QĐ-58b`,
   `QĐ-103b`, `QĐ-103d`; QT v1.7 `C-13`, `C-18`, A.4 _Giữ quyền theo vai sau khi thôi vai_), BE `5fd5f594`. Ledger: L2-30, L4-17 (vế nguồn
   _thôi vai_). Luật R-E07, R-C06 (vế _không có cam kết_), R-J08, R-K01/R-K03 (tham số). Theo nguồn: IT tự ghi cho mình theo `QĐ-77m`
-  (thay Q-41); hết hạn giữ khi còn Request mở theo `QĐ-106f` + `US-07-14` AC-9 (thay Q-42). Câu TẠM CHỌN: Q-40, Q-49 ([REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  (thay Q-41); hết hạn giữ khi còn Request mở theo `QĐ-106f` + `US-07-14` AC-9 (thay Q-42). Câu TẠM CHỌN: Q-40, Q-49 ([REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 
@@ -172,4 +172,4 @@ licensing` không vòng (`role-based` L3, không capability nào import).
 
 - 08/11/2026: tạo ở W4 (subagent soạn). Chưa qua cổng audit thiết kế. Chưa nghiệm thu.
 - 08/11/2026: sửa theo audit thiết kế W4: DA4-03 (Cao), DA4-04, DA4-05, DA4-06, DA4-07, DA4-08, DA4-09, DA4-10, DA4-11, DA4-12 sửa; phần DA4-29
-  chuyển sang đích hóa đơn. Q-41, Q-42 theo nguồn. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md).
+  chuyển sang đích hóa đơn. Q-41, Q-42 theo nguồn. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md).

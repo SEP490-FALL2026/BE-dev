@@ -32,7 +32,7 @@ gate kiến trúc và tài liệu khớp; không đổi hành vi nào đang ch�
 
 ## Supporting references
 
-`ARCHITECTURE.md` (mục Catalog — "G3 quyết giữ, thay hay loại", Owner E1 = A), [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+`ARCHITECTURE.md` (mục Catalog — "G3 quyết giữ, thay hay loại", Owner E1 = A), [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
 BRD 5.12.1 (`C1`, `C3`, `C7`), `ADR-01`, `ADR-05`, `ADR-07`, [module structure](../../../rules/module-structure.md).
 
 ## Explicit out of scope

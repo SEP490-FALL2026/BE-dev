@@ -127,7 +127,7 @@ Migration `20261020210000_catalog_standard_toolsets` và `20261021110000_catalog
 
 20/10/2026: thiết kế `ready`. Quyết định cần Owner xác nhận khi review: mục của bộ chuẩn là gói (không phải ứng dụng); mỗi lần lưu cần lý do kể cả khi chỉ bỏ hết mục; trưởng phòng đọc được cả danh sách cặp của phòng mình; cặp mới yêu cầu phòng còn hoạt động; chưa có thông báo (AC-1, AC-3), phân loại yêu cầu (AC-5, AC-11) và rà soát đổi chức vụ (AC-6). (Ghi chú 21/10/2026: các câu "chưa code" và "chưa thông báo" của bản 20/10 chỉ còn đúng với thông báo, phân loại yêu cầu và rà soát đổi chức vụ; xem bên dưới.)
 
-**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã, migration và test của lát đã có sẵn; lượt này đối chiếu AC với mã/test và sửa:
+**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã, migration và test của lát đã có sẵn; lượt này đối chiếu AC với mã/test và sửa:
 
 - Test AC-4 trước đây không có Assignment; nay seed một Assignment thật, đặt bộ chuẩn gồm rồi bỏ gói của nó và khẳng định hàng Assignment cùng số Assignment, tác vụ, import không đổi.
 - Ba test `mine` mới: chức vụ không còn dùng vẫn hiện bộ chuẩn; đổi tên chức vụ thì hiện tên mới với cùng phiên bản; cặp không có bộ ⟹ `toolset: null`; người chưa có chỗ làm ⟹ mọi trường `null`.

@@ -68,7 +68,7 @@ describe('OpenAPI export (spawned process)', () => {
     // Exactly the named artifacts: no repository-wide `* text=auto eol=lf`, no renormalization of unrelated files.
     expect(rules).toEqual([
       'openapi.json text eol=lf',
-      'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/** -text',
+      'docs/reviews/redesign/w5-ai-2026-11-29/contract-v2/** -text',
       'test/fixtures/ai-contract-v2/** -text',
     ]);
   });

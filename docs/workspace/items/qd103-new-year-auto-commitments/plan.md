@@ -8,7 +8,7 @@
 
 ## Delta gói 4 (MF1-C, 09/11/2026) — thắng mọi chỗ khác của spec/plan này
 
-Nguồn: [SPEC](../../../reviews/mf1-mf4-reaudit-2026-11-09/SPEC.md) §4 MF1-C, §4b RV-01/RV-03/RV-19/RV-22, `QĐ-109a`. Đã làm ở BE (commit gói 4):
+Nguồn: [SPEC](../../../reviews/audits/mf1-mf4-reaudit-2026-11-09/SPEC.md) §4 MF1-C, §4b RV-01/RV-03/RV-19/RV-22, `QĐ-109a`. Đã làm ở BE (commit gói 4):
 
 - **Chỉ Request có khoản.** Bỏ: khoản theo Assignment không Request (Q-01 B), `request_id` nullable, `assignment_id`, CHECK/UNIQUE theo Assignment, đổi
   `budgetCommitmentList`/`budgetCommitmentRelease`, mở rộng listener thu hồi cho khoản theo Assignment (**Task 1–3 cũ chỉ còn phần migration/`holdYearStart`

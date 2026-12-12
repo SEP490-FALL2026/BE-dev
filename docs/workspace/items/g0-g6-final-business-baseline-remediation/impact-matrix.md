@@ -10,7 +10,7 @@
 - Lập bởi: AI theo giao việc Owner (Prompt 03, 26/10/2026), chỉ đọc mã sản phẩm. Sáu agent chỉ đọc truy vết theo G
   (G0–G2, G3, G4, G5, G6, contract/migration/H7); agent chính kiểm lại tại nguồn mọi finding Blocker/High trước khi ghi. Delta
   `769bb64..e0cb5a0`: agent chính tự đọc nguồn và mã (không agent phụ).
-- Đây là **inventory đầy đủ** của Prompt 03 (một nguồn); [báo cáo review](../../../reviews/g0-g6-final-business-baseline-review-2026-10-26/README.md)
+- Đây là **inventory đầy đủ** của Prompt 03 (một nguồn); [báo cáo review](../../../reviews/foundation-oct/g0-g6-final-business-baseline-review-2026-10-26/README.md)
   chỉ tóm tắt và dẫn về đây. [Spec](spec.md) · [plan](plan.md) · [test matrix](test-matrix.md).
 
 ## 1. Cách đọc

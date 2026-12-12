@@ -1,7 +1,7 @@
 # Spec: qd103-budget-cycle-ceilings — kỳ lập ngân sách B1/B2: Trần năm, Trần của phòng, Dự phòng kho dùng chung
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W2 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W2 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready`. Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.15`(0), `FR-5.16`(1)(2)(6), `BR-MF4-01`, `BR-MF4-02`; `QĐ-103i`, `QĐ-103z`(1),
   `QĐ-106k`, `QĐ-100k`, `QĐ-94l`(4), `QĐ-82l`(4); quy trình v1.7 mục 4.1–4.3; `US-06-15` AC-1, AC-3, AC-5→AC-8, AC-10,
@@ -47,7 +47,7 @@ tracker). `FR-5.16`(2): _Trần của phòng = cam kết đã ký + seat kế ho
 tối thiểu: _mỗi phòng có Trần của phòng; đã nhập Dự phòng kho dùng chung_. QT 4.1: Người duyệt chi xem kỳ ở trang tổng
 quan (thắng `US-06-15` AC-1 _báo cả Người duyệt chi_ theo thứ tự nguồn — ghi câu tạm chọn để Owner xác nhận).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-08, L1-19 — gỡ chặn `qd103-budget-baseline-annual-check`, `qd103-budget-check-three-outcomes`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-08, L1-19 — gỡ chặn `qd103-budget-baseline-annual-check`, `qd103-budget-check-three-outcomes`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

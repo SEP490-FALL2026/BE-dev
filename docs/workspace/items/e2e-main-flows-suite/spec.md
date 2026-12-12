@@ -7,7 +7,7 @@
 - Nguồn: Docs `3d73a7f` + thay đổi chưa commit 05/11/2026 (`Requiments/Quy trình và chính sách theo main flow.md` 53 bước,
   `Reviews/main-flows-api-contract-review-2026-11-05/README.md` bản đồ bước → API, `QĐ-96`→`QĐ-101`), BE `808318a4`
   (branch `feat/qd96-100-alignment`). Contract đích: spec `qd96-100-*` (sau sửa) và
-  [G7 DESIGN](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md) cho MF-5.
+  [G7 DESIGN](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md) cho MF-5.
 - Nhóm roadmap: không thuộc G — bó finding `qd96-100-alignment` (lượt FE nối 5 main flow).
 - [Kế hoạch](plan.md) · [Test plan — kịch bản](test-plan.md).
 

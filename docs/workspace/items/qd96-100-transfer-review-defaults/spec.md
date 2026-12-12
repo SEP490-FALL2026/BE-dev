@@ -35,7 +35,7 @@ có trưởng phòng thì hạn bắt đầu, tới trần thì áp mặc địn
 | ----- | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | —     | Story `RETIRED` | n/a      | US-03-07, US-03-12 `RETIRED`; thay bởi `US-03-13` (chưa có hạng mục) — code rà soát sau điều chuyển gỡ ở đợt `MF-2`/`MF-3` cùng `g6-transfer-tool-review` |
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-07` AC-6, AC-7, AC-12 (partial); `US-03-12` AC-5, AC-6, AC-11 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-07` `QĐ-103h`, `US-03-12` `QĐ-103h`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-07` AC-6, AC-7, AC-12 (partial); `US-03-12` AC-5, AC-6, AC-11 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-07` `QĐ-103h`, `US-03-12` `QĐ-103h`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
 
 ## Supporting references
 

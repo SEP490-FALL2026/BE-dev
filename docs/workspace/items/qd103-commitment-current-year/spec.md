@@ -1,7 +1,7 @@
 # Spec: qd103-commitment-current-year — duyệt chi giữ đúng một khoản cam kết của năm hiện hành, chỉ trên ngân sách đã duyệt
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `draft` (sửa theo audit thiết kế W3, chờ cổng thiết kế). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.8`(1)(5c)(6), `FR-5.8a`, `FR-3.14`(3), `FR-3.22`(1) _phần năm sau là khoản cam kết tự tạo
   01/01_, `BR-MF1-07`; `QĐ-104a`, `QĐ-103f`(3), `QĐ-103i`, `QĐ-30b` _không có cam kết chuyển tiếp của một Request_; QT v1.7 mục 1.8;
@@ -46,7 +46,7 @@ requests.
 `US-06-17` AC-3 (khoản cam kết mang cờ dùng dự phòng). `FR-5.8`(1): _tối đa một khoản mỗi (Request, năm tài chính) — `INV-16`_;
 `FR-5.8a`: _không có khoản cam kết năm hiện hành nào sinh ra khi chưa có ngân sách; ngoại lệ duy nhất là khoản 01/01_.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-19, L1-14 — gỡ chặn W4 `qd103-new-year-auto-commitments`, `qd103-commitment-release-on-revocation`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-19, L1-14 — gỡ chặn W4 `qd103-new-year-auto-commitments`, `qd103-commitment-release-on-revocation`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

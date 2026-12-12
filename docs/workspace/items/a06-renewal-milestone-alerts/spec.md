@@ -35,7 +35,7 @@ quyết định lẫn kết quả đã ghi; kỳ thiếu dữ liệu mốc chỉ
 | ----- | --------------- | -------- | ------------------------------------------------------------------ |
 | —     | Story `RETIRED` | n/a      | US-11-01 `RETIRED`; thay bởi `qd103-subscription-alerts-incidents` |
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-11-01` AC-1→AC-14 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-11-01` `QĐ-103e`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-11-01` AC-1→AC-14 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-11-01` `QĐ-103e`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
 
 ## Supporting references
 

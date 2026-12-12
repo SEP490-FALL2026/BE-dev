@@ -3,7 +3,7 @@
 - Phụ trách: AI theo giao việc Owner (Prompt 03, 18/10/2026).
 - Thiết kế ban đầu bởi: AI theo giao việc Owner, từ lát H1 của
   [foundation-remediation-handoff-2026-10-18](../foundation-remediation-handoff-2026-10-18/spec.md) và quyết định Owner
-  Q1–Q3 ở [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md).
+  Q1–Q3 ở [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md).
 - Thiết kế: `ready`. Owner review: chưa review. ADR-0011 vẫn Proposed, dev review `pending`.
 - Nguồn: Docs `9416fe0` (BRD v3.46, US v0.15 — chỉ truy vết `US-01-10`; không có quyết định `QĐ-*` mới), BE `e06f9ea`
   (`dev`). Q1–Q3 là quyết định **kỹ thuật** của Owner, không phải `QĐ-*`.

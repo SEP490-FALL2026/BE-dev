@@ -4,7 +4,7 @@
 - Thiết kế ban đầu bởi: AI theo giao việc Owner (Prompt 08, 22/10/2026).
 - Thiết kế: `draft`. Owner review: chưa review — trường của item danh sách ứng dụng đổi wire (FE phải tái sinh client).
 - Nguồn: Docs `72e1480` (`US-04-01`, `US-04-02`, `US-04-06`, `US-04-11` — AC không đổi), BE `69f4891`; defect
-  `LD-04`, `LD-05`, `LD-06` của [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  `LD-04`, `LD-05`, `LD-06` của [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: catalog — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

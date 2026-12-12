@@ -1,6 +1,6 @@
 # Kế hoạch sửa lỗi G0, lát 1a và 1b
 
-Liên kết: [spec](spec.md) · [báo cáo review](../../../reviews/g0-g1-remediation-2026-10-15/README.md).
+Liên kết: [spec](spec.md) · [báo cáo review](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md).
 
 ## Trạng thái thực hiện
 
@@ -29,7 +29,7 @@ Liên kết: [spec](spec.md) · [báo cáo review](../../../reviews/g0-g1-remedi
 - [x] PR đã merge vào `origin/dev`.
 
 Kết quả số lượng test, revision và giới hạn môi trường được giữ ở
-[báo cáo review](../../../reviews/g0-g1-remediation-2026-10-15/README.md), không sao chép evidence thô vào workspace.
+[báo cáo review](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md), không sao chép evidence thô vào workspace.
 
 ## Sau khi merge
 

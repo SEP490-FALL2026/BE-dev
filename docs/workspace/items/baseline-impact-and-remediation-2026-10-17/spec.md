@@ -132,7 +132,7 @@ Cả hai lát là **forward change** trên `dev`: thêm thay đổi, test mới 
 
 **R-0 — điều kiện trước, không phải lát code:** chạy lại cổng trên `eae212a` (M-54) để R-1, R-2 có baseline đúng cây đã merge; lỗi có sẵn ghi riêng.
 
-_Cập nhật 18/10/2026 (rebase R-0):_ `eae212a` không còn là baseline chạy code. HEAD `dev` hiện là `186ad5f` (gồm `4ead859`, `b1fb056` và `1336bd5` — refresh token chuyển sang body). [audit nền tảng 18/10/2026](../../../reviews/be-foundation-audit-2026-10-18/README.md) đã chạy trên HEAD này: `pnpm check` exit 0 (unit 510), `pnpm test:e2e` 261/261, `pnpm test:integration` 575/575 trên PostgreSQL riêng — R-0 coi như đã thỏa cho HEAD `186ad5f`; mọi lát sau đối chiếu lại HEAD thật trước khi code. Theo quyết định Owner Q4, R-1 và R-2 mở lại **sau** Prompt 02 (rule/gate) và **trước** refactor lớn `organization`; thực hiện thành lát H3 của [foundation-remediation-handoff-2026-10-18](../foundation-remediation-handoff-2026-10-18/spec.md), mỗi R một PR.
+_Cập nhật 18/10/2026 (rebase R-0):_ `eae212a` không còn là baseline chạy code. HEAD `dev` hiện là `186ad5f` (gồm `4ead859`, `b1fb056` và `1336bd5` — refresh token chuyển sang body). [audit nền tảng 18/10/2026](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) đã chạy trên HEAD này: `pnpm check` exit 0 (unit 510), `pnpm test:e2e` 261/261, `pnpm test:integration` 575/575 trên PostgreSQL riêng — R-0 coi như đã thỏa cho HEAD `186ad5f`; mọi lát sau đối chiếu lại HEAD thật trước khi code. Theo quyết định Owner Q4, R-1 và R-2 mở lại **sau** Prompt 02 (rule/gate) và **trước** refactor lớn `organization`; thực hiện thành lát H3 của [foundation-remediation-handoff-2026-10-18](../foundation-remediation-handoff-2026-10-18/spec.md), mỗi R một PR.
 
 ### R-1 — bỏ `sharedAccounts` khỏi lỗi ngừng phòng (`US-03-06` AC-19, `QĐ-75`)
 
@@ -197,7 +197,7 @@ Gói câu hỏi gửi sau khi hoàn thành A–D (không hỏi lại `QĐ-74` �
 
 **Việc tiếp theo ngoài Prompt 06 (lượt Docs riêng):** đồng bộ E-1 = A, Owner 18/10/2026 vào nguồn có thẩm quyền — sửa `US-01-01` AC-7 (mở khóa bắt buộc lý do hoặc tham chiếu, audit giữ người thực hiện, thời điểm, trạng thái trước/sau, lý do) và câu tương ứng ở AC-20 theo quy trình quyết định của Docs, sinh lại User Stories, rồi pin revision Docs mới cho phần mở khóa của R-2. _Đã xong 18/10/2026:_ Docs `9416fe0` có `QĐ-81` và `US-01-01` AC-6/7/20 mới; [H3b](../h3b-r2-lock-unlock-reason/spec.md) pin revision này.
 
-**Việc Owner cần làm, không phải quyết định:** commit working tree Docs (`QĐ-78` → `QĐ-80`, Prompt 01–05) để snapshot `S-2026-10-18` tái lập được trước khi bất kỳ lát G6/G10 nào pin nó; chạy lại cổng trên `eae212a` hoặc xác nhận remote CI của PR #11. _Nhãn lịch sử (18/10/2026):_ vế _chạy lại cổng trên `eae212a`_ đã được thay bằng R-0 trên HEAD `186ad5f` ([audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md)); gate của H3a/H3b chạy trên HEAD `bd05007` cộng cây làm việc chưa commit. Remote CI vẫn chưa xác minh.
+**Việc Owner cần làm, không phải quyết định:** commit working tree Docs (`QĐ-78` → `QĐ-80`, Prompt 01–05) để snapshot `S-2026-10-18` tái lập được trước khi bất kỳ lát G6/G10 nào pin nó; chạy lại cổng trên `eae212a` hoặc xác nhận remote CI của PR #11. _Nhãn lịch sử (18/10/2026):_ vế _chạy lại cổng trên `eae212a`_ đã được thay bằng R-0 trên HEAD `186ad5f` ([audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md)); gate của H3a/H3b chạy trên HEAD `bd05007` cộng cây làm việc chưa commit. Remote CI vẫn chưa xác minh.
 
 ## Sẵn sàng bàn giao
 

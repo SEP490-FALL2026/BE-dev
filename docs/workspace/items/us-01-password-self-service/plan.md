@@ -4,7 +4,7 @@
 - Phụ trách: AI theo giao việc Owner (triển khai 16/10/2026). Thiết kế ban đầu bởi: AI theo giao việc Owner (14–15/10/2026).
 - Owner review: chưa review. Peer review: **bắt buộc cho bảng `T-*`** trước khi giao `dev` (`US-01-10` _Business rules_) — **pending**; phần còn lại tùy chọn.
 - Triển khai: **verified** (local, 16/10/2026) trên cây làm việc chưa commit, nhánh `Bao_Dev`, nền `e833092`; sau đó commit `4ead859`, vào `dev` qua PR #11 (`eae212a`) — `merged-dev`, chưa review/nghiệm thu. Remote CI chưa chạy.
-- Sửa đổi sau triển khai (18/10/2026): `1336bd5` bỏ cookie refresh; vế "xóa cookie refresh" ở bước 4 dưới đây là **lịch sử, superseded** — đổi mật khẩu thu hồi mọi phiên nên mọi refresh token của tài khoản hết dùng được. Gate của HEAD `186ad5f` chạy xanh ở [báo cáo audit 18/10](../../../reviews/be-foundation-audit-2026-10-18/README.md#11-lệnh-kết-quả-phần-chưa-kiểm-chứng).
+- Sửa đổi sau triển khai (18/10/2026): `1336bd5` bỏ cookie refresh; vế "xóa cookie refresh" ở bước 4 dưới đây là **lịch sử, superseded** — đổi mật khẩu thu hồi mọi phiên nên mọi refresh token của tài khoản hết dùng được. Gate của HEAD `186ad5f` chạy xanh ở [báo cáo audit 18/10](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md#11-lệnh-kết-quả-phần-chưa-kiểm-chứng).
 
 ## Trước khi code
 

@@ -1,7 +1,7 @@
 # Spec: qd103-request-history-by-role — xem lịch sử Request theo vai, trong phạm vi `SoD`; báo cáo cờ _không có người duyệt nhu cầu_ cho Super Admin
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W8), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W8), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
 - Thiết kế: `ready` (sửa theo cổng thiết kế W8 ngày 09/11/2026 — DA8-02, DA8-03, DA8-11, DA8-13, DA8-21, DA8-23). Owner review: chưa review (chế độ tự chạy).
 - Gói: **W8** (giao code). Lượt 1–2 của đợt W8.
 - Nguồn: Docs `9c7f386` (BRD 4.10 mục 4.1, 4.2 `SoD-1`→`SoD-8`, 4.3, 5.5.3 bảng _Ai xem báo cáo nào_ và trang tổng quan Super Admin, `FR-3.7`,
@@ -47,7 +47,7 @@ Audit Trail); `US-05-24` AC-1, AC-4 + _Phạm vi quyền_ (Super Admin chỉ **x
 Request); `US-03-*` AC-17 (trưởng phòng chỉ phòng mình); BRD `FR-3.11`; `QĐ-53a`. Spec W3 `qd103-request-single-step-routing` mục 4 (audit
 `ACCESS_REQUEST.NO_NEED_APPROVER` khi gửi Request nội bộ một bước).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: W8-GAP-A#22, A#55, A#56, A#10, B#47 — gỡ chặn `qd103-api-docs-regression`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: W8-GAP-A#22, A#55, A#56, A#10, B#47 — gỡ chặn `qd103-api-docs-regression`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

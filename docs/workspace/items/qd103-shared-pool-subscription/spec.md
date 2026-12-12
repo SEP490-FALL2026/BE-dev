@@ -1,7 +1,7 @@
 # Spec: qd103-shared-pool-subscription — thuê bao dùng chung, phần _expand_: kỳ cam kết, IT Admin phụ trách, mức tối thiểu NCC, thuê bao chính
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W1 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W1 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready`. Owner review: chưa review (chế độ tự chạy). Audit thiết kế (subagent) 08/11/2026: CẦN SỬA ⟹ đã sửa,
   xem _Changes and acceptance_.
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-1.3`, `FR-1.12`(1)(2); `QĐ-103d`(2), `QĐ-103e`, `QĐ-103v`(4), `QĐ-104d`(3), `QĐ-104l`;
@@ -43,7 +43,7 @@ cùng nhau ở W4 `qd103-grant-from-shared-pool`, để MF-1 không tắc giữa
 `US-04-14` AC-10; `US-11-08` AC-26. `QĐ-103v`(4): mỗi thuê bao dùng chung một IT Admin phụ trách, gán khi khai báo.
 `QĐ-104d`(3): kỳ cam kết và chu kỳ trả là hai thuộc tính riêng; gói năm trả theo tháng được phép.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L3-05 — gỡ chặn `qd103-grant-from-shared-pool`, `qd103-subscription-adjustment-point`, `qd103-seat-month-cost-pool-line`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L3-05 — gỡ chặn `qd103-grant-from-shared-pool`, `qd103-subscription-adjustment-point`, `qd103-seat-month-cost-pool-line`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

@@ -11,7 +11,7 @@ Lịch sử: Owner chốt `OD-A1` → `OD-A8` của
 ngày 28/10/2026; triển khai 29/10/2026 và bổ sung R1–R10 trong
 [be-architecture-readability-hardening](../workspace/items/be-architecture-readability-hardening/spec.md) (30–31/10/2026).
 Ngày 29/10/2026 Owner chấp nhận ba sai khác của lượt triển khai
-([nghiệm thu](../reviews/be-architecture-test-acceptance-2026-10-29/README.md)): capability trong cùng module được import
+([nghiệm thu](../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md)): capability trong cùng module được import
 nhau (S5, O1), `Dockerfile` chép `scripts/build` ở stage build để sinh alias lệnh (S12, O2) và ba văn bản OpenAPI rút gọn
 (S13, O3). ADR giữ Proposed (`OD-R7`) tới trước xác nhận ngày 31/10/2026 ở trên; hai phần còn lại từng chờ Owner
 review nay đã được chấp nhận. Thay một phần
@@ -20,7 +20,7 @@ review nay đã được chấp nhận. Thay một phần
 
 ## Bối cảnh
 
-Bổ sung đợt W5A (Tự chốt T10 trong [SPEC W5A](../reviews/redesign-w5-ai-2026-11-29/SPEC.md)): `ai-assist` ở T8 cùng
+Bổ sung đợt W5A (Tự chốt T10 trong [SPEC W5A](../reviews/redesign/w5-ai-2026-11-29/SPEC.md)): `ai-assist` ở T8 cùng
 `dashboards`, để đọc căn cứ ghế chưa dùng qua facade `optimization` ở T7. Không thêm cạnh ngược hay extension point.
 
 Audit 28/10/2026 (BE `c49a7dd`): 1 028 file production trong 9 ngày, 54 loại hậu tố file, thư mục 91 file một cấp, một
@@ -83,7 +83,7 @@ quyết định về tiêu chí, không phải Owner review của ADR này), `PU
 ## Sai khác đã chấp nhận
 
 Sai khác giữa thiết kế ban đầu của ADR này và bản triển khai, chép từ
-[nghiệm thu §1](../reviews/be-architecture-test-acceptance-2026-10-29/README.md#1-sai-khác-so-với-thiết-kế-adr-0019), kèm trạng
+[nghiệm thu §1](../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md#1-sai-khác-so-với-thiết-kế-adr-0019), kèm trạng
 thái hiện tại. Quyết định của Owner (29/10/2026): **O1** chấp nhận S5; **O2** chấp nhận S12; **O3** chấp nhận S13.
 
 | #   | Sai khác                                                                                                     | Lý do                                                                                                                                        | Đánh giá                                                       |

@@ -38,7 +38,7 @@ Quá SLA thì người được giao nhận nhắc và người quản lý nhậ
 | US-05-06 | AC-10                         | partial  | AC-1→AC-4, AC-7, AC-8, AC-11→AC-15: `g5-it-assessment-of-new-software`; AC-5 (vế thông báo): `g5-request-status-notifications` |
 | US-05-10 | AC-1→AC-5                     | full     | —                                                                                                                              |
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-06-02` AC-3 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-06-02` `QĐ-29b`, `QĐ-97c`); code đã merge là lịch sử, khóa ở scope map là `not affected`.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-06-02` AC-3 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-06-02` `QĐ-29b`, `QĐ-97c`); code đã merge là lịch sử, khóa ở scope map là `not affected`.
 
 ## Supporting references
 

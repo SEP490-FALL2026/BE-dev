@@ -7,7 +7,7 @@
   `US-09-03`, `US-09-04`, `US-09-08`); `QĐ-32c`, `QĐ-62q`, `QĐ-66ad`, `QĐ-66ae`, `QĐ-96j`, `QĐ-100q`, `QĐ-100z`, `QĐ-101e`,
   `QĐ-101g`. BE `3e4553b9`; code đối chiếu ở `808318a4` (có module `ai-assist`).
 - Nhóm roadmap: G7 — chỉ là planning container, không phải phạm vi của hạng mục này (xem `## Sizing decision`).
-- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md)
+- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md)
   §0 (F-1…F-6), §1, §3, §7, §11, §12 (S1a). Lát sau: [`g7-device-credential-enrollment`](../g7-device-credential-enrollment/spec.md).
 
 ## Business outcome
@@ -384,7 +384,7 @@ message `*.FETCHED` theo quy ước; nối `MF-2` qua `PersonnelFileHook.onLeft`
 (loại trừ). Lệch DESIGN: O-2; `GET /me/devices/{id}/history` ở đây (B); detail không có credential (S1b có `…/credentials`).
 Chưa review, chưa nghiệm thu.
 
-05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)): thêm
+05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/packages/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)): thêm
 facade đọc `deviceExists`/`holderRegistrationIds` và `DeviceNotFoundError` công khai mà S2a dùng (S1a là chủ duy nhất của 404
 `DEVICE.NOT_FOUND`); ghi response theo operation (`data` phẳng) cho demo T1; `includesToolStatus` (O-2) là đầu vào của
 `getIntakeContext` (S1b) và cổng ảnh chụp (S2a); thứ tự migration S1a → S1b → S2a; tầng `devices` = T5 khớp `tiers.cjs:8`.

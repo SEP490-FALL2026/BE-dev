@@ -1,11 +1,11 @@
 # Spec: qd103-new-year-auto-commitments — ngày 01/01 tự tạo khoản cam kết năm mới cho quyền trả phí đang chạy
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (qua cổng thiết kế W4, đã sửa theo audit). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.8`(1)(5)(c)(6), `FR-5.8a`, `FR-3.23` đoạn 31/12; `QĐ-104a`, `QĐ-103f`(3), `QĐ-106c`, `QĐ-103u`(5), `QĐ-104e`(2);
   QT v1.7 `C-10`, mục 1.8, 1.10), BE `5fd5f594`. Ledger: L1-13, L2-39. Luật R-C02, R-C03, R-C06, R-C01 (ngoại lệ 01/01). Câu TẠM CHỌN: Q-01 = B,
-  Q-27 = A (hai điều kiện), Q-29 = B'; Q-47 = B (đổi theo audit), Q-48 ([REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  Q-27 = A (hai điều kiện), Q-29 = B'; Q-47 = B (đổi theo audit), Q-48 ([REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
 - Nhóm roadmap: G5 (từ re-pin scope map 11/11/2026) — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 
@@ -42,7 +42,7 @@ khoản cho `K4`, `K5`, quyền theo vai, quyền/Request đã kết thúc **lú
 `US-06-18` AC-1→AC-9 (AC-2 `K1`; AC-6 loại `K4`/`K5`/quyền theo vai/Request kết thúc; AC-7 audit lần chạy lại; AC-8 Request của khoản sau điều chuyển);
 `US-06-04`, `US-06-06`; `US-06-07` (gắn ngược — `commitment.repo.ts:39-61` `attachWaiting`).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-13, L2-39 — W5 `qd103-seat-month-cost-pool-line`, W7 `qd103-seed-demo-v4` (demo 01/01). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-13, L2-39 — W5 `qd103-seat-month-cost-pool-line`, W7 `qd103-seed-demo-v4` (demo 01/01). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 
@@ -156,4 +156,4 @@ tháng của các seat`; `seat_monthly_minor` ghi giá một seat. Không tính 
 
 - 08/11/2026: tạo ở W4 (subagent soạn). Chưa qua cổng audit thiết kế. Chưa nghiệm thu.
 - 08/11/2026: sửa theo audit thiết kế W4: DA4-17, DA4-35, DA4-36, DA4-37, DA4-38, DA4-39 sửa. Q-47 → B (giá hiệu lực 01/01). Không finding nào bị
-  bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.
+  bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.

@@ -2,7 +2,7 @@
 
 - [Spec](spec.md); revision thiết kế: Docs `0e0bb83` (`S-2026-10-12b`).
 - Phụ trách: BE Dev A. Thiết kế ban đầu bởi: Owner. Owner review: chưa review cuối. Peer review: tùy chọn.
-- Triển khai: `verified` local tại `d60d306` (PR #4 `64073c4`, remediation PR #7/#8 `a0cf5f1`, Task 1B); refactor ở `ab0c43a`. Chưa `accepted`. Xem [báo cáo G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md).
+- Triển khai: `verified` local tại `d60d306` (PR #4 `64073c4`, remediation PR #7/#8 `a0cf5f1`, Task 1B); refactor ở `ab0c43a`. Chưa `accepted`. Xem [báo cáo G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md).
 
 ## Trước khi code
 
@@ -17,7 +17,7 @@ Hạng mục này **không** có PR code riêng. Phần hiện thực của nó 
 
 ## Kiểm chứng và bàn giao
 
-**Cập nhật 15/10/2026:** kết quả review ban đầu và remediation được tổng hợp tại [báo cáo G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md). Bảng dưới giữ kết quả lịch sử của phiên implement; chưa thay review hoặc nghiệm thu của dev.
+**Cập nhật 15/10/2026:** kết quả review ban đầu và remediation được tổng hợp tại [báo cáo G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md). Bảng dưới giữ kết quả lịch sử của phiên implement; chưa thay review hoặc nghiệm thu của dev.
 
 Plan riêng này kiểm tài liệu bằng `pnpm rules:check`, `pnpm rules:format`; test hiện thực G0 nằm trong các lát dùng nó và báo cáo được dẫn ở trên.
 

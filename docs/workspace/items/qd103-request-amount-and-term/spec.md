@@ -1,7 +1,7 @@
 # Spec: qd103-request-amount-and-term — số tiền theo tháng còn lại của năm, tính lại ở mọi lần kiểm ngân sách; quyền mặc định không có ngày kết thúc
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `draft` (sửa theo audit thiết kế W3, chờ cổng thiết kế). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.2` _Số tiền của Request_, _Thời hạn và năm_, `FR-3.20` _Số tiền được kiểm_ (dòng 686:
   _lúc trình tạm tính theo ngày trình, lúc duyệt tính lại theo ngày duyệt chi_), `FR-3.21`, `FR-3.22`(1), `FR-2.8`, `BR-MF1-06`,
@@ -52,7 +52,7 @@ AC-13; `US-05-14` AC-3 (số tiền Request tiếp tục). Ví dụ chuẩn `FR-
 01/07→30/09 × 200 = 600. Spec cũ `qd96-100-request-term-limit`, `-request-year-without-spend-date`, `-approved-end-date` chỉ đọc
 tham khảo (còn dùng: bỏ ngày dự kiến chi, trần 12 tháng; bỏ: `termMonths` bắt buộc, lịch trả nhiều năm).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-10, L2-11, L2-12, L2-38 — gỡ chặn `qd103-budget-check-three-outcomes`, `qd103-commitment-current-year`, W4 `qd103-new-year-auto-commitments`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-10, L2-11, L2-12, L2-38 — gỡ chặn `qd103-budget-check-three-outcomes`, `qd103-commitment-current-year`, W4 `qd103-new-year-auto-commitments`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

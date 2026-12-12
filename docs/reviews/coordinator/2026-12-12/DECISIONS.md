@@ -1,0 +1,46 @@
+# Quyết định Owner 12/12/2026 — đợt Đ1 (số liệu khớp)
+
+> Quyết định của Owner trong chat điều phối 12/12/2026, chưa phải xác nhận GVHD/hội đồng. Ghi vào sổ `QĐ` (Docs `Decisions/project-decisions.md`)
+> khi viết SPEC Đ1. Mã câu hỏi theo [TONG-HOP-VIEC.md §5](../../backlog/TONG-HOP-VIEC.md#5-câu-hỏi-owner-phải-chốt-theo-thứ-tự-đợt).
+
+| Mã | Câu hỏi | Owner chọn | Ghi chú |
+| --- | --- | --- | --- |
+| D12-1 (Q-1) | Màn xem trước và lịch sử điều chuyển hiện tiền trả về phòng cũ thế nào | **Cả hai màn hiện đủ 3 dòng**: hủy Request chưa cấp · trả phần tháng chưa dùng của phần mềm đang dùng · tổng. Xem trước dùng đúng phép tính lúc điều chuyển hiệu lực | Owner: "do BE trả chưa đủ nên FE show sai". Ca thật Hoàng Văn Em: 1.000.000 + 1.013.710 = 2.013.710đ |
+| D12-2 (Q-2) | Cam kết chuyển sang năm sau | **Hệ thống tự tính, khóa không cho nhập tay, tách khoản đang chờ duyệt chi** thành dòng riêng (chưa tính, tự cộng khi được duyệt); màn đối chiếu chỉ đọc liệt kê từng Request | Giải thích ở mục 2 bên dưới (Owner hỏi lại cách tính) |
+| D12-3 (Q-3) | Bỏ "Dùng lâu dài" | **Bỏ ở mọi luồng có ô thời hạn**: Request cá nhân, Request nhóm, IT đánh giá Request, Request tiếp tục sử dụng, mẫu BM-10, chữ AI phân tích, seed. Người gửi chọn 1–12 tháng, mặc định = số tháng còn lại tới 31/12 của năm tài chính; dùng tiếp ⟹ Request tiếp tục sử dụng | Owner: thầy nói không nên có "lâu dài" vì khó kiểm soát. **Không đổi:** `K4` mua đứt (khóa vĩnh viễn), ngày kết thúc thuê bao với hãng |
+| D12-3b | Quyền đang chạy không hạn (dữ liệu cũ, ~50 Request trên VPS) | **Migration gán hạn 31/12 của năm tài chính đang chạy**, tính lại tổng tiền theo số tháng đó | Seed cũng làm lại |
+| D12-4 (Q-4) | Đọc Excel dự toán BM-10 | **Đọc file theo mẫu hệ thống phát, hiện bảng lên màn; lệch thì chặn gửi**: thành tiền dòng = seat × đơn giá × tháng, Tổng = cộng các dòng, Tổng = số đề nghị gõ tay; báo đúng dòng lệch; file sai mẫu ⟹ báo lỗi mẫu; file vẫn lưu làm minh chứng | |
+| D12-5 (Q-5) | Trần dự phòng kho dùng chung | **Chặn 30 %, cảnh báo 10 %** trần ngân sách năm | Chỉ đổi mặc định `SHARED_POOL_RESERVE_CAP_PERCENT` 25 ⟹ 30 (định nghĩa tham số + seed) |
+| D12-6 | Sắp lại BE `docs/reviews/` | **Gộp theo loại + README**: `backlog/`, `coordinator/<ngày>/`, `redesign/<đợt>/`, `packages/`, `audits/`, `foundation-oct/` | Sửa mọi link bằng script, kiểm 0 link gãy |
+| D12-7 | Ai sửa đường dẫn trong 8 tệp cấu hình/test khi dời `docs/reviews/` | **Ngoại lệ một lần: điều phối sửa luôn** (chỉ chuỗi đường dẫn: `.gitattributes`, `.prettierignore`, `package.json` `rules:format`, `rules-check.config.json`, `ai-contract-v2.types.spec.ts`, `openapi-export.http-spec.ts`, 2 comment test flow) | Kiểm cục bộ: `rules:check` 0 lỗi, `rules:format` sạch, 2 test liên quan xanh; Owner review PR |
+
+## 2. Cam kết chuyển năm — cách hệ thống tính (trả lời câu Owner hỏi lại ở Q-2)
+
+**Cam kết** là tiền hệ thống *giữ chỗ* trong ngân sách phòng khi Người duyệt chi duyệt một Request. Một khoản cam kết đi theo ba ngả:
+
+| Ngả | Nghĩa | Ví dụ |
+| --- | --- | --- |
+| **Đã dùng** (`applied`) | Tháng đã chạy được ghi thành thực chi (seat-tháng hoặc hóa đơn đã xác nhận) | Seat dùng hết tháng 7 ⟹ tiền tháng 7 thành thực chi |
+| **Đã giải phóng** (`released`) | Tiền giữ chỗ được **trả lại** ngân sách phòng vì không còn dùng: Request bị hủy, quyền bị thu hồi sớm, người chuyển phòng | Em chuyển phòng ⟹ 1.013.710đ phần tháng chưa dùng trả về phòng cũ |
+| **Còn giữ** | Phần chưa tới tháng dùng | Các tháng còn lại tới hết thời hạn |
+
+*Lưu ý cách nói khi demo:* "đã giải phóng" là tiền **trả lại** ngân sách (không bị chi), không phải tiền đã chi trả. Tiền đã chi là "đã dùng/thực chi".
+
+**Chuyển năm:** khi duyệt, hệ thống tách thời hạn theo **tháng bắt đầu nằm ở năm nào** (`src/core/term-limit.ts`, mỗi tháng tính trọn). Phần tháng thuộc năm nay
+giữ trong ngân sách năm nay (`amount_minor`); phần tháng thuộc năm sau thành **cam kết chuyển sang năm sau** (`next_year_amount_minor`).
+
+Ví dụ Owner hỏi: Request **9 tháng**, bắt đầu dùng **15/06/2026**, giá 1.000.000đ/tháng.
+
+| Tháng bắt đầu | 06 | 07 | 08 | 09 | 10 | 11 | 12 | 01/2027 | 02/2027 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Thuộc năm | 2026 | 2026 | 2026 | 2026 | 2026 | 2026 | 2026 | 2027 | 2027 |
+
+⟹ năm 2026 giữ **7.000.000đ** (7 tháng), cam kết chuyển sang 2027 **2.000.000đ** (2 tháng). Hệ thống đã tính trước con số 2.000.000đ ngay lúc duyệt.
+Khi Finance lập ngân sách 2027, số chuyển năm của phòng = tổng các phần "năm sau" của mọi Request **đã duyệt chi**. Theo D12-2: số này hệ thống tự tính,
+Finance không sửa được, ngân sách gốc 2027 của phòng không được thấp hơn nó; Request **đang chờ duyệt chi** hiện riêng ("đang chờ, chưa tính") và
+chỉ cộng vào khi được duyệt.
+
+Số trên VPS 12/12: phần năm sau của Request đã cấp = **62.005.000đ** (con số "62 triệu" hội đồng thấy), của Request đang chờ Người duyệt chi =
+**54.996.000đ** (gần "55.036.000đ" trong biên bản — dữ liệu đổi sau demo). Hội đồng thấy hai số mà không có giải thích ⟹ D12-2 tách dòng và thêm màn đối chiếu.
+
+Với "Dùng lâu dài" (trước D12-3): phần năm sau luôn tính đủ 12 tháng giá tháng ⟹ số chuyển năm phình ra và tổng tiền "chưa tính được" — một lý do nữa để bỏ.
