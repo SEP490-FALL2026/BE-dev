@@ -26,6 +26,7 @@ Mỗi chat điều phối một thư mục theo **ngày thật** chat làm việ
 
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
+| [2026-12-13](coordinator/2026-12-13/) | [DECISIONS.md](coordinator/2026-12-13/DECISIONS.md) | 2 | Quyết định Owner D13-1 → D13-6 (Đợt 2 thu hồi) + bản hiểu luồng Đ2 |
 | [2026-12-12](coordinator/2026-12-12/) | [HANDOFF-CHAT.md](coordinator/2026-12-12/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 12/12/2026 → chat sau; quyết định D12-1 → D12-38 |
 | [2026-12-08](coordinator/2026-12-08/) | [HANDOFF-CHAT.md](coordinator/2026-12-08/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 07–08/12/2026 → chat điều phối sau |
 | [2026-12-06b](coordinator/2026-12-06b/) | [HANDOFF-CHAT.md](coordinator/2026-12-06b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 06/12/2026 (lượt 9) → chat điều phối sau |
@@ -78,6 +79,7 @@ Mỗi gói: SPEC/PLAN, review SPEC, prompt cho coder, log/quyết định qua đ
 | [budget-next-year-r3-2026-12-02](packages/budget-next-year-r3-2026-12-02/) | [DECISIONS-CODER.md](packages/budget-next-year-r3-2026-12-02/DECISIONS-CODER.md) | 1 | Quyết định của coder: sửa R-1/R-2/R-3 (budget next-year, redesign W8 B1-R1 R3) |
 | [budget-pool-2026-12-05](packages/budget-pool-2026-12-05/) | [SPEC.md](packages/budget-pool-2026-12-05/SPEC.md) | 3 | SPEC — Dự phòng kho dùng chung: sửa sau khóa kỳ, Chuyển hai chiều phòng ↔ kho, ngưỡng % (05/12/2026) |
 | [d1-so-lieu-2026-12-12](packages/d1-so-lieu-2026-12-12/) | [SPEC.md](packages/d1-so-lieu-2026-12-12/SPEC.md) | 3 | SPEC 1.0 — Đợt Đ1: số liệu khớp giữa các màn (T-01, T-02, T-03, T-04, NEW-01) |
+| [d2-thu-hoi-2026-12-13](packages/d2-thu-hoi-2026-12-13/) | [SPEC.md](packages/d2-thu-hoi-2026-12-13/SPEC.md) | 2 | SPEC 0.1 — Đợt Đ2: thu hồi khi nghỉ việc/điều chuyển (hạn + nhắc 4 nguồn, ứng viên kế nhiệm, tự chuyển đã nghỉ việc, thu máy PC) — nháp chờ EGM |
 | [don-code-2026-12-12](packages/don-code-2026-12-12/) | [SPEC.md](packages/don-code-2026-12-12/SPEC.md) | 3 | SPEC 2.0 — Dọn code thừa, làm trước Đợt 1 (pha A code + bảng/enum, pha B xóa cột sau deploy) |
 | [budget-review-v2-2026-12-03](packages/budget-review-v2-2026-12-03/) | [SPEC.md](packages/budget-review-v2-2026-12-03/SPEC.md) | 9 | SPEC 1.1 — Rà soát ngân sách v2 (`budget-review-v2`): chỉ rà soát quý, chỉ _Chuyển_, Finance ký bằng OTP, ban hành phiên |
 | [dec-date-tests-2026-12-02](packages/dec-date-tests-2026-12-02/) | [FIX-TEST.md](packages/dec-date-tests-2026-12-02/FIX-TEST.md) | 1 | FIX-TEST — test phụ thuộc ngày lịch (từ 02/12/2026) |
