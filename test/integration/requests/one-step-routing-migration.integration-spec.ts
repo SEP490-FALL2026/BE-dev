@@ -345,7 +345,8 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
         (await deployMigrations(database, { through: migrationBefore('20261231002000_drop_dead_columns') })).code,
       ).toBe(0);
       await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
-      await sql.query(`UPDATE access_request_steps SET no_independent_review = false`);
+      // Both flags must be cleared together: pre-Phase-B trigger access_request_steps_retired_flags (20261109180100) checks OR of both on UPDATE.
+      await sql.query(`UPDATE access_request_steps SET no_independent_review = false, same_person_as_spend = false`);
       expect((await deployMigrations(database)).code).toBe(0);
       runtime = await createHttpTestApp({ database });
     }, DEPLOY_TIMEOUT_MS * 2);
