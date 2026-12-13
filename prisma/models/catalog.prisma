@@ -140,7 +140,7 @@ model Application {
   // QĐ-111d: always one; an application declared with none stands in the fixed group Khác.
   functionalGroupId           String          @map("functional_group_id") @db.Uuid
   // QĐ-104 removed the Business Owner: null for an application declared since; older rows keep the person they named.
-  businessOwnerEmployeeId     String?         @map("business_owner_employee_id") @db.Uuid
+  businessOwnerEmployeeId     String?         @map("business_owner_employee_id") @db.Uuid @ignore
   // QĐ-111g: the IT Admin who answers for the application: the one who declared it, changed by a transfer of responsibility.
   // Null for an application whose creator is no longer a usable IT Admin; `needsResponsible` is read from this column and the account.
   responsibleItAdminEmployeeId String?        @map("responsible_it_admin_employee_id") @db.Uuid
@@ -149,17 +149,17 @@ model Application {
   // CT-1.L1: an https link to the logo image, pasted by the IT Admin (nothing is uploaded, the server never fetches it); at most 500 characters (a CHECK).
   logoUrl                     String?         @map("logo_url")
   // QĐ-111e: no longer asked or written; the group COMMUNICATION says an application is a communication service. Kept (default false) for the rows written before.
-  commPersonToPersonMessaging Boolean         @default(false) @map("comm_person_to_person_messaging")
-  commCallsOrMeetings         Boolean         @default(false) @map("comm_calls_or_meetings")
-  commMailbox                 Boolean         @default(false) @map("comm_mailbox")
-  isCommunicationService      Boolean         @default(false) @map("is_communication_service")
-  communicationNote           String?         @map("communication_note")
+  commPersonToPersonMessaging Boolean         @default(false) @map("comm_person_to_person_messaging") @ignore
+  commCallsOrMeetings         Boolean         @default(false) @map("comm_calls_or_meetings") @ignore
+  commMailbox                 Boolean         @default(false) @map("comm_mailbox") @ignore
+  isCommunicationService      Boolean         @default(false) @map("is_communication_service") @ignore
+  communicationNote           String?         @map("communication_note") @ignore
   domains                     String[]        @default([])
   catalogStatus               CatalogStatus   @default(APPROVED) @map("catalog_status")
   // Set together, once, when the Business Owner has confirmed and nothing holds the application; never undone.
   retiredAt                   DateTime?       @map("retired_at") @db.Timestamptz(3)
   retiredByAppUserId          String?         @map("retired_by_app_user_id") @db.Uuid
-  retirementConfirmationId    String?         @map("retirement_confirmation_id") @db.Uuid
+  retirementConfirmationId    String?         @map("retirement_confirmation_id") @db.Uuid @ignore
   createdAt                   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -167,12 +167,12 @@ model Application {
   vendor                    Vendor?                             @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   dictionaryLine            VendorServiceLine?                  @relation(fields: [dictionaryLineId], references: [id], onDelete: Restrict)
   functionalGroup           FunctionalGroup                     @relation(fields: [functionalGroupId], references: [id], onDelete: Restrict)
-  businessOwner             Employee?                           @relation("ApplicationLegacyBusinessOwner", fields: [businessOwnerEmployeeId], references: [id], onDelete: Restrict)
+  businessOwner             Employee?                           @relation("ApplicationLegacyBusinessOwner", fields: [businessOwnerEmployeeId], references: [id], onDelete: Restrict) @ignore
   responsibleItAdmin        Employee?                           @relation("ApplicationResponsibleItAdmin", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
   proposals                 VendorDictionaryProposal[]
   plans                     Plan[]
   applicationBusinessOwners ApplicationBusinessOwner[]
-  retirementConfirmation    ApplicationRetirementConfirmation?  @relation("ApplicationRetiredOn", fields: [retirementConfirmationId], references: [id], onDelete: Restrict)
+  retirementConfirmation    ApplicationRetirementConfirmation?  @relation("ApplicationRetiredOn", fields: [retirementConfirmationId], references: [id], onDelete: Restrict) @ignore
   retirementConfirmations   ApplicationRetirementConfirmation[] @relation("ApplicationConfirmed")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
@@ -504,7 +504,7 @@ model ApplicationRetirementConfirmation {
   organization        Organization  @relation(fields: [organizationId], references: [id])
   application         Application   @relation("ApplicationConfirmed", fields: [applicationId], references: [id], onDelete: Restrict)
   businessOwner       Employee      @relation("RetirementConfirmingOwner", fields: [businessOwnerEmployeeId], references: [id], onDelete: Restrict)
-  retiredApplications Application[] @relation("ApplicationRetiredOn")
+  retiredApplications Application[] @relation("ApplicationRetiredOn") @ignore
 
   @@index([applicationId, recordedAt])
   @@map("application_retirement_confirmations")

@@ -695,7 +695,7 @@ model SubscriptionRenewal {
   // Written at insert only: the trigger that freezes the proposal does not cover this column.
   seatsNeeded                 Int?                   @map("seats_needed")
   // What the Business Owner said, as the IT Admin who proposes recorded it: an input, never a step.
-  businessOwnerOpinion        String?                @map("business_owner_opinion")
+  businessOwnerOpinion        String?                @map("business_owner_opinion") @ignore
   proposedByEmployeeId        String                 @map("proposed_by_employee_id") @db.Uuid
   // Accounts are values, not foreign keys: the history outlives the account (as the audit trail does).
   proposedByAppUserId         String                 @map("proposed_by_app_user_id") @db.Uuid

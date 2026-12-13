@@ -164,9 +164,9 @@ model AccessRequest {
   oneStepReason String? @map("one_step_reason")
   oneStepBlockedReason String? @map("one_step_blocked_reason")
   // GH-3 (BR-MF1-01g): the beneficiary used this many paid applications when it was sent, and why they ask for one more.
-  manyPaidSoftware       Boolean @default(false) @map("many_paid_software")
-  manyPaidSoftwareCount  Int?    @map("many_paid_software_count") @db.SmallInt
-  manyPaidSoftwareReason String? @map("many_paid_software_reason")
+  manyPaidSoftware       Boolean @default(false) @map("many_paid_software") @ignore
+  manyPaidSoftwareCount  Int?    @map("many_paid_software_count") @db.SmallInt @ignore
+  manyPaidSoftwareReason String? @map("many_paid_software_reason") @ignore
   // Why the request is left out of GH-1/GH-2 (TRANSFER_OVERLAP, ROLE_ENDED; QĐ-108c); null for every other.
   limitExemption         String? @map("limit_exemption")
   // The old right of the person this request is for, held from before a transfer, that a request left out of the limits for the grace of that transfer replaces (R-49, MF3-C.3): internal, never in the body.
@@ -216,7 +216,7 @@ model AccessRequest {
   // The head chose "outside the plan": a flag for Finance and the approver, never an exception (US-06-12 AC-10).
   offPlan               Boolean                    @default(false) @map("off_plan")
   // The requests a head sent for people of the department in one go share this (US-03-02 AC-1); null for any other.
-  delegatedBatchId      String?                    @map("delegated_batch_id") @db.Uuid
+  delegatedBatchId      String?                    @map("delegated_batch_id") @db.Uuid @ignore
   // Multi-item request ticket (QĐ-115aa): set together with ticketPosition for items submitted in one ticket; null for standalone requests.
   ticketId              String?                    @map("ticket_id") @db.Uuid
   ticketPosition        Int?                       @map("ticket_position") @db.SmallInt
@@ -400,9 +400,9 @@ model AccessRequestLine {
   withdrawalRequestedAt DateTime?                 @map("withdrawal_requested_at") @db.Timestamptz(3)
   createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
   // GH-3 of this person (BR-MF1-01g), with the reason the sender gave for them; and why the line is left out of GH-1/GH-2.
-  manyPaidSoftware       Boolean @default(false) @map("many_paid_software")
-  manyPaidSoftwareCount  Int?    @map("many_paid_software_count") @db.SmallInt
-  manyPaidSoftwareReason String? @map("many_paid_software_reason")
+  manyPaidSoftware       Boolean @default(false) @map("many_paid_software") @ignore
+  manyPaidSoftwareCount  Int?    @map("many_paid_software_count") @db.SmallInt @ignore
+  manyPaidSoftwareReason String? @map("many_paid_software_reason") @ignore
   limitExemption         String? @map("limit_exemption")
 
   request     AccessRequest               @relation(fields: [requestId], references: [id], onDelete: Restrict)
@@ -476,7 +476,7 @@ model AccessRequestStep {
   // The same person holds this step and the spend step of the same request: both are flagged (US-05-03 AC-9).
   samePersonAsSpend   Boolean                @default(false) @map("same_person_as_spend")
   // The spend step of a request that Finance would have reviewed, had Finance not been the one it is for (US-06-13 AC-5).
-  noIndependentReview Boolean                @default(false) @map("no_independent_review")
+  noIndependentReview Boolean                @default(false) @map("no_independent_review") @ignore
   // Working days the step may wait, as the parameter was when the request was sent; the clock starts at creation.
   slaWorkingDays      Int                    @map("sla_working_days")
   createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -518,7 +518,7 @@ model ApprovalRecord {
   departmentId           String              @map("department_id") @db.Uuid
   reason                 String?
   // Why a term over twelve months was accepted (OI-07a); null when the term was not that long or the decision refused.
-  termConfirmationReason String?             @map("term_confirmation_reason")
+  termConfirmationReason String?             @map("term_confirmation_reason") @ignore
   decidedAt              DateTime            @map("decided_at") @db.Timestamptz(3)
 
   organization Organization      @relation(fields: [organizationId], references: [id])
@@ -603,7 +603,7 @@ model AccessRequestAssessment {
   opinionNote                     String?                   @map("opinion_note")
   // A tool that does the same work and is already in the catalog: a suggestion, never a gate (AC-5).
   equivalentPlanId                String?                   @map("equivalent_plan_id") @db.Uuid
-  proposedBusinessOwnerEmployeeId String?                   @map("proposed_business_owner_employee_id") @db.Uuid
+  proposedBusinessOwnerEmployeeId String?                   @map("proposed_business_owner_employee_id") @db.Uuid @ignore
   controlLevel                    ControlLevel?             @map("control_level")
   controlRiskNote                 String?                   @map("control_risk_note")
   quoteUnitPriceMinor             BigInt?                   @map("quote_unit_price_minor")
@@ -616,8 +616,8 @@ model AccessRequestAssessment {
   quoteOriginalCurrency           String?                   @map("quote_original_currency") @db.Char(3)
   // How long the contract binds and how it is paid; needed when the term spans more than one billing cycle (QĐ-84e).
   commitmentMonths                Int?                      @map("commitment_months")
-  paymentFrequency                PaymentFrequency?         @map("payment_frequency")
-  firstPaymentOn                  DateTime?                 @map("first_payment_on") @db.Date
+  paymentFrequency                PaymentFrequency?         @map("payment_frequency") @ignore
+  firstPaymentOn                  DateTime?                 @map("first_payment_on") @db.Date @ignore
   // The refusal at the gate: its kind, the reason that must go with it, and the alternative when there is one.
   rejectionKind                   ItRejectionKind?          @map("rejection_kind")
   rejectionReason                 String?                   @map("rejection_reason")
@@ -633,7 +633,7 @@ model AccessRequestAssessment {
   request             AccessRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
   vendor              Vendor?       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   equivalent          Plan?         @relation("AssessmentEquivalentPlan", fields: [equivalentPlanId], references: [id], onDelete: Restrict)
-  proposedOwner       Employee?     @relation("AssessmentProposedOwner", fields: [proposedBusinessOwnerEmployeeId], references: [id], onDelete: Restrict)
+  proposedOwner       Employee?     @relation("AssessmentProposedOwner", fields: [proposedBusinessOwnerEmployeeId], references: [id], onDelete: Restrict) @ignore
   alternativePlan     Plan?         @relation("AssessmentAlternativePlan", fields: [alternativePlanId], references: [id], onDelete: Restrict)
   rejectedBy          Employee?     @relation("AssessmentRejectedBy", fields: [rejectedByEmployeeId], references: [id], onDelete: Restrict)
   savedBy             Employee?     @relation("AssessmentSavedBy", fields: [savedByEmployeeId], references: [id], onDelete: Restrict)
@@ -864,8 +864,8 @@ model RequestSupplement {
   reason                String
   changedByEmployeeId   String   @map("changed_by_employee_id") @db.Uuid
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  beforeExpectedSpendOn DateTime?  @map("before_expected_spend_on") @db.Date
-  afterExpectedSpendOn  DateTime?  @map("after_expected_spend_on") @db.Date
+  beforeExpectedSpendOn DateTime?  @map("before_expected_spend_on") @db.Date @ignore
+  afterExpectedSpendOn  DateTime?  @map("after_expected_spend_on") @db.Date @ignore
   beforeBudgetYear      Int?       @map("before_budget_year")
   afterBudgetYear       Int?       @map("after_budget_year")
   beforeAmountMinor     BigInt?    @map("before_amount_minor")
@@ -906,9 +906,9 @@ model SpendDecision {
   // The snapshot; a refusal that could not be checked has none.
   checkId             String?          @map("check_id") @db.Uuid
   decision            ApprovalDecision
-  overrideReason      String?          @map("override_reason")
+  overrideReason      String?          @map("override_reason") @ignore
   // The years whose exception the approver accepted: a year with no budget or with less than the request costs.
-  overrideYears       Int[]            @default([]) @map("override_years")
+  overrideYears       Int[]            @default([]) @map("override_years") @ignore
   decidedByEmployeeId String           @map("decided_by_employee_id") @db.Uuid
   decidedAt           DateTime         @map("decided_at") @db.Timestamptz(3)
 
