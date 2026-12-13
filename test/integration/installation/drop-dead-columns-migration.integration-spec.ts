@@ -88,8 +88,8 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
       [seed.appUserId, seed.orgId, seed.empId],
     );
     await sql.query(
-      `INSERT INTO functional_groups (id, organization_id, name, normalized_name, is_default)
-       VALUES ($1, $2, 'Khác', 'khác', true)`,
+      `INSERT INTO functional_groups (id, organization_id, name, normalized_name)
+       VALUES ($1, $2, 'Khác', 'khác')`,
       [seed.groupId, seed.orgId],
     );
     if (postDrop) {

@@ -181,6 +181,12 @@ describe('the migration of invoices over a database that holds commitments (inte
     await commitment(ids.expensed, 2028, 'EXPENSED', 0);
     before = JSON.stringify(await commitmentRows());
 
+    const prePhaseB = await deployMigrations(database, {
+      through: migrationBefore('20261231002000_drop_dead_columns'),
+    });
+    if (prePhaseB.code !== 0)
+      throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
+    await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
     const deploy = await deployMigrations(database);
     if (deploy.code !== 0) throw new Error(`Deploying the migration failed: ${deploy.stdout}\n${deploy.stderr}`);
   }, DEPLOY_TIMEOUT_MS * 3);

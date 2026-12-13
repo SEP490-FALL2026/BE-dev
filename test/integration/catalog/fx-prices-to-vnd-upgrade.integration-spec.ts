@@ -94,7 +94,9 @@ describe('the conversion of prices into dong on the history of an older release 
         const sameAmounts = await file(1, 50000, 50000);
         const otherAmounts = await file(2, 50000, 40000);
 
-        const after = await deployMigrations(database);
+        const after = await deployMigrations(database, {
+          through: migrationBefore('20261231002000_drop_dead_columns'),
+        });
         expect({ code: after.code, failure: after.code === 0 ? '' : after.stderr.slice(-1500) }).toEqual({
           code: 0,
           failure: '',
