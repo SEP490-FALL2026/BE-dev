@@ -21,9 +21,6 @@ model DepartmentTransfer {
   employeeId           String                   @map("employee_id") @db.Uuid
   fromDepartmentId     String                   @map("from_department_id") @db.Uuid
   toDepartmentId       String                   @map("to_department_id") @db.Uuid
-  // The titles the catalogue gave the person before it was removed: history only, read by nothing (`@ignore`).
-  fromJobTitleName     String?                  @map("from_job_title_name") @ignore
-  toJobTitleName       String?                  @map("to_job_title_name") @ignore
   effectiveOn          DateTime                 @map("effective_on") @db.Date
   status               DepartmentTransferStatus @default(PENDING)
   closesPlacementId    String                   @map("closes_placement_id") @db.Uuid

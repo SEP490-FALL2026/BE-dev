@@ -348,7 +348,6 @@ model Employee {
   appUser                         AppUser?
   itAdminOf                       Department[]                        @relation("DepartmentItAdmin")
   headPeriods                     DepartmentHeadPeriod[]
-  ownedApplications               Application[]                       @relation("ApplicationLegacyBusinessOwner") @ignore
   applicationsInCharge            Application[]                       @relation("ApplicationResponsibleItAdmin")
   workspacePrimaryOwnerOf         PlanWorkspaceProfile[]              @relation("WorkspacePrimaryOwner")
   workspaceEmergencyHolderOf      PlanWorkspaceProfile[]              @relation("WorkspaceEmergencyHolder")
@@ -390,12 +389,10 @@ model Employee {
   commitmentReleases              BudgetCommitmentRelease[]           @relation("CommitmentReleaser")
   invoicesRecorded                Invoice[]                           @relation("InvoiceRecorder")
   budgetCyclesOpened              BudgetCycle[]                       @relation("BudgetCycleOpener")
-  budgetCyclesPublished           BudgetCycle[]                       @relation("BudgetCyclePublisher") @ignore
   stepSlaRemindersHeld            StepSlaReminder[]                   @relation("StepSlaReminderHolder")
   stepSlaRemindersReceived        StepSlaReminderRecipient[]          @relation("StepSlaReminderRecipient")
   congestionIncidentsAbout        CongestionIncident[]                @relation("CongestionIncidentHolder")
   requestSupplementsMade          RequestSupplement[]                 @relation("RequestSupplementAuthor")
-  assessmentsProposedOwner        AccessRequestAssessment[]           @relation("AssessmentProposedOwner") @ignore
   assessmentsSaved                AccessRequestAssessment[]           @relation("AssessmentSavedBy")
   assessmentsRejected             AccessRequestAssessment[]           @relation("AssessmentRejectedBy")
   assessmentsCompleted            AccessRequestAssessment[]           @relation("AssessmentCompletedBy")
