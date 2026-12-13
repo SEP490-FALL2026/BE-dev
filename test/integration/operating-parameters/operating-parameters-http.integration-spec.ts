@@ -637,7 +637,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
       // TV-C adds REVOCATION_DUE_WORKING_DAYS.
       // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
-      expect(parameters.size).toBe(40);
+      // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
+      expect(parameters.size).toBe(36);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

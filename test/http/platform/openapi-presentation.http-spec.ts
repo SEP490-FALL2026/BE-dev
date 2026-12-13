@@ -302,7 +302,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 501 with budget-review-v2 L3: budgetAdjustmentRequestCreate, budgetAdjustmentRequestList, budgetAdjustmentRequestDecline, budgetAdjustmentTransferChallengeCreate.
       // 503 with budget-review-v2 L4: budgetVersionIssueChallengeCreate and budgetVersionIssue.
       // 505 with invoice-period L1b: invoiceTaskList and invoiceTaskGet.
-      expect(operations).toHaveLength(505);
+      // 504 with don-code A1 (X-4): removed budgetAdjustmentDecide.
+      expect(operations).toHaveLength(504);
       expect(missing).toEqual([]);
     });
 
