@@ -90,13 +90,41 @@ function extractTextOperators(content: string, decodeHex: (hex: string) => strin
   return lines;
 }
 
+/** Splits raw PDF stream payloads using the stream dictionary's direct `/Length`, falling back to `endstream` search. */
+function readPdfStreams(buf: Buffer, latin1: string): Buffer[] {
+  const out: Buffer[] = [];
+  const opener = /\bstream\r?\n/g;
+  let match: RegExpExecArray | null;
+  while ((match = opener.exec(latin1)) !== null) {
+    const start = match.index + match[0].length;
+    const dictEnd = latin1.lastIndexOf('>>', match.index);
+    const dictStart = dictEnd >= 0 ? latin1.lastIndexOf('<<', dictEnd) : -1;
+    const lenMatch =
+      dictStart >= 0 ? /\/Length\s+(\d+)(?!\s+\d+\s+R)\b/.exec(latin1.slice(dictStart, dictEnd + 2)) : null;
+    if (lenMatch) {
+      const end = start + Number(lenMatch[1]);
+      if (end <= buf.length) {
+        out.push(buf.subarray(start, end));
+        opener.lastIndex = end;
+        continue;
+      }
+    }
+    const endIdx = latin1.indexOf('endstream', start);
+    if (endIdx < 0) break;
+    out.push(Buffer.from(latin1.slice(start, endIdx).replace(/\r?\n$/, ''), 'latin1'));
+    opener.lastIndex = endIdx + 'endstream'.length;
+  }
+  return out;
+}
+
 /** Extracts the Unicode text layer from a PDF buffer by decoding its `/ToUnicode` CMap and `Tj`/`TJ` operators. */
 export function extractPdfText(bytes: Uint8Array): string {
-  const latin1 = Buffer.from(bytes).toString('latin1');
+  const buf = Buffer.from(bytes);
+  const latin1 = buf.toString('latin1');
   const toUnicode = new Map<string, string>();
   const streams: string[] = [];
-  for (const match of latin1.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    const decoded = decodePdfStream(Buffer.from(match[1], 'latin1'));
+  for (const raw of readPdfStreams(buf, latin1)) {
+    const decoded = decodePdfStream(raw);
     if (decoded.includes('begincmap')) {
       parseToUnicodeCMap(decoded, toUnicode);
     } else if (decoded.includes('BT') && (decoded.includes('Tj') || decoded.includes('TJ'))) {
