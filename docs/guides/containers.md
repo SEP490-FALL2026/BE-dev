@@ -603,6 +603,21 @@ function, the `ApprovalRole` type; the Super Admin / department head exclusion s
   removed); `…_organization_drop_projects` for any row of `projects` or `project_departments`. The Super Admin fixes or removes the
   rows in the running release, and the deploy is run again. Nothing is deleted by a migration.
 
+## Releasing the drop of the 30 dead columns (Phase B)
+
+`20261231002000_drop_dead_columns` drops 30 dead columns across 12 tables and the `PaymentFrequency` enum type, rewrites three
+trigger functions to drop their references to removed columns, and recreates four CHECK constraints without the dropped columns
+(`organization_change_announcements.announced_at` stays). It cannot be undone (no `down`, `DB-05`).
+
+- **Deploy condition.** Deploy only when the running image is at least the A1 release (which stopped reading and writing all 30
+  columns via `@ignore`, with A2 merged into `dev`). Any image older than A1 still selects or writes those columns and fails once
+  the migration commits.
+- **Way back.** There is no schema rollback (`DB-05`); rolling back the application image to A1 (or later) works because A1 does
+  not read or write the dropped columns.
+- **Refuses before any write (`P0001`).** Under `SET LOCAL lock_timeout = '5s'`, the migration checks every one of the 30 columns
+  for non-empty values before any `ALTER TABLE` or `DROP TYPE`. If any row still carries data in a dropped column, it raises
+  `P0001` naming the table, column, and row count, leaving both data and schema untouched. Nothing is deleted by the migration.
+
 ## Backup before production migrations
 
 `DB-05`, added 22/10/2026 by `delivery-gate-hardening`. The deploy (`scripts/ops/deploy-release.sh`, run by
