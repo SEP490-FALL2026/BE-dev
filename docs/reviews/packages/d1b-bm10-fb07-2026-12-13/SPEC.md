@@ -1,6 +1,6 @@
-# SPEC 1.1 — Đợt 1b: đọc tệp BM-10 (FB-04, FB-05) và sàn đệm khi gửi phiên bản ngân sách (FB-07)
+# SPEC 1.2 — Đợt 1b: đọc tệp BM-10 (FB-04, FB-05) và sàn đệm khi gửi phiên bản ngân sách (FB-07)
 
-> 13/12/2026. 1.0 tách từ SPEC Đợt 1 1.2 (§4.4, §4.8); **1.1** sau EGM gọn 3 reviewer (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.0/compact_review_report.md`).
+> 13/12/2026. 1.0 tách từ SPEC Đợt 1 1.2 (§4.4, §4.8); **1.1** sau EGM gọn 3 reviewer (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.0/compact_review_report.md`); **1.2** sau review của điều phối (D13-60).
 > Quyết định: [D12-4, D12-15, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43](../../coordinator/2026-12-13/DECISIONS.md). Đối chiếu `origin/dev` `24416dd7f`.
 > **Bắt đầu code khi Đợt 1 (SPEC 1.5, `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf`, `pendingCarriedOver`.
 
@@ -12,10 +12,10 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
 
 ## 1. Mục tiêu
 
-| Mã | Việc | Quyết định |
-| --- | --- | --- |
-| D (FB-04, FB-05) | Trưởng phòng nộp BM-10: đọc các dòng, kiểm thành tiền và tổng, lệch ⟹ chặn; xem trước khi tải tệp | D12-4, D12-19, D13-30 → D13-32, D13-42, D13-43 |
-| G (FB-07) | **Gửi** phiên bản năm Y: chặn khi `base + reserve < carriedOver + pendingCarriedOver`; **ký ban hành**: chỉ cảnh báo | D13-20, D13-40, D13-41 |
+| Mã               | Việc                                                                                                                 | Quyết định                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| D (FB-04, FB-05) | Trưởng phòng nộp BM-10: đọc các dòng, kiểm thành tiền và tổng, lệch ⟹ chặn; xem trước khi tải tệp                    | D12-4, D12-19, D13-30 → D13-32, D13-42, D13-43 |
+| G (FB-07)        | **Gửi** phiên bản năm Y: chặn khi `base + reserve < carriedOver + pendingCarriedOver`; **ký ban hành**: chỉ cảnh báo | D13-20, D13-40, D13-41                         |
 
 ## 2. Hiện trạng (đã đọc code)
 
@@ -29,8 +29,9 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
   (`scripts/arch/tiers.cjs:8,17-23`); `infrastructure` không import module (`.dependency-cruiser.cjs:60-65`).
 - `ObjectStoragePort` (`src/infrastructure/object-storage/object-storage.port.ts:36-50`) chỉ có `readPrefix`; adapter `s3-compatible-object-storage.adapter.ts`; fake `test/support/fake-object-storage.ts`.
 - Lỗi budgets: lớp ở `budgets/budget/budget.errors.ts`, ánh xạ + `BUDGET_ERROR_EXAMPLES` ở `budget.http-errors.ts:319-372` (không có tệp messages budgets ở `src/app/messages`).
-- Gửi: `version.service.ts:61-90` (khóa `yearLock`, `requireWithinAnnualCeiling` dòng 81). Ký ban hành: `version/issuance/version-issuance.service.ts` — `issueCode` (77-99) **không** giao dịch/khóa,
-  `issue` (105-153) không kiểm số. Cờ đỏ `belowCarriedOver` mô tả "never stops a sending or a decision" (`budget.dto.ts:234`, `cycle.dto.ts:132`, `budgets/README.md:100`).
+- Gửi: `version.service.ts:61-90` (khóa `yearLock`, `requireWithinAnnualCeiling` dòng 81). Ký ban hành: `version/issuance/version-issuance.service.ts` — `issueCode` (77-99) đọc phiên bản
+  **không khóa** (chỉ phát mã trong giao dịch), `issue` (105-153) khóa phiên bản + năm, không kiểm số; phản hồi `VersionIssueResponseDto` = `{ versions: [...] }` (`version-issuance.dto.ts:31-33`).
+  Phiên bản `origin = 'ADJUSTMENT'` sinh ra ở trạng thái **đã duyệt** (`version-adjustment-creation.service.ts:48,62`) ⟹ không bao giờ qua `send`. Cờ đỏ `belowCarriedOver` mô tả "never stops a sending or a decision" (`budget.dto.ts:234`, `cycle.dto.ts:132`, `budgets/README.md:100`).
 
 ## 3. Thiết kế
 
@@ -56,7 +57,7 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
      `seats × giá × tháng`, ô Tổng tự cộng dòng. Tiền dùng `bigint`.
    - Cột bắt buộc theo `required` của mẫu (`Gói`, `Lý do` được trống) ⟹ trống là `REQUIRED_EMPTY`. `seats`, `giá` phải > 0 ⟹ không là `WRONG_TYPE`. `months` ngoài 1–12 ⟹ `MONTHS_OUT_OF_RANGE`.
 5. **Kiểm, gom lỗi (D13-31).** Một mã `422 BUDGET.PROPOSAL_FORM_INVALID`, `details: { problems[], truncated }`, mỗi `problem`: `{ kind, row (số hàng Excel, 1-based) | null,
-   column (nhãn cột) | null, expected (chuỗi số) | null, actual (chuỗi) | null }`; tối đa **50** mục, quá ⟹ `truncated: true`. `kind` ∈ `FILE_UNREADABLE` (zip/xlsx hỏng —
+column (nhãn cột) | null, expected (chuỗi số) | null, actual (chuỗi) | null }`; tối đa **50** mục, quá ⟹ `truncated: true`. `kind` ∈ `FILE_UNREADABLE` (zip/xlsx hỏng —
    `SpreadsheetUnreadableError`), `NOT_A_FORM`, `MISSING_COLUMN`, `NO_TOTAL_ROW`, `NO_LINES`, `BLANK_ROW`, `REQUIRED_EMPTY`, `WRONG_TYPE`, `MONTHS_OUT_OF_RANGE`,
    `LINE_MISMATCH` (Thành tiền trong tệp ≠ seat × giá × tháng; `expected` = tính lại), `TOTAL_ROW_MISMATCH` (ô Tổng ≠ Σ seat × giá × tháng **tính lại**), `TOTAL_MISMATCH`
    (ô Tổng ≠ số đề nghị, sau khi số đề nghị đổi sang minor VND). Tiền tệ báo cáo ≠ VND ⟹ lỗi có sẵn `BUDGET.CURRENCY_NOT_REPORTING` (kiểm trước khi đọc). Lớp lỗi
@@ -64,7 +65,7 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
    số đề nghị."), ánh xạ + ví dụ ở `budget.http-errors.ts`/`BUDGET_ERROR_EXAMPLES`.
 6. **Thứ tự ở nộp/nộp lại (D13-43).** (a) schema (gồm `formAttachmentId ∈ attachmentIds`); (b) **ngoài giao dịch, đọc không khóa**: đầu mối Cost Center của người gọi + kỳ mở + năm mở
    (cùng hàm kiểm như trong giao dịch), với nộp lại: đề xuất thuộc người gọi và ở trạng thái được nộp lại; tệp `formAttachmentId` qua `BudgetAttachmentRepo.find` (`budget-attachment.repo.ts:42`)
-   thỏa điều kiện binder; tiền tệ báo cáo VND; (c) `readObject(finalObjectKey, sizeBytes)` + `openWorkbook` + `readProposalForm` + kiểm; lỗi ⟹ 422, không ghi gì; (d) giao dịch như nay
+   thỏa điều kiện binder và có `finalObjectKey` (null ⟹ coi như không thỏa: nộp ⟹ `BUDGET_ATTACHMENT.NOT_ATTACHABLE` 422, `form-check` ⟹ 404); tiền tệ báo cáo VND; (c) `readObject(finalObjectKey, sizeBytes)` + `openWorkbook` + `readProposalForm` + kiểm; lỗi ⟹ 422, không ghi gì; (d) giao dịch như nay
    (binder khóa và kiểm lại tệp — tệp đổi trạng thái giữa chừng ⟹ `NOT_ATTACHABLE` 422 có sẵn). **Không** kiểm etag (D13-43: khóa cuối do server tạo, không ghi đè được).
 7. **Xem trước `POST /api/v1/budget-proposals/form-check`** (`operationId` `budgetProposalFormCheck`, `@Post('form-check')`), cùng decorator quyền với nộp + `requireHeadOfAnyUnit`.
    Body `{ attachmentId: uuid, amount?: chuỗi tiền cùng kiểu với requestedAmount }`. Tệp không thỏa điều kiện binder hoặc không thuộc người gọi ⟹ `404 BUDGET_ATTACHMENT.NOT_FOUND`.
@@ -72,7 +73,7 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
    Trả `200 { lines[], linesTotalMinor, formTotalMinor | null, problems[], truncated }` (thiếu `amount` ⟹ bỏ `TOTAL_MISMATCH`). Không ghi gì, không audit.
 8. **Lưu (D13-42).** Migration `prisma/migrations/20261231004000_budgets_proposal_form_lines/migration.sql`: `ALTER TABLE "budget_proposals" ADD COLUMN "form_lines" JSONB;` — Prisma
    `formLines Json? @map("form_lines")` ở `prisma/models/budgets.prisma` (model `BudgetProposal` dòng ~71). Nội dung `{ attachmentId, lines[{ software, plan, seats, monthlyPriceMinor,
-   months, amountMinor, reason }], linesTotalMinor, formTotalMinor }`, chuỗi cắt 200 ký tự, tối đa 200 dòng. Chỉ `GET /budget-proposals/:id` (`proposalSchema` `budget.dto.ts:163`)
+months, amountMinor, reason }], linesTotalMinor, formTotalMinor }`, chuỗi cắt 200 ký tự, tối đa 200 dòng. Chỉ `GET /budget-proposals/:id` (`proposalSchema` `budget.dto.ts:163`)
    trả `formLines`; danh sách (`proposalSummarySchema` `:193`) trả `formTotalMinor`, `formLineCount`. Sửa `ProposalRecord`/`toRecord`/`insert` (`budgets/budget/proposal.repo.ts`),
    `proposal-view.service.ts:78-116`. Gate `api-collection`: thêm khóa `budgetProposalGet#proposal.formLines.lines` (`maxItems` 200) + sự kiện `added` (finding `LD-n` mới, owner
    thư mục `docs/workspace/items/` có sẵn gần nhất — mục bỏ nếu không có).
@@ -81,11 +82,14 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
 
 ### 3.2. G — sàn đệm (D13-20, D13-40, D13-41)
 
-- **Gửi** (`version.service.ts` `send`): sau `requireWithinAnnualCeiling` (dòng 81), trong cùng khóa: phiên bản **không phải** điều chỉnh (`origin ≠ ADJUSTMENT`, `version.repo.ts:12`) mà
+- **Gửi** (`version.service.ts` `send`): sau `requireWithinAnnualCeiling` (dòng 81), trong cùng khóa: phiên bản mà
   `base + reserve < carriedOver + pendingCarriedOver` (Cost Center + năm của phiên bản; số qua `CarriedOverContributions` của Đợt 1 — tổng `APPROVED`, `PENDING_SPEND`) ⟹
   `409 BUDGET.BELOW_CARRIED_OVER_WITH_PENDING`, `details: { carriedOverMinor, pendingCarriedOverMinor, totalMinor, shortfallMinor }` (chuỗi). Vi phạm trần năm báo trước.
   Lớp lỗi ở `budget.errors.ts` (en "The version is below what the year already carries, pending requests included.", vi "Phiên bản thấp hơn số năm này đã mang theo, kể cả yêu cầu đang chờ.").
-- **Ký ban hành** (`issueCode`, `issue`): **không chặn**; phản hồi `issue` thêm `warnings[]` mỗi phiên bản thiếu `{ versionId, shortfallMinor }` (đọc không khóa, sau `confirmations.verify`).
+  **Phiên bản điều chỉnh (D13-41)** không qua `send` (sinh ra đã duyệt) ⟹ **không** thêm nhánh `origin` ở `send`; sàn gồm khoản chờ **không** áp ở tạo phiên bản điều chỉnh
+  (chỉ sàn `BELOW_CARRIED_OVER` của Đợt 1 §4.2.3).
+- **Ký ban hành** (`issueCode`, `issue`): **không chặn**; phản hồi `issue` thêm `warnings` **cạnh** `versions`: `{ versions: [...], warnings: [{ versionId, shortfallMinor }] }`
+  (thêm trường, không phá hình cũ), mỗi phiên bản thiếu một mục, đọc không khóa, sau `confirmations.verify`. `issueCode` không đổi.
 - Mô tả cờ `belowCarriedOver` (`budget.dto.ts:234`, `cycle.dto.ts:132`, `budgets/README.md:100`) ⟹ "chặn khi gửi phiên bản (gồm khoản chờ), không chặn khi duyệt/ký ban hành".
 
 ## 4. Contract
@@ -110,59 +114,59 @@ MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/�
 
 ## 6. Ví dụ (`VD-n`)
 
-| VD | Đầu vào | Kết quả | Loại |
-| --- | --- | --- | --- |
-| VD-31 | Tệp mẫu: Figma 6 × 375.000 × 12 = 27.000.000; Jira 20 × 180.000 × 12 = 43.200.000; Tổng 70.200.000; số đề nghị 70.200.000 | Nộp được; chi tiết có `formLines` 2 dòng, `formTotalMinor` 70.200.000 | unit + integration |
-| VD-32 | Như VD-31, số đề nghị 70.000.000 | 422, `problems` = `[TOTAL_MISMATCH]`; không tạo đề xuất | unit + integration |
-| VD-33 | Dòng Figma Thành tiền 27.500.000, ô Tổng 70.700.000 | `LINE_MISMATCH` hàng Figma (expected 27000000) **và** `TOTAL_ROW_MISMATCH` (expected 70200000) | unit |
-| VD-34 | Hai dòng đúng, ô Tổng 70.000.000 | `TOTAL_ROW_MISMATCH` | unit |
-| VD-35 | `formAttachmentId` là PDF | `FILE_UNREADABLE` | unit |
-| VD-36 | `formAttachmentId` không trong `attachmentIds` | `422 VALIDATION_ERROR`, không đọc tệp | http |
-| VD-37 | Thiếu cột *Số seat* | `MISSING_COLUMN` (Số seat) | unit |
-| VD-38 | Đơn giá `"375.000"`; ô khác `"100.5"` | 375000 hợp lệ; `"100.5"` ⟹ `WRONG_TYPE` | unit |
-| VD-39 | Thành tiền công thức có `result`; công thức không `result`; ô Tổng không `result` | Dùng `result`; không có ⟹ tự tính / tự cộng | unit |
-| VD-39a | Dòng trống giữa Figma và Jira | `BLANK_ROW` đúng hàng | unit |
-| VD-39b | Số tháng 13 | `MONTHS_OUT_OF_RANGE` | unit |
-| VD-39c | Cột *Gói* trống | Hợp lệ | unit |
-| VD-39d | Tệp zip giải nén vượt giới hạn | `FILE_UNREADABLE`; import nhân sự vẫn `ImportFileUnreadableError` `UNCOMPRESSED_SIZE_EXCEEDED` | unit |
-| VD-39e | Không có dòng Tổng trong 200 dòng; bảng có tiêu đề nhưng 0 dòng | `NO_TOTAL_ROW`; `NO_LINES` | unit |
-| VD-39f | 80 dòng đều sai Thành tiền | 50 `problems`, `truncated: true` | unit |
-| VD-39g | Nhãn tiêu đề viết `"  phần   MỀM "`, dòng Tổng `"Tổng cộng"` (không phần ngoặc) | Đọc được | unit |
-| VD-40 | `form-check` tệp VD-33 | `200`, `problems` như VD-33; không tạo đề xuất | integration |
-| VD-40b | `form-check` tệp người khác tải lên | `404 BUDGET_ATTACHMENT.NOT_FOUND` | integration |
-| VD-40c | Người không còn là trưởng phòng gọi `form-check` | 403 như route nộp | http |
-| VD-41 | Nộp lại với tệp VD-32 | 422 `PROPOSAL_FORM_INVALID` | integration |
-| VD-41b | Nộp khi kỳ đã khóa, tệp hợp lệ | Lỗi kỳ khóa có sẵn, **không** đọc tệp (fake ghi nhận 0 lần `readObject`) | integration |
-| VD-47 | Cost Center có `carriedOver` 2.000.000, `pendingCarriedOver` 500.000; gửi phiên bản 2027 tổng 2.200.000 | `409 BELOW_CARRIED_OVER_WITH_PENDING` (shortfall 300.000) | integration |
-| VD-48 | Như VD-47, tổng 2.500.000 | Gửi được | integration |
-| VD-49 | Phiên bản đã duyệt tổng 2.500.000; sau `issueCode` một Request chờ thêm 100.000 phần 2027; `issue` | Ký thành công; `warnings` có phiên bản đó, shortfall 100.000 | integration |
-| VD-50 | Khoản chờ thuộc Cost Center khác | Không ảnh hưởng | integration |
-| VD-51 | Phiên bản điều chỉnh thấp hơn sàn khi gửi | Không chặn (D13-41) | integration |
+| VD     | Đầu vào                                                                                                                   | Kết quả                                                                                           | Loại               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| VD-31  | Tệp mẫu: Figma 6 × 375.000 × 12 = 27.000.000; Jira 20 × 180.000 × 12 = 43.200.000; Tổng 70.200.000; số đề nghị 70.200.000 | Nộp được; chi tiết có `formLines` 2 dòng, `formTotalMinor` 70.200.000                             | unit + integration |
+| VD-32  | Như VD-31, số đề nghị 70.000.000                                                                                          | 422, `problems` = `[TOTAL_MISMATCH]`; không tạo đề xuất                                           | unit + integration |
+| VD-33  | Dòng Figma Thành tiền 27.500.000, ô Tổng 70.700.000                                                                       | `LINE_MISMATCH` hàng Figma (expected 27000000) **và** `TOTAL_ROW_MISMATCH` (expected 70200000)    | unit               |
+| VD-34  | Hai dòng đúng, ô Tổng 70.000.000                                                                                          | `TOTAL_ROW_MISMATCH`                                                                              | unit               |
+| VD-35  | `formAttachmentId` là PDF                                                                                                 | `FILE_UNREADABLE`                                                                                 | unit               |
+| VD-36  | `formAttachmentId` không trong `attachmentIds`                                                                            | `422 VALIDATION_ERROR`, không đọc tệp                                                             | http               |
+| VD-37  | Thiếu cột _Số seat_                                                                                                       | `MISSING_COLUMN` (Số seat)                                                                        | unit               |
+| VD-38  | Đơn giá `"375.000"`; ô khác `"100.5"`                                                                                     | 375000 hợp lệ; `"100.5"` ⟹ `WRONG_TYPE`                                                           | unit               |
+| VD-39  | Thành tiền công thức có `result`; công thức không `result`; ô Tổng không `result`                                         | Dùng `result`; không có ⟹ tự tính / tự cộng                                                       | unit               |
+| VD-39a | Dòng trống giữa Figma và Jira                                                                                             | `BLANK_ROW` đúng hàng                                                                             | unit               |
+| VD-39b | Số tháng 13                                                                                                               | `MONTHS_OUT_OF_RANGE`                                                                             | unit               |
+| VD-39c | Cột _Gói_ trống                                                                                                           | Hợp lệ                                                                                            | unit               |
+| VD-39d | Tệp zip giải nén vượt giới hạn                                                                                            | `FILE_UNREADABLE`; import nhân sự vẫn `ImportFileUnreadableError` `UNCOMPRESSED_SIZE_EXCEEDED`    | unit               |
+| VD-39e | Không có dòng Tổng trong 200 dòng; bảng có tiêu đề nhưng 0 dòng                                                           | `NO_TOTAL_ROW`; `NO_LINES`                                                                        | unit               |
+| VD-39f | 80 dòng đều sai Thành tiền                                                                                                | 50 `problems`, `truncated: true`                                                                  | unit               |
+| VD-39g | Nhãn tiêu đề viết `"  phần   MỀM "`, dòng Tổng `"Tổng cộng"` (không phần ngoặc)                                           | Đọc được                                                                                          | unit               |
+| VD-40  | `form-check` tệp VD-33                                                                                                    | `200`, `problems` như VD-33; không tạo đề xuất                                                    | integration        |
+| VD-40b | `form-check` tệp người khác tải lên                                                                                       | `404 BUDGET_ATTACHMENT.NOT_FOUND`                                                                 | integration        |
+| VD-40c | Người không còn là trưởng phòng gọi `form-check`                                                                          | 403 như route nộp                                                                                 | http               |
+| VD-41  | Nộp lại với tệp VD-32                                                                                                     | 422 `PROPOSAL_FORM_INVALID`                                                                       | integration        |
+| VD-41b | Nộp khi kỳ đã khóa, tệp hợp lệ                                                                                            | Lỗi kỳ khóa có sẵn, **không** đọc tệp (fake ghi nhận 0 lần `readObject`)                          | integration        |
+| VD-47  | Cost Center có `carriedOver` 2.000.000, `pendingCarriedOver` 500.000; gửi phiên bản 2027 tổng 2.200.000                   | `409 BELOW_CARRIED_OVER_WITH_PENDING` (shortfall 300.000)                                         | integration        |
+| VD-48  | Như VD-47, tổng 2.500.000                                                                                                 | Gửi được                                                                                          | integration        |
+| VD-49  | Phiên bản đã duyệt tổng 2.500.000; sau `issueCode` một Request chờ thêm 100.000 phần 2027; `issue`                        | Ký thành công; `warnings` có phiên bản đó, shortfall 100.000                                      | integration        |
+| VD-50  | Khoản chờ thuộc Cost Center khác                                                                                          | Không ảnh hưởng                                                                                   | integration        |
+| VD-51  | FIN chưa có phiên bản 2027, `carriedOver` 600.000, `pendingCarriedOver` 300.000; điều chỉnh `TRANSFER` 700.000 sang FIN   | Tạo được phiên bản điều chỉnh 700.000 (≥ 600.000, dù < 900.000) — sàn khoản chờ không áp (D13-41) | integration        |
 
 ## 7. `MUT-n`
 
-| MUT | Chỗ | Đổi | Chết bởi | Chạy |
-| --- | --- | --- | --- | --- |
-| MUT-1 | kiểm dòng | bỏ thừa số số tháng | VD-31, VD-33 | máy |
-| MUT-2 | kiểm tổng | so ô Tổng với số đề nghị bằng tổng dòng tệp thay vì ô Tổng | VD-32, VD-34 | máy |
-| MUT-3 | gom lỗi | dừng ở lỗi đầu | VD-33 | máy |
-| MUT-4 | đọc | bỏ qua dòng trống | VD-39a | máy |
-| MUT-5 | `form-check` | bỏ kiểm người tải | VD-40b | CI |
-| MUT-6 | sàn đệm | bỏ `pendingCarriedOver` | VD-47 | CI |
-| MUT-7 | sàn đệm | áp cả phiên bản điều chỉnh | VD-51 | CI |
-| MUT-8 | sàn đệm | không lọc Cost Center | VD-50 | CI |
-| MUT-9 | thứ tự nộp | đọc tệp trước kiểm kỳ | VD-41b | CI |
+| MUT   | Chỗ          | Đổi                                                        | Chết bởi     | Chạy |
+| ----- | ------------ | ---------------------------------------------------------- | ------------ | ---- |
+| MUT-1 | kiểm dòng    | bỏ thừa số số tháng                                        | VD-31, VD-33 | máy  |
+| MUT-2 | kiểm tổng    | so ô Tổng với số đề nghị bằng tổng dòng tệp thay vì ô Tổng | VD-32, VD-34 | máy  |
+| MUT-3 | gom lỗi      | dừng ở lỗi đầu                                             | VD-33        | máy  |
+| MUT-4 | đọc          | bỏ qua dòng trống                                          | VD-39a       | máy  |
+| MUT-5 | `form-check` | bỏ kiểm người tải                                          | VD-40b       | CI   |
+| MUT-6 | sàn đệm      | bỏ `pendingCarriedOver`                                    | VD-47        | CI   |
+| MUT-7 | sàn đệm      | áp sàn gồm khoản chờ ở tạo phiên bản điều chỉnh            | VD-51        | CI   |
+| MUT-8 | sàn đệm      | không lọc Cost Center                                      | VD-50        | CI   |
+| MUT-9 | thứ tự nộp   | đọc tệp trước kiểm kỳ                                      | VD-41b       | CI   |
 
 ## 8. Đặt tệp
 
-| Tệp | Thư mục |
-| --- | --- |
-| `spreadsheet.errors.ts`, `zip-guard.ts`, `workbook.ts` + spec | `src/infrastructure/spreadsheet/` (mới) |
-| `readObject` | `object-storage.port.ts`, `s3-compatible-object-storage.adapter.ts`, `object-storage.errors.ts` (có sẵn) |
-| `proposal-form.policy.ts` (điểm vào), `proposal-form-reader.policy.ts`, `proposal-form-check.service.ts` + spec | `src/modules/budgets/proposal/form/` (mới) |
-| route `form-check` | `budget-proposals.controller.ts` (có sẵn) |
-| lỗi, ánh xạ | `budget.errors.ts`, `budget.http-errors.ts` (có sẵn; **không** thêm tệp vào `budgets/budget/` 25/25) |
-| sàn đệm | `budgets/budget/budget.policy.ts` (hàm thuần, tệp có sẵn) + `version.service.ts`, `version-issuance.service.ts` (có sẵn; không thêm tệp vào `budgets/version/` 24) |
+| Tệp                                                                                                             | Thư mục                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `spreadsheet.errors.ts`, `zip-guard.ts`, `workbook.ts` + spec                                                   | `src/infrastructure/spreadsheet/` (mới)                                                                                                                                                          |
+| `readObject`                                                                                                    | `object-storage.port.ts`, `s3-compatible-object-storage.adapter.ts`, `object-storage.errors.ts` (có sẵn)                                                                                         |
+| `proposal-form.policy.ts` (điểm vào), `proposal-form-reader.policy.ts`, `proposal-form-check.service.ts` + spec | `src/modules/budgets/proposal/form/` (mới)                                                                                                                                                       |
+| route `form-check`                                                                                              | `budget-proposals.controller.ts` (có sẵn)                                                                                                                                                        |
+| lỗi, ánh xạ                                                                                                     | `budget.errors.ts`, `budget.http-errors.ts` (có sẵn; **không** thêm tệp vào `budgets/budget/` 25/25)                                                                                             |
+| sàn đệm                                                                                                         | `budgets/budget/budget.policy.ts` (hàm thuần, tệp có sẵn) + `version.service.ts`, `version-issuance.service.ts`, `version-issuance.dto.ts` (có sẵn; không thêm tệp vào `budgets/version/` 25/25) |
 
 Đăng ký provider mới ở `budgets.module.ts`.
 
@@ -174,3 +178,4 @@ Tài liệu API cho FE (breaking `formAttachmentId`, `form-check`, `formLines`, 
 
 1.0 (13/12) tách từ Đợt 1. **1.1 (13/12)** sau EGM gọn: ký ban hành chỉ cảnh báo; sàn trừ phiên bản điều chỉnh; `formLines` chỉ chi tiết; bộ mặc định kỹ thuật (giới hạn, `kind` mới,
 khớp nhãn, thứ tự kiểm trước khi đọc, bỏ etag, lỗi theo quy ước budgets); helper test BM-10, danh sách test/seed; registry; đặt tệp.
+**1.2 (13/12)** — review điều phối (đọc code): phiên bản điều chỉnh sinh ra đã duyệt nên bỏ nhánh `origin` ở `send`, VD-51/MUT-7 viết lại theo đường tạo điều chỉnh; `warnings` cạnh `versions`; `finalObjectKey` null; `budgets/version` 25/25; mô tả `issueCode` đúng code.
