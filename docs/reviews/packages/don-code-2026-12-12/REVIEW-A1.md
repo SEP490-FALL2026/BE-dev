@@ -1,0 +1,31 @@
+# REVIEW A1 — dọn code (PR #202, `chore/don-code-a1` `adb463443`)
+
+> Điều phối review 13/12/2026: đọc diff thật (129 tệp, +267 / −1753) so với SPEC 3.1 §3, §5 và DB VPS (chỉ đọc). Kết luận: **Duyệt** — merge được; 1 Nit,
+> 1 FYI. Không có lỗi nghiệp vụ, kiến trúc hay bảo mật.
+
+## Đối chiếu SPEC
+
+| Mục                        | Kết quả                                                                                                                                                                                         | Căn cứ                                                                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| X-1 17 thông báo           | Đủ; `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE` giữ (D12-26)                                                                                                                     | `notifications.types.ts`, `inbox.policy.ts`; VPS 0 dòng `in_app_notifications` / `held_department_notifications` mang 17 mã |
+| X-2 4 hành động audit      | Đủ; `APP_USER.PASSWORD_*` giữ (D13-11)                                                                                                                                                          | VPS 0 dòng `audit_events` mang 4 hành động                                                                                  |
+| X-3, X-10, X-11, X-13      | Đủ                                                                                                                                                                                              | typecheck xanh                                                                                                              |
+| X-4 route duyệt điều chỉnh | Xóa ⟹ 404; không còn trong `openapi.json`                                                                                                                                                       | VD-1                                                                                                                        |
+| X-5 3 kiểu điều chỉnh      | `AdjustmentKind` thu hẹp; DTO đọc vẫn nhận 3 kiểu cũ; tạo mới ⟹ 422 `KIND_RETIRED` (D13-13); `lowerCeiling`, `unallocatedOf` xóa                                                                | VPS `budget_adjustments`: 5 dòng, đều `TRANSFER` `APPROVED`                                                                 |
+| X-6 `debt`                 | Query + trường bỏ; `?debt=` ⟹ 422 (strict)                                                                                                                                                      | VD-4, VD-5                                                                                                                  |
+| X-7 `loginEmail`           | Bỏ khỏi `CreateAppUserBodyDto` (`openapi.json`: chỉ `employeeId`, `role`); email đăng nhập vẫn lấy email công việc đã khóa                                                                      | `account-invitation.service.ts`                                                                                             |
+| X-9 41 export              | Đúng danh sách §3.1, §3.2. Hàm OTP xóa (`confirmationRefusalOf`, `resendWaitSeconds`, `CONFIRMATION_CODE_MAX_ATTEMPTS`) có bản chạy thật ở Redis Lua (`confirmation-code-store.lua.ts:146-184`) | —                                                                                                                           |
+| X-14 4 tham số             | Đủ                                                                                                                                                                                              | VPS `parameter_values` 0 dòng mang 4 khóa                                                                                   |
+| §5 `@ignore` 30 cột        | Đủ, kể cả quan hệ hai phía (`Employee`, `ApplicationRetirementConfirmation`); ghi `retirementConfirmationId` gỡ                                                                                 | VPS 0 dòng dữ liệu thật                                                                                                     |
+| Điều kiện bắt đầu Đợt 1    | `isK1AnnualPlan` đã mất trên nhánh A1                                                                                                                                                           | `access-request.policy.ts`                                                                                                  |
+
+## Phát hiện
+
+| Mức | Vị trí                                            | Nội dung                                                                                                                                                              | Xử lý                                                        |
+| --- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Nit | `notifications/inbox/inbox.policy.ts:140`         | Chú thích "A department ceiling published is no longer sent; the notices written before stay readable" còn lại, nhưng mã `BUDGET_DEPARTMENT_CEILING_PUBLISHED` đã xóa | Xóa câu khi có gói chạm tệp này (Đợt 1/A2); không chặn merge |
+| FYI | `budgets/adjustment/budget-adjustment.repo.ts:60` | `row.kind as AdjustmentKind` ép kiểu, trong khi DB/DTO còn 3 kiểu cũ. Hiện an toàn: VPS 0 dòng kiểu cũ, tạo mới bị chặn                                               | Theo D13-13; không làm gì                                    |
+
+## Kiểm chứng
+
+CI `49059556934` / nightly `49059559639` (`39e20d1d9`): chỉ đỏ `integration (2)` với 2 test có sẵn trên `dev` (BACKLOG #100). CI của PR #202 (`49071875452`) đang chạy lúc viết.
