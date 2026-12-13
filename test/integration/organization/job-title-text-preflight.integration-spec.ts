@@ -226,6 +226,7 @@ describe('ops:preflight, the retired kinds of notice and transfer (integration, 
       if (prePhaseB.code !== 0)
         throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
       await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
+      await sql.query(`UPDATE department_transfers SET from_job_title_name = NULL, to_job_title_name = NULL`);
       const deploy = await deployMigrations(database);
       if (deploy.code !== 0) throw new Error(`Deploying the final release failed: ${deploy.stdout}\n${deploy.stderr}`);
 
