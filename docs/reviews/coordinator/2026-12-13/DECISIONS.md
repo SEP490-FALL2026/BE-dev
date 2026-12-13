@@ -104,3 +104,12 @@ Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 tr
 
 Ghi chú kỹ thuật SPEC 0.2 (không phải lựa chọn): dùng `nthWorkingDayFrom` (`core`) thay `decisionDueOn` vì `licensing` (tầng 4) không import `optimization` (tầng 7);
 Đợt 2 merge sau Đợt 1b vì gate `migration-order`. EGM gọn Đợt 2 thêm làm gói 3 của [`PROMPT-NEON-EGM-LUOT2.md`](PROMPT-NEON-EGM-LUOT2.md).
+
+### Sau review A1 (13/12 chiều)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-58 | Ai đọc lại Đợt 1 bản 1.4 | **Điều phối tự review** (đọc code + VPS), ra SPEC 1.5; Neon chỉ chạy EGM gọn cho Đợt 1b 1.1 và Đợt 2 0.2 | Review: migration quyền thiếu `failed_at IS NULL`, `cancelled_at IS NULL` (trigger `license_assignment_reject_change` chặn đổi dòng hủy/thất bại); `defaultTermOf` ⟹ `termOf`; `ceilingRemainingAfter`. Các Blocker của EGM 1.3 (C-1 → C-5, B-1, B-2) đã sửa ở 1.4 |
+| D13-59 | Thứ tự dọn code | **Giữ A1 → deploy → A2 → B** (D13-28); review từng gói riêng | Pha B xóa cột mà bản đang chạy còn đọc ⟹ lỗi |
+
+Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code-2026-12-12/REVIEW-A1.md) — **Duyệt**, 1 Nit.

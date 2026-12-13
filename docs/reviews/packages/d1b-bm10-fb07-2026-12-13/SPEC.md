@@ -2,12 +2,12 @@
 
 > 13/12/2026. 1.0 tách từ SPEC Đợt 1 1.2 (§4.4, §4.8); **1.1** sau EGM gọn 3 reviewer (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.0/compact_review_report.md`).
 > Quyết định: [D12-4, D12-15, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43](../../coordinator/2026-12-13/DECISIONS.md). Đối chiếu `origin/dev` `24416dd7f`.
-> **Bắt đầu code khi Đợt 1 (SPEC 1.4, `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf`, `pendingCarriedOver`.
+> **Bắt đầu code khi Đợt 1 (SPEC 1.5, `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf`, `pendingCarriedOver`.
 
 ## 0. Thuật ngữ
 
 **BM-10** = mẫu đề nghị ngân sách năm của phòng (`budgets/proposal/budget-proposal-template.policy.ts`; sheet `'BM-10'` do `policies/import-template/import-template.service.ts:74`
-sinh: tiêu đề + các dòng trường + dòng trống + hàng tiêu đề cột + dòng mẫu + dòng Tổng). **Mục bỏ / dừng phiên / CI đỏ / lệnh kiểm / MUT**: như SPEC Đợt 1 1.4 §8, §9 (nhánh tạm
+sinh: tiêu đề + các dòng trường + dòng trống + hàng tiêu đề cột + dòng mẫu + dòng Tổng). **Mục bỏ / dừng phiên / CI đỏ / lệnh kiểm / MUT**: như SPEC Đợt 1 1.5 §8, §9 (nhánh tạm
 MUT là `mut/d1b-<MUT>`). Đường dẫn `budgets/…` = `src/modules/budgets/…`.
 
 ## 1. Mục tiêu

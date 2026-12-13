@@ -9,7 +9,7 @@ có kết quả. Thiếu một trong hai ⟹ không làm gì, ghi `"D:/FPT/FALL2
 ## Đọc trước
 
 1. SPEC 0.2 + PLAN 0.2: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` (đọc trên đĩa, không sửa `coord-1204`).
-2. SPEC Đợt 1 **1.4** `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm mỗi task, test không chạy trên máy, MUT máy/CI —
+2. SPEC Đợt 1 **1.5** `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm mỗi task, test không chạy trên máy, MUT máy/CI —
    nhánh tạm `mut/d2-<MUT>`). SPEC Đợt 2 §8 (mục bỏ, dừng phiên, CI đỏ) thắng.
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md` (tầng module: `licensing` không import `optimization`).
 
