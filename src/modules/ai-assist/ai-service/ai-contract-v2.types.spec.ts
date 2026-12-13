@@ -6,7 +6,6 @@ import {
   accessRequestAnalysisResponseV2Schema,
   invoiceExtractionRequestV2Schema,
   invoiceExtractionResponseV2Schema,
-  aiServiceErrorV2Schema,
 } from './ai-contract-v2.types';
 
 const fixtures = join(process.cwd(), 'test/fixtures/ai-contract-v2');
@@ -26,7 +25,7 @@ describe('AI contract v2', () => {
     expect(schema.parse(read(name))).toEqual(read(name));
   });
 
-  it.each([fixtures, join(process.cwd(), 'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2')])(
+  it.each([fixtures, join(process.cwd(), 'docs/reviews/redesign/w5-ai-2026-11-29/contract-v2')])(
     'keeps every golden byte at the published SHA-256, including service refusals: %s',
     (root) => {
       const entries = readFileSync(join(root, 'MANIFEST.sha256'), 'utf8').trim().split('\n');
@@ -40,10 +39,6 @@ describe('AI contract v2', () => {
             .update(readFileSync(join(root, name)))
             .digest('hex'),
         ).toBe(digest);
-        if (name.startsWith('error.')) {
-          const body: unknown = JSON.parse(readFileSync(join(root, name), 'utf8'));
-          expect(aiServiceErrorV2Schema.parse(body)).toEqual(body);
-        }
       }
     },
   );
@@ -71,7 +66,7 @@ describe('AI contract v2', () => {
   it('keeps the two BE golden v2 files byte-identical', () => {
     expect(readFileSync(join(fixtures, 'invoice.response.ok.v2.json'))).toEqual(
       readFileSync(
-        join(process.cwd(), 'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/invoice.response.ok.v2.json'),
+        join(process.cwd(), 'docs/reviews/redesign/w5-ai-2026-11-29/contract-v2/invoice.response.ok.v2.json'),
       ),
     );
   });

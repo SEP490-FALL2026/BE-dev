@@ -7,12 +7,12 @@
 
 ## Before coding
 
-Đã đọc AGENTS.md, ARCHITECTURE.md, SPEC v1.2 và PLAN v1.2 ở [reviews](../../../reviews/be-bugfix-2026-11-12/PLAN.md) (§0 là quy trình bắt buộc), `OWNER-REVIEW.md`.
+Đã đọc AGENTS.md, ARCHITECTURE.md, SPEC v1.2 và PLAN v1.2 ở [reviews](../../../reviews/packages/be-bugfix-2026-11-12/PLAN.md) (§0 là quy trình bắt buộc), `OWNER-REVIEW.md`.
 
 ## Tasks
 
-Danh sách task, file và lệnh verify chi tiết nằm ở [PLAN](../../../reviews/be-bugfix-2026-11-12/PLAN.md) (gói BUG-A: A1–A3; gói BUG-B:
-BB-1…BB-16, BO-DEL-1…3) và kết quả từng task ở [HANDOFF-CODE](../../../reviews/be-bugfix-2026-11-12/HANDOFF-CODE.md). Không chép lại để khỏi lệch.
+Danh sách task, file và lệnh verify chi tiết nằm ở [PLAN](../../../reviews/packages/be-bugfix-2026-11-12/PLAN.md) (gói BUG-A: A1–A3; gói BUG-B:
+BB-1…BB-16, BO-DEL-1…3) và kết quả từng task ở [HANDOFF-CODE](../../../reviews/packages/be-bugfix-2026-11-12/HANDOFF-CODE.md). Không chép lại để khỏi lệch.
 
 ### Task 1: BUG-A và BUG-B theo PLAN chi tiết
 

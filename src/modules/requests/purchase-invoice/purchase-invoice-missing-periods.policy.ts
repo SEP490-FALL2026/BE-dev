@@ -58,15 +58,6 @@ export function nonWorkingLookaheadEnd(today: BusinessDate, lateInvoiceDays: num
   return addDays(today, Math.max(lateInvoiceDays, 92) + 40);
 }
 
-/** Whether the due day of the payment has passed on `today`: the mark begins the day after the due day, a weekend included. */
-export function lacksInvoice(
-  paymentDate: BusinessDate,
-  today: BusinessDate,
-  nonWorkingDates: NonWorkingDates,
-): boolean {
-  return today > invoiceDueDate(paymentDate, nonWorkingDates);
-}
-
 /**
  * The last day the seats of a request stand, the latest of them: each seat ends on the day it is expected to end or the day before its period
  * closes (`valid_until` is exclusive), whichever is earlier. Nothing when any seat has no end, so that the months of use alone say where the

@@ -5,7 +5,7 @@
 - Thiết kế: `draft`. Owner review: chưa review — chọn hạn mức xem khóa (mỗi phút/mỗi ngày theo tài khoản) và có cần xác
   thực lại trước khi xem hay không.
 - Nguồn: Docs `72e1480` (`US-04-12` kho khóa, `US-02-05` import hiện trạng), BE `69f4891`; finding `SEC-02` → `SEC-06`
-  của [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
+  của [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
 - Nhóm roadmap: xuyên module — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

@@ -46572,12 +46572,6 @@
             "schema": { "type": "string", "enum": ["WAITING_RENEWAL_DECISION", "READY_TO_REVOKE", "REVOCATION_OPEN"] }
           },
           {
-            "name": "debt",
-            "required": false,
-            "in": "query",
-            "schema": { "type": "string", "enum": ["true", "false"] }
-          },
-          {
             "name": "departmentId",
             "required": false,
             "in": "query",
@@ -46604,7 +46598,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the open personal rights whose end day has passed, the earliest end first. A right is still in force while it is here: nothing revokes or renews it by itself. A row names the person, their department, the tool and the plan, the end day, the days past it and a debt flag set after seven days. Its status is WAITING_RENEWAL_DECISION while a renewal sent in time is not decided (the right stays as it is), READY_TO_REVOKE otherwise, and REVOCATION_OPEN once a revocation is under way, with that revocation. Filter by status, by debt or by department. A renewal that was approved ends the old record and the right leaves the queue.",
+            "description": "A page of the open personal rights whose end day has passed, the earliest end first. A right is still in force while it is here: nothing revokes or renews it by itself. A row names the person, their department, the tool and the plan, the end day and the days past it. Its status is WAITING_RENEWAL_DECISION while a renewal sent in time is not decided (the right stays as it is), READY_TO_REVOKE otherwise, and REVOCATION_OPEN once a revocation is under way, with that revocation. Filter by status or by department. A renewal that was approved ends the old record and the right leaves the queue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -65857,249 +65851,6 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "Send the email code of a transfer",
-        "tags": ["budget-adjustments"]
-      }
-    },
-    "/api/v1/budget-adjustments/{id}/decision": {
-      "post": {
-        "deprecated": true,
-        "operationId": "budgetAdjustmentDecide",
-        "parameters": [
-          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DecideAdjustmentBodyDto" } } }
-        },
-        "responses": {
-          "200": {
-            "description": "Never answered: Finance makes a transfer at once and the spending approver is only told of it, so every call is refused (BUDGET_ADJUSTMENT.DECISION_RETIRED). The route is kept so that a client that still calls it is told why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    { "$ref": "#/components/schemas/AdjustmentResponseDto" },
-                    { "properties": { "message": { "example": "BUDGET_ADJUSTMENT.DECIDED" } } }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_BAD_REQUEST": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_BAD_REQUEST",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication is required or the token is no longer valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AUTHENTICATION_REQUIRED": {
-                    "summary": "A Bearer access token is required.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHENTICATION_REQUIRED",
-                        "message": "A Bearer access token is required.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "INVALID_ACCESS_TOKEN": {
-                    "summary": "The access token is invalid.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "INVALID_ACCESS_TOKEN",
-                        "message": "The access token is invalid.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only the spending approver reaches this route (AUTHORIZATION.FORBIDDEN).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AUTHORIZATION.FORBIDDEN": {
-                    "summary": "You do not have permission to perform this action.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHORIZATION.FORBIDDEN",
-                        "message": "You do not have permission to perform this action.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Adjustments are no longer decided (BUDGET_ADJUSTMENT.DECISION_RETIRED).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "BUDGET_ADJUSTMENT.DECISION_RETIRED": {
-                    "summary": "Adjustments are no longer decided: Finance makes a transfer at once and the spending approver is told.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "BUDGET_ADJUSTMENT.DECISION_RETIRED",
-                        "message": "Adjustments are no longer decided: Finance makes a transfer at once and the spending approver is told.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_PAYLOAD_TOO_LARGE": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_PAYLOAD_TOO_LARGE",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The body or the id is invalid (VALIDATION_ERROR).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "VALIDATION_ERROR": {
-                    "summary": "Request validation failed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": "Request validation failed.",
-                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_TOO_MANY_REQUESTS": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_TOO_MANY_REQUESTS",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "TOKEN_VERIFICATION_UNAVAILABLE": {
-                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
-                        "message": "Authentication is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SERVICE_UNAVAILABLE": {
-                    "summary": "The service is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SERVICE_UNAVAILABLE",
-                        "message": "The service is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "Retired: adjustments are no longer decided",
         "tags": ["budget-adjustments"]
       }
     },
@@ -117772,18 +117523,6 @@
                         "requestId": "req_example"
                       }
                     }
-                  },
-                  "APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL": {
-                    "summary": "The login email must be the work email of the employee.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL",
-                        "message": "The login email must be the work email of the employee.",
-                        "details": { "field": "loginEmail" },
-                        "requestId": "req_example"
-                      }
-                    }
                   }
                 }
               }
@@ -127563,7 +127302,6 @@
                             "SUBSCRIPTION_CANCELLATION",
                             "SUBSCRIPTION_EXPIRED",
                             "NOT_LEGALIZED",
-                            "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
                             "PLAN_SWITCH"
@@ -136267,7 +136005,6 @@
                           "SUBSCRIPTION_CANCELLATION",
                           "SUBSCRIPTION_EXPIRED",
                           "NOT_LEGALIZED",
-                          "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
                           "PLAN_SWITCH"
@@ -136668,7 +136405,6 @@
                             "SUBSCRIPTION_CANCELLATION",
                             "SUBSCRIPTION_EXPIRED",
                             "NOT_LEGALIZED",
-                            "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
                             "PLAN_SWITCH"
@@ -136939,7 +136675,6 @@
                           "SUBSCRIPTION_CANCELLATION",
                           "SUBSCRIPTION_EXPIRED",
                           "NOT_LEGALIZED",
-                          "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
                           "PLAN_SWITCH"
@@ -137846,7 +137581,6 @@
                       "maximum": 9007199254740991,
                       "minimum": 0
                     },
-                    "debt": { "type": "boolean" },
                     "status": {
                       "type": "string",
                       "enum": ["WAITING_RENEWAL_DECISION", "READY_TO_REVOKE", "REVOCATION_OPEN"]
@@ -137893,7 +137627,6 @@
                     "plan",
                     "expectedEndDate",
                     "daysOverdue",
-                    "debt",
                     "status",
                     "pendingRenewal",
                     "revocation",
@@ -145706,20 +145439,6 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
-      "DecideAdjustmentBodyDto": {
-        "type": "object",
-        "properties": {
-          "decision": { "type": "string", "enum": ["APPROVE", "REJECT"] },
-          "reason": {
-            "description": "Required when the decision is REJECT.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          }
-        },
-        "required": ["decision"],
-        "additionalProperties": false
-      },
       "CreateAdjustmentRequestBodyDto": {
         "type": "object",
         "properties": {
@@ -148220,7 +147939,6 @@
                         "BUDGET",
                         "PERSONNEL",
                         "PROVISIONING",
-                        "ACCOUNT",
                         "DOCUMENT",
                         "SUBSCRIPTION",
                         "USAGE",
@@ -148354,17 +148072,7 @@
               "label": { "type": "string", "description": "What the screen shows for the parameter, in Vietnamese." },
               "group": {
                 "type": "string",
-                "enum": [
-                  "WORKFLOW",
-                  "BUDGET",
-                  "PERSONNEL",
-                  "PROVISIONING",
-                  "ACCOUNT",
-                  "DOCUMENT",
-                  "SUBSCRIPTION",
-                  "USAGE",
-                  "AI"
-                ]
+                "enum": ["WORKFLOW", "BUDGET", "PERSONNEL", "PROVISIONING", "DOCUMENT", "SUBSCRIPTION", "USAGE", "AI"]
               },
               "groupLabel": { "type": "string", "description": "The name of the group, in Vietnamese." },
               "value": {
@@ -167592,12 +167300,6 @@
         "type": "object",
         "properties": {
           "employeeId": { "type": "string", "format": "uuid" },
-          "loginEmail": {
-            "deprecated": true,
-            "description": "Deprecated, to be removed: the account always logs in with the work email of the employee. Omit it. When sent, it must equal the work email (case aside), otherwise the answer is 422 APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL.",
-            "type": "string",
-            "maxLength": 254
-          },
           "role": {
             "default": "EMPLOYEE",
             "type": "string",

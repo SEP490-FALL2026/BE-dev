@@ -38,7 +38,7 @@ trưởng phòng chỉ đọc hồ sơ thuê bao phòng mình. Kiểm bằng HTT
 | ----- | --------------- | -------- | ---------------------------------------------------------------------------- |
 | —     | Story `RETIRED` | n/a      | US-11-06, US-11-05 `RETIRED`; thay bởi `qd103-subscription-adjustment-point` |
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-11-06` AC-1→AC-7, AC-9→AC-14 (partial); `US-11-05` AC-11→AC-14, AC-23 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-11-06` `QĐ-103e`, `US-11-05` `QĐ-103e`, `QĐ-103q`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-11-06` AC-1→AC-7, AC-9→AC-14 (partial); `US-11-05` AC-11→AC-14, AC-23 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-11-06` `QĐ-103e`, `US-11-05` `QĐ-103e`, `QĐ-103q`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Không còn Story nào nên `Mode` đổi `technical-enabler` (dòng `n/a` nêu hạng mục thay thế).
 
 ## Supporting references
 

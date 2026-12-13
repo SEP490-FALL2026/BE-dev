@@ -1,7 +1,7 @@
 # Spec: qd103-budget-vs-actual-report — Budget vs Actual theo kỳ/chiều/cơ sở, truy căn cứ một con số, cột GTGT được khấu trừ, bổ sung đọc nhỏ của MF-4
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: subagent số 2 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: subagent số 2 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `blocked` (chờ Owner chọn gói W8b — Q-160). Đã sửa theo cổng thiết kế W8 ngày 09/11/2026 (DA8-04, DA8-05, DA8-13, DA8-18,
   DA8-19, DA8-21). Owner review: chưa review. **Không giao code** tới khi Owner mở gói.
 - Gói: **W8b** (chỉ giữ thiết kế).

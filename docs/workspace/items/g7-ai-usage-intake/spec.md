@@ -7,7 +7,7 @@
   (`US-09-01`, `US-09-02`, `US-09-03`, `US-09-04`, `US-09-05`, `US-09-07`, `US-09-09`), `QĐ-32c`, `QĐ-62q`, `QĐ-101a`,
   `QĐ-101c`, `QĐ-101d`, `QĐ-101e`, `QĐ-101g`, `ADR-13`, `INV-17`, `BR-45.10`. BE `3e4553b9` (code đọc ở `808318a4`).
 - Nhóm roadmap: G7 — chỉ là planning container, không phải phạm vi của hạng mục này (xem `## Sizing decision`).
-- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md) §0, §1,
+- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md) §0, §1,
   §2.2, §2.4, §2.5, §2.7, §4, §7, §11, §12 (S2a). Tool phía máy: `Code/Tools/workstreams/ai-collector/be-integration/`.
 
 ## Business outcome
@@ -68,7 +68,7 @@ phủ/G3–G4 (`g7-g3-g4-decisions`); job xóa 6 tháng (`g7-usage-downstream-re
 
 ## Dependencies and blockers
 
-- **Chặn — hợp đồng từ S1a/S1b** (đã đồng bộ 05/11 — [ALIGNMENT](../../../reviews/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)):
+- **Chặn — hợp đồng từ S1a/S1b** (đã đồng bộ 05/11 — [ALIGNMENT](../../../reviews/packages/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)):
   - S1b: `@DeviceAuthenticated({ collectorKind: 'AI_COLLECTOR' })` + `@CurrentDevice()` → `{ credentialId, collectorKind }`;
     guard trả 401 `DEVICE.CREDENTIAL_INVALID|REVOKED|EXPIRED`, 403 `DEVICE.WRONG_COLLECTOR_KIND`, 503
     `TOKEN_VERIFICATION_UNAVAILABLE` (S1b sở hữu các mã này). `DevicesApi.getIntakeContext(tx, credentialId)` khóa đăng ký
@@ -324,7 +324,7 @@ allowlist (cờ thuộc phiên bản thông báo — `QĐ-62q`; không nơi dùn
 (CHECK phần trăm, đọc flat). **D-3** dòng usage khóa theo đăng ký thay vì thiết bị (bàn giao trong ngày không đè người trước).
 **D-4** GET trả trang flat thay vì mảng lồng (gate `NESTED_ARRAYS` chỉ co lại). Chưa review, chưa nghiệm thu.
 
-05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)): tên
+05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/packages/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)): tên
 hợp đồng ở _Dependencies_ khớp S1a/S1b (facade, `CurrentDevice`, `DeviceIntakeContext`, lỗi công khai); chủ mã lỗi: S1b giữ 401,
 403 kind và 503, lát này giữ ba 403 cổng, S1a giữ 404 `DEVICE.NOT_FOUND`; lát này khai + bind `CollectorAllowlistHook` và thêm
 `allowlist` vào phiên (S1b O-3); O-3 chốt không thêm `toolStatusAccepted`; migration sau S1b; tầng `usage` = T6 khớp

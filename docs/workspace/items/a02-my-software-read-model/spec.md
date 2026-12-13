@@ -1,8 +1,8 @@
 # Spec: a02-my-software-read-model — "Phần mềm của tôi"
 
 - Phụ trách: AI implementer theo giao việc Dev A (`A-02`), sở hữu thiết kế, implementation, test và cập nhật plan/evidence.
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-02](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md) và
-  [báo cáo audit 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-02](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md) và
+  [báo cáo audit 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-12-15` AC-2, `US-16-01` AC-1; `US-01-01` AC-17, `US-03-05` AC-1, AC-2,
   `QĐ-43b`, `QĐ-47c`, `QĐ-57a`, `QĐ-61b`), BE `6eb12d1`.

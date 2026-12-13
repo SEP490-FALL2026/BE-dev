@@ -2,7 +2,7 @@
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
 - Thiết kế ban đầu bởi: subagent của chat review (`SEP-Start 114`), đợt W6 của tracker
-  `docs/reviews/qd103-108-alignment-2026-11-08/README.md`, 08/11/2026.
+  `docs/reviews/audits/qd103-108-alignment-2026-11-08/README.md`, 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W6 `design-audit-w6.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 mục 5.4.1, `FR-4.9` cổng 1 và 8, `FR-4.12`, `FR-4.12b`, `FR-4.14` vế `G1`/`G2`, `FR-0.3`, `KPI-5`, `TC-1`,
   `BR-MF5-01`; QT v1.7 mục 5.1, 5.3; sơ đồ `SBF-04` v1.7 (nhánh ngày, :43, :99); `QĐ-09`, `QĐ-35b`, `QĐ-103d`(2), `QĐ-103k`, `QĐ-108i`, `QĐ-62o`,
@@ -52,7 +52,7 @@ tham khảo (§4 luật 9): **còn dùng** tên enum `GhostSeatGroup`, `GhostSea
 2 h, `attempt < 3`, mỗi đối tượng một transaction, gắn `G2` vào tác vụ thu hồi đang sống (`US-07-05` AC-12 — `SBF-04` :43 _không sinh `G2` lần nữa_
 đọc là _không trùng_); **bỏ** `GhostSeatState` cũ, phòng của `G1` = phòng sở hữu thuê bao (trái R-E02).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L4-04 (a, b, c, d-khung, e), L4-09 (điều phối khóa) — trạng thái `G3`/`G4` trên bảng: `qd103-ghost-seat-g3-g4`; quyết định: `qd103-ghost-seat-manager-decision`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L4-04 (a, b, c, d-khung, e), L4-09 (điều phối khóa) — trạng thái `G3`/`G4` trên bảng: `qd103-ghost-seat-g3-g4`; quyết định: `qd103-ghost-seat-manager-decision`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

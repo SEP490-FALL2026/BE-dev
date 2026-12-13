@@ -15,7 +15,7 @@
 - Thứ tự căn cứ: `QĐ` → BRD → Story/AC → Main Flow/Use Case → ERD/State Machine → handoff (chỉ là chỉ mục). WF/UF là lịch sử (`QĐ-87i`).
 - Nhóm roadmap: G0–G6 — chỉ là planning container; hạng mục này là `technical-enabler` (xem `## Sizing decision`).
 - [Impact matrix](impact-matrix.md) (inventory đầy đủ — danh sách chuẩn ở mục 3.0, hiện 68 finding) · [plan](plan.md) ·
-  [test matrix](test-matrix.md) · [báo cáo review](../../../reviews/g0-g6-final-business-baseline-review-2026-10-26/README.md).
+  [test matrix](test-matrix.md) · [báo cáo review](../../../reviews/foundation-oct/g0-g6-final-business-baseline-review-2026-10-26/README.md).
 
 ## Business outcome
 

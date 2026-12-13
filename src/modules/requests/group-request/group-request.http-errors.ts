@@ -21,7 +21,6 @@ import { GROUP_EMPLOYEE_MAX, GROUP_LINES_MIN } from './group-request.policy';
 import {
   GroupRequestDuplicateLineError,
   GroupRequestLineHoldsAccessError,
-  GroupRequestLineNotFoundError,
   GroupRequestLinesMismatchError,
   GroupRequestLinesRefusedError,
   GroupRequestPlanNotEligibleError,
@@ -88,9 +87,6 @@ export function toGroupRequestApiException(error: unknown): unknown {
       message: error.message,
       details: { lines: [...error.employeeIds] },
     });
-  }
-  if (error instanceof GroupRequestLineNotFoundError) {
-    return new ApiException(HttpStatus.NOT_FOUND, { code: 'GROUP_REQUEST.LINE_NOT_FOUND', message: error.message });
   }
   if (error instanceof GroupSupplementDropRefusedError) {
     const status = error.reason === 'LINE_NOT_DROPPABLE' ? HttpStatus.CONFLICT : HttpStatus.UNPROCESSABLE_ENTITY;

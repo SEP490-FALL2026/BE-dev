@@ -4,7 +4,7 @@
   controller, service, repo trong `src/modules/requests`; A-07 không sửa các file đó. Owner chốt khi có câu hỏi mở.
 - Bằng chứng thiếu: [routes.md](../../../generated/routes.md) không có `GET` nào liệt kê Request đã gửi của người gọi;
   `GET /access-requests/drafts` chỉ bản nháp (đã kiểm: một Request đã gửi không xuất hiện ở đó), `GET /access-requests/{id}`
-  theo id. Audit 31/10: [README](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md) API-GAP-01, RA-03.
+  theo id. Audit 31/10: [README](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md) API-GAP-01, RA-03.
 
 ## Cần gì (một read model dùng chung web và Mobile)
 

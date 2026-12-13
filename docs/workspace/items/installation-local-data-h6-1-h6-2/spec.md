@@ -1,9 +1,9 @@
 # Spec: Installation & Local Data — `ops:inspect` chỉ đọc và `dev:seed` chỉ local (H6.1 + H6.2)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 23, 20/10/2026).
-- Thiết kế ban đầu bởi: Owner — Q5 của [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md)
+- Thiết kế ban đầu bởi: Owner — Q5 của [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md)
   (mục 7.2 câu 2–5; F-20, F-21), mục 9.4 và E8 = A của
-  [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md), Prompt 23.
+  [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md), Prompt 23.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không Story/AC; chỉ để biết vai trực tiếp/suy ra và bootstrap FR-9.8 đã pin), BE `188c9e0`
   (`dev` = `origin/dev`, commit Prompt 22 của Owner). Không ADR mới; ADR-0011, ADR-0012 giữ trạng thái.
@@ -44,9 +44,9 @@ theo một rule có gate ([operational commands](../../../rules/operational-comm
 
 ## Supporting references
 
-- [Audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md) mục 7.2 (F-20, F-21, Q5);
-  [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md) mục 9.4, E8 = A;
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-20, F-21).
+- [Audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) mục 7.2 (F-20, F-21, Q5);
+  [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md) mục 9.4, E8 = A;
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-20, F-21).
 - [Operations Foundation](../operations-foundation-h6-3-h6-4-root1/spec.md) (đầu vào `188c9e0`: cấu hình chỉ-database,
   helper CLI, E2 = A, E3 = C).
 - [Module structure](../../../rules/module-structure.md), [database rules](../../../rules/database-business.md),

@@ -116,7 +116,7 @@ The installation command needs a terminal (`-it`) because the Super Admin passwo
 refuses to read it from arguments, the environment or a pipe. The one exception is the explicit switch `--password-stdin`
 (Owner, 28/10/2026), used by the [bootstrap wrapper](#bootstrap-wrapper-prompt-06): it reads one bounded record from a pipe, never
 an argument or an environment variable. The consolidated
-[G0/G1 review](../reviews/g0-g1-remediation-2026-10-15/README.md) records the Linux PTY verification
+[G0/G1 review](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md) records the Linux PTY verification
 through the remediation revision; manual interactive PowerShell verification is still pending.
 The worker uses the same runtime image with command `node dist/worker.js` and has 40 seconds to stop. Set
 `BACKGROUND_JOBS_TRANSPORT=poll` and restart the worker to switch email delivery back to PostgreSQL polling.
@@ -478,7 +478,7 @@ assign or link cannot be placed between two migrations of one deploy: it is plac
    `PERSONNEL_NOTICE_RETIRED_KIND_PENDING`, `DEPARTMENT_TRANSFER_TITLE_ONLY_PENDING` and `BUDGET_PROPOSAL_LEGACY_RETURN_AMBIGUOUS`.
    Each destructive migration also begins with a block that raises before it writes anything when the same condition holds, so a
    preflight that was skipped still stops the deploy with the data untouched. Those migrations also take `ACCESS EXCLUSIVE` locks
-   on `employee_placements`, `department_transfers` and `transfer_reviews` (a column added, filled and dropped) while the
+   on `employee_placements` and `department_transfers` (and historically `transfer_reviews`, dropped in A2) while the
    compatibility image still serves traffic: run `migrate deploy` in a quiet window and cap the wait with `lock_timeout` in the
    deploy session, so a statement of the running image that holds one of those tables and wants another fails fast instead of
    waiting in a circle; a migration that stops on the timeout leaves the image in place (H7) and is run again.

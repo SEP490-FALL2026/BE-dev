@@ -121,7 +121,7 @@ Migration `20261020240000_catalog_application_retirement`: bảng `application_r
 
 20/10/2026: thiết kế `ready`. Quyết định cần Owner xác nhận khi review: xác nhận phải là của Business Owner hiện tại và còn làm việc, ghi bất biến, nhiều lần được; xác nhận của người đã không còn là Business Owner không tính; thuê bao `TERM` còn hạn (hoặc chưa có ngày kết thúc) chặn, khoản mua vĩnh viễn không chặn; ứng dụng đã ngừng không đổi lại trong lát này; thêm route xem trước (`GET …/retirement`) ngoài hai route Story nêu. (Ghi chú 21/10/2026: câu "chưa code" của bản 20/10 không còn đúng; xem bên dưới.)
 
-**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã, migration và test của lát đã có sẵn; lượt này đối chiếu từng AC với mã/test rồi sửa các khoảng trống:
+**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã, migration và test của lát đã có sẵn; lượt này đối chiếu từng AC với mã/test rồi sửa các khoảng trống:
 
 - Xác nhận khóa hàng nhân viên của Business Owner hiện tại `FOR SHARE` (INV-06, T-R4), có test tất định `INV-06: a confirmation waits for a departure that is being recorded`.
 - `markRetired` chuyển sang `ApplicationRepo`; `ApplicationRetirementRepo` chỉ đọc các cột ngừng sử dụng và ghi bản xác nhận.

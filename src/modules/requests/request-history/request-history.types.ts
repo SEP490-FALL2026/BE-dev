@@ -10,7 +10,6 @@ export const REQUEST_AUDIT_FLAGS = ['NO_NEED_APPROVER'] as const;
 export type RequestAuditFlag = (typeof REQUEST_AUDIT_FLAGS)[number];
 
 /** The roles that read the history of the whole organization through `accessRequestList`, each within what its role reaches. */
-export const OVERSIGHT_ROLES = ['IT_ADMIN', 'SPENDING_APPROVER', 'FINANCE'] as const;
 
 /** A request flagged for the audit report, as the repository reads it: no price, no budget, no evidence, no reason the requester wrote. */
 export interface AuditFlagRow {

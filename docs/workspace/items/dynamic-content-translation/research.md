@@ -1,7 +1,7 @@
 # Research: dịch nội dung động EN–VI
 
 - Mục đích: chọn cách dịch và đo giới hạn thật trước khi thiết kế. Kết luận dùng ở [spec](spec.md); spike tái chạy được ở [spike/](spike/README.md).
-- Trạng thái: **draft**, cập nhật sau [review spike và finalization](../../../reviews/dynamic-content-translation-2026-10-15/README.md). Chưa có dev review.
+- Trạng thái: **draft**, cập nhật sau [review spike và finalization](../../../reviews/foundation-oct/dynamic-content-translation-2026-10-15/README.md). Chưa có dev review.
 - Vai trò:
   - **Opus 5.5** điều phối, nghiên cứu nguồn chính thức và review kết quả: agent A (contract, nguồn nghiệp vụ), agent B (runtime, dependency, toàn vẹn model).
   - **Sonnet 5.5** viết spike, runner và test: agent C (dependency, Linux), agent E (chất lượng), agent D (runtime/worker).
@@ -428,7 +428,7 @@ Latency trên Linux, 2 CPU, batch 1, segment cỡ câu. Concurrency 2 nghĩa là
 
 ## Xử lý review spike (V-1 → V-5)
 
-Nguồn: [translation spike review](../../../reviews/dynamic-content-translation-2026-10-15/spike-review.md). Coordinator đã tái hiện từng điểm trên code trước khi giao sửa.
+Nguồn: [translation spike review](../../../reviews/foundation-oct/dynamic-content-translation-2026-10-15/spike-review.md). Coordinator đã tái hiện từng điểm trên code trước khi giao sửa.
 
 | Finding                                             | Disposition                              | Bằng chứng / còn lại                                                                                                                                                                                                |
 | --------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

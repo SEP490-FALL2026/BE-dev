@@ -40,17 +40,6 @@ export function ruleRunLockName(organizationId: string, ruleSet: 'G1_G2' | 'G3_G
   return `ghost-seat-rule-run:${organizationId}:${ruleSet}`;
 }
 
-/** Whether a run that already exists for the period may be taken over now (the claim is atomic; this is the same rule for a test). */
-export function canTakeOver(
-  run: { status: 'RUNNING' | 'COMPLETED' | 'FAILED'; startedAt: Date; attempt: number },
-  now: Date,
-): boolean {
-  if (run.attempt >= RUN_MAX_ATTEMPTS) return false;
-  if (run.status === 'FAILED') return true;
-
-  return run.status === 'RUNNING' && now.getTime() - run.startedAt.getTime() >= RUN_TAKEOVER_AFTER_MS;
-}
-
 /** The schedule parameter as a schedule; anything else is the default (daily). */
 export function scheduleOf(value: unknown): RuleSchedule {
   return value === 'WEEKLY' ? 'WEEKLY' : 'DAILY';

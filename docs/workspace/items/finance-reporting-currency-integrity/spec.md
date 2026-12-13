@@ -5,7 +5,7 @@
 - Thiết kế: `draft`. Owner review: chưa review.
 - Nguồn: Docs `72e1480` (`US-01-04` AC-9 khóa tiền tệ báo cáo, `US-04-05` ảnh chụp quy đổi, `QĐ-42c`), BE `69f4891`;
   finding `DB-01`, `DB-02` của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
 - Nhóm roadmap: finance — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

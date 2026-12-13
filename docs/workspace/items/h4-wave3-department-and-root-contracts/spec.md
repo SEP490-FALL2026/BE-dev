@@ -1,7 +1,7 @@
 # Spec: organization Wave 3 — capability `department`, Department Head và root contract (H4.6, H4.7)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 17, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 4, 7, 9.2 và `E4 = A`; Owner chốt phương án A cho Wave 2 (facade ủy quyền capability service), Wave 3 dùng lại.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `e632dd6` (`dev` = `origin/dev`,
@@ -26,7 +26,7 @@ còn Organization; `Page<T>` của `organization` dùng primitive trong `src/cor
 ## Supporting references
 
 - Audit H4.0: mục 4 (hotspot `department.*`, 7 dependency), 7 (gate), 9.2 (H4.6, H4.7), 12 (`E4 = A`);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-13, F-23, F-26, M-01 → M-03,
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-13, F-23, F-26, M-01 → M-03,
   M-22 → M-27.
 - [Module structure](../../../rules/module-structure.md): bề mặt công khai `*.service.ts`/`*.types.ts`, folder dùng chung
   chỉ cho nội dung hai capability dùng, ledger chỉ co lại; [database rules](../../../rules/database-business.md).

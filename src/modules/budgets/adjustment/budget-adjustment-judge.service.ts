@@ -16,11 +16,10 @@ import {
   BudgetAdjustmentOverBaseError,
   BudgetAdjustmentOverRemainingError,
   BudgetAdjustmentOverPoolRemainingError,
-  BudgetAdjustmentOverUnallocatedError,
   BudgetAdjustmentShapeError,
   BudgetAdjustmentVersionInFlightError,
 } from './budget-adjustment.errors';
-import { judgeAdjustment, shapeRefusalOf, unallocatedOf } from './budget-adjustment.policy';
+import { judgeAdjustment, shapeRefusalOf } from './budget-adjustment.policy';
 import type { AdjustmentShape, CostCenterPosition } from './budget-adjustment.types';
 
 /**
@@ -40,21 +39,9 @@ export class BudgetAdjustmentJudgeService {
     private readonly poolFacts: SharedPoolLineFactsService,
   ) {}
 
-  /** What of the annual ceiling is not allocated now. */
-  async unallocatedOf(tx: DbTx, cycle: CycleRecord): Promise<bigint> {
-    return unallocatedOf({
-      annualCeilingMinor: cycle.annualCeilingMinor,
-      sharedPoolReserveMinor: effectiveReserveOf(
-        cycle.sharedPoolReserveMinor,
-        await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx),
-      ),
-      allocatedMinor: await this.budgets.allocatedOfYear(cycle.organizationId, cycle.year, tx),
-    });
-  }
-
   /**
    * Throws BudgetAdjustmentShapeError, FinanceSetupIncompleteError (the Cost Center that receives was retired), BudgetAdjustmentVersionInFlightError,
-   * BudgetAdjustmentBudgetInPreparationError, BudgetAdjustmentOverUnallocatedError, BudgetAdjustmentOverBaseError, BudgetAdjustmentBelowForecastError,
+   * BudgetAdjustmentBudgetInPreparationError, BudgetAdjustmentOverBaseError, BudgetAdjustmentBelowForecastError,
    * BudgetAdjustmentNoBudgetError.
    */
   async require(tx: DbTx, cycle: CycleRecord, shape: AdjustmentShape, today: BusinessDate): Promise<void> {
@@ -63,15 +50,12 @@ export class BudgetAdjustmentJudgeService {
     await this.requireReceiverReady(tx, cycle.year, shape.toCostCenterId);
     const verdict = judgeAdjustment({
       shape,
-      unallocatedMinor: await this.unallocatedOf(tx, cycle),
       from: await this.positionOf(tx, cycle.year, shape.fromCostCenterId, today),
       pool: shape.kind === 'FROM_SHARED_POOL' ? await this.poolPositionOf(tx, cycle) : null,
     });
     switch (verdict.kind) {
       case 'OK':
         return;
-      case 'OVER_UNALLOCATED':
-        throw new BudgetAdjustmentOverUnallocatedError(verdict.availableMinor, shape.amountMinor);
       case 'BELOW_FORECAST_FLOOR':
         throw new BudgetAdjustmentBelowForecastError(verdict.costCenterId, verdict.floorMinor, verdict.afterMinor);
       case 'OVER_BASE':

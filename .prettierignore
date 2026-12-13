@@ -5,5 +5,5 @@ src/generated
 pnpm-lock.yaml
 # Written by ESLint (--suppress-all, --prune-suppressions) without a final newline; its bytes belong to ESLint.
 eslint-suppressions.json
-docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/
+docs/reviews/redesign/w5-ai-2026-11-29/contract-v2/
 test/fixtures/ai-contract-v2/

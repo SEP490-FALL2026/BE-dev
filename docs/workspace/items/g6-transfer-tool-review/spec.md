@@ -28,7 +28,7 @@ Khi một điều chuyển đổi phòng có hiệu lực, hệ thống so quy�
 | -------- | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | US-07-05 | AC-9 | partial  | AC-1→AC-5, AC-8, AC-11, AC-12, AC-15, AC-17→AC-19: `g6-revocation-by-grant-kind`; AC-13, AC-16: `g6-handover-confirmation`; AC-6, AC-7: `g4-device-dependent-features`; AC-10: `g6-downstream-integration` |
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-07` AC-1→AC-9, AC-11→AC-15 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-07` `QĐ-103h`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Còn một Story nên `Mode` đổi `single-story`.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-07` AC-1→AC-9, AC-11→AC-15 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-07` `QĐ-103h`); code đã merge là lịch sử, khóa ở scope map là `not affected`. Còn một Story nên `Mode` đổi `single-story`.
 
 ## Supporting references
 

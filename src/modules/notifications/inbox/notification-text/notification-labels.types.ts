@@ -73,14 +73,6 @@ const SAAS_ISSUE_STATE: LabelTable = {
   DUPLICATE: { vi: 'trùng phiếu khác', en: 'duplicate' },
 };
 
-/** `BUDGET_ADJUSTMENT_REQUESTED` and `BUDGET_ADJUSTMENT_DECIDED` name the kind of adjustment the same way. */
-const ADJUSTMENT_KIND: LabelTable = {
-  SUPPLEMENT: { vi: 'bổ sung ngân sách cho Cost Center', en: 'supplement' },
-  TRANSFER: { vi: 'chuyển ngân sách giữa hai Cost Center', en: 'transfer' },
-  RETURN: { vi: 'hoàn trả ngân sách', en: 'return' },
-  CEILING_REDUCTION: { vi: 'giảm trần ngân sách năm', en: 'ceiling reduction' },
-};
-
 /** `BUDGET_ADJUSTMENT_REQUEST_SUBMITTED` and `_ANSWERED` name the direction of a proposal the same way. */
 const ADJUSTMENT_DIRECTION: LabelTable = {
   GIVE: { vi: 'chuyển bớt', en: 'give' },
@@ -305,16 +297,6 @@ export const CODE_LABELS = {
       UNDER: { vi: 'dùng thấp hơn kế hoạch', en: 'under-used' },
     },
   },
-  BUDGET_ADJUSTMENT_REQUESTED: { kind: ADJUSTMENT_KIND },
-  BUDGET_ADJUSTMENT_DECIDED: {
-    kind: ADJUSTMENT_KIND,
-    decision: {
-      APPROVE: { vi: 'phê duyệt', en: 'approved' },
-      REJECT: { vi: 'từ chối', en: 'rejected' },
-      APPROVED: { vi: 'phê duyệt', en: 'approved' },
-      REJECTED: { vi: 'từ chối', en: 'rejected' },
-    },
-  },
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: { direction: ADJUSTMENT_DIRECTION },
   BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
     direction: ADJUSTMENT_DIRECTION,
@@ -350,13 +332,6 @@ export const CODE_LABELS = {
       VENDOR_REFUSED: { vi: 'từ chối', en: 'refused' },
       DIFFERENT: { vi: 'làm khác', en: 'did otherwise' },
       UNCONFIRMED: { vi: 'chưa xác nhận', en: 'not confirmed' },
-    },
-  },
-  SUBSCRIPTION_RENEWAL_DECIDED: {
-    executionPoint: {
-      AS_PLANNED: { vi: 'theo kế hoạch của kỳ gia hạn', en: 'as planned for the renewal' },
-      MID_TERM: { vi: 'ngay trong kỳ hiện tại', en: 'mid-term' },
-      NEXT_RENEWAL: { vi: 'ở kỳ gia hạn kế tiếp', en: 'at the next renewal' },
     },
   },
   // The words of the kind and the effect of a report are the ones the form of `saasIssueSubmit` shows the reporter, shortened to fit a sentence.

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import {
@@ -7,16 +6,6 @@ import {
   type RunningUncommittedOptions,
 } from '../running-uncommitted/running-uncommitted-facts.service';
 import type { YearBudgetFacts } from './budgets.types';
-
-export interface RunningUncommittedReader {
-  ofCostCenterYears(costCenterId: string, years: readonly number[], tx?: DbTx): Promise<Map<number, bigint>>;
-  ofYear(
-    year: number,
-    today?: BusinessDate,
-    tx?: DbTx,
-    options?: RunningUncommittedOptions,
-  ): Promise<Map<string, bigint>>;
-}
 
 /** Read-only budget figures for the shared three-outcome check; never grants or releases a commitment. */
 @Injectable()

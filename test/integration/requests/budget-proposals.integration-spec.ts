@@ -65,7 +65,6 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
         [file],
       );
       expect(rows[0]).toEqual({ status: 'ATTACHED', proposal_id: proposal.id });
-      expect(await h.budgetRows(`budget_proposal_lines WHERE proposal_id = '${proposal.id}'`)).toBe(0);
     });
 
     it('wants one file at least and ten at most, and writes nothing without one (QĐ-111ab)', async () => {

@@ -86,8 +86,7 @@ Không vòng (`pnpm arch:capabilities --module identity-access`, gate `capabilit
   `account-invitation.service.ts`, `account-status.service.ts`, `account-query.service.ts`,
   `account-administration.policy.ts`; `role-grant.service.ts`, `action-link.service.ts`. Không còn route đổi người giữ vai
   Super Admin trong ứng dụng (QĐ-93e). Email đăng nhập luôn là email công việc (`workEmail`) của nhân viên đọc lại dưới khóa
-  (`resolveLoginEmail` ở `account-invitation.service.ts`): `loginEmail` trong body của `POST /app-users` là trường cũ, bỏ qua được; có gửi mà khác
-  `workEmail` (không phân biệt hoa thường) ⟹ 422 `APP_USER.LOGIN_EMAIL_NOT_WORK_EMAIL`, và không bao giờ được lưu; không có `workEmail` ⟹ 422
+  (`resolveLoginEmail` ở `account-invitation.service.ts`); không có `workEmail` ⟹ 422
   `APP_USER.LOGIN_EMAIL_REQUIRED`. Khi Super Admin sửa `workEmail` của nhân viên đã có tài khoản (`PATCH /employees/{id}`), email đăng nhập đổi theo trong cùng transaction
   (`account-login-email-follow.service.ts`, nối qua `EmployeeAccountsHook.followWorkEmail`; Audit `APP_USER.LOGIN_EMAIL_CHANGED`; `EmployeeAccountsListener` gọi `accounts/app-users/login-email-change-app-users.service.ts` xếp vào outbox, cùng transaction, 2 thư `LOGIN_EMAIL_CHANGED_NOTICE` tới địa chỉ cũ và địa chỉ mới, kể cả tài khoản đang khóa; không đổi nguồn/ngày xác minh email, phiên đang mở, lời mời đang chờ); trùng email đăng nhập của tài khoản khác ⟹ 422 `WORK_EMAIL_TAKEN` theo trường `workEmail`, không ghi gì; xóa email công ty của người đã có tài khoản ⟹ 422 `WORK_EMAIL_REQUIRED_FOR_ACCOUNT` (`followWorkEmail` với `workEmail: null` trả `ACCOUNT_NEEDS_EMAIL`), không ghi gì.
 - `credentials/` — mật khẩu của tài khoản: `credential.service.ts`, `credential.repo.ts`, `password-hasher.service.ts` (Argon2id),

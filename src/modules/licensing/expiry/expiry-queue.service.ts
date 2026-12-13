@@ -10,12 +10,11 @@ import { ProvisioningTaskFrame } from '../provisioning/provisioning-task-frame.s
 import { RevocationService } from '../provisioning/revocation.service';
 import type { ExpiredRightWire, StartedRevocationWire } from './expiry.dto';
 import { ExpiryError } from './expiry.errors';
-import { daysOverdue, isDebt, queueStatusOf, startRefusalOf, type ExpiryQueueStatus } from './expiry.policy';
+import { daysOverdue, queueStatusOf, startRefusalOf, type ExpiryQueueStatus } from './expiry.policy';
 import { ExpiryQueueRepo, type ExpiredRight } from './expiry-queue.repo';
 
 interface QueueQuery {
   status?: ExpiryQueueStatus;
-  debt?: boolean;
   departmentId?: string;
   page: number;
   pageSize: number;
@@ -65,7 +64,6 @@ export class ExpiryQueueService {
       .filter(
         (row) =>
           (!query.status || row.status === query.status) &&
-          (query.debt === undefined || isDebt(row.right.expectedEndDate, today) === query.debt) &&
           (!query.departmentId || row.departmentId === query.departmentId),
       );
     const start = (query.page - 1) * query.pageSize;
@@ -168,7 +166,6 @@ export class ExpiryQueueService {
           },
           expectedEndDate: row.right.expectedEndDate,
           daysOverdue: daysOverdue(row.right.expectedEndDate, today),
-          debt: isDebt(row.right.expectedEndDate, today),
           status: row.status,
           pendingRenewal: row.renewal ? { requestId: row.renewal.requestId, state: row.renewal.state } : null,
           revocation: row.right.revocation

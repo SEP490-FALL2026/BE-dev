@@ -1,7 +1,7 @@
 # Spec: H4.2 — tách capability `project` khỏi root `organization`
 
 - Phụ trách: AI theo giao việc Owner (Prompt 15, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 4, 7, 9.2 (lát H4.2) và `E4 = A` ở mục 12; vị trí HTTP error mapper do Owner chốt trong phiên (xem dưới).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `e053664` (`dev`, H4.3a + metadata
@@ -26,7 +26,7 @@ byte-identical.
 ## Supporting references
 
 - Audit H4.0: mục 4 (hotspot `organization`), 7 (gate), 9.2 (lát H4.2), 9.7, 12 (`E4 = A`);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-23`.
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) `F-23`.
 - [Module structure](../../../rules/module-structure.md): capability folder, folder dùng chung `dto/`, `errors/`,
   `mappers/`, bề mặt công khai `*.service.ts`/`*.types.ts`, ledger chỉ co lại.
 - [H4.1](../h4-1-organization-root-cleanup/spec.md) (mapper project dùng chung, characterization error mapper) và

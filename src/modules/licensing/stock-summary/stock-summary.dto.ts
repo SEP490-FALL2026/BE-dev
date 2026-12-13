@@ -97,5 +97,3 @@ export class StockSummaryQueryDto extends createZodDto(stockSummaryQuerySchema) 
 export class StockSummaryResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(stockSummaryItemSchema), pagination })),
 ) {}
-
-export type StockSummaryItemWire = z.infer<typeof stockSummaryItemSchema>;

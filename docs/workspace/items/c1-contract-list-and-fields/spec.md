@@ -3,7 +3,7 @@
 - Phụ trách: Cursor/dev được Owner giao.
 - Thiết kế ban đầu bởi: Owner + Claude (phiên 05/11/2026).
 - Thiết kế: `ready`. Owner review: thiết kế đã duyệt 05/11/2026
-  ([DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md) §6); spec chưa review.
+  ([DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md) §6); spec chưa review.
 - Nguồn: Docs `3d73a7f` + thay đổi chưa commit 05/11/2026 (`QĐ-101k`, `QĐ-101l`; BRD v4.1 `FR-1.13`, `FR-1.5`; US đã sửa:
   `US-04-13` mới 14 AC, `US-04-04` AC-13 mới — `BE-UserStory/src/EP-04.md`), BE `3e4553b9`.
 - Nhóm roadmap: G3 — chỉ là planning container (xem `## Sizing decision`).

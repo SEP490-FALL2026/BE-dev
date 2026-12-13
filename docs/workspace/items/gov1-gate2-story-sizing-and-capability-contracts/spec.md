@@ -49,7 +49,7 @@ mở được helper/type riêng; port phiên dùng chung có một owner cấp 
 - [Rule work-item sizing](../../../rules/work-item-sizing.md) (tạo ở lát này) và [module structure](../../../rules/module-structure.md).
 - [Wave B spec/plan](../h5-wave-b-identity-access-capability-recovery/spec.md): nguồn của 23 contract nội module hiện có
   consumer và của hai port `ACCOUNT_SESSIONS`, `APPROVAL_ROLE_HOLDINGS`.
-- [Audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md) (E5–E7) và GATE.1 (`5b75930`).
+- [Audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md) (E5–E7) và GATE.1 (`5b75930`).
 - Tracker điều phối ngoài repo: `Prompts/BE-audit-and-architecture-2026-10-18/BE-WORKSTREAM-TRACKER.md`.
 
 ## Explicit out of scope

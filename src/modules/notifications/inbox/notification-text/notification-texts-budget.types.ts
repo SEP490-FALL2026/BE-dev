@@ -130,16 +130,6 @@ export const BUDGET_TEXTS = {
         'The {year} budget proposal deadline moved from {previousSubmissionDeadline:date} to {submissionDeadline:date}.',
     },
   },
-  BUDGET_DEPARTMENT_CEILING_PUBLISHED: {
-    vi: {
-      title: 'Đã công bố trần ngân sách phòng',
-      message: 'Trần ngân sách năm {year} của {departmentId:name} đã được công bố.',
-    },
-    en: {
-      title: 'Department ceiling published',
-      message: 'The {year} budget ceiling of {departmentId:name} was published.',
-    },
-  },
   BUDGET_PROPOSAL_DEADLINE_REMINDER: {
     vi: {
       title: 'Quá hạn nộp đề xuất ngân sách',
@@ -302,26 +292,6 @@ export const BUDGET_TEXTS = {
       title: 'Budget explanation requested',
       message:
         '{costCenterId:name} is marked {light:enum} in the quarterly review ending {month}/{year}. Please provide an explanation by {dueOn:date}.',
-    },
-  },
-  BUDGET_ADJUSTMENT_REQUESTED: {
-    vi: {
-      title: 'Có điều chỉnh ngân sách chờ bạn duyệt',
-      message: 'Finance đề nghị {kind:enum} ngân sách năm {year}. Vui lòng xem xét và quyết định.',
-    },
-    en: {
-      title: 'A budget adjustment awaits your decision',
-      message: 'Finance requested a budget adjustment ({kind:enum}) for {year}. Please review and decide.',
-    },
-  },
-  BUDGET_ADJUSTMENT_DECIDED: {
-    vi: {
-      title: 'Điều chỉnh ngân sách đã có quyết định',
-      message: 'Điều chỉnh {kind:enum} năm {year}[ — {costCenterId:name}] đã được {decision:enum}.',
-    },
-    en: {
-      title: 'Budget adjustment decided',
-      message: 'The {kind:enum} adjustment for {year}[ — {costCenterId:name}] was {decision:enum}.',
     },
   },
   BUDGET_ADJUSTMENT_TRANSFERRED: {

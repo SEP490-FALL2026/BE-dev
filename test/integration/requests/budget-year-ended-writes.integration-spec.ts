@@ -41,7 +41,6 @@ describe('writes on a year that has ended, before the closure has run (integrati
         [
           `SELECT id, state::text, year, updated_at, detached_at FROM budget_versions ORDER BY id`,
           `SELECT id, state::text, year, updated_at, returned_at, withdrawn_at FROM budget_proposals ORDER BY id`,
-          `SELECT version_id, position, description, amount_minor::text, window_from, window_to FROM budget_version_lines ORDER BY version_id, position`,
           `SELECT version_id, seq FROM budget_version_history ORDER BY version_id, seq`,
           `SELECT id, action FROM audit_events WHERE action LIKE 'BUDGET_%' ORDER BY id`,
         ].map(async (text) => (await h.ctx.sql.query<Record<string, unknown>>(text)).rows),

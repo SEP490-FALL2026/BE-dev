@@ -1,7 +1,7 @@
 # Spec: identity-access Wave A — contract layout, error ownership và HTTP mapper (H5.0 → H5.4)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 18, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md),
+- Thiết kế ban đầu bởi: Owner qua [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md),
   mục 4, 7, 9.3 (H5.0 → H5.4), finding F-24, F-25, A4-16, A4-19; quyết định E5 = A, E6 = A, E7 = B chỉ áp cho Wave B.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `ac3eb92` (`dev` = `origin/dev`,
@@ -27,10 +27,10 @@ ledger kiến trúc co đúng phần đã gỡ.
 ## Supporting references
 
 - Audit H4.0: mục 4 (lỗi và mapper của identity-access ở bảy chỗ), 5 (đồ thị nội module), 7 (gate), 9.3, 12 (E5–E7);
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-24, F-25.
-- [Foundation audit 18/10/2026](../../../reviews/be-foundation-audit-2026-10-18/README.md) mục 4.4 (vị trí đích ban đầu;
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) F-24, F-25.
+- [Foundation audit 18/10/2026](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) mục 4.4 (vị trí đích ban đầu;
   layout phẳng trong capability theo rule hiện hành thay cho folder con `dto/`, `errors/`).
-- [CP-0A](../../../reviews/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md) `CP0-04` (chú thích logout).
+- [CP-0A](../../../reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md) `CP0-04` (chú thích logout).
 - [Module structure](../../../rules/module-structure.md), [API contract](../../../rules/api-contract.md),
   [security](../../../rules/security-jobs.md); [Wave 3](../h4-wave3-department-and-root-contracts/spec.md) (mẫu layout
   phẳng theo capability, `mappers/` dùng chung).

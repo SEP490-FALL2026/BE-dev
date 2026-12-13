@@ -202,24 +202,15 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
       expect(await insertProfile(await planWithType('K2'), [null, null, null, null], [null, 0])).toBe('23514');
     });
 
-    it('keeps one profile per plan and one row per person in it, and has no column for a password', async () => {
+    it('keeps one profile per plan, and has no column for a password', async () => {
       const plan = await planWithType('K2');
       await insertProfile(plan, [null, null, null, null]);
-      const member = (employee: string, role: string) =>
-        sqlState(
-          sql,
-          `INSERT INTO plan_workspace_admins (plan_id, employee_id, role) VALUES ($1, $2, $3::"WorkspaceRole")`,
-          [plan, employee, role],
-        );
 
       expect(await insertProfile(plan, [null, null, null, null])).toBe('23505');
-      expect(await member(ownerId, 'OWNER')).toBeNull();
-      expect(await member(ownerId, 'ADMIN')).toBe('23505');
-      expect(await member(randomUUID(), 'ADMIN')).toBe('23503');
 
       const columns = await sql.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
-          WHERE table_name IN ('plan_workspace_profiles', 'plan_workspace_admins')
+          WHERE table_name = 'plan_workspace_profiles'
             AND (column_name ILIKE '%password%' OR column_name ILIKE '%secret%' OR column_name ILIKE '%credential%')`,
       );
       expect(columns.rows).toEqual([]);

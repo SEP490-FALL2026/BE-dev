@@ -6,7 +6,7 @@
   (điểm 5 của `api-list-detail-contract-remediation`).
 - Nguồn: Docs `72e1480` (`US-07-01`, `US-07-02`, `US-07-04` — AC không đổi; `g4-provisioning-failure-handling` đặt mã kỹ
   thuật ở _chi tiết mở rộng_), BE `69f4891`; defect `LD-08` của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: licensing — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

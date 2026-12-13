@@ -136,7 +136,7 @@ PostgreSQL. Bộ chiếu thông báo (`RequestStatusProjectorService`) và `Audi
 trễ đọc là `DB_TRANSACTION_TIMEOUT_MS` + 5 giây. Ràng buộc vận hành: khi API, worker và PostgreSQL chạy trên các máy khác nhau,
 độ lệch đồng hồ giữa chúng phải nhỏ hơn 5 giây (margin của độ trễ đọc), nếu không một event ghi muộn có thể bị bộ chiếu bỏ qua.
 Hiện API, worker và PostgreSQL trên VPS cùng một máy nên ràng buộc này tự đúng; gate: **review** khi đổi cách triển khai
-([nghiệm thu §5](../reviews/be-architecture-test-acceptance-2026-10-29/README.md#5-tiêu-chí-ổn-định-khi-chạy-song-song) ghi phép
+([nghiệm thu §5](../reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md#5-tiêu-chí-ổn-định-khi-chạy-song-song) ghi phép
 kiểm gốc).
 
 Lệnh vận hành theo [operational commands](../rules/operational-commands.md). `InspectionCliModule` (H6.1) chỉ xác thực biến

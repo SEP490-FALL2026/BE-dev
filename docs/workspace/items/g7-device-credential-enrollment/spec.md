@@ -7,7 +7,7 @@
   `US-09-05` AC-13, `US-09-08`, `US-09-09` AC-5); `QĐ-32c`, `QĐ-96j`, `QĐ-100q`, `QĐ-100z`, `QĐ-101g`. BE `3e4553b9`; code đối
   chiếu ở `808318a4`.
 - Nhóm roadmap: G7 — chỉ là planning container, không phải phạm vi của hạng mục này (xem `## Sizing decision`).
-- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/g7-usage-design-2026-11-05/DESIGN.md)
+- [Kế hoạch](plan.md) · [Test plan](test-plan.md) · [DESIGN.md](../../../reviews/packages/g7-usage-design-2026-11-05/DESIGN.md)
   §0, §1, §2.1–§2.3, §3 (mã, credential), §7, §11, §12 (S1b). Lát trước: [`g7-device-registry-acknowledgement`](../g7-device-registry-acknowledgement/spec.md).
 
 ## Business outcome
@@ -297,7 +297,7 @@ Ca ở [test-plan](test-plan.md) (TC-xx); gồm test chống field ma và ma tr�
 O-5 (`revocationCause`), thêm 401 `DEVICE.CREDENTIAL_INVALID` (DESIGN §11 chỉ liệt kê REVOKED/EXPIRED), replay enroll chỉ khi
 secret chưa từng dùng (siết DESIGN §2.1). Chưa review, chưa nghiệm thu.
 
-05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)):
+05/11/2026 (Claude, lượt đồng bộ chéo — [ALIGNMENT](../../../reviews/packages/g7-usage-design-2026-11-05/ALIGNMENT-2026-11-05.md)):
 `@DeviceAuthenticated({ collectorKind? })` + 403 `DEVICE.WRONG_COLLECTOR_KIND` chuyển về lát này (guard chạy trước pipe; một chủ
 cho mọi mã `DEVICE.CREDENTIAL_*` và kind); `CurrentDevice = { credentialId, collectorKind }`; facade `getIntakeContext`/
 `recordAccepted` theo tên S2a đã dùng, cùng hàm cửa sổ với phiên; 503 `TOKEN_VERIFICATION_UNAVAILABLE` thay vì 401 khi CSDL lỗi;

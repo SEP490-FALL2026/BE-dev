@@ -124,7 +124,6 @@ const pageSchema = z.strictObject({
 });
 
 export type MyRequestSummaryWire = z.infer<typeof myRequestItemSchema>;
-export type MyRequestPageWire = z.infer<typeof pageSchema>;
 
 export class MyRequestsQueryDto extends createZodDto(myRequestsQuerySchema) {}
 export class MyRequestsPageResponseDto extends createZodDto(successEnvelopeSchema(pageSchema)) {}

@@ -1,7 +1,7 @@
 # Spec: qd103-request-limits-gh — giới hạn Request theo người thụ hưởng GH-1, GH-2, GH-3; Request nhóm không chứa trưởng phòng
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `draft` (sửa theo audit thiết kế W3, chờ cổng thiết kế). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.2` _Giới hạn theo người thụ hưởng_, _Trưởng phòng_/_Employee_ gửi nhóm, `FR-3.3`,
   `BR-MF1-01`; `QĐ-103c`, `QĐ-103t`(2), `QĐ-103u`(1)(2), `QĐ-104b`, `QĐ-106g`, `QĐ-106h`(2), `QĐ-108c`, `QĐ-103b`; QT v1.7 mục
@@ -50,7 +50,7 @@ GH-1/GH-2; Request tiếp tục **gửi muộn** (thành cấp mới) thì chị
 `US-05-17`; `US-06-14` AC-6; `US-06-01` (cờ GH-3 trên snapshot, `FR-3.14`(1)). Spec cũ `qd96-100-request-sender-rules`,
 `-head-group-request-queue` chỉ đọc tham khảo (còn: nhóm của trưởng phòng từ 2 người; bỏ: dòng trưởng phòng trong nhóm).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-05, L2-06 (vế ứng viên), L2-37 — gỡ chặn W4 `qd103-role-based-access` (ngoại lệ `ROLE_ENDED`), W8 lịch sử theo vai. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-05, L2-06 (vế ứng viên), L2-37 — gỡ chặn W4 `qd103-role-based-access` (ngoại lệ `ROLE_ENDED`), W8 lịch sử theo vai. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

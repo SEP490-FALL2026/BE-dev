@@ -68,7 +68,6 @@ describe('unplaced employee offboarding and first placement (integration, real P
     expect(wire.department).toBeNull();
 
     // No handover duty is made (QĐ-110g).
-    expect(await h.count('handover_duties')).toBe(0);
 
     // Visible to Super Admin in detail and list
     const saDetail = h.dataOf<CaseWire>(await h.readCase(wire.id, h.sa).expect(200));
@@ -419,7 +418,6 @@ describe('unplaced employee offboarding and first placement (integration, real P
       const wire = await h.recordedCase(person);
       expect(wire.department ?? null).toBeNull();
       expect(wire.heldRights).toBe(1);
-      expect(await h.count('handover_duties')).toBe(0);
       await designateIt(person.employeeId, [{ workKind: 'OFFBOARDING_CASE', workId: wire.id }]);
 
       expect(await h.workState(person.employeeId)).toBe('ACTIVE/HANDING_OVER');
@@ -432,14 +430,12 @@ describe('unplaced employee offboarding and first placement (integration, real P
       expect(opened.revocations).toEqual({ created: 1, reasonAdded: 0 });
 
       // Still no duty, and no wait on the claim.
-      expect(await h.count('handover_duties')).toBe(0);
       const [right] = await rightsOf(wire.id);
       expect(right).toMatchObject({ dataLossOnRemoval: true, handover: null });
       const taskId = right.revocation?.taskId ?? '';
       await designateIt(person.employeeId, [{ workKind: 'PROVISIONING_TASK', workId: taskId }]);
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }).expect(200);
-      expect(await h.count('handover_duties')).toBe(0);
 
       // Every revocation is completed; the system closes the case when the lock of the mailbox is written (QĐ-110e), once the hourly
       // pass of the block moment has run (audit A-1).
@@ -460,7 +456,6 @@ describe('unplaced employee offboarding and first placement (integration, real P
 
       expect(wire).toMatchObject({ state: 'LEFT', accessBlockMode: 'BLOCK_NOW' });
       expect(wire).not.toHaveProperty('abrupt');
-      expect(await h.count('handover_duties')).toBe(0);
       await designateIt(person.employeeId, [{ workKind: 'OFFBOARDING_CASE', workId: wire.id }]);
       await h
         .revokeRights(wire.id, {
@@ -469,7 +464,6 @@ describe('unplaced employee offboarding and first placement (integration, real P
         .expect(200);
       const [right] = await rightsOf(wire.id);
       expect(right.revocation?.source).toBe('ABRUPT_DEPARTURE');
-      expect(await h.count('handover_duties')).toBe(0);
       const taskId = right.revocation?.taskId ?? '';
       await designateIt(person.employeeId, [{ workKind: 'PROVISIONING_TASK', workId: taskId }]);
       await h.claim(taskId).expect(200);
@@ -518,7 +512,6 @@ describe('unplaced employee offboarding and first placement (integration, real P
         expect(row.rows[0]).toEqual({ department_id: des.id, cancelled_placement_id: null });
         expect(await h.auditEventsOf('EMPLOYEE.FIRST_PLACEMENT_CANCELLED', emp.id)).toEqual([]);
         expect(await h.placementCount(emp.id)).toBe(1);
-        expect(await h.count('handover_duties')).toBe(0);
       } finally {
         spy.mockRestore();
       }

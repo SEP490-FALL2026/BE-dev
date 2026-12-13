@@ -222,11 +222,6 @@ describe('the deadlines of the budget cycle and the head named after a baseline 
       await setDeadlines(lateDay(), addDays(h.today(), 20));
       const department = await bare();
       const other = await bare();
-      await h.ctx.sql.query(
-        `INSERT INTO budget_department_ceilings (cycle_id, department_id, signed_commitments_minor, planned_seats_minor, priority_minor, total_minor)
-         VALUES ($1, $2, 0, 0, 0, 0)`,
-        [cycleId, department.id],
-      );
       const made = h.dataOf<{ version: { id: string } }>(
         await h.createVersion({ source: 'BASELINE', costCenterId: department.unitId, year: h.year }).expect(201),
       ).version;

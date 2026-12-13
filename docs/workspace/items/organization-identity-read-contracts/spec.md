@@ -8,7 +8,7 @@
 - Nguồn: Docs `72e1480` (`US-03-06` AC-9, AC-14, AC-15, AC-17, `US-01-11` AC-4, `US-04-09`, `US-01-01`, `US-01-03`,
   `US-01-04` — AC không đổi), BE `69f4891`; defect `LD-11` (phần organization), `LD-12`, `LD-14`, `LD-15` (vế
   `departmentWarningList`) của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: organization và identity-access — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

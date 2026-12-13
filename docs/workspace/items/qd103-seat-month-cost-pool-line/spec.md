@@ -1,11 +1,11 @@
 # Spec: qd103-seat-month-cost-pool-line — `SBF-11`: chi phí `K2` theo seat-tháng cho phòng người giữ, dòng _Chưa phân bổ — kho dùng chung_, tỷ lệ seat Trống, cảnh báo vượt Dự phòng kho
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W5 `design-audit-w5.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.2`(1)(2)(4) dòng 920, `FR-5.14`, `FR-8.2`; `QĐ-103k`, `QĐ-103r`, `QĐ-103t`(8), `QĐ-103v`(7)(8), `QĐ-104c`, `QĐ-104g`,
   `QĐ-104i`, `QĐ-104k`(1), `QĐ-106k`, `QĐ-106h`(2), `QĐ-87d`, `QĐ-86`; QT v1.7 C.2, A.4, A.6), BE `712044f9`. Ledger: L1-15, L1-16, L3-28, L4-13. Luật R-H01→R-H03,
-  R-K01, R-K03. Câu tạm chọn: Q-61 (thu hẹp) ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-61 vế thu hồi giữa
+  R-K01, R-K03. Câu tạm chọn: Q-61 (thu hẹp) ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-61 vế thu hồi giữa
   tháng, Q-64 vế từng kho, Q-65; kỹ thuật (chốt ở đây): Q-62, Q-63, Q-64 vế toàn kho.
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).

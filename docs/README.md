@@ -61,28 +61,28 @@ giao một phần G/một G/hai G và các bước thiết kế, audit, implemen
 
 ## Review G0/G1
 
-- [Review và remediation G0/1a/1b](reviews/g0-g1-remediation-2026-10-15/README.md): lịch sử finding, bản sửa remediation, kết quả kiểm chứng và phần còn mở; không phải phê duyệt của dev.
+- [Review và remediation G0/1a/1b](reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md): lịch sử finding, bản sửa remediation, kết quả kiểm chứng và phần còn mở; không phải phê duyệt của dev.
 
 ## Audit nền tảng
 
-- [Audit roadmap/API GAP và chia việc hai dev, 31/10/2026](reviews/roadmap-and-api-gaps-2026-10-31/README.md): đối chiếu
+- [Audit roadmap/API GAP và chia việc hai dev, 31/10/2026](reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md): đối chiếu
   G0–G6 với source, API cần sớm cho FE và hai list G8/G9/Mobile-BE; Owner giữ G7/Tools, bên AI giữ AI G10;
   không phải nghiệm thu.
-- [Audit BE nền tảng 18/10/2026](reviews/be-foundation-audit-2026-10-18/README.md): gate trên revision được audit, finding, quyết định kỹ thuật Q1–Q9 của Owner và giới hạn chưa kiểm chứng; không phải phê duyệt của dev.
-- [Audit kiến trúc toàn bộ `src` H4.0, 19/10/2026](reviews/be-full-src-architecture-audit-2026-10-19/README.md): inventory, finding `A4-01` → `A4-23`, backlog lát nhỏ và quyết định kỹ thuật E1–E9 của Owner; không phải phê duyệt của dev.
-- [Review checkpoint CP-0A, 19/10/2026](reviews/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md): gate và review trước checkpoint `5aac33f`, manifest đường dẫn, finding `CP0-01` → `CP0-10`; không phải phê duyệt của dev.
-- [Kiểm kê chức năng BE và runbook kiểm thử API 20/10/2026](reviews/be-api-manual-verification-2026-10-20/README.md): trạng thái G/US, checklist 60 operation, seed account/role, lệnh vận hành và thứ tự test tay trên HEAD `9a7164a`; không phải nghiệm thu Story.
+- [Audit BE nền tảng 18/10/2026](reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md): gate trên revision được audit, finding, quyết định kỹ thuật Q1–Q9 của Owner và giới hạn chưa kiểm chứng; không phải phê duyệt của dev.
+- [Audit kiến trúc toàn bộ `src` H4.0, 19/10/2026](reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md): inventory, finding `A4-01` → `A4-23`, backlog lát nhỏ và quyết định kỹ thuật E1–E9 của Owner; không phải phê duyệt của dev.
+- [Review checkpoint CP-0A, 19/10/2026](reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md): gate và review trước checkpoint `5aac33f`, manifest đường dẫn, finding `CP0-01` → `CP0-10`; không phải phê duyệt của dev.
+- [Kiểm kê chức năng BE và runbook kiểm thử API 20/10/2026](reviews/foundation-oct/be-api-manual-verification-2026-10-20/README.md): trạng thái G/US, checklist 60 operation, seed account/role, lệnh vận hành và thứ tự test tay trên HEAD `9a7164a`; không phải nghiệm thu Story.
 
 ## Review G2–G4
 
-- [Hoàn tất G2–G4: kiểm kê, quyết định và kế hoạch, 21/10/2026](reviews/g2-g4-completion-2026-10-21/README.md): báo cáo
+- [Hoàn tất G2–G4: kiểm kê, quyết định và kế hoạch, 21/10/2026](reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md): báo cáo
   của tác giả PR #14 trên Docs `9416fe0`; claim, D1–D4 và Q1–Q8 được đối chiếu với baseline Docs `72e1480` ở
   [business-baseline-impact-2026-10-22](workspace/items/business-baseline-impact-2026-10-22/spec.md#đối-chiếu-pr-14-và-trạng-thái-hiện-hành-theo-baseline-mới);
   không phải nghiệm thu Story, D1–D4/Q1–Q8 không phải quyết định Owner.
-- [Review hậu merge G0→G4 và contract collection/detail, 22/10/2026](reviews/g0-g4-post-merge-review-2026-10-22/README.md):
+- [Review hậu merge G0→G4 và contract collection/detail, 22/10/2026](reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md):
   disposition từng lát trên baseline Docs `72e1480`, gate trên cây cuối, ma trận 61 `GET`, finding bảo mật/migration/
   transaction và gói remediation; không phải nghiệm thu Story.
 
 ## Review dịch EN–VI
 
-- [Nghiên cứu và spike dịch nội dung động](reviews/dynamic-content-translation-2026-10-15/README.md): kết quả chất lượng âm tính, trạng thái pending và các finding còn lại; không phải phê duyệt của dev.
+- [Nghiên cứu và spike dịch nội dung động](reviews/foundation-oct/dynamic-content-translation-2026-10-15/README.md): kết quả chất lượng âm tính, trạng thái pending và các finding còn lại; không phải phê duyệt của dev.

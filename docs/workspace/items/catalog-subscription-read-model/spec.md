@@ -6,7 +6,7 @@
   `alerts` trên mọi dòng hay không (điểm 3 của `api-list-detail-contract-remediation`); hợp đồng có biên của
   `planTermsGet#warnings` (`LD-16`, gán ở Prompt 09B ngày 23/10/2026) chưa chọn.
 - Nguồn: Docs `72e1480` (`US-04-03`, `US-04-05`, `US-04-08`, `US-04-11`, `US-12-09` — AC không đổi), BE `69f4891`; defect
-  `LD-01`, `LD-02`, `LD-03`, `LD-16` (vế `planTermsGet#warnings`) của [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  `LD-01`, `LD-02`, `LD-03`, `LD-16` (vế `planTermsGet#warnings`) của [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: catalog và finance — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

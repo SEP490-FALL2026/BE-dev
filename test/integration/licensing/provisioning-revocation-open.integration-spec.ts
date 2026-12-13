@@ -96,7 +96,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(JSON.stringify(events)).not.toContain('vì ');
       expect(JSON.stringify(events)).not.toContain('@acme.vn');
     }
-    expect(opened).toHaveLength(15);
+    expect(opened).toHaveLength(14);
   }, 300000);
 
   it('opens the task in the queue of the IT Admin in charge of the department of the holder today', async () => {
@@ -210,7 +210,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(await h.liveTaskOf(assignmentId)).toBeNull();
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: null, failed_at: null });
 
-      const second = await h.open(assignmentId, 'RE_EXECUTION');
+      const second = await h.open(assignmentId, 'RETURN');
 
       expect(second).toMatchObject({ created: true, reasonAdded: false });
       expect(second.taskId).not.toBe(first.taskId);

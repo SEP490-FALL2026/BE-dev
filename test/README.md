@@ -183,6 +183,6 @@ runner 2 vCPU (run `40923299529`, `40945441332`):
 Chỉ có hai mẫu, nên p95 tạm là mẫu lớn nhất: quy tắc cho job `integration` khoảng 47–48 phút, trong khi `ci.yml` đặt 40 (Owner,
 30/10/2026); Owner quyết giữ hay đổi, tài liệu này không đổi workflow. Chưa có số đo của lượt module bị ảnh hưởng, của
 `e2e-smoke` và của `nightly.yml`. Sau khi tách spec integration (nhiều database hơn) phải đo lại bằng run mới; số gốc ở
-[nghiệm thu mục 11](../docs/reviews/be-architecture-test-acceptance-2026-10-29/README.md#11-bằng-chứng-github-đọc-được-prompt-09-30102026)
+[nghiệm thu mục 11](../docs/reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md#11-bằng-chứng-github-đọc-được-prompt-09-30102026)
 và quy tắc ở [spec](../docs/workspace/items/be-test-architecture-redesign/spec.md#ngân-sách-thời-gian-ci-31102026-od-r8--b).
 CI vẫn `remote-verification-pending` cho tới khi Owner đẩy và đọc run mới.

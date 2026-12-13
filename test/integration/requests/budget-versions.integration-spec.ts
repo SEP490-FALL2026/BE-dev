@@ -61,7 +61,6 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
         reserveReason: 'The plan buys more in the autumn',
         costCenter: { id: department.unitId },
       });
-      expect(await h.budgetRows(`budget_version_lines WHERE version_id = '${version.id}'`)).toBe(0);
       expect((await h.auditEvents('BUDGET_VERSION', version.id)).map((event) => event.action)).toEqual([
         'BUDGET_VERSION.CREATED',
       ]);

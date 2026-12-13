@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-export const AI_CONTRACT_VERSION_V2 = '2';
 export const INVOICE_MAX_BYTES = 5 * 1024 * 1024;
 export const AI_SERVICE_ERROR_CODES_V2 = [
   'CONTEXT_INVALID',
@@ -167,7 +166,6 @@ export const invoiceTaxLineV2Schema = z.strictObject({
   rate: span,
   amount: span,
 });
-export type InvoiceTaxLineV2 = z.output<typeof invoiceTaxLineV2Schema>;
 const invoiceLinesSchema = z
   .array(z.strictObject({ description: span, quantity: span, unitPrice: span, period: span, amount: span }))
   .max(10);
@@ -210,6 +208,3 @@ export const invoiceExtractionResponseV2Schema = z
   ])
   .refine(parsedMatchesStatus, { message: 'parsed is present exactly when parseStatus is OK' });
 export type InvoiceExtractionResponseV2 = z.output<typeof invoiceExtractionResponseV2Schema>;
-export const aiServiceErrorV2Schema = z.strictObject({
-  error: z.strictObject({ code: z.enum(AI_SERVICE_ERROR_CODES_V2), message: z.string() }),
-});

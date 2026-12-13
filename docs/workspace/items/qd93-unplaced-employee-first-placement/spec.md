@@ -112,7 +112,7 @@ Không còn claim: `US-06-14` AC-16 — `D-S23` bỏ thao tác thêm người th
 `E3`/`E10`"), nên không còn vế _chưa xếp phòng_ nào; lát này không khóa hành vi `VALIDATION_ERROR` và không làm gì ở hồ sơ bổ
 sung. Registry cần bỏ lát này khỏi _Remaining owner_ của dòng `US-06-14` AC-16 (01/11/2026).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-02` AC-15 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-02` `QĐ-100t`); code đã merge là lịch sử, khóa ở scope map là `not affected`.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ bỏ khỏi bảng `US-03-02` AC-15 (partial) — Story `RETIRED` ở Docs `5bb2e6a` (`US-03-02` `QĐ-100t`); code đã merge là lịch sử, khóa ở scope map là `not affected`.
 
 ## Supporting references
 

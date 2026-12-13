@@ -1,7 +1,7 @@
 # Spec: qd103-renewal-request-window — cửa sổ gửi Request tiếp tục 30 ngày (tham số), nhắc khi cửa sổ mở, duyệt thì kéo dài tự động
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (subagent thiết kế W3), đợt W3 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `draft` (sửa theo audit thiết kế W3, chờ cổng thiết kế). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.22`(1)(3)(4)(6)(9), `FR-2.8`, `BR-MF1-08`; `QĐ-104a`, `QĐ-108a`, `QĐ-108b`, `QĐ-106h`(2),
   `QĐ-94c`(3); QT v1.7 mục 1.1, A.4 dòng _Cửa sổ Request tiếp tục_), BE `1cd81101`. Ledger: L2-22, L2-24, L2-37 (vế cửa sổ);
@@ -47,7 +47,7 @@ ngày kết thúc đã duyệt (tham số; đổi tham số thì cửa sổ chư
 người dùng và trưởng phòng khi cửa sổ mở_. Spec cũ `qd96-100-renewal-chaining-and-window` chỉ đọc tham khảo (còn: nối tiếp, cửa
 sổ 30 ngày; đổi: tham số, chỉ quyền có thời hạn).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-22, L2-24, L2-37 — gỡ chặn `qd103-subscription-adjustment-point` (đếm Request tiếp tục chờ). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-22, L2-24, L2-37 — gỡ chặn `qd103-subscription-adjustment-point` (đếm Request tiếp tục chờ). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

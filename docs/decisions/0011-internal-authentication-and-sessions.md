@@ -8,7 +8,7 @@ Items marked _lead decision_ were chosen on 12/10/2026; the planned pre-merge re
 gate was not completed. AI research, drafting and testing do not constitute developer approval.
 
 _Update 18/10/2026:_ HEAD `186ad5f` (which contains the body-delivery change `1336bd5`) passed `pnpm check`,
-e2e and isolated integration in the [BE foundation audit](../reviews/be-foundation-audit-2026-10-18/README.md). The
+e2e and isolated integration in the [BE foundation audit](../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md). The
 Owner's technical decisions Q1–Q3 of that audit are recorded under decisions 2 and 3 below. This ADR stays
 **Proposed**: the developer review is still **pending**, and the audit and the decisions do not replace it.
 
@@ -177,7 +177,7 @@ pnpm 11.1.3 with an explicit `allowBuilds` list, and CI runs
 
 The [research note](../workspace/items/us-01-bootstrap-login-session/research.md) records
 the initial isolated experiments. The consolidated
-[G0/G1 review and remediation report](../reviews/g0-g1-remediation-2026-10-15/README.md)
+[G0/G1 review and remediation report](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md)
 records the findings, test results and remaining limits through `a0cf5f1`. That remediation retires
 pooled connections after client-side query timeout and has entered `origin/dev` through PR #7/#8.
 The results belong to the named revisions and do not close developer review or acceptance;

@@ -2,7 +2,7 @@
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
 - Thiết kế ban đầu bởi: subagent của chat review (`SEP-Start 114`), đợt W6 của tracker
-  `docs/reviews/qd103-108-alignment-2026-11-08/README.md`, 08/11/2026.
+  `docs/reviews/audits/qd103-108-alignment-2026-11-08/README.md`, 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W6 `design-audit-w6.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-3.10`, `FR-4.12`, `FR-4.14a`, `BR-MF5-01`→`BR-MF5-04`, `INV-09`, `OI-02`, bảng thông báo dòng 1044–1045,
   1074–1076; QT v1.7 mục 5.3–5.5, ngoại lệ MF-5, A.4; sơ đồ `MF-5` L1 v4.1, `SBF-04` `d_route` (_gộp theo tuần_); `QĐ-66t`, `QĐ-66r`, `QĐ-90c`, `QĐ-94e`,
@@ -49,7 +49,7 @@ kết thúc. Dashboard trưởng phòng đếm ghost seat thật (`counted`).
 `US-10-03` AC-11, AC-13, `US-10-05` AC-3, `US-07-05` AC-10, AC-20, `US-12-15` dòng 4, 5, 9, 20, 22, 27, 30 và AC-9, AC-13, AC-19, AC-20, AC-25.
 Spec cũ `g7-g3-g4-decisions` chỉ là khung; `qd96-100-revocation-deadline-and-withdraw` — xem `qd103-revocation-grace-notice`.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L4-06, L4-08 (đủ) — kịch bản demo MF-5: `qd103-seed-demo-v4` (W7); `US-10-09` ngoài MVP (`QĐ-90d`). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L4-06, L4-08 (đủ) — kịch bản demo MF-5: `qd103-seed-demo-v4` (W7); `US-10-09` ngoài MVP (`QĐ-90d`). Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

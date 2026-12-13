@@ -121,7 +121,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetReviewPeriodSign: 'BUDGET_REVIEW.SIGNED',
   budgetReviewLineExplain: 'BUDGET_REVIEW.LINE_EXPLAINED',
   budgetAdjustmentCreate: 'BUDGET_ADJUSTMENT.CREATED',
-  budgetAdjustmentDecide: 'BUDGET_ADJUSTMENT.DECIDED',
   budgetAdjustmentList: 'BUDGET_ADJUSTMENT.LISTED',
   budgetCycleDelete: 'BUDGET_CYCLE.DELETED',
   budgetCycleOpen: 'BUDGET_CYCLE.OPENED',

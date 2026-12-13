@@ -70,6 +70,24 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   };
 
+  const freeMonthOf = async (subscriptionId: string): Promise<string> => {
+    const taken = new Set(
+      (
+        await world.facts.rows<{ month: string }>(
+          `SELECT to_char(service_month, 'YYYY-MM') AS month
+             FROM purchase_invoices
+            WHERE subscription_id = $1 AND state <> 'RETURNED'`,
+          [subscriptionId],
+        )
+      ).map((row) => row.month),
+    );
+    for (let offset = -2; offset >= -6; offset -= 1) {
+      const candidate = shiftMonth(call().today(), offset);
+      if (!taken.has(candidate)) return candidate;
+    }
+    throw new Error(`No free service_month in [today-2..today-6] for subscription ${subscriptionId}`);
+  };
+
   const stateOf = async (id: string) =>
     (await world.facts.one<{ state: string }>(`SELECT state::text FROM purchase_invoices WHERE id = $1`, [id])).state;
 
@@ -83,7 +101,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
 
   it('hóa đơn thuê bao kho: IT nộp, Finance ký ⟹ thực chi của tháng kỳ ở kho chung; người nộp không tự ký #PI1 @B2', async () => {
     const subscriptionId = await call().subscriptionOf('Canva Business');
-    const freeMonth = shiftMonth(call().today(), -2);
+    const freeMonth = await freeMonthOf(subscriptionId);
     const sent = await call().post(
       'NV-ITA2',
       '/purchase-invoices',
@@ -135,7 +153,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
 
   it('Finance trả hóa đơn kèm lý do; IT nộp lại; Finance ký #PI1 @B2', async () => {
     const subscriptionId = await call().subscriptionOf('Jira Standard');
-    const freeMonth = shiftMonth(call().today(), -2);
+    const freeMonth = await freeMonthOf(subscriptionId);
     const sent = await call().post(
       'NV-ITA1',
       '/purchase-invoices',

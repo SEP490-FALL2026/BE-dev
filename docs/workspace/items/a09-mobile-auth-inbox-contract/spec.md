@@ -1,6 +1,6 @@
 # Spec: A-09 — đăng nhập, phiên, hộp thông báo và bàn giao contract Mobile (`US-16-04`)
 
-- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-09 của [backlog Dev A](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
+- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-09 của [backlog Dev A](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
 - Thiết kế ban đầu bởi: AI theo giao việc của điều phối (31/10/2026) — từ mục A-09 của backlog Dev A.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `d6d868c` (BRD v3.57, US v0.15 — `US-16-01`→`US-16-04`, `US-01-01` AC-16/AC-17, `US-01-10`, `US-05-15`, `US-12-15`), BE `6eb12d1`.

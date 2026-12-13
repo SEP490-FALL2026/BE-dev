@@ -1,7 +1,7 @@
 # Spec: a10-super-admin-dashboard — trang tổng quan Super Admin (vận hành hệ thống và tổ chức)
 
 - Phụ trách: AI implementer theo giao việc Dev A (`A-10`).
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-12-15` AC-7, _Sáu trang tổng quan_ Super Admin; `FR-2.1`, `FR-2.14`,
   `FR-3.17`, `QĐ-87a`), BE `6eb12d1` + diff `A-02`.

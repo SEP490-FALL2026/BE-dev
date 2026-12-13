@@ -2,7 +2,7 @@
 
 - Phụ trách: AI theo giao việc Owner (Prompt 25, 20/10/2026).
 - Thiết kế ban đầu bởi: Owner — finding A4-11 của
-  [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md), bảng D-1 → D-4 của
+  [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md), bảng D-1 → D-4 của
   [H8](../h8-data-import-wave/spec.md#beh1--characterization-hai-đường-kiểm-dòng-a4-11), quyết định kỹ thuật của Owner
   trong Prompt 25 (giữ D-1 → D-4, chỉ dùng chung quyết định đủ điều kiện của phòng/chức vụ).
 - Thiết kế: `ready`. Owner review: chưa review.
@@ -47,7 +47,7 @@ nguyên; người dùng, HTTP, file import, preview đã lưu và audit không t
 
 ## Supporting references
 
-- [Audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md) mục 4 (A4-11), 9.6 (BEH.1).
+- [Audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md) mục 4 (A4-11), 9.6 (BEH.1).
 - [H8 Data Import Wave](../h8-data-import-wave/spec.md) (D-1 → D-4, spec characterization 13 ca).
 - [Nhập tay nhân viên](../g2-job-title-catalogue-and-manual-employee/spec.md) (T-16),
   [import preview/confirm](../g2-employee-import-preview-confirm/spec.md).

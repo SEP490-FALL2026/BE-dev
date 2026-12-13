@@ -1,7 +1,7 @@
 # Spec: Operations Foundation — config, hạ tầng đã mount và composition root (H6.3 + H6.4 + ROOT.1)
 
 - Phụ trách: AI theo giao việc Owner (Prompt 22, 19/10/2026).
-- Thiết kế ban đầu bởi: Owner — mục 9.4 của [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md)
+- Thiết kế ban đầu bởi: Owner — mục 9.4 của [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md)
   (H6.3, H6.4, ROOT.1; finding F-34 phần còn lại, A4-04, A4-06, A4-07), quyết định Owner E2 = A, E3 = C (09B) và
   Prompt 22.
 - Thiết kế: `ready`. Owner review: chưa review.
@@ -48,8 +48,8 @@ Compose config; HTTP/OpenAPI, schema, auth/session và outbox không đổi.
 
 ## Supporting references
 
-- [Audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md) mục 3, 6, 8.2, 9.4, 12 và quyết
-  định Owner E2/E3; [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-34).
+- [Audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md) mục 3, 6, 8.2, 9.4, 12 và quyết
+  định Owner E2/E3; [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (F-34).
 - [ADR-0012](../../../decisions/0012-account-email-delivery.md) (vòng thăm dò PostgreSQL ở worker, vẫn Proposed),
   [ADR-0011](../../../decisions/0011-internal-authentication-and-sessions.md) (session chỉ ở PostgreSQL) — không đổi.
 - [Module structure](../../../rules/module-structure.md), [work-item sizing](../../../rules/work-item-sizing.md),

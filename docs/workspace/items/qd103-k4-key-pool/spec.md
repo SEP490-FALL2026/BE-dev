@@ -1,12 +1,12 @@
 # Spec: qd103-k4-key-pool — kho khóa `K4`: cấp khóa từ kho theo thiết bị đã đăng ký, giải phóng cam kết, thu hồi về kho, rút khỏi kho
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (qua cổng thiết kế W4, đã sửa theo audit). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-1.9`, `FR-2.3`, `FR-2.10`, `FR-3.23`, `FR-5.8`(2); `QĐ-103d`(2), `QĐ-103v`(1)(8), `QĐ-103k`, `QĐ-106d`,
   `QĐ-106e`; QT v1.7 `C-13`, `C-18`, mục 1.10), BE `5fd5f594`. Ledger: L2-21, L4-11, L3-21. Luật R-C04, R-E01, R-E04, R-J07 (vế _`K4` khóa
   về kho_), R-J08. Theo nguồn: thiết bị đã đăng ký (`US-07-01` AC-10 — thay Q-37). Câu TẠM CHỌN: Q-10 = B; Q-38, Q-50, Q-51
-  ([REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  ([REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
 - Spec cũ đọc tham khảo: `a05-k4-key-grant-by-device` (lấy: khóa thuê bao → khóa key `FOR UPDATE` → đăng ký thiết bị, hai IT tranh khóa
   cuối ⟹ đúng một), `a05-k4-device-revocation` (lấy: hoàn tất = gỡ kích hoạt; bỏ: trạng thái `RETIRED`). Đã kiểm lại theo nguồn §2.
 - Nhóm roadmap: G4, G6 (từ re-pin scope map 11/11/2026) — bó finding `qd103-108-alignment`.
@@ -50,7 +50,7 @@ chỉ còn hai trạng thái; _rút khỏi kho_ là hành động có lý do, kh
 AC-2 (tranh khóa cuối); `US-07-05` AC-6 (về kho), AC-7 (_không chuyển máy_ ⟹ sức chứa không tăng — thực hiện bằng rút khỏi kho theo Q-10 B,
 chờ Owner sửa chữ _ngừng dùng_ ở Docs); `US-05-08`/SBF-03a (hoàn trả); `US-06-06`; `FR-5.8`(2) _toàn bộ khi `K4` cấp từ kho_.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-21, L4-11, L3-21 — gỡ chặn `qd103-purchase-invoice-sbf19` (hóa đơn `K4`), W6 ghost seat `K4` qua `SBF-18`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-21, L4-11, L3-21 — gỡ chặn `qd103-purchase-invoice-sbf19` (hóa đơn `K4`), W6 ghost seat `K4` qua `SBF-18`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 
@@ -171,4 +171,4 @@ _Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.
 
 - 08/11/2026: tạo ở W4 (subagent soạn). Chưa qua cổng audit thiết kế. Chưa nghiệm thu.
 - 08/11/2026: sửa theo audit thiết kế W4: DA4-01, DA4-02 (Cao), DA4-17, DA4-24, DA4-25, DA4-26 sửa; áp DA4-09 (`*_values`). Q-37 bỏ, theo
-  `US-07-01` AC-10. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.
+  `US-07-01` AC-10. Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.

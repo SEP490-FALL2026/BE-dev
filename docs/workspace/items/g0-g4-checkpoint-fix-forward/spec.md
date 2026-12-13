@@ -76,7 +76,7 @@ trên lịch sử migration thật, test HTTP thật, test đua khóa tất đ�
 
 ## Supporting references
 
-- Báo cáo Prompt 28 (Owner giữ), [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md),
+- Báo cáo Prompt 28 (Owner giữ), [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md),
   [database rules](../../../rules/database-business.md) (`DB-05`, `DB-15`, `DB-16`),
   [operational commands](../../../rules/operational-commands.md).
 - Hành vi ứng dụng làm chuẩn cho chủ sở hữu tài khoản dịch vụ: `seat-baseline-import.service.ts` (phòng của người chịu

@@ -44,7 +44,6 @@ describe('the departure of a person and the revocation of their seats (e2e, D-3)
     caseId = recorded.id;
 
     expect(recorded).toMatchObject({ state: 'HANDING_OVER', heldRights: 2, lastWorkingDay: h.day(10) });
-    expect(await h.count('handover_duties')).toBe(0);
     await request(h.server()).get('/api/v1/me').set(h.as(leaver.account)).expect(200);
   });
 

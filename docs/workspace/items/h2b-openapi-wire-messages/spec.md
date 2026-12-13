@@ -3,7 +3,7 @@
 - Phụ trách: AI theo giao việc Owner (Prompt 05, 18/10/2026).
 - Thiết kế ban đầu bởi: AI theo giao việc Owner, từ lát H2 của
   [foundation-remediation-handoff-2026-10-18](../foundation-remediation-handoff-2026-10-18/spec.md), finding F-28, F-29 và
-  quyết định Owner Q8 của [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md).
+  quyết định Owner Q8 của [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (BRD v3.46, US v0.15 — không Story nào được giao; không có quyết định `QĐ-*` mới), BE `bd05007`
   (`dev`) cộng H2a/04B chưa commit. Q8 là quyết định **kỹ thuật** của Owner, không phải `QĐ-*`.

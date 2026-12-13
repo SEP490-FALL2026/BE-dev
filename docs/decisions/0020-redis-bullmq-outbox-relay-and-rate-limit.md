@@ -3,7 +3,7 @@
 ## Trạng thái
 
 **Proposed** — 27/11/2026, viết theo quyết định của Owner `QĐ-115ap` (21/11/2026), `QĐ-118a` (23/11/2026) và câu trả lời OQ-W5R-1 → OQ-W5R-6 ngày 27/11/2026
-([OWNER-ANSWERS](../reviews/redesign-w5-redis-2026-11-27/OWNER-ANSWERS.md)). Proposed chưa phải Accepted: chưa có sự kiện Owner chấp nhận ADR này. Một trợ lý AI nghiên cứu và soạn; đó không phải review hay
+([OWNER-ANSWERS](../reviews/redesign/w5-redis-2026-11-27/OWNER-ANSWERS.md)). Proposed chưa phải Accepted: chưa có sự kiện Owner chấp nhận ADR này. Một trợ lý AI nghiên cứu và soạn; đó không phải review hay
 phê duyệt.
 
 **Thay một phần:**
@@ -147,5 +147,5 @@ phê duyệt.
 
 ## Kiểm chứng
 
-Ghi ở `docs/reviews/redesign-w5-redis-2026-11-27/` (PROGRESS, REVIEW) khi đợt chạy: test integration với Redis thật trên CI GitHub, kiểm Bull Board trên trình duyệt. Khả
+Ghi ở `docs/reviews/redesign/w5-redis-2026-11-27` (PROGRESS, REVIEW) khi đợt chạy: test integration với Redis thật trên CI GitHub, kiểm Bull Board trên trình duyệt. Khả
 năng gửi thật qua nhà cung cấp SMTP vẫn **chưa** được kiểm như ADR-0012 ghi.

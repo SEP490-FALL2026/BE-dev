@@ -13,7 +13,7 @@
   [ma trận](../business-baseline-impact-2026-10-22/spec.md#ma-trận-tác-động-ae).
 - _Review hậu merge 22/10/2026 (Prompt 08):_ khi gỡ blocker, cổng G5 phải kiểm Request **trong** transaction cấp có khóa
   và bảo đảm một lần cấp mỗi Request (`DB-06` của
-  [review](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit); câu Q3
+  [review](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit); câu Q3
   của PR #14); vế _thực thi tác vụ cho chính IT Admin lúc cấp_ của `QĐ-77m` (Q2) cũng ở đây.
 - [Kế hoạch](plan.md).
 

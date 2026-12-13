@@ -1,11 +1,11 @@
 # Spec: qd103-subscription-close-kpi4-savings — đóng thuê bao, `KPI-4` seat-tháng do lỡ điểm điều chỉnh, tiết kiệm thực khi hóa đơn kỳ sau thấp hơn
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W5 `design-audit-w5.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `KPI-4` dòng 98, `FR-1.12`(8)(10), `FR-4.15` dòng 904–906; `QĐ-99i`, `QĐ-98e`, `QĐ-103n`, `QĐ-103t`(9), `QĐ-103y`(4),
   `QĐ-104d`(1)(2), `QĐ-104k`(5), `QĐ-103j`, `QĐ-94h`, `QĐ-66w`, `QĐ-60a`; QT v1.7 C.2.2–C.2.4), BE `712044f9`. Ledger: L3-12, L3-15, L3-17. Luật R-G06
-  (vế đóng), R-G09, R-G10. Câu tạm chọn: Q-58 (thu hẹp), Q-60 (gộp Q-78), Q-72 ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md));
+  (vế đóng), R-G09, R-G10. Câu tạm chọn: Q-58 (thu hẹp), Q-60 (gộp Q-78), Q-72 ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md));
   theo nguồn: Q-57, Q-59 (vế `K1` hoãn W8 — ledger), đóng **không** gọi `SBF-18` (`QĐ-99i` thắng US-11-04 AC-11→AC-13, US-11-03 AC-10, AC-12, AC-19);
   kỹ thuật: Q-79; lệch Docs: Q-77 (US-12-19 AC-1, AC-6, AC-8 trái `QĐ-104d`(1) — báo Owner).
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.

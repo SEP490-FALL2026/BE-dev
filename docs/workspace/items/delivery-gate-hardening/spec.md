@@ -6,7 +6,7 @@
   09C. Owner chọn `GATE-EOL=A` (chỉ `openapi.json text eol=lf`) và giao triển khai qua Prompt 09 ngày 22/10/2026 — đó là giao
   việc, không phải review hay nghiệm thu.
 - Nguồn: Docs `72e1480`, BE `69f4891`; finding `GATE-01`, `GATE-02`, `DB-05`, `DB-15`, `DB-16`, `DB-17` của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#6-lệnh-và-kết-quả-trên-cây-cuối).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#6-lệnh-và-kết-quả-trên-cây-cuối).
 - Nhóm roadmap: xuyên module — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

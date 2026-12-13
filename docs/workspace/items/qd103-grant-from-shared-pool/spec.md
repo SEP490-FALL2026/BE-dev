@@ -1,12 +1,12 @@
 # Spec: qd103-grant-from-shared-pool — cấp từ kho dùng chung trước khi mua, chặn thuê bao trùng, giá theo thuê bao chính
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W4), đợt W4 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (qua cổng thiết kế W4, đã sửa theo audit). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-2.3`, `FR-3.23`, `BR-MF1-09`; `QĐ-103d`(2), `QĐ-103f`(2), `QĐ-103k`, `QĐ-103t`(3),
   `QĐ-103v`(3), `QĐ-104k`(3), `QĐ-106e`, `QĐ-108d`, `QĐ-89e` (hệ quả); QT v1.7 `C-13`, mục 1.9–1.11, C.2), BE `5fd5f594`. Ledger:
   L2-27, L2-28, L2-29, L4-19, L3-06 (vế chặn trùng + bỏ ràng buộc phòng; drop cột ở W5); finding F-012. Luật R-E02, R-E05, R-E06,
-  R-H01 (vế _phòng người nhận từ ngày cấp_). Câu TẠM CHỌN: Q-04 = C; Q-35, Q-36 ([REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
+  R-H01 (vế _phòng người nhận từ ngày cấp_). Câu TẠM CHỌN: Q-04 = C; Q-35, Q-36 ([REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)).
 - Nhóm roadmap: G3, G4 (từ re-pin scope map 11/11/2026) — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 
@@ -46,7 +46,7 @@ thuê bao thứ hai cùng (ứng dụng, gói) `K2`/`K4` bị chặn. Cờ thuê
 `US-07-13` AC-1→AC-4, AC-8 (vế _mua 2 seat cho Request 1 người ⟹ từ chối_), AC-6 (vế _tránh được_ `K4`); `US-07-01` AC-1, AC-2;
 `US-04-14` AC-2, AC-3; `US-02-05` AC-19 (khởi tạo cho phép trùng); `US-12-04` (_tránh được_ là chỉ số, không cộng).
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-27, L2-28, L2-29, L4-19, L3-06 (một phần), F-012 — gỡ chặn `qd103-k4-key-pool`, `qd103-role-based-access`, `qd103-purchase-invoice-sbf19`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L2-27, L2-28, L2-29, L4-19, L3-06 (một phần), F-012 — gỡ chặn `qd103-k4-key-pool`, `qd103-role-based-access`, `qd103-purchase-invoice-sbf19`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 
@@ -185,4 +185,4 @@ NOT NULL`, `plan_id`, `provisioning_type` CHECK ∈ (`K2`,`K4`), `months smallin
 
 - 08/11/2026: tạo ở W4 (subagent soạn). Chưa qua cổng audit thiết kế. Chưa nghiệm thu.
 - 08/11/2026: sửa theo audit thiết kế W4 (`design-audit-w4.md`): DA4-19, DA4-20, DA4-21, DA4-22, DA4-23 sửa; nhận phần DA4-04 (capability
-  `shared-pool`). Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.
+  `shared-pool`). Không finding nào bị bác. Chi tiết ở plan _Design review_ và [REVISION-NOTES](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md). Chưa nghiệm thu.

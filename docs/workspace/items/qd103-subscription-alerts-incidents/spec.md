@@ -1,12 +1,12 @@
 # Spec: qd103-subscription-alerts-incidents — cảnh báo đỏ, gói tháng _giữ nguyên_, sự cố gia hạn, hết hạn chưa gia hạn, nhắc kỳ, dashboard IT
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`, subagent soạn W5), đợt W5 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready` (đã sửa theo audit thiết kế W5 `design-audit-w5.md`, chờ chat review duyệt). Owner review: chưa review (chế độ tự chạy).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-1.4`, `FR-1.12`(4)(7)(10)(11)(13), `FR-5.14`; `QĐ-103e`, `QĐ-103v`(5)(9), `QĐ-104d`(2), `QĐ-106i`(1)(2)(4)(5),
   `QĐ-106h`(2), `QĐ-98e`, `QĐ-99h`; QT v1.7 C.2.2, A.6 dòng 144–145), BE `712044f9`. Ledger: L3-07, L3-08, L3-09, L3-16, L3-18, L3-19. Luật R-G04
   (vế Finance khi mặc định), R-G05→R-G08, R-K01, R-K03. Câu: Q-07 = C (vế thời điểm = lúc Finance xác nhận, kỹ thuật), Q-08 = A, Q-11 = A (tạm chọn W0);
-  Q-60 (gộp Q-78) ([QUESTIONS](../../../reviews/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-54, Q-55, Q-80; kỹ thuật: Q-56.
+  Q-60 (gộp Q-78) ([QUESTIONS](../../../reviews/audits/qd103-108-alignment-2026-11-08/QUESTIONS.md)); theo nguồn: Q-54, Q-55, Q-80; kỹ thuật: Q-56.
 - Nhóm roadmap: không — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 

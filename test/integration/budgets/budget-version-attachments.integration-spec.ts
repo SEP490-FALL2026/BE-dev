@@ -1,10 +1,5 @@
 import { Client } from 'pg';
-import {
-  AttachmentDataWire,
-  BudgetAttachmentHarness,
-  SAMPLE_PDF,
-  SAMPLE_XLSX,
-} from '../../support/budget-attachment-harness';
+import { AttachmentDataWire, BudgetAttachmentHarness, SAMPLE_PDF } from '../../support/budget-attachment-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
 
 const h = new BudgetAttachmentHarness();
@@ -281,22 +276,6 @@ describe('budget version attachments (integration, real PostgreSQL)', () => {
 
     await h.removeVersionAttachment(version.id, ids[0]).expect(200);
     await h.uploaded(SAMPLE_PDF, h.finance, { versionId: version.id });
-  });
-
-  it('keeps documents apart from figures: a spreadsheet attached to a version creates no line (US-06-09 AC-24)', async () => {
-    const { version } = await waiting();
-    const lines = async () =>
-      Number(
-        (
-          await h.ctx.sql.query<{ n: string }>(`SELECT count(*) AS n FROM budget_version_lines WHERE version_id = $1`, [
-            version.id,
-          ])
-        ).rows[0].n,
-      );
-    const before = await lines();
-
-    await h.uploaded(SAMPLE_XLSX, h.finance, { versionId: version.id });
-    expect(await lines()).toBe(before);
   });
 
   /** A second connection discards the file in a transaction that is still open when the complete reaches its row. */

@@ -324,4 +324,3 @@ export type ApprovalSummaryWire = z.infer<typeof approvalSummarySchema>;
 export type NextYearBudgetWire = z.infer<typeof nextYearBudgetSchema>;
 export type ApprovalDetailWire = z.infer<typeof approvalDetailSchema>;
 export type BatchDecisionResultWire = z.infer<typeof resultSchema>;
-export type SpendDecisionBody = z.infer<typeof spendDecisionBodySchema>;

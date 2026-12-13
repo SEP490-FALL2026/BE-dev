@@ -24,7 +24,7 @@ sạch): sổ quyết định `QĐ-01` → `QĐ-109`, BRD **v4.11**, Phạm vi *
 (`BASELINED` 146, `RESEARCH-DEPENDENT` 3, `DEFERRED` 5; `RETIRED` 29), **1 864** AC đang dùng (bảng _Số đếm hiện hành_ của
 `user-stories-and-epics.md`; đếm lại từ `BE-UserStory/src/EP-*.md` bằng script đọc của lượt re-pin, khớp).
 
-Scope map G1–G10 của [roadmap](../roadmap.md) pin commit này từ 11/11/2026 ([C3](../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md));
+Scope map G1–G10 của [roadmap](../roadmap.md) pin commit này từ 11/11/2026 ([C3](../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md));
 spec `qd103-*` pin Docs `9c7f386` (giữa hai commit chỉ EP-05, EP-06, EP-12 đổi, thêm AC, không đánh số lại AC cũ). Hash dưới
 là SHA-256 của `git show 5bb2e6a:<tệp>`, chuẩn hóa LF, bỏ BOM.
 
@@ -325,7 +325,7 @@ Không chép BRD vào spec; spec dẫn mục/AC theo hash này. `S-2026-10-12b` 
 
 ## Delta sau baseline: `QĐ-68` (chưa thay snapshot của G0/1a/1b)
 
-[Review G0/G1](../reviews/g0-g1-remediation-2026-10-15/README.md) ghi nhận working tree Docs
+[Review G0/G1](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md) ghi nhận working tree Docs
 BRD v3.37, Phạm vi v1.25 và `QĐ-68a`→`68f`; các thay đổi này nay nằm trong `S-2026-10-14b` = Docs `3341ea0`.
 G0/1a/1b giữ nguồn thiết kế `S-2026-10-12b`; EP-01 và các định nghĩa yêu cầu của ba spec đó được kiểm trong báo cáo
 vẫn khớp baseline. Delta không có nghĩa BE đã hiện thực các quyết định này.
@@ -338,7 +338,7 @@ vẫn khớp baseline. Delta không có nghĩa BE đã hiện thực các quyế
   Ngoại lệ placement khởi tạo từ ngày vào của `QĐ-67a`/`QĐ-68f` giữ nguyên.
 - R-10/R-11 đã được đưa vào thiết kế [G2 đầu](items/g2-job-title-catalogue-and-manual-employee/spec.md) (pin `3341ea0`,
   migration/test plan trong plan của item); peer review là tùy chọn theo [quy trình](README.md).
-  Xem [review G0/G1](../reviews/g0-g1-remediation-2026-10-15/README.md).
+  Xem [review G0/G1](../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md).
 
 ## Snapshot `S-2026-10-12` (lịch sử)
 

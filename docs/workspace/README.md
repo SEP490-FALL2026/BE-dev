@@ -32,7 +32,7 @@ container giao việc; mỗi hạng mục là một outcome kiểm chứng độ
 `single-story`, `grouped-stories`, `split-story`, `technical-enabler`), mỗi AC của nhóm G có đúng một chủ trong scope map
 `### Work-item decomposition: Gx` của roadmap (lập trước hạng mục đầu tiên) và Size exception là bằng chứng đủ trường.
 Phần còn lại dưới đây là cấu trúc spec/plan (nguồn: [audit nền tảng
-18/10/2026](../reviews/be-foundation-audit-2026-10-18/README.md)):
+18/10/2026](../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md)):
 
 - Tách **`Primary Story/AC`** (đã giao, mỗi dòng `full`/`partial`/`n/a` theo rule sizing) khỏi **`Supporting
 references`** (chỉ truy vết, không tính là đã implement) và **`Explicit out of scope`**. Không ghi Story hoàn thành khi

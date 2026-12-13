@@ -144,18 +144,6 @@ export const MF1_SLA_TEXTS = {
       },
     },
   },
-  FINANCE_QUESTION_REMINDER: {
-    vi: {
-      title: 'Câu hỏi gửi Finance chưa được trả lời',
-      message:
-        'Câu hỏi về yêu cầu {requestId:name} gửi Finance đã quá hạn[ {overdueWorkingDays} ngày làm việc] (nhắc lần {reminderNumber}).',
-    },
-    en: {
-      title: 'A question to Finance is unanswered',
-      message:
-        'The question to Finance about request {requestId:name} is overdue[ by {overdueWorkingDays} working days] (reminder {reminderNumber}).',
-    },
-  },
   STEP_BACKLOG_ALERT: {
     vi: {
       title: 'Có người đang tồn nhiều bước',

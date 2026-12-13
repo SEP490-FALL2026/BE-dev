@@ -7,7 +7,7 @@
 
 ## Bối cảnh
 
-Owner đã chọn E2 = A ([audit H4.0](../reviews/be-full-src-architecture-audit-2026-10-19/README.md), H6.4): không đồ thị nào
+Owner đã chọn E2 = A ([audit H4.0](../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md), H6.4): không đồ thị nào
 mount `ObjectStorageModule` hay `QueueInfrastructureModule` khi chưa có Story nào lưu tệp hay dùng hàng đợi; hai module
 được giữ nguyên source, và Story nào cần chúng thì mount lại kèm kiểm tra cấu hình production. `US-04-04` (tệp gốc hợp
 đồng, chứng từ mua, liên kết mở có thời hạn) là Story đầu tiên lưu tệp, và nó thuộc G3.

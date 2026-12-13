@@ -2,35 +2,11 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 
 export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
-    action: 'BUDGET_ADJUSTMENT.APPROVED',
-    label: 'Phê duyệt đề nghị điều chỉnh ngân sách',
-    module: 'budgets',
-    resourceTypes: ['BUDGET_ADJUSTMENT'],
-    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
-    exemptFromWriterCheck: true,
-  },
-  {
     action: 'BUDGET_ADJUSTMENT.CREATED',
     label: 'Tạo đề nghị điều chỉnh ngân sách',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
     // Written when Finance asked for an adjustment the spending approver then decided: kept to read the trail of before.
-    exemptFromWriterCheck: true,
-  },
-  {
-    action: 'BUDGET_ADJUSTMENT.PENDING',
-    label: 'Đề nghị điều chỉnh ngân sách ở trạng thái chờ duyệt',
-    module: 'budgets',
-    resourceTypes: ['BUDGET_ADJUSTMENT'],
-    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
-    exemptFromWriterCheck: true,
-  },
-  {
-    action: 'BUDGET_ADJUSTMENT.REJECTED',
-    label: 'Từ chối đề nghị điều chỉnh ngân sách',
-    module: 'budgets',
-    resourceTypes: ['BUDGET_ADJUSTMENT'],
-    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
     exemptFromWriterCheck: true,
   },
   {

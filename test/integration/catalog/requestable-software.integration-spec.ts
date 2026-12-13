@@ -398,7 +398,6 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
         'document_attachments',
         'plan_workspace_profiles',
         'plan_terms',
-        'application_business_owners',
       ]) {
         expect({ hidden, read: read.has(hidden) }).toEqual({ hidden, read: false });
       }

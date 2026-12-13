@@ -3,7 +3,7 @@
 - [Spec](spec.md); revision đầu vào: Docs `3341ea0`, BE `e833092` (nhánh `Bao_Dev`, cây làm việc chưa commit).
 - Phụ trách: AI theo giao việc Owner (16/10/2026). Thiết kế ban đầu bởi: AI theo giao việc Owner.
 - Owner review: chưa review. Peer review: tùy chọn.
-- Triển khai: **verified** (local, 16/10/2026). Sau đó commit `4ead859`, vào `dev` qua PR #11 (`eae212a`) — `merged-dev`, chưa review/nghiệm thu; gate trên HEAD `186ad5f` chạy xanh ở [audit 18/10](../../../reviews/be-foundation-audit-2026-10-18/README.md). Remote CI chưa chạy. Phần bước 2 → 4, AC-3 và AC-5 (bổ sung 20/10/2026) `verified` local 21/10/2026 trên cây làm việc chưa commit trên `5f3b2b3` (nhánh `Bao_dev_be`); xem bảng kiểm chứng.
+- Triển khai: **verified** (local, 16/10/2026). Sau đó commit `4ead859`, vào `dev` qua PR #11 (`eae212a`) — `merged-dev`, chưa review/nghiệm thu; gate trên HEAD `186ad5f` chạy xanh ở [audit 18/10](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md). Remote CI chưa chạy. Phần bước 2 → 4, AC-3 và AC-5 (bổ sung 20/10/2026) `verified` local 21/10/2026 trên cây làm việc chưa commit trên `5f3b2b3` (nhánh `Bao_dev_be`); xem bảng kiểm chứng.
 
 ## Các bước nhỏ
 

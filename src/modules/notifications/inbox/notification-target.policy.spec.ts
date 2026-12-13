@@ -270,17 +270,6 @@ describe('notificationTarget', () => {
     });
   });
 
-  it('opens the employee of a read-only code whose own screen is gone', () => {
-    expect(targetOf('HANDOVER_CONFIRMATION_DUE', { type: 'HandoverDuty', id: ID }, { employeeId: OTHER })).toEqual({
-      operationId: 'employeeGet',
-      pathParams: { id: OTHER },
-    });
-    expect(targetOf('TRANSFER_REVIEW_DUE', { type: 'TRANSFER_REVIEW', id: ID }, { employeeId: OTHER })).toEqual({
-      operationId: 'employeeGet',
-      pathParams: { id: OTHER },
-    });
-  });
-
   it('gives null where the catalogue names no single screen', () => {
     expect(targetOf('TRANSFER_RIGHTS_REVOKING', { type: 'DEPARTMENT_TRANSFER', id: ID }, {})).toBeNull();
     expect(targetOf('USAGE_TRACKING_NOTICE', { type: 'APPLICATION', id: ID }, {})).toBeNull();

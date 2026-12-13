@@ -80,7 +80,7 @@ export class BudgetTransferConfirmationService {
   /** What the body says, as an adjustment. Throws BudgetNotFinanceError, BudgetAdjustmentKindRetiredError (before any money or lock) and the money errors. */
   async shapeOf(actor: AuthenticatedPrincipal, body: TransferChallengeBodyDto): Promise<AdjustmentShape> {
     this.facts.requireFinance(actor);
-    if (!['TRANSFER', 'TO_SHARED_POOL', 'FROM_SHARED_POOL'].includes(body.kind))
+    if (body.kind !== 'TRANSFER' && body.kind !== 'TO_SHARED_POOL' && body.kind !== 'FROM_SHARED_POOL')
       throw new BudgetAdjustmentKindRetiredError(body.kind);
     const amountMinor = await this.facts.money(body.amount, await this.facts.reportingCurrency(), 'amount');
 

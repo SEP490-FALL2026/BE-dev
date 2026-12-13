@@ -479,7 +479,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       });
       expect(await h.auditEvents('LicenseAssignment', assignmentId)).toHaveLength(1);
 
-      const next = await h.open(assignmentId, 'RE_EXECUTION');
+      const next = await h.open(assignmentId, 'RETURN');
       expect(next).toMatchObject({ created: true });
       await h.claim(next.taskId).expect(200);
       await h.revoked(next.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa lần hai' }).expect(200);

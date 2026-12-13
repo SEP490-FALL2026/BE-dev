@@ -233,54 +233,6 @@ export const LICENSING_TEXTS = {
       },
     },
   },
-  HANDOVER_CONFIRMATION_DUE: {
-    vi: {
-      title: 'Cần xác nhận bàn giao quyền',
-      message:
-        'Việc bàn giao quyền phần mềm liên quan đến {employeeId:name} cần được xác nhận trước {dueOn:date}. (Thông báo cũ, tính năng này đã ngừng.)',
-    },
-    en: {
-      title: 'Access handover needs confirmation',
-      message:
-        'The software access handover for {employeeId:name} needs confirmation by {dueOn:date}. (Old notice; this feature has been retired.)',
-    },
-  },
-  HANDOVER_CONFIRMATION_OVERDUE: {
-    vi: {
-      title: 'Quá hạn xác nhận bàn giao quyền',
-      message:
-        'Việc xác nhận bàn giao quyền phần mềm liên quan đến {employeeId:name} đã quá hạn {dueOn:date}. (Thông báo cũ, tính năng này đã ngừng.)',
-    },
-    en: {
-      title: 'Access handover confirmation overdue',
-      message:
-        'Confirmation of the software access handover for {employeeId:name} was due on {dueOn:date} and is overdue. (Old notice; this feature has been retired.)',
-    },
-  },
-  SERVICE_ACCOUNT_RESPONSIBLE_DUE: {
-    vi: {
-      title: 'Cần chuyển người phụ trách tài khoản dịch vụ',
-      message:
-        '{employeeId:name} đang phụ trách {accountCount} tài khoản dịch vụ và có thay đổi nhân sự hiệu lực từ {dueOn:date}. (Thông báo cũ, tính năng này đã ngừng.)',
-    },
-    en: {
-      title: 'Service account owner needs replacing',
-      message:
-        '{employeeId:name} is responsible for {accountCount} service accounts and has a personnel change effective {dueOn:date}. (Old notice; this feature has been retired.)',
-    },
-  },
-  SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: {
-    vi: {
-      title: 'Tài khoản dịch vụ chưa có người phụ trách mới',
-      message:
-        'Đến ngày {dueOn:date}, tài khoản dịch vụ của {employeeId:name} vẫn chưa có người phụ trách mới. (Thông báo cũ, tính năng này đã ngừng.)',
-    },
-    en: {
-      title: 'Service account still has no new owner',
-      message:
-        'As of {dueOn:date}, the service account of {employeeId:name} still has no new owner. (Old notice; this feature has been retired.)',
-    },
-  },
   PURCHASE_INVOICE_SUBMITTED: {
     vi: {
       title: 'Có hóa đơn chờ xác nhận chi',

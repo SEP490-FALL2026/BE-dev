@@ -1,8 +1,8 @@
 # Spec: a10-operational-dashboards — trang tổng quan vận hành theo vai (khung chung + trang Employee)
 
 - Phụ trách: AI implementer theo giao việc Dev A (`A-10`), sở hữu thiết kế, implementation, test và cập nhật plan/evidence.
-- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md) và
-  [báo cáo audit 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md).
+- Thiết kế ban đầu bởi: AI implementer theo [DEV-A A-10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md) và
+  [báo cáo audit 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md).
 - Thiết kế: `draft`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-12-15` AC-2, AC-3, AC-4, AC-7, phần _Phạm vi quyền_ và _Sáu trang tổng quan_;
   `FR-0.3`, `QĐ-57a`, `QĐ-57d`, `QĐ-87h`(2), `QĐ-82l`(6), `QĐ-82m`), BE `6eb12d1` + diff chưa commit của `A-02`.

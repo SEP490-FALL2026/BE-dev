@@ -1,6 +1,6 @@
 # Spec: A-08 — luồng duyệt trên Mobile (`US-16-02`, `US-16-03`)
 
-- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-08 của [backlog Dev A](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
+- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-08 của [backlog Dev A](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
 - Thiết kế ban đầu bởi: AI theo giao việc của điều phối (31/10/2026) — từ mục A-08 của backlog Dev A.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-16-02` AC-1→AC-9, `US-16-03` AC-1→AC-9; `US-05-03`, `US-05-04` AC-1, AC-2, AC-4, AC-6, AC-8→AC-10, AC-12, AC-16; `US-06-01` AC-1→AC-8, AC-12, AC-13, AC-16, AC-17; `US-06-08`; `QĐ-61b`(2)(3), `QĐ-61h`, `QĐ-82m`), BE `6eb12d1` + cây chưa commit đã tích hợp A-01, A-02, A-03, A-05, A-09.

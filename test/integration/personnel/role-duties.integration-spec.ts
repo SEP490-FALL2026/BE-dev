@@ -188,32 +188,6 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
   });
 
   describe('the two approvers that were retired (QĐ-93c, QĐ-110)', () => {
-    it('reads a snapshot recorded before without them, so moving the last day tells nobody again and rewrites the snapshot', async () => {
-      const department = await h.departmentWithUnit('P-RDX');
-      const person = await h.worker(department, code());
-      await h.setRole('SPENDING_APPROVER', person);
-      try {
-        const wire = await h.recordedCase(person);
-        const atRecord = await flaggedEvents(wire.id);
-        // A case recorded before the two names left the wire carries them in the column (the database enum keeps both).
-        await h.ctx.sql.query(
-          `UPDATE offboarding_cases SET role_flags = ARRAY['SPENDING_APPROVER', 'FALLBACK_APPROVER', 'SUBSTITUTE_APPROVER']::"OffboardingRoleFlag"[] WHERE id = $1`,
-          [wire.id],
-        );
-
-        await h.changeLastDay(wire.id, { lastWorkingDay: h.day(14), reason: 'Bàn giao muộn hơn' }).expect(200);
-
-        expect(await flaggedEvents(wire.id)).toHaveLength(atRecord.length);
-        expect(await stored(wire.id)).toEqual(['SPENDING_APPROVER']);
-        const read = h.dataOf<FlaggedCase>(await h.readCase(wire.id).expect(200));
-        expect(Object.keys(read.roleFlags)).not.toContain('FALLBACK_APPROVER');
-        expect(Object.keys(read.roleFlags)).not.toContain('SUBSTITUTE_APPROVER');
-        expect(read).not.toHaveProperty('abrupt');
-      } finally {
-        await h.setRole('SPENDING_APPROVER', h.boss);
-      }
-    });
-
     it.each(['FALLBACK_APPROVER', 'SUBSTITUTE_APPROVER'])('refuses the list filtered by %s with 422', async (flag) => {
       await h.listCases(`?roleFlag=${flag}`).expect(422);
     });

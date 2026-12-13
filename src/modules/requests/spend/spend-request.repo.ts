@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { currentStateOf } from '../access-request/access-request.policy';
 import type { AccessRequestState } from '../access-request/access-request.types';
 
 /** The reads of the requests the spend capability needs: the queue of a head, what a commitment shows of its request, and states. */
@@ -95,7 +94,7 @@ export class SpendRequestRepo {
       select: { id: true, state: true },
     });
 
-    return new Map(rows.map((row) => [row.id, currentStateOf(row.state)]));
+    return new Map(rows.map((row) => [row.id, row.state]));
   }
 }
 

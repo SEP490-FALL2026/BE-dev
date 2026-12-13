@@ -30,8 +30,7 @@ audit, notifications. Được dùng bởi: requests; gốc `src/app/app.module.
 
 ## Bảng sở hữu
 
-- `budget_proposals`, `budget_proposal_lines`, `budget_versions`, `budget_version_lines`,
-  `budget_version_line_changes` (còn trong DB, không còn code ghi), `budget_version_decisions`, `budget_version_history`, `budget_commitments`,
+- `budget_proposals`, `budget_versions`, `budget_version_decisions`, `budget_version_history`, `budget_commitments`,
   `budget_commitment_months` (chia cam kết `K2` theo tháng lịch, PK `(commitment_id, month)`, khóa tầng `9b`), `budget_commitment_releases`,
   `invoices` (gồm `pool_expected_minor`, `pool_variance_minor`, `pool_month`, `pool_variance_in_review`), `invoice_pool_variance_resolutions` (chỉ ghi thêm khi đóng case sai lệch),
   `invoice_allocations` (phân bổ hóa đơn `K1` năm và lô `K4` theo tháng/bucket `COST_CENTER` / `POOL_IDLE` / `POOL_LOT_DIFFERENCE` / `POOL_DEVICE_LOT` / `POOL_REPLACEMENT`, hỗ trợ dòng bù trừ `TRANSFER_OUT`/`TRANSFER_IN`/`WITHDRAWAL`; chỉ ghi thêm), `invoice_year_applications` (chỉ ghi thêm theo cặp `(invoice_id, year, cost_center_id)`), `license_lot_charges` (chỉ ghi thêm cho license dư của lô `K4`),
@@ -68,13 +67,13 @@ import lõi (`pnpm arch:capabilities --module budgets`).
   Record nối tiếp sử dụng lát tháng của Request tiếp tục khi có. Nếu thiếu lát tháng đó, record sử dụng lát của Request trước trong cùng năm nếu có,
   theo cùng giới hạn số còn giữ và Cost Center.
 - `shared-pool-line/` — dòng kho seat-ngày và chi phí lô `K4`:
-  - `SharedPoolLineFactsService`, `shared-pool-line.policy.ts`, `shared-pool-line-label.policy.ts`, `shared-pool-line.repo.ts`: đọc sổ số seat (`SeatLedgerApi.seatsOnDays`) và giá tháng từng dòng (kể cả thuê bao nhiều dòng); tách 4 dòng con của kho (`idleCost`, `invoiceVariance`/`invoiceVarianceInReview`, `deviceLotPurchases`, `replacementKeys`); phân loại nhãn `(1) MISSED_ADJUSTMENT` (từ `subscription_line_targets`, thắng `(2)/(3)`), `(2) REDUCIBLE`, `(3) LOCKED_UNTIL` (gồm phần đẩy sang kỳ sau khi qua hạn chót); `SharedPoolLineAlertService` phát `IDLE_SEAT_COST_RATIO_HIGH` và `LICENSE_LOT_IDLE_COST_HIGH` khi tỷ lệ trống > 10 % trong `BudgetReviewSweeper`. `SeatMonthChargesController`, `BudgetTableViewService`, `BudgetReviewPoolWatchService` cùng đọc một nguồn từ `SharedPoolLineFactsService`.
+  - `SharedPoolLineFactsService`, `shared-pool-line.policy.ts`, `shared-pool-line-label.policy.ts`, `shared-pool-line.repo.ts`: đọc sổ số seat (`SeatLedgerApi.seatsOnDays`) và giá tháng từng dòng (kể cả thuê bao nhiều dòng); tách 4 dòng con của kho (`idleCost`, `invoiceVariance`/`invoiceVarianceInReview`, `deviceLotPurchases`, `replacementKeys`); phân loại nhãn `(1) MISSED_ADJUSTMENT` (từ `subscription_line_targets`, thắng `(2)/(3)`), `(2) REDUCIBLE`, `(3) LOCKED_UNTIL` (gồm phần đẩy sang kỳ sau khi qua hạn chót); `SharedPoolLineAlertService` mở việc kho khi tỷ lệ trống > 10 % trong `BudgetReviewSweeper`. `SeatMonthChargesController`, `BudgetTableViewService`, `BudgetReviewPoolWatchService` cùng đọc một nguồn từ `SharedPoolLineFactsService`.
   - `LicenseLotCostService` (`license-lot-cost.policy.ts`, `LicenseLotChargeRepo`): xử lý cấp khóa `K4` từ lô (`F10` giải phóng cam kết nếu là Request của chính lô, ngược lại ghi `license_lot_charges` vào `POOL_IDLE` dồn phần dư vào license dư cuối), tổng hợp 4 bucket lô và kiểm tra tỷ lệ trống trước thuế > 10 % cho lô `REQUEST`.
 - `running-uncommitted/` — chi phí đang chạy không cam kết (`RunningUncommittedFactsService`, `running-uncommitted.policy.ts`, `RunningUncommittedRepo`): tính theo tháng cho seat `K2` chưa có cam kết (năm `Y` và `Y+1`) và quyền `K1` không có Request theo `referenceMonthlyPriceMinor` của gói; **giới hạn `T-3` / `D-17`**: quyền `K1` không Request không có thực chi trong hệ thống (không hóa đơn gắn quyền), nên nếu gói thiếu giá tham chiếu thì góp `0` và gắn cờ nội bộ `NO_PRICE` ở `ofYearWithFlags`. **Năm `Y+1`** (D-10/F7, redesign W8 B1): mọi năm, mọi seat (`K2` và `K1` không Request) dừng ở ngày cuối của seat = min(`valid_until` − 1 ngày, `expected_end_date`) (`seatLastDay`, không ngày cuối ⟹ tới hết năm; N1/N2 của audit ngân sách). Riêng năm `Y+1`, seat có Request tính đúng số lượt 01/01 sẽ giữ cho seat đó (`YearStartKeptSeatsService`, `requests` bind `NextYearKeptContributions` ở `year-start-commitments/next-year-kept.listener.ts`): người của Request nhóm lấy phần của chính họ, seat hết trước 01/01 cho 0, seat đóng giữa năm lấy số tháng tới ngày đóng, vào Cost Center của Request. Request không lưu số, hoặc không ai bind ⟹ tính theo ngày cuối của seat. Request đã có cam kết năm đó thì không tính (không trùng với lượt 01/01). Được trừ khỏi `remainingBase`/`remainingWithReserve` và cộng vào `overBudget` ở `BudgetViewNumbersService`, `BudgetTableViewService` và kiểm tra ngân sách qua `BudgetsReadApi`.
 - `adjustment/` — Finance chuyển ngay bằng mã email (`POST /budget-adjustments/confirmation-challenges` rồi `POST /budget-adjustments`):
   `TRANSFER` giữa hai phòng; `TO_SHARED_POOL` chỉ có `fromCostCenterId`; `FROM_SHARED_POOL` chỉ có `toCostCenterId`.
   Phòng nguồn giữ sàn dự kiến cuối năm và không cho quá số cơ sở; kho chỉ cho tới dự phòng hiệu lực trừ số đã tiêu của **tháng đã kết thúc** (tháng đang chạy chưa tính).
-  Hai loại kho không nhận `transferReason` hay `adjustmentRequestId`; `requestId` cũng không thuộc body. Ba loại cũ vẫn đọc được nhưng tạo mới trả `KIND_RETIRED`; route quyết định vẫn `DECISION_RETIRED`.
+  Hai loại kho không nhận `transferReason` hay `adjustmentRequestId`; `requestId` cũng không thuộc body. Ba loại cũ vẫn đọc được nhưng tạo mới trả `KIND_RETIRED`.
   Khóa kỳ trước rồi năm Cost Center; kiểm lại sau xác minh mã. Phòng nhận chưa có ngân sách được tạo phiên bản `ADJUSTMENT` và khoản đó chỉ cộng một lần.
   Người duyệt chi và trưởng phòng của bên phòng được báo bằng `BUDGET_ADJUSTMENT_TO_POOL` / `BUDGET_ADJUSTMENT_FROM_POOL`; kho không có người nhận. `TRANSFER` giữ mã thông báo và nội dung ký cũ.
 - `stock-review/` — rà soát kho của một tháng đã hết (budget-lite H4): `GET /stock-reviews?year&month` (`FINANCE`, `IT_ADMIN`; tháng chưa hết ⟹ 422), một dòng mỗi thuê bao `K2` có dòng kho và mỗi lô `K4`
@@ -87,8 +86,8 @@ import lõi (`pnpm arch:capabilities --module budgets`).
 - `threshold/` — cảnh báo 80 % và 100 % số cơ sở (RV-2, `QĐ-111af`, R-5, R-28): `threshold.policy.ts` (hàm thuần `crossedThresholds`: báo khi `trước < t × cơ sở ≤ sau`, hằng số 80 và 100), `ThresholdAlertService` (`watch` khóa năm của Cost Center và đọc đã dùng = thực chi + cam kết còn giữ qua `CommitmentRepo.totals`, `settle` đọc lại và so với cơ sở hiệu lực của `BudgetFactsRepo.approvedOfCostCenters`; điều chỉnh đổi cơ sở không tự báo, vượt lại theo cơ sở mới báo lại), `ThresholdRepo` (`numbered` đọc `episode` cuối dưới khóa năm; `INSERT … ON CONFLICT DO NOTHING` qua `skipDuplicates`, chỉ báo dòng vừa ghi) và `ThresholdNotifierService` (`BUDGET_THRESHOLD_REACHED` cho trưởng phòng và Finance, khóa sự kiện theo Cost Center, năm, ngưỡng, `episode`: đã dùng tụt dưới ngưỡng rồi vượt lại thì báo lại). Không có route. Nối quanh: giữ cam kết và khoản 01/01 (`commitment/commitment.service.ts`), hóa đơn mua và chi ngoài quy trình (`invoice/*-recorder.service.ts`), seat-tháng (`seat-month/seat-month-subscription.service.ts`), phiên bản tạo bởi điều chỉnh (`adjustment/budget-adjustment-apply.service.ts`, R-48) và duyệt phiên bản thường gắn cam kết chờ ngân sách (`version/version-decision-writer.service.ts`, FIX-RV23 RV2-02: cùng sự kiện, cùng kết quả). Capability L1: chỉ import lõi `budget/`, nên `commitment`, `invoice`, `seat-month`, `adjustment` gọi được mà không vòng với `review` (`review` → `seat-month`).
 - `proposal/` — đề xuất của trưởng phòng: gửi, rút, Finance trả về, gửi lại (US-06-10); `budget-proposals.controller.ts`;
   `ProposalService`, `ProposalViewService`, `ProposalSender`. **`BM-10`** (`QĐ-111ab`) = `{ costCenterId?, year, requestedAmount, note?,
-attachmentIds[1..10] }`, không có dòng (`requestedAmount` lưu ở `total_minor`, `note` 1–1000 ký tự, CHECK `budget_proposals_note_check`);
-  bảng `budget_proposal_lines` giữ cho đề xuất cũ, không ghi nữa. Gửi, gửi lại, rút chỉ khi kỳ năm đang mở; Finance trả về chỉ trước hạn nộp
+attachmentIds[1..10] }`, không có dòng (`requestedAmount` lưu ở `total_minor`, `note` 1–1000 ký tự, CHECK `budget_proposals_note_check`).
+  Gửi, gửi lại, rút chỉ khi kỳ năm đang mở; Finance trả về chỉ trước hạn nộp
   (`proposalWorkRefusal` ở `cycle/cycle.policy.ts`: nháp/không có kỳ ⟹ 409 `BUDGET_CYCLE.NOT_OPEN`, từ ngày sau hạn nộp ⟹ 409
   `BUDGET_CYCLE.LOCKED`).
 - `version/` — phiên bản: tạo, sửa số, gửi duyệt, quyết định, **ban hành** (budget-review-v2 R5: `APPROVE` ⟹ `APPROVED_AWAITING_ISSUE`; Finance ban hành một hoặc nhiều phiên bản bằng một mã email, `version/issuance/`, `POST /budget-version-issuances[/confirmation-challenges]`, mục đích `BUDGET_VERSION_ISSUE`; lúc đó mới là `APPROVED` hiện hành và cam kết chờ được gắn), lịch sử (US-06-09, US-06-11); `budget-versions.controller.ts`;
@@ -100,7 +99,7 @@ attachmentIds[1..10] }`, không có dòng (`requestedAmount` lưu ở `total_min
   `BUDGET_VERSION.OVER_CEILING`, `details.overBy`). Đọc phiên bản có `carriedOverNextYear`, `belowCarriedOver` (cờ đỏ: cơ sở + dự phòng < số chạy sang, `C-09`) và `carriedOverShortfall` (phần thiếu, 0 khi đủ),
   `noProposalSubmitted` (origin `BASELINE_NO_PROPOSAL`: phòng không nộp tới hạn hoặc tạo sau hạn, `QĐ-111bb`). Quyết định chỉ `APPROVE` |
   `RETURN` (lý do bắt buộc ⟹ `CHANGES_REQUESTED`, `QĐ-111ad`); `REJECTED` chỉ còn ở dữ liệu cũ. Không còn `REVISION`, `SUPERSEDED`, dời
-  khoảng mua (`QĐ-97b`); bảng `budget_version_lines` và các mục lịch sử dòng cũ chỉ còn để đọc. Quyết định và nhả cam kết là hàm thuần trong
+  khoảng mua (`QĐ-97b`). Quyết định và nhả cam kết là hàm thuần trong
   `budget/budget.policy.ts`.
 - `cycle/` — kỳ lập ngân sách của một năm (`QĐ-111z`, `US-06-15`): ba trạng thái **Nháp / Mở / Khóa** (`cycleStateOf` ở `cycle.policy.ts`, suy từ
   `opened_at` và hạn nộp, không lưu cột trạng thái). Finance tạo kỳ nháp (hạn nộp, hạn duyệt, Trần năm, Dự phòng kho dùng chung, ưu tiên), sửa
@@ -109,8 +108,7 @@ attachmentIds[1..10] }`, không có dòng (`requestedAmount` lưu ở `total_min
   và ưu tiên đổi tự do. Từ **ngày sau** hạn nộp kỳ khóa và không nhận thay đổi nào (409 `BUDGET_CYCLE.LOCKED`); chỉ kỳ nháp xóa được (409
   `BUDGET_CYCLE.NOT_DRAFT`), mở lần hai ⟹ 409 `BUDGET_CYCLE.ALREADY_OPEN`. Không còn Trần của từng phòng và không còn bước phát hành: một số
   cho cả năm là Trần năm, Dự phòng kho nằm ở mức kỳ, ngân sách phòng là cơ sở + dự phòng của phiên bản. Tám operation: `budgetCycleCreate/List/Get/
-Update/Delete/Open`, `budgetCycleBaseline`, `budgetCyclePackage`. Bảng `budget_cycles` (`budget_department_ceilings` và các cột `published_*` còn
-  trong DB, không còn code ghi); `CycleService`, `CycleRepo`, `cycle.policy.ts` (`cycleStateOf`, `proposalWorkRefusal`, `windowOf`, `cycleAcceptsWork`).
+Update/Delete/Open`, `budgetCycleBaseline`, `budgetCyclePackage`. Bảng `budget_cycles` (các cột `published_*` bỏ qua tới pha B); `CycleService`, `CycleRepo`, `cycle.policy.ts` (`cycleStateOf`, `proposalWorkRefusal`, `windowOf`).
   Năm đã qua chỉ đọc. **Cửa sổ tạo phòng** (R-16, `department-creation-window.listener.ts`): kỳ năm sau còn nháp, hoặc chưa có trong khi tổ chức đã có kỳ khác ⟹ cửa sổ đóng;
   kỳ mở mà chưa có phiên bản nào được gửi ⟹ mở (phòng mới có hiệu lực 01/01 năm sau); đã gửi phiên bản đầu ⟹ đóng; chưa có kỳ nào ⟹ như lúc cài đặt. **Nhắc hạn** (`R-I05`, `QĐ-108e`):
   `CycleDeadlineSweeper` (mỗi giờ, trong tiến trình API) gọi `CycleDeadlineService.run`; `deadlineDuties` (policy) nói hôm nay kỳ nợ gì: qua hạn nộp
@@ -119,7 +117,7 @@ Update/Delete/Open`, `budgetCycleBaseline`, `budgetCyclePackage`. Bảng `budget
   trước hạn nộp ⟹ Finance `BUDGET_COST_CENTER_SETUP_DUE` một lần cho mỗi (kỳ, phòng) thiếu Cost Center. Khóa sự kiện chứa kỳ và ngày hạn: chạy lại
   không ghi thêm, dời hạn thì nhắc lại. `BudgetHeadChangeListener` báo trưởng phòng mới `BUDGET_BASELINE_VERSION_HEAD_ASSIGNED` khi phòng có phiên
   bản `BASELINE_NO_HEAD` còn dở. Thông báo: `BUDGET_CYCLE_OPENED` (trưởng phòng, kèm mẫu `BM-10`; Người duyệt chi không nhận theo QT 4.1) khi mở kỳ,
-  `BUDGET_CYCLE_DEADLINE_MOVED` khi dời hạn nộp; `BUDGET_DEPARTMENT_CEILING_PUBLISHED` không còn được phát (hàng cũ vẫn đọc). Tập phòng của kỳ:
+  `BUDGET_CYCLE_DEADLINE_MOVED` khi dời hạn nộp. Tập phòng của kỳ:
   `OrganizationReadApi.getActiveDepartmentIds(year, tx)` (phòng đang hoạt động và hiệu lực trong năm đó). **Kiểm Trần năm khi gửi phiên bản** (`R-I06`,
   `QĐ-103i`): `VersionAccessService.requireWithinAnnualCeiling` cộng, với mỗi Cost Center của năm, phiên bản MỚI NHẤT (theo `number`) trong
   `SENT`/`CHANGES_REQUESTED`/`APPROVED_AWAITING_ISSUE`/`APPROVED` (Q-22; `DRAFT`, `REJECTED`, `EXPIRED` và bản đã tách không tính; DB chỉ cho bản tách ở `DRAFT`/`EXPIRED`),

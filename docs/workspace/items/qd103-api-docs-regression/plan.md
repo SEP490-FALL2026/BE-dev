@@ -39,7 +39,7 @@ contract_) — **chỉ đọc** repo Docs; mục _Ownership_ và _Lệch so vớ
 
 ### Task 2: `FIELD-CHANGES-W1-W8.md`
 
-- Files: `docs/reviews/qd103-108-alignment-2026-11-08/fe-batch/FIELD-CHANGES-W1-W8.md` (mới).
+- Files: `docs/reviews/audits/qd103-108-alignment-2026-11-08/fe-batch/FIELD-CHANGES-W1-W8.md` (mới).
 - Depends on: Task 1.
 - Acceptance: test matrix _bảng đủ_ (mọi dòng của kết quả so có trong bảng), _bảng đúng_ (5 dòng kiểm bằng test HTTP hiện có); hạt giống spec
   mục 3 đối chiếu từng dòng, dòng lệch ghi "chưa vào code"/"chỉ hành vi".
@@ -61,7 +61,7 @@ contract_) — **chỉ đọc** repo Docs; mục _Ownership_ và _Lệch so vớ
 
 ### Task 4: `PROMPT-FE-DOCS-W8.md`
 
-- Files: `docs/reviews/qd103-108-alignment-2026-11-08/fe-batch/PROMPT-FE-DOCS-W8.md` (mới; khối `text` theo mẫu `PROMPT-FE-DOCS-DOT-1.md`, đủ bước
+- Files: `docs/reviews/audits/qd103-108-alignment-2026-11-08/fe-batch/PROMPT-FE-DOCS-W8.md` (mới; khối `text` theo mẫu `PROMPT-FE-DOCS-DOT-1.md`, đủ bước
   spec mục 4; chỗ điền sha/nhánh/sha cũ `1c41354e`; trỏ `FIELD-CHANGES-W1-W8.md`, spec các hạng mục W8, `src/cli/seed/fixture/<demo v4>/README.md`).
 - Depends on: Task 2, W7 PASS.
 - Acceptance: test matrix _prompt Docs_; không chứa mật khẩu/token; ghi rõ "chỉ chạy sau khi Owner deploy và cho phép ghi Docs".

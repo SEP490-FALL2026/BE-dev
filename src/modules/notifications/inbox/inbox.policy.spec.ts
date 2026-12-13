@@ -130,29 +130,6 @@ describe('the alerts of the rights (a03-license-inbox-alerts, FR-5.14 lines 3, 1
         params: { assignmentId: ID, holderEmployeeId: ID, planId: ID, expectedEndDate: '2026-09-30', audience: 'HEAD' },
       }),
       notice({
-        code: 'HANDOVER_CONFIRMATION_DUE',
-        params: { dutyId: ID, assignmentId: ID, employeeId: ID, role: 'DEPARTMENT_HEAD', dueOn: '2026-09-29' },
-      }),
-      notice({
-        code: 'HANDOVER_CONFIRMATION_OVERDUE',
-        params: { dutyId: ID, assignmentId: ID, employeeId: ID, role: 'IT_ADMIN', dueOn: '2026-09-29' },
-      }),
-      notice({
-        code: 'SERVICE_ACCOUNT_RESPONSIBLE_DUE',
-        params: { employeeId: ID, fileKind: 'TRANSFER', fileId: ID, dueOn: '2026-07-01', accountCount: 2 },
-      }),
-      notice({
-        code: 'SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE',
-        params: {
-          assignmentId: ID,
-          employeeId: ID,
-          owningDepartmentId: null,
-          fileKind: 'OFFBOARDING',
-          fileId: ID,
-          dueOn: '2026-07-01',
-        },
-      }),
-      notice({
         code: 'LEAVER_K1_ACCESS_RUNS_ON',
         params: { taskId: ID, assignmentId: ID, employeeId: ID, planId: ID, accessUntil: '2026-11-30' },
       }),
@@ -246,8 +223,6 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     ],
     SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
     SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
-    SUBSCRIPTION_RENEWAL_PROPOSED: ['renewalId', 'subscriptionId', 'choice'],
-    SUBSCRIPTION_RENEWAL_DECIDED: ['renewalId', 'subscriptionId', 'choice', 'executionPoint'],
     SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
     SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [
       'renewalId',
@@ -271,13 +246,13 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate', 'responsibleItAdminEmployeeId'],
   } as const;
 
-  it('pins the keys of each of the ten codes (the Business Owner notice is gone, `QĐ-111g`), so a new key is a decision and not an accident', () => {
+  it('pins the keys of each of the eight codes (retired notices are gone), so a new key is a decision and not an accident', () => {
     for (const [code, keys] of Object.entries(KEYS_BY_CODE))
       expect({ code, keys: [...(PARAM_KEYS_BY_CODE[code as keyof typeof PARAM_KEYS_BY_CODE] ?? [])].sort() }).toEqual({
         code,
         keys: [...keys].sort(),
       });
-    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(10);
+    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(8);
     // The code is out of the table: nothing writes it any more, and a notice already kept under it is still read (its code is text).
     expect(PARAM_KEYS_BY_CODE).not.toHaveProperty('SUBSCRIPTION_BUSINESS_OWNER_LEFT');
   });
@@ -296,8 +271,8 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     expect(
       refuseInAppNotification(
         notice({
-          code: 'SUBSCRIPTION_RENEWAL_DECIDED',
-          params: { renewalId: ID, subscriptionId: ID, choice: 'RENEW', executionPoint: 'NOW', unitPrice: '1000000' },
+          code: 'SUBSCRIPTION_RENEWAL_LATE',
+          params: { renewalId: ID, subscriptionId: ID, baseDate: '2026-11-01', unitPrice: '1000000' },
         }),
       ),
     ).toEqual({ reason: 'PARAM_KEY_NOT_ALLOWED', key: 'unitPrice' });
@@ -380,5 +355,32 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
     for (const code of ['INVOICE_TASK_OPENED', 'INVOICE_TASK_OVERDUE', 'INVOICE_TASK_UNASSIGNED'] as const) {
       expect(PARAM_KEYS_BY_CODE[code]).toContain('planId');
     }
+  });
+
+  it('excludes the 17 retired dead notification codes and retains VENDOR_ADMINS_BELOW_MINIMUM and SUBSCRIPTION_RENEWAL_LATE', () => {
+    const codes = new Set<string>(IN_APP_NOTIFICATION_CODES);
+    for (const removed of [
+      'FINANCE_QUESTION_REMINDER',
+      'TRANSFER_REVIEW_DUE',
+      'REQUEST_FINANCE_REVIEW_OPENED',
+      'REQUEST_RETURNED_BY_FINANCE',
+      'REQUEST_AWAITING_BUDGET',
+      'REQUEST_BUDGET_VERSION_ENDED',
+      'BUDGET_DEPARTMENT_CEILING_PUBLISHED',
+      'IDLE_SEAT_COST_RATIO_HIGH',
+      'LICENSE_LOT_IDLE_COST_HIGH',
+      'BUDGET_ADJUSTMENT_REQUESTED',
+      'BUDGET_ADJUSTMENT_DECIDED',
+      'SERVICE_ACCOUNT_RESPONSIBLE_DUE',
+      'SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE',
+      'SUBSCRIPTION_RENEWAL_PROPOSED',
+      'SUBSCRIPTION_RENEWAL_DECIDED',
+      'HANDOVER_CONFIRMATION_DUE',
+      'HANDOVER_CONFIRMATION_OVERDUE',
+    ]) {
+      expect(codes.has(removed)).toBe(false);
+    }
+    expect(codes.has('VENDOR_ADMINS_BELOW_MINIMUM')).toBe(true);
+    expect(codes.has('SUBSCRIPTION_RENEWAL_LATE')).toBe(true);
   });
 });

@@ -8,7 +8,7 @@
   qua Prompt 09 (22/10/2026) — giao việc, không phải review; bảy điểm _Cần Owner quyết_ ở cuối mục _Behavior and design_
   **vẫn mở** và vẫn chặn các hạng mục capability tương ứng.
 - Nguồn: Docs `72e1480` (BRD v3.53, US v0.15), BE `69f4891`; bằng chứng ở
-  [review hậu merge G0–G4](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+  [review hậu merge G0–G4](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 - Nhóm roadmap: xuyên module — hạng mục này là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 
@@ -49,7 +49,7 @@ harness đặc tả projection và số query của repository danh sách.
 
 ## Supporting references
 
-- Review: [mục 4](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1) —
+- Review: [mục 4](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1) —
   ma trận đủ 61 `GET`, defect `LD-01` → `LD-14`; `LD-15` (hai mục `bounded` sai) thêm từ Owner review Prompt 09; `LD-16`
   (mảng lồng không biên chưa có finding) thêm ở Prompt 09B.
 - Rule hiện có: [API contract](../../../rules/api-contract.md) (không có quy tắc collection),

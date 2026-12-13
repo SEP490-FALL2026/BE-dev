@@ -256,7 +256,7 @@ parameter-definitions.policy.ts` (đã sai từ khi có 20 định nghĩa); (ii)
   khớp `^LD-\d+$` (dạng `F<n>` chỉ cho sự kiện `closed` của operation đã bỏ), `item` là thư mục hạng mục có thật, `date` là
   `YYYY-MM-DD`, `reason` không rỗng. `API-DOC-F07` là mã finding của tài liệu FE, **không** dùng được làm `finding`. Vì vậy:
   - Cấp finding mới **`LD-17`** theo cách `LD-15`/`LD-16` đã được thêm: một dòng mới trong bảng defect `LD-*` của
-    [review hậu merge G0–G4](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md) (mục list/detail — Mức `Info`; bằng chứng
+    [review hậu merge G0–G4](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md) (mục list/detail — Mức `Info`; bằng chứng
     `operating-parameters.dto.ts` `constraints.options` của dạng `enum`, trần `ENUM_OPTIONS_MAX`; chủ
     `qd93-parameter-labels-dashboard-queues`; nguồn: Owner duyệt khóa 01/11/2026, `QĐ-93` nhãn tham số, `API-DOC-F07`). Kiểm lúc
     implement rằng `LD-17` vẫn chưa ai dùng (`git grep "LD-17"`); đã có thì lấy số kế tiếp.

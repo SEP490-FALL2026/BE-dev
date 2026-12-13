@@ -1,7 +1,6 @@
 import { termEndOf } from '../../../core/term-limit';
 import {
   daysOverdue,
-  isDebt,
   isExpired,
   queueStatusOf,
   reminderDayOf,
@@ -20,13 +19,10 @@ describe('the rules of a right that ends on a day (US-03-05)', () => {
     expect(isExpired('2026-09-30', '2026-09-23')).toBe(false);
   });
 
-  it('counts the days past the end and flags a debt only after seven (AC-3)', () => {
+  it('counts the days past the end', () => {
     expect(daysOverdue('2026-09-30', '2026-09-30')).toBe(0);
     expect(daysOverdue('2026-09-30', '2026-09-25')).toBe(0);
     expect(daysOverdue('2026-09-30', '2026-10-01')).toBe(1);
-    expect(isDebt('2026-09-30', '2026-10-07')).toBe(false);
-    expect(isDebt('2026-09-30', '2026-10-08')).toBe(true);
-    expect(isDebt('2026-02-27', '2026-03-07')).toBe(true);
   });
 
   it('reminds from today to seven days ahead, so a missed seventh day is caught up (AC-1)', () => {

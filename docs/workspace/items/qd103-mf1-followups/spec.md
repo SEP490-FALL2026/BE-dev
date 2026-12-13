@@ -1,7 +1,7 @@
 # Spec: qd103-mf1-followups — trạng thái cửa sổ tiếp tục trên "Phần mềm của tôi", nháp đề xuất/tiếp tục, ứng viên quyền theo vai
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: subagent số 1 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
+- Thiết kế ban đầu bởi: subagent số 1 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
 - Thiết kế: `ready` (thu hẹp theo cổng thiết kế W8 ngày 09/11/2026 — DA8-01, DA8-09, DA8-10, DA8-21). Owner review: chưa review (chế độ tự chạy).
 - Gói: **W8** (giao code): P1 `continuation`, P2 nháp, P3 ứng viên quyền theo vai. Phần Request tiếp tục nhóm (P3a/P3b của bản nháp cũ) chuyển sang gói **W8b** — `blocked`, chờ Owner (Q-120, Q-160);
   thiết kế giữ ở _Phụ lục W8b_ cuối spec, **không** giao code.

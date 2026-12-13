@@ -1,10 +1,10 @@
 # Spec: qd103-calendar-fiscal-year — năm tài chính là năm dương lịch; bỏ cắt quyền ở cuối năm
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W1 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
+- Thiết kế ban đầu bởi: AI chat review (`SEP-Start 114`), đợt W1 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 08/11/2026.
 - Thiết kế: `ready`. Owner review: chưa review (chế độ tự chạy — Owner kiểm buổi sáng).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.1`, `BR-MF4-06`; `QĐ-104e`(1), `QĐ-104a`; quy trình v1.7 A.4 _Năm tài chính_), BE
-  `b9854ef5`. Ledger: L1-07, L1-25, L2-25, L2-40, L3-27 ([LEDGER](../../../reviews/qd103-108-alignment-2026-11-08/LEDGER.md)); luật R-I01, R-K02, R-D03.
+  `b9854ef5`. Ledger: L1-07, L1-25, L2-25, L2-40, L3-27 ([LEDGER](../../../reviews/audits/qd103-108-alignment-2026-11-08/LEDGER.md)); luật R-I01, R-K02, R-D03.
 - Nhóm roadmap: G5 (từ re-pin scope map 11/11/2026) — bó finding `qd103-108-alignment`.
 - [Kế hoạch](plan.md).
 
@@ -38,7 +38,7 @@ Mọi chỗ tính năm (năm của Request, kiểm tra ngân sách, phiên bản
 `US-06-15` AC-1 (kỳ theo năm dương lịch), `US-06-18`, `US-05-23` (thời hạn không cắt 31/12). `QĐ-104e`(1): _Năm tài chính cố
 định = năm dương lịch; bỏ tham số tháng bắt đầu năm tài chính._ `QĐ-104a`: bỏ _cắt mọi quyền tại 31/12_.
 
-_Re-pin 11/11/2026 ([C3](../../../reviews/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-07, L2-25 — gỡ chặn `qd103-budget-cycle-ceilings`, `qd103-request-amount-and-term`, `qd103-new-year-auto-commitments`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
+_Re-pin 11/11/2026 ([C3](../../../reviews/packages/mf2-mf3-2026-11-10/C3-SCOPE-MAP-REPIN.md)):_ trước là `technical-enabler`, dòng `n/a` của bảng Primary: L1-07, L2-25 — gỡ chặn `qd103-budget-cycle-ceilings`, `qd103-request-amount-and-term`, `qd103-new-year-auto-commitments`. Bảng Primary claim AC của tối đa ba Story chính lấy từ danh sách trên, chỉ AC đang dùng ở Docs `5bb2e6a` (số AC của EP-05/EP-06/EP-12 không đổi giữa `9c7f386` và `5bb2e6a`); khóa khác của danh sách trên giữ chủ hiện có hoặc là `deferred` tới hạng mục này trong scope map. Claim theo spec và commit đã merge (PR #36), chưa đối chiếu từng AC trên code.
 
 ## Explicit out of scope
 

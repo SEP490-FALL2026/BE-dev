@@ -3,7 +3,7 @@
 - Phụ trách: AI theo giao việc Owner (lập kế hoạch, 18/10/2026). Từng lát H1 → H8: chưa phân công lúc lập. _Cập nhật
   18/10/2026:_ H1, H2a, H2b, H3a, H3b, H3c đã có hạng mục riêng, phụ trách AI theo giao việc Owner; trạng thái từng lát
   ở [roadmap](../../../roadmap.md#hạng-mục). H4 trở đi chưa phân công.
-- Thiết kế ban đầu bởi: AI theo giao việc Owner, từ [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md)
+- Thiết kế ban đầu bởi: AI theo giao việc Owner, từ [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md)
   và quyết định Owner Q1–Q9 ghi ở mục 10.2 của báo cáo.
 - Thiết kế: `draft`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (BRD v3.46, Phạm vi v1.31, US v0.15 — 150 mã, 144 dùng, 1 433 AC; sổ quyết định `QĐ-01` →

@@ -112,7 +112,7 @@ Vế _xác nhận_ baseline của AC-6: một thuê bao đã `ACTIVE` không qua
 
 20/10/2026: thiết kế `ready`. Quyết định cần Owner xác nhận khi review: "đang chiếm chỗ" là số Assignment chưa kết thúc và chưa `Thất bại` (kể cả bắt đầu trong tương lai); ngưỡng K2 là 3 người khác nhau, cố định trong chính sách; thuê bao nháp bị từ chối ở cả cấp seat và import hiện trạng; bảo vệ thiếu người đọc đã đăng ký ném lỗi cấu hình. Fixture test cũ tạo thuê bao nháp sẽ đổi sang thuê bao đủ dữ liệu. (Ghi chú 21/10/2026: câu "chưa code" của bản 20/10 không còn đúng; xem bên dưới.)
 
-**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã và test của lát đã có sẵn; lượt này đối chiếu AC với mã/test và sửa:
+**21/10/2026, lượt hoàn tất G2–G4 ([kiểm kê](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md); `verified` local, cây làm việc chưa commit trên `5f3b2b3`, chưa review, chưa nghiệm thu).** Mã và test của lát đã có sẵn; lượt này đối chiếu AC với mã/test và sửa:
 
 - Test mới tất định `a cut of the seats waits for a grant that is being made, and then counts it` bổ sung cho test race không tất định (đột biến: bỏ `FOR UPDATE` khỏi khóa thuê bao của repo làm test đỏ).
 - Mã lỗi `SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED`, `SEAT_TARGET.SUBSCRIPTION_DRAFT`, `SEAT_TARGET.APPLICATION_RETIRED` vào mô tả OpenAPI của cập nhật thuê bao, cấp seat và import baseline (xem trước/xác nhận).

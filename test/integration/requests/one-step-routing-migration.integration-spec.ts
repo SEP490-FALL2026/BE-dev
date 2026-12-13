@@ -132,7 +132,11 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
     return id;
   }
 
-  async function approveLegacyNeed(seed: Seed, id: string): Promise<void> {
+  async function approveLegacyNeed(
+    seed: Seed,
+    id: string,
+    deciderRole: 'FALLBACK_APPROVER' | 'MANAGER' = 'FALLBACK_APPROVER',
+  ): Promise<void> {
     await sql.query(
       `UPDATE access_request_steps SET state = 'APPROVED', decided_at = now(),
          same_person_as_spend = true, no_independent_review = true WHERE request_id = $1 AND kind = 'NEED'`,
@@ -141,9 +145,9 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
     await sql.query(
       `INSERT INTO approval_records (id, organization_id, request_id, step_id, decision,
          decided_by_employee_id, decider_role, department_id, decided_at)
-       SELECT gen_random_uuid(), $2, request_id, id, 'APPROVED', $3, 'FALLBACK_APPROVER', $4, decided_at
+       SELECT gen_random_uuid(), $2, request_id, id, 'APPROVED', $3, $5::"ApprovalDeciderRole", $4, decided_at
          FROM access_request_steps WHERE request_id = $1 AND kind = 'NEED'`,
-      [id, seed.orgId, seed.empId, seed.deptId],
+      [id, seed.orgId, seed.empId, seed.deptId, deciderRole],
     );
   }
 
@@ -323,7 +327,7 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
       const seed = await startThrough(migrationBefore(VALUES));
       internal = await legacy(seed, 2);
       paid = await paidLegacy(seed, 8, 'AWAITING_SPEND_SUBMISSION');
-      await approveLegacyNeed(seed, paid);
+      await approveLegacyNeed(seed, paid, 'MANAGER');
       await sql.query(
         `INSERT INTO access_request_beneficiaries (request_id, employee_id, position) VALUES ($1, $3, 1), ($2, $3, 1)`,
         [internal, paid, seed.empId],

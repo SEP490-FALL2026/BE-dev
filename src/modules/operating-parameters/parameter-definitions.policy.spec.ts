@@ -13,7 +13,6 @@ describe('operating parameter definitions (US-01-04)', () => {
     const defaults = defaultValues();
 
     expect(defaults.APPROVAL_SLA_WORKING_DAYS).toBe(2);
-    expect(defaults.ACTIVITY_WINDOW_MINUTES).toBe(5);
     expect(defaults.SPEND_SUBMISSION_WAIT_WORKING_DAYS).toBe(2);
     // The new head reviews nothing after a transfer, so there is no deadline for it (QĐ-110p).
     expect(defaults).not.toHaveProperty('TRANSFER_REVIEW_WORKING_DAYS');
@@ -39,7 +38,6 @@ describe('operating parameter definitions (US-01-04)', () => {
 
     expect(definitionOf('BUDGET_PERIOD_KIND')).toBeUndefined();
     expect(keys.filter((key) => /BUDGET_PERIOD|HIGH_VALUE|THRESHOLD_PERCENT/.test(key))).toEqual([
-      'FORECAST_ERROR_THRESHOLD_PERCENT',
       'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
     ]);
     expect(keys).toEqual(expect.arrayContaining(['SPEND_SUBMISSION_WAIT_WORKING_DAYS']));
@@ -50,21 +48,20 @@ describe('operating parameter definitions (US-01-04)', () => {
     expect(new Set(PARAMETER_DEFINITIONS.map((definition) => definition.key)).size).toBe(PARAMETER_DEFINITIONS.length);
     for (const definition of PARAMETER_DEFINITIONS) {
       expect(definition.description.length).toBeGreaterThan(10);
-      expect(validateParameterValue(definition.key, definition.default, defaultValues())).toEqual({ ok: true });
+      expect(validateParameterValue(definition.key, definition.default)).toEqual({ ok: true });
     }
   });
 
-  it('keeps the domains: a forecast error of 50% is refused, one of 25% is not (AC-3)', () => {
-    expect(validateParameterValue('FORECAST_ERROR_THRESHOLD_PERCENT', 50, defaultValues())).toEqual({
-      ok: false,
-      reason: 'OUT_OF_RANGE',
-    });
-    expect(validateParameterValue('FORECAST_ERROR_THRESHOLD_PERCENT', 9, defaultValues())).toEqual({
-      ok: false,
-      reason: 'OUT_OF_RANGE',
-    });
-    expect(validateParameterValue('FORECAST_ERROR_THRESHOLD_PERCENT', 10, defaultValues())).toEqual({ ok: true });
-    expect(validateParameterValue('FORECAST_ERROR_THRESHOLD_PERCENT', 40, defaultValues())).toEqual({ ok: true });
+  it('excludes the 4 retired unused parameters (X-14)', () => {
+    for (const key of [
+      'ACTIVITY_WINDOW_MINUTES',
+      'FORECAST_ERROR_THRESHOLD_PERCENT',
+      'INVITATION_REMINDER_DAYS',
+      'INVITATION_WITHDRAW_DAYS',
+    ]) {
+      expect(defaultValues()).not.toHaveProperty(key);
+      expect(definitionOf(key)).toBeUndefined();
+    }
   });
 
   it.each([
@@ -82,34 +79,21 @@ describe('operating parameter definitions (US-01-04)', () => {
     ['two thresholds instead of three', 'DETECTION_THRESHOLD_DAYS', [30, 60]],
     ['a schedule that is not one', 'RULE_SCHEDULE_G1_G2', 'HOURLY'],
   ])('refuses %s', (_name, key, value) => {
-    expect(validateParameterValue(key, value, defaultValues())).toMatchObject({ ok: false });
-  });
-
-  it('refuses a withdrawal that comes no later than the reminder (N before M)', () => {
-    const current = { ...defaultValues(), INVITATION_REMINDER_DAYS: 5 };
-
-    expect(validateParameterValue('INVITATION_WITHDRAW_DAYS', 5, current)).toEqual({
-      ok: false,
-      reason: 'INCONSISTENT',
-    });
-    expect(validateParameterValue('INVITATION_WITHDRAW_DAYS', 6, current)).toEqual({ ok: true });
-    expect(
-      validateParameterValue('INVITATION_REMINDER_DAYS', 14, { ...defaultValues(), INVITATION_WITHDRAW_DAYS: 14 }),
-    ).toEqual({ ok: false, reason: 'INCONSISTENT' });
+    expect(validateParameterValue(key, value)).toMatchObject({ ok: false });
   });
 
   it('keeps the largest file between one and fifty megabytes, ten to begin with (US-04-04 AC-10)', () => {
     expect(defaultValues().DOCUMENT_MAX_SIZE_MB).toBe(10);
-    expect(validateParameterValue('DOCUMENT_MAX_SIZE_MB', 25, defaultValues())).toEqual({ ok: true });
+    expect(validateParameterValue('DOCUMENT_MAX_SIZE_MB', 25)).toEqual({ ok: true });
     for (const value of [0, 51, 1.5, -1]) {
-      expect(validateParameterValue('DOCUMENT_MAX_SIZE_MB', value, defaultValues()).ok).toBe(false);
+      expect(validateParameterValue('DOCUMENT_MAX_SIZE_MB', value).ok).toBe(false);
     }
   });
 
   it('QĐ-111h: the limit of requests for new access is one of the calendar week, ten to begin with', () => {
     expect(defaultValues().REQUEST_OPEN_NEW_LIMIT).toBe(10);
     expect(definitionOf('REQUEST_OPEN_NEW_LIMIT')?.description).toMatch(/calendar week/);
-    expect(validateParameterValue('REQUEST_OPEN_NEW_LIMIT', 15, defaultValues())).toEqual({ ok: true });
+    expect(validateParameterValue('REQUEST_OPEN_NEW_LIMIT', 15)).toEqual({ ok: true });
   });
 
   it('QĐ-111h: there is no GH-3, so no threshold of paid applications is known, set or read', () => {
@@ -138,7 +122,7 @@ describe('operating parameter definitions (US-01-04)', () => {
       shape: { kind: 'int', min: 1, max: 30 },
     });
     expect(definitionOf('TIME_ZONE')).toBeUndefined();
-    expect(validateParameterValue('TIME_ZONE', 'UTC', defaultValues())).toEqual({ ok: false, reason: 'UNKNOWN_KEY' });
+    expect(validateParameterValue('TIME_ZONE', 'UTC')).toEqual({ ok: false, reason: 'UNKNOWN_KEY' });
   });
 });
 
@@ -161,7 +145,6 @@ const EXPECTED_KEYS = [
   'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
   'REQUEST_OPEN_NEW_LIMIT',
   'RENEWAL_WINDOW_DAYS',
-  'FORECAST_ERROR_THRESHOLD_PERCENT',
   'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
   'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
   'FX_CARD_FEE_BP',
@@ -175,15 +158,12 @@ const EXPECTED_KEYS = [
   'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
   'SAAS_ISSUE_REOPEN_WORKING_DAYS',
   'REVOCATION_DUE_WORKING_DAYS',
-  'INVITATION_REMINDER_DAYS',
-  'INVITATION_WITHDRAW_DAYS',
   'DOCUMENT_MAX_SIZE_MB',
   'SUBSCRIPTION_ADJUSTMENT_DAYS_MONTHLY',
   'SUBSCRIPTION_ADJUSTMENT_DAYS_ANNUAL',
   'SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL',
   'SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS',
   'SEAT_PURCHASE_LATE_INVOICE_DAYS',
-  'ACTIVITY_WINDOW_MINUTES',
   'DETECTION_THRESHOLD_DAYS',
   'GHOST_SEAT_NEW_ASSIGNMENT_GRACE_DAYS',
   'GHOST_SEAT_DECISION_WORKING_DAYS',
@@ -221,7 +201,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'BUDGET',
       'PERSONNEL',
       'PROVISIONING',
-      'ACCOUNT',
       'DOCUMENT',
       'SUBSCRIPTION',
       'USAGE',
@@ -232,7 +211,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       BUDGET: 'Ngân sách và chi phí',
       PERSONNEL: 'Nhân sự và bàn giao',
       PROVISIONING: 'Cấp phát và báo lỗi SaaS',
-      ACCOUNT: 'Tài khoản',
       DOCUMENT: 'Tài liệu',
       SUBSCRIPTION: 'Thuê bao và gia hạn',
       USAGE: 'Sử dụng và lãng phí',
@@ -255,7 +233,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'SPEND_SUBMISSION_WAIT_WORKING_DAYS | Hạn chờ trình duyệt chi | WORKFLOW | working days | ngày làm việc',
       'REQUEST_OPEN_NEW_LIMIT | Số Request cấp mới tối đa mỗi tuần của một người | WORKFLOW | requests | Request',
       'RENEWAL_WINDOW_DAYS | Cửa sổ gửi Request tiếp tục trước ngày kết thúc | WORKFLOW | days | ngày',
-      'FORECAST_ERROR_THRESHOLD_PERCENT | Ngưỡng sai số dự báo chi phí | BUDGET | percent | %',
       'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT | Ngưỡng lệch hóa đơn kho | BUDGET | percent | %',
       'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS | Hạn Finance ký hóa đơn mua hàng | BUDGET | working days | ngày làm việc',
       'FX_CARD_FEE_BP | Phí giao dịch ngoại tệ thẻ công ty | BUDGET | basis points | điểm cơ bản',
@@ -269,15 +246,12 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'SAAS_ISSUE_RESPONSE_WORKING_DAYS | Hạn tiếp nhận báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',
       'SAAS_ISSUE_REOPEN_WORKING_DAYS | Hạn mở lại báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',
       'REVOCATION_DUE_WORKING_DAYS | Hạn thu hồi thường | PROVISIONING | working days | ngày làm việc',
-      'INVITATION_REMINDER_DAYS | Nhắc lời mời chưa kích hoạt sau | ACCOUNT | days | ngày',
-      'INVITATION_WITHDRAW_DAYS | Thu hồi lời mời chưa kích hoạt sau | ACCOUNT | days | ngày',
       'DOCUMENT_MAX_SIZE_MB | Dung lượng tối đa của tệp tài liệu | DOCUMENT | MB | MB',
       'SUBSCRIPTION_ADJUSTMENT_DAYS_MONTHLY | Mở điểm điều chỉnh gói tháng trước ngày thanh toán | SUBSCRIPTION | days | ngày',
       'SUBSCRIPTION_ADJUSTMENT_DAYS_ANNUAL | Mở điểm điều chỉnh gói năm trước hạn báo hủy | SUBSCRIPTION | days | ngày',
       'SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL | Cảnh báo đỏ gói năm trước hạn báo hủy | SUBSCRIPTION | days | ngày',
       'SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS | Hạn nộp hóa đơn mua thêm seat | SUBSCRIPTION | working days | ngày làm việc',
       'SEAT_PURCHASE_LATE_INVOICE_DAYS | Hạn nộp hóa đơn mua thêm seat xuất sau | SUBSCRIPTION | days | ngày',
-      'ACTIVITY_WINDOW_MINUTES | Số phút tính là một ngày có hoạt động | USAGE | minutes per day | phút mỗi ngày',
       'DETECTION_THRESHOLD_DAYS | Ngưỡng ngày không dùng của ghế | USAGE | days | ngày',
       'GHOST_SEAT_NEW_ASSIGNMENT_GRACE_DAYS | Ân hạn cho ghế mới cấp | USAGE | days | ngày',
       'GHOST_SEAT_DECISION_WORKING_DAYS | Hạn trưởng phòng quyết định ghost seat | USAGE | working days | ngày làm việc',
@@ -329,10 +303,10 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       expect(definition?.default).toBe('OFF');
       expect(defaultValues()[key]).toBe('OFF');
       expect(definition?.description.length).toBeGreaterThan(10);
-      expect(validateParameterValue(key, 'ON', defaultValues())).toEqual({ ok: true });
-      expect(validateParameterValue(key, 'OFF', defaultValues())).toEqual({ ok: true });
+      expect(validateParameterValue(key, 'ON')).toEqual({ ok: true });
+      expect(validateParameterValue(key, 'OFF')).toEqual({ ok: true });
       for (const value of ['on', 'TRUE', true, 1, null]) {
-        expect(validateParameterValue(key, value, defaultValues())).toMatchObject({ ok: false });
+        expect(validateParameterValue(key, value)).toMatchObject({ ok: false });
       }
     }
     expect(definitionOf('AI_FINANCE_NARRATIVE_ENABLED')).toBeUndefined();
@@ -352,10 +326,10 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
     expect(definition?.description).toContain('Chỉ có hiệu lực khi công tắc AI đang bật.');
     expect(defaultValues().AI_PROVIDER_MODE).toBe('SIMULATED');
     for (const value of ['SIMULATED', 'MODEL']) {
-      expect(validateParameterValue('AI_PROVIDER_MODE', value, defaultValues())).toEqual({ ok: true });
+      expect(validateParameterValue('AI_PROVIDER_MODE', value)).toEqual({ ok: true });
     }
     for (const value of ['simulated', 'model', 'ON', 'OFF', 'OPENAI', '', true, 1, null]) {
-      expect(validateParameterValue('AI_PROVIDER_MODE', value, defaultValues())).toEqual({
+      expect(validateParameterValue('AI_PROVIDER_MODE', value)).toEqual({
         ok: false,
         reason: 'OUT_OF_RANGE',
       });

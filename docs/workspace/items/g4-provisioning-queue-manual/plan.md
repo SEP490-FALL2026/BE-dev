@@ -57,7 +57,7 @@ Mỗi task theo TDD: viết test đỏ, xem nó đỏ đúng lý do, viết mã 
 
 ### Task 6: bổ sung đợt hoàn tất G2–G4 (21/10/2026)
 
-- Trạng thái: đã làm (theo [audit](../../../reviews/g2-g4-completion-2026-10-21/README.md), quyết định D1 và D4).
+- Trạng thái: đã làm (theo [audit](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md), quyết định D1 và D4).
 - Files: migration `20261021120000_licensing_provisioning_task_transitions` (trigger `provisioning_task_transition_guard`); `provisioning.service.ts` + `licensing.errors.ts` + `provisioning.http-errors.ts` + mô tả của `provisioning-tasks.controller.ts` (từ chối người chưa vào làm, `PROVISIONING.BENEFICIARY_NOT_STARTED`); `test/integration/licensing/provisioning-failure-constraints.integration-spec.ts`, `provisioning-grant-http.integration-spec.ts`, `provisioning-queue-http.integration-spec.ts`, `provisioning-task-constraints.integration-spec.ts`.
 - Depends on: Task 1 đến Task 4; `g4-provisioning-failure-handling` (sáu trạng thái, cột `max_attempts`).
 - Acceptance: lệnh cấp từ chối người chưa vào làm (`US-02-02` AC-15) mà không ghi gì; CSDL từ chối mọi dòng trạng thái ngoài đồ thị cho phép; AC-13 chứng minh cả đường tải lên và đường SQL sau khi đóng khởi tạo; có test `US-01-11` AC-7; INSERT SQL trong test mang `max_attempts`.

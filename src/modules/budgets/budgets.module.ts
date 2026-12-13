@@ -114,7 +114,6 @@ import { SeatMonthRepo } from './seat-month/seat-month.repo';
 import { BudgetAdjustmentApplyService } from './adjustment/budget-adjustment-apply.service';
 import { BudgetAdjustmentController } from './adjustment/budget-adjustment.controller';
 import { BudgetAdjustmentCreateService } from './adjustment/budget-adjustment-create.service';
-import { BudgetAdjustmentDecisionService } from './adjustment/budget-adjustment-decision.service';
 import { BudgetAdjustmentJudgeService } from './adjustment/budget-adjustment-judge.service';
 import { BudgetAdjustmentLockService } from './adjustment/budget-adjustment-lock.service';
 import { BudgetAdjustmentNotifierService } from './adjustment/budget-adjustment-notifier.service';
@@ -260,7 +259,6 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAdjustmentRepo,
     BudgetAdjustmentApplyService,
     BudgetAdjustmentCreateService,
-    BudgetAdjustmentDecisionService,
     BudgetAdjustmentJudgeService,
     BudgetAdjustmentLockService,
     BudgetAdjustmentNotifierService,

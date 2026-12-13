@@ -179,18 +179,13 @@ export class ApplicationRepo {
   }
 
   /** Retires the application: the one writer of its retirement columns. A retired application never comes back (the database refuses it). */
-  async markRetired(
-    tx: DbTx,
-    applicationId: string,
-    input: { appUserId: string; confirmationId: string | null; now: Date },
-  ): Promise<void> {
+  async markRetired(tx: DbTx, applicationId: string, input: { appUserId: string; now: Date }): Promise<void> {
     await tx.application.update({
       where: { id: applicationId },
       data: {
         catalogStatus: 'RETIRED',
         retiredAt: input.now,
         retiredByAppUserId: input.appUserId,
-        retirementConfirmationId: input.confirmationId,
       },
     });
   }

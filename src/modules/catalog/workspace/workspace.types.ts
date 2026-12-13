@@ -51,4 +51,3 @@ export interface WorkspaceChanges {
 }
 
 export type WorkspaceFlag = 'ADMINS_BELOW_MINIMUM' | 'NO_OWNER_EMAIL' | 'NO_RESPONSIBLE';
-export type WorkspaceAdminFlag = 'ADMIN_NOT_WORKING';

@@ -2,7 +2,7 @@
 
 - [Spec](spec.md); revision thiết kế: Docs `0e0bb83` (`S-2026-10-12b`).
 - Phụ trách: BE Dev A. Thiết kế ban đầu bởi: Owner. Owner review: chưa review cuối. Peer review: review toàn bộ code/spec tùy chọn; review giá trị kỹ thuật `US-01-10` **bắt buộc theo nguồn — `pending`**, chặn `accepted`.
-- Triển khai: `verified` local tại `d60d306` (PR #4 `64073c4`, remediation PR #7/#8 `a0cf5f1`, Task 1B); refactor ở `ab0c43a`. Chưa `accepted`. Xem [báo cáo G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md).
+- Triển khai: `verified` local tại `d60d306` (PR #4 `64073c4`, remediation PR #7/#8 `a0cf5f1`, Task 1B); refactor ở `ab0c43a`. Chưa `accepted`. Xem [báo cáo G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md).
 
 ## Trước khi code
 
@@ -17,13 +17,13 @@ _Lịch sử — điều kiện trước khi code theo quy trình cũ; lát đã
 - [x] **Bước 3 — Tạo tài khoản và gợi ý ứng viên.** `GET /account-candidates` (facade organization), `POST /app-users`, `GET /app-users`, `GET /app-users/{id}`; khóa Employee `FOR SHARE` qua facade; kiểm vai, Finance tối đa một (`QĐ-67e`), tổ hợp cấm; audit. Kiểm chứng: e2e mã lỗi/403; integration unique và đồng thời.
 - [x] **Bước 4 — Lời mời và kích hoạt.** `POST /app-users/{id}/invitations`, `POST /auth/invitations/redeem`; redeem khóa **AppUser trước token**; chính sách mật khẩu dùng chung với khởi tạo và kiểm trước khi tra token. Kiểm chứng: integration hết hạn/đã dùng/bị thay/đồng thời; gửi lại ↔ gửi lại; đăng nhập sau kích hoạt bằng route lát 1a.
 - [x] **Bước 5 — Khóa, mở, gán/thu hồi vai.** Bốn route quản trị, thu hồi token/phiên/thư khi khóa theo đúng thứ tự giao thức, kiểm _chính mình_ và người giữ `SUPER_ADMIN`. Kiểm chứng: integration HTTP (harness của lát 1a) request kế tiếp bị từ chối, dùng controller thăm dò chỉ có trong module test cho vai IT/Employee; unit policy tổ hợp cấm và người giữ `SUPER_ADMIN`; **concurrency** (harness, cả hai thứ tự commit): redeem ↔ khóa, đăng nhập ↔ khóa, refresh ↔ khóa, cấp `FINANCE` đồng thời, N vòng thứ tự ngẫu nhiên không `40P01`.
-- [ ] **Bước 6 — Hợp đồng và tài liệu.** _Contract đã triển khai; tài liệu đồng bộ 14/10, finding kiểm lại trong [báo cáo G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md); peer review tùy chọn._ API manifest, `pnpm openapi:export` + review diff, cập nhật allowlist public, ARCHITECTURE (module notifications, worker dispatcher), security/API rules nếu đổi (mã 503 chung). Ghi kết quả thực chạy, cập nhật roadmap.
+- [ ] **Bước 6 — Hợp đồng và tài liệu.** _Contract đã triển khai; tài liệu đồng bộ 14/10, finding kiểm lại trong [báo cáo G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md); peer review tùy chọn._ API manifest, `pnpm openapi:export` + review diff, cập nhật allowlist public, ARCHITECTURE (module notifications, worker dispatcher), security/API rules nếu đổi (mã 503 chung). Ghi kết quả thực chạy, cập nhật roadmap.
 
 Rollback/migration: như lát 1a — migration của lát chỉ sửa/tạo lại khi mới áp lên database tạm của PR; đã merge hoặc áp lên môi trường dùng chung thì chỉ sửa bằng migration mới; không reset database dùng chung. Thư đã gửi không thu hồi được; thu hồi token là biện pháp khắc phục.
 
 ## Kiểm chứng và bàn giao
 
-**Cập nhật 15/10/2026:** kết quả review ban đầu và remediation được tổng hợp tại [báo cáo G0/G1](../../../reviews/g0-g1-remediation-2026-10-15/README.md). Bảng dưới giữ kết quả lịch sử của phiên implement; chưa thay review hoặc nghiệm thu của dev.
+**Cập nhật 15/10/2026:** kết quả review ban đầu và remediation được tổng hợp tại [báo cáo G0/G1](../../../reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md). Bảng dưới giữ kết quả lịch sử của phiên implement; chưa thay review hoặc nghiệm thu của dev.
 
 | Lệnh / kiểm tra AC                                                                                     | Revision / môi trường                                          | Kết quả thực chạy                                                                                                            | Giới hạn / việc còn lại                                                        |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |

@@ -2,8 +2,8 @@
 
 - Phụ trách: AI theo giao việc Owner (Prompt 14, 19/10/2026).
 - Thiết kế ban đầu bởi: Owner qua quyết định kỹ thuật `Q6` của
-  [audit nền tảng](../../../reviews/be-foundation-audit-2026-10-18/README.md) và
-  [audit H4.0](../../../reviews/be-full-src-architecture-audit-2026-10-19/README.md), mục 9.2 (lát H4.3a); thứ tự
+  [audit nền tảng](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) và
+  [audit H4.0](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md), mục 9.2 (lát H4.3a); thứ tự
   H4.3a trước H4.2 theo GATE.1 (`5b75930`).
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `9416fe0` (không có Story/AC mới; nghiệp vụ hiện hành giữ nguyên), BE `c4a8d5c` (`dev`, H4.1, cha
@@ -30,7 +30,7 @@ characterization dùng chung chạy trên code cũ rồi code mới, so sánh by
 
 - Audit nền tảng: `Q6` (đưa primitive `normalizeDisplayName` vào `core`), mục 4.4.
 - Audit H4.0: mục 3 (`core`), 7 (gate `A4-02`), 9.2 (lát H4.3a), 12;
-  [reconciliation](../../../reviews/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (H8 phụ thuộc H4.3a).
+  [reconciliation](../../../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/reconciliation.md) (H8 phụ thuộc H4.3a).
 - [Module structure](../../../rules/module-structure.md): tầng `core`, allowlist liên module, ledger chỉ co lại.
 - [H4.1](../h4-1-organization-root-cleanup/spec.md) — baseline `c4a8d5c`.
 - T-12 và `US-02-07` AC-2 qua [g2-job-title-catalogue-and-manual-employee](../g2-job-title-catalogue-and-manual-employee/spec.md);

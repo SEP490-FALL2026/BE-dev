@@ -1,8 +1,8 @@
 # Spec: b03-my-requests — "Yêu cầu của tôi"
 
-- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục B-03 của [backlog Dev B](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-B.md).
+- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục B-03 của [backlog Dev B](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-B.md).
 - Thiết kế ban đầu bởi: AI theo giao việc của điều phối (31/10/2026), từ [yêu cầu contract của A-07](../a07-mobile-employee-flow/b03-my-requests-requirement.md)
-  và [báo cáo audit 31/10](../../../reviews/roadmap-and-api-gaps-2026-10-31/README.md) (`API-GAP-01`, `RA-03`).
+  và [báo cáo audit 31/10](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md) (`API-GAP-01`, `RA-03`).
 - Thiết kế: `ready`. Owner review: chưa review. Peer review: chưa có.
 - Nguồn: Docs `d6d868c` (BRD v3.57, US v0.15 — `US-16-01` AC-2; `US-12-15` AC-2; `US-05-15`, `US-05-08`, `US-05-03`, `US-03-02`,
   `US-05-17`, `US-05-21`; `QĐ-87h`), BE `6eb12d1` + cây chưa commit đã tích hợp A-01, A-02, A-03, A-05, A-07, A-09.

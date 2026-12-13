@@ -107,7 +107,6 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       carriedOverShortfall: { amount: '0' },
       noProposalSubmitted: true,
     });
-    expect(await h.budgetRows(`budget_version_lines WHERE version_id = '${made.id}'`)).toBe(0);
   });
 
   it('takes the figures Finance gives instead: a base below what is carried over raises the red flag and is still saved and sent (QĐ-111ac)', async () => {
@@ -329,10 +328,6 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
     const runningMade = h.dataOf<VersionBody>(await create(baselineBody(running)).expect(201)).version;
 
     expect([emptyMade.base.amount, runningMade.base.amount]).toEqual(['0', '0']);
-    const lines = await h.ctx.sql.query(`SELECT 1 FROM budget_version_lines WHERE version_id = ANY($1::uuid[])`, [
-      [emptyMade.id, runningMade.id],
-    ]);
-    expect(lines.rows).toHaveLength(0);
   });
 
   describe('the second call for the same Cost Center and year (F-079)', () => {

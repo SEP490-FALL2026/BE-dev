@@ -83,12 +83,12 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
         plan: { planId: plain.planId, provisioningType: 'K2', dataLossOnRemoval: false },
         expectedEndDate: h.inDays(-1),
         daysOverdue: 1,
-        debt: false,
         status: 'READY_TO_REVOKE',
         pendingRenewal: null,
         revocation: null,
         handover: null,
       });
+      expect(row).not.toHaveProperty('debt');
       expect(await h.queueRowOf(endsToday.assignmentId)).toBeUndefined();
       expect(await h.queueRowOf(endsLater.assignmentId)).toBeUndefined();
       expect(await h.seatRow(assignmentId)).toMatchObject({ valid_until: null, expected_end_date: h.inDays(-1) });
@@ -96,7 +96,7 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
       expect(await h.count('provisioning_tasks')).toBe(tasksBefore);
     });
 
-    it('flags a debt only after seven days and filters by status, debt and department (AC-3)', async () => {
+    it('tracks days overdue and filters by status and department (VD-5)', async () => {
       const seven = await right(7);
       const eight = await right(8);
       const ten = await right(10);
@@ -104,14 +104,11 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
 
       const rows = new Map((await h.queueRows()).map((row) => [row.assignmentId, row]));
 
-      expect(rows.get(seven.assignmentId)).toMatchObject({ daysOverdue: 7, debt: false });
-      expect(rows.get(eight.assignmentId)).toMatchObject({ daysOverdue: 8, debt: true });
-      expect(rows.get(ten.assignmentId)).toMatchObject({ daysOverdue: 10, debt: true });
+      expect(rows.get(seven.assignmentId)).toMatchObject({ daysOverdue: 7 });
+      expect(rows.get(eight.assignmentId)).toMatchObject({ daysOverdue: 8 });
+      expect(rows.get(ten.assignmentId)).toMatchObject({ daysOverdue: 10 });
+      expect(rows.get(ten.assignmentId)).not.toHaveProperty('debt');
       const ids = async (query: string) => (await h.queueRows(query)).map((row) => row.assignmentId);
-      const debts = await ids('&debt=true');
-      expect(debts).toEqual(expect.arrayContaining([eight.assignmentId, ten.assignmentId]));
-      expect(debts).not.toContain(seven.assignmentId);
-      expect(await ids('&debt=false')).toEqual(expect.arrayContaining([seven.assignmentId, fresh.assignmentId]));
       expect(await ids(`&departmentId=${ten.unit.department.id}`)).toEqual([ten.assignmentId]);
       expect(await ids('&status=REVOCATION_OPEN')).not.toContain(ten.assignmentId);
       // The earliest end first.
@@ -306,14 +303,12 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
       const { assignmentId } = await right(2, lossy);
       const { taskId } = await started(assignmentId);
 
-      expect(await h.count('handover_duties')).toBe(0);
       expect((await h.queueRowOf(assignmentId))?.handover).toBeNull();
       expect((await h.queueRowOf(assignmentId))?.plan.dataLossOnRemoval).toBe(true);
 
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }).expect(200);
 
-      expect(await h.count('handover_duties')).toBe(0);
       expect((await h.seatRow(assignmentId)).valid_until).toBe(h.today());
     });
   });

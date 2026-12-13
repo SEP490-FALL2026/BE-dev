@@ -12,8 +12,7 @@ const MAX_ALERT_SUBSCRIPTIONS = 500;
 
 /**
  * What the hourly pass does about idle cost over 10 percent of an ended month (budget-lite H5): a stock idle task for each subscription and
- * license lot, in place of the former IT notices `IDLE_SEAT_COST_RATIO_HIGH` / `LICENSE_LOT_IDLE_COST_HIGH`, and the reminder of the open
- * tasks that are overdue. Idempotent once per subject and month.
+ * license lot, and the reminder of the open tasks that are overdue. Idempotent once per subject and month.
  */
 @Injectable()
 export class SharedPoolLineAlertService {

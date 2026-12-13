@@ -104,7 +104,7 @@ thuộc số dòng của dataset.
 ## 4. `it.skip` nhóm C — để đợt MF-2/MF-3 viết lại (9)
 
 Cả 9 kịch bản **đã xanh** trên `origin/dev` `a2dad526` sau khi sửa dữ liệu (lượt 69/69 xanh, mục 2); skip vì chúng kiểm hành vi mà
-SPEC `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` (nhánh MF-2/MF-3, chưa có trong `origin/dev`) thay. Comment
+SPEC `docs/reviews/packages/mf2-mf3-2026-11-10/SPEC.md` (nhánh MF-2/MF-3, chưa có trong `origin/dev`) thay. Comment
 `// MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 <gói>` nằm ngay trên từng `it.skip`. Muốn giữ phủ sóng tới khi đợt đó
 merge: bỏ `.skip` của đúng các dòng này (không cần sửa dữ liệu thêm).
 

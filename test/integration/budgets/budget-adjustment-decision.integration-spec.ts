@@ -136,18 +136,13 @@ describe('a transfer moves the budget the way the story says, and the moment it 
     expect(challenge.rows).toHaveLength(0);
   });
 
-  it('a year that has ended is not adjusted any more: on 10 January of the year after, a transfer and its code are 422 BUDGET.YEAR_ENDED, and a decision is retired as on any day (AD1-07)', async () => {
-    const done = await c.made(c.transfer(sales, admin, 1));
+  it('a year that has ended is not adjusted any more: on 10 January of the year after, a transfer and its code are 422 BUDGET.YEAR_ENDED (AD1-07)', async () => {
     const ready = await c.coded(c.transferBody(sales, admin, 1));
     const day = pretendBusinessToday(h.ctx.app, `${h.year + 1}-01-10`);
 
     try {
       expect(await c.refused(c.transfer(sales, admin, 1))).toEqual([422, 'BUDGET.YEAR_ENDED']);
       expect(await c.refused(c.confirm(ready))).toEqual([422, 'BUDGET.YEAR_ENDED']);
-      expect(await c.refused(c.decide(done.id, { decision: 'REJECT', reason: 'Năm đã kết thúc' }))).toEqual([
-        409,
-        'BUDGET_ADJUSTMENT.DECISION_RETIRED',
-      ]);
     } finally {
       day.mockRestore();
     }

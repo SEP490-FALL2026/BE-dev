@@ -28,18 +28,6 @@ export const ACCESS_REQUEST_BRANCHES = ['INTERNAL_FREE', 'PAID_IN_CATALOG', 'NEW
 export type AccessRequestBranchCode = (typeof ACCESS_REQUEST_BRANCHES)[number];
 
 export const CHAIN_STEPS = ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION'] as const;
-/**
- * The state a request is read as. The migration that retired the review of Finance put every request that waited for it back in the queue
- * of its head, and a CHECK refuses the two states from then on, so a row has them only in a database that was not migrated; it is read as
- * waiting in that queue rather than as a state nothing handles. Generic over the states the database holds, so the two retired ones leave the
- * type of what is read (`QĐ-97c`).
- */
-export function currentStateOf<S extends string>(
-  state: S,
-): Exclude<S, 'AWAITING_FINANCE_REVIEW' | 'AWAITING_BUDGET'> | 'AWAITING_SPEND_SUBMISSION' {
-  return (state === 'AWAITING_FINANCE_REVIEW' || state === 'AWAITING_BUDGET' ? 'AWAITING_SPEND_SUBMISSION' : state) as
-    Exclude<S, 'AWAITING_FINANCE_REVIEW' | 'AWAITING_BUDGET'> | 'AWAITING_SPEND_SUBMISSION';
-}
 
 /**
  * The reason a request or a batch item is read as when a stored one says a price is missing. An older release also wrote `RATE_MISSING` (no
@@ -249,12 +237,6 @@ export function k1TransferReplacementPeriod(facts: {
     chargeThrough: paidThroughOn,
   };
 }
-
-/** Whether a plan is a K1 annual commitment plan (`referenceCommitmentMonths === 12`). */
-export const isK1AnnualPlan = (plan: {
-  provisioningType: TermKind;
-  referenceCommitmentMonths?: number | null;
-}): boolean => plan.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS;
 
 /** Whether an approval or assessment step is still open (`PENDING` or waiting under control). */
 export type RequestStepState =

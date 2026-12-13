@@ -9,7 +9,7 @@
 ## Before coding
 
 Đọc AGENTS.md, CONTRIBUTING.md, [API contract](../../../rules/api-contract.md), `test/http/platform/api-inventory.http-spec.ts` và
-ma trận ở [review mục 4](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
+ma trận ở [review mục 4](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1).
 Đối chiếu registry khởi đầu với BE revision lúc bắt đầu: không hạng mục capability nào đã merge (registry giữ đủ). Gate đọc
 `openapi.json` đã commit, sau `delivery-gate-hardening` Task 1 (artifact LF, so đúng byte).
 

@@ -1,7 +1,7 @@
 # Spec: qd103-purchase-invoice-followups — thuế do Finance ghi, hồ sơ sai lệch hóa đơn `SBF-11a`, việc cần nộp hóa đơn, cờ _Finance tự xác nhận_, credit nhà cung cấp
 
 - Phụ trách: chat code `SEP-Start 75: coder mainflow` (implement, test, evidence); chat review thiết kế và review.
-- Thiết kế ban đầu bởi: subagent số 1 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
+- Thiết kế ban đầu bởi: subagent số 1 của chat review (`SEP-Start 114`), đợt W8 của [tracker](../../../reviews/audits/qd103-108-alignment-2026-11-08/README.md), 09/11/2026.
 - Thiết kế: `ready` (thu hẹp theo cổng thiết kế W8 ngày 09/11/2026 — DA8-01, DA8-16, DA8-20, DA8-21). Owner review: chưa review (chế độ tự chạy).
 - Gói: **W8** (giao code). Phần _kỳ thanh toán tới hạn_ (C#44) và lọc theo tháng khép kỳ (B#38) chuyển sang gói **W8b** (chờ Owner, Q-160).
 - Nguồn: Docs `9c7f386` (BRD 4.10 `FR-5.4`(2)(3)(4), `FR-5.8`(2)(3), `FR-5.13`(3)(4), `FR-7.7`, `SoD-1`; `QĐ-103l`, `QĐ-103w`(2)(4), `QĐ-104h`,

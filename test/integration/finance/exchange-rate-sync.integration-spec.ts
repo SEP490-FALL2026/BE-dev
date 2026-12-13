@@ -95,8 +95,9 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
   it('backfills >=2 missing working days with real 5-min spacing, skips DB non_working_dates, and schedules timer retry on daily failure', async () => {
     const operatingParameters = h.ctx.app.get(OperatingParametersApi);
 
-    // Mark 2026-12-04 (Fri) as a real organization non-working date in PostgreSQL.
-    const holiday = '2026-12-04';
+    // Mark 2037-12-04 (Fri) as a real organization non-working date in PostgreSQL.
+    // Calendar shifted from 2026 to 2037 (same weekdays) so fake `now` stays ahead of real-clock audit rows from test 1.
+    const holiday = '2037-12-04';
     await h.ctx.sql.query('DELETE FROM non_working_dates WHERE organization_id = $1 AND date = $2::date', [
       h.seed.organizationId,
       holiday,
@@ -106,10 +107,10 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
       [h.seed.organizationId, holiday, 'Test holiday for I-1 backfill'],
     );
 
-    // Pre-seed earlier working days in the 10-day window (2026-11-29..2026-12-08) so only 12-07 & 12-08 remain missing
+    // Pre-seed earlier working days in the 10-day window (2037-11-29..2037-12-08) so only 12-07 & 12-08 remain missing
     // (12-04 is holiday, 12-05/12-06 are weekend).
     await financeApi.recordRates(
-      ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'].map((rateDate) => ({
+      ['2037-11-30', '2037-12-01', '2037-12-02', '2037-12-03'].map((rateDate) => ({
         organizationId: h.seed.organizationId,
         currency: 'USD',
         rateDate,
@@ -126,7 +127,7 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
     };
 
     jest.useFakeTimers({
-      now: new Date('2026-12-09T10:30:00Z'),
+      now: new Date('2037-12-09T10:30:00Z'),
       doNotFake: ['nextTick', 'setImmediate'],
     });
     try {
@@ -158,13 +159,13 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
       const res = await pending;
 
       expect(res.recorded).toBe(3);
-      expect(queried.map((q) => q.date)).toEqual(['2026-12-09', '2026-12-07', '2026-12-08']);
+      expect(queried.map((q) => q.date)).toEqual(['2037-12-09', '2037-12-07', '2037-12-08']);
       expect(queried[1].atMs - queried[0].atMs).toBeGreaterThanOrEqual(MIN_CALL_SPACING_MS);
       expect(queried[2].atMs - queried[1].atMs).toBeGreaterThanOrEqual(MIN_CALL_SPACING_MS);
       expect(queried.map((q) => q.date)).not.toContain(holiday);
 
       // Verify daily network failure propagates through FinanceApi into ExchangeRateSyncTimer 10-min retry.
-      jest.setSystemTime(new Date('2026-12-09T11:00:00Z'));
+      jest.setSystemTime(new Date('2037-12-09T11:00:00Z'));
       let dailyAttempts = 0;
       syncService.withDeps({
         now: undefined,

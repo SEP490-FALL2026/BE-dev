@@ -10,7 +10,7 @@
 - Nhóm roadmap: G2 — chỉ là planning container, không phải phạm vi (xem `## Sizing decision`).
 - Finding: `BBI-D03` của [business-baseline-impact-2026-10-22](../business-baseline-impact-2026-10-22/spec.md); `LD-15`
   (vế `nonWorkingDateList`) của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1) —
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#4-collection-và-detail-api-list-detail1) —
   finding kỹ thuật đi cùng capability, không phải AC.
 - [Kế hoạch](plan.md).
 

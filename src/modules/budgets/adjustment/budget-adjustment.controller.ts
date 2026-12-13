@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -17,12 +17,10 @@ import {
   toConfirmationApiException,
 } from '../../identity-access/public/confirmation.http-errors';
 import {
-  AdjustmentIdParamDto,
   AdjustmentListResponseDto,
   AdjustmentQueryDto,
   AdjustmentResponseDto,
   CreateAdjustmentBodyDto,
-  DecideAdjustmentBodyDto,
   TransferChallengeBodyDto,
   TransferChallengeResponseDto,
 } from './budget-adjustment.dto';
@@ -31,16 +29,10 @@ import {
   toBudgetAdjustmentApiException,
 } from './budget-adjustment.http-errors';
 import { BudgetAdjustmentCreateService } from './budget-adjustment-create.service';
-import { BudgetAdjustmentDecisionService } from './budget-adjustment-decision.service';
 import { BudgetAdjustmentQueryService } from './budget-adjustment-query.service';
 import { BudgetTransferConfirmationService } from './budget-transfer-confirmation.service';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
-const DECIDER_ONLY = {
-  status: HttpStatus.FORBIDDEN,
-  description: 'Only the spending approver reaches this route (AUTHORIZATION.FORBIDDEN).',
-  examples: [FORBIDDEN_EXAMPLE],
-} as const;
 
 const FINANCE_ONLY = {
   status: HttpStatus.FORBIDDEN,
@@ -99,7 +91,6 @@ const toTransferApiException = (error: unknown): unknown =>
 export class BudgetAdjustmentController {
   constructor(
     private readonly creations: BudgetAdjustmentCreateService,
-    private readonly decisions: BudgetAdjustmentDecisionService,
     private readonly queries: BudgetAdjustmentQueryService,
     private readonly transfers: BudgetTransferConfirmationService,
   ) {}
@@ -209,42 +200,6 @@ export class BudgetAdjustmentController {
   async list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: AdjustmentQueryDto) {
     try {
       return await this.queries.list(actor, query);
-    } catch (error) {
-      throw toBudgetAdjustmentApiException(error);
-    }
-  }
-
-  @Post(':id/decision')
-  @RequireRoles('SPENDING_APPROVER')
-  @ApiOperation({
-    operationId: 'budgetAdjustmentDecide',
-    summary: 'Retired: adjustments are no longer decided',
-    deprecated: true,
-  })
-  @ApiSuccessResponse(AdjustmentResponseDto, {
-    message: 'BUDGET_ADJUSTMENT.DECIDED',
-    description:
-      'Never answered: Finance makes a transfer at once and the spending approver is only told of it, so every call is refused (BUDGET_ADJUSTMENT.DECISION_RETIRED). The route is kept so that a client that still calls it is told why.',
-  })
-  @ApiErrorResponses(
-    ...AUTH_ERRORS,
-    DECIDER_ONLY,
-    {
-      status: HttpStatus.CONFLICT,
-      description: 'Adjustments are no longer decided (BUDGET_ADJUSTMENT.DECISION_RETIRED).',
-      examples: [EXAMPLES.DECISION_RETIRED],
-    },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The body or the id is invalid (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
-    },
-  )
-  // The id and the body are still declared, so that the pipe validates them and the contract of the retired route reads as before; nothing reads them.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async decide(@Param() _params: AdjustmentIdParamDto, @Body() _body: DecideAdjustmentBodyDto) {
-    try {
-      return await this.decisions.decide();
     } catch (error) {
       throw toBudgetAdjustmentApiException(error);
     }

@@ -1,6 +1,6 @@
 # Spec: A-07 — luồng Employee trên Mobile (`US-16-01`)
 
-- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-07 của [backlog Dev A](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
+- Phụ trách: AI theo giao việc của điều phối (31/10/2026), mục A-07 của [backlog Dev A](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md).
 - Thiết kế ban đầu bởi: AI theo giao việc của điều phối (31/10/2026) — từ mục A-07 của backlog Dev A.
 - Thiết kế: `ready`. Owner review: chưa review.
 - Nguồn: Docs `726219a` (BRD v3.57, US v0.15 — `US-16-01` AC-1→AC-8; `US-05-01` AC-2, AC-11; `US-05-02` AC-6, AC-10, AC-12; `US-05-08` AC-3, AC-7; `US-05-15`; `QĐ-61a`→`QĐ-61d`, `QĐ-66o`, `QĐ-87h`), BE `6eb12d1` + cây chưa commit đã tích hợp A-01, A-02, A-03, A-05, A-09.

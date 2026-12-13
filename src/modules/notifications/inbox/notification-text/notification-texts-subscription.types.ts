@@ -25,7 +25,7 @@ const RENEWAL_ALERT_AUDIENCE_EN: TextTemplate = {
  * The sentences of SBF-20 (a subscription and the adjustment of its seats at the end of a period). The codes that `SBF-20` v3.1 added or
  * changed (`SUBSCRIPTION_RENEWAL_ALERT`, `_RED_ALERT`, `_KEPT`, `_OUTCOME_RECORDED`, `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT`,
  * `SUBSCRIPTION_EXPIRY_MARKED`, the `problem` of `_DATA_QUALITY`) are copied from section 13 of `SPEC-5A-SBF20.md`; the others are the
- * sentences of `catalog/notifications.md`. `_PROPOSED`, `_DECIDED` and `_LATE` are no longer sent, and keep their words for the notices
+ * sentences of `catalog/notifications.md`. `_LATE` is no longer sent, and keeps its words for the notices
  * already stored. One entry per code, `vi` and `en`.
  */
 export const SUBSCRIPTION_TEXTS = {
@@ -147,28 +147,6 @@ export const SUBSCRIPTION_TEXTS = {
       },
     },
   },
-  SUBSCRIPTION_RENEWAL_PROPOSED: {
-    vi: {
-      title: 'Có đề xuất gia hạn thuê bao chờ bạn xác nhận',
-      message: 'IT Admin đề xuất {choice:enum} cho thuê bao {subscriptionId:name}. Vui lòng xem xét và xác nhận.',
-    },
-    en: {
-      title: 'Subscription renewal proposal awaits your confirmation',
-      message: 'IT Admin proposed to {choice:enum} subscription {subscriptionId:name}. Please review and confirm.',
-    },
-  },
-  SUBSCRIPTION_RENEWAL_DECIDED: {
-    vi: {
-      title: 'Đã có quyết định gia hạn thuê bao',
-      message:
-        'Phương án {choice:enum} cho thuê bao {subscriptionId:name} đã được xác nhận và sẽ thực hiện {executionPoint:enum}.',
-    },
-    en: {
-      title: 'Subscription renewal decided',
-      message:
-        'The option to {choice:enum} subscription {subscriptionId:name} was confirmed and will be carried out {executionPoint:enum}.',
-    },
-  },
   SUBSCRIPTION_RENEWAL_LATE: {
     vi: {
       title: 'Gia hạn thuê bao chưa được thực hiện đúng hạn',
@@ -265,26 +243,6 @@ export const SUBSCRIPTION_TEXTS = {
       title: 'Vendor seat ledger adjustment recorded',
       message:
         '{recordedByEmployeeId:name} recorded a vendor seat adjustment of {delta} seat(s) on subscription {subscriptionId:name} (effective {effectiveOn:date}).',
-    },
-  },
-  IDLE_SEAT_COST_RATIO_HIGH: {
-    vi: {
-      title: 'Chi phí seat trống vượt ngưỡng 10 %',
-      message: 'Chi phí seat trống của {subscriptionId:name} tháng {month} là {ratioPercent} %, vượt 10 %.',
-    },
-    en: {
-      title: 'Idle seat cost exceeds 10 %',
-      message: 'The idle seat cost of {subscriptionId:name} in {month} is {ratioPercent} %, exceeding 10 %.',
-    },
-  },
-  LICENSE_LOT_IDLE_COST_HIGH: {
-    vi: {
-      title: 'Chi phí license trống vượt ngưỡng 10 %',
-      message: 'Chi phí license trống của lô {lotId:name} tháng {month} là {ratioPercent} %, vượt 10 %.',
-    },
-    en: {
-      title: 'Idle license cost exceeds 10 %',
-      message: 'The idle license cost of lot {lotId:name} in {month} is {ratioPercent} %, exceeding 10 %.',
     },
   },
   STOCK_IDLE_TASK_OPENED: {

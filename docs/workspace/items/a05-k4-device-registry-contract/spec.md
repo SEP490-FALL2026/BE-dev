@@ -1,7 +1,7 @@
 # Spec: contract sổ thiết bị cho K4 — port licensing cần từ G7 và phân rã `g4-device-dependent-features`
 
 - Phụ trách: AI theo giao việc A-05 của Dev A (31/10/2026).
-- Thiết kế ban đầu bởi: AI theo giao việc A-05 ([DEV-A](../../../reviews/roadmap-and-api-gaps-2026-10-31/DEV-A.md), mục A-05).
+- Thiết kế ban đầu bởi: AI theo giao việc A-05 ([DEV-A](../../../reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/DEV-A.md), mục A-05).
 - Thiết kế: `draft`. Owner review: chưa review. **Chỉ thiết kế/contract**: sổ thiết bị (`US-09-01`) thuộc G7 của Owner và
   chưa có trong BE; không claim tích hợp K4 hoàn tất ở bất kỳ đâu.
 - Nguồn: Docs `726219a` (HEAD bản Docs local đọc 31/10/2026; `BE-UserStory/src` EP-02, EP-03, EP-04, EP-07, EP-09 — Story/AC

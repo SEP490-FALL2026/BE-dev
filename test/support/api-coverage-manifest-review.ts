@@ -21,5 +21,4 @@ export const API_COVERAGE_REVIEW: readonly string[] = [
   'PUT /api/v1/budget-review-periods/{id}/lines/{costCenterId}/explanation',
   'POST /api/v1/budget-adjustments',
   'GET /api/v1/budget-adjustments',
-  'POST /api/v1/budget-adjustments/{id}/decision',
 ];

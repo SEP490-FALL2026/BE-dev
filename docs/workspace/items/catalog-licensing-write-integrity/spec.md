@@ -5,7 +5,7 @@
 - Thiết kế: `draft`. Owner review: chưa review.
 - Nguồn: Docs `72e1480` (`US-04-01`, `US-04-02`, `US-04-07`, `US-04-08`, `US-12-09`, `INV-01` — AC không đổi), BE
   `69f4891`; finding `DB-03`, `DB-07` → `DB-11`, `DB-14` của
-  [review hậu merge](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
+  [review hậu merge](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#5-bảo-mật-migration-transaction-và-audit).
 - Nhóm roadmap: catalog, finance và licensing — hạng mục là `technical-enabler` (xem `## Sizing decision`).
 - [Kế hoạch](plan.md).
 

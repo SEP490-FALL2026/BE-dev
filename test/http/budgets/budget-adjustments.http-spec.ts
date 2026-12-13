@@ -54,14 +54,6 @@ describe('the routes of the adjustments of the budget (e2e, no database)', () =>
     }
   });
 
-  it('lets only the spending approver reach the retired decision', async () => {
-    for (const roles of [['EMPLOYEE'], ['IT_ADMIN'], ['FINANCE'], ['MANAGER'], ['SUPER_ADMIN']]) {
-      expect(bodyOf(await decide(ID, { decision: 'APPROVE' }, roles).expect(403)).error.code).toBe(
-        'AUTHORIZATION.FORBIDDEN',
-      );
-    }
-  });
-
   it('makes only transfers: a supplement, a return and a reduction of the ceiling are 422 BUDGET_ADJUSTMENT.KIND_RETIRED, before anything is read, to make and to send a code (AC-7)', async () => {
     for (const kind of ['SUPPLEMENT', 'RETURN', 'CEILING_REDUCTION']) {
       for (const response of [await create({ ...transfer, kind }), await sendCode({ ...content, kind })]) {
@@ -71,10 +63,8 @@ describe('the routes of the adjustments of the budget (e2e, no database)', () =>
     }
   });
 
-  it('refuses every decision of the spending approver as 409 BUDGET_ADJUSTMENT.DECISION_RETIRED (AC-7)', async () => {
-    for (const body of [{ decision: 'APPROVE' }, { decision: 'REJECT' }, { decision: 'REJECT', reason: 'x' }]) {
-      expect(bodyOf(await decide(ID, body).expect(409)).error.code).toBe('BUDGET_ADJUSTMENT.DECISION_RETIRED');
-    }
+  it('returns 404 for the removed POST /api/v1/budget-adjustments/{id}/decision route (VD-1)', async () => {
+    await decide(ID, { decision: 'APPROVE' }).expect(404);
   });
 
   it('lets Finance, the spending approver and the manager of a department read the adjustments, and nobody else', async () => {
@@ -122,10 +112,6 @@ describe('the routes of the adjustments of the budget (e2e, no database)', () =>
       await list({ state: 'DONE' }).expect(422),
       await list({ costCenterId: 'x' }).expect(422),
       await list({ unknown: 'x' }).expect(422),
-      await decide('not-an-id', { decision: 'APPROVE' }).expect(422),
-      await decide(ID, { decision: 'MAYBE' }).expect(422),
-      await decide(ID, { decision: 'APPROVE', unknown: 'x' }).expect(422),
-      await decide(ID, { decision: 'REJECT', reason: '  ' }).expect(422),
     ]) {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     }

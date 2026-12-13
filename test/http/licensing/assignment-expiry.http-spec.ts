@@ -60,9 +60,9 @@ describe('assignment expiry routes (e2e, no database)', () => {
         (s: App) => request(s).get('/api/v1/assignment-expiry-queue?status=DONE'),
       ],
       [
-        'a debt flag that is not a flag',
+        'the removed debt query parameter (VD-4)',
         'IT_ADMIN',
-        (s: App) => request(s).get('/api/v1/assignment-expiry-queue?debt=maybe'),
+        (s: App) => request(s).get('/api/v1/assignment-expiry-queue?debt=true'),
       ],
       [
         'a department that is not an id',

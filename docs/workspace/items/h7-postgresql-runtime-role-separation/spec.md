@@ -8,8 +8,8 @@
   Story/AC), BE `3aa0857` (`dev = origin/dev`, cây sạch; `eacdbfa` = checkpoint Prompt 26A + 00A, cộng `3aa0857` của Owner
   chỉ sửa hai workflow CI/CD).
 - Nhóm roadmap: xuyên module — `technical-enabler` (xem `## Sizing decision`).
-- [Kế hoạch](plan.md) · Nguồn finding: [audit nền tảng `F-15`/`Q9`](../../../reviews/be-foundation-audit-2026-10-18/README.md),
-  [hậu merge G0→G4 `DB-04`](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md),
+- [Kế hoạch](plan.md) · Nguồn finding: [audit nền tảng `F-15`/`Q9`](../../../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md),
+  [hậu merge G0→G4 `DB-04`](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md),
   [handoff H7](../foundation-remediation-handoff-2026-10-18/plan.md#task-20-hạng-mục-h7--role-postgresql).
 
 ## Business outcome

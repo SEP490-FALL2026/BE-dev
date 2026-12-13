@@ -53,7 +53,7 @@ khi code — kiểm được bằng ma trận A–E, scope map G2/G3/G4 đã pin
   `FR-9.7`, `FR-9.8`, `FR-10.7`; `INV-16` (viết lại), `INV-21` (mới); `BM-10`, `BM-11` (mới).
 - User Stories v0.15 tại `72e1480`: 7 Story mới (`US-06-10` → `US-06-14`, `US-07-10`, `US-07-11`), 4 Story chuyển
   `RETIRED` (`US-05-05`, `US-05-07`, `US-05-19`, `US-06-05`); delta AC từng Story ở bảng ma trận dưới.
-- PR #14 (`5f3b2b3`, `459cb6f`, merge `4e7097f`) và [báo cáo của tác giả](../../../reviews/g2-g4-completion-2026-10-21/README.md)
+- PR #14 (`5f3b2b3`, `459cb6f`, merge `4e7097f`) và [báo cáo của tác giả](../../../reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md)
   — bằng chứng của tác giả, **không** phải kết luận review; D1→D4 là lựa chọn của AI chờ Owner, Q1→Q8 là câu hỏi.
 - Rule: [work-item sizing](../../../rules/work-item-sizing.md), [quy trình](../../README.md),
   [tài liệu](../../../rules/documentation.md).
@@ -209,7 +209,7 @@ Mỗi dòng: nguồn → nhóm G → spec/plan hiện có → code/API/data/test
 `QĐ-82a` viết lại vế _cho năm tài chính sau_ (`QĐ-82l`(3)(4), `QĐ-82m` `INF-04`, `QĐ-82n` B(ii), `QĐ-85c`(2) chỉ **ngầm** cần
 đề xuất cho năm đang chạy), nên cách đọc rộng của `FR-5.15`(1)/`US-06-10` AC-9 không được coi là baseline bằng suy luận. Nhóm
 E của lượt này: **1** (`BBI-E01`); bản Prompt 07 ghi _không có_ trước khi review. Bằng chứng:
-[review hậu merge mục 7](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#7-nghiệp-vụ-hiện-hành-qđ-82--qđ-86-và-carry-over).
+[review hậu merge mục 7](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#7-nghiệp-vụ-hiện-hành-qđ-82--qđ-86-và-carry-over).
 
 | Mã        | Câu hỏi cho Owner                                                                                       | Nguồn mâu thuẫn                                                                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -325,4 +325,4 @@ Chi tiết ở [plan](plan.md). Năm hạng mục forward (thiết kế `draft`,
 22/10/2026 (Prompt 07): lập ma trận A–E, đối chiếu PR #14, scope map G2 mới, re-pin G3/G4, năm hạng mục remediation và
 khung G2. Chưa Owner review, chưa nghiệm thu. Gate trên cây merge của PR #14 chưa chạy lại (Prompt 08).
 
-23/10/2026 (Prompt 10): các hạng mục chủ đã hiện thực (xem [review mục 11](../../../reviews/g0-g4-post-merge-review-2026-10-22/README.md#12-xử-lý-tồn-đọng-prompt-10-23102026)): `BBI-D01`→`D10` trừ phần chờ G5 và `AC-17`; `BBI-E01` vẫn chặn (G5, Owner). Quyết định Owner được áp bằng mặc định của spec, chưa phải Owner chọn. Chưa commit lúc ghi, chưa Owner review.
+23/10/2026 (Prompt 10): các hạng mục chủ đã hiện thực (xem [review mục 11](../../../reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md#12-xử-lý-tồn-đọng-prompt-10-23102026)): `BBI-D01`→`D10` trừ phần chờ G5 và `AC-17`; `BBI-E01` vẫn chặn (G5, Owner). Quyết định Owner được áp bằng mặc định của spec, chưa phải Owner chọn. Chưa commit lúc ghi, chưa Owner review.
