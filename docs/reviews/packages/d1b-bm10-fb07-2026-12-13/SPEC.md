@@ -70,12 +70,12 @@ công thức (không có đường xuất `form_lines`).
    - Dòng dữ liệu: từ hàng sau tiêu đề tới hàng có ô cột `Phần mềm` bắt đầu bằng `Tổng cộng` (không gồm). Không thấy trong 200 hàng ⟹ `NO_TOTAL_ROW`; 0 dòng ⟹ `NO_LINES`.
      Hàng mà mọi ô trong các cột mẫu đều trống, nằm giữa hai dòng có dữ liệu ⟹ `BLANK_ROW`. Hàng sau dòng Tổng bỏ qua.
    - **Lỗi cấp tệp** (`FILE_UNREADABLE`, `NOT_A_FORM`, `MISSING_COLUMN`, `NO_TOTAL_ROW`, `NO_LINES`) dừng đọc ngay; không sinh lỗi cấp dòng.
-   - Ô số: `number` nguyên ⟹ dùng; chuỗi khớp `^\d{1,3}([.,]\d{3})+$` (một loại dấu) hoặc `^\d+$` ⟹ số (`"375.000"`, `"375,000"`, `"1.234.567"`); chuỗi khác, số thập phân,
+   - Ô số: `number` nguyên ⟹ dùng; chuỗi khớp `^\d{1,3}([.,]\d{3})+$` (một loại dấu), cũng như `^\d+$`, ⟹ số (`"375.000"`, `"375,000"`, `"1.234.567"`); chuỗi khác, số thập phân,
      `Date`, `boolean`, ô lỗi công thức, hyperlink ⟹ `WRONG_TYPE`. Ô công thức (`formula`, `sharedFormula`): dùng `result` nếu là số nguyên; không có `result` ⟹ Thành tiền tự tính
      `seats × monthlyPrice × months`, ô Tổng tự cộng các Thành tiền **tính lại**. Rich text ⟹ ghép chữ như `cellText`. Tiền dùng `bigint`.
    - `software` trống ⟹ `REQUIRED_EMPTY`; `seats` ≤ 0 ⟹ `WRONG_TYPE`; `monthlyPrice` ≤ 0 ⟹ `WRONG_TYPE`; `months` ngoài 1–12 ⟹ `MONTHS_OUT_OF_RANGE`. `plan`, `reason` được trống.
 5. **Kiểm, gom lỗi (D13-31)** — `checkProposalForm(read, requestedMinor: bigint | null): ProposalFormCheck` (cùng nhóm): `{ problems: Problem[], truncated, lines: FormLine[],
-linesTotalMinor: string, formTotalMinor: string | null }`. `linesTotalMinor` = Σ `seats × monthlyPrice × months` tính lại; `formTotalMinor` = ô Tổng (hoặc tự cộng), `null` khi
+linesTotalMinor: string, formTotalMinor: string | null }`. `linesTotalMinor` = Σ `seats × monthlyPrice × months` tính lại; `formTotalMinor` = giá trị ô Tổng (ô công thức không `result` ⟹ tự cộng), `null` khi
    có lỗi cấp tệp. `lines[]` = `{ row, software, plan, seats, monthlyPriceMinor, months, amountMinor, reason }` (tiền chuỗi; `amountMinor` = tính lại).
    - `Problem = { kind, row | null, column | null, expected | null, actual | null }`; `row` = số hàng Excel (1-based); `column` = nhãn đầy đủ của cột; `expected`, `actual` = chuỗi
      số nguyên đồng không dấu ngăn nghìn cho các kiểu lệch, `actual` = giá trị ô dạng chuỗi (cắt 100 ký tự) cho `WRONG_TYPE` / `REQUIRED_EMPTY` / `MONTHS_OUT_OF_RANGE`, còn lại
@@ -95,7 +95,7 @@ linesTotalMinor: string, formTotalMinor: string | null }`. `linesTotalMinor` = �
      tệp (đổi trạng thái giữa chừng ⟹ `NOT_ATTACHABLE` có sẵn). `finalObjectKey` do server tạo, không ghi đè được ⟹ dòng đọc ở (c) đúng là nội dung tệp được gắn (không kiểm etag).
 7. **`POST /api/v1/budget-proposals/form-check`** (`operationId` `budgetProposalFormCheck`, `@Post('form-check')` đặt **trước** các route `:id`), cùng decorator quyền với nộp +
    `facts.requireHeadOfAnyUnit`. Body `{ attachmentId: uuid, amount?: { amount: string } }` (cùng kiểu `requestedAmount`). Tệp không thuộc người gọi, không thỏa điều kiện binder,
-   hoặc không có `finalObjectKey` ⟹ `404 BUDGET_ATTACHMENT.NOT_FOUND` (cố ý giấu tồn tại). Tệp đọc lỗi ⟹ `200` với `problems: [FILE_UNREADABLE]`. Trả `200 { lines, linesTotalMinor,
+   không có `finalObjectKey` — mọi trường hợp này ⟹ `404 BUDGET_ATTACHMENT.NOT_FOUND` (cố ý giấu tồn tại). Tệp đọc lỗi ⟹ `200` với `problems: [FILE_UNREADABLE]`. Trả `200 { lines, linesTotalMinor,
 formTotalMinor, problems, truncated }`; thiếu `amount` ⟹ không có `TOTAL_MISMATCH`. Không ghi, không audit. Khóa trong bộ nhớ `Set<employeeId>`: đang đọc ⟹ ném `HttpException`
    429 (bộ lọc trả `HTTP_TOO_MANY_REQUESTS`, mẫu `license-key.http-errors.ts`); nhả trong `finally`. Khóa chỉ đúng khi chạy **một instance** (ghi chú trong code).
 8. **Lưu (D13-42, D13-68, D13-69):** migration `prisma/migrations/20261231004000_budgets_proposal_form_lines/migration.sql`:
