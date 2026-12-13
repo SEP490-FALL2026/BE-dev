@@ -12,7 +12,24 @@ Bỏ hẳn (không tạo lại — chính nó niêm phong 2 giá trị bị xóa
 ALTER TABLE access_requests DROP CONSTRAINT access_requests_state_not_retired_check;
 ```
 
-Gỡ trước khi đổi kiểu rồi tạo lại **nguyên văn** sau khi đổi kiểu (8 CHECK):
+Gỡ trước khi đổi kiểu (câu gỡ viết sẵn):
+
+```sql
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_cancellation_columns;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_cost_center_unless_draft;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_grant_completed_at_check;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_group_check;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_monthly_price_check;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_pricing_check;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_submitted_unless_draft;
+ALTER TABLE access_requests DROP CONSTRAINT access_requests_withdrawal_columns;
+DROP INDEX access_requests_spend_queue_idx;
+DROP TRIGGER access_requests_queue_clock ON access_requests;
+ALTER TABLE approval_records DROP CONSTRAINT approval_records_current_role;
+ALTER TABLE access_request_line_decisions DROP CONSTRAINT access_request_line_decisions_current_role;
+```
+
+rồi tạo lại **nguyên văn** sau khi đổi kiểu (8 CHECK):
 
 ```sql
 ALTER TABLE access_requests ADD CONSTRAINT access_requests_cancellation_columns CHECK (((((state = 'CANCELLED'::"AccessRequestState") AND (cancelled_at IS NOT NULL) AND (cancel_cause IS NOT NULL) AND ((cancelled_by_employee_id IS NOT NULL) OR (cancel_cause = ANY (ARRAY['SPENDING_APPROVER_PARTY'::"AccessRequestCancelCause", 'SYSTEM_BENEFICIARY_LEFT'::"AccessRequestCancelCause", 'SYSTEM_BENEFICIARY_TRANSFERRED'::"AccessRequestCancelCause", 'SYSTEM_SCOPE_REMOVED'::"AccessRequestCancelCause"]))) AND ((cancel_cause <> ALL (ARRAY['SYSTEM_BENEFICIARY_LEFT'::"AccessRequestCancelCause", 'SYSTEM_BENEFICIARY_TRANSFERRED'::"AccessRequestCancelCause", 'SYSTEM_SCOPE_REMOVED'::"AccessRequestCancelCause"])) OR (cancelled_by_employee_id IS NULL))) OR ((state <> 'CANCELLED'::"AccessRequestState") AND (cancelled_at IS NULL) AND (cancelled_by_employee_id IS NULL) AND (cancel_cause IS NULL) AND (cancel_note IS NULL))) AND ((cancel_note IS NULL) OR (length(btrim(cancel_note)) > 0))));
@@ -89,3 +106,44 @@ ALTER TABLE device_stop_requests ADD CONSTRAINT device_stop_requests_outcome CHE
 ```
 
 Khóa ngoại (`*_employee_id_fkey`, `applications_retirement_confirmation_id_fkey` nếu A2 chưa gỡ) và chỉ mục `access_requests_delegated_batch_id_idx` mất cùng cột.
+
+## F. Pha B — hàm trigger đọc thẳng cột chết (viết lại **trước** `DROP COLUMN`)
+
+Sau `DROP COLUMN`, PostgreSQL không kiểm thân hàm plpgsql ⟹ mọi lần ghi bảng sẽ lỗi `record "new" has no field …`. Viết lại bằng `CREATE OR REPLACE FUNCTION`:
+
+1. `access_request_steps_retired_flags()` — bản gốc `prisma/migrations/20261109180100_request_one_step/migration.sql:7-15`; bỏ `no_independent_review`, giữ `same_person_as_spend`:
+
+```sql
+CREATE OR REPLACE FUNCTION access_request_steps_retired_flags() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.same_person_as_spend AND
+     (TG_OP = 'INSERT' OR NEW.same_person_as_spend IS DISTINCT FROM OLD.same_person_as_spend) THEN
+    RAISE EXCEPTION 'Retired approval flags cannot be written' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+```
+
+2. `application_retirement_is_final()` — bản gốc `prisma/migrations/20261020240000_catalog_application_retirement/migration.sql:65-78`; bỏ `retirement_confirmation_id` khỏi hai bộ so sánh:
+
+```sql
+CREATE OR REPLACE FUNCTION "application_retirement_is_final"() RETURNS trigger AS $$
+BEGIN
+    IF OLD."catalog_status" = 'RETIRED'
+       AND (NEW."catalog_status", NEW."retired_at", NEW."retired_by_app_user_id")
+           IS DISTINCT FROM
+           (OLD."catalog_status", OLD."retired_at", OLD."retired_by_app_user_id") THEN
+        RAISE EXCEPTION 'A retired application is never brought back or changed in how it was retired'
+            USING ERRCODE = '55000', CONSTRAINT = 'applications_retirement_final';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+```
+
+3. `subscription_renewals_guard()` — chép **nguyên văn** bản mới nhất `prisma/migrations/20261201000100_w3_commitment_months_pool_figures/migration.sql` (từ dòng 229
+   `CREATE OR REPLACE FUNCTION "subscription_renewals_guard"()` tới hết hàm), chỉ xóa `NEW."business_owner_opinion", ` và `OLD."business_owner_opinion", ` ở hai bộ
+   so sánh "The proposal of a renewal never changes". Không đổi gì khác.
+
+`history_job_title_name_frozen()` đọc cột qua `to_jsonb(NEW) ->> '…'` ⟹ an toàn sau `DROP COLUMN`, **không** sửa.

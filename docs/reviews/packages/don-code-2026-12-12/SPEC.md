@@ -1,8 +1,8 @@
-# SPEC 3.0 — Dọn code thừa (BUG-11): A1 code · A2 DB · pha B xóa cột
+# SPEC 3.1 — Dọn code thừa (BUG-11): A1 code · A2 DB · pha B xóa cột
 
 > Viết 12/12/2026, **3.0 ngày 13/12/2026** sau kiểm định EGM (13 reviewer, báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/don-code/consolidated_review_report.md`)
 > và kiểm lại code `origin/dev` `24416dd7f` + DB VPS chỉ đọc 13/12. Quyết định Owner: [D12-26 → D12-42](../../coordinator/2026-12-12/DECISIONS.md) mục 4,
-> sửa bởi [D13-7 → D13-17](../../coordinator/2026-12-13/DECISIONS.md) (bảng ánh xạ §9). Phụ lục DDL: [DDL-APPENDIX.md](DDL-APPENDIX.md). Lịch sử phiên bản: §10.
+> sửa bởi [D13-7 → D13-18, D13-28](../../coordinator/2026-12-13/DECISIONS.md) (bảng ánh xạ §9). Phụ lục DDL: [DDL-APPENDIX.md](DDL-APPENDIX.md). Lịch sử phiên bản: §10.
 
 ## 0. Thuật ngữ
 
@@ -19,9 +19,9 @@ Xóa code và đối tượng DB chết để `src` và schema gọn, **không �
 | --- | --- | --- | --- | --- | --- |
 | **A1** | `chore/don-code-a1` | Xóa code §3 + `@ignore` 30 cột §5 | **Không** | Ngay | Revert PR |
 | **A2** | `chore/don-code-a2` | Xóa 14 bảng + giá trị enum §4 (kèm phần TypeScript của giá trị enum) | 8 migration | A1 đã merge `dev` | Không `down` (`DB-05`); bản trước vẫn chạy được vì không bản nào đọc bảng/giá trị đã xóa |
-| **B** | `chore/don-code-drop-columns` | `DROP COLUMN` 30 cột §5 | 1 migration | A1 đã **deploy** VPS | Không quay về (mất cột là vĩnh viễn; dữ liệu đã kiểm 0) |
+| **B** | `chore/don-code-drop-columns` | `DROP COLUMN` 30 cột §5 | 1 migration | A1 đã **deploy** VPS **và** A2 đã merge `dev` (D13-28) | Không quay về (mất cột là vĩnh viễn; dữ liệu đã kiểm 0) |
 
-Đợt 1 (`feat/d1-so-lieu`) tách nhánh sau khi **A1** merge; A2 và Đợt 1 chạy song song — nhánh merge sau rebase lên `dev` mới.
+Thứ tự cố định **A1 → A2 → B** (D13-28). Đợt 1 (`feat/d1-so-lieu`) tách nhánh sau khi **A1** merge; A2 và Đợt 1 chạy song song — nhánh merge sau rebase lên `dev` mới.
 
 ## 2. Giữ — không xóa, không sửa
 
@@ -102,13 +102,13 @@ Tên thư mục migration **cố định** (sắp sau `20261231000200_drop_otp_t
 | # | Thư mục | Xóa | Kiểu enum xóa cùng | Ghi chú |
 | --- | --- | --- | --- | --- |
 | 1 | `20261231001000_budgets_drop_proposal_lines` | `budget_proposal_lines`, `budget_version_lines`, `budget_version_line_changes`, `budget_department_ceilings` | `BudgetRepeatCycle`, `BudgetLineType` | CHECK `(false) NOT VALID` trên `budget_information_requests` thuộc #5 |
-| 2 | `20261231001100_catalog_drop_business_owner` | `application_business_owners` (+ trigger `application_business_owners_guard` + hàm), `application_retirement_confirmations` (+ hàm `application_retirement_confirmation_reject_change`), `plan_term_opinions`, `plan_workspace_admins` | Kiểu nào grep `prisma/models` cho thấy chỉ 4 bảng này dùng; còn nơi dùng ⟹ giữ | **Trước tiên** `ALTER TABLE applications DROP CONSTRAINT applications_retirement_confirmation_id_fkey` (cột ở lại tới pha B) |
-| 3 | `20261231001200_licensing_drop_handover_duties` | `handover_duties`, `service_account_duty_notices` | `HandoverConfirmedRole`, `HandoverValue`, `HandoverConfirmerRole` (nếu grep chỉ thấy 2 bảng này; ngược lại giữ) | Phải chạy trước #8 (`handover_duties.source` dùng `RevocationSource`) |
-| 4 | `20261231001300_personnel_drop_transfer_reviews` | `transfer_reviews`, `transfer_review_items` | `TransferReviewDecision` | Quan hệ ngược `ProvisioningTask.transferReviewItems`, `EmployeePlacement.transferReview` (`organization.prisma`) bỏ khỏi Prisma |
-| 5 | `20261231001400_requests_drop_finance_review` | `request_finance_reviews`, `budget_information_requests` | `FinanceReviewOutcome`, `FinanceDirection`, `BudgetInformationState`, `BudgetInformationAnswer`, `BudgetInformationCloseReason` (nếu chỉ chúng dùng) | — |
-| 6 | `20261231001500_requests_drop_retired_enum_values` | `AccessRequestState.AWAITING_FINANCE_REVIEW`, `.AWAITING_BUDGET`; `ApprovalDeciderRole.FALLBACK_APPROVER` | — | DDL-APPENDIX §A, §B; TS: hàm đổi tên `access-request.policy.ts:39-41` (5 chỗ gọi `currentStateOf`: `access-request-record.mapper.ts:199`, `open-request.repo.ts:113,157`, `request-ticket.repo.ts:56`, `spend-request.repo.ts:98`) |
+| 2 | `20261231001100_catalog_drop_business_owner` | `application_business_owners` (+ trigger `application_business_owners_guard` + hàm), `application_retirement_confirmations` (+ hàm `application_retirement_confirmation_reject_change`), `plan_term_opinions`, `plan_workspace_admins` | Không xóa kiểu nào (`WorkspaceRole` **giữ** — `WorkspaceAdmin` còn dùng) | Sau khối từ chối, **đầu tiên** `ALTER TABLE applications DROP CONSTRAINT applications_retirement_confirmation_id_fkey` (cột ở lại tới pha B) |
+| 3 | `20261231001200_licensing_drop_handover_duties` | `handover_duties`, `service_account_duty_notices` | `HandoverConfirmedRole`, `HandoverValue`, `HandoverConfirmerRole` | Phải chạy trước #8 (`handover_duties.source` dùng `RevocationSource`) |
+| 4 | `20261231001300_personnel_drop_transfer_reviews` | `transfer_reviews`, `transfer_review_items` | `TransferReviewDecision`, `TransferReviewStatus` | Quan hệ ngược: §4.2 |
+| 5 | `20261231001400_requests_drop_finance_review` | `request_finance_reviews`, `budget_information_requests` | `FinanceReviewOutcome`, `FinanceDirection`, `BudgetInformationState`, `BudgetInformationAnswer`, `BudgetInformationCloseReason` | — |
+| 6 | `20261231001500_requests_drop_retired_enum_values` | `AccessRequestState.AWAITING_FINANCE_REVIEW`, `.AWAITING_BUDGET`; `ApprovalDeciderRole.FALLBACK_APPROVER` | — | DDL-APPENDIX §A, §B; TS: **xóa** hàm `currentStateOf` (`access-request.policy.ts:37-41`) và test của nó; 5 chỗ gọi (`access-request-record.mapper.ts:199`, `open-request.repo.ts:113,157`, `request-ticket.repo.ts:56`, `spend-request.repo.ts:98`) dùng thẳng giá trị `state`; bỏ 2 chuỗi khỏi union ở `test/support/request-harness.ts:30-31` |
 | 7 | `20261231001600_personnel_drop_retired_role_flags` | `OffboardingRoleFlag.SUBSTITUTE_APPROVER`, `.FALLBACK_APPROVER` | — | DDL-APPENDIX §C |
-| 8 | `20261231001700_licensing_drop_re_execution` | `RevocationSource.RE_EXECUTION` | — | DDL-APPENDIX §D; TS `REVOCATION_SOURCES` (`licensing/public/licensing.types.ts:287-306`); `revocation.policy.spec.ts:46` `toHaveLength(15)` ⟹ 14; test `provisioning-revocation-open.integration-spec.ts:213`, `provisioning-revocation-complete.integration-spec.ts:482` bỏ case `RE_EXECUTION` |
+| 8 | `20261231001700_licensing_drop_re_execution` | `RevocationSource.RE_EXECUTION` | — | DDL-APPENDIX §D; TS `REVOCATION_SOURCES` (`licensing/public/licensing.types.ts:287-306`); `revocation.policy.spec.ts:46` và `provisioning-revocation-open.integration-spec.ts:99` `toHaveLength(15)` ⟹ 14; `provisioning-revocation-open.integration-spec.ts:213`, `provisioning-revocation-complete.integration-spec.ts:482` là **setup** (mở lần 2) ⟹ thay `'RE_EXECUTION'` bằng `'RETURN'`, giữ kỳ vọng |
 
 **Mỗi migration** theo mẫu có sẵn — xóa bảng: `prisma/migrations/20261103160200_organization_drop_projects/migration.sql` (khối `DO $$ … RAISE EXCEPTION …
 USING ERRCODE = 'P0001'` trước `DROP`); đổi kiểu enum: `prisma/migrations/20261110030100_k4_key_pool/migration.sql:36-40` (đổi tên kiểu cũ `…_old`, tạo
@@ -118,6 +118,46 @@ bằng `SET LOCAL lock_timeout = '5s';`. Không `down`; không xóa dữ liệu;
 
 VPS 13/12: 14 bảng 0 dòng; 0 dòng mang giá trị enum bị xóa; khóa ngoại duy nhất từ ngoài nhóm trỏ vào bảng xóa là `applications_retirement_confirmation_id_fkey`;
 0 view. Điều phối chạy lại các kiểm này (chỉ đọc) ngay trước khi Owner merge A2.
+
+### 4.1. Luật chung của 8 migration A2
+
+- Thứ tự trong một tệp: `SET LOCAL lock_timeout = '5s';` ⟹ khối từ chối `P0001` ⟹ `DROP`/`ALTER`.
+- `DROP TABLE` **không** `CASCADE`; thứ tự lá → gốc theo khóa ngoại. #1: `budget_version_line_changes` ⟹ `budget_version_lines` ⟹ `budget_proposal_lines` ⟹
+  `budget_department_ceilings`. #2: gỡ FK `applications_retirement_confirmation_id_fkey` ⟹ `application_retirement_confirmations` ⟹ `application_business_owners` ⟹
+  `plan_term_opinions` ⟹ `plan_workspace_admins`. #4: `transfer_review_items` ⟹ `transfer_reviews`. #5: `budget_information_requests` ⟹ `request_finance_reviews`.
+- Sau `DROP TABLE` (trigger mất theo bảng), `DROP FUNCTION` các hàm trigger **chỉ** gắn bảng đã xóa: #1 `budget_lines_retired_columns_guard`, `budget_version_line_changes_retired`;
+  #2 `application_business_owners_guard`, `application_retirement_confirmation_reject_change`, `plan_term_opinions_reject_change`; #3 `handover_duty_guard`,
+  `service_account_duty_notice_guard`; #4 `transfer_review_guard`, `transfer_review_item_guard`; #5 `budget_information_requests_guard`.
+  **Giữ** `request_budget_records_reject_change` (dùng chung 6 bảng còn sống) và `history_job_title_name_frozen` (còn gắn `department_transfers`, `employee_placements`).
+- Bỏ một migration (mục bỏ) ⟹ **dừng các migration số sau** (A2 tuần tự); ghi `D-n`.
+
+### 4.2. Trường quan hệ ngược phải bỏ khỏi Prisma
+
+| # | Trường (`prisma/models/<tệp>:<dòng>` tại `24416dd7f`) |
+| --- | --- |
+| 1 | `budgets.prisma:106` `BudgetProposal.lines`, `:200` `BudgetVersion.lines`, `:606` `BudgetCycle.ceilings`; `catalog.prisma:270-271` `Plan.budgetProposalLines`, `.budgetVersionLines`; `organization.prisma:180` `Department.budgetCeilings` |
+| 2 | `catalog.prisma:174` `Application.applicationBusinessOwners`, `:175` `.retirementConfirmation` (cột vô hướng `retirementConfirmationId` ở lại, đã `@ignore` từ A1), `:176` `.retirementConfirmations`, `:262` `Plan.termOpinions`, `:319` `PlanWorkspaceProfile.members`; `organization.prisma:101` `Organization.applicationRetirementConfirmations`, `:361` `Employee.workspaceMemberships`, `:373` `.planTermOpinions`, `:374` `.applicationBusinessOwners`, `:378` `.retirementConfirmationsGiven` |
+| 3 | `licensing.prisma:81` `LicenseAssignment.handoverDuties`, `:82` `.dutyNotices`; `organization.prisma:83` `Organization.handoverDuties`, `:188` `Department.handoverDuties`, `:389-392` `Employee.handoverDutiesAbout`, `.handoverDutiesFixedTo`, `.handoverDutiesConfirmed` |
+| 4 | `licensing.prisma:88` `LicenseAssignment.transferReviewItems`, `:221` `ProvisioningTask.transferReviewItems`; `organization.prisma:112` `Organization.transferReviews`, `:197` `Department.transferReviews`, `:419-420` `Employee.transferReviewsAbout`, `.transferReviewsDecided`, `:450` `EmployeePlacement.transferReview`; `personnel.prisma:73` `DepartmentTransfer.reviews` |
+| 5 | `requests.prisma:265` `AccessRequest.financeReviews`, `:270` `.budgetInformation`, `:495` `AccessRequestStep.financeReview`, `:497` `.budgetInformation`, `:738` `RequestBudgetCheck.financeReviews`; `organization.prisma:403` `Employee.budgetQuestionsAsked`, `:408` `.budgetQuestionsAnswered`, `:413` `.requestFinanceReviewsGiven` |
+
+### 4.3. Test bị ảnh hưởng (A2)
+
+- **M6 — 14 bảng** (`test/integration/<module>/<tên>.integration-spec.ts` trừ khi ghi khác; số trong ngoặc = số dòng nhắc). **Giữ nguyên** test dừng ở migration cũ
+  (`through`/`migrationEndingWith` trước A2): `budget-legacy-writes-migration`, `budget-lines-bm10-migration`, `finance-review-retired-migration`, `handover-removed`,
+  `job-title-text-compatibility`, `transfer-grace-backfill`, `offboarding-unplaced` — kiểm từng tệp: tệp chạy trên DB đủ lịch sử mà dùng bảng đã xóa ⟹ luật §8 (a)/(b).
+  **Sửa/xóa theo §8:** budgets — `budget-baseline-version` (2), `budget-constraints` (8), `budget-cycle-constraints` (3), `budget-cycle-deadline` (1), `budget-cycle-lifecycle` (1),
+  `budget-proposal-attachments` (1), `budget-table` (2), `budget-version-attachments` (1), `spend-commitments` (1); catalog — `application-owners-constraints` (6),
+  `application-retirement-constraints` (4), `plan-constraints` (2), `plan-terms-constraints` (6), `requestable-software` (1), `subscription-renewal-vendor-admins` (2);
+  licensing — `assignment-expiry-queue` (2), `service-accounts-converted` (2); requests — `budget-proposals` (1), `budget-versions` (1), `budget-year-ended-writes` (1),
+  `my-requests-read` (2), `need-decision-queue` (1), `offboarding-record` (2), `offboarding-self` (1), `spend-constraints` (2); `test/e2e/offboarding-revocation.e2e-spec.ts:47`;
+  `test/flows/mf3-transfer.flow-spec.ts` (đang `it.skip` — chỉ sửa nếu typecheck đỏ); `test/support/README.md:152`.
+- **M7 — giá trị enum:** `test/integration/requests/spend-constraints.integration-spec.ts:313-317` (UPDATE sang `AWAITING_*` mong `23514`) ⟹ **xóa case** (khóa thứ đã xóa).
+- **M8:** `test/integration/personnel/role-duties.integration-spec.ts` case dòng ~195–211 (chèn `FALLBACK_APPROVER`/`SUBSTITUTE_APPROVER` rồi `not.toContain`) ⟹ **xóa case**;
+  giữ `it.each` dòng 217 (HTTP 422). Không đụng `offboarding-cases.http-spec.ts:206`, `role-duties.policy.spec.ts:59-70`, `offboarding-summary.mapper.spec.ts:59-60`,
+  `one-step-routing-migration.integration-spec.ts:144` (dừng ở lịch sử cũ).
+- **Chữ cũ trong `src`:** sửa cùng task: `budgets/README.md`, `budgets/cycle/cycle.repo.ts:51` (comment), `catalog/README.md`, `catalog/plan-terms/plan-terms.repo.ts:34` (comment),
+  `licensing/README.md`, `personnel/README.md`, `requests/README.md`, `src/cli/seed/fixture/shared-demo-v5/README.md:208`; `docs/guides/containers.md:481`.
 
 ## 5. Cột chết — A1 `@ignore`, pha B `DROP COLUMN` (D12-40, D13-8, D13-16, D13-17, D13-18)
 
@@ -153,9 +193,17 @@ VPS 13/12: 14 bảng 0 dòng; 0 dòng mang giá trị enum bị xóa; khóa ngo�
 (đã biết: `application.repo.ts:193` ghi `retirementConfirmationId: input.confirmationId` và tham số `confirmationId` của `markRetired`;
 `application-retirement.repo.ts:8,22` đọc `retirementConfirmationId`). Chạy `pnpm prisma:validate` + `pnpm prisma:generate` + `pnpm typecheck`.
 
+**Hàm trigger đọc thẳng cột chết (pha B phải viết lại trước `DROP COLUMN`, DDL-APPENDIX §F):** `access_request_steps_retired_flags` (`no_independent_review`),
+`application_retirement_is_final` (`retirement_confirmation_id`), `subscription_renewals_guard` (`business_owner_opinion`). `history_job_title_name_frozen` đọc qua `to_jsonb` ⟹
+an toàn, không sửa. (Quét toàn bộ thân hàm trong `prisma/migrations/**` ngày 13/12; điều phối quét lại `pg_proc` trên VPS trước merge B.)
+Quan hệ ngược ở `Employee` của 3 cột khóa ngoại (`BudgetCyclePublisher`, `ApplicationLegacyBusinessOwner`, quan hệ của `proposedBusinessOwnerEmployeeId`) bỏ cùng field ở pha B.
+Test pha B (B2): chỉ sửa tệp chạy trên DB **đủ lịch sử** có SQL thô ghi/đọc cột chết — đã biết `test/support/expansion-world.ts:50-52`,
+`legacy-unit-only-fixture.ts:59-60,184-185`, `reassignment-harness.ts`, `application-constraints`, `application-retirement-constraints`, `access-request-constraints`,
+`spend-decision-constraints`; tệp dừng ở migration trước B giữ nguyên.
+
 **Pha B:** một migration `20261231002000_drop_dead_columns`: khối kiểm theo **từng bảng** (vị từ bảng trên, `RAISE EXCEPTION '<bảng>.<cột>: % dòng'
-USING ERRCODE = 'P0001'`); rồi `DROP COLUMN`; tạo lại CHECK còn sống theo DDL-APPENDIX §E; `DROP TYPE "PaymentFrequency"`; bỏ field khỏi Prisma.
-Điều kiện deploy: bản đang chạy trên VPS là A1 trở lên.
+USING ERRCODE = 'P0001'`); rồi viết lại 3 hàm (§F); rồi `DROP COLUMN`; tạo lại CHECK còn sống theo DDL-APPENDIX §E; `DROP TYPE "PaymentFrequency"`; bỏ field khỏi Prisma.
+Điều kiện: bản đang chạy trên VPS là A1 trở lên **và** A2 đã merge `dev` (D13-28).
 
 ## 6. Ví dụ kiểm (`VD-n`) — mỗi dòng ≥ 1 test
 
@@ -182,6 +230,10 @@ USING ERRCODE = 'P0001'`); rồi `DROP COLUMN`; tạo lại CHECK còn sống th
 | VD-19 | B | §5 | DB có 26 dòng `override_years = '{}'`, mọi boolean `false` | Migration chạy xong | integration (CI) |
 | VD-20 | B | DDL §E | Sau B: `INSERT` `subscription_renewals` với `proposal_note = ' '` | Lỗi `23514` (CHECK tạo lại còn hiệu lực) | integration (CI) |
 
+| VD-21 | B | §F | Sau B: `UPDATE applications SET name = 'x'` một ứng dụng thường; và đổi `catalog_status` của ứng dụng `RETIRED` | Lần 1 thành công; lần 2 lỗi `55000` (`applications_retirement_final`) | integration (CI) |
+| VD-22 | B | §F | Sau B: chèn một `access_request_steps` thường; chèn một bước `same_person_as_spend = true` | Lần 1 thành công; lần 2 lỗi `23514` | integration (CI) |
+| VD-23 | B | §F | Sau B: `UPDATE subscription_renewals` một đề xuất `PROPOSED` sang `DECIDED` hợp lệ; sửa `proposal_note` của đề xuất | Lần 1 thành công; lần 2 lỗi `55000` (`subscription_renewals_proposal_is_final`) | integration (CI) |
+
 Không có `MUT-n`: gói không thêm luật tiền/quyền.
 
 ## 7. Lệnh kiểm
@@ -198,6 +250,10 @@ Không có `MUT-n`: gói không thêm luật tiền/quyền.
 **Không chạy trên máy:** `pnpm check`, `test:http`, `test:integration`, `test:e2e`, Docker, seed, `db:migrate:dev`. Test http/integration/migration
 **viết** trên máy, **chạy** trên CI.
 
+Task chỉ sửa `.sql`/`.prisma` ⟹ bỏ bước 3–4. **SPEC §7 thắng skill `be-quick-check` và `create-migration`** (không `pnpm lint`, không `db:migrate:dev`).
+Agent `prisma-migration-reviewer`: cảnh báo về `DROP`/đổi kiểu đúng SPEC là chủ đích; chỉ xử lý cảnh báo `DB-15` và drift; khác ⟹ `D-n`.
+Push nhánh **trước** khi `gh workflow run` (SHA phải có trên remote).
+
 **CI (GitHub):** sau mốc của PLAN và sau commit cuối:
 `gh workflow run ci.yml --ref <nhánh>`; nightly: `gh workflow run nightly.yml --ref <nhánh> -f ref=$(git rev-parse HEAD)` (thiếu `-f ref=` thì nightly chạy
 trên `dev` — xanh giả). Theo dõi: `gh run list --branch <nhánh> --limit 3`, `gh run watch <id>`, lỗi: `gh run view <id> --log-failed`.
@@ -210,7 +266,8 @@ trên `dev` — xanh giả). Theo dõi: `gh run list --branch <nhánh> --limit 3
   vào `PROGRESS.md` + một dòng `logs.txt`, push nhánh, dừng.
 - **CI đỏ:** đọc `gh run view --log-failed`. (a) Test cũ chỉ khóa thứ đã xóa ⟹ xóa test (ghi tên trong **thân** commit); (b) test cũ dùng thứ đã xóa trong
   setup ⟹ sửa setup, **giữ kỳ vọng**; (c) test hành vi còn chạy đỏ ⟹ sửa code (không sửa kỳ vọng); (d) đỏ hạ tầng (timeout, runner) ⟹ chạy lại một lần.
-  Tối đa 3 vòng ⟹ dừng phiên. Theo `docs/guides/quy-trinh-code-ai.md` mục 7.
+  Tối đa 3 vòng ⟹ dừng phiên. Gói này **không** dùng `FIX-TEST-*.md` của `docs/guides/quy-trinh-code-ai.md` mục 7 (SPEC §8 thắng).
+- **Tệp tiến độ:** `PROGRESS.md` trong SPEC/PLAN = `PROGRESS-A1.md` / `PROGRESS-A2.md` / `PROGRESS-PHA-B.md` ở `docs/reviews/packages/don-code-2026-12-12/` (tính từ gốc checkout BE; tạo nếu chưa có; commit vào nhánh). `logs.txt`: một dòng `<dd/mm hh:mm> <nhánh> <SHA 7> <CI xanh|đỏ> <số D-n>`.
 
 ## 9. Ánh xạ quyết định
 
@@ -230,6 +287,6 @@ D13-9 → §4 #6–#8 · D13-12 → §3.2.
 
 ## 11. Lịch sử
 
-1.0, 1.1 (12/12) — lượt 1, lượt 2. 2.0 (12/12) — gộp một gói trước Đợt 1 (D12-39). **3.0 (13/12)** — sau EGM: tách A1/A2/B; sửa X-2 (giữ 2 audit mật
+1.0, 1.1 (12/12) — lượt 1, lượt 2. 2.0 (12/12) — gộp một gói trước Đợt 1 (D12-39). **3.0 (13/12) — sau EGM: tách A1/A2/B; sửa X-2 (giữ 2 audit mật
 khẩu), X-3 (giữ 6 câu `SPEND.SUPPLEMENT_*`), X-8 chuyển vào A2 cùng enum DB; X-1 thêm 2 loại bàn giao; X-9 phân loại sẵn; X-5 thu hẹp kiểu; thêm 3 cột, giữ `announced_at` (30 cột);
-DDL phụ lục từ VPS; lệnh nightly, quy trình CI đỏ, mục bỏ/dừng phiên.
+DDL phụ lục từ VPS; lệnh nightly, quy trình CI đỏ, mục bỏ/dừng phiên. **3.1 (13/12)** — sau EGM gọn A2/B: 3 hàm trigger đọc cột chết (pha B), quan hệ ngược Prisma, hàm trigger mồ côi, thứ tự DROP, test bị ảnh hưởng, enum chính xác, thứ tự A1 → A2 → B (D13-28).

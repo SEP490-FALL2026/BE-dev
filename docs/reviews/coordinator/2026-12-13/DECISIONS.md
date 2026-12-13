@@ -48,3 +48,5 @@ F-B2, F-B3, F-B6, F-B7, F-M11 (đúng). Số liệu VPS của Đợt 1 chưa ki�
 | D13-26 | Luật chạy qua đêm (mọi prompt từ nay) | **Bỏ quyền tự chọn**; SPEC không còn chữ "hoặc"; điều chưa nói ⟹ mục bỏ, ghi `D-n`, làm tiếp; bỏ `OVERNIGHT-DECISIONS.md` |
 
 Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 trong 1–10 tệp, một mã lỗi + `problems[]` hay 6 mã, giữ/hoãn `form-check` và cảnh báo vượt số người.
+| D13-27 | Cách lưu hạn mặc định 31/12 (Đợt 1) | **Dùng lại `expected_end_date`** của Request/dòng làm mốc cắt; mọi nơi tính ngày kết thúc cắt theo cột này |
+| D13-28 | Thứ tự A2 và pha B | **A1 → A2 → B**: pha B chỉ bắt đầu khi A1 đã deploy VPS **và** A2 đã merge `dev` |
