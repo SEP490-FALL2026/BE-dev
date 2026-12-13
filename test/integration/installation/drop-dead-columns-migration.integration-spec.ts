@@ -136,8 +136,8 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
       [saasPlanId, seed.orgId, saasAppId],
     );
     await sql.query(
-      `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, start_date, billing_cycle, auto_renew, updated_at)
-       VALUES ($1, $2, $3, 'TERM', 'ACTIVE', '2026-01-01'::date, 'MONTHLY', true, now())`,
+      `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status)
+       VALUES ($1, $2, $3, 'TERM', 'DRAFT')`,
       [seed.subscriptionId, seed.orgId, saasPlanId],
     );
 
@@ -236,8 +236,8 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
         await sqlState(
           `INSERT INTO subscription_renewals (
              id, organization_id, subscription_id, notice_basis, notice_base_date,
-             proposed_choice, proposal_note, proposed_by_employee_id, proposed_by_app_user_id
-           ) VALUES ($1, $2, $3, 'END_DATE', '2026-12-31'::date, 'RENEW', ' ', $4, $5)`,
+             proposed_choice, proposal_note, proposed_by_employee_id, proposed_by_app_user_id, updated_at
+           ) VALUES ($1, $2, $3, 'DECLARED', '2026-12-31'::date, 'RENEW', ' ', $4, $5, now())`,
           [randomUUID(), seed.orgId, seed.subscriptionId, seed.empId, seed.appUserId],
         ),
       ).toBe('23514');
@@ -285,8 +285,8 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
         await sqlState(
           `INSERT INTO subscription_renewals (
              id, organization_id, subscription_id, notice_basis, notice_base_date,
-             proposed_choice, proposal_note, proposed_by_employee_id, proposed_by_app_user_id
-           ) VALUES ($1, $2, $3, 'END_DATE', '2026-12-31'::date, 'RENEW', 'Keep plan', $4, $5)`,
+             proposed_choice, proposal_note, proposed_by_employee_id, proposed_by_app_user_id, updated_at
+           ) VALUES ($1, $2, $3, 'DECLARED', '2026-12-31'::date, 'RENEW', 'Keep plan', $4, $5, now())`,
           [renewalId, seed.orgId, seed.subscriptionId, seed.empId, seed.appUserId],
         ),
       ).toBeNull();
@@ -297,11 +297,11 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
                   decided_choice = 'RENEW',
                   decided_by_employee_id = $2,
                   decided_by_app_user_id = $3,
-                  decider_role = 'SPENDING_APPROVER',
+                  decider_role = 'OWNER_DEPARTMENT_HEAD',
                   decided_at = now(),
                   decided_on = '2026-12-13'::date,
                   decided_after_deadline = false,
-                  execution_point = 'AT_RENEWAL',
+                  execution_point = 'AS_PLANNED',
                   active_seats_at_decision = 1,
                   decision_snapshot = '{}'::jsonb
             WHERE id = $1`,
