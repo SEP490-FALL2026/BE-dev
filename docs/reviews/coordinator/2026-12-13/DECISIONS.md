@@ -30,3 +30,21 @@ Nguồn: báo cáo EGM `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/don-code/consol
 | D13-16 | `@ignore` cột chết đặt ở đâu | **A1** (không migration); pha B chỉ cần A1 đã deploy | — |
 | D13-17 | 3 cột chết ngoài danh sách 28 | **Thêm cả 3**: `budget_cycles.published_at`, `applications.is_communication_service`, `applications.retirement_confirmation_id` (31 cột) | VPS 0 dòng khác null/true; code không đọc |
 | D13-18 | `organization_change_announcements.announced_at` (sửa D12-41) | **Giữ**, rút khỏi danh sách cột chết (30 cột) | Bảng không có `created_at` — tiền đề D12-41 sai; cột là mốc thời gian duy nhất |
+
+## Đợt 1 — sau kiểm định EGM của Neon 13/12/2026
+
+Nguồn: `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md` (NO-GO, 11 Blocker, 12 Major). Điều phối đã đọc lại code các Blocker
+F-B2, F-B3, F-B6, F-B7, F-M11 (đúng). Số liệu VPS của Đợt 1 chưa kiểm lại (SSH hết thời gian chờ 13/12 trưa).
+
+| Mã | Câu hỏi | Owner chọn |
+| --- | --- | --- |
+| D13-19 | Phân pha | **Đợt 1**: A tiền trả về khi điều chuyển, F trạng thái cấp, B số chuyển năm + đối chiếu, C bỏ "lâu dài", E trần 30 % — giao trước. **Đợt 1b** ngay sau: D đọc tệp BM-10 + cổng FB-07. Vẫn làm hết trước bảo vệ (D12-42) |
+| D13-20 | Cổng FB-07 (sửa D12-22, D12-23) | **Sàn đệm, không chặn chờ**: ở gửi và ký ban hành, cơ sở + dự phòng ≥ số chuyển năm + khoản đang chờ; không khóa chéo năm |
+| D13-21 | Nguồn số chuyển năm (FB-06) | **Một nguồn theo từng Request, Cost Center = phòng chịu chi ngày 01/01** (qua `CarriedOverContributions`); tổng phiên bản, dòng chờ, danh sách đối chiếu cộng từ cùng nguồn |
+| D13-22 | Bỏ "lâu dài" (sửa D12-14, QĐ-104a) | **Hạn mặc định cắt đúng 31/12** (cơ chế cắt hạn có sẵn, tháng cuối tính tròn); migration chỉ đặt hạn 31/12 cho quyền đang chạy + Request chưa kết thúc (không đụng dòng đã xong), tính lại tiền theo D12-3b |
+| D13-23 | Trường cũ màn điều chuyển (sửa D12-17) | **Giữ `commitmentToRelease`/`commitmentsReleased` (deprecated)** tới khi FE chuyển sang `moneyBack`; tách khung dữ liệu xem trước điều chuyển khỏi nghỉ việc |
+| D13-24 | `grantStage` cho RENEWAL | **Hàm thuần chung có RENEWAL** cho hàng việc IT và xem trước; hàng việc IT giữ phạm vi cũ |
+| D13-25 | Lối thoát trần năm | **Cảnh báo sớm** khi duyệt Request có phần năm sau mà chỗ trống dưới trần năm sau không đủ; sau hạn nộp Finance **được sửa trần** chỉ khi thiếu do chuyển năm, kèm lý do + audit |
+| D13-26 | Luật chạy qua đêm (mọi prompt từ nay) | **Bỏ quyền tự chọn**; SPEC không còn chữ "hoặc"; điều chưa nói ⟹ mục bỏ, ghi `D-n`, làm tiếp; bỏ `OVERNIGHT-DECISIONS.md` |
+
+Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 trong 1–10 tệp, một mã lỗi + `problems[]` hay 6 mã, giữ/hoãn `form-check` và cảnh báo vượt số người.
