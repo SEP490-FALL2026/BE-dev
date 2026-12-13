@@ -1,10 +1,11 @@
-# SPEC 1.6 — Đợt 1: số liệu khớp giữa các màn (A, B, C, E, F)
+# SPEC 1.7 — Đợt 1: số liệu khớp giữa các màn (A, B, C, E, F)
 
 > 12/12/2026, 1.3 và **1.4 ngày 13/12/2026** (1.4 sau EGM gọn 3 reviewer — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1-1.3/compact_review_report.md`) sau kiểm định EGM của Neon (NO-GO, 11 Blocker — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`).
 > Đối chiếu code `origin/dev` `24416dd7f`. Quyết định: [D12-1 → D12-23](../../coordinator/2026-12-12/DECISIONS.md), sửa bởi
 > [D13-19 → D13-26, D13-33 → D13-39](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
 > (SPEC riêng). Số liệu VPS ở §3 lấy 12/12; kiểm lại 13/12 ở §11. **1.5** (13/12): điều phối review — sửa lọc migration §4.3.6, tên hàm ở §7, tên trường VD-17c.
-> **Bắt đầu code khi gói dọn code A1 đã merge `dev`** (D13-7); A2 chạy song song — nhánh merge sau rebase.
+> **Bắt đầu code khi gói dọn code A1 đã merge `dev`** (D13-7) **và PR sửa CI `fix/ci-do-seed-fx` đã merge `dev`** (D13-79 — không thì CI của nhánh đỏ vì 2 bài cũ, §9).
+> A2 đã merge `dev` (`5c90c6333`); không bảng/cột nào SPEC này dùng bị A2 hay pha B xóa (điều phối grep 13/12). **Merge sau pha B** (gate `migration-order`: `…2000` trước `…3000`).
 
 ## 0. Thuật ngữ
 
@@ -151,7 +152,8 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
 3. **Mọi lần tính hạn** dùng hàm thuần mới `termRunWithFlagOf(facts)` ở `src/core/term-limit.ts` (tên khác `RequestFactsService.termOf`): cờ `true` **và** năm(start) = năm của
    `submitted_at` (cấp cùng năm gửi) ⟹ `months = 13 − tháng(start)`, `run = termRunOf({ start, months, contractEndDate: min(contractEnd, 31/12 của năm(start)) })`; cờ `true` mà
    năm(start) > năm gửi (cấp vắt năm, D13-77) ⟹ `run = termRunOf({ start, months: term_months đã lưu, contractEnd })` — giữ đúng số tháng đã định giá; cờ `false` ⟹ như cũ. Cắt hợp đồng
-   **từng người** giữ nguyên. Nơi gọi `termRunOf` hiện có chuyển sang `termOf`
+   **từng người** giữ nguyên. **Không** sửa phương thức có sẵn `RequestFactsService.termOf` (`request-facts.service.ts:337`, đánh giá số tháng lúc gửi) — chỉ thêm hàm mới.
+   Nơi gọi `termRunOf` hiện có chuyển sang `termRunWithFlagOf`
    **khi chưa bị chặn bởi `expectedEndDate !== null`**: `access-request/request-facts.service.ts:364`, `group-request-submission/group-submission-facts.service.ts:199`,
    `repricing/request-term-ends.service.ts:51`, `spend-effects/spend-effects.service.ts:163,191`, `licensing/provisioning/tasks/provisioning-grant-writer.service.ts:460`
    (grant writer đọc cờ qua dữ liệu Request nó đã nhận — thêm trường vào kiểu `claimed`). Các nhánh `expectedEndDate !== null` (`request-term-ends.service.ts:30`,
@@ -181,8 +183,8 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
 o.time_zone))` (join `organizations o` qua `organization_id`; `submitted_at` khác null vì không có `DRAFT`), `next_year_amount_minor = 0` khi đang khác null.
    - `access_request_renewals` của Request `RENEWAL` trong danh sách có `new_expected_end_date IS NULL` **và** `successor_assignment_id IS NULL` ⟹ `ALTER TABLE access_request_renewals
 DISABLE TRIGGER access_request_renewals_immutable;` UPDATE `new_expected_end_date = make_date(EXTRACT(YEAR FROM previous_expected_end_date + 1)::int, 12, 31)` (giữ CHECK
-     `access_request_renewals_end_order`); `ENABLE TRIGGER` (tiền lệ `20261203000300_w3_personal_rights_allocations`); Request đó `term_until_year_end = true`, `term_months` = số tháng
-     từ ngày sau hạn cũ tới hạn mới.
+     `access_request_renewals_end_order`); `ENABLE TRIGGER` (tiền lệ `20261203000300_w3_personal_rights_allocations`); Request đó `term_until_year_end = true`, `term_months` = `13 − EXTRACT(MONTH FROM previous_expected_end_date + 1)`
+     (cùng luật §4.3.2 với ngày bắt đầu = ngày sau hạn cũ).
    - `access_request_line_amounts` `held = false`, `budget_year = 2027` của Request trong danh sách ⟹ `ALTER TABLE access_request_line_amounts DISABLE TRIGGER
 access_request_line_amounts_no_change;` **DELETE** các dòng đó (D13-72); `ENABLE TRIGGER`. Không đụng `access_request_lines`. Người đọc chịu "không có dòng":
      `GroupGrantService.release`/`shareToRelease`, `keptLinesOfGroups`, SQL khoản chờ (§4.2.1).
@@ -217,16 +219,16 @@ access_request_line_amounts_no_change;` **DELETE** các dòng đó (D13-72); `EN
 
 ### 4.6. Đặt tệp (gate 25 tệp/thư mục), đăng ký module
 
-| Tệp mới                                                                                                       | Thư mục                                            |
-| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| route đối chiếu (controller, dto, service)                                                                    | `budgets/carried-over/` (mới)                      |
-| `carriedOverRowsOf` service + `carried-over-rows.repo.ts` (SQL thô chỉ ở `*.repo.ts`) + hàm Cost Center 01/01 | `requests/carried-over-rows/` (mới)                |
-| `grantStageOf`, bảng quy tắc + spec                                                                           | `requests/grant-stage/` (mới)                      |
-| `transferImpactShape`, mapper `moneyBack`                                                                     | `personnel/transfer-money/` (mới)                  |
-| `planTransferRelease` + spec                                                                                  | `requests/grant/`                                  |
-| `cancelRefundOf` + spec                                                                                       | `requests/cancellation/`                           |
-| `readSeatCommitments`, đọc tháng không khóa                                                                   | `budgets/commitment/`, `budgets/commitment/month/` |
-| `termOf`                                                                                                      | `src/core/term-limit.ts` (tệp có sẵn)              |
+| Tệp mới                                                                                                               | Thư mục                                            |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| route đối chiếu (controller, dto, service)                                                                            | `budgets/carried-over/` (mới)                      |
+| `carriedOverRowsOf` service + `carried-over-rows.repo.ts` (SQL thô chỉ ở `*.repo.ts`); APPROVED dùng lại `judgeBatch` | `requests/carried-over-rows/` (mới)                |
+| `grantStageOf`, bảng quy tắc + spec                                                                                   | `requests/grant-stage/` (mới)                      |
+| `transferImpactShape`, mapper `moneyBack`                                                                             | `personnel/transfer-money/` (mới)                  |
+| `planTransferRelease` + spec                                                                                          | `requests/grant/`                                  |
+| `cancelRefundOf` + spec                                                                                               | `requests/cancellation/`                           |
+| `readSeatCommitments`, đọc tháng không khóa                                                                           | `budgets/commitment/`, `budgets/commitment/month/` |
+| `termRunWithFlagOf`                                                                                                   | `src/core/term-limit.ts` (tệp có sẵn)              |
 
 Thư mục mới đăng ký provider/controller ở `budgets.module.ts`, `requests.module.ts`, `personnel.module.ts`. Không thêm tệp vào `budgets/budget`, `budgets/version`,
 `requests/year-start-commitments`, `personnel/transfer-grace` (25/25) — chỉ sửa tệp có sẵn. Hậu tố tệp theo `FILE_SUFFIXES` của gate `module-layout`.
@@ -314,7 +316,7 @@ Contract: thêm `moneyBack`, `grantStage`, `grantSummary`, `pendingCarriedOver`,
 | VD-27  | Migration (`Y` = 2026): Request `K2` `AWAITING_EXECUTION`, null tháng, gửi 10/10/2026, `next_year_amount_minor` 7.500.000                                                                                                                                                                                                                      | `term_until_year_end` true, `term_months` 3, `next_year_amount_minor` 0                                                                                                                                                             | integration (migration) |
 | VD-28  | Migration: quyền `K4`; quyền `K5` không hạn; quyền đã thu hồi; quyền `K2` `cancelled_at` khác null và quyền `K2` `failed_at` khác null (cả hai `valid_until` null); quyền K1 `personal_commitment_months = 12`; Request `COMPLETED`; dòng nhóm `COMPLETED`/`CANCELLED`; `DRAFT`; `NEW_SOFTWARE` `plan_id` null; Request có `expected_end_date` | Không đổi gì; không lỗi `55000`                                                                                                                                                                                                     | integration (migration) |
 | VD-28b | Migration: quyền `K2` đang chạy `expected_end_date` null, `valid_from` 01/03/2026                                                                                                                                                                                                                                                              | `expected_end_date` 31/12/2026                                                                                                                                                                                                      | integration (migration) |
-| VD-28c | Migration: Request `RENEWAL` chưa kết thúc, `previous_expected_end_date` 15/11/2026, `new_expected_end_date` null                                                                                                                                                                                                                              | `new_expected_end_date` 31/12/2026, cờ true                                                                                                                                                                                         | integration (migration) |
+| VD-28c | Migration: Request `RENEWAL` chưa kết thúc, `previous_expected_end_date` 15/11/2026, `new_expected_end_date` null                                                                                                                                                                                                                              | `new_expected_end_date` 31/12/2026, cờ true, `term_months` 2                                                                                                                                                                        | integration (migration) |
 | VD-28d | Migration: Request nhóm chưa kết thúc có dòng tiền `held = false`, `budget_year` 2027, 3.000.000                                                                                                                                                                                                                                               | Dòng bị xóa (đếm trước 1, sau 0); trigger `access_request_line_amounts_no_change` bật lại (UPDATE dòng khác ⟹ `55000`)                                                                                                              | integration (migration) |
 | VD-28e | Migration: ca VD-28c                                                                                                                                                                                                                                                                                                                           | Sau migration, UPDATE `new_expected_end_date` ⟹ `55000` (trigger `access_request_renewals_immutable` bật lại)                                                                                                                       | integration (migration) |
 | VD-28f | Migration: quyền `K2` `is_machine_account = true` không hạn                                                                                                                                                                                                                                                                                    | `expected_end_date` vẫn null                                                                                                                                                                                                        | integration (migration) |
@@ -342,15 +344,15 @@ Contract: thêm `moneyBack`, `grantStage`, `grantSummary`, `pendingCarriedOver`,
 | MUT-8  | như trên                 | bỏ kiểm ở phiên bản điều chỉnh                  | VD-15b                     | CI   |
 | MUT-9  | `carriedOverRowsOf`      | Cost Center lúc duyệt thay phòng chịu chi 01/01 | VD-16                      | CI   |
 | MUT-10 | `carriedOverRowsOf`      | `budget_year = year` thay `year − 1`            | VD-9                       | CI   |
-| MUT-11 | `termOf`                 | `12 − tháng`                                    | VD-19, VD-20               | máy  |
-| MUT-12 | `termOf`                 | bỏ mốc cắt 31/12                                | VD-19b                     | CI   |
+| MUT-11 | `termRunWithFlagOf`      | `12 − tháng`                                    | VD-19, VD-20               | máy  |
+| MUT-12 | `termRunWithFlagOf`      | bỏ mốc cắt 31/12                                | VD-19b                     | CI   |
 | MUT-13 | tiếp tục sử dụng         | ngày bắt đầu = hôm nay                          | VD-26 (hôm nay 15/12/2026) | máy  |
 | MUT-14 | `nextYearBudgetOf`       | bỏ trừ dự phòng kho                             | VD-17c                     | máy  |
 | MUT-15 | nâng trần sau hạn        | bỏ giới hạn trên                                | VD-17d                     | CI   |
 | MUT-20 | `grantStageOf`           | `WAITING` ⟹ `GRANTING`                          | VD-45u, VD-45, VD-46       | máy  |
 | MUT-21 | `grantStageOf`           | bỏ `RENEWAL`                                    | VD-45u, VD-45              | máy  |
 | MUT-22 | `cancelRefundOf`         | bỏ cổng `holdsMoney`                            | VD-7e                      | máy  |
-| MUT-23 | `termOf`                 | cắt 31/12 theo năm lúc gửi thay năm bắt đầu     | VD-19d                     | CI   |
+| MUT-23 | `termRunWithFlagOf`      | bỏ nhánh vắt năm (luôn `13 − tháng(start)`)     | VD-19d                     | CI   |
 | MUT-24 | nâng trần                | bỏ điều kiện "chỉ đổi trần"                     | VD-17d                     | CI   |
 
 ## 8. Kiểm
@@ -409,3 +411,4 @@ deprecated; `grantStageOf` có RENEWAL; hạn mặc định cắt 31/12 qua `exp
 **1.4 (13/12)** — sau EGM gọn 1.3: cờ `term_until_year_end` thay `expected_end_date` (D13-33); K5 bỏ khỏi migration (D13-34); bỏ CLI, phần năm sau = 0 (D13-35); dòng nhóm cả nghỉ việc (D13-36); nâng trần vượt `LOCKED` (D13-37); màn duyệt chi nguồn chung (D13-38); bảng quy tắc `grantStage` + test khóa (D13-39); sửa VD-15b, 21c, 45; migration renewal; thứ tự (1)→(2); `holdsMoney`; đặt tệp; quy trình MUT; lệnh kiểm bắt đầu.
 **1.5 (13/12)** — điều phối review (đọc code + VPS): migration quyền thêm `failed_at IS NULL`, `cancelled_at IS NULL` (trigger chặn đổi dòng hủy/thất bại), VD-28 thêm hai ca; MUT-11, MUT-12 đổi `defaultTermOf` ⟹ `termOf` (tên ở §4.3.3); VD-17c `ceilingRemainingAfter` (tên ở §4.2.5); số VPS §11.
 **1.6 (13/12)** — EGM gọn (3 reviewer): migration tắt/bật trigger gia hạn + xóa dòng tiền nhóm năm sau (D13-72), loại ghế máy (D13-73), năm cố định 2026 + chặn (D13-76), danh sách Request bắt một lần, `RAISE NOTICE` id; cấp vắt năm giữ số tháng đã định giá (D13-77); bất biến cờ + CHECK, xóa cờ khi K4/bổ sung; nháp không lưu cờ; `grantStage` dòng nhóm theo trạng thái dòng, hằng số `GRANT_QUEUE_STATE_MAP`; nguồn chuyển năm dùng lại `judgeBatch`; mã 403 `BUDGET.NOT_YOUR_COST_CENTER`; bỏ câu vi; Request lâu dài đã xong và seed giữ (D13-74, D13-75); VD-7e/17/19d/28d/29 sửa; VD-7f, 19e, 19f, 28e, 28f, 45u mới; MUT-20/21 chết ở máy; D13-72 → D13-78.
+**1.7 (13/12 khuya)** — điều phối review 1.6 (đọc code `origin/dev` `e6f13e9cb`): tên hàm mới thống nhất `termRunWithFlagOf` (1.6 còn ghi `termOf` ở §4.3.3, §4.6, MUT-11/12/23 — trùng tên phương thức có sẵn `RequestFactsService.termOf`); MUT-23 định nghĩa lại (bản cũ là đột biến tương đương sau D13-77); §4.6 bỏ "hàm Cost Center 01/01" (trái §4.2.1 dùng lại `judgeBatch`); công thức `term_months` của Request `RENEWAL` trong migration + kỳ vọng VD-28c; điều kiện bắt đầu thêm PR sửa CI (D13-79), merge sau pha B.

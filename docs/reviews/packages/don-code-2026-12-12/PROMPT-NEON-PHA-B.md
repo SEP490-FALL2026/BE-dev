@@ -2,6 +2,8 @@
 
 **Chỉ bắt đầu khi Owner ghi trong tin nhắn giao việc "A1 đã deploy VPS và A2 đã merge dev"** (D13-28). Không có câu đó ⟹ không làm gì, ghi một dòng `logs.txt` (định dạng SPEC §8) rồi dừng.
 
+> **13/12 khuya (D13-79):** gói này được giao **qua** `../ci-do-2026-12-13/PROMPT-NEON.md` (Phần 2) — prompt đó thay điều kiện bắt đầu và nhánh gốc. Nhận riêng tệp này mà không có câu trên ⟹ dừng như trên.
+
 ## Đọc trước
 
 1. SPEC 3.1 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` — §0, **§5** (bảng 30 cột và vị từ), §6 (VD-11, VD-16,
