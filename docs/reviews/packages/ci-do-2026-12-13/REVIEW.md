@@ -41,3 +41,18 @@
 1. Owner đã chọn (D13-80 → D13-82): Neon sửa R-1, R-2 (setup bài flows), R-3 (32 dòng), R-4 theo [`PROMPT-NEON-1.1.md`](PROMPT-NEON-1.1.md); CI + nightly 6/6 xanh lại; điều phối review lại.
 2. Merge Phần 1 vào `dev` ⟹ Owner merge `dev` → `main` (A1 + A2 lên VPS).
 3. Kiểm VPS chỉ đọc (SPEC dọn code §5/§10: 30 cột 0 dòng theo vị từ, `pg_proc` không còn hàm khác đọc cột chết) ⟹ merge pha B ⟹ deploy B.
+
+## Review lại sau `ci-do-1.1` (13/12 khuya)
+
+| #   | Kết quả                                                                                                                                                                                                                              | Bằng chứng                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| R-1 | **Đã sửa.** Test QĐ-109 (`payment_schedule`, `expected_spend_on`) khôi phục nguyên văn + ép kiểu `::jsonb`; test cột đã xóa vẫn bỏ                                                                                                   | `084783062`; `git diff b84b29d8e^` chỉ còn các mục của cột đã xóa        |
+| R-2 | **Đã sửa.** `freeMonthOf(subscriptionId)` đọc `purchase_invoices.service_month` (trừ `RETURNED`), lấy tháng trống trong `today−2 … today−6`; kỳ vọng giữ; seed không đổi                                                             | `d076e22d4`; nightly 6/6 `flows` xanh (run `49127746604`, `49131827926`) |
+| R-3 | **Đã sửa.** 32 dòng `20261217000000_…` → `20261231001700_…`, so khớp từng dòng với `prisma/migrations` (điều phối tự so)                                                                                                             | `d076e22d4`                                                              |
+| R-4 | **Rút lại phát hiện** — điều phối sai: hàm trigger trước B (`20261109180100`) kiểm `same_person_as_spend OR no_independent_review` khi một trong hai đổi, nên phải xóa cả hai cờ cùng lúc. Neon giữ đúng (`be783e13e`, có chú thích) | —                                                                        |
+| R-5 | **Đã sửa** trong hai PROGRESS                                                                                                                                                                                                        | —                                                                        |
+
+CI: Phần 1 `ci.yml` 8/8 (run `49127741873`) + nightly 6/6 trên `d076e22d4`; pha B 8/8 (run `49131824029`) + nightly 6/6 trên `be783e13e`; commit sau chỉ PROGRESS.
+
+**Kết luận:** Phần 1 **duyệt** — đã merge `dev` (PR #209, squash `ef9d69ff1`). Pha B **duyệt mã**; còn chờ: Owner merge `dev` → `main` (A1 + A2 lên VPS) ⟹ điều phối kiểm VPS chỉ đọc ⟹
+rebase pha B lên `dev` (Phần 1 đã squash) ⟹ PR + merge ⟹ deploy B.
