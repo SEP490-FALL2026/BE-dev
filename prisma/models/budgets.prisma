@@ -15,22 +15,6 @@ enum BudgetProposalState {
   CLOSED_FISCAL_YEAR_ENDED
 }
 
-// How a line repeats (QĐ-82d): the purchase window and the service period are what Finance reads the year from.
-enum BudgetRepeatCycle {
-  MONTHLY
-  QUARTERLY
-  ANNUAL
-  ONE_TIME
-}
-
-// Line type (BM-10): what a proposal line is for
-enum BudgetLineType {
-  RENEW
-  CHANGE
-  NEW
-  CANCEL
-}
-
 // Where a version came from (QĐ-100h): the proposal of the head, or the baseline Finance built when nobody headed the department at the deadline.
 enum BudgetVersionOrigin {
   PROPOSAL
@@ -103,40 +87,12 @@ model BudgetProposal {
   next           BudgetProposal[]     @relation("BudgetProposalChain")
   successorOf    BudgetProposal?      @relation("BudgetProposalSuccession", fields: [successorOfProposalId], references: [id], onDelete: Restrict)
   successor      BudgetProposal?      @relation("BudgetProposalSuccession")
-  lines          BudgetProposalLine[]
   versions       BudgetVersion[]
   attachments    BudgetAttachment[]
 
   @@index([costCenterId, year, state])
   @@index([state, submittedAt])
   @@map("budget_proposals")
-}
-
-model BudgetProposalLine {
-  proposalId          String             @map("proposal_id") @db.Uuid
-  position            Int
-  description         String
-  planId              String?            @map("plan_id") @db.Uuid
-  seats               Int?
-  amountMinor         BigInt             @map("amount_minor")
-  windowFrom          DateTime?          @map("window_from") @db.Date
-  windowTo            DateTime?          @map("window_to") @db.Date
-  servicePeriodMonths Int?               @map("service_period_months")
-  repeatCycle         BudgetRepeatCycle? @map("repeat_cycle")
-  quoteValidUntil     DateTime?          @map("quote_valid_until") @db.Date
-  note                String?
-  lineType            BudgetLineType     @map("line_type")
-  zbb                 Json?
-  priorityRank        Int                @map("priority_rank")
-  overCeilingMinor    BigInt?            @map("over_ceiling_minor")
-
-  proposal     BudgetProposal      @relation(fields: [proposalId], references: [id], onDelete: Restrict)
-  plan         Plan?               @relation("BudgetProposalLinePlan", fields: [planId], references: [id], onDelete: Restrict)
-  versionLines BudgetVersionLine[]
-
-  @@id([proposalId, position])
-  @@unique([proposalId, priorityRank])
-  @@map("budget_proposal_lines")
 }
 
 // One version of the budget of a Cost Center and a fiscal year (US-06-09). Finance builds it; only the spending approver
@@ -197,7 +153,6 @@ model BudgetVersion {
   rejectedPredecessor BudgetVersion?              @relation("BudgetVersionFollowsRefused", fields: [rejectedPredecessorId], references: [id], onDelete: Restrict)
   followedBy          BudgetVersion?              @relation("BudgetVersionFollowsRefused")
   history             BudgetVersionHistoryEntry[]
-  lines               BudgetVersionLine[]
   decisions           BudgetVersionDecision[]
   attachedCommitments BudgetCommitment[]          @relation("BudgetCommitmentAttached")
   attachments         BudgetAttachment[]
@@ -207,59 +162,6 @@ model BudgetVersion {
   @@index([costCenterId, year, state])
   @@index([state, createdAt])
   @@map("budget_versions")
-}
-
-// A line of a version: what is planned to be bought and when. It is a plan, not a quota (QĐ-57c): a request is not stopped
-// by a line that is used up. The line of the proposal it comes from stays as it was (US-06-09 AC-14).
-model BudgetVersionLine {
-  versionId           String             @map("version_id") @db.Uuid
-  position            Int
-  // The line of the proposal this adjusts; null for a line Finance added.
-  proposalId          String?            @map("proposal_id") @db.Uuid
-  proposalPosition    Int?               @map("proposal_position")
-  description         String
-  planId              String?            @map("plan_id") @db.Uuid
-  seats               Int?
-  amountMinor         BigInt             @map("amount_minor")
-  windowFrom          DateTime?          @map("window_from") @db.Date
-  windowTo            DateTime?          @map("window_to") @db.Date
-  servicePeriodMonths Int?               @map("service_period_months")
-  repeatCycle         BudgetRepeatCycle? @map("repeat_cycle")
-  quoteValidUntil     DateTime?          @map("quote_valid_until") @db.Date
-  financeComment      String?            @map("finance_comment")
-  // Why Finance changed what the proposal said; required when it differs from the line it adjusts.
-  adjustmentReason    String?            @map("adjustment_reason")
-  lineType            BudgetLineType     @map("line_type")
-  zbb                 Json?
-  priorityRank        Int?               @map("priority_rank")
-
-  version      BudgetVersion             @relation(fields: [versionId], references: [id], onDelete: Restrict)
-  proposalLine BudgetProposalLine?       @relation(fields: [proposalId, proposalPosition], references: [proposalId, position], onDelete: Restrict)
-  plan         Plan?                     @relation("BudgetVersionLinePlan", fields: [planId], references: [id], onDelete: Restrict)
-  changes      BudgetVersionLineChange[]
-
-  @@id([versionId, position])
-  @@map("budget_version_lines")
-}
-
-// The purchase window of a line of the current budget moved by Finance, with the reason (US-06-09 AC-17). An amount is
-// never changed here: that is a revision, decided again.
-model BudgetVersionLineChange {
-  id                  String   @id @default(uuid()) @db.Uuid
-  versionId           String   @map("version_id") @db.Uuid
-  position            Int
-  windowFromBefore    DateTime @map("window_from_before") @db.Date
-  windowToBefore      DateTime @map("window_to_before") @db.Date
-  windowFromAfter     DateTime @map("window_from_after") @db.Date
-  windowToAfter       DateTime @map("window_to_after") @db.Date
-  reason              String
-  changedByEmployeeId String   @map("changed_by_employee_id") @db.Uuid
-  changedAt           DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
-
-  line BudgetVersionLine @relation(fields: [versionId, position], references: [versionId, position], onDelete: Restrict)
-
-  @@index([versionId, position])
-  @@map("budget_version_line_changes")
 }
 
 enum BudgetDecision {
@@ -603,29 +505,9 @@ model BudgetCycle {
   currencyRecord Currency                  @relation("BudgetCycleCurrency", fields: [currency], references: [code], onDelete: Restrict)
   openedBy       Employee?                 @relation("BudgetCycleOpener", fields: [openedByEmployeeId], references: [id], onDelete: Restrict)
   publishedBy    Employee?                 @relation("BudgetCyclePublisher", fields: [publishedByEmployeeId], references: [id], onDelete: Restrict) @ignore
-  ceilings       BudgetDepartmentCeiling[]
 
   @@unique([organizationId, year])
   @@map("budget_cycles")
-}
-
-/// The ceiling of one department in a cycle (FR-5.16(2)): the commitments already signed, the seats planned at their monthly price and
-/// the priority items; `totalMinor` is their sum. `publishedTotalMinor` is the total the head was told at the last publication.
-model BudgetDepartmentCeiling {
-  cycleId                String  @map("cycle_id") @db.Uuid
-  departmentId           String  @map("department_id") @db.Uuid
-  signedCommitmentsMinor BigInt  @map("signed_commitments_minor")
-  plannedSeatsMinor      BigInt  @map("planned_seats_minor")
-  priorityMinor          BigInt  @map("priority_minor")
-  totalMinor             BigInt  @map("total_minor")
-  publishedTotalMinor    BigInt? @map("published_total_minor")
-  explanation            String?
-
-  cycle      BudgetCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
-  department Department  @relation("BudgetDepartmentCeilingDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
-
-  @@id([cycleId, departmentId])
-  @@map("budget_department_ceilings")
 }
 
 /// What one seat of a K2 pool cost one department in one month that has ended (SM-1, QĐ-103k, QĐ-111bg): the days the seat was held in that

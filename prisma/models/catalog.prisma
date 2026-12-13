@@ -267,8 +267,6 @@ model Plan {
   returnRequests         ReturnRequest[]
   assessmentsEquivalent  AccessRequestAssessment[] @relation("AssessmentEquivalentPlan")
   assessmentsAlternative AccessRequestAssessment[] @relation("AssessmentAlternativePlan")
-  budgetProposalLines    BudgetProposalLine[]      @relation("BudgetProposalLinePlan")
-  budgetVersionLines     BudgetVersionLine[]       @relation("BudgetVersionLinePlan")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
 
