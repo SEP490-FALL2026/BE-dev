@@ -235,7 +235,6 @@ enum RevocationSource {
   SUBSCRIPTION_CANCELLATION
   SUBSCRIPTION_EXPIRED
   NOT_LEGALIZED
-  RE_EXECUTION
   // The review the new head makes after a transfer took the seat away (spec L.10). Read only here.
   POST_SETUP_REVIEW
   // The holder moved to another department and the grace ran out without the seat being asked for again (QĐ-110p).
