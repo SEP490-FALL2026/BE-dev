@@ -7,7 +7,7 @@ Bạn code Đợt 1b cho BE SaaS-Sentry: đọc tệp BM-10 khi trưởng phòng
 ## Đọc trước
 
 1. SPEC 1.1 + PLAN 1.1: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1b-bm10-fb07-2026-12-13/` (đọc trên đĩa, không sửa `coord-1204`).
-2. SPEC Đợt 1 **1.4** `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh, MUT máy/CI — nhánh tạm `mut/d1b-<MUT>`) và §9 (mục bỏ, dừng phiên, CI đỏ) — áp nguyên.
+2. SPEC Đợt 1 **1.5** `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh, MUT máy/CI — nhánh tạm `mut/d1b-<MUT>`) và §9 (mục bỏ, dừng phiên, CI đỏ) — áp nguyên.
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md` (tầng module).
 
 ## Nhánh

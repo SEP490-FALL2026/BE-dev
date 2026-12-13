@@ -65,3 +65,51 @@ Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 tr
 | D13-41 | Phạm vi sàn đệm | **Mọi phiên bản gửi đi trừ phiên bản điều chỉnh** |
 | D13-42 | `formLines` | **Chỉ ở chi tiết** `GET /budget-proposals/:id`; danh sách trả `formTotalMinor`, `formLineCount` |
 | D13-43 | Bộ mặc định kỹ thuật Đợt 1b | 200 dòng × 20 cột, `problems` ≤ 50 + `truncated`; `kind` thêm `FILE_UNREADABLE`, `NO_TOTAL_ROW`, `NO_LINES`; khớp nhãn chuẩn hóa, Tổng theo tiền tố; ô Tổng không `result` ⟹ tự cộng; tiền tệ ≠ VND ⟹ `CURRENCY_NOT_REPORTING`; `form-check` cùng quyền nộp, 1 lần đọc/người; kiểm quyền/kỳ trước khi đọc; bỏ kiểm etag; lỗi theo quy ước budgets |
+
+## Chat điều phối 13/12/2026 lượt 2 (sau PR #201)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ đã kiểm |
+| --- | --- | --- | --- |
+| D13-44 | Ai mở PR A1 | **Điều phối mở** PR #202 `chore/don-code-a1` → `dev`, không merge; Owner review ở chat khác rồi merge | Neon xong R1 → R11, 0 `D-n`, 0 migration (`PROGRESS-A1.md`) |
+| D13-45 | CI A1 đỏ `integration (2)` | **Merge dù đỏ**, ghi BACKLOG #100 | 2 test đỏ y hệt trên run `dev` `48989312790` (`751414312`) |
+| D13-46 | Đọc lại Đợt 1 bản 1.4 và Đợt 1b bản 1.1 | **EGM gọn do Neon chạy ở Codex/Antigravity**, từng gói một: [`PROMPT-NEON-EGM-LUOT2.md`](PROMPT-NEON-EGM-LUOT2.md) | — |
+| D13-47 | Số 62.005.000 / 54.996.000 | **Viết lại câu SQL và ghi vào SPEC Đợt 1 §11** | Câu 12/12 không được lưu |
+
+**Kiểm VPS chỉ đọc 13/12 trưa** (migration mới nhất `20261231000200_drop_otp_tables`):
+
+- **A2:** 14 bảng đều 0 dòng; 0 dòng mang giá trị enum bị xóa (`AccessRequestState` 2 giá trị, `FALLBACK_APPROVER` ở 2 bảng, `role_flags`,
+  `RE_EXECUTION` ở 3 cột); 0 view. Chạy lại ngay trước merge A2.
+- **Pha B:** 30 cột chết, mọi dòng đều 0 theo vị từ §5.
+  - Thân hàm (`pg_proc.prosrc`) nhắc tên cột chết: đúng 3 hàm của DDL-APPENDIX §F, cộng `history_job_title_name_frozen` (đọc qua `to_jsonb`, an toàn, đã đọc thân hàm).
+  - Không có hàm nào khác.
+- **Đợt 1:** xem SPEC `d1-so-lieu-2026-12-12` §11.
+  - `SHARED_POOL_RESERVE_CAP_PERCENT` chưa đặt (đang dùng mặc định 25).
+  - `COMPLETED` = 62.005.000, khớp số 12/12.
+  - `AWAITING_SPEND_DECISION` = 49.956.000, khác 54.996.000 của 12/12.
+
+### Đợt 2 — chốt O-1 → O-9 (SPEC `d2-thu-hoi-2026-12-13` 0.2 §9)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ đã kiểm |
+| --- | --- | --- | --- |
+| D13-48 (O-1) | Bộ nhắc chung phủ nguồn nào, mã gì | **Mọi nguồn có hạn kể cả `PLAN_SWITCH`**, trừ tác vụ chỉ có lý do hồ sơ nghỉ việc; mã mới `REVOCATION_TASK_OVERDUE`; ghost seat giữ `GHOST_SEAT_REVOCATION_OVERDUE` | Lọc hiện tại chỉ `GHOST_SEAT` (`ghost-seat-revocation-overdue.repo.ts:10`); mã là kiểu TS |
+| D13-49 (O-2) | Tác vụ đang mở không hạn | **Migration gán hạn theo ngày tạo lý do** (5 ngày làm việc) ⟹ ca cũ nhắc ngay | VPS 13/12: 5 `TRANSFER` + 2 `RETURN` không hạn; tham số chưa đặt; `non_working_dates` 0 dòng |
+| D13-50 (O-3) | Gắn việc thu máy với điều chuyển | **Cột `transfer_id` + CHECK đúng một trong hai**, `offboarding_case_id` NULL được | `offboarding_case_id` NOT NULL, giá trị không FK (`devices.prisma:164`) |
+| D13-51 (O-4) | Route ứng viên kế nhiệm | **`GET /departments/:id/successor-candidates`, `SUPER_ADMIN`**, controller ở `personnel` | Luật ở `personnel-successor.policy.ts`; route `successor-*` hiện thuộc `organization` |
+| D13-52 (O-5) | Lý do thu hồi ở kho | **Không thêm** | — |
+| D13-53 (O-6) | Đơn vị SLA nguồn mới | **Một tác vụ = một đơn vị, `source=TASK`** | DTO hiện `OFFBOARDING`, `TRANSFER` (`revocation-sla.dto.ts:22`) |
+| D13-54 (O-7) | Audit job tự chuyển | **Cùng hành động audit, tác nhân hệ thống, không thông báo** | — |
+| D13-55 (O-8) | Ghi `QĐ` | **QĐ mới ở đợt tài liệu Đ8** | — |
+| D13-56 (O-9) | Hạn việc thu máy khi điều chuyển | **Ngày hiệu lực là ngày 1** | Nghỉ việc: hạn = ngày làm việc cuối (`device-return-task.policy.ts:9`) |
+| D13-57 | Hệ thống ghi _đã nghỉ việc_ (DB chặn tác nhân hệ thống) | **Loại thay đổi mới `MARKED_LEFT_BY_SYSTEM`** (mẫu `CLOSED_BY_SYSTEM`); nới `offboarding_cases_left_consistent_check` cho `left_by_app_user_id` NULL khi `LEFT` | VPS: 2 CHECK chặn; `PersonnelActor` không có loại hệ thống |
+
+Ghi chú kỹ thuật SPEC 0.2 (không phải lựa chọn): dùng `nthWorkingDayFrom` (`core`) thay `decisionDueOn` vì `licensing` (tầng 4) không import `optimization` (tầng 7);
+Đợt 2 merge sau Đợt 1b vì gate `migration-order`. EGM gọn Đợt 2 thêm làm gói 3 của [`PROMPT-NEON-EGM-LUOT2.md`](PROMPT-NEON-EGM-LUOT2.md).
+
+### Sau review A1 (13/12 chiều)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-58 | Ai đọc lại Đợt 1 bản 1.4 | **Điều phối tự review** (đọc code + VPS), ra SPEC 1.5; Neon chỉ chạy EGM gọn cho Đợt 1b 1.1 và Đợt 2 0.2 | Review: migration quyền thiếu `failed_at IS NULL`, `cancelled_at IS NULL` (trigger `license_assignment_reject_change` chặn đổi dòng hủy/thất bại); `defaultTermOf` ⟹ `termOf`; `ceilingRemainingAfter`. Các Blocker của EGM 1.3 (C-1 → C-5, B-1, B-2) đã sửa ở 1.4 |
+| D13-59 | Thứ tự dọn code | **Giữ A1 → deploy → A2 → B** (D13-28); review từng gói riêng | Pha B xóa cột mà bản đang chạy còn đọc ⟹ lỗi |
+
+Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code-2026-12-12/REVIEW-A1.md) — **Duyệt**, 1 Nit.

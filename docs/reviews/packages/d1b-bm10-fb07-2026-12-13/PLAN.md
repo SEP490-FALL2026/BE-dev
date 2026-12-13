@@ -1,7 +1,7 @@
 # PLAN 1.1 — Đợt 1b `feat/d1b-bm10-fb07`
 
 > Theo [SPEC 1.1](SPEC.md). Nhánh từ `origin/dev` **sau khi Đợt 1 merge**. Tuần tự U1 → U8, một phiên. Vòng mỗi task: test `VD-n` (unit thấy đỏ; http/integration viết, chạy CI) ⟹
-> code ⟹ lệnh SPEC Đợt 1 1.4 §8 ⟹ MUT "máy" của task ⟹ commit ⟹ một dòng `PROGRESS.md`. Lỗi theo SPEC Đợt 1 1.4 §9. Đặt tệp theo SPEC §8.
+> code ⟹ lệnh SPEC Đợt 1 1.5 §8 ⟹ MUT "máy" của task ⟹ commit ⟹ một dòng `PROGRESS.md`. Lỗi theo SPEC Đợt 1 1.5 §9. Đặt tệp theo SPEC §8.
 
 | Task | SPEC | Việc | VD | MUT | Xong khi |
 | --- | --- | --- | --- | --- | --- |

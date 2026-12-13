@@ -1,6 +1,6 @@
-# PLAN 1.4 — Đợt 1 `feat/d1-so-lieu` (A, B, C, E, F)
+# PLAN 1.5 — Đợt 1 `feat/d1-so-lieu` (A, B, C, E, F)
 
-> Theo [SPEC 1.4](SPEC.md). Nhánh từ `origin/dev` **sau khi A1 merge** (D13-7). Làm tuần tự T1 → T9, một phiên Neon. Kiểm điều kiện bắt đầu theo SPEC §8. Vòng mỗi task: test `VD-n` trước
+> Theo [SPEC 1.5](SPEC.md). Nhánh từ `origin/dev` **sau khi A1 merge** (D13-7). Làm tuần tự T1 → T9, một phiên Neon. Kiểm điều kiện bắt đầu theo SPEC §8. Vòng mỗi task: test `VD-n` trước
 > (unit chạy thấy đỏ; http/integration viết, chạy ở CI) ⟹ code ⟹ lệnh SPEC §8 ⟹ commit (thân commit: việc + test đã sửa kỳ vọng theo SPEC) ⟹ một dòng
 > `PROGRESS.md`. Tệp mới đặt theo SPEC §4.6. Xử lý lỗi theo SPEC §9.
 
