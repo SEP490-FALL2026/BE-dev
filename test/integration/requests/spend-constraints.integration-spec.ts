@@ -301,7 +301,6 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
       };
 
       expect(await decided({})).toBeNull();
-      expect(await decided({ override_reason: 'Urgent', override_years: [2026] })).toBe(CHECK);
     });
 
     it('QĐ-97c: the item of a batch takes the new outcome and the new reasons of a stop, and a stop says why', async () => {

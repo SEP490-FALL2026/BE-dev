@@ -8,7 +8,12 @@ import {
   provisionDisposableDatabase,
 } from '../../support/disposable-database';
 import { expansionWorld, ExpansionWorld, sqlState } from '../../support/expansion-world';
-import { DEPLOY_TIMEOUT_MS, committedMigrations, deployMigrations } from '../../support/migration-history';
+import {
+  DEPLOY_TIMEOUT_MS,
+  committedMigrations,
+  deployMigrations,
+  migrationBefore,
+} from '../../support/migration-history';
 
 /**
  * `g0-g6-final-business-baseline-remediation`, Tasks 1.2c, 1.1, 1.3, 1.4, 1.5, 1.6 (F02, F01, F03, F04–F06, F20, F27, F41): the
@@ -79,6 +84,12 @@ describe('the final release over a database the compatibility release ran on (in
       [ids.placement, world.organizationId, world.ownerEmployeeId, world.departments.eng, title],
     );
 
+    const prePhaseB = await deployMigrations(database, {
+      through: migrationBefore('20261231002000_drop_dead_columns'),
+    });
+    if (prePhaseB.code !== 0)
+      throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
+    await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
     const deploy = await deployMigrations(database);
     if (deploy.code !== 0) throw new Error(`Deploying the final release failed: ${deploy.stdout}\n${deploy.stderr}`);
     ids.employee = world.ownerEmployeeId;

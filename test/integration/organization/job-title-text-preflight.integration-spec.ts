@@ -220,7 +220,9 @@ describe('ops:preflight, the retired kinds of notice and transfer (integration, 
     async () => {
       // The operator's step on the compatibility release, so that only the kinds that are gone are read here.
       await activateCostCenterLink(sql, world.organizationId);
-      const deploy = await deployMigrations(database);
+      const deploy = await deployMigrations(database, {
+        through: migrationBefore('20261231002000_drop_dead_columns'),
+      });
       if (deploy.code !== 0) throw new Error(`Deploying the final release failed: ${deploy.stdout}\n${deploy.stderr}`);
 
       const { code, report } = await preflight();

@@ -23,7 +23,6 @@ describe('provisioning tasks (integration, PostgreSQL constraints)', () => {
   let sql: Client;
   let organizationId: string;
   let planId: string;
-  let employeeId: string;
   let counter = 0;
   const person = () => randomUUID();
 
@@ -94,13 +93,11 @@ describe('provisioning tasks (integration, PostgreSQL constraints)', () => {
       `INSERT INTO organizations (id, name, time_zone, reporting_currency) VALUES ($1, 'Acme', 'UTC', 'VND')`,
       [organizationId],
     );
-    employeeId = await newEmployee('E-ONE');
     const applicationId = randomUUID();
     await sql.query(
-      `INSERT INTO applications (id, organization_id, kind, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, 'INTERNAL', 'Portal', 'portal', $3, 'LOW', false, false, false, false)`,
-      [applicationId, organizationId, employeeId],
+      `INSERT INTO applications (id, organization_id, kind, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, 'INTERNAL', 'Portal', 'portal', 'LOW')`,
+      [applicationId, organizationId],
     );
     planId = randomUUID();
     await sql.query(

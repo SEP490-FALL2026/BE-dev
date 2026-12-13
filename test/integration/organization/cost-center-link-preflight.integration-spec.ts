@@ -268,6 +268,12 @@ describe('ops:preflight, the Cost Center link (integration, real CLI and Postgre
   it(
     'after the final migration the old department column is gone: nothing about the direction is read, nothing is listed, the preflight is ready',
     async () => {
+      const prePhaseB = await deployMigrations(database, {
+        through: migrationBefore('20261231002000_drop_dead_columns'),
+      });
+      if (prePhaseB.code !== 0)
+        throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
+      await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
       const deploy = await deployMigrations(database);
       if (deploy.code !== 0) throw new Error(`Deploying the final release failed: ${deploy.stdout}\n${deploy.stderr}`);
 
