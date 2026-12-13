@@ -132,29 +132,6 @@ describe('Finance transfers budget between Cost Centers, and the kinds and the d
     ).toEqual([404, 'BUDGET.COST_CENTER_NOT_FOUND']);
   });
 
-  it('AC-7: nobody decides an adjustment any more: the spending approver is 409 DECISION_RETIRED, whatever the id or the body, and everybody else 403', async () => {
-    const done = await c.made(c.transfer(sales, admin, 1));
-    expect(done).toMatchObject({
-      state: 'APPROVED',
-      createdBy: { employeeId: h.finance.employeeId },
-      decidedBy: { employeeId: h.finance.employeeId },
-    });
-
-    for (const body of [{ decision: 'APPROVE' }, { decision: 'REJECT', reason: 'Chưa cần' }]) {
-      expect(await c.refused(c.decide(done.id, body))).toEqual([409, 'BUDGET_ADJUSTMENT.DECISION_RETIRED']);
-    }
-    expect(await c.refused(c.decide('3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11', { decision: 'APPROVE' }))).toEqual([
-      409,
-      'BUDGET_ADJUSTMENT.DECISION_RETIRED',
-    ]);
-    for (const account of [h.finance, sales.head.account]) {
-      expect(await c.refused(c.decide(done.id, { decision: 'APPROVE' }, account))).toEqual([
-        403,
-        'AUTHORIZATION.FORBIDDEN',
-      ]);
-    }
-  });
-
   /** Sends the calls while another connection holds the cycle of the year, so that both stand at the first lock of a transfer before either goes on. */
   const atOnce = async (calls: () => request.Test[]) => {
     const holder = new Client({ connectionString: h.ctx.database.url });

@@ -1,6 +1,5 @@
-/** The active transfer and historical adjustment kinds of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
-export type AdjustmentKind =
-  'SUPPLEMENT' | 'TRANSFER' | 'RETURN' | 'CEILING_REDUCTION' | 'TO_SHARED_POOL' | 'FROM_SHARED_POOL';
+/** The active transfer kinds of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
+export type AdjustmentKind = 'TRANSFER' | 'TO_SHARED_POOL' | 'FROM_SHARED_POOL';
 
 export type AdjustmentState = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -48,7 +47,6 @@ export interface CostCenterPosition {
 export type AdjustmentVerdict =
   | { kind: 'OK' }
   | { kind: 'OVER_POOL_REMAINING'; remainingMinor: bigint; spentMinor: bigint }
-  | { kind: 'OVER_UNALLOCATED'; availableMinor: bigint; overByMinor: bigint }
   | { kind: 'BELOW_FORECAST_FLOOR'; costCenterId: string; floorMinor: bigint; afterMinor: bigint }
   | { kind: 'OVER_BASE'; costCenterId: string; baseMinor: bigint }
   | { kind: 'OVER_REMAINING'; costCenterId: string; remainingMinor: bigint; usedMinor: bigint }

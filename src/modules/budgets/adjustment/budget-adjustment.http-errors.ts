@@ -8,13 +8,11 @@ import {
   BudgetAdjustmentBelowForecastError,
   BudgetAdjustmentBudgetInPreparationError,
   BudgetAdjustmentCycleNotLockedError,
-  BudgetAdjustmentDecisionRetiredError,
   BudgetAdjustmentKindRetiredError,
   BudgetAdjustmentNoBudgetError,
   BudgetAdjustmentOverBaseError,
   BudgetAdjustmentOverRemainingError,
   BudgetAdjustmentOverPoolRemainingError,
-  BudgetAdjustmentOverUnallocatedError,
   BudgetAdjustmentRequestMismatchError,
   BudgetAdjustmentRequestNotFoundError,
   BudgetAdjustmentRequestNotOpenError,
@@ -39,12 +37,6 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
   if (error instanceof BudgetAdjustmentShapeError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.INVALID_SHAPE', error.message, {
       refusal: error.refusal,
-    });
-  }
-  if (error instanceof BudgetAdjustmentOverUnallocatedError) {
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.OVER_UNALLOCATED', error.message, {
-      availableMinor: error.availableMinor.toString(),
-      requestedMinor: error.requestedMinor.toString(),
     });
   }
   if (error instanceof BudgetAdjustmentBelowForecastError) {
@@ -77,9 +69,6 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.NO_BUDGET', error.message, {
       costCenterId: error.costCenterId,
     });
-  }
-  if (error instanceof BudgetAdjustmentDecisionRetiredError) {
-    return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT.DECISION_RETIRED', error.message);
   }
   if (error instanceof BudgetAdjustmentCycleNotLockedError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED', error.message, {
@@ -120,9 +109,7 @@ const COST_CENTER = 'cost-center-1';
 export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2026)),
   KIND_RETIRED: example(new BudgetAdjustmentKindRetiredError('SUPPLEMENT')),
-  DECISION_RETIRED: example(new BudgetAdjustmentDecisionRetiredError()),
   INVALID_SHAPE: example(new BudgetAdjustmentShapeError('TO_REQUIRED')),
-  OVER_UNALLOCATED: example(new BudgetAdjustmentOverUnallocatedError(29_000_000n, 30_000_000n)),
   BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 90_000_000n)),
   OVER_BASE: example(new BudgetAdjustmentOverBaseError(COST_CENTER, 180_000_000n)),
   OVER_REMAINING: example(new BudgetAdjustmentOverRemainingError(COST_CENTER, 88_000_000n, 110_000_000n)),

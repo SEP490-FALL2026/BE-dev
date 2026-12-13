@@ -2,10 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
-import { budgetAuditEvent } from '../budget/budget-facts.service';
 import { VersionRepo } from '../budget/version.repo';
-import { CycleRepo, type CycleRecord } from '../cycle/cycle.repo';
+import type { CycleRecord } from '../cycle/cycle.repo';
 import { ThresholdAlertService, type BaseDropWatch } from '../threshold/threshold-alert.service';
 import { VersionAdjustmentCreationService } from '../version/version-adjustment-creation.service';
 import type { AdjustmentRecord } from './budget-adjustment.repo';
@@ -13,19 +11,16 @@ import { BudgetAdjustmentJudgeService } from './budget-adjustment-judge.service'
 
 /**
  * What an approval does to the budget (`QĐ-111ag`, `R-48`), in the transaction that approves it (the transfer Finance makes, budget-review-v2 R3), which holds the locks of
- * the cycle and of the year of each Cost Center. Every condition is looked at again on the figures of today. A reduction of the ceiling lowers the annual ceiling of the
- * cycle; the other kinds change nothing stored on the Cost Centers, since the effective budget is the approved version with the adjustments approved for it, except that a Cost Center that receives money and has no budget of the
+ * the cycle and of the year of each Cost Center. Every condition is looked at again on the figures of today. Transfers change nothing stored on the Cost Centers, since the effective budget is the approved version with the adjustments approved for it, except that a Cost Center that receives money and has no budget of the
  * year is given the approved version of origin `ADJUSTMENT` (its id is what the adjustment keeps, so that the amount is counted once).
  */
 @Injectable()
 export class BudgetAdjustmentApplyService {
   constructor(
     private readonly judge: BudgetAdjustmentJudgeService,
-    private readonly cycles: CycleRepo,
     private readonly versions: VersionRepo,
     private readonly versionMaker: VersionAdjustmentCreationService,
     private readonly thresholds: ThresholdAlertService,
-    private readonly audit: AuditApi,
   ) {}
 
   /**
@@ -41,11 +36,6 @@ export class BudgetAdjustmentApplyService {
     now: Date,
   ): Promise<string | null> {
     await this.judge.require(tx, cycle, adjustment, today);
-    if (adjustment.kind === 'CEILING_REDUCTION') {
-      await this.lowerCeiling(tx, actor, cycle, adjustment);
-
-      return null;
-    }
     const receiver = adjustment.toCostCenterId;
     if (receiver === null || (await this.versions.reference(receiver, adjustment.year, tx)) !== null) return null;
 
@@ -66,10 +56,10 @@ export class BudgetAdjustmentApplyService {
     return versionId;
   }
 
-  /** Reads the source Cost Center's effective base before an approved TRANSFER/RETURN lowers it; null for other kinds. */
+  /** Reads the source Cost Center's effective base before an approved TRANSFER/TO_SHARED_POOL lowers it; null for other kinds. */
   watchSourceBase(tx: DbTx, adjustment: AdjustmentRecord): Promise<BaseDropWatch | null> {
     if (
-      (adjustment.kind !== 'TRANSFER' && adjustment.kind !== 'RETURN' && adjustment.kind !== 'TO_SHARED_POOL') ||
+      (adjustment.kind !== 'TRANSFER' && adjustment.kind !== 'TO_SHARED_POOL') ||
       adjustment.fromCostCenterId === null
     ) {
       return Promise.resolve(null);
@@ -81,33 +71,5 @@ export class BudgetAdjustmentApplyService {
   /** Evaluates threshold crossings on the lowered source base after the approval is recorded. */
   async settleSourceBase(tx: DbTx, watch: BaseDropWatch | null, now: Date): Promise<void> {
     if (watch !== null) await this.thresholds.settleBase(tx, watch, now);
-  }
-
-  /** Lowers the annual ceiling of the cycle and keeps the ceiling before and after in the trail of the cycle, with the adjustment that moved it (US-06-20: Audit Trail). */
-  private async lowerCeiling(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    cycle: CycleRecord,
-    adjustment: AdjustmentRecord,
-  ): Promise<void> {
-    const lowered = cycle.annualCeilingMinor - adjustment.amountMinor;
-    await this.cycles.update(tx, cycle.id, { annualCeilingMinor: lowered });
-    await this.audit.record(
-      tx,
-      budgetAuditEvent(
-        actor,
-        cycle.organizationId,
-        'BUDGET_CYCLE.UPDATED',
-        'BudgetCycle',
-        cycle.id,
-        {
-          year: cycle.year,
-          annualCeilingMinor: lowered.toString(),
-          adjustmentId: adjustment.id,
-          reason: adjustment.reason,
-        },
-        { year: cycle.year, annualCeilingMinor: cycle.annualCeilingMinor.toString() },
-      ),
-    );
   }
 }

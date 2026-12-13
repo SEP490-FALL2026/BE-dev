@@ -96,9 +96,6 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'CONFIRMATION.SUBJECT_MISMATCH',
       ],
     },
-    budgetAdjustmentDecide: {
-      '409': ['BUDGET_ADJUSTMENT.DECISION_RETIRED'],
-    },
     budgetReviewPeriodGet: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
     },

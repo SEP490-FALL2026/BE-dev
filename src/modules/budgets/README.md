@@ -74,7 +74,7 @@ import lõi (`pnpm arch:capabilities --module budgets`).
 - `adjustment/` — Finance chuyển ngay bằng mã email (`POST /budget-adjustments/confirmation-challenges` rồi `POST /budget-adjustments`):
   `TRANSFER` giữa hai phòng; `TO_SHARED_POOL` chỉ có `fromCostCenterId`; `FROM_SHARED_POOL` chỉ có `toCostCenterId`.
   Phòng nguồn giữ sàn dự kiến cuối năm và không cho quá số cơ sở; kho chỉ cho tới dự phòng hiệu lực trừ số đã tiêu của **tháng đã kết thúc** (tháng đang chạy chưa tính).
-  Hai loại kho không nhận `transferReason` hay `adjustmentRequestId`; `requestId` cũng không thuộc body. Ba loại cũ vẫn đọc được nhưng tạo mới trả `KIND_RETIRED`; route quyết định vẫn `DECISION_RETIRED`.
+  Hai loại kho không nhận `transferReason` hay `adjustmentRequestId`; `requestId` cũng không thuộc body. Ba loại cũ vẫn đọc được nhưng tạo mới trả `KIND_RETIRED`.
   Khóa kỳ trước rồi năm Cost Center; kiểm lại sau xác minh mã. Phòng nhận chưa có ngân sách được tạo phiên bản `ADJUSTMENT` và khoản đó chỉ cộng một lần.
   Người duyệt chi và trưởng phòng của bên phòng được báo bằng `BUDGET_ADJUSTMENT_TO_POOL` / `BUDGET_ADJUSTMENT_FROM_POOL`; kho không có người nhận. `TRANSFER` giữ mã thông báo và nội dung ký cũ.
 - `stock-review/` — rà soát kho của một tháng đã hết (budget-lite H4): `GET /stock-reviews?year&month` (`FINANCE`, `IT_ADMIN`; tháng chưa hết ⟹ 422), một dòng mỗi thuê bao `K2` có dòng kho và mỗi lô `K4`
