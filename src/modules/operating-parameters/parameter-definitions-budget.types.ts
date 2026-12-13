@@ -53,7 +53,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     label: 'Giới hạn dự phòng kho',
     group: 'BUDGET',
     shape: { kind: 'int', min: 5, max: 100 },
-    default: 25,
+    default: 30,
     unit: 'percent',
     unitLabel: '%',
     description: 'Refuse an entered shared-pool reserve above this percentage of the annual ceiling.',

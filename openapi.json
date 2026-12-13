@@ -58405,7 +58405,7 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
                         "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
-                        "details": { "percent": 26, "capPercent": 25 },
+                        "details": { "percent": 31, "capPercent": 30 },
                         "requestId": "req_example"
                       }
                     }
@@ -59103,7 +59103,7 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
                         "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
-                        "details": { "percent": 26, "capPercent": 25 },
+                        "details": { "percent": 31, "capPercent": 30 },
                         "requestId": "req_example"
                       }
                     }

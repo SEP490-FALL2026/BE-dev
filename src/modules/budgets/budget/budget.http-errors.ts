@@ -350,7 +350,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),
   CYCLE_DEADLINE_PASSED: example(new BudgetCycleDeadlinePassedError()),
   CYCLE_RESERVE_OVER_CEILING: example(new BudgetCycleReserveOverCeilingError()),
-  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(26, 25)),
+  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(31, 30)),
   CYCLE_RESERVE_OVER_ALLOCATION: example(new BudgetCycleReserveOverAllocationError(1750000000n, 1740000000n)),
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),
