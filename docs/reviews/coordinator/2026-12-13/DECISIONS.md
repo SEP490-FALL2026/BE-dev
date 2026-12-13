@@ -121,3 +121,40 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D13-60 | Kết quả review Đợt 1b | **SPEC 1.2**: bỏ nhánh `origin` ở `send` vì phiên bản điều chỉnh sinh ra đã duyệt (không qua gửi); VD-51/MUT-7 viết lại theo đường tạo điều chỉnh; `warnings` cạnh `versions`; `finalObjectKey` null | `version-adjustment-creation.service.ts:48,62`; `version-issuance.dto.ts:31-33` |
 | D13-61 | Hạn 4 nguồn thu hồi tính ở đâu (Đợt 2) | **Một chỗ trong `RevocationService.open`** (licensing) khi người gọi không truyền hạn | Mọi đường mở (`LicensingApi.openRevocation`, job hết hạn) đi qua `revocation.service.ts:52` |
 | D13-62 | Ai review Đợt 1b, Đợt 2 | **Điều phối tự review** (thay D13-46); Neon chỉ code A2 → B | — |
+
+### EGM đầy đủ Đợt 2 (13/12 tối) — báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d2-0.3/consolidated_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-63 | Tác vụ có lý do hồ sơ nghỉ việc + lý do khác | **Chỉ nhắc theo hồ sơ** (giữ mệnh đề `none` của code) — cách hiểu D13-48 | `ghost-seat-revocation-overdue.repo.ts` |
+| D13-64 | Nhắc khóa tài khoản và thông báo "mời ghi" | **Giữ** `accountLockReminder`; **bỏ** thông báo "mời Super Admin ghi đã nghỉ việc" lúc chặn quyền | `offboarding-left.service.ts`; `block-moment.policy.ts` `superAdminToMarkLeft` |
+| D13-65 | Lỗi mở việc thu máy trong giao dịch hiệu lực điều chuyển | **Lỗi lan**, lần quét sau thử lại | `transfer-settlement.service.ts` `record` |
+| D13-66 | Điều chuyển rồi nghỉ việc cùng máy `PC` | **Việc ở lại với điều chuyển** | `findExistingRegistrationIds` |
+| D13-67 | Bộ mặc định kỹ thuật Đợt 2 | **Duyệt cả bộ** (SPEC 0.4 §9 Q5) | EGM Stage 5 → 9 |
+
+Đợt 2 lên **SPEC/PLAN/PROMPT 0.4** (Blocker: migration `…5000` nổ trigger bất biến của lý do thu hồi — 3 reviewer xác nhận, điều phối đọc lại migration).
+
+### EGM đầy đủ Đợt 1b (13/12 tối) — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.2/consolidated_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-68 | `formTotalMinor`, `formLineCount` ở danh sách | **2 cột** `form_total_minor`, `form_line_count` cùng migration | `docs/rules/api-contract.md` luật 5, 6 |
+| D13-69 | `formLines` ở phản hồi POST (schema chung) | **Chấp nhận** — D13-42 hiểu là "không ở danh sách" | `proposalSchema` dùng cho nộp/nộp lại/rút/trả về |
+| D13-70 | Câu lỗi tiếng Việt | **Chỉ tiếng Anh** như lỗi budgets hiện có | `budget.errors.ts` |
+| D13-71 | Bộ mặc định kỹ thuật Đợt 1b | **Duyệt cả bộ** (`readPrefix` + trần 1 MB/5 MB; hàm sàn chung, cờ giữ `carriedOver`; `ProposalFormService` chung; khóa bộ nhớ một instance; codec JSON; U4 sau đổi DTO, Mốc CI 2) | EGM Stage 5 → 9 |
+
+Đợt 1b lên **SPEC/PLAN/PROMPT 1.3**.
+
+### EGM gọn Đợt 1 bản 1.5 (13/12 tối) — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1-1.5/compact_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-72 | Tiền năm sau của dòng Request nhóm chưa kết thúc (migration) | **Tắt trigger, xóa các dòng** `held = false` năm 2027 | CHECK `amount_minor > 0` + trigger `access_request_line_amounts_no_change` |
+| D13-73 | Ghế tài khoản máy | **Loại khỏi migration** (giữ không hạn) | `expiry-revocation.repo.ts` không lọc `is_machine_account` |
+| D13-74 | 13 Request "lâu dài" đã `COMPLETED` | **Giữ nguyên**, ghi giới hạn + VD-7f | Trigger chặn sửa dòng đã xong |
+| D13-75 | Seed `termMonths: null` | **Chấp nhận thành "tới 31/12"** | 55 chỗ trong fixture |
+| D13-76 | Năm của migration | **Cố định 2026**, chặn `P0001` nếu chạy sau 2026 | D13-34 |
+| D13-77 | Cấp vắt năm của Request không ghi số tháng | **Giữ số tháng đã định giá lúc gửi** (sửa ví dụ D13-33 "cấp 05/01/2027 ⟹ 31/12/2027") | Tiền khớp ghế |
+| D13-78 | Bộ mặc định kỹ thuật Đợt 1 | **Duyệt cả bộ** (trigger gia hạn, danh sách Request bắt một lần, bất biến cờ + CHECK, nháp không lưu cờ, `grantStage` theo trạng thái dòng, dùng lại `judgeBatch`, 403 `BUDGET.NOT_YOUR_COST_CENTER`, bỏ câu vi, danh sách tệp) | EGM gọn 3 reviewer |
+
+Đợt 1 lên **SPEC/PLAN/PROMPT 1.6** (2 Blocker migration: trigger `access_request_renewals_immutable`, CHECK + trigger `access_request_line_amounts`).
