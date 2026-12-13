@@ -92,11 +92,24 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
        VALUES ($1, $2, 'Khác', 'khác')`,
       [seed.groupId, seed.orgId],
     );
+    const vendorId = randomUUID();
+    const saasAppId = randomUUID();
+    const saasPlanId = randomUUID();
+    await sql.query(
+      `INSERT INTO vendors (id, organization_id, name, normalized_name)
+       VALUES ($1, $2, 'Phase B Vendor', 'phase b vendor')`,
+      [vendorId, seed.orgId],
+    );
     if (postDrop) {
       await sql.query(
         `INSERT INTO applications (id, organization_id, kind, name, normalized_name, functional_group_id, data_sensitivity)
          VALUES ($1, $2, 'INTERNAL', 'Phase B App', 'phase b app', $3, 'LOW')`,
         [seed.appId, seed.orgId, seed.groupId],
+      );
+      await sql.query(
+        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, functional_group_id, data_sensitivity)
+         VALUES ($1, $2, 'SAAS', $3, 'Phase B SaaS', 'phase b saas', $4, 'LOW')`,
+        [saasAppId, seed.orgId, vendorId, seed.groupId],
       );
     } else {
       await sql.query(
@@ -105,6 +118,12 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
          VALUES ($1, $2, 'INTERNAL', 'Phase B App', 'phase b app', $3, 'LOW', false, false, false, false)`,
         [seed.appId, seed.orgId, seed.groupId],
       );
+      await sql.query(
+        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, functional_group_id, data_sensitivity,
+           comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
+         VALUES ($1, $2, 'SAAS', $3, 'Phase B SaaS', 'phase b saas', $4, 'LOW', false, false, false, false)`,
+        [saasAppId, seed.orgId, vendorId, seed.groupId],
+      );
     }
     await sql.query(
       `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type)
@@ -112,9 +131,14 @@ describe('Phase B drop dead columns migration (VD-16, VD-19..VD-23, integration,
       [seed.planId, seed.orgId, seed.appId],
     );
     await sql.query(
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
+       VALUES ($1, $2, $3, 'Phase B SaaS Plan', 'phase b saas plan', 'K2', 'PER_SEAT', 'FULL')`,
+      [saasPlanId, seed.orgId, saasAppId],
+    );
+    await sql.query(
       `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, start_date, billing_cycle, auto_renew, updated_at)
        VALUES ($1, $2, $3, 'TERM', 'ACTIVE', '2026-01-01'::date, 'MONTHLY', true, now())`,
-      [seed.subscriptionId, seed.orgId, seed.planId],
+      [seed.subscriptionId, seed.orgId, saasPlanId],
     );
 
     return seed;
