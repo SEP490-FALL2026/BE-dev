@@ -77,13 +77,6 @@ describe('plan terms and opinions (integration, PostgreSQL constraints)', () => 
       [planId, ...Object.values(columns)],
     );
   };
-  const opinion = (planId: string, text: string, employeeId: string = ownerId) =>
-    sqlState(
-      sql,
-      `INSERT INTO plan_term_opinions (id, plan_id, business_owner_employee_id, opinion, recorded_by_app_user_id)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [randomUUID(), planId, employeeId, text, randomUUID()],
-    );
 
   beforeAll(async () => {
     database = await provisionDisposableDatabase();
@@ -168,37 +161,10 @@ describe('plan terms and opinions (integration, PostgreSQL constraints)', () => 
     });
   });
 
-  describe('plan_term_opinions', () => {
-    it('stores an opinion of 1 to 2000 characters against a plan and an employee', async () => {
-      const plan = await newPlan('SAAS', 'K2', 'PER_SEAT', 'FULL');
-
-      expect(await opinion(plan, 'Nên rà điều khoản chia sẻ trước kỳ gia hạn')).toBeNull();
-      expect(await opinion(plan, 'x'.repeat(2000))).toBeNull();
-      expect(await opinion(plan, '')).toBe('23514');
-      expect(await opinion(plan, 'x'.repeat(2001))).toBe('23514');
-      expect(await opinion(plan, 'a note', randomUUID())).toBe('23503');
-      expect(await opinion(randomUUID(), 'a note')).toBe('23503');
-    });
-
-    it('is only ever added to: no writer changes or deletes an opinion', async () => {
-      const plan = await newPlan('SAAS', 'K2', 'PER_SEAT', 'FULL');
-      await opinion(plan, 'first opinion');
-
-      expect(await sqlState(sql, `UPDATE plan_term_opinions SET opinion = 'changed' WHERE plan_id = $1`, [plan])).toBe(
-        '55000',
-      );
-      expect(await sqlState(sql, `DELETE FROM plan_term_opinions WHERE plan_id = $1`, [plan])).toBe('55000');
-      const stored = await sql.query<{ opinion: string }>(`SELECT opinion FROM plan_term_opinions WHERE plan_id = $1`, [
-        plan,
-      ]);
-      expect(stored.rows).toEqual([{ opinion: 'first opinion' }]);
-    });
-  });
-
   it('has no column that could hold a legal conclusion: the system keeps what IT read, nothing it concluded (AC-2)', async () => {
     const columns = await sql.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
-        WHERE table_name IN ('plan_terms', 'plan_term_opinions')
+        WHERE table_name = 'plan_terms'
           AND (column_name ILIKE '%legal%' OR column_name ILIKE '%complian%' OR column_name ILIKE '%violat%'
                OR column_name ILIKE '%lawful%' OR column_name ILIKE '%verdict%' OR column_name ILIKE '%conclusion%')`,
     );

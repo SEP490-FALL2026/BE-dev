@@ -276,39 +276,9 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
   });
 
   describe('what is retired takes nothing new (20261109141000)', () => {
-    it('QĐ-97c: refuses a new review of Finance, a new question to Finance and a new state of waiting for Finance', async () => {
-      const { requestId, row } = await made();
-      const step = await h.ctx.sql.query<{ id: string }>(
-        `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days, assigned_at, decided_at)
-         VALUES (gen_random_uuid(), $1, 'SPEND_APPROVAL', 5, 'COMPLETED', $2, 9, 2, now(), now()) RETURNING id`,
-        [requestId, h.boss.employeeId],
-      );
+    it('QĐ-97c: refuses a new state of waiting for Finance', async () => {
+      const { requestId } = await made();
 
-      expect(
-        await insert(
-          'request_finance_reviews',
-          {
-            step_id: step.rows[0].id,
-            request_id: requestId,
-            check_id: row.id,
-            outcome: 'RETURNED_TO_HEAD',
-            reason: 'Reduce it',
-            decided_by_employee_id: h.finance.employeeId,
-            decided_at: new Date(),
-          },
-          { outcome: 'FinanceReviewOutcome' },
-        ),
-      ).toBe(CHECK);
-      expect(
-        await insert('budget_information_requests', {
-          id: randomUUID(),
-          request_id: requestId,
-          step_id: step.rows[0].id,
-          asked_by_employee_id: h.boss.employeeId,
-          question: 'Is there room?',
-          asked_at: new Date(),
-        }),
-      ).toBe(CHECK);
       expect(
         await sqlState(`UPDATE access_requests SET state = 'AWAITING_FINANCE_REVIEW' WHERE id = $1`, [requestId]),
       ).toBe(CHECK);

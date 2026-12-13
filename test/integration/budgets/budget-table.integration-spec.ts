@@ -148,12 +148,6 @@ describe('BR-MF4-05 budgetTable commitment-only years over PostgreSQL', () => {
 
   it('BR-MF4-05 baseline identifies ownership basis and package preserves head/baseline eligibility', async () => {
     const u = await unit();
-    await h.ctx.sql.query(
-      `INSERT INTO budget_department_ceilings
-      (cycle_id, department_id, signed_commitments_minor, planned_seats_minor, priority_minor, total_minor, published_total_minor)
-      SELECT id, $1, 0, 0, 0, 0, 0 FROM budget_cycles WHERE year = $2`,
-      [u.department.id, h.next],
-    );
     const baseline = await request(h.server())
       .get(`/api/v1/budget-cycles/${h.next}/baseline`)
       .set(h.as(h.finance))

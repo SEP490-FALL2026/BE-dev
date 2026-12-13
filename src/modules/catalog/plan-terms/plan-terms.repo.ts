@@ -31,7 +31,7 @@ const columnsOf = (content: TermsContent) => ({
   cancellationRefundNote: content.cancellationRefund,
 });
 
-/** The one writer of `plan_terms` (the opinions that were kept stay in `plan_term_opinions`, unread, `QĐ-111g`): what IT read in the terms of a plan. */
+/** The one writer of `plan_terms`: what IT read in the terms of a plan. */
 @Injectable()
 export class PlanTermsRepo {
   constructor(private readonly prisma: PrismaService) {}

@@ -80,6 +80,5 @@ describe('who writes the departure of a person, and the one about an IT Admin (i
 
     expect(byItAdmin.revocations?.created).toBe(1);
     // No duty of a handover is made for any departure recorded on the seat in this suite (QĐ-110g).
-    expect(await h.count('handover_duties')).toBe(0);
   });
 });

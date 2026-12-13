@@ -37,18 +37,6 @@ describe('the retirement of an application (integration, PostgreSQL constraints)
 
     return id;
   };
-  const confirm = async (applicationId: string, note = 'đã dọn xong'): Promise<{ code: string | null; id: string }> => {
-    const id = randomUUID();
-    const code = await sqlState(
-      sql,
-      `INSERT INTO application_retirement_confirmations (id, organization_id, application_id, business_owner_employee_id,
-         note, recorded_by_app_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, organizationId, applicationId, owner, note, randomUUID()],
-    );
-
-    return { code, id };
-  };
 
   beforeAll(async () => {
     database = await provisionDisposableDatabase();
@@ -73,52 +61,16 @@ describe('the retirement of an application (integration, PostgreSQL constraints)
     if (database) await dropDisposableDatabase(database);
   });
 
-  describe('a confirmation of the Business Owner (US-04-01 AC-8)', () => {
-    it('stores what was confirmed for an application and a person that exist', async () => {
-      const application = await newApplication();
-
-      expect((await confirm(application)).code).toBeNull();
-      expect(
-        await sqlState(
-          sql,
-          `INSERT INTO application_retirement_confirmations (id, organization_id, application_id, business_owner_employee_id,
-             note, recorded_by_app_user_id)
-           VALUES (gen_random_uuid(), $1, $2, $3, 'x', $4)`,
-          [organizationId, randomUUID(), owner, randomUUID()],
-        ),
-      ).toBe('23503');
-    });
-
-    it('says what it confirms: a blank note is none', async () => {
-      const application = await newApplication();
-
-      expect((await confirm(application, '')).code).toBe('23514');
-      expect((await confirm(application, '   ')).code).toBe('23514');
-    });
-
-    it('is never changed and never deleted', async () => {
-      const application = await newApplication();
-      const { id } = await confirm(application);
-
-      expect(
-        await sqlState(sql, `UPDATE application_retirement_confirmations SET note = 'khác' WHERE id = $1`, [id]),
-      ).toBe('55000');
-      expect(await sqlState(sql, `DELETE FROM application_retirement_confirmations WHERE id = $1`, [id])).toBe('55000');
-    });
-  });
-
   describe('a retired application (US-04-01 AC-8)', () => {
-    const retire = (id: string, confirmationId: string | null = null, by: string | null = null) =>
+    const retire = (id: string, by: string | null = null) =>
       sqlState(
         sql,
-        `UPDATE applications SET catalog_status = 'RETIRED', retired_at = now(), retired_by_app_user_id = $2,
-           retirement_confirmation_id = $3 WHERE id = $1`,
-        [id, by, confirmationId],
+        `UPDATE applications SET catalog_status = 'RETIRED', retired_at = now(), retired_by_app_user_id = $2 WHERE id = $1`,
+        [id, by],
       );
 
-    it('is retired and dated together, and who retired it and on what come only with a retirement', async () => {
+    it('is retired and dated together, and who retired it comes only with a retirement', async () => {
       const application = await newApplication();
-      const { id: confirmation } = await confirm(application);
 
       expect(
         await sqlState(sql, `UPDATE applications SET catalog_status = 'RETIRED' WHERE id = $1`, [application]),
@@ -132,25 +84,17 @@ describe('the retirement of an application (integration, PostgreSQL constraints)
           randomUUID(),
         ]),
       ).toBe('23514');
-      expect(await retire(application, confirmation, randomUUID())).toBeNull();
-    });
-
-    it('names a confirmation that exists', async () => {
-      const application = await newApplication();
-
-      expect(await retire(application, randomUUID(), randomUUID())).toBe('23503');
+      expect(await retire(application, randomUUID())).toBeNull();
     });
 
     it('is retired for good: it never comes back and never changes how it was retired, while its other data may change', async () => {
       const application = await newApplication();
-      const { id: confirmation } = await confirm(application);
-      await retire(application, confirmation, randomUUID());
+      await retire(application, randomUUID());
 
       expect(
         await sqlState(
           sql,
-          `UPDATE applications SET catalog_status = 'APPROVED', retired_at = NULL, retired_by_app_user_id = NULL,
-             retirement_confirmation_id = NULL WHERE id = $1`,
+          `UPDATE applications SET catalog_status = 'APPROVED', retired_at = NULL, retired_by_app_user_id = NULL WHERE id = $1`,
           [application],
         ),
       ).toBe('55000');

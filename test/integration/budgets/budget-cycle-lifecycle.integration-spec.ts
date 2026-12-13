@@ -118,11 +118,6 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       await create(body(year)).expect(201);
 
       expect(await h.budgetNoticesOf('BUDGET_CYCLE_OPENED', await idOf(year))).toHaveLength(0);
-      expect(
-        Number(
-          (await h.ctx.sql.query<{ n: string }>(`SELECT count(*) AS n FROM budget_department_ceilings`)).rows[0].n,
-        ),
-      ).toBe(0);
     });
 
     it('is edited freely, with no reason and with a deadline in the past, and deleted; the year can be made again', async () => {

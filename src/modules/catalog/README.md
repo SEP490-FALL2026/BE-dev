@@ -51,8 +51,8 @@ subscription → plan`; `licensing/license-key` và `licensing/device-activation
 ## Bảng sở hữu
 
 - Vendor: `vendors`, `vendor_groups`, `vendor_service_lines`, `vendor_dictionary_proposals`.
-- Ứng dụng: `applications`, `application_business_owners`, `application_retirement_confirmations`, `functional_groups`.
-- Plan: `plans`, `plan_workspace_profiles`, `plan_workspace_admins` (dữ liệu cũ, thôi là nguồn từ M4), `plan_terms`, `plan_term_opinions`.
+- Ứng dụng: `applications`, `functional_groups`.
+- Plan: `plans`, `plan_workspace_profiles`, `plan_terms`.
 - Dòng thuê bao và sổ seat: `subscription_lines` (một dòng mỗi kỳ và gói `K2`; unique một phần theo `(workspace_id, plan_id)` trên dòng chưa đóng; `ledger_opened_on` NULL = không có sổ), `seat_purchases` (mã `MUA-` + 6 số từ `seat_purchase_code_seq`, bất biến), `seat_changes` (sổ chỉ ghi thêm; trigger `seat_changes_check_row`, `seat_changes_check_capacity`, `seat_changes_append_only`). `license_assignment_check_capacity` khóa dòng và đọc sổ khi sổ đã mở, kỳ không có dòng giữ luật cũ.
 - Workspace của nhà cung cấp: `workspaces`, `workspace_admins`. `subscriptions.workspace_id` (trigger `subscriptions_workspace_vendor`: hãng của workspace = hãng của gói), `seat_counting` (`FIXED`/`MEMBERS`), `minimum_seats_total`, `invoiced_later`.
 - Lô khóa `K4`: `license_lots` (unique một lô `REQUEST` mỗi Request, `invoice_actual_minor`, `legacy_subscription_id`).

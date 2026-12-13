@@ -5,10 +5,6 @@ const h = new BudgetHarness();
 const CHECK = '23514';
 const UNIQUE = '23505';
 const FOREIGN_KEY = '23503';
-const NOT_NULL = '23502';
-/** The casts a line column needs when it is sent as text. */
-const lineCast = (column: string): string =>
-  column === 'repeat_cycle' ? '::"BudgetRepeatCycle"' : column === 'line_type' ? '::"BudgetLineType"' : '';
 
 /** The SQLSTATE a rejected statement carries: the constraint, not the application, said no. */
 async function sqlState(text: string, values: unknown[] = []): Promise<string | null> {
@@ -140,52 +136,6 @@ describe('budgets (integration, PostgreSQL constraints)', () => {
     });
   });
 
-  describe('the lines of a proposal', () => {
-    const line = async (over: Record<string, unknown> = {}) => {
-      const source = await proposal();
-      const row = {
-        proposal_id: source.id,
-        position: 1,
-        // BM-10 lines are ranked: the rank is required (QT 4.4) and given once in a proposal.
-        priority_rank: 1,
-        line_type: 'RENEW',
-        description: 'Figma',
-        amount_minor: 50,
-        ...over,
-      };
-      const columns = Object.keys(row);
-
-      return sqlState(
-        `INSERT INTO budget_proposal_lines (${columns.join(', ')})
-         VALUES (${columns.map((column, index) => `$${index + 1}${lineCast(column)}`).join(', ')})`,
-        columns.map((column) => (row as Record<string, unknown>)[column]),
-      );
-    };
-
-    it('takes a line that says what every line says', async () => {
-      expect(await line()).toBeNull();
-    });
-
-    it.each([
-      ['a blank description', { description: ' ' }],
-      ['no seats at all', { seats: 0 }],
-      ['a negative amount', { amount_minor: -1 }],
-      // G5-03 (RV-15): the purchase window, the service period and the repeat cycle are retired, never written again.
-      ['a purchase window (retired)', { window_from: '2027-03-01', window_to: '2027-03-31' }],
-      ['a service period (retired)', { service_period_months: 12 }],
-      ['a repeat cycle (retired)', { repeat_cycle: 'ANNUAL' }],
-      ['the validity of a quote (retired)', { quote_valid_until: '2027-03-31' }],
-      ['a position that is not a position', { position: 0 }],
-      ['a blank note', { note: ' ' }],
-    ])('refuses %s', async (_name, over) => {
-      expect(await line(over)).toBe(CHECK);
-    });
-
-    it('G5-03 refuses a line that names no kind: there is no default kind any more', async () => {
-      expect(await line({ line_type: null })).toBe(NOT_NULL);
-    });
-  });
-
   describe('the versions (INV-21)', () => {
     it('keeps the reason of the reserve either absent or written and at most 1000 characters (B-L)', async () => {
       expect((await version({ reserve_reason: 'Two vendors raise their price' })).state).toBeNull();
@@ -268,83 +218,6 @@ describe('budgets (integration, PostgreSQL constraints)', () => {
       expect((await version(revision)).state).toBe(CHECK);
       expect((await version({ ...revision, reason: 'Cut to the plan' })).state).toBe(CHECK);
       expect(await sqlState(`UPDATE budget_versions SET kind = 'REVISION' WHERE id = $1`, [base.id])).toBe(CHECK);
-    });
-  });
-
-  describe('the lines of a version and their history', () => {
-    const versionLine = async (over: Record<string, unknown> = {}) => {
-      const source = await version();
-      const row = {
-        version_id: source.id,
-        position: 1,
-        line_type: 'RENEW',
-        description: 'Figma',
-        amount_minor: 50,
-        ...over,
-      };
-      const columns = Object.keys(row);
-      const state = await sqlState(
-        `INSERT INTO budget_version_lines (${columns.join(', ')})
-         VALUES (${columns.map((column, index) => `$${index + 1}${lineCast(column)}`).join(', ')})`,
-        columns.map((column) => (row as Record<string, unknown>)[column]),
-      );
-
-      return { state, versionId: source.id };
-    };
-
-    it('takes a line, and refuses one that is not a line', async () => {
-      expect((await versionLine()).state).toBeNull();
-      for (const over of [
-        { description: ' ' },
-        { amount_minor: -1 },
-        // G5-03: a retired column is never written again.
-        { window_from: '2027-03-01', window_to: '2027-03-31' },
-        { repeat_cycle: 'ANNUAL' },
-        { finance_comment: ' ' },
-        { adjustment_reason: ' ' },
-        { proposal_id: randomUUID() },
-      ]) {
-        expect((await versionLine(over)).state).toBe(CHECK);
-      }
-    });
-
-    it('refuses a line of a proposal that does not have that position', async () => {
-      const source = await proposal();
-
-      expect((await versionLine({ proposal_id: source.id, proposal_position: 3 })).state).toBe(FOREIGN_KEY);
-    });
-
-    it('G5-03 refuses a line that names no kind, and keeps an old window as it is while the rest of the line changes', async () => {
-      expect((await versionLine({ line_type: null })).state).toBe(NOT_NULL);
-
-      // A line written before the window was retired keeps it; the line stays editable, the window does not change any more.
-      const { versionId } = await versionLine();
-      await h.ctx.sql.query(
-        `ALTER TABLE budget_version_lines DISABLE TRIGGER budget_version_lines_retired_columns;
-         UPDATE budget_version_lines SET window_from = '2027-03-01', window_to = '2027-03-31' WHERE version_id = '${versionId}';
-         ALTER TABLE budget_version_lines ENABLE TRIGGER budget_version_lines_retired_columns;`,
-      );
-      expect(
-        await sqlState(`UPDATE budget_version_lines SET amount_minor = 60 WHERE version_id = $1`, [versionId]),
-      ).toBeNull();
-      expect(
-        await sqlState(`UPDATE budget_version_lines SET window_to = '2027-04-30' WHERE version_id = $1`, [versionId]),
-      ).toBe(CHECK);
-    });
-
-    it('G5-03 takes no move of a window any more (QĐ-97b), with or without a reason', async () => {
-      const { versionId } = await versionLine();
-      const change = (reason: string, after: [string, string]) =>
-        sqlState(
-          `INSERT INTO budget_version_line_changes
-             (id, version_id, position, window_from_before, window_to_before, window_from_after, window_to_after, reason, changed_by_employee_id)
-           VALUES (gen_random_uuid(), $1, 1, '2027-03-01', '2027-03-31', $2, $3, $4, $5)`,
-          [versionId, after[0], after[1], reason, employeeId],
-        );
-
-      expect(await change('The purchase slipped', ['2027-06-01', '2027-06-30'])).toBe(CHECK);
-      expect(await change('  ', ['2027-06-01', '2027-06-30'])).toBe(CHECK);
-      expect(await change('Backwards', ['2027-07-01', '2027-06-30'])).toBe(CHECK);
     });
   });
 

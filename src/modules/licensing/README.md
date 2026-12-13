@@ -65,8 +65,7 @@ dashboards; gốc `src/app/app.module.ts`.
 
 ## Bảng sở hữu
 
-- `subscription_line_targets` (mục tiêu dòng thuê bao chốt tại hạn chót), `seat_purchases` được ghi qua `SeatLedgerApi` của `catalog`; `license_assignments`, `device_activations`, `seat_baseline_states`, `provisioning_tasks`, `provisioning_task_reasons`, `handover_duties` (không còn ghi từ `QĐ-110g`; bảng giữ tới đợt dọn),
-  `service_account_duty_notices` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn), `assignment_expiry_reminders`, `assignment_renewal_windows`, `license_keys` (gồm `license_lot_id`, `cost_borne`, `max_activations`, `initial_activations_used`), `license_key_reveal_windows`,
+- `subscription_line_targets` (mục tiêu dòng thuê bao chốt tại hạn chót), `seat_purchases` được ghi qua `SeatLedgerApi` của `catalog`; `license_assignments`, `device_activations`, `seat_baseline_states`, `provisioning_tasks`, `provisioning_task_reasons`, `assignment_expiry_reminders`, `assignment_renewal_windows`, `license_keys` (gồm `license_lot_id`, `cost_borne`, `max_activations`, `initial_activations_used`), `license_key_reveal_windows`,
   `saas_issues`, `saas_issue_entries`, `saas_issue_counters`, `subscription_renewals` (kèm `auto_recorded`, `minimum_total_*`, `realised_savings_recorded_at/invoice_id`),
   `subscription_renewal_released_seats`, `subscription_deadline_events` (`prisma/models/licensing.prisma`).
 

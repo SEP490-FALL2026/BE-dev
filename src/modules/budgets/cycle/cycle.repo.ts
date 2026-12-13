@@ -48,7 +48,7 @@ const toRecord = (row: Row): CycleRecord => ({
 });
 
 /**
- * The one writer of `budget_cycles` (`QĐ-103i`, `QĐ-111z`). The columns `published_*` and the table `budget_department_ceilings` of the cycles
+ * The one writer of `budget_cycles` (`QĐ-103i`, `QĐ-111z`). The columns `published_*` of the cycles
  * written before are neither read nor written any more (`QĐ-111aa`).
  */
 @Injectable()
