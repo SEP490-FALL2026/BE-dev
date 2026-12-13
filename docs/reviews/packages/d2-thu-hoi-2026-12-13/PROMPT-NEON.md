@@ -1,4 +1,4 @@
-# PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.2, PLAN 0.2)
+# PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.3, PLAN 0.3)
 
 Bạn code Đợt 2 cho BE SaaS-Sentry: mọi tác vụ thu hồi có hạn và được nhắc khi quá hạn, hai ngày "ân hạn" / "hạn thu hồi" tách bạch, route ứng viên kế nhiệm,
 job tự chuyển hồ sơ sang _đã nghỉ việc_, việc thu máy `PC` khi điều chuyển.
@@ -8,7 +8,7 @@ có kết quả. Thiếu một trong hai ⟹ không làm gì, ghi `"D:/FPT/FALL2
 
 ## Đọc trước
 
-1. SPEC 0.2 + PLAN 0.2: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` (đọc trên đĩa, không sửa `coord-1204`).
+1. SPEC 0.3 + PLAN 0.3: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` (đọc trên đĩa, không sửa `coord-1204`).
 2. SPEC Đợt 1 **1.5** `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm mỗi task, test không chạy trên máy, MUT máy/CI —
    nhánh tạm `mut/d2-<MUT>`). SPEC Đợt 2 §8 (mục bỏ, dừng phiên, CI đỏ) thắng.
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md` (tầng module: `licensing` không import `optimization`).
@@ -24,7 +24,7 @@ có kết quả. Thiếu một trong hai ⟹ không làm gì, ghi `"D:/FPT/FALL2
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 0.2; điều SPEC chưa nói ⟹ mục bỏ, `D-n`, làm tiếp; **không** tự chọn phương án. Không đổi hành vi nghiệp vụ ngoài SPEC.
+1. Làm đúng SPEC 0.3; điều SPEC chưa nói ⟹ mục bỏ, `D-n`, làm tiếp; **không** tự chọn phương án. Không đổi hành vi nghiệp vụ ngoài SPEC.
 2. Gộp/tách service: liệt kê mọi kiểm của code cũ (guard, đọc lại sau khóa, mã lỗi) trong thân commit và giữ đủ.
 3. Mỗi `VD-n` ≥ 1 test, không sửa kỳ vọng; test lỗi kiểm mã lỗi, không chỉ HTTP status; unit spec cạnh tệp được test.
 4. 4 migration đúng tên SPEC (`20261231005000`, `…5100`, `…5200`, `…5300`); không sửa migration có sẵn, không sửa `merged-migrations.txt`; không `down`.

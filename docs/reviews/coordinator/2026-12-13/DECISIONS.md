@@ -113,3 +113,11 @@ Ghi chú kỹ thuật SPEC 0.2 (không phải lựa chọn): dùng `nthWorkingDa
 | D13-59 | Thứ tự dọn code | **Giữ A1 → deploy → A2 → B** (D13-28); review từng gói riêng | Pha B xóa cột mà bản đang chạy còn đọc ⟹ lỗi |
 
 Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code-2026-12-12/REVIEW-A1.md) — **Duyệt**, 1 Nit.
+
+### Review Đợt 1b và Đợt 2 (13/12 chiều)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-60 | Kết quả review Đợt 1b | **SPEC 1.2**: bỏ nhánh `origin` ở `send` vì phiên bản điều chỉnh sinh ra đã duyệt (không qua gửi); VD-51/MUT-7 viết lại theo đường tạo điều chỉnh; `warnings` cạnh `versions`; `finalObjectKey` null | `version-adjustment-creation.service.ts:48,62`; `version-issuance.dto.ts:31-33` |
+| D13-61 | Hạn 4 nguồn thu hồi tính ở đâu (Đợt 2) | **Một chỗ trong `RevocationService.open`** (licensing) khi người gọi không truyền hạn | Mọi đường mở (`LicensingApi.openRevocation`, job hết hạn) đi qua `revocation.service.ts:52` |
+| D13-62 | Ai review Đợt 1b, Đợt 2 | **Điều phối tự review** (thay D13-46); Neon chỉ code A2 → B | — |

@@ -1,4 +1,6 @@
-# Prompt cho Neon — EGM gọn: Đợt 1b bản 1.1, Đợt 2 bản 0.2
+# Prompt cho Neon — EGM gọn (KHÔNG DÙNG NỮA)
+
+> **Bỏ (D13-62):** điều phối đã tự review Đợt 1b (SPEC 1.2) và Đợt 2 (SPEC 0.3). Neon không chạy prompt này.
 
 > Điều phối viết 13/12/2026, Owner chọn chạy ở Codex/Antigravity. Neon dán nguyên khối dưới vào công cụ có plugin EGM.
 > Đợt 1 **không** còn trong prompt: điều phối đã tự review và nâng lên SPEC 1.5 (D13-58).

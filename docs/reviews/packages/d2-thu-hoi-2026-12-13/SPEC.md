@@ -1,6 +1,6 @@
-# SPEC 0.2 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
+# SPEC 0.3 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
 
-> Viết 13/12/2026 (chat điều phối); **0.2** cùng ngày sau khi Owner chốt O-1 → O-9 — **chờ EGM gọn** trước khi giao. Đối chiếu `origin/dev` `f55bef9a2`
+> Viết 13/12/2026 (chat điều phối); **0.2** cùng ngày sau khi Owner chốt O-1 → O-9; **0.3** sau review của điều phối (D13-61) — **đủ để giao code**. Đối chiếu `origin/dev` `f55bef9a2`
 > (code = `751414312`) + DB VPS chỉ đọc 13/12. Quyết định Owner: [D13-1 → D13-6, D13-48 → D13-56](../../coordinator/2026-12-13/DECISIONS.md).
 > Bắt đầu code **sau** Đợt 1 (`feat/d1-so-lieu`) merge — thứ tự D12-39: pha A ⟹ Đ1 ⟹ (Đ2, Đ3). **Merge sau Đợt 1b** (gate `migration-order`: `20261231004000` trước `…5000`).
 
@@ -53,6 +53,9 @@ VPS 13/12 trưa (lý do đang đứng của tác vụ `QUEUED`): `TRANSFER` 5 (l
 
 ### 3.1. Hạn cho 4 nguồn (D13-1)
 
+- **Một chỗ tính (D13-61):** trong `RevocationService.open` (`licensing/provisioning/revocation.service.ts:52` — đường chung của `LicensingApi.openRevocation` và job hết hạn
+  `expiry-revocation.service.ts:68`, `expiry-queue.service.ts:100`): nguồn thuộc 4 nguồn dưới **và** người gọi không truyền `timing.dueOn` ⟹ licensing tự gán hạn; người gọi truyền
+  hạn ⟹ giữ hạn đó. **Không** sửa 4 nơi gọi (`transfer-revocation.service.ts:160`, `return-seat-gate.service.ts:64`, `plan-switch` không thuộc 4 nguồn, `expiry-*`).
 - Khi mở tác vụ, và khi thêm lý do vào tác vụ đang mở, với nguồn `TRANSFER`, `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY`: lý do mang
   `dueOn = nthWorkingDayFrom(ngày mở, REVOCATION_DUE_WORKING_DAYS, ngày nghỉ)` (`src/core/working-days.ts:46` — ngày mở là ngày làm việc thì là ngày 1, không thì ngày làm việc kế
   là ngày 1). Hàm này cho cùng kết quả `decisionDueOn` (`optimization/decision/decision-routing.policy.ts:23`) với số ngày ≥ 1; `licensing` (tầng 4) **không** import được
@@ -82,7 +85,7 @@ VPS 13/12 trưa (lý do đang đứng của tác vụ `QUEUED`): `TRANSFER` 5 (l
 
 ### 3.3. Hai ngày của điều chuyển (D13-2)
 
-- Chi tiết điều chuyển (`GET /transfers/:id`, danh sách) thêm `revocationDueOn` (null tới khi hết ân hạn mở tác vụ; sau đó = hạn sớm nhất của các tác vụ
+- Chi tiết điều chuyển (`GET /department-transfers/{id}`, danh sách `GET /department-transfers`) thêm `revocationDueOn` (null tới khi hết ân hạn mở tác vụ; sau đó = hạn sớm nhất của các tác vụ
   `TRANSFER` còn mở, không còn tác vụ mở ⟹ hạn của tác vụ cuối) cạnh `grace.endsOn` đã có.
 - Chi tiết nghỉ việc đã có `revocation.dueOn` — giữ.
 - Tài liệu API cho FE ghi nhãn: `grace.endsOn` ⟹ "Giữ quyền cũ tới dd/mm"; `revocationDueOn` / `revocation.dueOn` / `dueOn` của tác vụ ⟹ "IT thu hồi xong trước dd/mm".
@@ -235,3 +238,4 @@ tự soát bằng `prisma-migration-reviewer`. Sinh lại `openapi.json`. Tài l
 0.1 (13/12) — bản nháp, D13-1 → D13-6. **0.2 (13/12)** — chốt O-1 → O-9 (D13-48 → D13-56); dùng `nthWorkingDayFrom` của `core` thay `decisionDueOn` (ràng buộc tầng);
 migration hạn cho tác vụ cũ; điểm móc việc thu máy ở `TransferSettlementService.record`; hệ thống ghi _đã nghỉ việc_ (D13-57, 2 migration); VD-29 → VD-33,
 MUT-14 → MUT-16; số VPS cập nhật; thêm khối mục bỏ / dừng phiên / CI đỏ.
+**0.3 (13/12)** — review điều phối: hạn 4 nguồn tính một chỗ ở `RevocationService.open` (D13-61); đường dẫn route điều chuyển đúng `/department-transfers/{id}`.
