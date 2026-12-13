@@ -42,13 +42,13 @@ describe('operating parameter definitions for shared-pool variance and seat purc
       expect(rolesMayRead(['FINANCE'], key)).toBe(owner === 'FINANCE');
 
       for (const ok of [min, fallback, max]) {
-        expect(validateParameterValue(key, ok, defaultValues())).toEqual({ ok: true });
+        expect(validateParameterValue(key, ok)).toEqual({ ok: true });
       }
       for (const bad of [min - 1, max + 1, 0, -1]) {
-        expect(validateParameterValue(key, bad, defaultValues())).toEqual({ ok: false, reason: 'OUT_OF_RANGE' });
+        expect(validateParameterValue(key, bad)).toEqual({ ok: false, reason: 'OUT_OF_RANGE' });
       }
       for (const wrong of [fallback + 0.5, String(fallback), null]) {
-        expect(validateParameterValue(key, wrong, defaultValues())).toEqual({ ok: false, reason: 'WRONG_TYPE' });
+        expect(validateParameterValue(key, wrong)).toEqual({ ok: false, reason: 'WRONG_TYPE' });
       }
     },
   );

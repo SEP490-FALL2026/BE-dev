@@ -147943,7 +147943,6 @@
                         "BUDGET",
                         "PERSONNEL",
                         "PROVISIONING",
-                        "ACCOUNT",
                         "DOCUMENT",
                         "SUBSCRIPTION",
                         "USAGE",
@@ -148077,17 +148076,7 @@
               "label": { "type": "string", "description": "What the screen shows for the parameter, in Vietnamese." },
               "group": {
                 "type": "string",
-                "enum": [
-                  "WORKFLOW",
-                  "BUDGET",
-                  "PERSONNEL",
-                  "PROVISIONING",
-                  "ACCOUNT",
-                  "DOCUMENT",
-                  "SUBSCRIPTION",
-                  "USAGE",
-                  "AI"
-                ]
+                "enum": ["WORKFLOW", "BUDGET", "PERSONNEL", "PROVISIONING", "DOCUMENT", "SUBSCRIPTION", "USAGE", "AI"]
               },
               "groupLabel": { "type": "string", "description": "The name of the group, in Vietnamese." },
               "value": {

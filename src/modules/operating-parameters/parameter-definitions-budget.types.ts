@@ -1,16 +1,5 @@
 export const BUDGET_PARAMETER_DEFINITIONS = [
   {
-    key: 'FORECAST_ERROR_THRESHOLD_PERCENT',
-    label: 'Ngưỡng sai số dự báo chi phí',
-    group: 'BUDGET',
-    shape: { kind: 'int', min: 10, max: 40 },
-    default: 25,
-    unit: 'percent',
-    unitLabel: '%',
-    description: 'The error a cost forecast may show on back-testing before it is withheld.',
-    source: 'FR-5.7, OQ-09',
-  },
-  {
     key: 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
     label: 'Ngưỡng lệch hóa đơn kho',
     group: 'BUDGET',

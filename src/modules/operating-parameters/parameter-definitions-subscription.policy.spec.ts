@@ -22,13 +22,13 @@ describe('operating parameter definitions of the point of adjustment (FR-1.4, FR
       expect(definition?.owner).toBeUndefined();
       expect(defaultValues()[key]).toBe(standard);
       for (const ok of [min, standard, max]) {
-        expect(validateParameterValue(key, ok, defaultValues())).toEqual({ ok: true });
+        expect(validateParameterValue(key, ok)).toEqual({ ok: true });
       }
       for (const value of [min - 1, max + 1, -3]) {
-        expect(validateParameterValue(key, value, defaultValues())).toEqual({ ok: false, reason: 'OUT_OF_RANGE' });
+        expect(validateParameterValue(key, value)).toEqual({ ok: false, reason: 'OUT_OF_RANGE' });
       }
       for (const value of [7.5, '7', null]) {
-        expect(validateParameterValue(key, value, defaultValues())).toEqual({ ok: false, reason: 'WRONG_TYPE' });
+        expect(validateParameterValue(key, value)).toEqual({ ok: false, reason: 'WRONG_TYPE' });
       }
     }
   });
