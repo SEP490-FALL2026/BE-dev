@@ -16,7 +16,7 @@
 | M7 (§4 #6) | `d360b109e`, `f7d613188` | `20261231001500_requests_drop_retired_enum_values` (DDL §A, §B): bỏ `AccessRequestState.{AWAITING_FINANCE_REVIEW, AWAITING_BUDGET}`, `ApprovalDeciderRole.FALLBACK_APPROVER` (giữ `CONFLICT_SUBSTITUTE`); xóa `currentStateOf` + 5 chỗ gọi; viết test VD-13 & VD-17 (`retired-enum-values-migration.integration-spec.ts`); sửa setup `one-step-routing-migration.integration-spec.ts` (`f7d613188`); sinh lại `openapi.json` | `prisma:validate`, `prisma:generate`, `typecheck`, `eslint`, `arch:check`, `rules:check`, `test:gates`, `openapi:export`, `prisma-migration-reviewer` | Xanh (19/19 gates 375/375, reviewer PASS; Mốc CI 3 VD-13/VD-17 xanh) |
 | M8 (§4 #7) | `391c54b78` | `20261231001600_personnel_drop_retired_role_flags` (DDL §C): bỏ `OffboardingRoleFlag.{SUBSTITUTE_APPROVER, FALLBACK_APPROVER}` trên `offboarding_cases.role_flags`; xóa case chèn cờ cũ ở `role-duties.integration-spec.ts` (giữ `it.each` 422) | `prisma:validate`, `prisma:generate`, `typecheck`, `eslint`, `arch:check`, `rules:check`, `test:gates`, `prisma-migration-reviewer` | Xanh (19/19 gates 375/375, reviewer PASS — VD-11) |
 | M9 (§4 #8) | `df9c3095b` | `20261231001700_licensing_drop_re_execution` (DDL §D): bỏ `RevocationSource.RE_EXECUTION`; bỏ khỏi `REVOCATION_SOURCES` (14 giá trị, VD-18); đổi setup `'RE_EXECUTION'` → `'RETURN'` ở 2 spec; sinh lại `openapi.json` | `prisma:validate`, `prisma:generate`, `typecheck`, `eslint`, `jest revocation.policy.spec.ts`, `arch:check`, `rules:check`, `test:gates`, `openapi:export`, `prisma-migration-reviewer` | Xanh (61/61 unit VD-18, 19/19 gates 375/375, reviewer PASS) |
-| M10 (§7) | _đang chạy CI + nightly_ | Push nhánh, chạy `ci.yml` + `nightly.yml -f ref=<SHA>`, cập nhật `PROGRESS-A2.md` & `logs.txt` | — | _đang chờ kết quả CI + nightly_ |
+| M10 (§7) | `9d54f2175` | Commit `PROGRESS-A2.md`, push `chore/don-code-a2`, chạy `ci.yml` + `nightly.yml -f ref=9d54f21752c48ffdf79da48ef796c5c6f6b4d9f8`, cập nhật báo cáo & `logs.txt` | `pnpm rules:check`, `gh workflow run ci.yml`, `gh workflow run nightly.yml` | CI 7/8 xanh, Nightly 5/6 xanh — chỉ đỏ `integration (2)` do 2 bài lỗi có sẵn trên `origin/dev` (0 lỗi A2) |
 
 ## Mục bỏ (`D-n`)
 
@@ -34,5 +34,9 @@ _Không có mục bỏ (`0` `D-n`)._
   - **Xanh (6/8):** `select`, `quality` (16m35s, gồm VD-11 `schemaDrift`), `http-contract` (6m26s), `integration-inband` (6m55s), `integration (3)` (23m41s), `e2e-smoke` (1m47s); **VD-13 & VD-17 xanh**.
   - **Đỏ do M7 (đã sửa ở `f7d613188`):** `integration (1)` fail 1/233 suites (`one-step-routing-migration.integration-spec.ts` `beforeAll` chèn `FALLBACK_APPROVER` trước khi deploy full history).
   - **Đỏ có sẵn trên `origin/dev`:** `integration (2)` (230/232 suites pass, 2 bài `seed-rerun` & `exchange-rate-sync`).
-- **CI cuối (M10)**: _đang chạy_
-- **Nightly cuối (M10)**: _đang chạy_
+- **CI cuối (M10)** (`9d54f21752c48ffdf79da48ef796c5c6f6b4d9f8`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49086551570
+  - **Xanh (7/8):** `select`, `quality` (14m18s, gồm VD-11 `schemaDrift` trên cả 8 migration A2), `http-contract` (6m12s), `integration-inband` (6m55s), `integration (1)` (22m49s, gồm `one-step-routing-migration`, VD-12, VD-13, VD-17), `integration (3)` (24m0s), `e2e-smoke` (1m29s).
+  - **Đỏ (1/8):** `integration (2)` (230/232 suites pass, 2241/2244 tests pass) — chỉ fail đúng 2 bài lỗi có sẵn trên `origin/dev` (`seed-rerun.integration-spec.ts` và `exchange-rate-sync.integration-spec.ts`, trùng `dev` run `48989312790`). **0 lỗi A2.**
+- **Nightly cuối (M10)** (`9d54f21752c48ffdf79da48ef796c5c6f6b4d9f8`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49086554791
+  - **Xanh (5/6):** `flows` (4m15s), `integration-inband` (7m50s), `integration (1)` (23m15s), `integration (3)` (30m45s), `mutation` (2m46s).
+  - **Đỏ (1/6):** `integration (2)` (230/232 suites pass, 2241/2244 tests pass) — chỉ fail đúng 2 bài lỗi có sẵn trên `origin/dev` như trên. **0 lỗi A2.**
