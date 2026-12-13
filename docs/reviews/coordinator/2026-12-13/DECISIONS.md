@@ -86,3 +86,21 @@ Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 tr
   - `SHARED_POOL_RESERVE_CAP_PERCENT` chưa đặt (đang dùng mặc định 25).
   - `COMPLETED` = 62.005.000, khớp số 12/12.
   - `AWAITING_SPEND_DECISION` = 49.956.000, khác 54.996.000 của 12/12.
+
+### Đợt 2 — chốt O-1 → O-9 (SPEC `d2-thu-hoi-2026-12-13` 0.2 §9)
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ đã kiểm |
+| --- | --- | --- | --- |
+| D13-48 (O-1) | Bộ nhắc chung phủ nguồn nào, mã gì | **Mọi nguồn có hạn kể cả `PLAN_SWITCH`**, trừ tác vụ chỉ có lý do hồ sơ nghỉ việc; mã mới `REVOCATION_TASK_OVERDUE`; ghost seat giữ `GHOST_SEAT_REVOCATION_OVERDUE` | Lọc hiện tại chỉ `GHOST_SEAT` (`ghost-seat-revocation-overdue.repo.ts:10`); mã là kiểu TS |
+| D13-49 (O-2) | Tác vụ đang mở không hạn | **Migration gán hạn theo ngày tạo lý do** (5 ngày làm việc) ⟹ ca cũ nhắc ngay | VPS 13/12: 5 `TRANSFER` + 2 `RETURN` không hạn; tham số chưa đặt; `non_working_dates` 0 dòng |
+| D13-50 (O-3) | Gắn việc thu máy với điều chuyển | **Cột `transfer_id` + CHECK đúng một trong hai**, `offboarding_case_id` NULL được | `offboarding_case_id` NOT NULL, giá trị không FK (`devices.prisma:164`) |
+| D13-51 (O-4) | Route ứng viên kế nhiệm | **`GET /departments/:id/successor-candidates`, `SUPER_ADMIN`**, controller ở `personnel` | Luật ở `personnel-successor.policy.ts`; route `successor-*` hiện thuộc `organization` |
+| D13-52 (O-5) | Lý do thu hồi ở kho | **Không thêm** | — |
+| D13-53 (O-6) | Đơn vị SLA nguồn mới | **Một tác vụ = một đơn vị, `source=TASK`** | DTO hiện `OFFBOARDING`, `TRANSFER` (`revocation-sla.dto.ts:22`) |
+| D13-54 (O-7) | Audit job tự chuyển | **Cùng hành động audit, tác nhân hệ thống, không thông báo** | — |
+| D13-55 (O-8) | Ghi `QĐ` | **QĐ mới ở đợt tài liệu Đ8** | — |
+| D13-56 (O-9) | Hạn việc thu máy khi điều chuyển | **Ngày hiệu lực là ngày 1** | Nghỉ việc: hạn = ngày làm việc cuối (`device-return-task.policy.ts:9`) |
+| D13-57 | Hệ thống ghi _đã nghỉ việc_ (DB chặn tác nhân hệ thống) | **Loại thay đổi mới `MARKED_LEFT_BY_SYSTEM`** (mẫu `CLOSED_BY_SYSTEM`); nới `offboarding_cases_left_consistent_check` cho `left_by_app_user_id` NULL khi `LEFT` | VPS: 2 CHECK chặn; `PersonnelActor` không có loại hệ thống |
+
+Ghi chú kỹ thuật SPEC 0.2 (không phải lựa chọn): dùng `nthWorkingDayFrom` (`core`) thay `decisionDueOn` vì `licensing` (tầng 4) không import `optimization` (tầng 7);
+Đợt 2 merge sau Đợt 1b vì gate `migration-order`. EGM gọn Đợt 2 thêm làm gói 3 của [`PROMPT-NEON-EGM-LUOT2.md`](PROMPT-NEON-EGM-LUOT2.md).

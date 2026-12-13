@@ -1,8 +1,8 @@
-# SPEC 0.1 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
+# SPEC 0.2 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
 
-> Viết 13/12/2026 (chat điều phối), **bản nháp chờ kiểm định** (Owner chạy EGM). Đối chiếu `origin/dev` `24416dd7f` (code = `751414312`) + DB VPS
-> chỉ đọc 13/12. Quyết định Owner: [D13-1 → D13-6](../../coordinator/2026-12-13/DECISIONS.md). **Chưa giao coder**: còn các câu kỹ thuật §8 chờ Owner.
-> Bắt đầu code **sau** Đợt 1 (`feat/d1-so-lieu`) merge — thứ tự D12-39: pha A ⟹ Đ1 ⟹ (Đ2, Đ3).
+> Viết 13/12/2026 (chat điều phối); **0.2** cùng ngày sau khi Owner chốt O-1 → O-9 — **chờ EGM gọn** trước khi giao. Đối chiếu `origin/dev` `f55bef9a2`
+> (code = `751414312`) + DB VPS chỉ đọc 13/12. Quyết định Owner: [D13-1 → D13-6, D13-48 → D13-56](../../coordinator/2026-12-13/DECISIONS.md).
+> Bắt đầu code **sau** Đợt 1 (`feat/d1-so-lieu`) merge — thứ tự D12-39: pha A ⟹ Đ1 ⟹ (Đ2, Đ3). **Merge sau Đợt 1b** (gate `migration-order`: `20261231004000` trước `…5000`).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -12,7 +12,7 @@ Không tác vụ thu hồi nào nằm im không hạn; mọi màn nói cùng m�
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | FB-15, BL-#47, NEW-02 | Hạn + nhắc quá hạn cho 4 nguồn thu hồi chưa có hạn                                                                                            | D13-1, D13-6 |
 | FB-21, FB-22          | Hai ngày tách bạch: ân hạn điều chuyển và hạn thu hồi                                                                                         | D13-2        |
-| FB-12                 | Lý do thu hồi + hạn ở chi tiết người (hàng tác vụ đã có)                                                                                      | §8 O-5       |
+| FB-12                 | Lý do thu hồi + hạn ở chi tiết người (hàng tác vụ đã có)                                                                                      | D13-52       |
 | FB-16                 | Route ứng viên kế nhiệm                                                                                                                       | D13-3        |
 | FB-23                 | Ngày cuối / ngày hiệu lực ≥ hôm nay — **đã có**, chỉ thêm test khóa                                                                           | —            |
 | BL-#56                | Job tự chuyển hồ sơ _đã nghỉ việc_                                                                                                            | D13-4        |
@@ -39,8 +39,9 @@ FE (team FE làm theo tài liệu API).
 Một tác vụ có nhiều lý do: `effectiveTiming` (`revocation-open.policy.ts`) lấy **hạn sớm nhất** trong các lý do còn đứng; `markTiming` ghi lại `due_on`.
 Người nhận nhắc: `overdueRecipientsOf` — người đã nhận việc ⟹ IT phụ trách ⟹ mọi IT dùng được.
 
-VPS 13/12 (tác vụ thu hồi đang mở): `TRANSFER` 4 (từ 11/12, không hạn) · `RETURN` 2 (từ 06/12, không hạn) · `ABRUPT_DEPARTURE` 3 (có hạn) ·
-`GHOST_SEAT` 1 (có hạn) · `PLAN_SWITCH` 1 (có hạn). Hồ sơ nghỉ việc `HANDING_OVER` đã qua ngày cuối: 2.
+VPS 13/12 trưa (lý do đang đứng của tác vụ `QUEUED`): `TRANSFER` 5 (lý do tạo từ 12/12 giờ VN, cả 5 không hạn) · `RETURN` 2 (từ 06/12, không hạn) ·
+`ABRUPT_DEPARTURE` 3 (có hạn) · `GHOST_SEAT` 1 (có hạn) · `PLAN_SWITCH` 1 (có hạn). Hồ sơ nghỉ việc `HANDING_OVER` đã qua ngày cuối: 2.
+`parameter_values` không có dòng `REVOCATION_DUE_WORKING_DAYS` (dùng mặc định 5); `non_working_dates` 0 dòng.
 
 ### 2.2. Lệch đã thấy (sửa trong gói)
 
@@ -52,17 +53,32 @@ VPS 13/12 (tác vụ thu hồi đang mở): `TRANSFER` 4 (từ 11/12, không h�
 
 ### 3.1. Hạn cho 4 nguồn (D13-1)
 
-- Khi mở **hoặc thêm lý do** nguồn `TRANSFER`, `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY`: lý do mang `dueOn = decisionDueOn(ngày mở, REVOCATION_DUE_WORKING_DAYS)`
-  (ngày mở là ngày làm việc thì tính là ngày 1). Dùng lại hàm có sẵn, **không** viết phép đếm ngày mới. `notBefore` giữ như hiện tại.
+- Khi mở tác vụ, và khi thêm lý do vào tác vụ đang mở, với nguồn `TRANSFER`, `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY`: lý do mang
+  `dueOn = nthWorkingDayFrom(ngày mở, REVOCATION_DUE_WORKING_DAYS, ngày nghỉ)` (`src/core/working-days.ts:46` — ngày mở là ngày làm việc thì là ngày 1, không thì ngày làm việc kế
+  là ngày 1). Hàm này cho cùng kết quả `decisionDueOn` (`optimization/decision/decision-routing.policy.ts:23`) với số ngày ≥ 1; `licensing` (tầng 4) **không** import được
+  `optimization` (tầng 7, `scripts/arch/tiers.cjs`) ⟹ dùng hàm của `core`, **không** viết phép đếm ngày mới. `notBefore` giữ như hiện tại.
 - Giá trị tham số đọc **lúc mở** và lưu vào lý do (đổi tham số sau chỉ áp tác vụ mới — như `maxAttempts`).
-- Tác vụ đã mở trước bản này: xem §8 O-2.
+- **Tác vụ đã mở trước bản này (D13-49):** migration `20261231005000_licensing_revocation_due_backfill` (SQL tay, không `down`):
+  1. `SET LOCAL lock_timeout = '5s';` Khối từ chối `P0001` nếu `parameter_values` có dòng `REVOCATION_DUE_WORKING_DAYS` (migration chỉ biết mặc định 5).
+  2. Với mỗi lý do đang đứng (`withdrawn_at IS NULL`) của tác vụ `kind = 'REVOKE'`, `status IN ('QUEUED','IN_PROGRESS')`, nguồn thuộc 4 nguồn trên, `due_on IS NULL`:
+     `due_on` = ngày làm việc thứ 5, đếm ngày tạo lý do là ngày 1 theo đúng luật `nthWorkingDayFrom`. Ngày tạo = `(created_at AT TIME ZONE organizations.time_zone)::date`
+     (mẫu `20261023100000_service_account_owner_on_recorded_day`). Ngày làm việc = T2–T6 và không có trong `non_working_dates` của cùng tổ chức.
+  3. `provisioning_tasks.due_on` của các tác vụ đó = ngày sớm nhất trong các `due_on` của lý do đang đứng (cùng luật `effectiveTiming`).
+  4. Không đụng tác vụ `COMPLETED`, `CLOSED_FAILED`, lý do đã rút, lý do đã có hạn.
+  - Test migration theo mẫu `deployMigrations(db, { through: migrationEndingWith('_…') })`: lý do `RETURN` tạo CN 06/12/2026 ⟹ `due_on` T6 11/12/2026; tác vụ có cả
+    `GHOST_SEAT` hạn 10/12 và `RETURN` mới gán 11/12 ⟹ `due_on` tác vụ 10/12; tác vụ `COMPLETED` không đổi.
 
 ### 3.2. Nhắc quá hạn chung (D13-1, D13-6)
 
-- Mở rộng `GhostSeatRevocationOverdueService` thành nhắc cho **mọi tác vụ thu hồi** có `due_on < hôm nay`, chưa xong/đóng, **trừ** tác vụ chỉ có lý do của hồ sơ
-  nghỉ việc (`DEPARTURE`, `ABRUPT_DEPARTURE` từ hồ sơ) — các tác vụ đó đã được nhắc theo hồ sơ, không nhắc hai lần. Phạm vi nguồn cụ thể và mã thông báo: §8 O-1.
+- Mở rộng `GhostSeatRevocationOverdueService` thành nhắc cho **mọi tác vụ thu hồi** có `due_on < hôm nay`, trạng thái `QUEUED`, `IN_PROGRESS`, **trừ** tác vụ
+  chỉ có lý do của hồ sơ nghỉ việc (`DEPARTURE`, `ABRUPT_DEPARTURE`) — các tác vụ đó đã được nhắc theo hồ sơ, không nhắc hai lần (D13-48):
+  - Phủ 4 nguồn mới và `PLAN_SWITCH` (đang có hạn mà không nhắc). Lọc hiện tại chỉ `source: 'GHOST_SEAT'` (`ghost-seat-revocation-overdue.repo.ts:10`).
+  - Tác vụ có lý do đang đứng `GHOST_SEAT` ⟹ mã cũ `GHOST_SEAT_REVOCATION_OVERDUE` (thông báo cũ không đổi). Tác vụ còn lại ⟹ mã mới `REVOCATION_TASK_OVERDUE`,
+    khóa trùng `REVOCATION_TASK_OVERDUE:<taskId>:<ngày>`; chữ vi/en ở `notification-texts-licensing.types.ts`; mã là kiểu TS (không phải enum DB) ⟹ không migration.
 - Mỗi tác vụ **một lần mỗi ngày làm việc** (khóa trùng theo tác vụ + ngày), người nhận theo `overdueRecipientsOf`, audit hệ thống cùng giao dịch.
-- Báo cáo SLA (`GET /reports/revocation-sla`): thêm nguồn ngoài `OFFBOARDING`/`TRANSFER` (đơn vị = một tác vụ — §8 O-6); hạn của `TRANSFER` đọc từ `due_on` (§2.2).
+- Báo cáo SLA (`GET /reports/revocation-sla`, D13-53): bộ lọc `source` (`revocation-sla.dto.ts:22`, `:76`) thêm giá trị `TASK` = mọi tác vụ thu hồi có lý do đang đứng
+  **không** thuộc hồ sơ nghỉ việc hay điều chuyển; **một tác vụ = một đơn vị**, hạn = `due_on` của tác vụ, dòng có thêm `revocationSource` (nguồn của lý do có hạn
+  sớm nhất). Hạn của đơn vị `TRANSFER` đọc từ `due_on` đã lưu (§2.2). Đọc qua `LicensingDashboardApi` có sẵn.
 
 ### 3.3. Hai ngày của điều chuyển (D13-2)
 
@@ -75,29 +91,50 @@ VPS 13/12 (tác vụ thu hồi đang mở): `TRANSFER` 4 (từ 11/12, không h�
 ### 3.4. Lý do + hạn ở chi tiết người (FB-12)
 
 Hàng tác vụ đã trả `revocation.source` + `dueOn`. Thêm vào dòng quyền của người (`GET /departments/:id/employees/:employeeId/software-rights`) khối
-`revocation: { source, dueOn, overdue } | null` (null khi không có tác vụ thu hồi đang mở). Kho dùng chung: §8 O-5.
+`revocation: { source, dueOn, overdue } | null` (null khi không có tác vụ thu hồi đang mở). Màn kho dùng chung **không** đổi (D13-52).
 
 ### 3.5. Route ứng viên kế nhiệm (D13-3)
 
 Một route chỉ đọc, một việc (SOLID): trả các nhân viên **qua được** `successorCandidateRefusal` cho phòng + người rời đi + ngày; cùng một hàm luật với lúc lưu
 (không chép luật). Trả thêm `required` (người rời đi có đang làm trưởng phòng ngày đó không) để FE ẩn ô khi không cần. Danh sách rỗng mà `required = true` ⟹
-FE báo "phòng chưa ai giữ vai trưởng phòng — Super Admin đổi vai trước". Đường dẫn, quyền gọi: §8 O-4.
+FE báo "phòng chưa ai giữ vai trưởng phòng — Super Admin đổi vai trước". Route (D13-51): `GET /departments/:id/successor-candidates?leavingEmployeeId=&on=`,
+quyền `SUPER_ADMIN`; controller ở `personnel` (nơi có `personnel-successor.policy.ts`), không đặt trong `organization`.
 
 ### 3.6. Job tự chuyển _đã nghỉ việc_ (D13-4)
 
-- Job hằng ngày: hồ sơ `HANDING_OVER`, chưa hủy, `last_working_day < hôm nay` ⟹ gọi **cùng đường** `OffboardingLeftService.markLeft` với tác nhân hệ thống
-  (cùng hiệu ứng: trạng thái `LEFT`, nhân viên `TERMINATED`, khóa tài khoản công ty, audit) — không viết lại hiệu ứng.
-- Một hồ sơ một lần (idempotent: hồ sơ đã `LEFT` bỏ qua); lỗi một hồ sơ không chặn hồ sơ khác; Super Admin ghi sớm vẫn được như cũ.
-- Luật tự thao tác về chính mình (`QĐ-87c`) không áp cho tác nhân hệ thống. Audit có cờ hệ thống: §8 O-7.
+- Job hằng ngày: hồ sơ `HANDING_OVER`, chưa hủy, `last_working_day < hôm nay` ⟹ cùng luật `markLeftRefusal` và cùng hiệu ứng của
+  `OffboardingLeftService.markLeft` (`personnel/offboarding/offboarding-left.service.ts`): `repo.markLeft` với `leftOn = last_working_day`, rồi `leaveInTx` (lịch sử nhân viên,
+  `identity.markEmployeeLeft`, dòng thay đổi, audit, nhắc khóa tài khoản, `hooks.onLeft`). Không viết lại hiệu ứng; tách phần dùng chung thành hàm nhận tác nhân hệ thống.
+  `markLeft` **không** khóa tài khoản công ty (bước của IT Admin) — job cũng không.
+- **Ghi bởi hệ thống (D13-57)** — hiện DB chặn (VPS 13/12): `offboarding_cases_left_consistent_check` bắt `left_by_app_user_id` khi `LEFT`;
+  `offboarding_case_changes_changed_by_one` chỉ cho dòng không người ghi với `ACCESS_BLOCKED`, `MAILBOX_LOCKED`, `CLOSED_BY_SYSTEM`; `PersonnelActor` không có loại hệ thống.
+  Theo mẫu `CLOSED` / `CLOSED_BY_SYSTEM` (`departure-closure.service.ts:70-79`):
+  1. Migration `20261231005200_personnel_marked_left_by_system_value`: `ALTER TYPE "OffboardingChangeKind" ADD VALUE IF NOT EXISTS 'MARKED_LEFT_BY_SYSTEM';` (tệp riêng,
+     mẫu `20261113001000_devices_end_cause_values` — giá trị mới không dùng được trong cùng giao dịch).
+  2. Migration `20261231005300_personnel_system_marks_left`: tạo lại `offboarding_case_changes_changed_by_one` với danh sách cho phép thêm `MARKED_LEFT_BY_SYSTEM`;
+     tạo lại `offboarding_cases_left_consistent_check` thành `((state = 'LEFT') = (left_on IS NOT NULL)) AND ((left_on IS NULL) = (left_at IS NULL)) AND
+((left_on IS NOT NULL) OR (left_by_app_user_id IS NULL))` (khi `LEFT`, `left_by_app_user_id` NULL được).
+  3. Job ghi `left_by_app_user_id = NULL`, dòng thay đổi `MARKED_LEFT_BY_SYSTEM` (`detail: { leftOn, accessBlockMode, by: 'SYSTEM' }`, hai cột người ghi NULL),
+     audit `audit.systemChanged(…, 'OFFBOARDING_CASE.LEFT', …)` (cùng hành động, tác nhân hệ thống).
+  4. Chỗ đọc `leftByAppUserId` và kiểu dòng thay đổi (mapper, DTO lịch sử hồ sơ) nhận `null` / giá trị mới.
+- Một hồ sơ một lần (idempotent: hồ sơ đã `LEFT` bỏ qua); khóa nhân viên rồi hồ sơ `FOR UPDATE` theo giao thức của `departure-closure.service.ts` (`sweep`); lỗi một hồ sơ
+  không chặn hồ sơ khác; Super Admin ghi sớm vẫn được như cũ.
+- Luật tự thao tác về chính mình (`QĐ-87c`) không áp cho tác nhân hệ thống. Audit: **cùng hành động** của `markLeft`, tác nhân hệ thống; **không** thêm thông báo
+  cho Super Admin (D13-54).
 
 ### 3.7. Thu máy `PC` khi điều chuyển (D13-5, `QĐ-121a`)
 
-- Ngày điều chuyển hiệu lực (`TransferSettlementService.settleByPlacement`): với mỗi máy loại `PC` người đó đang giữ ⟹ mở **việc thu máy** (bảng
-  `device_return_tasks`), `departmentId` = phòng **cũ**, hạn = `decisionDueOn(ngày hiệu lực, 1)` (ngày hiệu lực là ngày làm việc thì hạn chính ngày đó — §8 O-9), nhắc quá hạn
-  bằng bộ nhắc có sẵn của việc thu máy (`overdue_noticed_on`).
+- Ngày điều chuyển hiệu lực: trong `TransferSettlementService.record` (`personnel/transfer/transfer-settlement.service.ts`) — điểm chung của `settleByPlacement`,
+  `settleOne`, `settleDueOf` — với mỗi máy loại `PC` người đó đang giữ ⟹ mở **việc thu máy** (bảng `device_return_tasks`) qua phương thức mới của `DevicesApi`
+  `openReturnTasksForTransfer(tx, { employeeId, transferId, departmentId, dueOn })` (cùng mẫu `openForDeparture`, chỉ đăng ký của máy `DeviceType.PC`).
+  `departmentId` = phòng **cũ**; hạn = `nthWorkingDayFrom(ngày hiệu lực, 1, ngày nghỉ)` (D13-56: ngày hiệu lực là ngày làm việc thì hạn chính ngày đó); nhắc quá hạn
+  bằng bộ nhắc có sẵn của việc thu máy (`overdue_noticed_on`). Đăng ký đã có việc mở ⟹ bỏ qua (hành vi có sẵn `findExistingRegistrationIds`).
 - `LAP`/`OTH` không sinh việc, chỉ liệt kê trong thông báo điều chuyển (`QĐ-121a`). Hủy/đổi ngày trước hiệu lực ⟹ chưa sinh gì (việc sinh đúng ngày hiệu lực).
 - Kết quả _Đã nhận_ / _Không thu được_ như nghỉ việc; **không** chặn đóng điều chuyển. Quyền gắn máy ở lại trên máy, về kho cùng máy (`QĐ-115v`).
-- Bảng hiện bắt buộc `offboarding_case_id`: cách gắn việc với điều chuyển ở §8 O-3.
+- Gắn với điều chuyển (D13-50), migration `20261231005100_devices_return_task_transfer`: `offboarding_case_id` bỏ `NOT NULL`; thêm `transfer_id uuid NULL` (giá trị,
+  không khóa ngoại — như `offboarding_case_id`, `devices.prisma:164`) + chỉ mục; `CHECK ((offboarding_case_id IS NULL) <> (transfer_id IS NULL))`; giữ
+  `device_return_tasks_one_open`. Mọi chỗ đọc `offboardingCaseId` (devices `return-task/*` dto, mapper, repo, service, types; personnel `it-handover.repo.ts`,
+  `offboarding-audit.service.ts`, `role-duties/*`) nhận giá trị `null`; DTO trả thêm `transferId`.
 
 ## 4. Hành vi theo vai
 
@@ -139,40 +176,62 @@ FE báo "phòng chưa ai giữ vai trưởng phòng — Super Admin đổi vai t
 | VD-26 | Việc thu máy VD-23 _Không thu được_                                                                                                    | Đóng điều chuyển                                                  | Điều chuyển đóng được                                                                                                   |
 | VD-27 | Ngày cuối nghỉ việc / ngày hiệu lực điều chuyển là hôm qua                                                                             | Ghi                                                               | `LAST_WORKING_DAY_INVALID` (`IN_PAST`) / `EFFECTIVE_DATE_IN_PAST` (khóa FB-23, đã có)                                   |
 | VD-28 | Khuyến nghị G2 trên bảng, IT mở thu hồi ghost seat                                                                                     | Mở                                                                | Tác vụ có `due_on` (khóa BL-#99, đã có)                                                                                 |
+| VD-29 | Tác vụ có lý do `GHOST_SEAT` hạn 15/12 và `RETURN` hạn 18/12                                                                           | Job nhắc chạy T4 16/12                                            | 1 thông báo mã `GHOST_SEAT_REVOCATION_OVERDUE`, 0 thông báo `REVOCATION_TASK_OVERDUE`                                   |
+| VD-30 | Tác vụ `PLAN_SWITCH` hạn 15/12, `QUEUED`                                                                                               | Job nhắc chạy T4 16/12                                            | 1 thông báo mã `REVOCATION_TASK_OVERDUE`                                                                                |
+| VD-31 | Tác vụ `RETURN` hạn 11/12 hoàn tất 14/12; tác vụ `PLAN_SWITCH` hạn 15/12 hoàn tất 15/12                                                | `GET /reports/revocation-sla?source=TASK`                         | 2 đơn vị: `RETURN` trễ, `PLAN_SWITCH` đúng hạn; không có đơn vị hồ sơ nghỉ việc / điều chuyển                           |
+| VD-32 | Như VD-18                                                                                                                              | Xem lịch sử hồ sơ                                                 | Dòng `MARKED_LEFT_BY_SYSTEM`, `leftByAppUserId = null`; audit `OFFBOARDING_CASE.LEFT` tác nhân hệ thống                 |
+| VD-33 | Như VD-23                                                                                                                              | `GET` việc thu máy                                                | `transferId` = điều chuyển, `offboardingCaseId = null`                                                                  |
 
 ## 6. `MUT-n` (mutation có mục tiêu — test phải đỏ)
 
-| MUT    | Đột biến                                        | Test bắt     |
-| ------ | ----------------------------------------------- | ------------ |
-| MUT-1  | Bỏ `dueOn` khi mở `TRANSFER`                    | VD-1, VD-11  |
-| MUT-2  | Đếm hạn từ ngày sau ngày mở (không tính ngày 1) | VD-1, VD-3   |
-| MUT-3  | Lấy hạn **muộn nhất** thay sớm nhất             | VD-5         |
-| MUT-4  | Đọc tham số lúc nhắc thay lúc mở                | VD-6         |
-| MUT-5  | Bỏ khóa trùng theo ngày                         | VD-7         |
-| MUT-6  | Nhắc cả ngày nghỉ                               | VD-8         |
-| MUT-7  | Không loại tác vụ chỉ có lý do hồ sơ nghỉ việc  | VD-9         |
-| MUT-8  | SLA giữ phép tính 1 ngày cho điều chuyển        | VD-12        |
-| MUT-9  | Route ứng viên bỏ điều kiện `MANAGER`           | VD-14, VD-17 |
-| MUT-10 | Job chuyển khi `last_working_day <= hôm nay`    | VD-20        |
-| MUT-11 | Job không bỏ qua hồ sơ đã hủy                   | VD-21        |
-| MUT-12 | Sinh việc thu máy cho mọi loại máy              | VD-23        |
-| MUT-13 | Giao việc thu máy cho phòng mới                 | VD-23        |
+| MUT    | Đột biến                                           | Test bắt     |
+| ------ | -------------------------------------------------- | ------------ |
+| MUT-1  | Bỏ `dueOn` khi mở `TRANSFER`                       | VD-1, VD-11  |
+| MUT-2  | Đếm hạn từ ngày sau ngày mở (không tính ngày 1)    | VD-1, VD-3   |
+| MUT-3  | Lấy hạn **muộn nhất** thay sớm nhất                | VD-5         |
+| MUT-4  | Đọc tham số lúc nhắc thay lúc mở                   | VD-6         |
+| MUT-5  | Bỏ khóa trùng theo ngày                            | VD-7         |
+| MUT-6  | Nhắc cả ngày nghỉ                                  | VD-8         |
+| MUT-7  | Không loại tác vụ chỉ có lý do hồ sơ nghỉ việc     | VD-9         |
+| MUT-8  | SLA giữ phép tính 1 ngày cho điều chuyển           | VD-12        |
+| MUT-9  | Route ứng viên bỏ điều kiện `MANAGER`              | VD-14, VD-17 |
+| MUT-10 | Job chuyển khi `last_working_day <= hôm nay`       | VD-20        |
+| MUT-11 | Job không bỏ qua hồ sơ đã hủy                      | VD-21        |
+| MUT-12 | Sinh việc thu máy cho mọi loại máy                 | VD-23        |
+| MUT-13 | Giao việc thu máy cho phòng mới                    | VD-23        |
+| MUT-14 | Tác vụ có `GHOST_SEAT` nhận mã mới                 | VD-29        |
+| MUT-15 | Bỏ `PLAN_SWITCH` khỏi bộ nhắc                      | VD-30        |
+| MUT-16 | Job ghi `MARKED_LEFT` thay `MARKED_LEFT_BY_SYSTEM` | VD-32        |
 
 ## 7. Kiểm
 
 Kiểm nhanh trên máy (`be-quick-check`), CI đầy đủ trên GitHub sau commit cuối, nightly mutation với SHA đủ 40 ký tự. Migration viết SQL tay theo `create-migration`,
 tự soát bằng `prisma-migration-reviewer`. Sinh lại `openapi.json`. Tài liệu API cho FE ở `Docs/Figma UI-UX/API-Integration/changes/` sau khi merge (điều phối).
 
-## 8. Câu kỹ thuật chờ Owner (chốt trước khi viết PROMPT)
+## 8. Mục bỏ, dừng phiên, CI đỏ (D13-26)
 
-| #   | Câu                                                                             | Khuyến nghị điều phối                                                                                                                                                                                                                               |
-| --- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O-1 | Bộ nhắc chung phủ nguồn nào, mã thông báo gì                                    | Mọi tác vụ thu hồi có hạn **kể cả `PLAN_SWITCH`** (đang có hạn mà không nhắc), trừ tác vụ chỉ có lý do hồ sơ nghỉ việc; mã mới `REVOCATION_TASK_OVERDUE` cho nguồn mới, giữ `GHOST_SEAT_REVOCATION_OVERDUE` cho ghost seat (thông báo cũ không đổi) |
-| O-2 | Tác vụ đang mở không hạn (VPS: 4 `TRANSFER`, 2 `RETURN`)                        | Migration gán hạn = `decisionDueOn(ngày tạo, 5)` cho tác vụ đang mở của 4 nguồn ⟹ nhắc ngay ở lần chạy đầu (NEW-02 được nhắc)                                                                                                                       |
-| O-3 | Gắn việc thu máy với điều chuyển                                                | `offboarding_case_id` thành NULL được + cột mới `transfer_id` + `CHECK` đúng một trong hai; giữ chỉ mục "một việc mở mỗi máy"                                                                                                                       |
-| O-4 | Route ứng viên kế nhiệm                                                         | `GET /departments/:id/successor-candidates?leavingEmployeeId=&on=`, quyền `SUPER_ADMIN` (người ghi nghỉ việc/điều chuyển)                                                                                                                           |
-| O-5 | Lý do thu hồi ở kho dùng chung                                                  | Không thêm ở kho (kho chỉ đếm seat chờ thu hồi); hàng tác vụ + chi tiết người là đủ cho FB-12                                                                                                                                                       |
-| O-6 | Đơn vị SLA cho nguồn mới                                                        | Một tác vụ = một đơn vị; bộ lọc `source` thêm `TASK` (gộp các nguồn ngoài hồ sơ/điều chuyển)                                                                                                                                                        |
-| O-7 | Audit của job tự chuyển                                                         | Cùng hành động audit của Super Admin, tác nhân hệ thống; thêm thông báo cho Super Admin "hệ thống đã ghi đã nghỉ việc" — **không** (Super Admin xem danh sách)                                                                                      |
-| O-9 | "Hạn 1 ngày làm việc" của việc thu máy khi điều chuyển (`QĐ-121a`) tính thế nào | Ngày hiệu lực là ngày 1 (hạn = chính ngày hiệu lực nếu là ngày làm việc), giống việc thu máy nghỉ việc hạn = ngày làm việc cuối                                                                                                                     |
-| O-8 | Ghi `QĐ` mới                                                                    | `QĐ` mới thay phần (2) `QĐ-121l`; ghi chú `QĐ-121a`, `QĐ-121e` đã làm; đóng SD-17, SD-21 (đợt tài liệu Đ8)                                                                                                                                          |
+- **Mục bỏ:** SPEC chưa nói ở một mục ⟹ giữ nguyên mục đó, ghi `D-n` vào `PROGRESS.md` (`| D-n | mục | tệp | việc thấy | đề xuất |`), làm tiếp. Không tự chọn phương án.
+- **Dừng phiên:** `VD-n` lệch kết quả SPEC không do test cũ; CI đỏ sau 3 vòng; phải đụng tệp ngoài phạm vi. Ghi lý do `PROGRESS.md` + `logs.txt`, push nhánh, dừng.
+- **CI đỏ:** (a) test cũ khóa hành vi SPEC đổi (hạn `TRANSFER` 1 ngày ở báo cáo SLA, lọc chỉ `GHOST_SEAT`, `offboarding_case_id` bắt buộc) ⟹ sửa kỳ vọng **đúng như
+  SPEC**, ghi trong thân commit; (b) test dùng thứ đổi trong setup ⟹ sửa setup; (c) test hành vi không đổi đỏ ⟹ sửa code; (d) hạ tầng ⟹ chạy lại 1 lần.
+
+## 9. Quyết định đã chốt (Owner 13/12)
+
+| #   | Câu                                                     | Owner chọn                                                                                                                            | Mã     |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| O-1 | Bộ nhắc chung phủ nguồn nào, mã gì                      | Mọi nguồn có hạn kể cả `PLAN_SWITCH`, trừ tác vụ chỉ có lý do hồ sơ nghỉ việc; mã mới `REVOCATION_TASK_OVERDUE`, ghost seat giữ mã cũ | D13-48 |
+| O-2 | Tác vụ đang mở không hạn                                | Migration gán hạn theo ngày tạo lý do (5 ngày làm việc) ⟹ ca cũ nhắc ngay                                                             | D13-49 |
+| O-3 | Gắn việc thu máy với điều chuyển                        | Cột `transfer_id` + `CHECK` đúng một trong hai                                                                                        | D13-50 |
+| O-4 | Route ứng viên kế nhiệm                                 | `GET /departments/:id/successor-candidates`, `SUPER_ADMIN`                                                                            | D13-51 |
+| O-5 | Lý do thu hồi ở kho dùng chung                          | Không thêm                                                                                                                            | D13-52 |
+| O-6 | Đơn vị SLA nguồn mới                                    | Một tác vụ = một đơn vị, `source=TASK`                                                                                                | D13-53 |
+| O-7 | Audit job tự chuyển                                     | Cùng hành động audit, tác nhân hệ thống, không thông báo                                                                              | D13-54 |
+| O-8 | Ghi `QĐ`                                                | `QĐ` mới ở đợt tài liệu Đ8 (thay phần (2) `QĐ-121l`; ghi chú `QĐ-121a`, `QĐ-121e`; đóng SD-17, SD-21)                                 | D13-55 |
+| O-9 | Hạn việc thu máy khi điều chuyển                        | Ngày hiệu lực là ngày 1                                                                                                               | D13-56 |
+| —   | Hệ thống ghi _đã nghỉ việc_ (DB chặn tác nhân hệ thống) | Loại thay đổi mới `MARKED_LEFT_BY_SYSTEM`, nới CHECK `left_by_app_user_id`                                                            | D13-57 |
+
+## 10. Lịch sử
+
+0.1 (13/12) — bản nháp, D13-1 → D13-6. **0.2 (13/12)** — chốt O-1 → O-9 (D13-48 → D13-56); dùng `nthWorkingDayFrom` của `core` thay `decisionDueOn` (ràng buộc tầng);
+migration hạn cho tác vụ cũ; điểm móc việc thu máy ở `TransferSettlementService.record`; hệ thống ghi _đã nghỉ việc_ (D13-57, 2 migration); VD-29 → VD-33,
+MUT-14 → MUT-16; số VPS cập nhật; thêm khối mục bỏ / dừng phiên / CI đỏ.
