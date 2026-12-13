@@ -33,7 +33,7 @@ Ngoài `prisma-migration-reviewer`, không dùng agent con. Skill không có tro
 2. Mỗi `VD-n` ≥ 1 test, không sửa kỳ vọng `VD-n`; test cũ chỉ sửa kỳ vọng khi SPEC §5/§4 nói hành vi đổi (ghi trong thân commit).
 3. Tệp mới đặt theo SPEC §4.6 (gate `module-layout` 25 tệp/thư mục).
 4. Mã lỗi mới theo SPEC §5 (quy ước budgets; câu vi/en cho sẵn), khai `@ApiErrorResponses`, ví dụ OpenAPI; sinh lại `openapi.json` bằng `pnpm openapi:export` (không sửa tay).
-5. Migration duy nhất `20261231003000_requests_term_until_year_end`; không sửa migration có sẵn, không sửa `scripts/verify/merged-migrations.txt`.
+5. Migration duy nhất `20261231003000_requests_term_until_year_end`; không sửa migration có sẵn. `scripts/verify/merged-migrations.txt`: **chỉ** một commit riêng đầu tiên (T0, trước T1) nối đúng một dòng `20261231002000_drop_dead_columns` vào cuối (pha B đã merge + deploy — D14-3), kiểm `pnpm exec jest test/gates/migration-order.gate-spec.ts` xanh; ngoài dòng đó không sửa tệp này.
 6. **Không** chạy `pnpm check`, `test:http`, `test:integration`, `test:e2e`, Docker, seed, `db:migrate:dev` trên máy; test đó viết trên máy, chạy CI.
 7. Lệnh và MUT theo SPEC §8. Mốc CI 1 sau T3, Mốc CI 2 sau T8; cuối T9: `gh workflow run ci.yml --ref feat/d1-so-lieu` và
    `gh workflow run nightly.yml --ref feat/d1-so-lieu -f ref=$(git rev-parse HEAD)` (push trước). CI đỏ ⟹ SPEC §9 (3 vòng ⟹ dừng phiên).
