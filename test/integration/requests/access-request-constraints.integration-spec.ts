@@ -67,7 +67,7 @@ describe('requests (integration, PostgreSQL constraints)', () => {
         ? '::"AccessRequestState"'
         : column === 'price_kind'
           ? '::"AccessRequestPriceKind"'
-          : column === 'policy'
+          : column === 'policy' || column === 'payment_schedule'
             ? '::jsonb'
             : column === 'cancel_cause'
               ? '::"AccessRequestCancelCause"'
@@ -643,6 +643,22 @@ describe('requests (integration, PostgreSQL constraints)', () => {
       const oneTime = { ...recurring, price_kind: 'ONE_TIME', billing_cycle: 'OTHER', amount_months: null };
 
       expect((await insertRequest(oneTime)).state).toBeNull();
+    });
+
+    it('QĐ-109: refuses a payment schedule or a day the money goes out on a new row, and on a change that sets one', async () => {
+      const SCHEDULE = JSON.stringify([{ dueOn: '2026-11-10', amountMinor: '4000', budgetYear: 2026 }]);
+
+      expect((await insertRequest({ ...recurring, payment_schedule: SCHEDULE })).state).toBe(CHECK);
+      expect((await insertRequest({ ...recurring, expected_spend_on: '2026-11-10' })).state).toBe(CHECK);
+
+      const { id } = await insertRequest(recurring);
+      expect(await sqlState(`UPDATE access_requests SET expected_spend_on = '2026-11-10' WHERE id = $1`, [id])).toBe(
+        CHECK,
+      );
+      expect(
+        await sqlState(`UPDATE access_requests SET payment_schedule = $2::jsonb WHERE id = $1`, [id, SCHEDULE]),
+      ).toBe(CHECK);
+      expect(await sqlState(`UPDATE access_requests SET state = 'REJECTED' WHERE id = $1`, [id])).toBeNull();
     });
   });
 });
