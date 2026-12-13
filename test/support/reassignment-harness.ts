@@ -118,7 +118,7 @@ export class ReassignmentHarness extends SpendHarness {
     );
     await this.ctx.sql.query(
       `UPDATE access_request_steps SET state = 'CLOSED', decided_at = now(), waiting_reason = NULL, waiting_since = NULL,
-              same_person_as_spend = false, no_independent_review = false
+              same_person_as_spend = false
         WHERE request_id = $1 AND kind = 'NEED' AND state IN ('PENDING', 'WAITING')`,
       [requestId],
     );

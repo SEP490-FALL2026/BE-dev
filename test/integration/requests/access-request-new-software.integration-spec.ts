@@ -746,7 +746,7 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
       const proposed = await decidedForSpend();
       const orphan = await h.plan('K5');
       await h.ctx.sql.query(
-        `UPDATE applications SET business_owner_employee_id = NULL, responsible_it_admin_employee_id = NULL
+        `UPDATE applications SET responsible_it_admin_employee_id = NULL
           WHERE id = (SELECT application_id FROM plans WHERE id = $1)`,
         [orphan],
       );

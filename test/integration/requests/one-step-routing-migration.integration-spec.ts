@@ -333,9 +333,20 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
         [internal, paid, seed.empId],
       );
       group = await awaitingGroup(seed);
-      history = (await sql.query(`SELECT * FROM approval_records ORDER BY id`)).rows;
+      history = (
+        await sql.query(
+          `SELECT id, organization_id, request_id, step_id, decision, decided_by_employee_id, decider_role, department_id, reason, decided_at
+             FROM approval_records ORDER BY id`,
+        )
+      ).rows;
       expect((await deployMigrations(database, { through: RULES })).code).toBe(0);
       // The application of today reads the columns of the later migrations too (GH-1/2/3 on access_requests): it starts on the full schema.
+      expect(
+        (await deployMigrations(database, { through: migrationBefore('20261231002000_drop_dead_columns') })).code,
+      ).toBe(0);
+      await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
+      // Both flags must be cleared together: pre-Phase-B trigger access_request_steps_retired_flags (20261109180100) checks OR of both on UPDATE.
+      await sql.query(`UPDATE access_request_steps SET no_independent_review = false, same_person_as_spend = false`);
       expect((await deployMigrations(database)).code).toBe(0);
       runtime = await createHttpTestApp({ database });
     }, DEPLOY_TIMEOUT_MS * 2);
@@ -373,7 +384,14 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
         { state: 'NEED_CONFIRMED' },
         { state: 'NEED_CONFIRMED' },
       ]);
-      expect((await sql.query(`SELECT * FROM approval_records ORDER BY id`)).rows).toEqual(history);
+      expect(
+        (
+          await sql.query(
+            `SELECT id, organization_id, request_id, step_id, decision, decided_by_employee_id, decider_role, department_id, reason, decided_at
+               FROM approval_records ORDER BY id`,
+          )
+        ).rows,
+      ).toEqual(history);
       expect(
         (await sql.query(`SELECT 1 FROM request_budget_checks WHERE request_id = ANY($1::uuid[])`, [ids])).rows,
       ).toEqual([]);

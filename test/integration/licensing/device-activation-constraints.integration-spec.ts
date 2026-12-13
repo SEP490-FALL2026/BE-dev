@@ -138,10 +138,9 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
       org,
     ]);
     await sql.query(
-      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, 'LICENSED', $3, 'Windows', 'windows', $4, 'LOW', false, false, false, false)`,
-      [application, org, vendor, employee],
+      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, 'LICENSED', $3, 'Windows', 'windows', 'LOW')`,
+      [application, org, vendor],
     );
   }, 90000);
 

@@ -377,11 +377,6 @@ describe('the limits of a request for new access (integration, real PostgreSQL, 
       };
 
       expect(sent.data.request).not.toHaveProperty('flags');
-      const { rows } = await h.ctx.sql.query<{ many_paid_software: boolean; many_paid_software_reason: string | null }>(
-        `SELECT many_paid_software, many_paid_software_reason FROM access_requests WHERE id = $1`,
-        [sent.data.request.id],
-      );
-      expect(rows[0]).toEqual({ many_paid_software: false, many_paid_software_reason: null });
     });
 
     it('refuses a body that still carries the reason of GH-3, as a field the form does not have', async () => {

@@ -17,7 +17,6 @@ interface RecordRow {
   decider_role: string;
   department_id: string;
   reason: string | null;
-  term_confirmation_reason: string | null;
   decided_at: Date;
 }
 
@@ -50,7 +49,7 @@ describe('the head decides the need step on the phone (US-16-02, integration)', 
   const records = async (id: string) =>
     (
       await h.ctx.sql.query<RecordRow>(
-        `SELECT decision::text, decided_by_employee_id, decider_role::text, department_id, reason, term_confirmation_reason, decided_at
+        `SELECT decision::text, decided_by_employee_id, decider_role::text, department_id, reason, decided_at
            FROM approval_records WHERE request_id = $1 ORDER BY decided_at`,
         [id],
       )

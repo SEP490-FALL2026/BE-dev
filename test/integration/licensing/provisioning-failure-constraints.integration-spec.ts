@@ -105,7 +105,6 @@ describe('failed provisioning tasks and failed assignments (integration, Postgre
        VALUES (gen_random_uuid(), $1, 'P-OWNER', 'The department that owns the subscriptions', now())`,
       [organizationId],
     );
-    const owner = await newEmployee();
     const vendorId = randomUUID();
     await sql.query(`INSERT INTO vendors (id, organization_id, name, normalized_name) VALUES ($1, $2, 'v', 'v')`, [
       vendorId,
@@ -114,10 +113,9 @@ describe('failed provisioning tasks and failed assignments (integration, Postgre
     const application = async (kind: 'INTERNAL' | 'SAAS'): Promise<string> => {
       const id = randomUUID();
       await sql.query(
-        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-           data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-         VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $5, $6, 'LOW', false, false, false, false)`,
-        [id, organizationId, kind, kind === 'INTERNAL' ? null : vendorId, `app ${kind}`, owner],
+        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+         VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $5, 'LOW')`,
+        [id, organizationId, kind, kind === 'INTERNAL' ? null : vendorId, `app ${kind}`],
       );
 
       return id;

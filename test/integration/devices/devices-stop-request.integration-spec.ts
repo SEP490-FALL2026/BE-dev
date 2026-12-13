@@ -318,16 +318,14 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
       invalid_reason: string;
       handled_at: Date | null;
       by: string | null;
-      note: string | null;
     }>(
-      `SELECT state, invalid_reason, handled_at, handled_by_app_user_id AS by, invalid_note AS note FROM device_stop_requests WHERE id = $1`,
+      `SELECT state, invalid_reason, handled_at, handled_by_app_user_id AS by FROM device_stop_requests WHERE id = $1`,
       [created.id],
     );
     expect(rows.rows[0]).toMatchObject({
       state: 'INVALID',
       invalid_reason: 'REGISTRATION_ENDED',
       by: null,
-      note: null,
     });
     expect(rows.rows[0].handled_at).not.toBeNull();
     expect(h.codeOf(await h.completeStop(created.id).expect(409))).toBe('DEVICE_STOP_REQUEST.NOT_OPEN');
