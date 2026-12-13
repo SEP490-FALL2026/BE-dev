@@ -16,7 +16,7 @@ Bạn code Đợt 1b cho BE SaaS-Sentry: đọc tệp BM-10 khi trưởng phòng
 
 ## Skill
 
-`superpowers:executing-plans` + `superpowers:test-driven-development` (mỗi task); U4 migration: `.claude/skills/create-migration/SKILL.md` — SPEC thắng skill (SQL tay,
+`superpowers:executing-plans` + `superpowers:test-driven-development` (mỗi task); U5 migration: `.claude/skills/create-migration/SKILL.md` — SPEC thắng skill (SQL tay,
 không `db:migrate:dev`), agent `prisma-migration-reviewer` được gọi; lệnh kiểm SPEC Đợt 1 §8 thắng `be-quick-check`; `superpowers:verification-before-completion`.
 
 ## LUẬT CỨNG
