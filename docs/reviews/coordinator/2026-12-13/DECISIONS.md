@@ -61,3 +61,7 @@ Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 tr
 | D13-37 | Nâng trần sau hạn (bổ sung D13-25) | **Được vượt `BUDGET_CYCLE.LOCKED`**, chỉ nâng trần, tối đa Σ chuyển năm + dự phòng kho, lý do + audit |
 | D13-38 | Màn người duyệt chi | **Chuyển sang nguồn chung** (`carriedOverRowsOf`) |
 | D13-39 | `grantStage` một định nghĩa | **Bảng quy tắc TS + test khóa đối chiếu** với `CASE` SQL của hàng việc IT |
+| D13-40 | Sàn đệm ở ký ban hành (sửa D13-20, Đợt 1b) | **Chặn ở gửi, chỉ cảnh báo ở ký ban hành** (`warnings[]`) |
+| D13-41 | Phạm vi sàn đệm | **Mọi phiên bản gửi đi trừ phiên bản điều chỉnh** |
+| D13-42 | `formLines` | **Chỉ ở chi tiết** `GET /budget-proposals/:id`; danh sách trả `formTotalMinor`, `formLineCount` |
+| D13-43 | Bộ mặc định kỹ thuật Đợt 1b | 200 dòng × 20 cột, `problems` ≤ 50 + `truncated`; `kind` thêm `FILE_UNREADABLE`, `NO_TOTAL_ROW`, `NO_LINES`; khớp nhãn chuẩn hóa, Tổng theo tiền tố; ô Tổng không `result` ⟹ tự cộng; tiền tệ ≠ VND ⟹ `CURRENCY_NOT_REPORTING`; `form-check` cùng quyền nộp, 1 lần đọc/người; kiểm quyền/kỳ trước khi đọc; bỏ kiểm etag; lỗi theo quy ước budgets |
