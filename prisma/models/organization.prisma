@@ -80,7 +80,6 @@ model Organization {
   provisioningTasks                  ProvisioningTask[]
   poolGrantAvoidedCosts              PoolGrantAvoidedCost[]
   returnRequests                     ReturnRequest[]
-  handoverDuties                     HandoverDuty[]
   accessRequests                     AccessRequest[]
   requestTickets                     RequestTicket[]
   accessRequestReplies               AccessRequestReply[]
@@ -98,7 +97,6 @@ model Organization {
   budgetCommitments                  BudgetCommitment[]
   yearStartCommitmentRuns            YearStartCommitmentRun[]
   invoices                           Invoice[]
-  applicationRetirementConfirmations ApplicationRetirementConfirmation[]
   contracts                          Contract[]
   documentAttachments                DocumentAttachment[]
   licenseKeys                        LicenseKey[]
@@ -109,7 +107,6 @@ model Organization {
   heldDepartmentNotifications        HeldDepartmentNotification[]
   changeAnnouncements                OrganizationChangeAnnouncement[]
   departmentTransfers                DepartmentTransfer[]
-  transferReviews                    TransferReview[]
   employeeLeaves                     EmployeeLeave[]
   offboardingCases                   OffboardingCase[]
   personnelNotices                   PersonnelNotice[]
@@ -177,7 +174,6 @@ model Department {
 
   organization            Organization                  @relation(fields: [organizationId], references: [id])
   costCenters             CostCenter[]                  @relation("CostCenterDepartment")
-  budgetCeilings          BudgetDepartmentCeiling[]     @relation("BudgetDepartmentCeilingDepartment")
   costCenterLinks         CostCenterDepartmentLink[]
   itAdmin                 Employee?                     @relation("DepartmentItAdmin", fields: [itAdminEmployeeId], references: [id], onDelete: Restrict)
   placements              EmployeePlacement[]
@@ -185,7 +181,6 @@ model Department {
   // The service accounts the department owns (QĐ-86c); the migration keeps each charged to this department's Cost Center.
   ownedServiceAssignments LicenseAssignment[]           @relation("AssignmentOwningDepartment")
   returnRequests          ReturnRequest[]
-  handoverDuties          HandoverDuty[]
   accessRequests          AccessRequest[]
   requestTickets          RequestTicket[]
   softwareEntries         DepartmentSoftwareEntry[]
@@ -194,7 +189,6 @@ model Department {
   spendBatches            SpendBatch[]
   transfersFrom           DepartmentTransfer[]          @relation("TransferFromDepartment")
   transfersTo             DepartmentTransfer[]          @relation("TransferToDepartment")
-  transferReviews         TransferReview[]
   offboardingCases        OffboardingCase[]             @relation("OffboardingCaseDepartment")
   cancelledOffboardingCases OffboardingCase[]           @relation("OffboardingCaseCancelledPlacementDepartment")
   noticesTargeting        PersonnelNotice[]             @relation("NoticeTargetDepartment")
@@ -358,7 +352,6 @@ model Employee {
   applicationsInCharge            Application[]                       @relation("ApplicationResponsibleItAdmin")
   workspacePrimaryOwnerOf         PlanWorkspaceProfile[]              @relation("WorkspacePrimaryOwner")
   workspaceEmergencyHolderOf      PlanWorkspaceProfile[]              @relation("WorkspaceEmergencyHolder")
-  workspaceMemberships            PlanWorkspaceAdmin[]                @relation("WorkspaceMember")
   workspacesOwned                 Workspace[]                         @relation("WorkspaceOwnerOfWorkspace")
   workspacesInCharge              Workspace[]                         @relation("WorkspaceInCharge")
   workspaceEmergencyHolderOfWorkspace Workspace[]                     @relation("WorkspaceEmergencyHolderOfWorkspace")
@@ -370,12 +363,9 @@ model Employee {
   itAdminHandoversReceived        ItAdminHandover[]                   @relation("ItAdminHandoverReceiver")
   departmentSoftwareProposals     DepartmentSoftwareProposal[]        @relation("DepartmentSoftwareProposer")
   subscriptionsInCharge           Subscription[]                      @relation("SubscriptionResponsibleItAdmin")
-  planTermOpinions                PlanTermOpinion[]
-  applicationBusinessOwners       ApplicationBusinessOwner[]
   licenseAssignments              LicenseAssignment[]
   provisioningTasksInCharge       ProvisioningTask[]                  @relation("TaskDefaultResponsible")
   revocationReasonsDecided        ProvisioningTaskReason[]            @relation("TaskReasonDecidedBy")
-  retirementConfirmationsGiven    ApplicationRetirementConfirmation[] @relation("RetirementConfirmingOwner")
   accessRequestsMade              AccessRequest[]                     @relation("AccessRequestRequester")
   requestTickets                  RequestTicket[]                     @relation("RequestTicketRequester")
   accessRequestReplies            AccessRequestReply[]                @relation("AccessRequestReplyAuthor")
@@ -386,10 +376,7 @@ model Employee {
   returnRequestsSent              ReturnRequest[]                     @relation("ReturnRequestSender")
   returnRequestsHeld              ReturnRequest[]                     @relation("ReturnRequestHolder")
   returnHandoversConfirmed        ReturnRequest[]                     @relation("ReturnRequestHandoverConfirmer")
-  handoverDutiesAbout             HandoverDuty[]                      @relation("HandoverDutyEmployee")
-  handoverDutiesFixedTo           HandoverDuty[]                      @relation("HandoverDutyConfirmer")
   deviceRegistrationsHeld         DeviceRegistration[]
-  handoverDutiesConfirmed         HandoverDuty[]                      @relation("HandoverDutyConfirmedBy")
   accessRequestBeneficiaries      AccessRequestBeneficiary[]
   accessRequestLinesEnded         AccessRequestLine[]                 @relation("AccessRequestLineEnder")
   lineDecisionsGiven              AccessRequestLineDecision[]         @relation("LineDecisionDecider")
@@ -400,24 +387,19 @@ model Employee {
   spendBatchesSubmitted           SpendBatch[]                        @relation("SpendBatchSubmitter")
   spendDecisionsGiven             SpendDecision[]                     @relation("SpendDecisionDecider")
   reserveConfirmationsGiven       RequestReserveConfirmation[]        @relation("ReserveConfirmationConfirmer")
-  budgetQuestionsAsked            BudgetInformationRequest[]          @relation("BudgetInformationAsker")
   commitmentReleases              BudgetCommitmentRelease[]           @relation("CommitmentReleaser")
   invoicesRecorded                Invoice[]                           @relation("InvoiceRecorder")
   budgetCyclesOpened              BudgetCycle[]                       @relation("BudgetCycleOpener")
   budgetCyclesPublished           BudgetCycle[]                       @relation("BudgetCyclePublisher") @ignore
-  budgetQuestionsAnswered         BudgetInformationRequest[]          @relation("BudgetInformationAnswerer")
   stepSlaRemindersHeld            StepSlaReminder[]                   @relation("StepSlaReminderHolder")
   stepSlaRemindersReceived        StepSlaReminderRecipient[]          @relation("StepSlaReminderRecipient")
   congestionIncidentsAbout        CongestionIncident[]                @relation("CongestionIncidentHolder")
   requestSupplementsMade          RequestSupplement[]                 @relation("RequestSupplementAuthor")
-  requestFinanceReviewsGiven      RequestFinanceReview[]              @relation("RequestFinanceReviewDecider")
   assessmentsProposedOwner        AccessRequestAssessment[]           @relation("AssessmentProposedOwner") @ignore
   assessmentsSaved                AccessRequestAssessment[]           @relation("AssessmentSavedBy")
   assessmentsRejected             AccessRequestAssessment[]           @relation("AssessmentRejectedBy")
   assessmentsCompleted            AccessRequestAssessment[]           @relation("AssessmentCompletedBy")
   departmentTransfers             DepartmentTransfer[]
-  transferReviewsAbout            TransferReview[]                    @relation("TransferReviewEmployee")
-  transferReviewsDecided          TransferReviewItem[]                @relation("TransferReviewDecidedBy")
   employeeLeaves                  EmployeeLeave[]
   offboardingCases                OffboardingCase[]
   noticesAbout                    PersonnelNotice[]                   @relation("NoticeAbout")
@@ -447,7 +429,6 @@ model EmployeePlacement {
 
   employee       Employee        @relation(fields: [employeeId], references: [id])
   department     Department      @relation(fields: [departmentId], references: [id])
-  transferReview TransferReview?
 
   @@unique([employeeId, validFrom])
   @@index([departmentId])

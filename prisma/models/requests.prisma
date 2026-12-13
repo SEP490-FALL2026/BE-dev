@@ -52,11 +52,6 @@ enum AccessRequestState {
   FAILED
   // The need step has nobody valid to hold it; nothing decides it and nothing refuses it until somebody valid exists.
   WAITING_CONTROLLED
-  // The check of the budget found an exception or a high value: Finance reviews it before anyone decides it as spend
-  // (US-06-12, US-06-13). There is no spend step yet.
-  AWAITING_FINANCE_REVIEW
-  // Finance asked for the budget of the year to be made: it waits, under control, for a version to be approved (US-06-13 AC-11).
-  AWAITING_BUDGET
   // The spend step is open: the spending approver decides it (US-06-01).
   AWAITING_SPEND_DECISION
   // The requester withdrew while the grant had failed: the IT Admin closes the task as cancelled, and only then does the request
@@ -127,31 +122,10 @@ enum ApprovalDecision {
   RETURNED
 }
 
-// A question of the spending approver to Finance: open until Finance answers or the request goes away (US-06-02, US-06-03).
-enum BudgetInformationState {
-  OPEN
-  ANSWERED
-  CLOSED
-}
-
-// What Finance says of the budget; an opinion, not a decision.
-enum BudgetInformationAnswer {
-  WITHIN_LIMIT
-  OVER_LIMIT
-  NO_BUDGET
-}
-
-enum BudgetInformationCloseReason {
-  REQUEST_WITHDRAWN
-  REQUEST_CANCELLED
-  STEP_CLOSED
-}
-
 // The role the person decided in, as it stood when they decided (it can change afterwards).
 enum ApprovalDeciderRole {
   MANAGER
   SPENDING_APPROVER
-  FALLBACK_APPROVER
   // The substitute who decides in the place of the spending approver when they are a party (US-06-08).
   CONFLICT_SUBSTITUTE
 }
@@ -262,12 +236,10 @@ model AccessRequest {
   proposal             AccessRequestProposal?
   assessment           AccessRequestAssessment?
   budgetChecks         RequestBudgetCheck[]
-  financeReviews       RequestFinanceReview[]
   batchItems           SpendBatchItem[]
   supplements          RequestSupplement[]
   spendDecisions       SpendDecision[]
   budgetCommitments    BudgetCommitment[]
-  budgetInformation    BudgetInformationRequest[]
   reserveConfirmations RequestReserveConfirmation[]
   controlledWaitAlerts ControlledWaitAlert[]
   stepSlaReminders     StepSlaReminder[]
@@ -492,9 +464,7 @@ model AccessRequestStep {
   approvalRecord       ApprovalRecord?
   lines                AccessRequestLine[]
   lineDecisions        AccessRequestLineDecision[]
-  financeReview        RequestFinanceReview?
   spendDecision        SpendDecision?
-  budgetInformation    BudgetInformationRequest[]
   reserveConfirmation  RequestReserveConfirmation?
   controlledWaitAlerts ControlledWaitAlert[]
   replies              AccessRequestReply[]
@@ -674,28 +644,12 @@ enum BudgetCheckRoute {
   SPEND_APPROVAL
 }
 
-// How a Finance review ends (US-06-13): an opinion on the exception, the request given back to the head, a budget to be
-// made, or the plan line moved, which closes the review and starts a check of its own.
-enum FinanceReviewOutcome {
-  ASSESSED
-  RETURNED_TO_HEAD
-  BUDGET_REVISION_NEEDED
-  LINE_UPDATED
-}
-
 // What one year of a check says: the most serious of what applies to it (US-06-12).
 enum BudgetYearCode {
   BUDGET_OK
   HIGH_VALUE
   INSUFFICIENT_BUDGET
   NO_ACTIVE_BUDGET
-}
-
-// What Finance advises the spending approver; it decides nothing (SoD-3).
-enum FinanceDirection {
-  RECOMMEND_APPROVE
-  RECOMMEND_OVERRIDE
-  RECOMMEND_REJECT
 }
 
 // One run of the check of the budget of a request (US-06-12). Every run is a new row and none is changed: a check made again
@@ -735,7 +689,6 @@ model RequestBudgetCheck {
   request        AccessRequest            @relation(fields: [requestId], references: [id], onDelete: Restrict)
   currencyRecord Currency                 @relation("RequestBudgetCheckCurrency", fields: [currency], references: [code], onDelete: Restrict)
   ranBy          Employee?                @relation("RequestBudgetCheckRanBy", fields: [ranByEmployeeId], references: [id], onDelete: Restrict)
-  financeReviews RequestFinanceReview[]
   yearResults    RequestBudgetCheckYear[]
   spendDecisions SpendDecision[]
   commitments    BudgetCommitment[]
@@ -771,28 +724,6 @@ model RequestBudgetCheckYear {
 
   @@id([checkId, year])
   @@map("request_budget_check_years")
-}
-
-// How one Finance review step ended (US-06-13), never changed afterwards (INV-05). It is what the spending approver reads
-// next to the check: the outcome, the opinion, the direction, who and when (AC-8).
-model RequestFinanceReview {
-  stepId              String               @id @map("step_id") @db.Uuid
-  requestId           String               @map("request_id") @db.Uuid
-  checkId             String               @map("check_id") @db.Uuid
-  outcome             FinanceReviewOutcome
-  opinion             String?
-  direction           FinanceDirection?
-  reason              String?
-  decidedByEmployeeId String               @map("decided_by_employee_id") @db.Uuid
-  decidedAt           DateTime             @map("decided_at") @db.Timestamptz(3)
-
-  step      AccessRequestStep  @relation(fields: [stepId], references: [id], onDelete: Restrict)
-  request   AccessRequest      @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  check     RequestBudgetCheck @relation(fields: [checkId], references: [id], onDelete: Restrict)
-  decidedBy Employee           @relation("RequestFinanceReviewDecider", fields: [decidedByEmployeeId], references: [id], onDelete: Restrict)
-
-  @@index([requestId, decidedAt])
-  @@map("request_finance_reviews")
 }
 
 // How one request of a batch fared when the head sent it on (US-06-14).
@@ -941,34 +872,6 @@ model RequestReserveConfirmation {
 
   @@index([requestId])
   @@map("request_reserve_confirmations")
-}
-
-/// What the spending approver asks Finance while the spend step is theirs, and what Finance answers (US-06-02, US-06-03). The
-/// question is advice for the approver and decides nothing: it does not stop the step, its SLA or the decision. It is kept for
-/// the step it was asked on, and once answered or closed it does not change.
-model BudgetInformationRequest {
-  id                   String                        @id @default(uuid(7)) @db.Uuid
-  requestId            String                        @map("request_id") @db.Uuid
-  stepId               String                        @map("step_id") @db.Uuid
-  askedByEmployeeId    String                        @map("asked_by_employee_id") @db.Uuid
-  question             String
-  askedAt              DateTime                      @map("asked_at") @db.Timestamptz(3)
-  state                BudgetInformationState        @default(OPEN)
-  answer               BudgetInformationAnswer?
-  answerNote           String?                       @map("answer_note")
-  answeredByEmployeeId String?                       @map("answered_by_employee_id") @db.Uuid
-  answeredAt           DateTime?                     @map("answered_at") @db.Timestamptz(3)
-  closedAt             DateTime?                     @map("closed_at") @db.Timestamptz(3)
-  closeReason          BudgetInformationCloseReason? @map("close_reason")
-
-  request    AccessRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  step       AccessRequestStep @relation(fields: [stepId], references: [id], onDelete: Restrict)
-  askedBy    Employee          @relation("BudgetInformationAsker", fields: [askedByEmployeeId], references: [id], onDelete: Restrict)
-  answeredBy Employee?         @relation("BudgetInformationAnswerer", fields: [answeredByEmployeeId], references: [id], onDelete: Restrict)
-
-  @@index([requestId, askedAt])
-  @@index([state, askedAt])
-  @@map("budget_information_requests")
 }
 
 /// One alert for each stretch of controlled waiting (US-05-11): a step nobody valid can hold, raised once for the stretch that

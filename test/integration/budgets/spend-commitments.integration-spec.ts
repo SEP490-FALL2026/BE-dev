@@ -125,8 +125,6 @@ describe('the commitment held when a request is approved over PostgreSQL (US-06-
       const { u } = await example();
       const id = await approved(u, 15 * M);
 
-      const reviews = await h.ctx.sql.query(`SELECT 1 FROM request_finance_reviews WHERE request_id = $1`, [id]);
-      expect(reviews.rowCount).toBe(0);
       await h.grant({ requestId: id, subscriptionId }).expect(201);
     });
 

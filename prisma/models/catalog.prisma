@@ -171,9 +171,6 @@ model Application {
   responsibleItAdmin        Employee?                           @relation("ApplicationResponsibleItAdmin", fields: [responsibleItAdminEmployeeId], references: [id], onDelete: Restrict)
   proposals                 VendorDictionaryProposal[]
   plans                     Plan[]
-  applicationBusinessOwners ApplicationBusinessOwner[]
-  retirementConfirmation    ApplicationRetirementConfirmation?  @relation("ApplicationRetiredOn", fields: [retirementConfirmationId], references: [id], onDelete: Restrict) @ignore
-  retirementConfirmations   ApplicationRetirementConfirmation[] @relation("ApplicationConfirmed")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
   shortProposals              AccessRequestProposal[]     @relation("ProposalExistingApplication")
@@ -259,7 +256,6 @@ model Plan {
   licenseLots            LicenseLot[]
   usageRate              PlanUsageRate?
   terms                  PlanTerms?
-  termOpinions           PlanTermOpinion[]
   seatBaselineImports    SeatBaselineImport[]
   licenseAssignments     LicenseAssignment[]
   poolGrantAvoidedCosts  PoolGrantAvoidedCost[]
@@ -267,8 +263,6 @@ model Plan {
   returnRequests         ReturnRequest[]
   assessmentsEquivalent  AccessRequestAssessment[] @relation("AssessmentEquivalentPlan")
   assessmentsAlternative AccessRequestAssessment[] @relation("AssessmentAlternativePlan")
-  budgetProposalLines    BudgetProposalLine[]      @relation("BudgetProposalLinePlan")
-  budgetVersionLines     BudgetVersionLine[]       @relation("BudgetVersionLinePlan")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
 
@@ -316,21 +310,8 @@ model PlanWorkspaceProfile {
   plan            Plan                 @relation(fields: [planId], references: [id])
   primaryOwner    Employee             @relation("WorkspacePrimaryOwner", fields: [primaryOwnerEmployeeId], references: [id])
   emergencyHolder Employee?            @relation("WorkspaceEmergencyHolder", fields: [emergencyHolderEmployeeId], references: [id], onDelete: Restrict)
-  members         PlanWorkspaceAdmin[]
 
   @@map("plan_workspace_profiles")
-}
-
-model PlanWorkspaceAdmin {
-  planId     String        @map("plan_id") @db.Uuid
-  employeeId String        @map("employee_id") @db.Uuid
-  role       WorkspaceRole
-
-  profile  PlanWorkspaceProfile @relation(fields: [planId], references: [planId], onDelete: Cascade)
-  employee Employee             @relation("WorkspaceMember", fields: [employeeId], references: [id])
-
-  @@id([planId, employeeId])
-  @@map("plan_workspace_admins")
 }
 
 enum SubscriptionKind {
@@ -453,61 +434,6 @@ model PlanTerms {
   plan Plan @relation(fields: [planId], references: [id])
 
   @@map("plan_terms")
-}
-
-// An opinion the Business Owner gave on the terms, recorded by the IT Admin. Added to, never changed.
-model PlanTermOpinion {
-  id                      String   @id @default(uuid()) @db.Uuid
-  planId                  String   @map("plan_id") @db.Uuid
-  businessOwnerEmployeeId String   @map("business_owner_employee_id") @db.Uuid
-  opinion                 String
-  recordedByAppUserId     String   @map("recorded_by_app_user_id") @db.Uuid
-  recordedAt              DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
-
-  plan          Plan     @relation(fields: [planId], references: [id])
-  businessOwner Employee @relation(fields: [businessOwnerEmployeeId], references: [id])
-
-  @@index([planId, recordedAt])
-  @@map("plan_term_opinions")
-}
-
-// The periods an application had a Business Owner (US-04-06): the person, from when to when, and who made the change.
-// One period is open per application; a closed period is never changed. Whether the person has left is read from the
-// organization when the application is read, never stored.
-model ApplicationBusinessOwner {
-  id                  String    @id @default(uuid()) @db.Uuid
-  applicationId       String    @map("application_id") @db.Uuid
-  employeeId          String    @map("employee_id") @db.Uuid
-  assignedAt          DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
-  assignedByAppUserId String?   @map("assigned_by_app_user_id") @db.Uuid
-  endedAt             DateTime? @map("ended_at") @db.Timestamptz(3)
-
-  application Application @relation(fields: [applicationId], references: [id])
-  employee    Employee    @relation(fields: [employeeId], references: [id])
-
-  @@index([applicationId, assignedAt])
-  @@map("application_business_owners")
-}
-
-// What the Business Owner confirmed before an application was retired: who, what they said, who recorded it and when.
-// Written once, never changed or deleted; a retired application names the confirmation it was retired on.
-model ApplicationRetirementConfirmation {
-  id                      String   @id @default(uuid()) @db.Uuid
-  organizationId          String   @map("organization_id") @db.Uuid
-  applicationId           String   @map("application_id") @db.Uuid
-  businessOwnerEmployeeId String   @map("business_owner_employee_id") @db.Uuid
-  note                    String
-  // A value, not a foreign key: the record outlives the account (as the audit trail does).
-  recordedByAppUserId     String   @map("recorded_by_app_user_id") @db.Uuid
-  recordedAt              DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
-
-  organization        Organization  @relation(fields: [organizationId], references: [id])
-  application         Application   @relation("ApplicationConfirmed", fields: [applicationId], references: [id], onDelete: Restrict)
-  businessOwner       Employee      @relation("RetirementConfirmingOwner", fields: [businessOwnerEmployeeId], references: [id], onDelete: Restrict)
-  retiredApplications Application[] @relation("ApplicationRetiredOn") @ignore
-
-  @@index([applicationId, recordedAt])
-  @@map("application_retirement_confirmations")
 }
 
 enum DocumentPurpose {

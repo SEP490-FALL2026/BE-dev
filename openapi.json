@@ -127302,7 +127302,6 @@
                             "SUBSCRIPTION_CANCELLATION",
                             "SUBSCRIPTION_EXPIRED",
                             "NOT_LEGALIZED",
-                            "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
                             "PLAN_SWITCH"
@@ -136006,7 +136005,6 @@
                           "SUBSCRIPTION_CANCELLATION",
                           "SUBSCRIPTION_EXPIRED",
                           "NOT_LEGALIZED",
-                          "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
                           "PLAN_SWITCH"
@@ -136407,7 +136405,6 @@
                             "SUBSCRIPTION_CANCELLATION",
                             "SUBSCRIPTION_EXPIRED",
                             "NOT_LEGALIZED",
-                            "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
                             "PLAN_SWITCH"
@@ -136678,7 +136675,6 @@
                           "SUBSCRIPTION_CANCELLATION",
                           "SUBSCRIPTION_EXPIRED",
                           "NOT_LEGALIZED",
-                          "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
                           "PLAN_SWITCH"

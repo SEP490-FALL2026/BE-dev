@@ -205,7 +205,7 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 - **Thông báo nhân sự (BM-09, 4):** `PENDING_VERIFICATION` 2 (N01 ENG5 nghỉ dài, N04 DES2 dự kiến nghỉ việc D0+10), N02 DES4 điều chuyển `RECORDED`, N03 DES3 nghỉ việc `REJECTED`. N04 chưa được ghi nhận nên chưa tạo hồ sơ nghỉ việc hay thay đổi quyền của DES2.
 - **Danh sách phần mềm của phòng + đề xuất:** ENG và DES có danh sách; đề xuất `PENDING` 2, `ACCEPTED` 2, `REJECTED` 1.
 - **Chính sách:** `POL-MF1` có `1.2-08` và `1.7-08`; `POL-MF2` xuất bản lại yêu cầu xác nhận lại; 14 tài khoản đã xác nhận, **ENG1 và DES1 còn chờ** (màn chặn xác nhận); tài khoản khóa (ENG5) và hai người bị chặn hôm nay (ENG4, ENG6) không xác nhận.
-- **Đã có sẵn:** `AWAITING_FINANCE_REVIEW`/`AWAITING_BUDGET` là trạng thái đã bỏ, không seed.
+- **Đã có sẵn:** không còn trạng thái chờ Finance/ngân sách cũ (đã xóa khỏi enum ở A2).
 
 ## 10. Hợp đồng, hóa đơn, bộ đọc hóa đơn (AI mô phỏng), thẻ phân tích
 

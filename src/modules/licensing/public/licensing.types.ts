@@ -296,7 +296,6 @@ export const REVOCATION_SOURCES = [
   'SUBSCRIPTION_CANCELLATION',
   'SUBSCRIPTION_EXPIRED',
   'NOT_LEGALIZED',
-  'RE_EXECUTION',
   // The head of the holder's department decided, after the installation, that a seat on another department's subscription goes.
   'POST_SETUP_REVIEW',
   // The holder moved to another department and the grace of five working days ran out (QĐ-110p).

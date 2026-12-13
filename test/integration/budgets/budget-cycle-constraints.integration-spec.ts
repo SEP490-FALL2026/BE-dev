@@ -23,8 +23,6 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
   let sql: Client;
   let organizationId: string;
   let employeeId: string;
-  let departmentId: string;
-  let ceilingYear = 2100;
 
   const cycle = (over: Record<string, unknown> = {}) => {
     const row = {
@@ -60,30 +58,6 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
       ],
     );
   };
-  const ceiling = async (over: Record<string, unknown> = {}) => {
-    const cycleId = randomUUID();
-    await sql.query(
-      `INSERT INTO budget_cycles (id, organization_id, year, submission_deadline, decision_deadline, annual_ceiling_minor, currency,
-         opened_by_employee_id, opened_at, updated_at)
-       VALUES ($1, $2, $3, '2026-12-01', '2026-12-15', 1000, 'VND', $4, now(), now())`,
-      [cycleId, organizationId, (ceilingYear += 1), employeeId],
-    );
-    const row = {
-      signed: '100',
-      planned: '200',
-      priority: '50',
-      total: '350',
-      published: null as string | null,
-      ...over,
-    };
-
-    return sqlState(
-      sql,
-      `INSERT INTO budget_department_ceilings (cycle_id, department_id, signed_commitments_minor, planned_seats_minor,
-         priority_minor, total_minor, published_total_minor) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [cycleId, departmentId, row.signed, row.planned, row.priority, row.total, row.published],
-    );
-  };
 
   beforeAll(async () => {
     database = await provisionDisposableDatabase();
@@ -100,11 +74,6 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
       `INSERT INTO employees (id, organization_id, employee_code, full_name, employment_type, hire_date, updated_at)
        VALUES ($1, $2, 'E-1', 'Finance One', 'STAFF', '2026-01-01', now())`,
       [employeeId, organizationId],
-    );
-    departmentId = randomUUID();
-    await sql.query(
-      `INSERT INTO departments (id, organization_id, code, name, updated_at) VALUES ($1, $2, 'P-1', 'Phòng 1', now())`,
-      [departmentId, organizationId],
     );
   }, 60000);
 
@@ -150,34 +119,5 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
     expect(await draft(2042, '2026-11-01T00:00:00Z', employeeId)).toBeNull();
     expect(await draft(2043, '2026-11-01T00:00:00Z', null)).toBe('23514');
     expect(await draft(2044, null, employeeId)).toBe('23514');
-  });
-
-  it('keeps the total of a department ceiling equal to its three parts, none of them negative', async () => {
-    expect(await ceiling()).toBeNull();
-    expect(await ceiling({ total: '351' })).toBe('23514');
-    expect(await ceiling({ signed: '-1', total: '249' })).toBe('23514');
-    expect(await ceiling({ published: '-5' })).toBe('23514');
-  });
-
-  it('removes the ceilings with the cycle and keeps one ceiling per department in a cycle', async () => {
-    const cycleId = randomUUID();
-    await sql.query(
-      `INSERT INTO budget_cycles (id, organization_id, year, submission_deadline, decision_deadline, annual_ceiling_minor, currency,
-         opened_by_employee_id, opened_at, updated_at)
-       VALUES ($1, $2, 2040, '2026-12-01', '2026-12-15', 1000, 'VND', $3, now(), now())`,
-      [cycleId, organizationId, employeeId],
-    );
-    const insert = () =>
-      sqlState(sql, `INSERT INTO budget_department_ceilings VALUES ($1, $2, 1, 1, 1, 3, NULL)`, [
-        cycleId,
-        departmentId,
-      ]);
-
-    expect(await insert()).toBeNull();
-    expect(await insert()).toBe('23505');
-    await sql.query(`DELETE FROM budget_cycles WHERE id = $1`, [cycleId]);
-    expect((await sql.query(`SELECT 1 FROM budget_department_ceilings WHERE cycle_id = $1`, [cycleId])).rowCount).toBe(
-      0,
-    );
   });
 });

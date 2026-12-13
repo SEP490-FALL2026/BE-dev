@@ -3,7 +3,7 @@ import { fromDateColumn, type BusinessDate } from '../../../core/business-date';
 import { toPricing } from './access-request-pricing.mapper';
 import type { NeedStepState, AccessRequestRecord, ReadableNeedWaitingReason, TicketRef } from './access-request.types';
 import { requestPolicyJson } from './access-request.json';
-import { currentMissingReasonOf, currentStateOf } from './access-request.policy';
+import { currentMissingReasonOf } from './access-request.policy';
 import { LIMIT_EXEMPTIONS, type LimitExemption } from './access-request.types';
 
 /** What a request is read as: the columns, the people it is for, its need steps with their decisions, and the lines of a group. */
@@ -196,7 +196,7 @@ export function toRecord(row: RequestRow): AccessRequestRecord {
     organizationId: row.organizationId,
     type: row.type,
     branch: row.branch,
-    state: currentStateOf(row.state),
+    state: row.state,
     routing: {
       mode: row.routingMode,
       oneStepReason: row.oneStepReason as import('./routing.policy').OneStepReason | null,

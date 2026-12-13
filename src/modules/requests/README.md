@@ -40,9 +40,8 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
   `access_request_proposals`, `access_request_assessments`, `access_request_replies`, `access_request_service_accounts` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn),
   `access_request_renewals`, `return_requests`. Nhóm: `access_request_lines`, `access_request_line_decisions`,
   `access_request_line_amounts`.
-- Chi tiêu: `request_budget_checks`, `request_budget_check_years`, `request_finance_reviews`, `spend_batches`,
-  `spend_batch_items`, `spend_decisions`, `request_supplements`, `request_supplement_drops`,
-  `budget_information_requests`.
+- Chi tiêu: `request_budget_checks`, `request_budget_check_years`, `spend_batches`,
+  `spend_batch_items`, `spend_decisions`, `request_supplements`, `request_supplement_drops`.
 - Trạng thái/SLA: `controlled_wait_alerts`, `step_sla_reminders`, `step_sla_reminder_recipients`,
   `congestion_incidents`, `request_status_cursor` (`prisma/models/requests.prisma`).
 - Hóa đơn mua: `purchase_invoices`, `purchase_invoice_documents`. Hồ sơ hóa đơn lệch: `invoice_discrepancy_cases`.

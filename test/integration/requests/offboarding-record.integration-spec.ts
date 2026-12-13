@@ -77,7 +77,6 @@ describe('recording a departure (integration, real PostgreSQL)', () => {
     const placements = await h.placements(person.employeeId);
     expect(placements[placements.length - 1].valid_to).toBe(h.day(11));
     // No confirmation of a handover is asked of anyone (QĐ-110g): recording the departure opens no duty.
-    expect(await h.count('handover_duties')).toBe(0);
     expect(await h.taskCount()).toBe(tasks);
     expect(await h.changeKinds(wire.id)).toEqual(['RECORDED']);
     const [event] = await h.auditEventsOf('OFFBOARDING_CASE.RECORDED', wire.id);
@@ -273,7 +272,6 @@ describe('recording a departure (integration, real PostgreSQL)', () => {
       expect(wire.checklist?.accountLock).toEqual({ state: 'PENDING', urgent: true });
       expect(await h.workState(person.employeeId)).toBe('TERMINATED/LEFT');
       expect(await h.employeeLeftOn(person.employeeId)).toBe(h.today());
-      expect(await h.count('handover_duties')).toBe(0);
       expect(await h.taskCount()).toBe(tasks);
       await h.readCase(wire.id, person.account).expect(401);
       expect((await h.auditEventsOf('OFFBOARDING_CASE.LEFT', wire.id)).length).toBe(1);

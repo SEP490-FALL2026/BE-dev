@@ -148,8 +148,7 @@ fixture SQL không chứng minh workflow tạo tài khoản. Dùng `bodyOf(respo
 - `support/seat-revocation-harness.ts`: the transfer harness with what the tests of a revocation of seats need: `seatOf` (a seat of a person
   the harness made, a person who joined long ago), `describePlan` (data loss and the notice of a plan), `open` (what a source module does
   to open a revocation), `revoked` (the completion of a task), `makeHeadFrom` (a head named for a day to come) and `auditActions`,
-  `liveTaskOf`, `assignmentRow` for what the database keeps. No handover is confirmed any more (`QĐ-110g`), so the harness has no duty:
-  a test that wants to say none was made counts the rows of `handover_duties` (the table stays until the later clean-up).
+  `liveTaskOf`, `assignmentRow` for what the database keeps. No handover is confirmed any more (`QĐ-110g`), so the harness has no duty.
 - `support/leave-harness.ts`: the transfer harness with what a long leave needs: `worker` (a person who joined long ago, so a leave may
   begin on any recent day), the six routes (`startLeave`, `changeReturnDate`, `confirmReturn`, `readLeave`, `listLeaves`, `leaveChanges`),
   `started` (a leave expected to begin), `noticeOverdueAt(day)` (the hourly reminder by hand, as of a day), `departure()` and `personnel()`

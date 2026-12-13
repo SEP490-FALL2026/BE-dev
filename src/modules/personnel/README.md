@@ -26,9 +26,7 @@ và lệnh `src/cli/record-super-admin-event/`.
 
 ## Bảng sở hữu
 
-- `department_transfers`, `department_transfer_changes`, `transfer_reviews`, `transfer_review_items`
-  (hai bảng sau chỉ còn dữ liệu cũ, không ai ghi: giữ theo expand–contract, drop ở đợt dọn),
-  `employee_leaves`, `employee_leave_changes`, `offboarding_cases`, `offboarding_case_changes`, `it_admin_handovers`, `personnel_notices`,
+- `department_transfers`, `department_transfer_changes`, `employee_leaves`, `employee_leave_changes`, `offboarding_cases`, `offboarding_case_changes`, `it_admin_handovers`, `personnel_notices`,
   `personnel_notice_verifications`, `personnel_notice_counters`, `super_admin_event_tickets`
   (`prisma/models/personnel.prisma`).
 - Hồ sơ nghỉ việc ghi/dời/hủy dòng chặn truy cập `employee_access_blocks` (bảng của `identity-access`, qua `IdentityAccessApi`) trong

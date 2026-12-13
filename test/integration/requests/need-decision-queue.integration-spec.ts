@@ -385,13 +385,7 @@ describe('the queue of the need steps of the person who holds them (integration,
       expect((await page(many.head.account)).pagination.totalItems).toBe(7);
       expect(large.length).toBe(small.length);
       const tables = new Set(large.flatMap(tablesOf));
-      for (const table of [
-        'budget_commitments',
-        'request_budget_checks',
-        'budget_versions',
-        'budget_version_lines',
-        'license_assignments',
-      ]) {
+      for (const table of ['budget_commitments', 'request_budget_checks', 'budget_versions', 'license_assignments']) {
         expect(tables.has(table)).toBe(false);
       }
     });

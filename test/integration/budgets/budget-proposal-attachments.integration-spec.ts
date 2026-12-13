@@ -81,17 +81,6 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
       expect(row.proposal_id).toBe(proposalId);
       expect(row.attached_at).toBeTruthy();
     }
-    // BM-10 has no lines (QĐ-111ab), and the documents are not read into lines either.
-    expect(
-      Number(
-        (
-          await h.ctx.sql.query<{ n: string }>(
-            `SELECT count(*) AS n FROM budget_proposal_lines WHERE proposal_id = $1`,
-            [proposalId],
-          )
-        ).rows[0].n,
-      ),
-    ).toBe(0);
     const events = await h.ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM audit_events WHERE action = 'BUDGET_ATTACHMENT.ATTACHED' AND resource_id = ANY($1::text[])`,
       [[attachment.id, second]],
