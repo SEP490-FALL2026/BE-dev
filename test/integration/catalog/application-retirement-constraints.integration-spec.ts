@@ -29,10 +29,9 @@ describe('the retirement of an application (integration, PostgreSQL constraints)
     const id = randomUUID();
     counter += 1;
     await sql.query(
-      `INSERT INTO applications (id, organization_id, kind, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, 'INTERNAL', $3, $3, $4, 'LOW', false, false, false, false)`,
-      [id, organizationId, `App ${counter}`, owner],
+      `INSERT INTO applications (id, organization_id, kind, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, 'INTERNAL', $3, $3, 'LOW')`,
+      [id, organizationId, `App ${counter}`],
     );
 
     return id;

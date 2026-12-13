@@ -32,30 +32,15 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
       decision: '2026-12-15',
       ceiling: '1000',
       reserve: null as string | null,
-      published: false,
-      first: false,
       ...over,
     };
 
     return sqlState(
       sql,
       `INSERT INTO budget_cycles (id, organization_id, year, submission_deadline, decision_deadline, annual_ceiling_minor,
-         shared_pool_reserve_minor, currency, opened_by_employee_id, opened_at, published_by_employee_id, published_at,
-         first_published_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'VND', $8, now(), $9, $10, $11, now())`,
-      [
-        row.id,
-        organizationId,
-        row.year,
-        row.submission,
-        row.decision,
-        row.ceiling,
-        row.reserve,
-        employeeId,
-        row.published ? employeeId : null,
-        row.published ? new Date() : null,
-        row.first ? new Date() : null,
-      ],
+         shared_pool_reserve_minor, currency, opened_by_employee_id, opened_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'VND', $8, now(), now())`,
+      [row.id, organizationId, row.year, row.submission, row.decision, row.ceiling, row.reserve, employeeId],
     );
   };
 
@@ -97,12 +82,6 @@ describe('budget cycles and department ceilings (integration, PostgreSQL constra
     expect(await cycle({ year: 2031, ceiling: '-1' })).toBe('23514');
     expect(await cycle({ year: 2032, reserve: '-1' })).toBe('23514');
     expect(await cycle({ year: 27 })).toBe('23514');
-  });
-
-  it('shows a published cycle only with a first publication, and the person who published it', async () => {
-    expect(await cycle({ year: 2033, published: true, first: true })).toBeNull();
-    expect(await cycle({ year: 2034, published: true, first: false })).toBe('23514');
-    expect(await cycle({ year: 2035, published: false, first: true })).toBeNull();
   });
 
   it('keeps a draft cycle with neither opening time nor opener, and refuses one with only one of them (QĐ-111z)', async () => {

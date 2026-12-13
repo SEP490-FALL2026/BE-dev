@@ -146,12 +146,12 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
 
     expect(await statusOf(applicationId)).toBe('RETIRED');
     const row = (
-      await h.ctx.sql.query<{ retirement_confirmation_id: string | null; retired_by_app_user_id: string }>(
-        `SELECT retirement_confirmation_id, retired_by_app_user_id FROM applications WHERE id = $1`,
+      await h.ctx.sql.query<{ retired_by_app_user_id: string }>(
+        `SELECT retired_by_app_user_id FROM applications WHERE id = $1`,
         [applicationId],
       )
     ).rows[0];
-    expect(row).toEqual({ retirement_confirmation_id: null, retired_by_app_user_id: h.it1.appUserId });
+    expect(row).toEqual({ retired_by_app_user_id: h.it1.appUserId });
     const events = (await h.auditEvents('Application', applicationId)).filter((event) =>
       /RETIREMENT_CONFIRMED|RETIRED/.test(event.action),
     );

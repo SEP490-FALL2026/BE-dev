@@ -243,7 +243,7 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
       expect(await commitments(r1)).toEqual([{ state: 'HELD' }]);
       expect(await h.codesFor(u.member.employeeId, r1)).toContain('REQUEST_SPEND_APPROVED');
       await expect(
-        h.ctx.sql.query(`UPDATE spend_decisions SET override_reason = 'changed' WHERE request_id = $1`, [r1]),
+        h.ctx.sql.query(`UPDATE spend_decisions SET decision = 'REJECTED' WHERE request_id = $1`, [r1]),
       ).rejects.toThrow();
     });
 

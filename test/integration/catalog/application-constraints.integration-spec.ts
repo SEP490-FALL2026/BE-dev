@@ -60,20 +60,16 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
     kind?: string;
     vendorId?: string | null;
     lineId?: string | null;
-    communication?: [boolean, boolean, boolean];
-    isCommunicationService?: boolean;
     domains?: string[];
   }
   const insertApp = (input: AppInput) => {
-    const [a, b, c] = input.communication ?? [false, false, false];
     const name = input.name ?? `App ${randomUUID()}`;
 
     return sqlState(
       sql,
       `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, dictionary_line_id,
-         business_owner_employee_id, data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings,
-         comm_mailbox, is_communication_service, domains)
-       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $6, $7, $8, 'MEDIUM'::"DataSensitivity", $9, $10, $11, $12, $13)`,
+         data_sensitivity, domains)
+       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $6, $7, 'MEDIUM'::"DataSensitivity", $8)`,
       [
         randomUUID(),
         organizationId,
@@ -82,11 +78,6 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
         name,
         name.toLowerCase(),
         input.lineId ?? null,
-        ownerId,
-        a,
-        b,
-        c,
-        input.isCommunicationService ?? (a || b || c),
         input.domains ?? [],
       ],
     );
@@ -152,20 +143,6 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
       expect(await insertApp({ kind: 'INTERNAL', vendorId: vendor })).toBe('23514');
     });
 
-    it('keeps the communication flag equal to the or of the three answers', async () => {
-      const vendor = await insertVendor('Flag vendor');
-
-      expect(await insertApp({ vendorId: vendor, communication: [true, false, false] })).toBeNull();
-      expect(await insertApp({ vendorId: vendor, communication: [false, false, true] })).toBeNull();
-      expect(await insertApp({ vendorId: vendor, communication: [false, false, false] })).toBeNull();
-      expect(
-        await insertApp({ vendorId: vendor, communication: [true, true, true], isCommunicationService: false }),
-      ).toBe('23514');
-      expect(
-        await insertApp({ vendorId: vendor, communication: [false, false, false], isCommunicationService: true }),
-      ).toBe('23514');
-    });
-
     it('allows at most twenty domains', async () => {
       const vendor = await insertVendor('Domain vendor');
       const many = Array.from({ length: 21 }, (_, index) => `d${index}.example.com`);
@@ -207,15 +184,14 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
       expect(await insertApp({ kind: 'INTERNAL', lineId: line })).toBe('23514');
     });
 
-    it('refuses an unknown business owner, vendor and functional group (foreign keys)', async () => {
+    it('refuses an unknown vendor and functional group (foreign keys)', async () => {
       const vendor = await insertVendor('Fk vendor');
-      const insert = (overrides: { vendor?: string; owner?: string; functionalGroup?: string | null }) =>
+      const insert = (overrides: { vendor?: string; functionalGroup?: string | null }) =>
         sqlState(
           sql,
           `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, functional_group_id,
-             business_owner_employee_id, data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings,
-             comm_mailbox, is_communication_service)
-           VALUES ($1, $2, 'SAAS', $3, $4, $5, $6, $7, 'LOW', false, false, false, false)`,
+             data_sensitivity)
+           VALUES ($1, $2, 'SAAS', $3, $4, $5, $6, 'LOW')`,
           [
             randomUUID(),
             organizationId,
@@ -223,13 +199,11 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
             `Fk app ${randomUUID()}`,
             `fk app ${randomUUID()}`,
             overrides.functionalGroup ?? null,
-            overrides.owner ?? ownerId,
           ],
         );
 
       expect(await insert({})).toBeNull();
       expect(await insert({ vendor: randomUUID() })).toBe('23503');
-      expect(await insert({ owner: randomUUID() })).toBe('23503');
       expect(await insert({ functionalGroup: randomUUID() })).toBe('23503');
     });
   });
@@ -239,10 +213,9 @@ describe('vendors, functional groups and applications (integration, PostgreSQL c
       const vendor = await insertVendor('Proposal vendor');
       const appId = randomUUID();
       await sql.query(
-        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-           data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-         VALUES ($1, $2, 'SAAS', $3, 'Proposed app', 'proposed app', $4, 'LOW', false, false, false, false)`,
-        [appId, organizationId, vendor, ownerId],
+        `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+         VALUES ($1, $2, 'SAAS', $3, 'Proposed app', 'proposed app', 'LOW')`,
+        [appId, organizationId, vendor],
       );
       const insert = (domains: string[], source: string | null) =>
         sqlState(

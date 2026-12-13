@@ -202,19 +202,6 @@ describe('the histories of requests by role (integration, real PostgreSQL)', () 
       expect(h.codeOf(await get(PATH, design.member.account).expect(403))).toBe('AUTHORIZATION.FORBIDDEN');
     });
 
-    it('QĐ-111h: there is no GH-3 flag any more: a request an older release flagged reads like any other, with no flag and no reason on the row', async () => {
-      await h.ctx.sql.query(
-        `UPDATE access_requests SET many_paid_software = true, many_paid_software_count = 12, many_paid_software_reason = $2 WHERE id = $1`,
-        [r.other, 'Needs both design suites for the client'],
-      );
-      const rows = h.dataOf<HistoryPage>(await get(PATH, h.it1, { pageSize: 100 }).expect(200)).items;
-      const byId = new Map(rows.map((row) => [row.id, row]));
-
-      expect(byId.get(r.other)).not.toHaveProperty('flags');
-      expect(JSON.stringify(rows)).not.toContain('Needs both design suites for the client');
-      expect(byId.get(r.other)?.reserveUsed).toBe(false);
-    });
-
     it('answers no figure of money on a row', async () => {
       const page = h.dataOf<HistoryPage>(await get(PATH, h.it1, { pageSize: 100 }).expect(200));
 

@@ -62,10 +62,9 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   const insertApplication = async (kind: string, vendorId: string | null, name: string): Promise<string> => {
     const id = randomUUID();
     await sql.query(
-      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $6, $7, 'LOW', false, false, false, false)`,
-      [id, organizationId, kind, vendorId, name, name.toLowerCase(), ownerId],
+      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, $6, 'LOW')`,
+      [id, organizationId, kind, vendorId, name, name.toLowerCase()],
     );
 
     return id;

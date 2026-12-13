@@ -33,10 +33,9 @@ describe('the software a person may request, and the plans bound to a machine (i
 
   const application = (id: string, name: string, kind: 'LICENSED' | 'SAAS') =>
     sql.query(
-      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, lower($5), $6, 'LOW', false, false, false, false)`,
-      [id, org, kind, vendor, name, owner],
+      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, $3::"ApplicationKind", $4, $5, lower($5), 'LOW')`,
+      [id, org, kind, vendor, name],
     );
   const plan = (id: string, applicationId: string, name: string, type: 'K2' | 'K4', binding: string | null) =>
     sql.query(
