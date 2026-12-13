@@ -238,34 +238,6 @@ export function validateProposeLines(input: {
   return { accepted: { choice, quantity, totalQuantity, totalSeatsToday, lineDecisions, minimumEvidenceRequired } };
 }
 
-/** Validates outcome `nextPeriod.lines` quantities against proposed per-line quantities (`422 QUANTITY_INVALID`). */
-export function validateOutcomeLines(
-  proposedByLine: ReadonlyMap<string, number>,
-  outcomeLines: readonly ProposedLineItem[],
-): RecordRefusal | null {
-  if (outcomeLines.length !== proposedByLine.size) {
-    return {
-      problem: 'QUANTITY_INVALID',
-      details: { expectedLines: proposedByLine.size, givenLines: outcomeLines.length },
-    };
-  }
-  const seen = new Set<string>();
-  const mismatches: { subscriptionLineId: string; proposed: number | null; quantity: number }[] = [];
-  for (const item of outcomeLines) {
-    if (seen.has(item.subscriptionLineId) || !proposedByLine.has(item.subscriptionLineId)) {
-      mismatches.push({ subscriptionLineId: item.subscriptionLineId, proposed: null, quantity: item.quantity });
-      continue;
-    }
-    seen.add(item.subscriptionLineId);
-    const proposed = proposedByLine.get(item.subscriptionLineId)!;
-    if (item.quantity !== proposed) {
-      mismatches.push({ subscriptionLineId: item.subscriptionLineId, proposed, quantity: item.quantity });
-    }
-  }
-
-  return mismatches.length > 0 ? { problem: 'QUANTITY_INVALID', details: { lines: mismatches } } : null;
-}
-
 /** Shifts period dates forward by one commitment term for system auto-renewal (Ca B). */
 function resolveAutoStartDate(
   period: Pick<RenewalPeriodFacts, 'renewalDate' | 'endDate'>,

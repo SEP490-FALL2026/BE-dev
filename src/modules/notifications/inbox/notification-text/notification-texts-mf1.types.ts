@@ -275,50 +275,6 @@ export const MF1_TEXTS = {
         'Renewal request {requestId:name} was approved but could not be applied[: {problem:enum}]. The access keeps its old end date.',
     },
   },
-  REQUEST_FINANCE_REVIEW_OPENED: {
-    vi: {
-      title: 'Yêu cầu chuyển sang Finance rà soát',
-      message: 'Yêu cầu {requestId:name} đã được chuyển cho Finance rà soát ngân sách.',
-    },
-    en: {
-      title: 'Request sent to Finance for review',
-      message: 'Request {requestId:name} was sent to Finance for a budget review.',
-    },
-  },
-  REQUEST_RETURNED_BY_FINANCE: {
-    vi: {
-      title: 'Finance trả lại yêu cầu',
-      message: 'Finance đã trả lại yêu cầu {requestId:name} cho bạn.[ Lý do: {reason}.]',
-    },
-    en: {
-      title: 'Request returned by Finance',
-      message: 'Finance returned request {requestId:name} to you.[ Reason: {reason}.]',
-    },
-  },
-  REQUEST_AWAITING_BUDGET: {
-    vi: {
-      title: 'Yêu cầu chờ ngân sách',
-      message:
-        'Yêu cầu {requestId:name} đang chờ ngân sách[ năm {year}][ của {costCenterId:name}] được lập hoặc điều chỉnh.',
-    },
-    en: {
-      title: 'Request is waiting for budget',
-      message:
-        'Request {requestId:name} is waiting for the[ {year}] budget[ of {costCenterId:name}] to be made or revised.',
-    },
-  },
-  REQUEST_BUDGET_VERSION_ENDED: {
-    vi: {
-      title: 'Phiên bản ngân sách mà yêu cầu chờ đã kết thúc',
-      message:
-        'Phiên bản ngân sách[ năm {year}][ của {costCenterId:name}] mà yêu cầu {requestId:name} đang chờ đã kết thúc[ ({decision})].',
-    },
-    en: {
-      title: 'The budget version a request waited for has ended',
-      message:
-        'The[ {year}] budget version[ of {costCenterId:name}] that request {requestId:name} was waiting for has ended[ ({decision})].',
-    },
-  },
   REQUEST_RESERVE_CONFIRMATION_NEEDED: {
     vi: {
       title: 'Cần xác nhận dùng quỹ dự phòng',

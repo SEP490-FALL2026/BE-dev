@@ -67,13 +67,6 @@ export const adjustmentQuerySchema = z.strictObject({
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
 
-export const adjustmentIdParamSchema = z.strictObject({ id: z.uuid() });
-
-export const decideAdjustmentBodySchema = z.strictObject({
-  decision: z.enum(['APPROVE', 'REJECT']),
-  reason: z.string().trim().min(1).max(1000).optional().meta({ description: 'Required when the decision is REJECT.' }),
-});
-
 const person = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
 const costCenter = z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() });
 
@@ -119,8 +112,6 @@ export class TransferChallengeBodyDto extends createZodDto(transferBodySchema) {
 export class CreateAdjustmentBodyDto extends createZodDto(createAdjustmentBodySchema) {}
 export class TransferChallengeResponseDto extends createZodDto(successEnvelopeSchema(confirmationChallengeSchema)) {}
 export class AdjustmentQueryDto extends createZodDto(adjustmentQuerySchema) {}
-export class AdjustmentIdParamDto extends createZodDto(adjustmentIdParamSchema) {}
-export class DecideAdjustmentBodyDto extends createZodDto(decideAdjustmentBodySchema) {}
 export class AdjustmentResponseDto extends createZodDto(successEnvelopeSchema(adjustmentSchema)) {}
 export class AdjustmentListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(adjustmentSchema), pagination })),

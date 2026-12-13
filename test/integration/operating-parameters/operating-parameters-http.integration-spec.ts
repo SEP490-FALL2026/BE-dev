@@ -106,7 +106,14 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       const parameters = await list();
 
       expect(parameters.get('APPROVAL_SLA_WORKING_DAYS')).toMatchObject({ value: 2, isDefault: true, changedAt: null });
-      expect(parameters.get('ACTIVITY_WINDOW_MINUTES')?.value).toBe(5);
+      for (const retired of [
+        'ACTIVITY_WINDOW_MINUTES',
+        'FORECAST_ERROR_THRESHOLD_PERCENT',
+        'INVITATION_REMINDER_DAYS',
+        'INVITATION_WITHDRAW_DAYS',
+      ]) {
+        expect(parameters.has(retired)).toBe(false);
+      }
       expect(parameters.has('FISCAL_YEAR_START_MONTH')).toBe(false);
       expect(parameters.get('SPEND_SUBMISSION_WAIT_WORKING_DAYS')?.value).toBe(2);
       expect(parameters.has('BUDGET_PERIOD_KIND')).toBe(false);
@@ -145,7 +152,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
         'REQUEST_OPEN_NEW_LIMIT',
         'RENEWAL_WINDOW_DAYS',
-        'FORECAST_ERROR_THRESHOLD_PERCENT',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
         'FX_CARD_FEE_BP',
@@ -159,15 +165,12 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
         'SAAS_ISSUE_REOPEN_WORKING_DAYS',
         'REVOCATION_DUE_WORKING_DAYS',
-        'INVITATION_REMINDER_DAYS',
-        'INVITATION_WITHDRAW_DAYS',
         'DOCUMENT_MAX_SIZE_MB',
         'SUBSCRIPTION_ADJUSTMENT_DAYS_MONTHLY',
         'SUBSCRIPTION_ADJUSTMENT_DAYS_ANNUAL',
         'SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL',
         'SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS',
         'SEAT_PURCHASE_LATE_INVOICE_DAYS',
-        'ACTIVITY_WINDOW_MINUTES',
         'DETECTION_THRESHOLD_DAYS',
         'GHOST_SEAT_NEW_ASSIGNMENT_GRACE_DAYS',
         'GHOST_SEAT_DECISION_WORKING_DAYS',
@@ -185,7 +188,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'BUDGET',
         'PERSONNEL',
         'PROVISIONING',
-        'ACCOUNT',
         'DOCUMENT',
         'SUBSCRIPTION',
         'USAGE',
@@ -208,12 +210,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         group: 'PROVISIONING',
         value: 5,
         unitLabel: 'ngày làm việc',
-      });
-      expect(byKey.get('FORECAST_ERROR_THRESHOLD_PERCENT')).toMatchObject({
-        group: 'BUDGET',
-        groupLabel: 'Ngân sách và chi phí',
-        unit: 'percent',
-        unitLabel: '%',
       });
       expect(byKey.get('SHARED_POOL_RESERVE_WARN_PERCENT')).toMatchObject({
         group: 'BUDGET',
@@ -327,25 +323,13 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('answers the same value with the parameter and records nothing', async () => {
-      await setParameter('ACTIVITY_WINDOW_MINUTES', 5).expect(200);
-      await setParameter('FORECAST_ERROR_THRESHOLD_PERCENT', 30).expect(200);
-      await setParameter('FORECAST_ERROR_THRESHOLD_PERCENT', 30).expect(200);
+      await setParameter('RENEWAL_WINDOW_DAYS', 30).expect(200);
+      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 30).expect(200);
+      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 30).expect(200);
 
-      expect(await auditFor('ACTIVITY_WINDOW_MINUTES')).toEqual([]);
-      expect(await rows('ACTIVITY_WINDOW_MINUTES')).toEqual([]);
-      expect(await auditFor('FORECAST_ERROR_THRESHOLD_PERCENT')).toHaveLength(1);
-    });
-
-    it('refuses a forecast error of 50%, outside 10 to 40, and changes nothing (AC-3)', async () => {
-      const before = (await list()).get('FORECAST_ERROR_THRESHOLD_PERCENT');
-
-      const response = await setParameter('FORECAST_ERROR_THRESHOLD_PERCENT', 50).expect(422);
-
-      expect(errorOf(response)).toMatchObject({
-        code: 'PARAMETER.VALUE_INVALID',
-        details: { key: 'FORECAST_ERROR_THRESHOLD_PERCENT', problem: 'OUT_OF_RANGE' },
-      });
-      expect((await list()).get('FORECAST_ERROR_THRESHOLD_PERCENT')).toEqual(before);
+      expect(await auditFor('RENEWAL_WINDOW_DAYS')).toEqual([]);
+      expect(await rows('RENEWAL_WINDOW_DAYS')).toEqual([]);
+      expect(await auditFor('SHARED_POOL_RESERVE_CAP_PERCENT')).toHaveLength(1);
     });
 
     it.each([
@@ -362,20 +346,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect((await list()).get(key)).toEqual(before);
     });
 
-    it('sets the retry count, the reminder and the withdrawal, and refuses a withdrawal before the reminder (AC-13)', async () => {
+    it('sets the retry count and records the audit trail (AC-13)', async () => {
       await setParameter('PROVISIONING_RETRY_COUNT', 5).expect(200);
-      await setParameter('INVITATION_REMINDER_DAYS', 4).expect(200);
-      await setParameter('INVITATION_WITHDRAW_DAYS', 20).expect(200);
 
-      const refused = await setParameter('INVITATION_WITHDRAW_DAYS', 4).expect(422);
-      const refusedReminder = await setParameter('INVITATION_REMINDER_DAYS', 20).expect(422);
-
-      expect(errorOf(refused).details).toMatchObject({ problem: 'INCONSISTENT' });
-      expect(errorOf(refusedReminder).details).toMatchObject({ problem: 'INCONSISTENT' });
       const parameters = await list();
       expect(parameters.get('PROVISIONING_RETRY_COUNT')?.value).toBe(5);
-      expect(parameters.get('INVITATION_REMINDER_DAYS')?.value).toBe(4);
-      expect(parameters.get('INVITATION_WITHDRAW_DAYS')?.value).toBe(20);
       expect((await auditFor('PROVISIONING_RETRY_COUNT'))[0]).toMatchObject({
         before: { value: 3 },
         after: { value: 5 },
@@ -662,7 +637,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
       // TV-C adds REVOCATION_DUE_WORKING_DAYS.
       // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
-      expect(parameters.size).toBe(40);
+      // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
+      expect(parameters.size).toBe(36);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {
@@ -696,7 +672,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('does not let the database hold two current values for one key, even if two writers meet', async () => {
-      const key = 'ACTIVITY_WINDOW_MINUTES';
+      const key = 'DOCUMENT_MAX_SIZE_MB';
       await setParameter(key, 6).expect(200);
       const answers = await Promise.all([setParameter(key, 7), setParameter(key, 8), setParameter(key, 9)]);
 

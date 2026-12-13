@@ -32,6 +32,20 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
     expect(entry?.resourceTypes).toEqual(['ACCESS_REQUEST_STEP', 'ACCESS_REQUEST']);
   });
 
+  it('excludes retired dead audit actions and retains active password and budget version actions', () => {
+    const actions = new Set(AUDIT_ACTION_CATALOG.map((item) => item.action));
+    for (const removed of [
+      'BUDGET_ADJUSTMENT.APPROVED',
+      'BUDGET_ADJUSTMENT.PENDING',
+      'BUDGET_ADJUSTMENT.REJECTED',
+      'PURCHASE_INVOICE.SIGNING_CODE_REJECTED',
+    ]) {
+      expect(actions.has(removed)).toBe(false);
+    }
+    expect(actions.has('BUDGET_VERSION.APPROVED')).toBe(true);
+    expect(actions.has('APP_USER.PASSWORD_CHANGED')).toBe(true);
+  });
+
   it('sorts items by (module, action), filters by module, maps primary resourceType, and paginates cleanly', () => {
     const firstPage = auditActionPage({ page: 1, pageSize: 5 });
 

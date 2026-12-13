@@ -22,4 +22,3 @@ export const groundsBodySchema = z.strictObject({
 export const groundsNoteBodySchema = z.string().trim().min(1).max(500);
 
 /** The same basis where it is only needed in some cases (a return on another day than the approved one). */
-export const optionalGroundsBodySchema = groundsBodySchema.optional();

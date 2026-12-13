@@ -27,14 +27,6 @@ export class LicenseLotMismatchError extends Error {
   }
 }
 
-/** The plan, the purpose and the origin of a lot never change. */
-export class LicenseLotFixedError extends Error {
-  constructor() {
-    super('The plan, the purpose and the origin of a lot never change.');
-    this.name = 'LicenseLotFixedError';
-  }
-}
-
 /** Only the IT Admin who answers for the lot changes it or puts keys in it: another IT Admin does not stand in for them. */
 export class LicenseLotNotResponsibleError extends Error {
   constructor() {

@@ -17,7 +17,6 @@ import {
   isEditable,
   versionDecidedDetail,
   proposalIsSucceedable,
-  totalOf,
   versionSourceOf,
   versionWaitingReason,
   yearEndOfVersion,
@@ -63,13 +62,6 @@ describe('which fiscal years take a proposal (US-06-10 AC-9)', () => {
     ['the first day after it', 2026, '2027-01-01', false],
   ])('%s', (_name, year, today, open) => {
     expect(yearIsOpen(year, day(today))).toBe(open);
-  });
-});
-
-describe('adding up a version', () => {
-  it('is the sum of the lines', () => {
-    expect(totalOf([{ amountMinor: 50_000_000n }, { amountMinor: 20_000_000n }])).toBe(70_000_000n);
-    expect(totalOf([])).toBe(0n);
   });
 });
 

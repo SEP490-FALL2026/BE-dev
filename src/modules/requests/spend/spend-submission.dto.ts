@@ -258,9 +258,6 @@ export class SupplementResponseDto extends createZodDto(
 export class SupplementListResponseDto extends createZodDto(page(supplementSchema)) {}
 
 export type QueueItemWire = z.infer<typeof queueItemSchema>;
-export type SubmitResultWire = z.infer<typeof submitResultSchema>;
-export type ReserveConfirmationResultWire = z.infer<typeof reserveConfirmationResultSchema>;
-export type SubmitBatchBody = z.infer<typeof submitBatchBodySchema>;
 export type BatchWire = z.infer<typeof batchSchema>;
 export type BatchItemWire = z.infer<typeof batchItemSchema>;
 export type SupplementWire = z.infer<typeof supplementSchema>;

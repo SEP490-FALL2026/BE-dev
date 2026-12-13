@@ -150,17 +150,6 @@ export function overduePurchaseInvoiceRecipients(input: {
   return input.superAdmin !== null ? [input.superAdmin] : [];
 }
 
-export function seatPurchasePeriodCutoff(
-  billingCycle: BillingCycleKind | null,
-  renewalDate: BusinessDate | null,
-  endDate: BusinessDate | null,
-  purchasedOn: BusinessDate,
-): BusinessDate | null {
-  const boundary = nextBillingBoundary({ billingCycle, renewalDate, endDate, fromDate: purchasedOn });
-
-  return boundary === null ? null : addDays(boundary, -1);
-}
-
 /** Validates optional tier-step and seat-type-switch modes: mutually exclusive, each requires 1 item. */
 export function assertPurchaseModeValid(input: {
   itemCount: number;

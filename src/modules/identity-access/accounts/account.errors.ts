@@ -52,13 +52,6 @@ export class LoginEmailRequiredError extends Error {
   }
 }
 
-export class LoginEmailNotWorkEmailError extends Error {
-  constructor() {
-    super('The login email must be the work email of the employee.');
-    this.name = 'LoginEmailNotWorkEmailError';
-  }
-}
-
 export class LoginEmailInvalidError extends Error {
   constructor() {
     super('The login email is not a valid address.');

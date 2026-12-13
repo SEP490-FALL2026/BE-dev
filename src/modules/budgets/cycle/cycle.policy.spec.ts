@@ -1,6 +1,5 @@
 import {
   proposalWorkRefusal,
-  cycleAcceptsWork,
   cycleStateOf,
   isPastYear,
   isReserveOverCeiling,
@@ -71,11 +70,6 @@ describe('the budget cycle policy (QĐ-111z)', () => {
     expect(isPastYear(2025, 2026)).toBe(true);
     expect(isPastYear(2026, 2026)).toBe(false);
     expect(isPastYear(2027, 2026)).toBe(false);
-  });
-
-  it('accepts the work of the heads once Finance opened the cycle, and not while it is a draft', () => {
-    expect(cycleAcceptsWork({ openedAt: null })).toBe(false);
-    expect(cycleAcceptsWork({ openedAt: new Date('2026-11-01T00:00:00Z') })).toBe(true);
   });
 });
 

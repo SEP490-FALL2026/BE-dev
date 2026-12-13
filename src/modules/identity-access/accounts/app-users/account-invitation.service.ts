@@ -17,7 +17,6 @@ import {
   EmployeeTerminatedError,
   FinanceAlreadyAssignedError,
   LoginEmailInvalidError,
-  LoginEmailNotWorkEmailError,
   LoginEmailRequiredError,
   RoleRequestRefusedError,
   SpendingApproverAccountNotUsableError,
@@ -28,7 +27,6 @@ import { RoleGrantService } from '../role-grant.service';
 
 export interface CreateAccountInput {
   employeeId: string;
-  loginEmail?: string;
   role?: RequestedRole;
 }
 
@@ -69,7 +67,7 @@ export class AccountInvitationService {
         const current = await this.organizationReads.getEmployee(input.employeeId, tx);
         if (!current) throw new EmployeeNotFoundError(input.employeeId);
         if (!employeeHasNotLeft(current)) throw new EmployeeTerminatedError();
-        const { loginEmail, normalized } = this.resolveLoginEmail(current.workEmail, input.loginEmail);
+        const { loginEmail, normalized } = this.resolveLoginEmail(current.workEmail);
         if ((await this.accounts.findAccountIdByEmployee(tx, input.employeeId)) !== null) {
           throw new AccountAlreadyExistsError();
         }
@@ -140,16 +138,11 @@ export class AccountInvitationService {
 
   /**
    * The login email is the work email of the employee as locked, not of the earlier unlocked read (lock protocol rule 2).
-   * `sent` is the deprecated `loginEmail` of the body: it must be the same address (case aside) and is never stored.
    */
-  private resolveLoginEmail(
-    workEmail: string | null,
-    sent: string | undefined,
-  ): { loginEmail: string; normalized: string } {
+  private resolveLoginEmail(workEmail: string | null): { loginEmail: string; normalized: string } {
     if (!workEmail) throw new LoginEmailRequiredError();
     const loginEmail = workEmail.trim();
     const normalized = this.normalizeLoginEmail(loginEmail);
-    if (sent !== undefined && this.normalizeLoginEmail(sent) !== normalized) throw new LoginEmailNotWorkEmailError();
 
     return { loginEmail, normalized };
   }

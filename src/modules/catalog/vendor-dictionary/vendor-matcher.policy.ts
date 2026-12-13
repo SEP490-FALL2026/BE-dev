@@ -13,8 +13,6 @@ export interface MatchableLine {
   groupDomains: string[];
 }
 
-export type VendorMatchMethod = 'DOMAIN' | 'PATTERN' | 'NAME';
-
 export { searchKey };
 
 const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;

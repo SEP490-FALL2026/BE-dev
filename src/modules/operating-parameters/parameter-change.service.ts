@@ -44,7 +44,7 @@ export class ParameterChangeService {
     await this.runner.run(async (tx) => {
       await this.repo.lockKey(tx, key);
       const current = effectiveValues(await this.repo.currentRows(tx));
-      const verdict = validateParameterValue(key, value, current);
+      const verdict = validateParameterValue(key, value);
       if (!verdict.ok) {
         throw verdict.reason === 'UNKNOWN_KEY'
           ? new ParameterNotFoundError(key)

@@ -1,7 +1,6 @@
 import request from 'supertest';
 import { BudgetFactsRepo } from '../../src/modules/budgets/budget/budget-facts.repo';
 import type { IssuedConfirmation } from '../../src/modules/identity-access/public/confirmation.types';
-import type { ApiAccount } from './api-accounts';
 import { confirmationBody, decryptConfirmationCode } from './confirmation-challenge';
 import type { SpendHarness, Unit } from './spend-harness';
 
@@ -79,8 +78,6 @@ export function adjustmentCalls(h: SpendHarness) {
   };
   const transfer = (from: Unit, to: Unit, tr: number, extra: Record<string, unknown> = {}): Promise<request.Response> =>
     make(transferBody(from, to, tr, extra));
-  const decide = (id: string, body: Record<string, unknown>, account: ApiAccount = h.deciderOf()): request.Test =>
-    request(h.server()).post(`/api/v1/budget-adjustments/${id}/decision`).set(h.as(account)).send(body);
   const made = async (response: PromiseLike<request.Response>): Promise<AdjustmentWire> => {
     const done = await response;
     if (done.status !== 201) throw new Error(`transfer: ${done.status} ${JSON.stringify(done.body)}`);
@@ -127,7 +124,6 @@ export function adjustmentCalls(h: SpendHarness) {
     confirm,
     coded,
     transfer,
-    decide,
     made,
     code,
     details,

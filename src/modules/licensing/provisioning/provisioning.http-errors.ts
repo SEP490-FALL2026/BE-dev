@@ -32,7 +32,6 @@ import {
   ProvisioningTaskStateError,
   ProvisioningTypeNotSupportedError,
   RevocationCompletionError,
-  RevocationHookRefusedError,
   RevocationRefusedError,
   SeatApplicationRetiredError,
   SeatQuantityUnknownError,
@@ -179,10 +178,6 @@ export function toProvisioningApiException(error: unknown): unknown {
     return refuse(CONFLICT, `REVOCATION.${error.problem}`, error.message, {
       ...(error.provisioningType ? { provisioningType: error.provisioningType } : {}),
     });
-  }
-  if (error instanceof RevocationHookRefusedError) {
-    // The module that extends the revocation names the code; the answer is a conflict, nothing was changed.
-    return refuse(CONFLICT, error.code, error.message, error.details);
   }
   if (error instanceof ProvisioningAnotherItAdminNeededError) {
     return refuse(HttpStatus.FORBIDDEN, 'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED', error.message);

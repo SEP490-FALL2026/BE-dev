@@ -53,8 +53,6 @@ export const transferSnapshotSchema = z.strictObject({
     .nullable(),
 });
 
-export type TransferPhaseWire = z.infer<typeof transferPhaseSchema>;
-export type GraceWire = z.infer<typeof graceSchema>;
 export type OldRightWire = z.infer<typeof oldRightSchema>;
 export type TransferSnapshotWire = z.infer<typeof transferSnapshotSchema>;
 

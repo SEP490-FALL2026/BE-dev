@@ -97,7 +97,7 @@ export class ApplicationRetirementService {
         subscriptionTotal: blockers.subscriptionTotal,
       });
       // No confirmation to name: the column stays null (the database allows it).
-      await this.applications.markRetired(tx, applicationId, { appUserId: actor.appUserId, confirmationId: null, now });
+      await this.applications.markRetired(tx, applicationId, { appUserId: actor.appUserId, now });
       await this.audit.record(
         tx,
         catalogAuditEvent(

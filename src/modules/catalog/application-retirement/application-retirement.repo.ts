@@ -5,7 +5,6 @@ import { DbTx } from '../../../infrastructure/database/transaction-runner';
 export interface RetirementState {
   retiredAt: Date | null;
   retiredByAppUserId: string | null;
-  retirementConfirmationId: string | null;
 }
 
 /**
@@ -19,7 +18,7 @@ export class ApplicationRetirementRepo {
   async stateOf(applicationId: string, tx?: DbTx): Promise<RetirementState | null> {
     return (tx ?? this.prisma).application.findUnique({
       where: { id: applicationId },
-      select: { retiredAt: true, retiredByAppUserId: true, retirementConfirmationId: true },
+      select: { retiredAt: true, retiredByAppUserId: true },
     });
   }
 }

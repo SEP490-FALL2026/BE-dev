@@ -13,7 +13,6 @@ export interface ExpiredRightWire {
   plan: { planId: string; provisioningType: string; dataLossOnRemoval: boolean };
   expectedEndDate: string;
   daysOverdue: number;
-  debt: boolean;
   status: 'WAITING_RENEWAL_DECISION' | 'READY_TO_REVOKE' | 'REVOCATION_OPEN';
   pendingRenewal: { requestId: string; state: string } | null;
   revocation: { taskId: string; status: string } | null;

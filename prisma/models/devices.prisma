@@ -251,7 +251,7 @@ model DeviceStopRequest {
   dueAt               DateTime?                @map("due_at") @db.Timestamptz(3)
   state               DeviceStopRequestState
   invalidReason       DeviceStopInvalidReason? @map("invalid_reason")
-  invalidNote         String?                  @map("invalid_note")
+  invalidNote         String?                  @map("invalid_note") @ignore
   handledByAppUserId  String?                  @map("handled_by_app_user_id") @db.Uuid
   handledAt           DateTime?                @map("handled_at") @db.Timestamptz(3)
   selfHandled         Boolean                  @default(false) @map("self_handled")

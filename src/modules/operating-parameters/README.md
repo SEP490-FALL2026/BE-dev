@@ -40,8 +40,7 @@ Module nhỏ, chưa chia capability; mọi file ở gốc module.
   nhóm nên `GET /operating-parameters` trả theo thứ tự nhóm. Wire thêm `label`, `group`, `groupLabel`, `unitLabel`;
   `constraints` là `oneOf` ba dạng (`int`, `enum` kèm `optionLabels`, `int-list`) phân biệt bằng `kind`. Số lựa chọn của
   `enum` bị chặn bởi `ENUM_OPTIONS_MAX` (khóa registry `operatingParameterList#constraints.options`, `LD-17`).
-- `constraints` chỉ tả miền của **từng** tham số. Một luật xuyên tham số chưa có trong `constraints`: `INVITATION_WITHDRAW_DAYS` >
-  `INVITATION_REMINDER_DAYS` (`INCONSISTENT`); client vẫn nhận chúng dưới dạng lỗi của `PUT`.
+- `constraints` tả miền của từng tham số.
 - Ngày không làm việc: cùng controller (`/non-working-dates*`) → `non-working-dates.service.ts`.
 - Tiền tệ báo cáo: `reporting-currency.controller.ts` (`GET /reporting-currency`, Super Admin) →
   `reporting-currency.service.ts`. Không có `PUT`: route đã xóa.

@@ -34,7 +34,7 @@ describe('the table of the adjustments keeps what was asked and is decided once 
   const supplement = (over: Partial<NewAdjustment> = {}): NewAdjustment => ({
     organizationId,
     year: (year += 1),
-    kind: 'SUPPLEMENT',
+    kind: 'FROM_SHARED_POOL',
     fromCostCenterId: null,
     toCostCenterId: randomUUID(),
     amountMinor: 20_000_000n,
@@ -47,21 +47,19 @@ describe('the table of the adjustments keeps what was asked and is decided once 
   });
   const write = (input: NewAdjustment) => runner.run((tx) => repo.insert(tx, input));
 
-  it('writes each of the four kinds and reads them back, pending', async () => {
-    const [a, b, c, d] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  it('writes each of the active kinds and reads them back, pending', async () => {
+    const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()];
     const made = [
       await write(supplement({ toCostCenterId: a })),
       await write(
         supplement({ kind: 'TRANSFER', fromCostCenterId: a, toCostCenterId: b, transferReason: 'COST_CENTER_CHANGE' }),
       ),
-      await write(supplement({ kind: 'RETURN', fromCostCenterId: c, toCostCenterId: null })),
-      await write(supplement({ kind: 'CEILING_REDUCTION', fromCostCenterId: null, toCostCenterId: null })),
+      await write(supplement({ kind: 'TO_SHARED_POOL', fromCostCenterId: c, toCostCenterId: null })),
     ];
 
-    expect(made.map((one) => one.kind)).toEqual(['SUPPLEMENT', 'TRANSFER', 'RETURN', 'CEILING_REDUCTION']);
+    expect(made.map((one) => one.kind)).toEqual(['FROM_SHARED_POOL', 'TRANSFER', 'TO_SHARED_POOL']);
     expect(made.every((one) => one.state === 'PENDING' && one.createdVersionId === null)).toBe(true);
     expect(await repo.findById(made[1].id)).toMatchObject({ transferReason: 'COST_CENTER_CHANGE', toCostCenterId: b });
-    expect(d).toBeDefined();
   });
 
   it('refuses a kind that does not name the Cost Centers it should, an amount that is not above nothing, a blank reason and a reason that is not a transfer', async () => {
@@ -71,8 +69,8 @@ describe('the table of the adjustments keeps what was asked and is decided once 
       { toCostCenterId: null },
       { kind: 'TRANSFER', fromCostCenterId: a, toCostCenterId: a },
       { kind: 'TRANSFER', fromCostCenterId: null },
-      { kind: 'RETURN', fromCostCenterId: a, toCostCenterId: a },
-      { kind: 'CEILING_REDUCTION', fromCostCenterId: a, toCostCenterId: null },
+      { kind: 'TO_SHARED_POOL', fromCostCenterId: a, toCostCenterId: a },
+      { kind: 'TO_SHARED_POOL', fromCostCenterId: null, toCostCenterId: null },
       { amountMinor: 0n },
       { amountMinor: -5n },
       { reason: '   ' },

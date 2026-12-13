@@ -309,7 +309,6 @@ const changeSchema = z.strictObject({
 
 export type OffboardingSummaryWire = z.infer<typeof offboardingSummarySchema>;
 export type OffboardingDetailWire = z.infer<typeof offboardingDetailSchema>;
-export type OffboardingRevocationsOpenedWire = z.infer<typeof offboardingRevocationsOpenedSchema>;
 export type OffboardingRightWire = z.infer<typeof rightSchema>;
 export type OffboardingChangeWire = z.infer<typeof changeSchema>;
 

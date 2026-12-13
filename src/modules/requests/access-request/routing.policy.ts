@@ -43,7 +43,6 @@ export function routeNeedStep(facts: RoutingFacts): RoutingDecision {
     return { outcome: 'NOT_REQUIRED', row: 2, reason: null, oneStepReason: 'REQUESTER_IS_HEAD' };
   return { outcome: 'ASSIGNED', row: 1, assigneeEmployeeId: head, role: 'MANAGER' };
 }
-export const routeRequest = routeNeedStep;
 export function requestRoutingOf(decision: RoutingDecision): RequestRouting {
   return decision.outcome === 'NOT_REQUIRED'
     ? { mode: 'ONE_STEP', oneStepReason: decision.oneStepReason }

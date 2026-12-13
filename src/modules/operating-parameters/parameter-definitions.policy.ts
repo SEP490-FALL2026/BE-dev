@@ -10,7 +10,6 @@ export const PARAMETER_GROUPS = [
   'BUDGET',
   'PERSONNEL',
   'PROVISIONING',
-  'ACCOUNT',
   'DOCUMENT',
   'SUBSCRIPTION',
   'USAGE',
@@ -24,7 +23,6 @@ export const GROUP_LABELS: Record<ParameterGroup, string> = {
   BUDGET: 'Ngân sách và chi phí',
   PERSONNEL: 'Nhân sự và bàn giao',
   PROVISIONING: 'Cấp phát và báo lỗi SaaS',
-  ACCOUNT: 'Tài khoản',
   DOCUMENT: 'Tài liệu',
   SUBSCRIPTION: 'Thuê bao và gia hạn',
   USAGE: 'Sử dụng và lãng phí',
@@ -245,28 +243,6 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     source: 'QĐ-116q, FR-8.2',
   },
   {
-    key: 'INVITATION_REMINDER_DAYS',
-    label: 'Nhắc lời mời chưa kích hoạt sau',
-    group: 'ACCOUNT',
-    shape: { kind: 'int', min: 1, max: 60 },
-    default: 3,
-    unit: 'days',
-    unitLabel: 'ngày',
-    description: 'After how many days a pending invitation is reminded (the N of the pending invitation).',
-    source: 'QĐ-62j, OQ-A-05',
-  },
-  {
-    key: 'INVITATION_WITHDRAW_DAYS',
-    label: 'Thu hồi lời mời chưa kích hoạt sau',
-    group: 'ACCOUNT',
-    shape: { kind: 'int', min: 2, max: 90 },
-    default: 14,
-    unit: 'days',
-    unitLabel: 'ngày',
-    description: 'After how many days a pending invitation is taken back; later than the reminder (the M).',
-    source: 'QĐ-62j, OQ-A-05',
-  },
-  {
     key: 'DOCUMENT_MAX_SIZE_MB',
     label: 'Dung lượng tối đa của tệp tài liệu',
     group: 'DOCUMENT',
@@ -337,17 +313,6 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     description:
       'Calendar days after the purchase month closes during which a late seat-purchase invoice is still accepted under the monthly pooled quota.',
     source: 'QĐ-115p, QĐ-117m',
-  },
-  {
-    key: 'ACTIVITY_WINDOW_MINUTES',
-    label: 'Số phút tính là một ngày có hoạt động',
-    group: 'USAGE',
-    shape: { kind: 'int', min: 1, max: 120 },
-    default: 5,
-    unit: 'minutes per day',
-    unitLabel: 'phút mỗi ngày',
-    description: 'How many minutes of use in a day count as a day of activity (the N of the activity rule).',
-    source: 'BR-45.5, OI-14b',
   },
   {
     key: 'DETECTION_THRESHOLD_DAYS',
@@ -512,22 +477,11 @@ function validateShape(shape: Shape, value: unknown): ParameterValidation {
 }
 
 /**
- * Whether `value` is allowed for `key`, given the other parameters as they are now (`current`): a value must be in
- * its own domain, and the withdrawal of a pending invitation must come after its reminder.
+ * Whether `value` is allowed for `key`: a value must be in its own domain.
  */
-export function validateParameterValue(key: string, value: unknown, current: ParameterValues): ParameterValidation {
+export function validateParameterValue(key: string, value: unknown): ParameterValidation {
   const definition = definitionOf(key);
   if (!definition) return { ok: false, reason: 'UNKNOWN_KEY' };
 
-  const own = validateShape(definition.shape, value);
-  if (!own.ok) return own;
-
-  if (key === 'INVITATION_WITHDRAW_DAYS' && (value as number) <= (current.INVITATION_REMINDER_DAYS as number)) {
-    return { ok: false, reason: 'INCONSISTENT' };
-  }
-  if (key === 'INVITATION_REMINDER_DAYS' && (value as number) >= (current.INVITATION_WITHDRAW_DAYS as number)) {
-    return { ok: false, reason: 'INCONSISTENT' };
-  }
-
-  return { ok: true };
+  return validateShape(definition.shape, value);
 }

@@ -594,15 +594,15 @@ model BudgetCycle {
   priorities            String?
   openedByEmployeeId    String?   @map("opened_by_employee_id") @db.Uuid
   openedAt              DateTime? @map("opened_at") @db.Timestamptz(3)
-  publishedByEmployeeId String?   @map("published_by_employee_id") @db.Uuid
-  publishedAt           DateTime? @map("published_at") @db.Timestamptz(3)
-  firstPublishedAt      DateTime? @map("first_published_at") @db.Timestamptz(3)
+  publishedByEmployeeId String?   @map("published_by_employee_id") @db.Uuid @ignore
+  publishedAt           DateTime? @map("published_at") @db.Timestamptz(3) @ignore
+  firstPublishedAt      DateTime? @map("first_published_at") @db.Timestamptz(3) @ignore
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization   Organization              @relation(fields: [organizationId], references: [id])
   currencyRecord Currency                  @relation("BudgetCycleCurrency", fields: [currency], references: [code], onDelete: Restrict)
   openedBy       Employee?                 @relation("BudgetCycleOpener", fields: [openedByEmployeeId], references: [id], onDelete: Restrict)
-  publishedBy    Employee?                 @relation("BudgetCyclePublisher", fields: [publishedByEmployeeId], references: [id], onDelete: Restrict)
+  publishedBy    Employee?                 @relation("BudgetCyclePublisher", fields: [publishedByEmployeeId], references: [id], onDelete: Restrict) @ignore
   ceilings       BudgetDepartmentCeiling[]
 
   @@unique([organizationId, year])

@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { RowMeaning } from '../public/usage-evidence.types';
-import type { DetectableGroup, UsageIdentifierType } from '../vendor-source/vendor-source.types';
+import type { DetectableGroup } from '../vendor-source/vendor-source.types';
 
 export type ImportFormat = 'JSON' | 'CSV';
 export type ImportStatus = 'PREVIEW' | 'COMPLETED' | 'CANCELLED';
@@ -176,11 +176,6 @@ export interface RosterCandidate {
   sourceRetired: boolean;
   applicationId: string;
   coverageTo: BusinessDate;
-}
-
-export interface IdentifierRef {
-  identifierType: UsageIdentifierType;
-  normalizedIdentifier: string;
 }
 
 /** One import in the history of imports: what it was about, how it ended and whether it is the same file as an earlier confirmed one. */

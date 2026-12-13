@@ -57,14 +57,6 @@ export class GroupRequestLineHoldsAccessError extends Error {
   }
 }
 
-/** The request is not a request for a group, or the person is not one of its lines: the two answer alike. */
-export class GroupRequestLineNotFoundError extends Error {
-  constructor() {
-    super('The request has no such line.');
-    this.name = 'GroupRequestLineNotFoundError';
-  }
-}
-
 /** The head cannot leave people out of the file as asked: nobody is left, or the line is not one that can be left out (`US-06-14` AC-13). */
 export class GroupSupplementDropRefusedError extends Error {
   constructor(

@@ -5,7 +5,6 @@ import {
   lineNeedOf,
   lineTargetOf,
   shortfallOf,
-  validateOutcomeLines,
   validateProposeLines,
   type LineNeedInputs,
 } from './subscription-renewal-lines.policy';
@@ -274,22 +273,7 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
     }
   });
 
-  it('validates outcome lines against proposed lines and derives adjustment labels', () => {
-    const mismatch = validateOutcomeLines(
-      new Map([
-        ['line-std', 11],
-        ['line-prm', 2],
-      ]),
-      [
-        { subscriptionLineId: 'line-std', quantity: 11 },
-        { subscriptionLineId: 'line-prm', quantity: 3 },
-      ],
-    );
-    expect(mismatch?.problem).toBe('QUANTITY_INVALID');
-    expect(mismatch?.details).toEqual({
-      lines: [{ subscriptionLineId: 'line-prm', proposed: 2, quantity: 3 }],
-    });
-
+  it('derives adjustment labels and choice from totals', () => {
     expect(deriveChoiceFromTotals(0, 5)).toEqual({ choice: 'CANCEL', quantity: null });
     expect(lineAdjustmentLabelOf({ point: '2027-05-02', deadline: '2027-06-01' }, '2027-05-10', 12, 11)).toBe(
       'REDUCIBLE',

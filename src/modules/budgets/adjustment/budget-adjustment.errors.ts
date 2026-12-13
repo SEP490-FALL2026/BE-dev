@@ -1,8 +1,8 @@
-import type { AdjustmentKind, AdjustmentRequestState, RequestMismatch, ShapeRefusal } from './budget-adjustment.types';
+import type { AdjustmentRequestState, RequestMismatch, ShapeRefusal } from './budget-adjustment.types';
 
 /** Only transfers are made (budget-review-v2): a supplement, a return and a reduction of the ceiling are kinds of the adjustments made before. */
 export class BudgetAdjustmentKindRetiredError extends Error {
-  constructor(readonly kind: AdjustmentKind) {
+  constructor(readonly kind: string) {
     super('Only a budget transfer is made: this kind of adjustment is retired.');
     this.name = 'BudgetAdjustmentKindRetiredError';
   }
@@ -16,18 +16,7 @@ export class BudgetAdjustmentShapeError extends Error {
   }
 }
 
-/** A supplement or a reduction of the ceiling asks for more than what is not allocated under the annual ceiling. */
-export class BudgetAdjustmentOverUnallocatedError extends Error {
-  constructor(
-    readonly availableMinor: bigint,
-    readonly requestedMinor: bigint,
-  ) {
-    super('The amount is more than what is not allocated under the annual ceiling.');
-    this.name = 'BudgetAdjustmentOverUnallocatedError';
-  }
-}
-
-/** A return or a transfer would leave the Cost Center with a budget below the forecast of the end of its year. */
+/** A transfer would leave the Cost Center with a budget below the forecast of the end of its year. */
 export class BudgetAdjustmentBelowForecastError extends Error {
   constructor(
     readonly costCenterId: string,
@@ -77,14 +66,6 @@ export class BudgetAdjustmentNoBudgetError extends Error {
   constructor(readonly costCenterId: string) {
     super('The Cost Center has no budget of the year to give from.');
     this.name = 'BudgetAdjustmentNoBudgetError';
-  }
-}
-
-/** Nobody decides an adjustment any more (budget-review-v2): Finance makes a transfer at once and the spending approver is only told. */
-export class BudgetAdjustmentDecisionRetiredError extends Error {
-  constructor() {
-    super('Adjustments are no longer decided: Finance makes a transfer at once and the spending approver is told.');
-    this.name = 'BudgetAdjustmentDecisionRetiredError';
   }
 }
 

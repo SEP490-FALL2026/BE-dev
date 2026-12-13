@@ -35,10 +35,6 @@ export interface EventBasisDocument {
  */
 export type EventBasis = { note: string } | EventBasisDocument;
 
-export function isBasisNote(basis: EventBasis): basis is { note: string } {
-  return 'note' in basis;
-}
-
 /** What the operator typed for every mode, parsed and trimmed. Nothing in it is a secret. */
 export interface SuperAdminEventContext {
   ticketRef: string;

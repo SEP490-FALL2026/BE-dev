@@ -7,10 +7,6 @@ export const AI_ASSIST_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>
     rawEnDefaults: ['Invoice reading is switched off.'],
   },
   'AI.NOT_FOUND': { vi: 'Không tìm thấy nội dung lần gọi AI.', en: 'There is no such content.' },
-  'AI.NO_ASSIGNED_STEPS': {
-    vi: 'Bạn không có bước duyệt nào đang được giao.',
-    en: 'You have no assigned decision steps.',
-  },
   'AI.PROVIDER_UNAVAILABLE': { vi: 'Dịch vụ AI hiện không khả dụng.', en: 'No AI service is available.' },
   'AI.RATE_LIMITED': {
     vi: 'Tài khoản đã đạt giới hạn đọc hóa đơn theo giờ.',

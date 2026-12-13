@@ -444,8 +444,8 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, h.admin).expect(403);
       await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, boss.account).expect(403);
       await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, h.it1).expect(403);
-      await set('FORECAST_ERROR_THRESHOLD_PERCENT', 20, h.admin).expect(200);
-      await set('FORECAST_ERROR_THRESHOLD_PERCENT', 20, h.finance).expect(403);
+      await set('SHARED_POOL_RESERVE_CAP_PERCENT', 20, h.admin).expect(200);
+      await set('SHARED_POOL_RESERVE_CAP_PERCENT', 20, h.finance).expect(403);
     });
 
     it('shows Finance only the parameters Finance sets, and the Super Admin all of them', async () => {
@@ -459,10 +459,10 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       // The variance threshold of the invoice of the pool is a parameter Finance sets (`owner: 'FINANCE'`, SPEC.md operating-parameters row).
       expect(await keysOf(h.as(h.finance))).toEqual(['K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 'FX_CARD_FEE_BP']);
       expect(await keysOf(asToken(h.admin))).toEqual(
-        expect.arrayContaining(['K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 'FORECAST_ERROR_THRESHOLD_PERCENT']),
+        expect.arrayContaining(['K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 'SHARED_POOL_RESERVE_CAP_PERCENT']),
       );
       await request(h.server())
-        .get('/api/v1/operating-parameters/FORECAST_ERROR_THRESHOLD_PERCENT/history')
+        .get('/api/v1/operating-parameters/SHARED_POOL_RESERVE_CAP_PERCENT/history')
         .set(h.as(h.finance))
         .expect(403);
     });

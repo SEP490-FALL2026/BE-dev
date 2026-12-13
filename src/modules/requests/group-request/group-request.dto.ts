@@ -152,5 +152,4 @@ export class LinesResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(lineSchema), pagination })),
 ) {}
 
-export type GroupCheckWire = z.infer<typeof checkSchema>;
 export type GroupLineWire = z.infer<typeof lineSchema>;

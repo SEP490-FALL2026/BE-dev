@@ -81,8 +81,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'STEP_SLA_NO_SUPERIOR',
   'SPEND_QUEUE_REMINDER',
   'GRANT_SLA_REMINDER',
-  // Read only — nothing writes it any more.
-  'FINANCE_QUESTION_REMINDER',
   'STEP_BACKLOG_ALERT',
   'CONTROLLED_WAIT_ALERT',
   'SERVICE_ACCOUNT_BOUNDARY_ACCEPTED',
@@ -99,8 +97,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'PERSONNEL_NOTICE_OVERDUE',
   'ABRUPT_DEPARTURE_RECORDED',
   'ROLE_HOLDER_LEAVING',
-  // Read only (`QĐ-110p`): nothing writes it since the new head reviews nothing after a transfer; a notice already in an inbox still reads.
-  'TRANSFER_REVIEW_DUE',
   'IT_ADMIN_SELF_EXECUTED',
   // The budget loops (`US-12-15` AC-24): ids, years and the reason the people concerned already read; no figure.
   'BUDGET_VERSION_AWAITING_DECISION',
@@ -109,11 +105,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_VERSION_DECIDED',
   // Finance issued an approved version: the head of the department is told (budget-review-v2 R5).
   'BUDGET_VERSION_ISSUED',
-  // Not given any more (Finance has no review of a request, `QĐ-97c`): the codes stay so that a notice already in an inbox still reads.
-  'REQUEST_FINANCE_REVIEW_OPENED',
-  'REQUEST_RETURNED_BY_FINANCE',
-  'REQUEST_AWAITING_BUDGET',
-  'REQUEST_BUDGET_VERSION_ENDED',
   // The check of the budget of a request (`BR-MF1-06g`, `BR-MF1-07c`): it uses the reserve and waits for the head, it is blocked, it went back at the decision.
   'REQUEST_RESERVE_CONFIRMATION_NEEDED',
   'REQUEST_BUDGET_BLOCKED',
@@ -125,8 +116,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_CYCLE_OPENED',
   // The submission deadline of an open cycle moved, with a reason kept in the Audit Trail (`QĐ-111z`, `US-06-15` AC-21).
   'BUDGET_CYCLE_DEADLINE_MOVED',
-  // No longer sent (`QĐ-111aa`: there is no ceiling of a department to publish); notices written before it stay readable.
-  'BUDGET_DEPARTMENT_CEILING_PUBLISHED',
   // The deadlines of the cycle (`QĐ-103i`, `R-I05`): a head who has not proposed, the departments nobody heads, how many departments have
   // not proposed, the versions still waiting after the decision deadline, a department with no Cost Center yet, and a head named after a
   // version was built from the baseline.
@@ -147,8 +136,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_QUARTER_REVIEW_HEAD',
   'BUDGET_REVIEW_SUMMARY',
   'BUDGET_SHARED_POOL_OVER_RESERVE',
-  'IDLE_SEAT_COST_RATIO_HIGH',
-  'LICENSE_LOT_IDLE_COST_HIGH',
   // The idle cost of an ended month over 10 percent opened a stock task for the IT Admin who answers (budget-lite H5), or the open task is past its due day: the task, the subject, the month, the due day and the share; never a figure of money.
   'STOCK_IDLE_TASK_OPENED',
   'STOCK_IDLE_TASK_OVERDUE',
@@ -158,9 +145,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_REVIEW_EXPLANATION_DUE',
   // The head of a department is asked to explain a Cost Center of a quarterly review the day Finance closes the quarter (`QĐ-111ah`, US-12-21 AC-4): the period, the Cost Center, the due day and the light, never a figure.
   'BUDGET_REVIEW_EXPLANATION_REQUESTED',
-  // An adjustment of the budget in the year (`QĐ-111ag`): the spending approver is asked to decide it; Finance who made it and the head of each Cost Center it concerns are told how it was decided. The id, the year and the kind, never a figure.
-  'BUDGET_ADJUSTMENT_REQUESTED',
-  'BUDGET_ADJUSTMENT_DECIDED',
   // budget-review-v2 R3: Finance transferred budget between two Cost Centers; the spending approver and both heads are told. Ids and the year, never a figure.
   'BUDGET_ADJUSTMENT_TRANSFERRED',
   'BUDGET_ADJUSTMENT_TO_POOL',
@@ -175,10 +159,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'LICENSE_EXPIRY_REMINDER',
   // The window of the renewal of a right opened (BR-MF1-08a): told once to the holder and the head of their department.
   'RENEWAL_WINDOW_OPENED',
-  'HANDOVER_CONFIRMATION_DUE',
-  'HANDOVER_CONFIRMATION_OVERDUE',
-  'SERVICE_ACCOUNT_RESPONSIBLE_DUE',
-  'SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE',
   'LEAVER_K1_ACCESS_RUNS_ON',
   // A seat still held by a person who left (`G2`, `US-10-01` AC-2): told once to the IT Admin in charge.
   'GHOST_SEAT_G2_DETECTED',
@@ -203,9 +183,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'SUBSCRIPTION_RENEWAL_RED_ALERT',
   'SUBSCRIPTION_RENEWAL_KEPT',
   'SUBSCRIPTION_RENEWAL_DATA_QUALITY',
-  // Read only — nothing writes these any more (`QĐ-113g`, `QĐ-94c`).
-  'SUBSCRIPTION_RENEWAL_PROPOSED',
-  'SUBSCRIPTION_RENEWAL_DECIDED',
+  // Read only — nothing writes this any more (`QĐ-113g`, `QĐ-94c`).
   'SUBSCRIPTION_RENEWAL_LATE',
   // The result of the adjustment of a subscription recorded by the IT Admin (`QĐ-106i`(3), `SBF-20`): told to Finance, and to the IT Admin in charge when another recorded it.
   'SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED',

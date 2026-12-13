@@ -4,7 +4,6 @@ import {
   BudgetAttachmentTooLargeError,
   BudgetAttachmentTypeNotAllowedError,
 } from './budget-attachment.errors';
-import type { BudgetAttachmentStatus } from './budget-attachment.types';
 
 export const ALLOWED_EXTENSIONS = ['pdf', 'xlsx', 'docx', 'csv', 'png', 'jpg', 'jpeg'] as const;
 export type AllowedExtension = (typeof ALLOWED_EXTENSIONS)[number];
@@ -29,7 +28,6 @@ export const MIME_FORMAT_MAP: Record<string, SupportedFileFormat> = {
 };
 
 export const MAX_RECORD_ATTACHMENTS = 20;
-export const MAX_SUBMIT_ATTACHMENT_IDS = 20;
 export const MAX_USER_UNATTACHED_ATTACHMENTS = 20;
 
 export const UPLOAD_LINK_SECONDS = 120;
@@ -107,16 +105,6 @@ export function assertFileAllowed(input: {
 
   return { fileName: trimmedName, contentType: expectedMime };
 }
-
-export const VALID_TRANSITIONS: Record<BudgetAttachmentStatus, readonly BudgetAttachmentStatus[]> = {
-  AWAITING_UPLOAD: ['UPLOADED', 'ATTACHED', 'QUARANTINED', 'EXPIRED', 'DISCARDED'],
-  UPLOADED: ['ATTACHED', 'EXPIRED', 'DISCARDED'],
-  ATTACHED: ['REMOVED'],
-  REMOVED: [],
-  QUARANTINED: [],
-  EXPIRED: [],
-  DISCARDED: [],
-};
 
 export type BudgetRecordView = 'FULL' | 'AS_LAST_SENT' | 'NONE';
 

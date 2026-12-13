@@ -16,8 +16,8 @@ import type {
 /** Whether the active and historical kinds are made as they are meant: which Cost Center each one names, and that only a transfer has a reason and every amount is above nothing. */
 export function shapeRefusalOf(shape: AdjustmentShape): ShapeRefusal | null {
   if (shape.amountMinor <= 0n) return 'AMOUNT_NOT_POSITIVE';
-  const gives = ['TRANSFER', 'RETURN', 'TO_SHARED_POOL'].includes(shape.kind);
-  const receives = ['TRANSFER', 'SUPPLEMENT', 'FROM_SHARED_POOL'].includes(shape.kind);
+  const gives = shape.kind === 'TRANSFER' || shape.kind === 'TO_SHARED_POOL';
+  const receives = shape.kind === 'TRANSFER' || shape.kind === 'FROM_SHARED_POOL';
 
   return (
     sideRefusal(gives, shape.fromCostCenterId, 'FROM_REQUIRED', 'FROM_NOT_ALLOWED') ??
@@ -40,22 +40,7 @@ function sideRefusal(
 }
 
 /**
- * What of the annual ceiling is not allocated (`R-36`): the ceiling less the reserve of the shared pool less the effective budget (base and reserve) of every Cost
- * Center. Never below nothing, so a ceiling that was set under what is allocated reads as nothing left.
- */
-export function unallocatedOf(input: {
-  annualCeilingMinor: bigint;
-  sharedPoolReserveMinor: bigint | null;
-  allocatedMinor: bigint;
-}): bigint {
-  const left = input.annualCeilingMinor - (input.sharedPoolReserveMinor ?? 0n) - input.allocatedMinor;
-
-  return left > 0n ? left : 0n;
-}
-
-/**
- * Whether the adjustment may be made on the figures of now. A supplement and a reduction of the ceiling come out of what is not allocated. A return and the
- * source of a transfer must leave the Cost Center with the base after the adjustment not below its forecast of the end of
+ * Whether the adjustment may be made on the figures of now. The source of a transfer must leave the Cost Center with the base after the adjustment not below its forecast of the end of
  * the year (`QĐ-116ao`, `R-40`: the forecast already holds what was spent, so spent is never added to it again; the reserve does not count toward the floor). A transfer made because the department changed its Cost
  * Center (`COST_CENTER_CHANGE`) has no such floor, and moves what is left, the effective budget less what was used (`QĐ-111bh`, `US-06-20` AC-10: the old Cost Center keeps
  * exactly what it used, never less, so that what was spent and what is held is not left without a budget and the two Cost Centers never hold more than the old one did). No
@@ -63,21 +48,11 @@ export function unallocatedOf(input: {
  */
 export function judgeAdjustment(input: {
   shape: AdjustmentShape;
-  unallocatedMinor: bigint;
   /** The Cost Center that gives, with its figures now; null when it has no budget of the year. */
   from: CostCenterPosition | null;
   pool: { remainingMinor: bigint; spentMinor: bigint } | null;
 }): AdjustmentVerdict {
   const { shape } = input;
-  if (shape.kind === 'SUPPLEMENT' || shape.kind === 'CEILING_REDUCTION') {
-    return shape.amountMinor > input.unallocatedMinor
-      ? {
-          kind: 'OVER_UNALLOCATED',
-          availableMinor: input.unallocatedMinor,
-          overByMinor: shape.amountMinor - input.unallocatedMinor,
-        }
-      : { kind: 'OK' };
-  }
   if (shape.kind === 'FROM_SHARED_POOL') return poolWithdrawal(shape.amountMinor, input.pool);
   const costCenterId = shape.fromCostCenterId as string;
   if (input.from === null) return { kind: 'NO_BUDGET', costCenterId };
