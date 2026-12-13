@@ -90,3 +90,4 @@ Owner yêu cầu từ nay **không** có lựa chọn nào do điều phối t�
 | D12-39 | Thứ tự hai gói | **Dọn code làm trước, Đợt 1 sau** (thay D12-8, D12-30): gộp lượt 1 + lượt 2 thành một gói (pha A), bỏ vùng cấm; Đợt 1 tách từ `dev` sau khi pha A merge |
 | D12-40 | Xóa cột chết trên bảng còn dùng | **2 bước theo quy ước repo**: pha A đánh dấu `@ignore` (bản mới không đọc), pha B (PR riêng sau khi pha A deploy) `DROP COLUMN`; 14 bảng và giá trị enum xóa ở pha A; migration tự từ chối `P0001` khi còn dữ liệu |
 | D12-41 | Cột chết có giá trị mặc định (`announced_at` 11 dòng `now()`, `override_years` 26 dòng `{}`) | Xóa cả hai; migration chỉ từ chối khi có dữ liệu thật |
+| D12-42 | Đợt 9 (nợ để sau bảo vệ) | **Làm hết trước buổi bảo vệ lần 2**, không bỏ sót mục nào — bảo vệ là kết thúc dự án |
