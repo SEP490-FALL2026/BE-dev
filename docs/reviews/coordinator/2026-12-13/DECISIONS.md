@@ -54,3 +54,10 @@ Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 tr
 | D13-30 | Nhận diện tệp BM-10 (Đợt 1b) | **Trường riêng `formAttachmentId`** (bắt buộc, đúng 1); tệp khác là minh chứng, không đọc |
 | D13-31 | Mã lỗi đọc BM-10 (sửa D12-4 phần mã) | **Một mã** `422 BUDGET.PROPOSAL_FORM_INVALID` + `details.problems[]` (gom hết lỗi) |
 | D13-32 | `form-check` và cảnh báo số người (sửa D12-19 phần cảnh báo) | **Giữ `form-check`** (kiểm quyền sở hữu tệp), **bỏ** cảnh báo `SEATS_OVER_HEADCOUNT` |
+| D13-33 | Cơ chế hạn mặc định 31/12 (sửa D13-27, sau EGM gọn Đợt 1 1.3) | **Cờ riêng `term_until_year_end`** trên Request: mỗi lần tính hạn, hạn = 31/12 của năm ngày bắt đầu lần tính đó (cấp 05/01/2027 ⟹ 31/12/2027), vẫn cắt theo hợp đồng từng người; `expected_end_date` giữ nghĩa cũ |
+| D13-34 | Quyền đang chạy không hạn (migration) | **31/12/2026 cho K1/K2**; **K5 bỏ qua** (giữ không hạn) |
+| D13-35 | Tính lại tiền (sửa D13-29) | **Bỏ CLI**; migration đặt phần năm sau = 0 (Request cá nhân + dòng tiền năm sau của dòng nhóm); cam kết năm nay giữ nguyên (giới hạn) |
+| D13-36 | Dòng nhóm trong xem trước | **Đổi chung** cả xem trước điều chuyển và nghỉ việc (một phép tính) |
+| D13-37 | Nâng trần sau hạn (bổ sung D13-25) | **Được vượt `BUDGET_CYCLE.LOCKED`**, chỉ nâng trần, tối đa Σ chuyển năm + dự phòng kho, lý do + audit |
+| D13-38 | Màn người duyệt chi | **Chuyển sang nguồn chung** (`carriedOverRowsOf`) |
+| D13-39 | `grantStage` một định nghĩa | **Bảng quy tắc TS + test khóa đối chiếu** với `CASE` SQL của hàng việc IT |

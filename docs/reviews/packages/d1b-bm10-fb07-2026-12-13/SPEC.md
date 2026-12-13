@@ -2,7 +2,7 @@
 
 > 13/12/2026. Tách từ SPEC Đợt 1 1.2 (§4.4, §4.8) theo D13-19, sửa theo EGM của Neon (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`
 > F-B5, F-B8, F-M9) và quyết định [D12-4, D12-15, D12-19, D13-20, D13-30 → D13-32](../../coordinator/2026-12-13/DECISIONS.md). Đối chiếu `origin/dev` `24416dd7f`.
-> **Bắt đầu code khi Đợt 1 (`feat/d1-so-lieu`) đã merge `dev`** (cần `carriedOverRowsOf`, `pendingCarriedOver` của Đợt 1).
+> **Bắt đầu code khi Đợt 1 (`feat/d1-so-lieu`) đã merge `dev`** (cần `carriedOverRowsOf`, `pendingCarriedOver` của Đợt 1 SPEC 1.4).
 
 ## 0. Thuật ngữ
 
@@ -52,7 +52,7 @@ sinh). **Mục bỏ / dừng phiên / CI đỏ**: như SPEC Đợt 1 1.3 §9.
 8. **Lưu.** Migration `20261231004000_budgets_proposal_form_lines`: `budget_proposals.form_lines jsonb NULL` = `{ attachmentId, lines[{ software, plan, seats,
    monthlyPriceMinor, months, amountMinor, reason }], linesTotalMinor, formTotalMinor }`. `GET /budget-proposals/:id` và danh sách trả `formLines` (cũ: `null`).
    Dòng đọc được chỉ để hiện, không phải dòng duyệt/tính tiền (thay phần "không đọc dòng" của `QĐ-111as`).
-9. **Mẫu.** Ghi chú mẫu ⟹ "hệ thống đọc các dòng và đối chiếu với số đề nghị"; cột Số tháng bỏ "Quyền dùng lâu dài tính đủ 12 tháng" (nếu Đợt 1 chưa bỏ).
+9. **Mẫu.** Ghi chú mẫu ⟹ "hệ thống đọc các dòng và đối chiếu với số đề nghị"; cột Số tháng (`budget-proposal-template.policy.ts:66`) bỏ "Quyền dùng lâu dài tính đủ 12 tháng" (Đợt 1 để lại cho gói này).
 
 ### 3.2. G — sàn đệm khi gửi/ký ban hành (D13-20)
 

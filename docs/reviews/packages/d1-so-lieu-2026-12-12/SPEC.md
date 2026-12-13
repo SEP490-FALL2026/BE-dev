@@ -1,8 +1,8 @@
-# SPEC 1.3 — Đợt 1: số liệu khớp giữa các màn (A, B, C, E, F)
+# SPEC 1.4 — Đợt 1: số liệu khớp giữa các màn (A, B, C, E, F)
 
-> 12/12/2026, **1.3 ngày 13/12/2026** sau kiểm định EGM của Neon (NO-GO, 11 Blocker — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`).
+> 12/12/2026, 1.3 và **1.4 ngày 13/12/2026** (1.4 sau EGM gọn 3 reviewer — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1-1.3/compact_review_report.md`) sau kiểm định EGM của Neon (NO-GO, 11 Blocker — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`).
 > Đối chiếu code `origin/dev` `24416dd7f`. Quyết định: [D12-1 → D12-23](../../coordinator/2026-12-12/DECISIONS.md), sửa bởi
-> [D13-19 → D13-27, D13-29](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
+> [D13-19 → D13-26, D13-33 → D13-39](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
 > (SPEC riêng). Số liệu VPS ở §3 lấy 12/12, chưa kiểm lại 13/12 (ghi `unverified` khi dùng).
 > **Bắt đầu code khi gói dọn code A1 đã merge `dev`** (D13-7); A2 chạy song song — nhánh merge sau rebase.
 
@@ -20,7 +20,7 @@ Hội đồng 07/12 cho bảo vệ lại vì **số liệu lệch giữa các m�
 | --- | --- | --- |
 | A (FB-20) | Tiền trả về phòng cũ khi điều chuyển: xem trước và lịch sử cùng **ba dòng**, cùng phép tính (kể cả dòng Request nhóm) | D12-1, D13-23 |
 | B (FB-06) | Số chuyển sang năm sau: **một nguồn** theo từng Request; Finance không lập phiên bản thấp hơn; khoản chờ duyệt chi tách riêng; danh sách đối chiếu; cảnh báo/lối thoát trần năm | D12-2, D13-21, D13-25 |
-| C (FB-11) | Bỏ "Dùng lâu dài"; không gửi số tháng ⟹ hạn **cắt đúng 31/12**; dữ liệu cũ gán hạn 31/12 | D12-3, D12-3b, D13-22, D13-27 |
+| C (FB-11) | Bỏ "Dùng lâu dài"; không gửi số tháng ⟹ hạn **tới 31/12 của năm bắt đầu** (cờ `term_until_year_end`); dữ liệu cũ gán hạn 31/12 | D12-3, D12-3b, D13-22, D13-33 → D13-35 |
 | E | Trần dự phòng kho 30 % | D12-5 |
 | F (FB-19) | Xem trước điều chuyển ghi trạng thái cấp quyền từng Request + dòng tóm tắt | D12-21, D13-24 |
 
@@ -30,15 +30,15 @@ Hội đồng 07/12 cho bảo vệ lại vì **số liệu lệch giữa các m�
 
 | Mã | Nội dung |
 | --- | --- |
-| D12-1 | Xem trước + lịch sử điều chuyển: 3 dòng *Request bị hủy* · *phần tháng chưa dùng của phần mềm đang dùng* · *tổng*; xem trước dùng đúng phép tính lúc hiệu lực |
+| D12-1, D13-36 | Xem trước + lịch sử điều chuyển (xem trước nghỉ việc dùng chung phép tính dòng nhóm): 3 dòng *Request bị hủy* · *phần tháng chưa dùng của phần mềm đang dùng* · *tổng*; xem trước dùng đúng phép tính lúc hiệu lực |
 | D12-2, C-1, C-2 | Số chuyển năm do hệ thống tính, Finance không sửa; tạo/sửa phiên bản (kể cả phiên bản điều chỉnh) với `base + reserve < carriedOver` ⟹ chặn; số chuyển năm tăng sau khi ghi ⟹ chỉ cờ đỏ |
 | D13-21 | Một nguồn theo từng Request, Cost Center = phòng chịu chi ngày 01/01, cho cả khoản đã duyệt, khoản chờ và danh sách |
-| D13-25 | Cảnh báo người duyệt chi khi phần năm sau vượt chỗ trống dưới **trần năm sau**; sau hạn nộp Finance được **nâng trần** chỉ tới mức thiếu do chuyển năm, kèm lý do + audit |
-| D12-3, C-4, C-5, D13-22, D13-27 | Bỏ "Dùng lâu dài" ở mọi ô thời hạn; không gửi số tháng ⟹ `term_months = 13 − tháng(ngày bắt đầu)` **và** `expected_end_date = 31/12 của năm ngày bắt đầu` (sớm hơn nếu đã có ngày kết thúc ngoài biên chế); gửi "lâu dài" ⟹ `TERM_LONG_TERM_NOT_ALLOWED` |
-| D12-3b, C-11, D13-22 | Migration: quyền đang chạy + Request chưa kết thúc không hạn ⟹ hạn 31/12; tính lại tiền (§4.3.5) |
+| D13-25, D13-37, D13-38 | Màn người duyệt chi dùng **nguồn chung** + cảnh báo theo **trần năm sau**; Finance được **nâng trần** (kể cả khi kỳ `LOCKED`) chỉ tới mức thiếu do chuyển năm, lý do + audit |
+| D12-3, C-4, C-5, D13-22, D13-33 | Bỏ "Dùng lâu dài" ở mọi ô thời hạn; không gửi số tháng ⟹ cờ `term_until_year_end = true`: mỗi lần tính hạn, `months = 13 − tháng(ngày bắt đầu)`, hạn = min(31/12 năm ngày bắt đầu, hạn hợp đồng từng người); `term_months` lưu giá trị lúc gửi; `expected_end_date` **giữ nghĩa cũ** (không ghi); gửi "lâu dài" ⟹ `TERM_LONG_TERM_NOT_ALLOWED` |
+| D12-3b, C-11, D13-34, D13-35 | Migration: quyền **K1/K2** đang chạy không hạn ⟹ 31/12/2026 (K5 bỏ qua); Request chưa kết thúc không hạn ⟹ cờ + phần năm sau = 0; không tính lại cam kết năm nay (giới hạn §4.7) |
 | C-7 | Điều chuyển ghi trước đợt này: dòng "Request bị hủy" và "Tổng" = `null` |
 | D13-23 (sửa C-8) | Giữ `commitmentToRelease` / `commitmentsReleased`, đánh dấu `deprecated` trong OpenAPI, giá trị = dòng tương ứng của `moneyBack`; xóa ở đợt sau khi FE chuyển xong |
-| D12-21, D13-24 | `grantStage` từ **một hàm thuần chung** gồm cả RENEWAL; hàng việc IT giữ phạm vi cũ |
+| D12-21, D13-24, D13-39 | `grantStage` từ **một bảng quy tắc** gồm RENEWAL, khóa đối chiếu với `CASE` SQL của hàng việc IT bằng test; hàng việc giữ phạm vi + SQL |
 | D12-5 | Trần dự phòng kho 30 %, cảnh báo 10 % |
 | C-9 | Route mới một việc; không nhồi luồng vào route có sẵn. `POST /department-transfers` giữ nguyên hình phản hồi |
 
@@ -77,13 +77,21 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
 
 ### 4.1. A — tiền trả về khi điều chuyển
 
-1. **Phần chưa dùng — một phép tính.** `budgets` thêm hàm đọc **không khóa** `readSeatCommitments(requestIds, fromYear, tx?)` (cùng truy vấn với `lockSeatCommitments`,
-   bỏ `FOR UPDATE`) và hàm thuần `capReleaseToRemaining(commitment, amounts)` — đúng giới hạn mà `commitments.release` đang áp; `releaseForRequest` gọi lại hàm thuần này.
-   `requests` thêm `previewReleaseForTransfer(input)` dùng `readSeatCommitments` + cùng chọn quyền (`transferReleaseEndsOn`, bỏ `K1` 12 tháng), `coverageOf`,
-   `revocationBreakdown`, `capReleaseToRemaining`; `afterTransferEffective` gọi **cùng** phần tính rồi mới ghi. Năm dùng `fiscalYearOf(effectiveOn)` (không phải ngày gọi).
-2. **Request bị hủy — một phép tính, gồm dòng nhóm.** Hàm đọc `cancelRefundOf(item)`: Request nguyên ⟹ phần đang giữ (`heldByRequests`); dòng Request nhóm ⟹
-   `shareToRelease(await amounts.of(requestId, employeeId))` (chỉ đọc). Xem trước cộng `cancelRefundOf` cho **mọi** mục `wouldCancel` (bỏ lọc `!item.line`).
-   `GroupGrantService.release` và `RequestEndService.close` trả về số đã trả; `BeneficiaryGoneResult` thêm `released: Money[]` = tổng các số đó.
+1. **Phần chưa dùng — một phép tính.** Tách phần tính của `SeatReleaseService.give` (`requests/grant/seat-release.service.ts`, dùng chung cho `afterRevocation`, `afterGrant`,
+   `afterTransferEffective`) thành hàm `planTransferRelease(input)` trong `requests/grant/` (16 tệp, còn chỗ) nhận `{ commitments, rights, chains, coverage, effectiveOn }` và trả
+   số trả theo từng khoản — **không** đọc/ghi. Giới hạn "không trả quá số còn giữ" lấy từ `planYearRelease` có sẵn (`budgets/budget/commitment-release.policy.ts:43-61`), công khai qua
+   `BudgetsApi` (hàm thuần). Đọc không khóa: `budgets` thêm `readSeatCommitments(requestIds, fromYear)` ở `budgets/commitment/commitment.service.ts` (12 tệp) = cùng đọc với
+   `lockSeatCommitments` (gồm `transferReleases` và tháng qua `CommitmentMonthService` bản đọc không `FOR UPDATE` — thêm hàm đọc ở `budgets/commitment/month/`), bỏ khóa;
+   **không** mô phỏng idempotency `releasedFor` (xem trước không có `reference`). `requests` thêm `previewReleaseForTransfer` cạnh `TransferImpactService` gọi
+   `planTransferRelease` với `rights`/`chains` lấy như `afterTransferEffective` (`licensing.listRightChainsOf`, `coverageOf`, nhánh `K1` 12 tháng); năm = `fiscalYearOf(effectiveOn)`
+   (thêm tham số năm cho đường điều chuyển; `afterRevocation`/`afterGrant` giữ năm theo ngày gọi).
+   **Thứ tự như lúc hiệu lực:** xem trước tính (1) Request bị hủy trước, rồi (2) phần chưa dùng **trên cam kết còn lại sau (1)** (trừ phần (1) đã trả khỏi cùng khoản).
+2. **Request bị hủy — một phép tính, gồm dòng nhóm (D13-36).** Hàm đọc `cancelRefundOf(item)` ở `requests/cancellation/` (≈15 tệp): Request nguyên ⟹ phần đang giữ
+   (`heldByRequests`); dòng Request nhóm ⟹ chỉ khi `holdsMoney(line.state)` (`group-withdrawal.policy.ts:65`) thì `shareToRelease(await amounts.of(requestId, employeeId))`.
+   `previewBeneficiaryGone` dùng `cancelRefundOf` cho **mọi** mục `wouldCancel` — **cả xem trước nghỉ việc** (`heldToRelease`, `departure-impact.service.ts:50`) đổi số theo
+   (hình phản hồi nghỉ việc không đổi). Đổi kiểu trả: `GroupGrantService.release` trả số đã trả; `BeneficiaryGoneClosing.cancelRequest`/`cancelLine`
+   (`beneficiary-gone-closing.service.ts:52-96`) và `BeneficiaryGoneCancellation.run` (`:44-69`) trả số đã trả; `BeneficiaryGoneResult` (`requests/public/requests.types.ts:65-68`)
+   thêm `released: Money[]`. `RequestEndService.close` đã trả `ReleasedCommitment[]` — dùng lại.
 3. **Khung phản hồi riêng.** Tách `transferImpactShape` khỏi `impactShape` (nghỉ việc MF-2 **giữ nguyên** khung và `DepartureImpact.commitmentToRelease`).
    `TransferImpact` (xem trước `POST /department-transfers/preview`) thêm `moneyBack: { cancelledRequests: Money[]; unusedRightMonths: Money[]; total: Money[] }`;
    giữ `commitmentToRelease` (`deprecated`, = `moneyBack.cancelledRequests`).
@@ -91,17 +99,25 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
    (`unusedRightMonths` = `commitmentsReleased` của ảnh chụp; `cancelledRequests` = `requestsReleased` hoặc `null`; `total` = tổng hoặc `null`); giữ `commitmentsReleased`
    (`deprecated`). Điều chuyển chưa hiệu lực (`snapshot_before` null) ⟹ `moneyBack: null`. IT Admin (bản tối giản) ⟹ `moneyBack: null`.
    `POST /department-transfers` giữ nguyên hình (`transferDetailSchema`), `moneyBack: null` vì chưa hiệu lực.
+   Tệp: `personnel/transfer/transfer.mapper.ts:122`, `transfer.dto.ts:117-127`, `personnel/transfer-grace/transfer-snapshot.json.ts:25-31` (`requestsReleased` tùy chọn),
+   `transfer-effects.service.ts:43-52` — **chỉ sửa**, không thêm tệp vào `transfer-grace/` (25/25). Registry `api-collection` (gate `api-collection-contract.gate-spec.ts:281-300`):
+   thêm 3 khóa `departmentTransferGet#moneyBack.cancelledRequests`, `#moneyBack.unusedRightMonths`, `#moneyBack.total` vào `test/support/api-collection-registry-nested-mf3b.ts`
+   (`maxItems` = `.max()` của schema) và 3 sự kiện `added` vào `api-collection-registry-events-mf3b.ts`; tương tự cho mảng mới của xem trước.
 5. **Kiểm chéo:** test tích hợp xem trước ngày D ⟹ hiệu lực ⟹ lịch sử: ba dòng bằng nhau từng đồng.
 
 ### 4.2. B — số chuyển năm
 
-1. **Một nguồn (D13-21).** `CarriedOverContribution` thêm `carriedOverRowsOf(costCenterIds, year, tx?)` trả từng dòng
-   `{ requestId, costCenterId, group: 'APPROVED' | 'PENDING_SPEND', amountMinor }`:
-   - `costCenterId` = Cost Center **hiện hành** của phòng chịu chi ngày 01/01 của `year` (cùng biểu thức `costCenters.get(bearing.get(id) ?? departmentId)` của lượt 01/01 — tách thành hàm dùng chung, không chép).
-   - `APPROVED`: Request đã duyệt chi chưa kết thúc, số = `judgeYearStart` như lượt 01/01 (luật có sẵn của `carriedOverOf`).
-   - `PENDING_SPEND`: Request đang chờ người duyệt chi theo `BudgetCheckRepo.queryPending` (bước `SPEND_APPROVAL` mở, hoặc `AWAITING_SPEND_SUBMISSION` + `USES_RESERVE`),
-     `budget_year = year − 1`, số = `next_year_amount_minor` (ước tính lúc định giá; khi được duyệt, số chuyển sang luật `APPROVED`).
-   `carriedOverOf` = tổng dòng `APPROVED`; `pendingCarriedOver` = tổng dòng `PENDING_SPEND` — **tính từ cùng các dòng**.
+1. **Một nguồn (D13-21).** `CarriedOverContribution` (`budgets/public/budgets.extension-points.ts:57`) thêm `carriedOverRowsOf(year, tx?)` trả **mọi** dòng của tổ chức
+   `{ requestId, costCenterId, group: 'APPROVED' | 'PENDING_SPEND', amountMinor }` (Cost Center là kết quả phán xét nên **không** lọc được ở truy vấn — tính một lần cho
+   cả năm rồi lọc trong bộ nhớ; dữ liệu đồ án nhỏ, chấp nhận ở §4.7). Cài ở `CarriedOverListener` (`year-start-commitments/carried-over.listener.ts:25`, sửa tệp có sẵn) gọi
+   service mới ở `requests/carried-over-rows/`:
+   - `costCenterId`: tách biểu thức của `year-start-commitments-batch.service.ts:268-288` (`bearingDepartmentOf` + `costCenters.get(bearing ?? departmentId)`) thành hàm ở
+     `requests/carried-over-rows/` mà **batch import** (không chép; `dependency-cruiser no-circular` phải xanh).
+   - `APPROVED`: số = `judgeYearStart` như lượt 01/01.
+   - `PENDING_SPEND`: điều kiện "đang chờ" tách từ `BudgetCheckRepo.queryPending` (`requests/spend/budget-check.repo.ts:248-298`, private) thành mảnh SQL dùng chung
+     (`pendingSpendCondition`) mà cả `queryPending` và repo mới `requests/carried-over-rows/carried-over-rows.repo.ts` dùng; số = `next_year_amount_minor`, `budget_year = year − 1`;
+     dòng nhóm: tổng `access_request_line_amounts` `held = false`, `budget_year = year`.
+   `carriedOverOf` = tổng dòng `APPROVED` theo Cost Center (giữ chữ ký cũ cho nơi gọi cũ); `pendingCarriedOver` = tổng `PENDING_SPEND`.
 2. **Trường mới.** `pendingCarriedOver` (Money) cạnh `carriedOverNextYear` ở phản hồi phiên bản (`budget.dto.ts`) và số liệu nền kỳ (`cycle.dto.ts`); mô tả OpenAPI tiếng Anh:
    "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
 3. **Chặn khi ghi (C-1, C-2).** Tạo phiên bản (`version-creation`, `version-baseline-creation`, **`version-adjustment-creation`**) và sửa số (`version-figures` patch):
@@ -110,39 +126,55 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
    Vai: `FINANCE`, `SPENDING_APPROVER` (mọi Cost Center); `MANAGER` chỉ Cost Center phòng mình — kiểm phạm vi **trước** khi đọc (Cost Center phòng khác ⟹ `403`
    mã phạm vi có sẵn của budgets, kể cả id không tồn tại). Phản hồi: `items[]: { requestId, applicationName, planName, departmentId, group, amount: Money, state }`
    (sắp `group`, `requestId`), `totals: { approved: Money, pendingSpend: Money }` — **bằng** `carriedOverNextYear`/`pendingCarriedOver` vì cùng nguồn. Lọc Cost Center đẩy xuống truy vấn.
-5. **Trần năm sau (D13-25).**
-   (a) `nextYearBudgetOf` (`spend-approval-view/next-year-budget.policy.ts`) thêm `ceilingRemainingAfterMinor`, `ceilingWarning`: khi kỳ năm sau đã có trần —
-   `trần − dự phòng kho − Σ carriedOver (mọi Cost Center) − Σ pendingCarriedOver (mọi Cost Center, trừ Request này) − phần năm sau của Request này < 0` ⟹ cảnh báo (không chặn).
-   (b) `PATCH` kỳ sau hạn nộp: cho đổi `annualCeiling` **chỉ khi** `Σ carriedOver (mọi Cost Center) + dự phòng kho > trần hiện tại`, giá trị mới **không vượt** tổng đó,
-   lý do bắt buộc, audit có số trước/sau (cùng hành động audit đổi trần hiện có); ngoài điều kiện ⟹ từ chối như nay.
+5. **Màn người duyệt chi và trần năm sau (D13-25, D13-37, D13-38).**
+   (a) `NextYearBudgetService` (`spend-approval-view/next-year-budget.service.ts:42-95`): `keptByOthersMinor` lấy từ `carriedOverRowsOf` (Cost Center của Request này, trừ chính nó) thay
+   `keptOfRequests`; thêm vào `NextYearBudget` hai trường `ceilingRemainingAfter` (Money) và `ceilingWarning` (boolean): khi kỳ năm sau có trần —
+   `trần − dự phòng kho − Σ APPROVED (mọi Cost Center) − Σ PENDING_SPEND (mọi Cost Center, trừ Request này) − phần năm sau của Request này`; `< 0` ⟹ `ceilingWarning` (không chặn).
+   `budgets` thêm vào `BudgetsReadApi` hàm `cycleCeilingOf(year)` ⟹ `{ annualCeilingMinor, sharedPoolReserveMinor } | null`. Wire `NextYearBudgetWire` (`spend-approval.dto.ts`)
+   dùng `Money` như các trường hiện có. `keptOfRequests` xóa nếu không còn nơi gọi (grep).
+   (b) `PATCH /budget-cycles/:year` (`budgetCycleUpdate`): logic ở `budgets/cycle/cycle.policy.ts` (`ceilingChanged` dòng ~138, khóa ~117-200) và `cycle.service.ts` (~49-76). Thêm nhánh: body
+   **chỉ** đổi `annualCeiling` + `reason` ⟹ cho qua dù sau hạn nộp hoặc `LOCKED`, **khi** `Σ APPROVED (mọi Cost Center) + dự phòng kho > trần hiện tại` **và**
+   `trần mới ≤ Σ APPROVED + dự phòng kho` **và** `trần mới > trần hiện tại`; audit `BUDGET_CYCLE.UPDATED` (hành động có sẵn) với số trước/sau + lý do. Ngoài điều kiện ⟹ lỗi
+   như hiện nay (`BUDGET_CYCLE.LOCKED` 409 khi khóa). Sửa mô tả `@ApiOperation` của route.
 
-### 4.3. C — bỏ "Dùng lâu dài", hạn cắt 31/12
+### 4.3. C — bỏ "Dùng lâu dài", hạn tới 31/12 (cờ `term_until_year_end`, D13-33)
 
-1. `termRuleOf`: `K2`, `K5` ⟹ `longTermAllowed: false`. `checkNoMonths`: `null` ⟹ `TERM_LONG_TERM_NOT_ALLOWED` (mọi người); `undefined` ⟹ không lỗi, người gọi điền mặc định.
-   `K4` không đổi. **`K1` năm** (`referenceCommitmentMonths === 12`) giữ 12 tháng như nay, không áp mặc định.
-2. **Mặc định (D13-22, D13-27).** Hàm thuần `defaultTermOf(start, contractEnd)` ở `src/core/term-limit.ts`: `months = 13 − tháng(start)`,
-   `endCap = min(31/12 của năm(start), contractEnd)`. Nơi nhận số tháng, form không gửi ⟹ lưu `term_months = months` **và** `expected_end_date = endCap`
-   (Request nguyên; Request nhóm: Request và mọi dòng). Áp ở: gửi Request cá nhân (`request-facts.service.ts`), Request nhóm (`group-submission-facts.service.ts`),
-   IT đánh giá (kể cả `NEW_SOFTWARE` chưa có gói), Request tiếp tục sử dụng. `K1` tháng cũng nhận mặc định (trước là `TERM_REQUIRED`); người có hạn hợp đồng: mặc định
-   bị cắt theo `contractEnd` (không còn `TERM_REQUIRED`).
-3. **Mọi nơi tính ngày kết thúc** (6 nơi §3 C) truyền thêm `expected_end_date` của Request/dòng làm mốc cắt: `termRunOf` nhận `cutOn = min(contractEndDate, expectedEndDate)`
-   (đổi tham số `contractEndDate` thành `cutOn`; R-38/R-39 giữ — tháng đã bắt đầu tính tròn). Ví dụ: gửi 15/06 mặc định, cấp 05/07 ⟹ hạn 31/12, 6 tháng bắt đầu.
-4. **Request tiếp tục sử dụng.** `renewalSubmitSchema`: bỏ `.refine` xor; chỉ cấm gửi đồng thời `longTerm` và `extensionMonths`; `longTerm: true` ⟹
-   `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` (trường giữ, `deprecated`). Ngày bắt đầu = ngày sau ngày kết thúc quyền đang có; không gửi tháng ⟹ `defaultTermOf`.
-   Sửa cùng: `renewal-request.policy.ts:100-111` (`renewalTermMonthsOf`), `renewal-request-writer.service.ts:70,77,94`.
-5. **Migration `20261231003000_requests_term_no_long_term`** (SQL tay, chạy lại an toàn, sau dải A2/B):
-   - `license_assignments` đang chạy (`valid_until IS NULL`, chưa hủy/thất bại), kiểu `K1`/`K2`/`K5`, `expected_end_date IS NULL` ⟹ `expected_end_date = 31/12` năm tài chính hiện hành.
-   - `access_requests` **chưa kết thúc** (không ở `COMPLETED`, `REJECTED`, `IT_REJECTED`, `WITHDRAWN`, `CANCELLED`, `FAILED`, `DRAFT`), kiểu `GRANT`/`GROUP_GRANT`/`RENEWAL`,
-     `K1`/`K2`/`K5`, `term_months IS NULL`, `plan_id IS NOT NULL` ⟹ `term_months = 13 − tháng(ngày bắt đầu)` (ngày bắt đầu = ngày gửi, C-11), `expected_end_date = 31/12` năm đó.
-   - `access_request_lines` của các Request trên, dòng **chưa kết thúc** (trigger chỉ chặn dòng đã kết thúc) ⟹ `expected_end_date = 31/12`.
-   - **Không** sửa Request/dòng đã kết thúc, `K4`, `DRAFT`, `NEW_SOFTWARE` chưa có gói (`plan_id IS NULL`). `RAISE NOTICE` số dòng đổi.
-   - **Tính lại tiền (D12-3b, D13-29):** migration không tính tiền. Lệnh CLI mới `pnpm cli requests:reprice-term-cut` (thư mục `src/cli/`, theo mẫu lệnh CLI có sẵn)
-     chọn Request chưa kết thúc có `expected_end_date = 31/12` năm hiện hành, `pricing_status = 'PRICED'`, rồi gọi `RepricingService` có sẵn
-     (`requests/repricing/repricing.service.ts`) — cam kết năm nay và `next_year_amount_minor` theo luật định giá hiện hành, audit như định giá lại thường.
-     Owner chạy một lần sau deploy; chạy lại cho cùng kết quả (VD-29b).
-6. Chữ: câu `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` vi "Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không thời hạn." / en
-   "Choose a term of 1–12 months; the system does not grant access with no end date." Mô tả OpenAPI `termMonths` (3 DTO) bỏ "null for a right with no end".
-   `analysis-facts.service.ts:89` bỏ nhánh "Dùng lâu dài". Mẫu BM-10 cột *Số tháng* bỏ câu "Quyền dùng lâu dài tính đủ 12 tháng". Seed không sinh Request/quyền không hạn.
+1. `termRuleOf`: `K2`, `K5` ⟹ `longTermAllowed: false`. `checkNoMonths`: `null` ⟹ `TERM_LONG_TERM_NOT_ALLOWED` (mọi người); `undefined` ⟹ không lỗi, người gọi áp §4.3.2.
+   `K4` không đổi. **`K1` năm** (`referenceCommitmentMonths === 12`): giữ luật hiện có (gửi không tháng ⟹ `K1_ANNUAL_TERM_FIXED` như nay; tiếp tục sử dụng tự điền 12).
+2. **Cờ.** Migration thêm `access_requests.term_until_year_end boolean NOT NULL DEFAULT false` (Prisma `termUntilYearEnd Boolean @default(false)`). Form **không gửi** số tháng
+   (Request cá nhân, Request nhóm, IT đánh giá — kể cả `NEW_SOFTWARE` — và tiếp tục sử dụng) ⟹ `term_until_year_end = true`, `term_months = 13 − tháng(ngày bắt đầu lúc gửi)`
+   (để hiện và định giá lúc gửi). `expected_end_date` **không** ghi (giữ nghĩa: ngày quyền kết thúc nhập tay/người ngoài biên chế).
+3. **Mọi lần tính hạn** dùng hàm thuần mới `termOf(facts)` ở `src/core/term-limit.ts`: cờ `true` ⟹ `months = 13 − tháng(start)`, `run = termRunOf({ start, months,
+   contractEndDate: min(contractEnd, 31/12 của năm(start)) })` (cắt hợp đồng **từng người** giữ nguyên); cờ `false` ⟹ như cũ. Nơi gọi `termRunOf` hiện có chuyển sang `termOf`
+   **khi chưa bị chặn bởi `expectedEndDate !== null`**: `access-request/request-facts.service.ts:364`, `group-request-submission/group-submission-facts.service.ts:199`,
+   `repricing/request-term-ends.service.ts:51`, `spend-effects/spend-effects.service.ts:163,191`, `licensing/provisioning/tasks/provisioning-grant-writer.service.ts:460`
+   (grant writer đọc cờ qua dữ liệu Request nó đã nhận — thêm trường vào kiểu `claimed`). Các nhánh `expectedEndDate !== null` (`request-term-ends.service.ts:30`,
+   `spend-effects.service.ts:153-155,189`, `provisioning-grant-writer.service.ts:457`) **không đổi**.
+   Ví dụ: gửi 15/06/2026 không tháng (7 tháng lúc gửi); IT cấp 05/07/2026 ⟹ hạn 31/12/2026; cấp 05/01/2027 ⟹ `months` 12, hạn 31/12/2027.
+4. **Tiếp tục sử dụng.** `renewal-request.dto.ts:30-33` bỏ `.refine` xor; chỉ cấm gửi đồng thời `longTerm` và `extensionMonths`; `longTerm: true` ⟹ `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED`
+   (trường giữ, `deprecated`). Không gửi tháng ⟹ cờ `true`, ngày bắt đầu = `renewalStartOf` (ngày sau hạn cũ), `new_expected_end_date = 31/12 của năm(start)` (luôn > hạn cũ).
+   Sửa: `renewal-request.policy.ts:100-111` (`renewalTermMonthsOf`), `renewal-request-writer.service.ts:70,77,94`, `renewal-request.service.ts:122`,
+   `renewal-request-submission.mapper.ts:100`. IT đánh giá: `assessment/assessment-term-fit.service.ts:37`.
+5. **Lưu khi gửi.** `request-intake/access-request-submission.mapper.ts:44-46` ghi `termUntilYearEnd`; nháp giữ cờ (`request-draft/request-draft-policy.json.ts:21`,
+   `draft/request-draft-content.mapper.ts:30`); Request nhóm dùng cờ của Request cho mọi dòng (`group-need-routing.policy.ts:95-115` đọc cờ khi tính hạn dòng).
+6. **Migration `20261231003000_requests_term_until_year_end`** (SQL tay, chạy lại an toàn; "năm hiện hành" `Y` = `EXTRACT(YEAR FROM (now() AT TIME ZONE o.time_zone))` của tổ chức):
+   - Thêm cột cờ (mặc định `false`).
+   - `license_assignments` đang chạy (`valid_until IS NULL`, `expected_end_date IS NULL`, `valid_from <= make_date(Y,12,31)`), plan `provisioning_type IN ('K1','K2')` (join `plans`),
+     **trừ** `personal_commitment_months = 12` ⟹ `expected_end_date = make_date(Y,12,31)`. **K5 bỏ qua** (D13-34). Trigger `license_assignments_expected_end_is_final` cho phép `NULL → giá trị`.
+   - `access_requests` chưa kết thúc (`state NOT IN ('COMPLETED','REJECTED','IT_REJECTED','WITHDRAWN','CANCELLED','FAILED','DRAFT')`), `type IN ('GRANT','GROUP_GRANT')`,
+     `term_months IS NULL`, `expected_end_date IS NULL`, `plan_id IS NOT NULL`, plan `provisioning_type IN ('K1','K2','K5')` ⟹ `term_until_year_end = true`,
+     `term_months = 13 − EXTRACT(MONTH FROM (submitted_at AT TIME ZONE o.time_zone))`, `next_year_amount_minor = 0` (nếu đang khác null).
+   - `access_request_renewals` của Request `RENEWAL` chưa kết thúc có `new_expected_end_date IS NULL` ⟹ `new_expected_end_date = make_date(EXTRACT(YEAR FROM previous_expected_end_date + 1)::int, 12, 31)`
+     (luôn > hạn cũ; giữ CHECK `access_request_renewals_end_order`), Request đó `term_until_year_end = true`.
+   - `access_request_line_amounts` `held = false`, `budget_year = Y + 1` của Request chưa kết thúc ở trên ⟹ `amount_minor = 0` (không xóa dòng; không đụng bảng `access_request_lines`).
+   - Không đụng Request/dòng đã kết thúc, `K4`, `DRAFT`, `NEW_SOFTWARE` chưa có gói. `RAISE NOTICE` số dòng từng bước.
+   - Quyền đã `COMPLETED` có seat chạy: hạn 31/12 ⟹ lượt 01/01 tự không tính (`seatCountsOn`), không cần sửa số Request.
+   - **Không** tính lại cam kết năm nay (D13-35) — giới hạn §4.7.
+7. Chữ: `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` — `access-request.errors.ts:112-113` (en) và `src/app/messages/requests-need.messages.ts:184-188` (vi/en):
+   vi "Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không thời hạn." / en "Choose a term of 1–12 months; the system does not grant access with no end date."
+   Mô tả OpenAPI `termMonths` bỏ "null for a right with no end" ở `access-request.dto.ts:24-29,40,264`, `assessment.dto.ts:49`, `group-request.dto.ts:35`, `my-requests.dto.ts:84`,
+   `need-decision-queue.dto.ts:63`; mô tả cờ mới ở DTO đọc Request. `analysis-facts.service.ts:89` bỏ nhánh "Dùng lâu dài". Seed: `src/cli/seed/steps/request.steps.ts:13`,
+   `fixture/demo-fixture.types.ts:421`, `steps/file-builders.ts` không sinh Request/quyền không hạn. **Mẫu BM-10** (`budget-proposal-template.policy.ts:66`) để Đợt 1b sửa.
 
 ### 4.4. E — trần kho
 
@@ -150,31 +182,54 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
 `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts:225-231`, `budgets/cycle/cycle-reserve.service.spec.ts:13`, `cycle.policy.spec.ts:60,65`,
 `cycle.service.spec.ts:92`; `budgets/README.md:226`. VPS có dòng Super Admin đặt thì giá trị chạy không đổi (điều phối kiểm trước deploy).
 
-### 4.5. F — trạng thái cấp quyền (FB-19)
+### 4.5. F — trạng thái cấp quyền (FB-19, D13-39)
 
-1. Hàm thuần `grantStageOf({ type, state, lineState })` ở thư mục mới `requests/grant-stage/`: `GRANT`/`SERVICE_ACCOUNT`/`GROUP_GRANT`/`RENEWAL` ở `AWAITING_EXECUTION`
-   (dòng nhóm: dòng `APPROVED`) ⟹ `WAITING_GRANT`; `EXECUTING` ⟹ `GRANTING`; chưa tới bước cấp ⟹ `NOT_APPROVED`. `GrantQueueRepo` dùng cùng hàm cho 3 loại của nó
-   (phạm vi hàng việc không đổi).
-2. `TransferImpact`: mỗi mục `openRequestsToCancel`, `provisioningInFlight` thêm `grantStage`; thêm `grantSummary: { notApproved, waitingGrant, granting, willCancel, itCheck }` với
-   `willCancel` = số mục `openRequestsToCancel`, `itCheck` = số mục `provisioningInFlight` (đúng hai danh sách đang trả).
+1. Bảng quy tắc `GRANT_STAGE_RULES` + hàm `grantStageOf({ type, requestState, lineState })` ở `requests/grant-stage/`: `GRANT`/`SERVICE_ACCOUNT`/`RENEWAL` `AWAITING_EXECUTION` ⟹
+   `WAITING_GRANT`; `EXECUTING`, `AWAITING_IT_CLOSE` ⟹ `GRANTING`; `COMPLETED`, `FAILED` ⟹ `DONE`; trước bước cấp ⟹ `NOT_APPROVED`; dòng nhóm: `lineState = 'APPROVED'` và
+   Request `AWAITING_EXECUTION` ⟹ `WAITING_GRANT`, Request `EXECUTING` ⟹ `GRANTING`. Hàng việc IT (`grant-queue.repo.ts:108-136`) **giữ** SQL `CASE`; test mới
+   `grant-stage.policy.spec.ts` khóa đối chiếu: với mỗi trạng thái mà SQL nhận, `WAITING ↔ WAITING_GRANT`, `EXECUTING ↔ GRANTING`, `DONE ↔ DONE` (đọc danh sách trạng thái từ
+   một hằng số export ở `grant-queue.repo.ts`, SQL dựng từ cùng hằng số tên trạng thái).
+2. `TransferImpact` (khung điều chuyển, §4.1.3): mỗi mục `openRequestsToCancel`, `provisioningInFlight` thêm `grantStage`; `grantSummary: { notApproved, waitingGrant, granting, willCancel, itCheck }`,
+   `willCancel` = số mục `openRequestsToCancel`, `itCheck` = số mục `provisioningInFlight`. Khung nghỉ việc **không** có hai trường này.
 
-### 4.6. Đặt tệp (gate 25 tệp/thư mục)
+### 4.6. Đặt tệp (gate 25 tệp/thư mục), đăng ký module
 
-Tệp mới: `src/modules/budgets/carried-over/` (controller, dto, service của route §4.2.4), `src/modules/requests/carried-over-rows/` (`carriedOverRowsOf`, hàm Cost Center 01/01),
-`src/modules/requests/grant-stage/`, `src/modules/personnel/transfer-money/` (`moneyBack`, khung `transferImpactShape`). Không thêm tệp vào 4 thư mục đầy §3; spec mới đặt cạnh tệp mới.
+| Tệp mới | Thư mục |
+| --- | --- |
+| route đối chiếu (controller, dto, service) | `budgets/carried-over/` (mới) |
+| `carriedOverRowsOf` service + `carried-over-rows.repo.ts` (SQL thô chỉ ở `*.repo.ts`) + hàm Cost Center 01/01 | `requests/carried-over-rows/` (mới) |
+| `grantStageOf`, bảng quy tắc + spec | `requests/grant-stage/` (mới) |
+| `transferImpactShape`, mapper `moneyBack` | `personnel/transfer-money/` (mới) |
+| `planTransferRelease` + spec | `requests/grant/` |
+| `cancelRefundOf` + spec | `requests/cancellation/` |
+| `readSeatCommitments`, đọc tháng không khóa | `budgets/commitment/`, `budgets/commitment/month/` |
+| `termOf` | `src/core/term-limit.ts` (tệp có sẵn) |
+
+Thư mục mới đăng ký provider/controller ở `budgets.module.ts`, `requests.module.ts`, `personnel.module.ts`. Không thêm tệp vào `budgets/budget`, `budgets/version`,
+`requests/year-start-commitments`, `personnel/transfer-grace` (25/25) — chỉ sửa tệp có sẵn. Hậu tố tệp theo `FILE_SUFFIXES` của gate `module-layout`.
 
 ### 4.7. Chấp nhận
 
 - Tiền trả về theo **ngày** trong tháng (`revocationBreakdown`) — giữ luật.
 - Xem trước ngày D khác lịch sử nếu dữ liệu đổi giữa hai lúc — đúng (ảnh của lúc xem).
 - `PENDING_SPEND` là ước tính lúc định giá; sau khi duyệt, số theo luật 01/01 (VD-10 ca đơn giản bằng nhau).
+- `carriedOverRowsOf` tính toàn tổ chức mỗi lần đọc (danh sách đối chiếu, màn người duyệt chi) — dữ liệu đồ án nhỏ.
+- Request "lâu dài" cũ chưa kết thúc giữ cam kết năm nay như lúc duyệt (D13-35), dù hạn mới tới 31/12; seat-tháng vẫn tính theo dùng thật.
+- Quyền K1/K2 cũ không hạn hết hạn 31/12/2026 ⟹ 01/01/2027 hệ thống mở tác vụ thu hồi cho quyền không được gia hạn (nhắc gia hạn có sẵn 7 ngày trước). Điều phối báo Owner/IT
+  trước deploy (§11).
+- Request gửi cuối năm, cấp sang năm sau: định giá lúc gửi theo số tháng lúc gửi; hạn thật theo ngày cấp (31/12 năm cấp); kiểm ngân sách lúc duyệt định giá lại theo luật hiện có.
 
 ## 5. Mã lỗi, contract
 
-Mới: `BUDGET.BELOW_CARRIED_OVER` (422) — câu vi/en trong `src/app/messages` (tệp messages của budgets, đăng ký ở `app-user-messages.ts`), khai `@ApiErrorResponses` ở route
-tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-codes-budgets.ts`. Contract: thêm `moneyBack`, `grantStage`, `grantSummary`, `pendingCarriedOver`, route
-đối chiếu, `ceilingRemainingAfterMinor`/`ceilingWarning`; `commitmentToRelease`/`commitmentsReleased` `deprecated`; `termMonths: null` bị từ chối. Cập nhật
-`test/support/api-collection-registry-nested-mf3b.ts`, `api-collection-registry-events-mf3b.ts` (gate `api-collection-contract`).
+Mới: `BUDGET.BELOW_CARRIED_OVER` (422) theo **quy ước có sẵn của budgets**: lớp lỗi trong `budgets/budget/budget.errors.ts` mang câu en
+"The total of the version is below the amount the requests already carry into the year.", ánh xạ ở `budget.http-errors.ts` + `EXAMPLES`, câu vi
+"Tổng phiên bản thấp hơn số tiền các yêu cầu đã chuyển sang năm này." (đặt cạnh các câu vi của budgets như mã `BUDGET.*` hiện có), `details: { carriedOverMinor, totalMinor, shortfallMinor }`.
+Khai `@ApiErrorResponses` ở `budgetVersionCreate`, `budgetVersionUpdate` (`PUT /budget-versions/:id`), route tạo từ số liệu nền và `budgetAdjustmentCreate`; ví dụ ở
+`test/support/openapi-example-route-codes-budgets.ts`. Sửa số: `VersionFigures.patchOf` (`version-figures.service.ts:50`) nhận thêm `costCenterId`, `year`, `tx` để so tổng sau sửa với
+`carriedOver`; `version.service.ts` truyền vào. Phiên bản điều chỉnh: `version-adjustment-creation.service.ts` inject `VersionFigures` (chỉ chạy khi Cost Center **chưa** có phiên bản —
+`budget-adjustment-apply.service.ts:50`).
+Contract: thêm `moneyBack`, `grantStage`, `grantSummary`, `pendingCarriedOver`, `termUntilYearEnd`, route đối chiếu, `ceilingRemainingAfter`/`ceilingWarning`; `commitmentToRelease`/
+`commitmentsReleased` `deprecated`; `termMonths: null` bị từ chối.
 
 ## 6. Ví dụ nghiệp vụ (`VD-n`) — mỗi dòng ≥ 1 test, không sửa kỳ vọng
 
@@ -193,6 +248,8 @@ tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-cod
 | VD-7 | IT Admin đọc lịch sử; điều chuyển chưa hiệu lực đọc bởi Super Admin | `moneyBack: null` cả hai | integration |
 | VD-7b | Xem trước ngày 31/12/2026 cho hiệu lực 02/01/2027 | Năm của phần chưa dùng = 2027 (theo ngày hiệu lực) | unit |
 | VD-7c | Xem trước nghỉ việc (MF-2) sau đợt | Khung phản hồi y như trước (không `moneyBack`, không `grantSummary`) | http |
+| VD-7d | Nghỉ việc của người ở VD-1b | `commitmentToRelease` của nghỉ việc gồm cả 300.000 dòng nhóm (D13-36) | integration |
+| VD-7e | Dòng nhóm của người đó ở trạng thái `NEED_PENDING` (chưa giữ tiền) | Không tính vào `cancelledRequests` | unit |
 | **B** | | | |
 | VD-8 | Request `K2` 9 tháng bắt đầu 15/06/2026, 1.000.000/tháng, đã duyệt chi | 2026 giữ 7.000.000; `carriedOverNextYear` 2027 = 2.000.000; danh sách 1 dòng `APPROVED` 2.000.000 | integration |
 | VD-9 | Như VD-8 nhưng đang chờ người duyệt chi | `carriedOverNextYear` 0; `pendingCarriedOver` 2.000.000; dòng `PENDING_SPEND` | integration |
@@ -202,40 +259,43 @@ tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-cod
 | VD-13 | VD-8; không gửi `base` | `base` = 2.000.000 | integration |
 | VD-14 | Phiên bản 2027 đã duyệt tổng 2.000.000; Request khác duyệt thêm 600.000 phần 2027 | Không chặn; `belowCarriedOver` true, `carriedOverShortfall` 600.000 | integration |
 | VD-15 | VD-14; sửa `base` phiên bản nháp mới xuống 2.400.000 | `422 BELOW_CARRIED_OVER` (2.600.000) | integration |
-| VD-15b | VD-14; Finance tạo phiên bản **điều chỉnh** tổng 2.400.000 | `422 BELOW_CARRIED_OVER` | integration |
+| VD-15b | Cost Center FIN **chưa có** phiên bản 2027, `carriedOver` 600.000; tạo điều chỉnh `TRANSFER` chuyển 400.000 sang FIN (`POST /budget-adjustments`) | `422 BELOW_CARRIED_OVER` (tạo phiên bản điều chỉnh 400.000 < 600.000); không ghi gì | integration |
 | VD-16 | Người A (Request đã duyệt ở phòng ENG, Cost Center ENG lúc duyệt) điều chuyển sang FIN hiệu lực 20/12/2026; quyền vắt sang 2027 | Dòng của A trong danh sách 2027 thuộc Cost Center **FIN**; `totals.approved` mỗi Cost Center = `carriedOverNextYear` của Cost Center đó | integration |
-| VD-17 | `MANAGER` ENG đọc danh sách với `costCenterId` của FIN; và với id không tồn tại | `403` mã phạm vi có sẵn cả hai | http |
+| VD-17 | `MANAGER` ENG đọc danh sách với `costCenterId` của FIN; và với id không tồn tại | `403 AUTHORIZATION.FORBIDDEN` cả hai | http |
 | VD-17b | `FINANCE` đọc danh sách thiếu `costCenterId` | `422 VALIDATION_ERROR` | http |
 | VD-17c | Trần 2027 1.000.000.000, dự phòng kho 100.000.000, Σ carriedOver 880.000.000, Σ chờ 0; người duyệt chi xem Request có phần 2027 30.000.000 | `ceilingWarning: true`, `ceilingRemainingAfterMinor` −10.000.000; duyệt vẫn được | unit + integration |
-| VD-17d | Sau hạn nộp: Σ carriedOver 950.000.000 + dự phòng 100.000.000 > trần 1.000.000.000; Finance nâng trần lên 1.050.000.000 có lý do; rồi thử 1.060.000.000 | Lần 1 thành công + audit trước/sau; lần 2 bị từ chối (vượt mức thiếu) | integration |
+| VD-17d | Kỳ 2027 `LOCKED` (mọi phòng đã duyệt); Σ APPROVED 950.000.000 + dự phòng 100.000.000 > trần 1.000.000.000; Finance `PATCH` chỉ trần 1.050.000.000 + lý do; rồi 1.060.000.000; rồi đổi trần kèm hạn nộp | Lần 1 thành công + audit `BUDGET_CYCLE.UPDATED`; lần 2, lần 3 `409 BUDGET_CYCLE.LOCKED` | integration |
 | **C** | | | |
 | VD-18 | Request `K2` `termMonths: null` | `422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` | unit + http |
-| VD-19 | Request `K2` gửi 15/06/2026 không `termMonths`, 1.000.000/tháng | `term_months` 7, `expected_end_date` 31/12/2026; 7.000.000 năm 2026; `next_year_amount_minor` 0 | unit + integration |
+| VD-19 | Request `K2` gửi 15/06/2026 không `termMonths`, 1.000.000/tháng | `term_months` 7, `term_until_year_end` true, `expected_end_date` null; 7.000.000 năm 2026; `next_year_amount_minor` 0 | unit + integration |
 | VD-19b | VD-19, IT cấp ngày 05/07/2026 | Seat kết thúc 31/12/2026 (không phải 04/02/2027) | integration |
-| VD-19c | VD-19 nhưng người gửi chọn 7 tháng | Như cũ (QĐ-104a): `expected_end_date` null, hạn 14/01/2027 | unit |
+| VD-19c | VD-19 nhưng người gửi chọn 7 tháng | Như cũ (QĐ-104a): cờ false, hạn 14/01/2027 | unit |
+| VD-19d | Gửi 20/12/2026 không tháng; IT cấp 05/01/2027 | Seat hạn 31/12/2027 (không lỗi CHECK `expected_end_date >= valid_from`) | integration |
 | VD-20 | Gửi 03/12/2026 không tháng | `term_months` 1, hạn 31/12/2026 | unit |
 | VD-21 | `K1` tháng gửi 15/06/2026 không tháng | `term_months` 7, hạn 31/12/2026 (trước: `TERM_REQUIRED`) | unit |
-| VD-21b | `K1` năm không tháng | 12 tháng như cũ | unit |
-| VD-21c | Người có hạn hợp đồng 30/09/2026, `K2`, gửi 15/06/2026 không tháng | `term_months` 4, `expected_end_date` 30/09/2026 | unit |
+| VD-21b | `K1` năm gửi không tháng | `K1_ANNUAL_TERM_FIXED` như nay | unit |
+| VD-21c | Người có hạn hợp đồng 30/09/2026, `K2`, gửi 15/06/2026 không tháng | `term_months` 7 (lưu lúc gửi), hạn tính ra 30/09/2026 (cắt hợp đồng), 4 tháng bắt đầu | unit |
+| VD-21d | Request nhóm `K2` 2 người gửi 15/06/2026 không tháng; A hợp đồng tới 30/09/2026, B không hạn hợp đồng | A hạn 30/09/2026 (4 tháng), B hạn 31/12/2026 (7 tháng); tiền theo từng người | integration |
 | VD-22 | `K5` nội bộ không tháng ngày 01/10/2026 | `term_months` 3, hạn 31/12/2026; `NOT_APPLICABLE` | unit |
 | VD-23 | `K4` `termMonths: 6` | `TERM_NOT_ASKED`; không gửi ⟹ không lỗi | unit |
-| VD-24 | Request nhóm `K2` gửi 15/06/2026: (a) không tháng; (b) `termMonths: null` | (a) 7 tháng, Request + mọi dòng hạn 31/12/2026; (b) 422 `TERM_LONG_TERM_NOT_ALLOWED` | integration |
+| VD-24 | Request nhóm `K2` gửi 15/06/2026: (a) không tháng; (b) `termMonths: null` | (a) cờ true, 7 tháng, mọi dòng hạn 31/12/2026; (b) 422 `TERM_LONG_TERM_NOT_ALLOWED` | integration |
 | VD-25 | IT đánh giá đặt `termMonths: null` | `TERM_LONG_TERM_NOT_ALLOWED` | integration |
 | VD-26a | Tiếp tục sử dụng gửi `longTerm: true` | `422 TERM_LONG_TERM_NOT_ALLOWED` | http |
-| VD-26 | Tiếp tục sử dụng cho quyền `K2` kết thúc 31/12/2026, không tháng, hôm nay 15/12/2026 | Bắt đầu 01/01/2027, `term_months` 12, hạn 31/12/2027 | unit + integration |
+| VD-26 | Tiếp tục sử dụng cho quyền `K2` kết thúc 31/12/2026, không tháng, hôm nay 15/12/2026 | Bắt đầu 01/01/2027, `term_months` 12, `new_expected_end_date` 31/12/2027 | unit + integration |
 | VD-26b | Gửi cả `longTerm: false` và `extensionMonths: 3` | `422 VALIDATION_ERROR` | http |
-| VD-27 | Migration: Request `K2` `AWAITING_EXECUTION`, null tháng, gửi 10/10/2026 | `term_months` 3, `expected_end_date` 31/12/2026 | integration (migration) |
-| VD-28 | Migration: quyền `K4`; quyền đã thu hồi; Request `COMPLETED`; dòng nhóm `COMPLETED`; `DRAFT`; `NEW_SOFTWARE` `plan_id` null | Không đổi gì; không lỗi `55000` | integration (migration) |
-| VD-28b | Migration: quyền `K2` đang chạy `expected_end_date` null | `expected_end_date` 31/12/2026 | integration (migration) |
+| VD-27 | Migration (`Y` = 2026): Request `K2` `AWAITING_EXECUTION`, null tháng, gửi 10/10/2026, `next_year_amount_minor` 7.500.000 | `term_until_year_end` true, `term_months` 3, `next_year_amount_minor` 0 | integration (migration) |
+| VD-28 | Migration: quyền `K4`; quyền `K5` không hạn; quyền đã thu hồi; quyền K1 `personal_commitment_months = 12`; Request `COMPLETED`; dòng nhóm `COMPLETED`/`CANCELLED`; `DRAFT`; `NEW_SOFTWARE` `plan_id` null; Request có `expected_end_date` | Không đổi gì; không lỗi `55000` | integration (migration) |
+| VD-28b | Migration: quyền `K2` đang chạy `expected_end_date` null, `valid_from` 01/03/2026 | `expected_end_date` 31/12/2026 | integration (migration) |
+| VD-28c | Migration: Request `RENEWAL` chưa kết thúc, `previous_expected_end_date` 15/11/2026, `new_expected_end_date` null | `new_expected_end_date` 31/12/2026, cờ true | integration (migration) |
+| VD-28d | Migration: Request nhóm chưa kết thúc có dòng tiền `held = false`, `budget_year` 2027, 3.000.000 | `amount_minor` 0 | integration (migration) |
 | VD-29 | Chạy migration hai lần | Lần hai đổi 0 dòng | integration (migration) |
-| VD-29b | Chạy `requests:reprice-term-cut` hai lần | Lần hai không đổi tiền, không thêm dòng cam kết | integration |
-| VD-30 | Sau migration + `requests:reprice-term-cut`, Request VD-27 | Số chuyển năm 2027 không còn phần 12 tháng; cam kết 2026 = 3 tháng | integration |
+| VD-30 | Sau migration, lượt chạy thử 01/01/2027 (`carriedOverOf`) của Cost Center có VD-27, VD-28b, VD-28d | Không còn phần năm 2027 của các mục đó | integration |
 | **E** | | | |
 | VD-42 | Trần 1.000.000.000, dự phòng kho 300.000.000, không giá trị Super Admin | Lưu được | integration |
-| VD-43 | Dự phòng 300.000.001 | Lỗi trần dự phòng có sẵn (mã hiện tại của route kỳ), `capPercent` 30 | integration |
+| VD-43 | Dự phòng 300.000.001 | `422 BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP`, `capPercent` 30 | integration |
 | VD-44 | Dự phòng 150.000.000 | Lưu được, cảnh báo vượt 10 % như nay | integration |
 | **F** | | | |
-| VD-45 | Ca Em: 2 Request đã duyệt chờ IT cấp, 1 IT đang cấp, 1 chờ trưởng phòng, 1 `RENEWAL` `AWAITING_EXECUTION` | `grantSummary` `{ notApproved: 1, waitingGrant: 3, granting: 1, willCancel: 4, itCheck: 2 }` (theo hai danh sách thật — test ghi rõ mục nào ở danh sách nào); `grantStage` đúng từng mục | integration |
+| VD-45 | Ca Em: 2 `GRANT` `AWAITING_EXECUTION` (A, B), 1 `GRANT` `EXECUTING` (C), 1 chờ trưởng phòng (D), 1 `RENEWAL` `AWAITING_EXECUTION` (E) | `openRequestsToCancel` = A, B, D; `provisioningInFlight` = C, E; `grantSummary` `{ notApproved: 1, waitingGrant: 3, granting: 1, willCancel: 3, itCheck: 2 }`; `grantStage` A, B, E `WAITING_GRANT`, C `GRANTING`, D `NOT_APPROVED` | integration |
 | VD-46 | Cùng dữ liệu, hàng việc IT lọc người đó, trạng thái `WAITING`/`EXECUTING` | Số `WAITING` = 2 (không có RENEWAL), `EXECUTING` = 1; cùng `grantStageOf` | integration |
 
 ## 7. Đột biến (`MUT-n`)
@@ -258,11 +318,25 @@ tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-cod
 | MUT-15 | nâng trần sau hạn | bỏ giới hạn trên | VD-17d | CI |
 | MUT-20 | `grantStageOf` | `WAITING` ⟹ `GRANTING` | VD-45, VD-46 | máy |
 | MUT-21 | `grantStageOf` | bỏ `RENEWAL` | VD-45 | máy |
+| MUT-22 | `cancelRefundOf` | bỏ cổng `holdsMoney` | VD-7e | máy |
+| MUT-23 | `termOf` | cắt 31/12 theo năm lúc gửi thay năm bắt đầu | VD-19d | CI |
+| MUT-24 | nâng trần | bỏ điều kiện "chỉ đổi trần" | VD-17d | CI |
 
 ## 8. Kiểm
 
-Lệnh như SPEC gói dọn code 3.0 §7 (mỗi task: `prisma:validate` + `prisma:generate` khi đổi Prisma, `typecheck`, `pnpm exec eslint <tệp>`, `pnpm exec jest <spec>`,
-`arch:check`, `rules:check`, `test:gates`, `openapi:export` khi đổi contract). Http/integration/migration viết trên máy, chạy CI. MUT "máy": áp đột biến, chạy `pnpm exec jest <spec>`, thấy đỏ, hoàn tác. MUT "CI": commit đột biến trên nhánh tạm `mut/d1-<MUT>` tách từ nhánh của bạn, push, `gh workflow run ci.yml --ref mut/d1-<MUT>`, ghi link run đỏ vào `PROGRESS.md`, xóa nhánh tạm (`git push origin --delete mut/d1-<MUT>`). CI cuối: `ci.yml` + `nightly.yml -f ref=$(git rev-parse HEAD)`.
+- **Mỗi task (máy, PowerShell):** `pnpm prisma:validate` + `pnpm prisma:generate` (khi đổi Prisma) ⟹ `pnpm typecheck` ⟹ `pnpm exec eslint <tệp đã sửa>` ⟹ `pnpm exec jest <spec đã sửa>`
+  ⟹ `pnpm arch:check` ⟹ `pnpm rules:check` ⟹ `pnpm test:gates` ⟹ `pnpm openapi:export` (task đổi contract). Task chỉ `.sql`/`.prisma` bỏ eslint/jest. SPEC thắng skill `be-quick-check`.
+- **Test không chạy trên máy:** http `test/http/<module>/*.http-spec.ts` (mẫu `test/http/budgets/budget-bm10-routes.http-spec.ts`), integration `test/integration/<module>/*.integration-spec.ts`,
+  migration theo mẫu `test/integration/requests/finance-review-retired-migration.integration-spec.ts` (`deployMigrations(db, { through: migrationEndingWith('_…') })` rồi chèn dữ liệu rồi
+  chạy migration). Bước "thấy đỏ" chỉ áp unit. Mốc CI đỏ ⟹ sửa ở task gây lỗi, commit riêng.
+- **MUT máy:** sau khi `VD-n` của task xanh, trước commit: áp đột biến, `pnpm exec jest <spec>` phải đỏ đúng test ở cột "Chết bởi", hoàn tác.
+- **MUT CI (T9):** từ SHA của Mốc CI 2 đã xanh, mỗi MUT một nhánh `mut/d1-<MUT>`: commit đột biến, `git push origin mut/d1-<MUT>`,
+  `gh workflow run ci.yml --ref mut/d1-<MUT>`, `gh run list --workflow ci.yml --branch mut/d1-<MUT> --limit 1 --json databaseId,url,conclusion`, `gh run watch <id>`; "chết" = run đỏ **và**
+  test đỏ trùng cột "Chết bởi" (`gh run view <id> --log-failed`); xóa nhánh `git push origin --delete mut/d1-<MUT>`. CI thủ công chạy đủ (`PATHS=ALL`, tuần tự) — chậm là bình thường.
+  MUT sống ⟹ ghi `D-n`, **không** thêm test. Run đỏ trên `mut/d1-*` **không** tính vào luật "CI đỏ 3 vòng" (§9).
+- **CI cuối:** `git push` rồi `gh workflow run ci.yml --ref feat/d1-so-lieu` và `gh workflow run nightly.yml --ref feat/d1-so-lieu -f ref=$(git rev-parse HEAD)`.
+- **Kiểm điều kiện bắt đầu:** sau `git fetch origin`, `git show origin/dev:src/modules/requests/access-request/access-request.policy.ts | Select-String isK1AnnualPlan` phải **không** ra dòng
+  nào (A1 đã xóa export này). Có dòng ⟹ dừng, ghi `logs.txt`.
 
 ## 9. Mục bỏ, dừng phiên, CI đỏ (D13-26)
 
@@ -273,7 +347,7 @@ Lệnh như SPEC gói dọn code 3.0 §7 (mỗi task: `prisma:validate` + `prism
 
 ## 10. Câu mở trước khi giao
 
-Không còn (D-OPEN-1 ⟹ D13-29).
+Không còn.
 
 ## 11. Việc đi kèm (điều phối)
 
@@ -282,5 +356,6 @@ seed Đ7 (không quyền không hạn; ca điều chuyển có dòng nhóm); ki�
 
 ## 12. Lịch sử
 
-1.0, 1.1, 1.2 (12/12). **1.3 (13/12)** — sau EGM: tách D và FB-07 sang Đợt 1b; một nguồn chuyển năm theo phòng chịu chi 01/01; dòng nhóm trong tiền trả về; giữ trường cũ
+1.0, 1.1, 1.2 (12/12). 1.3 (13/12) — sau EGM: tách D và FB-07 sang Đợt 1b; một nguồn chuyển năm theo phòng chịu chi 01/01; dòng nhóm trong tiền trả về; giữ trường cũ
 deprecated; `grantStageOf` có RENEWAL; hạn mặc định cắt 31/12 qua `expected_end_date`; migration chỉ đụng dữ liệu chưa kết thúc; cảnh báo/nâng trần; đặt tệp theo gate 25.
+**1.4 (13/12)** — sau EGM gọn 1.3: cờ `term_until_year_end` thay `expected_end_date` (D13-33); K5 bỏ khỏi migration (D13-34); bỏ CLI, phần năm sau = 0 (D13-35); dòng nhóm cả nghỉ việc (D13-36); nâng trần vượt `LOCKED` (D13-37); màn duyệt chi nguồn chung (D13-38); bảng quy tắc `grantStage` + test khóa (D13-39); sửa VD-15b, 21c, 45; migration renewal; thứ tự (1)→(2); `holdsMoney`; đặt tệp; quy trình MUT; lệnh kiểm bắt đầu.
