@@ -52,11 +52,6 @@ enum AccessRequestState {
   FAILED
   // The need step has nobody valid to hold it; nothing decides it and nothing refuses it until somebody valid exists.
   WAITING_CONTROLLED
-  // The check of the budget found an exception or a high value: Finance reviews it before anyone decides it as spend
-  // (US-06-12, US-06-13). There is no spend step yet.
-  AWAITING_FINANCE_REVIEW
-  // Finance asked for the budget of the year to be made: it waits, under control, for a version to be approved (US-06-13 AC-11).
-  AWAITING_BUDGET
   // The spend step is open: the spending approver decides it (US-06-01).
   AWAITING_SPEND_DECISION
   // The requester withdrew while the grant had failed: the IT Admin closes the task as cancelled, and only then does the request
@@ -131,7 +126,6 @@ enum ApprovalDecision {
 enum ApprovalDeciderRole {
   MANAGER
   SPENDING_APPROVER
-  FALLBACK_APPROVER
   // The substitute who decides in the place of the spending approver when they are a party (US-06-08).
   CONFLICT_SUBSTITUTE
 }

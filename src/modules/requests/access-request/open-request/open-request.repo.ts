@@ -5,7 +5,6 @@ import type { DbTx } from '../../../../infrastructure/database/transaction-runne
 import { fromDateColumn, type BusinessDate } from '../../../../core/business-date';
 import type { AccessRequestKind, AccessRequestState } from '../access-request.types';
 import { ENDED_STATES, NOT_OPEN_FOR_LEAVER } from '../access-request.types';
-import { currentStateOf } from '../access-request.policy';
 import { OPEN_LINE_STATES, type LineState } from '../group-request.types';
 
 export interface OpenRequestRow {
@@ -110,7 +109,7 @@ export class OpenRequestRepo {
           if (row.submittedAt === null)
             throw new Error(`The request ${row.id} is listed as open but has not been sent.`);
 
-          return { ...row, state: currentStateOf(row.state), submittedAt: row.submittedAt };
+          return { ...row, state: row.state, submittedAt: row.submittedAt };
         }),
         total,
       };
@@ -154,7 +153,7 @@ export class OpenRequestRepo {
         : [
             {
               id: row.id,
-              state: currentStateOf(row.state),
+              state: row.state,
               planId: row.planId,
               beneficiaryEmployeeIds: row.beneficiaries.map((beneficiary) => beneficiary.employeeId),
               spendQueuedAt: row.spendQueuedAt,

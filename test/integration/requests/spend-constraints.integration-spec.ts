@@ -276,17 +276,6 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
   });
 
   describe('what is retired takes nothing new (20261109141000)', () => {
-    it('QĐ-97c: refuses a new state of waiting for Finance', async () => {
-      const { requestId } = await made();
-
-      expect(
-        await sqlState(`UPDATE access_requests SET state = 'AWAITING_FINANCE_REVIEW' WHERE id = $1`, [requestId]),
-      ).toBe(CHECK);
-      expect(await sqlState(`UPDATE access_requests SET state = 'AWAITING_BUDGET' WHERE id = $1`, [requestId])).toBe(
-        CHECK,
-      );
-    });
-
     it('L2-23: refuses an override in a decision, and takes the decision without one', async () => {
       const { requestId, row } = await made();
       const decided = async (over: Record<string, unknown>) => {

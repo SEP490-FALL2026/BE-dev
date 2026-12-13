@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { currentStateOf } from '../access-request/access-request.policy';
 import type { TicketRef } from '../access-request/access-request.types';
 import type { RequestTicketItemRawView, RequestTicketRawView } from './request-ticket.types';
 
@@ -53,7 +52,7 @@ function toTicketItemRawView(item: TicketViewRow['items'][number]): RequestTicke
     position: item.ticketPosition,
     requestId: item.id,
     planId: item.planId,
-    state: currentStateOf(item.state),
+    state: item.state,
     termMonths: item.termMonths,
     routingMode: item.routingMode,
     latestReply: reply
