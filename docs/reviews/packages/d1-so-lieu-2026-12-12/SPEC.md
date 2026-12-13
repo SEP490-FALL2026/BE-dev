@@ -354,6 +354,23 @@ Không còn.
 QĐ mới D12-1 → D12-5, D13-19 → D13-27 vào sổ Docs; sửa `QĐ-104a` (hạn mặc định cắt 31/12); BRD `FR-2.8`, `FR-5.15…`, MF-3, MF-4; tài liệu API `changes/` cho FE;
 seed Đ7 (không quyền không hạn; ca điều chuyển có dòng nhóm); kiểm VPS: giá trị `SHARED_POOL_RESERVE_CAP_PERCENT` đã đặt, số 62.005.000 / 54.996.000.
 
+**Kiểm VPS chỉ đọc (điều phối, 13/12 trưa).**
+
+- `SHARED_POOL_RESERVE_CAP_PERCENT` **chưa đặt** (`parameter_values` 0 dòng) ⟹ VPS đang dùng mặc định 25; đổi mặc định thành 30 (E) có hiệu lực ngay sau deploy.
+- Phần năm sau theo trạng thái Request (câu dưới, cột `access_requests.next_year_amount_minor`, chỉ Request cá nhân — không gồm dòng nhóm):
+  - `COMPLETED` = **62.005.000** (13 Request), khớp số 12/12.
+  - `AWAITING_SPEND_DECISION` = **49.956.000** (4 Request), khác 54.996.000 của 12/12 (chênh 5.040.000).
+  - Câu 12/12 không được lưu, nên chưa biết số cũ có gồm dòng nhóm, hay dữ liệu đã đổi sau ngày đó.
+
+```sql
+SELECT budget_year, state, count(*) AS n, sum(next_year_amount_minor) AS next_year_minor
+FROM access_requests
+WHERE next_year_amount_minor > 0
+GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+Sau deploy Đợt 1: so tổng dòng chờ và danh sách đối chiếu (`carriedOverRowsOf`) với câu trên, cộng thêm dòng nhóm.
+
 ## 12. Lịch sử
 
 1.0, 1.1, 1.2 (12/12). 1.3 (13/12) — sau EGM: tách D và FB-07 sang Đợt 1b; một nguồn chuyển năm theo phòng chịu chi 01/01; dòng nhóm trong tiền trả về; giữ trường cũ
