@@ -2,7 +2,6 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 
-const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 const pageQuery = {
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
@@ -19,7 +18,6 @@ const AUDIENCES = ['EMPLOYEE', 'HEAD', 'IT_ADMIN'] as const;
 
 const queueQuerySchema = z.strictObject({
   status: z.enum(QUEUE_STATUSES).optional(),
-  debt: flag.optional(),
   departmentId: z.uuid().optional(),
   ...pageQuery,
 });
@@ -53,8 +51,6 @@ export const expiredRightSchema = z.strictObject({
   }),
   expectedEndDate: z.string(),
   daysOverdue: z.number().int().positive(),
-  /** More than seven days without being handled. Only a flag: the dashboard that shows it is another item. */
-  debt: z.boolean(),
   status: z.enum(QUEUE_STATUSES),
   /** The renewal that waits for its decision, while one does. */
   pendingRenewal: z.strictObject({ requestId: z.uuid(), state: z.string() }).nullable(),

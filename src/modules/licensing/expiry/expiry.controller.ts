@@ -43,7 +43,7 @@ export class ExpiryController {
   @ApiSuccessResponse(ExpiryQueuePageResponseDto, {
     message: 'ASSIGNMENT_EXPIRY_QUEUE.LISTED',
     description:
-      'A page of the open personal rights whose end day has passed, the earliest end first. A right is still in force while it is here: nothing revokes or renews it by itself. A row names the person, their department, the tool and the plan, the end day, the days past it and a debt flag set after seven days. Its status is WAITING_RENEWAL_DECISION while a renewal sent in time is not decided (the right stays as it is), READY_TO_REVOKE otherwise, and REVOCATION_OPEN once a revocation is under way, with that revocation. Filter by status, by debt or by department. A renewal that was approved ends the old record and the right leaves the queue.',
+      'A page of the open personal rights whose end day has passed, the earliest end first. A right is still in force while it is here: nothing revokes or renews it by itself. A row names the person, their department, the tool and the plan, the end day and the days past it. Its status is WAITING_RENEWAL_DECISION while a renewal sent in time is not decided (the right stays as it is), READY_TO_REVOKE otherwise, and REVOCATION_OPEN once a revocation is under way, with that revocation. Filter by status or by department. A renewal that was approved ends the old record and the right leaves the queue.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

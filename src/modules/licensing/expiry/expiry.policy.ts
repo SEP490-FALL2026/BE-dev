@@ -2,8 +2,6 @@ import { addDays, type BusinessDate } from '../../../core/business-date';
 
 /** How many days before the end of a right its holder, the head and the IT Admin are reminded (`US-03-05` AC-1): a figure of the Story. */
 export const REMINDER_LEAD_DAYS = 7;
-/** How many days past its end a right may wait before the item counts as a debt (`US-03-05` AC-3): a figure of the Story. */
-export const DEBT_AFTER_DAYS = 7;
 /** What a reminder offers: renew the right, or let it end. */
 export const REMINDER_OPTIONS = ['EXTEND', 'LET_EXPIRE'] as const;
 
@@ -22,11 +20,6 @@ export function daysOverdue(expectedEndDate: BusinessDate, today: BusinessDate):
   const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${expectedEndDate}T00:00:00Z`)) / 86_400_000;
 
   return Math.max(0, Math.round(days));
-}
-
-/** More than seven days unhandled; only a flag, the dashboard that shows it is another item (`US-03-05` AC-3). */
-export function isDebt(expectedEndDate: BusinessDate, today: BusinessDate): boolean {
-  return daysOverdue(expectedEndDate, today) > DEBT_AFTER_DAYS;
 }
 
 /**
