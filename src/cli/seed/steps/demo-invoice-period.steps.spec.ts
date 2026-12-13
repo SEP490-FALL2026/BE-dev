@@ -135,8 +135,44 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const picked = selectSeedPeriods(rows, 'sub-canva', today);
 
     expect(picked?.p3.missing?.paymentDate).toBe(wantP3);
-    expect(picked?.p2.missing?.paymentDate).toBe(wantP2);
+    expect(picked?.p2?.missing?.paymentDate).toBe(wantP2);
   });
+
+  it.each([
+    {
+      // 08/12/2026: Jira renewalDate=2026-12-28 (day 28), 2026-11 covered by W8-INV-02 -> 2 unpaid before D0 month.
+      today: '2026-12-08',
+      rows: [period('sub-jira', '2026-09-28', '2026-10-02'), period('sub-jira', '2026-10-28', '2026-11-03')],
+      wantInvoice: 'W9-INV-JIRA-202609',
+    },
+    {
+      // 13/12/2026: Jira renewalDate=2027-01-02 (day 02), 2026-09-02 < notBefore, 2026-11 covered by W8-INV-02,
+      // 2026-12 is currentMonth -> only 2026-10-02 remains before D0 month, yet Jira only targets P3 (no p2Target).
+      today: '2026-12-13',
+      rows: [period('sub-jira', '2026-10-02', '2026-10-08'), period('sub-jira', '2026-12-02', '2026-12-08')],
+      wantInvoice: 'W9-INV-JIRA-202610',
+    },
+    {
+      // 05/01/2027: Jira has only one unpaid period before 2027-01 -> still submits Jira P3 without dropping it.
+      today: '2027-01-05',
+      rows: [period('sub-jira', '2026-11-25', '2026-12-01'), period('sub-jira', '2027-01-04', '2027-01-08')],
+      wantInvoice: 'W9-INV-JIRA-202611',
+    },
+  ])(
+    'submits Jira P3 even when only one unpaid period precedes D0 month (D0=$today)',
+    async ({ today, rows, wantInvoice }) => {
+      const { ctx, posts, openInvoiceTask } = makeContext({ today, missingPeriods: rows });
+
+      const outcome = await step.run(ctx);
+
+      expect(outcome.status).toBe('done');
+      expect(openInvoiceTask).toHaveBeenCalledTimes(1);
+      const submitted = posts
+        .filter((p) => p.path === '/purchase-invoices')
+        .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
+      expect(submitted).toEqual([wantInvoice]);
+    },
+  );
 
   it('returns conflict when openInvoiceTask writer is not wired (F-9)', async () => {
     const { ctx } = makeContext({ today: '2026-12-07', omitOpenInvoiceTask: true });
