@@ -6,7 +6,7 @@ Bạn code đợt Đ1 "số liệu khớp giữa các màn" cho BE SaaS-Sentry (
 ## Đọc trước (theo thứ tự)
 
 1. `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` — **SPEC 1.2** (nguồn sự thật: mục 2 quyết định, 4 thiết
-   kế, 5 hành vi, 6 `VD-n`, 7 `MUT-n`). Đọc trên đĩa (nhánh `docs/coordinator-2026-12-12`, PR #198 có thể chưa merge); **không** sửa gì trong `coord-1204`.
+   kế, 5 hành vi, 6 `VD-n`, 7 `MUT-n`). Đọc trên `origin/dev` (đã merge qua PR #198, #199) hoặc trên đĩa; **không** sửa gì trong `coord-1204`.
 2. `…/d1-so-lieu-2026-12-12/PLAN.md` — **PLAN 1.2** (7 task, làm tuần tự T1 → T7).
 3. `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/guides/quy-trinh-code-ai.md` (kiểm nhanh, CI, mutation), ADR-0016/0019 (điểm mở rộng,
    module không import ngược).
