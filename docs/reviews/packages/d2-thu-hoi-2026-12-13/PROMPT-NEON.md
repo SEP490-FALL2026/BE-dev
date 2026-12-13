@@ -1,4 +1,4 @@
-# PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.4, PLAN 0.4)
+# PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.5, PLAN 0.5)
 
 Bạn code Đợt 2 cho BE SaaS-Sentry: mọi tác vụ thu hồi có hạn và được nhắc khi quá hạn, hai ngày "ân hạn" / "hạn thu hồi" tách bạch, route ứng viên kế nhiệm,
 job tự chuyển hồ sơ sang _đã nghỉ việc_, việc thu máy `PC` khi điều chuyển, báo cáo SLA thêm đơn vị tác vụ.
@@ -7,10 +7,10 @@ job tự chuyển hồ sơ sang _đã nghỉ việc_, việc thu máy `PC` khi �
 (hàm này chỉ có sau khi Đợt 1 merge). Thiếu một trong hai ⟹ không tạo nhánh, không sửa code; chỉ thêm một dòng cuối vào `"D:/FPT/FALL2026/NOTE MD/logs.txt"`:
 `<dd/mm hh:mm giờ VN> feat/d2-thu-hoi CHƯA-BẮT-ĐẦU <lý do>`, rồi dừng. Đợt 1b chỉ là điều kiện **merge** (điều phối kiểm), không phải điều kiện bắt đầu.
 
-## Đọc trước (thứ tự ưu tiên khi mâu thuẫn: SPEC Đợt 2 0.4 > PLAN 0.4 > SPEC Đợt 1 bản 1.6 §8 > skill > tài liệu repo BE)
+## Đọc trước (thứ tự ưu tiên khi mâu thuẫn: SPEC Đợt 2 0.5 > PLAN 0.5 > SPEC Đợt 1 bản 1.7 §8 > skill > tài liệu repo BE)
 
-1. SPEC 0.4 + PLAN 0.4: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` — đọc trên đĩa, không sửa gì ở `coord-1204`.
-2. SPEC Đợt 1 bản 1.6 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8: lệnh kiểm mỗi task, test không chạy trên máy, quy trình MUT
+1. SPEC 0.5 + PLAN 0.5: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` — đọc trên đĩa, không sửa gì ở `coord-1204`.
+2. SPEC Đợt 1 bản 1.7 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8: lệnh kiểm mỗi task, test không chạy trên máy, quy trình MUT
    máy/CI (nhánh tạm `mut/d2-<MUT>`).
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md` (tầng module; tối đa 25 tệp mỗi thư mục).
 
@@ -25,7 +25,7 @@ agent `prisma-migration-reviewer` trước commit migration — **ngoại lệ d
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 0.4. Điều SPEC chưa nói: không đoán — giữ hành vi hiện có, ghi `D-n` (mục bỏ, SPEC §8) vào `PROGRESS.md`, làm tiếp. Không đổi hành vi nghiệp vụ ngoài SPEC.
+1. Làm đúng SPEC 0.5. Điều SPEC chưa nói: không đoán — giữ hành vi hiện có, ghi `D-n` (mục bỏ, SPEC §8) vào `PROGRESS.md`, làm tiếp. Không đổi hành vi nghiệp vụ ngoài SPEC.
 2. Khi một task tách/gộp service (T6 tách đọc không khóa, T7 tách cho `SYSTEM`, T8 tách vòng lặp mở việc thu máy): liệt kê mọi kiểm của code cũ (guard, đọc lại sau khóa,
    mã lỗi) trong thân commit và giữ đủ.
 3. Mỗi `VD-n` ≥ 1 test ở đúng mức ghi trong SPEC §5; không sửa kỳ vọng `VD-n`; test lỗi kiểm mã lỗi; unit spec cạnh tệp được test.

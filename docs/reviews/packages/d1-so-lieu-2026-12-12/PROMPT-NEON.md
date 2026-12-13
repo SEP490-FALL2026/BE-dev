@@ -1,13 +1,13 @@
-# PROMPT cho Neon — Đợt 1 `feat/d1-so-lieu` (SPEC 1.6, PLAN 1.6)
+# PROMPT cho Neon — Đợt 1 `feat/d1-so-lieu` (SPEC 1.7, PLAN 1.7)
 
 Bạn code Đợt 1 "số liệu khớp giữa các màn" cho BE SaaS-Sentry (NestJS + Prisma + PostgreSQL): tiền trả về khi điều chuyển (A), số chuyển năm (B), bỏ
 "Dùng lâu dài" (C), trần dự phòng kho (E), trạng thái cấp quyền khi điều chuyển (F). **Không** làm BM-10 và cổng FB-07 (Đợt 1b, prompt khác).
 
-**Chỉ bắt đầu khi Owner ghi trong tin nhắn giao việc "A1 đã merge dev"** **và** lệnh kiểm SPEC §8 ("Kiểm điều kiện bắt đầu") xác nhận. Thiếu một trong hai ⟹ không làm gì, ghi `logs.txt` dòng `<dd/mm hh:mm> feat/d1-so-lieu CHƯA-BẮT-ĐẦU <lý do>` rồi dừng.
+**Chỉ bắt đầu khi Owner ghi trong tin nhắn giao việc "A1 và PR sửa CI đã merge dev"** **và** lệnh kiểm SPEC §8 ("Kiểm điều kiện bắt đầu") xác nhận **và** `git show origin/dev:scripts/verify/merged-migrations.txt` có dòng `20261231001700_licensing_drop_re_execution` (dấu hiệu PR sửa CI đã merge — D13-79). Thiếu một trong hai ⟹ không làm gì, ghi `logs.txt` dòng `<dd/mm hh:mm> feat/d1-so-lieu CHƯA-BẮT-ĐẦU <lý do>` rồi dừng.
 
 ## Đọc trước
 
-1. SPEC 1.6 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` (toàn bộ) và PLAN 1.6 cùng thư mục. Đọc trên đĩa,
+1. SPEC 1.7 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` (toàn bộ) và PLAN 1.7 cùng thư mục. Đọc trên đĩa,
    **không** sửa gì trong `coord-1204`.
 2. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, ADR-0016/0019 (điểm mở rộng, không import ngược).
 3. Gói dọn code A1 đã xóa một số export (vd `isK1AnnualPlan`) — **không** dùng lại thứ đã xóa; số dòng SPEC trích theo `24416dd7f`, tìm theo tên hàm/tệp.
@@ -29,7 +29,7 @@ Ngoài `prisma-migration-reviewer`, không dùng agent con. Skill không có tro
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 1.6. Điều SPEC chưa nói ⟹ **mục bỏ** (SPEC §9): giữ nguyên, ghi `D-n`, làm tiếp. **Không** tự chọn phương án (D13-26).
+1. Làm đúng SPEC 1.7. Điều SPEC chưa nói ⟹ **mục bỏ** (SPEC §9): giữ nguyên, ghi `D-n`, làm tiếp. **Không** tự chọn phương án (D13-26).
 2. Mỗi `VD-n` ≥ 1 test, không sửa kỳ vọng `VD-n`; test cũ chỉ sửa kỳ vọng khi SPEC §5/§4 nói hành vi đổi (ghi trong thân commit).
 3. Tệp mới đặt theo SPEC §4.6 (gate `module-layout` 25 tệp/thư mục).
 4. Mã lỗi mới theo SPEC §5 (quy ước budgets; câu vi/en cho sẵn), khai `@ApiErrorResponses`, ví dụ OpenAPI; sinh lại `openapi.json` bằng `pnpm openapi:export` (không sửa tay).

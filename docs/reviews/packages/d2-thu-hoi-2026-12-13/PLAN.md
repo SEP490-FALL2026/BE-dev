@@ -1,4 +1,4 @@
-# PLAN 0.4 — Đợt 2 thu hồi (`feat/d2-thu-hoi`), theo [SPEC 0.4](SPEC.md)
+# PLAN 0.5 — Đợt 2 thu hồi (`feat/d2-thu-hoi`), theo [SPEC 0.5](SPEC.md)
 
 > 0.4 (13/12/2026) sau EGM đầy đủ và D13-63 → D13-67. Nhánh tách từ `dev` **sau** khi Đợt 1 merge (D12-39); **merge sau Đợt 1b** (gate `migration-order` so tên migration mới
 > với migration đã merge trong `scripts/verify/merged-migrations.txt` — điều phối kiểm trước khi merge, Neon không merge).
@@ -10,7 +10,7 @@
 | Task | Việc                                                      | SPEC           | `VD-n`                       | `MUT-n`         | Migration                                                                                            |
 | ---- | --------------------------------------------------------- | -------------- | ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
 | T1   | Hạn 4 nguồn trong `RevocationService.open`; mô tả tham số | §3.1 (1–4)     | 1, 2, 3, 4, 5, 6, 6b         | 1, 2, 3, 4      | —                                                                                                    |
-| T2   | Migration gán hạn tác vụ cũ                               | §3.1 migration | 34, 35                       | —               | `20261231005000_licensing_revocation_due_backfill`                                                   |
+| T2   | Migration gán hạn tác vụ cũ                               | §3.1 migration | 34, 34b, 35                  | —               | `20261231005000_licensing_revocation_due_backfill`                                                   |
 | T3   | Bộ nhắc chung, mã mới, audit                              | §3.2           | 7, 7b, 8, 9, 10, 29, 29b, 30 | 5, 6, 7, 14, 15 | —                                                                                                    |
 | T4   | Báo cáo SLA: hạn điều chuyển, đơn vị `TASK`               | §3.8           | 12, 31                       | 8               | —                                                                                                    |
 | T5   | `revocationDueOn` điều chuyển; `revocation` ở quyền người | §3.3, §3.4     | 11, 13                       | 17              | —                                                                                                    |
@@ -54,7 +54,7 @@ Tên migration cố định; T7 (`…5200`, `…5300`) commit trước T8 (`…5
 
 1. `pnpm openapi:export`, `pnpm arch:routes`, `pnpm arch:graph`; mỗi route/trường mới có `description` trong `openapi.json`.
 2. Push commit T9, rồi `gh workflow run ci.yml --ref feat/d2-thu-hoi` và `gh workflow run nightly.yml --ref feat/d2-thu-hoi -f ref=<SHA 40 ký tự của commit T9>`; MUT "CI" theo
-   SPEC Đợt 1 bản 1.6 §8 (nhánh `mut/d2-<MUT>`).
+   SPEC Đợt 1 bản 1.7 §8 (nhánh `mut/d2-<MUT>`).
 3. Commit cuối chỉ sửa `PROGRESS.md`: mỗi task một dòng (commit, lệnh, kết quả), bảng 19 MUT (máy/CI, sống/chết), bảng `D-n`, link CI + nightly. SHA ở `logs.txt` = SHA commit T9.
 
 ## Sau merge (điều phối — Neon không làm)
