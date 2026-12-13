@@ -48,7 +48,8 @@ export function selectSeedPeriods(
   subscriptionId: string,
   today: string,
   existingMonths: readonly string[] = [],
-): { p3: SelectedSeedSlot; p2: SelectedSeedSlot } | null {
+  requireP2 = true,
+): { p3: SelectedSeedSlot; p2: SelectedSeedSlot | null } | null {
   const currentMonth = today.slice(0, 7);
   const candidates = rows
     .filter(
@@ -76,7 +77,7 @@ export function selectSeedPeriods(
     const next = candidates.find((c) => c.servicePeriodMonth > p3.servicePeriodMonth);
     if (next) p2 = { servicePeriodMonth: next.servicePeriodMonth, missing: next };
   }
-  if (!p2) return null;
+  if (requireP2 && !p2) return null;
 
   return { p3, p2 };
 }
@@ -197,7 +198,7 @@ async function applySpecs(
     if (specInvoicesSatisfied(spec, rows)) continue;
     const subId = subIds.get(spec.subscriptionKey)!;
     const priorMonths = existingSeedRowsByMonth(spec.appCode, rows).map((e) => e.month);
-    const picked = selectSeedPeriods(missing, subId, ctx.today, priorMonths);
+    const picked = selectSeedPeriods(missing, subId, ctx.today, priorMonths, Boolean(spec.p2Target));
     if (!picked) {
       partialApps.push(spec.appCode);
       continue;
@@ -205,6 +206,7 @@ async function applySpecs(
     if (await submitAndTransitionPeriodInvoice(ctx, finance, spec, subId, picked.p3, spec.p3Target, rows)) wrote = true;
     if (
       spec.p2Target &&
+      picked.p2 &&
       (await submitAndTransitionPeriodInvoice(ctx, finance, spec, subId, picked.p2, spec.p2Target, rows))
     ) {
       wrote = true;
