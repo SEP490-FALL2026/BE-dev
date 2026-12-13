@@ -26,7 +26,7 @@ Mỗi chat điều phối một thư mục theo **ngày thật** chat làm việ
 
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
-| [2026-12-13](coordinator/2026-12-13/) | [DECISIONS.md](coordinator/2026-12-13/DECISIONS.md) | 2 | Quyết định Owner D13-1 → D13-6 (Đợt 2 thu hồi) + bản hiểu luồng Đ2 |
+| [2026-12-13](coordinator/2026-12-13/) | [HANDOFF-CHAT.md](coordinator/2026-12-13/HANDOFF-CHAT.md) | 3 | HANDOFF 13/12 → chat sau; quyết định D13-1 → D13-43 |
 | [2026-12-12](coordinator/2026-12-12/) | [HANDOFF-CHAT.md](coordinator/2026-12-12/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 12/12/2026 → chat sau; quyết định D12-1 → D12-38 |
 | [2026-12-08](coordinator/2026-12-08/) | [HANDOFF-CHAT.md](coordinator/2026-12-08/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 07–08/12/2026 → chat điều phối sau |
 | [2026-12-06b](coordinator/2026-12-06b/) | [HANDOFF-CHAT.md](coordinator/2026-12-06b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 06/12/2026 (lượt 9) → chat điều phối sau |
