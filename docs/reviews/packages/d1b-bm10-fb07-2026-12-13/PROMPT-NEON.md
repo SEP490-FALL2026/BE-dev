@@ -17,14 +17,14 @@ Bạn code Đợt 1b cho BE SaaS-Sentry: đọc tệp BM-10 khi trưởng phòng
 
 ## Đọc trước (ưu tiên khi mâu thuẫn: SPEC Đợt 1b 1.4 > PLAN 1.4 > SPEC Đợt 1 bản 1.7 §8, §9 > skill > tài liệu repo BE)
 
-1. SPEC 1.4 + PLAN 1.4: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1b-bm10-fb07-2026-12-13/` — đọc từ đĩa, không ghi gì vào `coord-1204`.
-2. SPEC Đợt 1 bản 1.7 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm, test không chạy trên máy, quy trình MUT máy/CI —
+1. SPEC 1.4 + PLAN 1.4: `docs/reviews/packages/d1b-bm10-fb07-2026-12-13/` trong checkout BE của bạn sau `git fetch origin` (đọc bản trên `origin/dev`: `git show origin/dev:<đường dẫn>`).
+2. SPEC Đợt 1 bản 1.7 `docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` (cùng cách đọc) §8 (lệnh kiểm, test không chạy trên máy, quy trình MUT máy/CI —
    nhánh tạm `mut/d1b-MUT-<n>`) và §9 (mục bỏ, dừng phiên, CI đỏ).
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md` (codec JSON), `docs/rules/api-contract.md`.
 
 ## Nhánh
 
-Nấc 1: `git fetch origin && git switch -c feat/d1b-bm10-fb07 origin/dev` trong checkout BE của bạn (thư mục có `AGENTS.md`, không phải `coord-1204`). Tuần tự U1 → U5; nấc 2 tiếp U6 → U7 trên cùng nhánh sau rebase.
+Nấc 1: `git fetch origin && git switch -c feat/d1b-bm10-fb07 origin/dev` trong checkout BE của bạn (thư mục có `AGENTS.md`). Tuần tự U1 → U5; nấc 2 tiếp U6 → U7 trên cùng nhánh sau rebase.
 
 ## Skill
 
@@ -49,6 +49,8 @@ Nấc 1: `git fetch origin && git switch -c feat/d1b-bm10-fb07 origin/dev` trong
 8. Không dùng agent con khác, không chạy song song. Không dùng `git stash` — cần cất việc dở thì commit tạm.
 
 ## Báo cáo
+
+Máy bạn không có `D:/FPT/FALL2026/NOTE MD/logs.txt` ⟹ ghi đúng dòng `logs.txt` vào cuối `PROGRESS.md` và gửi Owner dòng đó.
 
 Tạo `docs/reviews/packages/d1b-bm10-fb07-2026-12-13/PROGRESS.md` **trong repo BE của bạn**, commit trên `feat/d1b-bm10-fb07`: mỗi task một dòng (commit, lệnh, kết quả), bảng 9 `MUT-n`
 (máy/CI, sống/chết), bảng `D-n`, link CI + nightly, tên thư mục `docs/workspace/items/` và số `LD-n` đã dùng cho gate `api-collection`. Thêm một dòng cuối vào
