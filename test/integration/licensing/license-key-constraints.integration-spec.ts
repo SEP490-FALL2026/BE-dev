@@ -91,10 +91,9 @@ describe('license keys (integration, PostgreSQL constraints)', () => {
     ]);
     const applicationId = randomUUID();
     await sql.query(
-      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, 'LICENSED', $4, 'Office', 'office', $3, 'LOW', false, false, false, false)`,
-      [applicationId, organizationId, employeeId, vendorId],
+      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, 'LICENSED', $3, 'Office', 'office', 'LOW')`,
+      [applicationId, organizationId, vendorId],
     );
     const planId = randomUUID();
     await sql.query(

@@ -87,10 +87,9 @@ describe('reporting currency integrity (integration, DB-01 and DB-02 of the post
     );
     const applicationId = randomUUID();
     await admin.query(
-      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, business_owner_employee_id,
-         data_sensitivity, comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox, is_communication_service)
-       VALUES ($1, $2, 'SAAS', $3, 'Figma', 'figma', $4, 'LOW', false, false, false, false)`,
-      [applicationId, organizationId, vendorId, ownerId],
+      `INSERT INTO applications (id, organization_id, kind, vendor_id, name, normalized_name, data_sensitivity)
+       VALUES ($1, $2, 'SAAS', $3, 'Figma', 'figma', 'LOW')`,
+      [applicationId, organizationId, vendorId],
     );
     const planId = randomUUID();
     await admin.query(

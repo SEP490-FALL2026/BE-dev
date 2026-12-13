@@ -192,11 +192,11 @@ describe('the application catalog over HTTP (integration, real PostgreSQL)', () 
       const created = dataOf<ApplicationWire>(await create(base()).expect(201));
       expect(created.responsibleItAdmin).toMatchObject({ employeeId: it1.employeeId });
       expect(created.needsResponsible).toBe(false);
-      const stored = await ctx.sql.query<{ r: string | null; b: string | null }>(
-        `SELECT responsible_it_admin_employee_id AS r, business_owner_employee_id AS b FROM applications WHERE id = $1`,
+      const stored = await ctx.sql.query<{ r: string | null }>(
+        `SELECT responsible_it_admin_employee_id AS r FROM applications WHERE id = $1`,
         [created.id],
       );
-      expect(stored.rows).toEqual([{ r: it1.employeeId, b: null }]);
+      expect(stored.rows).toEqual([{ r: it1.employeeId }]);
     });
 
     it('QĐ-111g, m-05: an application whose responsible person is no longer a usable IT Admin says it needs one, and the list says the same', async () => {
@@ -522,22 +522,15 @@ describe('the application catalog over HTTP (integration, real PostgreSQL)', () 
       ).rows[0].id;
       const chat = await app({ functionalGroupId: communication });
       const other = await app();
-      const legacyFlagged = await app();
-      // A row written before the groups: the old flag is up and the group is not Liên lạc. The group decides.
-      await ctx.sql.query(
-        `UPDATE applications SET comm_mailbox = true, is_communication_service = true WHERE id = $1`,
-        [legacyFlagged.id],
-      );
       const catalog = ctx.app.get(CatalogApi, { strict: false });
       const read = async (ids: string[]) =>
         Object.fromEntries(
           (await catalog.getCollectorApplications(ids)).map((row) => [row.id, row.isCommunicationService]),
         );
 
-      expect(await read([chat.id, other.id, legacyFlagged.id])).toEqual({
+      expect(await read([chat.id, other.id])).toEqual({
         [chat.id]: true,
         [other.id]: false,
-        [legacyFlagged.id]: false,
       });
 
       await patch(chat.id, { functionalGroupId: (await functionalGroup()).id }).expect(200);

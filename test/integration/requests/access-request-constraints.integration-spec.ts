@@ -67,7 +67,7 @@ describe('requests (integration, PostgreSQL constraints)', () => {
         ? '::"AccessRequestState"'
         : column === 'price_kind'
           ? '::"AccessRequestPriceKind"'
-          : column === 'policy' || column === 'payment_schedule'
+          : column === 'policy'
             ? '::jsonb'
             : column === 'cancel_cause'
               ? '::"AccessRequestCancelCause"'
@@ -325,7 +325,7 @@ describe('requests (integration, PostgreSQL constraints)', () => {
       });
     });
 
-    it('refuses a currency, a vendor, a plan or a person that does not exist', async () => {
+    it('refuses a currency, a vendor or a plan that does not exist', async () => {
       expect(
         await insertAssessment(
           "quote_unit_price_minor, quote_currency, quote_billing_cycle, quote_valid_from=1, 'ZZZ', 'MONTHLY', '2026-01-01'",
@@ -333,7 +333,6 @@ describe('requests (integration, PostgreSQL constraints)', () => {
       ).toBe(FOREIGN_KEY);
       expect(await insertAssessment('vendor_id=$2', [randomUUID()])).toBe(FOREIGN_KEY);
       expect(await insertAssessment('equivalent_plan_id=$2', [randomUUID()])).toBe(FOREIGN_KEY);
-      expect(await insertAssessment('proposed_business_owner_employee_id=$2', [randomUUID()])).toBe(FOREIGN_KEY);
     });
   });
 
@@ -523,7 +522,6 @@ describe('requests (integration, PostgreSQL constraints)', () => {
         decider_role: 'MANAGER',
         department_id: department.id,
         reason: null,
-        term_confirmation_reason: null,
         decided_at: new Date(),
         ...over,
       };
@@ -576,11 +574,6 @@ describe('requests (integration, PostgreSQL constraints)', () => {
     it.each([
       ['a refusal with no reason', { decision: 'REJECTED' }],
       ['a blank reason', { reason: '  ' }],
-      ['a blank confirmation of a long term', { term_confirmation_reason: ' ' }],
-      [
-        'a confirmation of a term on a refusal',
-        { decision: 'REJECTED', reason: 'No', term_confirmation_reason: 'Long' },
-      ],
     ])('refuses %s', async (_name, over) => {
       const { requestId, stepId } = await withDecidedStep();
 
@@ -650,35 +643,6 @@ describe('requests (integration, PostgreSQL constraints)', () => {
       const oneTime = { ...recurring, price_kind: 'ONE_TIME', billing_cycle: 'OTHER', amount_months: null };
 
       expect((await insertRequest(oneTime)).state).toBeNull();
-    });
-
-    it('QĐ-109: refuses a payment schedule or a day the money goes out on a new row, and on a change that sets one', async () => {
-      const SCHEDULE = JSON.stringify([{ dueOn: '2026-11-10', amountMinor: '4000', budgetYear: 2026 }]);
-
-      expect((await insertRequest({ ...recurring, payment_schedule: SCHEDULE })).state).toBe(CHECK);
-      expect((await insertRequest({ ...recurring, expected_spend_on: '2026-11-10' })).state).toBe(CHECK);
-
-      const { id } = await insertRequest(recurring);
-      expect(await sqlState(`UPDATE access_requests SET expected_spend_on = '2026-11-10' WHERE id = $1`, [id])).toBe(
-        CHECK,
-      );
-      expect(
-        await sqlState(`UPDATE access_requests SET payment_schedule = $2::jsonb WHERE id = $1`, [id, SCHEDULE]),
-      ).toBe(CHECK);
-      expect(await sqlState(`UPDATE access_requests SET state = 'REJECTED' WHERE id = $1`, [id])).toBeNull();
-    });
-
-    it('QĐ-109: a supplementary file does not keep the day the money goes out any more', async () => {
-      const { id } = await insertRequest(recurring);
-      const insertSupplement = (over: string) =>
-        sqlState(
-          `INSERT INTO request_supplements (id, organization_id, request_id, number, reason, changed_by_employee_id, ${over})
-           VALUES ($4, $1, $2, 1, 'Shorter', $3, '2026-11-10')`,
-          [h.seed.organizationId, id, person.employeeId, randomUUID()],
-        );
-
-      expect(await insertSupplement('before_expected_spend_on')).toBe(CHECK);
-      expect(await insertSupplement('after_expected_end_date')).toBeNull();
     });
   });
 });

@@ -55,8 +55,6 @@ describe('the decision of the spending approver (integration, PostgreSQL constra
       request_id: id,
       check_id: checkId,
       decision: 'APPROVED',
-      override_reason: null,
-      override_years: [],
       decided_by_employee_id: h.boss.employeeId,
       decided_at: new Date(),
       ...over,
@@ -64,31 +62,20 @@ describe('the decision of the spending approver (integration, PostgreSQL constra
     const columns = Object.keys(row);
     const state = await sqlState(
       `INSERT INTO spend_decisions (${columns.join(', ')})
-       VALUES (${columns.map((column, index) => `$${index + 1}${column === 'decision' ? '::"ApprovalDecision"' : column === 'override_years' ? '::integer[]' : ''}`).join(', ')})`,
+       VALUES (${columns.map((column, index) => `$${index + 1}${column === 'decision' ? '::"ApprovalDecision"' : ''}`).join(', ')})`,
       columns.map((column) => (row as Record<string, unknown>)[column]),
     );
 
     return { state, stepId, requestId: id };
   };
 
-  // Rewritten (QĐ-97c, L2-23): there is no override any more, so the decision that took one is refused (CHECK of 20261109141000).
   it('takes an approval with its snapshot and a refusal', async () => {
     expect((await decision()).state).toBeNull();
     expect((await decision({ decision: 'REJECTED', check_id: null })).state).toBeNull();
   });
 
-  it('QĐ-97c: refuses a new decision that accepts an exception, with or without a coherent override', async () => {
-    expect((await decision({ override_reason: 'Accepted', override_years: [2026, 2027] })).state).toBe(CHECK);
-  });
-
-  it.each([
-    ['an approval with no snapshot', { check_id: null }],
-    ['a refusal that accepts an exception', { decision: 'REJECTED', override_reason: 'Why', override_years: [2026] }],
-    ['an override with years and no reason', { override_years: [2026] }],
-    ['an override with a reason and no years', { override_reason: 'Why' }],
-    ['an override with a blank reason', { override_reason: ' ', override_years: [2026] }],
-  ])('refuses %s', async (_name, over) => {
-    expect((await decision(over)).state).toBe(CHECK);
+  it('refuses an approval with no snapshot', async () => {
+    expect((await decision({ check_id: null })).state).toBe(CHECK);
   });
 
   it('is kept once for a step and never changed or deleted', async () => {
@@ -101,7 +88,7 @@ describe('the decision of the spending approver (integration, PostgreSQL constra
         [stepId, requestId, h.boss.employeeId],
       ),
     ).toBe(UNIQUE);
-    expect(await sqlState(`UPDATE spend_decisions SET override_reason = 'x' WHERE step_id = $1`, [stepId])).toBe(
+    expect(await sqlState(`UPDATE spend_decisions SET decision = 'REJECTED' WHERE step_id = $1`, [stepId])).toBe(
       RESTRICT,
     );
     expect(await sqlState(`DELETE FROM spend_decisions WHERE step_id = $1`, [stepId])).toBe(RESTRICT);
