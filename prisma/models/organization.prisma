@@ -80,7 +80,6 @@ model Organization {
   provisioningTasks                  ProvisioningTask[]
   poolGrantAvoidedCosts              PoolGrantAvoidedCost[]
   returnRequests                     ReturnRequest[]
-  handoverDuties                     HandoverDuty[]
   accessRequests                     AccessRequest[]
   requestTickets                     RequestTicket[]
   accessRequestReplies               AccessRequestReply[]
@@ -183,7 +182,6 @@ model Department {
   // The service accounts the department owns (QĐ-86c); the migration keeps each charged to this department's Cost Center.
   ownedServiceAssignments LicenseAssignment[]           @relation("AssignmentOwningDepartment")
   returnRequests          ReturnRequest[]
-  handoverDuties          HandoverDuty[]
   accessRequests          AccessRequest[]
   requestTickets          RequestTicket[]
   softwareEntries         DepartmentSoftwareEntry[]
@@ -380,10 +378,7 @@ model Employee {
   returnRequestsSent              ReturnRequest[]                     @relation("ReturnRequestSender")
   returnRequestsHeld              ReturnRequest[]                     @relation("ReturnRequestHolder")
   returnHandoversConfirmed        ReturnRequest[]                     @relation("ReturnRequestHandoverConfirmer")
-  handoverDutiesAbout             HandoverDuty[]                      @relation("HandoverDutyEmployee")
-  handoverDutiesFixedTo           HandoverDuty[]                      @relation("HandoverDutyConfirmer")
   deviceRegistrationsHeld         DeviceRegistration[]
-  handoverDutiesConfirmed         HandoverDuty[]                      @relation("HandoverDutyConfirmedBy")
   accessRequestBeneficiaries      AccessRequestBeneficiary[]
   accessRequestLinesEnded         AccessRequestLine[]                 @relation("AccessRequestLineEnder")
   lineDecisionsGiven              AccessRequestLineDecision[]         @relation("LineDecisionDecider")

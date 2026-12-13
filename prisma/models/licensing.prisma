@@ -78,8 +78,6 @@ model LicenseAssignment {
   provisioningTasks   ProvisioningTask[]
   poolGrantAvoidedCosts PoolGrantAvoidedCost[]
   returnRequests      ReturnRequest[]
-  handoverDuties      HandoverDuty[]
-  dutyNotices         ServiceAccountDutyNotice[]
   expiryReminders     AssignmentExpiryReminder[]
   renewalWindows      AssignmentRenewalWindow[]
   renewalReleases     SubscriptionRenewalReleasedSeat[]
@@ -397,85 +395,6 @@ model DeviceActivation {
   @@index([planId, deactivatedAt])
   @@index([deviceId, deactivatedAt])
   @@map("device_activations")
-}
-
-enum HandoverConfirmerRole {
-  DEPARTMENT_HEAD
-  REQUESTER
-  IT_ADMIN
-}
-
-enum HandoverConfirmedRole {
-  DEPARTMENT_HEAD
-  DESIGNATED_SUCCESSOR
-  REQUESTER
-  IT_ADMIN
-}
-
-enum HandoverValue {
-  HANDED_OVER
-  NOT_NEEDED
-  HANDLED
-}
-
-// What a seat asks of the person who confirms that the data of a tool was handed over before the seat is taken away (US-03-09,
-// US-07-09): one row for each seat, made when the handover is opened, and written once when someone confirms. Who confirms is not
-// kept here but read from the organization each time (the head of the department today, or the one designated to follow a head who
-// leaves), except where the person is fixed by the decision that made the duty (a return, a head who decided). A confirmation
-// is never changed or deleted. The one open row of a seat, the check that the confirmation columns go together and the freeze
-// of a confirmed or cancelled row are SQL the model cannot say (migration).
-model HandoverDuty {
-  id                     String                 @id @default(uuid(7)) @db.Uuid
-  organizationId         String                 @map("organization_id") @db.Uuid
-  assignmentId           String                 @map("assignment_id") @db.Uuid
-  employeeId             String                 @map("employee_id") @db.Uuid
-  source                 RevocationSource
-  caseRefId              String?                @map("case_ref_id") @db.Uuid
-  departmentId           String?                @map("department_id") @db.Uuid
-  leaverIsHead           Boolean                @map("leaver_is_head")
-  resolveOn              DateTime?              @map("resolve_on") @db.Date
-  confirmerRole          HandoverConfirmerRole  @map("confirmer_role")
-  confirmerEmployeeId    String?                @map("confirmer_employee_id") @db.Uuid
-  dataLoss               Boolean                @map("data_loss")
-  noticeText             String?                @map("notice_text")
-  dueOn                  DateTime               @map("due_on") @db.Date
-  confirmedValue         HandoverValue?         @map("confirmed_value")
-  confirmedByEmployeeId  String?                @map("confirmed_by_employee_id") @db.Uuid
-  confirmedRole          HandoverConfirmedRole? @map("confirmed_role")
-  confirmedAt            DateTime?              @map("confirmed_at") @db.Timestamptz(3)
-  confirmedLate          Boolean                @default(false) @map("confirmed_late")
-  overdueNoticedAt       DateTime?              @map("overdue_noticed_at") @db.Timestamptz(3)
-  proceededUnconfirmedAt DateTime?              @map("proceeded_unconfirmed_at") @db.Timestamptz(3)
-  cancelledAt            DateTime?              @map("cancelled_at") @db.Timestamptz(3)
-  cancelReason           String?                @map("cancel_reason")
-  createdByAppUserId     String                 @map("created_by_app_user_id") @db.Uuid
-  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  organization Organization      @relation(fields: [organizationId], references: [id])
-  assignment   LicenseAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
-  employee     Employee          @relation("HandoverDutyEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
-  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  confirmer    Employee?         @relation("HandoverDutyConfirmer", fields: [confirmerEmployeeId], references: [id], onDelete: Restrict)
-  confirmedBy  Employee?         @relation("HandoverDutyConfirmedBy", fields: [confirmedByEmployeeId], references: [id], onDelete: Restrict)
-
-  @@index([assignmentId])
-  @@index([employeeId])
-  @@index([dueOn, id])
-  @@map("handover_duties")
-}
-
-// The reminder that a service account still has no new person after the day of the file that moves its person, written once for each
-// assignment and day (the overdue sweep). Insert-only (a trigger).
-model ServiceAccountDutyNotice {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  assignmentId String   @map("assignment_id") @db.Uuid
-  dueOn        DateTime @map("due_on") @db.Date
-  noticedAt    DateTime @default(now()) @map("noticed_at") @db.Timestamptz(3)
-
-  assignment LicenseAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
-
-  @@unique([assignmentId, dueOn])
-  @@map("service_account_duty_notices")
 }
 
 enum ExpiryReminderAudience {
