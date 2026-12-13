@@ -13,7 +13,7 @@ Bạn code đợt Đ1 "số liệu khớp giữa các màn" cho BE SaaS-Sentry (
 
 ## Nhánh
 
-**Chỉ bắt đầu khi gói dọn code pha A (`chore/don-code`) đã merge vào `dev`** (Owner D12-39). `git fetch origin && git switch -c feat/d1-so-lieu origin/dev`
+**Chỉ bắt đầu khi gói dọn code A1 (`chore/don-code-a1`) đã merge vào `dev`** (Owner D12-39, sửa bởi D13-7). A2 (xóa bảng/enum) chạy song song — nhánh merge sau rebase lên `dev` mới; tên migration của bạn phải sắp sau migration mới nhất trên `dev` lúc bạn tạo (gate `migration-order`). `git fetch origin && git switch -c feat/d1-so-lieu origin/dev`
 trong checkout BE của bạn (không dùng `coord-1204`). SPEC trích `file:line` theo `dev` trước gói dọn code: số dòng có thể lệch và vài export/trạng thái
 ma đã bị xóa — tìm theo tên hàm/tệp; thấy SPEC nhắc thứ đã bị gói dọn code xóa ⟹ theo code hiện tại, ghi `D-n` nếu ảnh hưởng nghiệp vụ. Không worktree mới, không agent
 con/fork, không chạy song song.

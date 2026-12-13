@@ -11,3 +11,22 @@
 | D13-4 (Đ2-Q4, BL-#56, SD-21) | Hồ sơ qua ngày làm việc cuối                     | **Job tự chuyển _đã nghỉ việc_** sau ngày làm việc cuối (cùng hiệu ứng thao tác của Super Admin, tác nhân hệ thống); Super Admin vẫn ghi sớm được. Thay phần (2) `QĐ-121l`                                                              | VPS: 2 hồ sơ `HANDING_OVER` đã qua ngày cuối                                                                                          |
 | D13-5 (Đ2-Q5, BL-#46, SD-17) | Máy công ty khi điều chuyển                      | **Làm theo `QĐ-121a`**: chỉ máy `PC`, việc thu máy sinh ngày điều chuyển hiệu lực, giao IT phụ trách phòng cũ, hạn 1 ngày làm việc, quá hạn nhắc; `LAP`/`OTH` đi theo người                                                             | Code điều chuyển không chạm sổ máy; việc thu máy hiện chỉ gắn hồ sơ nghỉ việc (`offboarding_case_id` NOT NULL)                        |
 | D13-6 (Đ2-Q6, FB-15)         | Màn tập trung các ca chưa thu hồi xong           | **Dùng route có sẵn**: hàng tác vụ `GET /provisioning-tasks?overdue=true` (đã có cột nguồn, `dueOn`; nay phủ mọi nguồn nhờ D13-1) + báo cáo SLA thu hồi mở thêm các nguồn ngoài nghỉ việc/điều chuyển; tài liệu API cho FE chỉ cách gọi | Danh sách nghỉ việc có `revocationOverdue`; hàng tác vụ có bộ lọc quá hạn; `GET /reports/revocation-sla`                              |
+
+## Gói A dọn code — sau kiểm định EGM 13/12/2026
+
+Nguồn: báo cáo EGM `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/don-code/consolidated_review_report.md` (13 reviewer, Stage 5 → 9) + kiểm VPS chỉ đọc 13/12.
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ đã kiểm |
+| --- | --- | --- | --- |
+| D13-7 | Hình dạng gói (thay D12-39 phần "một PR") | **Tách A1 + A2**: A1 chỉ code (không migration, quay về = revert PR), giao trước; Đợt 1 tách nhánh sau khi A1 merge; A2 (DB) PR riêng, không chặn Đợt 1 | Migration có CHECK/trigger chặn; Neon không chạy test migration trên máy |
+| D13-8 | Pha B xóa cột (giữ D12-40) | **Giữ pha B, luật chặn theo từng cột** (nullable ⟹ `IS NOT NULL`; boolean ⟹ `IS TRUE`; `override_years` ⟹ mảng khác rỗng; `announced_at` bỏ qua) | VPS: 6 cột boolean mọi dòng `false`, 0 `true` |
+| D13-9 | Tạo lại enum (giữ D12-29/D12-35) | **Làm đủ**, SPEC liệt kê mọi đối tượng phụ thuộc; `RE_EXECUTION` xóa cả TS + DB; phần TS của giá trị enum đi cùng migration ở A2 | VPS: 9 CHECK + 1 partial index + trigger `access_requests_queue_clock` trên `access_requests.state`; 2 CHECK NOT VALID `ApprovalDeciderRole`; default + GIN `role_flags`; 0 dòng mang giá trị bị xóa |
+| D13-10 | `HANDOVER_CONFIRMATION_DUE/OVERDUE` (sửa D12-26) | **Xóa** theo QĐ-110g cùng `handover_duties`; giữ alias `HandoverDuty → HANDOVER_DUTY` cho thông báo cũ | BRD dòng 1607, 2166 |
+| D13-11 | Audit đổi/đặt lại mật khẩu (sửa D12-27) | **Giữ** `APP_USER.PASSWORD_CHANGED`, `APP_USER.PASSWORD_RESET`; X-2 chỉ xóa 4 mục | `credential-change.service.ts:68` đang ghi; gate `audit-action-catalog` |
+| D13-12 | 29 export `TEST-ONLY` | **Điều phối phân loại sẵn từng mục** (SPEC 3.0 §3.2): xóa khi luật có bản chạy thật ở nơi khác; giữ nhóm tiền, bảo mật, gate, công cụ kiểm chữ, và luật không tìm thấy bản chạy thật | — |
+| D13-13 | X-5 nhánh 3 kiểu điều chỉnh đã nghỉ | **Thu hẹp kiểu nội bộ + xóa mã mồ côi** (DTO tạo vẫn nhận 3 kiểu cũ để trả 422 `KIND_RETIRED`) | `budget-adjustment.policy.ts:72-82` |
+| D13-14 | X-4 route duyệt điều chỉnh (giữ D12-28) | **Xóa ⟹ 404**; SPEC liệt kê 3 test 409 + điểm chạm | Không có quy ước 410 |
+| D13-15 | `RevocationHookRefusedError` | **Xóa** (không listener nào dùng) | `licensing.errors.ts:432-446` |
+| D13-16 | `@ignore` cột chết đặt ở đâu | **A1** (không migration); pha B chỉ cần A1 đã deploy | — |
+| D13-17 | 3 cột chết ngoài danh sách 28 | **Thêm cả 3**: `budget_cycles.published_at`, `applications.is_communication_service`, `applications.retirement_confirmation_id` (31 cột) | VPS 0 dòng khác null/true; code không đọc |
+| D13-18 | `organization_change_announcements.announced_at` (sửa D12-41) | **Giữ**, rút khỏi danh sách cột chết (30 cột) | Bảng không có `created_at` — tiền đề D12-41 sai; cột là mốc thời gian duy nhất |
