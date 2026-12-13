@@ -46,6 +46,10 @@ describe('the migration that turns prices into dong (integration, real PostgreSQ
 
   beforeAll(async () => {
     await h.start();
+    // 20261113002900_fx_prices_to_vnd recreates the retired spend-day CHECK dropped later by Phase B; restore those two nullable columns on this disposable DB so replaying that merged SQL still works.
+    await h.ctx.sql.query(
+      `ALTER TABLE request_supplements ADD COLUMN before_expected_spend_on DATE, ADD COLUMN after_expected_spend_on DATE`,
+    );
     department = await h.departmentWithUnit('P-FX');
     person = await h.staff(department, 'FX-E1');
     h.ctx.sql.on('notice', (notice) => notices.push(notice.message ?? ''));

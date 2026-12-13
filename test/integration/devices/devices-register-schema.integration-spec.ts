@@ -133,6 +133,12 @@ describe('the register of machines after the migrations of wave 2 (integration, 
       [ids.k4Plan, ids.k1Plan, org, application],
     );
 
+    const prePhaseB = await deployMigrations(database, {
+      through: migrationBefore('20261231002000_drop_dead_columns'),
+    });
+    if (prePhaseB.code !== 0)
+      throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
+    await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
     const after = await deployMigrations(database);
     if (after.code !== 0)
       throw new Error(`Deploying the migrations of the wave failed: ${after.stdout}\n${after.stderr}`);

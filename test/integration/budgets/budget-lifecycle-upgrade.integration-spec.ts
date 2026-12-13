@@ -8,7 +8,7 @@ import {
   provisionDisposableDatabase,
 } from '../../support/disposable-database';
 import { expansionWorld, ExpansionWorld, sqlState } from '../../support/expansion-world';
-import { DEPLOY_TIMEOUT_MS, deployMigrations } from '../../support/migration-history';
+import { DEPLOY_TIMEOUT_MS, deployMigrations, migrationBefore } from '../../support/migration-history';
 
 /**
  * `g0-g6-final-business-baseline-remediation`, Task 1.7 (F62, F63, F36, F66, F67; spec I, J.1, J.2, J.4): the structure of the
@@ -105,6 +105,12 @@ describe('the budget lifecycle structure over rows of the old path (integration,
       )
     ).rows[0].sum;
 
+    const prePhaseB = await deployMigrations(database, {
+      through: migrationBefore('20261231002000_drop_dead_columns'),
+    });
+    if (prePhaseB.code !== 0)
+      throw new Error(`Deploying before Phase B failed: ${prePhaseB.stdout}\n${prePhaseB.stderr}`);
+    await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
     const deploy = await deployMigrations(database);
     if (deploy.code !== 0) throw new Error(`Deploying the final release failed: ${deploy.stdout}\n${deploy.stderr}`);
   }, DEPLOY_TIMEOUT_MS * 3);

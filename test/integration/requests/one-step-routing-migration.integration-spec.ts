@@ -336,6 +336,10 @@ describe('BR-MF1-02: one-step migration keeps history and marks old requests wit
       history = (await sql.query(`SELECT * FROM approval_records ORDER BY id`)).rows;
       expect((await deployMigrations(database, { through: RULES })).code).toBe(0);
       // The application of today reads the columns of the later migrations too (GH-1/2/3 on access_requests): it starts on the full schema.
+      expect(
+        (await deployMigrations(database, { through: migrationBefore('20261231002000_drop_dead_columns') })).code,
+      ).toBe(0);
+      await sql.query(`UPDATE applications SET business_owner_employee_id = NULL`);
       expect((await deployMigrations(database)).code).toBe(0);
       runtime = await createHttpTestApp({ database });
     }, DEPLOY_TIMEOUT_MS * 2);
