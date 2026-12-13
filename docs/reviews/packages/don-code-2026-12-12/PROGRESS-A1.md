@@ -18,7 +18,7 @@
 | R9 (X-9) | `7cb4cc431` | Xóa 35 export `DEAD` (§3.1) + 6 export `TEST-ONLY` (§3.2); giữ nguyên 22 hàm nhóm Giữ | `pnpm typecheck`, `eslint`, `jest` 6 spec sửa, `pnpm arch:check`, `pnpm rules:check`, `pnpm test:gates` | Xanh (6/6 suites 164/164 unit, 19/19 gates — VD-10) |
 | Mốc CI 1 fix | `46a7148e0` | Sinh lại `docs/generated/module-graph.md`, `docs/generated/routes.md` (504 ops); cập nhật số đếm test cũ (`505→504`, `40→36`, bỏ `ACCOUNT` khỏi `operating-parameters.http-spec.ts`) | `pnpm arch:graph`, `pnpm arch:routes`, `eslint`, `pnpm rules:check` | Xanh (local) |
 | R10 (§5) | `abd9e10f3` | Thêm `@ignore` cho 28 cột còn lại (2 cột `department_transfers` đã `@ignore`; tổng 30 cột) + 4 quan hệ hai phía (`BudgetCycle.publishedBy`, `Application.businessOwner`, `Application.retirementConfirmation`, `AccessRequestAssessment.proposedOwner`); gỡ đọc/ghi `retirementConfirmationId` ở `application.repo.ts`, `application-retirement.service.ts`, `application-retirement.repo.ts`; không tạo migration | `pnpm prisma:validate`, `pnpm prisma:generate`, `pnpm typecheck`, `eslint`, `pnpm arch:check`, `pnpm rules:check`, `pnpm test:gates`, `pnpm openapi:export` | Xanh (19/19 gates — VD-15) |
-| R11 (§7) | _đang chạy CI + nightly_ | Push nhánh, chạy `ci.yml` + `nightly.yml -f ref=<SHA>`, cập nhật `PROGRESS-A1.md` & `logs.txt` | — | _đang chờ kết quả CI + nightly_ |
+| R11 (§7) | `39e20d1d9` | Commit `PROGRESS-A1.md`, push `chore/don-code-a1`, chạy `ci.yml` + `nightly.yml -f ref=39e20d1d9d465b486f60c82a52652fb8f90e27d9`, cập nhật báo cáo & `logs.txt` | `pnpm rules:check`, `gh workflow run ci.yml`, `gh workflow run nightly.yml` | CI 7/8 xanh, Nightly 5/6 xanh — chỉ đỏ `integration (2)` do 2 bài lỗi có sẵn trên `origin/dev` (0 lỗi A1) |
 
 ## Mục bỏ (`D-n`)
 
@@ -33,5 +33,9 @@ _Không có mục bỏ (`0` `D-n`)._
   - `integration-inband`, `integration (1)`, `integration (3)`, `e2e-smoke`: **xanh**.
   - Đỏ do A1 (đã sửa ở `46a7148e0`): `quality` (`docs/generated/module-graph.md` + `routes.md`), `http-contract` (`openapi-presentation` 505→504, `operating-parameters` nhóm `ACCOUNT`), `integration (2)` (`operating-parameters-http` 40→36).
   - Đỏ **có sẵn trên `origin/dev`** (xác minh y hệt ở run `dev` https://github.com/SEP490-FALL2026/BE-dev/actions/runs/48989312790 ngày 12/12, ngoài phạm vi A1, không sửa): `test/integration/installation/seed-rerun.integration-spec.ts` (`invoiceTasks: {}` thay vì `DONE:INVOICED: 1`, `purchaseInvoices.SUBMITTED: 8` thay vì `9`) và `test/integration/finance/exchange-rate-sync.integration-spec.ts` (timeout 30s).
-- **CI cuối (R11)**: _đang chạy_
-- **Nightly cuối (R11)**: _đang chạy_
+- **CI cuối (R11)** (`39e20d1d9d465b486f60c82a52652fb8f90e27d9`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49059556934
+  - **Xanh (7/8):** `select`, `quality` (14m39s), `http-contract` (8m38s), `integration-inband` (8m37s), `integration (1)` (32m22s), `integration (3)` (25m41s), `e2e-smoke` (1m53s).
+  - **Đỏ (1/8):** `integration (2)` (231/233 suites pass, 2256/2259 tests pass) — chỉ fail đúng 2 bài lỗi có sẵn trên `origin/dev` (`seed-rerun.integration-spec.ts` và `exchange-rate-sync.integration-spec.ts`, trùng khớp `dev` run `48989312790`). **0 lỗi do A1.**
+- **Nightly cuối (R11)** (`39e20d1d9d465b486f60c82a52652fb8f90e27d9`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49059559639
+  - **Xanh (5/6):** `integration (1)` (28m5s), `integration (3)` (24m23s), `integration-inband` (8m44s), `flows` (4m20s), `mutation` (2m23s).
+  - **Đỏ (1/6):** `integration (2)` (231/233 suites pass, 2256/2259 tests pass) — chỉ fail đúng 2 bài lỗi có sẵn trên `origin/dev` như trên. **0 lỗi do A1.**
