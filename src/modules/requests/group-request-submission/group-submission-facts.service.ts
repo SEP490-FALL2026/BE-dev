@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
-import { checkTermMonths, termRunOf, type TermRefusal, type TermRun } from '../../../core/term-limit';
+import {
+  checkTermMonths,
+  monthsUntilYearEnd,
+  termRunWithFlagOf,
+  type TermRefusal,
+  type TermRun,
+} from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { RequestPartyEligibilityApi } from '../../identity-access/public/request-party-eligibility.api';
 import { RequestPartyIneligibleError } from '../../identity-access/public/request-party.errors';
@@ -67,8 +73,9 @@ export interface GroupJudgement {
   pricing: PricingRecord;
   /** What is wrong with the time of use for the request as a whole (the kind of plan); the person who has a term is judged on their line. */
   termRefusal: TermRefusal | null;
-  /** The time of use that is kept on the request: the months, or null for no end. */
+  /** The time of use that is kept on the request: the months, or null for K4. */
   termMonths: number | null;
+  termUntilYearEnd: boolean;
   /** The run the time of use has for each person named, from today (R-38, R-39). */
   runs: Map<string, TermRun>;
   /** GH-1/GH-2 of each person named (`BR-MF1-01`, `QĐ-106g`). */
@@ -123,7 +130,15 @@ export class GroupSubmissionFactsService {
       termMonths: input.termMonths,
       fixedTermPerson: false,
     });
-    const termMonths = termRefusal === null && typeof input.termMonths === 'number' ? input.termMonths : null;
+    const termUntilYearEnd = termRefusal === null && target.provisioningType !== 'K4' && input.termMonths === undefined;
+    const termMonths =
+      termRefusal !== null
+        ? null
+        : typeof input.termMonths === 'number'
+          ? input.termMonths
+          : termUntilYearEnd
+            ? monthsUntilYearEnd(today)
+            : null;
     const headEmployeeId = routing.departmentHeadEmployeeId;
     const senderIsHead = headEmployeeId === input.senderEmployeeId;
     if (senderIsHead && !assessed.policy.chain.includes('NEED'))
@@ -196,10 +211,11 @@ export class GroupSubmissionFactsService {
     const runs = new Map<string, TermRun>(
       lines.map((line) => [
         line.employeeId,
-        termRunOf({
+        termRunWithFlagOf({
           start: today,
           months: termMonths,
           contractEndDate: known.get(line.employeeId)?.contractEndDate ?? null,
+          termUntilYearEnd,
         }),
       ]),
     );
@@ -230,6 +246,7 @@ export class GroupSubmissionFactsService {
       pricing,
       termRefusal,
       termMonths,
+      termUntilYearEnd,
       runs,
       limits,
     };

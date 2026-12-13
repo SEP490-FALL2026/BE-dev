@@ -31,7 +31,7 @@ export const groupBodySchema = z.strictObject({
     .min(1)
     .max(GROUP_BODY_LINES_MAX),
   businessReason: reason,
-  /** The time of use of every person named, in months; null for no end, and then each person who has a term is refused (`FR-2.8`, `INV-07`). */
+  /** The time of use of every person named, in months (1 to 12); omit for a term until 31 December of the start year. */
   termMonths: termMonthsSchema.optional(),
 });
 

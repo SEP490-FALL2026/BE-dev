@@ -26,6 +26,7 @@ export function grantAnswerFor(
     planId: string | null;
     expectedEndDate: string | null;
     termMonths: number | null;
+    termUntilYearEnd?: boolean;
     departmentId: string;
     costCenterId: string | null;
     serviceAccount: ServiceAccountRecord | null;
@@ -54,6 +55,7 @@ export function grantAnswerFor(
           departmentId: request.departmentId,
           expectedEndDate,
           termMonths: request.termMonths ?? 0,
+          ...(request.termUntilYearEnd ? { termUntilYearEnd: true } : {}),
           // A right ends with the months of use the request asked for, counted from the day it is granted, or with the day an older request
           // named (`QĐ-111i`); free internal software takes months too (K5 asks 1 to 12), and with none it has no end.
           termBound: expectedEndDate !== null || (request.termMonths ?? 0) > 0,
@@ -108,6 +110,7 @@ function groupAnswerFor(
     planId: string | null;
     departmentId: string;
     termMonths: number | null;
+    termUntilYearEnd?: boolean;
     lines?: readonly { employeeId: string; state: LineState; expectedEndDate: string | null }[];
   },
   employeeId: string | undefined,
@@ -131,6 +134,7 @@ function groupAnswerFor(
         departmentId: request.departmentId,
         expectedEndDate: line.expectedEndDate,
         termMonths: request.termMonths ?? 0,
+        ...(request.termUntilYearEnd ? { termUntilYearEnd: true } : {}),
         // A request for a group is only for paid software; its seat ends with the day the line names (`QĐ-104a`), and a group made before that
         // ends with its term in months.
         termBound: line.expectedEndDate !== null || (request.termMonths ?? 0) > 0,

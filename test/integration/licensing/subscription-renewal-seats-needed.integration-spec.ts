@@ -305,7 +305,7 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
         pretendBusinessToday(h.ctx.app, '2026-10-05');
         const { request } = await h.renewed(unit.member.account, {
           assignmentId,
-          longTerm: true,
+          extensionMonths: 6,
           businessReason: 'The work goes on',
         });
         pretendBusinessToday(h.ctx.app, '2026-10-20');

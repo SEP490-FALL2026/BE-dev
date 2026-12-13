@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
 import { renewalEndOf } from '../../../src/core/term-limit';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { ExpiryRenewalWindowService } from '../../../src/modules/licensing/expiry/expiry-renewal-window.service';
@@ -145,41 +146,46 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
       expect(request.renewal).toMatchObject({ previousExpectedEndDate: end, newExpectedEndDate: endAfter(end, 12) });
     });
 
-    it('takes a right that goes on with no end for internal software: no new end date, none on the record that follows (R-46)', async () => {
+    it('VD-22, VD-26a: internal software renewal refuses longTerm: true and defaults omitted months to 31 December', async () => {
       const { unit, assignmentId, end } = await holder(10);
+
+      const refused = await h
+        .renew({ assignmentId, longTerm: true, businessReason: REASON }, unit.member.account)
+        .expect(422);
+      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
 
       const { request } = await h.renewed(unit.member.account, {
         assignmentId,
-        longTerm: true,
         businessReason: REASON,
       });
+      const start = addDays(end, 1);
+      const yearEnd = `${start.slice(0, 4)}-12-31`;
 
-      expect(request).toMatchObject({ termMonths: null, expectedEndDate: null });
-      expect(request.renewal).toMatchObject({ previousExpectedEndDate: end, newExpectedEndDate: null });
+      expect(request).toMatchObject({ termUntilYearEnd: true, expectedEndDate: yearEnd });
+      expect(request.renewal).toMatchObject({ previousExpectedEndDate: end, newExpectedEndDate: yearEnd });
       await h.decide(request.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
       const [task] = await extensionTaskOf(request.id);
       await h.claim(task.id).expect(200);
-      await h.complete(task.id, { evidence: 'Extended with the vendor, with no end' }).expect(200);
+      await h.complete(task.id, { evidence: 'Extended until year end' }).expect(200);
 
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({
         predecessor_id: assignmentId,
         valid_from: end,
         valid_until: null,
-        expected_end_date: null,
+        expected_end_date: yearEnd,
       });
-      expect((await h.renewalOf(request.id)).new_expected_end_date).toBeNull();
+      expect((await h.renewalOf(request.id)).new_expected_end_date).toBe(yearEnd);
     });
 
-    it('refuses a body with both the months and a right with no end, one with neither, an end date and a false longTerm', async () => {
+    it('VD-26b: refuses a body with both months and longTerm (true or false) or an end date', async () => {
       const { unit, assignmentId } = await holder(10);
 
       for (const sent of [
         { assignmentId, longTerm: true, extensionMonths: 2, businessReason: REASON },
-        { assignmentId, businessReason: REASON },
+        { assignmentId, longTerm: false, extensionMonths: 2, businessReason: REASON },
         { assignmentId, newEndDate: h.inDays(60), extensionMonths: 2, businessReason: REASON },
         { assignmentId, newEndDate: h.inDays(60), businessReason: REASON },
-        { assignmentId, longTerm: false, businessReason: REASON },
       ]) {
         const refused = await h.renew(sent, unit.member.account).expect(422);
         expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
-import { termRunOf } from '../../../core/term-limit';
+import { termRunWithFlagOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -21,9 +21,10 @@ export class RequestTermEndsService {
     tx: DbTx,
     request: Pick<
       AccessRequestRecord,
-      'type' | 'termMonths' | 'expectedEndDate' | 'beneficiaryEmployeeIds' | 'lines'
+      'type' | 'termMonths' | 'termUntilYearEnd' | 'expectedEndDate' | 'beneficiaryEmployeeIds' | 'lines'
     > & {
       renewal?: unknown;
+      submittedAt?: Date;
     },
     asOf: BusinessDate,
   ): Promise<(BusinessDate | null)[] | null> {
@@ -32,8 +33,15 @@ export class RequestTermEndsService {
       request.type === 'GROUP_GRANT'
         ? pricedPeopleIds(request.lines.map((line) => ({ employeeId: line.employeeId, state: line.state })))
         : request.beneficiaryEmployeeIds;
+    const submittedOn =
+      request.termUntilYearEnd && request.submittedAt
+        ? await this.organizationReads.businessToday(request.submittedAt, tx)
+        : undefined;
 
-    return this.endsOfPeople(tx, request.termMonths, ids, asOf);
+    return this.endsOfPeople(tx, request.termMonths, ids, asOf, {
+      termUntilYearEnd: request.termUntilYearEnd,
+      submittedOn,
+    });
   }
 
   /** The last day of the right of each of these people if `months` months of use began on `asOf`: cut at the end of the contract of a person who has one. */
@@ -42,13 +50,21 @@ export class RequestTermEndsService {
     months: number | null,
     employeeIds: readonly string[],
     asOf: BusinessDate,
+    flag?: { termUntilYearEnd?: boolean; submittedOn?: BusinessDate },
   ): Promise<(BusinessDate | null)[]> {
     const people = new Map(
       (await this.organizationReads.getEmployees([...employeeIds], tx)).map((person) => [person.id, person]),
     );
 
     return employeeIds.map(
-      (id) => termRunOf({ start: asOf, months, contractEndDate: people.get(id)?.contractEndDate ?? null }).end,
+      (id) =>
+        termRunWithFlagOf({
+          start: asOf,
+          months,
+          contractEndDate: people.get(id)?.contractEndDate ?? null,
+          termUntilYearEnd: flag?.termUntilYearEnd,
+          submittedOn: flag?.submittedOn,
+        }).end,
     );
   }
 }

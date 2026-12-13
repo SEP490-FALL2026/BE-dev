@@ -76,6 +76,7 @@ function makeRequestRow(over: Partial<RequestRow> = {}): RequestRow {
     costCenterId: '44444444-4444-4444-8444-444444444444',
     businessReason: 'Need license',
     termMonths: 6,
+    termUntilYearEnd: false,
     pricingStatus: 'PRICED',
     priceMissingReason: null,
     priceKind: 'RECURRING',

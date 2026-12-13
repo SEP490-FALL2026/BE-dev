@@ -81,17 +81,15 @@ function heldFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
 }
 
 function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
-  const facts: AnalysisFact[] = [
-    {
-      ...fact(
-        'TERM',
-        'requests',
-        row.termMonths === null ? 'Dùng lâu dài' : `Xin ${row.termMonths} tháng`,
-        row.openedAt,
-      ),
-      value: row.termMonths,
-    },
-  ];
+  const facts: AnalysisFact[] =
+    row.termMonths === null
+      ? []
+      : [
+          {
+            ...fact('TERM', 'requests', `Xin ${row.termMonths} tháng`, row.openedAt),
+            value: row.termMonths,
+          },
+        ];
   const held = row.sameGroupHeld;
   facts.push(...heldFacts(row, fetchedAt));
   if (held?.factCode === 'DATA_MISSING') {

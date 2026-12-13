@@ -168,17 +168,17 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     expect(await nextYearBudgetOf(legacy)).toBeNull();
   });
 
-  it('R-46: a right with no end keeps twelve months of the year after, so it counts for the warning of the others', async () => {
+  it('R-46: a 12-month request starting 20/11 keeps ten months of the year after, counting for the warning of the others', async () => {
     const u = await unit({ total: 8 * M, reserve: 2 * M });
     pretendBusinessToday(h.ctx.app, `${h.year}-11-20`);
-    const lasting = await h.sent(u.member, await planAtKind('K2', 375_000), { termMonths: null });
+    const lasting = await h.sent(u.member, await planAtKind('K2', 375_000), { termMonths: 12 });
     await h.decide(lasting.id, { decision: 'APPROVE' }, u.head.account).expect(200);
     await h.sendOn([lasting.id], u.head.account).expect(201);
     await h.decideSpend(lasting.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     const next = await waiting(u, 9);
 
-    // 12 × 375.000 = 4.500.000 kept by the right with no end: 5.500.000 is left.
-    expect(await nextYearBudgetOf(next)).toMatchObject({ remaining: vnd(5_500_000), remainingAfter: vnd(1_300_000) });
+    // 10 × 375.000 = 3.750.000 kept by the 12-month request: 6.250.000 is left.
+    expect(await nextYearBudgetOf(next)).toMatchObject({ remaining: vnd(6_250_000), remainingAfter: vnd(2_050_000) });
   });
 
   it('QĐ-111al: a Cost Center with no approved budget of the year after has no figures and no warning; a request that keeps nothing of that year has none at all', async () => {

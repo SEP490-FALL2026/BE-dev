@@ -152,7 +152,6 @@ describe('the edges of a request for a group over PostgreSQL (US-05-17 AC-5, AC-
       calendarMonthsIn({ start: h.today(), lastHeldOn: run.end, year: inYear });
 
     const refused = await h.submitGroup(withDay, u.head.account).expect(422);
-    const refusedNone = await h.submitGroup(h.groupBody(plan, [e1, e2]), u.head.account).expect(422);
     const refusedNull = await h
       .submitGroup(h.groupBody(plan, [e1, e2], { termMonths: null }), u.head.account)
       .expect(422);
@@ -162,17 +161,7 @@ describe('the edges of a request for a group over PostgreSQL (US-05-17 AC-5, AC-
 
     expect(cut.cutAt).toBe(contractEnd);
     expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');
-    for (const [response, reason] of [
-      [refusedNone, 'TERM_REQUIRED'],
-      [refusedNull, 'TERM_LONG_TERM_NOT_ALLOWED'],
-    ] as const) {
-      expect(response.body).toMatchObject({
-        error: {
-          code: 'GROUP_REQUEST.LINES_REFUSED',
-          details: { lines: [{ employeeId: e2.employeeId, reason }] },
-        },
-      });
-    }
+    expect(h.codeOf(refusedNull)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
     // Each person is priced for their own end: the staff member for 3 months, the intern for the calendar months up to the contract.
     expect(sent.pricing.amount.amount).toBe(String(M * (months(full, year) + months(cut, year))));
     const nextYear = M * (months(full, year + 1) + months(cut, year + 1));

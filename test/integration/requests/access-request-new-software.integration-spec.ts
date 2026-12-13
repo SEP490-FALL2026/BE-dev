@@ -440,21 +440,29 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
         expect((await h.assessmentWire(proposed.id, itInCharge.account)).status).toBe('DRAFT');
       });
 
-      it('refuses a plan bought by the month (K1) when the proposal gave no months, and takes 12 months, the most it has', async () => {
-        const none = await awaiting();
+      it('VD-25: refuses K1/K2 when a legacy proposal has term_months NULL (TERM_LONG_TERM_NOT_ALLOWED); accepts omitted proposal with termUntilYearEnd', async () => {
+        const legacyNull = await awaiting({ termMonths: 6 });
+        await h.ctx.sql.query(
+          `UPDATE access_requests SET term_months = NULL, term_until_year_end = false WHERE id = $1`,
+          [legacyNull.id],
+        );
+        const omitted = await awaiting();
         const twelve = await awaiting({ termMonths: 12 });
-        await save(none.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
+        await save(legacyNull.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
+        await save(omitted.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
         await save(twelve.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
 
-        const refused = await complete(none.id).expect(422);
+        const refused = await complete(legacyNull.id).expect(422);
+        const omittedDone = await complete(omitted.id).expect(200);
         const taken = await complete(twelve.id).expect(200);
 
         expect(h.codeOf(refused)).toBe('ASSESSMENT.TERM_NOT_FIT_KIND');
         expect(h.detailsOf(refused)).toMatchObject({
           provisioningType: 'K1',
           termMonths: null,
-          reason: 'TERM_REQUIRED',
+          reason: 'TERM_LONG_TERM_NOT_ALLOWED',
         });
+        expect(h.dataOf<{ request: AccessRequestWire }>(omittedDone).request.state).toBe('AWAITING_SPEND_SUBMISSION');
         expect(h.dataOf<{ request: AccessRequestWire }>(taken).request.state).toBe('AWAITING_SPEND_SUBMISSION');
         expect(await termOf(twelve.id)).toBe(12);
       });

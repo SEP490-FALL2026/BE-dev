@@ -58,7 +58,7 @@ export class SupplementPricing {
       tx,
       input.termMonths === undefined
         ? remaining
-        : { ...remaining, termMonths: input.termMonths, expectedEndDate: null },
+        : { ...remaining, termMonths: input.termMonths, termUntilYearEnd: false, expectedEndDate: null },
       today,
     );
     const change = supplementChangeOf(pricing, repriced);

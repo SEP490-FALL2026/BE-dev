@@ -98,14 +98,14 @@ export function renewalWindowOf(facts: { today: BusinessDate; previousEnd: Busin
  * to go on with no end (_Dùng lâu dài_). An annual K1 renewal defaults to fixed 12 months when omitted while preserving explicit non-12 values to fail validation.
  */
 export function renewalTermMonthsOf(
-  body: { extensionMonths?: number; longTerm?: true },
+  body: { extensionMonths?: number; longTerm?: boolean },
   plan?: { provisioningType?: TermKind; referenceCommitmentMonths?: number | null },
-): number | null {
+): number | null | undefined {
   if (body.longTerm === true) return null;
   if (body.extensionMonths !== undefined) return body.extensionMonths;
   if (plan?.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS) {
     return K1_ANNUAL_COMMITMENT_MONTHS;
   }
 
-  return null;
+  return undefined;
 }

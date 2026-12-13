@@ -59,6 +59,7 @@ export class GroupRequestWriter {
       costCenterId: unit.costCenter?.id ?? null,
       businessReason: body.businessReason,
       termMonths: judged.termMonths,
+      termUntilYearEnd: judged.termUntilYearEnd,
       pricing: judged.pricing,
       policy,
       createdByAppUserId: actor.appUserId,
@@ -67,11 +68,9 @@ export class GroupRequestWriter {
       draftId: written.draftId,
     });
     const stepIds = [created.needStepId];
-    for (const entry of rest) {
+    for (const entry of rest)
       stepIds.push(await this.requests.addNeedStep(tx, { requestId: created.id, step: entry.step, now }));
-    }
     await this.lines.insertMany(tx, groupLineRowsOf(created.id, planned, stepIds));
-
     const confirmed = planned.findIndex((entry) => entry.confirmedBySending);
     if (confirmed >= 0) {
       await this.confirmByHead(tx, actor, {
@@ -97,11 +96,9 @@ export class GroupRequestWriter {
     })) {
       await this.audit.record(tx, event);
     }
-
     await this.spendRouting.start(tx, actor, created.id, now);
     const request = await this.requests.findById(created.id, tx);
     if (!request) throw new Error(`The request ${created.id} was not found after it was written.`);
-
     return request;
   }
 

@@ -29,7 +29,7 @@ export function contentOf(row: Pick<DraftRow, 'id' | 'policy'>): DraftContent {
   if (Array.isArray(body.lines)) {
     for (const line of body.lines as Record<string, unknown>[]) delete line.expectedEndDate;
   }
-  // A draft saved with a term in months keeps no term: the right has no end unless the draft is saved again with an end date (`QĐ-104a`).
+  // A draft saved without a term in months computes its term until 31 December upon submission.
   return parseContent(row.id, kind, body);
 }
 

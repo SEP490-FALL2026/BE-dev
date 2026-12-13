@@ -758,7 +758,7 @@ describe('requests: case B against the catalog (integration, real PostgreSQL)', 
         expect(h.detailsOf(refused)).toMatchObject({
           provisioningType: 'K1',
           termMonths: null,
-          reason: 'TERM_REQUIRED',
+          reason: 'TERM_LONG_TERM_NOT_ALLOWED',
         });
         expect(await termOf(proposed.id)).toEqual({ term_months: null, plan_id: null });
       });

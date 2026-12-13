@@ -114,8 +114,10 @@ export interface NewAccessRequest {
   /** Null only for a free internal request of a department that has no Cost Center in use (`QĐ-87g(2)`). */
   costCenterId: string | null;
   businessReason: string;
-  /** Written only by a request made before `QĐ-104a` (a term in months); a new request has an end date instead, or none. */
+  /** Months of use asked or computed at submission; null for K4. */
   termMonths: number | null;
+  /** True when omitted at submission so the right runs until 31 December of the start year. */
+  termUntilYearEnd?: boolean;
   pricing: PricingRecord;
   policy: RequestPolicy;
   expectedEndDate?: BusinessDate | null;
@@ -226,8 +228,10 @@ export interface AccessRequestRecord {
   /** Null only for a free internal request of a department that has no Cost Center in use (`QĐ-87g(2)`): nothing is charged. */
   costCenterId: string | null;
   businessReason: string;
-  /** Null for a request made after `QĐ-104a`: it has an end date or none, never months. */
+  /** Months of use stored on the request; null for K4 or legacy completed records. */
   termMonths: number | null;
+  /** True when omitted at submission so the right runs until 31 December of the start year. */
+  termUntilYearEnd?: boolean;
   pricing: PricingRecord;
   /** The line of the plan of the budget it is attached to; null when it is attached to none. */
   planLine: { versionId: string; position: number; confirmed: boolean } | null;

@@ -55,6 +55,19 @@ export class GrantSettlementService {
     return grantDueOn(startDay, slaDays, nonWorkingDates);
   }
 
+  async grantClaimExtras(
+    tx: DbTx,
+    request: AccessRequestRecord,
+    seat: 'PERSONAL' | 'SERVICE',
+  ): Promise<{ grantDueOn?: BusinessDate; submittedOn?: BusinessDate }> {
+    const grantDueOn = await this.grantDueOnFor(tx, request);
+    const submittedOn =
+      seat === 'PERSONAL' && request.termUntilYearEnd
+        ? await this.orgs.businessToday(request.submittedAt, tx)
+        : undefined;
+    return { ...(grantDueOn ? { grantDueOn } : {}), ...(submittedOn ? { submittedOn } : {}) };
+  }
+
   release(tx: DbTx, input: CommitmentReleaseInput): Promise<ReleasedCommitment[]> {
     return this.budgets.releaseForRequest(tx, input);
   }

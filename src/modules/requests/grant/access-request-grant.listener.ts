@@ -81,8 +81,8 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     if (!request) return { status: 'NOT_FOUND' };
     const answer = grantAnswerFor(request, employeeId);
     if (answer.status !== 'GRANTABLE') return answer;
-    const dueOn = await this.settlement.grantDueOnFor(tx, request);
-    const grantable = { ...answer, ...(dueOn ? { grantDueOn: dueOn } : {}) };
+    const extras = await this.settlement.grantClaimExtras(tx, request, answer.seat);
+    const grantable = { ...answer, ...extras };
     // A request for a group is carried out for one person at a time: the line of the person is what is claimed.
     if (request.type === 'GROUP_GRANT') {
       await this.group.claim(tx, request, answer.employeeId);

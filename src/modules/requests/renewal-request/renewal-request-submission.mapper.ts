@@ -12,9 +12,11 @@ export interface RenewalSubmission {
   /** The person who holds the seat and the plan of it. */
   holder: { employeeId: string; planId: string };
   body: Pick<RenewalBodyDto, 'businessReason'>;
-  /** The months of use asked; null for a right that goes on with no end. */
+  /** The months of use asked or computed until year end; null only for legacy data. */
   termMonths: number | null;
-  /** The last day of the new period, cut at the end of the contract of a person who has one; null for a right with no end. */
+  /** True when omitted at submission so the renewal runs until 31 December of the start year. */
+  termUntilYearEnd?: boolean;
+  /** The last day of the new period, cut at the end of the contract of a person who has one. */
   newEnd: BusinessDate | null;
   now: Date;
   assessed: Pick<Assessment, 'unit' | 'policy' | 'pricing' | 'routing'>;
@@ -56,6 +58,7 @@ export function renewalRequestOf(facts: RenewalSubmission): NewAccessRequest {
     costCenterId: unit.costCenter?.id ?? null,
     businessReason: body.businessReason,
     termMonths: facts.termMonths,
+    termUntilYearEnd: facts.termUntilYearEnd ?? false,
     pricing,
     policy,
     expectedEndDate: facts.newEnd,

@@ -91590,12 +91590,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -92306,12 +92306,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -96201,12 +96201,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -103438,7 +103438,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 12 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a new request judged by GH-2 (ACCESS_REQUEST.OPEN_LIMIT_REACHED). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103502,12 +103502,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -153472,7 +153472,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                 "nullable": true
               },
               "switchFromAssignmentId": { "type": "string", "format": "uuid" },
@@ -153501,7 +153501,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                 "nullable": true
               },
               "kind": { "type": "string", "enum": ["GROUP"] }
@@ -153745,6 +153745,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -154044,7 +154048,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -154262,6 +154266,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -154300,7 +154305,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -154450,6 +154455,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -154749,7 +154758,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -154967,6 +154976,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -155004,7 +155014,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -155293,7 +155303,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -155625,6 +155635,10 @@
                         "nullable": true,
                         "minimum": 0
                       },
+                      "termUntilYearEnd": {
+                        "type": "boolean",
+                        "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                      },
                       "expectedEndDate": { "type": "string", "nullable": true },
                       "serviceAccount": {
                         "type": "object",
@@ -155943,7 +155957,7 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                            "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                             "nullable": true
                           }
                         },
@@ -156168,6 +156182,7 @@
                       "lineCount",
                       "businessReason",
                       "termMonths",
+                      "termUntilYearEnd",
                       "expectedEndDate",
                       "serviceAccount",
                       "limitExemption",
@@ -156240,7 +156255,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                  "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                   "nullable": true
                 },
                 "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -156792,7 +156807,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "existingApplicationId": {
@@ -157581,6 +157596,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -157880,7 +157899,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -158098,6 +158117,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -159811,7 +159831,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -161165,7 +161185,11 @@
         "properties": {
           "assignmentId": { "type": "string", "format": "uuid" },
           "extensionMonths": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-          "longTerm": { "type": "boolean", "enum": [true] },
+          "longTerm": {
+            "deprecated": true,
+            "description": "Deprecated: long-term rights are no longer allowed (422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED when true). Omit extensionMonths to renew until 31 December of the start year.",
+            "type": "boolean"
+          },
           "businessReason": { "type": "string", "minLength": 1, "maxLength": 1000 }
         },
         "required": ["assignmentId", "businessReason"],
@@ -161313,6 +161337,10 @@
                     "maximum": 9007199254740991,
                     "nullable": true,
                     "minimum": 0
+                  },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
                   },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
@@ -161613,7 +161641,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -161831,6 +161859,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -163700,7 +163729,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           }
         },
@@ -164018,6 +164047,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -164317,7 +164350,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -164535,6 +164568,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
