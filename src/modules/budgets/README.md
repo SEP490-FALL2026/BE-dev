@@ -110,7 +110,7 @@ attachmentIds[1..10] }`, không có dòng (`requestedAmount` lưu ở `total_min
   `BUDGET_CYCLE.NOT_DRAFT`), mở lần hai ⟹ 409 `BUDGET_CYCLE.ALREADY_OPEN`. Không còn Trần của từng phòng và không còn bước phát hành: một số
   cho cả năm là Trần năm, Dự phòng kho nằm ở mức kỳ, ngân sách phòng là cơ sở + dự phòng của phiên bản. Tám operation: `budgetCycleCreate/List/Get/
 Update/Delete/Open`, `budgetCycleBaseline`, `budgetCyclePackage`. Bảng `budget_cycles` (`budget_department_ceilings` và các cột `published_*` còn
-  trong DB, không còn code ghi); `CycleService`, `CycleRepo`, `cycle.policy.ts` (`cycleStateOf`, `proposalWorkRefusal`, `windowOf`, `cycleAcceptsWork`).
+  trong DB, không còn code ghi); `CycleService`, `CycleRepo`, `cycle.policy.ts` (`cycleStateOf`, `proposalWorkRefusal`, `windowOf`).
   Năm đã qua chỉ đọc. **Cửa sổ tạo phòng** (R-16, `department-creation-window.listener.ts`): kỳ năm sau còn nháp, hoặc chưa có trong khi tổ chức đã có kỳ khác ⟹ cửa sổ đóng;
   kỳ mở mà chưa có phiên bản nào được gửi ⟹ mở (phòng mới có hiệu lực 01/01 năm sau); đã gửi phiên bản đầu ⟹ đóng; chưa có kỳ nào ⟹ như lúc cài đặt. **Nhắc hạn** (`R-I05`, `QĐ-108e`):
   `CycleDeadlineSweeper` (mỗi giờ, trong tiến trình API) gọi `CycleDeadlineService.run`; `deadlineDuties` (policy) nói hôm nay kỳ nợ gì: qua hạn nộp

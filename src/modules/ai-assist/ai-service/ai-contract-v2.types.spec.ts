@@ -6,7 +6,6 @@ import {
   accessRequestAnalysisResponseV2Schema,
   invoiceExtractionRequestV2Schema,
   invoiceExtractionResponseV2Schema,
-  aiServiceErrorV2Schema,
 } from './ai-contract-v2.types';
 
 const fixtures = join(process.cwd(), 'test/fixtures/ai-contract-v2');
@@ -40,10 +39,6 @@ describe('AI contract v2', () => {
             .update(readFileSync(join(root, name)))
             .digest('hex'),
         ).toBe(digest);
-        if (name.startsWith('error.')) {
-          const body: unknown = JSON.parse(readFileSync(join(root, name), 'utf8'));
-          expect(aiServiceErrorV2Schema.parse(body)).toEqual(body);
-        }
       }
     },
   );

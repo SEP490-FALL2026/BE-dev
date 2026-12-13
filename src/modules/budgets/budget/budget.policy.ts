@@ -9,17 +9,12 @@ import { fiscalYearOf } from '../../../core/fiscal-year';
 
 /** The longest reason, comment or note of a line or an edit, in characters: the form and the file import judge the same. */
 export const REASON_MAX = 1000;
-/** The longest description of a line, in characters: the form and the file import judge the same. */
-export const LINE_DESCRIPTION_MAX = 200;
 
 /**
  * Whether a fiscal year still takes a proposal or a version: the year that is running and the years to come do, a year
  * that has ended does not (`US-06-10` AC-9, `US-06-09` AC-11).
  */
 export const yearIsOpen = (year: number, today: BusinessDate): boolean => year >= fiscalYearOf(today);
-
-export const totalOf = (lines: readonly { amountMinor: bigint }[]): bigint =>
-  lines.reduce((sum, line) => sum + line.amountMinor, 0n);
 
 /** `CLOSED_FISCAL_YEAR_ENDED` is written by the year-end closure only (`QĐ-91c`). */
 export type ProposalState = 'SUBMITTED' | 'WITHDRAWN' | 'RETURNED' | 'REVIEWED' | 'CLOSED_FISCAL_YEAR_ENDED';

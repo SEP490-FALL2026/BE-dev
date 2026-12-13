@@ -54,7 +54,6 @@ export const prefillOriginSchema = z.enum(['READ', 'DERIVED', 'DEFAULT', 'CONVER
 export type PrefillOrigin = z.output<typeof prefillOriginSchema>;
 
 export const prefillReviewSchema = z.enum(['OK', 'CHECK']);
-export type PrefillReview = z.output<typeof prefillReviewSchema>;
 
 export const prefillCellSchema = z.strictObject({
   origin: prefillOriginSchema,

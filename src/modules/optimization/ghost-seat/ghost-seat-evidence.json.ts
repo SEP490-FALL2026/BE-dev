@@ -83,8 +83,6 @@ const usageGroup = z.strictObject({
 const schema = z.discriminatedUnion('group', [g1, g2, usageGroup]);
 
 export type GhostSeatEvidence = z.output<typeof schema>;
-export type GhostSeatG1Evidence = z.output<typeof g1>;
-export type GhostSeatG2Evidence = z.output<typeof g2>;
 export type GhostSeatUsageEvidence = z.output<typeof usageGroup>;
 export type GhostSeatPotentialSaving = z.output<typeof potentialSaving>;
 export type GhostSeatEvidenceSource = z.output<typeof source>;

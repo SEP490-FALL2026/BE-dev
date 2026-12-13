@@ -250,12 +250,6 @@ export function k1TransferReplacementPeriod(facts: {
   };
 }
 
-/** Whether a plan is a K1 annual commitment plan (`referenceCommitmentMonths === 12`). */
-export const isK1AnnualPlan = (plan: {
-  provisioningType: TermKind;
-  referenceCommitmentMonths?: number | null;
-}): boolean => plan.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS;
-
 /** Whether an approval or assessment step is still open (`PENDING` or waiting under control). */
 export type RequestStepState =
   'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';

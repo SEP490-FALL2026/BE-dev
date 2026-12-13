@@ -203,12 +203,9 @@ export class TicketWithdrawalResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ results: z.array(ticketWithdrawResultSchema).max(MAX_TICKET_ITEMS) })),
 ) {}
 
-export type TicketRefWire = z.infer<typeof ticketRefSchema>;
 export type TicketWire = z.infer<typeof ticketSchema>;
-export type TicketItemRefusalWire = z.infer<typeof ticketItemRefusalSchema>;
 export type TicketSubmitBody = z.infer<typeof ticketSubmitBodySchema>;
 export type TicketDecideBody = z.infer<typeof ticketDecideBodySchema>;
-export type TicketWithdrawBody = z.infer<typeof ticketWithdrawBodySchema>;
 export type TicketNeedResultWire = z.infer<typeof ticketNeedResultSchema>;
 export type TicketSpendResultWire = z.infer<typeof ticketSpendResultSchema>;
 export type TicketWithdrawResultWire = z.infer<typeof ticketWithdrawResultSchema>;

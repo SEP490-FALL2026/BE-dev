@@ -25,7 +25,6 @@ export const STANDARD_FUNCTIONAL_GROUPS: readonly StandardFunctionalGroup[] = [
 ];
 
 /** The group an application declared with none is put in. */
-export const DEFAULT_GROUP_KEY: FunctionalGroupSystemKey = 'OTHER';
 
 /** A group is fixed when the system relies on it: it cannot be renamed or switched off. */
 export function isFixedGroup(group: { systemKey: FunctionalGroupSystemKey | null }): boolean {

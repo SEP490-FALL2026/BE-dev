@@ -8,9 +8,6 @@ import type { BusinessDate } from '../../../core/business-date';
 /** A cycle of a year before the current one is read, never written (`QĐ-82l`(4), B7). */
 export const isPastYear = (year: number, currentYear: number): boolean => year < currentYear;
 
-/** The cycle accepts the proposals of its year once Finance opened it (`QĐ-111z`); it stops at the lock, which the state tells. */
-export const cycleAcceptsWork = (cycle: { openedAt: Date | null }): boolean => cycle.openedAt !== null;
-
 export type CycleState = 'DRAFT' | 'OPEN' | 'LOCKED';
 
 export const allDepartmentsApprovedOf = (
