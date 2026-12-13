@@ -144,3 +144,17 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D13-71 | Bộ mặc định kỹ thuật Đợt 1b | **Duyệt cả bộ** (`readPrefix` + trần 1 MB/5 MB; hàm sàn chung, cờ giữ `carriedOver`; `ProposalFormService` chung; khóa bộ nhớ một instance; codec JSON; U4 sau đổi DTO, Mốc CI 2) | EGM Stage 5 → 9 |
 
 Đợt 1b lên **SPEC/PLAN/PROMPT 1.3**.
+
+### EGM gọn Đợt 1 bản 1.5 (13/12 tối) — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1-1.5/compact_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-72 | Tiền năm sau của dòng Request nhóm chưa kết thúc (migration) | **Tắt trigger, xóa các dòng** `held = false` năm 2027 | CHECK `amount_minor > 0` + trigger `access_request_line_amounts_no_change` |
+| D13-73 | Ghế tài khoản máy | **Loại khỏi migration** (giữ không hạn) | `expiry-revocation.repo.ts` không lọc `is_machine_account` |
+| D13-74 | 13 Request "lâu dài" đã `COMPLETED` | **Giữ nguyên**, ghi giới hạn + VD-7f | Trigger chặn sửa dòng đã xong |
+| D13-75 | Seed `termMonths: null` | **Chấp nhận thành "tới 31/12"** | 55 chỗ trong fixture |
+| D13-76 | Năm của migration | **Cố định 2026**, chặn `P0001` nếu chạy sau 2026 | D13-34 |
+| D13-77 | Cấp vắt năm của Request không ghi số tháng | **Giữ số tháng đã định giá lúc gửi** (sửa ví dụ D13-33 "cấp 05/01/2027 ⟹ 31/12/2027") | Tiền khớp ghế |
+| D13-78 | Bộ mặc định kỹ thuật Đợt 1 | **Duyệt cả bộ** (trigger gia hạn, danh sách Request bắt một lần, bất biến cờ + CHECK, nháp không lưu cờ, `grantStage` theo trạng thái dòng, dùng lại `judgeBatch`, 403 `BUDGET.NOT_YOUR_COST_CENTER`, bỏ câu vi, danh sách tệp) | EGM gọn 3 reviewer |
+
+Đợt 1 lên **SPEC/PLAN/PROMPT 1.6** (2 Blocker migration: trigger `access_request_renewals_immutable`, CHECK + trigger `access_request_line_amounts`).

@@ -6,10 +6,10 @@ Bạn code Đợt 1b cho BE SaaS-Sentry: đọc tệp BM-10 khi trưởng phòng
 in ra ít nhất một dòng. Thiếu (a) hay (b) ⟹ không chạy lệnh nào khác; thêm một dòng cuối vào `D:/FPT/FALL2026/NOTE MD/logs.txt`:
 `<dd/mm hh:mm giờ VN> feat/d1b-bm10-fb07 CHƯA-BẮT-ĐẦU thiếu (a)` (hay `thiếu (b)`), rồi dừng.
 
-## Đọc trước (ưu tiên khi mâu thuẫn: SPEC Đợt 1b 1.3 > PLAN 1.3 > SPEC Đợt 1 bản 1.5 §8, §9 > skill > tài liệu repo BE)
+## Đọc trước (ưu tiên khi mâu thuẫn: SPEC Đợt 1b 1.3 > PLAN 1.3 > SPEC Đợt 1 bản 1.6 §8, §9 > skill > tài liệu repo BE)
 
 1. SPEC 1.3 + PLAN 1.3: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1b-bm10-fb07-2026-12-13/` — đọc từ đĩa, không ghi gì vào `coord-1204`.
-2. SPEC Đợt 1 bản 1.5 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm, test không chạy trên máy, quy trình MUT máy/CI —
+2. SPEC Đợt 1 bản 1.6 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8 (lệnh kiểm, test không chạy trên máy, quy trình MUT máy/CI —
    nhánh tạm `mut/d1b-MUT-<n>`) và §9 (mục bỏ, dừng phiên, CI đỏ).
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md` (codec JSON), `docs/rules/api-contract.md`.
 
@@ -22,7 +22,7 @@ in ra ít nhất một dòng. Thiếu (a) hay (b) ⟹ không chạy lệnh nào 
 - Mọi task: `superpowers:executing-plans`, `superpowers:test-driven-development`; cuối gói `superpowers:verification-before-completion`.
 - U3: `.claude/skills/create-migration/SKILL.md` trừ hai điểm: SQL viết tay, không chạy `db:migrate:dev`. Viết xong migration ⟹ gọi agent `prisma-migration-reviewer` (ngoại lệ duy
   nhất của luật 8).
-- Lệnh kiểm sau mỗi task: chỉ các lệnh ở SPEC Đợt 1 bản 1.5 §8 + `pnpm format:check`; không dùng `be-quick-check`.
+- Lệnh kiểm sau mỗi task: chỉ các lệnh ở SPEC Đợt 1 bản 1.6 §8 + `pnpm format:check`; không dùng `be-quick-check`.
 
 ## LUẬT CỨNG
 

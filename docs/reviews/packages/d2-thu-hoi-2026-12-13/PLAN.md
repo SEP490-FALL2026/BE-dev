@@ -54,7 +54,7 @@ Tên migration cố định; T7 (`…5200`, `…5300`) commit trước T8 (`…5
 
 1. `pnpm openapi:export`, `pnpm arch:routes`, `pnpm arch:graph`; mỗi route/trường mới có `description` trong `openapi.json`.
 2. Push commit T9, rồi `gh workflow run ci.yml --ref feat/d2-thu-hoi` và `gh workflow run nightly.yml --ref feat/d2-thu-hoi -f ref=<SHA 40 ký tự của commit T9>`; MUT "CI" theo
-   SPEC Đợt 1 bản 1.5 §8 (nhánh `mut/d2-<MUT>`).
+   SPEC Đợt 1 bản 1.6 §8 (nhánh `mut/d2-<MUT>`).
 3. Commit cuối chỉ sửa `PROGRESS.md`: mỗi task một dòng (commit, lệnh, kết quả), bảng 19 MUT (máy/CI, sống/chết), bảng `D-n`, link CI + nightly. SHA ở `logs.txt` = SHA commit T9.
 
 ## Sau merge (điều phối — Neon không làm)

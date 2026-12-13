@@ -275,7 +275,7 @@ ALTER TABLE "offboarding_cases" ADD CONSTRAINT "offboarding_cases_left_consisten
 
 ## 7. Kiểm
 
-Theo SPEC Đợt 1 bản 1.5 §8 (lệnh mỗi task, test không chạy trên máy, MUT máy/CI). Thêm: task đổi Prisma chạy `pnpm prisma:validate` + `pnpm prisma:generate`; cuối gói
+Theo SPEC Đợt 1 bản 1.6 §8 (lệnh mỗi task, test không chạy trên máy, MUT máy/CI). Thêm: task đổi Prisma chạy `pnpm prisma:validate` + `pnpm prisma:generate`; cuối gói
 `pnpm openapi:export`, `pnpm arch:routes`, `pnpm arch:graph`. Migration SQL tay theo `create-migration`, soát bằng agent `prisma-migration-reviewer` (ngoại lệ duy nhất của luật
 "không agent con"). Mẫu test migration: `test/integration/requests/finance-review-retired-migration.integration-spec.ts` (`deployMigrations`, `migrationEndingWith`).
 

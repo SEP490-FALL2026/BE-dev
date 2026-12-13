@@ -2,7 +2,7 @@
 
 > 13/12/2026. **1.3** sau EGM đầy đủ 5 stage (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.2/consolidated_review_report.md`) và lựa chọn Owner D13-68 → D13-71.
 > Quyết định: [DECISIONS 13/12](../../coordinator/2026-12-13/DECISIONS.md) — D12-4, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43, D13-60, D13-68 → D13-71.
-> **Bắt đầu code khi Đợt 1 (SPEC bản 1.5, `../d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf` (Đợt 1 §4.2.1).
+> **Bắt đầu code khi Đợt 1 (SPEC bản 1.6, `../d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf` (Đợt 1 §4.2.1).
 > Đường dẫn `budgets/…` = `src/modules/budgets/…`. Dẫn **tên hàm**; số dòng chỉ để tìm nhanh (A1, A2, Đợt 1 làm lệch dòng).
 
 ## 0. Thuật ngữ
@@ -14,7 +14,7 @@
 - **Số đề nghị** = `requestedAmount` của đề xuất. **Minor** = số nguyên đồng (VND không có đơn vị nhỏ hơn); tiền trong JSON và phản hồi là **chuỗi** thập phân.
 - **base**, **reserve** = số cơ sở, dự phòng của phiên bản; **carriedOver** = số Request đã duyệt chi mang sang năm của phiên bản; **khoản chờ** = số Request đang chờ người duyệt
   chi mang sang năm đó — cả hai lấy từ `carriedOverRowsOf(year)` của Đợt 1 (nhóm `APPROVED` / `PENDING_SPEND`), lọc theo Cost Center của phiên bản.
-- **Mục bỏ / dừng phiên / CI đỏ / lệnh kiểm / MUT máy-CI**: như SPEC Đợt 1 bản 1.5 §8, §9 (nhánh tạm MUT `mut/d1b-MUT-<n>`).
+- **Mục bỏ / dừng phiên / CI đỏ / lệnh kiểm / MUT máy-CI**: như SPEC Đợt 1 bản 1.6 §8, §9 (nhánh tạm MUT `mut/d1b-MUT-<n>`).
 
 ## 1. Mục tiêu
 

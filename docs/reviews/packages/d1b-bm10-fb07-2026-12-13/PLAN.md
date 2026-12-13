@@ -1,7 +1,7 @@
 # PLAN 1.3 — Đợt 1b `feat/d1b-bm10-fb07`, theo [SPEC 1.3](SPEC.md)
 
 > Nhánh từ `origin/dev` **sau khi Đợt 1 merge**. Tuần tự U1 → U7, một phiên. Vòng mỗi task: viết test `VD-n` của task ⟹ test unit chạy trên máy, thấy đỏ ⟹ code ⟹ unit xanh ⟹
-> lệnh SPEC Đợt 1 bản 1.5 §8 + `pnpm format:check` ⟹ MUT "máy" của task ⟹ commit ⟹ một dòng `PROGRESS.md`. Test integration/http/e2e chỉ viết, chạy ở CI.
+> lệnh SPEC Đợt 1 bản 1.6 §8 + `pnpm format:check` ⟹ MUT "máy" của task ⟹ commit ⟹ một dòng `PROGRESS.md`. Test integration/http/e2e chỉ viết, chạy ở CI.
 > Đường dẫn tính từ gốc repo BE. Đợt 1b chỉ merge **trước** Đợt 2 (gate `migration-order`); điều phối kiểm, coder không merge.
 
 ## Bảng task

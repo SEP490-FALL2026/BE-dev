@@ -7,10 +7,10 @@ job tự chuyển hồ sơ sang _đã nghỉ việc_, việc thu máy `PC` khi �
 (hàm này chỉ có sau khi Đợt 1 merge). Thiếu một trong hai ⟹ không tạo nhánh, không sửa code; chỉ thêm một dòng cuối vào `"D:/FPT/FALL2026/NOTE MD/logs.txt"`:
 `<dd/mm hh:mm giờ VN> feat/d2-thu-hoi CHƯA-BẮT-ĐẦU <lý do>`, rồi dừng. Đợt 1b chỉ là điều kiện **merge** (điều phối kiểm), không phải điều kiện bắt đầu.
 
-## Đọc trước (thứ tự ưu tiên khi mâu thuẫn: SPEC Đợt 2 0.4 > PLAN 0.4 > SPEC Đợt 1 bản 1.5 §8 > skill > tài liệu repo BE)
+## Đọc trước (thứ tự ưu tiên khi mâu thuẫn: SPEC Đợt 2 0.4 > PLAN 0.4 > SPEC Đợt 1 bản 1.6 §8 > skill > tài liệu repo BE)
 
 1. SPEC 0.4 + PLAN 0.4: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d2-thu-hoi-2026-12-13/` — đọc trên đĩa, không sửa gì ở `coord-1204`.
-2. SPEC Đợt 1 bản 1.5 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8: lệnh kiểm mỗi task, test không chạy trên máy, quy trình MUT
+2. SPEC Đợt 1 bản 1.6 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8: lệnh kiểm mỗi task, test không chạy trên máy, quy trình MUT
    máy/CI (nhánh tạm `mut/d2-<MUT>`).
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md` (tầng module; tối đa 25 tệp mỗi thư mục).
 
