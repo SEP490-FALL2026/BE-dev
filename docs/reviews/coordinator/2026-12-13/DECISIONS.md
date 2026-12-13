@@ -121,3 +121,15 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D13-60 | Kết quả review Đợt 1b | **SPEC 1.2**: bỏ nhánh `origin` ở `send` vì phiên bản điều chỉnh sinh ra đã duyệt (không qua gửi); VD-51/MUT-7 viết lại theo đường tạo điều chỉnh; `warnings` cạnh `versions`; `finalObjectKey` null | `version-adjustment-creation.service.ts:48,62`; `version-issuance.dto.ts:31-33` |
 | D13-61 | Hạn 4 nguồn thu hồi tính ở đâu (Đợt 2) | **Một chỗ trong `RevocationService.open`** (licensing) khi người gọi không truyền hạn | Mọi đường mở (`LicensingApi.openRevocation`, job hết hạn) đi qua `revocation.service.ts:52` |
 | D13-62 | Ai review Đợt 1b, Đợt 2 | **Điều phối tự review** (thay D13-46); Neon chỉ code A2 → B | — |
+
+### EGM đầy đủ Đợt 2 (13/12 tối) — báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d2-0.3/consolidated_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-63 | Tác vụ có lý do hồ sơ nghỉ việc + lý do khác | **Chỉ nhắc theo hồ sơ** (giữ mệnh đề `none` của code) — cách hiểu D13-48 | `ghost-seat-revocation-overdue.repo.ts` |
+| D13-64 | Nhắc khóa tài khoản và thông báo "mời ghi" | **Giữ** `accountLockReminder`; **bỏ** thông báo "mời Super Admin ghi đã nghỉ việc" lúc chặn quyền | `offboarding-left.service.ts`; `block-moment.policy.ts` `superAdminToMarkLeft` |
+| D13-65 | Lỗi mở việc thu máy trong giao dịch hiệu lực điều chuyển | **Lỗi lan**, lần quét sau thử lại | `transfer-settlement.service.ts` `record` |
+| D13-66 | Điều chuyển rồi nghỉ việc cùng máy `PC` | **Việc ở lại với điều chuyển** | `findExistingRegistrationIds` |
+| D13-67 | Bộ mặc định kỹ thuật Đợt 2 | **Duyệt cả bộ** (SPEC 0.4 §9 Q5) | EGM Stage 5 → 9 |
+
+Đợt 2 lên **SPEC/PLAN/PROMPT 0.4** (Blocker: migration `…5000` nổ trigger bất biến của lý do thu hồi — 3 reviewer xác nhận, điều phối đọc lại migration).
