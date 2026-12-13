@@ -158,3 +158,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D13-78 | Bộ mặc định kỹ thuật Đợt 1 | **Duyệt cả bộ** (trigger gia hạn, danh sách Request bắt một lần, bất biến cờ + CHECK, nháp không lưu cờ, `grantStage` theo trạng thái dòng, dùng lại `judgeBatch`, 403 `BUDGET.NOT_YOUR_COST_CENTER`, bỏ câu vi, danh sách tệp) | EGM gọn 3 reviewer |
 
 Đợt 1 lên **SPEC/PLAN/PROMPT 1.6** (2 Blocker migration: trigger `access_request_renewals_immutable`, CHECK + trigger `access_request_line_amounts`).
+
+### Sau handoff 2 (13/12 khuya) — CI `dev` đỏ chặn deploy A1/A2
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-79 | 2 bài integration đỏ do ngày chạy (`exchange-rate-sync`, `seed-rerun`) chặn `Deploy to VPS`; pha B có phải chờ A1 deploy mới **code** không | **Neon sửa 2 bài + thêm 8 migration A2 vào `merged-migrations.txt` (`fix/ci-do-seed-fx`), rồi code pha B ngay trong cùng phiên** trên nhánh xếp chồng; D13-28 giữ cho **merge** pha B (chỉ sau A1 lên VPS + kiểm VPS chỉ đọc) | D13-59: rủi ro là bản đang chạy trên VPS còn đọc cột bị xóa ⟹ chỉ việc merge/deploy pha B phải chờ, việc code thì không. Prompt `packages/ci-do-2026-12-13/PROMPT-NEON.md` (`ci-do-1.0`) |
