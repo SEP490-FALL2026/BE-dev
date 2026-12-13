@@ -133,3 +133,14 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D13-67 | Bộ mặc định kỹ thuật Đợt 2 | **Duyệt cả bộ** (SPEC 0.4 §9 Q5) | EGM Stage 5 → 9 |
 
 Đợt 2 lên **SPEC/PLAN/PROMPT 0.4** (Blocker: migration `…5000` nổ trigger bất biến của lý do thu hồi — 3 reviewer xác nhận, điều phối đọc lại migration).
+
+### EGM đầy đủ Đợt 1b (13/12 tối) — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.2/consolidated_review_report.md`
+
+| Mã | Câu hỏi | Owner chọn | Căn cứ |
+| --- | --- | --- | --- |
+| D13-68 | `formTotalMinor`, `formLineCount` ở danh sách | **2 cột** `form_total_minor`, `form_line_count` cùng migration | `docs/rules/api-contract.md` luật 5, 6 |
+| D13-69 | `formLines` ở phản hồi POST (schema chung) | **Chấp nhận** — D13-42 hiểu là "không ở danh sách" | `proposalSchema` dùng cho nộp/nộp lại/rút/trả về |
+| D13-70 | Câu lỗi tiếng Việt | **Chỉ tiếng Anh** như lỗi budgets hiện có | `budget.errors.ts` |
+| D13-71 | Bộ mặc định kỹ thuật Đợt 1b | **Duyệt cả bộ** (`readPrefix` + trần 1 MB/5 MB; hàm sàn chung, cờ giữ `carriedOver`; `ProposalFormService` chung; khóa bộ nhớ một instance; codec JSON; U4 sau đổi DTO, Mốc CI 2) | EGM Stage 5 → 9 |
+
+Đợt 1b lên **SPEC/PLAN/PROMPT 1.3**.
