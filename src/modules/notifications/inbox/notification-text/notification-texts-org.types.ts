@@ -98,18 +98,6 @@ export const ORG_TEXTS = {
         'The departure of {employeeId:name} was cancelled but {taskCount} revocation tasks are still in progress. Please check with the vendor and close the tasks according to what actually happened.',
     },
   },
-  TRANSFER_REVIEW_DUE: {
-    vi: {
-      title: 'Hạn rà soát công cụ của nhân viên chuyển đến',
-      message:
-        '{employeeId:name} đã chuyển đến phòng {departmentId:name}. Hạn rà soát công cụ là {dueOn:date}. (Thông báo cũ, tính năng này đã ngừng.)',
-    },
-    en: {
-      title: "Review due for a transferred employee's tools",
-      message:
-        '{employeeId:name} moved to {departmentId:name}. The tool review was due on {dueOn:date}. (Old notice; this feature has been retired.)',
-    },
-  },
   TRANSFER_GRACE_STARTED: {
     vi: {
       title: 'Điều chuyển phòng: thời gian giữ quyền cũ',

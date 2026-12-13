@@ -19,7 +19,6 @@ export const MAX_EVENT_KEY_LENGTH = 200;
 
 const STEP = ['requestId', 'stepKind'] as const;
 const REMINDER_NUMBERS = ['reminderNumber', 'ageWorkingDays', 'overdueWorkingDays'] as const;
-const HANDOVER = ['dutyId', 'assignmentId', 'employeeId', 'role', 'dueOn'] as const;
 
 /**
  * The parameter keys each code may carry: the whole of what a notice says besides its code and its subject. A notice with a
@@ -94,7 +93,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'beneficiaryCount',
     'cause',
   ],
-  FINANCE_QUESTION_REMINDER: [...STEP, 'questionId', ...REMINDER_NUMBERS],
   STEP_BACKLOG_ALERT: ['holderEmployeeId', 'openCount', 'threshold', 'oldestAgeWorkingDays'],
   // A step of a request, or a budget version or a renewal that waits for the spending approver (`D-S16`): ids and the year only.
   CONTROLLED_WAIT_ALERT: [
@@ -122,7 +120,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   PERSONNEL_NOTICE_OVERDUE: ['noticeId', 'employeeId', 'departmentId', 'eventKind'],
   ABRUPT_DEPARTURE_RECORDED: ['employeeId', 'departmentId', 'effectiveOn'],
   ROLE_HOLDER_LEAVING: ['employeeId', 'departmentId', 'roleFlag', 'effectiveOn'],
-  TRANSFER_REVIEW_DUE: ['employeeId', 'departmentId', 'dueOn'],
   IT_ADMIN_SELF_EXECUTED: ['taskId', 'employeeId', 'taskKind', 'planId'],
   // The budget loops: ids, the fiscal year, the decision and the reason already shown on the version or the request.
   // No key says a figure (the words of FIGURE_WORDS are refused for every code).
@@ -131,10 +128,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_PROPOSAL_RETURNED: ['proposalId', 'costCenterId', 'year', 'reason'],
   BUDGET_VERSION_DECIDED: ['versionId', 'costCenterId', 'year', 'decision', 'reason'],
   BUDGET_VERSION_ISSUED: ['versionId', 'costCenterId', 'year'],
-  REQUEST_FINANCE_REVIEW_OPENED: ['requestId', 'stepKind'],
-  REQUEST_RETURNED_BY_FINANCE: ['requestId', 'reason'],
-  REQUEST_AWAITING_BUDGET: ['requestId', 'costCenterId', 'year'],
-  REQUEST_BUDGET_VERSION_ENDED: ['requestId', 'versionId', 'costCenterId', 'year', 'decision'],
   // The check of the budget of a request: the codes of why, never how far over (a figure is read on the request).
   REQUEST_RESERVE_CONFIRMATION_NEEDED: ['requestId'],
   REQUEST_BUDGET_BLOCKED: ['requestId', 'reasons'],
@@ -147,7 +140,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // A department ceiling published is no longer sent (QĐ-111aa); the notices written before stay readable.
   BUDGET_CYCLE_OPENED: ['cycleId', 'year', 'submissionDeadline', 'templateKind'],
   BUDGET_CYCLE_DEADLINE_MOVED: ['cycleId', 'year', 'submissionDeadline', 'previousSubmissionDeadline'],
-  BUDGET_DEPARTMENT_CEILING_PUBLISHED: ['cycleId', 'year', 'departmentId'],
   // The deadlines of the cycle: the year, the day, and how many departments or versions (a count, never a figure of money).
   BUDGET_PROPOSAL_DEADLINE_REMINDER: ['cycleId', 'year', 'costCenterId', 'submissionDeadline'],
   BUDGET_NO_HEAD_AT_DEADLINE: ['cycleId', 'year', 'departmentId', 'submissionDeadline'],
@@ -163,8 +155,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_QUARTER_REVIEW_HEAD: ['costCenterId', 'year', 'month'],
   BUDGET_REVIEW_SUMMARY: ['periodId', 'year', 'month', 'kind', 'greenCount', 'yellowCount', 'redCount', 'underCount'],
   BUDGET_SHARED_POOL_OVER_RESERVE: ['year', 'month'],
-  IDLE_SEAT_COST_RATIO_HIGH: ['subscriptionId', 'month', 'ratioPercent'],
-  LICENSE_LOT_IDLE_COST_HIGH: ['lotId', 'month', 'ratioPercent'],
   STOCK_IDLE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn', 'ratioPercent'],
   STOCK_IDLE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn'],
   // The use of the budget of a Cost Center reached 80 or 100 percent of its base (`QĐ-111af`, RV-2): the Cost Center, the year and the threshold, never a figure.
@@ -173,9 +163,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_REVIEW_EXPLANATION_DUE: ['periodId', 'costCenterId', 'year', 'month', 'dueOn'],
   // The head of a department is asked to explain a Cost Center of a quarterly review the day the quarter opens (`QĐ-111ah`, US-12-21 AC-4): the due day and the light, never a figure.
   BUDGET_REVIEW_EXPLANATION_REQUESTED: ['periodId', 'costCenterId', 'year', 'month', 'dueOn', 'light'],
-  // An adjustment of the budget in the year (`QĐ-111ag`): asked of the spending approver, and decided for Finance and the head of a Cost Center it concerns; the id, the year, the kind and the decision, never a figure.
-  BUDGET_ADJUSTMENT_REQUESTED: ['adjustmentId', 'year', 'kind'],
-  BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
   BUDGET_ADJUSTMENT_TRANSFERRED: ['adjustmentId', 'year', 'fromCostCenterId', 'toCostCenterId'],
   BUDGET_ADJUSTMENT_TO_POOL: ['adjustmentId', 'year', 'costCenterId'],
   BUDGET_ADJUSTMENT_FROM_POOL: ['adjustmentId', 'year', 'costCenterId'],
@@ -199,17 +186,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'departmentId',
   ],
   RENEWAL_WINDOW_OPENED: ['assignmentId', 'holderEmployeeId', 'planId', 'expectedEndDate', 'opensOn', 'audience'],
-  HANDOVER_CONFIRMATION_DUE: HANDOVER,
-  HANDOVER_CONFIRMATION_OVERDUE: HANDOVER,
-  SERVICE_ACCOUNT_RESPONSIBLE_DUE: ['employeeId', 'fileKind', 'fileId', 'dueOn', 'accountCount'],
-  SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: [
-    'assignmentId',
-    'employeeId',
-    'owningDepartmentId',
-    'fileKind',
-    'fileId',
-    'dueOn',
-  ],
   LEAVER_K1_ACCESS_RUNS_ON: ['taskId', 'assignmentId', 'employeeId', 'planId', 'accessUntil', 'departmentId'],
   GHOST_SEAT_G2_DETECTED: ['recommendationId', 'employeeId', 'applicationId'],
   // Ids and a day only (the interface turns ids into names): the week key makes the notice one a week for each recipient.
@@ -258,8 +234,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
   SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
-  SUBSCRIPTION_RENEWAL_PROPOSED: ['renewalId', 'subscriptionId', 'choice'],
-  SUBSCRIPTION_RENEWAL_DECIDED: ['renewalId', 'subscriptionId', 'choice', 'executionPoint'],
   SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
   // The result of the adjustment of a subscription (`SBF-20` §13): what the IT Admin chose and the vendor did, the seats and the new period; no figure of money.
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [

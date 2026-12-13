@@ -31,7 +31,6 @@ const route = (operationId: string, pathParams: Readonly<Record<string, string>>
 
 const ME_RIGHTS = route('meSoftwareRightList');
 const EXPIRY_REMINDERS = route('assignmentExpiryReminderList');
-const EMPLOYEE_OF_PARAMS = route('employeeGet', { id: 'employeeId' });
 
 /**
  * By code, tried first: a code whose screen is not the one of its subject. A route whose parameter has no value falls to the table of
@@ -63,7 +62,6 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   STEP_BACKLOG_ALERT: route('stepCongestionList'),
   // MF-2 and MF-3.
   DEPARTURE_ACCESS_BLOCKED: route('offboardingCaseGet', { id: 'subject' }),
-  TRANSFER_REVIEW_DUE: EMPLOYEE_OF_PARAMS,
   TRANSFER_GRACE_STARTED: {
     by: 'audience',
     cases: {
@@ -82,8 +80,6 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   BUDGET_THRESHOLD_REACHED: route('budgetTable'),
   // The head of the department reads the budget of their department, not the version.
   BUDGET_VERSION_ISSUED: route('budgetMine'),
-  BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),
-  BUDGET_ADJUSTMENT_DECIDED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_TRANSFERRED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_TO_POOL: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_FROM_POOL: route('budgetAdjustmentList'),
@@ -103,11 +99,6 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
     cases: { EMPLOYEE: ME_RIGHTS, HEAD: EXPIRY_REMINDERS, IT_ADMIN: EXPIRY_REMINDERS },
   },
   RENEWAL_WINDOW_OPENED: { by: 'audience', cases: { EMPLOYEE: ME_RIGHTS, HEAD: EXPIRY_REMINDERS } },
-  // Read-only codes whose own screen is gone: the catalogue sends to the employee.
-  HANDOVER_CONFIRMATION_DUE: EMPLOYEE_OF_PARAMS,
-  HANDOVER_CONFIRMATION_OVERDUE: EMPLOYEE_OF_PARAMS,
-  SERVICE_ACCOUNT_RESPONSIBLE_DUE: EMPLOYEE_OF_PARAMS,
-  SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: EMPLOYEE_OF_PARAMS,
   // Software of a department and the handover to an IT Admin.
   DEPARTMENT_SOFTWARE_PROPOSED: route('departmentSoftwareProposalList'),
   DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: route('meDepartmentSoftwareList'),
