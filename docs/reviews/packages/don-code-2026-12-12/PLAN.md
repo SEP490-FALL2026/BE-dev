@@ -1,23 +1,49 @@
-# PLAN 2.0 — Dọn code thừa (làm trước Đợt 1)
+# PLAN 3.1 — Dọn code thừa: A1 · A2 · pha B
 
-> Theo [SPEC 2.0](SPEC.md). **Pha A:** một nhánh `chore/don-code` từ `origin/dev`, một chat Neon, làm **tuần tự**. **Pha B:** nhánh `chore/don-code-drop-columns`
-> từ `dev` **sau khi** pha A đã merge **và deploy lên VPS** (prompt riêng `PROMPT-NEON-PHA-B.md`). Đợt 1 (`feat/d1-so-lieu`) tách từ `dev` sau khi pha A merge.
-> Mỗi task: xóa ⟹ tự đọc diff ⟹ kiểm nhanh ⟹ commit (message liệt kê thứ đã xóa) ⟹ một dòng `PROGRESS.md`.
+> Theo [SPEC 3.1](SPEC.md). Ba PR, ba prompt: [A1](PROMPT-NEON-A1.md) · [A2](PROMPT-NEON-A2.md) · [pha B](PROMPT-NEON-PHA-B.md). Mỗi PR một nhánh từ
+> `origin/dev`, một phiên Neon, làm **tuần tự**. Vòng mỗi task: viết/sửa test của `VD-n` (nếu có) ⟹ xóa ⟹ đọc diff ⟹ lệnh SPEC §7 ⟹ commit (thân commit
+> liệt kê thứ đã xóa và tên test đã xóa) ⟹ một dòng `PROGRESS.md`. Xử lý lỗi theo SPEC §8.
 
-| Task | Mã SPEC | Việc | VD |
-| --- | --- | --- | --- |
-| R1 | X-3 | 7 câu thông báo lỗi | VD-9 |
-| R2 | X-2 | 6 hành động audit | VD-7 |
-| R3 | X-1 | 15 loại thông báo | VD-8 |
-| R4 | X-4, X-5 | Route duyệt điều chỉnh + nhánh 3 kiểu đã nghỉ | VD-1 → VD-3 |
-| R5 | X-6 | Nợ 7 ngày của hàng hết hạn | VD-4, VD-5 |
-| R6 | X-7, X-8 | `loginEmail`, `RE_EXECUTION` | VD-6 |
-| R7 | X-10, X-11, X-13 | 4 lớp lỗi, 2 tệp mồ côi | VD-10 |
-| R8 | X-14 | 4 tham số vận hành | VD-14 |
-| R9 | X-9 | 65 export (đọc từng `TEST-ONLY`) | — |
-| R10 | X-12, X-16 | Trạng thái ma + migration giá trị enum (§4.2) | VD-13, VD-11 |
-| R11 | X-15 | 5 migration xóa 14 bảng (§4.1) | VD-12, VD-11 |
-| R12 | X-17 pha A | `@ignore` các cột chết (§4.3) | VD-15 |
-| R13 | §6 | `openapi:export`, push, CI đầy đủ + nightly, báo cáo | — |
+## A1 — `chore/don-code-a1` (không migration)
 
-Pha B (sau deploy pha A): B1 migration `…_drop_dead_columns` + bỏ field + kiểu `PaymentFrequency` (VD-16, VD-11); B2 CI, báo cáo.
+| Task | SPEC | Việc | VD | Xong khi |
+| --- | --- | --- | --- | --- |
+| R1 | X-3 | 1 câu `AI.NO_ASSIGNED_STEPS` | VD-9 | `test:gates` xanh |
+| R2 | X-2 | 4 hành động audit | VD-7 | gate `audit-action-catalog` xanh; 2 audit mật khẩu còn |
+| R3 | X-1 | 17 loại thông báo + điểm chạm | VD-8 | spec thông báo xanh; `openapi.json` sinh lại |
+| R4 | X-4, X-5 | Route duyệt điều chỉnh + thu hẹp `AdjustmentKind` + mã mồ côi | VD-1 → VD-3 | typecheck + `test:gates` xanh; `openapi.json` sinh lại |
+| R5 | X-6 | Nợ 7 ngày | VD-4, VD-5 | typecheck; `openapi.json` sinh lại |
+| R6 | X-7 | `loginEmail` | VD-6 | typecheck; `openapi.json` sinh lại |
+| R7 | X-10, X-11, X-13 | 3 + 1 lớp lỗi, 2 tệp mồ côi | VD-10 | typecheck; `money-errors.spec.ts` xanh |
+| R8 | X-14 | 4 tham số (định nghĩa) | VD-14 | spec tham số xanh; `openapi.json` sinh lại |
+| R9 | X-9 | 35 `DEAD` + 6 `TEST-ONLY` nhóm Xóa (SPEC §3.1, §3.2) | VD-10 | typecheck; 22 hàm nhóm Giữ còn nguyên |
+| — | **Mốc CI 1** | push, `ci.yml` | — | CI xanh hoặc xử lý theo SPEC §8 |
+| R10 | §5 | `@ignore` 30 cột + trường quan hệ hai phía; gỡ đọc/ghi `retirementConfirmationId` | VD-15 | `prisma:validate` + `prisma:generate` + typecheck xanh |
+| R11 | §7 | `openapi:export` cuối, push, `ci.yml` + `nightly.yml -f ref=<SHA>`, `PROGRESS.md` | — | CI + nightly xanh trên SHA cuối |
+
+## A2 — `chore/don-code-a2` (8 migration; bắt đầu khi A1 đã merge `dev`)
+
+| Task | SPEC | Việc | VD | Xong khi |
+| --- | --- | --- | --- | --- |
+| M1 | §4 #1 | `20261231001000_budgets_drop_proposal_lines` + bỏ model/enum Prisma | VD-11 | `prisma:validate` + generate + typecheck |
+| M2 | §4 #2 | `20261231001100_catalog_drop_business_owner` (gỡ FK `applications_retirement_confirmation_id_fkey` trước) | VD-11 | như trên |
+| M3 | §4 #3 | `20261231001200_licensing_drop_handover_duties` | VD-11 | như trên |
+| M4 | §4 #4 | `20261231001300_personnel_drop_transfer_reviews` | VD-12 | như trên; test VD-12 viết xong |
+| M5 | §4 #5 | `20261231001400_requests_drop_finance_review` | VD-11 | như trên |
+| M6 | §4.3 | Sửa test theo danh sách SPEC §4.3 (M6) + chữ cũ trong `src` | — | tệp trong danh sách xử lý xong; tệp "giữ nguyên" không đổi |
+| — | **Mốc CI 2** | push, `ci.yml` | — | CI xanh hoặc SPEC §8 |
+| M7 | §4 #6 | `20261231001500_requests_drop_retired_enum_values` (DDL-APPENDIX §A, §B) + xóa `currentStateOf` (SPEC §4 #6) + test SPEC §4.3 (M7) | VD-13, VD-17 | generate + typecheck; test viết xong |
+| — | **Mốc CI 3** | push, `ci.yml` (lần đầu chạy M7: VD-13, VD-17) | — | CI xanh hoặc SPEC §8 |
+| M8 | §4 #7 | `20261231001600_personnel_drop_retired_role_flags` (DDL §C); test theo SPEC §4.3 (M8) | VD-11 | như trên |
+| M9 | §4 #8 | `20261231001700_licensing_drop_re_execution` (DDL §D) + TS `REVOCATION_SOURCES` | VD-18 | như trên |
+| M10 | §7 | `openapi:export`, push, `ci.yml` + nightly, `PROGRESS.md` | — | CI + nightly xanh |
+
+## Pha B — `chore/don-code-drop-columns` (bắt đầu khi Owner báo A1 đã deploy VPS **và** A2 đã merge `dev`)
+
+| Task | SPEC | Việc | VD | Xong khi |
+| --- | --- | --- | --- | --- |
+| B1 | §5 | `20261231002000_drop_dead_columns`: kiểm từng bảng ⟹ viết lại 3 hàm (DDL §F) ⟹ `DROP COLUMN` ⟹ tạo lại CHECK (DDL §E) ⟹ `DROP TYPE "PaymentFrequency"`; bỏ field + quan hệ ngược Prisma | VD-16, VD-19 → VD-23 | validate + generate + typecheck |
+| B2 | §5 | Sửa test theo SPEC §5 "Test pha B" | — | tệp trong danh sách xử lý xong |
+| — | **Mốc CI** | push, `ci.yml` | — | CI xanh hoặc SPEC §8 |
+| B3 | — | Mục ngắn trong `docs/guides/containers.md`: điều kiện deploy (bản chạy ≥ A1), không đường quay về, tự từ chối `P0001` | — | `rules:check` xanh |
+| B4 | §7 | push, `ci.yml` + nightly, `PROGRESS-PHA-B.md` | — | CI + nightly xanh |

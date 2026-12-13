@@ -1,30 +1,36 @@
-# PROMPT cho Neon — dọn code thừa pha B: xóa cột chết `chore/don-code-drop-columns` (SPEC 2.0 §4.4)
+# PROMPT cho Neon — dọn code pha B `chore/don-code-drop-columns`: xóa 30 cột chết (SPEC 3.1 §5, PLAN 3.1)
 
-**Chỉ bắt đầu khi** pha A (`chore/don-code`) đã merge vào `dev` **và** bản chứa pha A đã deploy lên VPS (Owner xác nhận). Bản đang chạy phải là pha A hoặc mới
-hơn — bản cũ hơn còn đọc các cột này và sẽ lỗi sau migration.
+**Chỉ bắt đầu khi Owner ghi trong tin nhắn giao việc "A1 đã deploy VPS và A2 đã merge dev"** (D13-28). Không có câu đó ⟹ không làm gì, ghi một dòng `logs.txt` (định dạng SPEC §8) rồi dừng.
 
 ## Đọc trước
 
-`D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` (**SPEC 2.0**, §4.3 danh sách cột, §4.4 pha B, VD-11, VD-16); `docs/guides/containers.md`
-mục "Releasing the removal of the approval roles…" (mẫu migration tự từ chối); `AGENTS.md`, `CONTRIBUTING.md`.
+1. SPEC 3.1 `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/don-code-2026-12-12/SPEC.md` — §0, **§5** (bảng 30 cột và vị từ), §6 (VD-11, VD-16,
+   VD-19 → VD-23), §7, §8. `DDL-APPENDIX.md` §E (CHECK tạo lại) và §F (3 hàm trigger viết lại) — chép nguyên văn. PLAN 3.1 bảng pha B.
+2. `docs/guides/containers.md` mục "Releasing the removal of the approval roles…"; mẫu `prisma/migrations/20261103160200_organization_drop_projects/migration.sql`;
+   `test/support/migration-history.ts`. SPEC §7 thắng skill `create-migration` và `be-quick-check` (SQL tay, không `db:migrate:dev`, không `pnpm lint`).
 
-## Nhánh và skill
+## Nhánh
 
-`git fetch origin && git switch -c chore/don-code-drop-columns origin/dev`; không dùng `coord-1204`. Skill: repo `create-migration` (SQL tay), agent
-`prisma-migration-reviewer`, `superpowers:test-driven-development` (VD-16 trước), `superpowers:verification-before-completion`.
+`git fetch origin && git switch -c chore/don-code-drop-columns origin/dev`; không `coord-1204`. Tuần tự B1 → B4.
 
-## Việc
+## Skill
 
-1. Một migration `…_drop_dead_columns`: với mỗi cột SPEC §4.3, `RAISE EXCEPTION … USING ERRCODE = 'P0001'` nếu có dữ liệu thật (giá trị không null; ngoại lệ:
-   `spend_decisions.override_years = '{}'` và `organization_change_announcements.announced_at` không tính là dữ liệu — D12-41), nêu bảng/cột/số dòng; rồi
-   `DROP COLUMN` kèm chỉ mục, khóa ngoại, `CHECK`, mặc định của cột; xóa kiểu `PaymentFrequency`.
-2. Xóa các field `@ignore` tương ứng khỏi `prisma/models/*`.
-3. Test VD-16 (mẫu test migration có sẵn trong `test/integration/`), VD-11 (CI `quality`).
-4. Thêm mục ngắn vào `docs/guides/containers.md`: điều kiện deploy (bản đang chạy là pha A trở lên), đường quay về, migration tự từ chối.
+`superpowers:executing-plans`; `superpowers:test-driven-development` (viết VD-16 trước, chạy ở CI); agent repo `prisma-migration-reviewer` (được gọi);
+`be-quick-check`; `superpowers:verification-before-completion`.
 
 ## LUẬT CỨNG
 
-Không xóa cột nào ngoài §4.3; gặp dữ liệu thật ⟹ dừng, ghi `D-n cần Owner`. Không sửa migration đã merge. Kiểm nhanh: `pnpm prisma:validate` →
-`pnpm typecheck` → `pnpm lint` (tệp đã sửa) → `pnpm rules:check` → `pnpm test:gates`. Không chạy `test:integration`/Docker trên máy. Push chỉ nhánh này,
-CI đầy đủ sau commit cuối, không mở PR, không push/merge `dev`/`main`. Không secret. Commit không attribution AI. Báo cáo `PROGRESS-PHA-B.md` + một dòng
-`D:/FPT/FALL2026/NOTE MD/logs.txt`.
+1. Một migration `20261231002000_drop_dead_columns`: khối kiểm **từng bảng** theo vị từ SPEC §5
+   (`RAISE EXCEPTION '<bảng>.<cột>: % dòng', n USING ERRCODE = 'P0001';`) **trước** mọi `DROP`; rồi viết lại 3 hàm (DDL §F); rồi `DROP COLUMN`; tạo lại CHECK theo DDL-APPENDIX §E;
+   `DROP TYPE "PaymentFrequency"`. **Không** đụng `organization_change_announcements.announced_at` (giữ — D13-18).
+2. Bỏ field tương ứng (đang `@ignore`) khỏi `prisma/models/*`; `pnpm prisma:validate` → `pnpm prisma:generate` → `pnpm typecheck`.
+3. B2: sửa test theo SPEC §5 "Test pha B" (luật §8 b — giữ kỳ vọng); test VD-16, VD-19 → VD-23. Không xóa cột nào ngoài §5; điều SPEC chưa nói ⟹ mục bỏ, `D-n`.
+4. B3: mục ngắn trong `docs/guides/containers.md` (điều kiện deploy: bản chạy ≥ A1; không đường quay về; tự từ chối `P0001`).
+5. Lệnh SPEC §7; không `test:integration`/Docker trên máy. CI cuối: `gh workflow run ci.yml --ref chore/don-code-drop-columns` và
+   `gh workflow run nightly.yml --ref chore/don-code-drop-columns -f ref=$(git rev-parse HEAD)`; CI đỏ ⟹ SPEC §8.
+6. Push chỉ nhánh này; không mở PR; không push/merge `dev`/`main`. Không secret. Commit không attribution AI.
+
+## Báo cáo
+
+`docs/reviews/packages/don-code-2026-12-12/PROGRESS-PHA-B.md` trên nhánh (commit vào nhánh): mỗi task một dòng, bảng `D-n`, link CI + nightly. Một dòng
+`"D:/FPT/FALL2026/NOTE MD/logs.txt"`.
