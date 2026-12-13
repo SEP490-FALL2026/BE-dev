@@ -50,3 +50,7 @@ F-B2, F-B3, F-B6, F-B7, F-M11 (đúng). Số liệu VPS của Đợt 1 chưa ki�
 Còn mở cho Đợt 1b (hỏi khi viết SPEC 1b): nhận diện tệp BM-10 trong 1–10 tệp, một mã lỗi + `problems[]` hay 6 mã, giữ/hoãn `form-check` và cảnh báo vượt số người.
 | D13-27 | Cách lưu hạn mặc định 31/12 (Đợt 1) | **Dùng lại `expected_end_date`** của Request/dòng làm mốc cắt; mọi nơi tính ngày kết thúc cắt theo cột này |
 | D13-28 | Thứ tự A2 và pha B | **A1 → A2 → B**: pha B chỉ bắt đầu khi A1 đã deploy VPS **và** A2 đã merge `dev` |
+| D13-29 | Tính lại tiền sau migration hạn 31/12 (Đợt 1, D-OPEN-1) | **Lệnh CLI `requests:reprice-term-cut`** gọi `RepricingService` có sẵn; Owner chạy một lần sau deploy; chạy lại an toàn |
+| D13-30 | Nhận diện tệp BM-10 (Đợt 1b) | **Trường riêng `formAttachmentId`** (bắt buộc, đúng 1); tệp khác là minh chứng, không đọc |
+| D13-31 | Mã lỗi đọc BM-10 (sửa D12-4 phần mã) | **Một mã** `422 BUDGET.PROPOSAL_FORM_INVALID` + `details.problems[]` (gom hết lỗi) |
+| D13-32 | `form-check` và cảnh báo số người (sửa D12-19 phần cảnh báo) | **Giữ `form-check`** (kiểm quyền sở hữu tệp), **bỏ** cảnh báo `SEATS_OVER_HEADCOUNT` |

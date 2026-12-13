@@ -2,7 +2,7 @@
 
 > 12/12/2026, **1.3 ngày 13/12/2026** sau kiểm định EGM của Neon (NO-GO, 11 Blocker — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`).
 > Đối chiếu code `origin/dev` `24416dd7f`. Quyết định: [D12-1 → D12-23](../../coordinator/2026-12-12/DECISIONS.md), sửa bởi
-> [D13-19 → D13-26 và D13-27](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
+> [D13-19 → D13-27, D13-29](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
 > (SPEC riêng). Số liệu VPS ở §3 lấy 12/12, chưa kiểm lại 13/12 (ghi `unverified` khi dùng).
 > **Bắt đầu code khi gói dọn code A1 đã merge `dev`** (D13-7); A2 chạy song song — nhánh merge sau rebase.
 
@@ -136,10 +136,10 @@ Request tiếp tục sử dụng: `renewal-request.dto.ts:17` `.refine(longTerm 
      `K1`/`K2`/`K5`, `term_months IS NULL`, `plan_id IS NOT NULL` ⟹ `term_months = 13 − tháng(ngày bắt đầu)` (ngày bắt đầu = ngày gửi, C-11), `expected_end_date = 31/12` năm đó.
    - `access_request_lines` của các Request trên, dòng **chưa kết thúc** (trigger chỉ chặn dòng đã kết thúc) ⟹ `expected_end_date = 31/12`.
    - **Không** sửa Request/dòng đã kết thúc, `K4`, `DRAFT`, `NEW_SOFTWARE` chưa có gói (`plan_id IS NULL`). `RAISE NOTICE` số dòng đổi.
-   - **Tính lại tiền (D12-3b):** migration **không** tự tính tiền; ghi id các Request đã đổi vào bảng tạm? — **không**: sau deploy, Owner chạy lệnh CLI mới
-     `pnpm cli requests:reprice-term-cut` gọi `RepricingService` có sẵn (`requests/repricing/repricing.service.ts`) cho các Request vừa đổi (chọn lại bằng cùng điều kiện,
-     `expected_end_date = 31/12` và đã định giá) — cam kết năm nay và `next_year_amount_minor` theo luật định giá hiện hành. Lệnh chạy lại an toàn (định giá lại cùng kết quả).
-     *Câu hỏi mở cho Owner trước khi giao: D-OPEN-1 (§10).*
+   - **Tính lại tiền (D12-3b, D13-29):** migration không tính tiền. Lệnh CLI mới `pnpm cli requests:reprice-term-cut` (thư mục `src/cli/`, theo mẫu lệnh CLI có sẵn)
+     chọn Request chưa kết thúc có `expected_end_date = 31/12` năm hiện hành, `pricing_status = 'PRICED'`, rồi gọi `RepricingService` có sẵn
+     (`requests/repricing/repricing.service.ts`) — cam kết năm nay và `next_year_amount_minor` theo luật định giá hiện hành, audit như định giá lại thường.
+     Owner chạy một lần sau deploy; chạy lại cho cùng kết quả (VD-29b).
 6. Chữ: câu `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED` vi "Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không thời hạn." / en
    "Choose a term of 1–12 months; the system does not grant access with no end date." Mô tả OpenAPI `termMonths` (3 DTO) bỏ "null for a right with no end".
    `analysis-facts.service.ts:89` bỏ nhánh "Dùng lâu dài". Mẫu BM-10 cột *Số tháng* bỏ câu "Quyền dùng lâu dài tính đủ 12 tháng". Seed không sinh Request/quyền không hạn.
@@ -228,6 +228,7 @@ tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-cod
 | VD-28 | Migration: quyền `K4`; quyền đã thu hồi; Request `COMPLETED`; dòng nhóm `COMPLETED`; `DRAFT`; `NEW_SOFTWARE` `plan_id` null | Không đổi gì; không lỗi `55000` | integration (migration) |
 | VD-28b | Migration: quyền `K2` đang chạy `expected_end_date` null | `expected_end_date` 31/12/2026 | integration (migration) |
 | VD-29 | Chạy migration hai lần | Lần hai đổi 0 dòng | integration (migration) |
+| VD-29b | Chạy `requests:reprice-term-cut` hai lần | Lần hai không đổi tiền, không thêm dòng cam kết | integration |
 | VD-30 | Sau migration + `requests:reprice-term-cut`, Request VD-27 | Số chuyển năm 2027 không còn phần 12 tháng; cam kết 2026 = 3 tháng | integration |
 | **E** | | | |
 | VD-42 | Trần 1.000.000.000, dự phòng kho 300.000.000, không giá trị Super Admin | Lưu được | integration |
@@ -261,8 +262,7 @@ tạo/sửa phiên bản, ví dụ trong `test/support/openapi-example-route-cod
 ## 8. Kiểm
 
 Lệnh như SPEC gói dọn code 3.0 §7 (mỗi task: `prisma:validate` + `prisma:generate` khi đổi Prisma, `typecheck`, `pnpm exec eslint <tệp>`, `pnpm exec jest <spec>`,
-`arch:check`, `rules:check`, `test:gates`, `openapi:export` khi đổi contract). Http/integration/migration viết trên máy, chạy CI. MUT "CI" kiểm bằng nhánh tạm đẩy lên chạy
-CI hoặc job mutation; MUT "máy" chạy `pnpm exec jest`. CI cuối: `ci.yml` + `nightly.yml -f ref=$(git rev-parse HEAD)`.
+`arch:check`, `rules:check`, `test:gates`, `openapi:export` khi đổi contract). Http/integration/migration viết trên máy, chạy CI. MUT "máy": áp đột biến, chạy `pnpm exec jest <spec>`, thấy đỏ, hoàn tác. MUT "CI": commit đột biến trên nhánh tạm `mut/d1-<MUT>` tách từ nhánh của bạn, push, `gh workflow run ci.yml --ref mut/d1-<MUT>`, ghi link run đỏ vào `PROGRESS.md`, xóa nhánh tạm (`git push origin --delete mut/d1-<MUT>`). CI cuối: `ci.yml` + `nightly.yml -f ref=$(git rev-parse HEAD)`.
 
 ## 9. Mục bỏ, dừng phiên, CI đỏ (D13-26)
 
@@ -273,7 +273,7 @@ CI hoặc job mutation; MUT "máy" chạy `pnpm exec jest`. CI cuối: `ci.yml` 
 
 ## 10. Câu mở trước khi giao
 
-- **D-OPEN-1:** cách tính lại tiền sau migration (§4.3.5) — lệnh CLI dùng `RepricingService` chạy một lần sau deploy (đề xuất) hay để seed Đ7 làm lại dữ liệu demo và không tính lại dữ liệu VPS.
+Không còn (D-OPEN-1 ⟹ D13-29).
 
 ## 11. Việc đi kèm (điều phối)
 
