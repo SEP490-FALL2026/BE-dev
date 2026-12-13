@@ -83,7 +83,6 @@ model LicenseAssignment {
   renewalReleases     SubscriptionRenewalReleasedSeat[]
   saasIssues          SaasIssue[]
   licenseKey          LicenseKey?
-  transferReviewItems TransferReviewItem[]
   renewalRequests     AccessRequestRenewal[]            @relation("RenewalOf")
   renewalOfRequest    AccessRequestRenewal?             @relation("RenewalSuccessor")
   replacedByRequests  AccessRequest[]                   @relation("RequestReplacesAssignment")
@@ -216,7 +215,6 @@ model ProvisioningTask {
   defaultResponsible  Employee?                @relation("TaskDefaultResponsible", fields: [defaultResponsibleEmployeeId], references: [id], onDelete: Restrict)
   reasons             ProvisioningTaskReason[]
   returnRequest       ReturnRequest?
-  transferReviewItems TransferReviewItem[]
 
   // One grant for an assignment and one live revocation are partial unique indexes the model cannot say (SQL migration).
   @@index([assignmentId, kind])

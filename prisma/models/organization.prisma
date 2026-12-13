@@ -107,7 +107,6 @@ model Organization {
   heldDepartmentNotifications        HeldDepartmentNotification[]
   changeAnnouncements                OrganizationChangeAnnouncement[]
   departmentTransfers                DepartmentTransfer[]
-  transferReviews                    TransferReview[]
   employeeLeaves                     EmployeeLeave[]
   offboardingCases                   OffboardingCase[]
   personnelNotices                   PersonnelNotice[]
@@ -190,7 +189,6 @@ model Department {
   spendBatches            SpendBatch[]
   transfersFrom           DepartmentTransfer[]          @relation("TransferFromDepartment")
   transfersTo             DepartmentTransfer[]          @relation("TransferToDepartment")
-  transferReviews         TransferReview[]
   offboardingCases        OffboardingCase[]             @relation("OffboardingCaseDepartment")
   cancelledOffboardingCases OffboardingCase[]           @relation("OffboardingCaseCancelledPlacementDepartment")
   noticesTargeting        PersonnelNotice[]             @relation("NoticeTargetDepartment")
@@ -405,8 +403,6 @@ model Employee {
   assessmentsRejected             AccessRequestAssessment[]           @relation("AssessmentRejectedBy")
   assessmentsCompleted            AccessRequestAssessment[]           @relation("AssessmentCompletedBy")
   departmentTransfers             DepartmentTransfer[]
-  transferReviewsAbout            TransferReview[]                    @relation("TransferReviewEmployee")
-  transferReviewsDecided          TransferReviewItem[]                @relation("TransferReviewDecidedBy")
   employeeLeaves                  EmployeeLeave[]
   offboardingCases                OffboardingCase[]
   noticesAbout                    PersonnelNotice[]                   @relation("NoticeAbout")
@@ -436,7 +432,6 @@ model EmployeePlacement {
 
   employee       Employee        @relation(fields: [employeeId], references: [id])
   department     Department      @relation(fields: [departmentId], references: [id])
-  transferReview TransferReview?
 
   @@unique([employeeId, validFrom])
   @@index([departmentId])
