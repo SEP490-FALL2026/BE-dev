@@ -387,17 +387,14 @@ model Employee {
   spendBatchesSubmitted           SpendBatch[]                        @relation("SpendBatchSubmitter")
   spendDecisionsGiven             SpendDecision[]                     @relation("SpendDecisionDecider")
   reserveConfirmationsGiven       RequestReserveConfirmation[]        @relation("ReserveConfirmationConfirmer")
-  budgetQuestionsAsked            BudgetInformationRequest[]          @relation("BudgetInformationAsker")
   commitmentReleases              BudgetCommitmentRelease[]           @relation("CommitmentReleaser")
   invoicesRecorded                Invoice[]                           @relation("InvoiceRecorder")
   budgetCyclesOpened              BudgetCycle[]                       @relation("BudgetCycleOpener")
   budgetCyclesPublished           BudgetCycle[]                       @relation("BudgetCyclePublisher") @ignore
-  budgetQuestionsAnswered         BudgetInformationRequest[]          @relation("BudgetInformationAnswerer")
   stepSlaRemindersHeld            StepSlaReminder[]                   @relation("StepSlaReminderHolder")
   stepSlaRemindersReceived        StepSlaReminderRecipient[]          @relation("StepSlaReminderRecipient")
   congestionIncidentsAbout        CongestionIncident[]                @relation("CongestionIncidentHolder")
   requestSupplementsMade          RequestSupplement[]                 @relation("RequestSupplementAuthor")
-  requestFinanceReviewsGiven      RequestFinanceReview[]              @relation("RequestFinanceReviewDecider")
   assessmentsProposedOwner        AccessRequestAssessment[]           @relation("AssessmentProposedOwner") @ignore
   assessmentsSaved                AccessRequestAssessment[]           @relation("AssessmentSavedBy")
   assessmentsRejected             AccessRequestAssessment[]           @relation("AssessmentRejectedBy")
