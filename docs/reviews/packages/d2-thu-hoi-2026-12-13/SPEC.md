@@ -1,339 +1,369 @@
-# SPEC 0.6 — Đợt 2: gỡ ân hạn + thu hồi khi nghỉ việc / điều chuyển (nhánh A `feat/d2a-bo-an-han`, nhánh B `feat/d2b-thu-hoi`)
+# SPEC 0.7 — Đợt 2: bỏ ân hạn điều chuyển / nghỉ việc + thu hồi đúng hạn (nhánh A `feat/d2a-bo-an-han`, nhánh B `feat/d2b-thu-hoi`)
 
-> 14/12/2026. **0.6** = 0.5 + góp ý mentor 14/12: **gỡ hẳn ân hạn MF-2 / MF-3** và luồng R-49 (D14-5, D14-8 → D14-11), mặc định ân hạn ghost seat 0 ngày (D14-12), các lựa chọn
-> D14-14 → D14-27 (Owner 14/12, [DECISIONS](../../coordinator/2026-12-13/DECISIONS.md)). Phần 0.5 còn giữ (hạn 3 nguồn, nhắc quá hạn chung, job _đã nghỉ việc_, thu máy `PC`,
-> SLA `TASK`, route ứng viên, `revocation` ở quyền người) chia lại cho hai nhánh. Đối chiếu `origin/dev` `9b8f6abfa` (Đợt 1 #219 đã merge) + VPS chỉ đọc 14/12.
-> Đường dẫn `licensing/…`, `personnel/…`, `requests/…`, `devices/…`, `dashboards/…` = `src/modules/…`. Dẫn **tên hàm**; số dòng chỉ để tìm nhanh.
-> Bảng ảnh hưởng đầy đủ: [`audits/bo-an-han-2026-12-14/IMPACT.md`](../../audits/bo-an-han-2026-12-14/IMPACT.md).
+> 14/12/2026. **0.7** = 0.6 sau EGM đầy đủ (8 reviewer Sonnet, báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-14/d2-0.6/`) và lựa chọn Owner D14-28 → D14-33.
+> Đối chiếu `origin/dev` `9b8f6abfa` + VPS chỉ đọc 14/12. Quyết định: [DECISIONS](../../coordinator/2026-12-13/DECISIONS.md) (tóm tắt §11). Ảnh hưởng:
+> [`IMPACT.md`](../../audits/bo-an-han-2026-12-14/IMPACT.md) (tham khảo, **không** phải danh sách tệp — danh sách tệp ở PLAN).
+> **Đọc kèm bắt buộc:** [`SPEC-0.5.md`](SPEC-0.5.md), [`PLAN-0.5.md`](PLAN-0.5.md) (bản đóng băng) cho các mục ghi "0.5 §x". **Khi 0.7 và 0.5 khác nhau, 0.7 thắng**; mọi chỗ 0.5 nói
+> ân hạn điều chuyển, FB-21/22 "hai ngày", `TRANSFER_GRACE`, migration backfill `…5000` là **đã bỏ**. Quy trình kiểm / MUT / CI: [SPEC Đợt 1 bản 1.7 §8](../d1-so-lieu-2026-12-12/SPEC.md).
+> Đường dẫn `licensing/…`, `personnel/…`, `requests/…` = `src/modules/…`. Dẫn **tên hàm**; số dòng chỉ để tìm nhanh.
 
 ## 0. Thuật ngữ
 
-- **Tác vụ thu hồi**: dòng `provisioning_tasks` `kind = 'REVOKE'`; mỗi tác vụ có một hay nhiều **lý do** (`provisioning_task_reasons`: `source`, `due_on`, bất biến trừ thao tác rút).
-  Hạn tác vụ = hạn sớm nhất của các lý do còn đứng (`effectiveTiming`, `markTiming`).
-- **Ngày hiệu lực** điều chuyển = `department_transfers.effective_on`. **Ngày cuối** nghỉ việc = `offboarding_cases.last_working_day`.
-- **Quyền phòng cũ** = quyền cá nhân có trong ảnh chụp ngày hiệu lực (`snapshot_before`, `isOldRightOf`), còn hiệu lực, thu hồi được (`rightsToTakeBack`).
-- **Ngày làm việc** = T2–T6 không nằm trong `non_working_dates`. **Ngày lịch** = mọi ngày.
-- **Trạng thái còn mở** của tác vụ = khác `COMPLETED`, `CLOSED_FAILED`, `CANCELLED`.
-- `D-n` = mục bỏ của coder (§9); `D13-n`, `D14-n` = quyết định Owner.
+- **MF-2** nghỉ việc, **MF-3** điều chuyển, **MF-5** ghost seat (seat có người giữ mà không dùng). **R-49**: luồng cũ "xin lại phần mềm trong ân hạn, quyền mới thay quyền cũ".
+  **`K1`/`K2`**: kiểu cấp (thuê bao cá nhân theo tháng / seat của gói công ty). **GH-2**: luật "không xin gói đang giữ"; **GH-4**: đổi gói (`switchFromAssignmentId`, `PLAN_SWITCH`).
+- **Ngày hiệu lực** = `department_transfers.effective_on`. **Ngày cuối** = `offboarding_cases.last_working_day`. **Ngày mở** = ngày (múi giờ tổ chức, `businessToday`) bộ quét
+  tạo tác vụ thu hồi. **Đã hiệu lực** = điều chuyển `status = 'EFFECTIVE'`.
+- **Tác vụ thu hồi** = dòng `provisioning_tasks` `kind = 'REVOKE'`, có ≥ 1 **lý do** (`provisioning_task_reasons`: `source`, `reference_id`, `due_on`). Hạn tác vụ = `due_on` sớm nhất
+  của các lý do còn đứng. Lý do bất biến (trigger `provisioning_task_reasons_immutable`) trừ khi rút (`withdrawn_at`).
+- **Hạn (`due_on`) chỉ là hạn của IT** — hệ thống **không** tự cắt quyền ở hạn; quá hạn = hôm nay > `due_on` mà tác vụ chưa xong.
+- **Quyền phòng cũ** = quyền cá nhân (seat của riêng người đó, không phải kho dùng chung) có trong ảnh chụp ngày hiệu lực (`snapshot_before.rights`), còn hiệu lực, thu hồi được
+  (`isRevocableType`). **Quyền cấp muộn** = quyền cá nhân cấp xong **sau** ảnh chụp cho một Request trả phí phòng cũ mà ngày hiệu lực đã để IT xử lý (§3.4).
+- **Request trả phí phòng cũ** = Request trả phí gửi từ phòng cũ, người thụ hưởng là người chuyển (phạm vi `PAID_OLD_DEPARTMENT` của `cancelForBeneficiaryGone`; nghỉ việc dùng
+  phạm vi `ALL_OPEN`).
+- **Đếm ngày làm việc** (`nthWorkingDayFrom(start, n, nonWorking)`, `src/core/working-days.ts`): `start` là ngày 1 nếu là ngày làm việc, không thì ngày làm việc kế là ngày 1;
+  trả ngày làm việc thứ `n`. Ví dụ `nthWorkingDayFrom(T6 11/12, 5)` = T5 17/12; `nthWorkingDayFrom(T2 14/12, 1)` = 14/12.
+- **Đ3, Đ4, Đ8**: các đợt sau (giới hạn Request, chữ thông báo, tài liệu Docs). **Neon** code nhánh A (Owner chạy), **Bảo** code nhánh B. `D-n` = mục bỏ (§9).
 
 ## 1. Vấn đề, mục tiêu, phạm vi
 
-**Góp ý mentor 14/12:** nghỉ việc / điều chuyển thu hồi **đúng ngày** — nghỉ 19/12 thì dùng tới hết 19/12, đúng 19/12 thu hồi; điều chuyển tương tự. Hôm nay: điều chuyển giữ quyền
-phòng cũ thêm 5 ngày làm việc (`TRANSFER_GRACE_WORKING_DAYS`), hết ân hạn mới mở thu hồi; nghỉ việc hạn IT = ngày làm việc kế sau ngày cuối
-(`DEPARTURE_REVOCATION_WORKING_DAYS` 1). Ngoài ra (giữ từ 0.5): tác vụ `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY` không có hạn và không ai được nhắc; hồ sơ nghỉ việc
-qua ngày cuối vẫn `HANDING_OVER`; điều chuyển không thu máy `PC`.
+**Góp ý mentor 14/12** (nguyên ý): "nghỉ 19/12 thì dùng tới 19/12, đúng 19/12 thu hồi; điều chuyển tương tự". **Hiện tại** (`9b8f6abfa`): điều chuyển giữ quyền phòng cũ thêm
+5 ngày làm việc rồi mới mở thu hồi; nghỉ việc hạn IT = ngày làm việc kế sau ngày cuối. Giữ từ 0.5: tác vụ `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY` không hạn, không
+ai nhắc; hồ sơ nghỉ việc qua ngày cuối vẫn `HANDING_OVER`; điều chuyển không thu máy `PC`.
 
-| Mã việc               | Nội dung                                                                                    | Nhánh | Quyết định                            |
-| --------------------- | ------------------------------------------------------------------------------------------- | ----- | ------------------------------------- |
-| NEW-14a               | Gỡ ân hạn MF-3: thu hồi mở ngày hiệu lực, hạn = ngày hiệu lực                               | A     | D14-5, D14-8, D14-21, D14-23          |
-| NEW-14a               | Hạn nghỉ việc = ngày cuối, bỏ tham số                                                       | A     | D14-8, D14-19, D14-20                 |
-| NEW-14a               | Bỏ R-49 + nhánh tiền `K1` năm `QĐ-117c`                                                     | A     | D14-9, D14-26                         |
-| NEW-14a               | Request phòng cũ đang chờ cấp ngày hiệu lực                                                 | A     | D14-14, D14-15                        |
-| NEW-14a               | Một thông báo ngày hiệu lực; bỏ `TRANSFER_GRACE_*`                                          | A     | D14-16, D14-25                        |
-| NEW-14a               | Xóa 5 cột (+ `reminded_at`), bỏ pha `IN_GRACE`, `SUPERSEDED`                                | A     | D14-17                                |
-| NEW-14a               | Ghost seat MF-5: mặc định `GHOST_SEAT_REVOCATION_GRACE_DAYS` = 0                            | A     | D14-12                                |
-| FB-15, BL-#47, NEW-02 | Hạn + nhắc quá hạn: 3 nguồn còn lại (`TRANSFER` nay có hạn riêng ở A)                       | B     | D13-1, D13-6, D13-48, D14-27          |
-| FB-12                 | Lý do + hạn thu hồi ở chi tiết quyền của người                                              | B     | D13-52                                |
-| FB-16                 | Route ứng viên kế nhiệm                                                                     | B     | D13-3, D13-51                         |
-| BL-#56                | Job tự chuyển hồ sơ _đã nghỉ việc_                                                          | B     | D13-4, D13-54, D13-57, D13-64         |
-| BL-#46                | Thu máy `PC` khi điều chuyển                                                                | A     | D13-5, D13-50, D13-56, D13-65, D13-66 |
-| D13-53                | Báo cáo SLA: hạn điều chuyển = `due_on` đã lưu, đơn vị `TASK`                               | A     | D13-53, D13-67                        |
-| FB-23, BL-#99         | Ngày cuối / ngày hiệu lực ≥ hôm nay; tác vụ ghost seat mở lại có hạn — **đã có**, test khóa | B     | —                                     |
+| Mục SPEC | Nội dung                                                                                                               | Task PLAN      | Quyết định                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------- |
+| §3.1     | Đổi tên thư mục / lớp (PR riêng)                                                                                       | T-A0           | D14-22, D14-33(5)                     |
+| §3.2     | Hạn nghỉ việc = ngày cuối                                                                                              | T-A1           | D14-8, D14-19, D14-20                 |
+| §3.3     | Điều chuyển: ghi hiệu lực, thông báo, bộ quét, hạn, đóng, pha                                                          | T-A2           | D14-8, D14-16, D14-21, D14-23, D14-30 |
+| §3.4     | Request trả phí phòng cũ chờ cấp: hủy `QUEUED`; quyền cấp muộn thu qua bộ quét                                         | T-A3           | D14-14, D14-15, D14-28                |
+| §3.5     | Bỏ R-49 + `K1` năm `QĐ-117c`                                                                                           | T-A4           | D14-9, D14-26                         |
+| §3.6     | Ghost seat: giữ tạm dừng khi điều chuyển đang thu hồi; mặc định ân hạn 0                                               | T-A5 (+ T-A10) | D14-12, D14-32                        |
+| §3.7     | API, xem trước, bảng điều khiển                                                                                        | T-A6           | D14-17, D14-33(4)                     |
+| §3.8     | Báo cáo SLA                                                                                                            | T-A7           | D13-53, D13-67                        |
+| §3.9     | Thu máy `PC` khi điều chuyển                                                                                           | T-A8           | D13-5, D13-50, D13-56, D13-65, D13-66 |
+| §3.10    | Seed                                                                                                                   | T-A9           | D14-27                                |
+| §3.11    | Tham số + migration xóa cột (cuối nhánh)                                                                               | T-A10          | D14-8, D14-12, D14-17, D14-33         |
+| §4       | Phần 0.5 còn lại: hạn 3 nguồn, nhắc quá hạn, `revocation` ở quyền người, route ứng viên, job _đã nghỉ việc_, test khóa | T-B1 → T-B7    | D14-31 (làm đủ)                       |
 
-**Bỏ so với 0.5:** FB-21/FB-22 "hai ngày tách bạch" (nay chỉ còn một ngày); migration gán hạn tác vụ cũ `…5000` (D13-49 — thay bằng reset VPS, D14-27).
+**Ngoài phạm vi:** chữ thông báo chi tiết (Đ4); `QĐ` và BRD (Đ8); bỏ giới hạn Request (Đ3 — đợt này chỉ bỏ miễn `TRANSFER_GRACE`); FE; cơ chế ân hạn ghost seat (giữ, chỉ đổi mặc định).
 
-**Ngoài phạm vi:** chữ thông báo chi tiết (Đ4); ghi `QĐ` / BRD (Đ8 — bỏ `QĐ-110p`/`q`/`r`, `QĐ-117c`, sửa `BR-MF5-04`); giới hạn Request (Đ3, D14-7 — Đợt 2 chỉ bỏ phần miễn
-`TRANSFER_GRACE`); FE; ân hạn ghost seat MF-5 (cơ chế giữ, chỉ đổi mặc định).
+## 2. Hiện trạng đã kiểm (`9b8f6abfa`)
 
-## 2. Hiện trạng đã kiểm (`origin/dev` `9b8f6abfa`, VPS 14/12)
+- **MF-3:** `TransferSettlementService.record` (personnel/transfer) chạy **một lần** cho mỗi điều chuyển: chỉ giao dịch thắng bước lật `PENDING ⟹ EFFECTIVE` của `TransferRepo.settle*`
+  (`UPDATE … RETURNING`) nhận dòng. `record` ⟹ `TransferGraceService.open`: `graceOf`, `TransferGraceRepo.claim` (ghi `grace_*`), `TransferEffectsService.apply` (hủy Request trả phí
+  phòng cũ chưa có tác vụ sống, trả tiền giữ chỗ — Đợt 1), `keepSnapshot`, audit `DEPARTMENT_TRANSFER.GRACE_OPENED`, `transferGraceStarted`. `TransferGraceSweeper` mỗi giờ:
+  `announceUnannounced`, `remind`, `TransferRevocationService.sweep` (hết ân hạn ⟹ `openRevocation` nguồn `TRANSFER` **không hạn**, `transferRightsRevoking`, `closeIfDue`).
+  Nhánh cũ "m-17": điều chuyển không có ảnh chụp ⟹ `keepPicture` dựng ảnh lúc quét; `isOldRightOf` lấy quyền có `effectiveFrom ≤ ngày hiệu lực`.
+- **Trigger / CHECK đọc cột sẽ xóa hoặc luật sẽ đổi:** `department_transfers_guard()` (bản mới nhất `20261113002000_personnel_transfer_superseded`) đọc `grace_ends_on`,
+  `grace_reminder_on`, `reminded_at`, `superseded_by_case_id` và có nhánh mở lại điều chuyển bị thay; `license_assignment_reject_change()` (bản mới nhất
+  `20261203000300_w3_personal_rights_allocations`) liệt kê `replaces_assignment_id`; CHECK `offboarding_cases_revocation_due_check` đòi `revocation_due_on > last_working_day`
+  (`20261113001100`).
+- **Ghost seat khi điều chuyển (`QĐ-90c`):** khuyến nghị ghost seat của người có điều chuyển đã hiệu lực chưa đóng bị tạm dừng (`optimization/decision/decision-transfer.service.ts`,
+  `decision-leave.service.ts`, `usage-rules/usage-rules-seat.service.ts`, `usage-rules-context.service.ts`); `escalation.policy.ts` bỏ qua với lý do `TRANSFER_GRACE` (lưu trong
+  `escalation-results.json.ts`, `ESCALATION_SKIP_REASONS`).
+- **Request đang chờ cấp lúc hiệu lực:** `verdictOf` (`beneficiary-gone-scope.policy.ts`) xét **trạng thái Request**: `EXECUTING`, gia hạn `AWAITING_EXECUTION`, `AWAITING_IT_CLOSE`
+  ⟹ `NEEDS_IT_CHECK` (báo IT qua `BeneficiaryGoneItNotice`); còn lại mở ⟹ `CANCEL`. Hủy tác vụ cấp đi qua `ProvisioningCancellationService` (`grantCancelAction`; nguyên nhân
+  `BENEFICIARY_TRANSFERRED` đòi bằng chứng ở mọi trạng thái). `preview()` cùng luật, không khóa (dùng bởi `TransferImpactService`).
+- **R-49 rải ở:** requests (`TransferGraceHoldContributions`, `graceHoldOf`, `k1Transfer`, `access-request.service.ts` dòng ~214/272/286–294, `access-request-grant.listener.ts`
+  `reportRightReplaced`), licensing (`provisioning-replacement.service.ts` — **cùng tệp có guard GH-4** `assertNotSameSwitchSubscription*` phải giữ; `assignment.repo.ts`,
+  `assignment-chain.repo.ts` `k1RootOf`, `open-grant-task.repo.ts` SQL thô, `licensing-open-grants.types.ts` `replacedFromAssignmentId`, `licensing.extension-points.ts`
+  `reportRightReplaced`, `listRegrantedAssignments`, `listWaitingRegrants`), budgets (`InvoiceAllocationTransferService`), `core/term-limit.ts` (`requiredEndDate`),
+  `requests/purchase-invoice/confirmation/k1-annual-confirmation.policy.ts` (chuyển tiếp `QĐ-117c`). `LIMIT_EXEMPTIONS` trong code = `['TRANSFER_GRACE', 'ROLE_ENDED']`.
+- **Seed:** điều chuyển tạo qua HTTP (`src/cli/seed/steps/personnel.steps.ts`), khai ở `fixture/shared-demo-v5/usage.ts` (`NV-ITO1` hiệu lực D0, `NV-DES4` D0+7); API chỉ nhận ngày
+  hiệu lực ≥ hôm nay (FB-23).
+- **VPS:** reset bằng `scripts/ops/seed.sh --confirm-reset <database>` (Owner chạy); `pnpm seed:reset` chỉ cho máy local.
 
-- **MF-3:** `TransferSettlementService.record` (personnel/transfer) ⟹ `TransferGraceService.open`: `graceOf` (5 ngày làm việc, nhắc trước 2), `TransferGraceRepo.claim` (ghi
-  `grace_ends_on`, `grace_reminder_on` — cũng là cờ "đã mở"), `TransferEffectsService.apply` (hủy Request trả phí phòng cũ, trả tiền giữ chỗ — Đợt 1, ảnh chụp), audit
-  `DEPARTMENT_TRANSFER.GRACE_OPENED`, thông báo `TRANSFER_GRACE_STARTED` (người chuyển, trưởng 2 phòng, IT 2 phòng). Bộ quét mỗi giờ `TransferGraceSweeper`: `announceUnannounced`,
-  `remind` (`TRANSFER_GRACE_ENDING`), `TransferRevocationService.sweep` (`revocationDue`: hôm nay > `graceEndsOn`) ⟹ `openRevocation` nguồn `TRANSFER`, **không truyền hạn**,
-  thông báo `TRANSFER_RIGHTS_REVOKING` (người chuyển + IT phòng mới), `TransferClosureService.closeIfDue`.
-- **R-49:** `TransferGraceHoldListener` (`TransferGraceHoldContributions`) ⟹ `RequestFactsService.graceHoldOf`: Request xin lại phần mềm đang giữ trong ân hạn được miễn GH-2
-  (`limitExemption = 'TRANSFER_GRACE'`), ghi `access_requests.replaces_assignment_id`; cấp xong thì `ProvisioningReplacementService` kết thúc quyền cũ
-  (`license_assignments.replaces_assignment_id`); `K1` năm: `k1TransferReplacementPeriod`, `SeatReleaseService.transferK1AnnualIfInvoiced` ⟹ `BudgetsApi.transferK1AnnualAllocations`
-  (người gọi duy nhất). Báo cáo SLA có khối `transferReRequests` (Request xin lại trong ân hạn).
-- **Nghỉ việc ghi khi điều chuyển đang ân hạn:** `TransferClosureListener` ⟹ `TransferClosureService.supersede` (đóng điều chuyển, `superseded_by_case_id`), hủy nghỉ việc ⟹
-  `reopenSuperseded`.
-- **MF-2:** `DepartureDeadlineService.revocationDueOn` = `nthWorkingDayFrom(ngày cuối + 1, DEPARTURE_REVOCATION_WORKING_DAYS)`, lưu `offboarding_cases.revocation_due_on`, truyền
-  `timing.dueOn` cho mọi tác vụ của hồ sơ (`OffboardingRevocationService.openOne`). Nơi gọi: `offboarding-change-writer.service.ts`, `departure-impact.service.ts`,
-  `block-announcement.service.ts`, `offboarding-case-writer.service.ts`. IT mở tác vụ bất kỳ lúc nào trong bàn giao (không có `notBefore`) — giữ (D14-20).
-- **Request đang chờ cấp ngày hiệu lực:** `cancelForBeneficiaryGone` phạm vi `PAID_OLD_DEPARTMENT` (`beneficiary-gone-scope.policy.ts` `verdictOf`): Request có tác vụ sống
-  (`EXECUTING`, gia hạn `AWAITING_EXECUTION`) hoặc `AWAITING_IT_CLOSE` ⟹ `NEEDS_IT_CHECK` (chỉ báo IT); quyền cấp xong sau ảnh chụp **không** bị thu hồi. `grantCancelAction`
-  với `BENEFICIARY_TRANSFERRED` đòi bằng chứng kiểm với hãng ở mọi trạng thái.
-- **Tham số:** `TRANSFER_GRACE_WORKING_DAYS` 5, `TRANSFER_GRACE_REMINDER_WORKING_DAYS`, `DEPARTURE_REVOCATION_WORKING_DAYS` 1, `GHOST_SEAT_REVOCATION_GRACE_DAYS` mặc định 7
-  (VPS đặt riêng 0), `REVOCATION_DUE_WORKING_DAYS` mặc định 5.
-- **VPS 14/12:** điều chuyển 2 đang ân hạn, 2 đang thu hồi, 1 đóng, 0 `SUPERSEDED`; 0 dòng `replaces_assignment_id` ở cả hai bảng; 0 quyền `K1` năm còn hiệu lực; 5 tác vụ
-  `TRANSFER` `QUEUED` không hạn; 6 hồ sơ nghỉ việc chưa đóng. **Sau deploy Owner chạy `seed:reset`** (`prisma migrate reset` + seed) ⟹ không cần migration dữ liệu (D14-27).
+## 3. Thiết kế — nhánh A (Neon)
 
-## 3. Thiết kế — nhánh A (Neon) `feat/d2a-bo-an-han`
+### 3.1. Đổi tên (D14-22) — PR riêng `chore/d2a0-rename-transfer-effect`, merge `dev` trước mọi task khác
 
-### 3.1. Điều chuyển: thu hồi mở ngày hiệu lực (D14-8, D14-21, D14-23)
+Chỉ `git mv` + sửa import + tên lớp / hàm / kiểu theo bảng; **không** đổi hành vi, không sửa chú thích (chú thích sửa ở task chạm tệp đó). Test cũ phải xanh nguyên.
 
-1. **Đổi tên** (D14-22, `git mv`): thư mục `personnel/transfer-grace/` ⟹ `personnel/transfer-effect/`; `TransferGraceService` ⟹ `TransferEffectiveService` (`open` ⟹ `takeEffect`),
-   `TransferGraceRepo` ⟹ `TransferEffectRepo`, `TransferGraceSweeper` ⟹ `TransferEffectSweeper`, `transfer-grace.policy.ts` ⟹ `transfer-effect.policy.ts`, `transfer-grace.{dto,types,job}.ts`
-   theo cùng mẫu; `GraceTransferFacts` ⟹ `EffectiveTransferFacts`; mọi chú thích nói "grace" của MF-3 viết lại. Tên giữ: `TransferEffectsService`, `TransferRevocationService`,
-   `TransferClosureService`, `TransferTellingService`, `TransferImpactService`, `transfer-sweep.policy.ts`.
-2. **Ngày hiệu lực** (`TransferEffectiveService.takeEffect`, trong giao dịch hiệu lực như hôm nay): cờ "đã ghi hiệu lực" = `snapshot_before IS NOT NULL` (`claim` đổi điều kiện từ
-   `grace_ends_on IS NULL` sang `snapshot_before IS NULL`, vẫn một câu `UPDATE … RETURNING` để idempotent); `TransferEffectsService.apply` như hôm nay + §3.4; audit mới
-   `DEPARTMENT_TRANSFER.TOOK_EFFECT` (`after`: `rights`, `requestsCancelled`, `requestsToCheck`, `grantsCancelled`); mã cũ `DEPARTMENT_TRANSFER.GRACE_OPENED` **giữ** trong danh mục
-   audit (đọc dòng cũ) nhưng không ghi nữa. **Không** gửi thông báo ở bước này (thông báo đi cùng thu hồi — §3.5). `ItHandoverMilestoneService.reached` giữ.
-3. **Bộ quét mỗi giờ** (`TransferEffectSweeper`): bỏ `announceUnannounced`, `remind`; giữ `TransferRevocationService.sweep`. Trang chọn = điều chuyển `EFFECTIVE`, chưa đóng
-   (`pageGraceOver` ⟹ `pageInForce`). `revocationDue` (transfer-sweep.policy) = `status = 'EFFECTIVE' && !closed`. Bỏ `reminderDue`, `legacyAnnouncementDue`, `supersedable`,
-   `graceEndsOn`/`graceReminderOn` khỏi `SweptTransfer`.
-4. **Hạn** (D14-19, D14-23): `TransferRevocationService.takeBack` truyền `timing: { dueOn }` với `dueOn = max(effectiveOn, hôm nay)` theo **ngày lịch** (hôm nay =
-   `businessToday`): bộ quét thấy đúng ngày ⟹ hạn = ngày hiệu lực kể cả T7/CN; thấy muộn (máy chủ tắt) ⟹ hạn = ngày mở. Hàm thuần mới `transferRevocationDueOn(effectiveOn, today)`
-   trong `transfer-effect.policy.ts`. `reopen` (IT mở lại sau thất bại) dùng cùng hàm.
-5. `closureDue` = `EFFECTIVE && !closed && openRights === 0 && pendingOldGrants === 0` (bỏ điều kiện `today > graceEndsOn`; `pendingRegrants` ⟹ `pendingOldGrants` — §3.4).
-6. **Pha** (`transferPhase`, `transfer-effect.policy.ts`): `PENDING` | `REVOKING` (đã hiệu lực, chưa đóng) | `CLOSED` | `CANCELLED`; bỏ `IN_GRACE`, `SUPERSEDED`
-   (`transferPhaseSchema` theo).
-7. **Xem trước điều chuyển** (Đợt 1 `transfer-impact.service.ts`): bỏ `graceEndsOn` khỏi phản hồi; tiền trả về (`moneyBack`, `transferReleaseEndsOn`) **không đổi**.
-8. `GET /department-transfers`, `GET /department-transfers/:id`: bỏ khối `grace` và query `graceEndsBefore`, `graceEndsFrom`; thêm `revocationDueOn` (0.5 §3.3 giữ phần này:
-   `LicensingApi.revocationDueOnOfTransfers(transferIds)` — còn tác vụ còn mở ⟹ `min(due_on)` của chúng; hết ⟹ `max(due_on)` đã có; chưa có ⟹ không có trong kết quả ⟹ `null`).
-   Sửa `transfer.dto.ts`, `transfer.mapper.ts`, `transfer-query.service.ts`, `transfer.repo.ts`, `transfer.types.ts`, mô tả route `transfers.controller.ts`.
-   `GET /me/department-transfer` (`me-department-transfer.controller.ts`, `my-transfer.service.ts`): bỏ ngày ân hạn, thêm `revocationDueOn`.
-9. **Nghỉ việc ghi sau ngày hiệu lực:** không còn `supersede` — `TransferClosureListener` bỏ hook `onRecorded` / `onCancelled` (giữ hook `RevocationListeners` đóng điều chuyển khi
-   tác vụ hoàn tất); lý do `DEPARTURE` thêm vào tác vụ đang mở như hôm nay; điều chuyển đóng khi hết quyền phòng cũ. Bỏ `supersede`, `reopenSuperseded`, `RightOutcome` `TAKEN_OVER`,
-   `REGRANTED` (giữ `REVOKED`, `ENDED`); audit `DEPARTMENT_TRANSFER.SUPERSEDED` giữ trong danh mục (đọc dòng cũ), không ghi.
-10. **Bảng điều khiển** (`personnel/dashboard-facts`, `dashboards/progress`): khối điều chuyển bỏ `inGrace`, `graceEndingSoon`; giữ `revoking` (= `EFFECTIVE` chưa đóng),
-    `revocationFailed` (bỏ điều kiện "hết ân hạn"). `graceWindowsOf`, `GraceWindowFacts`, `transferGraceRequests`, `TransferGraceRequestFacts`, `sentInTransferGrace` bỏ.
-11. **Escalation MF-5** (`optimization/escalation`): bỏ lý do `TRANSFER_GRACE` / `inTransfer` (`escalation.policy.ts`, `escalation.types.ts`, `escalation-facts.service.ts`).
+| Cũ                                                                       | Mới                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| thư mục `personnel/transfer-grace/`                                      | `personnel/transfer-effect/`                                                   |
+| `transfer-grace.service.ts`, `TransferGraceService.open`                 | `transfer-effective.service.ts`, `TransferEffectiveService.takeEffect`         |
+| `transfer-grace.repo.ts`, `TransferGraceRepo`                            | `transfer-effect.repo.ts`, `TransferEffectRepo`                                |
+| `transfer-grace.job.ts`, `TransferGraceSweeper`                          | `transfer-effect.job.ts`, `TransferEffectSweeper`                              |
+| `transfer-grace.policy.ts` (+ spec)                                      | `transfer-effect.policy.ts` (+ spec)                                           |
+| `transfer-grace.dto.ts`, `transfer-grace.types.ts`, `GraceTransferFacts` | `transfer-effect.dto.ts`, `transfer-effect.types.ts`, `EffectiveTransferFacts` |
+| Các tệp khác trong thư mục                                               | Giữ tên tệp, chỉ đổi thư mục                                                   |
+| Test integration `test/integration/**/transfer-*grace*`                  | Giữ tên (task sau xóa / viết lại)                                              |
 
 ### 3.2. Nghỉ việc: hạn = ngày cuối (D14-8, D14-19, D14-20)
 
-- `departure-deadline.policy.ts`: `revocationDueOn(lastWorkingDay)` trả **chính** `lastWorkingDay` (ngày lịch, không dời ngày nghỉ); bỏ tham số `workingDays`, `nonWorkingDates`,
-  `deadlineWindowEnd`, `CALENDAR_WINDOW_DAYS`. `DepartureDeadlineService.revocationDueOn` không đọc tham số / lịch nữa (giữ chữ ký async để 4 nơi gọi không đổi).
-- Hồ sơ `BLOCK_NOW` (ngày cuối = hôm nay) ⟹ hạn hôm nay. `isRevocationOverdue` không đổi (quá hạn từ ngày sau hạn).
-- Mô tả: `offboarding.dto.ts` (dòng ~107) và `offboarding.controller.ts` (mô tả danh sách, dòng ~145) — **nhánh B sửa** (B đã sửa hai tệp này ở §4.5); A **không** đụng.
+- `departure-deadline.policy.ts` `revocationDueOn(lastWorkingDay)` trả **đúng** `lastWorkingDay` (ngày lịch, kể cả T7/CN); bỏ tham số `workingDays`, `nonWorkingDates`,
+  `deadlineWindowEnd`, `CALENDAR_WINDOW_DAYS`. `DepartureDeadlineService.revocationDueOn` giữ chữ ký async, không đọc tham số / lịch. Nơi gọi thẳng hàm policy
+  (`personnel/dashboard-facts/dashboard-facts.service.ts`) sửa cùng task.
+- `BLOCK_NOW` (ngày cuối = hôm nay) ⟹ hạn hôm nay. `isRevocationOverdue` không đổi. IT vẫn mở / xong tác vụ bất kỳ lúc nào trong bàn giao (D14-20).
+- CHECK `offboarding_cases_revocation_due_check` thành `revocation_due_on >= last_working_day` — migration riêng của task này
+  `20261231005000_personnel_departure_due_on_last_day` (để task sau vẫn chạy được test integration).
+- Chữ thông báo nói "trước {revocationDueOn}" (`inbox.policy.ts` chú thích, `notification-texts-org.types.ts` các mã chặn quyền nghỉ việc) đổi thành "chậm nhất trong ngày
+  {revocationDueOn}". Mô tả OpenAPI ở `offboarding.dto.ts` / `offboarding.controller.ts`: **nhánh B** sửa (§4.5).
 
-### 3.3. Bỏ R-49 và nhánh `K1` năm (D14-9, D14-26)
+### 3.3. Điều chuyển: ngày hiệu lực (D14-8, D14-16, D14-21, D14-23, D14-30, D14-33(1))
 
-- requests: bỏ `TransferGraceHoldContributions`, `TransferGraceHolding`, `TransferGraceHoldContribution` (`requests.extension-points.ts`), `graceHoldOf`, `graceHold`, `k1Transfer`
-  (`request-facts.service.ts`, `resolveTransferContext` chỉ còn `heldAccess`); `k1TransferReplacementPeriod` (`access-request.policy.ts`); ghi `replacesAssignmentId`
-  (`access-request-submission.mapper.ts`, `access-request.repo.ts`, `access-request.types.ts`, `access-request-record.mapper.ts`, `access-request.dto.ts`); miễn `TRANSFER_GRACE`
-  (`request-limits.policy.ts`, `request-limits.service.ts`, `request-limits.repo.ts`, `request-ticket-precheck.service.ts`, `request-preview.service.ts`/`.dto.ts`,
-  `my-requests-facts.repo.ts`, `year-start-commitments.repo.ts`): người đang giữ phần mềm xin lại gói đó ⟹ `ACCESS_REQUEST.ALREADY_HOLDS_ACCESS` như mọi người; xin được sau khi
-  tác vụ thu hồi hoàn tất. Giá trị `limitExemption` còn lại: `TRANSFER_OVERLAP`, `ROLE_ENDED` (CHECK `access_requests_limit_exemption_known`, `access_request_lines_limit_exemption_known` tạo lại ở migration §3.9).
-  Không có Request nào còn `TRANSFER_GRACE` sau reset (D14-27); trên DB còn dòng cũ migration sẽ lỗi — chấp nhận.
-- requests/grant: `SeatReleaseService` bỏ nhánh thay quyền (`transferK1AnnualIfInvoiced`, `REGRANT_REFERENCE`, `k1TransferReleaseBreakdown` trong `seat-release.policy.ts`);
-  `grant.policy.ts`, `grant-settlement.service.ts` bỏ phần R-49.
-- licensing: bỏ `provisioning-replacement.service.ts` (cả tệp + spec), phần R-49 của `provisioning-grant-writer.service.ts`, `provisioning-grant.policy.ts`,
-  `provisioning-grant-completion.service.ts`, `assignment.service.ts` (`giveBackReplaced`), `assignment.repo.ts`, `assignment.policy.ts`, `licensing.api.ts`, `licensing.types.ts`,
-  `licensing.extension-points.ts`. **Giữ** đổi gói `switchFromAssignmentId` (GH-4, `PLAN_SWITCH` — không phải R-49).
-- budgets: bỏ `InvoiceAllocationTransferService` (`invoice-allocation-transfer.service.ts` + spec), `BudgetsApi.transferK1AnnualAllocations`, kiểu `K1TransferAllocationInput`
-  (`budgets.types.ts`); `invoice-allocation.policy.ts`, `license-lot-cost.policy.ts`/`.service.ts` chỉ sửa chỗ nhắc R-49 / `QĐ-117c` (coder đọc từng chỗ — chỗ là hành vi
-  khác R-49 ⟹ giữ + `D-n`). Giá trị enum phân bổ `TRANSFER_OUT`/`TRANSFER_IN` **giữ** trong Prisma (không migration enum).
-- `LicenseEndReason` `TRANSFER`: giữ giá trị, sửa chú thích Prisma ("người giữ chuyển phòng, quyền phòng cũ thu hồi từ ngày hiệu lực").
+1. **Ghi hiệu lực** (`TransferEffectiveService.takeEffect`, trong giao dịch của `record`): bỏ `claim` (bước lật `settle*` đã bảo đảm chạy một lần) và mọi ghi `grace_*`;
+   `TransferEffectsService.apply` (§3.4) rồi `keepSnapshot` **luôn** ghi `snapshot_before` (người không giữ quyền nào ⟹ `rights: []`, không null). Audit mới
+   `DEPARTMENT_TRANSFER.TOOK_EFFECT` (`after`: `rights`, `requestsCancelled`, `grantsCancelled`, `requestsToCheck`). Mã `GRACE_OPENED`, `SUPERSEDED` giữ trong danh mục audit (đọc
+   dòng cũ), không ghi. `ItHandoverMilestoneService.reached` giữ.
+2. **Thông báo duy nhất** (D14-16, D14-30) gửi **trong `takeEffect`**: `TRANSFER_RIGHTS_REVOKING`. Người nhận = người chuyển, trưởng phòng cũ, trưởng phòng mới
+   (`getDepartmentHeads` ngày hiệu lực), IT phụ trách phòng cũ và mới (`itAdminsOrSuperAdminOfDeparture`); mỗi người một lần, vai ưu tiên người chuyển > trưởng phòng > IT; gửi cả
+   khi `rightCount = 0`. Tham số: `transferId`, `employeeId`, `fromDepartmentId`, `toDepartmentId`, `rightCount` (= số quyền trong ảnh chụp), `dueOn` (= ngày hiệu lực),
+   `audience`. Khóa trùng `TRANSFER_RIGHTS_REVOKING:<transferId>`. Đích (`notification-target.policy.ts`) theo `audience` như `TRANSFER_GRACE_STARTED` hôm nay.
+   Chữ vi — tiêu đề "Điều chuyển phòng: thu hồi quyền phòng cũ"; nội dung "Quyền của phòng cũ ({rightCount} phần mềm) được thu hồi từ {dueOn}. Cần dùng tiếp ở phòng mới thì gửi
+   Request sau khi IT thu hồi xong." (D14-29). Chữ en — "Department transfer: old rights revoked" / "The rights of the old department ({rightCount} software) are revoked from
+   {dueOn}. To keep using one in the new department, send a request after IT has revoked it.". Bộ quét **không** gửi thông báo này nữa.
+   Bỏ hẳn mã `TRANSFER_GRACE_STARTED`, `TRANSFER_GRACE_ENDING` (đăng ký, chữ, `PersonnelNotifier.transferGraceStarted`/`transferGraceEnding`, `TransferTellingService.remind`/
+   `announceUnannounced`).
+3. **Bộ quét mỗi giờ** (`TransferEffectSweeper`): chỉ còn `TransferRevocationService.sweep`. Trang chọn = điều chuyển đã hiệu lực, chưa đóng (`pageGraceOver` ⟹ `pageInForce`).
+   `revocationDue` = `status = 'EFFECTIVE' && !closed && snapshotBefore !== null`. Mỗi lượt cho một điều chuyển: mở tác vụ cho quyền phòng cũ chưa có lý do `TRANSFER` của điều
+   chuyển này và cho quyền cấp muộn (§3.4), rồi `closeIfDue`. Xóa `keepPicture`, nhánh "m-17" của `isOldRightOf` (ảnh chụp luôn có), `reminderDue`, `legacyAnnouncementDue`,
+   `supersedable`, và hàm repo chỉ phục vụ chúng (`findInGraceOf`, `pageReminderDue`, `pageUnannounced`, `claimReminder`, `lockSupersededBy`, `hasNewerThan`, `TransferInGrace`).
+4. **Hạn**: quyền phòng cũ `dueOn = transferRevocationDueOn(effectiveOn, ngày mở)` = `max(effectiveOn, ngày mở)` (ngày lịch; hàm thuần ở `transfer-effect.policy.ts`); quyền cấp
+   muộn `dueOn = max(effectiveOn, effectiveFrom của quyền)` (§3.4). `reopen` (IT mở lại sau thất bại) dùng cùng hàm với ngày mở lại; lý do cũ giữ hạn cũ (bất biến).
+5. **Đóng** (`closureDue`): đã hiệu lực, chưa đóng, `openRights === 0` (quyền phòng cũ + quyền cấp muộn còn hiệu lực) **và** `pendingOldGrants === 0` (§3.4). `closeIfDue` đọc
+   `pendingOldGrants` **trước** danh sách quyền. Bộ quét là nơi đóng chính; listener `RevocationListeners` (tác vụ hoàn tất) giữ.
+6. **Pha** (`transferPhase`): `PENDING` | `REVOKING` (đã hiệu lực, chưa đóng) | `CLOSED` | `CANCELLED`. `RightOutcome` chỉ còn `REVOKED`, `ENDED`; codec `snapshot_after` từ chối
+   `REGRANTED`, `TAKEN_OVER`.
+7. **Nghỉ việc ghi khi điều chuyển `REVOKING`:** lý do `DEPARTURE` thêm vào tác vụ đang mở như mọi nguồn (`RevocationService.open`); điều chuyển đóng khi hết quyền.
+   `TransferClosureListener` bỏ đăng ký `PersonnelFileHookContributions` (xóa `supersede`, `reopenSuperseded`), sửa `static binds`.
 
-### 3.4. Request phòng cũ đang chờ cấp ngày hiệu lực (D14-14, D14-15)
+### 3.4. Request trả phí phòng cũ lúc hiệu lực (D14-14, D14-15, D14-28)
 
-- **Chưa ai làm ⟹ hủy** (trong `TransferEffectsService.apply`, cùng giao dịch hiệu lực): Request trả phí phòng cũ (phạm vi `PAID_OLD_DEPARTMENT`) có tác vụ cấp (`GRANT`) hoặc gia hạn
-  (`EXTEND`) trạng thái **`QUEUED`** ⟹ hệ thống hủy tác vụ + Request (hoặc dòng của người đó với Request nhóm), trả tiền giữ chỗ như nhánh `CANCEL` hiện có, lý do
-  `SYSTEM_BENEFICIARY_TRANSFERRED`; báo IT + người yêu cầu như `BeneficiaryGoneItNotice` / thông báo hủy có sẵn. Cách làm: `verdictOf` nhận thêm trạng thái tác vụ sống
-  (`liveTaskStatus`), phạm vi `PAID_OLD_DEPARTMENT` + `QUEUED` ⟹ `CANCEL`; hủy tác vụ qua licensing với nguyên nhân mới `TRANSFER_EFFECTIVE` của `grantCancelAction`
-  (`QUEUED` ⟹ `CANCEL` không cần bằng chứng; mọi trạng thái khác ⟹ không áp dụng cho nguyên nhân này). Phạm vi `ALL_OPEN` (nghỉ việc) **không đổi**.
-- **Đã làm** (`RETRY_SCHEDULED`, `IN_PROGRESS`, `FAILED`, Request `AWAITING_IT_CLOSE`) ⟹ như hôm nay `NEEDS_IT_CHECK`, báo IT. Khi Request đó kết thúc **cấp xong** sau ngày
-  hiệu lực: listener mới của personnel trên `RequestOutcomeListeners` (`transfer-effect/transfer-old-grant.listener.ts`): sự kiện `GRANTED`, người thụ hưởng có điều chuyển
-  `EFFECTIVE` chưa đóng với `fromDepartmentId = event.departmentId` và `effectiveOn ≤ endedOn` ⟹ mở thu hồi nguồn `TRANSFER` (tham chiếu điều chuyển) cho quyền vừa cấp, hạn =
-  `endedOn` (D14-15), cùng giao dịch kết thúc Request; thông báo §3.5 khóa `TRANSFER_RIGHTS_REVOKING:<transferId>:<assignmentId>`. Quyền đó không nằm trong ảnh chụp ⟹
-  `rightsToTakeBack` nhận thêm danh sách quyền "cấp muộn của phòng cũ" — coder chọn chỗ đọc (tham chiếu Request của quyền); không tìm được cách đọc sạch ⟹ `D-n`, dừng mục.
-- **Đóng điều chuyển chờ** (`pendingOldGrants`): số Request trả phí phòng cũ của người đó còn ở `EXECUTING` / `AWAITING_IT_CLOSE` / gia hạn `AWAITING_EXECUTION` (đọc qua
-  `RequestsApi`, hàm mới `openOldDepartmentGrantsOf(employeeId, fromDepartmentId)`) — thay `regrantsPendingOf`.
+- **Điều kiện hủy:** Request trả phí phòng cũ có tác vụ cấp `GRANT` (Request `EXECUTING`, hoặc dòng của người đó ở Request nhóm) hoặc tác vụ gia hạn `EXTEND` (Request gia hạn
+  `AWAITING_EXECUTION`) ở trạng thái **`QUEUED`**, đọc **sau khi khóa tác vụ** (thứ tự khóa: tác vụ ⟹ Request/dòng, như `beneficiary-gone-cancellation.service.ts`).
+- **Hành động:** hủy tác vụ qua `ProvisioningCancellationService` với nguyên nhân mới `TRANSFER_EFFECTIVE` (thêm vào `GrantCancelCause`, `licensing-open-grants.types.ts`):
+  `grantCancelAction(status, 'TRANSFER_EFFECTIVE', _)` = `QUEUED` ⟹ `CANCEL` (không cần bằng chứng); trạng thái khác ⟹ `NOT_APPLICABLE` (không làm gì; Request đi nhánh
+  `NEEDS_IT_CHECK`). Rồi hủy Request / dòng như nhánh `CANCEL` của `BeneficiaryGoneClosing` (lý do hủy `SYSTEM_BENEFICIARY_TRANSFERRED`, trả tiền giữ chỗ). Thông báo dùng luật trạng thái có sẵn, không mã mới: IT phụ trách nhận `GRANT_TASK_CANCELLED` (luật `PROVISIONING_TASK.CANCELLED`, `status-rules-withdrawal.policy.ts` —
+  sự kiện audit do `ProvisioningCancellationService` ghi); người yêu cầu, người chuyển và Finance (khi có tiền trả về) nhận `REQUEST_CANCELLED_BENEFICIARY_GONE`
+  (`status-rule.policy.ts`, `reasonKind` `TRANSFER`). Gia hạn `EXTEND` bị hủy: quyền gốc (trong ảnh chụp) vẫn
+  bị thu hồi như mọi quyền phòng cũ.
+- `verdictOf` nhận thêm `liveTaskStatus: ProvisioningTaskStatus | null`, đọc qua hàm licensing mới `grantTaskStatusOf(tx, requestId, employeeId, { lock })` (`run`: khóa
+  `FOR UPDATE`; `preview`: không khóa): phạm vi `PAID_OLD_DEPARTMENT` + `QUEUED` ⟹ `CANCEL`; phạm vi `ALL_OPEN` **không đổi**. `preview()` (xem trước điều chuyển) dùng cùng luật.
+- **Đã làm** (`RETRY_SCHEDULED`, `IN_PROGRESS`, `FAILED`, hoặc Request `AWAITING_IT_CLOSE`) ⟹ `NEEDS_IT_CHECK` như hiện có. `apply` ghi id các Request này vào ảnh chụp:
+  `snapshot_before.requestsToCheckIds: string[]` (codec `transfer-snapshot.json.ts`; decode thiếu ⟹ `[]`).
+- **Quyền cấp muộn (bộ quét, D14-28):** mỗi lượt, với mỗi `requestId` trong `requestsToCheckIds`: `LicensingApi.completedGrantOfRequest(tx, requestId, employeeId)` (có sẵn) trả
+  `assignmentId` khi tác vụ cấp đã `COMPLETED` ⟹ quyền đó (nếu còn hiệu lực, thu hồi được) vào danh sách thu hồi: nguồn `TRANSFER`, tham chiếu điều chuyển,
+  `dueOn = max(effectiveOn, effectiveFrom)`. Không thông báo riêng (IT thấy tác vụ trong hàng đợi).
+- **`pendingOldGrants`** = số `requestId` trong `requestsToCheckIds` mà `completedGrantOfRequest` trả null **và** Request còn mở — đọc qua hàm mới
+  `RequestsApi.openRequestIdsAmong(ids)`. Request kết thúc không cấp (IT đóng thất bại, hủy) ⟹ không còn chờ.
 
-### 3.5. Thông báo (D14-16, D14-25)
+### 3.5. Bỏ R-49 và `K1` năm `QĐ-117c` (D14-9, D14-26)
 
-- Bỏ mã `TRANSFER_GRACE_STARTED`, `TRANSFER_GRACE_ENDING` khỏi `IN_APP_NOTIFICATION_CODES`, `PARAM_KEYS_BY_CODE`, `notification-target.policy.ts`, `notification-texts-org.types.ts`;
-  bỏ `PersonnelNotifier.transferGraceStarted`, `transferGraceEnding`; `TransferTellingService` bỏ `remind`, `announceUnannounced`. Dòng cũ trong hộp thư mất cùng reset VPS (D14-27).
-- `TRANSFER_RIGHTS_REVOKING` là **thông báo duy nhất** của ngày hiệu lực, gửi trong lượt quét mở thu hồi (`TransferTellingService.revocationOpened`): người nhận = người chuyển,
-  trưởng phòng cũ, trưởng phòng mới (`getDepartmentHeads` ngày hiệu lực), IT phụ trách phòng cũ và phòng mới (`itAdminsOrSuperAdminOfDeparture`), mỗi người một lần, ưu tiên vai
-  người chuyển > trưởng phòng > IT (như `transferGraceStarted` hôm nay). Gửi **kể cả khi `rightCount = 0`** (người không giữ quyền nào — điều chuyển đóng cùng lượt).
-  Tham số: `transferId`, `employeeId`, `fromDepartmentId`, `toDepartmentId`, `rightCount`, `dueOn`, `audience` (sửa `PARAM_KEYS_BY_CODE`). Khóa trùng giữ
-  `TRANSFER_RIGHTS_REVOKING:<transferId>`; quyền cấp muộn (§3.4) khóa `…:<transferId>:<assignmentId>`, chỉ gửi người chuyển + IT phòng mới. Chữ vi/en sửa tối thiểu cho đúng nghĩa
-  "Quyền phòng cũ ({rightCount} phần mềm) thu hồi từ {dueOn}; cần dùng tiếp thì gửi Request ở phòng mới" (chữ chi tiết Đ4).
+- **Hành vi:** người đang giữ phần mềm xin lại gói đó ⟹ `ACCESS_REQUEST.ALREADY_HOLDS_ACCESS` như mọi người; xin được sau khi tác vụ thu hồi hoàn tất (D14-29).
+  `LIMIT_EXEMPTIONS` còn `['ROLE_ENDED']` (enum `openapi.json` theo). CHECK `limit_exemption_known` **giữ nguyên** (D14-33(3)).
+- **Xóa** (kèm spec / ca spec): `TransferGraceHoldContributions`, `TransferGraceHolding`, `TransferGraceHoldContribution`, `transfer-grace-hold.listener.ts`, `graceHoldOf`,
+  `graceHold`, `k1Transfer`, `k1TransferReplacementPeriod`, `requiredEndDate` của `core/term-limit.ts`, `k1TransferReleaseBreakdown`, `transferK1AnnualIfInvoiced`,
+  `REGRANT_REFERENCE`, `InvoiceAllocationTransferService`, `BudgetsApi.transferK1AnnualAllocations`, `K1TransferAllocationInput`, `reportRightReplaced`
+  (`licensing.extension-points.ts`, `access-request-grant.listener.ts`), `replacedFromAssignmentId` (`licensing-open-grants.types.ts` và nơi dùng), nhánh chuyển tiếp `QĐ-117c`
+  của `k1-annual-confirmation.policy.ts`, `listRegrantedAssignments`, `listWaitingRegrants`, `WaitingRegrant`, `regrantsPendingOf`, miễn `TRANSFER_GRACE` của
+  `request-limits.{policy,service,repo}.ts`, mọi đọc/ghi `replacesAssignmentId` / `replaces_assignment_id` (kể cả SQL thô ở `assignment.repo.ts`, `assignment-chain.repo.ts`
+  `k1RootOf`, `open-grant-task.repo.ts`).
+- **`provisioning-replacement.service.ts` không xóa tệp:** giữ `assertNotSameSwitchSubscriptionForClaim`, `assertNotSameSwitchSubscription` (GH-4); xóa `endReplacedRight`,
+  `k1TermsOfReplaced` và phần R-49 của `lockLiveRevocation` cùng ca spec của chúng.
+- **Giữ:** `switchFromAssignmentId`, `PLAN_SWITCH`; enum phân bổ `TRANSFER_OUT`/`TRANSFER_IN`; `RevocationSource.TRANSFER` (sửa chú thích Prisma: "người giữ chuyển phòng, quyền
+  phòng cũ thu hồi từ ngày hiệu lực"). **Không** sửa `grant-settlement.service.ts`, `provisioning-grant-completion.service.ts`, `license-lot-cost.*` (không có R-49).
 
-### 3.6. Tham số (D14-8, D14-12)
+### 3.6. Ghost seat (D14-12, D14-32)
 
-`parameter-definitions.policy.ts` (+ `parameter-definitions.policy.spec.ts` khóa số): bỏ `TRANSFER_GRACE_WORKING_DAYS`, `TRANSFER_GRACE_REMINDER_WORKING_DAYS`,
-`DEPARTURE_REVOCATION_WORKING_DAYS`; `GHOST_SEAT_REVOCATION_GRACE_DAYS` mặc định 7 ⟹ **0** (khoảng 0–30 giữ nguyên — Super Admin vẫn đặt
-1–30); mô tả `REVOCATION_DUE_WORKING_DAYS`: "Hạn thu hồi thường: số ngày làm việc IT có để thu hồi một quyền ghost seat, hoàn trả, trưởng phòng báo không cần hay
-hết thời hạn, tính từ ngày mở" (nhánh B dùng). Test dựa mặc định 7 sửa theo (đọc `git grep GHOST_SEAT_REVOCATION_GRACE_DAYS` trong test). Dòng `parameter_values` của 3 khóa bỏ:
-migration §3.8 xóa (khóa không còn định nghĩa ⟹ đọc sẽ lỗi).
+- Tạm dừng khuyến nghị ghost seat khi người giữ có điều chuyển đã hiệu lực chưa đóng (`QĐ-90c`) **giữ nguyên** (4 tệp decision / usage-rules không sửa logic). Lý do bỏ qua
+  `TRANSFER_GRACE` đổi tên **`TRANSFER_REVOKING`** (`escalation.policy.ts`, `escalation.types.ts` `ESCALATION_SKIP_REASONS`, `escalation-results.json.ts`, `escalation.dto.ts`;
+  `escalation-facts.service.ts` chỉ chú thích).
+- `GHOST_SEAT_REVOCATION_GRACE_DAYS` (ngày lịch): mặc định 7 ⟹ **0** (§3.11), khoảng 0–30 giữ. `not_before` của tác vụ ghost seat = ngày trưởng phòng quyết + tham số.
 
-### 3.7. Báo cáo SLA (D13-53, D13-67 — chuyển từ 0.5 §3.8, sửa theo gỡ ân hạn)
+### 3.7. API, xem trước, bảng điều khiển (D14-17, D14-33(4))
 
-- Đơn vị `TRANSFER`: `startOn` = ngày hiệu lực; `dueOn` = `due_on` sớm nhất các tác vụ của điều chuyển (`LicensingDashboardApi.revocationTasksOf` trả thêm `dueOn`); điều chuyển
-  chưa có tác vụ ⟹ `dueOn = max(effectiveOn, hôm nay)` (cùng hàm §3.1.4). Bỏ `DEPARTURE_REVOCATION_WORKING_DAYS` khỏi `dashboard-facts.service.ts` (`revocationWindows`).
-  `transferWindows` (dashboard-facts.repo) chọn theo `effective_on` trong khoảng thay `grace_ends_on + 1`.
-- Đơn vị `TASK` (0.5 §3.8 giữ nguyên): mỗi tác vụ thu hồi có `due_on` mà không có lý do đang đứng `DEPARTURE`, `ABRUPT_DEPARTURE`, `TRANSFER`; `startOn` = ngày tạo; đúng hạn ⟺
-  hoàn tất ≤ `dueOn`; `LicensingDashboardApi.revocationTaskUnitsOf(from, to)`. `SlaSource` = `'OFFBOARDING' | 'TRANSFER' | 'TASK'`.
-- Bỏ khối `transferReRequests` khỏi phản hồi (`revocation-sla.dto.ts`, `revocation-sla.policy.ts` `transferReRequestsOf`, `GraceReRequest`, `GraceWindow`,
-  `revocation-sla-query.service.ts` `reRequests`). Sửa mô tả "day after the grace" ở policy / controller.
+- `GET /department-transfers`, `/:id`: bỏ khối `grace`, query `graceEndsBefore`/`graceEndsFrom` (schema query **strict** ⟹ gửi khóa cũ bị 422), `supersededByCaseId`,
+  `oldRights[].regranted` (`transfer-old-rights.service.ts`), pha mới §3.3.6. **Không** thêm `revocationDueOn`.
+- `GET /me/department-transfer` (`me-department-transfer.controller.ts`, `my-transfer.service.ts`; `findInGraceOf` ⟹ `findRevokingOf`): trả điều chuyển `REVOKING` của chính người
+  gọi (ngày hiệu lực, phòng cũ / mới, quyền phòng cũ); không có ⟹ như hiện có (không dữ liệu).
+- Xem trước điều chuyển (Đợt 1 `transfer-impact.service.ts`, `impact-preview.dto.ts`, `transfer-preview.service.ts`): bỏ `graceEndsOn`, `graceReminderOn`, `graceDays()`; `moneyBack`
+  **không đổi**; `provisioningInFlight` theo luật §3.4 (`QUEUED` báo "sẽ hủy", còn lại "IT kiểm").
+- Bảng điều khiển: bỏ `inGrace`, `graceEndingSoon` (`personnel/dashboard-facts/dashboard-facts.repo.ts`, `personnel-dashboard.{api,types}.ts`, `dashboards/progress/*`); `revoking` = đã
+  hiệu lực chưa đóng; `revocationFailed` bỏ điều kiện hết ân hạn. Xóa `graceWindowsOf`, `GraceWindowFacts`, `transferGraceRequests`, `TransferGraceRequestFacts`, `sentInTransferGrace`.
 
-### 3.8. Thu máy `PC` khi điều chuyển (D13-5, D13-50, D13-56, D13-65, D13-66 — 0.5 §3.7 giữ nguyên)
+### 3.8. Báo cáo SLA (0.5 §3.8, sửa theo bỏ ân hạn)
 
-Như 0.5 §3.7: điểm móc `TransferSettlementService.record`; `DevicesApi.openReturnTasksForTransfer(tx, { employeeId, transferId, departmentId: phòng cũ, dueOn })`,
-`dueOn = nthWorkingDayFrom(ngày hiệu lực, 1, ngày nghỉ)` (D13-56, khác hạn thu hồi quyền); `DeviceReturnTaskService` tách vòng lặp, lọc `PC` qua `device_type`; lỗi lan (D13-65);
-việc ở lại với điều chuyển khi nghỉ việc sau đó (D13-66); `LAP`/`OTH` không sinh việc. Migration `20261231005100_devices_return_task_transfer` đúng như 0.5 (cột `transfer_id`,
-`offboarding_case_id` bỏ `NOT NULL`, `CHECK` một chủ, hàm `device_return_tasks_guard()` thêm `transfer_id` bất biến). DTO việc thu máy: `offboardingCaseId` nullable + `transferId`.
+- Đơn vị `TRANSFER`: `startOn` = ngày hiệu lực; `dueOn` = `due_on` sớm nhất của **lý do** `TRANSFER` của điều chuyển (`provisioning_task_reasons.due_on` — không lấy hạn tác vụ vì tác
+  vụ có thể mang lý do `DEPARTURE` hạn khác); chưa có lý do ⟹ `dueOn` = ngày hiệu lực (báo cáo không dùng "hôm nay"). `LicensingDashboardApi.revocationTasksOf` trả thêm `dueOn`
+  theo lý do. `transferWindows` chọn theo `effective_on` trong khoảng. Bỏ `DEPARTURE_REVOCATION_WORKING_DAYS` khỏi `revocationWindows`.
+- Đơn vị `TASK`: như 0.5 §3.8. `SlaSource` = `'OFFBOARDING' | 'TRANSFER' | 'TASK'`.
+- Bỏ `transferReRequests` (dto, `transferReRequestsOf`, `GraceReRequest`, `GraceWindow`, `reRequests`).
 
-### 3.9. Migration nhánh A (cấu trúc, không dữ liệu — D14-27)
+### 3.9. Thu máy `PC` (0.5 §3.7 giữ, thêm)
 
-- `20261231005000_personnel_drop_transfer_grace` (SQL tay, `SET LOCAL lock_timeout = '5s';`): xóa `department_transfers.grace_ends_on`, `grace_reminder_on`, `reminded_at` (cột thứ 6,
-  chỉ ghi khi nhắc ân hạn — cùng D14-17), `superseded_by_case_id` (+ FK, index, CHECK nhắc tới các cột này — liệt kê bằng `\d department_transfers` trên DB CI, ghi thân commit);
-  `license_assignments.replaces_assignment_id` (+ FK, index `@@index([replacesAssignmentId])`); `access_requests.replaces_assignment_id` (+ FK
-  `access_requests_replaces_assignment_id_fkey`, CHECK `access_requests_replaces_assignment_check` — tạo ở `20261113002100_requests_replaces_assignment`); xóa `parameter_values`
-  của 3 khóa bỏ; tạo lại 2 CHECK `limit_exemption_known` chỉ còn `('TRANSFER_OVERLAP', 'ROLE_ENDED')`. Prisma: `personnel.prisma`, `licensing.prisma` (`replaces`, `replacedByRequests`), `requests.prisma`
-  (`replacesAssignment`) theo.
-- `20261231005100_devices_return_task_transfer` (§3.8).
-- Thêm hai tên vào `scripts/verify/merged-migrations.txt` **chỉ khi** điều phối merge (Neon không sửa tệp này).
+Như 0.5 §3.7 (migration `20261231005100_devices_return_task_transfer`). Thêm: migration tạo lại `device_return_tasks_guard()` từ bản mới nhất
+`20261124134500_device_return_tasks_guard_open_columns`; tệp đọc `offboarding_case_id` phải nhận `null`: `device-return-task-{query,notifier,sweep}.service.ts`,
+`device-return-task.{policy,controller}.ts`, `department-open-work.listener.ts`, `return-task-completion.service.ts` (+ spec).
 
 ### 3.10. Seed (D14-27)
 
-Seed MF-3 (`src/cli/seed/**`: điều chuyển "ENG1, ENG2, DES1 đang ân hạn") viết lại theo luật mới, 2–3 bản ghi mỗi trạng thái (luật seed): `PENDING` (hiệu lực ngày tương lai),
-`REVOKING` (hiệu lực ngày qua, tác vụ `TRANSFER` hạn = ngày hiệu lực — một đúng hạn, một quá hạn), `CLOSED`; một điều chuyển kèm việc thu máy `PC`. Ngày tương đối. Bỏ dữ liệu
-R-49 / `K1` năm chuyển phòng nếu seed có. `seed-rerun` (integration) xanh.
+Sửa `src/cli/seed/fixture/shared-demo-v5/` (`usage.ts`, `organization.ts`, `requests-extra.ts` R53, `demo-fixture.types.ts`, `README.md`, `DEMO-DATA-MAP.md`) + spec seed:
+`NV-ITO1` hiệu lực D0 ⟹ `REVOKING`, tác vụ `TRANSFER` hạn D0; `NV-DES4` hiệu lực D0+7 ⟹ `PENDING`; quyết định ghost seat ghi "7 ngày ân hạn" (`usage.ts`) theo mặc định 0.
+Sửa chữ README "ENG1, ENG2, DES1 đang ân hạn" (sai — họ chỉ được đặt phòng từ hôm qua). Không ghi lùi ngày bằng SQL. `test/support/seed-v6-queries.ts` bỏ cột `grace_ends_on`.
+`seed-rerun` xanh.
 
-## 4. Thiết kế — nhánh B (Bảo) `feat/d2b-thu-hoi`
+### 3.11. Tham số + migration xóa cột (cuối nhánh A — D14-8, D14-12, D14-17, D14-27, D14-33)
 
-Phần 0.5 không đụng ân hạn. Bắt đầu khi Bảo xong Đợt 1b nấc 2; nhánh tách từ `dev` mới nhất; **merge sau nhánh A** (rebase lên `dev` sau khi A merge — §5).
+- `parameter-definitions.policy.ts` (+ spec khóa số): bỏ `TRANSFER_GRACE_WORKING_DAYS`, `TRANSFER_GRACE_REMINDER_WORKING_DAYS`, `DEPARTURE_REVOCATION_WORKING_DAYS`;
+  `GHOST_SEAT_REVOCATION_GRACE_DAYS` mặc định 0; mô tả `REVOCATION_DUE_WORKING_DAYS`: "Hạn thu hồi thường: số ngày làm việc IT có để thu hồi một quyền ghost seat, hoàn trả,
+  trưởng phòng báo không cần hay hết thời hạn, đếm ngày mở là ngày 1". **Không** xóa dòng `parameter_values` (D14-33(3)). Test chèn dòng 3 khóa bỏ (vd. integration nghỉ việc)
+  sửa setup.
+- Migration `20261231005200_personnel_drop_transfer_grace` (SQL tay, `SET LOCAL lock_timeout = '5s';`, không bước dữ liệu), theo thứ tự:
+  1. `CREATE OR REPLACE FUNCTION department_transfers_guard()` = bản `20261113002000` bỏ 4 cột và bỏ nhánh mở lại điều chuyển bị thay; giữ "ảnh chụp ghi một lần" và khóa cột đóng.
+  2. `CREATE OR REPLACE FUNCTION license_assignment_reject_change()` = bản `20261203000300` bỏ `replaces_assignment_id`.
+  3. `DROP COLUMN`: `department_transfers.grace_ends_on`, `grace_reminder_on`, `reminded_at`, `superseded_by_case_id` (+ FK/index); `license_assignments.replaces_assignment_id`
+     (+ FK, index); `access_requests.replaces_assignment_id` (+ FK `access_requests_replaces_assignment_id_fkey`, CHECK `access_requests_replaces_assignment_check`). Tên FK / index
+     lấy từ `prisma/migrations/**`, ghi thân commit.
+  4. Kiểm trước khi viết: `git grep -l -E "grace_ends_on|grace_reminder_on|reminded_at|superseded_by_case_id|replaces_assignment_id" prisma/migrations` — hàm / trigger nào (bản
+     mới nhất) còn nhắc cột ⟹ tạo lại theo cách bước 1–2, ghi thân commit.
+     Prisma: `personnel.prisma`, `licensing.prisma`, `requests.prisma`. Trước task này: `git grep -nE "grace_ends_on|grace_reminder_on|reminded_at|superseded_by_case_id|replaces_assignment_id|graceEndsOn|graceReminderOn|replacesAssignmentId|supersededByCaseId" src test`
+     phải 0 kết quả ngoài `src/generated/**`.
 
-### 4.1. Hạn 3 nguồn (0.5 §3.1, bỏ `TRANSFER`)
+## 4. Thiết kế — nhánh B (Bảo)
 
-Như 0.5 §3.1 mục 1–3 nhưng tập nguồn = `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY` (`TRANSFER` nay luôn có `timing.dueOn` từ nhánh A). **Không** có migration gán hạn tác vụ
-cũ (D14-27). Mô tả tham số: nhánh A sửa (§3.6).
+Bắt đầu khi Bảo xong Đợt 1b nấc 2; tách từ `dev`. Làm **đủ 5 việc** + test khóa (D14-31). Merge **sau A**: CI của B trước khi rebase lên `dev` có A có thể đỏ gate `migration-order`
+— không tính là lỗi; xong trước A thì chờ A merge, rebase, rồi mới xin review. B **không** sửa `parameter-definitions.policy.ts`.
 
-### 4.2. Nhắc quá hạn chung (0.5 §3.2 giữ nguyên)
+### 4.1. Hạn 3 nguồn (0.5 §3.1 mục 1–3)
 
-`GhostSeatRevocationOverdueService`/`Repo`: tác vụ `due_on < hôm nay`, trạng thái còn mở, mệnh đề `none` (D13-63); mã `GHOST_SEAT_REVOCATION_OVERDUE` / `REVOCATION_TASK_OVERDUE`,
-một khóa trùng, audit `PROVISIONING_TASK.REVOCATION_OVERDUE`. Áp cho cả tác vụ `TRANSFER` (có hạn từ nhánh A) và `PLAN_SWITCH`.
+Tập nguồn = `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY` (bỏ `TRANSFER` — A luôn truyền `timing.dueOn`). Hàm thuần mới ở `licensing/provisioning/revocation-open.policy.ts`:
+`dueOnOfSource(source, openedOn, n, nonWorking): BusinessDate | null` (nguồn ngoài 3 nguồn ⟹ null). Không migration backfill (D14-27).
 
-### 4.3. `revocation` ở chi tiết quyền của người (0.5 §3.4 giữ nguyên)
+### 4.2. Nhắc quá hạn chung — 0.5 §3.2 nguyên văn
 
-### 4.4. Route ứng viên kế nhiệm (0.5 §3.5 giữ nguyên)
+### 4.3. `revocation` ở chi tiết quyền của người — 0.5 §3.4 nguyên văn
 
-### 4.5. Job tự chuyển _đã nghỉ việc_ (0.5 §3.6 giữ nguyên) + mô tả hạn nghỉ việc
+### 4.4. Route ứng viên kế nhiệm — 0.5 §3.5 nguyên văn
 
-Như 0.5 §3.6, migration đổi tên `20261231006200_personnel_marked_left_by_system_value`, `20261231006300_personnel_system_marks_left`. Thêm: sửa mô tả `revocation.dueOn` ở
-`offboarding.dto.ts` và mô tả danh sách ở `offboarding.controller.ts` thành "the last working day itself (the IT Admin is late from the next day)".
+### 4.5. Job tự chuyển _đã nghỉ việc_ (0.5 §3.6) + mô tả hạn nghỉ việc
 
-## 5. Chia nhánh, tệp, thứ tự (D14-18)
+Như 0.5 §3.6, migration đổi tên `20261231006200_personnel_marked_left_by_system_value`, `20261231006300_personnel_system_marks_left`. Thêm: mô tả OpenAPI `revocation.dueOn`
+(`offboarding.dto.ts`) và mô tả danh sách (`offboarding.controller.ts`) thành "the last working day itself (the IT Admin is late from the next day)".
 
-- **Thứ tự merge:** Đợt 1b (`…4000`) ⟹ **A** (`…5000`, `…5100`) ⟹ **B** (`…6200`, `…6300`). Deploy một lần sau B (D14-4) ⟹ Owner duyệt `seed:reset` trên VPS (D14-27).
-- **Tệp chung** (cả hai nhánh sửa, khác dòng): `prisma/models/personnel.prisma` (A xóa cột điều chuyển; B thêm giá trị enum), `notifications/public/notifications.types.ts`,
-  `notifications/inbox/inbox.policy.ts`, `notifications/inbox/notification-target.policy.ts` (A bỏ 2 mã, sửa khóa tham số; B thêm 1 mã), `licensing/public/licensing.types.ts`,
-  `licensing/public/licensing.api.ts` (A bỏ R-49, thêm `revocationDueOnOfTransfers`; B thêm `revocation` vào `HeldSoftware`), `personnel/personnel.module.ts`, `personnel/README.md`,
-  `licensing/README.md`; tệp sinh (`openapi.json`, `docs/generated/*`, `src/generated/**`). B rebase sau khi A merge, giải xung đột giữ cả hai phía, sinh lại tệp sinh.
-- **Mọi tệp khác thuộc đúng một nhánh** theo PLAN; sửa tệp ngoài danh sách nhánh mình ⟹ dừng phiên (§9).
+### 4.6. Test khóa phần đã có — 0.5 T9 (VD-27, VD-28)
+
+## 5. Tệp chung giữa A và B
+
+| Tệp                                                                                                                                                                                          | A làm                                   | B làm                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------- |
+| `prisma/models/personnel.prisma`                                                                                                                                                             | Xóa cột điều chuyển                     | Thêm giá trị enum `MARKED_LEFT_BY_SYSTEM`    |
+| `notifications/public/notifications.types.ts`, `notifications/inbox/{inbox.policy,notification-target.policy}.ts` (+ spec, `inbox-mf23.policy.spec.ts`, `notification-text.domains.spec.ts`) | Bỏ 2 mã, sửa `TRANSFER_RIGHTS_REVOKING` | Thêm `REVOCATION_TASK_OVERDUE`               |
+| `licensing/public/{licensing.api,licensing.types,licensing.extension-points}.ts`, `licensing/licensing.module.ts`                                                                            | Bỏ R-49, thêm `grantTaskStatusOf`       | `revocation` ở `HeldSoftware`, phụ thuộc mới |
+| `personnel/personnel.module.ts`, `personnel/README.md`, `licensing/README.md`                                                                                                                | Đổi tên, bỏ provider                    | Thêm provider / mô tả                        |
+| Tệp sinh (`openapi.json`, `docs/generated/*`, `src/generated/**`)                                                                                                                            | Sinh lại                                | Sinh lại sau rebase                          |
+
+Mọi tệp khác thuộc đúng một nhánh (PLAN). B rebase sau A, giải xung đột ở các tệp này giữ cả hai phía, sinh lại tệp sinh.
 
 ## 6. Hành vi theo vai
 
-| Vai          | Thấy / làm                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Employee     | Ngày hiệu lực điều chuyển: một thông báo "quyền phòng cũ thu hồi từ hôm nay"; muốn dùng tiếp ⟹ Request ở phòng mới sau khi quyền cũ thu hồi xong        |
-| Trưởng phòng | Được báo ngày hiệu lực (cả phòng cũ và mới); chi tiết quyền người trong phòng có nguồn + hạn thu hồi (B)                                                |
-| IT Admin     | Tác vụ thu hồi điều chuyển hạn = ngày hiệu lực, nghỉ việc hạn = ngày cuối; 3 nguồn còn lại hạn N ngày làm việc (B); quá hạn được nhắc (B); thu máy `PC` |
-| Super Admin  | Hồ sơ tự sang _đã nghỉ việc_ (B); route ứng viên (B); đặt ân hạn ghost seat 1–30 nếu muốn                                                               |
-| Finance      | Không đổi (tiền trả về phòng cũ từ ngày hiệu lực — Đợt 1)                                                                                               |
+| Vai          | Thấy / làm                                                                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Employee     | Ngày hiệu lực: một thông báo "quyền phòng cũ thu hồi từ {ngày}; cần dùng tiếp thì gửi Request sau khi IT thu hồi xong"; xin lại gói đang giữ bị từ chối tới khi thu hồi xong |
+| Trưởng phòng | Được báo ngày hiệu lực (phòng cũ và mới); B: chi tiết quyền người trong phòng có nguồn + hạn thu hồi                                                                         |
+| IT Admin     | Tác vụ điều chuyển hạn = ngày hiệu lực; nghỉ việc hạn = ngày cuối; quyền cấp muộn hạn = ngày cấp xong; B: 3 nguồn còn lại hạn N ngày làm việc, nhắc quá hạn; thu máy `PC`    |
+| Super Admin  | B: hồ sơ tự sang _đã nghỉ việc_, route ứng viên; đặt ân hạn ghost seat 0–30                                                                                                  |
+| Finance      | Không đổi                                                                                                                                                                    |
 
-## 7. `VD-n` (lịch 2026: 11/12 T6, 14/12 T2, 16/12 T4, 18/12 T6, 19/12 T7, 21/12 T2; không ngày lễ; mức: U unit, I integration, H http, M migration — I/H/M chỉ chạy CI)
+## 7. `VD-n`
+
+Lịch 2026: 11/12 T6, 14/12 T2, 15/12 T3, 16/12 T4, 17/12 T5, 18/12 T6, 19/12 T7, 21/12 T2; không ngày lễ. Mức: U unit, I integration, H http, M migration (I/H/M chỉ chạy CI).
 
 ### 7.1. Nhánh A
 
-| VD          | Cho                                                                                                                                | Khi                                                                                 | Thì                                                                                                                                                                                                                                                      | Mức |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| A-1         | Hồ sơ nghỉ việc `WITH_LAST_DAY`, ngày cuối T6 18/12                                                                                | Ghi hồ sơ; IT mở 2 tác vụ thu hồi                                                   | `revocation_due_on` 18/12; 2 lý do `DEPARTURE` `due_on` 18/12                                                                                                                                                                                            | I   |
-| A-2         | `BLOCK_NOW` ghi T2 14/12                                                                                                           | Ghi                                                                                 | Hạn 14/12                                                                                                                                                                                                                                                | U   |
-| A-3         | `revocationDueOn('2026-12-19')` (T7)                                                                                               | Gọi hàm                                                                             | `2026-12-19`                                                                                                                                                                                                                                             | U   |
-| A-4         | Hồ sơ A-1 còn quyền chưa thu                                                                                                       | `isRevocationOverdue` ngày 18/12; 21/12                                             | 18/12 `false`; 21/12 `true`                                                                                                                                                                                                                              | U   |
-| A-5         | Người giữ Figma (`K2`) + Jira (`K1`), điều chuyển ENG ⟹ DES hiệu lực T2 14/12                                                      | Bộ quét chạy 14/12                                                                  | 2 tác vụ `TRANSFER` `due_on` 14/12, hàng đợi IT phòng DES; pha `REVOKING`; 1 thông báo `TRANSFER_RIGHTS_REVOKING` cho mỗi: người chuyển, trưởng ENG, trưởng DES, IT ENG, IT DES; 0 thông báo `TRANSFER_GRACE_*`; audit `DEPARTMENT_TRANSFER.TOOK_EFFECT` | I   |
-| A-6         | Như A-5 nhưng bộ quét lần đầu thấy hiệu lực T4 16/12                                                                               | Quét 16/12                                                                          | `due_on` 16/12                                                                                                                                                                                                                                           | I   |
-| A-7         | Điều chuyển hiệu lực T7 19/12                                                                                                      | Quét 19/12; IT hoàn tất T2 21/12                                                    | `due_on` 19/12; SLA `source=TRANSFER` đơn vị trễ                                                                                                                                                                                                         | I   |
-| A-8         | Người không giữ quyền nào, hiệu lực 14/12                                                                                          | Quét 14/12                                                                          | Điều chuyển `CLOSED` cùng lượt; thông báo `rightCount = 0` cho người chuyển + 2 trưởng phòng + IT 2 phòng                                                                                                                                                | I   |
-| A-9         | Request trả phí phòng ENG cho người chuyển, tác vụ `GRANT` `QUEUED`; Request gia hạn `AWAITING_EXECUTION` tác vụ `EXTEND` `QUEUED` | Hiệu lực 14/12                                                                      | Cả hai tác vụ `CANCELLED`, Request hủy lý do `SYSTEM_BENEFICIARY_TRANSFERRED`, tiền giữ chỗ trả về ENG; IT + người yêu cầu được báo; audit `TOOK_EFFECT.grantsCancelled = 2`                                                                             | I   |
-| A-10        | Như A-9 nhưng tác vụ `GRANT` `IN_PROGRESS`                                                                                         | Hiệu lực 14/12; IT hoàn tất cấp T4 16/12                                            | 14/12: tác vụ giữ, IT được báo (`requestsToCheck = 1`), điều chuyển không đóng dù hết quyền ảnh chụp; 16/12: tác vụ `TRANSFER` cho quyền vừa cấp `due_on` 16/12                                                                                          | I   |
-| A-11        | Như A-10 nhưng IT đóng tác vụ `CLOSED_FAILED` 16/12, quyền ảnh chụp đã thu xong                                                    | Kết thúc Request                                                                    | Không mở thu hồi; điều chuyển `CLOSED`                                                                                                                                                                                                                   | I   |
-| A-12        | Như A-9 nhưng điều chuyển của người **nghỉ việc** (phạm vi `ALL_OPEN`)                                                             | Chặn quyền                                                                          | Hành vi cũ: `QUEUED` vẫn theo đường hiện có (không dùng nguyên nhân `TRANSFER_EFFECTIVE`)                                                                                                                                                                | I   |
-| A-13        | Người A-5 còn giữ Figma (tác vụ `TRANSFER` chưa xong), gửi Request Figma ở DES                                                     | Gửi                                                                                 | `ACCESS_REQUEST.ALREADY_HOLDS_ACCESS`; sau khi IT hoàn tất thu hồi ⟹ gửi được, không `limitExemption`                                                                                                                                                    | I   |
-| A-14        | Người A-5, tác vụ `TRANSFER` đang mở; Super Admin ghi nghỉ việc 16/12, IT mở thu hồi theo hồ sơ                                    | Ghi; mở                                                                             | Tác vụ có thêm lý do `DEPARTURE`; điều chuyển vẫn `REVOKING`, đóng khi tác vụ hoàn tất; không `SUPERSEDED`                                                                                                                                               | I   |
-| A-15        | Điều chuyển `PENDING`, `REVOKING`, `CLOSED`, `CANCELLED`                                                                           | `GET /department-transfers`, `/:id`                                                 | `phase` đúng 4 giá trị; không có `grace`; `revocationDueOn` = 14/12 (A-5), `null` khi `PENDING`; query `graceEndsBefore` ⟹ 422 `VALIDATION_ERROR`                                                                                                        | H   |
-| A-16        | Tham số ghost seat không đặt; trưởng phòng quyết thu hồi ghost seat T2 14/12                                                       | Quyết                                                                               | `not_before` 14/12; đặt tham số 7 ⟹ `not_before` 21/12                                                                                                                                                                                                   | U   |
-| A-17        | Ghost seat của người đang có điều chuyển `REVOKING`                                                                                | Escalation chạy                                                                     | Không có lý do bỏ qua `TRANSFER_GRACE` (đi luật thường)                                                                                                                                                                                                  | U   |
-| A-18        | Tác vụ `RETURN` hạn 11/12 xong 14/12; `PLAN_SWITCH` hạn 15/12 xong 15/12; tác vụ có `TRANSFER` + `RETURN`                          | `GET /reports/revocation-sla?source=TASK`                                           | 2 đơn vị; tác vụ có `TRANSFER` thuộc đơn vị điều chuyển (0.5 VD-31)                                                                                                                                                                                      | I   |
-| A-19        | SLA khoảng chứa A-5                                                                                                                | `GET /reports/revocation-sla`                                                       | Không có khóa `transferReRequests`; đơn vị điều chuyển `startOn` 14/12, `dueOn` 14/12                                                                                                                                                                    | H   |
-| A-20        | Xem trước điều chuyển (Đợt 1) người giữ `K2`                                                                                       | `GET` xem trước                                                                     | Không có `graceEndsOn`; `moneyBack` như test Đợt 1                                                                                                                                                                                                       | I   |
-| A-21        | Sau migration `…5000`                                                                                                              | Đọc `information_schema.columns`; chèn Request `limit_exemption = 'TRANSFER_GRACE'` | 6 cột không còn; 3 khóa tham số không còn; chèn bị `23514`                                                                                                                                                                                               | M   |
-| A-22        | Tham số                                                                                                                            | Đọc định nghĩa                                                                      | Không có 3 khóa bỏ; `GHOST_SEAT_REVOCATION_GRACE_DAYS` mặc định 0                                                                                                                                                                                        | U   |
-| A-23        | Bảng điều khiển tiến độ                                                                                                            | `GET` progress                                                                      | Khối điều chuyển không có `inGrace`, `graceEndingSoon`; `revoking` đếm `EFFECTIVE` chưa đóng                                                                                                                                                             | U   |
-| A-24        | Seed                                                                                                                               | `seed-rerun`                                                                        | Xanh; có điều chuyển `PENDING`, `REVOKING` (1 đúng hạn, 1 quá hạn), `CLOSED`                                                                                                                                                                             | I   |
-| A-25 → A-31 | = 0.5 VD-23, 23b, 24, 25, 26, 26b, 36 (thu máy `PC`)                                                                               | —                                                                                   | Như 0.5                                                                                                                                                                                                                                                  | I/M |
-| A-32        | `transferRevocationDueOn('2026-12-14','2026-12-16')`, `('2026-12-19','2026-12-19')`, `('2026-12-21','2026-12-14')`                 | Gọi hàm                                                                             | 16/12; 19/12; 21/12                                                                                                                                                                                                                                      | U   |
+| VD          | Cho                                                                                                                                        | Khi                                                                                                  | Thì                                                                                                                                                                                                                                                                                                                       | Mức |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| A-1         | Hồ sơ `WITH_LAST_DAY`, ngày cuối T6 18/12                                                                                                  | Ghi hồ sơ; IT mở 2 tác vụ thu hồi                                                                    | `revocation_due_on` 18/12 (CHECK `>=` nhận); 2 lý do `DEPARTURE` `due_on` 18/12                                                                                                                                                                                                                                           | I   |
+| A-2         | `revocationDueOn('2026-12-14')`                                                                                                            | Gọi                                                                                                  | `2026-12-14`                                                                                                                                                                                                                                                                                                              | U   |
+| A-3         | `revocationDueOn('2026-12-19')` (T7)                                                                                                       | Gọi                                                                                                  | `2026-12-19`                                                                                                                                                                                                                                                                                                              | U   |
+| A-4         | Hồ sơ A-1 còn quyền chưa thu                                                                                                               | `isRevocationOverdue` ngày 18/12; 21/12                                                              | `false`; `true`                                                                                                                                                                                                                                                                                                           | U   |
+| A-5         | Người giữ Figma (`K2`) + Jira (`K1`), điều chuyển ENG ⟹ DES hiệu lực T2 14/12                                                              | Ghi hiệu lực 14/12                                                                                   | Ảnh chụp 2 quyền; 1 thông báo `TRANSFER_RIGHTS_REVOKING` (`rightCount` 2, `dueOn` 14/12) cho mỗi: người chuyển, trưởng ENG, trưởng DES, IT ENG, IT DES; audit `TOOK_EFFECT`; 0 thông báo `TRANSFER_GRACE_*`                                                                                                               | I   |
+| A-6         | Như A-5                                                                                                                                    | Bộ quét 14/12                                                                                        | 2 tác vụ `TRANSFER` `due_on` 14/12, hàng đợi IT DES; pha `REVOKING`; không thông báo mới                                                                                                                                                                                                                                  | I   |
+| A-7         | Như A-5 nhưng bộ quét lần đầu chạy T4 16/12                                                                                                | Quét 16/12                                                                                           | `due_on` 16/12                                                                                                                                                                                                                                                                                                            | I   |
+| A-8         | Hiệu lực T7 19/12                                                                                                                          | Quét 19/12; IT hoàn tất T2 21/12                                                                     | `due_on` 19/12; SLA đơn vị điều chuyển trễ                                                                                                                                                                                                                                                                                | I   |
+| A-9         | Người không giữ quyền, hiệu lực 14/12                                                                                                      | Ghi hiệu lực; quét                                                                                   | `snapshot_before.rights = []`; thông báo `rightCount 0` cho người chuyển, 2 trưởng phòng, IT 2 phòng; quét ⟹ `CLOSED`                                                                                                                                                                                                     | I   |
+| A-10        | Request trả phí ENG (`GRANT` `QUEUED`); Request gia hạn ENG (`EXTEND` `QUEUED`) cho quyền Jira trong ảnh chụp                              | Hiệu lực 14/12                                                                                       | 2 tác vụ `CANCELLED` (nguyên nhân `TRANSFER_EFFECTIVE`), 2 Request hủy `SYSTEM_BENEFICIARY_TRANSFERRED`, tiền giữ chỗ về ENG; IT ENG nhận 2 `GRANT_TASK_CANCELLED`, người yêu cầu nhận `REQUEST_CANCELLED_BENEFICIARY_GONE`; audit `requestsCancelled 2`, `grantsCancelled 2`, `requestsToCheck 0`; Jira vẫn bị thu (A-6) | I   |
+| A-11        | Request nhóm 3 người ENG, dòng người chuyển `GRANT` `QUEUED`                                                                               | Hiệu lực 14/12                                                                                       | Chỉ dòng người chuyển hủy, tác vụ của dòng đó `CANCELLED`; 2 dòng khác giữ                                                                                                                                                                                                                                                | I   |
+| A-12        | Request trả phí ENG, tác vụ `GRANT` `IN_PROGRESS`                                                                                          | Hiệu lực 14/12; quét 14/12; IT xong 2 tác vụ thu 15/12; IT xong cấp T4 16/12; quét 16/12             | 14/12: tác vụ cấp giữ, IT được báo, `requestsToCheckIds` có Request; 15/12 sau quét: điều chuyển **không** đóng; quét 16/12: tác vụ `TRANSFER` cho quyền mới `due_on` 16/12                                                                                                                                               | I   |
+| A-13        | Như A-12 nhưng IT đóng tác vụ cấp `CLOSED_FAILED` 16/12                                                                                    | Quét 16/12                                                                                           | Không mở thu hồi; điều chuyển `CLOSED`                                                                                                                                                                                                                                                                                    | I   |
+| A-14        | Người nghỉ việc chặn quyền ngay (`ALL_OPEN`), Request có tác vụ `GRANT` `QUEUED`                                                           | Chặn quyền                                                                                           | Kết quả như hiện có (`verdictOf` theo trạng thái Request, nguyên nhân `BENEFICIARY_LEFT`); không có lần gọi nào với `TRANSFER_EFFECTIVE`                                                                                                                                                                                  | I   |
+| A-15        | `verdictOf` phạm vi `PAID_OLD_DEPARTMENT`, Request `EXECUTING`, `liveTaskStatus` = `QUEUED` / `IN_PROGRESS` / `RETRY_SCHEDULED`            | Gọi                                                                                                  | `CANCEL` / `NEEDS_IT_CHECK` / `NEEDS_IT_CHECK`                                                                                                                                                                                                                                                                            | U   |
+| A-16        | Người A-5 còn Figma (tác vụ `TRANSFER` chưa xong) gửi Request Figma ở DES                                                                  | Gửi; IT hoàn tất thu hồi; gửi lại                                                                    | `ALREADY_HOLDS_ACCESS`; lần sau nhận, `limitExemption` null                                                                                                                                                                                                                                                               | I   |
+| A-17        | Người A-5, tác vụ `TRANSFER` Figma hạn 14/12 đang mở; Super Admin ghi nghỉ việc 16/12, ngày cuối 18/12; IT mở thu hồi theo hồ sơ           | Mở                                                                                                   | Tác vụ Figma thêm lý do `DEPARTURE` hạn 18/12; hạn tác vụ vẫn 14/12; điều chuyển `REVOKING`, đóng khi tác vụ xong; SLA `TRANSFER` `dueOn` 14/12                                                                                                                                                                           | I   |
+| A-18        | Điều chuyển ở 4 pha                                                                                                                        | `GET /department-transfers`; gọi kèm `graceEndsBefore`                                               | `phase` ∈ {`PENDING`, `REVOKING`, `CLOSED`, `CANCELLED`}; không `grace`, `supersededByCaseId`; 422 `VALIDATION_ERROR`                                                                                                                                                                                                     | H   |
+| A-19        | Khuyến nghị ghost seat mở, người giữ có điều chuyển `REVOKING`                                                                             | `escalation` policy                                                                                  | `SKIP`, lý do `TRANSFER_REVOKING`                                                                                                                                                                                                                                                                                         | U   |
+| A-20        | Tham số ghost seat không đặt; trưởng phòng quyết thu hồi T2 14/12; đặt 7                                                                   | Quyết                                                                                                | `not_before` 14/12; với 7: 21/12                                                                                                                                                                                                                                                                                          | U   |
+| A-21        | Tác vụ `RETURN` `due_on` 11/12 (ghi thẳng ở fixture) xong 14/12; `PLAN_SWITCH` hạn 15/12 xong 15/12; tác vụ có lý do `TRANSFER` + `RETURN` | `GET /reports/revocation-sla?source=TASK`                                                            | 2 đơn vị: `RETURN` `dueOn` 11/12 trễ; `PLAN_SWITCH` `dueOn` 15/12 đúng hạn; tác vụ thứ ba không thành đơn vị `TASK`                                                                                                                                                                                                       | I   |
+| A-22        | A-7 (`due_on` 16/12, hiệu lực 14/12)                                                                                                       | `GET /reports/revocation-sla?source=TRANSFER`                                                        | `startOn` 14/12, `dueOn` 16/12; phản hồi không có `transferReRequests`                                                                                                                                                                                                                                                    | H   |
+| A-23        | Xem trước điều chuyển của người có Request như A-10 + A-12                                                                                 | `GET` xem trước                                                                                      | Không `graceEndsOn`, `graceReminderOn`; `moneyBack` như test Đợt 1; Request `QUEUED` "sẽ hủy", `IN_PROGRESS` "IT kiểm"                                                                                                                                                                                                    | I   |
+| A-24        | Sau migration `…5200`                                                                                                                      | Đọc `information_schema.columns`; `UPDATE` đóng 1 điều chuyển đã hiệu lực; `UPDATE` kết thúc 1 quyền | 6 cột không còn; hai `UPDATE` thành công                                                                                                                                                                                                                                                                                  | M   |
+| A-25        | Định nghĩa tham số                                                                                                                         | Đọc                                                                                                  | Không 3 khóa bỏ; `GHOST_SEAT_REVOCATION_GRACE_DAYS` mặc định 0                                                                                                                                                                                                                                                            | U   |
+| A-26        | `dashboardProgressOf` với 2 điều chuyển `REVOKING`                                                                                         | Gọi policy                                                                                           | `revoking` 2; không có `inGrace`, `graceEndingSoon`                                                                                                                                                                                                                                                                       | U   |
+| A-27        | Seed                                                                                                                                       | `seed-rerun`                                                                                         | Xanh; `NV-ITO1` `REVOKING`, tác vụ hạn D0; `NV-DES4` `PENDING`                                                                                                                                                                                                                                                            | I   |
+| A-28        | `transferRevocationDueOn('2026-12-14','2026-12-16')`, `('2026-12-19','2026-12-19')`, `('2026-12-14','2026-12-14')`                         | Gọi                                                                                                  | 16/12; 19/12; 14/12                                                                                                                                                                                                                                                                                                       | U   |
+| A-29        | Người A-5 ngày 15/12; người không điều chuyển                                                                                              | `GET /me/department-transfer`                                                                        | Trả điều chuyển `REVOKING`; không dữ liệu                                                                                                                                                                                                                                                                                 | H   |
+| A-30 → A-36 | = 0.5 VD-23, 23b, 24, 25, 26, 26b, 36 (thu máy `PC`)                                                                                       | —                                                                                                    | Như 0.5                                                                                                                                                                                                                                                                                                                   | I/M |
 
-### 7.2. Nhánh B
+### 7.2. Nhánh B — ánh xạ 0.5
 
-0.5 VD-2 → VD-10, VD-13 → VD-22b, VD-27 → VD-30, VD-32 giữ nguyên số (đổi tiền tố `B-`), trừ: VD-1 đổi nguồn `TRANSFER` ⟹ `RETURN` (mở T6 11/12 ⟹ `due_on` T5 17/12); thêm
-**B-1b**: mở `TRANSFER` không `timing` (không còn nơi gọi nào như vậy — gọi thẳng `RevocationService.open` trong test) ⟹ `due_on` null (không thuộc 3 nguồn); VD-7, VD-10 đổi tác vụ
-`TRANSFER` ⟹ `RETURN`; **bỏ** VD-11, VD-12, VD-23 → VD-26b, VD-31, VD-34 → VD-36 (sang A hoặc bỏ). Thêm **B-33**: `GET /departures` mô tả + `revocation.dueOn` = ngày cuối (hồ sơ A-1)
-— chạy sau rebase lên A.
+| 0.5                   | 0.7                                                                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-1                  | **B-1** đổi nguồn: `RETURN` mở T6 11/12 ⟹ `due_on` T5 17/12                                                                                                       |
+| VD-2 → VD-6b          | B-2 → B-6b giữ                                                                                                                                                    |
+| VD-7, VD-10           | B-7, B-10: tác vụ `TRANSFER` ⟹ `RETURN`                                                                                                                           |
+| VD-7b, VD-8, VD-9     | B-7b, B-8, B-9 giữ                                                                                                                                                |
+| VD-11, VD-12          | **Bỏ** (thay bằng A-6, A-22)                                                                                                                                      |
+| VD-13 → VD-22b        | B-13 → B-22b giữ                                                                                                                                                  |
+| VD-23 → VD-26b, VD-36 | **Sang A** (A-30 → A-36)                                                                                                                                          |
+| VD-27, VD-28          | B-27, B-28 giữ (T-B6)                                                                                                                                             |
+| VD-29 → VD-30, VD-32  | B-29 → B-30, B-32 giữ                                                                                                                                             |
+| VD-31                 | **Sang A** (A-21)                                                                                                                                                 |
+| VD-34, VD-34b, VD-35  | **Bỏ** (migration backfill bỏ — D14-27)                                                                                                                           |
+| 0.5 không có VD-33    | —                                                                                                                                                                 |
+| mới                   | **B-1b** (U): gọi thẳng `dueOnOfSource('TRANSFER', …)` ⟹ null. **B-37** (H, sau rebase lên A): `GET /departures` hồ sơ ngày cuối 18/12 ⟹ `revocation.dueOn` 18/12 |
 
-## 8. `MUT-n` (máy = unit trên máy; CI = nhánh tạm `mut/d2a-<MUT>` / `mut/d2b-<MUT>`)
+## 8. `MUT-n` (D14-33(6): CI chỉ cho chỗ rủi ro)
 
-| MUT     | Đột biến                                                                                       | Test bắt   | Chạy    |
-| ------- | ---------------------------------------------------------------------------------------------- | ---------- | ------- |
-| MUT-A1  | Hạn điều chuyển = ngày hiệu lực + 1                                                            | A-32, A-5  | máy     |
-| MUT-A2  | Bỏ `max(…, hôm nay)`                                                                           | A-32, A-6  | máy     |
-| MUT-A3  | Hạn nghỉ việc = ngày làm việc kế sau ngày cuối                                                 | A-3, A-1   | máy     |
-| MUT-A4  | Không hủy tác vụ `QUEUED` phòng cũ                                                             | A-9        | CI      |
-| MUT-A5  | Hủy cả tác vụ `IN_PROGRESS`                                                                    | A-10       | CI      |
-| MUT-A6  | Listener không mở thu hồi khi cấp muộn                                                         | A-10       | CI      |
-| MUT-A7  | Đóng điều chuyển bỏ `pendingOldGrants`                                                         | A-10       | CI      |
-| MUT-A8  | Thông báo bỏ trưởng phòng                                                                      | A-5        | CI      |
-| MUT-A9  | Không gửi thông báo khi `rightCount = 0`                                                       | A-8        | CI      |
-| MUT-A10 | Mặc định ghost seat 7                                                                          | A-22, A-16 | máy     |
-| MUT-A11 | `ALL_OPEN` cũng dùng nguyên nhân `TRANSFER_EFFECTIVE`                                          | A-12       | CI      |
-| MUT-A12 | SLA điều chuyển đọc lại tham số thay `due_on`                                                  | A-19       | CI      |
-| MUT-A13 | Sinh việc thu máy mọi loại máy (0.5 MUT-12)                                                    | A-25       | CI      |
-| MUT-A14 | Giao việc thu máy cho phòng mới (0.5 MUT-13)                                                   | A-25       | CI      |
-| MUT-A15 | `transferId` không ghi (0.5 MUT-19)                                                            | A-25       | CI      |
-| MUT-B*  | = 0.5 MUT-1 → MUT-7, MUT-9 → MUT-11, MUT-14 → MUT-18 (MUT-1: bỏ gán hạn cho `RETURN`, bắt B-1) | như 0.5    | như 0.5 |
+| MUT     | Đột biến                                                                                                                                                     | Test bắt                                       | Chạy     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | -------- |
+| MUT-A1  | `transferRevocationDueOn` = ngày hiệu lực + 1                                                                                                                | A-28                                           | máy      |
+| MUT-A2  | Bỏ `max(…, ngày mở)`                                                                                                                                         | A-28                                           | máy      |
+| MUT-A3  | Hạn nghỉ việc = ngày làm việc kế sau ngày cuối                                                                                                               | A-2, A-3                                       | máy      |
+| MUT-A4  | `verdictOf` không hủy `QUEUED` phòng cũ                                                                                                                      | A-15 (máy), A-10 (CI)                          | máy + CI |
+| MUT-A5  | `verdictOf` hủy cả `IN_PROGRESS`                                                                                                                             | A-15 (máy), A-12 (CI)                          | máy + CI |
+| MUT-A6  | Bộ quét bỏ quyền cấp muộn                                                                                                                                    | A-12                                           | CI       |
+| MUT-A7  | `closureDue` bỏ `pendingOldGrants`                                                                                                                           | A-12                                           | CI       |
+| MUT-A8  | `ALL_OPEN` dùng nguyên nhân `TRANSFER_EFFECTIVE`                                                                                                             | A-14                                           | CI       |
+| MUT-A9  | Mặc định ghost seat 7                                                                                                                                        | A-25                                           | máy      |
+| MUT-A10 | Escalation không bỏ qua khi `REVOKING`                                                                                                                       | A-19                                           | máy      |
+| MUT-A11 | Thu máy mọi loại máy (0.5 MUT-12)                                                                                                                            | spec unit `DeviceReturnTaskService` (lọc `PC`) | máy      |
+| MUT-B   | 0.5 MUT-7, MUT-10, MUT-11: CI. 0.5 MUT-1, MUT-2: máy. 0.5 MUT-3 → 6, 9, 14 → 18: máy nếu có spec unit bắt, không thì **bỏ** và liệt kê trong `PROGRESS-B.md` | như 0.5                                        | —        |
 
-## 9. Kiểm, mục bỏ, dừng phiên, CI đỏ (D13-26)
+## 9. Kiểm, mục bỏ, dừng phiên, CI đỏ
 
-- **Kiểm:** theo SPEC Đợt 1 bản 1.7 §8; task đổi Prisma chạy `pnpm prisma:validate` + `pnpm prisma:generate`; cuối nhánh `pnpm openapi:export`, `pnpm arch:routes`,
-  `pnpm arch:graph`. Migration SQL tay theo `create-migration`, soát bằng agent `prisma-migration-reviewer`. Đổi tên thư mục: `pnpm arch:check` + `pnpm rules:check` xanh.
-- **Mục bỏ:** SPEC chưa nói ⟹ giữ nguyên mục đó, ghi `D-n` vào `PROGRESS.md` (`| D-n | mục | tệp | việc thấy | đề xuất |`), làm tiếp. Không tự chọn phương án.
-- **Dừng phiên:** `VD-n` lệch kết quả SPEC không do test cũ; CI đỏ sau 3 vòng; phải sửa tệp ngoài danh sách nhánh mình.
-- **CI đỏ:** (a) test cũ khóa hành vi SPEC đổi (ân hạn, R-49, `SUPERSEDED`, `TRANSFER_GRACE_*`, hạn nghỉ việc ngày kế, mặc định ghost seat 7, `transferReRequests`, hai `source`
-  SLA, `offboarding_case_id` bắt buộc, `superAdminToMarkLeft`) ⟹ sửa / xóa kỳ vọng **đúng như SPEC**, ghi thân commit; test chỉ kiểm ân hạn / R-49 ⟹ xóa cả tệp, liệt kê trong
-  `PROGRESS.md`; (b) test dùng thứ bị xóa trong setup ⟹ sửa setup; (c) test hành vi không đổi đỏ ⟹ sửa code; (d) hạ tầng ⟹ chạy lại 1 lần.
+- **Kiểm:** SPEC Đợt 1 bản 1.7 §8; task đổi Prisma: `pnpm prisma:validate` + `pnpm prisma:generate`; cuối nhánh `pnpm openapi:export`, `pnpm arch:routes`, `pnpm arch:graph`;
+  migration SQL tay theo skill `create-migration`, soát bằng agent `prisma-migration-reviewer`.
+- **Mục bỏ:** SPEC chưa nói ⟹ giữ nguyên mục đó, ghi `D-n` vào `PROGRESS-A.md` / `PROGRESS-B.md` (`| D-n | mục | tệp | việc thấy | đề xuất |`), làm tiếp. Không tự chọn phương án.
+- **Dừng phiên:** `VD-n` lệch kết quả SPEC không do test cũ; CI đỏ sau 3 vòng; cần sửa tệp ngoài danh sách nhánh (luật này thắng luật mục bỏ).
+- **CI đỏ:** (a) test cũ khóa hành vi SPEC đổi ⟹ sửa kỳ vọng theo SPEC, ghi thân commit; test **chỉ** kiểm ân hạn / R-49 / `SUPERSEDED` / `transferReRequests` ⟹ xóa cả tệp, liệt
+  kê trong PROGRESS; (b) test dùng thứ bị xóa trong setup ⟹ sửa setup; (c) test hành vi không đổi đỏ ⟹ sửa code; (d) hạ tầng ⟹ chạy lại 1 lần, vẫn đỏ ⟹ dừng phiên.
 
-## 10. Quyết định đã chốt (Owner 14/12)
+## 10. Không làm (đã cân nhắc)
 
-| Mã     | Câu                                    | Owner chọn                                                                                                                  |
-| ------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| D14-14 | Request phòng cũ chờ cấp ngày hiệu lực | Hủy tác vụ cấp + Request, trả tiền, báo IT + người yêu cầu                                                                  |
-| D14-15 | Tác vụ cấp đã làm dở                   | Chưa làm (`QUEUED`) hủy; đã làm để IT kết thúc, cấp xong ⟹ thu hồi ngay, hạn = ngày cấp xong                                |
-| D14-16 | Thông báo người điều chuyển            | Một thông báo ngày hiệu lực: dùng lại `TRANSFER_RIGHTS_REVOKING`, thêm trưởng 2 phòng + IT 2 phòng, cả khi 0 quyền          |
-| D14-17 | Cột ân hạn / R-49                      | Xóa 5 cột + pha `SUPERSEDED`                                                                                                |
-| D14-18 | Chia việc                              | 2 nhánh nối tiếp: A Neon ngay, B Bảo sau Đợt 1b nấc 2                                                                       |
-| D14-19 | Hạn rơi ngày nghỉ                      | Đúng ngày lịch                                                                                                              |
-| D14-20 | Chặn IT thu hồi trước ngày cuối        | Không chặn (giữ như hôm nay)                                                                                                |
-| D14-21 | Lúc mở thu hồi điều chuyển             | Bộ quét mỗi giờ                                                                                                             |
-| D14-22 | Tên thư mục / lớp                      | Đổi tên (`transfer-effect/`, bỏ chữ Grace)                                                                                  |
-| D14-23 | Hệ thống thấy hiệu lực muộn            | Hạn = max(ngày hiệu lực, ngày mở)                                                                                           |
-| D14-24 | Hạn tác vụ `TRANSFER` cũ               | Ngày deploy — **thay bởi D14-27** (reset VPS)                                                                               |
-| D14-25 | Thông báo `TRANSFER_GRACE_*` cũ        | Xóa — thực hiện bằng reset VPS (D14-27), code chỉ bỏ mã                                                                     |
-| D14-26 | Nhánh tiền `K1` năm `QĐ-117c`          | Bỏ cùng R-49                                                                                                                |
-| D14-27 | Dữ liệu VPS                            | Reset (`seed:reset`) sau deploy; bỏ mọi migration dữ liệu (D14-10 SQL, D13-49 backfill, D14-24, D14-25, hồ sơ nghỉ việc cũ) |
+Listener `RequestOutcomeListeners` cho quyền cấp muộn (khóa ngược thứ tự, hoàn tác việc cấp — D14-28); thêm `revocationDueOn` ở API điều chuyển (D14-33(4)); cho xin lại khi quyền
+cũ đang bị thu (D14-29); migration dữ liệu (D14-27); thông báo riêng cho quyền cấp muộn.
 
-**Điểm thiết kế điều phối đề xuất (Owner duyệt cùng SPEC):** cờ "đã hiệu lực" = `snapshot_before` (§3.1.2); audit mới `TOOK_EFFECT`, giữ mã cũ trong danh mục; nguyên nhân hủy mới
-`TRANSFER_EFFECTIVE` chỉ cho `QUEUED` (D14-15 "chưa làm" = `QUEUED`; `RETRY_SCHEDULED`/`FAILED` tính là "đã làm"); listener `RequestOutcomeListeners` cho cấp muộn; đóng điều
-chuyển chờ `pendingOldGrants`; enum `TRANSFER_OUT`/`TRANSFER_IN` giữ; tham số ghost seat đổi mặc định (khoảng 0–30 có sẵn); bảng điều khiển bỏ `inGrace`/`graceEndingSoon`; SLA bỏ `transferReRequests`;
-B sửa mô tả hạn nghỉ việc ở 2 tệp offboarding để tệp không giao nhau.
+## 11. Quyết định
 
-## 11. Lịch sử
+D14-4 deploy chung Đợt 1 + 1b + 2 · D14-5 bỏ hẳn ân hạn MF-2/MF-3 · D14-8 hạn = ngày cuối / ngày hiệu lực, bỏ 3 tham số · D14-9 bỏ R-49 · D14-11 gộp vào Đợt 2 · D14-12 ghost seat
+mặc định 0 · D14-14 hủy tác vụ cấp đang chờ · D14-15 chưa làm hủy, đã làm cấp xong thu ngay · D14-16 một thông báo, thêm trưởng 2 phòng + IT 2 phòng · D14-17 xóa cột + pha
+`SUPERSEDED` · D14-18 2 nhánh nối tiếp · D14-19 ngày lịch · D14-20 không chặn thu sớm · D14-21 bộ quét mỗi giờ · D14-22 đổi tên · D14-23 max(ngày hiệu lực, ngày mở) · D14-26 bỏ
+`QĐ-117c` · D14-27 reset VPS, không migration dữ liệu · D14-28 quyền cấp muộn qua bộ quét · D14-29 chấp nhận khoảng trống, sửa chữ · D14-30 thông báo trong giao dịch hiệu lực ·
+D14-31 B làm đủ · D14-32 giữ tạm dừng ghost seat, lý do `TRANSFER_REVOKING` · D14-33 bộ mặc định kỹ thuật (7 điểm). D14-10, D14-24, D14-25 thay bởi D14-27.
 
-0.1 → 0.3 (13/12) nháp; **0.4** sau EGM đầy đủ; **0.5** (13/12 khuya) điều phối review. **0.6 (14/12)** — gỡ ân hạn MF-2/MF-3 + R-49 + `K1` năm `QĐ-117c` (D14-5 → D14-27); chia
-nhánh A / B; bỏ FB-21/22, migration backfill `…5000` cũ; SLA + thu máy `PC` sang A; VD/MUT đánh lại theo nhánh.
+## 12. Lịch sử
+
+0.1 → 0.5 (13/12). **0.6 (14/12)** gỡ ân hạn + R-49, chia nhánh. **0.7 (14/12)** sau EGM đầy đủ: 2 hàm trigger + CHECK nghỉ việc; bỏ listener (bộ quét bắt quyền cấp muộn qua
+`requestsToCheckIds`); bỏ `claim`; thông báo trong giao dịch hiệu lực; ghost seat giữ tạm dừng; danh sách R-49 đủ (SQL thô, giữ guard GH-4); không bước dữ liệu; đóng băng 0.5;
+ánh xạ VD; MUT CI rút gọn; seed theo tệp thật; reset VPS bằng `scripts/ops/seed.sh`.
