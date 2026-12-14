@@ -381,11 +381,11 @@ describe('budget.year and budget.next-year (T9b)', () => {
       .map((post) => (post.body as { decision: string }).decision);
     expect(decisions).toEqual(['RETURN']);
     expect(world.proposals.every((proposal) => proposal.year === 2027)).toBe(true);
-    expect(
-      world.posts
-        .filter((post) => post.path === '/budget-proposals')
-        .map((post) => (post.body as { year: number }).year),
-    ).toEqual([2027, 2027, 2027]);
+    const submitted = world.posts.filter((post) => post.path === '/budget-proposals');
+    for (const post of submitted) {
+      expect(post.body).toMatchObject({ attachmentIds: ['uploaded-file-1'], formAttachmentId: 'uploaded-file-1' });
+    }
+    expect(submitted.map((post) => (post.body as { year: number }).year)).toEqual([2027, 2027, 2027]);
   });
 
   it('is present, writing and locking nothing, when the proposals and target versions exist and the cycle is already locked (a rerun)', async () => {

@@ -55,6 +55,7 @@ export class FakeObjectStorage implements ObjectStoragePort {
   readonly copied: { from: string; to: string }[] = [];
   /** The keys the server wrote with `putObject`, in order. */
   readonly written: string[] = [];
+  readonly prefixReads: { key: string; length: number }[] = [];
   /** Runs after the object was looked at and before it is copied: a client that puts the file again in that moment. */
   beforeCopy: ((fromKey: string) => void) | undefined;
   /**
@@ -104,6 +105,7 @@ export class FakeObjectStorage implements ObjectStoragePort {
   }
 
   async readPrefix(key: string, length: number, ifMatchEtag?: string): Promise<Uint8Array> {
+    this.prefixReads.push({ key, length });
     this.refuseWhileDown('readPrefix');
     await this.beforeCall?.('readPrefix', key);
     const stored = this.objects.get(key);

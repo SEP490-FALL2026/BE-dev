@@ -15,6 +15,18 @@ import { NESTED_ARRAYS_BRV2 } from './api-collection-registry-nested-brv2';
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
   {
+    key: 'budgetProposalGet#proposal.formLines.lines',
+    classification: 'bounded',
+    findings: ['LD-80'],
+    owner: 'openapi-response-examples',
+    businessMaximum: {
+      maxItems: 200,
+      source: 'PROPOSAL_FORM_LINES_MAX in budget.dto.ts limits the saved BM-10 form lines.',
+    },
+    rationale: 'The rows of the submitted form, available in the proposal detail.',
+    removeWhen: 'Review when PROPOSAL_FORM_LINES_MAX or a form persistence path changes.',
+  },
+  {
     key: 'applicationGet#recommendations',
     classification: 'bounded',
     findings: [],

@@ -1,5 +1,7 @@
 import type { Client } from 'pg';
 import type { Test } from 'supertest';
+import { BM10_CONTENT_TYPE, fixtureMinor, matchingBm10 } from './bm10-file';
+import type { FakeObjectStorage } from './fake-object-storage';
 
 /**
  * The files of the budget a suite only stands on (`QĐ-111ab`, `QĐ-111ac`): `BM-10` names one file at least and a version is sent with one
@@ -8,20 +10,28 @@ import type { Test } from 'supertest';
  */
 
 /** A file uploaded by the person for a proposal and not attached yet: what `attachmentIds` of `BM-10` names. */
-export async function uploadedProposalFile(sql: Client, employeeId: string): Promise<string> {
+export async function uploadedProposalFile(
+  sql: Client,
+  storage: FakeObjectStorage,
+  employeeId: string,
+  options: { requestedMinor: bigint; content?: Uint8Array },
+): Promise<string> {
+  const content = options.content ?? (await matchingBm10(options.requestedMinor));
   const { rows } = await sql.query<{ id: string }>(
     `INSERT INTO budget_attachments (id, organization_id, target, file_name, content_type, size_bytes, object_key, uploaded_by_employee_id)
      SELECT gen_random_uuid(), e.organization_id, 'PROPOSAL', 'BM-10.xlsx',
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 1000, 'test/budget/' || gen_random_uuid(), e.id
+            $2, $3, 'test/budget/' || gen_random_uuid(), e.id
        FROM employees e WHERE e.id = $1
      RETURNING id`,
-    [employeeId],
+    [employeeId, BM10_CONTENT_TYPE, content.byteLength],
   );
   if (rows.length === 0) throw new Error(`no employee ${employeeId} to upload a file for`);
-  await sql.query(
-    `UPDATE budget_attachments SET status = 'UPLOADED', final_object_key = 'test/budget/final/' || id WHERE id = $1`,
-    [rows[0].id],
-  );
+  const key = `test/budget/final/${rows[0].id}`;
+  await sql.query(`UPDATE budget_attachments SET status = 'UPLOADED', final_object_key = $2 WHERE id = $1`, [
+    rows[0].id,
+    key,
+  ]);
+  storage.put(key, { content, contentLength: content.byteLength, contentType: BM10_CONTENT_TYPE });
 
   return rows[0].id;
 }
@@ -71,14 +81,19 @@ export function afterPreparing<T extends Test>(test: T, prepare: () => Promise<v
 export function withProposalFile<T extends Test>(
   test: T,
   sql: Client,
+  storage: FakeObjectStorage,
   employeeId: string,
-  body: { attachmentIds?: unknown },
+  body: { requestedAmount?: unknown; attachmentIds?: unknown; formAttachmentId?: unknown },
 ): T {
-  return body.attachmentIds !== undefined
+  return body.attachmentIds !== undefined || body.formAttachmentId !== undefined
     ? test
     : afterPreparing(test, async () => {
         const held = (test as unknown as { _data: Record<string, unknown> })._data;
-        held.attachmentIds = [await uploadedProposalFile(sql, employeeId)];
+        const id = await uploadedProposalFile(sql, storage, employeeId, {
+          requestedMinor: fixtureMinor(body.requestedAmount),
+        });
+        held.attachmentIds = [id];
+        held.formAttachmentId = id;
       });
 }
 

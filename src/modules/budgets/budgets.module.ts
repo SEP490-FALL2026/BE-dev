@@ -74,6 +74,7 @@ import { PurchaseInvoiceRecorderService } from './invoice/purchase-invoice-recor
 import { DecisionRepo } from './budget/decision.repo';
 import { PROPOSAL_FORM_LINES_CODEC, ProposalRepo } from './budget/proposal.repo';
 import { loadProposalFormLinesCodec } from './proposal/form/proposal-form.types';
+import { ProposalFormService } from './proposal/form/proposal-form.service';
 import { ProposalService } from './proposal/proposal.service';
 import { ProposalSender } from './proposal/proposal-sender.service';
 import { ProposalAttachmentBinder } from './attachment/proposal-attachment-binder.service';
@@ -205,6 +206,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetProposalTemplateListener,
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    ProposalFormService,
     VersionRepo,
     VersionHistoryRepo,
     DecisionRepo,

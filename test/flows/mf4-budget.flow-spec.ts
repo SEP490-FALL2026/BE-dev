@@ -99,9 +99,11 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
       });
       expect(returned.status).toBe(200);
       const given = { id: firstId };
+      const file = await budgetFile(world, 'NV-DESH', '/budget-proposals/attachments', 30_000_000n);
       const resent = await call().post('NV-DESH', `/budget-proposals/${given.id}/resubmission`, {
         requestedAmount: { amount: '30000000' },
-        attachmentIds: [await budgetFile(world, 'NV-DESH', '/budget-proposals/attachments')],
+        attachmentIds: [file],
+        formAttachmentId: file,
       });
       expect(resent.status).toBe(201);
       const proposalId = (wire(resent).proposal as { id: string }).id;

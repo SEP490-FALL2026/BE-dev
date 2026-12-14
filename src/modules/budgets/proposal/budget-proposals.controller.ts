@@ -68,6 +68,7 @@ const YEAR_ENDED = {
 } as const;
 /** What sending `BM-10` refuses after the request validation: a first proposal and one sent again alike. */
 const SEND_EXAMPLES = [
+  EXAMPLES.PROPOSAL_FORM_INVALID,
   EXAMPLES.YEAR_ENDED,
   EXAMPLES.CURRENCY_NOT_REPORTING,
   EXAMPLES.CURRENCY_NOT_SUPPORTED,
@@ -98,7 +99,7 @@ export class BudgetProposalsController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_PROPOSAL.SUBMITTED',
     description:
-      'The proposal of the department for a Cost Center and a year that is running or to come (BM-10): the files, the amount asked for the whole year and a note; there are no lines. Finance sees it in their queue.',
+      'The proposal of the department for a Cost Center and a year that is running or to come. The system reads the lines of the BM-10 file and checks them against the requested amount. Finance sees it in their queue.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -121,7 +122,7 @@ export class BudgetProposalsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The form is invalid (VALIDATION_ERROR: no file, more than ten, a line of the old form), a file is not one the head uploaded for a proposal (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).',
+        'The request is invalid (VALIDATION_ERROR), the workbook does not match the form or the requested amount (BUDGET.PROPOSAL_FORM_INVALID), a file cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).',
       examples: [VALIDATION_EXAMPLE, ...SEND_EXAMPLES, EXAMPLES.COST_CENTER_REQUIRED],
     },
   )
@@ -157,7 +158,7 @@ export class BudgetProposalsController {
   @ApiSuccessResponse(ProposalResponseDto, {
     message: 'BUDGET_PROPOSAL.FETCHED',
     description:
-      'The proposal: its state, the amount asked for the whole year, the note, who sent it and when, how it ended and which proposal follows it. It has no lines.',
+      'The proposal: its state, the requested amount, the lines read from BM-10 when present, the note, who sent it and when, how it ended and which proposal follows it.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, NOT_FOUND, INVALID)
   async get(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
@@ -241,7 +242,7 @@ export class BudgetProposalsController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_PROPOSAL.RESUBMITTED',
     description:
-      'A new proposal with the corrected files, amount and note, pointing at the one given back, which stays as it was.',
+      'A new proposal with the corrected files, amount and note, pointing at the one given back. The system reads the lines of the BM-10 file and checks them against the requested amount.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

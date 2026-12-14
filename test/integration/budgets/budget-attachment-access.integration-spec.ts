@@ -43,10 +43,13 @@ describe('budget attachment access rules (integration)', () => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-AC${counter}`);
     const documents: string[] = [];
-    for (const name of proposalDocs) documents.push(await h.uploaded(pdf(name), unit.head.account));
+    for (const name of proposalDocs) documents.push(await h.uploadedBm10(unit.head.account, 70_000_000n, name));
     const response = await h
       .submitProposal(
-        { ...h.proposalBody(unit.department.unitId), ...(documents.length > 0 ? { attachmentIds: documents } : {}) },
+        {
+          ...h.proposalBody(unit.department.unitId),
+          ...(documents.length > 0 ? { attachmentIds: documents, formAttachmentId: documents[0] } : {}),
+        },
         unit.head.account,
       )
       .expect(201);
@@ -232,14 +235,15 @@ describe('budget attachment access rules (integration)', () => {
 
   describe('the documents of a proposal (US-06-10 AC-15)', () => {
     it('lets the head, Finance and the approver read and download, and no one else', async () => {
-      const { head, member, department, proposal, documents } = await waiting(['bao-gia.pdf']);
+      const formName = 'bao-gia.xlsx';
+      const { head, member, department, proposal, documents } = await waiting([formName]);
       const otherUnit = await h.departmentWithHead(`P-OT${(counter += 1)}`);
 
       for (const account of [head.account, h.finance, spendingApprover.account]) {
         const listed = h.dataOf<AttachmentListDataWire>(
           await h.listProposalAttachments(proposal.id, '', account).expect(200),
         );
-        expect(listed.items.map((item) => [item.id, item.fileName])).toEqual([[documents[0], 'bao-gia.pdf']]);
+        expect(listed.items.map((item) => [item.id, item.fileName])).toEqual([[documents[0], formName]]);
         const link = await h.linkAttachment(documents[0], account).expect(200);
         expect(h.storage.open(h.dataOf<AttachmentLinkDataWire>(link).url)).toBeDefined();
       }
@@ -264,7 +268,7 @@ describe('budget attachment access rules (integration)', () => {
 
   describe('the approver reads the documents of a version and of its proposal (US-06-11 AC-11)', () => {
     it('lists and downloads both, leaves the figures alone, and may not write', async () => {
-      const { version, proposal, documents } = await waiting(['nhu-cau.pdf']);
+      const { version, proposal, documents } = await waiting(['nhu-cau.xlsx']);
       const versionDoc = await attach(version.id, 'bao-gia-figma.pdf');
       await h.sendVersion(version.id).expect(200);
       const before = (await h.versionOf(version.id, spendingApprover.account).expect(200)).body as unknown;

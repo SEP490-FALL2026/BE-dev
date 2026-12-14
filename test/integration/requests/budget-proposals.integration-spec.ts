@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { BudgetHarness, Pageable, ProposalWire } from '../../support/budget-harness';
 import { uploadedProposalFile } from '../../support/budget-files';
+import { buildBm10File } from '../../support/bm10-file';
+import { BudgetAttachmentRepo } from '../../../src/modules/budgets/attachment/budget-attachment.repo';
 import type { Person } from '../../support/request-harness';
 
 const h = new BudgetHarness();
@@ -32,11 +34,16 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
   describe('sending a proposal (US-06-10 AC-1, AC-2, AC-3)', () => {
     it('is sent for the Cost Center of the department as BM-10: its files, the amount asked for and a note, and Finance sees it waiting (QĐ-111ab)', async () => {
       const { head, department } = await fresh('P-A1');
-      const file = await uploadedProposalFile(h.ctx.sql, head.employeeId);
+      const file = await uploadedProposalFile(h.ctx.sql, h.storage, head.employeeId, { requestedMinor: 70_000_000n });
 
       const response = await h
         .submitProposal(
-          { ...h.proposalBody(department.unitId), note: 'Two more designers', attachmentIds: [file] },
+          {
+            ...h.proposalBody(department.unitId),
+            note: 'Two more designers',
+            attachmentIds: [file],
+            formAttachmentId: file,
+          },
           head.account,
         )
         .expect(201);
@@ -71,14 +78,16 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
       const { head, department } = await fresh('P-A2');
       const before = await h.budgetRows('budget_proposals');
       const files = await Promise.all(
-        Array.from({ length: 11 }, () => uploadedProposalFile(h.ctx.sql, head.employeeId)),
+        Array.from({ length: 11 }, () =>
+          uploadedProposalFile(h.ctx.sql, h.storage, head.employeeId, { requestedMinor: 70_000_000n }),
+        ),
       );
       // The route itself, not the harness that adds a file when the body names none.
       const send = (attachmentIds: string[]) =>
         request(h.server())
           .post('/api/v1/budget-proposals')
           .set(h.as(head.account))
-          .send({ ...h.proposalBody(department.unitId), attachmentIds });
+          .send({ ...h.proposalBody(department.unitId), attachmentIds, formAttachmentId: files[0] });
       const withoutAny = await request(h.server())
         .post('/api/v1/budget-proposals')
         .set(h.as(head.account))
@@ -130,6 +139,106 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
       expect(h.codeOf(second)).toBe('BUDGET.PROPOSAL_ALREADY_OPEN');
       expect(h.detailsOf(second)).toEqual({ proposalId: first.id });
       expect(h.dataOf<{ proposal: ProposalWire }>(otherYear).proposal.year).toBe(h.next + 1);
+    });
+  });
+
+  describe('checking and saving the BM-10 workbook', () => {
+    const amount = 70_200_000n;
+    const lines = [
+      ['Figma', 'Professional', '6', '375000', '12', '27000000', 'Thiết kế'],
+      ['Jira', 'Standard', '20', '180000', '12', '43200000', 'Theo dõi công việc'],
+    ];
+    const formOf = async (head: Person) => {
+      const content = await buildBm10File({ lines, totalMinor: amount });
+      return uploadedProposalFile(h.ctx.sql, h.storage, head.employeeId, { requestedMinor: amount, content });
+    };
+    const body = (id: string, requestedMinor = 70_200_000) =>
+      h.bm10(requestedMinor, {
+        attachmentIds: [id],
+        formAttachmentId: id,
+      });
+
+    it('VD-31 persists both lines and keeps detail data off the list', async () => {
+      const { head } = await fresh('P-F31');
+      const attachmentId = await formOf(head);
+      const sent = await h.submitProposal({ year: h.next, ...body(attachmentId) }, head.account).expect(201);
+      const { proposal } = h.dataOf<{ proposal: { id: string } }>(sent);
+      const details = await h.proposalOf(proposal.id, head.account).expect(200);
+      expect(h.dataOf(details)).toMatchObject({
+        proposal: {
+          formLines: {
+            attachmentId,
+            lines: [{ amountMinor: '27000000' }, { amountMinor: '43200000' }],
+            linesTotalMinor: '70200000',
+          },
+        },
+      });
+      const list = h.dataOf<Pageable<ProposalWire>>(await h.proposalList(head.account).expect(200));
+      const summary = list.items.find(({ id }) => id === proposal.id);
+      expect(summary).toMatchObject({ formTotalMinor: '70200000', formLineCount: 2 });
+      expect(summary).not.toHaveProperty('formLines');
+    });
+
+    it('VD-32 refuses the wrong requested amount without saving a proposal', async () => {
+      const { head } = await fresh('P-F32');
+      const file = await formOf(head);
+      const before = await h.budgetRows('budget_proposals');
+      const refused = await h.submitProposal({ year: h.next, ...body(file, 70_000_000) }, head.account).expect(422);
+      expect(h.codeOf(refused)).toBe('BUDGET.PROPOSAL_FORM_INVALID');
+      expect(h.detailsOf(refused)).toEqual({
+        problems: [{ kind: 'TOTAL_MISMATCH', row: null, column: null, expected: '70000000', actual: '70200000' }],
+        truncated: false,
+      });
+      expect(await h.budgetRows('budget_proposals')).toBe(before);
+    });
+
+    it('VD-36 refuses an unlisted form before reading storage', async () => {
+      const { head } = await fresh('P-F36');
+      const file = await formOf(head);
+      const reads = h.storage.prefixReads.length;
+      const refused = await h
+        .submitProposal(
+          { year: h.next, ...body(file), attachmentIds: ['3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11'] },
+          head.account,
+        )
+        .expect(422);
+      expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');
+      expect(h.storage.prefixReads).toHaveLength(reads);
+    });
+
+    it('VD-41 validates the new workbook when a proposal is sent again', async () => {
+      const { head, department } = await fresh('P-F41');
+      const first = await h.budgetProposed(head, department.unitId);
+      await h.giveBack(first.id, { reason: 'Review the quote' }, h.finance).expect(200);
+      const before = await h.budgetRows('budget_proposals');
+      const refused = await h.resubmit(first.id, body(await formOf(head), 70_000_000), head.account).expect(422);
+      expect(h.codeOf(refused)).toBe('BUDGET.PROPOSAL_FORM_INVALID');
+      expect(await h.budgetRows('budget_proposals')).toBe(before);
+    });
+
+    it('VD-41b refuses a locked cycle without reading storage', async () => {
+      const { head } = await fresh('P-F41L');
+      const file = await formOf(head);
+      const reads = h.storage.prefixReads.length;
+      await h.withLockedCycle(async () => {
+        const refused = await h.submitProposal({ year: h.next, ...body(file) }, head.account).expect(409);
+        expect(h.codeOf(refused)).toBe('BUDGET_CYCLE.LOCKED');
+      }, h.next);
+      expect(h.storage.prefixReads).toHaveLength(reads);
+    });
+
+    it('VD-41c refuses a form record without a final storage key', async () => {
+      const { head } = await fresh('P-F41K');
+      const file = await formOf(head);
+      const attachments = h.ctx.app.get(BudgetAttachmentRepo);
+      const found = await attachments.find(file);
+      const find = jest.spyOn(attachments, 'find').mockResolvedValueOnce({ ...found!, finalObjectKey: null });
+      try {
+        const refused = await h.submitProposal({ year: h.next, ...body(file) }, head.account).expect(422);
+        expect(h.codeOf(refused)).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
+      } finally {
+        find.mockRestore();
+      }
     });
   });
 

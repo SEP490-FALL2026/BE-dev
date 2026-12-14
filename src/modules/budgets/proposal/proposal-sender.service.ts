@@ -5,11 +5,12 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { ProposalAttachmentBinder } from '../attachment/proposal-attachment-binder.service';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
 import { BudgetYearLockRepo } from '../budget/budget-year-lock.repo';
-import { ProposalRepo, type ProposalRecord } from '../budget/proposal.repo';
+import { ProposalRepo, type NewProposal, type ProposalRecord } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
 import { BudgetNotifierService } from '../budget/budget-notifier.service';
 import { proposalIsSucceedable, yearIsOpen } from '../budget/budget.policy';
 import {
+  BudgetCurrencyError,
   BudgetCycleLockedError,
   BudgetCycleNotOpenError,
   BudgetProposalNotFoundError,
@@ -19,13 +20,14 @@ import {
 import { proposalWorkRefusal } from '../cycle/cycle.policy';
 import { CycleRepo, type CycleRecord } from '../cycle/cycle.repo';
 
-/** `BM-10` (`QĐ-111ab`): the files, one amount for the year and a note; there are no lines. */
+/** The system reads the lines of the BM-10 file and checks them against the requested amount. */
 export interface ProposalSendInput {
   year: number;
   requestedAmount: { amount: string };
   note?: string;
   previous: string | null;
   attachmentIds: readonly string[];
+  form: NonNullable<NewProposal['form']>;
   /** The Cost Center the work is for: needed only when the head answers for more than one that year. */
   costCenterId?: string;
 }
@@ -71,6 +73,7 @@ export class ProposalSender {
     await this.requireOpenCycle(tx, input.year);
 
     const reporting = await this.facts.reportingCurrency(tx);
+    if (reporting !== 'VND') throw new BudgetCurrencyError(reporting, 'VND');
     const total = await this.facts.money(input.requestedAmount, reporting, 'requestedAmount', tx);
 
     const successorOf = input.previous === null ? await this.proposalToFollow(tx, costCenter.id, input.year) : null;
@@ -91,6 +94,7 @@ export class ProposalSender {
       successorOfProposalId: successorOf,
       currency: reporting,
       totalMinor: total,
+      form: input.form,
       note: input.note ?? null,
       submittedByEmployeeId: actor.employeeId,
       now,

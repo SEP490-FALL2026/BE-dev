@@ -52394,7 +52394,7 @@
         },
         "responses": {
           "201": {
-            "description": "The proposal of the department for a Cost Center and a year that is running or to come (BM-10): the files, the amount asked for the whole year and a note; there are no lines. Finance sees it in their queue.",
+            "description": "The proposal of the department for a Cost Center and a year that is running or to come. The system reads the lines of the BM-10 file and checks them against the requested amount. Finance sees it in their queue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52613,7 +52613,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: no file, more than ten, a line of the old form), a file is not one the head uploaded for a proposal (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
+            "description": "The request is invalid (VALIDATION_ERROR), the workbook does not match the form or the requested amount (BUDGET.PROPOSAL_FORM_INVALID), a file cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -52626,6 +52626,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -52948,7 +52965,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The proposal: its state, the amount asked for the whole year, the note, who sent it and when, how it ended and which proposal follows it. It has no lines.",
+            "description": "The proposal: its state, the requested amount, the lines read from BM-10 when present, the note, who sent it and when, how it ended and which proposal follows it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53641,7 +53658,7 @@
         },
         "responses": {
           "201": {
-            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back, which stays as it was.",
+            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back. The system reads the lines of the BM-10 file and checks them against the requested amount.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53874,6 +53891,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -139863,9 +139897,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["year", "requestedAmount", "attachmentIds"],
+        "required": ["year", "requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "ProposalResponseDto": {
@@ -139912,6 +139951,49 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false,
                     "description": "The amount the head asked for the whole year (BM-10)."
+                  },
+                  "formLines": {
+                    "type": "object",
+                    "properties": {
+                      "attachmentId": { "type": "string", "format": "uuid" },
+                      "lines": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                            "software": { "type": "string", "maxLength": 200 },
+                            "plan": { "type": "string", "maxLength": 200 },
+                            "seats": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "maximum": 9007199254740991,
+                              "minimum": 0
+                            },
+                            "monthlyPriceMinor": { "type": "string", "pattern": "^\\d+$" },
+                            "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                            "amountMinor": { "type": "string", "pattern": "^\\d+$" },
+                            "reason": { "type": "string", "maxLength": 200 }
+                          },
+                          "required": [
+                            "row",
+                            "software",
+                            "plan",
+                            "seats",
+                            "monthlyPriceMinor",
+                            "months",
+                            "amountMinor",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "linesTotalMinor": { "type": "string", "pattern": "^\\d+$" }
+                    },
+                    "required": ["attachmentId", "lines", "linesTotalMinor"],
+                    "additionalProperties": false,
+                    "nullable": true
                   },
                   "note": {
                     "description": "What the head wrote beside the amount; null when nothing.",
@@ -139965,6 +140047,7 @@
                   "successorProposalId",
                   "total",
                   "requestedAmount",
+                  "formLines",
                   "note",
                   "submittedBy",
                   "submittedAt",
@@ -140021,9 +140104,21 @@
                       "required": ["amount", "currency"],
                       "additionalProperties": false
                     },
+                    "formTotalMinor": { "type": "string", "nullable": true },
+                    "formLineCount": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true },
                     "submittedAt": { "type": "string", "format": "date-time" }
                   },
-                  "required": ["id", "costCenter", "year", "state", "previousProposalId", "total", "submittedAt"],
+                  "required": [
+                    "id",
+                    "costCenter",
+                    "year",
+                    "state",
+                    "previousProposalId",
+                    "total",
+                    "formTotalMinor",
+                    "formLineCount",
+                    "submittedAt"
+                  ],
                   "additionalProperties": false
                 }
               },
@@ -140081,9 +140176,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["requestedAmount", "attachmentIds"],
+        "required": ["requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "VersionBodyDto": {

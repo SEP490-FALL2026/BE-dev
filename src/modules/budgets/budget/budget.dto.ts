@@ -23,24 +23,40 @@ const proposalAttachmentIds = z
     description:
       'The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten.',
   });
-/** `BM-10` (`QĐ-111ab`): the files, one amount for the year and a note; there are no lines. */
+/** The system reads the lines of the BM-10 file and checks them against the requested amount. */
 const proposalFigures = {
   requestedAmount: money.meta({
     description: 'The amount the head asks for the whole year, in the reporting currency.',
   }),
   note: text(REASON_MAX).optional().meta({ description: 'What the head says beside the amount, if anything.' }),
   attachmentIds: proposalAttachmentIds,
+  formAttachmentId: z.uuid().meta({ description: 'The BM-10 workbook, which must be included in attachmentIds.' }),
 };
 
-export const proposalBodySchema = z.strictObject({
-  year,
-  costCenterId: z.uuid().optional().meta({
-    description:
-      'The Cost Center the work is for, when the person answers for more than one that year (a department they head and one that starts on 1 January).',
-  }),
-  ...proposalFigures,
-});
-export const resubmissionBodySchema = z.strictObject(proposalFigures);
+function requireFormInAttachments(
+  body: { formAttachmentId: string; attachmentIds: string[] },
+  ctx: z.RefinementCtx,
+): void {
+  if (!body.attachmentIds.some((id) => id.toLowerCase() === body.formAttachmentId.toLowerCase())) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['formAttachmentId'],
+      message: 'The form must be included in attachmentIds.',
+    });
+  }
+}
+
+export const proposalBodySchema = z
+  .strictObject({
+    year,
+    costCenterId: z.uuid().optional().meta({
+      description:
+        'The Cost Center the work is for, when the person answers for more than one that year (a department they head and one that starts on 1 January).',
+    }),
+    ...proposalFigures,
+  })
+  .superRefine(requireFormInAttachments);
+export const resubmissionBodySchema = z.strictObject(proposalFigures).superRefine(requireFormInAttachments);
 export const returnBodySchema = z.strictObject({ reason: text(REASON_MAX) });
 /**
  * The decision of the spending approver on a version (`US-06-11`, `QĐ-111ad`): approve it, or return it to Finance with the reason that
