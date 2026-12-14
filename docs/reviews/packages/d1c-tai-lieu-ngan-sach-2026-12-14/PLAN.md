@@ -1,6 +1,6 @@
-# PLAN 1.2 — Đợt 1c, theo [SPEC 1.2](SPEC.md)
+# PLAN 1.3 — Đợt 1c, theo [SPEC 1.3](SPEC.md)
 
-> 14/12/2026. Pha 1 `feat/d1c-tai-lieu` (Bảo) tách từ `dev` khi Đợt 2 nhánh B đã merge. Pha 2 `feat/d1c-van-ban-tran` (Neon, nhánh cùng tên ở BE và `Code/AI-module-SEP`) tách khi pha 1
+> 15/12/2026 (1.3: D15-1 → D15-3, danh sách tệp P1-5 / P1-6b đủ theo code `7017592db`). Pha 1 `feat/d1c-tai-lieu` (Bảo) tách từ `dev` khi Đợt 2 nhánh B đã merge. Pha 2 `feat/d1c-van-ban-tran` (Neon, nhánh cùng tên ở BE và `Code/AI-module-SEP`) tách khi pha 1
 > merge **trước 22/12**; muộn hơn ⟹ không làm pha 2 (D14-54). Vòng mỗi task: viết test `VD-n` ⟹ U chạy máy thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm SPEC §7 ⟹ MUT máy ⟹ commit.
 > Tệp ngoài danh sách task ⟹ dừng phiên. S = sửa, T = tạo. `…/` = `src/modules/`.
 
@@ -12,9 +12,9 @@
 | P1-2  | Export hàm đọc ô / giới hạn BM-10 tại chỗ                                                        | §3.3             | C-27                        | —              | —                                                                                 |
 | P1-3  | Mẫu BM-12 + route `form-template`                                                                | §3.1             | C-1                         | —              | —                                                                                 |
 | P1-4  | Reader + `checkVersionForm` (vấn đề, cảnh báo)                                                   | §3.3             | C-2, C-7, C-9 → C-14        | MUT-3 → 5      | —                                                                                 |
-| P1-5  | Gửi (body, đọc ngoài giao dịch), `form-check`, lưu, `GET formCheck`, sửa test/seed gửi phiên bản | §3.2, §3.3, §3.6 | C-3 → C-6, C-8, C-15 → C-20 | MUT-1, 2, 6, 7 | —                                                                                 |
+| P1-5  | Gửi (body, đọc ngoài giao dịch), `form-check`, lưu (gồm `form_attachment_id`), `GET formCheck`, sửa test/seed gửi phiên bản | §3.2, §3.3, §3.6 | C-3 → C-6, C-8, C-15 → C-20 | MUT-1, 2, 6, 7 | —                                                                                 |
 | P1-6  | Đề nghị `ASK` kèm BM-10 (khai tệp, binder, đọc, wire, quyền tải), sửa test/seed `ASK`            | §3.4, §3.6       | C-21 → C-25                 | MUT-8, 9       | —                                                                                 |
-| P1-6b | Tệp kỳ (`CYCLE`, `CYCLE_FORM`), mẫu chung, BM-13 + kiểm, sheet `Kho`, khóa sửa dự phòng kho      | §3.4a, §3.4b     | C-38 → C-46                 | MUT-13, 14     | —                                                                                 |
+| P1-6b | Tệp kỳ (`CYCLE`, `CYCLE_FORM`), mẫu chung, tên sheet mã dài, BM-13 + kiểm, sheet `Kho`, khóa sửa dự phòng kho, viết lại test `budget-cycle-reserve-after-lock` | §3.1, §3.4a, §3.4b | C-38 → C-49 | MUT-13, 14, 16 | —                                                                                 |
 | P1-7  | Đăng ký OpenAPI / registry / chữ vi-en; `PROGRESS-1C-P1.md`                                      | §3.6             | —                           | —              | —                                                                                 |
 
 Mốc CI 1 sau P1-5 (mọi test gửi phiên bản phải xanh lại); CI cuối + nightly sau P1-7.
@@ -32,8 +32,12 @@ Mốc CI 1 sau P1-5 (mọi test gửi phiên bản phải xanh lại); CI cuối
 - **P1-6** — T `…/budgets/attachment/adjustment-request-attachment-binder.service.ts` (+ spec); S `…/budgets/attachment/{budget-attachment.types,budget-attachment.dto,budget-attachment-completion.service,budget-attachment-link.service,budget-attachment.repo,budget-attachment.mapper,budget-attachment-expiry.service,budget-attachment-uploads.controller,budget-attachment-declaration.service}.ts`
   (+ spec), `…/budgets/adjustment-request/{budget-adjustment-request.dto,budget-adjustment-request.service,budget-adjustment-request.controller}.ts` (+ spec),
   `…/budgets/adjustment/budget-adjustment-request.repo.ts`, `…/budgets/proposal/form/proposal-form.service.ts` (`uploadedForm` theo đích, `requireVnd` công khai), test/seed §3.6 (`ASK`).
-- **P1-6b** — S `…/budgets/attachment/*` (đích kỳ), `…/budgets/cycle/{cycle.policy,cycle.service,cycle.dto,package.service,budget-cycles.controller}.ts` (+ spec);
-  T `…/budgets/cycle/form/{ceiling-form-template.policy,ceiling-form.policy,ceiling-document.service}.ts` (+ spec); S `…/budgets/version/form/version-form-template.service.ts` (mẫu chung).
+- **P1-6b** — S `…/budgets/attachment/*` (đích kỳ, mã `IN_USE`, `LIMIT_REACHED` ở `budget-attachment.{errors,http-errors}.ts`),
+  `…/budgets/cycle/{cycle.policy,cycle.service,cycle-reserve.service,cycle.dto,package.service,budget-cycles.controller}.ts` (+ spec), `…/budgets/budget/{version.repo,budget.errors,budget.http-errors}.ts`
+  (`yearsWithVersionInReview`, `RESERVE_LOCKED_BY_REVIEW`, `CEILING_DOCUMENT_MISSING`), `…/budgets/budgets.module.ts`; T
+  `…/budgets/cycle/form/{ceiling-form-template.policy,ceiling-form-template.listener,ceiling-form.policy,ceiling-document.service}.ts` (+ spec); S
+  `…/budgets/version/form/{version-form-template.policy,version-form-template.service,version-form-reader.policy}.ts` (mẫu chung, tên sheet); S
+  `test/integration/budgets/budget-cycle-reserve-after-lock.integration-spec.ts` (SPEC §3.4b).
 - **P1-7** — `openapi.json`, `docs/generated/*`, `test/support/{openapi-example-manifest,openapi-example-route-codes-budgets,api-coverage-manifest*,api-collection-registry-*}.ts`,
   `test/http/platform/openapi-presentation.http-spec.ts`, danh mục chữ, `…/budgets/README.md`, ADR bảng tệp, `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/PROGRESS-1C-P1.md`.
 
