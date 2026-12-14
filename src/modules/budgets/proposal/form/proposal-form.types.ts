@@ -1,7 +1,14 @@
 import type ExcelJS from 'exceljs';
+import { PROPOSAL_FORM_LINES_MAX as formLinesMax, type ProposalFormLine } from '../../budget/budget.dto';
 
-export const PROPOSAL_FORM_LINES_MAX = 200;
+export const PROPOSAL_FORM_LINES_MAX = formLinesMax;
 export const PROPOSAL_FORM_PROBLEMS_MAX = 50;
+
+/** The Nest composition root supplies this codec to the budget repository. */
+export async function loadProposalFormLinesCodec() {
+  const { proposalFormLinesJson } = await import('./proposal-form-lines.json');
+  return proposalFormLinesJson;
+}
 
 export type FormFileProblem = 'FILE_UNREADABLE' | 'NOT_A_FORM' | 'MISSING_COLUMN' | 'NO_TOTAL_ROW' | 'NO_LINES';
 
@@ -23,16 +30,7 @@ export interface FormProblem {
   actual: string | null;
 }
 
-export interface FormLine {
-  row: number;
-  software: string;
-  plan: string;
-  seats: number;
-  monthlyPriceMinor: string;
-  months: number;
-  amountMinor: string;
-  reason: string;
-}
+export type FormLine = ProposalFormLine;
 
 export interface FormRow {
   row: number;

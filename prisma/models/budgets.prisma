@@ -65,6 +65,9 @@ model BudgetProposal {
   successorOfProposalId String?             @unique @map("successor_of_proposal_id") @db.Uuid
   // The amount the head asks for (BM-10 = files + one amount + a note, QD-111ab); a proposal sent before kept the sum of its lines here.
   totalMinor            BigInt              @map("total_minor")
+  formLines             Json?               @map("form_lines")
+  formTotalMinor        BigInt?             @map("form_total_minor")
+  formLineCount         Int?                @map("form_line_count")
   // What the head wrote beside the amount (1 to 1000 characters), or nothing.
   note                  String?
   currency              String              @db.Char(3)

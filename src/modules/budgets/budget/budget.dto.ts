@@ -160,6 +160,28 @@ const pagination = z.strictObject({
 export const page = <T extends z.ZodType>(item: T) =>
   successEnvelopeSchema(z.strictObject({ items: z.array(item), pagination }));
 
+export const PROPOSAL_FORM_LINES_MAX = 200;
+export const PROPOSAL_FORM_TEXT_MAX = 200;
+const formLineText = z.string().max(PROPOSAL_FORM_TEXT_MAX);
+const formLineMinor = z.string().regex(/^\d+$/u);
+export const proposalFormLineSchema = z.strictObject({
+  row: z.number().int().positive().max(PROPOSAL_FORM_LINES_MAX),
+  software: formLineText,
+  plan: formLineText,
+  seats: z.number().int().positive(),
+  monthlyPriceMinor: formLineMinor,
+  months: z.number().int().min(1).max(12),
+  amountMinor: formLineMinor,
+  reason: formLineText,
+});
+export const proposalFormLinesSchema = z.strictObject({
+  attachmentId: z.uuid(),
+  lines: z.array(proposalFormLineSchema).max(PROPOSAL_FORM_LINES_MAX),
+  linesTotalMinor: formLineMinor,
+});
+export type ProposalFormLine = z.infer<typeof proposalFormLineSchema>;
+export type ProposalFormLines = z.infer<typeof proposalFormLinesSchema>;
+
 const proposalSchema = z.strictObject({
   id: z.uuid(),
   costCenter: costCenterRef,
@@ -172,6 +194,7 @@ const proposalSchema = z.strictObject({
   successorProposalId: z.uuid().nullable(),
   total: moneyView.meta({ description: 'The amount asked for: the same as requestedAmount.' }),
   requestedAmount: moneyView.meta({ description: 'The amount the head asked for the whole year (BM-10).' }),
+  formLines: proposalFormLinesSchema.nullable(),
   note: z.string().nullable().meta({ description: 'What the head wrote beside the amount; null when nothing.' }),
   submittedBy: employeeRef.nullable(),
   submittedAt: z.iso.datetime(),
@@ -190,6 +213,8 @@ const proposalSummarySchema = z.strictObject({
   state: z.enum(['SUBMITTED', 'WITHDRAWN', 'RETURNED', 'REVIEWED', 'CLOSED_FISCAL_YEAR_ENDED']),
   previousProposalId: z.uuid().nullable(),
   total: moneyView,
+  formTotalMinor: z.string().nullable(),
+  formLineCount: z.number().int().nonnegative().max(PROPOSAL_FORM_LINES_MAX).nullable(),
   submittedAt: z.iso.datetime(),
 });
 /**
