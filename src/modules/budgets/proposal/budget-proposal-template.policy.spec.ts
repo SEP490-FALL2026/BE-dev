@@ -9,8 +9,14 @@ const PRICE = 3;
 const MONTHS = 4;
 const AMOUNT = 5;
 
-/** The form BM-10 is not parsed, so what the spec holds is that it is well formed and its example lines add up (`QĐ-111ab`, `QĐ-111as`). */
 describe('the form BM-10', () => {
+  it('tells the head that the workbook lines are checked against the requested amount', () => {
+    expect(BUDGET_PROPOSAL_TEMPLATE.notes).toContain('Hệ thống đọc các dòng và đối chiếu với số đề nghị.');
+    expect(BUDGET_PROPOSAL_TEMPLATE.columns.find((column) => column.key === 'months')?.constraint).not.toBe(
+      'Quyền dùng lâu dài tính đủ 12 tháng.',
+    );
+  });
+
   it('is a well formed template with an example line', () => {
     expect(definitionProblems(BUDGET_PROPOSAL_TEMPLATE)).toEqual([]);
     expect(BUDGET_PROPOSAL_TEMPLATE.columns.map((column) => column.key)).toEqual([

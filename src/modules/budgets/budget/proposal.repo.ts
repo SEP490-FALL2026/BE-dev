@@ -1,8 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
+import type { NullableJsonColumn } from '../../../infrastructure/database/json-column';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { ProposalFormLines } from './budget.dto';
 import type { ProposalState } from './budget.policy';
+
+export const PROPOSAL_FORM_LINES_CODEC = Symbol('PROPOSAL_FORM_LINES_CODEC');
 
 export interface ProposalRecord {
   id: string;
@@ -17,6 +21,7 @@ export interface ProposalRecord {
   successorProposalId: string | null;
   /** The amount the head asks for (`requestedAmount`, `QĐ-111ab`); a proposal sent before kept the sum of its lines here. */
   totalMinor: bigint;
+  formLines: ProposalFormLines | null;
   /** What the head wrote beside the amount; null when nothing (and on a proposal sent before). */
   note: string | null;
   currency: string;
@@ -41,6 +46,7 @@ export interface NewProposal {
   successorOfProposalId?: string | null;
   currency: string;
   totalMinor: bigint;
+  form?: ProposalFormLines & { formTotalMinor: bigint };
   note: string | null;
   submittedByEmployeeId: string;
   now: Date;
@@ -48,7 +54,24 @@ export interface NewProposal {
 
 const WITH_SUCCESSOR = { successor: { select: { id: true } } } as const;
 
-const toRecord = (row: Prisma.BudgetProposalGetPayload<{ include: typeof WITH_SUCCESSOR }>): ProposalRecord => ({
+const PROPOSAL_SUMMARY_SELECT = {
+  id: true,
+  costCenterId: true,
+  year: true,
+  state: true,
+  previousProposalId: true,
+  totalMinor: true,
+  currency: true,
+  submittedAt: true,
+  formTotalMinor: true,
+  formLineCount: true,
+} satisfies Prisma.BudgetProposalSelect;
+
+export type ProposalSummaryRecord = Prisma.BudgetProposalGetPayload<{ select: typeof PROPOSAL_SUMMARY_SELECT }>;
+
+type ProposalRow = Prisma.BudgetProposalGetPayload<{ include: typeof WITH_SUCCESSOR }>;
+
+const toRecord = (row: ProposalRow, formLines: ProposalFormLines | null): ProposalRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   costCenterId: row.costCenterId,
@@ -58,6 +81,7 @@ const toRecord = (row: Prisma.BudgetProposalGetPayload<{ include: typeof WITH_SU
   successorOfProposalId: row.successorOfProposalId,
   successorProposalId: row.successor?.id ?? null,
   totalMinor: row.totalMinor,
+  formLines,
   note: row.note,
   currency: row.currency,
   submittedByEmployeeId: row.submittedByEmployeeId,
@@ -82,7 +106,14 @@ export interface ProposalFilter {
 /** The one writer of `budget_proposals`, and their reads (the lines of a proposal sent before `QĐ-111ab` are kept and no longer written). */
 @Injectable()
 export class ProposalRepo {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(PROPOSAL_FORM_LINES_CODEC) private readonly formLines: NullableJsonColumn<ProposalFormLines>,
+  ) {}
+
+  private recordOf(row: ProposalRow): ProposalRecord {
+    return toRecord(row, this.formLines.decode(row.formLines));
+  }
 
   async insert(tx: DbTx, input: NewProposal): Promise<string> {
     const created = await tx.budgetProposal.create({
@@ -94,6 +125,9 @@ export class ProposalRepo {
         previousProposalId: input.previousProposalId,
         successorOfProposalId: input.successorOfProposalId ?? null,
         totalMinor: input.totalMinor,
+        formLines: this.formLines.encode(input.form ?? null),
+        formTotalMinor: input.form?.formTotalMinor ?? null,
+        formLineCount: input.form?.lines.length ?? null,
         currency: input.currency,
         submittedByEmployeeId: input.submittedByEmployeeId,
         submittedAt: input.now,
@@ -108,7 +142,7 @@ export class ProposalRepo {
   async findById(id: string, tx?: DbTx): Promise<ProposalRecord | null> {
     const row = await (tx ?? this.prisma).budgetProposal.findUnique({ where: { id }, include: WITH_SUCCESSOR });
 
-    return row ? toRecord(row) : null;
+    return row ? this.recordOf(row) : null;
   }
 
   /** Locked `FOR NO KEY UPDATE` until the transaction ends, so a withdrawal and a return of the same proposal queue (no lock that conflicts with a `KEY SHARE` of a foreign key). */
@@ -134,7 +168,7 @@ export class ProposalRepo {
       orderBy: { id: 'asc' },
     });
 
-    return rows.map(toRecord);
+    return rows.map((row) => this.recordOf(row));
   }
 
   /**
@@ -148,7 +182,7 @@ export class ProposalRepo {
       orderBy: { id: 'asc' },
     });
 
-    return rows.map(toRecord);
+    return rows.map((row) => this.recordOf(row));
   }
 
   /**
@@ -181,10 +215,10 @@ export class ProposalRepo {
       include: WITH_SUCCESSOR,
     });
 
-    return row ? toRecord(row) : null;
+    return row ? this.recordOf(row) : null;
   }
 
-  async page(filter: ProposalFilter): Promise<{ items: ProposalRecord[]; total: number }> {
+  async page(filter: ProposalFilter): Promise<{ items: ProposalSummaryRecord[]; total: number }> {
     const where: Prisma.BudgetProposalWhereInput = {
       ...(filter.costCenterIds ? { costCenterId: { in: [...filter.costCenterIds] } } : {}),
       ...(filter.state ? { state: filter.state } : {}),
@@ -193,7 +227,7 @@ export class ProposalRepo {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.budgetProposal.findMany({
         where,
-        include: WITH_SUCCESSOR,
+        select: PROPOSAL_SUMMARY_SELECT,
         orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
         skip: filter.skip,
         take: filter.take,
@@ -201,7 +235,7 @@ export class ProposalRepo {
       this.prisma.budgetProposal.count({ where }),
     ]);
 
-    return { items: rows.map(toRecord), total };
+    return { items: rows, total };
   }
 
   /** The Cost Centers among these that have a proposal for the year that waits or is being reviewed: the same ones that stop a version built from the baseline (a proposal given back is not one). */
@@ -229,7 +263,7 @@ export class ProposalRepo {
       orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
     });
     const newest = new Map<string, ProposalRecord>();
-    for (const row of rows) if (!newest.has(row.costCenterId)) newest.set(row.costCenterId, toRecord(row));
+    for (const row of rows) if (!newest.has(row.costCenterId)) newest.set(row.costCenterId, this.recordOf(row));
 
     return newest;
   }
@@ -242,7 +276,7 @@ export class ProposalRepo {
       orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
     });
 
-    return rows.map(toRecord);
+    return rows.map((row) => this.recordOf(row));
   }
 
   /** The Cost Centers and years before `fiscalYear` that still hold a proposal the closure of the year closes. */

@@ -17,6 +17,7 @@ import type { BudgetNotifierService } from '../../budget/budget-notifier.service
 import type { CommitmentRepo } from '../../budget/commitment.repo';
 import type { VersionRecord, VersionRepo } from '../../budget/version.repo';
 import type { VersionViewService } from '../../budget/version-view.service';
+import { CarriedOverContributions } from '../../public/budgets.extension-points';
 import type { ThresholdAlertService } from '../../threshold/threshold-alert.service';
 import { VersionIssuanceWriter } from './version-issuance-writer.service';
 import { BUDGET_VERSION_ISSUE_STATEMENT, subjectKeyOf, VersionIssuanceService } from './version-issuance.service';
@@ -40,6 +41,8 @@ const version = (id: string, change: Partial<VersionRecord> = {}): VersionRecord
     year: 2027,
     state: 'APPROVED_AWAITING_ISSUE',
     totalMinor: 80n,
+    baseMinor: 80n,
+    reserveMinor: 0n,
     ...change,
   }) as VersionRecord;
 
@@ -131,6 +134,7 @@ function setup(options: { versions?: VersionRecord[]; outcome?: ConfirmationOutc
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const notifier = { versionIssued: jest.fn().mockResolvedValue(undefined) };
   const views = { wires: jest.fn((records: VersionRecord[]) => Promise.resolve(records.map(({ id }) => ({ id })))) };
+  const carriedOver = new CarriedOverContributions();
   const service = new VersionIssuanceService(
     runner,
     versions as unknown as VersionRepo,
@@ -145,9 +149,20 @@ function setup(options: { versions?: VersionRecord[]; outcome?: ConfirmationOutc
       thresholds as unknown as ThresholdAlertService,
     ),
     views as unknown as VersionViewService,
+    carriedOver,
   );
 
-  return { service, calls, versions, confirmations, audit, notifier, thresholds, isCommitted: () => committed };
+  return {
+    service,
+    calls,
+    versions,
+    confirmations,
+    audit,
+    notifier,
+    thresholds,
+    carriedOver,
+    isCommitted: () => committed,
+  };
 }
 
 describe('what one code of an issuing confirms (budget-review-v2 R5)', () => {
@@ -194,6 +209,21 @@ describe('asking for the code', () => {
 });
 
 describe('issuing', () => {
+  it('reads the floor once for the year and warns only for the version with a shortfall', async () => {
+    const { service, carriedOver } = setup();
+    const totals = jest.spyOn(carriedOver, 'totalsByGroup').mockResolvedValue({
+      approved: new Map([['cc-b', 60n]]),
+      pendingSpend: new Map([['cc-b', 25n]]),
+    });
+
+    await expect(service.issue(finance, { versionIds: [V1, V2], ...fields })).resolves.toEqual({
+      issued: [{ id: V1 }, { id: V2 }],
+      warnings: [{ versionId: V1, shortfallMinor: '5' }],
+    });
+    expect(totals).toHaveBeenCalledTimes(1);
+    expect(totals).toHaveBeenCalledWith(['cc-b', 'cc-a'], 2027, tx);
+  });
+
   it('locks every version, then the year of each Cost Center with the lower id first, then judges the code', async () => {
     const { service, calls, confirmations } = setup();
 
@@ -222,7 +252,10 @@ describe('issuing', () => {
   it('makes each version current, keeps the code in the trail, attaches what waited and tells the head', async () => {
     const { service, versions, audit, notifier, thresholds } = setup({ versions: [version(V1)] });
 
-    await expect(service.issue(finance, { versionIds: [V1], ...fields })).resolves.toEqual([{ id: V1 }]);
+    await expect(service.issue(finance, { versionIds: [V1], ...fields })).resolves.toEqual({
+      issued: [{ id: V1 }],
+      warnings: [],
+    });
 
     expect(versions.setState).toHaveBeenCalledWith(tx, V1, 'APPROVED');
     expect(audit.record.mock.calls.map(([, event]) => (event as { action: string }).action)).toEqual([

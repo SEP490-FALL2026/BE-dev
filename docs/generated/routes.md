@@ -214,6 +214,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | POST | `/subscription-lines/{id}/purchases` | [licensing/seat-purchase/seat-purchases.controller.ts](../../src/modules/licensing/seat-purchase/seat-purchases.controller.ts) → `purchase` | [SeatPurchaseRouteService](../../src/modules/licensing/seat-purchase/seat-purchase-route.service.ts) |
 | POST | `/budget-proposals` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `submit` | [ProposalService](../../src/modules/budgets/proposal/proposal.service.ts) |
 | GET | `/budget-proposals` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `list` | [ProposalViewService](../../src/modules/budgets/proposal/proposal-view.service.ts) |
+| POST | `/budget-proposals/form-check` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `formCheck` | [ProposalFormService](../../src/modules/budgets/proposal/form/proposal-form.service.ts) |
 | GET | `/budget-proposals/{id}` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `get` | [ProposalViewService](../../src/modules/budgets/proposal/proposal-view.service.ts) |
 | POST | `/budget-proposals/{id}/withdrawal` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `withdraw` | [ProposalService](../../src/modules/budgets/proposal/proposal.service.ts) |
 | POST | `/budget-proposals/{id}/return` | [budgets/proposal/budget-proposals.controller.ts](../../src/modules/budgets/proposal/budget-proposals.controller.ts) → `giveBack` | [ProposalService](../../src/modules/budgets/proposal/proposal.service.ts) |
@@ -511,4 +512,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-505 operations.
+506 operations.

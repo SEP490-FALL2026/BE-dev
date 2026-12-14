@@ -85,6 +85,7 @@ async function propose(
     requestedAmount: money(plan.amount),
     ...(plan.note ? { note: plan.note } : {}),
     attachmentIds: [file],
+    formAttachmentId: file,
   });
 }
 

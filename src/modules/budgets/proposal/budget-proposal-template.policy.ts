@@ -2,8 +2,8 @@ import type { ImportTemplateDefinition } from '../../policies/public/policies.ty
 
 /**
  * What the form `BM-10` says (`QĐ-111ab`, `QĐ-111as`): the department head attaches at least one file made from it to the proposal of the year,
- * next to the amount asked for. The system keeps the file and reads nothing in it (no line of a proposal is a record any more), so the form is
- * written for people, as a company writes one: a title, who made it for which department and year, headers in plain words, amounts as numbers
+ * next to the amount asked for. The system reads its lines and checks them against that amount. The form gives a title, who made
+ * it for which department and year, headers in plain words, amounts as numbers
  * (VND, before tax) with the amount of a line worked out from its cells, and a total to compare with the amount asked for. The software the
  * department expects to need, for how long and for how much, and why. The example lines are fictitious.
  */
@@ -63,7 +63,7 @@ export const BUDGET_PROPOSAL_TEMPLATE: ImportTemplateDefinition = {
       required: true,
       format: 'Số nguyên từ 1 đến 12',
       example: '12',
-      constraint: 'Quyền dùng lâu dài tính đủ 12 tháng.',
+      constraint: 'Nhập từ 1 đến 12 tháng trong năm ngân sách.',
     },
     {
       key: 'amount_vnd',
@@ -93,7 +93,7 @@ export const BUDGET_PROPOSAL_TEMPLATE: ImportTemplateDefinition = {
   notes: [
     'Điền phòng ban, năm ngân sách, người lập và ngày lập ở các ô phía trên bảng.',
     'Nộp ít nhất một file theo mẫu này cùng số tiền đề nghị của cả năm; ghi chú là tùy chọn.',
-    'Hệ thống lưu file làm căn cứ để Finance chốt số cơ sở và dự phòng; không đọc nội dung từng dòng.',
+    'Hệ thống đọc các dòng và đối chiếu với số đề nghị.',
     'Hết hạn nộp thì kỳ lập ngân sách khóa; phòng không nộp thì Finance chốt số từ số liệu nền và đánh cờ.',
     'Các dòng ví dụ là số liệu giả; thay bằng số liệu của phòng.',
   ],

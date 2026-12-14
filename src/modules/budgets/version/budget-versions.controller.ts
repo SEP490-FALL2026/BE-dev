@@ -200,7 +200,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.FETCHED',
     description:
-      'One figure for the year: the base, the reserve and their total, what the Cost Center carries into the year (carriedOverNextYear) with the red flag when the base and the reserve together are below it (belowCarriedOver, never a refusal) and the amount that is missing (carriedOverShortfall), and whether Finance built it from the baseline because the department had no proposal (noProposalSubmitted).',
+      'Returns the annual base and reserve, the amount approved requests carry into the year (carriedOverNextYear), the red flag (belowCarriedOver) and the approved shortfall (carriedOverShortfall). Sending must also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall. noProposalSubmitted marks versions built from the baseline without a department proposal.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, READERS_ONLY, NOT_FOUND, INVALID)
   async get(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
@@ -257,7 +257,7 @@ export class BudgetVersionsController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: `${NOT_EDITABLE_DESCRIPTION} Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH) and remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING).`,
+      description: `${NOT_EDITABLE_DESCRIPTION} Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH), remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING), and covering approved and pending carried-over requests (BUDGET.BELOW_CARRIED_OVER_WITH_PENDING).`,
       // The proposal behind a first version was taken back or given back while it was being built.
       examples: [
         EXAMPLES.VERSION_NOT_EDITABLE,
@@ -266,6 +266,7 @@ export class BudgetVersionsController {
         EXAMPLES.CYCLE_NOT_LOCKED,
         EXAMPLES.OVER_ANNUAL_CEILING,
         EXAMPLES.CYCLE_CURRENCY_MISMATCH,
+        EXAMPLES.BELOW_CARRIED_OVER_WITH_PENDING,
       ],
     },
     {

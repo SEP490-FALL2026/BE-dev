@@ -52394,7 +52394,7 @@
         },
         "responses": {
           "201": {
-            "description": "The proposal of the department for a Cost Center and a year that is running or to come (BM-10): the files, the amount asked for the whole year and a note; there are no lines. Finance sees it in their queue.",
+            "description": "The proposal of the department for a Cost Center and a year that is running or to come. The system reads the lines of the BM-10 file and checks them against the requested amount. Finance sees it in their queue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52613,7 +52613,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: no file, more than ten, a line of the old form), a file is not one the head uploaded for a proposal (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
+            "description": "The request is invalid (VALIDATION_ERROR), the workbook does not match the form or the requested amount (BUDGET.PROPOSAL_FORM_INVALID), a file cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -52626,6 +52626,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -52940,6 +52957,328 @@
         "tags": ["budget-proposals"]
       }
     },
+    "/api/v1/budget-proposals/form-check": {
+      "post": {
+        "description": "Checks the workbook before submission. An employee can check one workbook at a time.",
+        "operationId": "budgetProposalFormCheck",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalFormCheckBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The lines, calculated total, workbook total and any problems. Supply an amount to check it against the workbook total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ProposalFormCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_PROPOSAL.FORM_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the head of a department can check a form.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.NOT_YOUR_COST_CENTER": {
+                    "summary": "Only the head of the department proposes a budget for its Cost Center.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.NOT_YOUR_COST_CENTER",
+                        "message": "Only the head of the department proposes a budget for its Cost Center.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The uploaded proposal document is not available to the caller (BUDGET_ATTACHMENT.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_ATTACHMENT.NOT_FOUND": {
+                    "summary": "The document is not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.NOT_FOUND",
+                        "message": "The document is not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The department has no Cost Center in use (FINANCE.SETUP_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "FINANCE.SETUP_INCOMPLETE": {
+                    "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "FINANCE.SETUP_INCOMPLETE",
+                        "message": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                        "details": { "departmentId": "<department-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request or amount is invalid, or the reporting currency is incompatible with BM-10.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CURRENCY_NOT_REPORTING": {
+                    "summary": "Budgets are kept in VND, not USD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CURRENCY_NOT_REPORTING",
+                        "message": "Budgets are kept in VND, not USD.",
+                        "details": { "currency": "USD", "reporting": "VND" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CURRENCY_NOT_SUPPORTED": {
+                    "summary": "The currency XYZ is not supported.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CURRENCY_NOT_SUPPORTED",
+                        "message": "The currency XYZ is not supported.",
+                        "details": { "currency": "XYZ", "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 2 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 2 decimal digit(s).",
+                        "details": { "allowedDecimals": 2, "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Check an uploaded BM-10 workbook",
+        "tags": ["budget-proposals"]
+      }
+    },
     "/api/v1/budget-proposals/{id}": {
       "get": {
         "operationId": "budgetProposalGet",
@@ -52948,7 +53287,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The proposal: its state, the amount asked for the whole year, the note, who sent it and when, how it ended and which proposal follows it. It has no lines.",
+            "description": "The proposal: its state, the requested amount, the lines read from BM-10 when present, the note, who sent it and when, how it ended and which proposal follows it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53641,7 +53980,7 @@
         },
         "responses": {
           "201": {
-            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back, which stays as it was.",
+            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back. The system reads the lines of the BM-10 file and checks them against the requested amount.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53874,6 +54213,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -54803,7 +55159,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One figure for the year: the base, the reserve and their total, what the Cost Center carries into the year (carriedOverNextYear) with the red flag when the base and the reserve together are below it (belowCarriedOver, never a refusal) and the amount that is missing (carriedOverShortfall), and whether Finance built it from the baseline because the department had no proposal (noProposalSubmitted).",
+            "description": "Returns the annual base and reserve, the amount approved requests carry into the year (carriedOverNextYear), the red flag (belowCarriedOver) and the approved shortfall (carriedOverShortfall). Sending must also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall. noProposalSubmitted marks versions built from the baseline without a department proposal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -55414,7 +55770,7 @@
             }
           },
           "409": {
-            "description": "The version is not a draft nor sent back to Finance, or is a draft left behind by a proposal that was withdrawn or given back, so it is not changed (BUDGET.VERSION_NOT_EDITABLE). Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH) and remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING).",
+            "description": "The version is not a draft nor sent back to Finance, or is a draft left behind by a proposal that was withdrawn or given back, so it is not changed (BUDGET.VERSION_NOT_EDITABLE). Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH), remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING), and covering approved and pending carried-over requests (BUDGET.BELOW_CARRIED_OVER_WITH_PENDING).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -55487,6 +55843,23 @@
                         "code": "BUDGET.CYCLE_CURRENCY_MISMATCH",
                         "message": "A version of the year is not in the currency of the budget cycle.",
                         "details": { "cycleCurrency": "VND", "versionCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.BELOW_CARRIED_OVER_WITH_PENDING": {
+                    "summary": "The version is below what the year already carries, pending requests included.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.BELOW_CARRIED_OVER_WITH_PENDING",
+                        "message": "The version is below what the year already carries, pending requests included.",
+                        "details": {
+                          "carriedOverMinor": "2000000",
+                          "pendingCarriedOverMinor": "500000",
+                          "totalMinor": "2500000",
+                          "shortfallMinor": "300000"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -56280,7 +56653,7 @@
         },
         "responses": {
           "200": {
-            "description": "Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. All of them or none: when one of them is refused nothing changes and the code is not used up.",
+            "description": "Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. The response lists versions below the carried-over floor including pending requests as warnings. All of them or none: when one of them is refused nothing changes and the code is not used up.",
             "content": {
               "application/json": {
                 "schema": {
@@ -140282,9 +140655,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["year", "requestedAmount", "attachmentIds"],
+        "required": ["year", "requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "ProposalResponseDto": {
@@ -140331,6 +140709,58 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false,
                     "description": "The amount the head asked for the whole year (BM-10)."
+                  },
+                  "formLines": {
+                    "type": "object",
+                    "properties": {
+                      "attachmentId": { "type": "string", "format": "uuid" },
+                      "lines": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                            "software": { "type": "string", "maxLength": 200 },
+                            "plan": { "type": "string", "maxLength": 200 },
+                            "seats": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "maximum": 9007199254740991,
+                              "minimum": 0
+                            },
+                            "monthlyPriceMinor": {
+                              "type": "string",
+                              "description": "Whole dong as a decimal string, without separators."
+                            },
+                            "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                            "amountMinor": {
+                              "type": "string",
+                              "description": "Whole dong as a decimal string, without separators."
+                            },
+                            "reason": { "type": "string", "maxLength": 200 }
+                          },
+                          "required": [
+                            "row",
+                            "software",
+                            "plan",
+                            "seats",
+                            "monthlyPriceMinor",
+                            "months",
+                            "amountMinor",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "linesTotalMinor": {
+                        "type": "string",
+                        "description": "Whole dong as a decimal string, without separators."
+                      }
+                    },
+                    "required": ["attachmentId", "lines", "linesTotalMinor"],
+                    "additionalProperties": false,
+                    "nullable": true
                   },
                   "note": {
                     "description": "What the head wrote beside the amount; null when nothing.",
@@ -140384,6 +140814,7 @@
                   "successorProposalId",
                   "total",
                   "requestedAmount",
+                  "formLines",
                   "note",
                   "submittedBy",
                   "submittedAt",
@@ -140396,6 +140827,114 @@
               }
             },
             "required": ["proposal"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckBodyDto": {
+        "type": "object",
+        "properties": {
+          "attachmentId": { "type": "string", "format": "uuid" },
+          "amount": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "The amount the head asks for the whole year, in the reporting currency."
+          }
+        },
+        "required": ["attachmentId"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                    "software": { "type": "string" },
+                    "plan": { "type": "string" },
+                    "seats": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                    "monthlyPriceMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                    "amountMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "reason": { "type": "string" }
+                  },
+                  "required": [
+                    "row",
+                    "software",
+                    "plan",
+                    "seats",
+                    "monthlyPriceMinor",
+                    "months",
+                    "amountMinor",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "linesTotalMinor": { "type": "string" },
+              "formTotalMinor": { "type": "string", "nullable": true },
+              "problems": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "FILE_UNREADABLE",
+                        "NOT_A_FORM",
+                        "MISSING_COLUMN",
+                        "NO_TOTAL_ROW",
+                        "NO_LINES",
+                        "BLANK_ROW",
+                        "REQUIRED_EMPTY",
+                        "WRONG_TYPE",
+                        "MONTHS_OUT_OF_RANGE",
+                        "LINE_MISMATCH",
+                        "TOTAL_ROW_MISMATCH",
+                        "TOTAL_MISMATCH"
+                      ]
+                    },
+                    "row": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 200,
+                      "nullable": true,
+                      "minimum": 0
+                    },
+                    "column": { "type": "string", "nullable": true },
+                    "expected": { "type": "string", "nullable": true },
+                    "actual": { "type": "string", "nullable": true }
+                  },
+                  "required": ["kind", "row", "column", "expected", "actual"],
+                  "additionalProperties": false
+                }
+              },
+              "truncated": { "type": "boolean" }
+            },
+            "required": ["lines", "linesTotalMinor", "formTotalMinor", "problems", "truncated"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -140440,9 +140979,21 @@
                       "required": ["amount", "currency"],
                       "additionalProperties": false
                     },
+                    "formTotalMinor": { "type": "string", "nullable": true },
+                    "formLineCount": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true },
                     "submittedAt": { "type": "string", "format": "date-time" }
                   },
-                  "required": ["id", "costCenter", "year", "state", "previousProposalId", "total", "submittedAt"],
+                  "required": [
+                    "id",
+                    "costCenter",
+                    "year",
+                    "state",
+                    "previousProposalId",
+                    "total",
+                    "formTotalMinor",
+                    "formLineCount",
+                    "submittedAt"
+                  ],
                   "additionalProperties": false
                 }
               },
@@ -140500,9 +141051,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["requestedAmount", "attachmentIds"],
+        "required": ["requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "VersionBodyDto": {
@@ -140644,7 +141200,7 @@
                   },
                   "belowCarriedOver": {
                     "type": "boolean",
-                    "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
+                    "description": "Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                   },
                   "carriedOverShortfall": {
                     "type": "object",
@@ -141179,7 +141735,7 @@
                     },
                     "belowCarriedOver": {
                       "type": "boolean",
-                      "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
+                      "description": "Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                     },
                     "carriedOverShortfall": {
                       "type": "object",
@@ -141264,9 +141820,22 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "warnings": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "versionId": { "type": "string", "format": "uuid" },
+                    "shortfallMinor": { "type": "string", "description": "Positive shortfall in minor currency units." }
+                  },
+                  "required": ["versionId", "shortfallMinor"],
+                  "additionalProperties": false
+                }
               }
             },
-            "required": ["versions"],
+            "required": ["versions", "warnings"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -142850,7 +143419,7 @@
                     },
                     "belowCarriedOver": {
                       "type": "boolean",
-                      "description": "The red flag: the newest version of the Cost Center for the year has a base and a reserve (its total) below carriedOverNextYear. False when it has none; it never stops anything."
+                      "description": "Flags the newest version when its base plus reserve is below what approved requests carry into the year. False when there is no version. Sending also requires cover for requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                     },
                     "carriedOverShortfall": {
                       "type": "object",

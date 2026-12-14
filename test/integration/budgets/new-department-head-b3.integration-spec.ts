@@ -81,10 +81,12 @@ describe('the head of a department that starts next year does the budget work (i
   it('completes, links and reads the documents of the proposal, and reads its own versions, before the department starts (DA2-09)', async () => {
     const department = await upcoming();
     const head = await futureHead(department);
-    const file = await h.uploaded(SAMPLE_PDF, head.account);
+    const file = await h.uploadedBm10(head.account);
 
     const sent = h.dataOf<{ proposal: ProposalWire }>(
-      await h.submitProposal({ year: h.next, ...h.bm10(), attachmentIds: [file] }, head.account).expect(201),
+      await h
+        .submitProposal({ year: h.next, ...h.bm10(), attachmentIds: [file], formAttachmentId: file }, head.account)
+        .expect(201),
     ).proposal;
     const listed = await h.listProposalAttachments(sent.id, '', head.account).expect(200);
     await h.linkAttachment(file, head.account).expect(200);

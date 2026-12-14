@@ -304,7 +304,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 505 with invoice-period L1b: invoiceTaskList and invoiceTaskGet.
       // 504 with don-code A1 (X-4): removed budgetAdjustmentDecide.
       // 505 with d1-so-lieu (B): added budgetCycleCarriedOverList.
-      expect(operations).toHaveLength(505);
+      // 506 with the BM-10 form check.
+      expect(operations).toHaveLength(506);
       expect(missing).toEqual([]);
     });
 

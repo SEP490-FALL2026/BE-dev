@@ -2,11 +2,13 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../src/infrastructure/security/tokens/access-token-verifier.port';
+import { OBJECT_STORAGE } from '../../src/infrastructure/object-storage/object-storage.port';
 import { BudgetYearEndService } from '../../src/modules/budgets/year-end/year-end.service';
 import { OrganizationHistoryApi } from '../../src/modules/organization/public/organization-history.api';
 import type { ApiAccount } from './api-accounts';
 import { afterPreparing, attachedVersionFile, sendingCycleLock, withProposalFile } from './budget-files';
 import { Department, Person, RequestHarness } from './request-harness';
+import { FakeObjectStorage } from './fake-object-storage';
 
 export interface ProposalWire {
   id: string;
@@ -76,9 +78,12 @@ export class BudgetHarness extends RequestHarness {
   year = Number(this.today().slice(0, 4));
   next = this.year + 1;
   reporting = 'VND';
-
+  readonly storage = new FakeObjectStorage();
   override async start(options: Parameters<RequestHarness['start']>[0] = {}): Promise<void> {
-    await super.start(options);
+    await super.start({
+      ...options,
+      providerOverrides: [...(options.providerOverrides ?? []), { token: OBJECT_STORAGE, useValue: this.storage }],
+    });
     this.reporting = (
       await this.ctx.sql.query<{ reporting_currency: string }>(`SELECT reporting_currency FROM organizations LIMIT 1`)
     ).rows[0].reporting_currency;
@@ -137,9 +142,7 @@ export class BudgetHarness extends RequestHarness {
     requestedAmount: this.money(amount),
     ...extra,
   });
-
   proposalBody = (_costCenterId: string, amount?: number, year = this.next) => ({ year, ...this.bm10(amount) });
-
   /** Sends `BM-10`; a body that names no file gets one the head uploaded just before (the form requires one at least). */
   submitProposal = (body: { attachmentIds?: unknown; [field: string]: unknown }, account: ApiAccount) => {
     const payload = { ...body };
@@ -147,6 +150,7 @@ export class BudgetHarness extends RequestHarness {
     return withProposalFile(
       request(this.server()).post('/api/v1/budget-proposals').set(this.as(account)).send(payload),
       this.ctx.sql,
+      this.storage,
       account.employeeId,
       payload,
     );
@@ -166,11 +170,11 @@ export class BudgetHarness extends RequestHarness {
     return withProposalFile(
       request(this.server()).post(`/api/v1/budget-proposals/${id}/resubmission`).set(this.as(account)).send(payload),
       this.ctx.sql,
+      this.storage,
       account.employeeId,
       payload,
     );
   };
-
   /** The head sends `BM-10` and the proposal is returned, failing on anything but 201. */
   async budgetProposed(head: Person, costCenterId: string, amount?: number, year?: number): Promise<ProposalWire> {
     const response = await this.submitProposal(this.proposalBody(costCenterId, amount, year), head.account);

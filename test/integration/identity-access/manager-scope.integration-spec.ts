@@ -86,12 +86,16 @@ describe('the scope of the Manager: MANAGER held, no department headed (integrat
         ['budgetMineVersionList', () => call('get', `/api/v1/budgets/mine/versions?year=${year()}`, holder.account)],
         [
           'budgetProposalSubmit',
-          () =>
-            request(h.server())
-              .post('/api/v1/budget-proposals')
-              .set(h.as(holder.account))
-              // The lines of a proposal take the form of BM-10 (MF4-B); a valid body reaches the scope of the caller.
-              .send({ ...h.proposalBody('', undefined, year()), attachmentIds: [randomUUID()] }),
+          () => {
+            const formAttachmentId = randomUUID();
+            return (
+              request(h.server())
+                .post('/api/v1/budget-proposals')
+                .set(h.as(holder.account))
+                // The lines of a proposal take the form of BM-10 (MF4-B); a valid body reaches the scope of the caller.
+                .send({ ...h.proposalBody('', undefined, year()), attachmentIds: [formAttachmentId], formAttachmentId })
+            );
+          },
         ],
         [
           'budgetProposalAttachmentDeclare',
@@ -108,10 +112,15 @@ describe('the scope of the Manager: MANAGER held, no department headed (integrat
       it('budgetProposalWithdraw and budgetProposalResubmit find nothing of the proposal of another department (404), and change nothing', async () => {
         const other = await h.departmentWithHead('P-MS-OTHER');
         const proposal = await h.budgetProposed(other.head, other.department.unitId);
+        const formAttachmentId = randomUUID();
 
         await refusedWith(404, 'BUDGET.PROPOSAL_NOT_FOUND', () => h.withdraw(proposal.id, holder.account));
         await refusedWith(404, 'BUDGET.PROPOSAL_NOT_FOUND', () =>
-          h.resubmit(proposal.id, h.bm10(70_000_000, { attachmentIds: [randomUUID()] }), holder.account),
+          h.resubmit(
+            proposal.id,
+            h.bm10(70_000_000, { attachmentIds: [formAttachmentId], formAttachmentId }),
+            holder.account,
+          ),
         );
       });
 

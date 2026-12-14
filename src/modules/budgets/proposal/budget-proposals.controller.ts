@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpException, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import {
   ApiErrorResponses,
   FORBIDDEN_EXAMPLE,
@@ -8,6 +9,8 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
+import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import {
   AuthenticatedOnly,
   RequireRoles,
@@ -23,6 +26,9 @@ import {
   ProposalResponseDto,
   ResubmissionBodyDto,
   BudgetProposalReturnBodyDto,
+  PROPOSAL_FORM_LINES_MAX,
+  proposalBodySchema,
+  proposalFormLineSchema,
 } from '../budget/budget.dto';
 import { BUDGET_ERROR_EXAMPLES as EXAMPLES, toBudgetApiException } from '../budget/budget.http-errors';
 import {
@@ -31,6 +37,8 @@ import {
 } from '../attachment/budget-attachment.http-errors';
 import { ProposalService } from './proposal.service';
 import { ProposalViewService } from './proposal-view.service';
+import { ProposalFormService } from './form/proposal-form.service';
+import { PROPOSAL_FORM_PROBLEMS_MAX } from './form/proposal-form.types';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const NOT_FOUND = {
@@ -68,6 +76,7 @@ const YEAR_ENDED = {
 } as const;
 /** What sending `BM-10` refuses after the request validation: a first proposal and one sent again alike. */
 const SEND_EXAMPLES = [
+  EXAMPLES.PROPOSAL_FORM_INVALID,
   EXAMPLES.YEAR_ENDED,
   EXAMPLES.CURRENCY_NOT_REPORTING,
   EXAMPLES.CURRENCY_NOT_SUPPORTED,
@@ -75,6 +84,47 @@ const SEND_EXAMPLES = [
   EXAMPLES.MONEY_OUT_OF_RANGE,
   ATTACHMENT_EXAMPLES.NOT_ATTACHABLE,
 ] as const;
+
+class ProposalFormCheckBodyDto extends createZodDto(
+  z.strictObject({
+    attachmentId: z.uuid(),
+    amount: proposalBodySchema.shape.requestedAmount.optional(),
+  }),
+) {}
+
+const formProblemSchema = z.strictObject({
+  kind: z.enum([
+    'FILE_UNREADABLE',
+    'NOT_A_FORM',
+    'MISSING_COLUMN',
+    'NO_TOTAL_ROW',
+    'NO_LINES',
+    'BLANK_ROW',
+    'REQUIRED_EMPTY',
+    'WRONG_TYPE',
+    'MONTHS_OUT_OF_RANGE',
+    'LINE_MISMATCH',
+    'TOTAL_ROW_MISMATCH',
+    'TOTAL_MISMATCH',
+  ]),
+  row: z.number().int().positive().max(PROPOSAL_FORM_LINES_MAX).nullable(),
+  column: z.string().nullable(),
+  expected: z.string().nullable(),
+  actual: z.string().nullable(),
+});
+const formCheckLineSchema = proposalFormLineSchema.extend({
+  software: z.string(),
+  plan: z.string(),
+  reason: z.string(),
+});
+const formCheckSchema = z.strictObject({
+  lines: z.array(formCheckLineSchema).max(PROPOSAL_FORM_LINES_MAX),
+  linesTotalMinor: z.string(),
+  formTotalMinor: z.string().nullable(),
+  problems: z.array(formProblemSchema).max(PROPOSAL_FORM_PROBLEMS_MAX),
+  truncated: z.boolean(),
+});
+class ProposalFormCheckResponseDto extends createZodDto(successEnvelopeSchema(formCheckSchema)) {}
 
 /**
  * The budget proposals of the heads of department (`US-06-10`): sent for the Cost Center of the department and a fiscal
@@ -86,9 +136,13 @@ const SEND_EXAMPLES = [
 @ApiTags('budget-proposals')
 @Controller({ path: 'budget-proposals', version: '1' })
 export class BudgetProposalsController {
+  // The lock protects overlapping reads by one employee in a single API instance.
+  private readonly checkingForms = new Set<string>();
+
   constructor(
     private readonly proposals: ProposalService,
     private readonly views: ProposalViewService,
+    private readonly forms: ProposalFormService,
   ) {}
 
   @Post()
@@ -98,7 +152,7 @@ export class BudgetProposalsController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_PROPOSAL.SUBMITTED',
     description:
-      'The proposal of the department for a Cost Center and a year that is running or to come (BM-10): the files, the amount asked for the whole year and a note; there are no lines. Finance sees it in their queue.',
+      'The proposal of the department for a Cost Center and a year that is running or to come. The system reads the lines of the BM-10 file and checks them against the requested amount. Finance sees it in their queue.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -121,7 +175,7 @@ export class BudgetProposalsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The form is invalid (VALIDATION_ERROR: no file, more than ten, a line of the old form), a file is not one the head uploaded for a proposal (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).',
+        'The request is invalid (VALIDATION_ERROR), the workbook does not match the form or the requested amount (BUDGET.PROPOSAL_FORM_INVALID), a file cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).',
       examples: [VALIDATION_EXAMPLE, ...SEND_EXAMPLES, EXAMPLES.COST_CENTER_REQUIRED],
     },
   )
@@ -130,6 +184,64 @@ export class BudgetProposalsController {
       return { proposal: await this.proposals.submit(actor, body) };
     } catch (error) {
       throw toBudgetAttachmentApiException(error);
+    }
+  }
+
+  @Post('form-check')
+  @RequireRolesOrGrants(['MANAGER'], ['MANAGER'])
+  @ApiOperation({
+    operationId: 'budgetProposalFormCheck',
+    summary: 'Check an uploaded BM-10 workbook',
+    description: 'Checks the workbook before submission. An employee can check one workbook at a time.',
+  })
+  @ApiSuccessResponse(ProposalFormCheckResponseDto, {
+    message: 'BUDGET_PROPOSAL.FORM_CHECKED',
+    description:
+      'The lines, calculated total, workbook total and any problems. Supply an amount to check it against the workbook total.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: 'Only the head of a department can check a form.',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_YOUR_COST_CENTER],
+    },
+    {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The uploaded proposal document is not available to the caller (BUDGET_ATTACHMENT.NOT_FOUND).',
+      examples: [ATTACHMENT_EXAMPLES.NOT_FOUND],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description: 'The department has no Cost Center in use (FINANCE.SETUP_INCOMPLETE).',
+      examples: [EXAMPLES.FINANCE_SETUP_INCOMPLETE],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The request or amount is invalid, or the reporting currency is incompatible with BM-10.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.CURRENCY_NOT_REPORTING,
+        EXAMPLES.CURRENCY_NOT_SUPPORTED,
+        EXAMPLES.MONEY_SCALE_EXCEEDED,
+        EXAMPLES.MONEY_OUT_OF_RANGE,
+      ],
+    },
+  )
+  async formCheck(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Body() body: ProposalFormCheckBodyDto,
+  ): Promise<z.infer<typeof formCheckSchema>> {
+    if (this.checkingForms.has(actor.employeeId)) {
+      throw new HttpException('A BM-10 check is already in progress.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    this.checkingForms.add(actor.employeeId);
+    try {
+      return await this.forms.preview(actor, body);
+    } catch (error) {
+      throw toBudgetAttachmentApiException(error);
+    } finally {
+      this.checkingForms.delete(actor.employeeId);
     }
   }
 
@@ -157,7 +269,7 @@ export class BudgetProposalsController {
   @ApiSuccessResponse(ProposalResponseDto, {
     message: 'BUDGET_PROPOSAL.FETCHED',
     description:
-      'The proposal: its state, the amount asked for the whole year, the note, who sent it and when, how it ended and which proposal follows it. It has no lines.',
+      'The proposal: its state, the requested amount, the lines read from BM-10 when present, the note, who sent it and when, how it ended and which proposal follows it.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, NOT_FOUND, INVALID)
   async get(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
@@ -241,7 +353,7 @@ export class BudgetProposalsController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_PROPOSAL.RESUBMITTED',
     description:
-      'A new proposal with the corrected files, amount and note, pointing at the one given back, which stays as it was.',
+      'A new proposal with the corrected files, amount and note, pointing at the one given back. The system reads the lines of the BM-10 file and checks them against the requested amount.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
