@@ -1,4 +1,14 @@
-# Đợt 1b nấc 1 — tiến độ
+# Đợt 1b — tiến độ
+
+## Nấc 2
+
+- Đợt 1 đã merge `dev`. Đã kiểm tra `carriedOverRowsOf` trên `origin/dev` tại `c0f2dbaeb` và rebase các commit nấc 1 trên nhánh mới `feat/d1b-bm10-fb07-nac-2`. Bản sửa đọc luồng PDF đã có trên `dev`. Giữ cả route `carried-over` và `form-check`, tổng cộng 506 operation.
+- Migration `20261231004000_budgets_proposal_form_lines` đặt `lock_timeout` ở câu lệnh đầu tiên (`d3f92f7f7`). `prisma:validate` và `prisma:generate` đã qua.
+- U6 ở `d641ae1cd` và `6d8dcf112`. VD-48b tái hiện trước sửa, qua sau sửa và đỏ lại khi bỏ khoản chờ khỏi sàn (MUT-6). Các bài integration dùng ngày nghiệp vụ 01/06/2026 và giữ chu kỳ ở trạng thái khóa khi kiểm tra gửi, duyệt và ký.
+- `typecheck`, ESLint, 66 unit test, `arch:check`, `arch:docs:check`, `rules:check`, `format:check` và bản xuất OpenAPI trên Node 22 đã qua. Gate manifest đỏ khi hai nhánh thêm route đưa tệp lên 401 dòng. Bản sửa `e15cd2f97` giữ danh mục đầy đủ và đã chạy lại qua đủ 375 gate test.
+- [Mốc CI 2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49266148503) kiểm tra `e15cd2f97`. U7 chờ kết quả Mốc CI 2.
+
+## Nấc 1
 
 Cơ sở dev: `71cbe6e10`. Điều kiện migration dọn cột đã xác nhận trên `origin/dev`.
 
@@ -19,7 +29,7 @@ Cơ sở dev: `71cbe6e10`. Điều kiện migration dọn cột đã xác nhận
 | MUT-3 | Máy      | Chết bởi VD-33          |
 | MUT-4 | Máy      | Chết bởi VD-39a         |
 | MUT-5 | CI       | Chờ U7                  |
-| MUT-6 | Máy      | Chờ U6                  |
+| MUT-6 | Máy      | Chết bởi VD-48b         |
 | MUT-7 | CI       | Chờ U7                  |
 | MUT-8 | CI       | Chờ U7                  |
 | MUT-9 | CI       | Chờ U7                  |
