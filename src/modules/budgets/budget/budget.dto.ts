@@ -179,7 +179,10 @@ export const page = <T extends z.ZodType>(item: T) =>
 export const PROPOSAL_FORM_LINES_MAX = 200;
 export const PROPOSAL_FORM_TEXT_MAX = 200;
 const formLineText = z.string().max(PROPOSAL_FORM_TEXT_MAX);
-const formLineMinor = z.string().regex(/^\d+$/u);
+const formLineMinor = z
+  .string()
+  .refine((amount) => /^\d+$/u.test(amount), { message: 'Use a whole number of dong.' })
+  .meta({ description: 'Whole dong as a decimal string, without separators.' });
 export const proposalFormLineSchema = z.strictObject({
   row: z.number().int().positive().max(PROPOSAL_FORM_LINES_MAX),
   software: formLineText,
