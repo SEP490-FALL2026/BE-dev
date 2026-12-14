@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type { ApprovedCarriedItem } from '../carried-over-rows/carried-over-rows.service';
 import {
   YEAR_START_BATCH_SIZE,
   YearStartCommitmentsBatchService,
@@ -96,6 +98,42 @@ export class YearStartCarriedOverService {
     }
 
     return kept;
+  }
+
+  /**
+   * Judges every approved request of `organizationId` for `year` by the 01/01 pass rule without writing or locking.
+   * Each returned item carries its 01/01 bearing Cost Center (`HoldItem.costCenterId`) and request metadata.
+   */
+  async judgeApproved(
+    tx: DbTx,
+    organizationId: string,
+    year: number,
+    now: Date,
+    today: BusinessDate,
+  ): Promise<ApprovedCarriedItem[]> {
+    const pass: YearStartPassContext = { organizationId, year, now, today };
+    const approved: ApprovedCarriedItem[] = [];
+    let afterId: string | null = null;
+    for (;;) {
+      const rows = await this.repo.readBatch(tx, pass.organizationId, afterId, YEAR_START_BATCH_SIZE);
+      if (rows.length === 0) break;
+      afterId = rows[rows.length - 1].id;
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      for (const item of (await this.batches.judgeBatch(tx, pass, rows))?.items ?? []) {
+        const candidate = byId.get(item.requestId);
+        if (!candidate) continue;
+        approved.push({
+          requestId: item.requestId,
+          costCenterId: item.costCenterId,
+          amountMinor: item.amountMinor,
+          departmentId: candidate.departmentId,
+          state: candidate.state,
+          planId: candidate.planId,
+        });
+      }
+    }
+
+    return approved;
   }
 
   private async read(tx: DbTx, costCenterIds: readonly string[], year: number): Promise<Map<string, bigint>> {

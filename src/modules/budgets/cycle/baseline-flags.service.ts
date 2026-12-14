@@ -7,6 +7,7 @@ import { CarriedOverContributions } from '../public/budgets.extension-points';
 /** What the baseline says of a department besides what it runs (`QĐ-111ac`, `QĐ-111bb`). */
 export interface BaselineCarried {
   carriedOver: bigint;
+  pendingCarriedOver: bigint;
   noProposalSubmitted: boolean;
   belowCarriedOver: boolean;
   /** What the base and the reserve of the newest version lack of what is carried over; zero when they cover it, and when there is no version. */
@@ -31,7 +32,7 @@ export class BaselineFlags {
     year: number,
     locked: boolean,
   ): Promise<(costCenterId: string) => BaselineCarried> {
-    const carriedOver = await this.carried.totals(costCenterIds, year);
+    const { approved: carriedOver, pendingSpend } = await this.carried.totalsByGroup(costCenterIds, year);
     const proposed = await this.proposals.proposedCostCenters(costCenterIds, year);
     const latest = await this.versions.latestOfCostCenters(costCenterIds, year);
 
@@ -41,6 +42,7 @@ export class BaselineFlags {
 
       return {
         carriedOver: amount,
+        pendingCarriedOver: pendingSpend.get(costCenterId) ?? 0n,
         noProposalSubmitted: locked && !proposed.has(costCenterId),
         belowCarriedOver: version !== undefined && belowCarriedOver(version, amount),
         carriedOverShortfall: version === undefined ? 0n : carriedOverShortfall(version, amount),

@@ -48,6 +48,21 @@ export class PendingSpendContributions extends Contributions<PendingSpendContrib
   }
 }
 
+/** What group a carried-over row belongs to: already approved (01/01 rule) or still waiting for the spending approver. */
+export type CarriedOverGroup = 'APPROVED' | 'PENDING_SPEND';
+
+/** One request's contribution to what a Cost Center carries into a year, from the single source (`SPEC §4.2.1`). */
+export interface CarriedOverRow {
+  requestId: string;
+  costCenterId: string;
+  group: CarriedOverGroup;
+  amountMinor: bigint;
+  applicationName: string;
+  planName: string | null;
+  departmentId: string;
+  state: string;
+}
+
 /**
  * What a Cost Center carries into a year from the year before, in the reporting currency (`QĐ-111ac`, `QĐ-111k`): the amount already saved for that year
  * by the requests approved so far, a right with an end at what the approval kept of it, a right with no end at twelve months of its monthly price of
@@ -57,6 +72,8 @@ export class PendingSpendContributions extends Contributions<PendingSpendContrib
 export interface CarriedOverContribution {
   /** Each Cost Center that carries something into `year`, with the amount; a Cost Center that carries nothing may be left out. */
   carriedOverOf(costCenterIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, bigint>>;
+  /** Every row of the organization that carries into `year` (`APPROVED` and `PENDING_SPEND`). */
+  carriedOverRowsOf(year: number, tx?: DbTx): Promise<CarriedOverRow[]>;
 }
 
 /** The contexts that tell the budgets what is carried over into a year. The answers are added up; with nobody added, nothing is carried over. */
@@ -77,6 +94,35 @@ export class CarriedOverContributions extends Contributions<CarriedOverContribut
     }
 
     return totals;
+  }
+
+  /** Every row carried into `year` across the organization, gathered from every contributor. */
+  async rowsOf(year: number, tx?: DbTx): Promise<CarriedOverRow[]> {
+    const rows: CarriedOverRow[] = [];
+    for (const contribution of this.all()) {
+      rows.push(...(await contribution.carriedOverRowsOf(year, tx)));
+    }
+
+    return rows;
+  }
+
+  /** Both `APPROVED` and `PENDING_SPEND` totals for `costCenterIds` in one pass over `rowsOf`. */
+  async totalsByGroup(
+    costCenterIds: readonly string[],
+    year: number,
+    tx?: DbTx,
+  ): Promise<{ approved: Map<string, bigint>; pendingSpend: Map<string, bigint> }> {
+    const approved = new Map<string, bigint>();
+    const pendingSpend = new Map<string, bigint>();
+    if (costCenterIds.length === 0) return { approved, pendingSpend };
+    const wanted = new Set(costCenterIds);
+    for (const row of await this.rowsOf(year, tx)) {
+      if (!wanted.has(row.costCenterId) || row.amountMinor <= 0n) continue;
+      const target = row.group === 'APPROVED' ? approved : pendingSpend;
+      target.set(row.costCenterId, (target.get(row.costCenterId) ?? 0n) + row.amountMinor);
+    }
+
+    return { approved, pendingSpend };
   }
 }
 

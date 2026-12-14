@@ -1,0 +1,185 @@
+import request from 'supertest';
+import { CarriedOverContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
+import { GroupHarness } from '../../support/group-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
+
+const h = new GroupHarness();
+
+interface BaselineWire {
+  departments: {
+    costCenterId: string | null;
+    carriedOverNextYear: { amount: string };
+    pendingCarriedOver: { amount: string };
+  }[];
+}
+
+interface VersionViewWire {
+  carriedOverNextYear: { amount: string };
+  pendingCarriedOver: { amount: string };
+}
+
+/**
+ * SPEC 1.7 §4.2.1–4.2.2 (VD-8, VD-9, VD-10, VD-16, MUT-9, MUT-10):
+ * Single-source carried-over rows (`APPROVED` + `PENDING_SPEND`) drive `carriedOverNextYear` and
+ * `pendingCarriedOver` on both baseline and version views, attributing granted seats to their 01/01 bearing Cost Center.
+ */
+describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4.2.2, VD-8..VD-10, VD-16)', () => {
+  let subscriptionId: string;
+  let planId: string;
+
+  const setDay = (day: string) => pretendBusinessToday(h.ctx.app, day);
+  const carried = () => h.ctx.app.get(CarriedOverContributions, { strict: false });
+
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+    subscriptionId = await h.subscription(100);
+    planId = await h.planOf(subscriptionId);
+  }, 240000);
+
+  afterAll(async () => {
+    await h.stop();
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const makeUnit = async (code: string) => {
+    const unit = await h.departmentWithHead(code);
+    await h.ctx.sql.query(
+      `UPDATE employees SET hire_date = '2020-01-01' WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
+      [unit.department.id],
+    );
+    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE department_id = $1`, [
+      unit.department.id,
+    ]);
+    await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = '2020-01-01' WHERE department_id = $1`, [
+      unit.department.id,
+    ]);
+    await h.roomFor(unit, 100_000_000);
+
+    return unit;
+  };
+
+  const baselineRowOf = async (costCenterId: string) => {
+    const baseline = h.dataOf<BaselineWire>(
+      await request(h.server()).get(`/api/v1/budget-cycles/${h.next}/baseline`).set(h.as(h.finance)).expect(200),
+    );
+    const dept = baseline.departments.find((entry) => entry.costCenterId === costCenterId);
+    if (!dept) throw new Error(`Missing baseline row for cost center ${costCenterId}`);
+
+    return dept;
+  };
+
+  const submitK2NineMonthsPending = async (unit: Awaited<ReturnType<typeof makeUnit>>) => {
+    setDay('2026-06-15');
+    const sent = await h.sent(unit.member, planId, { termMonths: 9 });
+    await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
+    await h.sendOn([sent.id], unit.head.account).expect(201);
+
+    return sent.id;
+  };
+
+  it('VD-8: approved 9-month K2 request starting 15/06/2026 holds 7M in 2026 and carries 2M APPROVED into 2027', async () => {
+    const unit = await makeUnit('CO-VD8');
+    const requestId = await submitK2NineMonthsPending(unit);
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+    const committed2026 = (
+      await h.ctx.sql.query<{ total: string }>(
+        `SELECT COALESCE(sum(amount_minor), 0)::text AS total FROM budget_commitments WHERE request_id = $1 AND year = 2026`,
+        [requestId],
+      )
+    ).rows[0].total;
+    expect(committed2026).toBe('7000000');
+
+    const rows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ requestId, group: 'APPROVED', amountMinor: 2_000_000n });
+
+    const baseline = await baselineRowOf(unit.department.unitId);
+    expect(baseline.carriedOverNextYear.amount).toBe('2000000');
+    expect(baseline.pendingCarriedOver.amount).toBe('0');
+  });
+
+  it('VD-9 & VD-10 (MUT-10): pending 9-month request appears in pendingCarriedOver until approved, then moves to carriedOverNextYear', async () => {
+    const unit = await makeUnit('CO-VD9');
+    const requestId = await submitK2NineMonthsPending(unit);
+
+    // VD-9: waiting for spending approver -> PENDING_SPEND 2M, APPROVED 0 (baseline + version)
+    const pendingRows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    expect(pendingRows).toEqual([
+      expect.objectContaining({ requestId, group: 'PENDING_SPEND', amountMinor: 2_000_000n }),
+    ]);
+
+    const baselinePending = await baselineRowOf(unit.department.unitId);
+    expect(baselinePending.carriedOverNextYear.amount).toBe('0');
+    expect(baselinePending.pendingCarriedOver.amount).toBe('2000000');
+
+    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10_000_000, 2027);
+    const created = h.dataOf<{ version: VersionViewWire & { id: string } }>(
+      await h.createVersion({ proposalId: proposal.id, base: h.money(10_000_000), reserve: h.money(0) }).expect(201),
+    ).version;
+    expect(created.carriedOverNextYear.amount).toBe('0');
+    expect(created.pendingCarriedOver.amount).toBe('2000000');
+
+    // VD-10: approve spend -> moves from PENDING_SPEND to APPROVED
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+    const approvedRows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    expect(approvedRows).toEqual([expect.objectContaining({ requestId, group: 'APPROVED', amountMinor: 2_000_000n })]);
+
+    const baselineAfter = await baselineRowOf(unit.department.unitId);
+    expect(baselineAfter.carriedOverNextYear.amount).toBe('2000000');
+    expect(baselineAfter.pendingCarriedOver.amount).toBe('0');
+
+    const versionAfter = h.dataOf<{ version: VersionViewWire }>(
+      await request(h.server()).get(`/api/v1/budget-versions/${created.id}`).set(h.as(h.finance)).expect(200),
+    ).version;
+    expect(versionAfter.carriedOverNextYear.amount).toBe('2000000');
+    expect(versionAfter.pendingCarriedOver.amount).toBe('0');
+  });
+
+  it('VD-16 (MUT-9): transferred employee seat running into 2027 attributes APPROVED row to 01/01 bearing Cost Center (FIN)', async () => {
+    const eng = await makeUnit('CO-ENG16');
+    const fin = await makeUnit('CO-FIN16');
+    const requestId = await submitK2NineMonthsPending(eng);
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+    const task = h.dataOf<{ task: { id: string } }>(
+      await request(h.server())
+        .post('/api/v1/provisioning-tasks')
+        .set(h.as(h.it1))
+        .send({ requestId, subscriptionId })
+        .expect(201),
+    ).task;
+    await h.claim(task.id).expect(200);
+    await h.complete(task.id, { evidence: 'Granted for VD-16' }, h.it1).expect(200);
+
+    // Person A transfers from ENG to FIN effective 20/12/2026; seat continues into 2027.
+    await h.ctx.sql.query(
+      `UPDATE employee_placements SET valid_to = DATE '2026-12-19' WHERE employee_id = $1 AND valid_to IS NULL`,
+      [eng.member.employeeId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
+       SELECT gen_random_uuid(), organization_id, $1, $2, DATE '2026-12-20'
+         FROM employee_placements WHERE employee_id = $1 AND valid_to = DATE '2026-12-19'`,
+      [eng.member.employeeId, fin.department.id],
+    );
+
+    const rows = (await carried().rowsOf(2027)).filter((row) => row.requestId === requestId);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        requestId,
+        costCenterId: fin.department.unitId,
+        group: 'APPROVED',
+        amountMinor: 2_000_000n,
+      }),
+    ]);
+
+    const engBaseline = await baselineRowOf(eng.department.unitId);
+    const finBaseline = await baselineRowOf(fin.department.unitId);
+    expect(engBaseline.carriedOverNextYear.amount).toBe('0');
+    expect(finBaseline.carriedOverNextYear.amount).toBe('2000000');
+  });
+});

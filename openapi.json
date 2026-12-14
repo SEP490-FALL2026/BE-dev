@@ -140371,6 +140371,13 @@
                     "additionalProperties": false,
                     "description": "What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it)."
                   },
+                  "pendingCarriedOver": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                  },
                   "belowCarriedOver": {
                     "type": "boolean",
                     "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
@@ -140443,6 +140450,7 @@
                   "total",
                   "reason",
                   "carriedOverNextYear",
+                  "pendingCarriedOver",
                   "belowCarriedOver",
                   "carriedOverShortfall",
                   "noProposalSubmitted",
@@ -140898,6 +140906,13 @@
                       "additionalProperties": false,
                       "description": "What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it)."
                     },
+                    "pendingCarriedOver": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                    },
                     "belowCarriedOver": {
                       "type": "boolean",
                       "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
@@ -140970,6 +140985,7 @@
                     "total",
                     "reason",
                     "carriedOverNextYear",
+                    "pendingCarriedOver",
                     "belowCarriedOver",
                     "carriedOverShortfall",
                     "noProposalSubmitted",
@@ -142561,6 +142577,13 @@
                       "additionalProperties": false,
                       "description": "What the Cost Center carries into the year of the cycle: the amount already saved for it by the requests approved so far (a right with an end at what its approval kept, a right with no end at twelve months of its monthly price), the figure the base of its version is filled in with. Zero when it has none, and for a department with no Cost Center."
                     },
+                    "pendingCarriedOver": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                    },
                     "belowCarriedOver": {
                       "type": "boolean",
                       "description": "The red flag: the newest version of the Cost Center for the year has a base and a reserve (its total) below carriedOverNextYear. False when it has none; it never stops anything."
@@ -142672,6 +142695,7 @@
                     "costCenterId",
                     "spentThisYear",
                     "carriedOverNextYear",
+                    "pendingCarriedOver",
                     "belowCarriedOver",
                     "carriedOverShortfall",
                     "noProposalSubmitted",

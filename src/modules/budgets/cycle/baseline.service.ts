@@ -100,6 +100,7 @@ export function departmentOf(
   reading: Reading,
   carried: BaselineCarried = {
     carriedOver: 0n,
+    pendingCarriedOver: 0n,
     noProposalSubmitted: false,
     belowCarriedOver: false,
     carriedOverShortfall: 0n,
@@ -129,6 +130,7 @@ export function departmentOf(
     departmentName: brief.name,
     costCenterId,
     carriedOverNextYear: format(carried.carriedOver),
+    pendingCarriedOver: format(carried.pendingCarriedOver),
     noProposalSubmitted: carried.noProposalSubmitted,
     belowCarriedOver: carried.belowCarriedOver,
     carriedOverShortfall: format(carried.carriedOverShortfall),
