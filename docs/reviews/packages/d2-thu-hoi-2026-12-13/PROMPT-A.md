@@ -1,22 +1,22 @@
-# PROMPT A cho Neon — Đợt 2 nhánh A `feat/d2a-bo-an-han` (SPEC 0.8, PLAN 0.8)
+# PROMPT A cho Neon — Đợt 2 nhánh A `feat/d2a-bo-an-han` (SPEC 0.9, PLAN 0.9)
 
 Bạn code nhánh A của Đợt 2 BE SaaS-Sentry: bỏ hẳn ân hạn điều chuyển và nghỉ việc (thu hồi đúng ngày hiệu lực / ngày cuối), hệ thống hủy tác vụ cấp chưa làm của phòng cũ, bộ quét
 thu quyền cấp muộn, bỏ R-49 và nhánh `K1` năm, ghost seat mặc định 0, API / bảng điều khiển / SLA theo luật mới, thu máy `PC`, seed, xóa cột.
 
 **Điều kiện bắt đầu:** sau `git fetch origin`, `git ls-tree origin/dev src/modules/personnel/transfer-effect` có kết quả (PR T-A0 đã merge) **và**
-`git show origin/dev:docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md | head -1` chứa `SPEC 0.8`. Thiếu ⟹ không tạo nhánh, thêm một dòng cuối vào
+`git show origin/dev:docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md | head -1` chứa `SPEC 0.9`. Thiếu ⟹ không tạo nhánh, thêm một dòng cuối vào
 `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d2a-bo-an-han CHƯA-BẮT-ĐẦU <lý do>`, rồi dừng.
 
-## Đọc trước (mâu thuẫn: SPEC 0.8 > PLAN 0.8 > SPEC-0.5/PLAN-0.5 > SPEC Đợt 1 bản 1.7 §8 > skill > tài liệu repo)
+## Đọc trước (mâu thuẫn: SPEC 0.9 > PLAN 0.9 > SPEC-0.5/PLAN-0.5 > SPEC Đợt 1 bản 1.7 §8 > skill > tài liệu repo)
 
-1. `docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md`, `PLAN.md` (0.8) — toàn bộ phần nhánh A, §0, §5, §7.1, §8, §9; `SPEC-0.5.md`/`PLAN-0.5.md` cho mục "0.5 §x" (§3.7 thu máy,
+1. `docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md`, `PLAN.md` (0.9) — toàn bộ phần nhánh A, §0, §5, §7.1, §8, §9, **§13 (thắng mục trên khi khác)**; `SPEC-0.5.md`/`PLAN-0.5.md` cho mục "0.5 §x" (§3.7 thu máy,
    §3.8 SLA `TASK`, VD-23 → 26b, 36). Không dùng `PROMPT-NEON-0.5.md`.
 2. `docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md` §8: lệnh kiểm mỗi task, test không chạy trên máy, MUT máy/CI.
 3. Repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md`.
 
 ## Nhánh và thứ tự
 
-`git switch -c feat/d2a-bo-an-han origin/dev` trong checkout BE của bạn (không dùng `coord-1204`, `coord-d2`). Tuần tự T-A1 → T-A10 (PLAN). Mốc CI 1 sau T-A3; T-A10 chỉ bắt đầu khi
+`git switch -c feat/d2a-bo-an-han origin/dev` trong checkout BE của bạn (không dùng `coord-1204`, `coord-d2`). Tuần tự T-A1 → T-A10 (PLAN). Mốc CI 1 sau T-A4 (SPEC §13.4); T-A10 chỉ bắt đầu khi
 lệnh grep ở SPEC §3.11 trả 0 kết quả.
 
 ## Skill
@@ -26,7 +26,7 @@ agent `prisma-migration-reviewer` trước commit migration — **ngoại lệ d
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 0.8. Điều SPEC chưa nói: không đoán — giữ hành vi hiện có, ghi `D-n` (SPEC §9) vào `PROGRESS-A.md`, làm tiếp. Không đổi hành vi nghiệp vụ ngoài SPEC.
+1. Làm đúng SPEC 0.9. Điều SPEC chưa nói: không đoán — giữ hành vi hiện có, ghi `D-n` (SPEC §9) vào `PROGRESS-A.md`, làm tiếp. Không đổi hành vi nghiệp vụ ngoài SPEC.
 2. Task tách / gộp / bỏ service (T-A2 bỏ `claim`, T-A3 đường hủy hệ thống, T-A4 cắt `provisioning-replacement.service.ts`): liệt kê mọi kiểm của code cũ (guard, đọc lại sau khóa, mã lỗi)
    trong thân commit, giữ đủ những kiểm không bị SPEC bỏ. Giữ nguyên guard GH-4 (`assertNotSameSwitchSubscription*`).
 3. Mỗi `VD-n` ≥ 1 test đúng mức SPEC §7.1; không sửa kỳ vọng `VD-n`; test lỗi kiểm mã lỗi; unit spec cạnh tệp. Xóa test chỉ theo SPEC §9 (a), liệt kê từng tệp trong PROGRESS.
