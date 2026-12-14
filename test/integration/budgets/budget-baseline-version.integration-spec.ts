@@ -199,7 +199,14 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
         version: { below: true, shortfall: '20000000' },
         baseline: { below: true, shortfall: '20000000' },
       });
-      await h.sendVersion(made.id).expect(200);
+      const refused = await h.sendVersion(made.id).expect(409);
+      expect(h.codeOf(refused)).toBe('BUDGET.BELOW_CARRIED_OVER_WITH_PENDING');
+      expect(h.detailsOf(refused)).toEqual({
+        carriedOverMinor: '900000000',
+        pendingCarriedOverMinor: '0',
+        totalMinor: '900000000',
+        shortfallMinor: '20000000',
+      });
     });
   });
 

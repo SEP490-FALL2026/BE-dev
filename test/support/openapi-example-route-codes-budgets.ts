@@ -283,6 +283,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetVersionSend: {
       '404': ['BUDGET.VERSION_NOT_FOUND'],
       '409': [
+        'BUDGET.BELOW_CARRIED_OVER_WITH_PENDING',
         'BUDGET.CYCLE_CURRENCY_MISMATCH',
         'BUDGET_CYCLE.NOT_LOCKED',
         'BUDGET_CYCLE.NOT_OPEN',

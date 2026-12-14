@@ -99,7 +99,7 @@ import lõi (`pnpm arch:capabilities --module budgets`).
   B-6): `base` bỏ trống ⟹ điền số chạy sang của Cost Center (`CarriedOverContributions`, `requests` bind bằng một lần chạy thử khoản 01/01; không ai bind ⟹ 0), dự phòng là
   `reserve` (số tiền, budget-lite H1): không nhập ⟹ **0** (phòng không có dự phòng: Request vượt cơ sở bị `OVER_RESERVE`), đổi cơ sở không kéo theo dự phòng, `reserveReason`
   là ghi chú tùy chọn; `reservePercent` chỉ còn ở phiên bản cũ (phiên bản mới luôn `null`); lưu nháp không chặn; gửi cần ≥ 1 tệp (422 `BUDGET_VERSION.ATTACHMENT_REQUIRED`) và tổng mọi Cost Center ≤ Trần năm − Dự phòng kho (409
-  `BUDGET_VERSION.OVER_CEILING`, `details.overBy`). Đọc phiên bản có `carriedOverNextYear`, `belowCarriedOver` (cờ đỏ: cơ sở + dự phòng < số chạy sang, `C-09`) và `carriedOverShortfall` (phần thiếu, 0 khi đủ),
+  `BUDGET_VERSION.OVER_CEILING`, `details.overBy`). Sau kiểm tra trần năm, bước gửi yêu cầu tổng cơ sở và dự phòng đủ trả cả khoản chuyển năm đã duyệt lẫn khoản đang chờ Người duyệt chi (`BUDGET.BELOW_CARRIED_OVER_WITH_PENDING`). Bước duyệt và ký ban hành vẫn có thể tiếp tục khi thiếu, và bước ký trả `warnings` cho từng phiên bản thiếu. Đọc phiên bản có `carriedOverNextYear`, `belowCarriedOver` (cờ đỏ khi cơ sở và dự phòng thấp hơn khoản chuyển năm đã duyệt, `C-09`) và `carriedOverShortfall` (phần thiếu, 0 khi đủ),
   `noProposalSubmitted` (origin `BASELINE_NO_PROPOSAL`: phòng không nộp tới hạn hoặc tạo sau hạn, `QĐ-111bb`). Quyết định chỉ `APPROVE` |
   `RETURN` (lý do bắt buộc ⟹ `CHANGES_REQUESTED`, `QĐ-111ad`); `REJECTED` chỉ còn ở dữ liệu cũ. Không còn `REVISION`, `SUPERSEDED`, dời
   khoảng mua (`QĐ-97b`). Quyết định và nhả cam kết là hàm thuần trong

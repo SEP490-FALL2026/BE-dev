@@ -279,7 +279,7 @@ export const versionSchema = z.strictObject({
   }),
   belowCarriedOver: z.boolean().meta({
     description:
-      'The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision.',
+      'Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall.',
   }),
   carriedOverShortfall: moneyView.meta({
     description:

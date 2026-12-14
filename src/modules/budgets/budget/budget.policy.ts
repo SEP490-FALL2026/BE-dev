@@ -213,6 +213,22 @@ export const carriedOverShortfall = (
 ): bigint =>
   belowCarriedOver(version, carriedOverMinor) ? carriedOverMinor - version.baseMinor - version.reserveMinor : 0n;
 
+/** The floor for sending, and the amounts reported when a version falls below it. */
+export function carriedOverFloorOf(
+  version: { costCenterId: string; baseMinor: bigint; reserveMinor: bigint },
+  totals: { approved: ReadonlyMap<string, bigint>; pendingSpend: ReadonlyMap<string, bigint> },
+) {
+  const carriedOverMinor = totals.approved.get(version.costCenterId) ?? 0n;
+  const pendingCarriedOverMinor = totals.pendingSpend.get(version.costCenterId) ?? 0n;
+  const totalMinor = carriedOverMinor + pendingCarriedOverMinor;
+  return {
+    carriedOverMinor,
+    pendingCarriedOverMinor,
+    totalMinor,
+    shortfallMinor: carriedOverShortfall(version, totalMinor),
+  };
+}
+
 /** A version is sent with one file at least that explains it (`QĐ-111ac`); saving a draft asks for none. */
 export const versionAttachmentMissing = (attachedCount: number): boolean => attachedCount < 1;
 

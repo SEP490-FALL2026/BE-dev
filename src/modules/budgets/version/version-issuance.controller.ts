@@ -96,7 +96,7 @@ export class VersionIssuanceController {
   @ApiSuccessResponse(VersionIssueResponseDto, {
     message: 'BUDGET_VERSION.ISSUED',
     description:
-      'Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. All of them or none: when one of them is refused nothing changes and the code is not used up.',
+      'Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. The response lists versions below the carried-over floor including pending requests as warnings. All of them or none: when one of them is refused nothing changes and the code is not used up.',
   })
   @ApiErrorResponses(
     ...COMMON_ERRORS,
@@ -123,7 +123,8 @@ export class VersionIssuanceController {
   )
   async issue(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: VersionIssueBodyDto) {
     try {
-      return { versions: await this.issuances.issue(actor, body) };
+      const { issued, warnings } = await this.issuances.issue(actor, body);
+      return { versions: issued, warnings };
     } catch (error) {
       throw toConfirmationApiException(error) ?? toBudgetApiException(error);
     }

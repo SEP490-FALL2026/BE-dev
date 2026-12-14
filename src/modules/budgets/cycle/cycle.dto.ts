@@ -133,7 +133,7 @@ const baselineDepartmentView = z.strictObject({
   }),
   belowCarriedOver: z.boolean().meta({
     description:
-      'The red flag: the newest version of the Cost Center for the year has a base and a reserve (its total) below carriedOverNextYear. False when it has none; it never stops anything.',
+      'Flags the newest version when its base plus reserve is below what approved requests carry into the year. False when there is no version. Sending also requires cover for requests waiting for the spending approver. Approval and issuance can proceed with a shortfall.',
   }),
   carriedOverShortfall: moneyView.meta({
     description:

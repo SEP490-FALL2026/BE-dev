@@ -29,5 +29,17 @@ export class VersionIssueChallengeResponseDto extends createZodDto(
   successEnvelopeSchema(confirmationChallengeSchema),
 ) {}
 export class VersionIssueResponseDto extends createZodDto(
-  successEnvelopeSchema(z.strictObject({ versions: z.array(versionSchema).max(ISSUE_VERSIONS_MAX) })),
+  successEnvelopeSchema(
+    z.strictObject({
+      versions: z.array(versionSchema).max(ISSUE_VERSIONS_MAX),
+      warnings: z
+        .array(
+          z.strictObject({
+            versionId: z.uuid(),
+            shortfallMinor: z.string().meta({ description: 'Positive shortfall in minor currency units.' }),
+          }),
+        )
+        .max(ISSUE_VERSIONS_MAX),
+    }),
+  ),
 ) {}

@@ -41,6 +41,7 @@ import {
   BudgetBaselineVersionNotAllowedError,
   BudgetBaseReasonRequiredError,
   BudgetBelowCarriedOverError,
+  BudgetBelowCarriedOverWithPendingError,
   BudgetCostCenterRequiredError,
   BudgetCycleCurrencyMismatchError,
   BudgetOverAnnualCeilingError,
@@ -156,6 +157,15 @@ export function toBudgetApiException(error: unknown): unknown {
       carriedOverMinor: error.carriedOverMinor.toString(),
       totalMinor: error.totalMinor.toString(),
       shortfallMinor: error.shortfallMinor.toString(),
+    });
+  }
+  if (error instanceof BudgetBelowCarriedOverWithPendingError) {
+    const { carriedOverMinor, pendingCarriedOverMinor, totalMinor, shortfallMinor } = error.details;
+    return refuse(HttpStatus.CONFLICT, 'BUDGET.BELOW_CARRIED_OVER_WITH_PENDING', error.message, {
+      carriedOverMinor: carriedOverMinor.toString(),
+      pendingCarriedOverMinor: pendingCarriedOverMinor.toString(),
+      totalMinor: totalMinor.toString(),
+      shortfallMinor: shortfallMinor.toString(),
     });
   }
   if (error instanceof BudgetCostCenterRequiredError) {
@@ -357,6 +367,14 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_CURRENCY_MISMATCH: example(new BudgetCycleCurrencyMismatchError('VND', 'USD')),
   BASE_REASON_REQUIRED: example(new BudgetBaseReasonRequiredError()),
   BELOW_CARRIED_OVER: example(new BudgetBelowCarriedOverError(2_000_000n, 1_500_000n)),
+  BELOW_CARRIED_OVER_WITH_PENDING: example(
+    new BudgetBelowCarriedOverWithPendingError({
+      carriedOverMinor: 2_000_000n,
+      pendingCarriedOverMinor: 500_000n,
+      totalMinor: 2_500_000n,
+      shortfallMinor: 300_000n,
+    }),
+  ),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
