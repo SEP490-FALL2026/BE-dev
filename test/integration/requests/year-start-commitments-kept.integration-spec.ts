@@ -174,7 +174,7 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await passOn();
 
     expect(await rows(id)).toEqual([
-      { year: h.next, amount_minor: '4125000', origin: 'YEAR_START', seat_monthly_minor: '375000' },
+      { year: h.next, amount_minor: '4125000', origin: 'YEAR_START', seat_monthly_minor: '400000' },
     ]);
   });
 

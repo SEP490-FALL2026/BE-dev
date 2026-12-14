@@ -141,7 +141,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
     );
     await sql.query(
       `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity)
-       VALUES ($1, $2, $3, 'TERM', 'ACTIVE', 20)`,
+       VALUES ($1, $2, $3, 'TERM', 'DRAFT', 20)`,
       [seed.subId, seed.orgId, seed.k2PlanId],
     );
     return seed;

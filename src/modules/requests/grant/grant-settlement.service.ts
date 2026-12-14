@@ -61,10 +61,13 @@ export class GrantSettlementService {
     seat: 'PERSONAL' | 'SERVICE',
   ): Promise<{ grantDueOn?: BusinessDate; submittedOn?: BusinessDate }> {
     const grantDueOn = await this.grantDueOnFor(tx, request);
-    const submittedOn =
-      seat === 'PERSONAL' && request.termUntilYearEnd
-        ? await this.orgs.businessToday(request.submittedAt, tx)
-        : undefined;
+    let submittedOn: BusinessDate | undefined;
+    if (seat === 'PERSONAL' && request.termUntilYearEnd) {
+      const organization = await this.orgs.getOrganization(tx);
+      submittedOn = organization
+        ? wallClockAt(request.submittedAt, organization.timeZone).date
+        : await this.orgs.businessToday(request.submittedAt, tx);
+    }
     return { ...(grantDueOn ? { grantDueOn } : {}), ...(submittedOn ? { submittedOn } : {}) };
   }
 

@@ -86,6 +86,7 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
     const sent = await h.sent(unit.member, planId);
 
     expect(sent).toMatchObject({ termMonths: 1, termUntilYearEnd: true, expectedEndDate: null });
+    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = '2026-12-20T05:00:00Z' WHERE id = $1`, [sent.id]);
 
     const granted = await approveAndGrant(sent.id, unit, '2027-01-05');
     expect(granted.expectedEndDate).toBe('2027-02-04');
@@ -143,9 +144,10 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
       `UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = ANY($1::uuid[])`,
       [[intern.employeeId, staff.employeeId]],
     );
-    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = ANY($1::uuid[])`, [
-      [intern.employeeId, staff.employeeId],
-    ]);
+    await h.ctx.sql.query(
+      `UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = ANY($1::uuid[])`,
+      [[intern.employeeId, staff.employeeId]],
+    );
 
     const refused = await h
       .submitGroup(h.groupBody(planId, [intern, staff], { termMonths: null }), unit.head.account)
