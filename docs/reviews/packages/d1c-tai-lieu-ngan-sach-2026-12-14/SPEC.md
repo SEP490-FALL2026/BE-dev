@@ -364,7 +364,7 @@ D14-41 thứ tự 1b ⟹ 2 ⟹ 1c · D14-43 mẫu hệ thống sinh · D14-44 `f
 `ADJUSTMENT_REQUEST` · D14-47 văn bản gắn kỳ, Finance bấm kiểm, không đính thì gõ như cũ · D14-48 Bảo pha 1, Neon pha 2 · D14-49 eval không đạt ⟹ vẫn merge, "cần kiểm" ·
 D14-50 EGM đầy đủ · D14-51 giữ chặn + `suggestedBaseMinor`, FE áp số qua route có sẵn · D14-52 so lúc gửi, cảnh báo "tại lúc gửi", không dấu vân tay · D14-53 bộ mặc định kỹ thuật 8
 điểm · D14-54 pha 2 đúng kiến trúc (ai-assist), mốc cắt 22/12 · D14-55 quyền xem theo luật có sẵn · D14-56 cờ tin AI là tham số hệ thống mặc định tắt · D14-58 BM-12 một phòng hoặc chung cả kỳ (sheet mỗi phòng + `Kho`) · D14-59 trả đủ dòng
-để đọc trên hệ thống · D14-60 tài liệu Trần: BM-13 Excel (pha 1) + PDF (pha 2), tùy chọn, vẫn gõ tay được · D14-61 khóa sửa dự phòng kho khi có phiên bản đang chờ / đã duyệt · D15-1 cột `form_attachment_id` · D15-2 luật kỳ khóa tệp kỳ ở service · D15-3 tên sheet mã dài, đọc theo ô `Cost Center:`.
+để đọc trên hệ thống · D14-60 tài liệu Trần: BM-13 Excel (pha 1) + PDF (pha 2), tùy chọn, vẫn gõ tay được · D14-61 khóa sửa dự phòng kho khi có phiên bản đang chờ / đã duyệt · D15-1 cột `form_attachment_id` · D15-2 luật kỳ khóa tệp kỳ ở service · D15-3 tên sheet mã dài, đọc theo ô `Cost Center:` · D15-5 khóa kỳ khi khai / gỡ tệp kỳ, `LIMIT_REACHED`, `CEILING_DOCUMENT_MISSING` pha 1.
 
 ## 9. Lịch sử
 
