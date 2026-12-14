@@ -39,8 +39,10 @@ describe('the BM-10 form lines codec', () => {
   });
 
   it('refuses malformed stored money and out-of-bound arrays', () => {
-    const badAmount = { ...example.lines[0], amountMinor: 27000000 };
-    expect(() => proposalFormLinesJson.decode({ ...example, lines: [badAmount] })).toThrow(JsonColumnShapeError);
+    for (const amountMinor of [27000000, '27000000.5']) {
+      const badAmount = { ...example.lines[0], amountMinor };
+      expect(() => proposalFormLinesJson.decode({ ...example, lines: [badAmount] })).toThrow(JsonColumnShapeError);
+    }
     const tooMany = Array.from({ length: 201 }, () => example.lines[0]);
     expect(() => proposalFormLinesJson.decode({ ...example, lines: tooMany })).toThrow(JsonColumnShapeError);
   });
