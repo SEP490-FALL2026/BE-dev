@@ -4,8 +4,10 @@ import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
-const h = new InvoiceHarness();
 const year = 2027;
+const h = new InvoiceHarness();
+h.year = year - 1;
+h.next = year;
 const M = 1_000_000;
 
 describe('carried-over floor at sending and issuance (Đợt 1b VD-47 to VD-51)', () => {
@@ -60,7 +62,15 @@ describe('carried-over floor at sending and issuance (Đợt 1b VD-47 to VD-51)'
     const made = await h
       .createVersion({ proposalId: proposal.id, base: h.money(total), reserve: h.money(0) })
       .expect(201);
+    await lockCycleForJune();
     return h.dataOf<{ version: { id: string } }>(made).version.id;
+  }
+
+  async function lockCycleForJune(): Promise<void> {
+    await h.ctx.sql.query(
+      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = $1`,
+      [year],
+    );
   }
 
   it('VD-47 and VD-48: includes pending requests in the send floor and accepts the exact floor', async () => {
@@ -121,10 +131,7 @@ describe('carried-over floor at sending and issuance (Đợt 1b VD-47 to VD-51)'
     await h.budgetFor(giver, { total: 10 * M, year });
     await carry(fin, 300_000, true);
     await carry(fin, 150_000);
-    await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = $1`,
-      [year],
-    );
+    await lockCycleForJune();
 
     const adj = adjustmentCalls(h);
     const adjustment = await adj.made(adj.transfer(giver, fin, 0.7, { year }));
