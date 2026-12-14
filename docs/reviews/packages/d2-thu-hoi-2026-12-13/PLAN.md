@@ -1,7 +1,7 @@
-# PLAN 0.7 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.7](SPEC.md)
+# PLAN 0.8 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.8](SPEC.md)
 
-> 14/12/2026. Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
-> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.7 merge `dev` và T-A0 merge. B bắt đầu khi Bảo xong Đợt 1b nấc 2.
+> 14/12/2026. Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
+> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi Bảo xong Đợt 1b nấc 2.
 > Vòng mỗi task: viết test `VD-n` mức U ⟹ chạy trên máy, thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm (SPEC §9) ⟹ MUT máy của task ⟹ commit. Task chỉ có VD mức I/H/M: viết test, chạy
 > lệnh kiểm, commit — xanh/đỏ xem ở mốc CI. Đường dẫn tính từ gốc repo BE; `…/` = `src/modules/`. S = sửa, T = tạo, X = xóa, R = đổi tên.
 > **Quy tắc danh sách tệp:** tệp có trong danh sách của task, **cộng** mọi tệp mà lệnh `git grep` ghi ở task đó tìm thấy (trừ `src/generated/**`), thuộc task đó. Tệp ngoài cả hai ⟹
@@ -14,13 +14,13 @@
 | T-A0  | Đổi tên (PR riêng `chore/d2a0-rename-transfer-effect`)                  | §3.1        | — (test cũ xanh)           | —               | —                                                    |
 | T-A1  | Hạn nghỉ việc = ngày cuối                                               | §3.2        | A-1 → A-4                  | MUT-A3          | `20261231005000_personnel_departure_due_on_last_day` |
 | T-A2  | Ghi hiệu lực, thông báo, bộ quét, hạn, pha, nghỉ việc chồng             | §3.3        | A-5 → A-9, A-17, A-28      | MUT-A1, MUT-A2  | —                                                    |
-| T-A3  | Request phòng cũ chờ cấp, quyền cấp muộn, `pendingOldGrants`            | §3.4        | A-10 → A-15                | MUT-A4 → MUT-A8 | —                                                    |
+| T-A3  | Request phòng cũ chờ cấp, quyền cấp muộn, `pendingOldGrants`            | §3.4        | A-10 → A-15                | MUT-A4 → MUT-A8 | `20261231005010_licensing_task_cancelled_by_system`  |
 | T-A4  | Bỏ R-49 + `K1` năm                                                      | §3.5        | A-16                       | —               | —                                                    |
 | T-A5  | Ghost seat: lý do `TRANSFER_REVOKING`                                   | §3.6        | A-19                       | MUT-A10         | —                                                    |
 | T-A6  | API điều chuyển, `/me`, xem trước, bảng điều khiển                      | §3.7        | A-18, A-23, A-26, A-29     | —               | —                                                    |
 | T-A7  | Báo cáo SLA                                                             | §3.8        | A-8 (phần SLA), A-21, A-22 | —               | —                                                    |
 | T-A8  | Thu máy `PC`                                                            | §3.9        | A-30 → A-36                | MUT-A11         | `20261231005100_devices_return_task_transfer`        |
-| T-A9  | Seed                                                                    | §3.10       | A-27                       | —               | —                                                    |
+| T-A9  | Seed (2 điều chuyển mỗi pha)                                            | §3.10       | A-27                       | —               | —                                                    |
 | T-A10 | Tham số (ghost seat mặc định 0, bỏ 3 khóa) + migration xóa cột + Prisma | §3.11, §3.6 | A-20, A-24, A-25           | MUT-A9          | `20261231005200_personnel_drop_transfer_grace`       |
 
 Mốc CI 1 sau T-A3; CI cuối sau T-A10. T-A10 chỉ bắt đầu khi lệnh grep ở SPEC §3.11 trả 0 kết quả.
@@ -41,7 +41,7 @@ T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldG
   `notification-text.domains.spec.ts`), `…/notifications/inbox/notification-text/notification-texts-org.types.ts`, `…/audit/action-catalog/audit-action-catalog-personnel.types.ts`,
   `…/personnel/public/super-admin-event.api.ts`, `…/personnel/super-admin-event/*`; test `test/integration/personnel/transfer-{effective-grace,grace-closure,grace-constraints,grace-sweep,read-grace}*`
   (xóa / viết lại theo SPEC §9 a). Grep: `git grep -l -E "TRANSFER_GRACE_(STARTED|ENDING)|transferGraceStarted|transferGraceEnding|supersede|keepPicture" src test`.
-- **T-A3** — S `…/requests/cancellation/{beneficiary-gone-scope.policy,beneficiary-gone-cancellation.service,beneficiary-gone-closing.service}.ts` (+ spec),
+- **T-A3** — T migration `…5010` + test M (A-37); S `…/licensing/provisioning/provisioning-task.repo.ts` (`markCancelled` nhận `appUserId: string | null`); S `…/requests/cancellation/{beneficiary-gone-scope.policy,beneficiary-gone-cancellation.service,beneficiary-gone-closing.service}.ts` (+ spec),
   `…/licensing/provisioning/grant-cancellation/grant-cancellation.policy.ts` (+ spec), `…/licensing/provisioning/grant-cancellation/provisioning-cancellation.service.ts` (+ spec),
   `…/licensing/public/{licensing.api,licensing-open-grants.types}.ts`, repo đọc trạng thái tác vụ cấp (`…/licensing/provisioning/provisioning-task.repo.ts`),
   `…/requests/public/requests.api.ts` (`openRequestIdsAmong`) + repo đọc, `…/personnel/transfer-effect/{transfer-effects.service,transfer-revocation.service,transfer-closure.service,transfer-sweep.policy,transfer-snapshot.json}.ts`
@@ -61,7 +61,7 @@ T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldG
   `…/personnel/dashboard-facts/{dashboard-facts.service,dashboard-facts.repo}.ts` (`transferWindows`, `revocationWindows`), test `revocation-sla*`.
 - **T-A8** — như PLAN-0.5 T8 + SPEC §3.9 (danh sách thêm); test `devices-transfer-unchanged*`.
 - **T-A9** — S `src/cli/seed/fixture/shared-demo-v5/{usage,organization,requests-extra,demo-fixture.types}.ts`, `README.md`, `DEMO-DATA-MAP.md`, spec `shared-demo-v5-*.spec.ts`,
-  `src/cli/seed/seed-steps.spec.ts`, `src/cli/seed/steps/personnel.steps.ts` (+ spec), `test/support/seed-v6-queries.ts`, `docs/guides/demo-dataset.md` (grep `-i "ân hạn\|grace"`).
+  `src/cli/seed/seed-steps.spec.ts`, `src/cli/seed/steps/{personnel,returns}.steps.ts` (+ spec), `src/cli/seed/steps/file-kit.ts`, `test/support/seed-v6-queries.ts`, `docs/guides/demo-dataset.md` (grep `-i "ân hạn\|grace"`).
 - **T-A10** — S `…/operating-parameters/parameter-definitions.policy.ts` (+ spec), `test/integration/**/operating-parameters-http*`, test chèn 3 khóa bỏ
   (`git grep -l -E "TRANSFER_GRACE_WORKING_DAYS|TRANSFER_GRACE_REMINDER_WORKING_DAYS|DEPARTURE_REVOCATION_WORKING_DAYS|GHOST_SEAT_REVOCATION_GRACE_DAYS" src test`),
   `prisma/models/{personnel,licensing,requests}.prisma`; T migration + `test/integration/personnel/transfer-grace-drop-migration.integration-spec.ts` (A-24).
