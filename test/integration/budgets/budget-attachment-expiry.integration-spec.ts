@@ -101,10 +101,10 @@ describe('budget attachment repo and expiry sweeper (integration)', () => {
 
       // A proposal file that is attached (proposal_id set) and, below, version files that are kept and removed.
       const other = await waiting();
-      const proposalFile = await h.uploaded(SAMPLE_PDF, other.head.account);
+      const proposalFile = await h.uploadedBm10(other.head.account);
       const sent = await h
         .submitProposal(
-          { ...h.proposalBody(other.department.unitId), attachmentIds: [proposalFile] },
+          { ...h.proposalBody(other.department.unitId), attachmentIds: [proposalFile], formAttachmentId: proposalFile },
           other.head.account,
         )
         .expect(201);
@@ -241,9 +241,16 @@ describe('budget attachment repo and expiry sweeper (integration)', () => {
       const w = await withVersion();
 
       const p = await waiting();
-      const attachedToProposal = await h.uploaded(SAMPLE_PDF, p.head.account);
+      const attachedToProposal = await h.uploadedBm10(p.head.account);
       await h
-        .submitProposal({ ...h.proposalBody(p.department.unitId), attachmentIds: [attachedToProposal] }, p.head.account)
+        .submitProposal(
+          {
+            ...h.proposalBody(p.department.unitId),
+            attachmentIds: [attachedToProposal],
+            formAttachmentId: attachedToProposal,
+          },
+          p.head.account,
+        )
         .expect(201);
       const attachedToVersion = await h.uploaded({ ...SAMPLE_PDF, fileName: 'a.pdf' }, h.finance, {
         versionId: w.version.id,

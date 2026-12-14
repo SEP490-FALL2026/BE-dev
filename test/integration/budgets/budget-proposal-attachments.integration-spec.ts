@@ -32,9 +32,13 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     return h.departmentWithHead(`P-PA${counter}`);
   };
 
-  const submitted = async (w: Awaited<ReturnType<typeof waiting>>, attachmentIds: string[]) => {
+  const submitted = async (
+    w: Awaited<ReturnType<typeof waiting>>,
+    attachmentIds: string[],
+    formAttachmentId = attachmentIds[0],
+  ) => {
     const res = await h
-      .submitProposal({ ...h.proposalBody(w.department.unitId), attachmentIds }, w.head.account)
+      .submitProposal({ ...h.proposalBody(w.department.unitId), attachmentIds, formAttachmentId }, w.head.account)
       .expect(201);
 
     return h.dataOf<{ proposal: { id: string } }>(res).proposal.id;
@@ -67,8 +71,8 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     expect(h.storage.objects.has(finalKey!)).toBe(true);
     expect(h.storage.objects.has(await h.keyOf(attachment.id))).toBe(false);
 
-    const second = await h.uploaded(SAMPLE_XLSX, w.head.account);
-    const proposalId = await submitted(w, [attachment.id, second]);
+    const second = await h.uploadedBm10(w.head.account);
+    const proposalId = await submitted(w, [attachment.id, second], second);
 
     for (const id of [attachment.id, second]) {
       const row = (
@@ -99,12 +103,12 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     const w = await waiting();
     const other = await waiting();
 
-    const good = await h.uploaded(SAMPLE_PDF, w.head.account);
+    const good = await h.uploadedBm10(w.head.account, 50_000_000n);
     const awaiting = h.dataOf<AttachmentDataWire>(
       await h.declareProposalAttachment(SAMPLE_PDF, w.head.account).expect(201),
     ).attachment.id;
     const someoneElses = await h.uploaded(SAMPLE_PDF, other.head.account);
-    const alreadyAttached = await h.uploaded(SAMPLE_PDF, w.head.account);
+    const alreadyAttached = await h.uploadedBm10(w.head.account);
     // That proposal is given back, so the head may send again: the retry names every kind of document that cannot be attached.
     const pr1 = await submitted(w, [alreadyAttached]);
     await h.giveBack(pr1, { reason: 'Add the quotes' }, h.finance).expect(200);
@@ -118,7 +122,11 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     const proposalsBefore = await h.budgetRows('budget_proposals');
     const badIds = [someoneElses, awaiting, alreadyAttached, ofAVersion, unknown];
     const res = await h
-      .resubmit(pr1, { ...h.bm10(50_000_000), attachmentIds: [good, ...badIds] }, w.head.account)
+      .resubmit(
+        pr1,
+        { ...h.bm10(50_000_000), attachmentIds: [good, ...badIds], formAttachmentId: good },
+        w.head.account,
+      )
       .expect(422);
     const error = h.errorOf(res);
     expect(error.code).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
@@ -143,7 +151,10 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
       [u2, u1File],
     ] as const) {
       const res = await h
-        .submitProposal({ ...h.proposalBody(sender.department.unitId), attachmentIds: [file] }, sender.head.account)
+        .submitProposal(
+          { ...h.proposalBody(sender.department.unitId), attachmentIds: [file], formAttachmentId: file },
+          sender.head.account,
+        )
         .expect(422);
       expect(h.errorOf(res).code).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
       expect((h.errorOf(res).details as { attachmentIds: string[] }).attachmentIds).toEqual([file]);
@@ -154,7 +165,7 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
 
   it('keeps the documents of a sent proposal fixed: no route, no reuse in a resubmission (US-06-10 AC-16)', async () => {
     const w = await waiting();
-    const first = await h.uploaded(SAMPLE_PDF, w.head.account);
+    const first = await h.uploadedBm10(w.head.account);
     const pr1 = await submitted(w, [first]);
 
     // There is no route that adds or removes the documents of a proposal.
@@ -171,11 +182,15 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
 
     // Finance gives it back; the document is not offered again by the resubmission.
     await h.giveBack(pr1, { reason: 'Add the quotes' }, h.finance).expect(200);
-    const reuse = await h.resubmit(pr1, { ...h.bm10(50_000_000), attachmentIds: [first] }, w.head.account).expect(422);
+    const reuse = await h
+      .resubmit(pr1, { ...h.bm10(50_000_000), attachmentIds: [first], formAttachmentId: first }, w.head.account)
+      .expect(422);
     expect(h.errorOf(reuse).code).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
 
-    const fresh = await h.uploaded(SAMPLE_XLSX, w.head.account);
-    const again = await h.resubmit(pr1, { ...h.bm10(50_000_000), attachmentIds: [fresh] }, w.head.account).expect(201);
+    const fresh = await h.uploadedBm10(w.head.account, 50_000_000n);
+    const again = await h
+      .resubmit(pr1, { ...h.bm10(50_000_000), attachmentIds: [fresh], formAttachmentId: fresh }, w.head.account)
+      .expect(201);
     const pr2 = h.dataOf<{ proposal: { id: string } }>(again).proposal.id;
     expect(pr2).not.toBe(pr1);
 
@@ -194,7 +209,7 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
 
   it('refuses to move a document to another proposal in SQL (AC-16: proposal_id is set once)', async () => {
     const w = await waiting();
-    const file = await h.uploaded(SAMPLE_PDF, w.head.account);
+    const file = await h.uploadedBm10(w.head.account);
     const pr1 = await submitted(w, [file]);
     const other = await waiting();
     const otherProposal = await h.budgetProposed(other.head, other.department.unitId);
@@ -285,7 +300,7 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     expect(h.errorOf(res).code).toBe('BUDGET_ATTACHMENT.NOT_FOUND');
     expect(await h.statusOf(file)).toBe('AWAITING_UPLOAD');
 
-    const attached = await h.uploaded(SAMPLE_PDF, u1.head.account);
+    const attached = await h.uploadedBm10(u1.head.account);
     await submitted(u1, [attached]);
     const refused = await h.discardAttachment(attached, u1.head.account).expect(409);
     expect(h.errorOf(refused).code).toBe('BUDGET_ATTACHMENT.NOT_DISCARDABLE');
@@ -344,7 +359,7 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
 
   it('lets one side win when a discard races a send: never ATTACHED and DISCARDED at once (race)', async () => {
     const w = await waiting();
-    const file = await h.uploaded(SAMPLE_PDF, w.head.account);
+    const file = await h.uploadedBm10(w.head.account);
 
     // Another connection discards the file in a transaction that is still open when the send reaches the row.
     const holder = new Client({ connectionString: h.ctx.database.url });
@@ -352,7 +367,10 @@ describe('budget proposal attachments (integration, real PostgreSQL)', () => {
     await holder.query('BEGIN');
     await holder.query(`SELECT id FROM budget_attachments WHERE id = $1 FOR UPDATE`, [file]);
     const send = h
-      .submitProposal({ ...h.proposalBody(w.department.unitId), attachmentIds: [file] }, w.head.account)
+      .submitProposal(
+        { ...h.proposalBody(w.department.unitId), attachmentIds: [file], formAttachmentId: file },
+        w.head.account,
+      )
       .then((response) => response);
     await waitForLockWaiters(h.ctx.sql, 1);
     await holder.query(`UPDATE budget_attachments SET status = 'DISCARDED' WHERE id = $1`, [file]);

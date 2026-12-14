@@ -1,9 +1,8 @@
 import { Client } from 'pg';
 import request from 'supertest';
-import { OBJECT_STORAGE } from '../../src/infrastructure/object-storage/object-storage.port';
 import type { ApiAccount } from './api-accounts';
 import { BudgetHarness } from './budget-harness';
-import { FakeObjectStorage } from './fake-object-storage';
+import { BM10_CONTENT_TYPE, matchingBm10 } from './bm10-file';
 
 export interface BudgetAttachmentWire {
   id: string;
@@ -91,13 +90,7 @@ export const SAMPLE_XLSX = {
 };
 
 export class BudgetAttachmentHarness extends BudgetHarness {
-  readonly storage = new FakeObjectStorage();
-
   errorOf = (response: request.Response): ErrorEnvelopeWire => (response.body as { error: ErrorEnvelopeWire }).error;
-
-  override start(): Promise<void> {
-    return super.start({ providerOverrides: [{ token: OBJECT_STORAGE, useValue: this.storage }] });
-  }
 
   declareVersionAttachment = (versionId: string, body: object, account: ApiAccount = this.finance) =>
     request(this.server()).post(`/api/v1/budget-versions/${versionId}/attachments`).set(this.as(account)).send(body);
@@ -135,7 +128,7 @@ export class BudgetAttachmentHarness extends BudgetHarness {
   async uploaded(
     spec: { fileName: string; contentType: string; sizeBytes: number },
     account: ApiAccount,
-    target: { versionId?: string } = {},
+    target: { versionId?: string; content?: Uint8Array } = {},
   ): Promise<string> {
     const declared =
       target.versionId === undefined
@@ -143,11 +136,18 @@ export class BudgetAttachmentHarness extends BudgetHarness {
         : await this.declareVersionAttachment(target.versionId, spec, account);
     if (declared.status !== 201) throw new Error(`declare: ${declared.status} ${JSON.stringify(declared.body)}`);
     const id = this.dataOf<AttachmentDataWire>(declared).attachment.id;
-    await this.putObject(id, { contentLength: spec.sizeBytes, contentType: spec.contentType });
+    await this.putObject(id, { contentLength: spec.sizeBytes, contentType: spec.contentType, content: target.content });
     const completed = await this.completeAttachment(id, account);
     if (completed.status !== 200) throw new Error(`complete: ${completed.status} ${JSON.stringify(completed.body)}`);
 
     return id;
+  }
+
+  async uploadedBm10(account: ApiAccount, requestedMinor = 70_000_000n, fileName = 'BM-10.xlsx'): Promise<string> {
+    const content = await matchingBm10(requestedMinor);
+    return this.uploaded({ fileName, contentType: BM10_CONTENT_TYPE, sizeBytes: content.byteLength }, account, {
+      content,
+    });
   }
 
   /**

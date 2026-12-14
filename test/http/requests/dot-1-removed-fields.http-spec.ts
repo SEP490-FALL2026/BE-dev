@@ -254,7 +254,8 @@ const DROPPED: Call[] = [
   // `costCenterId` of the proposal is no longer dropped: a head who answers for two departments names the one (QĐ-106k, BUDGET.COST_CENTER_REQUIRED).
   ...['/api/v1/budget-proposals', `/api/v1/budget-proposals/${ID}/resubmission`].flatMap((path) => {
     const name = path.includes('resubmission') ? 'budgetProposalResubmit' : 'budgetProposalSubmit';
-    const base = path.includes('resubmission') ? { attachmentIds: [ID] } : { year: 2027, attachmentIds: [ID] };
+    const files = { attachmentIds: [ID], formAttachmentId: ID };
+    const base = path.includes('resubmission') ? files : { year: 2027, ...files };
 
     return [
       {

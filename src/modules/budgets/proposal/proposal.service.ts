@@ -1,16 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
-import { BudgetProposalNotFoundError, BudgetProposalStateError, BudgetYearEndedError } from '../budget/budget.errors';
+import {
+  BudgetProposalFormInvalidError,
+  BudgetProposalNotFoundError,
+  BudgetProposalStateError,
+  BudgetYearEndedError,
+} from '../budget/budget.errors';
 import { canResubmit, canReturn, canWithdraw, yearHasEnded } from '../budget/budget.policy';
 import { BudgetNotifierService } from '../budget/budget-notifier.service';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
-import { ProposalSender } from './proposal-sender.service';
+import { ProposalSender, type ProposalSendInput } from './proposal-sender.service';
 import { ProposalRepo, type ProposalRecord } from '../budget/proposal.repo';
 import { ProposalViewService } from './proposal-view.service';
 import { VersionRepo } from '../budget/version.repo';
 import type { BudgetProposalBodyDto, ProposalWire, ResubmissionBodyDto } from '../budget/budget.dto';
+import { ProposalFormService } from './form/proposal-form.service';
 
 /**
  * The proposals a head of department sends for the Cost Center of the department and a fiscal year (`US-06-10`): sent,
@@ -21,6 +27,9 @@ import type { BudgetProposalBodyDto, ProposalWire, ResubmissionBodyDto } from '.
  */
 @Injectable()
 export class ProposalService {
+  @Inject(ProposalFormService)
+  private readonly forms!: ProposalFormService;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly proposals: ProposalRepo,
@@ -37,6 +46,12 @@ export class ProposalService {
    * BudgetCycleNotOpenError, BudgetCycleLockedError, BudgetProposalOpenError, the money errors and BudgetAttachmentNotAttachableError.
    */
   async submit(actor: AuthenticatedPrincipal, body: BudgetProposalBodyDto): Promise<ProposalWire> {
+    const attachment = await this.forms.precheck(actor, {
+      year: body.year,
+      costCenterId: body.costCenterId,
+      formAttachmentId: body.formAttachmentId,
+    });
+    const form = await this.checkedForm(attachment, body.requestedAmount);
     return this.runner.run(async (tx) => {
       const id = await this.sender.send(tx, actor, {
         year: body.year,
@@ -44,6 +59,7 @@ export class ProposalService {
         note: body.note,
         previous: null,
         attachmentIds: body.attachmentIds,
+        form,
         costCenterId: body.costCenterId,
       });
 
@@ -53,6 +69,8 @@ export class ProposalService {
 
   /** Throws BudgetProposalNotFoundError, BudgetProposalStateError and the errors of `submit`. */
   async resubmit(actor: AuthenticatedPrincipal, id: string, body: ResubmissionBodyDto): Promise<ProposalWire> {
+    const attachment = await this.forms.precheck(actor, { proposalId: id, formAttachmentId: body.formAttachmentId });
+    const form = await this.checkedForm(attachment, body.requestedAmount);
     return this.runner.run(async (tx) => {
       // Who may touch the proposal is judged first, without a lock: anybody else finds nothing, whatever the state of the cycle.
       const seen = await this.ownedUnlocked(tx, actor, id, true);
@@ -69,11 +87,25 @@ export class ProposalService {
         note: body.note,
         previous: previous.id,
         attachmentIds: body.attachmentIds,
+        form,
         costCenterId: previous.costCenterId,
       });
 
       return this.views.wire(await this.require(created, tx));
     });
+  }
+
+  private async checkedForm(
+    attachment: Awaited<ReturnType<ProposalFormService['precheck']>>,
+    requested: BudgetProposalBodyDto['requestedAmount'],
+  ): Promise<ProposalSendInput['form']> {
+    const requestedMinor = await this.facts.money(requested, 'VND', 'requestedAmount');
+    const checked = await this.forms.read(attachment, requestedMinor);
+    const { problems, truncated, lines, linesTotalMinor, formTotalMinor } = checked;
+    if (problems.length > 0 || formTotalMinor === null) {
+      throw new BudgetProposalFormInvalidError({ problems, truncated });
+    }
+    return { attachmentId: attachment.id, lines, linesTotalMinor, formTotalMinor: BigInt(formTotalMinor) };
   }
 
   /**
