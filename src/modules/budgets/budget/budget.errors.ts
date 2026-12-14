@@ -8,6 +8,13 @@ export class BudgetProposalNotFoundError extends Error {
   }
 }
 
+export class BudgetProposalFormInvalidError extends Error {
+  constructor(readonly details: { problems: readonly unknown[]; truncated: boolean }) {
+    super('The BM-10 file does not match the form or the amount asked for.');
+    this.name = 'BudgetProposalFormInvalidError';
+  }
+}
+
 /** The baseline read a plan the catalog does not know: a seat or a line names it, so the data is broken (the plan is a foreign key). */
 export class BaselinePlanMissingError extends Error {
   constructor(readonly planId: string) {

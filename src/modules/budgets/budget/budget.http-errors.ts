@@ -44,6 +44,7 @@ import {
   BudgetCycleCurrencyMismatchError,
   BudgetOverAnnualCeilingError,
   BudgetNotYourCostCenterError,
+  BudgetProposalFormInvalidError,
   BudgetProposalNotFoundError,
   BudgetProposalOpenError,
   BudgetProposalStateError,
@@ -73,6 +74,9 @@ const PROPOSAL_ACTIONS = {
 export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
 
+  if (error instanceof BudgetProposalFormInvalidError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.PROPOSAL_FORM_INVALID', error.message, error.details);
+  }
   if (error instanceof BudgetProposalNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET.PROPOSAL_NOT_FOUND', error.message);
   }
@@ -317,6 +321,12 @@ export const VERSION_READERS_DESCRIPTION = 'Only Finance and the spending approv
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const BUDGET_ERROR_EXAMPLES = {
+  PROPOSAL_FORM_INVALID: example(
+    new BudgetProposalFormInvalidError({
+      problems: [{ kind: 'FILE_UNREADABLE', row: null, column: null, expected: null, actual: null }],
+      truncated: false,
+    }),
+  ),
   PROPOSAL_NOT_FOUND: example(new BudgetProposalNotFoundError()),
   VERSION_NOT_FOUND: example(new BudgetVersionNotFoundError()),
   COST_CENTER_NOT_FOUND: example(new BudgetCostCenterNotFoundError()),
