@@ -1,6 +1,7 @@
-# SPEC 1.1 — Đợt 1c: quy định tài liệu từng stage ngân sách (pha 1 `feat/d1c-tai-lieu` Bảo, pha 2 `feat/d1c-van-ban-tran` Neon)
+# SPEC 1.2 — Đợt 1c: quy định tài liệu từng stage ngân sách (pha 1 `feat/d1c-tai-lieu` Bảo, pha 2 `feat/d1c-van-ban-tran` Neon)
 
-> 14/12/2026. **1.1** = 1.0 sau EGM đầy đủ (8 reviewer Sonnet, `D:/FPT/FALL2026/.dev/docs/egm-2026-12-14/d1c-1.0/`) và Owner D14-51 → D14-56. Đề xuất gốc:
+> 14/12/2026. **1.2** = 1.1 + Owner rà lại (D14-58 → D14-61): BM-12 một phòng hoặc chung cả kỳ; trả đủ dòng để đọc trên hệ thống; tệp Trần dạng Excel mẫu (pha 1) bên
+> cạnh PDF (pha 2); khóa sửa dự phòng kho khi đang chờ Người duyệt chi. **1.1** = 1.0 sau EGM đầy đủ (8 reviewer Sonnet, `D:/FPT/FALL2026/.dev/docs/egm-2026-12-14/d1c-1.0/`) và Owner D14-51 → D14-56. Đề xuất gốc:
 > [`DE-XUAT.md`](../../audits/tai-lieu-ngan-sach-2026-12-14/DE-XUAT.md). Quyết định: [DECISIONS](../../coordinator/2026-12-13/DECISIONS.md) (tóm tắt §9).
 > Đối chiếu `origin/dev` `c0f2dbaeb` + nhánh Đợt 1b `feat/d1b-bm10-fb07-nac-2` (`75d413f7c`) + `Code/AI-module-SEP` (`ea2ad51`).
 > **Thứ tự (D14-41):** Đợt 1b ⟹ Đợt 2 (A, B) ⟹ Đợt 1c. Pha 1 bắt đầu khi Đợt 2 nhánh B merge `dev`. Pha 2 bắt đầu khi pha 1 merge; **pha 1 chưa merge trước 22/12 ⟹ bỏ pha 2**
@@ -19,19 +20,21 @@
 - **BM-12** (mới) = "Bảng chốt ngân sách năm của phòng", `.xlsx` Finance nộp khi gửi phiên bản. **Mã dòng** = cột khóa do hệ thống điền: `CS-<requestId>` (chạy sang, nhóm
   `APPROVED`), `CP-<requestId>` (chờ duyệt chi, nhóm `PENDING_SPEND`), `BM10-<row>` (dòng BM-10 của đề xuất); trống = dòng Finance thêm.
 - **Số chạy sang** = `carriedOverRowsOf(year)` lọc Cost Center của phiên bản (`requestId`, `group`, `applicationName`, `planName`, `amountMinor`).
+- **BM-12 chung** = một tệp BM-12 cho cả kỳ: mỗi phòng một sheet + sheet `Kho`. **BM-13** (mới) = mẫu Excel nhỏ "Trần ngân sách năm" (Năm, Trần năm, Dự phòng kho).
+- **Tệp kỳ** = tệp gắn vào kỳ (không vào phiên bản): đích `CYCLE` (văn bản Trần: BM-13 `.xlsx` hoặc PDF) và `CYCLE_FORM` (BM-12 chung).
 - **Chặn** = 422, không lưu. **Cảnh báo** = lưu, hiện, không chặn. **Văn bản giao Trần** = PDF lãnh đạo giao Trần năm; **PDF lớp chữ** = có chữ chọn được (không phải ảnh scan).
 - `VD-n` ví dụ → test; `MUT-n` đột biến phải bị test bắt; `D-n` mục bỏ của coder (§7).
 
 ## 1. Stage và phạm vi
 
-| Stage                                             | Hiện tại                                               | Sau Đợt 1c                                                                                                          | Quyết định              |
-| ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| S0 · Finance tạo/mở kỳ, nhập Trần năm             | Gõ số, không tệp                                       | **Pha 2:** tùy chọn đính 1 văn bản giao Trần (PDF lớp chữ), Finance bấm kiểm ⟹ cảnh báo. Không đính: gõ Trần như cũ | D14-35, D14-38, D14-47  |
-| S1 · Trưởng phòng nộp BM-10                       | Đợt 1b                                                 | Không đổi                                                                                                           | —                       |
-| S2 · Finance gửi phiên bản phòng                  | Gửi cần ≥ 1 tệp `VERSION`; hệ thống không đọc nội dung | **Pha 1:** bắt buộc 1 tệp BM-12 (mẫu hệ thống sinh); đọc, đối chiếu; vấn đề chặn, lệch cảnh báo                     | D14-34, D14-43 → D14-45 |
-| S3 · Người duyệt chi quyết; S4 · Finance ký       | Không tệp                                              | Không đổi; Người duyệt chi thấy kết quả kiểm BM-12                                                                  | —                       |
-| R · Rà soát quý; đề nghị `GIVE`; Finance _Chuyển_ | Không tệp                                              | Không đổi                                                                                                           | D14-37                  |
-| C2 · Đề nghị `ASK`                                | Số tiền + lý do                                        | **Pha 1:** bắt buộc 1 BM-10 (+ tối đa 4 tệp minh chứng); Tổng ≠ số xin ⟹ chặn                                       | D14-37, D14-46          |
+| Stage                                                | Hiện tại                                               | Sau Đợt 1c                                                                                                                                                                                                                                               | Quyết định                                      |
+| ---------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| S0 · Finance tạo/mở kỳ, nhập Trần năm + dự phòng kho | Gõ số, không tệp                                       | Vẫn gõ tay như cũ. **Tùy chọn** đính tài liệu Trần: **BM-13 Excel** (pha 1, đọc tất định) và/hoặc **PDF lớp chữ** (pha 2, AI đọc); Finance bấm kiểm ⟹ lệch chỉ cảnh báo                                                                                  | D14-35, D14-38, D14-47, D14-60                  |
+| S1 · Trưởng phòng nộp BM-10                          | Đợt 1b                                                 | Không đổi                                                                                                                                                                                                                                                | —                                               |
+| S2 · Finance chốt từng phòng + kho, gửi phiên bản    | Gửi cần ≥ 1 tệp `VERSION`; hệ thống không đọc nội dung | **Pha 1:** bắt buộc BM-12 (mẫu hệ thống sinh) — **một tệp cho từng phòng hoặc một tệp chung cả kỳ**; đọc, đối chiếu; vấn đề chặn, lệch cảnh báo; Người duyệt chi đọc các dòng ngay trên hệ thống. Dự phòng kho khóa khi có phiên bản đang chờ / đã duyệt | D14-34, D14-43 → D14-45, D14-58, D14-59, D14-61 |
+| S3 · Người duyệt chi quyết; S4 · Finance ký          | Không tệp                                              | Không đổi; Người duyệt chi thấy kết quả kiểm BM-12                                                                                                                                                                                                       | —                                               |
+| R · Rà soát quý; đề nghị `GIVE`; Finance _Chuyển_    | Không tệp                                              | Không đổi                                                                                                                                                                                                                                                | D14-37                                          |
+| C2 · Đề nghị `ASK`                                   | Số tiền + lý do                                        | **Pha 1:** bắt buộc 1 BM-10 (+ tối đa 4 tệp minh chứng); Tổng ≠ số xin ⟹ chặn                                                                                                                                                                            | D14-37, D14-46                                  |
 
 **Ngoài phạm vi:** PDF scan / ảnh (D14-36, không OCR); đọc tệp minh chứng; FE; nhập dòng BM-12 thành số liệu ngân sách (phiên bản vẫn là một số cả năm).
 
@@ -64,7 +67,7 @@
 
 ### 3.1. Mẫu BM-12 (D14-43)
 
-- **Bố cục** (hằng số `BUDGET_VERSION_FORM_TEMPLATE`, `budgets/version/form/version-form-template.policy.ts`), sheet `BM-12`:
+- **Bố cục** (hằng số `BUDGET_VERSION_FORM_TEMPLATE`, `budgets/version/form/version-form-template.policy.ts`), sheet `BM-12 <mã CC>`:
   - `A1`: "BM-12 — Bảng chốt ngân sách năm của phòng".
   - `A3:B6` (nhãn cột A, giá trị cột B): `Năm ngân sách:` (số năm), `Cost Center:` (mã CC), `Phòng ban:` (tên), `Phiên bản:` (id phiên bản, chuỗi uuid).
   - Hàng 8 = tiêu đề bảng, cột `A`…`J`: `Mã dòng`, `Nguồn`, `Phần mềm`, `Gói`, `Số seat`, `Đơn giá / seat / tháng (VND, chưa thuế)`, `Số tháng`, `Số đề nghị (VND)`,
@@ -78,13 +81,16 @@
 - **Route** `GET /budget-versions/{id}/form-template` (`budgetVersionFormTemplate`, `RequireRoles('FINANCE')`): sinh bằng exceljs theo mẫu `ImportTemplateService.workbookOf`, trả
   `@RawResponse()` + `StreamableFile`, tên `BM-12_<mã CC>_<năm>.xlsx` qua `attachmentDisposition`. Lỗi: 404 không có phiên bản; 409 `BUDGET_VERSION.NOT_EDITABLE` khi phiên bản
   không ở `DRAFT`/`CHANGES_REQUESTED` (mã có sẵn); 409 `BUDGET_VERSION.FORM_TOO_MANY_LINES` (mới) khi số dòng > 200.
+- **Mẫu chung cả kỳ** (D14-58) — route `GET /budget-cycles/{year}/form-template` (`budgetCycleFormTemplate`, `FINANCE`): một tệp, mỗi phiên bản ở `DRAFT` / `CHANGES_REQUESTED`
+  của năm một sheet tên `BM-12 <mã CC>` (bố cục và giá trị y như mẫu một phòng), cộng sheet `Kho` (`A1` "Dự phòng kho dùng chung", `A3` nhãn `Dự phòng kho:`, `B3` = dự phòng kho
+  của kỳ). Tên tệp `BM-12_<năm>_ca-ky.xlsx`. Mẫu một phòng cũng đặt tên sheet `BM-12 <mã CC>` để một bộ đọc dùng cho cả hai.
 - Hệ thống **không** cập nhật tệp đã tải; Finance đổi số thì tải lại mẫu.
 
 ### 3.2. Quy trình của Finance (D14-51)
 
 1. Đặt `base`, `reserve` trên phiên bản (route sửa có sẵn `PUT /budget-versions/{id}`).
 2. Tải mẫu (§3.1); sửa `Số chốt`, `Lý do điều chỉnh`; xóa dòng (cắt hẳn); thêm dòng mới (để trống `Mã dòng`).
-3. Tải tệp lên làm tệp `VERSION` của phiên bản (route khai + hoàn tất có sẵn).
+3. Tải tệp lên: **tệp một phòng** làm tệp `VERSION` của phiên bản (route khai + hoàn tất có sẵn), hoặc **tệp chung** một lần làm tệp `CYCLE_FORM` của kỳ (§3.7).
 4. Xem trước `POST /budget-versions/{id}/form-check` (§3.3) ⟹ vấn đề, cảnh báo, `suggestedBaseMinor` (= Σ `Số chốt`). Nếu khác `base`: FE có nút "Áp số từ BM-12" gọi route sửa có
    sẵn với `base = suggestedBaseMinor`, `baseReason = "Theo BM-12"` (BE không thêm đường ghi mới). Rồi xem trước lại.
 5. Gửi `POST /budget-versions/{id}/submission` với `{ formAttachmentId }`.
@@ -93,7 +99,7 @@
 
 - **Đọc ô:** export tại chỗ `integerCell`, `amountCell`, `formulaCell` (`proposal-form.policy.ts`) và `cellText`, `normalizeLabel` (`proposal-form-reader.policy.ts`); export
   `BM10_MAX_BYTES`, `BM10_MAX_UNCOMPRESSED_BYTES` — BM-12 dùng cùng giới hạn. Không đổi hành vi BM-10 (spec Đợt 1b xanh nguyên).
-- **Reader** `readVersionForm(workbook)` (`budgets/version/form/version-form-reader.policy.ts`): sheet `BM-12` (không có ⟹ `NOT_A_FORM`); ô `B3`…`B6` đọc theo nhãn ở `A3`…`A6`
+- **Reader** `readVersionForm(workbook, costCenterCode)` (`budgets/version/form/version-form-reader.policy.ts`): sheet `BM-12 <mã CC của phiên bản>` (không có ⟹ `NOT_A_FORM`); ô `B3`…`B6` đọc theo nhãn ở `A3`…`A6`
   (chuẩn hóa `normalizeLabel`); hàng tiêu đề = hàng đầu (tìm trong 20 hàng) có ô khớp `Mã dòng` (không có ⟹ `NOT_A_FORM`; thiếu nhãn ⟹ `MISSING_COLUMN`); dòng = các hàng sau tiêu
   đề tới hàng có ô cột `C` = `Số cơ sở` (không thấy trong 210 hàng ⟹ `NO_TOTAL_ROW`); hàng trống giữa các dòng bỏ qua; > 200 dòng ⟹ `TOO_MANY_LINES`; hàng `Dự phòng` ngay sau.
   Chỉ đọc cột `A` (mã), `C` (phần mềm), `D` (gói), `I` (số chốt), `J` (lý do) và ô `Dự phòng` cột `I`; cột `B`, E–H, ô `Số cơ sở`, `Tổng ngân sách` **không đọc** (chỉ để xem).
@@ -126,10 +132,10 @@
   | `FINANCE_ADDED_LINE`    | Dòng `Mã dòng` trống                                                                                | `null` / số chốt / lý do                |
 
 - **Thứ tự trong gửi** (D14-53; đọc tệp **ngoài** giao dịch):
-  1. Ngoài giao dịch: đọc phiên bản (không khóa); tìm tệp `formAttachmentId` — phải là tệp `VERSION` của **chính** phiên bản, `ATTACHED`, chưa gỡ, đuôi `.xlsx`; sai ⟹ 422
-     `VALIDATION_ERROR` `details: { field: 'formAttachmentId' }` (cùng một thông báo "The form must be an .xlsx file attached to this version."). Đọc byte (`readPrefix` theo
+  1. Ngoài giao dịch: đọc phiên bản (không khóa); tìm tệp `formAttachmentId` — phải là tệp `VERSION` của **chính** phiên bản **hoặc** tệp `CYCLE_FORM` của kỳ cùng năm, `ATTACHED`, chưa gỡ, đuôi `.xlsx`; sai ⟹ 422
+     `VALIDATION_ERROR` `details: { field: 'formAttachmentId' }` (cùng một thông báo "The form must be an .xlsx file attached to this version or to its budget cycle."). Đọc byte (`readPrefix` theo
      `finalObjectKey`, như `ProposalFormService.read`; kho không dùng được ⟹ 503 có sẵn `toUnavailableApiException`), mở workbook, `readVersionForm`.
-  2. Trong giao dịch có sẵn, đúng thứ tự: khóa duyệt chi ⟹ kỳ ⟹ đề xuất ⟹ phiên bản ⟹ `requireExplained` ⟹ kiểm lại tệp vẫn `ATTACHED` cùng id (đã gỡ ⟹ 422 như bước 1) ⟹ khóa
+  2. Trong giao dịch có sẵn, đúng thứ tự: khóa duyệt chi ⟹ kỳ ⟹ đề xuất ⟹ phiên bản ⟹ `requireExplained` (tệp `CYCLE_FORM` được tính là tệp giải thích của phiên bản) ⟹ kiểm lại tệp vẫn `ATTACHED` cùng id (đã gỡ ⟹ 422 như bước 1) ⟹ khóa
      năm ⟹ `requireWithinAnnualCeiling` ⟹ sàn Đợt 1b ⟹ đọc số chạy sang (một lần `carriedOverRowsOf`, dùng chung cho sàn và BM-12) + `form_lines` của đề xuất ⟹ kiểm BM-12
      (hàm thuần `checkVersionForm(read, facts)`) ⟹ có vấn đề ⟹ 422 `BUDGET_VERSION.FORM_INVALID` `details: { problems, truncated }` ⟹ không ⟹ lưu `form_lines`, `form_warnings` ⟹
      `setReviewed`, `setSent` như cũ.
@@ -138,7 +144,8 @@
   đọc, ghi lại.
 - **Xem trước** `POST /budget-versions/{id}/form-check` (`budgetVersionFormCheck`, `FINANCE`), body `{ formAttachmentId }`: bước 1 + kiểm thuần với số đọc không khóa; trả
   `{ problems, truncated, warnings, lines, suggestedBaseMinor, baseMinor, reserveMinor }`; không lưu. Kết quả có thể khác lúc gửi nếu số đổi giữa hai lần.
-- **Đọc** `GET /budget-versions/{id}` thêm `formCheck: { checkedAt, lineCount, warnings } | null`: hiện khi `budgetRecordView` ≠ `NONE` (Finance, Người duyệt chi; trưởng phòng từ khi
+- **Đọc** (D14-59) `GET /budget-versions/{id}` thêm `formCheck: { checkedAt, attachmentId, lines, warnings } | null` — `lines` = các dòng đã đọc (`lineCode`, `source` suy từ tiền
+  tố mã, `software`, `plan`, `requestedMinor` (số hệ thống của mã, `null` với dòng Finance thêm), `finalMinor`, `reason`) để Finance / Người duyệt chi đọc ngay, không tải tệp; hiện khi `budgetRecordView` ≠ `NONE` (Finance, Người duyệt chi; trưởng phòng từ khi
   gửi — D14-55); `NONE` hoặc chưa gửi với BM-12 ⟹ `null`. Danh sách phiên bản không thêm.
 - Phiên bản `origin = 'ADJUSTMENT'` không qua gửi ⟹ không có BM-12.
 
@@ -153,23 +160,46 @@
   Trong giao dịch `write` có sẵn (sau khóa kỳ và kiểm đề nghị mở): binder mới `AdjustmentRequestAttachmentBinder` (mẫu `ProposalAttachmentBinder`: `lockManyAsc`, tất cả `UPLOADED`,
   người tải = người gọi, đích `ADJUSTMENT_REQUEST`, sai ⟹ 422 `BUDGET_ATTACHMENT.NOT_ATTACHABLE` có sẵn) gắn `adjustment_request_id`; lưu `budget_adjustment_requests.form_lines`
   (codec BM-10).
-- **Đọc:** wire đề nghị thêm `attachments[]` (`id`, `fileName`, `extension`, `sizeBytes`; đọc theo lô) và `formLineCount` (`null` cho đề nghị cũ / `GIVE`). Tải tệp: thêm nhánh
+- **Đọc:** wire đề nghị thêm `attachments[]` (`id`, `fileName`, `extension`, `sizeBytes`; đọc theo lô) và `formLines` (các dòng BM-10 đã đọc, cùng dạng `formLines` của đề xuất Đợt 1b; `null` cho đề nghị cũ / `GIVE`) — đọc ngay trên hệ thống (D14-59). Tải tệp: thêm nhánh
   `assertCanRead`: Finance; trưởng phòng của Cost Center gửi. Người duyệt chi **không**. Tệp `ADJUSTMENT_REQUEST` không gỡ được.
+
+### 3.4a. Tệp kỳ: BM-12 chung và tài liệu Trần BM-13 (D14-58, D14-60)
+
+- **Đích tệp kỳ** (pha 1): `CYCLE` (tài liệu Trần, tùy chọn: tối đa **1 `.xlsx` BM-13 + 1 `.pdf`**) và `CYCLE_FORM` (BM-12 chung, tối đa 1 tệp `.xlsx` `ATTACHED`). Route
+  `POST /budget-cycles/{year}/attachments` (`budgetCycleAttachmentDeclare`, `FINANCE`, body thêm `purpose: CEILING | FORM`), hoàn tất qua route chung, gỡ
+  `DELETE /budget-cycles/{year}/attachments/{id}` (`budgetCycleAttachmentRemove`). Gỡ được: `CYCLE` khi kỳ chưa khóa; `CYCLE_FORM` khi không phiên bản nào của năm đang
+  dùng nó ở `SENT` / `APPROVED_AWAITING_ISSUE` / `APPROVED` (đang dùng ⟹ 409 `BUDGET_ATTACHMENT.IN_USE`). Đọc / tải: Finance, Người duyệt chi.
+- **BM-13** (`budgets/cycle/form/ceiling-form-template.policy.ts`, mẫu tĩnh qua `ImportTemplateContributions`, kind `budget-ceiling`): sheet `BM-13`, `A3:B5` =
+  `Năm ngân sách:`, `Trần ngân sách phần mềm năm (VND):`, `Dự phòng kho dùng chung (VND):`; ô số nguyên ≥ 0.
+- **Kiểm tài liệu Trần** `POST /budget-cycles/{year}/ceiling-document-check` (`budgetCycleCeilingDocumentCheck`, `FINANCE`): pha 1 đọc tệp BM-13 (ngoài giao dịch, cùng giới hạn
+  BM-10): sai mẫu ⟹ lưu `{ xlsx: { unreadable: true } }`; đọc được ⟹ lưu `{ xlsx: { attachmentId, checkedAt, year, ceilingMinor, reserveMinor } }` vào `budget_cycles.ceiling_document_check`.
+  Pha 2 thêm phần PDF (§4.2) vào cùng cột (`pdf: {…}`). Gỡ / thay tệp ⟹ xóa phần tương ứng.
+- **Cảnh báo tính lúc đọc** (theo Trần và dự phòng kho **hiện tại**; không chặn): `CEILING_FILE_YEAR_MISMATCH`, `CEILING_FILE_AMOUNT_MISMATCH`, `CEILING_FILE_RESERVE_MISMATCH`,
+  `CEILING_FILE_UNREADABLE`. `GET /budget-cycles/{year}` và `budgetCyclePackage` thêm `ceilingDocument: { xlsx, pdf, warnings } | null`. Không đính gì ⟹ `null`, Finance gõ như cũ.
+- **Sheet `Kho` của BM-12 chung:** khi gửi phiên bản bằng tệp `CYCLE_FORM`, đọc `B3` sheet `Kho`; khác dự phòng kho của kỳ ⟹ cảnh báo `POOL_RESERVE_CHANGED` (`expected` = số kỳ,
+  `actual` = số tệp) lưu cùng cảnh báo phiên bản. Thiếu sheet `Kho` ⟹ không cảnh báo.
+
+### 3.4b. Khóa sửa dự phòng kho khi đang duyệt (D14-61)
+
+- Hiện tại (`cycle.policy.ts` luật sửa theo trạng thái, `cycle.service.ts` `reserveEditable`): kỳ mở sửa có lý do; kỳ khóa vẫn sửa có lý do tới khi mọi phòng có phiên bản được duyệt.
+- **Mới:** kỳ khóa ⟹ sửa dự phòng kho chỉ khi **không** phiên bản nào của năm (không tính bản đã tách) ở `SENT`, `APPROVED_AWAITING_ISSUE`, `APPROVED` — tức trước lần gửi đầu, hoặc
+  khi mọi phiên bản đã gửi đều bị trả về (`CHANGES_REQUESTED`). Vi phạm ⟹ 409 `BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW`. `reserveEditable` theo cùng luật. Kỳ mở không đổi. Nâng Trần
+  khi kỳ khóa (luật có sẵn) không đổi.
 
 ### 3.5. Migration pha 1 (D14-53; nhỏ, chạy thẳng, không bước dữ liệu, chỉ tiến)
 
 - `20261231007000_budgets_attachment_target_values` (tệp riêng):
-  `ALTER TYPE "BudgetAttachmentTarget" ADD VALUE IF NOT EXISTS 'ADJUSTMENT_REQUEST';` và `ALTER TYPE "BudgetAttachmentTarget" ADD VALUE IF NOT EXISTS 'CYCLE';`
+  `ALTER TYPE "BudgetAttachmentTarget" ADD VALUE IF NOT EXISTS 'ADJUSTMENT_REQUEST';`, `… 'CYCLE';`, `… 'CYCLE_FORM';` (ba câu đầy đủ, mỗi câu một dòng)
 - `20261231007100_budgets_form_documents` (`SET LOCAL lock_timeout = '5s';`):
   1. Cột: `budget_versions.form_lines JSONB`, `form_warnings JSONB`; `budget_adjustment_requests.form_lines JSONB`; `budget_attachments.adjustment_request_id UUID`, `cycle_id UUID`
      (FK `ON DELETE RESTRICT`, index mỗi cột); `budget_cycles.ceiling_document_check JSONB` (dùng ở pha 2).
   2. Tạo lại 5 CHECK cho 4 đích: chủ — `num_nonnulls(proposal_id, version_id, adjustment_request_id, cycle_id) <= 1` và `PROPOSAL` ⟹ chỉ `proposal_id` có thể có; `VERSION` ⟹
-     `version_id` NOT NULL; `ADJUSTMENT_REQUEST` ⟹ chỉ `adjustment_request_id` có thể có; `CYCLE` ⟹ `cycle_id` NOT NULL. Trạng thái: `ADJUSTMENT_REQUEST` như `PROPOSAL`
-     (`ATTACHED` ⟺ `adjustment_request_id` có; được `UPLOADED`); `CYCLE` như `VERSION` (không `UPLOADED`; được `REMOVED`).
+     `version_id` NOT NULL; `ADJUSTMENT_REQUEST` ⟹ chỉ `adjustment_request_id` có thể có; `CYCLE`, `CYCLE_FORM` ⟹ `cycle_id` NOT NULL, cột chủ khác null. Trạng thái: `ADJUSTMENT_REQUEST` như `PROPOSAL`
+     (`ATTACHED` ⟺ `adjustment_request_id` có; được `UPLOADED`); `CYCLE`, `CYCLE_FORM` như `VERSION` (không `UPLOADED`; được `REMOVED`); thêm cột `budget_attachments.purpose` không cần — đích đã phân biệt.
   3. `CREATE OR REPLACE FUNCTION budget_attachment_guard()` từ bản `20261103140100`, thêm: chèn đích mới (đúng cột chủ); bất biến `adjustment_request_id`, `cycle_id` (ghi một lần);
      chuyển trạng thái `ADJUSTMENT_REQUEST` như `PROPOSAL`, `CYCLE` như `VERSION`; khóa theo đích: `ADJUSTMENT_REQUEST` gắn chỉ khi đề nghị `SUBMITTED`, `CYCLE` gắn/gỡ chỉ khi kỳ
-     chưa khóa.
-  4. Index duy nhất một phần: một tệp `CYCLE` `ATTACHED` mỗi `cycle_id`.
+     chưa khóa; `CYCLE_FORM` gắn bất cứ lúc nào năm chưa kết thúc (luật gỡ đang dùng kiểm ở service).
+  4. Index duy nhất một phần: một tệp `CYCLE_FORM` `ATTACHED` mỗi `cycle_id`; tệp `CYCLE` giới hạn 1 `.xlsx` + 1 `.pdf` kiểm ở service.
      Prisma `budgets.prisma`: enum, cột, quan hệ ngược ở `BudgetAdjustmentRequest`, `BudgetCycle`, `BudgetVersion`.
 
 ### 3.6. Test, seed, đăng ký có sẵn phải sửa (D14-53)
@@ -201,20 +231,19 @@ mediaType: 'application/pdf' } }` (chỉ PDF); `read_document(..., allow_ocr=Fal
 
 ### 4.2. BE (D14-47, D14-54, D14-56)
 
-- **Tệp kỳ:** route `POST /budget-cycles/{year}/attachments` (`budgetCycleAttachmentDeclare`, `FINANCE`, chỉ `.pdf`, tối đa 1 `ATTACHED`), gỡ `DELETE /budget-cycles/{year}/attachments/{id}`
-  (`budgetCycleAttachmentRemove`, chỉ khi kỳ chưa khóa); gỡ / thay tệp ⟹ đặt `ceiling_document_check = null`. Đọc: Finance, Người duyệt chi.
+- **Tệp kỳ** đã có từ pha 1 (§3.4a). Pha 2 chỉ thêm đọc tệp PDF trong `CYCLE`.
 - **Đọc AI ở `ai-assist`:** dịch vụ mới `CeilingDocumentReadingService` (`ai-assist/ceiling-document/`): ghi invocation (tính năng `CEILING_DOCUMENT_READING`), ngân sách, breaker như
   `invoice-reading-run.service.ts`; `AiServiceClient.readCeilingDecision` + schema Zod; `classify` nhận `DOCUMENT_UNREADABLE` cho đường mới; client giả lập
   (`ai-service-simulated.policy.ts`) có nhánh mới. Gọi đồng bộ, hạn chờ 30 s. Lấy tệp và ghi kết quả qua cổng công khai của budgets (`BudgetsApi.ceilingDocumentOf(year)`,
   `BudgetsApi.recordCeilingDocumentCheck(year, result)`) — `ai-assist` import `budgets`, không chiều ngược.
-- **Route** `POST /budget-cycles/{year}/ceiling-document-check` (`budgetCycleCeilingDocumentCheck`, `FINANCE`, controller ở `ai-assist`): không có tệp ⟹ 409
-  `BUDGET_CYCLE.CEILING_DOCUMENT_MISSING`; AI 422 `DOCUMENT_UNREADABLE` ⟹ lưu `{ attachmentId, checkedAt, unreadable: true }`, trả 200; AI lỗi khác / hết ngân sách ⟹ lỗi `ai-assist`
+- **Route** riêng `POST /budget-cycles/{year}/ceiling-document-ai-check` (`budgetCycleCeilingDocumentAiCheck`, `FINANCE`, controller ở `ai-assist`; route `…-check` của pha 1 chỉ đọc
+  BM-13 và ở `budgets`): không có tệp PDF trong `CYCLE` ⟹ 409 `BUDGET_CYCLE.CEILING_DOCUMENT_MISSING`; AI 422 `DOCUMENT_UNREADABLE` ⟹ lưu phần `pdf` `{ attachmentId, checkedAt, unreadable: true }`, trả 200; AI lỗi khác / hết ngân sách ⟹ lỗi `ai-assist`
   có sẵn (503), không lưu. Thành công ⟹ BE đổi span thành số (đọc `1.200.000.000`, `1,2 tỷ`, `1.200 triệu` ⟹ đồng), chấm `VERIFIED` (span trong `sourceText` và đổi được) /
-  `NEEDS_CHECK` / `NOT_FOUND`, lưu `{ attachmentId, checkedAt, unreadable: false, year, ceilingAmountMinor, signedOn }` (mỗi trường `{ value, status }`). Gọi lại ⟹ ghi đè.
+  `NEEDS_CHECK` / `NOT_FOUND`, lưu phần `pdf` `{ attachmentId, checkedAt, unreadable: false, year, ceilingAmountMinor, signedOn }` (mỗi trường `{ value, status }`) vào `ceiling_document_check`. Gọi lại ⟹ ghi đè.
 - **Tham số** `CEILING_AI_TRUSTED` (`enum`, `OFF` / `ON`, mặc định `OFF`; Super Admin đổi khi eval đạt cổng — D14-56).
 - **Cảnh báo tính lúc đọc** (theo Trần hiện tại): `unreadable` ⟹ `CEILING_UNREADABLE`. `ON`: `CEILING_AMOUNT_MISMATCH` (số `VERIFIED` ≠ Trần), `CEILING_YEAR_MISMATCH` (năm `VERIFIED` ≠
   năm kỳ), `CEILING_NEEDS_CHECK` (năm hoặc số không `VERIFIED`). `OFF`: chỉ `CEILING_NEEDS_CHECK` (luôn có khi đã kiểm và đọc được). `signedOn` chỉ để hiện.
-- `GET /budget-cycles/{year}` và `budgetCyclePackage` thêm `ceilingDocument: { attachmentId, checkedAt, fields, warnings } | null`.
+- `ceilingDocument.pdf` (§3.4a) chứa các trường + cảnh báo PDF; cảnh báo PDF cộng vào `ceilingDocument.warnings`.
 
 ## 5. `VD-n` (năm ngân sách 2027; tiền đồng; mức U unit, I integration, H http, M migration, E eval — I/H/M chạy CI)
 
@@ -250,14 +279,23 @@ fixture); `PENDING_SPEND` Notion 3.000.000; `reserve` 5.000.000; Trần đủ l�
 | C-25 | Đề nghị C-21                                                                                                                 | Tải tệp bởi Finance; trưởng phòng ENG; Người duyệt chi; trưởng phòng DES                                                                                    | 200; 200; mã từ chối của `assertCanRead` hiện có; như trên                                                                                                                              | H   |
 | C-26 | Sau `…7100`                                                                                                                  | Chèn tệp `ADJUSTMENT_REQUEST` `UPLOADED` không chủ; `ATTACHED` có chủ; `CYCLE` `ATTACHED` hai tệp cùng kỳ; tệp có 2 chủ; đổi `adjustment_request_id` đã ghi | Nhận; nhận; tệp 2 `23505`; `23514`; `55000`                                                                                                                                             | M   |
 | C-27 | Spec BM-10 Đợt 1b                                                                                                            | Sau khi export hàm ô                                                                                                                                        | Xanh nguyên                                                                                                                                                                             | U   |
+| C-38 | Kỳ 2027 có phiên bản ENG, DES ở `DRAFT`, dự phòng kho 50.000.000                                                             | `GET /budget-cycles/2027/form-template`                                                                                                                     | 3 sheet: `BM-12 ENG`, `BM-12 DES`, `Kho` (`B3` 50.000.000)                                                                                                                              | I   |
+| C-39 | Tệp chung C-38 không sửa, gắn `CYCLE_FORM`; `base` ENG, DES khớp                                                             | Gửi ENG rồi DES cùng `formAttachmentId`                                                                                                                     | Cả hai 200; mỗi phiên bản đọc đúng sheet của mình                                                                                                                                       | I   |
+| C-40 | Như C-39, `B3` sheet `Kho` 60.000.000                                                                                        | Gửi ENG                                                                                                                                                     | 200; cảnh báo `POOL_RESERVE_CHANGED` (50.000.000, 60.000.000)                                                                                                                           | I   |
+| C-41 | Phiên bản ENG đã gửi dùng tệp chung                                                                                          | Gỡ tệp `CYCLE_FORM`                                                                                                                                         | 409 `BUDGET_ATTACHMENT.IN_USE`                                                                                                                                                          | I   |
+| C-42 | Phiên bản C-4 đã gửi                                                                                                         | `GET` phiên bản                                                                                                                                             | `formCheck.lines` 4 dòng (mã, nguồn, phần mềm, gói, số đề nghị, số chốt, lý do)                                                                                                         | H   |
+| C-43 | BM-13: năm 2027, Trần 1.000.000.000, dự phòng kho 60.000.000; kỳ Trần 1.200.000.000, kho 50.000.000                          | `ceiling-document-check`; `GET` kỳ                                                                                                                          | Lưu phần `xlsx`; cảnh báo `CEILING_FILE_AMOUNT_MISMATCH`, `CEILING_FILE_RESERVE_MISMATCH`                                                                                               | I   |
+| C-44 | Kỳ khóa, ENG `SENT`                                                                                                          | Finance sửa dự phòng kho                                                                                                                                    | 409 `BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW`; `reserveEditable` false                                                                                                                    | I   |
+| C-45 | Như C-44, Người duyệt chi trả về ENG (không còn bản `SENT`/duyệt)                                                            | Sửa dự phòng kho có lý do                                                                                                                                   | 200                                                                                                                                                                                     | I   |
+| C-46 | Kỳ khóa, ENG `APPROVED`, DES `DRAFT`                                                                                         | Sửa dự phòng kho                                                                                                                                            | 409 `BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW`                                                                                                                                             | I   |
 | C-28 | 15 PDF lớp chữ                                                                                                               | `eval_ceiling.py`                                                                                                                                           | Cổng §4.1; báo cáo ghi                                                                                                                                                                  | E   |
 | C-29 | PDF ảnh scan                                                                                                                 | `read_document(allow_ocr=False)`; route AI                                                                                                                  | Không gọi OCR; 422 `DOCUMENT_UNREADABLE`                                                                                                                                                | U   |
-| C-30 | Kỳ 2027 Trần 1.200.000.000; AI (client giả lập) trả "1.000.000.000", "2027"; `CEILING_AI_TRUSTED` = `ON`                     | `ceiling-document-check`; `GET` kỳ                                                                                                                          | Lưu kết quả; cảnh báo `CEILING_AMOUNT_MISMATCH`                                                                                                                                         | I   |
+| C-30 | Kỳ 2027 Trần 1.200.000.000; AI (client giả lập) trả "1.000.000.000", "2027"; `CEILING_AI_TRUSTED` = `ON`                     | `ceiling-document-ai-check`; `GET` kỳ                                                                                                                       | Lưu kết quả; cảnh báo `CEILING_AMOUNT_MISMATCH`                                                                                                                                         | I   |
 | C-31 | Như C-30; Finance sửa Trần 1.000.000.000 (kỳ còn mở)                                                                         | `GET` kỳ                                                                                                                                                    | Không cảnh báo lệch; không gọi AI lại                                                                                                                                                   | I   |
 | C-32 | Như C-30, tham số `OFF`                                                                                                      | `GET` kỳ                                                                                                                                                    | Chỉ `CEILING_NEEDS_CHECK`                                                                                                                                                               | I   |
-| C-33 | AI trả 422 `DOCUMENT_UNREADABLE`                                                                                             | `ceiling-document-check`                                                                                                                                    | 200, lưu `unreadable`; cảnh báo `CEILING_UNREADABLE`                                                                                                                                    | I   |
-| C-34 | AI lỗi 503; không có tệp kỳ                                                                                                  | `ceiling-document-check`                                                                                                                                    | 503 có sẵn, kỳ không đổi; 409 `BUDGET_CYCLE.CEILING_DOCUMENT_MISSING`                                                                                                                   | I   |
-| C-35 | Kỳ có tệp + kết quả kiểm                                                                                                     | Gỡ tệp (kỳ mở); gỡ khi kỳ khóa; khai tệp `.xlsx`                                                                                                            | `ceiling_document_check` null; 409 (guard); 422                                                                                                                                         | I   |
+| C-33 | AI trả 422 `DOCUMENT_UNREADABLE`                                                                                             | `ceiling-document-ai-check`                                                                                                                                 | 200, lưu `unreadable`; cảnh báo `CEILING_UNREADABLE`                                                                                                                                    | I   |
+| C-34 | AI lỗi 503; không có tệp kỳ                                                                                                  | `ceiling-document-ai-check`                                                                                                                                 | 503 có sẵn, kỳ không đổi; 409 `BUDGET_CYCLE.CEILING_DOCUMENT_MISSING`                                                                                                                   | I   |
+| C-35 | Kỳ có tệp + kết quả kiểm                                                                                                     | Gỡ tệp PDF (kỳ mở); gỡ khi kỳ khóa; khai tệp `.docx`                                                                                                        | `ceiling_document_check` null; 409 (guard); 422                                                                                                                                         | I   |
 | C-36 | Kỳ không đính văn bản                                                                                                        | Mở kỳ, gửi phiên bản                                                                                                                                        | Như hiện có; `ceilingDocument` null                                                                                                                                                     | I   |
 | C-37 | `"1,2 tỷ"`, `"1.200 triệu"`, `"1.200.000.000"`, `"khoảng 1 tỷ"`                                                              | Hàm đổi span ⟹ đồng                                                                                                                                         | 1.200.000.000 ×3; `null` (không đổi được ⟹ `NEEDS_CHECK`)                                                                                                                               | U   |
 
@@ -277,6 +315,9 @@ fixture); `PENDING_SPEND` Notion 3.000.000; `reserve` 5.000.000; Trần đủ l�
 | MUT-10 | Cảnh báo Trần so với Trần lúc kiểm (thay Trần hiện tại) | C-31     | CI   |
 | MUT-11 | Bỏ nhánh `OFF` của `CEILING_AI_TRUSTED`                 | C-32     | CI   |
 | MUT-12 | `allow_ocr=False` vẫn chạy OCR                          | C-29     | máy  |
+| MUT-13 | Đọc sheet đầu thay sheet của Cost Center                | C-39     | CI   |
+| MUT-14 | Cho sửa dự phòng kho khi có phiên bản `SENT`            | C-44     | CI   |
+| MUT-15 | Bỏ `lines` khỏi `formCheck`                             | C-42     | CI   |
 
 ## 7. Kiểm, mục bỏ, dừng phiên, CI đỏ
 
@@ -294,10 +335,11 @@ D14-34 BM-12 riêng · D14-35 văn bản giao Trần tùy chọn, cảnh báo ·
 D14-41 thứ tự 1b ⟹ 2 ⟹ 1c · D14-43 mẫu hệ thống sinh · D14-44 `formAttachmentId` ở body gửi, `form-check`, lưu vào phiên bản · D14-45 khóa dòng = `Mã dòng` · D14-46 đích tệp
 `ADJUSTMENT_REQUEST` · D14-47 văn bản gắn kỳ, Finance bấm kiểm, không đính thì gõ như cũ · D14-48 Bảo pha 1, Neon pha 2 · D14-49 eval không đạt ⟹ vẫn merge, "cần kiểm" ·
 D14-50 EGM đầy đủ · D14-51 giữ chặn + `suggestedBaseMinor`, FE áp số qua route có sẵn · D14-52 so lúc gửi, cảnh báo "tại lúc gửi", không dấu vân tay · D14-53 bộ mặc định kỹ thuật 8
-điểm · D14-54 pha 2 đúng kiến trúc (ai-assist), mốc cắt 22/12 · D14-55 quyền xem theo luật có sẵn · D14-56 cờ tin AI là tham số hệ thống mặc định tắt.
+điểm · D14-54 pha 2 đúng kiến trúc (ai-assist), mốc cắt 22/12 · D14-55 quyền xem theo luật có sẵn · D14-56 cờ tin AI là tham số hệ thống mặc định tắt · D14-58 BM-12 một phòng hoặc chung cả kỳ (sheet mỗi phòng + `Kho`) · D14-59 trả đủ dòng
+để đọc trên hệ thống · D14-60 tài liệu Trần: BM-13 Excel (pha 1) + PDF (pha 2), tùy chọn, vẫn gõ tay được · D14-61 khóa sửa dự phòng kho khi có phiên bản đang chờ / đã duyệt.
 
 ## 9. Lịch sử
 
-**1.0 (14/12)** bản đầu. **1.1 (14/12)** sau EGM đầy đủ: bố cục ô cố định; quy trình Finance; đọc tệp ngoài giao dịch; trigger + CHECK một lần ở pha 1; route khai tệp + binder; hệ thống tự
+**1.0 (14/12)** bản đầu. **1.2 (14/12)** Owner rà lại: D14-58 → D14-61 (§3.4a, §3.4b, `formCheck.lines`, C-38 → C-46, MUT-13 → 15). **1.1 (14/12)** sau EGM đầy đủ: bố cục ô cố định; quy trình Finance; đọc tệp ngoài giao dịch; trigger + CHECK một lần ở pha 1; route khai tệp + binder; hệ thống tự
 cộng, bỏ 2 mã chặn; cảnh báo dạng chung; quyền theo `budgetRecordView`; pha 2 qua `ai-assist`, cờ không OCR, BE chấm `VERIFIED`, eval có bộ sinh PDF + cổng rõ; test/seed/đăng ký phải
 sửa; VD 37, MUT 12.
