@@ -28,11 +28,23 @@ Cơ sở dev: `71cbe6e10`. Điều kiện migration dọn cột đã xác nhận
 | MUT-2 | Máy      | Chết bởi VD-34          |
 | MUT-3 | Máy      | Chết bởi VD-33          |
 | MUT-4 | Máy      | Chết bởi VD-39a         |
-| MUT-5 | CI       | Chờ U7                  |
+| MUT-5 | CI       | Chết bởi VD-40b (`test/integration/requests/budget-proposals.integration-spec.ts`: expected 404, got 200) — [run 49285803589](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49285803589) |
 | MUT-6 | Máy      | Chết bởi VD-48b         |
-| MUT-7 | CI       | Chờ U7                  |
-| MUT-8 | CI       | Chờ U7                  |
-| MUT-9 | CI       | Chờ U7                  |
+| MUT-7 | CI       | Chết bởi VD-51 (`test/integration/budgets/budget-carried-over-floor.integration-spec.ts`) — [run 49285874083](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49285874083) |
+| MUT-8 | CI       | Chết bởi VD-50 (`test/integration/budgets/budget-carried-over-floor.integration-spec.ts`: expected 200, got 409) — [run 49285940682](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49285940682) |
+| MUT-9 | CI       | Chết bởi VD-41b (`test/integration/requests/budget-proposals.integration-spec.ts`: `readPrefix` length 22 thay vì 21) — [run 49286015356](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49286015356) |
+
+## U7 (Neon thay Bảo)
+
+- **Cơ sở kiểm chứng:** `75d413f7c7b8383d6f6fd4283f58ace55ef53238` (`origin/feat/d1b-bm10-fb07-nac-2`), không sửa `src/`, `test/`, `prisma/`, `openapi.json`.
+- **Đột biến CI:** **4/4 chết đúng test** (`MUT-5` → `VD-40b`, `MUT-7` → `VD-51`, `MUT-8` → `VD-50`, `MUT-9` → `VD-41b`; tổng Đợt 1b **9/9 MUT chết**). Cả 4 nhánh tạm `mut/d1b-MUT-{5,7,8,9}` đã xóa trên remote và local.
+- **[Nightly](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49286022100) (`75d413f7c7b8383d6f6fd4283f58ace55ef53238`):** **Xanh 6/6** (`success`):
+  - `flows`: `success`
+  - `mutation`: `success`
+  - `integration-inband`: `success`
+  - `integration (1)`: `success`
+  - `integration (2)`: `success`
+  - `integration (3)`: `success`
 
 ## Mục bỏ
 
