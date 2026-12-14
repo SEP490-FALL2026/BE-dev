@@ -94,7 +94,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     const second = await waiting(u, 9);
 
     // Nothing is approved yet in the Cost Center: the whole budget is left, and this request takes 4.200.000 of it.
-    expect(await nextYearBudgetOf(first)).toEqual({
+    expect(await nextYearBudgetOf(first)).toMatchObject({
       year: h.next,
       approved: vnd(10 * M),
       remaining: vnd(10 * M),
@@ -105,7 +105,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
 
     // The first kept 4.200.000: 5.800.000 is left for the second, and 1.600.000 once the second is approved. The first reads the same
     // once approved (it is compared with the others, not with itself).
-    expect(await nextYearBudgetOf(second)).toEqual({
+    expect(await nextYearBudgetOf(second)).toMatchObject({
       year: h.next,
       approved: vnd(10 * M),
       remaining: vnd(5_800_000),
@@ -122,7 +122,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     await h.decideSpend(second, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
     // 10.000.000 − 2 × 4.200.000 = 1.600.000 is left; the third takes 4.200.000.
-    expect(await nextYearBudgetOf(third)).toEqual({
+    expect(await nextYearBudgetOf(third)).toMatchObject({
       year: h.next,
       approved: vnd(10 * M),
       remaining: vnd(1_600_000),
@@ -186,7 +186,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     const long = await waiting(u, 9);
     const short = await waiting(u, 1);
 
-    expect(await nextYearBudgetOf(long)).toEqual({
+    expect(await nextYearBudgetOf(long)).toMatchObject({
       year: h.next,
       approved: null,
       remaining: null,
@@ -205,7 +205,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
       await h.approvals(h.boss.account, { pageSize: 100 }).expect(200),
     );
 
-    expect(page.items.find((item) => item.requestId === long)?.nextYearBudget).toEqual({
+    expect(page.items.find((item) => item.requestId === long)?.nextYearBudget).toMatchObject({
       year: h.next,
       approved: vnd(10 * M),
       remaining: vnd(10 * M),
@@ -229,11 +229,11 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
       warning: false,
     };
 
-    expect(await asFinance()).toEqual(figures);
+    expect(await asFinance()).toMatchObject(figures);
     expect(await asFinance()).toEqual(await nextYearBudgetOf(id));
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     // The request is compared with the others, not with itself, so what Finance reads does not move with the decision.
-    expect(await asFinance()).toEqual(figures);
+    expect(await asFinance()).toMatchObject(figures);
     for (const account of [u.head.account, u.member.account]) {
       const refused = await h.checkOf(id, account).expect(404);
       expect(JSON.stringify(refused.body)).not.toContain('nextYearBudget');

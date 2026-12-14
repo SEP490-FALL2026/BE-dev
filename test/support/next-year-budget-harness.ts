@@ -10,6 +10,7 @@ import type { GrantedSeatOfRequest } from '../../src/modules/licensing/public/li
 import type { LicensingSeatMonthApi } from '../../src/modules/licensing/public/licensing-seat-month.api';
 import type { OrganizationReadApi } from '../../src/modules/organization/public/organization-read.api';
 import type { SpendWireViewService } from '../../src/modules/requests/spend/spend-wire-view.service';
+import { CarriedOverRowsService } from '../../src/modules/requests/carried-over-rows/carried-over-rows.service';
 import { YearStartCarriedOverService } from '../../src/modules/requests/year-start-commitments/year-start-carried-over.service';
 import { YearStartCommitmentsBatchService } from '../../src/modules/requests/year-start-commitments/year-start-commitments-batch.service';
 import type { YearStartCandidate } from '../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
@@ -218,11 +219,21 @@ export function build(input: {
     { confirmedCrossCheckRequests: jest.fn() } as never,
   );
   const runner = { run: jest.fn(<T>(work: (tx: DbTx) => Promise<T>) => work({} as DbTx)) };
+  const rowsService = new CarriedOverRowsService(
+    runner as unknown as TransactionRunner,
+    {
+      findPendingNextYear: jest.fn().mockResolvedValue([]),
+      proposalNamesOf: jest.fn().mockResolvedValue(new Map()),
+    },
+    organizationReads,
+    { getPlanSummaries: jest.fn().mockResolvedValue([]) } as never,
+  );
   const carried = new YearStartCarriedOverService(
     runner as unknown as TransactionRunner,
     repo as never,
     batches,
     organizationReads,
+    rowsService,
   );
 
   // The seats in force: the ones the grants completed, and the ones nobody asked for.
@@ -287,6 +298,7 @@ export function build(input: {
   );
   const factsRepo = {
     yearFacts: jest.fn(),
+    cycleCeilingOf: jest.fn().mockResolvedValue(null),
     approvedOfCostCenters: jest
       .fn()
       .mockResolvedValue(

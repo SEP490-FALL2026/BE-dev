@@ -225,7 +225,14 @@ export class CycleService {
     const update = updateOf(body, await this.facts.parserOf(cycle.currency, tx));
     const state = cycleStateOf(cycle, today);
     const allDepartmentsApproved = state === 'LOCKED' ? await this.reserve.allDepartmentsApproved(cycle, tx) : false;
-    const plan = planCycleChange(state, update, cycle, today, { allDepartmentsApproved });
+    const approvedCarriedOverTotalMinor =
+      state === 'LOCKED' && update.annualCeilingMinor !== undefined
+        ? await this.reserve.approvedCarriedOverTotal(year, tx)
+        : 0n;
+    const plan = planCycleChange(state, update, cycle, today, {
+      allDepartmentsApproved,
+      approvedCarriedOverTotalMinor,
+    });
     if (plan.kind !== 'CHANGE' && plan.kind !== 'NOTHING') throw this.refusal(plan, year);
     await this.reserve.requireChange(tx, cycle, update, plan, state);
     if (plan.kind === 'NOTHING') return cycle;

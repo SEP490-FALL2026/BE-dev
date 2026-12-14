@@ -108,6 +108,45 @@ describe('what a change of a cycle may be, by its state (QĐ-111z, R-14, US-06-1
     expect(change('LOCKED', {})).toEqual({ kind: 'LOCKED' });
   });
 
+  it('VD-17d (MUT-15, MUT-24): allows ceiling-only raise past LOCKED up to approvedCarriedOver + reserve, refuses above or mixed fields', () => {
+    const lockedCtx = { allDepartmentsApproved: true, approvedCarriedOverTotalMinor: 950n };
+    // STORED: annualCeilingMinor = 1000n, sharedPoolReserveMinor = 100n -> required floor = 1050n > 1000n
+    expect(
+      planCycleChange(
+        'LOCKED',
+        { annualCeilingMinor: 1050n, reason: 'cover carried over' },
+        STORED,
+        '2026-12-05',
+        lockedCtx,
+      ),
+    ).toMatchObject({
+      kind: 'CHANGE',
+      ceilingChanged: true,
+      reserveChanged: false,
+      submissionMoved: false,
+    });
+    // Missing reason -> REASON_REQUIRED
+    expect(planCycleChange('LOCKED', { annualCeilingMinor: 1050n }, STORED, '2026-12-05', lockedCtx)).toEqual({
+      kind: 'REASON_REQUIRED',
+    });
+    // MUT-15: above 1050n -> LOCKED
+    expect(
+      planCycleChange('LOCKED', { annualCeilingMinor: 1060n, reason: 'too high' }, STORED, '2026-12-05', lockedCtx),
+    ).toEqual({
+      kind: 'LOCKED',
+    });
+    // MUT-24: ceiling + submissionDeadline -> LOCKED
+    expect(
+      planCycleChange(
+        'LOCKED',
+        { annualCeilingMinor: 1050n, submissionDeadline: '2026-12-20', reason: 'mixed' },
+        STORED,
+        '2026-12-05',
+        lockedCtx,
+      ),
+    ).toEqual({ kind: 'LOCKED' });
+  });
+
   it('lets a draft change anything with no reason, a deadline in the past included', () => {
     const plan = change('DRAFT', {
       submissionDeadline: '2026-11-01',

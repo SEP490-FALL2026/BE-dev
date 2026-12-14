@@ -160,24 +160,57 @@ function openRefusal(
   return needsReason && !reason ? { kind: 'REASON_REQUIRED' } : null;
 }
 
+function isCeilingOnlyUpdate(update: CycleUpdate): boolean {
+  return (
+    update.annualCeilingMinor !== undefined &&
+    update.sharedPoolReserveMinor === undefined &&
+    update.submissionDeadline === undefined &&
+    update.decisionDeadline === undefined &&
+    update.priorities === undefined
+  );
+}
+
+function isReserveOnlyUpdate(update: CycleUpdate): boolean {
+  return (
+    update.sharedPoolReserveMinor !== undefined &&
+    update.annualCeilingMinor === undefined &&
+    update.submissionDeadline === undefined &&
+    update.decisionDeadline === undefined &&
+    update.priorities === undefined
+  );
+}
+
+function ceilingRaiseRefusal(
+  update: CycleUpdate,
+  stored: StoredCycle,
+  approvedCarriedOverTotalMinor: bigint,
+): { kind: 'LOCKED' | 'REASON_REQUIRED' } | null {
+  const newCeiling = update.annualCeilingMinor as bigint;
+  const requiredFloor = approvedCarriedOverTotalMinor + (stored.sharedPoolReserveMinor ?? 0n);
+  if (
+    requiredFloor <= stored.annualCeilingMinor ||
+    newCeiling <= stored.annualCeilingMinor ||
+    newCeiling > requiredFloor
+  ) {
+    return { kind: 'LOCKED' };
+  }
+  return !update.reason ? { kind: 'REASON_REQUIRED' } : null;
+}
+
 function lockedRefusal(
   update: CycleUpdate,
-  allDepartmentsApproved: boolean,
+  stored: StoredCycle,
+  locked: { allDepartmentsApproved: boolean; approvedCarriedOverTotalMinor?: bigint },
 ): { kind: 'LOCKED' | 'REASON_REQUIRED' } | null {
-  if (
-    allDepartmentsApproved ||
-    update.sharedPoolReserveMinor === undefined ||
-    update.annualCeilingMinor !== undefined ||
-    update.submissionDeadline !== undefined ||
-    update.decisionDeadline !== undefined ||
-    update.priorities !== undefined
-  )
-    return { kind: 'LOCKED' };
+  if (isCeilingOnlyUpdate(update)) {
+    return ceilingRaiseRefusal(update, stored, locked.approvedCarriedOverTotalMinor ?? 0n);
+  }
+  if (locked.allDepartmentsApproved || !isReserveOnlyUpdate(update)) return { kind: 'LOCKED' };
   return !update.reason ? { kind: 'REASON_REQUIRED' } : null;
 }
 
 /**
- * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21). A locked cycle changes only the reserve with a reason until every department has an undetached approval. A draft takes any, with no reason. An open one may move the submission deadline to
+ * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21, `SPEC §4.2.5(b)`). A locked cycle changes only the reserve with a reason until every department has an undetached approval, OR raises only the annual ceiling with a reason up to `Σ APPROVED carried-over + sharedPoolReserve` when that sum already exceeds the current ceiling. A draft takes any, with no reason. An open one may move the submission deadline to
  * today or later, and change the annual ceiling or the reserve, each with a reason that is kept; the decision deadline and the priorities
  * move freely. A change that changes nothing is `NOTHING`: no write and no record.
  */
@@ -186,10 +219,10 @@ export function planCycleChange(
   update: CycleUpdate,
   stored: StoredCycle,
   today: BusinessDate,
-  locked: { allDepartmentsApproved: boolean },
+  locked: { allDepartmentsApproved: boolean; approvedCarriedOverTotalMinor?: bigint },
 ): CycleChangePlan {
   if (state === 'LOCKED') {
-    const refusal = lockedRefusal(update, locked.allDepartmentsApproved);
+    const refusal = lockedRefusal(update, stored, locked);
     if (refusal) return refusal;
   }
   const change = changesOf(update, stored);

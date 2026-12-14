@@ -146,12 +146,12 @@ export class BudgetCyclesController {
   @RequireRoles('FINANCE')
   @ApiOperation({
     operationId: 'budgetCycleUpdate',
-    summary: 'Change a budget cycle',
+    summary: 'Change a budget cycle (including ceiling raise past LOCKED when carried-over + reserve exceeds ceiling)',
   })
   @ApiSuccessResponse(CycleResponseDto, {
     message: 'BUDGET_CYCLE.UPDATED',
     description:
-      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.',
+      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline (LOCKED), only the shared-pool reserve may change with a reason until every active department has an approved version, OR Finance may raise annualCeiling alone (with reason) up to Σ APPROVED carried-over + sharedPoolReserve when that sum already exceeds the current ceiling; deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

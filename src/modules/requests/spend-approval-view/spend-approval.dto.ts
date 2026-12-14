@@ -160,6 +160,10 @@ export const nextYearBudgetSchema = z
     /** Negative when the request takes more than what is left. */
     remainingAfter: money.nullable(),
     warning: z.boolean(),
+    /** Remaining next-year annual ceiling after shared-pool reserve, all APPROVED, other PENDING_SPEND, and this request; null when no cycle exists. */
+    ceilingRemainingAfter: money.nullable(),
+    /** Soft warning when ceilingRemainingAfter is negative; does not block approval. */
+    ceilingWarning: z.boolean(),
   })
   .nullable();
 
