@@ -1,10 +1,10 @@
 # PROGRESS — `feat/d1-so-lieu` (Đợt 1 "số liệu khớp giữa các màn", SPEC 1.7)
 
-- **Nhánh:** `feat/d1-so-lieu` (tách từ `origin/dev` `5f995f783`)
-- **SPEC / PLAN:** `d1-so-lieu-2026-12-12` bản 1.7 (phạm vi A, B, C, E, F; không làm BM-10 và FB-07)
-- **SHA code cuối được kiểm đầy đủ CI + Nightly:** `73ede63da2e408a390b6b01b551b9057c255cdda`
-- **Tổng số MUT đã kiểm:** **19/19 chết** (10/10 máy + 9/9 CI; 0 sống)
-- **Số mục bỏ (`D-n`):** **3** (`D-1`, `D-2`, `D-3`)
+- **Nhánh:** `feat/d1-so-lieu` (tách từ `origin/dev` `5f995f783`, đã rebase lên `origin/dev` `63dc2cc31`)
+- **SPEC / PLAN:** `d1-so-lieu-2026-12-12` bản 1.7 (phạm vi A, B, C, E, F; không làm BM-10 và FB-07) + `PROMPT-NEON-1.8.md` (`1.8-fix`)
+- **SHA code cuối được kiểm đầy đủ CI + Nightly:** `593e25aa241ebec37ffab78903dd85088eee75c8`
+- **Tổng số MUT đã kiểm:** **19/19 chết** (10/10 máy + 9/9 CI; 0 sống) + **K-4 (R-2) chết** (máy)
+- **Số mục bỏ (`D-n`):** **2** còn mở (`D-2`, `D-3`); `D-1` **đã đóng** sau rebase lên `origin/dev` (#217)
 
 ## Bảng thực hiện (T0 → T9)
 
@@ -22,6 +22,7 @@
 | T8 (B.3) | `1fb8114d6` | Cảnh báo mềm trần năm sau (`ceilingRemainingAfter`, `ceilingWarning`) ở `NextYearBudget` + bỏ `keptOfRequests`; cho phép `PATCH /budget-cycles/:year` chỉ nâng trần sau `LOCKED` tới `Σ APPROVED + sharedPoolReserve` (`VD-17c`, `VD-17d`, `MUT-14`) | `pnpm typecheck`; `eslint`; `jest`; `pnpm arch:check`; `pnpm rules:check`; `pnpm test:gates`; `pnpm openapi:export` | PASS (MUT-14 chết) |
 | Mốc CI 2 | `297f279bf`, `c9be1594c`, `eff66a906` | Cập nhật `docs/generated/{module-graph,routes}.md`, `openapi.json`, manifest `api-coverage`/`openapi-presentation` (505 ops), `src/modules/requests/README.md` + `capability-graph.test.mjs` (56 capabilities) và setup spec tích hợp | `pnpm arch:graph`; `pnpm arch:routes`; `pnpm openapi:export`; `pnpm test:gates`; `gh workflow run ci.yml --ref feat/d1-so-lieu` (`49205561394`) | 7/8 job CI xanh (`quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1)`, `integration (3)` PASS; `integration (2)` 234/235 PASS, chỉ đỏ `D-1` `seed-rerun`) |
 | T9 (CI MUT + Nightly) | `73ede63da` | Chạy đủ 9/9 CI MUT trên nhánh tạm `mut/d1-*` từ `eff66a906` rồi xóa sạch nhánh tạm; cập nhật `test/flows/mf1-group-request.flow-spec.ts` kỳ vọng hạn `31/12` theo SPEC §4.3 (`VD-24a`); chạy CI cuối + Nightly cuối trên `73ede63da` | `gh workflow run ci.yml --ref feat/d1-so-lieu` (`49221437078`); `gh workflow run nightly.yml --ref feat/d1-so-lieu -f ref=73ede63da2e408a390b6b01b551b9057c255cdda` (`49221441172`) | 9/9 CI MUT chết; CI cuối 7/8 xanh + Nightly cuối 5/6 xanh (`flows`, `mutation`, `integration-inband`, `integration (1)`, `integration (3)` PASS; `integration (2)` chỉ đỏ `D-1` `seed-rerun`) |
+| 1.8-fix | `593e25aa2` | Rebase sạch 16/16 commit lên `origin/dev` (`63dc2cc31`, đã có #217 sửa PDF `D-1`); thêm ca unit test **R-2 (K-4)** vào `next-year-budget.policy.spec.ts` (trần 1.000.000.000, dự phòng 100.000.000, APPROVED 800.000.000, PENDING_SPEND khác 80.000.000, Request này 30.000.000 ⟹ `ceilingRemainingAfterMinor = -10.000.000`, `ceilingWarning = true`); không đổi mã `src/` khác; đóng `D-1` | Đột biến K-4 (`ceiling.pendingOtherAllMinor -` → `0n -`) **chết** (ca mới đỏ `70000000n`/`false`, hoàn tác); `pnpm typecheck`; `eslint`; `jest` (9/9); `pnpm arch:check`; `pnpm rules:check`; `pnpm test:gates` (19/19); CI https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49233833570; Nightly https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49233838412 | **ĐẠT:** K-4 chết; SPEC §8 6/6 PASS; CI **8/8 xanh** + Nightly **6/6 xanh**; `D-1` đóng |
 
 ## Bảng 19 đột biến (`MUT-n`)
 
@@ -51,13 +52,13 @@
 
 | D-n | mục | tệp | việc thấy | đề xuất |
 | --- | --- | --- | --- | --- |
-| D-1 | CI / Nightly `integration (2)` | `test/integration/installation/seed-rerun.integration-spec.ts`, `src/cli/seed/steps/pdf-builders.ts` | `VD-4 & VD-5` đỏ với `Received string: ""` (lỗi tách luồng PDF kết thúc bằng `\r` trên `origin/dev`, đã có bản sửa riêng trên nhánh `fix/pdf-text-stream-end`). Theo Lưu ý #2, không trộn vào `feat/d1-so-lieu` và không tính vào luật CI đỏ 3 vòng. | Merge `fix/pdf-text-stream-end` vào `dev` trước hoặc song song khi merge `feat/d1-so-lieu`. |
+| D-1 (**Đã đóng** ở `1.8-fix`) | CI / Nightly `integration (2)` | `test/integration/installation/seed-rerun.integration-spec.ts`, `src/cli/seed/steps/pdf-builders.ts` | `VD-4 & VD-5` từng đỏ trên nền `dev` cũ do lỗi tách luồng PDF kết thúc bằng `\r`. Đã đóng sau khi rebase `feat/d1-so-lieu` lên `origin/dev` (`63dc2cc31`, chứa `#217`): cả `integration (2)` của CI (`49233833570`) và Nightly (`49233838412`) đều xanh. | Đã giải quyết qua `#217`. |
 | D-2 | B / VD-16 | `src/modules/requests/year-start-commitments/year-start-commitments-batch.service.ts`, `src/modules/licensing/provisioning/open-grants/open-grant-task.repo.ts` | `judgeBatch` xác định phòng chịu chi 01/01 qua `seat.owningDepartmentId ?? candidate.departmentId` (chỉ đổi khi chuỗi bàn giao đặt `owning_department_id` sang phòng khác hoặc phòng đổi Cost Center), không tra `employee_placements` cho ghế `PERSONAL` sau điều chuyển (điều chuyển thực tế thu hồi ghế cá nhân qua ân hạn). SPEC §4.2.1 yêu cầu dùng lại `judgeBatch` và cấm tách hàm Cost Center mới nên giữ nguyên `judgeBatch`; test `VD-16` kiểm đúng hợp đồng `judgeBatch` (chuỗi `HANDOVER` có `owning_department_id = FIN` trong khi Request duyệt ở `ENG`) và bắt chết `MUT-9`. | Xác nhận nghiệp vụ nếu muốn ghế `PERSONAL` còn ân hạn vắt qua 01/01 tra theo `employee_placements` ở đợt sau. |
 | D-3 | C / VD-28 | `test/integration/requests/term-until-year-end-migration.integration-spec.ts`, `prisma/migrations/20261020230100_licensing_provisioning_failure_handling/migration.sql`, `prisma/migrations/20261024030100_requests_withdrawal/migration.sql` | SPEC VD-28 ghi "quyền `K2` `cancelled_at` khác null và quyền `K2` `failed_at` khác null (cả hai `valid_until` null)", nhưng DB có 2 CHECK `license_assignments_cancelled_is_empty` và `license_assignments_failed_is_empty` bắt buộc `valid_until = valid_from` (không thể NULL). Migration `20261231003000` vẫn lọc đủ cả 3 điều kiện `valid_until IS NULL AND failed_at IS NULL AND cancelled_at IS NULL`; test đặt `valid_until = valid_from` đúng ràng buộc DB. | Cập nhật chú thích VD-28 trong tài liệu SPEC cho khớp CHECK DB. |
 
-## Liên kết CI & Nightly cuối (SHA `73ede63da2e408a390b6b01b551b9057c255cdda`)
+## Liên kết CI & Nightly cuối (SHA `593e25aa241ebec37ffab78903dd85088eee75c8`)
 
 | Workflow | SHA (40 ký tự) | Kết luận | Link | Chi tiết |
 | --- | --- | --- | --- | --- |
-| **Backend CI** | `73ede63da2e408a390b6b01b551b9057c255cdda` | Đỏ chỉ do `D-1` (7/8 job xanh; 234/235 suite shard 2 xanh) | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49221437078 | `select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1)`, `integration (3)` đều `success`; `integration (2)` chỉ đỏ đúng `seed-rerun.integration-spec.ts` `VD-4 & VD-5` (`Received string: ""` = `D-1`); `Deploy to VPS` `skipped`. |
-| **Backend nightly** | `73ede63da2e408a390b6b01b551b9057c255cdda` | Đỏ chỉ do `D-1` (5/6 job xanh; 234/235 suite shard 2 xanh) | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49221441172 | `flows`, `mutation`, `integration-inband`, `integration (1)`, `integration (3)` đều `success`; `integration (2)` chỉ đỏ đúng `seed-rerun.integration-spec.ts` `VD-4 & VD-5` (`Received string: ""` = `D-1`). |
+| **Backend CI** | `593e25aa241ebec37ffab78903dd85088eee75c8` | **Xanh 8/8** (`success`) | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49233833570 | `select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1)`, `integration (2)`, `integration (3)` đều `success`; `Deploy to VPS` `skipped`. |
+| **Backend nightly** | `593e25aa241ebec37ffab78903dd85088eee75c8` | **Xanh 6/6** (`success`) | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49233838412 | `flows`, `mutation`, `integration-inband`, `integration (1)`, `integration (2)`, `integration (3)` đều `success`. |
