@@ -1,7 +1,7 @@
-# PLAN 0.8 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.8](SPEC.md)
+# PLAN 0.9 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.9](SPEC.md)
 
-> 14/12/2026. Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
-> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi Bảo xong Đợt 1b nấc 2.
+> 15/12/2026 (0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
+> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi SPEC/PLAN 0.9 trên `dev` (SPEC §13.7).
 > Vòng mỗi task: viết test `VD-n` mức U ⟹ chạy trên máy, thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm (SPEC §9) ⟹ MUT máy của task ⟹ commit. Task chỉ có VD mức I/H/M: viết test, chạy
 > lệnh kiểm, commit — xanh/đỏ xem ở mốc CI. Đường dẫn tính từ gốc repo BE; `…/` = `src/modules/`. S = sửa, T = tạo, X = xóa, R = đổi tên.
 > **Quy tắc danh sách tệp:** tệp có trong danh sách của task, **cộng** mọi tệp mà lệnh `git grep` ghi ở task đó tìm thấy (trừ `src/generated/**`), thuộc task đó. Tệp ngoài cả hai ⟹
@@ -23,7 +23,7 @@
 | T-A9  | Seed (2 điều chuyển mỗi pha)                                            | §3.10       | A-27                       | —               | —                                                    |
 | T-A10 | Tham số (ghost seat mặc định 0, bỏ 3 khóa) + migration xóa cột + Prisma | §3.11, §3.6 | A-20, A-24, A-25           | MUT-A9          | `20261231005200_personnel_drop_transfer_grace`       |
 
-Mốc CI 1 sau T-A3; CI cuối sau T-A10. T-A10 chỉ bắt đầu khi lệnh grep ở SPEC §3.11 trả 0 kết quả.
+Mốc CI 1 sau T-A4 (SPEC §13.4); CI cuối sau T-A10. T-A10 chỉ bắt đầu khi lệnh grep ở SPEC §3.11 trả 0 kết quả.
 **Trong lúc chuyển tiếp:** T-A1 sửa lời gọi `revocationDueOn` ở `dashboard-facts.service.ts` theo chữ ký mới (hạn SLA điều chuyển tạm = ngày hết ân hạn cũ) — T-A7 viết lại.
 T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldGrants`; T-A4 xóa `regrantsPendingOf`. T-A2 bỏ ghi `grace_*` nhưng cột còn tới T-A10.
 

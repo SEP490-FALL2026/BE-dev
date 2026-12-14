@@ -1,15 +1,15 @@
-# PROMPT A0 cho Neon — đổi tên `transfer-grace/` ⟹ `transfer-effect/` (`chore/d2a0-rename-transfer-effect`, SPEC 0.8 §3.1)
+# PROMPT A0 cho Neon — đổi tên `transfer-grace/` ⟹ `transfer-effect/` (`chore/d2a0-rename-transfer-effect`, SPEC 0.9 §3.1)
 
 Bạn làm một PR nhỏ **chỉ đổi tên** để nhánh A của Đợt 2 đọc đúng nghĩa ("ân hạn" bị bỏ). Không đổi hành vi, không sửa chú thích, không sửa test ngoài đường import.
 
 **Điều kiện bắt đầu:** sau `git fetch origin`, cả hai lệnh có kết quả:
-`git show origin/dev:docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md | head -1` chứa `SPEC 0.8`, và
+`git show origin/dev:docs/reviews/packages/d2-thu-hoi-2026-12-13/SPEC.md | head -1` chứa `SPEC 0.9`, và
 `git ls-tree origin/dev prisma/migrations/20261231004000_budgets_proposal_form_lines` (Đợt 1b đã merge). Thiếu ⟹ không tạo nhánh, thêm một dòng cuối vào
 `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> chore/d2a0-rename-transfer-effect CHƯA-BẮT-ĐẦU <lý do>`, rồi dừng.
 
 ## Đọc trước
 
-SPEC 0.8 §3.1 và PLAN 0.8 task T-A0 trong `docs/reviews/packages/d2-thu-hoi-2026-12-13/` (trên `origin/dev`). Repo BE: `AGENTS.md`, `docs/rules/module-structure.md`.
+SPEC 0.9 §3.1 và PLAN 0.9 task T-A0 trong `docs/reviews/packages/d2-thu-hoi-2026-12-13/` (trên `origin/dev`). Repo BE: `AGENTS.md`, `docs/rules/module-structure.md`.
 
 ## Việc
 
