@@ -127,9 +127,13 @@ const baselineDepartmentView = z.strictObject({
     description:
       'What the Cost Center carries into the year of the cycle: the amount already saved for it by the requests approved so far (a right with an end at what its approval kept, a right with no end at twelve months of its monthly price), the figure the base of its version is filled in with. Zero when it has none, and for a department with no Cost Center.',
   }),
+  pendingCarriedOver: moneyView.meta({
+    description:
+      'Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear.',
+  }),
   belowCarriedOver: z.boolean().meta({
     description:
-      'The red flag: the newest version of the Cost Center for the year has a base and a reserve (its total) below carriedOverNextYear. False when it has none; it never stops anything.',
+      'Flags the newest version when its base plus reserve is below what approved requests carry into the year. False when there is no version. Sending also requires cover for requests waiting for the spending approver. Approval and issuance can proceed with a shortfall.',
   }),
   carriedOverShortfall: moneyView.meta({
     description:

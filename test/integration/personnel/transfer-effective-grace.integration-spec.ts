@@ -244,6 +244,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
       takenOn: h.today(),
       rights: [],
       commitmentsReleased: [],
+      requestsReleased: [],
       requestsCancelled: 0,
       requestsToCheck: 0,
     });

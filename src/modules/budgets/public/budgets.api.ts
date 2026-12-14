@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
+import { planYearRelease as planCommitmentYearRelease } from '../budget/commitment-release.policy';
 import { CommitmentService } from '../commitment/commitment.service';
 import { OutOfProcessSpendRecorderService } from '../invoice/out-of-process-spend-recorder.service';
 import { PurchaseInvoiceRecorderService } from '../invoice/purchase-invoice-recorder.service';
@@ -52,6 +53,9 @@ export class BudgetsApi {
     private readonly lotCosts: LicenseLotCostService,
   ) {}
 
+  /** Pure release-cap decision for one commitment year (`commitment-release.policy.ts`). */
+  static planYearRelease: typeof planCommitmentYearRelease = (rows, named) => planCommitmentYearRelease(rows, named);
+
   /** The current budget of each of the years; a year without one is absent from the map, which is not a budget of nothing. */
   async yearFacts(costCenterId: string, years: readonly number[], tx?: DbTx): Promise<Map<number, YearBudgetFacts>> {
     const facts = await this.facts.yearFacts(costCenterId, years, tx);
@@ -90,6 +94,13 @@ export class BudgetsApi {
    */
   lockSeatCommitments(tx: DbTx, requestIds: readonly string[], fromYear: number): Promise<SeatCommitment[]> {
     return this.commitments.lockSeatCommitments(tx, requestIds, fromYear);
+  }
+
+  /**
+   * Unlocked read of held seat commitments from `fromYear` (including `transferReleases` and monthly slices), for transfer impact previews.
+   */
+  readSeatCommitments(requestIds: readonly string[], fromYear: number, tx?: DbTx): Promise<SeatCommitment[]> {
+    return this.commitments.readSeatCommitments(requestIds, fromYear, tx);
   }
 
   /**

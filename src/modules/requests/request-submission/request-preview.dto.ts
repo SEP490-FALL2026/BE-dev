@@ -52,11 +52,11 @@ const previewSchema = z.strictObject({
     applicationName: z.string(),
   }),
   branch: z.enum(['INTERNAL_FREE', 'PAID_IN_CATALOG']),
-  /** The time of use in months as the sender gave it; null for a right with no end or a plan that asks none. */
+  /** The time of use in months as submitted or computed until 31 December; null for K4 or a refused term. */
   termMonths: z.number().int().nullable(),
   /**
-   * Why the time of use cannot be sent as it is, or null: missing, outside what the kind of plan takes, given to a plan bought once, no end
-   * for a contractor, a freelancer or an intern, or a contract that ended before the day the term begins. A term that runs past the end of a
+   * Why the time of use cannot be sent as it is, or null: outside what the kind of plan takes, given to a plan bought once, explicit null
+   * (long-term not allowed), or a contract that ended before the day the term begins. A term that runs past the end of a
    * contract is not refused: it is cut (`cost.termCutAt`).
    */
   termRefusal: z

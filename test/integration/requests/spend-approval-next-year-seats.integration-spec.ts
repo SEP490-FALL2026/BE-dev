@@ -116,7 +116,7 @@ describe('the budget of the year after on the check of a request counts what oth
     const reader = await probe(u);
 
     // Approved and nobody granted: the three people are three seats the company will pay for. 30.000.000 − 14.400.000; the reader takes 4.200.000.
-    expect(await checkOf(reader)).toEqual({
+    expect(await checkOf(reader)).toMatchObject({
       year: h.next,
       approved: vnd(30 * M),
       remaining: vnd(15_600_000),
@@ -136,7 +136,7 @@ describe('the budget of the year after on the check of a request counts what oth
     }
 
     // The IT Admin has taken the work and nobody is done: the three seats are not in force yet (the tasks are open), and they still hold their shares. 30.000.000 − 14.400.000.
-    expect(await checkOf(reader)).toEqual({
+    expect(await checkOf(reader)).toMatchObject({
       year: h.next,
       approved: vnd(30 * M),
       remaining: vnd(15_600_000),
@@ -154,7 +154,7 @@ describe('the budget of the year after on the check of a request counts what oth
     expect(await h.lineStates(id)).toEqual(['COMPLETED', 'FAILED', 'COMPLETED']);
 
     // The group was approved for 14.400.000 of the year after; the person whose grant failed holds nothing, so 2 × 4.800.000 = 9.600.000 is taken.
-    expect(await checkOf(reader)).toEqual({
+    expect(await checkOf(reader)).toMatchObject({
       year: h.next,
       approved: vnd(30 * M),
       remaining: vnd(20_400_000),

@@ -45,7 +45,7 @@ export const proposalBodySchema = z
     purpose: text(REASON_MAX_LENGTH),
     dataDescription: text(REASON_MAX_LENGTH),
     expectedUsers: z.number().int().min(1).max(1_000_000),
-    /** The time of use in months, 1 to 12, or null for a right with no end; a contractor, a freelancer or an intern gives the months. */
+    /** The time of use in months, 1 to 12; omit for a term until 31 December of the start year. */
     termMonths: termMonthsSchema.optional(),
     existingApplicationId: z.uuid().optional().meta({
       description:

@@ -59,9 +59,9 @@ const needQueueItemSchema = z.strictObject({
   department: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),
   /** The first part of the reason the sender gave; the request has all of it. */
   businessReasonExcerpt: z.string(),
-  /** Only a request made before `QĐ-104a` has a term in months. */
+  /** Months of use stored on the request; null for K4 or legacy completed records. */
   termMonths: z.number().int().positive().nullable(),
-  /** The day the right ends as the sender chose it; null for a right with no end (`QĐ-104a`). */
+  /** Explicit end date on renewals or legacy records; null for standard term-based requests. */
   expectedEndDate: z.string().nullable(),
   /** What this request costs, as the request itself says; never what is left of a budget. */
   pricing: z.strictObject({

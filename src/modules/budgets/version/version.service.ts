@@ -1,16 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
+  BudgetBelowCarriedOverWithPendingError,
   BudgetProposalStateError,
   BudgetVersionNotEditableError,
   BudgetVersionNotFoundError,
 } from '../budget/budget.errors';
+import { carriedOverFloorOf } from '../budget/budget.policy';
 import { BudgetYearLockRepo } from '../budget/budget-year-lock.repo';
 import { ProposalRepo } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
 import { VersionViewService } from '../budget/version-view.service';
 import type { VersionPatchDto, VersionWire } from '../budget/budget.dto';
+import { CarriedOverContributions } from '../public/budgets.extension-points';
 import { VersionAccessService } from './version-access.service';
 import { VersionFigures } from './version-figures.service';
 import { VersionTrail } from './version-trail.service';
@@ -23,6 +26,9 @@ import { VersionTrail } from './version-trail.service';
  */
 @Injectable()
 export class VersionService {
+  @Inject(CarriedOverContributions)
+  private readonly carriedOver!: CarriedOverContributions;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly versions: VersionRepo,
@@ -43,7 +49,7 @@ export class VersionService {
 
     return this.runner.run(async (tx) => {
       const version = await this.access.lockEditable(tx, id);
-      const next = await this.figures.patchOf(tx, version, patch);
+      const next = await this.figures.patchOf(tx, version, patch, version.costCenterId, version.year);
 
       await this.versions.patch(tx, id, next);
       const edited = await this.access.requireIn(tx, id);
@@ -79,6 +85,9 @@ export class VersionService {
       }
       await this.yearLock.lock(tx, version.costCenterId, [version.year]);
       await this.access.requireWithinAnnualCeiling(tx, cycle, version);
+      const totals = await this.carriedOver.totalsByGroup([version.costCenterId], version.year, tx);
+      const floor = carriedOverFloorOf(version, totals);
+      if (floor.shortfallMinor > 0n) throw new BudgetBelowCarriedOverWithPendingError(floor);
       if (proposal) await this.proposals.setReviewed(tx, proposal.id);
 
       await this.versions.setSent(tx, id, actor.employeeId, new Date());

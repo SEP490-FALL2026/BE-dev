@@ -221,8 +221,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect(byKey.get('SHARED_POOL_RESERVE_CAP_PERCENT')).toMatchObject({
         group: 'BUDGET',
         unit: 'percent',
-        value: 25,
-        default: 25,
+        value: 30,
+        default: 30,
         constraints: { kind: 'int', min: 5, max: 100 },
       });
       expect(byKey.get('DETECTION_THRESHOLD_DAYS')).toMatchObject({
@@ -324,8 +324,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
 
     it('answers the same value with the parameter and records nothing', async () => {
       await setParameter('RENEWAL_WINDOW_DAYS', 30).expect(200);
-      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 30).expect(200);
-      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 30).expect(200);
+      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 35).expect(200);
+      await setParameter('SHARED_POOL_RESERVE_CAP_PERCENT', 35).expect(200);
 
       expect(await auditFor('RENEWAL_WINDOW_DAYS')).toEqual([]);
       expect(await rows('RENEWAL_WINDOW_DAYS')).toEqual([]);

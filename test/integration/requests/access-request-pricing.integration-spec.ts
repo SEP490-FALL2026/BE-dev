@@ -46,12 +46,17 @@ describe('requests over HTTP: the amount of a request (integration, real Postgre
         unitPrice: { amount: '1000000', currency: 'VND' },
         monthlyPrice: { amount: '1000000', currency: 'VND' },
         billingCycle: 'MONTHLY',
-        // A right with no end holds twelve months of the next year (R-46).
-        nextYearAmount: { amount: '12000000', currency: 'VND' },
+        // Omitting termMonths caps the right at 31 December of the start year, so next-year amount is null (0).
+        nextYearAmount: null,
       });
       expect(sent.pricing).not.toHaveProperty('periodCount');
       expect(sent.pricing).not.toHaveProperty('firstDueOn');
-      expect(sent).toMatchObject({ budgetYear: year, expectedEndDate: null, termMonths: null });
+      expect(sent).toMatchObject({
+        budgetYear: year,
+        expectedEndDate: null,
+        termMonths: monthsLeft,
+        termUntilYearEnd: true,
+      });
       expect(sent).not.toHaveProperty('expectedSpendOn');
     });
 

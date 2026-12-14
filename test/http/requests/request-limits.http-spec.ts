@@ -62,18 +62,19 @@ describe('the forms that send a request for new access take no GH-3 reason (http
     const path = '/api/v1/access-requests/renewals';
     const base = { assignmentId: ID, businessReason: 'Work' };
 
-    it('takes the months of use, or a right with no end, but not both, not neither and no end date', async () => {
+    it('VD-26a, VD-26b: accepts extensionMonths, omitted (until 31/12), and deprecated longTerm: true (service refuses); refuses both or end dates', async () => {
       const months = await post(path, { ...base, extensionMonths: 3 });
+      const omitted = await post(path, base);
       const noEnd = await post(path, { ...base, longTerm: true });
-      const both = await post(path, { ...base, longTerm: true, extensionMonths: 3 });
-      const neither = await post(path, base);
-      const falseNoEnd = await post(path, { ...base, longTerm: false });
+      const bothTrue = await post(path, { ...base, longTerm: true, extensionMonths: 3 });
+      const bothFalse = await post(path, { ...base, longTerm: false, extensionMonths: 3 });
       const day = await post(path, { ...base, newEndDate: '2027-03-31' });
       const dayAndMonths = await post(path, { ...base, newEndDate: '2027-03-31', extensionMonths: 3 });
 
-      expect(bodyOf(months).error?.code).not.toBe('VALIDATION_ERROR');
-      expect(bodyOf(noEnd).error?.code).not.toBe('VALIDATION_ERROR');
-      for (const refused of [both, neither, falseNoEnd, day, dayAndMonths]) {
+      for (const accepted of [months, omitted, noEnd]) {
+        expect(bodyOf(accepted).error?.code).not.toBe('VALIDATION_ERROR');
+      }
+      for (const refused of [bothTrue, bothFalse, day, dayAndMonths]) {
         expect([refused.status, bodyOf(refused).error?.code]).toEqual([422, 'VALIDATION_ERROR']);
       }
     });

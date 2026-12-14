@@ -3,6 +3,7 @@ import { responseBusinessDate } from '../../../infrastructure/http/dto/business-
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { OLD_RIGHTS_MAX } from '../transfer-grace/transfer-grace.dto';
+import { buildTransferImpactShape } from '../transfer-money/transfer-money.dto';
 
 /** The most rights, requests or entries one person has: the limit of the rights of one person (`API-LIST-DETAIL.1`); a person has no more requests or roles than rights. */
 const PREVIEW_ARRAY_MAX = OLD_RIGHTS_MAX;
@@ -71,8 +72,10 @@ const departurePreviewSchema = z.strictObject({
   }),
 });
 
+const transferImpactShape = buildTransferImpactShape(impactShape);
+
 const transferPreviewSchema = z.strictObject({
-  ...impactShape,
+  ...transferImpactShape,
   graceEndsOn: responseBusinessDate.meta({
     description: 'The last day the person keeps the rights of the old department.',
   }),

@@ -111,6 +111,7 @@ export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   KIND_RETIRED: example(new BudgetAdjustmentKindRetiredError('SUPPLEMENT')),
   INVALID_SHAPE: example(new BudgetAdjustmentShapeError('TO_REQUIRED')),
   BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 90_000_000n)),
+  BELOW_CARRIED_OVER: BUDGET_ERROR_EXAMPLES.BELOW_CARRIED_OVER,
   OVER_BASE: example(new BudgetAdjustmentOverBaseError(COST_CENTER, 180_000_000n)),
   OVER_REMAINING: example(new BudgetAdjustmentOverRemainingError(COST_CENTER, 88_000_000n, 110_000_000n)),
   OVER_POOL_REMAINING: example(new BudgetAdjustmentOverPoolRemainingError(120_000_000n, 80_000_000n)),

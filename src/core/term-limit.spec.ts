@@ -12,6 +12,7 @@ import {
   termEndOf,
   termLimitOf,
   termRunOf,
+  termRunWithFlagOf,
   type TermKind,
 } from './term-limit';
 
@@ -97,46 +98,45 @@ describe('the time of use a kind of grant asks for (QĐ-111i, FR-2.8)', () => {
     contractEndKnown = false,
   ): ReturnType<typeof checkTermMonths> => checkTermMonths({ kind, termMonths, fixedTermPerson, contractEndKnown });
 
-  it('K1 asks for 1 to 12 months and never takes a right with no end', () => {
+  it('K1 monthly accepts 1-12 or omitted (until year end), refuses null; K1 annual stays fixed 12 (VD-21, VD-21b)', () => {
     expect(asked('K1', 1)).toBeNull();
-    expect(asked('K1', 9)).toBeNull();
-    expect(asked('K1', 10)).toBeNull();
     expect(asked('K1', 12)).toBeNull();
     expect(asked('K1', 13)).toBe('TERM_MONTHS_OUT_OF_RANGE');
     expect(asked('K1', 0)).toBe('TERM_MONTHS_OUT_OF_RANGE');
-    expect(asked('K1', undefined)).toBe('TERM_REQUIRED');
-    expect(asked('K1', null)).toBe('TERM_REQUIRED');
+    expect(asked('K1', undefined)).toBeNull();
+    expect(asked('K1', null)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
+    expect(
+      checkTermMonths({ kind: 'K1', termMonths: undefined, fixedTermPerson: false, referenceCommitmentMonths: 12 }),
+    ).toBe('K1_ANNUAL_TERM_FIXED');
   });
 
-  it('K2 and K5 ask for 1 to 12 months, or null for a right that has no end (Dùng lâu dài)', () => {
+  it('K2 and K5 accept 1-12 or omitted (until year end) and refuse null for everyone (VD-18, VD-22)', () => {
     for (const kind of ['K2', 'K5'] as const) {
       expect(asked(kind, 12)).toBeNull();
       expect(asked(kind, 13)).toBe('TERM_MONTHS_OUT_OF_RANGE');
       expect(asked(kind, 0)).toBe('TERM_MONTHS_OUT_OF_RANGE');
-      expect(asked(kind, null)).toBeNull();
+      expect(asked(kind, null)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
       expect(asked(kind, undefined)).toBeNull();
     }
   });
 
-  it('K4 is a purchase, so it asks nothing: a number is refused, null or nothing is the answer', () => {
-    expect(asked('K4', 3)).toBe('TERM_NOT_ASKED');
+  it('K4 is a purchase, so it asks nothing: a number is refused, null or nothing is the answer (VD-23)', () => {
+    expect(asked('K4', 6)).toBe('TERM_NOT_ASKED');
     expect(asked('K4', null)).toBeNull();
     expect(asked('K4', undefined)).toBeNull();
   });
 
-  it('a person with a term (contractor, freelancer, intern) gives the months and never takes Dùng lâu dài (INV-07)', () => {
+  it('fixed-term person: null is refused, omitted is allowed and cut by contract (VD-18, VD-21c)', () => {
     expect(asked('K2', null, true)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
     expect(asked('K5', null, true)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
-    expect(asked('K2', undefined, true)).toBe('TERM_REQUIRED');
+    expect(asked('K2', undefined, true)).toBeNull();
     expect(asked('K2', 6, true)).toBeNull();
-    // K1 takes no right with no end for anybody: staff who say none are missing the months, a person with a term who says none is refused (T-R38).
     expect(asked('K1', null, true)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
-    expect(asked('K1', undefined, true)).toBe('TERM_REQUIRED');
-    expect(asked('K1', null, false)).toBe('TERM_REQUIRED');
+    expect(asked('K1', undefined, true)).toBeNull();
     expect(asked('K1', 6, true)).toBeNull();
   });
 
-  it('INV-07: a plan bought once (K4) has no months, so a person with a term gets the key only up to the end of their contract, and none when it is not known', () => {
+  it('INV-07: K4 for a fixed-term person needs a known contract end', () => {
     expect(asked('K4', null, true, true)).toBeNull();
     expect(asked('K4', undefined, true, true)).toBeNull();
     expect(asked('K4', null, true, false)).toBe('TERM_LONG_TERM_NOT_ALLOWED');
@@ -144,16 +144,17 @@ describe('the time of use a kind of grant asks for (QĐ-111i, FR-2.8)', () => {
     expect(asked('K4', null, false, false)).toBeNull();
   });
 
-  it('QĐ-111l: a plan bought once is never renewed: a request to go on using asks no time of use of K4, for anyone, with or without months', () => {
+  it('QĐ-111l: K4 is never renewed; renewing K2 refuses null and allows omitted', () => {
     const renewed = (termMonths: number | null, fixedTermPerson: boolean, contractEndKnown: boolean) =>
       checkTermMonths({ kind: 'K4', termMonths, fixedTermPerson, contractEndKnown, renewing: true });
 
     expect(renewed(null, false, false)).toBe('TERM_NOT_ASKED');
     expect(renewed(3, false, false)).toBe('TERM_NOT_ASKED');
     expect(renewed(null, true, true)).toBe('TERM_NOT_ASKED');
-    expect(renewed(3, true, true)).toBe('TERM_NOT_ASKED');
-    // The other kinds are judged as for any request.
-    expect(checkTermMonths({ kind: 'K2', termMonths: null, fixedTermPerson: false, renewing: true })).toBeNull();
+    expect(checkTermMonths({ kind: 'K2', termMonths: null, fixedTermPerson: false, renewing: true })).toBe(
+      'TERM_LONG_TERM_NOT_ALLOWED',
+    );
+    expect(checkTermMonths({ kind: 'K2', termMonths: undefined, fixedTermPerson: false, renewing: true })).toBeNull();
     expect(checkTermMonths({ kind: 'K1', termMonths: 9, fixedTermPerson: false, renewing: true })).toBeNull();
   });
 });
@@ -226,6 +227,10 @@ describe('the run of a term: the months that begin, the end, and the cut at the 
       cutAt: null,
       startedMonths: 9,
     });
+    expect(termRunOf({ start: '2026-01-31', months: 3, contractEndDate: null })).toMatchObject({
+      end: '2026-04-29',
+      startedMonths: 3,
+    });
   });
 
   it('T-R38: an intern whose contract ends 31/01/2027, sent 10/11/2026 for 9 months, is cut to 31/01/2027 with 3 months begun', () => {
@@ -238,7 +243,7 @@ describe('the run of a term: the months that begin, the end, and the cut at the 
     });
   });
 
-  it('counts a month that has begun even if the contract ends the day after it begins (10/01 begins, 11/01 ends)', () => {
+  it('counts a month that has begun even if the contract ends the day after it begins', () => {
     expect(termRunOf({ start: '2026-11-10', months: 9, contractEndDate: '2027-01-11' })).toMatchObject({
       end: '2027-01-11',
       startedMonths: 3,
@@ -249,8 +254,10 @@ describe('the run of a term: the months that begin, the end, and the cut at the 
     });
   });
 
-  it('does not cut a term that ends on the day of the contract or before it', () => {
-    expect(termRunOf({ start: '2026-11-10', months: 3, contractEndDate: '2027-02-09' })).toMatchObject({
+  it('does not cut a term that ends on the day of the contract or before it, cuts one day earlier', () => {
+    expect(termRunOf({ start: '2026-11-10', months: 3, contractEndDate: '2027-02-09' })).toEqual({
+      start: '2026-11-10',
+      months: 3,
       end: '2027-02-09',
       cutAt: null,
       startedMonths: 3,
@@ -259,17 +266,6 @@ describe('the run of a term: the months that begin, the end, and the cut at the 
       end: '2027-02-09',
       cutAt: null,
     });
-  });
-
-  it('a contract that ends on the very last day the months would give does not cut: nothing is cut, the end is the same day', () => {
-    expect(termRunOf({ start: '2026-11-10', months: 3, contractEndDate: '2027-02-09' })).toEqual({
-      start: '2026-11-10',
-      months: 3,
-      end: '2027-02-09',
-      cutAt: null,
-      startedMonths: 3,
-    });
-    // One day before it does cut, to that day, and the months that have begun are still the same three.
     expect(termRunOf({ start: '2026-11-10', months: 3, contractEndDate: '2027-02-08' })).toMatchObject({
       end: '2027-02-08',
       cutAt: '2027-02-08',
@@ -295,11 +291,37 @@ describe('the run of a term: the months that begin, the end, and the cut at the 
     });
   });
 
-  it('a month that begins on the 31st begins on the last day of a shorter month', () => {
-    expect(termRunOf({ start: '2026-01-31', months: 3, contractEndDate: null })).toMatchObject({
-      end: '2026-04-29',
-      startedMonths: 3,
-    });
+  it('VD-19..VD-22: termRunWithFlagOf caps at 31/12 when granted in submit year, cuts by contract, keeps saved months across years', () => {
+    expect(
+      termRunWithFlagOf({ start: '2026-06-15', months: 7, contractEndDate: null, termUntilYearEnd: true }),
+    ).toEqual({ start: '2026-06-15', months: 7, end: '2026-12-31', cutAt: null, startedMonths: 7 });
+    expect(
+      termRunWithFlagOf({
+        start: '2026-07-05',
+        months: 7,
+        contractEndDate: null,
+        termUntilYearEnd: true,
+        submittedOn: '2026-06-15',
+      }),
+    ).toMatchObject({ months: 6, end: '2026-12-31', cutAt: null, startedMonths: 6 });
+    expect(
+      termRunWithFlagOf({ start: '2026-06-15', months: 7, contractEndDate: null, termUntilYearEnd: false }),
+    ).toMatchObject({ months: 7, end: '2027-01-14', cutAt: null, startedMonths: 7 });
+    expect(
+      termRunWithFlagOf({
+        start: '2027-01-05',
+        months: 1,
+        contractEndDate: null,
+        termUntilYearEnd: true,
+        submittedOn: '2026-12-20',
+      }),
+    ).toMatchObject({ months: 1, end: '2027-02-04', cutAt: null, startedMonths: 1 });
+    expect(
+      termRunWithFlagOf({ start: '2026-12-03', months: 1, contractEndDate: null, termUntilYearEnd: true }),
+    ).toMatchObject({ months: 1, end: '2026-12-31', startedMonths: 1 });
+    expect(
+      termRunWithFlagOf({ start: '2026-06-15', months: 7, contractEndDate: '2026-09-30', termUntilYearEnd: true }),
+    ).toEqual({ start: '2026-06-15', months: 7, end: '2026-09-30', cutAt: '2026-09-30', startedMonths: 4 });
   });
 });
 

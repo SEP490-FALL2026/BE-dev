@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { termRunOf } from '../../../../core/term-limit';
+import { termRunWithFlagOf } from '../../../../core/term-limit';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
@@ -457,7 +457,13 @@ export class ProvisioningGrantWriter {
     if (claimed.expectedEndDate !== null) return claimed.expectedEndDate;
     if (!claimed.termBound) return holder.hasTerm ? holder.contractEnd : null;
 
-    return termRunOf({ start: today, months: claimed.termMonths, contractEndDate: holder.contractEnd }).end;
+    return termRunWithFlagOf({
+      start: today,
+      months: claimed.termMonths,
+      contractEndDate: holder.contractEnd,
+      termUntilYearEnd: claimed.seat === 'PERSONAL' ? claimed.termUntilYearEnd : undefined,
+      submittedOn: claimed.seat === 'PERSONAL' ? claimed.submittedOn : undefined,
+    }).end;
   }
 
   /** K5: the plan itself; K4: the license lot (`tier 6a` -> `tier 7`), or plan when purchasing a new lot; K1/K2: subscription -> plan. */

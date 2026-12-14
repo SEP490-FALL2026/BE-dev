@@ -11,15 +11,18 @@ import {
   BudgetVersionNotFoundError,
   BudgetYearEndedError,
 } from '../../budget/budget.errors';
-import { yearHasEnded } from '../../budget/budget.policy';
+import { carriedOverFloorOf, yearHasEnded } from '../../budget/budget.policy';
 import { BudgetFactsService } from '../../budget/budget-facts.service';
 import { BudgetYearLockRepo } from '../../budget/budget-year-lock.repo';
 import { VersionRepo, type VersionRecord } from '../../budget/version.repo';
 import { VersionViewService } from '../../budget/version-view.service';
+import { CarriedOverContributions } from '../../public/budgets.extension-points';
 import type { VersionIssueBodyDto } from '../version-issuance.dto';
 import { VersionIssuanceWriter } from './version-issuance-writer.service';
 
 export const BUDGET_VERSION_ISSUE_PURPOSE = 'BUDGET_VERSION_ISSUE';
+
+type IssuanceWarning = { versionId: string; shortfallMinor: string };
 
 export const BUDGET_VERSION_ISSUE_STATEMENT = {
   version: 'BV-ISSUE-1',
@@ -68,6 +71,7 @@ export class VersionIssuanceService {
     private readonly confirmations: ConfirmationChallengesApi,
     private readonly writer: VersionIssuanceWriter,
     private readonly views: VersionViewService,
+    private readonly carriedOver: CarriedOverContributions,
   ) {}
 
   /**
@@ -102,7 +106,10 @@ export class VersionIssuanceService {
    * Makes every named version the current budget, or none. Throws BudgetNotFinanceError, BudgetVersionNotFoundError,
    * ConfirmationRefusedError, BudgetVersionNotAwaitingIssueError and BudgetYearEndedError.
    */
-  async issue(actor: AuthenticatedPrincipal, body: VersionIssueBodyDto): Promise<VersionWire[]> {
+  async issue(
+    actor: AuthenticatedPrincipal,
+    body: VersionIssueBodyDto,
+  ): Promise<{ issued: VersionWire[]; warnings: IssuanceWarning[] }> {
     this.facts.requireFinance(actor);
     const ids = sortedIds(body.versionIds);
     const now = new Date();
@@ -127,22 +134,39 @@ export class VersionIssuanceService {
         pendingSettle.settleToken = verified.settleToken;
         const today = await this.facts.today(now, tx);
         requireIssuable(versions, today);
+        const warnings = await this.issuanceWarnings(tx, versions);
         const issued: VersionRecord[] = [];
         for (const version of versions) {
           issued.push(await this.writer.write(tx, actor, version, { challengeId: verified.challengeId, today, now }));
         }
 
-        return { kind: 'DONE' as const, issued };
+        return { kind: 'DONE' as const, issued, warnings };
       });
       committed = outcome.kind !== 'WRONG';
       if (outcome.kind === 'WRONG') throw this.confirmations.refusalOf(outcome);
 
-      return this.views.wires(outcome.issued);
+      return { issued: await this.views.wires(outcome.issued), warnings: outcome.warnings };
     } finally {
       if (pendingSettle.challengeId && pendingSettle.settleToken) {
         await this.confirmations.settle(pendingSettle.challengeId, pendingSettle.settleToken, committed);
       }
     }
+  }
+
+  private async issuanceWarnings(tx: DbTx, versions: readonly VersionRecord[]): Promise<IssuanceWarning[]> {
+    const totalsByYear = new Map<number, Awaited<ReturnType<CarriedOverContributions['totalsByGroup']>>>();
+    const warnings: IssuanceWarning[] = [];
+    for (const version of versions) {
+      let totals = totalsByYear.get(version.year);
+      if (!totals) {
+        const centers = versions.filter(({ year }) => year === version.year).map(({ costCenterId }) => costCenterId);
+        totals = await this.carriedOver.totalsByGroup(centers, version.year, tx);
+        totalsByYear.set(version.year, totals);
+      }
+      const { shortfallMinor } = carriedOverFloorOf(version, totals);
+      if (shortfallMinor > 0n) warnings.push({ versionId: version.id, shortfallMinor: shortfallMinor.toString() });
+    }
+    return warnings;
   }
 
   private async lockYears(tx: DbTx, versions: readonly VersionRecord[]): Promise<void> {

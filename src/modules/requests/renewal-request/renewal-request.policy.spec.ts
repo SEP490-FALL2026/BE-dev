@@ -1,3 +1,4 @@
+import { renewalStartOf, termRunWithFlagOf } from '../../../core/term-limit';
 import {
   checkRenewable,
   checkRenewalSender,
@@ -129,7 +130,14 @@ describe('the time of use a renewal asks for (QĐ-111l, QĐ-111i)', () => {
     expect(renewalTermMonthsOf({ extensionMonths: 12 }, k1Annual)).toBe(12);
     expect(renewalTermMonthsOf({ extensionMonths: 6 }, k1Annual)).toBe(6);
     expect(renewalTermMonthsOf({ longTerm: true }, k1Annual)).toBeNull();
-    expect(renewalTermMonthsOf({}, k1Monthly)).toBeNull();
+    expect(renewalTermMonthsOf({}, k1Monthly)).toBeUndefined();
     expect(renewalTermMonthsOf({ extensionMonths: 9 }, k1Monthly)).toBe(9);
+  });
+
+  it('VD-26 (MUT-13): omitted K2 renewal on 15/12/2026 for seat ending 31/12/2026 starts 01/01/2027 for 12 months', () => {
+    const start = renewalStartOf({ previousEnd: '2026-12-31', today: '2026-12-15' });
+    const run = termRunWithFlagOf({ start, months: 12, contractEndDate: null, termUntilYearEnd: true });
+    expect(start).toBe('2027-01-01');
+    expect(run).toMatchObject({ months: 12, end: '2027-12-31' });
   });
 });

@@ -262,7 +262,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
       .expect(422);
 
     expect(h.codeOf(tooLong)).toBe('ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE');
-    expect(h.codeOf(noEnd)).toBe('ACCESS_REQUEST.TERM_REQUIRED');
+    expect(h.codeOf(noEnd)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
     expect([await h.requestRows(), await h.count('access_request_renewals')]).toEqual(before);
     const { request } = await h.renewed(unit.member.account, months(assignmentId, 9));
     // 9 months from 05/11/2026 end on 04/08/2027; they begin on the 5th of 11, 12, 1, 2, 3, 4, 5, 6, 7: 2 in 2026 and 7 in 2027.
@@ -270,37 +270,37 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
     expect(request.pricing).toMatchObject({ months: 2, nextYearAmount: { amount: String(7 * M) } });
   });
 
-  it('a right with no end (K2, Dùng lâu dài): no end, one month of 2026 held and twelve of 2027 kept (R-46)', async () => {
+  it('VD-26, VD-26a: K2 renewal refuses longTerm: true and defaults omitted months to 31 December of the start year', async () => {
     const { unit, assignmentId } = await holder(k2);
     on('2026-10-05');
 
-    const { request } = await h.renewed(unit.member.account, { assignmentId, longTerm: true, businessReason: REASON });
+    const refused = await h
+      .renew({ assignmentId, longTerm: true, businessReason: REASON }, unit.member.account)
+      .expect(422);
+    expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
 
-    expect(request).toMatchObject({ termMonths: null, expectedEndDate: null });
+    const { request } = await h.renewed(unit.member.account, { assignmentId, businessReason: REASON });
+
+    expect(request).toMatchObject({ termMonths: 2, termUntilYearEnd: true, expectedEndDate: '2026-12-31' });
     expect(request.renewal).toMatchObject({
       previousExpectedEndDate: '2026-11-04',
-      newExpectedEndDate: null,
-      consecutiveMonths: monthsBetween('2026-08-05', '2026-11-04'),
+      newExpectedEndDate: '2026-12-31',
+      consecutiveMonths: monthsBetween('2026-08-05', '2026-12-31'),
     });
     on('2026-11-01');
     await approvedAndPaid(request.id, unit);
     expect(await requestRow(request.id)).toMatchObject({
       amount_minor: String(M),
-      next_year_amount_minor: String(12 * M),
-      term_months: null,
-      expected_end_date: null,
+      next_year_amount_minor: null,
+      term_months: 2,
+      expected_end_date: '2026-12-31',
     });
     const task = await extensionTaskOf(request.id);
     await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Extended with the vendor, with no end' }).expect(200);
+    await h.complete(task.id, { evidence: 'Extended until year end' }).expect(200);
 
     const [next] = await h.successorsOf(assignmentId);
-    expect(next).toMatchObject({ valid_from: '2026-11-04', valid_until: null, expected_end_date: null });
-    // A right with no end is neither reminded nor revoked by the calendar.
-    on('2026-11-05');
-    await h.openDue();
-    expect(await tasksOf(assignmentId)).toEqual([]);
-    expect(await tasksOf(next.id)).toEqual([]);
+    expect(next).toMatchObject({ valid_from: '2026-11-04', valid_until: null, expected_end_date: '2026-12-31' });
   });
 
   it('a person with a term is cut at the end of the contract and never given a right with no end (R-38, INV-07)', async () => {

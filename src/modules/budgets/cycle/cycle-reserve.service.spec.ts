@@ -5,6 +5,7 @@ import type { OrganizationReadApi } from '../../organization/public/organization
 import type { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { toBudgetApiException } from '../budget/budget.http-errors';
 import type { VersionRepo } from '../budget/version.repo';
+import { CarriedOverContributions } from '../public/budgets.extension-points';
 import type { CycleRecord } from './cycle.repo';
 import { CycleReserveService } from './cycle-reserve.service';
 
@@ -17,6 +18,7 @@ describe('reserve allocation under the cycle lock', () => {
       sharedPoolDeltaOfYear: () => Promise.resolve(0n),
     } as unknown as BudgetFactsRepo,
     {} as VersionRepo,
+    new CarriedOverContributions(),
   );
   const cycle = {
     annualCeilingMinor: 2_000_000_000n,

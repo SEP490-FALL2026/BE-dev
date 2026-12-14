@@ -11,7 +11,12 @@ import type {
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { GrantOutcomeFacts, ProvisioningKind, RevocationTaskFacts } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import type { TransferReleaseInput, TransferReleaseResult } from '../public/requests.types';
+import type {
+  TransferReleaseInput,
+  TransferReleasePreviewInput,
+  TransferReleaseResult,
+} from '../public/requests.types';
+import { planTransferRelease } from './transfer-release.policy';
 import {
   givenAtTransfer,
   k1RevocationOutcome,
@@ -90,35 +95,82 @@ export class SeatReleaseService {
    * kind is not priced by the month, or that no request made, gives nothing. Returns what went back, by currency.
    */
   async afterTransferEffective(tx: DbTx, input: TransferReleaseInput, now: Date): Promise<TransferReleaseResult> {
+    const { chains, coverage, requestIds } = await this.loadTransferFacts(tx, input);
+    if (requestIds.length === 0) return { released: [] };
+    const commitments = await this.budgets.lockSeatCommitments(tx, requestIds, fiscalYearOf(input.effectiveOn));
+    const planned = planTransferRelease({
+      rights: input.rights,
+      chains,
+      commitments,
+      coverage,
+      effectiveOn: input.effectiveOn,
+    });
     const byRequest = new Map<string, bigint>();
+    for (const step of planned) {
+      const released = await this.budgets.releaseForRequest(tx, {
+        requestId: step.requestId,
+        reason: 'TRANSFER_EFFECTIVE',
+        reference: transferReleaseReference(input.transferId, step.assignmentId),
+        amounts: step.amounts,
+        now,
+      });
+      const sum = released.reduce((acc, item) => acc + item.releasedMinor, 0n);
+      if (sum > 0n) byRequest.set(step.requestId, (byRequest.get(step.requestId) ?? 0n) + sum);
+    }
+
+    return { released: await this.byCurrency(tx, byRequest) };
+  }
+
+  /**
+   * Read-only preview of what `afterTransferEffective` would return to the old department budget, using the exact same
+   * `planTransferRelease` calculation without locking or writing anything (SPEC 1.7 §4.1.1).
+   */
+  async previewReleaseForTransfer(tx: DbTx, input: TransferReleasePreviewInput): Promise<TransferReleaseResult> {
+    const { chains, coverage, requestIds } = await this.loadTransferFacts(tx, input);
+    if (requestIds.length === 0) return { released: [] };
+    const commitments = await this.budgets.readSeatCommitments(requestIds, fiscalYearOf(input.effectiveOn), tx);
+    const planned = planTransferRelease({
+      rights: input.rights,
+      chains,
+      commitments,
+      coverage,
+      effectiveOn: input.effectiveOn,
+      alreadyReleasedByRequest: input.alreadyReleasedByRequest,
+    });
+    const byRequest = new Map<string, bigint>();
+    for (const step of planned) {
+      byRequest.set(step.requestId, (byRequest.get(step.requestId) ?? 0n) + step.takeMinor);
+    }
+
+    return { released: await this.byCurrency(tx, byRequest) };
+  }
+
+  private async loadTransferFacts(tx: DbTx, input: Pick<TransferReleaseInput, 'effectiveOn' | 'rights'>) {
     const priced = input.rights.filter(
       (right) => transferReleaseEndsOn(right.provisioningType, input.effectiveOn) !== null,
     );
-    const chains = await this.licensing.listRightChainsOf(
-      tx,
-      priced.map((right) => right.assignmentId),
-    );
+    const chains =
+      priced.length === 0
+        ? []
+        : await this.licensing.listRightChainsOf(
+            tx,
+            priced.map((right) => right.assignmentId),
+          );
+    const coverage = new Map<string, Map<string, SeatCoverage>>();
+    const requestIdSet = new Set<string>();
     for (const chain of chains) {
       const kind = priced.find((right) => right.assignmentId === chain.assignmentId)?.provisioningType;
       if (kind === 'K1' && chain.personalCommitmentMonths === 12) continue;
-      const endsOn = kind === undefined ? null : transferReleaseEndsOn(kind, input.effectiveOn);
-      if (endsOn === null) continue;
-      const coverages = await this.repo.coverageOf(tx, {
+      const cov = await this.repo.coverageOf(tx, {
         requestIds: chain.grantRequestId === null ? [] : [chain.grantRequestId],
         assignmentIds: chain.chainAssignmentIds,
         grant: { requestId: chain.grantRequestId, startDate: chain.grantedStartDate, endDate: chain.grantedEndDate },
       });
-      const released = await this.give(tx, coverages, now, {
-        reason: 'TRANSFER_EFFECTIVE',
-        reference: transferReleaseReference(input.transferId, chain.assignmentId),
-        breakdownOf: (commitment, coverage, currentYear) =>
-          revocationBreakdown({ commitment, coverage, endsOn, currentYear }),
-      });
-      for (const [requestId, amountMinor] of released)
-        byRequest.set(requestId, (byRequest.get(requestId) ?? 0n) + amountMinor);
+      coverage.set(chain.assignmentId, cov);
+      for (const reqId of cov.keys()) requestIdSet.add(reqId);
     }
 
-    return { released: await this.byCurrency(tx, byRequest) };
+    return { chains, coverage, requestIds: [...requestIdSet] };
   }
 
   /**

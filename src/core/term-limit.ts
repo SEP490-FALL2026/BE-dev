@@ -52,14 +52,14 @@ export type TermRefusal =
   | 'K1_ANNUAL_CONTRACT_TOO_SHORT';
 
 /**
- * Whether the time of use is asked for a kind of grant, and how long it may be: `K1` asks 1 to 12 months and takes no right without an end;
- * `K2` and `K5` ask 1 to 12 months or none (_Dùng lâu dài_); `K4` is a purchase and asks nothing (`QĐ-111i`).
+ * Whether the time of use is asked for a kind of grant, and how long it may be: `K1`, `K2`, and `K5` ask 1 to 12 months
+ * (omitted means until 31 December of the start year); `K4` is a purchase and asks nothing. Long-term (no end) is not allowed.
  */
 export const termRuleOf = (kind: TermKind): { asked: boolean; maxMonths: number; longTermAllowed: boolean } => {
   if (kind === 'K4') return { asked: false, maxMonths: 0, longTermAllowed: false };
   if (kind === 'K1') return { asked: true, maxMonths: K1_TERM_LIMIT_MONTHS, longTermAllowed: false };
 
-  return { asked: true, maxMonths: TERM_LIMIT_MONTHS, longTermAllowed: true };
+  return { asked: true, maxMonths: TERM_LIMIT_MONTHS, longTermAllowed: false };
 };
 
 /**
@@ -121,7 +121,7 @@ function checkStandardTerm(facts: {
       : 'TERM_MONTHS_OUT_OF_RANGE';
   }
 
-  return checkNoMonths(rule.longTermAllowed, termMonths, facts.fixedTermPerson);
+  return checkNoMonths(termMonths);
 }
 
 /** Annual K1 requires exactly 12 months (`K1_ANNUAL_TERM_FIXED`) and a contract lasting through the commitment period (`K1_ANNUAL_CONTRACT_TOO_SHORT`). */
@@ -154,18 +154,14 @@ function contractEnded(facts: {
 }
 
 /**
- * No months were given: nothing said is a missing field, null is a right with no end. A person with a term never gets one, on any plan (a null
- * from them is refused, T-R38); for the others it is fine where the plan takes it (K2, K5) and missing months where it does not (K1).
+ * No months were given: explicit null asks for a right with no end (refused for everyone); undefined means until 31 December of the start year.
  */
-function checkNoMonths(
-  longTermAllowed: boolean,
-  termMonths: null | undefined,
-  fixedTermPerson: boolean,
-): TermRefusal | null {
-  if (fixedTermPerson) return termMonths === null ? 'TERM_LONG_TERM_NOT_ALLOWED' : 'TERM_REQUIRED';
-
-  return longTermAllowed ? null : 'TERM_REQUIRED';
+function checkNoMonths(termMonths: null | undefined): TermRefusal | null {
+  return termMonths === null ? 'TERM_LONG_TERM_NOT_ALLOWED' : null;
 }
+
+/** Months from `start` through December of the same calendar year (`13 - month`). */
+export const monthsUntilYearEnd = (start: BusinessDate): number => 13 - Number(start.slice(5, 7));
 
 /** A term as it runs for one person from the day it begins (`QĐ-111i`, `QĐ-111j`, R-38, R-39). */
 export interface TermRun {
@@ -202,6 +198,37 @@ export function termRunOf(facts: {
   for (let month = 0; month < months && addMonths(start, month) <= end; month += 1) startedMonths += 1;
 
   return { start, months, end, cutAt: cut ? end : null, startedMonths: Math.max(1, startedMonths) };
+}
+
+/**
+ * Term run honoring `termUntilYearEnd`: when true and granted in the same calendar year as submission, runs through 31 December
+ * (still cut by contractEndDate when earlier); when granted in a later year than submission, keeps the saved `months` from `start`.
+ */
+export function termRunWithFlagOf(facts: {
+  start: BusinessDate;
+  months: number | null;
+  contractEndDate: BusinessDate | null;
+  termUntilYearEnd?: boolean;
+  submittedOn?: BusinessDate;
+}): TermRun {
+  if (facts.termUntilYearEnd !== true) {
+    return termRunOf({ start: facts.start, months: facts.months, contractEndDate: facts.contractEndDate });
+  }
+  const startYear = fiscalYearOf(facts.start);
+  const submittedYear = facts.submittedOn !== undefined ? fiscalYearOf(facts.submittedOn) : startYear;
+  if (startYear > submittedYear) {
+    return termRunOf({ start: facts.start, months: facts.months, contractEndDate: facts.contractEndDate });
+  }
+  const months = monthsUntilYearEnd(facts.start);
+  const yearEnd = `${startYear}-12-31`;
+  const cap = facts.contractEndDate !== null && facts.contractEndDate < yearEnd ? facts.contractEndDate : yearEnd;
+  const run = termRunOf({ start: facts.start, months, contractEndDate: cap });
+  const cutByContract =
+    facts.contractEndDate !== null &&
+    facts.contractEndDate < yearEnd &&
+    facts.contractEndDate < termEndOf(facts.start, months);
+
+  return { ...run, cutAt: cutByContract ? run.end : null };
 }
 
 /**

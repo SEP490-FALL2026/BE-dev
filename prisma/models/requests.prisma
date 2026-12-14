@@ -156,7 +156,8 @@ model AccessRequest {
   // Null only while the request is a DRAFT (a paid request of a department that has no Cost Center yet; spec L.1).
   costCenterId          String?                    @map("cost_center_id") @db.Uuid
   businessReason        String                     @map("business_reason")
-  termMonths            Int?                       @map("term_months") // nullable: NULL = no time limit; NEW cols `amountMonths`, `priceKind` take over
+  termMonths            Int?                       @map("term_months") // nullable: NULL for K4 or legacy completed records
+  termUntilYearEnd      Boolean                    @default(false) @map("term_until_year_end")
   amountMonths          Int?                       @map("amount_months") // months of the year for recurring pricing (0–12)
   priceKind             AccessRequestPriceKind?   @map("price_kind") // RECURRING or ONE_TIME
   grantedOn             DateTime?                  @map("granted_on") @db.Date // day task completed (BR-MF1-06a)

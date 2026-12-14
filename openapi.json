@@ -52394,7 +52394,7 @@
         },
         "responses": {
           "201": {
-            "description": "The proposal of the department for a Cost Center and a year that is running or to come (BM-10): the files, the amount asked for the whole year and a note; there are no lines. Finance sees it in their queue.",
+            "description": "The proposal of the department for a Cost Center and a year that is running or to come. The system reads the lines of the BM-10 file and checks them against the requested amount. Finance sees it in their queue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52613,7 +52613,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: no file, more than ten, a line of the old form), a file is not one the head uploaded for a proposal (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
+            "description": "The request is invalid (VALIDATION_ERROR), the workbook does not match the form or the requested amount (BUDGET.PROPOSAL_FORM_INVALID), a file cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the year has ended (BUDGET.YEAR_ENDED), the amount is not in the reporting currency (BUDGET.CURRENCY_NOT_REPORTING), or the head answers for more than one Cost Center that year and names none (BUDGET.COST_CENTER_REQUIRED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -52626,6 +52626,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -52940,6 +52957,328 @@
         "tags": ["budget-proposals"]
       }
     },
+    "/api/v1/budget-proposals/form-check": {
+      "post": {
+        "description": "Checks the workbook before submission. An employee can check one workbook at a time.",
+        "operationId": "budgetProposalFormCheck",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalFormCheckBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The lines, calculated total, workbook total and any problems. Supply an amount to check it against the workbook total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ProposalFormCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_PROPOSAL.FORM_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the head of a department can check a form.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.NOT_YOUR_COST_CENTER": {
+                    "summary": "Only the head of the department proposes a budget for its Cost Center.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.NOT_YOUR_COST_CENTER",
+                        "message": "Only the head of the department proposes a budget for its Cost Center.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The uploaded proposal document is not available to the caller (BUDGET_ATTACHMENT.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_ATTACHMENT.NOT_FOUND": {
+                    "summary": "The document is not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.NOT_FOUND",
+                        "message": "The document is not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The department has no Cost Center in use (FINANCE.SETUP_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "FINANCE.SETUP_INCOMPLETE": {
+                    "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "FINANCE.SETUP_INCOMPLETE",
+                        "message": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                        "details": { "departmentId": "<department-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request or amount is invalid, or the reporting currency is incompatible with BM-10.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CURRENCY_NOT_REPORTING": {
+                    "summary": "Budgets are kept in VND, not USD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CURRENCY_NOT_REPORTING",
+                        "message": "Budgets are kept in VND, not USD.",
+                        "details": { "currency": "USD", "reporting": "VND" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CURRENCY_NOT_SUPPORTED": {
+                    "summary": "The currency XYZ is not supported.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CURRENCY_NOT_SUPPORTED",
+                        "message": "The currency XYZ is not supported.",
+                        "details": { "currency": "XYZ", "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 2 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 2 decimal digit(s).",
+                        "details": { "allowedDecimals": 2, "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Check an uploaded BM-10 workbook",
+        "tags": ["budget-proposals"]
+      }
+    },
     "/api/v1/budget-proposals/{id}": {
       "get": {
         "operationId": "budgetProposalGet",
@@ -52948,7 +53287,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The proposal: its state, the amount asked for the whole year, the note, who sent it and when, how it ended and which proposal follows it. It has no lines.",
+            "description": "The proposal: its state, the requested amount, the lines read from BM-10 when present, the note, who sent it and when, how it ended and which proposal follows it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53641,7 +53980,7 @@
         },
         "responses": {
           "201": {
-            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back, which stays as it was.",
+            "description": "A new proposal with the corrected files, amount and note, pointing at the one given back. The system reads the lines of the BM-10 file and checks them against the requested amount.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53874,6 +54213,23 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.PROPOSAL_FORM_INVALID": {
+                    "summary": "The BM-10 file does not match the form or the amount asked for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.PROPOSAL_FORM_INVALID",
+                        "message": "The BM-10 file does not match the form or the amount asked for.",
+                        "details": {
+                          "problems": [
+                            { "kind": "FILE_UNREADABLE", "row": null, "column": null, "expected": null, "actual": null }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -54254,7 +54610,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).",
+            "description": "The body is invalid (VALIDATION_ERROR, a field it does not take included), the year has ended (BUDGET.YEAR_ENDED), or the total of the version is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -54279,6 +54635,22 @@
                         "code": "BUDGET.YEAR_ENDED",
                         "message": "The year 2025 has ended.",
                         "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.BELOW_CARRIED_OVER": {
+                    "summary": "The total of the version is below the amount the requests already carry into the year.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.BELOW_CARRIED_OVER",
+                        "message": "The total of the version is below the amount the requests already carry into the year.",
+                        "details": {
+                          "carriedOverMinor": "2000000",
+                          "totalMinor": "1500000",
+                          "shortfallMinor": "500000"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -54787,7 +55159,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One figure for the year: the base, the reserve and their total, what the Cost Center carries into the year (carriedOverNextYear) with the red flag when the base and the reserve together are below it (belowCarriedOver, never a refusal) and the amount that is missing (carriedOverShortfall), and whether Finance built it from the baseline because the department had no proposal (noProposalSubmitted).",
+            "description": "Returns the annual base and reserve, the amount approved requests carry into the year (carriedOverNextYear), the red flag (belowCarriedOver) and the approved shortfall (carriedOverShortfall). Sending must also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall. noProposalSubmitted marks versions built from the baseline without a department proposal.",
             "content": {
               "application/json": {
                 "schema": {
@@ -55136,7 +55508,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED) or the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`).",
+            "description": "The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED), the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`), or the total after the edit is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -55172,6 +55544,22 @@
                       "error": {
                         "code": "BUDGET.BASE_REASON_REQUIRED",
                         "message": "Say why the base is changed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.BELOW_CARRIED_OVER": {
+                    "summary": "The total of the version is below the amount the requests already carry into the year.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.BELOW_CARRIED_OVER",
+                        "message": "The total of the version is below the amount the requests already carry into the year.",
+                        "details": {
+                          "carriedOverMinor": "2000000",
+                          "totalMinor": "1500000",
+                          "shortfallMinor": "500000"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -55382,7 +55770,7 @@
             }
           },
           "409": {
-            "description": "The version is not a draft nor sent back to Finance, or is a draft left behind by a proposal that was withdrawn or given back, so it is not changed (BUDGET.VERSION_NOT_EDITABLE). Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH) and remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING).",
+            "description": "The version is not a draft nor sent back to Finance, or is a draft left behind by a proposal that was withdrawn or given back, so it is not changed (BUDGET.VERSION_NOT_EDITABLE). Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH), remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING), and covering approved and pending carried-over requests (BUDGET.BELOW_CARRIED_OVER_WITH_PENDING).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -55455,6 +55843,23 @@
                         "code": "BUDGET.CYCLE_CURRENCY_MISMATCH",
                         "message": "A version of the year is not in the currency of the budget cycle.",
                         "details": { "cycleCurrency": "VND", "versionCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.BELOW_CARRIED_OVER_WITH_PENDING": {
+                    "summary": "The version is below what the year already carries, pending requests included.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.BELOW_CARRIED_OVER_WITH_PENDING",
+                        "message": "The version is below what the year already carries, pending requests included.",
+                        "details": {
+                          "carriedOverMinor": "2000000",
+                          "pendingCarriedOverMinor": "500000",
+                          "totalMinor": "2500000",
+                          "shortfallMinor": "300000"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -56248,7 +56653,7 @@
         },
         "responses": {
           "200": {
-            "description": "Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. All of them or none: when one of them is refused nothing changes and the code is not used up.",
+            "description": "Finance accepts the statement with the code of budgetVersionIssueChallengeCreate for the same list of versions. Every version becomes APPROVED, the current budget of its Cost Center and year, takes the commitments that waited for a budget (the 80 and 100 percent alerts are told against it), and the head of the department is told. The response lists versions below the carried-over floor including pending requests as warnings. All of them or none: when one of them is refused nothing changes and the code is not used up.",
             "content": {
               "application/json": {
                 "schema": {
@@ -58405,7 +58810,7 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
                         "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
-                        "details": { "percent": 26, "capPercent": 25 },
+                        "details": { "percent": 31, "capPercent": 30 },
                         "requestId": "req_example"
                       }
                     }
@@ -58861,7 +59266,7 @@
         },
         "responses": {
           "200": {
-            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.",
+            "description": "The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline (LOCKED), only the shared-pool reserve may change with a reason until every active department has an approved version, OR Finance may raise annualCeiling alone (with reason) up to Σ APPROVED carried-over + sharedPoolReserve when that sum already exceeds the current ceiling; deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.",
             "content": {
               "application/json": {
                 "schema": {
@@ -59103,7 +59508,7 @@
                       "error": {
                         "code": "BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP",
                         "message": "The shared-pool reserve exceeds its allowed share of the annual ceiling.",
-                        "details": { "percent": 26, "capPercent": 25 },
+                        "details": { "percent": 31, "capPercent": 30 },
                         "requestId": "req_example"
                       }
                     }
@@ -59213,7 +59618,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Change a budget cycle",
+        "summary": "Change a budget cycle (or raise ceiling past LOCKED)",
         "tags": ["budget-cycles"]
       },
       "delete": {
@@ -60041,6 +60446,222 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "Read the package of a budget cycle",
+        "tags": ["budget-cycles"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/carried-over": {
+      "get": {
+        "operationId": "budgetCycleCarriedOverList",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          },
+          {
+            "name": "costCenterId",
+            "required": true,
+            "in": "query",
+            "description": "Cost Center whose carried-over requests are listed (required).",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated APPROVED and PENDING_SPEND requests carrying into the year for the named Cost Center, sorted by group then requestId, with totals matching carriedOverNextYear and pendingCarriedOver.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/CarriedOverResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_CYCLE.CARRIED_OVER_LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not Finance, the spending approver, or a head, or a head asks for a Cost Center that is not theirs (BUDGET.NOT_YOUR_COST_CENTER).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.NOT_YOUR_COST_CENTER": {
+                    "summary": "Only the head of the department proposes a budget for its Cost Center.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.NOT_YOUR_COST_CENTER",
+                        "message": "Only the head of the department proposes a budget for its Cost Center.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle of the year does not exist (BUDGET.CYCLE_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year or the query is invalid (VALIDATION_ERROR, including missing costCenterId).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List requests carrying amounts into a budget cycle for a Cost Center",
         "tags": ["budget-cycles"]
       }
     },
@@ -64882,7 +65503,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET), or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -65035,6 +65656,22 @@
                         "code": "BUDGET_ADJUSTMENT.NO_BUDGET",
                         "message": "The Cost Center has no budget of the year to give from.",
                         "details": { "costCenterId": "cost-center-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.BELOW_CARRIED_OVER": {
+                    "summary": "The total of the version is below the amount the requests already carry into the year.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.BELOW_CARRIED_OVER",
+                        "message": "The total of the version is below the amount the requests already carry into the year.",
+                        "details": {
+                          "carriedOverMinor": "2000000",
+                          "totalMinor": "1500000",
+                          "shortfallMinor": "500000"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -91590,12 +92227,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -92306,12 +92943,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -96201,12 +96838,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -103438,7 +104075,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 12 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a new request judged by GH-2 (ACCESS_REQUEST.OPEN_LIMIT_REACHED). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103502,12 +104139,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED": {
-                    "summary": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                    "summary": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED",
-                        "message": "A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.",
+                        "message": "Choose a term of 1–12 months; the system does not grant access with no end date.",
                         "requestId": "req_example"
                       }
                     }
@@ -125950,7 +126587,53 @@
                   "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
-                }
+                },
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.unusedRightMonths. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads."
+              },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from cancelled open paid requests (null for transfers recorded before this field existed).",
+                    "nullable": true
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from unused months of old rights when the transfer took effect."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total by currency (null when cancelledRequests is null on a legacy snapshot).",
+                    "nullable": true
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection.",
+                "nullable": true
               },
               "snapshot": {
                 "type": "object",
@@ -126058,6 +126741,7 @@
               "closure",
               "oldRights",
               "commitmentsReleased",
+              "moneyBack",
               "snapshot",
               "itHandover"
             ],
@@ -126339,7 +127023,53 @@
                   "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
-                }
+                },
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.unusedRightMonths. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads."
+              },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from cancelled open paid requests (null for transfers recorded before this field existed).",
+                    "nullable": true
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from unused months of old rights when the transfer took effect."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total by currency (null when cancelledRequests is null on a legacy snapshot).",
+                    "nullable": true
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection.",
+                "nullable": true
               },
               "snapshot": {
                 "type": "object",
@@ -126447,6 +127177,7 @@
               "closure",
               "oldRights",
               "commitmentsReleased",
+              "moneyBack",
               "snapshot",
               "itHandover"
             ],
@@ -127746,12 +128477,17 @@
                     "line": {
                       "type": "boolean",
                       "description": "The request is for a group: only the line of this person ends."
+                    },
+                    "grantStage": {
+                      "type": "string",
+                      "enum": ["NOT_APPROVED", "WAITING_GRANT", "GRANTING", "DONE"],
+                      "description": "Grant lifecycle stage of this request or group line from the single rule table."
                     }
                   },
-                  "required": ["requestId", "type", "state", "line"],
+                  "required": ["requestId", "type", "state", "line", "grantStage"],
                   "additionalProperties": false
                 },
-                "description": "The requests the system closes: all the open ones of a departure, the paid ones sent from the old department for a transfer."
+                "description": "The paid requests sent from the old department that the system closes, with grantStage."
               },
               "provisioningInFlight": {
                 "maxItems": 200,
@@ -127765,29 +128501,29 @@
                     "line": {
                       "type": "boolean",
                       "description": "The request is for a group: only the line of this person ends."
+                    },
+                    "grantStage": {
+                      "type": "string",
+                      "enum": ["NOT_APPROVED", "WAITING_GRANT", "GRANTING", "DONE"],
+                      "description": "Grant lifecycle stage of this request or group line from the single rule table."
                     }
                   },
-                  "required": ["requestId", "type", "state", "line"],
+                  "required": ["requestId", "type", "state", "line", "grantStage"],
                   "additionalProperties": false
                 },
-                "description": "The requests with a grant being carried out: not closed, the IT Admin in charge is told to check the vendor and close them."
+                "description": "The requests with a grant being carried out: left to the IT Admin to check, with grantStage."
               },
               "commitmentToRelease": {
                 "maxItems": 200,
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "properties": {
-                    "currency": { "type": "string" },
-                    "amountMinor": {
-                      "type": "string",
-                      "description": "The smallest unit of the currency, as a string."
-                    }
-                  },
+                  "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
                 },
-                "description": "What is held and not spent for the requests that are closed and goes back to the budget, one entry for each currency."
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.cancelledRequests. What is held and not spent for the requests that are closed and goes back to the budget, one entry for each currency."
               },
               "responsibilities": {
                 "type": "object",
@@ -127809,6 +128545,60 @@
                 "type": "boolean",
                 "description": "The person heads the department they leave: the record needs an employee named to follow them."
               },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money held by open paid requests of the old department (including group lines) that will be cancelled."
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Unused months of running K1/K2 rights returned to the old department budget from the effective date."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total of cancelledRequests and unusedRightMonths by currency."
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget: cancelledRequests, unusedRightMonths, and their combined total."
+              },
+              "grantSummary": {
+                "type": "object",
+                "properties": {
+                  "notApproved": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "waitingGrant": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "granting": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "willCancel": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "itCheck": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["notApproved", "waitingGrant", "granting", "willCancel", "itCheck"],
+                "additionalProperties": false,
+                "description": "Counts of open requests by grantStage alongside willCancel and itCheck totals."
+              },
               "graceEndsOn": {
                 "type": "string",
                 "format": "date",
@@ -127828,6 +128618,8 @@
               "responsibilities",
               "vendorAdminRoles",
               "headSuccessorRequired",
+              "moneyBack",
+              "grantSummary",
               "graceEndsOn",
               "graceReminderOn"
             ],
@@ -139863,9 +140655,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["year", "requestedAmount", "attachmentIds"],
+        "required": ["year", "requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "ProposalResponseDto": {
@@ -139912,6 +140709,58 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false,
                     "description": "The amount the head asked for the whole year (BM-10)."
+                  },
+                  "formLines": {
+                    "type": "object",
+                    "properties": {
+                      "attachmentId": { "type": "string", "format": "uuid" },
+                      "lines": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                            "software": { "type": "string", "maxLength": 200 },
+                            "plan": { "type": "string", "maxLength": 200 },
+                            "seats": {
+                              "type": "integer",
+                              "exclusiveMinimum": true,
+                              "maximum": 9007199254740991,
+                              "minimum": 0
+                            },
+                            "monthlyPriceMinor": {
+                              "type": "string",
+                              "description": "Whole dong as a decimal string, without separators."
+                            },
+                            "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                            "amountMinor": {
+                              "type": "string",
+                              "description": "Whole dong as a decimal string, without separators."
+                            },
+                            "reason": { "type": "string", "maxLength": 200 }
+                          },
+                          "required": [
+                            "row",
+                            "software",
+                            "plan",
+                            "seats",
+                            "monthlyPriceMinor",
+                            "months",
+                            "amountMinor",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "linesTotalMinor": {
+                        "type": "string",
+                        "description": "Whole dong as a decimal string, without separators."
+                      }
+                    },
+                    "required": ["attachmentId", "lines", "linesTotalMinor"],
+                    "additionalProperties": false,
+                    "nullable": true
                   },
                   "note": {
                     "description": "What the head wrote beside the amount; null when nothing.",
@@ -139965,6 +140814,7 @@
                   "successorProposalId",
                   "total",
                   "requestedAmount",
+                  "formLines",
                   "note",
                   "submittedBy",
                   "submittedAt",
@@ -139977,6 +140827,114 @@
               }
             },
             "required": ["proposal"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckBodyDto": {
+        "type": "object",
+        "properties": {
+          "attachmentId": { "type": "string", "format": "uuid" },
+          "amount": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "The amount the head asks for the whole year, in the reporting currency."
+          }
+        },
+        "required": ["attachmentId"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                    "software": { "type": "string" },
+                    "plan": { "type": "string" },
+                    "seats": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                    "monthlyPriceMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                    "amountMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "reason": { "type": "string" }
+                  },
+                  "required": [
+                    "row",
+                    "software",
+                    "plan",
+                    "seats",
+                    "monthlyPriceMinor",
+                    "months",
+                    "amountMinor",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "linesTotalMinor": { "type": "string" },
+              "formTotalMinor": { "type": "string", "nullable": true },
+              "problems": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "FILE_UNREADABLE",
+                        "NOT_A_FORM",
+                        "MISSING_COLUMN",
+                        "NO_TOTAL_ROW",
+                        "NO_LINES",
+                        "BLANK_ROW",
+                        "REQUIRED_EMPTY",
+                        "WRONG_TYPE",
+                        "MONTHS_OUT_OF_RANGE",
+                        "LINE_MISMATCH",
+                        "TOTAL_ROW_MISMATCH",
+                        "TOTAL_MISMATCH"
+                      ]
+                    },
+                    "row": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 200,
+                      "nullable": true,
+                      "minimum": 0
+                    },
+                    "column": { "type": "string", "nullable": true },
+                    "expected": { "type": "string", "nullable": true },
+                    "actual": { "type": "string", "nullable": true }
+                  },
+                  "required": ["kind", "row", "column", "expected", "actual"],
+                  "additionalProperties": false
+                }
+              },
+              "truncated": { "type": "boolean" }
+            },
+            "required": ["lines", "linesTotalMinor", "formTotalMinor", "problems", "truncated"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -140021,9 +140979,21 @@
                       "required": ["amount", "currency"],
                       "additionalProperties": false
                     },
+                    "formTotalMinor": { "type": "string", "nullable": true },
+                    "formLineCount": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true },
                     "submittedAt": { "type": "string", "format": "date-time" }
                   },
-                  "required": ["id", "costCenter", "year", "state", "previousProposalId", "total", "submittedAt"],
+                  "required": [
+                    "id",
+                    "costCenter",
+                    "year",
+                    "state",
+                    "previousProposalId",
+                    "total",
+                    "formTotalMinor",
+                    "formLineCount",
+                    "submittedAt"
+                  ],
                   "additionalProperties": false
                 }
               },
@@ -140081,9 +141051,14 @@
             "items": { "type": "string", "format": "uuid" },
             "uniqueItems": true,
             "description": "The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten."
+          },
+          "formAttachmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The BM-10 workbook, which must be included in attachmentIds."
           }
         },
-        "required": ["requestedAmount", "attachmentIds"],
+        "required": ["requestedAmount", "attachmentIds", "formAttachmentId"],
         "additionalProperties": false
       },
       "VersionBodyDto": {
@@ -140216,9 +141191,16 @@
                     "additionalProperties": false,
                     "description": "What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it)."
                   },
+                  "pendingCarriedOver": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                  },
                   "belowCarriedOver": {
                     "type": "boolean",
-                    "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
+                    "description": "Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                   },
                   "carriedOverShortfall": {
                     "type": "object",
@@ -140288,6 +141270,7 @@
                   "total",
                   "reason",
                   "carriedOverNextYear",
+                  "pendingCarriedOver",
                   "belowCarriedOver",
                   "carriedOverShortfall",
                   "noProposalSubmitted",
@@ -140743,9 +141726,16 @@
                       "additionalProperties": false,
                       "description": "What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it)."
                     },
+                    "pendingCarriedOver": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                    },
                     "belowCarriedOver": {
                       "type": "boolean",
-                      "description": "The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision."
+                      "description": "Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                     },
                     "carriedOverShortfall": {
                       "type": "object",
@@ -140815,6 +141805,7 @@
                     "total",
                     "reason",
                     "carriedOverNextYear",
+                    "pendingCarriedOver",
                     "belowCarriedOver",
                     "carriedOverShortfall",
                     "noProposalSubmitted",
@@ -140829,9 +141820,22 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "warnings": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "versionId": { "type": "string", "format": "uuid" },
+                    "shortfallMinor": { "type": "string", "description": "Positive shortfall in minor currency units." }
+                  },
+                  "required": ["versionId", "shortfallMinor"],
+                  "additionalProperties": false
+                }
               }
             },
-            "required": ["versions"],
+            "required": ["versions", "warnings"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -142406,9 +143410,16 @@
                       "additionalProperties": false,
                       "description": "What the Cost Center carries into the year of the cycle: the amount already saved for it by the requests approved so far (a right with an end at what its approval kept, a right with no end at twelve months of its monthly price), the figure the base of its version is filled in with. Zero when it has none, and for a department with no Cost Center."
                     },
+                    "pendingCarriedOver": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                    },
                     "belowCarriedOver": {
                       "type": "boolean",
-                      "description": "The red flag: the newest version of the Cost Center for the year has a base and a reserve (its total) below carriedOverNextYear. False when it has none; it never stops anything."
+                      "description": "Flags the newest version when its base plus reserve is below what approved requests carry into the year. False when there is no version. Sending also requires cover for requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
                     },
                     "carriedOverShortfall": {
                       "type": "object",
@@ -142517,6 +143528,7 @@
                     "costCenterId",
                     "spentThisYear",
                     "carriedOverNextYear",
+                    "pendingCarriedOver",
                     "belowCarriedOver",
                     "carriedOverShortfall",
                     "noProposalSubmitted",
@@ -142826,6 +143838,83 @@
               "departmentsTotal",
               "departments"
             ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "CarriedOverResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "applicationName": { "type": "string" },
+                    "planName": { "type": "string", "nullable": true },
+                    "departmentId": { "type": "string", "format": "uuid" },
+                    "group": { "type": "string", "enum": ["APPROVED", "PENDING_SPEND"] },
+                    "amount": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    },
+                    "state": { "type": "string" }
+                  },
+                  "required": ["requestId", "applicationName", "planName", "departmentId", "group", "amount", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              },
+              "totals": {
+                "type": "object",
+                "properties": {
+                  "approved": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Sum of APPROVED carried-over rows for this Cost Center; matches carriedOverNextYear."
+                  },
+                  "pendingSpend": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Sum of PENDING_SPEND carried-over rows for this Cost Center; matches pendingCarriedOver."
+                  }
+                },
+                "required": ["approved", "pendingSpend"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination", "totals"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -153472,7 +154561,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                 "nullable": true
               },
               "switchFromAssignmentId": { "type": "string", "format": "uuid" },
@@ -153501,7 +154590,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                 "nullable": true
               },
               "kind": { "type": "string", "enum": ["GROUP"] }
@@ -153745,6 +154834,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -154044,7 +155137,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -154262,6 +155355,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -154300,7 +155394,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -154450,6 +155544,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -154749,7 +155847,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -154967,6 +156065,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -155004,7 +156103,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -155293,7 +156392,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -155625,6 +156724,10 @@
                         "nullable": true,
                         "minimum": 0
                       },
+                      "termUntilYearEnd": {
+                        "type": "boolean",
+                        "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                      },
                       "expectedEndDate": { "type": "string", "nullable": true },
                       "serviceAccount": {
                         "type": "object",
@@ -155943,7 +157046,7 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                            "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                             "nullable": true
                           }
                         },
@@ -156168,6 +157271,7 @@
                       "lineCount",
                       "businessReason",
                       "termMonths",
+                      "termUntilYearEnd",
                       "expectedEndDate",
                       "serviceAccount",
                       "limitExemption",
@@ -156240,7 +157344,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                  "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
                   "nullable": true
                 },
                 "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -156792,7 +157896,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           },
           "existingApplicationId": {
@@ -157581,6 +158685,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -157880,7 +158988,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -158098,6 +159206,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -158251,9 +159360,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "warning": { "type": "boolean" }
+                      "warning": { "type": "boolean" },
+                      "ceilingRemainingAfter": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "ceilingWarning": { "type": "boolean" }
                     },
-                    "required": ["year", "approved", "remaining", "remainingAfter", "warning"],
+                    "required": [
+                      "year",
+                      "approved",
+                      "remaining",
+                      "remainingAfter",
+                      "warning",
+                      "ceilingRemainingAfter",
+                      "ceilingWarning"
+                    ],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -159442,9 +160567,25 @@
                           "additionalProperties": false,
                           "nullable": true
                         },
-                        "warning": { "type": "boolean" }
+                        "warning": { "type": "boolean" },
+                        "ceilingRemainingAfter": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "ceilingWarning": { "type": "boolean" }
                       },
-                      "required": ["year", "approved", "remaining", "remainingAfter", "warning"],
+                      "required": [
+                        "year",
+                        "approved",
+                        "remaining",
+                        "remainingAfter",
+                        "warning",
+                        "ceilingRemainingAfter",
+                        "ceilingWarning"
+                      ],
                       "additionalProperties": false,
                       "nullable": true
                     },
@@ -159811,7 +160952,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -160039,9 +161180,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "warning": { "type": "boolean" }
+                      "warning": { "type": "boolean" },
+                      "ceilingRemainingAfter": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "ceilingWarning": { "type": "boolean" }
                     },
-                    "required": ["year", "approved", "remaining", "remainingAfter", "warning"],
+                    "required": [
+                      "year",
+                      "approved",
+                      "remaining",
+                      "remainingAfter",
+                      "warning",
+                      "ceilingRemainingAfter",
+                      "ceilingWarning"
+                    ],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -161165,7 +162322,11 @@
         "properties": {
           "assignmentId": { "type": "string", "format": "uuid" },
           "extensionMonths": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-          "longTerm": { "type": "boolean", "enum": [true] },
+          "longTerm": {
+            "deprecated": true,
+            "description": "Deprecated: long-term rights are no longer allowed (422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED when true). Omit extensionMonths to renew until 31 December of the start year.",
+            "type": "boolean"
+          },
           "businessReason": { "type": "string", "minLength": 1, "maxLength": 1000 }
         },
         "required": ["assignmentId", "businessReason"],
@@ -161313,6 +162474,10 @@
                     "maximum": 9007199254740991,
                     "nullable": true,
                     "minimum": 0
+                  },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
                   },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
@@ -161613,7 +162778,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -161831,6 +162996,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
@@ -163700,7 +164866,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).",
             "nullable": true
           }
         },
@@ -164018,6 +165184,10 @@
                     "nullable": true,
                     "minimum": 0
                   },
+                  "termUntilYearEnd": {
+                    "type": "boolean",
+                    "description": "True when no term in months was submitted and the right ends on 31 December of the start year."
+                  },
                   "expectedEndDate": { "type": "string", "nullable": true },
                   "serviceAccount": {
                     "type": "object",
@@ -164317,7 +165487,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "The months that have begun by the end of the term, each counted whole; null for a right with no end.",
+                        "description": "The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.",
                         "nullable": true
                       }
                     },
@@ -164535,6 +165705,7 @@
                   "lineCount",
                   "businessReason",
                   "termMonths",
+                  "termUntilYearEnd",
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",

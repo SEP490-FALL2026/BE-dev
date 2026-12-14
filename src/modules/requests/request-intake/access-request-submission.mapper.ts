@@ -10,7 +10,7 @@ export interface SubmittedRequest {
   actor: { employeeId: string; appUserId: string };
   organizationId: string;
   body: Pick<SubmitBodyDto, 'planId' | 'businessReason' | 'switchFromAssignmentId'>;
-  assessed: Pick<Assessment, 'unit' | 'policy' | 'pricing' | 'routing' | 'term'>;
+  assessed: Pick<Assessment, 'unit' | 'policy' | 'pricing' | 'routing' | 'term'> & { termUntilYearEnd?: boolean };
   now: Date;
   /** The draft the request is sent from: its row becomes the request. */
   draftId?: string;
@@ -43,6 +43,7 @@ export function newRequestOf(facts: SubmittedRequest): NewAccessRequest {
     businessReason: body.businessReason,
     // The time of use asked for; the end of the seat is worked out from the day it is granted (`QĐ-111i`), so the request carries no end date.
     termMonths: assessed.term.months,
+    termUntilYearEnd: assessed.termUntilYearEnd ?? false,
     expectedEndDate: null,
     pricing,
     policy,

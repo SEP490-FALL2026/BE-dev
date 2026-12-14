@@ -165,6 +165,20 @@ export class CommitmentService {
   }
 
   /**
+   * Unlocked equivalent of `lockSeatCommitments`: reads held commitments and monthly slices from `fromYear` without taking locks,
+   * for read-only transfer previews.
+   */
+  async readSeatCommitments(requestIds: readonly string[], fromYear: number, tx?: DbTx): Promise<SeatCommitment[]> {
+    const rows = await this.commitments.readSeatCommitmentsWithIds(requestIds, fromYear, tx);
+    const result: SeatCommitment[] = [];
+    for (const { id, ...commitment } of rows) {
+      const slices = await this.commitmentMonths.ofCommitment(id, tx);
+      result.push(slices.length > 0 ? { ...commitment, months: slices.map((s) => s.month) } : commitment);
+    }
+    return result;
+  }
+
+  /**
    * Finance lets what is left of a commitment go, with a reason, once the request has ended (`US-06-06` AC-6). Throws
    * BudgetCommitmentNotFoundError and BudgetCommitmentRefusedError.
    */

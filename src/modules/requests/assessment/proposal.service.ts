@@ -93,6 +93,7 @@ export class ProposalService {
         costCenterId: unit.costCenter.id,
         businessReason: body.purpose,
         termMonths: assessed.term.months,
+        termUntilYearEnd: assessed.termUntilYearEnd,
         pricing,
         policy,
         createdByAppUserId: actor.appUserId,

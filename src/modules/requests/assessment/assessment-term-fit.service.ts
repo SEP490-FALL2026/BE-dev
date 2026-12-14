@@ -34,10 +34,11 @@ export class AssessmentTermFitService {
     const person = beneficiaryId === undefined ? null : await this.organizationReads.getEmployee(beneficiaryId, tx);
     const contractEndDate = person?.contractEndDate ?? null;
     const months = kind === 'K4' ? null : request.termMonths;
+    const termUntilYearEnd = kind === 'K4' ? false : Boolean(request.termUntilYearEnd);
     const refusal = checkTermMonths({
       kind,
       termMonths: months,
-      fixedTermPerson: (person?.employmentType ?? 'STAFF') !== 'STAFF',
+      fixedTermPerson: person !== null && person.employmentType !== 'STAFF',
       contractEndKnown: contractEndDate !== null,
       contractEndDate,
       termStart: await this.organizationReads.businessToday(now, tx),
@@ -45,10 +46,15 @@ export class AssessmentTermFitService {
     if (refusal !== null) {
       throw new AssessmentTermNotFitError(refusal, kind, request.termMonths, termRuleOf(kind).maxMonths);
     }
-    if (request.termMonths === months) return { request, termMonthsCleared: null };
-    await this.requests.setTermMonths(tx, request.id, months);
+    if (request.termMonths === months && Boolean(request.termUntilYearEnd) === termUntilYearEnd) {
+      return { request, termMonthsCleared: null };
+    }
+    await this.requests.setTermMonths(tx, request.id, months, termUntilYearEnd);
 
-    return { request: { ...request, termMonths: months }, termMonthsCleared: request.termMonths };
+    return {
+      request: { ...request, termMonths: months, termUntilYearEnd },
+      termMonthsCleared: request.termMonths,
+    };
   }
 
   /**

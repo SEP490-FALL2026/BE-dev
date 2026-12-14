@@ -276,6 +276,7 @@ export class AccessRequestQueryService {
       lineCount: record.beneficiaryEmployeeIds.length,
       businessReason: record.businessReason,
       termMonths: record.termMonths,
+      termUntilYearEnd: record.termUntilYearEnd ?? false,
       expectedEndDate: record.expectedEndDate,
       spend: spendView,
       budgetYear: record.pricing.budgetYear,

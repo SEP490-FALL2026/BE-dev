@@ -81,8 +81,9 @@ describe('a row of the queue of the spending approver (US-06-01 AC-1)', () => {
       remaining: { amount: '40000000', currency: 'VND' },
       remainingAfter: { amount: '-1000000', currency: 'VND' },
       warning: true,
+      ceilingRemainingAfter: null,
+      ceilingWarning: false,
     };
-
     expect(
       approvalSummaryOf(row(), lookups({ nextYear: new Map([['req-1', nextYearBudget]]) })).nextYearBudget,
     ).toEqual(nextYearBudget);
@@ -212,8 +213,9 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
       remaining: { amount: '40000000', currency: 'VND' },
       remainingAfter: { amount: '15000000', currency: 'VND' },
       warning: false,
+      ceilingRemainingAfter: null,
+      ceilingWarning: false,
     };
-
     expect(approvalDetailOf(facts({ nextYearBudget })).nextYearBudget).toEqual(nextYearBudget);
     expect(approvalDetailOf(facts()).nextYearBudget).toBeNull();
   });

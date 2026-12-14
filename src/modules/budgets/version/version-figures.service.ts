@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { VersionPatchDto } from '../budget/budget.dto';
-import { BudgetBaseReasonRequiredError } from '../budget/budget.errors';
-import { versionFiguresOf } from '../budget/budget.policy';
+import { BudgetBaseReasonRequiredError, BudgetBelowCarriedOverError } from '../budget/budget.errors';
+import { belowCarriedOver, versionFiguresOf } from '../budget/budget.policy';
 import { BudgetFactsService } from '../budget/budget-facts.service';
 import { CarriedOverContributions } from '../public/budgets.extension-points';
 import type { VersionPatch, VersionRecord } from '../budget/version.repo';
@@ -25,6 +25,13 @@ export class VersionFigures {
     return (await this.carried.totals([costCenterId], year, tx)).get(costCenterId) ?? 0n;
   }
 
+  /** Refuses any version write whose base + reserve falls below what approved requests already carry into the year (`SPEC §4.2.3`). */
+  requireCoversCarriedOver(baseMinor: bigint, reserveMinor: bigint, carriedOverMinor: bigint): void {
+    if (belowCarriedOver({ baseMinor, reserveMinor }, carriedOverMinor)) {
+      throw new BudgetBelowCarriedOverError(carriedOverMinor, baseMinor + reserveMinor);
+    }
+  }
+
   /** The figures of a new version: what Finance gave, the base carried over when it gave none, and a reserve of 0 when it typed none. */
   async figures(
     tx: DbTx,
@@ -42,14 +49,29 @@ export class VersionFigures {
       ...(input.reserve ? { reserveMinor: await this.facts.money(input.reserve, currency, 'reserve', tx) } : {}),
       carriedOverMinor: input.carriedOverMinor,
     });
+    this.requireCoversCarriedOver(figures.baseMinor, figures.reserveMinor, input.carriedOverMinor);
 
     return { ...figures, reserveReason: input.reserveReason?.trim() || null };
   }
 
-  /** What an edit of a version changes, in money. */
-  async patchOf(tx: DbTx, version: VersionRecord, patch: VersionPatchDto): Promise<VersionPatch> {
+  /** What an edit of a version changes, in money; rejects a total below carriedOver (`SPEC §4.2.3, §5`). */
+  async patchOf(
+    tx: DbTx,
+    version: VersionRecord,
+    patch: VersionPatchDto,
+    costCenterId: string,
+    year: number,
+  ): Promise<VersionPatch> {
     const next: VersionPatch = {};
     await this.moneyPatch(tx, version, patch, next);
+    if (next.baseMinor !== undefined || next.reserveMinor !== undefined) {
+      const carriedOverMinor = await this.carriedOverOf(costCenterId, year, tx);
+      this.requireCoversCarriedOver(
+        next.baseMinor ?? version.baseMinor,
+        next.reserveMinor ?? version.reserveMinor,
+        carriedOverMinor,
+      );
+    }
     if (patch.reserveReason !== undefined) next.reserveReason = patch.reserveReason?.trim() || null;
 
     return next;

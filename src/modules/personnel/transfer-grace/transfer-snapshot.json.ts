@@ -26,6 +26,7 @@ const beforeSchema = z.object({
   takenOn: businessDate,
   rights: z.array(rightSchema),
   commitmentsReleased: z.array(moneySchema),
+  requestsReleased: z.array(moneySchema).optional(),
   requestsCancelled: z.number().int().nonnegative(),
   requestsToCheck: z.number().int().nonnegative(),
 });

@@ -72,7 +72,9 @@ import { InvoiceService } from './invoice/invoice.service';
 import { OutOfProcessSpendRecorderService } from './invoice/out-of-process-spend-recorder.service';
 import { PurchaseInvoiceRecorderService } from './invoice/purchase-invoice-recorder.service';
 import { DecisionRepo } from './budget/decision.repo';
-import { ProposalRepo } from './budget/proposal.repo';
+import { PROPOSAL_FORM_LINES_CODEC, ProposalRepo } from './budget/proposal.repo';
+import { loadProposalFormLinesCodec } from './proposal/form/proposal-form.types';
+import { ProposalFormService } from './proposal/form/proposal-form.service';
 import { ProposalService } from './proposal/proposal.service';
 import { ProposalSender } from './proposal/proposal-sender.service';
 import { ProposalAttachmentBinder } from './attachment/proposal-attachment-binder.service';
@@ -154,6 +156,8 @@ import { SeatMonthSubscriptionService } from './seat-month/seat-month-subscripti
 import { SeatMonthSweeper } from './seat-month/seat-month.job';
 import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
 import { BudgetProposalTemplateListener } from './proposal/budget-proposal-template.listener';
+import { CarriedOverController } from './carried-over/carried-over.controller';
+import { CarriedOverService } from './carried-over/carried-over.service';
 
 /**
  * The budgets context (C5, ADR-0016): the proposals the heads of department send for a Cost Center and a fiscal year, and
@@ -189,6 +193,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
+    CarriedOverController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
     SeatMonthChargesController,
@@ -203,6 +208,8 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
   providers: [
     BudgetProposalTemplateListener,
     ProposalRepo,
+    { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    ProposalFormService,
     VersionRepo,
     VersionHistoryRepo,
     DecisionRepo,
@@ -253,6 +260,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     DepartmentCreationWindowListener,
     PendingSpendContributions,
     CarriedOverContributions,
+    CarriedOverService,
     BaselineFlags,
     BaselineCatalogFacts,
     SeatMonthRepo,

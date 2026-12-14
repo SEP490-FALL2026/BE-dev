@@ -40,10 +40,13 @@ import {
   BudgetCurrentExistsError,
   BudgetBaselineVersionNotAllowedError,
   BudgetBaseReasonRequiredError,
+  BudgetBelowCarriedOverError,
+  BudgetBelowCarriedOverWithPendingError,
   BudgetCostCenterRequiredError,
   BudgetCycleCurrencyMismatchError,
   BudgetOverAnnualCeilingError,
   BudgetNotYourCostCenterError,
+  BudgetProposalFormInvalidError,
   BudgetProposalNotFoundError,
   BudgetProposalOpenError,
   BudgetProposalStateError,
@@ -73,6 +76,9 @@ const PROPOSAL_ACTIONS = {
 export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
 
+  if (error instanceof BudgetProposalFormInvalidError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.PROPOSAL_FORM_INVALID', error.message, error.details);
+  }
   if (error instanceof BudgetProposalNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET.PROPOSAL_NOT_FOUND', error.message);
   }
@@ -145,6 +151,22 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetBaseReasonRequiredError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BASE_REASON_REQUIRED', error.message);
+  }
+  if (error instanceof BudgetBelowCarriedOverError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BELOW_CARRIED_OVER', error.message, {
+      carriedOverMinor: error.carriedOverMinor.toString(),
+      totalMinor: error.totalMinor.toString(),
+      shortfallMinor: error.shortfallMinor.toString(),
+    });
+  }
+  if (error instanceof BudgetBelowCarriedOverWithPendingError) {
+    const { carriedOverMinor, pendingCarriedOverMinor, totalMinor, shortfallMinor } = error.details;
+    return refuse(HttpStatus.CONFLICT, 'BUDGET.BELOW_CARRIED_OVER_WITH_PENDING', error.message, {
+      carriedOverMinor: carriedOverMinor.toString(),
+      pendingCarriedOverMinor: pendingCarriedOverMinor.toString(),
+      totalMinor: totalMinor.toString(),
+      shortfallMinor: shortfallMinor.toString(),
+    });
   }
   if (error instanceof BudgetCostCenterRequiredError) {
     return refuse(
@@ -317,6 +339,12 @@ export const VERSION_READERS_DESCRIPTION = 'Only Finance and the spending approv
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const BUDGET_ERROR_EXAMPLES = {
+  PROPOSAL_FORM_INVALID: example(
+    new BudgetProposalFormInvalidError({
+      problems: [{ kind: 'FILE_UNREADABLE', row: null, column: null, expected: null, actual: null }],
+      truncated: false,
+    }),
+  ),
   PROPOSAL_NOT_FOUND: example(new BudgetProposalNotFoundError()),
   VERSION_NOT_FOUND: example(new BudgetVersionNotFoundError()),
   COST_CENTER_NOT_FOUND: example(new BudgetCostCenterNotFoundError()),
@@ -338,6 +366,15 @@ export const BUDGET_ERROR_EXAMPLES = {
   BASELINE_VERSION_NOT_ALLOWED: example(new BudgetBaselineVersionNotAllowedError('HAS_PROPOSAL')),
   CYCLE_CURRENCY_MISMATCH: example(new BudgetCycleCurrencyMismatchError('VND', 'USD')),
   BASE_REASON_REQUIRED: example(new BudgetBaseReasonRequiredError()),
+  BELOW_CARRIED_OVER: example(new BudgetBelowCarriedOverError(2_000_000n, 1_500_000n)),
+  BELOW_CARRIED_OVER_WITH_PENDING: example(
+    new BudgetBelowCarriedOverWithPendingError({
+      carriedOverMinor: 2_000_000n,
+      pendingCarriedOverMinor: 500_000n,
+      totalMinor: 2_500_000n,
+      shortfallMinor: 300_000n,
+    }),
+  ),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
@@ -350,7 +387,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),
   CYCLE_DEADLINE_PASSED: example(new BudgetCycleDeadlinePassedError()),
   CYCLE_RESERVE_OVER_CEILING: example(new BudgetCycleReserveOverCeilingError()),
-  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(26, 25)),
+  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(31, 30)),
   CYCLE_RESERVE_OVER_ALLOCATION: example(new BudgetCycleReserveOverAllocationError(1750000000n, 1740000000n)),
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),

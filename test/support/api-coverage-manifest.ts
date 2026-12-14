@@ -6,7 +6,6 @@ import { API_COVERAGE_REVIEW } from './api-coverage-manifest-review';
 import { POLICY_AND_PROFILE_OPERATIONS } from './api-coverage-manifest-policies';
 import { API_COVERAGE_BUDGET_LITE_STOCK } from './api-coverage-manifest-budget-lite-stock';
 import { API_COVERAGE_BRV2 } from './api-coverage-manifest-brv2';
-
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
   ...API_COVERAGE_REDESIGN,
@@ -63,6 +62,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/access-requests/{id}/catalog-link',
   'POST /api/v1/budget-proposals',
   'POST /api/v1/budget-proposals/attachments',
+  'POST /api/v1/budget-proposals/form-check',
   'GET /api/v1/budget-proposals',
   'GET /api/v1/budget-proposals/{id}',
   'GET /api/v1/budget-proposals/{id}/attachments',
@@ -121,6 +121,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/budget-cycles',
   'GET /api/v1/budget-cycles/{year}',
   'GET /api/v1/budget-cycles/{year}/baseline',
+  'GET /api/v1/budget-cycles/{year}/carried-over',
   'GET /api/v1/budget-cycles/{year}/package',
   'PATCH /api/v1/budget-cycles/{year}',
   'DELETE /api/v1/budget-cycles/{year}',

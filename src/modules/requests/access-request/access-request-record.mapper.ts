@@ -25,6 +25,7 @@ export const SELECT_REQUEST = {
   costCenterId: true,
   businessReason: true,
   termMonths: true,
+  termUntilYearEnd: true,
   pricingStatus: true,
   priceMissingReason: true,
   priceKind: true,
@@ -207,6 +208,7 @@ export function toRecord(row: RequestRow): AccessRequestRecord {
     costCenterId: sent.costCenterId,
     businessReason: row.businessReason,
     termMonths: row.termMonths,
+    termUntilYearEnd: row.termUntilYearEnd,
     pricing: toPricing(row),
     planLine:
       row.planLineVersionId !== null && row.planLinePosition !== null

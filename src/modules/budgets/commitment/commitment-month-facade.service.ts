@@ -23,6 +23,10 @@ export class CommitmentMonthFacadeService {
     return this.monthly.lockOfCommitment(tx, commitmentId);
   }
 
+  ofCommitment(commitmentId: string, tx?: DbTx): Promise<CommitmentMonthRecord[]> {
+    return this.monthly.ofCommitment(commitmentId, tx);
+  }
+
   addApplied(tx: DbTx, commitmentId: string, month: BusinessDate, deltaMinor: bigint): Promise<void> {
     return this.monthly.addApplied(tx, commitmentId, month, deltaMinor);
   }

@@ -1,10 +1,39 @@
 import type { ReleaseRefusal } from './commitment-release.policy';
+import type { carriedOverFloorOf } from './budget.policy';
+
+export class BudgetBelowCarriedOverWithPendingError extends Error {
+  constructor(readonly details: ReturnType<typeof carriedOverFloorOf>) {
+    super('The version is below what the year already carries, pending requests included.');
+    this.name = 'BudgetBelowCarriedOverWithPendingError';
+  }
+}
+
+/** The base and reserve of a version together fall below what approved requests already carry into the year (`SPEC §4.2.3`). */
+export class BudgetBelowCarriedOverError extends Error {
+  readonly shortfallMinor: bigint;
+
+  constructor(
+    readonly carriedOverMinor: bigint,
+    readonly totalMinor: bigint,
+  ) {
+    super('The total of the version is below the amount the requests already carry into the year.');
+    this.name = 'BudgetBelowCarriedOverError';
+    this.shortfallMinor = carriedOverMinor - totalMinor;
+  }
+}
 
 /** The proposal does not exist, or the caller has no part in it: the two answer alike so one cannot be probed. */
 export class BudgetProposalNotFoundError extends Error {
   constructor() {
     super('The proposal does not exist.');
     this.name = 'BudgetProposalNotFoundError';
+  }
+}
+
+export class BudgetProposalFormInvalidError extends Error {
+  constructor(readonly details: { problems: readonly unknown[]; truncated: boolean }) {
+    super('The BM-10 file does not match the form or the amount asked for.');
+    this.name = 'BudgetProposalFormInvalidError';
   }
 }
 

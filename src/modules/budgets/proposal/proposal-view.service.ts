@@ -3,7 +3,7 @@ import { Page, pageOf } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetCostCenterNotFoundError, BudgetProposalNotFoundError } from '../budget/budget.errors';
 import { BudgetFactsService } from '../budget/budget-facts.service';
-import { ProposalRepo, type ProposalRecord } from '../budget/proposal.repo';
+import { ProposalRepo, type ProposalRecord, type ProposalSummaryRecord } from '../budget/proposal.repo';
 import type { ProposalSummaryWire, ProposalWire } from '../budget/budget.dto';
 
 /**
@@ -32,9 +32,7 @@ export class ProposalViewService {
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     });
-    const wires = await this.wires(items);
-
-    return pageOf(wires.map(summaryOf), total, query.page, query.pageSize);
+    return pageOf(await this.summaries(items), total, query.page, query.pageSize);
   }
 
   async get(actor: AuthenticatedPrincipal, id: string): Promise<ProposalWire> {
@@ -85,6 +83,7 @@ export class ProposalViewService {
           successorProposalId: proposal.successorProposalId,
           total: money(proposal.totalMinor),
           requestedAmount: money(proposal.totalMinor),
+          formLines: proposal.formLines,
           note: proposal.note,
           submittedBy: people.get(proposal.submittedByEmployeeId) ?? null,
           submittedAt: proposal.submittedAt.toISOString(),
@@ -103,14 +102,39 @@ export class ProposalViewService {
       }),
     );
   }
-}
 
-const summaryOf = (proposal: ProposalWire): ProposalSummaryWire => ({
-  id: proposal.id,
-  costCenter: proposal.costCenter,
-  year: proposal.year,
-  state: proposal.state,
-  previousProposalId: proposal.previousProposalId,
-  total: proposal.total,
-  submittedAt: proposal.submittedAt,
-});
+  private async summaries(proposals: readonly ProposalSummaryRecord[]): Promise<ProposalSummaryWire[]> {
+    const currencies = [...new Set(proposals.map((proposal) => proposal.currency))];
+    const [centers, formatters] = await Promise.all([
+      this.facts.costCenters(proposals.map((proposal) => proposal.costCenterId)),
+      Promise.all(currencies.map(async (currency) => [currency, await this.facts.formatter(currency)] as const)),
+    ]);
+    const byCurrency = new Map(formatters);
+    return proposals.map((proposal) => ({
+      ...this.summaryOf(
+        proposal,
+        centers.get(proposal.costCenterId),
+        byCurrency.get(proposal.currency)!(proposal.totalMinor),
+      ),
+      formTotalMinor: proposal.formTotalMinor?.toString() ?? null,
+      formLineCount: proposal.formLineCount,
+    }));
+  }
+
+  private summaryOf(
+    proposal: Omit<ProposalSummaryRecord, 'formTotalMinor' | 'formLineCount'>,
+    costCenter: ProposalSummaryWire['costCenter'] | undefined,
+    total: ProposalSummaryWire['total'],
+  ): Omit<ProposalSummaryWire, 'formTotalMinor' | 'formLineCount'> {
+    if (!costCenter) throw new BudgetCostCenterNotFoundError();
+    return {
+      id: proposal.id,
+      costCenter,
+      year: proposal.year,
+      state: proposal.state,
+      previousProposalId: proposal.previousProposalId,
+      total,
+      submittedAt: proposal.submittedAt.toISOString(),
+    };
+  }
+}

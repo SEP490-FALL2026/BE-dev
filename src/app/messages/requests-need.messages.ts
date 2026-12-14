@@ -182,11 +182,9 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     rawEnDefaults: ['The contract of the person ended before the time of use begins: no access is given beyond it.'],
   },
   'ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED': {
-    vi: 'Nhân sự hợp đồng, cộng tác viên hoặc thực tập sinh phải nhập số tháng sử dụng cụ thể.',
-    en: 'A contractor, freelancer, or intern gets access for a fixed term: provide months.',
-    rawEnDefaults: [
-      'A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.',
-    ],
+    vi: 'Chọn số tháng sử dụng (1–12); hệ thống không cấp quyền không thời hạn.',
+    en: 'Choose a term of 1–12 months; the system does not grant access with no end date.',
+    rawEnDefaults: ['Choose a term of 1–12 months; the system does not grant access with no end date.'],
   },
   'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE': {
     vi: 'Số tháng sử dụng phải là số nguyên từ 1 đến 12.',

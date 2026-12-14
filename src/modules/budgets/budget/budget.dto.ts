@@ -23,24 +23,40 @@ const proposalAttachmentIds = z
     description:
       'The files of the proposal (the template of BM-10 filled in, and anything that explains it), uploaded first: one to ten.',
   });
-/** `BM-10` (`QĐ-111ab`): the files, one amount for the year and a note; there are no lines. */
+/** The system reads the lines of the BM-10 file and checks them against the requested amount. */
 const proposalFigures = {
   requestedAmount: money.meta({
     description: 'The amount the head asks for the whole year, in the reporting currency.',
   }),
   note: text(REASON_MAX).optional().meta({ description: 'What the head says beside the amount, if anything.' }),
   attachmentIds: proposalAttachmentIds,
+  formAttachmentId: z.uuid().meta({ description: 'The BM-10 workbook, which must be included in attachmentIds.' }),
 };
 
-export const proposalBodySchema = z.strictObject({
-  year,
-  costCenterId: z.uuid().optional().meta({
-    description:
-      'The Cost Center the work is for, when the person answers for more than one that year (a department they head and one that starts on 1 January).',
-  }),
-  ...proposalFigures,
-});
-export const resubmissionBodySchema = z.strictObject(proposalFigures);
+function requireFormInAttachments(
+  body: { formAttachmentId: string; attachmentIds: string[] },
+  ctx: z.RefinementCtx,
+): void {
+  if (!body.attachmentIds.some((id) => id.toLowerCase() === body.formAttachmentId.toLowerCase())) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['formAttachmentId'],
+      message: 'The form must be included in attachmentIds.',
+    });
+  }
+}
+
+export const proposalBodySchema = z
+  .strictObject({
+    year,
+    costCenterId: z.uuid().optional().meta({
+      description:
+        'The Cost Center the work is for, when the person answers for more than one that year (a department they head and one that starts on 1 January).',
+    }),
+    ...proposalFigures,
+  })
+  .superRefine(requireFormInAttachments);
+export const resubmissionBodySchema = z.strictObject(proposalFigures).superRefine(requireFormInAttachments);
 export const returnBodySchema = z.strictObject({ reason: text(REASON_MAX) });
 /**
  * The decision of the spending approver on a version (`US-06-11`, `QĐ-111ad`): approve it, or return it to Finance with the reason that
@@ -160,6 +176,31 @@ const pagination = z.strictObject({
 export const page = <T extends z.ZodType>(item: T) =>
   successEnvelopeSchema(z.strictObject({ items: z.array(item), pagination }));
 
+export const PROPOSAL_FORM_LINES_MAX = 200;
+export const PROPOSAL_FORM_TEXT_MAX = 200;
+const formLineText = z.string().max(PROPOSAL_FORM_TEXT_MAX);
+const formLineMinor = z
+  .string()
+  .refine((amount) => /^\d+$/u.test(amount), { message: 'Use a whole number of dong.' })
+  .meta({ description: 'Whole dong as a decimal string, without separators.' });
+export const proposalFormLineSchema = z.strictObject({
+  row: z.number().int().positive().max(PROPOSAL_FORM_LINES_MAX),
+  software: formLineText,
+  plan: formLineText,
+  seats: z.number().int().positive(),
+  monthlyPriceMinor: formLineMinor,
+  months: z.number().int().min(1).max(12),
+  amountMinor: formLineMinor,
+  reason: formLineText,
+});
+export const proposalFormLinesSchema = z.strictObject({
+  attachmentId: z.uuid(),
+  lines: z.array(proposalFormLineSchema).max(PROPOSAL_FORM_LINES_MAX),
+  linesTotalMinor: formLineMinor,
+});
+export type ProposalFormLine = z.infer<typeof proposalFormLineSchema>;
+export type ProposalFormLines = z.infer<typeof proposalFormLinesSchema>;
+
 const proposalSchema = z.strictObject({
   id: z.uuid(),
   costCenter: costCenterRef,
@@ -172,6 +213,7 @@ const proposalSchema = z.strictObject({
   successorProposalId: z.uuid().nullable(),
   total: moneyView.meta({ description: 'The amount asked for: the same as requestedAmount.' }),
   requestedAmount: moneyView.meta({ description: 'The amount the head asked for the whole year (BM-10).' }),
+  formLines: proposalFormLinesSchema.nullable(),
   note: z.string().nullable().meta({ description: 'What the head wrote beside the amount; null when nothing.' }),
   submittedBy: employeeRef.nullable(),
   submittedAt: z.iso.datetime(),
@@ -190,6 +232,8 @@ const proposalSummarySchema = z.strictObject({
   state: z.enum(['SUBMITTED', 'WITHDRAWN', 'RETURNED', 'REVIEWED', 'CLOSED_FISCAL_YEAR_ENDED']),
   previousProposalId: z.uuid().nullable(),
   total: moneyView,
+  formTotalMinor: z.string().nullable(),
+  formLineCount: z.number().int().nonnegative().max(PROPOSAL_FORM_LINES_MAX).nullable(),
   submittedAt: z.iso.datetime(),
 });
 /**
@@ -229,9 +273,13 @@ export const versionSchema = z.strictObject({
     description:
       'What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it).',
   }),
+  pendingCarriedOver: moneyView.meta({
+    description:
+      'Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear.',
+  }),
   belowCarriedOver: z.boolean().meta({
     description:
-      'The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision.',
+      'Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall.',
   }),
   carriedOverShortfall: moneyView.meta({
     description:

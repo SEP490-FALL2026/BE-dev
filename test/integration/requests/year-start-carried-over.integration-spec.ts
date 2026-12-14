@@ -53,14 +53,22 @@ describe('what a Cost Center carries into the year, from the requests (T-BG2, QÄ
 
     return made;
   };
-  /** The department asks for ten seats of a plan, with no end, and they are approved as spend: each waits to be granted. */
-  const tenRightsWithNoEnd = async (u: Unit): Promise<string> => h.groupApproved(u, k2, await h.colleagues(u, 10));
+  /** The department asks for ten seats of a plan, with no end (legacy open-ended), and they are approved as spend: each waits to be granted. */
+  const tenRightsWithNoEnd = async (u: Unit): Promise<string> => {
+    const id = await h.groupApproved(u, k2, await h.colleagues(u, 10));
+    await h.ctx.sql.query(
+      `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = NULL, next_year_amount_minor = NULL WHERE id = $1`,
+      [id],
+    );
+
+    return id;
+  };
   /** A request for months of use approved as spend, whose approval kept `kept` of the year after (what the approval of a request for months writes). */
   const keptOf = async (u: Unit, kept: number): Promise<string> => {
     const id = await h.waitingForApprover(u, k2, { amount: 1 * M });
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     await h.ctx.sql.query(
-      `UPDATE access_requests SET term_months = 6, expected_end_date = NULL, budget_year = $2, next_year_amount_minor = $3 WHERE id = $1`,
+      `UPDATE access_requests SET term_until_year_end = false, term_months = 6, expected_end_date = NULL, budget_year = $2, next_year_amount_minor = $3 WHERE id = $1`,
       [id, h.year, kept],
     );
 

@@ -5,6 +5,7 @@ import { groundsNoteOf } from '../personnel-grounds.policy';
 import type { ReadAccess } from '../personnel-self-action.policy';
 import type { OldRightWire, TransferSnapshotWire } from '../transfer-grace/transfer-grace.dto';
 import { transferPhase } from '../transfer-grace/transfer-grace.policy';
+import { historyMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferChangeWire, TransferDetailWire, TransferRecordedWire, TransferSummaryWire } from './transfer.dto';
 import type { TransferChangeRecord, TransferRecord, TransferSummaryRecord } from './transfer.types';
 
@@ -120,6 +121,7 @@ export function toDetail(
       : null,
     oldRights: extras.oldRights,
     commitmentsReleased: full ? (record.snapshotBefore?.commitmentsReleased ?? []) : [],
+    moneyBack: historyMoneyBackOf(record.snapshotBefore, full),
     snapshot: full ? snapshotOf(record) : null,
     itHandover: extras.itHandover,
   };

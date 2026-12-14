@@ -10,7 +10,11 @@ describe('K1 renewal months', () => {
     };
 
     expect(renewalSubmitSchema.safeParse(body).success).toBe(true);
+    expect(
+      renewalSubmitSchema.safeParse({ assignmentId: body.assignmentId, businessReason: body.businessReason }).success,
+    ).toBe(true);
     expect(renewalSubmitSchema.safeParse({ ...body, longTerm: true }).success).toBe(false);
+    expect(renewalSubmitSchema.safeParse({ ...body, longTerm: false }).success).toBe(false);
   });
 
   it('publishes the current monthly-plan limit on renewal refusals', () => {

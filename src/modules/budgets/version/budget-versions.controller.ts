@@ -132,8 +132,8 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, ...MONEY_EXAMPLES],
+        'The body is invalid (VALIDATION_ERROR, a field it does not take included), the year has ended (BUDGET.YEAR_ENDED), or the total of the version is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, EXAMPLES.BELOW_CARRIED_OVER, ...MONEY_EXAMPLES],
     },
   )
   async create(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: VersionBodyDto) {
@@ -200,7 +200,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.FETCHED',
     description:
-      'One figure for the year: the base, the reserve and their total, what the Cost Center carries into the year (carriedOverNextYear) with the red flag when the base and the reserve together are below it (belowCarriedOver, never a refusal) and the amount that is missing (carriedOverShortfall), and whether Finance built it from the baseline because the department had no proposal (noProposalSubmitted).',
+      'Returns the annual base and reserve, the amount approved requests carry into the year (carriedOverNextYear), the red flag (belowCarriedOver) and the approved shortfall (carriedOverShortfall). Sending must also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall. noProposalSubmitted marks versions built from the baseline without a department proposal.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, READERS_ONLY, NOT_FOUND, INVALID)
   async get(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
@@ -222,8 +222,14 @@ export class BudgetVersionsController {
   @ApiErrorResponses(...AUTH_ERRORS, FINANCE_ONLY, NOT_FOUND, NOT_EDITABLE, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED) or the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`).',
-    examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, EXAMPLES.BASE_REASON_REQUIRED, ...MONEY_EXAMPLES],
+      'The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED), the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`), or the total after the edit is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).',
+    examples: [
+      VALIDATION_EXAMPLE,
+      EXAMPLES.YEAR_ENDED,
+      EXAMPLES.BASE_REASON_REQUIRED,
+      EXAMPLES.BELOW_CARRIED_OVER,
+      ...MONEY_EXAMPLES,
+    ],
   })
   async update(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
@@ -251,7 +257,7 @@ export class BudgetVersionsController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: `${NOT_EDITABLE_DESCRIPTION} Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH) and remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING).`,
+      description: `${NOT_EDITABLE_DESCRIPTION} Sending a version also requires an open and locked budget cycle (BUDGET_CYCLE.NOT_OPEN, BUDGET_CYCLE.NOT_LOCKED), a proposal still waiting (BUDGET.PROPOSAL_NOT_SUBMITTED), matching cycle currency (BUDGET.CYCLE_CURRENCY_MISMATCH), remaining within the annual ceiling (BUDGET_VERSION.OVER_CEILING), and covering approved and pending carried-over requests (BUDGET.BELOW_CARRIED_OVER_WITH_PENDING).`,
       // The proposal behind a first version was taken back or given back while it was being built.
       examples: [
         EXAMPLES.VERSION_NOT_EDITABLE,
@@ -260,6 +266,7 @@ export class BudgetVersionsController {
         EXAMPLES.CYCLE_NOT_LOCKED,
         EXAMPLES.OVER_ANNUAL_CEILING,
         EXAMPLES.CYCLE_CURRENCY_MISMATCH,
+        EXAMPLES.BELOW_CARRIED_OVER_WITH_PENDING,
       ],
     },
     {

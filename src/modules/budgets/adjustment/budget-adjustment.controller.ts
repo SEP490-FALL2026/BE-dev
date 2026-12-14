@@ -115,9 +115,10 @@ export class BudgetAdjustmentController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: `${TRANSFER_REFUSED}. Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).`,
+      description: `${TRANSFER_REFUSED}, or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).`,
       examples: [
         ...TRANSFER_REFUSED_EXAMPLES,
+        EXAMPLES.BELOW_CARRIED_OVER,
         CONFIRMATION.STATEMENT_NOT_ACCEPTED,
         CONFIRMATION.STATEMENT_OUTDATED,
         CONFIRMATION.CODE_INVALID,

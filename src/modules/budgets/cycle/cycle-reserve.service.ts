@@ -6,6 +6,7 @@ import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { BudgetCycleReserveOverAllocationError, BudgetCycleReserveOverShareCapError } from '../budget/budget.errors';
 import { effectiveReserveOf } from '../budget/budget.policy';
 import { VersionRepo } from '../budget/version.repo';
+import { CarriedOverContributions } from '../public/budgets.extension-points';
 import {
   allDepartmentsApprovedOf,
   reserveShareOf,
@@ -23,7 +24,15 @@ export class CycleReserveService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly budgets: BudgetFactsRepo,
     private readonly versions: VersionRepo,
+    private readonly carried: CarriedOverContributions,
   ) {}
+
+  /** Sum of APPROVED carried-over rows across all Cost Centers for `year` (`SPEC §4.2.5(b)`). */
+  async approvedCarriedOverTotal(year: number, tx?: DbTx): Promise<bigint> {
+    return (await this.carried.rowsOf(year, tx))
+      .filter((row) => row.group === 'APPROVED')
+      .reduce((sum, row) => sum + row.amountMinor, 0n);
+  }
 
   async thresholds(tx?: DbTx) {
     const warnPercent = Number(await this.parameters.getValue('SHARED_POOL_RESERVE_WARN_PERCENT', tx));

@@ -69,7 +69,7 @@ describe('BR-MF1-02 one-step reserve, supplementary files and a price left outsi
     }>(response).supplement;
     expect(file).toMatchObject({
       changedBy: { employeeId: u.head.employeeId },
-      expectedEndDate: { before: null, after: termEndOf(h.today(), 1) },
+      expectedEndDate: { before: `${h.today().slice(0, 4)}-12-31`, after: termEndOf(h.today(), 1) },
     });
     await h.budgetFor(u, { total: 10 * M });
     await resubmit(sent.id, u.head.account).expect(200);

@@ -65,13 +65,20 @@ export interface BeneficiaryGoneItem {
 export interface BeneficiaryGoneResult {
   cancelled: BeneficiaryGoneItem[];
   needsItCheck: BeneficiaryGoneItem[];
+  /** Money released back to the budget from cancelled requests and group lines, summed by currency. */
+  released: { currency: string; amountMinor: bigint }[];
 }
+
+/** Grant lifecycle stage of an open request or group line in transfer preview (SPEC 1.7 §4.5.1). */
+export type RequestGrantStage = 'NOT_APPROVED' | 'WAITING_GRANT' | 'GRANTING' | 'DONE';
 
 /** A request, or the line of the person in a request for a group, that closing would deal with, as the preview tells it. */
 export interface BeneficiaryGonePreviewItem extends BeneficiaryGoneItem {
   type: string;
   /** The state of the request; of the line of the person when the request is for a group. */
   state: string;
+  /** Grant stage derived from the single rule table (`grantStageOf`). */
+  grantStage: RequestGrantStage;
 }
 
 /**
@@ -96,6 +103,13 @@ export interface TransferReleaseInput {
   effectiveOn: BusinessDate;
   rights: readonly { assignmentId: string; provisioningType: ProvisioningKind }[];
   now?: Date;
+}
+
+/** Read-only preview input for `previewReleaseForTransfer` (no `transferId` or locks; deducts step (1) releases first). */
+export interface TransferReleasePreviewInput {
+  effectiveOn: BusinessDate;
+  rights: readonly { assignmentId: string; provisioningType: ProvisioningKind }[];
+  alreadyReleasedByRequest?: ReadonlyMap<string, bigint>;
 }
 
 /** What went back to the budget for the rights of a transfer, by currency in the smallest unit; nothing when it was released before. */

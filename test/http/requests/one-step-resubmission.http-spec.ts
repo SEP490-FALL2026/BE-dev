@@ -30,6 +30,7 @@ const view = {
   lineCount: 1,
   businessReason: 'Work',
   termMonths: null,
+  termUntilYearEnd: false,
   expectedEndDate: null,
   serviceAccount: null,
   renewal: null,

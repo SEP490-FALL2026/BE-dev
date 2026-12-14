@@ -1,3 +1,5 @@
+> **Cũ (0.5) — KHÔNG dùng.** Prompt mới: `PROMPT-A0.md`, `PROMPT-A.md`, `PROMPT-B.md` (SPEC 0.8).
+
 # PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.5, PLAN 0.5)
 
 Bạn code Đợt 2 cho BE SaaS-Sentry: mọi tác vụ thu hồi có hạn và được nhắc khi quá hạn, hai ngày "ân hạn" / "hạn thu hồi" tách bạch, route ứng viên kế nhiệm,

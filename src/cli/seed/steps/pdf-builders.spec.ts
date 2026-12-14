@@ -64,4 +64,28 @@ describe('pdf-builders (Vietnamese VAT invoice + Unicode text layer)', () => {
     expect(text).toContain('812.500');
     expect(text).toContain('8.937.500');
   });
+
+  it.each([
+    ['2026-12-01', 'W9-INV-FIGMA-202609', '2026-09'],
+    ['2026-12-10', 'W9-INV-FIGMA-202609', '2026-09'],
+    ['2026-12-26', 'W9-INV-GITHUB-202609', '2026-09'],
+  ] as const)(
+    'preserves stream bytes ending with CR (\\r) when extracting text (%s %s)',
+    async (issuedOn, vendorInvoiceNumber, servicePeriodMonth) => {
+      const pdf = await invoicePdf({
+        vendorInvoiceNumber,
+        vendorName: 'Atlassian',
+        productName: 'Jira Standard',
+        issuedOn,
+        servicePeriodMonth,
+        quantity: 8,
+        unitPrice: '212000',
+        netAmount: '1696000',
+      });
+
+      const text = extractPdfText(pdf.bytes);
+      expect(text).toContain('Hóa đơn giá trị gia tăng');
+      expect(text).toContain(vendorInvoiceNumber);
+    },
+  );
 });

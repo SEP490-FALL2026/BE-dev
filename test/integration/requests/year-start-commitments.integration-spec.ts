@@ -82,9 +82,15 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
   };
   /** A request approved as spend this year, which waits for the IT Admin: it holds this year's commitment, as the approval made it. */
   const approved = async (u: Unit, plan = k2, termMonths: number | null = null): Promise<string> => {
-    // Sent for a right with no end, as a member's is (`termMonths` null): the approval holds it as such, from the day it was made.
     const id = await h.waitingForApprover(u, plan, { amount: 1 * M, termMonths });
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    // Simulate a legacy pre-D1 open-ended request (no end) when termMonths is null.
+    if (termMonths === null) {
+      await h.ctx.sql.query(
+        `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = NULL, next_year_amount_minor = NULL WHERE id = $1`,
+        [id],
+      );
+    }
 
     return id;
   };
@@ -231,6 +237,10 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
       const u = await unit();
       const people = await h.colleagues(u, 3);
       const group = await h.groupApproved(u, k2, people);
+      await h.ctx.sql.query(
+        `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = NULL, next_year_amount_minor = NULL WHERE id = $1`,
+        [group],
+      );
       await granted(group, { employeeId: people[0].employeeId });
       await granted(group, { employeeId: people[1].employeeId, complete: false });
 

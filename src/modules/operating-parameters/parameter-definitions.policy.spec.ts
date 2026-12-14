@@ -31,6 +31,7 @@ describe('operating parameter definitions (US-01-04)', () => {
     expect(defaults.RULE_SCHEDULE_G1_G2).toBe('DAILY');
     expect(defaults.RULE_SCHEDULE_G3_G4).toBe('WEEKLY');
     expect(defaults.AI_PROVIDER_MODE).toBe('SIMULATED');
+    expect(defaults.SHARED_POOL_RESERVE_CAP_PERCENT).toBe(30);
   });
 
   it('has no budget period kind and no high-value threshold: the budget period is the fiscal year (AC-8, AC-14)', () => {

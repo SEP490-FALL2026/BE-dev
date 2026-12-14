@@ -13,6 +13,8 @@ describe('QĐ-111al, R-15, R-46: what is left of the budget of the year after fo
       remainingMinor: 40n * M,
       remainingAfterMinor: 15n * M,
       warning: false,
+      ceilingRemainingAfterMinor: null,
+      ceilingWarning: false,
     });
   });
 
@@ -43,6 +45,8 @@ describe('QĐ-111al, R-15, R-46: what is left of the budget of the year after fo
       remainingMinor: null,
       remainingAfterMinor: null,
       warning: false,
+      ceilingRemainingAfterMinor: null,
+      ceilingWarning: false,
     });
   });
 
@@ -57,6 +61,58 @@ describe('QĐ-111al, R-15, R-46: what is left of the budget of the year after fo
       remainingMinor: 34n * M,
       remainingAfterMinor: -(1n * M),
       warning: true,
+      ceilingRemainingAfterMinor: null,
+      ceilingWarning: false,
+    });
+  });
+
+  it('VD-17c (MUT-14): warns when ceiling - sharedPoolReserve - approvedAll - pendingOtherAll - thisMinor < 0', () => {
+    const out = nextYearBudgetOf({
+      year: 2027,
+      approvedMinor: null,
+      keptByOthersMinor: 0n,
+      thisMinor: 30n * M,
+      ceiling: {
+        annualCeilingMinor: 1_000n * M,
+        sharedPoolReserveMinor: 100n * M,
+        approvedAllMinor: 880n * M,
+        pendingOtherAllMinor: 0n,
+      },
+    });
+
+    expect(out).toEqual({
+      year: 2027,
+      approvedMinor: null,
+      remainingMinor: null,
+      remainingAfterMinor: null,
+      warning: false,
+      ceilingRemainingAfterMinor: -(10n * M),
+      ceilingWarning: true,
+    });
+  });
+
+  it('R-2 (K-4): subtracts pendingOtherAllMinor from ceilingRemainingAfterMinor and warns when negative', () => {
+    const out = nextYearBudgetOf({
+      year: 2027,
+      approvedMinor: null,
+      keptByOthersMinor: 0n,
+      thisMinor: 30n * M,
+      ceiling: {
+        annualCeilingMinor: 1_000n * M,
+        sharedPoolReserveMinor: 100n * M,
+        approvedAllMinor: 800n * M,
+        pendingOtherAllMinor: 80n * M,
+      },
+    });
+
+    expect(out).toEqual({
+      year: 2027,
+      approvedMinor: null,
+      remainingMinor: null,
+      remainingAfterMinor: null,
+      warning: false,
+      ceilingRemainingAfterMinor: -(10n * M),
+      ceilingWarning: true,
     });
   });
 });

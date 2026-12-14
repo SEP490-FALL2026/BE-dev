@@ -1,4 +1,5 @@
 import { BudgetProposalBodyDto, DecisionBodyDto, VersionBodyDto } from '../../../src/modules/budgets/budget/budget.dto';
+import { OBJECT_STORAGE } from '../../../src/infrastructure/object-storage/object-storage.port';
 import { BudgetFactsService } from '../../../src/modules/budgets/budget/budget-facts.service';
 import { ProposalService } from '../../../src/modules/budgets/proposal/proposal.service';
 import { VersionDecisionService } from '../../../src/modules/budgets/version/version-decision.service';
@@ -8,6 +9,8 @@ import type { HttpTestApp } from '../http-test-app';
 import { attachedVersionFile, sendingCycleLock, uploadedProposalFile } from '../budget-files';
 import { issueVersions } from '../budget-issuance';
 import { DecisionChecklists } from '../decision-checklist';
+import { fixtureMinor } from '../bm10-file';
+import { FakeObjectStorage } from '../fake-object-storage';
 import { principalOf, sent } from './account.builder';
 
 /*
@@ -31,10 +34,17 @@ export interface ApprovedBudgetInput {
 export async function approvedBudget<T>(ctx: HttpTestApp, input: ApprovedBudgetInput): Promise<T> {
   const head = await principalOf(ctx, input.headToken);
   // BM-10 names one file at least, and a version is sent with one at least (QĐ-111ab, QĐ-111ac).
-  const attachmentIds = [await uploadedProposalFile(ctx.sql, head.employeeId)];
+  const storage = ctx.app.get<unknown>(OBJECT_STORAGE);
+  if (!(storage instanceof FakeObjectStorage)) throw new Error('Budget fixtures require fake object storage.');
+  const formAttachmentId = await uploadedProposalFile(ctx.sql, storage, head.employeeId, {
+    requestedMinor: fixtureMinor((input.proposal as { requestedAmount?: unknown }).requestedAmount),
+  });
   const proposal = await ctx.app
     .get(ProposalService, { strict: false })
-    .submit(head, BudgetProposalBodyDto.create(sent({ attachmentIds, ...input.proposal })));
+    .submit(
+      head,
+      BudgetProposalBodyDto.create(sent({ ...input.proposal, attachmentIds: [formAttachmentId], formAttachmentId })),
+    );
   const versions = ctx.app.get(VersionService, { strict: false });
   const finance = await principalOf(ctx, input.financeToken);
   const version = await ctx.app

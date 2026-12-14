@@ -40,7 +40,7 @@ describe('the routes of the budget lines (HTTP contract, no database)', () => {
 
   const ids = (count: number) =>
     Array.from({ length: count }, (_, index) => `3f0c7d54-9e1b-4f6a-8d2c-${String(index).padStart(12, '0')}`);
-  const bm10 = { requestedAmount: { amount: '70000000' }, attachmentIds: ids(1) };
+  const bm10 = { requestedAmount: { amount: '70000000' }, attachmentIds: ids(1), formAttachmentId: ids(1)[0] };
 
   describe.each([
     ['budgetProposalSubmit', '/api/v1/budget-proposals', { year: 2027, ...bm10 }],
