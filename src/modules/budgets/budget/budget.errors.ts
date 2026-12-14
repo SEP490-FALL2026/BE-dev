@@ -1,5 +1,19 @@
 import type { ReleaseRefusal } from './commitment-release.policy';
 
+/** The base and reserve of a version together fall below what approved requests already carry into the year (`SPEC §4.2.3`). */
+export class BudgetBelowCarriedOverError extends Error {
+  readonly shortfallMinor: bigint;
+
+  constructor(
+    readonly carriedOverMinor: bigint,
+    readonly totalMinor: bigint,
+  ) {
+    super('The total of the version is below the amount the requests already carry into the year.');
+    this.name = 'BudgetBelowCarriedOverError';
+    this.shortfallMinor = carriedOverMinor - totalMinor;
+  }
+}
+
 /** The proposal does not exist, or the caller has no part in it: the two answer alike so one cannot be probed. */
 export class BudgetProposalNotFoundError extends Error {
   constructor() {

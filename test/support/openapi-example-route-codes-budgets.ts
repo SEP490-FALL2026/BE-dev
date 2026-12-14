@@ -44,6 +44,10 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
     },
+    budgetCycleCarriedOverList: {
+      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    },
     budgetCycleGet: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
     },
@@ -83,6 +87,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'BUDGET_ADJUSTMENT.KIND_RETIRED',
         'BUDGET_ADJUSTMENT.INVALID_SHAPE',
         'BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR',
+        'BUDGET.BELOW_CARRIED_OVER',
         'BUDGET_ADJUSTMENT.OVER_BASE',
         'BUDGET_ADJUSTMENT.OVER_REMAINING',
         'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING',
@@ -236,6 +241,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'FINANCE.SETUP_INCOMPLETE',
       ],
       '422': [
+        'BUDGET.BELOW_CARRIED_OVER',
         'BUDGET.CURRENCY_NOT_REPORTING',
         'BUDGET.YEAR_ENDED',
         'CURRENCY_NOT_SUPPORTED',
@@ -283,6 +289,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '409': ['BUDGET.VERSION_NOT_EDITABLE'],
       '422': [
         'BUDGET.BASE_REASON_REQUIRED',
+        'BUDGET.BELOW_CARRIED_OVER',
         'BUDGET.CURRENCY_NOT_REPORTING',
         'BUDGET.YEAR_ENDED',
         'CURRENCY_NOT_SUPPORTED',

@@ -132,8 +132,8 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, ...MONEY_EXAMPLES],
+        'The body is invalid (VALIDATION_ERROR, a field it does not take included), the year has ended (BUDGET.YEAR_ENDED), or the total of the version is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, EXAMPLES.BELOW_CARRIED_OVER, ...MONEY_EXAMPLES],
     },
   )
   async create(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: VersionBodyDto) {
@@ -222,8 +222,14 @@ export class BudgetVersionsController {
   @ApiErrorResponses(...AUTH_ERRORS, FINANCE_ONLY, NOT_FOUND, NOT_EDITABLE, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED) or the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`).',
-    examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, EXAMPLES.BASE_REASON_REQUIRED, ...MONEY_EXAMPLES],
+      'The body is invalid (VALIDATION_ERROR), the year has ended (BUDGET.YEAR_ENDED), the base is changed with no reason (BUDGET.BASE_REASON_REQUIRED, `baseReason`), or the total after the edit is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER).',
+    examples: [
+      VALIDATION_EXAMPLE,
+      EXAMPLES.YEAR_ENDED,
+      EXAMPLES.BASE_REASON_REQUIRED,
+      EXAMPLES.BELOW_CARRIED_OVER,
+      ...MONEY_EXAMPLES,
+    ],
   })
   async update(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,

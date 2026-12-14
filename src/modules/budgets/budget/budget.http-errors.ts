@@ -40,6 +40,7 @@ import {
   BudgetCurrentExistsError,
   BudgetBaselineVersionNotAllowedError,
   BudgetBaseReasonRequiredError,
+  BudgetBelowCarriedOverError,
   BudgetCostCenterRequiredError,
   BudgetCycleCurrencyMismatchError,
   BudgetOverAnnualCeilingError,
@@ -145,6 +146,13 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetBaseReasonRequiredError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BASE_REASON_REQUIRED', error.message);
+  }
+  if (error instanceof BudgetBelowCarriedOverError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BELOW_CARRIED_OVER', error.message, {
+      carriedOverMinor: error.carriedOverMinor.toString(),
+      totalMinor: error.totalMinor.toString(),
+      shortfallMinor: error.shortfallMinor.toString(),
+    });
   }
   if (error instanceof BudgetCostCenterRequiredError) {
     return refuse(
@@ -338,6 +346,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   BASELINE_VERSION_NOT_ALLOWED: example(new BudgetBaselineVersionNotAllowedError('HAS_PROPOSAL')),
   CYCLE_CURRENCY_MISMATCH: example(new BudgetCycleCurrencyMismatchError('VND', 'USD')),
   BASE_REASON_REQUIRED: example(new BudgetBaseReasonRequiredError()),
+  BELOW_CARRIED_OVER: example(new BudgetBelowCarriedOverError(2_000_000n, 1_500_000n)),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
