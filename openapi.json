@@ -52957,6 +52957,328 @@
         "tags": ["budget-proposals"]
       }
     },
+    "/api/v1/budget-proposals/form-check": {
+      "post": {
+        "description": "Checks the workbook before submission. An employee can check one workbook at a time.",
+        "operationId": "budgetProposalFormCheck",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalFormCheckBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The lines, calculated total, workbook total and any problems. Supply an amount to check it against the workbook total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ProposalFormCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_PROPOSAL.FORM_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the head of a department can check a form.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.NOT_YOUR_COST_CENTER": {
+                    "summary": "Only the head of the department proposes a budget for its Cost Center.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.NOT_YOUR_COST_CENTER",
+                        "message": "Only the head of the department proposes a budget for its Cost Center.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The uploaded proposal document is not available to the caller (BUDGET_ATTACHMENT.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_ATTACHMENT.NOT_FOUND": {
+                    "summary": "The document is not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.NOT_FOUND",
+                        "message": "The document is not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The department has no Cost Center in use (FINANCE.SETUP_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "FINANCE.SETUP_INCOMPLETE": {
+                    "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "FINANCE.SETUP_INCOMPLETE",
+                        "message": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                        "details": { "departmentId": "<department-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request or amount is invalid, or the reporting currency is incompatible with BM-10.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CURRENCY_NOT_REPORTING": {
+                    "summary": "Budgets are kept in VND, not USD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CURRENCY_NOT_REPORTING",
+                        "message": "Budgets are kept in VND, not USD.",
+                        "details": { "currency": "USD", "reporting": "VND" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CURRENCY_NOT_SUPPORTED": {
+                    "summary": "The currency XYZ is not supported.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CURRENCY_NOT_SUPPORTED",
+                        "message": "The currency XYZ is not supported.",
+                        "details": { "currency": "XYZ", "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 2 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 2 decimal digit(s).",
+                        "details": { "allowedDecimals": 2, "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "requestedAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Check an uploaded BM-10 workbook",
+        "tags": ["budget-proposals"]
+      }
+    },
     "/api/v1/budget-proposals/{id}": {
       "get": {
         "operationId": "budgetProposalGet",
@@ -140488,6 +140810,114 @@
               }
             },
             "required": ["proposal"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckBodyDto": {
+        "type": "object",
+        "properties": {
+          "attachmentId": { "type": "string", "format": "uuid" },
+          "amount": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "The amount the head asks for the whole year, in the reporting currency."
+          }
+        },
+        "required": ["attachmentId"],
+        "additionalProperties": false
+      },
+      "ProposalFormCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": { "type": "integer", "exclusiveMinimum": true, "maximum": 200, "minimum": 0 },
+                    "software": { "type": "string" },
+                    "plan": { "type": "string" },
+                    "seats": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                    "monthlyPriceMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "months": { "type": "integer", "minimum": 1, "maximum": 12 },
+                    "amountMinor": {
+                      "type": "string",
+                      "description": "Whole dong as a decimal string, without separators."
+                    },
+                    "reason": { "type": "string" }
+                  },
+                  "required": [
+                    "row",
+                    "software",
+                    "plan",
+                    "seats",
+                    "monthlyPriceMinor",
+                    "months",
+                    "amountMinor",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "linesTotalMinor": { "type": "string" },
+              "formTotalMinor": { "type": "string", "nullable": true },
+              "problems": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "FILE_UNREADABLE",
+                        "NOT_A_FORM",
+                        "MISSING_COLUMN",
+                        "NO_TOTAL_ROW",
+                        "NO_LINES",
+                        "BLANK_ROW",
+                        "REQUIRED_EMPTY",
+                        "WRONG_TYPE",
+                        "MONTHS_OUT_OF_RANGE",
+                        "LINE_MISMATCH",
+                        "TOTAL_ROW_MISMATCH",
+                        "TOTAL_MISMATCH"
+                      ]
+                    },
+                    "row": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 200,
+                      "nullable": true,
+                      "minimum": 0
+                    },
+                    "column": { "type": "string", "nullable": true },
+                    "expected": { "type": "string", "nullable": true },
+                    "actual": { "type": "string", "nullable": true }
+                  },
+                  "required": ["kind", "row", "column", "expected", "actual"],
+                  "additionalProperties": false
+                }
+              },
+              "truncated": { "type": "boolean" }
+            },
+            "required": ["lines", "linesTotalMinor", "formTotalMinor", "problems", "truncated"],
             "additionalProperties": false,
             "nullable": true
           }

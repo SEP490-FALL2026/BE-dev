@@ -157,6 +157,56 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
         attachmentIds: [id],
         formAttachmentId: id,
       });
+    const formCheck = (head: Person, attachmentId: string, amount?: number) =>
+      request(h.server())
+        .post('/api/v1/budget-proposals/form-check')
+        .set(h.as(head.account))
+        .send({ attachmentId, ...(amount === undefined ? {} : { amount: h.money(amount) }) });
+
+    it('VD-40 shows all three mismatches without creating a proposal', async () => {
+      const { head } = await fresh('P-P40');
+      const wrongLines = lines.map((line, index) =>
+        index === 0 ? line.map((value, column) => (column === 5 ? '27500000' : value)) : line,
+      );
+      const content = await buildBm10File({ lines: wrongLines, totalMinor: 70_700_000n });
+      const file = await uploadedProposalFile(h.ctx.sql, h.storage, head.employeeId, {
+        requestedMinor: amount,
+        content,
+      });
+      const before = await h.budgetRows('budget_proposals');
+      const result = await formCheck(head, file, 70_200_000).expect(200);
+      expect(h.dataOf(result)).toMatchObject({
+        linesTotalMinor: '70200000',
+        formTotalMinor: '70700000',
+        problems: [
+          { kind: 'TOTAL_MISMATCH', row: null, expected: '70200000', actual: '70700000' },
+          { kind: 'LINE_MISMATCH', row: 8, expected: '27000000', actual: '27500000' },
+          { kind: 'TOTAL_ROW_MISMATCH', row: 10, expected: '70200000', actual: '70700000' },
+        ],
+        truncated: false,
+      });
+      expect(await h.budgetRows('budget_proposals')).toBe(before);
+    });
+
+    it('VD-40a shows the total and lines with no requested amount', async () => {
+      const { head } = await fresh('P-P40A');
+      const result = await formCheck(head, await formOf(head)).expect(200);
+      expect(h.dataOf(result)).toMatchObject({
+        formTotalMinor: '70200000',
+        problems: [],
+        lines: [{ software: 'Figma' }, { software: 'Jira' }],
+      });
+    });
+
+    it('VD-40b hides a file uploaded by someone else and skips the storage read', async () => {
+      const owner = await fresh('P-P40B');
+      const caller = await fresh('P-P40C');
+      const file = await formOf(owner.head);
+      const reads = h.storage.prefixReads.length;
+      const result = await formCheck(caller.head, file).expect(404);
+      expect(h.codeOf(result)).toBe('BUDGET_ATTACHMENT.NOT_FOUND');
+      expect(h.storage.prefixReads).toHaveLength(reads);
+    });
 
     it('VD-31 persists both lines and keeps detail data off the list', async () => {
       const { head } = await fresh('P-F31');
@@ -232,10 +282,14 @@ describe('budgets over HTTP: the proposals of the heads (integration, real Postg
       const file = await formOf(head);
       const attachments = h.ctx.app.get(BudgetAttachmentRepo);
       const found = await attachments.find(file);
-      const find = jest.spyOn(attachments, 'find').mockResolvedValueOnce({ ...found!, finalObjectKey: null });
+      const recordWithoutKey = { ...found!, finalObjectKey: null };
+      const find = jest.spyOn(attachments, 'find').mockResolvedValueOnce(recordWithoutKey);
       try {
         const refused = await h.submitProposal({ year: h.next, ...body(file) }, head.account).expect(422);
         expect(h.codeOf(refused)).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
+        find.mockResolvedValueOnce(recordWithoutKey);
+        const preview = await formCheck(head, file).expect(404);
+        expect(h.codeOf(preview)).toBe('BUDGET_ATTACHMENT.NOT_FOUND');
       } finally {
         find.mockRestore();
       }
