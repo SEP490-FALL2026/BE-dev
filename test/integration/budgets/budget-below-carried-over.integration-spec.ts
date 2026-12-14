@@ -187,6 +187,10 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
   });
 
   it('VD-15b (MUT-8): TRANSFER adjustment creating first 2027 version for FIN with 400k < 600k carriedOver returns 422 and writes nothing', async () => {
+    setDay('2026-06-01');
+    await h.ctx.sql.query(
+      `UPDATE budget_cycles SET submission_deadline = DATE '2026-11-30', decision_deadline = DATE '2026-12-15' WHERE year = 2027`,
+    );
     const giver = await makeUnit('BCO-GV15');
     const fin = await makeUnit('BCO-FN15');
     // Give `giver` an approved 2027 budget of 10M; `fin` has NO 2027 version yet, but 600,000 carried over into 2027.

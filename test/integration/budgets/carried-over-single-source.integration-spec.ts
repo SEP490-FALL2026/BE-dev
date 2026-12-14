@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { CarriedOverContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
 import { GroupHarness } from '../../support/group-harness';
@@ -56,7 +57,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
       unit.department.id,
     ]);
     await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await h.roomFor(unit, 100_000_000);
+    await h.budgetFor(unit, { total: 100_000_000 });
 
     return unit;
   };
@@ -156,16 +157,25 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     await h.claim(task.id).expect(200);
     await h.complete(task.id, { evidence: 'Granted for VD-16' }, h.it1).expect(200);
 
-    // Person A transfers from ENG to FIN effective 20/12/2026; seat continues into 2027.
+    // Seat is handed over to FIN (owning_department_id = fin.department.id) while request.cost_center_id stays ENG.
+    // On 01/01/2027 judgeBatch attributes the running seat to FIN's Cost Center (same rule as year-start-commitments).
+    const oldAssignmentId = (
+      await h.ctx.sql.query<{ id: string }>(
+        `SELECT assignment_id AS id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'GRANT'`,
+        [requestId],
+      )
+    ).rows[0].id;
+    const nextAssignmentId = randomUUID();
+    await h.ctx.sql.query(`UPDATE license_assignments SET valid_until = valid_from + 1 WHERE id = $1`, [
+      oldAssignmentId,
+    ]);
     await h.ctx.sql.query(
-      `UPDATE employee_placements SET valid_to = DATE '2026-12-19' WHERE employee_id = $1 AND valid_to IS NULL`,
-      [eng.member.employeeId],
-    );
-    await h.ctx.sql.query(
-      `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
-       SELECT gen_random_uuid(), organization_id, $1, $2, DATE '2026-12-20'
-         FROM employee_placements WHERE employee_id = $1 AND valid_to = DATE '2026-12-19'`,
-      [eng.member.employeeId, fin.department.id],
+      `INSERT INTO license_assignments
+       SELECT (jsonb_populate_record(NULL::license_assignments, to_jsonb(a) || jsonb_build_object(
+                 'id', $2::uuid, 'source', 'HANDOVER', 'predecessor_id', a.id, 'valid_from', a.valid_until, 'valid_until', NULL,
+                 'granted_on', NULL, 'owning_department_id', $3::uuid, 'created_at', now()))).*
+         FROM license_assignments a WHERE a.id = $1`,
+      [oldAssignmentId, nextAssignmentId, fin.department.id],
     );
 
     const rows = (await carried().rowsOf(2027)).filter((row) => row.requestId === requestId);

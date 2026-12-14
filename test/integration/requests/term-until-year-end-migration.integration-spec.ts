@@ -25,6 +25,7 @@ interface Seed {
   costCenterId: string;
   empId: string;
   emp2Id: string;
+  emp3Id: string;
   appUserId: string;
   k1MonthlyPlanId: string;
   k1AnnualPlanId: string;
@@ -66,6 +67,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
       costCenterId: randomUUID(),
       empId: randomUUID(),
       emp2Id: randomUUID(),
+      emp3Id: randomUUID(),
       appUserId: randomUUID(),
       k1MonthlyPlanId: randomUUID(),
       k1AnnualPlanId: randomUUID(),
@@ -95,8 +97,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
     await sql.query(
       `INSERT INTO employees (id, organization_id, employee_code, full_name, work_email, employment_type, hire_date, updated_at)
        VALUES ($1, $2, 'E1', 'User One', 'e1@corp.test', 'STAFF'::"EmploymentType", '2025-01-01'::date, now()),
-              ($3, $2, 'E2', 'User Two', 'e2@corp.test', 'STAFF'::"EmploymentType", '2025-01-01'::date, now())`,
-      [seed.empId, seed.orgId, seed.emp2Id],
+              ($3, $2, 'E2', 'User Two', 'e2@corp.test', 'STAFF'::"EmploymentType", '2025-01-01'::date, now()),
+              ($4, $2, 'E3', 'User Three', 'e3@corp.test', 'STAFF'::"EmploymentType", '2025-01-01'::date, now())`,
+      [seed.empId, seed.orgId, seed.emp2Id, seed.emp3Id],
     );
     await sql.query(
       `INSERT INTO app_users (id, organization_id, employee_id, login_email, normalized_login_email, status, updated_at)
@@ -173,11 +176,11 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         is_machine_account, machine_account_note, personal_commitment_months, billing_anchor_on,
         failed_at, cancelled_at, created_by_app_user_id
       ) VALUES (
-        $1, $2, 'PERSONAL', 'BASELINE', $3, $4, $5,
-        $6, lower($6), $7,
-        $8::date, 'RECORDED', $9::date, $10::date,
-        $11, $12, $13, $14::date,
-        $15, $16, $17
+        $1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5,
+        $6, lower($6), NULL,
+        $7::date, 'RECORDED', $8::date, $9::date,
+        $10, $11, $12, $13::date,
+        $14, $15, $16
       )`,
       [
         id,
@@ -186,7 +189,6 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         opts.subscriptionId ?? null,
         opts.employeeId ?? seed.empId,
         opts.account,
-        seed.costCenterId,
         opts.validFrom ?? '2026-03-01',
         opts.validUntil ?? null,
         opts.expectedEndDate ?? null,
@@ -247,9 +249,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
       const failedSeatId = await insertAssignment(seed, {
         planId: seed.k2PlanId,
         subscriptionId: seed.subId,
-        employeeId: seed.emp2Id,
+        employeeId: seed.emp3Id,
         account: 'failed@corp.test',
-        validUntil: '2026-03-01',
+        validUntil: null,
         failedAt: new Date('2026-05-02T00:00:00Z'),
       });
       const k1AnnualSeatId = await insertAssignment(seed, {
@@ -301,6 +303,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         subscriptionId: seed.subId,
         employeeId: seed.emp2Id,
         account: 'renewal-base@corp.test',
+        validFrom: '2026-06-01',
         expectedEndDate: '2026-11-15',
       });
       const vd28cReqId = randomUUID();
