@@ -15,20 +15,23 @@ export const renewalSubmitSchema = z
   .strictObject({
     assignmentId: z.uuid(),
     /**
-     * The months of use to go on for (`QĐ-111i`): the rule of the kind of the plan judges the number when the request is sent, 1 to 12 for
-     * a plan bought by the month and 1 to 12 for the others (422 `ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE`). Exactly one of this and
-     * `longTerm`.
+     * The months of use to go on for (`QĐ-111i`): 1 to 12; omit to renew until 31 December of the start year
+     * (K1 annual plans default to 12). Cannot be combined with `longTerm`.
      */
     extensionMonths: z.number().int().optional(),
     /**
-     * `true`: go on with no end (_Dùng lâu dài_), for a plan of seats or internal software; never for a person with a term (422
-     * `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED`). Exactly one of this and `extensionMonths`.
+     * Deprecated: long-term rights with no end are no longer allowed; sending `true` returns 422
+     * `ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED`. Cannot be combined with `extensionMonths`.
      */
-    longTerm: z.literal(true).optional(),
+    longTerm: z.boolean().optional().meta({
+      deprecated: true,
+      description:
+        'Deprecated: long-term rights are no longer allowed (422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED when true). Omit extensionMonths to renew until 31 December of the start year.',
+    }),
     businessReason: reason,
   })
-  .refine((body) => (body.longTerm === undefined) !== (body.extensionMonths === undefined), {
-    message: 'Give exactly one of extensionMonths and longTerm.',
+  .refine((body) => !(body.longTerm !== undefined && body.extensionMonths !== undefined), {
+    message: 'Do not give both extensionMonths and longTerm.',
     path: ['extensionMonths'],
   });
 

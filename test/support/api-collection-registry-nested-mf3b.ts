@@ -31,6 +31,43 @@ export const NESTED_ARRAYS_MF3B: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when OLD_RIGHTS_MAX changes.',
   },
   {
+    key: 'departmentTransferGet#moneyBack.cancelledRequests',
+    classification: 'bounded',
+    findings: [],
+    owner: 'g6-transfer-record',
+    businessMaximum: {
+      maxItems: 200,
+      source: 'OLD_RIGHTS_MAX in transfer-grace.dto.ts, the maxItems of the array: one entry per currency.',
+    },
+    rationale: 'Money returned from cancelled open paid requests when the transfer took effect, grouped by currency.',
+    removeWhen: 'Review when OLD_RIGHTS_MAX changes.',
+  },
+  {
+    key: 'departmentTransferGet#moneyBack.unusedRightMonths',
+    classification: 'bounded',
+    findings: [],
+    owner: 'g6-transfer-record',
+    businessMaximum: {
+      maxItems: 200,
+      source: 'OLD_RIGHTS_MAX in transfer-grace.dto.ts, the maxItems of the array: one entry per currency.',
+    },
+    rationale: 'Money returned from unused months of old rights when the transfer took effect, grouped by currency.',
+    removeWhen: 'Review when OLD_RIGHTS_MAX changes.',
+  },
+  {
+    key: 'departmentTransferGet#moneyBack.total',
+    classification: 'bounded',
+    findings: [],
+    owner: 'g6-transfer-record',
+    businessMaximum: {
+      maxItems: 200,
+      source: 'OLD_RIGHTS_MAX in transfer-grace.dto.ts, the maxItems of the array: one entry per currency.',
+    },
+    rationale:
+      'Combined money returned to the old department budget when the transfer took effect, grouped by currency.',
+    removeWhen: 'Review when OLD_RIGHTS_MAX changes.',
+  },
+  {
     key: 'departmentTransferGet#snapshot.before.rights',
     classification: 'bounded',
     findings: [],

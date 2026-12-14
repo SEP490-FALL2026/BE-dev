@@ -40,6 +40,7 @@ import {
   BudgetCurrentExistsError,
   BudgetBaselineVersionNotAllowedError,
   BudgetBaseReasonRequiredError,
+  BudgetBelowCarriedOverError,
   BudgetCostCenterRequiredError,
   BudgetCycleCurrencyMismatchError,
   BudgetOverAnnualCeilingError,
@@ -145,6 +146,13 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetBaseReasonRequiredError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BASE_REASON_REQUIRED', error.message);
+  }
+  if (error instanceof BudgetBelowCarriedOverError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.BELOW_CARRIED_OVER', error.message, {
+      carriedOverMinor: error.carriedOverMinor.toString(),
+      totalMinor: error.totalMinor.toString(),
+      shortfallMinor: error.shortfallMinor.toString(),
+    });
   }
   if (error instanceof BudgetCostCenterRequiredError) {
     return refuse(
@@ -338,6 +346,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   BASELINE_VERSION_NOT_ALLOWED: example(new BudgetBaselineVersionNotAllowedError('HAS_PROPOSAL')),
   CYCLE_CURRENCY_MISMATCH: example(new BudgetCycleCurrencyMismatchError('VND', 'USD')),
   BASE_REASON_REQUIRED: example(new BudgetBaseReasonRequiredError()),
+  BELOW_CARRIED_OVER: example(new BudgetBelowCarriedOverError(2_000_000n, 1_500_000n)),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
@@ -350,7 +359,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),
   CYCLE_DEADLINE_PASSED: example(new BudgetCycleDeadlinePassedError()),
   CYCLE_RESERVE_OVER_CEILING: example(new BudgetCycleReserveOverCeilingError()),
-  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(26, 25)),
+  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(31, 30)),
   CYCLE_RESERVE_OVER_ALLOCATION: example(new BudgetCycleReserveOverAllocationError(1750000000n, 1740000000n)),
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),

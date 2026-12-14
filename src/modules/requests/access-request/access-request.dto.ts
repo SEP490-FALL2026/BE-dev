@@ -26,7 +26,7 @@ export const REPLY_NOTE_MAX_LENGTH = 1000;
  */
 export const termMonthsSchema = z.number().int().nullable().meta({
   description:
-    'The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.',
+    'The time of use in whole months (1 to 12); omit for a term until 31 December of the start year (K1 annual requires 12; K4 takes none). Explicit null is refused (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED).',
 });
 
 /**
@@ -167,7 +167,8 @@ export const costViewSchema = z.strictObject({
     .nullable()
     .meta({ description: 'The last day of the contract of a person with a term, when it cut the time of use short.' }),
   months: z.number().int().nullable().meta({
-    description: 'The months that have begun by the end of the term, each counted whole; null for a right with no end.',
+    description:
+      'The months that have begun by the end of the term, each counted whole; null for a legacy record with no term.',
   }),
 });
 
@@ -260,9 +261,13 @@ export const requestSchema = z.strictObject({
   /** How many people the request is for: 1 for any request but one for a group. */
   lineCount: z.number().int().positive(),
   businessReason: z.string(),
-  /** Only a request made before `QĐ-104a` has a term in months; a new one has an end date or none. */
+  /** Months of use stored on the request (1 to 12); null for K4 or legacy completed records. */
   termMonths: z.number().int().positive().nullable(),
-  /** The day the right ends, as the sender chose it; null for a right with no end. */
+  /** True when omitted at submission so the right runs until 31 December of the start year. */
+  termUntilYearEnd: z.boolean().meta({
+    description: 'True when no term in months was submitted and the right ends on 31 December of the start year.',
+  }),
+  /** Explicit end date carried on renewals or legacy records; null for standard term-based requests. */
   expectedEndDate: z.string().nullable(),
   /**
    * What a request for a service account adds: why the account exists, the identifier its sender expects (a hint: the IT

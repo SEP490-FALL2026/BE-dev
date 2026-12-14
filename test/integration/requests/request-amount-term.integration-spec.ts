@@ -170,21 +170,24 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
       expect(h.codeOf(preview)).toBe('VALIDATION_ERROR');
     });
 
-    it('QĐ-111i: K2 takes 1 to 12 months or none; the months are stored, the end date of the request stays empty', async () => {
+    it('VD-18, VD-19: K2 takes 1 to 12 months or omitted (until 31/12); explicit null is refused as TERM_LONG_TERM_NOT_ALLOWED', async () => {
       const twelve = await h.submit(h.form(plan, { termMonths: 12 }), design.member.account).expect(201);
-      const none = await h.submit(h.form(plan, { termMonths: null }), design.head.account).expect(201);
+      const omitted = await h.submit(h.form(plan), design.head.account).expect(201);
+      const explicitNull = await h.submit(h.form(plan, { termMonths: null }), design.head.account).expect(422);
       const many = await h.submit(h.form(plan, { termMonths: 13 }), design.member.account);
       const zero = await h.submit(h.form(plan, { termMonths: 0 }), design.member.account);
 
-      const ids = [twelve, none].map((response) => h.dataOf<{ request: { id: string } }>(response).request.id);
-      const stored = await h.ctx.sql.query<{ term_months: number | null; expected_end_date: string | null }>(
-        `SELECT term_months, expected_end_date FROM access_requests WHERE id = ANY($1)`,
-        [ids],
-      );
-      expect(stored.rows.map((row) => [row.term_months, row.expected_end_date])).toEqual(
+      expect(h.codeOf(explicitNull)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
+      const ids = [twelve, omitted].map((response) => h.dataOf<{ request: { id: string } }>(response).request.id);
+      const stored = await h.ctx.sql.query<{
+        term_months: number | null;
+        term_until_year_end: boolean;
+        expected_end_date: string | null;
+      }>(`SELECT term_months, term_until_year_end, expected_end_date FROM access_requests WHERE id = ANY($1)`, [ids]);
+      expect(stored.rows.map((row) => [row.term_months, row.term_until_year_end, row.expected_end_date])).toEqual(
         expect.arrayContaining([
-          [12, null],
-          [null, null],
+          [12, false, null],
+          [monthsLeft, true, null],
         ]),
       );
       for (const refused of [many, zero]) {
@@ -193,19 +196,19 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
       }
     });
 
-    it('QĐ-111i: K1 asks for 1 to 12 months and takes no right with no end', async () => {
+    it('VD-21: K1 monthly accepts 1 to 12 months or omitted (until 31/12) and refuses explicit null', async () => {
       const monthly = await planOfKind('K1');
       const asked = async (body: Record<string, unknown>) => h.submit(h.form(monthly, body), design.member.account);
 
-      const none = await asked({});
       const explicitNone = await asked({ termMonths: null });
       const thirteen = await asked({ termMonths: 13 });
+      const omitted = await h.submit(h.form(monthly), design.head.account);
       const twelve = await asked({ termMonths: 12 });
 
-      expect([none.status, h.codeOf(none)]).toEqual([422, 'ACCESS_REQUEST.TERM_REQUIRED']);
-      expect([explicitNone.status, h.codeOf(explicitNone)]).toEqual([422, 'ACCESS_REQUEST.TERM_REQUIRED']);
+      expect([explicitNone.status, h.codeOf(explicitNone)]).toEqual([422, 'ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED']);
       expect([thirteen.status, h.codeOf(thirteen)]).toEqual([422, 'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE']);
       expect(h.detailsOf(thirteen)).toEqual({ maxMonths: 12, provisioningType: 'K1' });
+      expect(omitted.status).toBe(201);
       expect(twelve.status).toBe(201);
     });
 
@@ -272,16 +275,14 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
         expect(preview.cost).toMatchObject({ termCutAt: null, months: 1 });
       });
 
-      it('T-R38: on a plan bought by the month (K1) the same person who says null is refused TERM_LONG_TERM_NOT_ALLOWED, and saying nothing is TERM_REQUIRED', async () => {
+      it('T-R38: on a plan bought by the month (K1), null is refused TERM_LONG_TERM_NOT_ALLOWED; omitted or months are accepted', async () => {
         const monthly = await planOfKind('K1');
 
         const explicitNull = await h.submit(h.form(monthly, { termMonths: null }), intern.account).expect(422);
-        const nothing = await h.submit(h.form(monthly), intern.account).expect(422);
         const given = await h.submit(h.form(monthly, { termMonths: 9 }), intern.account);
         const preview = await h.previewed(intern, monthly, { termMonths: null });
 
         expect(h.codeOf(explicitNull)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
-        expect(h.codeOf(nothing)).toBe('ACCESS_REQUEST.TERM_REQUIRED');
         expect(given.status).toBe(201);
         expect(preview).toMatchObject({ canSubmit: false, termRefusal: 'TERM_LONG_TERM_NOT_ALLOWED' });
       });
@@ -331,25 +332,25 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
         expect(await h.requestRows()).toBe(before + 1);
       });
 
-      it('no end for a person with a term is refused: nothing said is a missing field, null is the answer that is refused (INV-07)', async () => {
-        const missing = await h.submit(h.form(plan), intern.account).expect(422);
+      it('explicit null for a person with a term is refused; omitted defaults to 31/12 cut by contract (VD-18, VD-21c)', async () => {
         const longTerm = await h.submit(h.form(plan, { termMonths: null }), intern.account).expect(422);
-        const preview = await h.previewed(intern, plan, { termMonths: null });
+        const previewNull = await h.previewed(intern, plan, { termMonths: null });
+        const previewOmitted = await h.previewed(intern, plan);
 
-        expect(h.codeOf(missing)).toBe('ACCESS_REQUEST.TERM_REQUIRED');
         expect(h.codeOf(longTerm)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
-        expect(preview).toMatchObject({ canSubmit: false, termRefusal: 'TERM_LONG_TERM_NOT_ALLOWED' });
+        expect(previewNull).toMatchObject({ canSubmit: false, termRefusal: 'TERM_LONG_TERM_NOT_ALLOWED' });
+        expect(previewOmitted).toMatchObject({ canSubmit: true, termRefusal: null, termMonths: monthsLeft });
       });
     });
 
-    it('R-46: a right with no end holds twelve months of the next year, shown in the preview with the months of this year', async () => {
-      const preview = await h.previewed(design.member, plan, { termMonths: null });
+    it('VD-19: omitting termMonths runs through 31 December with zero next-year amount', async () => {
+      const preview = await h.previewed(design.member, plan);
 
       expect(preview.cost).toMatchObject({
         termCutAt: null,
-        months: null,
+        months: monthsLeft,
         currentYear: { year, months: monthsLeft, amount: { amount: String(M * monthsLeft) } },
-        nextYear: { from: `${year + 1}-01-01`, months: 12, amount: { amount: String(12 * M) }, estimate: true },
+        nextYear: null,
       });
     });
 
@@ -390,26 +391,32 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
       expect(await keptOf(id)).toBe(nextMonths > 0 ? String(M * nextMonths) : null);
     });
 
-    it('a right with no end keeps twelve months at the price of the day it is approved, even when it is the same amount for this year (R-46)', async () => {
-      const id = await approved({ termMonths: null });
+    it('omitting termMonths keeps zero for next year; 12 months keeps the months beginning next year', async () => {
+      const omittedId = await approved({});
+      expect(await keptOf(omittedId)).toBeNull();
 
-      expect(await keptOf(id)).toBe(String(12 * M));
+      const run12 = termRunOf({ start: h.today(), months: 12, contractEndDate: null });
+      const next12 = monthsBeginningIn({ start: h.today(), end: run12.end, year: year + 1 });
+      const twelveId = await approved({ termMonths: 12 });
+      expect(await keptOf(twelveId)).toBe(next12 > 0 ? String(M * next12) : null);
     });
 
     it('the spending approver reads the cost by the year beside the estimate of tax, the part of the year after included', async () => {
-      const sent = await h.sent(design.member, plan, { termMonths: null });
+      const sent = await h.sent(design.member, plan, { termMonths: 12 });
       await h.decide(sent.id, { decision: 'APPROVE' }, design.head.account).expect(200);
       await h.route(sent.id, design.head.account);
 
       const detail = h.dataOf<{ spendApproval: { termCost: unknown; cost: unknown } }>(
         await h.approvalOf(sent.id, h.boss.account).expect(200),
       ).spendApproval;
+      const run12 = termRunOf({ start: h.today(), months: 12, contractEndDate: null });
+      const next12 = monthsBeginningIn({ start: h.today(), end: run12.end, year: year + 1 });
 
       expect(detail.termCost).toMatchObject({
         currentYear: { year, months: monthsLeft },
-        nextYear: { from: `${year + 1}-01-01`, months: 12, amount: { amount: String(12 * M) }, estimate: true },
+        nextYear: { from: `${year + 1}-01-01`, months: next12, amount: { amount: String(next12 * M) }, estimate: true },
         termCutAt: null,
-        months: null,
+        months: 12,
       });
       expect(Object.keys(detail)).toEqual(expect.arrayContaining(['cost', 'termCost']));
     });
@@ -474,7 +481,10 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
       const made = h.dataOf<{ supplement: SupplementWire }>(await file(id, { termMonths: 1 }).expect(201)).supplement;
 
-      expect(made).toMatchObject({ number: 1, expectedEndDate: { before: null, after: termEndOf(h.today(), 1) } });
+      expect(made).toMatchObject({
+        number: 1,
+        expectedEndDate: { before: `${h.today().slice(0, 4)}-12-31`, after: termEndOf(h.today(), 1) },
+      });
       expect(Number(made.amount.after.amount)).toBeLessThanOrEqual(Number(made.amount.before.amount));
       const request = h.dataOf<{
         request: { termMonths: number | null; expectedEndDate: string | null; pricing: { months: number } };
@@ -519,10 +529,10 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
     it('L2-38: a request of an older release that carries an end date takes only months that end sooner than that day', async () => {
       const id = await queued();
-      await h.ctx.sql.query(`UPDATE access_requests SET term_months = NULL, expected_end_date = $2 WHERE id = $1`, [
-        id,
-        addDays(h.today(), 60),
-      ]);
+      await h.ctx.sql.query(
+        `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = $2 WHERE id = $1`,
+        [id, addDays(h.today(), 60)],
+      );
 
       const longer = await file(id, { termMonths: 6 }).expect(409);
       const shorter = await file(id, { termMonths: 1 }).expect(201);

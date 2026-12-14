@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { RenewalBoundaryService } from '../repricing/renewal-boundary.service';
 import type { BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
-import { termEndOf, termRunOf } from '../../../core/term-limit';
+import { termRunWithFlagOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
@@ -154,13 +154,32 @@ export class SpendEffectsService {
       return Array.from({ length: seats }, () => request.expectedEndDate);
     }
     if (request.termMonths !== null && request.renewal === null) {
+      const submittedOn = request.termUntilYearEnd
+        ? await this.organizationReads.businessToday(request.submittedAt, tx)
+        : undefined;
       const ids = request.beneficiaryEmployeeIds;
-      if (ids.length === 0) return Array.from({ length: seats }, () => termEndOf(start, request.termMonths ?? 1));
+      if (ids.length === 0) {
+        const end = termRunWithFlagOf({
+          start,
+          months: request.termMonths,
+          contractEndDate: null,
+          termUntilYearEnd: request.termUntilYearEnd,
+          submittedOn,
+        }).end;
+        return Array.from({ length: seats }, () => end);
+      }
       const people = new Map(
         (await this.organizationReads.getEmployees(ids, tx)).map((p) => [p.id, p.contractEndDate]),
       );
       return ids.map(
-        (id) => termRunOf({ start, months: request.termMonths, contractEndDate: people.get(id) ?? null }).end,
+        (id) =>
+          termRunWithFlagOf({
+            start,
+            months: request.termMonths,
+            contractEndDate: people.get(id) ?? null,
+            termUntilYearEnd: request.termUntilYearEnd,
+            submittedOn,
+          }).end,
       );
     }
     return Array.from({ length: seats }, () => null);
@@ -185,11 +204,20 @@ export class SpendEffectsService {
           ).map((p) => [p.id, p.contractEndDate]),
         )
       : new Map<string, BusinessDate | null>();
+    const submittedOn =
+      needLookup && request.termUntilYearEnd
+        ? await this.organizationReads.businessToday(request.submittedAt, tx)
+        : undefined;
     return lines.map((line) => {
       if (line.expectedEndDate !== null) return line.expectedEndDate;
       if (request.termMonths !== null && request.renewal === null) {
-        return termRunOf({ start, months: request.termMonths, contractEndDate: people.get(line.employeeId) ?? null })
-          .end;
+        return termRunWithFlagOf({
+          start,
+          months: request.termMonths,
+          contractEndDate: people.get(line.employeeId) ?? null,
+          termUntilYearEnd: request.termUntilYearEnd,
+          submittedOn,
+        }).end;
       }
       return null;
     });

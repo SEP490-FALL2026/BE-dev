@@ -25,6 +25,10 @@ export class CommitmentMonthService {
     return this.repo.lockOfCommitment(tx, commitmentId);
   }
 
+  ofCommitment(commitmentId: string, tx?: DbTx): Promise<CommitmentMonthRecord[]> {
+    return this.repo.ofCommitment(commitmentId, tx);
+  }
+
   addApplied(tx: DbTx, commitmentId: string, month: BusinessDate, deltaMinor: bigint): Promise<void> {
     return this.repo.addApplied(tx, commitmentId, month, deltaMinor);
   }

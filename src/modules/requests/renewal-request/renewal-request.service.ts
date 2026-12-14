@@ -124,7 +124,11 @@ export class RenewalRequestService {
     const record = await this.accessRequests.submitWithin(
       tx,
       actor,
-      { planId: facts.planId, businessReason: body.businessReason, termMonths },
+      {
+        planId: facts.planId,
+        businessReason: body.businessReason,
+        ...(termMonths !== undefined ? { termMonths } : {}),
+      },
       input.settings,
       { toleratedSeatId: facts.assignmentId },
     );
@@ -140,7 +144,7 @@ export class RenewalRequestService {
           requestId: record.id,
           assignmentId: facts.assignmentId,
           previousExpectedEndDate: facts.expectedEndDate,
-          termMonths,
+          termMonths: record.termMonths,
         },
       ),
     );

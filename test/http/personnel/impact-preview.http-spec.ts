@@ -37,7 +37,26 @@ const IMPACT = {
   headSuccessorRequired: false,
 };
 const DEPARTURE = { ...IMPACT, revocationDueOn: '2026-11-13' };
-const TRANSFER = { ...IMPACT, graceEndsOn: '2026-11-20', graceReminderOn: '2026-11-18' };
+const TRANSFER = {
+  ...IMPACT,
+  openRequestsToCancel: [
+    {
+      requestId: '1e9c0d11-5b7a-4f6a-8d2c-3f0c7d549e1b',
+      type: 'GRANT',
+      state: 'AWAITING_EXECUTION',
+      line: false,
+      grantStage: 'WAITING_GRANT',
+    },
+  ],
+  moneyBack: {
+    cancelledRequests: [{ currency: 'VND', amountMinor: '5000000' }],
+    unusedRightMonths: [{ currency: 'VND', amountMinor: '1013710' }],
+    total: [{ currency: 'VND', amountMinor: '6013710' }],
+  },
+  grantSummary: { notApproved: 0, waitingGrant: 1, granting: 0, willCancel: 1, itCheck: 0 },
+  graceEndsOn: '2026-11-20',
+  graceReminderOn: '2026-11-18',
+};
 const DEPARTURE_BODY = {
   employeeId: EMPLOYEE,
   lastWorkingDay: '2026-11-12',
@@ -221,6 +240,20 @@ describe('previews of a departure and of a transfer (e2e, no database)', () => {
 
     expect([missing.status, bodyOf(missing).error.code]).toEqual([404, 'DEPARTMENT_TRANSFER.EMPLOYEE_NOT_FOUND']);
     expect([same.status, bodyOf(same).error.code]).toEqual([422, 'DEPARTMENT_TRANSFER.NO_CHANGE']);
+  });
+
+  it('VD-7c: departure preview keeps exact MF-2 shape without moneyBack or grantSummary', async () => {
+    const response = await request(app.getHttpServer())
+      .post(DEPARTURE_PATH)
+      .set('Authorization', bearer(principal(['SUPER_ADMIN'])))
+      .send(DEPARTURE_BODY)
+      .expect(200);
+
+    const data = bodyOf(response).data as Record<string, unknown>;
+    expect('moneyBack' in data).toBe(false);
+    expect('grantSummary' in data).toBe(false);
+    expect('grantStage' in (data.openRequestsToCancel as Record<string, unknown>[])[0]).toBe(false);
+    expect(data.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor: '5000000' }]);
   });
 
   it(

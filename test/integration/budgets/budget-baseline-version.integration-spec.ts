@@ -79,9 +79,24 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
 
   beforeAll(async () => {
     await h.start();
+    const contributions = h.ctx.app.get(CarriedOverContributions, { strict: false });
     jest
-      .spyOn(h.ctx.app.get(CarriedOverContributions, { strict: false }), 'totals')
+      .spyOn(contributions, 'totals')
       .mockImplementation((ids) => Promise.resolve(new Map([...carriedOver].filter(([id]) => ids.includes(id)))));
+    jest.spyOn(contributions, 'rowsOf').mockImplementation(() =>
+      Promise.resolve(
+        [...carriedOver].map(([costCenterId, amountMinor]) => ({
+          requestId: '00000000-0000-4000-8000-000000000001',
+          costCenterId,
+          group: 'APPROVED' as const,
+          amountMinor,
+          applicationName: 'Spied',
+          planName: null,
+          departmentId: '00000000-0000-4000-8000-000000000002',
+          state: 'AWAITING_EXECUTION',
+        })),
+      ),
+    );
     // The deadline of the year has passed: yesterday.
     await setDeadline(h.year, addDays(h.today(), -1));
   }, 240000);
@@ -109,29 +124,23 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
     });
   });
 
-  it('takes the figures Finance gives instead: a base below what is carried over raises the red flag and is still saved and sent (QĐ-111ac)', async () => {
+  it('refuses a baseline version whose base + reserve is below carriedOver with 422 BUDGET.BELOW_CARRIED_OVER (SPEC §4.2.3)', async () => {
     const department = await headless();
     carriedOver.set(department.unitId, 50_000_000n);
 
-    const made = h.dataOf<VersionBody>(
-      await create({
-        ...baselineBody(department),
-        base: h.money(40_000_000),
-        reserve: h.money(2_000_000),
-        reserveReason: 'A lean year',
-      }).expect(201),
-    ).version;
+    const refused = await create({
+      ...baselineBody(department),
+      base: h.money(40_000_000),
+      reserve: h.money(2_000_000),
+      reserveReason: 'A lean year',
+    }).expect(422);
 
-    expect(made).toMatchObject({
-      base: { amount: '40000000' },
-      reserve: { amount: '2000000' },
-      carriedOverNextYear: { amount: '50000000' },
-      belowCarriedOver: true,
-      carriedOverShortfall: { amount: '8000000' },
+    expect(h.codeOf(refused)).toBe('BUDGET.BELOW_CARRIED_OVER');
+    expect(h.detailsOf(refused)).toEqual({
+      carriedOverMinor: '50000000',
+      totalMinor: '42000000',
+      shortfallMinor: '8000000',
     });
-    const read = h.dataOf<VersionBody>(await h.versionOf(made.id).expect(200)).version;
-    expect(read).toMatchObject({ belowCarriedOver: true, noProposalSubmitted: true });
-    await h.sendVersion(made.id).expect(200);
   });
 
   it('flags a version of the older kind, made when nobody headed the department, as one with no proposal just like the new kind (QĐ-104f; FIX-LB3 LBG-06)', async () => {
@@ -175,17 +184,17 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       });
     });
 
-    it('is up with the amount that is missing when the base and the reserve fall short: 800 + 80 against 900 million is 20 million short, still saved and sent', async () => {
+    it('is up with the amount that is missing when carriedOver grows after creation: 800 + 80 against 900 million is 20 million short', async () => {
       const department = await headless();
-      carriedOver.set(department.unitId, 900_000_000n);
+      carriedOver.set(department.unitId, 880_000_000n);
 
       const made = h.dataOf<VersionBody>(
         await create({ ...baselineBody(department), base: h.money(800_000_000), reserve: h.money(80_000_000) }).expect(
           201,
         ),
       ).version;
+      carriedOver.set(department.unitId, 900_000_000n);
 
-      expect(made).toMatchObject({ belowCarriedOver: true, carriedOverShortfall: { amount: '20000000' } });
       expect(await flagsOf(department, made.id)).toEqual({
         version: { below: true, shortfall: '20000000' },
         baseline: { below: true, shortfall: '20000000' },

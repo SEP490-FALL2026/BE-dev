@@ -47,6 +47,10 @@ export class TransferEffectsService {
         currency: item.currency,
         amountMinor: item.amountMinor.toString(),
       })),
+      requestsReleased: gone.released.map((item) => ({
+        currency: item.currency,
+        amountMinor: item.amountMinor.toString(),
+      })),
       requestsCancelled: gone.cancelled.length,
       requestsToCheck: gone.needsItCheck.length,
     };

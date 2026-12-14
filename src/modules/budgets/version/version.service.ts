@@ -43,7 +43,7 @@ export class VersionService {
 
     return this.runner.run(async (tx) => {
       const version = await this.access.lockEditable(tx, id);
-      const next = await this.figures.patchOf(tx, version, patch);
+      const next = await this.figures.patchOf(tx, version, patch, version.costCenterId, version.year);
 
       await this.versions.patch(tx, id, next);
       const edited = await this.access.requireIn(tx, id);

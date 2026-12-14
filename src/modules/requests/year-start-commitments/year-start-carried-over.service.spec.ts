@@ -43,14 +43,43 @@ function setup(input: {
     businessToday: jest.fn().mockResolvedValue('2026-11-15'),
   };
   const runner = { run: jest.fn((work: (inner: unknown) => Promise<unknown>) => work(tx)) };
+  const rowsService = {
+    rowsOf: jest.fn(
+      async (
+        year: number,
+        readApproved: (
+          own: unknown,
+          orgId: string,
+          y: number,
+          now: Date,
+          today: string,
+        ) => Promise<{ requestId: string; costCenterId: string; amountMinor: bigint }[]>,
+        ownTx?: unknown,
+      ) => {
+        const org = (await organization.getOrganization(ownTx ?? tx)) as { id: string } | null;
+        if (!org) return [];
+        const items = await readApproved(ownTx ?? tx, org.id, year, new Date(), '2026-11-15');
+
+        return items.map((item) => ({
+          ...item,
+          group: 'APPROVED' as const,
+          applicationName: 'App',
+          planName: 'Pro',
+          departmentId: 'dept-1',
+          state: 'COMPLETED',
+        }));
+      },
+    ),
+  };
   const service = new YearStartCarriedOverService(
     runner as never,
     repo as never,
     batches as never,
     organization as never,
+    rowsService as never,
   );
 
-  return { service, repo, batches, organization, runner };
+  return { service, repo, batches, organization, runner, rowsService };
 }
 
 describe('YearStartCarriedOverService (QĐ-111ac: what the Cost Centers carry into the year, a dry run of the pass of 01/01)', () => {
@@ -123,55 +152,24 @@ describe('YearStartCarriedOverService (QĐ-111ac: what the Cost Centers carry in
     expect(repo.readBatch).not.toHaveBeenCalled();
   });
 
-  describe('keptOfRequests: the same dry run, request by request, for the spending approver (redesign W8 B1-R1)', () => {
-    it('judges only the requests of the Cost Centers asked about, groups what each would commit by request in the Cost Center the request was approved in (M3, not that of the department that bears it), and says which requests it judged', async () => {
-      const { service, batches } = setup({
-        batches: [[row('r-1'), row('r-2'), row('r-3')]],
-        judged: [[commitment('r-1', 'cc-bearing', 120_000_000n), commitment('r-3', 'cc-1', 3_000_000n)]],
-        ccOfRequest: { 'r-1': 'cc-1', 'r-2': 'cc-2', 'r-3': 'cc-1' },
-      });
-
-      const kept = await service.keptOfRequests(['cc-1'], 2027, tx as never);
-
-      expect([...kept.amounts]).toEqual([
-        ['r-1', { costCenterId: 'cc-1', amountMinor: 120_000_000n }],
-        ['r-3', { costCenterId: 'cc-1', amountMinor: 3_000_000n }],
-      ]);
-      expect([...kept.considered]).toEqual(['r-1', 'r-3']);
-      // r-2 belongs to another Cost Center: the pass does not judge it here.
-      expect((batches.judgeBatch.mock.calls[0] as unknown[])[2]).toEqual([
-        { id: 'r-1', costCenterId: 'cc-1' },
-        { id: 'r-3', costCenterId: 'cc-1' },
-      ]);
-    });
-
-    it('a request it judges and the pass commits nothing for (every seat is over) is considered with no amount: it holds nothing', async () => {
+  describe('carriedOverSnapshotOf: single-source rows and considered approved IDs (SPEC §4.2.5)', () => {
+    it('collects APPROVED rows with 01/01 bearing Cost Center and records all considered approved request IDs', async () => {
       const { service } = setup({
-        batches: [[row('r-1')]],
-        judged: [[]],
-        ccOfRequest: { 'r-1': 'cc-1' },
+        batches: [[row('r-1'), row('r-2')]],
+        judged: [[commitment('r-1', 'cc-bearing', 120_000_000n)]],
       });
 
-      const kept = await service.keptOfRequests(['cc-1'], 2027, tx as never);
+      const snapshot = await service.carriedOverSnapshotOf(2027, tx as never);
 
-      expect(kept.amounts.size).toBe(0);
-      expect([...kept.considered]).toEqual(['r-1']);
-    });
-
-    it('reads in the transaction of the caller when it has one, and in one of its own when it has none; asked about no Cost Center or with no organization, it reads nothing', async () => {
-      const own = setup({ batches: [], judged: [] });
-      await own.service.keptOfRequests(['cc-1'], 2027, tx as never);
-      expect(own.runner.run).not.toHaveBeenCalled();
-      const alone = setup({ batches: [], judged: [] });
-      await alone.service.keptOfRequests(['cc-1'], 2027);
-      expect(alone.runner.run).toHaveBeenCalledTimes(1);
-
-      const none = setup({ batches: [[row('r-1')]], judged: [[]] });
-      expect((await none.service.keptOfRequests([], 2027)).considered.size).toBe(0);
-      expect(none.repo.readBatch).not.toHaveBeenCalled();
-      none.organization.getOrganization.mockResolvedValue(null);
-      expect((await none.service.keptOfRequests(['cc-1'], 2027, tx as never)).amounts.size).toBe(0);
-      expect(none.repo.readBatch).not.toHaveBeenCalled();
+      expect(snapshot.rows).toEqual([
+        expect.objectContaining({
+          requestId: 'r-1',
+          costCenterId: 'cc-bearing',
+          group: 'APPROVED',
+          amountMinor: 120_000_000n,
+        }),
+      ]);
+      expect([...snapshot.consideredApprovedIds]).toEqual(['r-1', 'r-2']);
     });
   });
 });

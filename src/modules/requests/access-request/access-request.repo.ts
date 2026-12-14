@@ -106,6 +106,7 @@ export class AccessRequestRepo {
       costCenterId: input.costCenterId,
       businessReason: input.businessReason,
       termMonths: input.termMonths,
+      termUntilYearEnd: input.termUntilYearEnd ?? false,
       ...exemptionColumns(input),
       ...pricingColumns(input.pricing),
       // The end the request names itself (a free request, a renewal) wins over the one its pricing carries.
@@ -379,8 +380,8 @@ export class AccessRequestRepo {
    * The time of use of the request, in months, after a supplementary file shortened it (`QĐ-111i`) or null when the plan concluded for a proposal
    * is bought once and takes none; the price is written by `setPricing`.
    */
-  async setTermMonths(tx: DbTx, id: string, termMonths: number | null): Promise<void> {
-    await tx.accessRequest.update({ where: { id }, data: { termMonths } });
+  async setTermMonths(tx: DbTx, id: string, termMonths: number | null, termUntilYearEnd = false): Promise<void> {
+    await tx.accessRequest.update({ where: { id }, data: { termMonths, termUntilYearEnd } });
   }
 
   /** Links the plan registered in the catalog to a proposal that waits for its grant (`US-05-06` AC-8). */

@@ -229,6 +229,10 @@ export const versionSchema = z.strictObject({
     description:
       'What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it).',
   }),
+  pendingCarriedOver: moneyView.meta({
+    description:
+      'Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear.',
+  }),
   belowCarriedOver: z.boolean().meta({
     description:
       'The red flag: the budget of the department, the base and the reserve together (total), is below carriedOverNextYear. It never stops a sending or a decision.',

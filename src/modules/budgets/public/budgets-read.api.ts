@@ -47,6 +47,14 @@ export class BudgetsReadApi {
     );
   }
 
+  /** Annual ceiling and shared-pool reserve of the budget cycle of `year`; null when no cycle exists (`SPEC §4.2.5`). */
+  cycleCeilingOf(
+    year: number,
+    tx?: DbTx,
+  ): Promise<{ annualCeilingMinor: bigint; sharedPoolReserveMinor: bigint } | null> {
+    return this.facts.cycleCeilingOf(year, tx);
+  }
+
   /** Running uncommitted minor of `year` per Cost Center id for `costCenterIds`. */
   async runningUncommittedOfYear(
     costCenterIds: readonly string[],

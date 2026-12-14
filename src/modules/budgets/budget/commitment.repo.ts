@@ -18,9 +18,11 @@ import { InvoiceRepo } from './invoice.repo';
 import {
   buildReleaseMutation,
   commitmentPageWhere,
+  groupTransferReleases,
   heldKey,
   mapHeldWithSeatPrices,
   toLockedCommitment,
+  toSeatCommitmentBase,
   type AttachedCommitment,
   type CommitmentOfRequest,
   type CommitmentRow,
@@ -163,42 +165,39 @@ export class CommitmentRepo {
     for (const requestId of [...new Set(requestIds)].sort()) {
       for (const row of await this.lockOfRequest(tx, requestId)) {
         if (row.state !== 'HELD' || row.year < fromYear) continue;
-        found.push({
-          id: row.id,
-          requestId,
-          year: row.year,
-          origin: row.origin,
-          seatMonthlyMinor: row.seatMonthlyMinor,
-          heldMinor: row.amountMinor - row.releasedMinor - row.appliedMinor,
-        });
+        found.push(toSeatCommitmentBase({ ...row, requestId }));
       }
     }
-    // The ledger is read under the locks just taken: a release of the transfer in this transaction, or one that committed before them, is seen.
-    const transferReleases = await this.transferReleasesOf(
-      tx,
-      found.map((item) => item.id),
-    );
-
-    return found.map((commitment) => ({
-      ...commitment,
-      transferReleases: transferReleases.get(commitment.id) ?? [],
-    }));
+    return this.attachTransferReleases(tx, found);
   }
 
-  /** For each of these commitments, the references of its releases for the day a transfer took effect; a commitment with none is absent. */
-  private async transferReleasesOf(tx: DbTx, commitmentIds: readonly string[]): Promise<Map<string, string[]>> {
-    const byCommitment = new Map<string, string[]>();
-    if (commitmentIds.length === 0) return byCommitment;
-    const rows = await tx.budgetCommitmentRelease.findMany({
-      where: { commitmentId: { in: [...commitmentIds] }, reason: 'TRANSFER_EFFECTIVE' },
+  /** Reads held commitments from `fromYear` in deterministic request+year order without taking row locks (for previews). */
+  async readSeatCommitmentsWithIds(
+    requestIds: readonly string[],
+    fromYear: number,
+    tx?: DbTx,
+  ): Promise<Array<SeatCommitment & { id: string }>> {
+    const unique = [...new Set(requestIds)].sort();
+    if (unique.length === 0) return [];
+    const db = tx ?? this.prisma;
+    const rows = await db.budgetCommitment.findMany({
+      where: { requestId: { in: unique }, state: 'HELD', year: { gte: fromYear } },
+      orderBy: [{ requestId: 'asc' }, { year: 'asc' }],
+    });
+    return this.attachTransferReleases(db, rows.map(toSeatCommitmentBase));
+  }
+
+  private async attachTransferReleases(
+    db: DbTx | PrismaService,
+    found: readonly (Omit<SeatCommitment, 'transferReleases'> & { id: string })[],
+  ): Promise<Array<SeatCommitment & { id: string }>> {
+    if (found.length === 0) return [];
+    const rows = await db.budgetCommitmentRelease.findMany({
+      where: { commitmentId: { in: found.map((item) => item.id) }, reason: 'TRANSFER_EFFECTIVE' },
       select: { commitmentId: true, reasonText: true },
     });
-    for (const row of rows) {
-      if (row.reasonText === null) continue;
-      byCommitment.set(row.commitmentId, [...(byCommitment.get(row.commitmentId) ?? []), row.reasonText]);
-    }
-
-    return byCommitment;
+    const byCommitment = groupTransferReleases(rows);
+    return found.map((c) => ({ ...c, transferReleases: byCommitment.get(c.id) ?? [] }));
   }
 
   /** The commitments, among these, that already gave money back for this reason and reference. */

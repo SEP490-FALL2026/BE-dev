@@ -210,6 +210,23 @@ export class BudgetFactsRepo {
     return adjustmentDeltasOf(rows, versionIdOf);
   }
 
+  /** Annual ceiling and shared-pool reserve of the budget cycle of `year`; null when no cycle exists (`SPEC §4.2.5`). */
+  async cycleCeilingOf(
+    year: number,
+    tx?: DbTx,
+  ): Promise<{ annualCeilingMinor: bigint; sharedPoolReserveMinor: bigint } | null> {
+    const cycle = await (tx ?? this.prisma).budgetCycle.findFirst({
+      where: { year },
+      select: { annualCeilingMinor: true, sharedPoolReserveMinor: true },
+    });
+    if (!cycle) return null;
+
+    return {
+      annualCeilingMinor: cycle.annualCeilingMinor,
+      sharedPoolReserveMinor: cycle.sharedPoolReserveMinor ?? 0n,
+    };
+  }
+
   async pricedMonthsOf(requestIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, number | null>> {
     if (requestIds.length === 0) return new Map();
     const rows = await (tx ?? this.prisma).budgetCommitment.findMany({

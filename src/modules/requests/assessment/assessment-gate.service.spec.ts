@@ -357,4 +357,16 @@ describe('assessment K1 term fitting', () => {
       expect(setTermMonths).not.toHaveBeenCalled();
     },
   );
+
+  it('VD-19e: clears termUntilYearEnd and termMonths when IT concludes K4 on a proposal', async () => {
+    setTermMonths.mockClear();
+    const request = proposalRequest({ termMonths: 7, termUntilYearEnd: true });
+    const fitted = await fitter.fit(tx, request, 'K4', now);
+
+    expect(setTermMonths).toHaveBeenCalledWith(tx, request.id, null, false);
+    expect(fitted).toEqual({
+      request: { ...request, termMonths: null, termUntilYearEnd: false },
+      termMonthsCleared: 7,
+    });
+  });
 });

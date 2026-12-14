@@ -75,7 +75,7 @@ export const supplementBodySchema = z
       .refine((ids) => new Set(ids).size === ids.length, { message: 'A person is named once.' })
       .meta({ uniqueItems: true })
       .optional(),
-    /** A shorter time of use than the request has, in months (a request with no end may be given one); the price is made again for it. */
+    /** A shorter time of use than the request has, in months; the price is made again for it. */
     termMonths: z.number().int().optional(),
     reason: text(1000),
   })
@@ -231,7 +231,7 @@ const supplementSchema = z.strictObject({
   changedBy: employeeRef,
   createdAt: z.iso.datetime(),
   budgetYear: z.strictObject({ before: z.number().int(), after: z.number().int() }),
-  /** The day the right ends before and after the file; null for a right with no end. */
+  /** The day the right ends before and after the file; null when none was recorded. */
   expectedEndDate: z.strictObject({ before: z.string().nullable(), after: z.string().nullable() }),
   amount: z.strictObject({ before: money, after: money }),
   /** How many people of a request for a group the file left out (who they are: the lines that ended as DROPPED); 0 for any other file. */

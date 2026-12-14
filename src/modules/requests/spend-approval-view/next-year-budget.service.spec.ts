@@ -75,6 +75,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
 
     const factsRepo = {
       yearFacts: jest.fn(),
+      cycleCeilingOf: jest.fn().mockResolvedValue(null),
       approvedOfCostCenters: jest
         .fn()
         .mockResolvedValue(
@@ -86,9 +87,20 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     const budgetsRead = new BudgetsReadApi(factsRepo, runningFacts);
 
     const carried = {
-      keptOfRequests: jest.fn().mockResolvedValue({
-        amounts: new Map([['req-other', { costCenterId: 'cc-1', amountMinor: 1_000_000n }]]),
-        considered: new Set(['req-other']),
+      carriedOverSnapshotOf: jest.fn().mockResolvedValue({
+        rows: [
+          {
+            requestId: 'req-other',
+            costCenterId: 'cc-1',
+            group: 'APPROVED' as const,
+            amountMinor: 1_000_000n,
+            applicationName: 'App',
+            planName: 'Pro',
+            departmentId: 'dept-1',
+            state: 'COMPLETED',
+          },
+        ],
+        consideredApprovedIds: new Set(['req-other']),
       }),
     } as unknown as YearStartCarriedOverService;
     const wireView = {
@@ -113,6 +125,8 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
       remaining: { amount: '5000000', currency: 'VND' },
       remainingAfter: { amount: '-500000', currency: 'VND' },
       warning: true,
+      ceilingRemainingAfter: null,
+      ceilingWarning: false,
     });
     void ({} as DbTx);
   });
@@ -179,6 +193,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
 
     const factsRepo = {
       yearFacts: jest.fn(),
+      cycleCeilingOf: jest.fn().mockResolvedValue(null),
       approvedOfCostCenters: jest
         .fn()
         .mockResolvedValue(
@@ -189,9 +204,20 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
 
     // The request that was granted holds its part once, as the request (4.800.000 = 12 months of 400.000): its seat is not read again as running cost.
     const carried = {
-      keptOfRequests: jest.fn().mockResolvedValue({
-        amounts: new Map([['req-completed', { costCenterId: 'cc-1', amountMinor: 4_800_000n }]]),
-        considered: new Set(['req-completed']),
+      carriedOverSnapshotOf: jest.fn().mockResolvedValue({
+        rows: [
+          {
+            requestId: 'req-completed',
+            costCenterId: 'cc-1',
+            group: 'APPROVED' as const,
+            amountMinor: 4_800_000n,
+            applicationName: 'App',
+            planName: 'Pro',
+            departmentId: 'dept-1',
+            state: 'COMPLETED',
+          },
+        ],
+        consideredApprovedIds: new Set(['req-completed']),
       }),
     } as unknown as YearStartCarriedOverService;
     const wireView = {
@@ -216,6 +242,8 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
       remaining: { amount: '5200000', currency: 'VND' },
       remainingAfter: { amount: '3200000', currency: 'VND' },
       warning: false,
+      ceilingRemainingAfter: null,
+      ceilingWarning: false,
     });
   });
 });

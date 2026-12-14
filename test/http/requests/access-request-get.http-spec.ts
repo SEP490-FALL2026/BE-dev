@@ -42,6 +42,7 @@ const baseRequestView = (over: Record<string, unknown> = {}) => ({
   lineCount: 1,
   businessReason: 'Need license',
   termMonths: 12,
+  termUntilYearEnd: false,
   expectedEndDate: null,
   spend: null,
   budgetYear: 2026,

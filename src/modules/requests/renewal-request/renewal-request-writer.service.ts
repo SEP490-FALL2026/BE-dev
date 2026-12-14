@@ -67,14 +67,13 @@ export class RenewalRequestWriter {
       employeeId: facts.employeeId,
       requesterEmployeeId: actor.employeeId,
       planId: facts.planId,
-      termMonths: body.longTerm !== true && body.extensionMonths === undefined ? undefined : rawTermMonths,
+      termMonths: rawTermMonths,
       termStart: input.termStart,
       renewalChargedFrom,
       now,
       settings: input.settings,
       lockDepartment: true,
     });
-    const termMonths = renewalTermMonthsOf(body, assessed.target);
     if (assessed.termRefusal !== null) {
       throw new AccessRequestTermRefusedError(
         assessed.termRefusal,
@@ -82,6 +81,7 @@ export class RenewalRequestWriter {
         assessed.target.provisioningType,
       );
     }
+    const termMonths = assessed.term.months;
     const newEnd = assessed.term.end;
     // Counted to the end of the new period, or to the end the right has when it goes on with no end: a stay is never less than a month.
     const consecutiveMonths = Math.max(1, monthsBetween(facts.chainStartsOn, newEnd ?? input.previousEnd));
@@ -92,6 +92,7 @@ export class RenewalRequestWriter {
       holder: { employeeId: facts.employeeId, planId: facts.planId },
       body,
       termMonths,
+      termUntilYearEnd: assessed.termUntilYearEnd,
       newEnd,
       now,
       assessed,

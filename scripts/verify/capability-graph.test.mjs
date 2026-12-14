@@ -426,10 +426,11 @@ describe('the layers of requests, as the command prints them and as the module c
   // Redesign W4 Gate C (C-VIEW): request-ticket-view (L3) made 49; C-SUBMIT request-ticket-submission (L3) made 50.
   // Redesign W5 B2 added policy-cross-check (L1); plan-switch added plan-switch (L2).
   // Invoice-period L1a added invoice-task (L0, imported by purchase-invoice via T1a.7) -> 53; L1b added invoice-task-read (L3) -> 54.
-  test('prints one line with a layer for each of the 54 capabilities, every one in exactly one layer', () => {
+  // d1-so-lieu added carried-over-rows (L0) and grant-stage (L0) -> 56.
+  test('prints one line with a layer for each of the 56 capabilities, every one in exactly one layer', () => {
     assert.equal(printed.status, 0);
-    assert.equal(lines.length, 54);
-    assert.equal(new Set(lines.map(([, , name]) => name)).size, 54);
+    assert.equal(lines.length, 56);
+    assert.equal(new Set(lines.map(([, , name]) => name)).size, 56);
   });
 
   test('marks as isolated, and only as such, the capability that imports nothing and that nothing imports', () => {

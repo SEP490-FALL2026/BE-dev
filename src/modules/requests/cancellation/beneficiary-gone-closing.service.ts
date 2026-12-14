@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import type { AuditEventInput, AuditValue } from '../../audit/public/audit.types';
+import type { ReleasedCommitment } from '../../budgets/public/budgets.types';
 import type { SystemActor } from '../../licensing/public/licensing.types';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
@@ -14,7 +15,6 @@ import { RequestLineRepo } from '../group-request/request-line.repo';
 import { lineCancelledDetail } from '../line-closure/group-line-closure.policy';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 import { RequestEndService } from '../request-end/request-end.service';
-
 /** The audit event of a closing by the system: the actor is the system, and the pass that made it is the correlation. */
 function systemEvent(
   actor: SystemActor,
@@ -55,7 +55,7 @@ export class BeneficiaryGoneClosing {
     request: AccessRequestRecord,
     cause: SystemCancelCause,
     now: Date,
-  ): Promise<void> {
+  ): Promise<ReleasedCommitment[]> {
     const released = await this.end.close(tx, null, request, 'REQUEST_CANCELLED', now);
     await this.requests.setCancellation(tx, request.id, {
       cancelledAt: now,
@@ -79,6 +79,8 @@ export class BeneficiaryGoneClosing {
       }),
     );
     await this.outcomes.ended(tx, request, request.beneficiaryEmployeeIds, now);
+
+    return released;
   }
 
   /**
@@ -93,7 +95,7 @@ export class BeneficiaryGoneClosing {
     line: LineRecord,
     cause: SystemCancelCause,
     now: Date,
-  ): Promise<void> {
+  ): Promise<ReleasedCommitment[]> {
     await this.lines.move(tx, request.id, line.employeeId, {
       state: 'CANCELLED',
       endedAt: now,
@@ -103,7 +105,9 @@ export class BeneficiaryGoneClosing {
     });
     // What was held for the person goes back, and nobody else's share does (`US-05-17` AC-10).
     const released = holdsMoney(line.state);
-    if (released) await this.grants.release(tx, request.id, line.employeeId, 'REQUEST_CANCELLED', now);
+    const releasedItems = released
+      ? await this.grants.release(tx, request.id, line.employeeId, 'REQUEST_CANCELLED', now)
+      : [];
     await this.audit.record(
       tx,
       systemEvent(
@@ -120,5 +124,7 @@ export class BeneficiaryGoneClosing {
     );
     await this.outcomes.ended(tx, request, [line.employeeId], now);
     await this.resolution.resolve(tx, null, request.id, now);
+
+    return releasedItems;
   }
 }

@@ -135,6 +135,8 @@ import { RequestLineRepo } from './group-request/request-line.repo';
 import { SupplementDropRepo } from './group-request/supplement-drop.repo';
 import { CongestionService } from './sla/congestion.service';
 import { RequestsWorkFacadeModule } from './requests-work-facade.module';
+import { CarriedOverRowsRepo } from './carried-over-rows/carried-over-rows.repo';
+import { CarriedOverRowsService } from './carried-over-rows/carried-over-rows.service';
 import { CarriedOverListener } from './year-start-commitments/carried-over.listener';
 import { YearStartCarriedOverService } from './year-start-commitments/year-start-carried-over.service';
 import { YearStartCommitmentsBatchService } from './year-start-commitments/year-start-commitments-batch.service';
@@ -476,6 +478,8 @@ const HTTP_FACING_SERVICES = [
     // The pass of 01/01 and the sweeper that runs it every hour in the API process (ADR-0018).
     YearStartCommitmentsBatchService,
     // QĐ-111ac: what a Cost Center carries into the year, told to the budgets by a dry run of the same rule.
+    CarriedOverRowsRepo,
+    CarriedOverRowsService,
     YearStartCarriedOverService,
     CarriedOverListener,
     YearStartCommitmentsService,

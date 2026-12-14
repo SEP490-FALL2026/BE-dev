@@ -186,16 +186,29 @@ describe('RequestFactsService.assess', () => {
       expect(catalog.getPlanPrice).toHaveBeenCalledWith('p-1', tx);
     });
 
-    it('BR-MF1-06a, R-46: a request sent on 28/10 for a right with no end costs 2 months of this year (28/10, 28/11, 28/12: 3) and twelve of the next', async () => {
+    it('VD-19: K2 submitted 15/06/2026 without termMonths sets termUntilYearEnd=true, 7 months, 7.000.000 in 2026, 0 next year', async () => {
       given(COST_CENTER, 'SAAS');
-      catalog.getPlanPrice.mockResolvedValue(monthly);
+      organization.businessToday.mockResolvedValue('2026-06-15');
+      catalog.getPlanPrice.mockResolvedValue({
+        kind: 'RECURRING',
+        unitPrice: { amountMinor: 1_000_000n, currency: 'VND' },
+        billingCycle: 'MONTHLY',
+      });
 
-      const { pricing } = await service.assess(tx, input({ termMonths: null }));
+      const assessed = await service.assess(tx, input());
 
-      expect(pricing).toMatchObject({ status: 'PRICED', kind: 'RECURRING', amountMonths: 3, budgetYear: 2026 });
-      expect(pricing.amount).toEqual({ amountMinor: 6000n, currency: 'USD' });
-      expect(pricing.nextYearAmount).toEqual({ amountMinor: 24000n, currency: 'USD' });
-      expect(pricing.expectedEndDate).toBeNull();
+      expect(assessed.termRefusal).toBeNull();
+      expect(assessed.termUntilYearEnd).toBe(true);
+      expect(assessed.term).toMatchObject({ months: 7, end: '2026-12-31', cutAt: null, startedMonths: 7 });
+      expect(assessed.pricing).toMatchObject({
+        status: 'PRICED',
+        kind: 'RECURRING',
+        amountMonths: 7,
+        budgetYear: 2026,
+        amount: { amountMinor: 7_000_000n, currency: 'VND' },
+        nextYearAmount: null,
+        expectedEndDate: null,
+      });
     });
 
     it('QĐ-111j, R-39: 4 months from 28/10 are counted by the months that begin: 28/10, 28/11 and 28/12 this year, 28/01 the next', async () => {
@@ -236,56 +249,49 @@ describe('RequestFactsService.assess', () => {
       expect(pricing.amount).toEqual({ amountMinor: 50_000n, currency: 'USD' });
     });
 
-    it('FR-2.8, INV-07: a contractor, a freelancer or an intern gives the months and never a right with no end; a staff member may', async () => {
+    it('VD-18, VD-21c: explicit null is refused for everyone; omitted defaults to 31/12 and cuts at contract end', async () => {
       given(COST_CENTER, 'SAAS');
-      organization.getEmployee.mockResolvedValue({ employmentType: 'INTERN' });
-      expect((await service.assess(tx, input())).termRefusal).toBe('TERM_REQUIRED');
+      organization.getEmployee.mockResolvedValue({ employmentType: 'INTERN', contractEndDate: '2026-11-30' });
+      expect((await service.assess(tx, input())).termRefusal).toBeNull();
       expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
       expect((await service.assess(tx, input({ termMonths: 6 }))).termRefusal).toBeNull();
-
       organization.getEmployee.mockResolvedValue({ employmentType: 'STAFF' });
-      expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBeNull();
+      expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
     });
-
-    it('QĐ-111i: the months follow the kind of the plan: K1 asks for 1 to 12, K4 asks none', async () => {
+    it('VD-21, VD-23: K1 monthly accepts omitted (until year end) or 1..12; K4 asks none', async () => {
       const kind = (provisioningType: string) =>
         catalog.findPlanSeatTargets.mockResolvedValue([
           { planId: 'p-1', applicationKind: 'SAAS', applicationStatus: 'ACTIVE', provisioningType },
         ]);
       given(COST_CENTER, 'SAAS');
       kind('K1');
-      expect((await service.assess(tx, input())).termRefusal).toBe('TERM_REQUIRED');
+      expect((await service.assess(tx, input())).termRefusal).toBeNull();
+      expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
       expect((await service.assess(tx, input({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
       expect((await service.assess(tx, input({ termMonths: 12 }))).termRefusal).toBeNull();
       kind('K4');
       expect((await service.assess(tx, input({ termMonths: 3 }))).termRefusal).toBe('TERM_NOT_ASKED');
       expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBeNull();
     });
-
-    it('INV-07: a person with a term asks a plan bought once only with the end of their contract known, since the seat ends there', async () => {
+    it('INV-07: a person with a term asks a plan bought once only with the end of their contract known', async () => {
       given(COST_CENTER, 'SAAS');
       catalog.findPlanSeatTargets.mockResolvedValue([
         { planId: 'p-1', applicationKind: 'SAAS', applicationStatus: 'ACTIVE', provisioningType: 'K4' },
       ]);
       organization.getEmployee.mockResolvedValue({ employmentType: 'INTERN', contractEndDate: null });
       expect((await service.assess(tx, input())).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
-
       organization.getEmployee.mockResolvedValue({ employmentType: 'INTERN', contractEndDate: '2027-01-31' });
       expect((await service.assess(tx, input())).termRefusal).toBeNull();
     });
   });
-
   describe('T-RQ3: a request to go on using the right (QĐ-111l, R-38, R-39, R-46)', () => {
-    // A `K1` plan of 600.000 d a month granted on 05/08/2026 for 3 months ends on 04/11/2026; the holder asks for 3 months more on 05/10.
     const vnd = (amountMinor: bigint) => ({ amountMinor, currency: 'VND' });
     const price = { kind: 'RECURRING', unitPrice: vnd(600_000n), billingCycle: 'MONTHLY' };
     const plan = (provisioningType: string) =>
       catalog.findPlanSeatTargets.mockResolvedValue([
         { planId: 'p-1', applicationKind: 'SAAS', applicationStatus: 'ACTIVE', provisioningType },
       ]);
-    /** The new period begins the day after the right ends (`QĐ-98`). */
     const renewing = (over: Partial<AssessmentInput> = {}) => input({ termStart: '2026-11-05', ...over });
-
     beforeEach(() => {
       organization.businessToday.mockResolvedValue('2026-10-05');
       catalog.getPlanPrice.mockResolvedValue(price);
@@ -304,16 +310,16 @@ describe('RequestFactsService.assess', () => {
       expect(assessed.pricing.nextYearAmount).toEqual(vnd(600_000n));
     });
 
-    it('a right to go on with no end (K2, Dùng lâu dài) costs the months of 2026 that begin and twelve months of the year after', async () => {
+    it('VD-26: K2 renewal omitted on 15/12/2026 starts 01/01/2027 for 12 months ending 31/12/2027', async () => {
       plan('K2');
-
-      const assessed = await service.assess(tx, renewing({ termMonths: null }));
-
-      expect(assessed.termRefusal).toBeNull();
-      expect(assessed.term).toMatchObject({ start: '2026-11-05', end: null, cutAt: null });
-      expect(assessed.pricing).toMatchObject({ amountMonths: 2, expectedEndDate: null });
-      expect(assessed.pricing.amount).toEqual(vnd(1_200_000n));
-      expect(assessed.pricing.nextYearAmount).toEqual(vnd(7_200_000n));
+      organization.businessToday.mockResolvedValue('2026-12-15');
+      const assessed = await service.assess(tx, input({ termStart: '2027-01-01' }));
+      expect(assessed).toMatchObject({
+        termRefusal: null,
+        termUntilYearEnd: true,
+        term: { start: '2027-01-01', months: 12, end: '2027-12-31', cutAt: null },
+        pricing: { expectedEndDate: '2027-12-31' },
+      });
     });
 
     it('a person with a term is cut at the end of the contract and not refused: 3 months from 05/11 end on 31/12/2026', async () => {
@@ -327,33 +333,25 @@ describe('RequestFactsService.assess', () => {
       expect(assessed.pricing).toMatchObject({ amountMonths: 2, nextYearAmount: null, expectedEndDate: '2026-12-31' });
     });
 
-    it('refuses what the kind of the plan does not take: K1 over 12 months, K2 over 12, a right with no end for K1 or for a person with a term', async () => {
+    it('refuses what the kind of the plan does not take: K1/K2 over 12 months and explicit null for everyone', async () => {
       plan('K1');
       expect((await service.assess(tx, renewing({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
       expect((await service.assess(tx, renewing({ termMonths: 12 }))).termRefusal).toBeNull();
-      expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_REQUIRED');
+      expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
       plan('K2');
       expect((await service.assess(tx, renewing({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
       expect((await service.assess(tx, renewing({ termMonths: 12 }))).termRefusal).toBeNull();
-      organization.getEmployee.mockResolvedValue({ employmentType: 'FREELANCER', contractEndDate: '2027-06-30' });
       expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_LONG_TERM_NOT_ALLOWED');
     });
 
-    it('a plan bought once is not renewed, whoever holds it and whatever the end of their contract: months are not asked, and no end is not given', async () => {
+    it('a plan bought once is not renewed, whoever holds it (staff or fixed-term): months or null are refused as TERM_NOT_ASKED', async () => {
       plan('K4');
       organization.getEmployee.mockResolvedValue({ employmentType: 'INTERN', contractEndDate: '2027-01-31' });
-
       expect((await service.assess(tx, renewing({ termMonths: 3 }))).termRefusal).toBe('TERM_NOT_ASKED');
       expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_NOT_ASKED');
-    });
-
-    it('a plan bought once is not renewed by a staff member either: a right with no end (longTerm) for K4 is refused as asking no time of use', async () => {
-      plan('K4');
       organization.getEmployee.mockResolvedValue({ employmentType: 'STAFF' });
-
       expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_NOT_ASKED');
       expect((await service.assess(tx, renewing({ termMonths: 3 }))).termRefusal).toBe('TERM_NOT_ASKED');
-      // A new request for the same plan is not a renewal: a staff member sends it with no months.
       expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBeNull();
     });
 

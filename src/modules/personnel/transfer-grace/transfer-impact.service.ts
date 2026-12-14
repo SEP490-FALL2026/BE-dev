@@ -11,6 +11,7 @@ import {
 } from '../departure-deadline/departure-impact.policy';
 import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-grace.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
+import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
 
 /**
@@ -45,22 +46,44 @@ export class TransferImpactService {
       employeeId: input.employeeId,
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: input.fromDepartmentId },
     });
+    // Step (1) cancelled requests first, then step (2) unused right months on remaining commitments after subtracting (1).
+    const alreadyReleasedByRequest = new Map<string, bigint>();
+    for (const item of gone.heldToRelease) {
+      alreadyReleasedByRequest.set(
+        item.requestId,
+        (alreadyReleasedByRequest.get(item.requestId) ?? 0n) + item.heldMinor,
+      );
+    }
+    const unused = await this.requests.previewReleaseForTransfer(tx, {
+      effectiveOn: input.effectiveOn,
+      rights: picture.map((seat) => ({ assignmentId: seat.assignmentId, provisioningType: seat.provisioningType })),
+      alreadyReleasedByRequest,
+    });
+    const moneyBack = previewMoneyBackOf(
+      commitmentToRelease(gone.heldToRelease),
+      unused.released.map((item) => ({ currency: item.currency, amountMinor: item.amountMinor.toString() })),
+    );
     const answersFor = (await this.responsibilities.countResponsibilitiesOf([input.employeeId], tx)).get(
       input.employeeId,
     );
-    const ofItem = ({ requestId, type, state, line }: (typeof gone.wouldCancel)[number]) => ({
+    const ofItem = ({ requestId, type, state, line, grantStage }: (typeof gone.wouldCancel)[number]) => ({
       requestId,
       type,
       state,
       line,
+      grantStage,
     });
+    const openRequestsToCancel = gone.wouldCancel.map(ofItem);
+    const provisioningInFlight = gone.needsItCheck.map(ofItem);
     const grace = await this.graceDays(input.effectiveOn, input.today);
 
     return {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),
-      openRequestsToCancel: gone.wouldCancel.map(ofItem),
-      provisioningInFlight: gone.needsItCheck.map(ofItem),
-      commitmentToRelease: commitmentToRelease(gone.heldToRelease),
+      openRequestsToCancel,
+      provisioningInFlight,
+      commitmentToRelease: moneyBack.cancelledRequests,
+      moneyBack,
+      grantSummary: grantSummaryOf(openRequestsToCancel, provisioningInFlight),
       responsibilities: { subscriptions: answersFor?.subscriptions ?? 0, applications: answersFor?.applications ?? 0 },
       vendorAdminRoles: (await this.responsibilities.vendorAdminRolesOf(input.employeeId, tx)).map(
         vendorAdminRoleLabel,

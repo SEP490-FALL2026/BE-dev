@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { fiscalYearOf } from '../../../core/fiscal-year';
 import { DONG } from '../../../core/money/money';
+import type { CarriedOverRow } from '../../budgets/public/budgets.extension-points';
 import { BudgetsReadApi } from '../../budgets/public/budgets-read.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { SpendWireViewService } from '../spend/spend-wire-view.service';
 import {
   YearStartCarriedOverService,
-  type KeptOfRequests,
+  type CarriedOverSnapshot,
 } from '../year-start-commitments/year-start-carried-over.service';
 import type { NextYearBudgetWire } from './spend-approval.dto';
 import { nextYearBudgetOf } from './next-year-budget.policy';
@@ -56,62 +57,108 @@ export class NextYearBudgetService {
     const result = new Map<string, NextYearBudgetWire | null>(subjects.map((subject) => [subject.requestId, null]));
     if (keeping.length === 0) return result;
     const costCenterIds = keeping.map((subject) => subject.costCenterId);
-    const [approved, held, runningUncommitted] = await Promise.all([
+    const [approved, snapshot, runningUncommitted, cycleCeiling] = await Promise.all([
       this.budgets.approvedBudgetsOfYear(costCenterIds, year),
-      // What every request approved as spend and not ended holds, by the rule of the pass of 01/01 (one reading of the requests of these Cost Centers).
-      this.carried.keptOfRequests(costCenterIds, year),
+      // Single-source carried-over rows (`SPEC §4.2.1, §4.2.5`): APPROVED + PENDING_SPEND across the organization.
+      this.carried.carriedOverSnapshotOf(year),
       // The seats of requests are in the reading above, so the running cost is only what nobody asked for (baseline, imported, a contractor's), up to the last
       // day of each seat.
       this.budgets.runningUncommittedOfYear(costCenterIds, year, { withoutRequestOnly: true }),
+      this.budgets.cycleCeilingOf(year),
     ]);
     // The requests read here are their own part, not what the others hold: another request on the same page that keeps nothing of the year after has no
     // figure and is one of the others.
-    const keptByOthers = othersHold(held, new Set(keeping.map((subject) => subject.requestId)));
+    const readIds = new Set(keeping.map((subject) => subject.requestId));
+    const totals = summarizeCarriedOverRows(snapshot.rows, readIds);
     const formatters = new Map<string, Awaited<ReturnType<SpendWireViewService['formatter']>>>();
     for (const subject of keeping) {
       const budget = approved.get(subject.costCenterId);
       const figures = nextYearBudgetOf({
         year,
         approvedMinor: budget ? budget.baseMinor + budget.reserveMinor : null,
-        keptByOthersMinor: keptByOthers.get(subject.costCenterId) ?? 0n,
+        keptByOthersMinor: totals.approvedOthersByCostCenter.get(subject.costCenterId) ?? 0n,
         runningUncommittedMinor: runningUncommitted.get(subject.costCenterId) ?? 0n,
-        thisMinor: ownShareOf(subject, held),
+        thisMinor: ownShareOf(subject, snapshot, totals.approvedByRequest),
+        ceiling: ceilingFor(cycleCeiling, totals, subject.requestId),
       });
       if (figures === null) continue;
       const currency = budget?.currency ?? DONG;
       const money = formatters.get(currency) ?? (await this.wireView.formatter(currency));
       formatters.set(currency, money);
-      const optional = (minor: bigint | null) => (minor === null ? null : money(minor));
-      result.set(subject.requestId, {
-        year: figures.year,
-        approved: optional(figures.approvedMinor),
-        remaining: optional(figures.remainingMinor),
-        remainingAfter: optional(figures.remainingAfterMinor),
-        warning: figures.warning,
-      });
+      result.set(subject.requestId, toWire(figures, money));
     }
 
     return result;
   }
 }
 
-/** What the requests other than those read hold of the year after, by Cost Center. */
-function othersHold(held: KeptOfRequests, readIds: ReadonlySet<string>): Map<string, bigint> {
-  const byCostCenter = new Map<string, bigint>();
-  for (const [requestId, one] of held.amounts) {
-    if (readIds.has(requestId)) continue;
-    byCostCenter.set(one.costCenterId, (byCostCenter.get(one.costCenterId) ?? 0n) + one.amountMinor);
+function ceilingFor(
+  cycleCeiling: { annualCeilingMinor: bigint; sharedPoolReserveMinor: bigint } | null,
+  totals: ReturnType<typeof summarizeCarriedOverRows>,
+  requestId: string,
+) {
+  if (!cycleCeiling) return null;
+
+  return {
+    annualCeilingMinor: cycleCeiling.annualCeilingMinor,
+    sharedPoolReserveMinor: cycleCeiling.sharedPoolReserveMinor,
+    approvedAllMinor: totals.approvedAllMinor - (totals.approvedByRequest.get(requestId) ?? 0n),
+    pendingOtherAllMinor: totals.pendingAllMinor - (totals.pendingByRequest.get(requestId) ?? 0n),
+  };
+}
+
+function toWire(
+  figures: NonNullable<ReturnType<typeof nextYearBudgetOf>>,
+  money: (minor: bigint) => { amount: string; currency: string },
+): NonNullable<NextYearBudgetWire> {
+  const optional = (minor: bigint | null) => (minor === null ? null : money(minor));
+
+  return {
+    year: figures.year,
+    approved: optional(figures.approvedMinor),
+    remaining: optional(figures.remainingMinor),
+    remainingAfter: optional(figures.remainingAfterMinor),
+    warning: figures.warning,
+    ceilingRemainingAfter: optional(figures.ceilingRemainingAfterMinor),
+    ceilingWarning: figures.ceilingWarning,
+  };
+}
+
+function summarizeCarriedOverRows(rows: readonly CarriedOverRow[], readIds: ReadonlySet<string>) {
+  const approvedOthersByCostCenter = new Map<string, bigint>();
+  const approvedByRequest = new Map<string, bigint>();
+  const pendingByRequest = new Map<string, bigint>();
+  let approvedAllMinor = 0n;
+  let pendingAllMinor = 0n;
+  for (const row of rows) {
+    if (row.group === 'APPROVED') {
+      approvedAllMinor += row.amountMinor;
+      approvedByRequest.set(row.requestId, (approvedByRequest.get(row.requestId) ?? 0n) + row.amountMinor);
+      if (!readIds.has(row.requestId)) {
+        approvedOthersByCostCenter.set(
+          row.costCenterId,
+          (approvedOthersByCostCenter.get(row.costCenterId) ?? 0n) + row.amountMinor,
+        );
+      }
+    } else {
+      pendingAllMinor += row.amountMinor;
+      pendingByRequest.set(row.requestId, (pendingByRequest.get(row.requestId) ?? 0n) + row.amountMinor);
+    }
   }
 
-  return byCostCenter;
+  return { approvedOthersByCostCenter, approvedByRequest, pendingByRequest, approvedAllMinor, pendingAllMinor };
 }
 
 /**
  * What the request that is read takes of the year after: its own share as the pass of 01/01 counts it when it is approved as spend and not ended (a person whose
  * grant failed, a seat that closes or was revoked holds less, redesign W8 B1-R2), else what its approval is asked to keep.
  */
-function ownShareOf(subject: NextYearBudgetSubject, held: KeptOfRequests): bigint {
-  return held.considered.has(subject.requestId)
-    ? (held.amounts.get(subject.requestId)?.amountMinor ?? 0n)
+function ownShareOf(
+  subject: NextYearBudgetSubject,
+  snapshot: CarriedOverSnapshot,
+  approvedByRequest: ReadonlyMap<string, bigint>,
+): bigint {
+  return snapshot.consideredApprovedIds.has(subject.requestId)
+    ? (approvedByRequest.get(subject.requestId) ?? 0n)
     : (subject.nextYearAmountMinor ?? 0n);
 }

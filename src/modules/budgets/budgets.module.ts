@@ -154,6 +154,8 @@ import { SeatMonthSubscriptionService } from './seat-month/seat-month-subscripti
 import { SeatMonthSweeper } from './seat-month/seat-month.job';
 import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
 import { BudgetProposalTemplateListener } from './proposal/budget-proposal-template.listener';
+import { CarriedOverController } from './carried-over/carried-over.controller';
+import { CarriedOverService } from './carried-over/carried-over.service';
 
 /**
  * The budgets context (C5, ADR-0016): the proposals the heads of department send for a Cost Center and a fiscal year, and
@@ -189,6 +191,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
+    CarriedOverController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
     SeatMonthChargesController,
@@ -253,6 +256,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     DepartmentCreationWindowListener,
     PendingSpendContributions,
     CarriedOverContributions,
+    CarriedOverService,
     BaselineFlags,
     BaselineCatalogFacts,
     SeatMonthRepo,

@@ -156,10 +156,11 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
         WHERE a.employee_id = ANY($1::uuid[]) AND a.plan_id = $2 ORDER BY e.employee_code`,
       [[dev2, dev3], github],
     );
-    // R-D01: the group named no end date, so the seats have none (a right has no end unless the sender gives one, QĐ-104a).
+    // SPEC 1.7 §4.3 (C, VD-24a): omitted termMonths sets term_until_year_end = true, so seats end on 31 December of the grant year.
+    const yearEnd = `${call().today().slice(0, 4)}-12-31`;
     expect(rows).toEqual([
-      { employee_code: 'NV-GRP1', expected_end_date: null },
-      { employee_code: 'NV-GRP2', expected_end_date: null },
+      { employee_code: 'NV-GRP1', expected_end_date: yearEnd },
+      { employee_code: 'NV-GRP2', expected_end_date: yearEnd },
     ]);
     expect(await world.facts.count('provisioning_tasks', "request_id = $1 AND status = 'COMPLETED'", [id])).toBe(2);
   });

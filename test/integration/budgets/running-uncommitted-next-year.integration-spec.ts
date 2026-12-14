@@ -179,7 +179,17 @@ describe('running uncommitted cost of the year after, over real requests and sea
     await contractorUntil(contractors[1], `${h.next}-01-18`);
     const lasting = await people(u, 2);
     const cut = await grantedGroup(u, contractors);
-    const long = await grantedGroup(u, lasting, { termMonths: null });
+    const long = await grantedGroup(u, lasting, { termMonths: 12 });
+    // Simulate legacy pre-D1 open-ended assignments without expected_end_date.
+    await h.ctx.sql.query(`ALTER TABLE license_assignments DISABLE TRIGGER license_assignments_immutable`);
+    try {
+      await h.ctx.sql.query(
+        `UPDATE license_assignments SET expected_end_date = NULL WHERE source = 'REQUEST' AND employee_id = ANY($1::uuid[])`,
+        [lasting.map((person) => person.employeeId)],
+      );
+    } finally {
+      await h.ctx.sql.query(`ALTER TABLE license_assignments ENABLE TRIGGER license_assignments_immutable`);
+    }
     const ends = await h.ctx.sql.query<{ employee_id: string; expected_end_date: string | null }>(
       `SELECT employee_id, expected_end_date::text FROM license_assignments WHERE source = 'REQUEST' AND employee_id = ANY($1::uuid[])`,
       [[...contractors, ...lasting].map((person) => person.employeeId)],

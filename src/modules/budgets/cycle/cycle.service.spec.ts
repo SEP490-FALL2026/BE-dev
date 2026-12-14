@@ -9,6 +9,7 @@ import type { BudgetFactsService } from '../budget/budget-facts.service';
 import { toBudgetApiException } from '../budget/budget.http-errors';
 import type { BudgetNotifierService } from '../budget/budget-notifier.service';
 import type { VersionRepo } from '../budget/version.repo';
+import { CarriedOverContributions } from '../public/budgets.extension-points';
 import { CycleReserveService } from './cycle-reserve.service';
 import type { CycleRecord, CycleRepo } from './cycle.repo';
 import { CycleService } from './cycle.service';
@@ -45,6 +46,7 @@ function fixture(warnPercent = 50, capPercent = 5) {
     {} as OrganizationReadApi,
     budgets,
     {} as VersionRepo,
+    new CarriedOverContributions(),
   );
   const service = new CycleService(
     {

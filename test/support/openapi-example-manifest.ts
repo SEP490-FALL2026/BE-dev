@@ -111,6 +111,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetCommitmentList: 'BUDGET_COMMITMENT.LISTED',
   budgetCommitmentInvoiceList: 'BUDGET_COMMITMENT.INVOICES_LISTED',
   budgetCycleBaseline: 'BUDGET_CYCLE.BASELINE_FETCHED',
+  budgetCycleCarriedOverList: 'BUDGET_CYCLE.CARRIED_OVER_LISTED',
   budgetCycleGet: 'BUDGET_CYCLE.FETCHED',
   budgetCycleList: 'BUDGET_CYCLE.LISTED',
   budgetCyclePackage: 'BUDGET_CYCLE.PACKAGE_FETCHED',

@@ -5,6 +5,7 @@ import { reserveDrawCapOf } from '../../../core/reserve-draw';
 import { budgetYearLockKey } from '../../budgets/public/budget-year-lock-key.policy';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { BlockReason, BudgetOutcome, CheckRoute, YearResult } from './budget-check.policy';
+import { pendingSpendCondition } from '../carried-over-rows/carried-over-rows.repo';
 
 /**
  * What set a check going: the head sending the request on, the head confirming the reserve, or the approver deciding. The checks made before
@@ -258,15 +259,6 @@ export class BudgetCheckRepo {
     const excludeEarlierSameTicket = ticketScope
       ? Prisma.sql`AND (r.ticket_id IS DISTINCT FROM ${ticketScope.ticketId}::uuid OR r.ticket_position >= ${ticketScope.position}::int)`
       : Prisma.empty;
-    // Shared "returned after latest check" rule (`QĐ-117k`(2)); matches `SPEND_APPROVER_RETURN_WHERE` + `isSpendReturnedAfterCheck`.
-    const notReturnedAfterCheck = Prisma.sql`NOT EXISTS (
-      SELECT 1 FROM approval_records a
-      JOIN access_request_steps s ON s.id = a.step_id
-      WHERE a.request_id = r.id
-        AND s.kind = 'SPEND_APPROVAL'
-        AND a.decision = 'RETURNED'
-        AND a.decided_at > latest.ran_at
-    )`;
     const rows = await (tx ?? this.prisma).$queryRaw<{ cost_center_id: string; year: number; total: bigint }[]>`
       SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id,
              GREATEST(y.year, cur.year) AS year,
@@ -281,17 +273,7 @@ export class BudgetCheckRepo {
        WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)) IN (${wanted})
          AND (${exceptRequestId}::uuid IS NULL OR r.id <> ${exceptRequestId}::uuid)
          -- A check made before the three outcomes has none; with a spend step still open it waits all the same (review G23-08).
-         AND (latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE') OR latest.outcome IS NULL)
-         AND (
-           EXISTS (
-             SELECT 1 FROM access_request_steps s
-              WHERE s.request_id = r.id AND s.kind = 'SPEND_APPROVAL' AND s.state IN ('PENDING', 'WAITING')
-           )
-           OR (r.state = 'AWAITING_SPEND_SUBMISSION' AND latest.outcome = 'USES_RESERVE'
-               AND NOT EXISTS (SELECT 1 FROM request_supplements p WHERE p.request_id = r.id AND p.created_at > latest.ran_at)
-               AND ${notReturnedAfterCheck}
-               ${excludeEarlierSameTicket})
-         )
+         AND ${pendingSpendCondition(excludeEarlierSameTicket)}
        GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)`;
 
     return new Map(rows.map((row) => [`${row.cost_center_id}:${row.year}`, row.total]));

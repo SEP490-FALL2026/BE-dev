@@ -72,6 +72,7 @@ export class VersionViewService {
         const money = await this.facts.formatter(version.currency);
         const costCenter = centers.get(version.costCenterId);
         if (!costCenter) throw new BudgetCostCenterNotFoundError();
+        const carried = carriedOver(version);
 
         return {
           id: version.id,
@@ -84,9 +85,10 @@ export class VersionViewService {
           base: money(version.baseMinor),
           reserve: money(version.reserveMinor),
           reservePercent: version.reservePercent,
-          carriedOverNextYear: money(carriedOver(version)),
-          belowCarriedOver: belowCarriedOver(version, carriedOver(version)),
-          carriedOverShortfall: money(carriedOverShortfall(version, carriedOver(version))),
+          carriedOverNextYear: money(carried.approved),
+          pendingCarriedOver: money(carried.pendingSpend),
+          belowCarriedOver: belowCarriedOver(version, carried.approved),
+          carriedOverShortfall: money(carriedOverShortfall(version, carried.approved)),
           // The version Finance built from the baseline: the department had no proposal, or no head to send one (the older kind, `QĐ-104f`).
           noProposalSubmitted: version.origin === 'BASELINE_NO_PROPOSAL' || version.origin === 'BASELINE_NO_HEAD',
           reserveReason: version.reserveReason,
@@ -107,15 +109,24 @@ export class VersionViewService {
     );
   }
 
-  /** What each Cost Center carries into the year of each version (`QĐ-111ac`): one ask of the contexts for each year on the page. */
-  private async carriedOverOf(versions: readonly VersionRecord[]): Promise<(version: VersionRecord) => bigint> {
-    const byYear = new Map<number, Map<string, bigint>>();
+  /** What each Cost Center carries into the year of each version (`QĐ-111ac`, `SPEC §4.2.1`): one ask per year on the page. */
+  private async carriedOverOf(
+    versions: readonly VersionRecord[],
+  ): Promise<(version: VersionRecord) => { approved: bigint; pendingSpend: bigint }> {
+    const byYear = new Map<number, { approved: Map<string, bigint>; pendingSpend: Map<string, bigint> }>();
     for (const year of new Set(versions.map((version) => version.year))) {
       const ids = [...new Set(versions.filter((version) => version.year === year).map((one) => one.costCenterId))];
-      byYear.set(year, await this.carried.totals(ids, year));
+      byYear.set(year, await this.carried.totalsByGroup(ids, year));
     }
 
-    return (version) => byYear.get(version.year)?.get(version.costCenterId) ?? 0n;
+    return (version) => {
+      const group = byYear.get(version.year);
+
+      return {
+        approved: group?.approved.get(version.costCenterId) ?? 0n,
+        pendingSpend: group?.pendingSpend.get(version.costCenterId) ?? 0n,
+      };
+    };
   }
 }
 

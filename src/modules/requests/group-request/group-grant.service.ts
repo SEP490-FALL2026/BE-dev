@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
+import type { ReleasedCommitment } from '../../budgets/public/budgets.types';
 import type { GrantOutcome } from '../../licensing/public/licensing.types';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
@@ -86,7 +87,6 @@ export class GroupGrantService {
     await this.release(tx, request.id, employeeId, 'PARTICIPANT_WITHDRAWN', now);
     await this.outcomes.ended(tx, request, [employeeId], now);
     await this.resolution.resolve(tx, null, request.id, now);
-
     return true;
   }
 
@@ -97,17 +97,17 @@ export class GroupGrantService {
     employeeId: string,
     reason: 'GRANT_FAILED' | 'PARTICIPANT_WITHDRAWN' | 'REQUEST_CANCELLED',
     now: Date,
-  ): Promise<void> {
+  ): Promise<ReleasedCommitment[]> {
     const shares = shareToRelease(await this.amounts.of(requestId, employeeId, tx));
-    if (shares.length === 0) return;
-
-    await this.budgets.releaseForRequest(tx, {
+    if (shares.length === 0) return [];
+    const released = await this.budgets.releaseForRequest(tx, {
       requestId,
       reason,
       amounts: shares.map((share) => ({ year: share.year, amountMinor: share.amountMinor })),
       now,
     });
     await this.amounts.markReleased(tx, requestId, employeeId, now);
+    return released;
   }
 
   private record(

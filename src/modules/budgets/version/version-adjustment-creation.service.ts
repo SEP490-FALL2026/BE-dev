@@ -7,6 +7,7 @@ import { budgetAuditEvent } from '../budget/budget-facts.service';
 import { CommitmentRepo } from '../budget/commitment.repo';
 import { DecisionRepo } from '../budget/decision.repo';
 import { VersionRepo } from '../budget/version.repo';
+import { VersionFigures } from './version-figures.service';
 
 /** What the version made for a Cost Center that is given money before it had a budget of the year says. */
 export interface AdjustmentVersionInput {
@@ -34,10 +35,14 @@ export class VersionAdjustmentCreationService {
     private readonly decisions: DecisionRepo,
     private readonly commitments: CommitmentRepo,
     private readonly audit: AuditApi,
+    private readonly figures: VersionFigures,
   ) {}
 
   /** Makes the version and gives back its id. The caller has taken the locks and has seen that the Cost Center has no current version and none in flight. */
   async make(tx: DbTx, actor: AuthenticatedPrincipal, input: AdjustmentVersionInput): Promise<string> {
+    const carriedOverMinor = await this.figures.carriedOverOf(input.costCenterId, input.year, tx);
+    this.figures.requireCoversCarriedOver(input.amountMinor, 0n, carriedOverMinor);
+
     const id = await this.versions.insert(tx, {
       organizationId: input.organizationId,
       costCenterId: input.costCenterId,

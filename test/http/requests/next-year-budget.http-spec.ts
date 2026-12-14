@@ -99,6 +99,8 @@ describe('who reads the budget of the year after (S-3, QĐ-111al, http contract)
     expect(nextYearBudget?.nullable).toBe(true);
     expect(Object.keys(nextYearBudget?.properties ?? {}).sort()).toEqual([
       'approved',
+      'ceilingRemainingAfter',
+      'ceilingWarning',
       'remaining',
       'remainingAfter',
       'warning',

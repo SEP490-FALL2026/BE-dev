@@ -164,17 +164,17 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     ]);
   });
 
-  it('T-RQ2 (K2, no end): 375.000 approved on 20/11 holds 750.000 and keeps 4.500.000 (R-46); even when the price of 01/01 is 400.000, the commitment stays 4.500.000 at the approval price', async () => {
+  it('T-RQ2 (K2, 12 months): 375.000 approved on 20/11 holds 750.000 and keeps 4.125.000 (11 calendar months); even when the price of 01/01 is 400.000, the commitment stays 4.125.000 at the approval price', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K2', 375_000);
-    const id = await approvedOn(u, plan, null, `${h.year}-11-20`);
-    expect(await kept(id)).toEqual({ amount_minor: '750000', next_year_amount_minor: '4500000' });
+    const id = await approvedOn(u, plan, 12, `${h.year}-11-20`);
+    expect(await kept(id)).toEqual({ amount_minor: '750000', next_year_amount_minor: '4125000' });
 
     await setPrice(subscription, 400_000);
     await passOn();
 
     expect(await rows(id)).toEqual([
-      { year: h.next, amount_minor: '4500000', origin: 'YEAR_START', seat_monthly_minor: '375000' },
+      { year: h.next, amount_minor: '4125000', origin: 'YEAR_START', seat_monthly_minor: '400000' },
     ]);
   });
 
@@ -333,7 +333,12 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
   it('non-term-limited request keeps its approval price (100.000/month -> 1.200.000) across both year 1 and year 2 even when catalog price rises to 120.000', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K2', 100_000);
-    const id = await approvedOn(u, plan, null, `${h.year}-11-20`);
+    const id = await approvedOn(u, plan, 12, `${h.year}-11-20`);
+    // Simulate a legacy pre-D1 open-ended request with saved next-year amount of 12 × 100.000.
+    await h.ctx.sql.query(
+      `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = NULL, next_year_amount_minor = 1200000 WHERE id = $1`,
+      [id],
+    );
     expect(await kept(id)).toEqual({ amount_minor: '200000', next_year_amount_minor: '1200000' });
 
     await setPrice(subscription, 120_000);

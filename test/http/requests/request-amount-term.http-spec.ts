@@ -1,6 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AccessRequestTermRefusedError } from '../../../src/modules/requests/access-request/access-request.errors';
+import { RenewalRequestService } from '../../../src/modules/requests/renewal-request/renewal-request.service';
+import { AccessRequestService } from '../../../src/modules/requests/request-intake/access-request.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -91,6 +94,44 @@ describe('the end date and the supplementary file of a request (http contract)',
 
         expect([response.status, bodyOf(response).error?.code]).toEqual([422, 'VALIDATION_ERROR']);
       }
+    });
+  });
+
+  describe('VD-18 & VD-26a: TERM_LONG_TERM_NOT_ALLOWED HTTP contract', () => {
+    let refusedApp: INestApplication<App>;
+
+    beforeAll(async () => {
+      const rejectLongTerm = jest
+        .fn()
+        .mockRejectedValue(new AccessRequestTermRefusedError('TERM_LONG_TERM_NOT_ALLOWED'));
+      refusedApp = await createHttpContractApp({
+        overrides: [
+          { token: AccessRequestService, useValue: { submit: rejectLongTerm } },
+          { token: RenewalRequestService, useValue: { submit: rejectLongTerm } },
+        ],
+      });
+    });
+
+    afterAll(async () => {
+      await refusedApp?.close();
+    });
+
+    it('VD-18: POST /access-requests with termMonths: null maps to 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED', async () => {
+      const res = await request(refusedApp.getHttpServer())
+        .post('/api/v1/access-requests')
+        .set('Authorization', bearer(principal(['EMPLOYEE'])))
+        .send({ planId: ID, businessReason: 'Work', termMonths: null })
+        .expect(422);
+      expect(bodyOf(res).error?.code).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
+    });
+
+    it('VD-26a: POST /access-requests/renewals with longTerm: true maps to 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED', async () => {
+      const res = await request(refusedApp.getHttpServer())
+        .post('/api/v1/access-requests/renewals')
+        .set('Authorization', bearer(principal(['EMPLOYEE'])))
+        .send({ assignmentId: ID, businessReason: 'Work', longTerm: true })
+        .expect(422);
+      expect(bodyOf(res).error?.code).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
     });
   });
 });

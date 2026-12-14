@@ -2,7 +2,14 @@ import type { HeldAccess } from './access-request.types';
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
-import { checkTermMonths, termRunOf, type TermKind, type TermRefusal, type TermRun } from '../../../core/term-limit';
+import {
+  checkTermMonths,
+  monthsUntilYearEnd,
+  termRunWithFlagOf,
+  type TermKind,
+  type TermRefusal,
+  type TermRun,
+} from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
@@ -70,6 +77,7 @@ export interface Assessment {
   /** What is wrong with the time of use asked for, or null (`QĐ-111i`, `FR-2.8`); and the run it has for the person from today (R-38, R-39). */
   termRefusal: TermRefusal | null;
   term: TermRun;
+  termUntilYearEnd: boolean;
   /** The last day of the contract of the person with a term; null for anybody else or a contract not known (`TERM_CONTRACT_ENDED` says it). */
   contractEndDate: BusinessDate | null;
 }
@@ -86,6 +94,7 @@ export interface ProposalAssessment {
   /** What is wrong with the time of use asked for, or null; and the run it has for the person from today (`QĐ-111i`). */
   termRefusal: TermRefusal | null;
   term: TermRun;
+  termUntilYearEnd: boolean;
   contractEndDate: BusinessDate | null;
 }
 
@@ -226,6 +235,7 @@ export class RequestFactsService {
       graceHold,
       termRefusal: judged.termRefusal,
       term,
+      termUntilYearEnd: judged.termUntilYearEnd,
       contractEndDate: judged.contractEndDate,
     };
   }
@@ -343,7 +353,7 @@ export class RequestFactsService {
     /** The time of use is the one of a request to go on using a right: a plan bought once has no end to move, so it is never renewed (`QĐ-111l`). */
     renewing?: boolean;
     requiredEndDate?: BusinessDate;
-  }): Pick<Assessment, 'termRefusal' | 'term' | 'contractEndDate'> {
+  }): Pick<Assessment, 'termRefusal' | 'term' | 'termUntilYearEnd' | 'contractEndDate'> {
     const fixedTermPerson = (facts.employee?.employmentType ?? 'STAFF') !== 'STAFF';
     const contractEndDate = facts.employee?.contractEndDate ?? null;
     const termRefusal = checkTermMonths({
@@ -357,11 +367,20 @@ export class RequestFactsService {
       termStart: facts.today,
       requiredEndDate: facts.requiredEndDate,
     });
-    const months = termRefusal === null && typeof facts.termMonths === 'number' ? facts.termMonths : null;
+    const termUntilYearEnd = termRefusal === null && facts.kind !== 'K4' && facts.termMonths === undefined;
+    const months =
+      termRefusal !== null
+        ? null
+        : typeof facts.termMonths === 'number'
+          ? facts.termMonths
+          : termUntilYearEnd
+            ? monthsUntilYearEnd(facts.today)
+            : null;
 
     return {
       termRefusal,
-      term: termRunOf({ start: facts.today, months, contractEndDate }),
+      term: termRunWithFlagOf({ start: facts.today, months, contractEndDate, termUntilYearEnd }),
+      termUntilYearEnd,
       contractEndDate,
     };
   }

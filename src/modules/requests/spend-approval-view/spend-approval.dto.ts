@@ -160,6 +160,10 @@ export const nextYearBudgetSchema = z
     /** Negative when the request takes more than what is left. */
     remainingAfter: money.nullable(),
     warning: z.boolean(),
+    /** Remaining next-year annual ceiling after shared-pool reserve, all APPROVED, other PENDING_SPEND, and this request; null when no cycle exists. */
+    ceilingRemainingAfter: money.nullable(),
+    /** Soft warning when ceilingRemainingAfter is negative; does not block approval. */
+    ceilingWarning: z.boolean(),
   })
   .nullable();
 
@@ -238,9 +242,9 @@ const approvalDetailSchema = z.strictObject({
     lineCount: z.number().int().positive(),
     costCenter: z.strictObject({ id: z.uuid(), code: z.string() }),
     businessReason: z.string(),
-    /** Only a request made before `QĐ-104a` has a term in months. */
+    /** Months of use stored on the request; null for K4 or legacy completed records. */
     termMonths: z.number().int().positive().nullable(),
-    /** The day the right ends as the sender chose it; null for a right with no end (`QĐ-104a`). */
+    /** Explicit end date on renewals or legacy records; null for standard term-based requests. */
     expectedEndDate: z.string().nullable(),
     budgetYear: z.number().int().nullable(),
   }),
@@ -252,7 +256,7 @@ const approvalDetailSchema = z.strictObject({
   cost: costEstimateSchema,
   /**
    * The cost by the year before tax, with the part of the year after, which is an estimate the approval keeps (`QĐ-111k`): the months that
-   * begin this year, those that begin the year after (twelve for a right with no end), the months that have begun by the end of the term and
+   * begin this year, those that begin the year after, the months that have begun by the end of the term and
    * the day a contract cut it short. Named apart from `cost`, the estimate of tax. Null when nothing is priced by the month.
    */
   termCost: costViewSchema.nullable(),

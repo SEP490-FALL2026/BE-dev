@@ -207,6 +207,10 @@ export type GrantRequestAnswer =
       expectedEndDate: string | null;
       /** The months the request asked for: the end of the seat when the request names no day (`QĐ-98`). */
       termMonths: number;
+      /** True when omitted at submission so the seat ends on 31 December of the start year (same year as submission). */
+      termUntilYearEnd?: boolean;
+      /** Business date the request was submitted, used with `termUntilYearEnd` to distinguish cross-year grants. */
+      submittedOn?: BusinessDate;
       /**
        * Whether the term of the request binds the seat: a request that costs money ends its seat with its term, a free internal one has no
        * end by term (`qd96-100-approved-end-date`, `Q-03` a1).
