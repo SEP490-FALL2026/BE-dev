@@ -1,6 +1,6 @@
-# PLAN 0.9 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.9](SPEC.md)
+# PLAN 0.10 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.10](SPEC.md)
 
-> 15/12/2026 (0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
+> 15/12/2026 (0.10: **SPEC §14.5 thắng mọi bảng / danh sách dưới** — tệp, VD, MUT theo task. 0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
 > `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi SPEC/PLAN 0.9 trên `dev` (SPEC §13.7).
 > Vòng mỗi task: viết test `VD-n` mức U ⟹ chạy trên máy, thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm (SPEC §9) ⟹ MUT máy của task ⟹ commit. Task chỉ có VD mức I/H/M: viết test, chạy
 > lệnh kiểm, commit — xanh/đỏ xem ở mốc CI. Đường dẫn tính từ gốc repo BE; `…/` = `src/modules/`. S = sửa, T = tạo, X = xóa, R = đổi tên.
@@ -89,7 +89,7 @@ MUT không ghi "(CI)"/"(máy)": chạy máy nếu có spec unit bắt, không th
 - **T-B2** — như PLAN-0.5 T3 (tệp chung: SPEC §5).
 - **T-B3** — như PLAN-0.5 T5 phần §3.4 (bỏ phần §3.3 điều chuyển).
 - **T-B4** — như PLAN-0.5 T6.
-- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…6200`, `…6300`) + `…/personnel/offboarding/{offboarding.dto,offboarding.controller}.ts` (mô tả).
+- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…6200`, `…6300`) (mô tả `offboarding.{dto,controller}.ts` do A làm ở T-A1 — SPEC §14.5).
 - **T-B6** — như PLAN-0.5 T9.
 - **T-B7** — T/S `test/http/**/offboarding-cases.http-spec.ts` (B-37).
 - **Cuối nhánh** — tệp sinh, `docs/reviews/packages/d2-thu-hoi-2026-12-13/PROGRESS-B.md` (Bảo ghi dòng log cuối tệp này).
@@ -115,7 +115,7 @@ MUT không ghi "(CI)"/"(máy)": chạy máy nếu có spec unit bắt, không th
 
 | Rủi ro                                              | Giảm                                                                                   |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Diff A lớn (IMPACT.md: ~106 tệp `src` nhắc `grace`) | T-A0 PR riêng; task nhỏ; mốc CI sau T-A3; điều phối review theo task                   |
+| Diff A lớn (IMPACT.md: ~106 tệp `src` nhắc `grace`) | T-A0 PR riêng; task nhỏ; mốc CI sau T-A4; điều phối review theo task                   |
 | Trigger DB đọc cột đã xóa                           | SPEC §3.11 bước 1–2, 4; A-24 chạy `UPDATE` trên hai bảng                               |
 | Hủy nhầm tác vụ cấp đã làm                          | Chỉ `QUEUED` đọc sau khóa, nguyên nhân riêng; A-12, A-14, A-15, MUT-A4, MUT-A5, MUT-A8 |
 | Quyền cấp muộn sót / điều chuyển đóng sớm           | Quyền đang cấp theo `granted_on` + trạng thái tác vụ đọc không khóa (SPEC §13.1); A-12, A-13, A-13b, A-13c, MUT-A6, MUT-A7        |
