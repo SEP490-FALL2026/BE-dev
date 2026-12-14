@@ -1,4 +1,4 @@
-> **Cũ (0.5) — KHÔNG dùng.** Prompt mới: `PROMPT-A.md`, `PROMPT-B.md` (viết sau khi SPEC 0.7 được duyệt).
+> **Cũ (0.5) — KHÔNG dùng.** Prompt mới: `PROMPT-A0.md`, `PROMPT-A.md`, `PROMPT-B.md` (SPEC 0.8).
 
 # PROMPT cho Neon — Đợt 2 `feat/d2-thu-hoi` (SPEC 0.5, PLAN 0.5)
 
