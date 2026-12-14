@@ -36,6 +36,8 @@
      `DEPARTURE_REVOCATION_WORKING_DAYS`; bỏ pha `IN_GRACE`, `graceEndsOn`/`graceReminderOn`, thông báo `TRANSFER_GRACE_*`, `SUPERSEDED` do nghỉ việc trong ân hạn (xem lại);
      **bỏ R-49** (`replacesAssignmentId`, `TransferGraceHoldContributions`, `provisioning-replacement`); bỏ lý do `TRANSFER_GRACE` ở escalation MF-5;
      bỏ `graceEndsOn` ở xem trước điều chuyển của Đợt 1 (tiền trả về vẫn tính từ ngày hiệu lực — không đổi).
+   - **D14-12 (sửa 14/12):** ghost seat MF-5 giữ cơ chế ân hạn nhưng **mặc định `GHOST_SEAT_REVOCATION_GRACE_DAYS` = 0** (IT thu hồi ngay ngày trưởng phòng quyết):
+     đổi mặc định + test khóa số + test dựa vào mặc định 7; nhớ kiểm `parameter_values` trên VPS có đặt giá trị riêng không.
    - Migration: kết thúc mọi điều chuyển đang `IN_GRACE` lúc deploy (mở tác vụ thu hồi, hạn = ngày deploy); xóa cột ân hạn / R-49 (chốt từng cột với Owner); Owner có thể
      reset dữ liệu VPS + chạy lại seed. Seed MF-3 (ENG1, ENG2, DES1 đang ân hạn) viết lại.
    - Giữ phần cũ của 0.5: hạn 4 nguồn trong `RevocationService.open`, nhắc quá hạn chung, job tự chuyển _đã nghỉ việc_, thu máy `PC` khi điều chuyển, SLA đơn vị `TASK`,
