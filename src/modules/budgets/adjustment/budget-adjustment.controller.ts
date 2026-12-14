@@ -60,7 +60,7 @@ const TRANSFER_CONFLICT_EXAMPLES = [
 ] as const;
 
 const TRANSFER_REFUSED =
-  'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET), or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER)';
+  'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve minus ended-month pool spending (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining and details.poolSpent), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET)';
 
 const TRANSFER_REFUSED_EXAMPLES = [
   VALIDATION_EXAMPLE,
@@ -75,7 +75,6 @@ const TRANSFER_REFUSED_EXAMPLES = [
   EXAMPLES.OVER_REMAINING,
   EXAMPLES.OVER_POOL_REMAINING,
   EXAMPLES.NO_BUDGET,
-  EXAMPLES.BELOW_CARRIED_OVER,
 ] as const;
 
 /** The errors of the adjustment routes that confirm with a code: the code's own first, then the adjustments'. */
@@ -116,9 +115,10 @@ export class BudgetAdjustmentController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: `${TRANSFER_REFUSED}. Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).`,
+      description: `${TRANSFER_REFUSED}, or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).`,
       examples: [
         ...TRANSFER_REFUSED_EXAMPLES,
+        EXAMPLES.BELOW_CARRIED_OVER,
         CONFIRMATION.STATEMENT_NOT_ACCEPTED,
         CONFIRMATION.STATEMENT_OUTDATED,
         CONFIRMATION.CODE_INVALID,

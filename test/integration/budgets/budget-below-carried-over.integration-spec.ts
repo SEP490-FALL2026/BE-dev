@@ -72,7 +72,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     requester = unit.member,
     targetPlanId = planId,
   ) => {
-    setDay('2026-06-15');
+    setDay('2026-06-01');
     const sent = await h.sent(requester, targetPlanId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
     await h.sendOn([sent.id], unit.head.account).expect(201);
@@ -138,7 +138,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
       await h.createVersion({ proposalId: proposal.id, base: h.money(2_000_000), reserve: h.money(0) }).expect(201),
     ).version;
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-06-14', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
     );
     await h.sendVersion(v1.id).expect(200);
     await h.decideVersion(v1.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
@@ -158,6 +158,9 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     expect(readV1.carriedOverShortfall.amount).toBe('600000');
 
     // VD-15: a new draft for another Cost Center with carriedOver 2,600,000 cannot be patched down to 2,400,000
+    await h.ctx.sql.query(
+      `UPDATE budget_cycles SET submission_deadline = DATE '2026-11-30', decision_deadline = DATE '2026-12-15' WHERE year = 2027`,
+    );
     const draftUnit = await makeUnit('BCO-15');
     await approveNineMonthK2(draftUnit);
     const c2 = await h.staff(draftUnit.department, 'BCO-15-C2');
@@ -190,7 +193,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     await h.budgetFor(giver, { total: 10 * M, year: 2027 });
     await approveNineMonthK2(fin, fin.member, plan300kId);
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-06-14', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
     );
 
     const beforeAdj = Number(

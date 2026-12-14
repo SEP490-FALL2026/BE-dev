@@ -54,7 +54,7 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
   };
 
   const pendingNineMonth = async (unit: Awaited<ReturnType<typeof makeUnit>>, monthly: number) => {
-    setDay('2026-06-15');
+    setDay('2026-06-01');
     const planId = await planAtMonthly(monthly);
     const sent = await h.sent(unit.member, planId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
@@ -69,14 +69,14 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
          id, organization_id, cost_center_id, year, number, kind, state, origin,
          base_minor, reserve_minor, total_minor, currency, created_by_employee_id, sent_at, sent_by_employee_id
        )
-       SELECT gen_random_uuid(), d.organization_id, cc.id, $1, 1, 'INITIAL', 'APPROVED', 'PROPOSAL',
-              100000000, 0, 100000000, 'VND', $2, now(), $2
-         FROM departments d
-         JOIN cost_centers cc ON cc.department_id = d.id AND cc.status = 'ACTIVE'
-        WHERE NOT EXISTS (
-          SELECT 1 FROM budget_versions v
-           WHERE v.cost_center_id = cc.id AND v.year = $1 AND v.state = 'APPROVED' AND v.detached_at IS NULL
-        )`,
+       SELECT gen_random_uuid(), cc.organization_id, cc.id, $1, 1, 'INITIAL', 'APPROVED', 'ADJUSTMENT',
+              0, 0, 0, 'VND', $2, now(), $2
+         FROM cost_centers cc
+        WHERE cc.kind = 'UNIT' AND cc.status = 'ACTIVE'
+          AND NOT EXISTS (
+            SELECT 1 FROM budget_versions v
+             WHERE v.cost_center_id = cc.id AND v.year = $1
+          )`,
       [year, h.finance.employeeId],
     );
   };
@@ -119,11 +119,11 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
     await h.ctx.sql.query(
       `UPDATE budget_cycles
           SET opened_at = COALESCE(opened_at, now()),
-              submission_deadline = DATE '2026-06-01',
+              submission_deadline = DATE '2026-05-31',
               decision_deadline = DATE '2026-06-10'
         WHERE year = 2027`,
     );
-    setDay('2026-06-15');
+    setDay('2026-06-01');
 
     const patchCycle = (body: object) =>
       request(h.server()).patch('/api/v1/budget-cycles/2027').set(h.as(h.finance)).send(body);

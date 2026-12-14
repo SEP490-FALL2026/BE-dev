@@ -152,7 +152,7 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
       const [rel, aud, not, states] = await Promise.all([
         h.ctx.sql.query<{ n: string }>('SELECT count(*)::text AS n FROM budget_commitment_releases'),
         h.ctx.sql.query<{ n: string }>('SELECT count(*)::text AS n FROM audit_events'),
-        h.ctx.sql.query<{ n: string }>('SELECT count(*)::text AS n FROM notifications'),
+        h.ctx.sql.query<{ n: string }>('SELECT count(*)::text AS n FROM in_app_notifications'),
         h.ctx.sql.query<{ state: string }>(
           'SELECT state::text FROM access_requests WHERE id = ANY($1::uuid[]) ORDER BY id',
           [[openReq1, openReq2]],
@@ -337,11 +337,11 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
       `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = NULL WHERE id = $1`,
       [req7f],
     );
-    await h.ctx.sql.query(`ALTER TABLE license_assignments DISABLE TRIGGER license_assignment_reject_change`);
+    await h.ctx.sql.query(`ALTER TABLE license_assignments DISABLE TRIGGER license_assignments_immutable`);
     try {
       await h.ctx.sql.query(`UPDATE license_assignments SET expected_end_date = '2026-12-31' WHERE id = $1`, [asgn7f]);
     } finally {
-      await h.ctx.sql.query(`ALTER TABLE license_assignments ENABLE TRIGGER license_assignment_reject_change`);
+      await h.ctx.sql.query(`ALTER TABLE license_assignments ENABLE TRIGGER license_assignments_immutable`);
     }
 
     setDay('2026-12-06');

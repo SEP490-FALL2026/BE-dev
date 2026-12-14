@@ -121,6 +121,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/budget-cycles',
   'GET /api/v1/budget-cycles/{year}',
   'GET /api/v1/budget-cycles/{year}/baseline',
+  'GET /api/v1/budget-cycles/{year}/carried-over',
   'GET /api/v1/budget-cycles/{year}/package',
   'PATCH /api/v1/budget-cycles/{year}',
   'DELETE /api/v1/budget-cycles/{year}',

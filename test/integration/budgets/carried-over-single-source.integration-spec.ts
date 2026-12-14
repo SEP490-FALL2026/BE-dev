@@ -55,6 +55,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = '2020-01-01' WHERE department_id = $1`, [
       unit.department.id,
     ]);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(unit, 100_000_000);
 
     return unit;
@@ -71,7 +72,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
   };
 
   const submitK2NineMonthsPending = async (unit: Awaited<ReturnType<typeof makeUnit>>) => {
-    setDay('2026-06-15');
+    setDay('2026-06-01');
     const sent = await h.sent(unit.member, planId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
     await h.sendOn([sent.id], unit.head.account).expect(201);
@@ -79,7 +80,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     return sent.id;
   };
 
-  it('VD-8: approved 9-month K2 request starting 15/06/2026 holds 7M in 2026 and carries 2M APPROVED into 2027', async () => {
+  it('VD-8: approved 9-month K2 request starting 01/06/2026 holds 7M in 2026 and carries 2M APPROVED into 2027', async () => {
     const unit = await makeUnit('CO-VD8');
     const requestId = await submitK2NineMonthsPending(unit);
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);

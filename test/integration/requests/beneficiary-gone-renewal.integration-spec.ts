@@ -88,7 +88,7 @@ describe('a renewal approved and waiting for its extension, when the person is g
     const result = await run({ employeeId: member.employeeId, scope: { kind: 'ALL_OPEN' } });
     await run({ employeeId: member.employeeId, scope: { kind: 'ALL_OPEN' } });
 
-    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }] });
+    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }], released: [] });
     expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
     expect(await taskStatus(taskId)).not.toBe('CANCELLED');
     expect(await commitment(requestId)).toEqual(held);
@@ -109,7 +109,7 @@ describe('a renewal approved and waiting for its extension, when the person is g
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: unit.department.id },
     });
 
-    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }] });
+    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }], released: [] });
     expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
     expect(await taskStatus(taskId)).not.toBe('CANCELLED');
   });

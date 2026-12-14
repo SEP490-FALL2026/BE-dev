@@ -146,7 +146,7 @@ export class BudgetCyclesController {
   @RequireRoles('FINANCE')
   @ApiOperation({
     operationId: 'budgetCycleUpdate',
-    summary: 'Change a budget cycle (including ceiling raise past LOCKED when carried-over + reserve exceeds ceiling)',
+    summary: 'Change a budget cycle (or raise ceiling past LOCKED)',
   })
   @ApiSuccessResponse(CycleResponseDto, {
     message: 'BUDGET_CYCLE.UPDATED',

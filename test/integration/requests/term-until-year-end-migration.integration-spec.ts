@@ -213,8 +213,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
           department_id, cost_center_id, business_reason, term_months, next_year_amount_minor,
+          pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year,
           policy, created_by_app_user_id, submitted_at
-        ) VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Need K2', NULL, 7500000, '{"version":1}'::jsonb, $7, '2026-10-10T03:00:00Z')`,
+        ) VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Need K2', NULL, 7500000, 'PRICED', 3000000, 'VND', 1000000, 'MONTHLY', 2026, '{"version":1}'::jsonb, $7, '2026-10-10T03:00:00Z')`,
         [vd27Id, seed.orgId, seed.k2PlanId, seed.empId, seed.deptId, seed.costCenterId, seed.appUserId],
       );
 
@@ -273,12 +274,13 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
           department_id, cost_center_id, business_reason, term_months, expected_end_date,
+          pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year, price_missing_reason,
           policy, created_by_app_user_id, submitted_at
         ) VALUES
-          ($1, $5, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $6, $7, $8, $9, 'Done', NULL, NULL, '{"version":1}'::jsonb, $10, '2026-04-01T00:00:00Z'),
-          ($2, $5, 'GRANT', 'PAID_IN_CATALOG', 'DRAFT', $6, $7, $8, NULL, 'Draft', NULL, NULL, '{"version":1,"draft":{}}'::jsonb, $10, NULL),
-          ($3, $5, 'GRANT', 'NEW_SOFTWARE', 'PENDING', NULL, $7, $8, $9, 'New tool', NULL, NULL, '{"version":1}'::jsonb, $10, '2026-05-01T00:00:00Z'),
-          ($4, $5, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $6, $7, $8, $9, 'Fixed end', NULL, '2026-11-30'::date, '{"version":1}'::jsonb, $10, '2026-05-01T00:00:00Z')`,
+          ($1, $5, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $6, $7, $8, $9, 'Done', NULL, NULL, 'PRICED', 1000000, 'VND', 1000000, 'MONTHLY', 2026, NULL, '{"version":1}'::jsonb, $10, '2026-04-01T00:00:00Z'),
+          ($2, $5, 'GRANT', 'PAID_IN_CATALOG', 'DRAFT', $6, $7, $8, NULL, 'Draft', NULL, NULL, 'NOT_APPLICABLE', NULL, NULL, NULL, NULL, NULL, NULL, '{"version":1,"draft":{}}'::jsonb, $10, NULL),
+          ($3, $5, 'GRANT', 'NEW_SOFTWARE', 'PENDING', NULL, $7, $8, $9, 'New tool', NULL, NULL, 'MISSING', NULL, NULL, NULL, NULL, 2026, 'NO_PRICED_SUBSCRIPTION', '{"version":1}'::jsonb, $10, '2026-05-01T00:00:00Z'),
+          ($4, $5, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $6, $7, $8, $9, 'Fixed end', NULL, '2026-11-30'::date, 'PRICED', 1000000, 'VND', 1000000, 'MONTHLY', 2026, NULL, '{"version":1}'::jsonb, $10, '2026-05-01T00:00:00Z')`,
         [
           completedReqId,
           draftReqId,
@@ -307,8 +309,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
           department_id, cost_center_id, business_reason, term_months,
+          pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year,
           policy, created_by_app_user_id, submitted_at
-        ) VALUES ($1, $2, 'RENEWAL', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Renew', NULL, '{"version":1}'::jsonb, $7, '2026-11-01T00:00:00Z')`,
+        ) VALUES ($1, $2, 'RENEWAL', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Renew', NULL, 'PRICED', 2000000, 'VND', 1000000, 'MONTHLY', 2026, '{"version":1}'::jsonb, $7, '2026-11-01T00:00:00Z')`,
         [vd28cReqId, seed.orgId, seed.k2PlanId, seed.emp2Id, seed.deptId, seed.costCenterId, seed.appUserId],
       );
       await sql.query(
@@ -325,8 +328,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
           department_id, cost_center_id, business_reason, term_months,
+          pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year,
           policy, created_by_app_user_id, submitted_at
-        ) VALUES ($1, $2, 'GROUP_GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Group', NULL, '{"version":1}'::jsonb, $7, '2026-10-10T03:00:00Z')`,
+        ) VALUES ($1, $2, 'GROUP_GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'Group', NULL, 'PRICED', 3000000, 'VND', 1000000, 'MONTHLY', 2026, '{"version":1}'::jsonb, $7, '2026-10-10T03:00:00Z')`,
         [vd28dReqId, seed.orgId, seed.k2PlanId, seed.empId, seed.deptId, seed.costCenterId, seed.appUserId],
       );
       await sql.query(
@@ -469,8 +473,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
           department_id, cost_center_id, business_reason, term_months, term_until_year_end, next_year_amount_minor,
+          pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year,
           policy, created_by_app_user_id, submitted_at
-        ) VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'New after mig', 2, true, 300000, '{"version":1}'::jsonb, $7, '2026-11-15T00:00:00Z')`,
+        ) VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'AWAITING_EXECUTION', $3, $4, $5, $6, 'New after mig', 2, true, 300000, 'PRICED', 2000000, 'VND', 1000000, 'MONTHLY', 2026, '{"version":1}'::jsonb, $7, '2026-11-15T00:00:00Z')`,
         [newReqId, seed.orgId, seed.k2PlanId, seed.empId, seed.deptId, seed.costCenterId, seed.appUserId],
       );
       const migrationSql = readFileSync(MIGRATION_SQL_PATH, 'utf8');
