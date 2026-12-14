@@ -157,10 +157,16 @@ export class GroupSpendHold {
     if (pricing.billingCycle === null || pricing.billingCycle === 'OTHER') return null;
     const today = await this.organizationReads.businessToday(now, tx);
     const ids = approved.map((verdict) => verdict.employeeId);
+    const submittedOn = request.termUntilYearEnd
+      ? await this.organizationReads.businessToday(request.submittedAt, tx)
+      : undefined;
     // A request of this release keeps its months and works each end out from today; one of an older release has the day of its line, or none.
     const ends =
       request.termMonths !== null && request.expectedEndDate === null
-        ? await this.termEnds.endsOfPeople(tx, request.termMonths, ids, today)
+        ? await this.termEnds.endsOfPeople(tx, request.termMonths, ids, today, {
+            termUntilYearEnd: request.termUntilYearEnd,
+            submittedOn,
+          })
         : ids.map((id) => request.lines.find((line) => line.employeeId === id)?.expectedEndDate ?? null);
     const monthlyPriceMinor = this.savedMonthlyPriceOf(pricing);
     if (monthlyPriceMinor === undefined) throw new AccessRequestNotPriceableError();

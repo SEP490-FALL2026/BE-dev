@@ -277,8 +277,8 @@ describe('a request for a group of people, sent and checked over PostgreSQL (US-
       expect(checked.lines.map((line) => [line.employeeId, line.ok, line.reason])).toEqual([
         [e1.employeeId, true, null],
         [outsider.employeeId, false, 'OUTSIDE_DEPARTMENT'],
-        // An intern has a term: the group has to name the end date for them (`FR-2.8`).
-        [e2.employeeId, false, 'TERM_REQUIRED'],
+        // Under D1 (§4.3.2), omitting termMonths caps at 31/12 (termUntilYearEnd = true), so an intern is accepted.
+        [e2.employeeId, true, null],
         [e3.employeeId, false, 'EMAIL_REQUIRED'],
       ]);
       expect(refused.body as Refused).toMatchObject({
@@ -287,7 +287,6 @@ describe('a request for a group of people, sent and checked over PostgreSQL (US-
           details: {
             lines: [
               { employeeId: outsider.employeeId, reason: 'OUTSIDE_DEPARTMENT' },
-              { employeeId: e2.employeeId, reason: 'TERM_REQUIRED' },
               { employeeId: e3.employeeId, reason: 'EMAIL_REQUIRED' },
             ],
           },
@@ -307,16 +306,13 @@ describe('a request for a group of people, sent and checked over PostgreSQL (US-
       };
 
       const refusedLine = await h.submitGroup(perLine, u.head.account).expect(422);
-      const refusedNone = await h.submitGroup(h.groupBody(paid, [e1, e2]), u.head.account).expect(422);
+      const refusedNull = await h
+        .submitGroup(h.groupBody(paid, [e1, e2], { termMonths: null }), u.head.account)
+        .expect(422);
       const request = await sent(u.head.account, h.groupBody(paid, [e1, e2], { termMonths: 1 }));
 
       expect(h.codeOf(refusedLine)).toBe('VALIDATION_ERROR');
-      expect(refusedNone.body as Refused).toMatchObject({
-        error: {
-          code: 'GROUP_REQUEST.LINES_REFUSED',
-          details: { lines: [{ employeeId: e2.employeeId, reason: 'TERM_REQUIRED' }] },
-        },
-      });
+      expect(h.codeOf(refusedNull)).toBe('ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED');
       // The end of each seat is worked out when it is granted, from the months and the contract of the person: no line keeps a day.
       expect((await h.lineRows(request.id)).map((line) => line.expected_end_date)).toEqual([null, null]);
     });

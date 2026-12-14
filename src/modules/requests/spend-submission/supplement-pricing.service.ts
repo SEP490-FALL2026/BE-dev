@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { termEndOf } from '../../../core/term-limit';
+import { termEndOf, termRunWithFlagOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -67,13 +67,27 @@ export class SupplementPricing {
 
     // What the file says of the end is the day the time of use ends if it began today, before and after (the contract is not read: it is a statement of the file).
     const beforeMonths = request.expectedEndDate === null ? request.termMonths : null;
+    const submittedOn =
+      beforeMonths !== null && request.termUntilYearEnd
+        ? await this.organizationReads.businessToday(request.submittedAt, tx)
+        : undefined;
+    const beforeEnd =
+      request.expectedEndDate ??
+      (beforeMonths === null
+        ? null
+        : termRunWithFlagOf({
+            start: today,
+            months: beforeMonths,
+            contractEndDate: null,
+            termUntilYearEnd: request.termUntilYearEnd,
+            submittedOn,
+          }).end);
 
     return {
       repriced,
       change: {
         ...change,
-        beforeExpectedEndDate:
-          request.expectedEndDate ?? (beforeMonths === null ? null : termEndOf(today, beforeMonths)),
+        beforeExpectedEndDate: beforeEnd,
         afterExpectedEndDate: termEndOf(today, input.termMonths),
       },
     };

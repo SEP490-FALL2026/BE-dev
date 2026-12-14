@@ -40,15 +40,36 @@ describe('the spend of the people of a request for a group, decided one by one o
   const refuse = (employeeId: string, reason = 'Not this quarter') => ({ employeeId, decision: 'REJECT', reason });
 
   /** A department with room in its budget for this year and the next, and a group of people the head sent on for the approver. */
-  const waiting = async (count = 5, extra: { total?: number; members?: (u: Unit) => Promise<Colleague[]> } = {}) => {
+  const waiting = async (
+    count = 5,
+    extra: { total?: number; members?: (u: Unit) => Promise<Colleague[]>; termMonths?: number; day?: string } = {},
+  ) => {
     const u = await unit();
     const total = extra.total ?? 100_000 * M;
     await h.budgetFor(u, { total });
     await h.budgetFor(u, { total, year: h.next });
     const people = extra.members ? await extra.members(u) : await h.colleagues(u, count);
-    const sent = h.dataOf<{ request: { id: string } }>(
-      await h.submitGroup(h.groupBody(paid, people), u.head.account).expect(201),
-    ).request;
+    if (extra.day !== undefined) {
+      const first = `${h.year}-01-01`;
+      await h.ctx.sql.query(
+        `UPDATE employees SET hire_date = $2 WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
+        [u.department.id, first],
+      );
+      await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE department_id = $1`, [
+        u.department.id,
+        first,
+      ]);
+      await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = $2 WHERE department_id = $1`, [
+        u.department.id,
+        first,
+      ]);
+      pretendBusinessToday(h.ctx.app, extra.day);
+    }
+    const body =
+      extra.termMonths === undefined
+        ? h.groupBody(paid, people)
+        : h.groupBody(paid, people, { termMonths: extra.termMonths });
+    const sent = h.dataOf<{ request: { id: string } }>(await h.submitGroup(body, u.head.account).expect(201)).request;
     await h.sendOn([sent.id], u.head.account).expect(201);
 
     return { u, people, id: sent.id };
@@ -96,32 +117,36 @@ describe('the spend of the people of a request for a group, decided one by one o
       expect(u.head.employeeId).toBeDefined();
     });
 
-    it('QĐ-111k, R-46, M-13: keeps for each person approved twelve months of the year after (a right with no end), as a row that no commitment holds, and the request keeps their sum', async () => {
-      const { people, id } = await waiting(3);
-      const [e1, e2, e3] = people;
+    it('QĐ-111k, R-46, M-13: keeps for each person approved twelve months of the year after (12-month term from 10/12), as a row that no commitment holds, and the request keeps their sum', async () => {
+      try {
+        const { people, id } = await waiting(3, { termMonths: 12, day: `${h.year}-12-10` });
+        const [e1, e2, e3] = people;
 
-      await h
-        .decideSpendLines(
-          id,
-          { lines: [approve(e1.employeeId), approve(e2.employeeId), refuse(e3.employeeId)] },
-          h.boss.account,
-        )
-        .expect(200);
+        await h
+          .decideSpendLines(
+            id,
+            { lines: [approve(e1.employeeId), approve(e2.employeeId), refuse(e3.employeeId)] },
+            h.boss.account,
+          )
+          .expect(200);
 
-      const kept = await h.nextYearShares(id);
-      expect(kept.map((row) => [row.employee_id, row.budget_year, row.amount_minor, row.released_at])).toEqual(
-        [e1, e2]
-          .map((person) => [person.employeeId, h.year + 1, String(12 * M), null])
-          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-      );
-      // The commitment holds the year of the check only, and what is held adds up to it as before.
-      expect((await h.commitments(id)).map((commitment) => commitment.year)).toEqual([h.year]);
-      expect(total(await h.shares(id))).toBe(total(await h.commitments(id)));
-      const stored = await h.ctx.sql.query<{ next_year_amount_minor: string }>(
-        `SELECT next_year_amount_minor::text FROM access_requests WHERE id = $1`,
-        [id],
-      );
-      expect(stored.rows[0].next_year_amount_minor).toBe(String(2 * 12 * M));
+        const kept = await h.nextYearShares(id);
+        expect(kept.map((row) => [row.employee_id, row.budget_year, row.amount_minor, row.released_at])).toEqual(
+          [e1, e2]
+            .map((person) => [person.employeeId, h.year + 1, String(12 * M), null])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        );
+        // The commitment holds the year of the check only, and what is held adds up to it as before.
+        expect((await h.commitments(id)).map((commitment) => commitment.year)).toEqual([h.year]);
+        expect(total(await h.shares(id))).toBe(total(await h.commitments(id)));
+        const stored = await h.ctx.sql.query<{ next_year_amount_minor: string }>(
+          `SELECT next_year_amount_minor::text FROM access_requests WHERE id = $1`,
+          [id],
+        );
+        expect(stored.rows[0].next_year_amount_minor).toBe(String(2 * 12 * M));
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
 
     describe('RQ-2: each person is held for their own months, a person cut at the end of a contract included (R-38, W3-02 calendar months)', () => {

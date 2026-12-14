@@ -78,7 +78,6 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
     const vendorId = randomUUID();
     const saasAppId = randomUUID();
     const internalAppId = randomUUID();
-    const workspaceId = randomUUID();
 
     await sql.query(
       `INSERT INTO organizations (id, name, time_zone, reporting_currency) VALUES ($1, 'Acme Corp', 'Asia/Ho_Chi_Minh', 'VND')`,
@@ -141,14 +140,9 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
       ],
     );
     await sql.query(
-      `INSERT INTO workspaces (id, organization_id, application_id, name, normalized_name, department_id, created_by_app_user_id)
-       VALUES ($1, $2, $3, 'WS-1', 'ws-1', $4, $5)`,
-      [workspaceId, seed.orgId, saasAppId, seed.deptId, seed.appUserId],
-    );
-    await sql.query(
-      `INSERT INTO subscriptions (id, organization_id, workspace_id, plan_id, status, start_date, end_date, billing_cycle, currency, unit_price_minor, created_by_app_user_id)
-       VALUES ($1, $2, $3, $4, 'ACTIVE', '2026-01-01', '2026-12-31', 'MONTHLY', 'VND', 1000000, $5)`,
-      [seed.subId, seed.orgId, workspaceId, seed.k2PlanId, seed.appUserId],
+      `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity)
+       VALUES ($1, $2, $3, 'TERM', 'ACTIVE', 20)`,
+      [seed.subId, seed.orgId, seed.k2PlanId],
     );
     return seed;
   }
@@ -246,6 +240,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         subscriptionId: seed.subId,
         employeeId: seed.emp2Id,
         account: 'cancelled@corp.test',
+        validUntil: '2026-03-01',
         cancelledAt: new Date('2026-05-01T00:00:00Z'),
       });
       const failedSeatId = await insertAssignment(seed, {
@@ -253,6 +248,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         subscriptionId: seed.subId,
         employeeId: seed.emp2Id,
         account: 'failed@corp.test',
+        validUntil: '2026-03-01',
         failedAt: new Date('2026-05-02T00:00:00Z'),
       });
       const k1AnnualSeatId = await insertAssignment(seed, {
@@ -338,13 +334,13 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         [vd28dReqId, seed.empId, seed.emp2Id],
       );
       await sql.query(
-        `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days)
-         VALUES ($1, $2, 'NEED', 1, 'APPROVED', $3, 5, 2)`,
+        `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days, assigned_at, decided_at)
+         VALUES ($1, $2, 'NEED', 1, 'APPROVED', $3, 5, 2, now(), now())`,
         [stepId, vd28dReqId, seed.empId],
       );
       await sql.query(
-        `INSERT INTO access_request_lines (request_id, employee_id, state, need_step_id)
-         VALUES ($1, $2, 'APPROVED', $4), ($1, $3, 'COMPLETED', $4)`,
+        `INSERT INTO access_request_lines (request_id, employee_id, state, need_step_id, ended_at)
+         VALUES ($1, $2, 'APPROVED', $4, NULL), ($1, $3, 'COMPLETED', $4, now())`,
         [vd28dReqId, seed.empId, seed.emp2Id, stepId],
       );
       await sql.query(

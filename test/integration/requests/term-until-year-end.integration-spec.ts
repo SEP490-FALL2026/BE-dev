@@ -36,6 +36,9 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = ANY($1::uuid[])`, [
       [unit.head.employeeId, unit.member.employeeId],
     ]);
+    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE department_id = $1`, [
+      unit.department.id,
+    ]);
     await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = '2020-01-01' WHERE department_id = $1`, [
       unit.department.id,
     ]);
@@ -54,6 +57,7 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
         .send({ requestId, subscriptionId })
         .expect(201),
     ).task;
+    await h.claim(task.id).expect(200);
     await h.complete(task.id, { evidence: 'Granted in vendor console' }, h.it1).expect(200);
     const row = (
       await h.ctx.sql.query<{ expected_end_date: string | null }>(
@@ -135,6 +139,13 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
       [intern.employeeId],
     );
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [staff.employeeId]);
+    await h.ctx.sql.query(
+      `UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = ANY($1::uuid[])`,
+      [[intern.employeeId, staff.employeeId]],
+    );
+    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = ANY($1::uuid[])`, [
+      [intern.employeeId, staff.employeeId],
+    ]);
 
     const refused = await h
       .submitGroup(h.groupBody(planId, [intern, staff], { termMonths: null }), unit.head.account)

@@ -171,7 +171,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
   it('R-46: a 12-month request starting 20/11 keeps ten months of the year after, counting for the warning of the others', async () => {
     const u = await unit({ total: 8 * M, reserve: 2 * M });
     pretendBusinessToday(h.ctx.app, `${h.year}-11-20`);
-    const lasting = await h.sent(u.member, await planAtKind('K2', 375_000), { termMonths: 12 });
+    const lasting = await h.sent(u.member, await planAtKind('K1', 375_000), { termMonths: 12 });
     await h.decide(lasting.id, { decision: 'APPROVE' }, u.head.account).expect(200);
     await h.sendOn([lasting.id], u.head.account).expect(201);
     await h.decideSpend(lasting.id, { decision: 'APPROVE' }, h.boss.account).expect(200);

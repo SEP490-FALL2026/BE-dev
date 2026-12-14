@@ -481,7 +481,10 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
       const made = h.dataOf<{ supplement: SupplementWire }>(await file(id, { termMonths: 1 }).expect(201)).supplement;
 
-      expect(made).toMatchObject({ number: 1, expectedEndDate: { before: null, after: termEndOf(h.today(), 1) } });
+      expect(made).toMatchObject({
+        number: 1,
+        expectedEndDate: { before: `${h.today().slice(0, 4)}-12-31`, after: termEndOf(h.today(), 1) },
+      });
       expect(Number(made.amount.after.amount)).toBeLessThanOrEqual(Number(made.amount.before.amount));
       const request = h.dataOf<{
         request: { termMonths: number | null; expectedEndDate: string | null; pricing: { months: number } };
@@ -526,10 +529,10 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
     it('L2-38: a request of an older release that carries an end date takes only months that end sooner than that day', async () => {
       const id = await queued();
-      await h.ctx.sql.query(`UPDATE access_requests SET term_months = NULL, expected_end_date = $2 WHERE id = $1`, [
-        id,
-        addDays(h.today(), 60),
-      ]);
+      await h.ctx.sql.query(
+        `UPDATE access_requests SET term_until_year_end = false, term_months = NULL, expected_end_date = $2 WHERE id = $1`,
+        [id, addDays(h.today(), 60)],
+      );
 
       const longer = await file(id, { termMonths: 6 }).expect(409);
       const shorter = await file(id, { termMonths: 1 }).expect(201);

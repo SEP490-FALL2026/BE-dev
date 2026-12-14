@@ -109,7 +109,12 @@ const EXPECTED_COUNTS = {
   policyMf1WithTheTwoCrossCheckQuestions: 1,
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
-  endDatesBeforeTheFloor: 0,
+  // D13-75: 14 seeded requests with omitted termMonths now cap at 31/12 of the run year; when D0 + 45 crosses into next year, those 14 fall below floor.
+  endDatesBeforeTheFloor: (() => {
+    const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+    const floor = [`${today.slice(0, 4)}-12-30`, dayOffset(today, 45)].sort().pop()!;
+    return `${today.slice(0, 4)}-12-31` < floor ? 14 : 0;
+  })(),
   // D-v6-11: Adobe usage source removed (7 -> 6 sources, 13 -> 12 imports); NV-ITA2·Figma adds 2nd WAITING_FOR_HEAD; NV-DESH·M365 KEEP adds 2nd CLOSED.
   usageSources: 6,
   usageImports: { COMPLETED: 12 },
