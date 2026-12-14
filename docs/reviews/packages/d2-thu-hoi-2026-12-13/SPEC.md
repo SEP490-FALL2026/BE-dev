@@ -122,7 +122,7 @@ Chỉ `git mv` + sửa import + tên lớp / hàm / kiểu theo bảng; **không
    `supersedable`, và hàm repo chỉ phục vụ chúng (`findInGraceOf`, `pageReminderDue`, `pageUnannounced`, `claimReminder`, `lockSupersededBy`, `hasNewerThan`, `TransferInGrace`).
 4. **Hạn**: quyền phòng cũ `dueOn = transferRevocationDueOn(effectiveOn, ngày mở)` = `max(effectiveOn, ngày mở)` (ngày lịch; hàm thuần ở `transfer-effect.policy.ts`); quyền cấp
    muộn `dueOn = max(effectiveOn, effectiveFrom của quyền)` (§3.4). `reopen` (IT mở lại sau thất bại) dùng cùng hàm với ngày mở lại; lý do cũ giữ hạn cũ (bất biến).
-5. **Đóng** (`closureDue`): đã hiệu lực, chưa đóng, `openRights === 0` (quyền phòng cũ + quyền cấp muộn còn hiệu lực) **và** `pendingOldGrants === 0` (§3.4). `closeIfDue` đọc
+5. **Đóng** (`closureDue`) — **thay bởi §13.1**: đã hiệu lực, chưa đóng, `openRights === 0` (quyền phòng cũ + quyền cấp muộn còn hiệu lực) **và** `pendingOldGrants === 0` (§3.4). `closeIfDue` đọc
    `pendingOldGrants` **trước** danh sách quyền. Bộ quét là nơi đóng chính; listener `RevocationListeners` (tác vụ hoàn tất) giữ.
 6. **Pha** (`transferPhase`): `PENDING` | `REVOKING` (đã hiệu lực, chưa đóng) | `CLOSED` | `CANCELLED`. `RightOutcome` chỉ còn `REVOKED`, `ENDED`; codec `snapshot_after` từ chối
    `REGRANTED`, `TAKEN_OVER`.
@@ -145,11 +145,10 @@ Chỉ `git mv` + sửa import + tên lớp / hàm / kiểu theo bảng; **không
   (2) `cancelReasonOf('TRANSFER_EFFECTIVE')` = chuỗi `TRANSFER_EFFECTIVE`; (3) `ProvisioningCancellationService` (đường hủy của nguyên nhân này) nhận actor
   `AuthenticatedPrincipal | SystemActor`: `SYSTEM` ⟹ `markCancelled(…, appUserId: null, …)`, `endUnplacedWorkDesignations(endedByAppUserId: null)`, audit
   `PROVISIONING_TASK.CANCELLED` tác nhân hệ thống (`licensingAuditEvent` đã nhận `SystemActor`). Đường hủy của người dùng **không đổi**.
-- `verdictOf` nhận thêm `liveTaskStatus: ProvisioningTaskStatus | null`, đọc qua hàm licensing mới `grantTaskStatusOf(tx, requestId, employeeId, { lock })` (`run`: khóa
+- **Thay bởi §13.2 (bảng quyết định, tên hàm):** `verdictOf` nhận thêm `liveTaskStatus: ProvisioningTaskStatus | null`, đọc qua hàm licensing mới `grantTaskStatusOf(tx, requestId, employeeId, { lock })` (`run`: khóa
   `FOR UPDATE`; `preview`: không khóa): phạm vi `PAID_OLD_DEPARTMENT` + `QUEUED` ⟹ `CANCEL`; phạm vi `ALL_OPEN` **không đổi**. `preview()` (xem trước điều chuyển) dùng cùng luật. `judge()` gọi hàm này (`lock: true`, cùng hàm repo `ProvisioningTaskRepo.lockGrantOfRequest` đang dùng) **thay cho** lời gọi
   `lockGrantOfRequest` hiện có; chữ ký `LicensingApi.lockGrantOfRequest` (trả `boolean`, 10 nơi gọi) **không đổi**.
-- **Đã làm** (`RETRY_SCHEDULED`, `IN_PROGRESS`, `FAILED`, hoặc Request `AWAITING_IT_CLOSE`) ⟹ `NEEDS_IT_CHECK` như hiện có. `apply` ghi id các Request này vào ảnh chụp:
-  `snapshot_before.requestsToCheckIds: string[]` (codec `transfer-snapshot.json.ts`; decode thiếu ⟹ `[]`).
+- **Đã làm** (`RETRY_SCHEDULED`, `IN_PROGRESS`, `FAILED`, hoặc Request `AWAITING_IT_CLOSE`) ⟹ `NEEDS_IT_CHECK` như hiện có. Không ghi id vào ảnh chụp (§13.1: quyền đang cấp đã nằm trong ảnh chụp, theo dõi qua `granted_on` + trạng thái tác vụ); audit `TOOK_EFFECT.after.requestsToCheck` = số Request này.
 - **Quyền cấp muộn (bộ quét, D14-28) — thay bởi §13.1:** mỗi lượt, với mỗi `requestId` trong `requestsToCheckIds`: `LicensingApi.completedGrantOfRequest(tx, requestId, employeeId)` (có sẵn) trả
   `assignmentId` khi tác vụ cấp đã `COMPLETED` ⟹ quyền đó (nếu còn hiệu lực, thu hồi được) vào danh sách thu hồi: nguồn `TRANSFER`, tham chiếu điều chuyển,
   `dueOn = max(effectiveOn, effectiveFrom)`. Không thông báo riêng (IT thấy tác vụ trong hàng đợi).
@@ -350,7 +349,7 @@ Lịch 2026: 11/12 T6, 14/12 T2, 15/12 T3, 16/12 T4, 17/12 T5, 18/12 T6, 19/12 T
 | MUT-A4  | `verdictOf` không hủy `QUEUED` phòng cũ                                                                                                                      | A-15 (máy), A-10 (CI)                          | máy + CI |
 | MUT-A5  | `verdictOf` hủy cả `IN_PROGRESS`                                                                                                                             | A-15 (máy), A-12 (CI)                          | máy + CI |
 | MUT-A6  | Bộ quét bỏ quyền cấp muộn                                                                                                                                    | A-12                                           | CI       |
-| MUT-A7  | `closureDue` bỏ `pendingOldGrants`                                                                                                                           | A-12                                           | CI       |
+| MUT-A7  | `closureDue` bỏ điều kiện quyền đang cấp (§13.1)                                                                                                                           | A-12                                           | CI       |
 | MUT-A8  | `ALL_OPEN` dùng nguyên nhân `TRANSFER_EFFECTIVE`                                                                                                             | A-14                                           | CI       |
 | MUT-A9  | Mặc định ghost seat 7                                                                                                                                        | A-25                                           | máy      |
 | MUT-A10 | Escalation không bỏ qua khi `REVOKING`                                                                                                                       | A-19                                           | máy      |

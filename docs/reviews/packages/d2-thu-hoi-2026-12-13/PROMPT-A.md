@@ -16,7 +16,7 @@ thu quyền cấp muộn, bỏ R-49 và nhánh `K1` năm, ghost seat mặc đị
 
 ## Nhánh và thứ tự
 
-`git switch -c feat/d2a-bo-an-han origin/dev` trong checkout BE của bạn (không dùng `coord-1204`, `coord-d2`). Tuần tự T-A1 → T-A10 (PLAN). Mốc CI 1 sau T-A3; T-A10 chỉ bắt đầu khi
+`git switch -c feat/d2a-bo-an-han origin/dev` trong checkout BE của bạn (không dùng `coord-1204`, `coord-d2`). Tuần tự T-A1 → T-A10 (PLAN). Mốc CI 1 sau T-A4 (SPEC §13.4); T-A10 chỉ bắt đầu khi
 lệnh grep ở SPEC §3.11 trả 0 kết quả.
 
 ## Skill
