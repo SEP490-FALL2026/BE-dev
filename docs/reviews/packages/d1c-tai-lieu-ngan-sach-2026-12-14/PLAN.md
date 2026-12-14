@@ -1,6 +1,6 @@
-# PLAN 1.3 — Đợt 1c, theo [SPEC 1.3](SPEC.md)
+# PLAN 1.4 — Đợt 1c, theo [SPEC 1.4](SPEC.md)
 
-> 15/12/2026 (1.3: D15-1 → D15-3, danh sách tệp P1-5 / P1-6b đủ theo code `7017592db`). Pha 1 `feat/d1c-tai-lieu` (Bảo) tách từ `dev` khi Đợt 2 nhánh B đã merge. Pha 2 `feat/d1c-van-ban-tran` (Neon, nhánh cùng tên ở BE và `Code/AI-module-SEP`) tách khi pha 1
+> 15/12/2026 (1.4: **danh sách tệp bổ sung ở SPEC §10.5 thắng bảng tệp dưới**; helper test SPEC §10.4. 1.3: D15-1 → D15-3, danh sách tệp P1-5 / P1-6b đủ theo code `7017592db`). Pha 1 `feat/d1c-tai-lieu` (Bảo) tách từ `dev` khi Đợt 2 nhánh B đã merge. Pha 2 `feat/d1c-van-ban-tran` (Neon, nhánh cùng tên ở BE và `Code/AI-module-SEP`) tách khi pha 1
 > merge **trước 22/12**; muộn hơn ⟹ không làm pha 2 (D14-54). Vòng mỗi task: viết test `VD-n` ⟹ U chạy máy thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm SPEC §7 ⟹ MUT máy ⟹ commit.
 > Tệp ngoài danh sách task ⟹ dừng phiên. S = sửa, T = tạo. `…/` = `src/modules/`.
 
@@ -10,11 +10,11 @@
 | ----- | ------------------------------------------------------------------------------------------------ | ---------------- | --------------------------- | -------------- | --------------------------------------------------------------------------------- |
 | P1-1  | Migration đích tệp + cột + CHECK + trigger + Prisma                                              | §3.5             | C-26                        | —              | `20261231007000_budgets_attachment_target_values`, `…7100_budgets_form_documents` |
 | P1-2  | Export hàm đọc ô / giới hạn BM-10 tại chỗ                                                        | §3.3             | C-27                        | —              | —                                                                                 |
-| P1-3  | Mẫu BM-12 + route `form-template`                                                                | §3.1             | C-1                         | —              | —                                                                                 |
+| P1-3  | Mẫu BM-12 + route `form-template`                                                                | §3.1, §10        | C-1, C-55                   | —              | —                                                                                 |
 | P1-4  | Reader + `checkVersionForm` (vấn đề, cảnh báo)                                                   | §3.3             | C-2, C-7, C-9 → C-14        | MUT-3 → 5      | —                                                                                 |
-| P1-5  | Gửi (body, đọc ngoài giao dịch), `form-check`, lưu (gồm `form_attachment_id`), `GET formCheck`, sửa test/seed gửi phiên bản | §3.2, §3.3, §3.6 | C-3 → C-6, C-8, C-15 → C-20 | MUT-1, 2, 6, 7 | —                                                                                 |
+| P1-5  | Gửi (body, đọc ngoài giao dịch), `form-check`, lưu (gồm `form_attachment_id`), `GET formCheck`, sửa test/seed gửi phiên bản | §3.2, §3.3, §3.6, §10 | C-3 → C-6, C-8, C-15 → C-20, C-57 | MUT-1, 2, 6, 7 | —                                                                                 |
 | P1-6  | Đề nghị `ASK` kèm BM-10 (khai tệp, binder, đọc, wire, quyền tải), sửa test/seed `ASK`            | §3.4, §3.6       | C-21 → C-25                 | MUT-8, 9       | —                                                                                 |
-| P1-6b | Tệp kỳ (`CYCLE`, `CYCLE_FORM`), mẫu chung, tên sheet mã dài, BM-13 + kiểm, sheet `Kho`, khóa sửa dự phòng kho, viết lại test `budget-cycle-reserve-after-lock` | §3.1, §3.4a, §3.4b | C-38 → C-49 | MUT-13, 14, 16 | —                                                                                 |
+| P1-6b | Tệp kỳ (`CYCLE`, `CYCLE_FORM`), mẫu chung, tên sheet mã dài, BM-13 + kiểm, sheet `Kho`, khóa sửa dự phòng kho, viết lại test `budget-cycle-reserve-after-lock` | §3.1, §3.4a, §3.4b, §10 | C-38 → C-54, C-56 | MUT-13 → 20 | —                                                                                 |
 | P1-7  | Đăng ký OpenAPI / registry / chữ vi-en; `PROGRESS-1C-P1.md`                                      | §3.6             | —                           | —              | —                                                                                 |
 
 Mốc CI 1 sau P1-5 (mọi test gửi phiên bản phải xanh lại); CI cuối + nightly sau P1-7.
