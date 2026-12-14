@@ -30,24 +30,24 @@
 
 Tổng việc mở: **~130** sau khi gộp trùng (`BUG-03` = `FB-11`, `BUG-10` = `NEW-01`, `BUG-15` = `BL-#76`). Phần lớn (Đ9) đề xuất để sau buổi bảo vệ.
 
-## 2. Thứ tự làm đề xuất (8 đợt)
+## 2. Thứ tự làm đề xuất (9 đợt code ⟹ rà soát nghiệp vụ ⟹ Prompt 4+6 cuối — Owner 14/12)
 
 Nguyên tắc xếp: (1) cái hội đồng chấm lại trước — số liệu khớp; (2) mỗi đợt một vùng code để Neon làm một nhánh, ít đụng nhau;
 (3) việc tài liệu chạy song song do điều phối làm; (4) seed + test chạy lại sau mỗi đợt; (5) nợ không ảnh hưởng buổi bảo vệ để cuối hoặc ghi giới hạn.
 
-| Đợt    | Tên                                           | Gồm                                                                                                               | Vì sao thứ tự này                                                                    | Cỡ      |
-| ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------- |
-| **Đ1** | Số liệu khớp (ngân sách, Request)             | FB-19, FB-20, FB-06, FB-07, FB-11, FB-04, FB-05, NEW-01, BUG-03, BL-#15, #16, #58, #87                            | Lý do chính bị bảo vệ lại; T-03 đổi cách tính tiền Request ⟹ làm trước seed          | L       |
-| **Đ2** | Thu hồi khi nghỉ việc / điều chuyển           | FB-15, T06, T07, T08, T10, BL-#47, #56, #99, #46, NEW-02                                                          | Cùng vùng `personnel` + `licensing/revocation`; hội đồng hỏi trực tiếp               | M–L     |
-| **Đ3** | Luật Request, danh mục, gói                   | FB-13, BUG-01, 06, 07, 08, 10, 14, 15, BL-#96, #76, #44, #52                                                      | Luật nghiệp vụ Owner tự tìm; cần chốt Q trước                                        | M       |
-| **Đ4** | Chữ và màn hình (BE + FE)                     | FB-08, FB-09, FB-17, FB-18, T13, T14, BUG-09                                                                      | Phần BE là chữ thông báo/nhãn tham số; FE đổi màn                                    | S–M     |
-| **Đ5** | MF-5 nối Tool + vendor                        | BL-#27–#39, #22, #43, #57, NEW-03                                                                                 | Owner giao riêng; độc lập với Đ1–Đ4 ⟹ chạy song song được (Bảo/Owner)                | L       |
-| **Đ6** | Prompt 4 (+6): review toàn hệ thống, dọn code | BUG-02, 11, BL-#50, #53, #54, #55, NEW-04, NEW-05                                                                 | Chạy **sau** Đ1–Đ3 để không review code sắp đổi                                      | L       |
-| **Đ7** | Seed chuẩn + test liên tục                    | FB-28, FB-29, T21, BL-#79, #83, #84, #97, #98, NEW-06, NEW-07                                                     | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
-| **Đ8** | Tài liệu, sơ đồ, slide, nộp bài               | FB-01–T18, T20, BL-#94, #18, #68–#75, #81, NEW-08, NEW-09                                                         | Điều phối làm song song từ bây giờ; chốt sau Đ7                                      | M       |
-| **Đ9** | Nợ để sau buổi bảo vệ / ghi giới hạn          | hóa đơn BL-#1–#14, #19, mobile #59–#67, WS-#20–#26, #92, #93, flow phụ #45, #48–#51, #57, #77, #78, #82, #88, #95 | Không nằm trong góp ý; hệ thống đã xử lý an toàn (BRD 10.4)                          | —       |
+| Đợt    | Tên                                                                                               | Gồm                                                                                                               | Vì sao thứ tự này                                                                    | Cỡ      |
+| ------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------- |
+| **Đ1** | Số liệu khớp (ngân sách, Request)                                                                 | FB-19, FB-20, FB-06, FB-07, FB-11, FB-04, FB-05, NEW-01, BUG-03, BL-#15, #16, #58, #87                            | Lý do chính bị bảo vệ lại; T-03 đổi cách tính tiền Request ⟹ làm trước seed          | L       |
+| **Đ2** | Thu hồi khi nghỉ việc / điều chuyển                                                               | FB-15, T06, T07, T08, T10, BL-#47, #56, #99, #46, NEW-02                                                          | Cùng vùng `personnel` + `licensing/revocation`; hội đồng hỏi trực tiếp               | M–L     |
+| **Đ3** | Luật Request, danh mục, gói                                                                       | FB-13, BUG-01, 06, 07, 08, 10, 14, 15, BL-#96, #76, #44, #52                                                      | Luật nghiệp vụ Owner tự tìm; cần chốt Q trước                                        | M       |
+| **Đ4** | Chữ và màn hình (BE + FE)                                                                         | FB-08, FB-09, FB-17, FB-18, T13, T14, BUG-09                                                                      | Phần BE là chữ thông báo/nhãn tham số; FE đổi màn                                    | S–M     |
+| **Đ5** | MF-5 nối Tool + vendor                                                                            | BL-#27–#39, #22, #43, #57, NEW-03                                                                                 | Owner giao riêng; độc lập với Đ1–Đ4 ⟹ chạy song song được (Bảo/Owner)                | L       |
+| **Đ6** | Dọn code còn lại, tách tài liệu API, nợ kiến trúc (Prompt 4+6 **tách ra làm cuối** — Owner 14/12) | BUG-02, 11, BL-#50, #53, #54, #55, NEW-04, NEW-05                                                                 | Chạy **sau** Đ1–Đ3 để không review code sắp đổi                                      | L       |
+| **Đ7** | Seed chuẩn + test liên tục                                                                        | FB-28, FB-29, T21, BL-#79, #83, #84, #97, #98, NEW-06, NEW-07                                                     | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
+| **Đ8** | Tài liệu, sơ đồ, slide, nộp bài                                                                   | FB-01–T18, T20, BL-#94, #18, #68–#75, #81, NEW-08, NEW-09                                                         | Điều phối làm song song từ bây giờ; chốt sau Đ7                                      | M       |
+| **Đ9** | Nợ để sau buổi bảo vệ / ghi giới hạn                                                              | hóa đơn BL-#1–#14, #19, mobile #59–#67, WS-#20–#26, #92, #93, flow phụ #45, #48–#51, #57, #77, #78, #82, #88, #95 | Không nằm trong góp ý; hệ thống đã xử lý an toàn (BRD 10.4)                          | —       |
 
-Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự bắt buộc: Đ1 → (Đ2, Đ3) → Đ4 → Đ6 → Đ7 vòng cuối.
+Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự bắt buộc: Đ1 → (Đ2, Đ3) → Đ4 → Đ6 → Đ7 vòng cuối. **Owner 14/12:** xong 9 đợt code ⟹ **rà soát lại các chỗ nghiệp vụ khó hiểu, sửa nếu cần** ⟹ **Prompt 4+6 làm cuối cùng** (mục "Sau Đ9").
 
 ## 3. Bảng việc theo đợt
 
@@ -128,10 +128,9 @@ Trạng thái hiện tại (✔ code 12/12): BE phần tool-vendor (TV-A, TV-B, 
 | BL-#40, #41, #42      | Test bổ sung tool-vendor (A9, unit cạnh file, đường chỉ integration bắt)                                    | T   | —     | BE    | —     |                                                |
 | NEW-03                | Chạy thử thật đầu–cuối: Tool trên máy công ty ⟹ BE (VPS) ⟹ khuyến nghị MF-5 ⟹ màn trưởng phòng              | C   | —     | Nhóm  | —     | Tiêu chí xong của đợt                          |
 
-### Đ6 — Prompt 4 (+6)
+### Đ6 — Dọn code còn lại, tách tài liệu API, nợ kiến trúc
 
-Bản việc: `../coordinator/2026-11-30/PROMPT-4-6-TASKS.md` (luật đường kích hoạt `HIỆN TẠI`/`DỮ LIỆU CŨ`/`LÝ THUYẾT`, sổ phủ từng file, săn luồng ma)
-và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: review do **điều phối tự làm**, tuần tự theo luồng, không fan-out.
+BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/12); BL-#55 cần kiểm lại (`ROLE_RIGHT` còn 15 chỗ trong `src`). Review toàn hệ thống chuyển sang mục "Sau Đ9".
 
 | Mã     | Việc                                                                                                                                              | Mức | Kiểm   | Người                     | Quyết | Nguồn / ghi chú                                                                                                                                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,6 +183,13 @@ và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: 
 | Flow phụ                       | BL-#45, #48, #49, #51, #57                                                                   | Không demo; ghi giới hạn                                                                                                                                   |
 | Ngân sách nhỏ                  | BL-#17, #77, #78                                                                             | Thấp                                                                                                                                                       |
 | Khác                           | BL-#82 (login 500 một lần), #95 (IT được giao phiếu SaaS mà người báo đã chuyển phòng ⟹ 404) | Theo dõi; #95 có thể làm cùng Đ2 nếu rẻ                                                                                                                    |
+
+### Sau Đ9 — Rà soát nghiệp vụ, rồi Prompt 4+6 (Owner 14/12)
+
+| Bước | Việc                                                                                                                                                                                                                                                                                                                                                                                                            | Người                  |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| R    | Rà soát lại các chỗ nghiệp vụ khó hiểu trên code đã xong 9 đợt (đi lại từng flow MF/SBF, đối chiếu QĐ/BRD), liệt kê chỗ cần sửa, Owner chốt, sửa nhỏ                                                                                                                                                                                                                                                            | Điều phối ⟹ Owner ⟹ BE |
+| P46  | **Prompt 4+6 — làm cuối cùng**: review toàn hệ thống, săn luồng ma, kiểm đường kích hoạt, sổ phủ từng tệp. Bản việc: `../coordinator/2026-11-30/PROMPT-4-6-TASKS.md` (luật đường kích hoạt `HIỆN TẠI`/`DỮ LIỆU CŨ`/`LÝ THUYẾT`, sổ phủ từng file, săn luồng ma) và ma trận ca `../case-matrix-2026-12-03/CASE-MATRIX-{A,B}.md`. Theo memory: review do **điều phối tự làm**, tuần tự theo luồng, không fan-out. | Điều phối              |
 
 ### Việc thêm 14/12 (`NEW-10` → `NEW-14`, Owner 14/12)
 
