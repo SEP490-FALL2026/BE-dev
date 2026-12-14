@@ -40,7 +40,7 @@ export type ReleasePlan = { ok: true; items: PlannedRelease[] } | { ok: false; r
 /** What a commitment still holds: its amount less what went back to the budget and less what became an expense (`US-06-06` AC-4, AC-9). */
 export const heldOf = (row: CommitmentRow): bigint => row.amountMinor - row.releasedMinor - row.appliedMinor;
 
-function planYearRelease(
+export function planYearRelease(
   rows: readonly CommitmentRow[],
   named: { year: number; amountMinor: bigint; months?: readonly unknown[] },
 ): { ok: true; item: PlannedRelease | null } | { ok: false; refusal: ReleaseRefusal; year: number } {
@@ -202,6 +202,38 @@ export function commitmentPageWhere(filter: {
     ...(filter.id ? { id: filter.id } : {}),
     ...(filter.costCenterIds ? { AND: [{ costCenterId: { in: [...filter.costCenterIds] } }] } : {}),
   };
+}
+
+/** Maps a held `budget_commitments` row into a `SeatCommitment` base object (without `transferReleases`). */
+export const toSeatCommitmentBase = (row: {
+  id: string;
+  requestId: string;
+  year: number;
+  origin: 'APPROVAL' | 'YEAR_START';
+  seatMonthlyMinor: bigint | null;
+  amountMinor: bigint;
+  releasedMinor: bigint;
+  appliedMinor: bigint;
+}) => ({
+  id: row.id,
+  requestId: row.requestId,
+  year: row.year,
+  origin: row.origin,
+  seatMonthlyMinor: row.seatMonthlyMinor,
+  heldMinor: row.amountMinor - row.releasedMinor - row.appliedMinor,
+});
+
+/** Groups non-null `TRANSFER_EFFECTIVE` release references by commitment id. */
+export function groupTransferReleases(
+  rows: readonly { commitmentId: string; reasonText: string | null }[],
+): Map<string, string[]> {
+  const byCommitment = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.reasonText !== null) {
+      byCommitment.set(row.commitmentId, [...(byCommitment.get(row.commitmentId) ?? []), row.reasonText]);
+    }
+  }
+  return byCommitment;
 }
 
 /** Filters commitments to positive held amounts with monthly seat pricing (`heldWithSeatPrice`). */

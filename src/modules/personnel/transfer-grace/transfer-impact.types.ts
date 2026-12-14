@@ -4,6 +4,7 @@ import type {
   OpenRequestImpact,
   RightToRevoke,
 } from '../departure-deadline/departure-impact.types';
+import type { TransferMoneyBack } from '../transfer-money/transfer-money.policy';
 
 /**
  * What a transfer does to a person, read and never written (`P23`, `MIN-7`, `QĐ-110n`, `QĐ-110o`, `QĐ-110p`). The record of the transfer
@@ -25,8 +26,10 @@ export interface TransferImpact {
   openRequestsToCancel: OpenRequestImpact[];
   /** The requests with a grant being carried out: not closed, the IT Admin in charge is told to check the vendor and close them. */
   provisioningInFlight: OpenRequestImpact[];
-  /** What is held and not spent for the requests that are closed, by currency (the share of a group line is not in it). */
+  /** Deprecated: equal to `moneyBack.cancelledRequests`. */
   commitmentToRelease: CommitmentToRelease[];
+  /** Three-line money returned to the old department budget: cancelled requests, unused right months, and total. */
+  moneyBack: TransferMoneyBack;
   responsibilities: { subscriptions: number; applications: number };
   vendorAdminRoles: string[];
   headSuccessorRequired: boolean;

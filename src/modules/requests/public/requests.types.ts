@@ -65,6 +65,8 @@ export interface BeneficiaryGoneItem {
 export interface BeneficiaryGoneResult {
   cancelled: BeneficiaryGoneItem[];
   needsItCheck: BeneficiaryGoneItem[];
+  /** Money released back to the budget from cancelled requests and group lines, summed by currency. */
+  released: { currency: string; amountMinor: bigint }[];
 }
 
 /** A request, or the line of the person in a request for a group, that closing would deal with, as the preview tells it. */
@@ -96,6 +98,13 @@ export interface TransferReleaseInput {
   effectiveOn: BusinessDate;
   rights: readonly { assignmentId: string; provisioningType: ProvisioningKind }[];
   now?: Date;
+}
+
+/** Read-only preview input for `previewReleaseForTransfer` (no `transferId` or locks; deducts step (1) releases first). */
+export interface TransferReleasePreviewInput {
+  effectiveOn: BusinessDate;
+  rights: readonly { assignmentId: string; provisioningType: ProvisioningKind }[];
+  alreadyReleasedByRequest?: ReadonlyMap<string, bigint>;
 }
 
 /** What went back to the budget for the rights of a transfer, by currency in the smallest unit; nothing when it was released before. */

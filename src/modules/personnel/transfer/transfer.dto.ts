@@ -12,6 +12,7 @@ import {
   transferPhaseSchema,
   transferSnapshotSchema,
 } from '../transfer-grace/transfer-grace.dto';
+import { transferHistoryMoneyBackSchema } from '../transfer-money/transfer-money.dto';
 
 const successorBodySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: z.uuid() }),
@@ -115,8 +116,17 @@ export const transferDetailSchema = transferSummarySchema.extend({
     .nullable(),
   /** The rights of the old department with where each stands; empty before the transfer took effect. Bounded by the rights of one person. */
   oldRights: z.array(oldRightSchema).max(OLD_RIGHTS_MAX),
-  /** What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads. */
-  commitmentsReleased: z.array(releasedMoneySchema).max(OLD_RIGHTS_MAX),
+  /** Deprecated: use `moneyBack.unusedRightMonths`. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads. */
+  commitmentsReleased: z.array(releasedMoneySchema).max(OLD_RIGHTS_MAX).meta({
+    deprecated: true,
+    description:
+      'Deprecated: use moneyBack.unusedRightMonths. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads.',
+  }),
+  /** Three-line breakdown of money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection. */
+  moneyBack: transferHistoryMoneyBackSchema.nullable().meta({
+    description:
+      'Money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection.',
+  }),
   /** The picture of the rights the day it took effect and, once closed, what became of them; null when there is none. */
   snapshot: transferSnapshotSchema.nullable(),
   /** What the person still answers for in the catalog and the hand-over of all of it to one IT Admin (`R-8`, `QĐ-110j`); null when there is nothing. It never holds the transfer back. */

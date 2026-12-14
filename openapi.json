@@ -125950,7 +125950,53 @@
                   "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
-                }
+                },
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.unusedRightMonths. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads."
+              },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from cancelled open paid requests (null for transfers recorded before this field existed).",
+                    "nullable": true
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from unused months of old rights when the transfer took effect."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total by currency (null when cancelledRequests is null on a legacy snapshot).",
+                    "nullable": true
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection.",
+                "nullable": true
               },
               "snapshot": {
                 "type": "object",
@@ -126058,6 +126104,7 @@
               "closure",
               "oldRights",
               "commitmentsReleased",
+              "moneyBack",
               "snapshot",
               "itHandover"
             ],
@@ -126339,7 +126386,53 @@
                   "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
-                }
+                },
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.unusedRightMonths. What went back to the budget of the old department the day the transfer took effect, by currency; empty in the minimal projection an IT Admin reads."
+              },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from cancelled open paid requests (null for transfers recorded before this field existed).",
+                    "nullable": true
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money returned from unused months of old rights when the transfer took effect."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total by currency (null when cancelledRequests is null on a legacy snapshot).",
+                    "nullable": true
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget when the transfer took effect; null before effective or in the minimal IT Admin projection.",
+                "nullable": true
               },
               "snapshot": {
                 "type": "object",
@@ -126447,6 +126540,7 @@
               "closure",
               "oldRights",
               "commitmentsReleased",
+              "moneyBack",
               "snapshot",
               "itHandover"
             ],
@@ -127777,17 +127871,12 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "properties": {
-                    "currency": { "type": "string" },
-                    "amountMinor": {
-                      "type": "string",
-                      "description": "The smallest unit of the currency, as a string."
-                    }
-                  },
+                  "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
                   "required": ["currency", "amountMinor"],
                   "additionalProperties": false
                 },
-                "description": "What is held and not spent for the requests that are closed and goes back to the budget, one entry for each currency."
+                "deprecated": true,
+                "description": "Deprecated: use moneyBack.cancelledRequests. What is held and not spent for the requests that are closed and goes back to the budget, one entry for each currency."
               },
               "responsibilities": {
                 "type": "object",
@@ -127809,6 +127898,47 @@
                 "type": "boolean",
                 "description": "The person heads the department they leave: the record needs an employee named to follow them."
               },
+              "moneyBack": {
+                "type": "object",
+                "properties": {
+                  "cancelledRequests": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Money held by open paid requests of the old department (including group lines) that will be cancelled."
+                  },
+                  "unusedRightMonths": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Unused months of running K1/K2 rights returned to the old department budget from the effective date."
+                  },
+                  "total": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "currency": { "type": "string" }, "amountMinor": { "type": "string" } },
+                      "required": ["currency", "amountMinor"],
+                      "additionalProperties": false
+                    },
+                    "description": "Combined total of cancelledRequests and unusedRightMonths by currency."
+                  }
+                },
+                "required": ["cancelledRequests", "unusedRightMonths", "total"],
+                "additionalProperties": false,
+                "description": "Money returned to the old department budget: cancelledRequests, unusedRightMonths, and their combined total."
+              },
               "graceEndsOn": {
                 "type": "string",
                 "format": "date",
@@ -127828,6 +127958,7 @@
               "responsibilities",
               "vendorAdminRoles",
               "headSuccessorRequired",
+              "moneyBack",
               "graceEndsOn",
               "graceReminderOn"
             ],

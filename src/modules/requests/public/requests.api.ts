@@ -13,6 +13,7 @@ import type {
   GrantRequestQuestion,
   OpenRequestOfBeneficiary,
   TransferReleaseInput,
+  TransferReleasePreviewInput,
   TransferReleaseResult,
 } from './requests.types';
 
@@ -53,6 +54,14 @@ export class RequestsApi {
    */
   releaseForTransfer(tx: DbTx, input: TransferReleaseInput): Promise<TransferReleaseResult> {
     return this.seats.afterTransferEffective(tx, input, input.now ?? new Date());
+  }
+
+  /**
+   * Read-only preview of what `releaseForTransfer` would return to the old department budget for the given rights on `effectiveOn`,
+   * subtracting amounts already released by step (1) cancelled requests first. Locks nothing and writes nothing.
+   */
+  previewReleaseForTransfer(tx: DbTx, input: TransferReleasePreviewInput): Promise<TransferReleaseResult> {
+    return this.seats.previewReleaseForTransfer(tx, input);
   }
 
   /**

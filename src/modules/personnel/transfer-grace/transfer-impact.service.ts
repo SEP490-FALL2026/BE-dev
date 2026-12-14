@@ -11,6 +11,7 @@ import {
 } from '../departure-deadline/departure-impact.policy';
 import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-grace.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
+import { previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
 
 /**
@@ -45,6 +46,23 @@ export class TransferImpactService {
       employeeId: input.employeeId,
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: input.fromDepartmentId },
     });
+    // Step (1) cancelled requests first, then step (2) unused right months on remaining commitments after subtracting (1).
+    const alreadyReleasedByRequest = new Map<string, bigint>();
+    for (const item of gone.heldToRelease) {
+      alreadyReleasedByRequest.set(
+        item.requestId,
+        (alreadyReleasedByRequest.get(item.requestId) ?? 0n) + item.heldMinor,
+      );
+    }
+    const unused = await this.requests.previewReleaseForTransfer(tx, {
+      effectiveOn: input.effectiveOn,
+      rights: picture.map((seat) => ({ assignmentId: seat.assignmentId, provisioningType: seat.provisioningType })),
+      alreadyReleasedByRequest,
+    });
+    const moneyBack = previewMoneyBackOf(
+      commitmentToRelease(gone.heldToRelease),
+      unused.released.map((item) => ({ currency: item.currency, amountMinor: item.amountMinor.toString() })),
+    );
     const answersFor = (await this.responsibilities.countResponsibilitiesOf([input.employeeId], tx)).get(
       input.employeeId,
     );
@@ -60,7 +78,8 @@ export class TransferImpactService {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),
       openRequestsToCancel: gone.wouldCancel.map(ofItem),
       provisioningInFlight: gone.needsItCheck.map(ofItem),
-      commitmentToRelease: commitmentToRelease(gone.heldToRelease),
+      commitmentToRelease: moneyBack.cancelledRequests,
+      moneyBack,
       responsibilities: { subscriptions: answersFor?.subscriptions ?? 0, applications: answersFor?.applications ?? 0 },
       vendorAdminRoles: (await this.responsibilities.vendorAdminRolesOf(input.employeeId, tx)).map(
         vendorAdminRoleLabel,
