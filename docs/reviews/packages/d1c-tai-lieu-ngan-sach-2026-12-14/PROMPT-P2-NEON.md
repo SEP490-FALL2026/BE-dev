@@ -1,11 +1,11 @@
-# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module; SPEC 1.1, PLAN 1.1)
+# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module; SPEC 1.2, PLAN 1.2)
 
 Bạn code pha 2 Đợt 1c: Finance đính tùy chọn văn bản giao Trần (PDF lớp chữ) vào kỳ, bấm kiểm; AI đọc năm, số tiền, ngày ký; BE chấm và cảnh báo (không chặn).
 
 **Điều kiện bắt đầu:** tin nhắn giao việc của Owner ghi ngày ≤ 22/12/2026 **và** sau `git fetch origin` (BE): `git ls-tree origin/dev prisma/migrations/20261231007100_budgets_form_documents`
 có kết quả (pha 1 đã merge). Thiếu ⟹ không tạo nhánh, một dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran CHƯA-BẮT-ĐẦU <lý do>`, dừng.
 
-## Đọc trước (mâu thuẫn: SPEC 1.1 > PLAN 1.1 > skill > tài liệu repo)
+## Đọc trước (mâu thuẫn: SPEC 1.2 > PLAN 1.2 > skill > tài liệu repo)
 
 BE `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/SPEC.md` §0, §2, §4, §5 (C-28 → C-37), §6, §7; `PLAN.md` phần pha 2. AI-module: `AGENTS.md`, `README.md`, `eval/eval_invoice_real.py`.
 BE: `AGENTS.md`, `ARCHITECTURE.md` (tầng module: `ai-assist` import `budgets`, không chiều ngược).
@@ -21,7 +21,7 @@ của nhóm (Modal), không API trả phí.
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 1.1. Điều chưa nói: giữ hành vi hiện có, ghi `D-n` vào `PROGRESS-1C-P2.md`, làm tiếp. Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
+1. Làm đúng SPEC 1.2. Điều chưa nói: giữ hành vi hiện có, ghi `D-n` vào `PROGRESS-1C-P2.md`, làm tiếp. Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
    (`allow_ocr` mặc định `True`).
 2. `budgets` không import `ai-assist`. Cảnh báo tính lúc đọc theo Trần hiện tại. `CEILING_AI_TRUSTED` mặc định `OFF`; bật hay không là việc Super Admin sau khi đọc báo cáo eval.
 3. Mỗi `VD-n` ≥ 1 test đúng mức; không sửa kỳ vọng; unit spec cạnh tệp. AI-module: `uv run pytest`, `uv run ruff check` xanh.
