@@ -1,9 +1,11 @@
 import request from 'supertest';
+import { OBJECT_STORAGE } from '../../../src/infrastructure/object-storage/object-storage.port';
 import { bodyOf } from '../../support/api-body';
 import type { ApiAccount } from '../../support/api-accounts';
 import { Barrier } from '../../support/concurrency-harness';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { createDepartment } from '../../support/builders/organization.builder';
+import { FakeObjectStorage } from '../../support/fake-object-storage';
 import { RequestHarness, type Department } from '../../support/request-harness';
 import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
 import { NO } from '../../support/subscription-http-harness';
@@ -35,7 +37,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
   let k2MonthlyPlan: string;
 
   beforeAll(async () => {
-    await h.start();
+    await h.start({ providerOverrides: [{ token: OBJECT_STORAGE, useValue: new FakeObjectStorage() }] });
     world = await buildTicketWorld(h);
 
     const l1App = await declareApplication(h.ctx, world.it1.accessToken, {
