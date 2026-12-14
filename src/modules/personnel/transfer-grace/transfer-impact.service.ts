@@ -11,7 +11,7 @@ import {
 } from '../departure-deadline/departure-impact.policy';
 import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-grace.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
-import { previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
+import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
 
 /**
@@ -66,20 +66,24 @@ export class TransferImpactService {
     const answersFor = (await this.responsibilities.countResponsibilitiesOf([input.employeeId], tx)).get(
       input.employeeId,
     );
-    const ofItem = ({ requestId, type, state, line }: (typeof gone.wouldCancel)[number]) => ({
+    const ofItem = ({ requestId, type, state, line, grantStage }: (typeof gone.wouldCancel)[number]) => ({
       requestId,
       type,
       state,
       line,
+      grantStage,
     });
+    const openRequestsToCancel = gone.wouldCancel.map(ofItem);
+    const provisioningInFlight = gone.needsItCheck.map(ofItem);
     const grace = await this.graceDays(input.effectiveOn, input.today);
 
     return {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),
-      openRequestsToCancel: gone.wouldCancel.map(ofItem),
-      provisioningInFlight: gone.needsItCheck.map(ofItem),
+      openRequestsToCancel,
+      provisioningInFlight,
       commitmentToRelease: moneyBack.cancelledRequests,
       moneyBack,
+      grantSummary: grantSummaryOf(openRequestsToCancel, provisioningInFlight),
       responsibilities: { subscriptions: answersFor?.subscriptions ?? 0, applications: answersFor?.applications ?? 0 },
       vendorAdminRoles: (await this.responsibilities.vendorAdminRolesOf(input.employeeId, tx)).map(
         vendorAdminRoleLabel,

@@ -39,11 +39,21 @@ const IMPACT = {
 const DEPARTURE = { ...IMPACT, revocationDueOn: '2026-11-13' };
 const TRANSFER = {
   ...IMPACT,
+  openRequestsToCancel: [
+    {
+      requestId: '1e9c0d11-5b7a-4f6a-8d2c-3f0c7d549e1b',
+      type: 'GRANT',
+      state: 'AWAITING_EXECUTION',
+      line: false,
+      grantStage: 'WAITING_GRANT',
+    },
+  ],
   moneyBack: {
     cancelledRequests: [{ currency: 'VND', amountMinor: '5000000' }],
     unusedRightMonths: [{ currency: 'VND', amountMinor: '1013710' }],
     total: [{ currency: 'VND', amountMinor: '6013710' }],
   },
+  grantSummary: { notApproved: 0, waitingGrant: 1, granting: 0, willCancel: 1, itCheck: 0 },
   graceEndsOn: '2026-11-20',
   graceReminderOn: '2026-11-18',
 };
@@ -242,6 +252,7 @@ describe('previews of a departure and of a transfer (e2e, no database)', () => {
     const data = bodyOf(response).data as Record<string, unknown>;
     expect('moneyBack' in data).toBe(false);
     expect('grantSummary' in data).toBe(false);
+    expect('grantStage' in (data.openRequestsToCancel as Record<string, unknown>[])[0]).toBe(false);
     expect(data.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor: '5000000' }]);
   });
 

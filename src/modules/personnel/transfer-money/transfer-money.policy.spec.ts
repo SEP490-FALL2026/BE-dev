@@ -1,4 +1,4 @@
-import { historyMoneyBackOf, previewMoneyBackOf } from './transfer-money.policy';
+import { grantSummaryOf, historyMoneyBackOf, previewMoneyBackOf } from './transfer-money.policy';
 
 describe('transfer-money.policy (SPEC 1.7 §4.1.3–4.1.4, VD-1, VD-2, VD-4, VD-6, VD-7, MUT-3)', () => {
   it('VD-1 (MUT-3): sums cancelledRequests and unusedRightMonths by currency into total', () => {
@@ -64,5 +64,20 @@ describe('transfer-money.policy (SPEC 1.7 §4.1.3–4.1.4, VD-1, VD-2, VD-4, VD-
       ),
     ).toBeNull();
     expect(historyMoneyBackOf(null, true)).toBeNull();
+  });
+
+  it('VD-45 summary: counts notApproved, waitingGrant, granting, willCancel, itCheck across both lists', () => {
+    const summary = grantSummaryOf(
+      [{ grantStage: 'WAITING_GRANT' }, { grantStage: 'WAITING_GRANT' }, { grantStage: 'NOT_APPROVED' }],
+      [{ grantStage: 'GRANTING' }, { grantStage: 'WAITING_GRANT' }],
+    );
+
+    expect(summary).toEqual({
+      notApproved: 1,
+      waitingGrant: 3,
+      granting: 1,
+      willCancel: 3,
+      itCheck: 2,
+    });
   });
 });

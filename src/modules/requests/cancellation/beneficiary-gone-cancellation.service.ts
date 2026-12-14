@@ -7,6 +7,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { LineRecord } from '../access-request/group-request.types';
 import { LineAmountRepo } from '../group-request/line-amount.repo';
+import { grantStageOf } from '../grant-stage/grant-stage.policy';
 import { RequestLineRepo } from '../group-request/request-line.repo';
 import type {
   BeneficiaryGoneInput,
@@ -18,6 +19,21 @@ import { BeneficiaryGoneClosing } from './beneficiary-gone-closing.service';
 import { BeneficiaryGoneItNotice } from './beneficiary-gone-it-notice.service';
 import { goneCauseOf, verdictOf, type GoneVerdict } from './beneficiary-gone-scope.policy';
 import { cancelRefundOf, type CancelRefundLineAmount } from './cancel-refund.policy';
+
+function toPreviewItem(
+  requestId: string,
+  request: AccessRequestRecord,
+  line: LineRecord | null,
+): BeneficiaryGonePreviewItem {
+  const lineState = line?.state ?? null;
+  return {
+    requestId,
+    line: line !== null,
+    type: request.type,
+    state: lineState ?? request.state,
+    grantStage: grantStageOf({ type: request.type, requestState: request.state, lineState }) ?? 'NOT_APPROVED',
+  };
+}
 
 /**
  * The system closes the open requests of a person who is gone (`QĐ-110d`, `QĐ-110o`, M-12), in the transaction of the caller (the sweep
@@ -96,8 +112,7 @@ export class BeneficiaryGoneCancellation {
         request.type === 'GROUP_GRANT' ? await this.lines.read(tx, requestId, [input.employeeId]) : [];
       const verdict = verdictOf(input.scope, request, line?.state ?? null);
       if (verdict === 'SKIP') continue;
-      const item = { requestId, line: line !== null, type: request.type, state: line?.state ?? request.state };
-      (verdict === 'CANCEL' ? wouldCancel : needsItCheck).push(item);
+      (verdict === 'CANCEL' ? wouldCancel : needsItCheck).push(toPreviewItem(requestId, request, line));
     }
 
     const facts = await this.refundFactsOf(tx, input.employeeId, wouldCancel);

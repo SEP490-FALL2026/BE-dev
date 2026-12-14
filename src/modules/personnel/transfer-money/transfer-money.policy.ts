@@ -32,6 +32,33 @@ export function sumMoneyByCurrency(a: readonly MoneyMinor[], b: readonly MoneyMi
     .map(([currency, amount]) => ({ currency, amountMinor: amount.toString() }));
 }
 
+/** Grant lifecycle stage displayed per open request on transfer preview (SPEC 1.7 §4.5). */
+export type TransferGrantStage = 'NOT_APPROVED' | 'WAITING_GRANT' | 'GRANTING' | 'DONE';
+
+/** Summary counters of open requests on transfer preview (SPEC 1.7 §4.5.2, FB-19). */
+export interface TransferGrantSummary {
+  notApproved: number;
+  waitingGrant: number;
+  granting: number;
+  willCancel: number;
+  itCheck: number;
+}
+
+/** Counts grant stages across open requests to cancel and provisioning in-flight requests. */
+export function grantSummaryOf(
+  openRequestsToCancel: readonly { grantStage: TransferGrantStage }[],
+  provisioningInFlight: readonly { grantStage: TransferGrantStage }[],
+): TransferGrantSummary {
+  const all = [...openRequestsToCancel, ...provisioningInFlight];
+  return {
+    notApproved: all.filter((item) => item.grantStage === 'NOT_APPROVED').length,
+    waitingGrant: all.filter((item) => item.grantStage === 'WAITING_GRANT').length,
+    granting: all.filter((item) => item.grantStage === 'GRANTING').length,
+    willCancel: openRequestsToCancel.length,
+    itCheck: provisioningInFlight.length,
+  };
+}
+
 /** Builds the three-line money-back summary for a transfer preview. */
 export function previewMoneyBackOf(
   cancelledRequests: readonly MoneyMinor[],

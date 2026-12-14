@@ -127840,12 +127840,17 @@
                     "line": {
                       "type": "boolean",
                       "description": "The request is for a group: only the line of this person ends."
+                    },
+                    "grantStage": {
+                      "type": "string",
+                      "enum": ["NOT_APPROVED", "WAITING_GRANT", "GRANTING", "DONE"],
+                      "description": "Grant lifecycle stage of this request or group line from the single rule table."
                     }
                   },
-                  "required": ["requestId", "type", "state", "line"],
+                  "required": ["requestId", "type", "state", "line", "grantStage"],
                   "additionalProperties": false
                 },
-                "description": "The requests the system closes: all the open ones of a departure, the paid ones sent from the old department for a transfer."
+                "description": "The paid requests sent from the old department that the system closes, with grantStage."
               },
               "provisioningInFlight": {
                 "maxItems": 200,
@@ -127859,12 +127864,17 @@
                     "line": {
                       "type": "boolean",
                       "description": "The request is for a group: only the line of this person ends."
+                    },
+                    "grantStage": {
+                      "type": "string",
+                      "enum": ["NOT_APPROVED", "WAITING_GRANT", "GRANTING", "DONE"],
+                      "description": "Grant lifecycle stage of this request or group line from the single rule table."
                     }
                   },
-                  "required": ["requestId", "type", "state", "line"],
+                  "required": ["requestId", "type", "state", "line", "grantStage"],
                   "additionalProperties": false
                 },
-                "description": "The requests with a grant being carried out: not closed, the IT Admin in charge is told to check the vendor and close them."
+                "description": "The requests with a grant being carried out: left to the IT Admin to check, with grantStage."
               },
               "commitmentToRelease": {
                 "maxItems": 200,
@@ -127939,6 +127949,19 @@
                 "additionalProperties": false,
                 "description": "Money returned to the old department budget: cancelledRequests, unusedRightMonths, and their combined total."
               },
+              "grantSummary": {
+                "type": "object",
+                "properties": {
+                  "notApproved": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "waitingGrant": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "granting": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "willCancel": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "itCheck": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["notApproved", "waitingGrant", "granting", "willCancel", "itCheck"],
+                "additionalProperties": false,
+                "description": "Counts of open requests by grantStage alongside willCancel and itCheck totals."
+              },
               "graceEndsOn": {
                 "type": "string",
                 "format": "date",
@@ -127959,6 +127982,7 @@
               "vendorAdminRoles",
               "headSuccessorRequired",
               "moneyBack",
+              "grantSummary",
               "graceEndsOn",
               "graceReminderOn"
             ],

@@ -6,6 +6,27 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 /** Where the grant of one person stands, read from the state of the request or of the line of the person: nothing of licensing is read here. */
 export type GrantQueueState = 'WAITING' | 'EXECUTING' | 'DONE';
 
+/** State mapping locked to the SQL `CASE` expressions below and cross-checked with `grantStageOf` (SPEC 1.7 §4.5.1). */
+export const GRANT_QUEUE_STATE_MAP: {
+  readonly single: Readonly<Record<string, GrantQueueState>>;
+  readonly groupLine: Readonly<Record<string, GrantQueueState>>;
+} = {
+  single: {
+    AWAITING_EXECUTION: 'WAITING',
+    EXECUTING: 'EXECUTING',
+    AWAITING_IT_CLOSE: 'EXECUTING',
+    COMPLETED: 'DONE',
+    FAILED: 'DONE',
+  },
+  groupLine: {
+    APPROVED: 'WAITING',
+    EXECUTING: 'EXECUTING',
+    AWAITING_IT_CLOSE: 'EXECUTING',
+    COMPLETED: 'DONE',
+    FAILED: 'DONE',
+  },
+};
+
 export interface WaitingRequestRow {
   id: string;
   type: 'GRANT' | 'SERVICE_ACCOUNT' | 'GROUP_GRANT';
