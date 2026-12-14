@@ -65,3 +65,20 @@ Mốc CI 1 sau P1-5 (mọi test gửi phiên bản phải xanh lại); CI cuối
 | Đổi trigger `budget_attachment_guard()` làm hỏng tệp đề xuất / phiên bản | Tạo lại từ bản gốc, thêm nhánh; C-26 + test tệp hiện có chạy lại ở CI |
 | Gửi phiên bản đổi hợp đồng (bắt buộc body)                               | Helper `buildVersionForm`; sửa đủ danh sách §3.6 trong P1-5; mốc CI 1 |
 | Pha 2 trễ                                                                | Mốc cắt 22/12 (D14-54); cờ AI mặc định `OFF` (D14-56)                 |
+
+## Phân công 1.5 (D15-12) — thắng cột / tên người ở trên
+
+Làm **sau khi Đợt 2 (A, B) merge `dev`**. Hai làn song song, mỗi làn một nhánh, task giữ nguyên nội dung và danh sách tệp như trên (SPEC §10.5 thắng).
+
+| Làn | Nhánh | Task (theo thứ tự) | Merge |
+| --- | --- | --- | --- |
+| **Neon** | `feat/d1c-n1-migration` (PR riêng nhỏ) | P1-1 (2 migration + Prisma + C-26) | **Trước tiên**, rồi Bảo bắt đầu |
+| **Neon** | `feat/d1c-n2-kho-ask` | §3.4b khóa dự phòng kho (phần P1-6b: `cycle.policy`, `cycle-reserve.service`, `cycle.service`, `version.repo` `yearsWithVersionInReview`, lỗi `RESERVE_LOCKED_BY_REVIEW`, test `budget-cycle-reserve-after-lock`, C-44 → C-46b, MUT-14, MUT-19) ⟹ P1-6 (`ASK`: C-21 → C-25, MUT-8, MUT-9) ⟹ đăng ký OpenAPI / registry của các route này | Sau N1; **trước** làn Bảo |
+| **Neon** | `feat/d1c-van-ban-tran` (BE + AI-module) | P2-1, P2-2 (AI-module, làm song song được ngay sau N1) ⟹ P2-3 → P2-5 (BE, sau khi làn Bảo merge) | Sau làn Bảo; mốc 22/12 (D14-54): làn Bảo chưa merge trước 22/12 ⟹ bỏ P2-3 → P2-5 |
+| **Bảo** | `feat/d1c-tai-lieu` | P1-2 → P1-5, P1-6b **trừ** §3.4b (tệp kỳ, BM-12 chung, BM-13, sheet `Kho`, quyền tệp kỳ), P1-7 phần của làn | Sau `feat/d1c-n2-kho-ask`: rebase lên `dev`, giải xung đột tệp chung, CI xanh rồi xin review |
+
+**Tệp chung giữa làn Neon (N2) và Bảo** — mỗi bên chỉ thêm nhánh của mình, không sửa nhánh của bên kia: `budgets/attachment/{budget-attachment.types,budget-attachment.dto,budget-attachment-completion.service,budget-attachment-link.service,budget-attachment.repo,budget-attachment.mapper}.ts`
+(Neon: đích `ADJUSTMENT_REQUEST`; Bảo: `CYCLE`, `CYCLE_FORM`), `budgets/budget/{budget.errors,budget.http-errors}.ts`, `budgets/budgets.module.ts`, `budgets/README.md`, registry OpenAPI /
+`api-coverage-manifest*` / `openapi-presentation.http-spec.ts` (số route ghim: bên merge sau cộng lại), tệp sinh (`openapi.json`, `docs/generated/*` — sinh lại sau rebase).
+Helper test: Neon đặt `buildAskForm` ở **`test/support/budget-ask-form.ts`** (tệp riêng), Bảo giữ `test/support/budget-form.ts`. Seed: Neon `budget-adjustment-requests.steps.ts`,
+Bảo `budget.steps.ts`. Báo cáo: Neon `PROGRESS-1C-NEON.md`, Bảo `PROGRESS-1C-P1.md`.

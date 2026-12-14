@@ -1,18 +1,19 @@
-# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module; SPEC 1.4, PLAN 1.4)
+# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module; SPEC 1.4, PLAN 1.5 phân công)
 
 Bạn code pha 2 Đợt 1c: Finance đính tùy chọn văn bản giao Trần (PDF lớp chữ) vào kỳ, bấm kiểm; AI đọc năm, số tiền, ngày ký; BE chấm và cảnh báo (không chặn).
 
 **Điều kiện bắt đầu:** tin nhắn giao việc của Owner ghi ngày ≤ 22/12/2026 **và** sau `git fetch origin` (BE): `git ls-tree origin/dev prisma/migrations/20261231007100_budgets_form_documents`
-có kết quả (pha 1 đã merge). Thiếu ⟹ không tạo nhánh, một dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran CHƯA-BẮT-ĐẦU <lý do>`, dừng.
+có kết quả (PR migration làn Neon đã merge). Thiếu ⟹ không tạo nhánh, một dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran CHƯA-BẮT-ĐẦU <lý do>`, dừng.
 
 ## Đọc trước (mâu thuẫn: SPEC 1.4 > PLAN 1.4 > skill > tài liệu repo)
 
-BE `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/SPEC.md` §0, §2, §4, §5 (C-28 → C-37), §6, §7; `PLAN.md` phần pha 2. AI-module: `AGENTS.md`, `README.md`, `eval/eval_invoice_real.py`.
+BE `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/SPEC.md` §0, §2, §4, §5 (C-28 → C-37), §6, §7; `PLAN.md` phần pha 2 + "Phân công 1.5". AI-module: `AGENTS.md`, `README.md`, `eval/eval_invoice_real.py`.
 BE: `AGENTS.md`, `ARCHITECTURE.md` (tầng module: `ai-assist` import `budgets`, không chiều ngược).
 
 ## Nhánh và thứ tự
 
-Hai repo, nhánh cùng tên `feat/d1c-van-ban-tran` từ `origin/dev` (BE) và `origin/main` (AI-module). Tuần tự P2-1 → P2-5. P2-2 chạy eval trên dịch vụ AI
+Hai repo, nhánh cùng tên `feat/d1c-van-ban-tran` từ `origin/dev` (BE) và `origin/main` (AI-module). Tuần tự P2-1 → P2-5. **P2-3 → P2-5 (BE) chỉ bắt đầu khi** `git ls-tree origin/dev src/modules/budgets/version/form/version-form-reader.policy.ts` có kết quả (làn
+Bảo đã merge); chưa có ⟹ dừng sau P2-2, ghi `logs.txt`, chờ. Làn Bảo chưa merge trước 22/12 ⟹ bỏ P2-3 → P2-5 (D14-54). P2-2 chạy eval trên dịch vụ AI
 của nhóm (Modal), không API trả phí.
 
 ## Skill
