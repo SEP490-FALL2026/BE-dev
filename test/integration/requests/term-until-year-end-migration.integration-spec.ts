@@ -251,7 +251,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         subscriptionId: seed.subId,
         employeeId: seed.emp3Id,
         account: 'failed@corp.test',
-        validUntil: null,
+        validUntil: '2026-03-01',
         failedAt: new Date('2026-05-02T00:00:00Z'),
       });
       const k1AnnualSeatId = await insertAssignment(seed, {
@@ -327,6 +327,7 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
       // VD-28d + VD-28 completed group line: open GROUP_GRANT with unheld 2027 amount (3_000_000) + held 2026 amount + COMPLETED line.
       const vd28dReqId = randomUUID();
       const stepId = randomUUID();
+      await sql.query('BEGIN');
       await sql.query(
         `INSERT INTO access_requests (
           id, organization_id, type, branch, state, plan_id, requester_employee_id,
@@ -346,10 +347,20 @@ describe('migration 20261231003000_requests_term_until_year_end (VD-27..VD-30, V
         [stepId, vd28dReqId, seed.empId],
       );
       await sql.query(
-        `INSERT INTO access_request_lines (request_id, employee_id, state, need_step_id, ended_at)
-         VALUES ($1, $2, 'APPROVED', $4, NULL), ($1, $3, 'COMPLETED', $4, now())`,
+        `INSERT INTO access_request_lines (request_id, employee_id, state, need_step_id)
+         VALUES ($1, $2, 'NEED_CONFIRMED', $4), ($1, $3, 'NEED_CONFIRMED', $4)`,
         [vd28dReqId, seed.empId, seed.emp2Id, stepId],
       );
+      await sql.query(`UPDATE access_request_lines SET state = 'APPROVED' WHERE request_id = $1`, [vd28dReqId]);
+      await sql.query(
+        `UPDATE access_request_lines SET state = 'EXECUTING' WHERE request_id = $1 AND employee_id = $2`,
+        [vd28dReqId, seed.emp2Id],
+      );
+      await sql.query(
+        `UPDATE access_request_lines SET state = 'COMPLETED', ended_at = now() WHERE request_id = $1 AND employee_id = $2`,
+        [vd28dReqId, seed.emp2Id],
+      );
+      await sql.query('COMMIT');
       await sql.query(
         `INSERT INTO access_request_line_amounts (request_id, employee_id, budget_year, amount_minor, currency, held)
          VALUES ($1, $2, 2026, 3000000, 'VND', true), ($1, $2, 2027, 3000000, 'VND', false)`,
