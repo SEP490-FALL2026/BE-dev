@@ -157,6 +157,12 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetProposalAttachmentList: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
     },
+    budgetProposalFormCheck: {
+      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+      '404': ['BUDGET_ATTACHMENT.NOT_FOUND'],
+      '409': ['FINANCE.SETUP_INCOMPLETE'],
+      '422': ['BUDGET.CURRENCY_NOT_REPORTING', 'CURRENCY_NOT_SUPPORTED', 'MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
+    },
     budgetProposalGet: {
       '404': ['BUDGET.PROPOSAL_NOT_FOUND'],
     },

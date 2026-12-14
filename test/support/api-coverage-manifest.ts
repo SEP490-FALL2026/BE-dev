@@ -63,6 +63,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/access-requests/{id}/catalog-link',
   'POST /api/v1/budget-proposals',
   'POST /api/v1/budget-proposals/attachments',
+  'POST /api/v1/budget-proposals/form-check',
   'GET /api/v1/budget-proposals',
   'GET /api/v1/budget-proposals/{id}',
   'GET /api/v1/budget-proposals/{id}/attachments',

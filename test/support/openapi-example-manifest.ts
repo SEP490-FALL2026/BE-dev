@@ -131,6 +131,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetMineVersionList: 'BUDGET.VERSIONS_LISTED',
   budgetProposalAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
   budgetProposalAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetProposalFormCheck: 'BUDGET_PROPOSAL.FORM_CHECKED',
   budgetProposalGet: 'BUDGET_PROPOSAL.FETCHED',
   budgetProposalList: 'BUDGET_PROPOSAL.LISTED',
   budgetProposalResubmit: 'BUDGET_PROPOSAL.RESUBMITTED',
