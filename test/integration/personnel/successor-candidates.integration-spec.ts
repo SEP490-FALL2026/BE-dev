@@ -1,4 +1,7 @@
 import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { OrganizationHistoryApi } from '../../../src/modules/organization/public/organization-history.api';
+import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 
 const h = new OffboardingHarness();
@@ -26,10 +29,17 @@ describe('department successor candidates match the departure write', () => {
       effectiveOn: h.day(12),
       groundsNote: h.groundsNote,
     });
-    await h.ctx.sql.query(
-      `UPDATE employee_placements SET department_id = $2 WHERE employee_id = $1 AND valid_to IS NULL`,
-      [h.sa.employeeId, unit.department.id],
-    );
+    const history = h.ctx.app.get(OrganizationHistoryApi);
+    await h.ctx.app.get(TransactionRunner).run(async (tx) => {
+      await history.lockDepartments(tx, { updateIds: [], shareIds: [h.seed.departmentId, unit.department.id] });
+      await h.ctx.app.get(OrganizationApi).lockEmployeeForUpdate(tx, h.sa.employeeId);
+      await history.scheduleStructureChange(tx, {
+        organizationId: h.seed.organizationId,
+        employeeId: h.sa.employeeId,
+        departmentId: unit.department.id,
+        effectiveOn: h.day(1),
+      });
+    });
     const day = h.day(10);
 
     const response = await candidates(unit.department.id, unit.head.employeeId, day).expect(200);
