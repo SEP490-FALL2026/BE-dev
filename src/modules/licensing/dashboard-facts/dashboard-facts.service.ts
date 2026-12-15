@@ -78,6 +78,17 @@ export class DashboardFactsService {
     }));
   }
 
+  /** Earliest `due_on` of non-withdrawn revocation reasons per reference across all revocation task statuses (SPEC §3.8, D15-19). */
+  async revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, BusinessDate>> {
+    if (referenceIds.length === 0) return new Map();
+    const earliest = await this.repo.revocationReasonDueOf(referenceKind, referenceIds);
+
+    return new Map([...earliest.entries()].map(([id, date]) => [id, fromDateColumn(date)]));
+  }
+
   /** Standalone revocation tasks (`source = TASK`) created in `[from, to]`, optionally narrowed to an IT Admin's departments. */
   async revocationTaskUnitsOf(input: {
     from: BusinessDate;

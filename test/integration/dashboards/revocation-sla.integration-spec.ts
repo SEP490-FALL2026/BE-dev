@@ -390,6 +390,32 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
       expect(res).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
     });
 
+    it('VD A-40 (D15-19): TRANSFER dueOn still uses earliest reason due_on from a CLOSED_FAILED task after reopen', async () => {
+      const effectiveDay = addDays(today(), -6);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await moveEffective(tr.id, effectiveDay, effectiveDay);
+
+      // IT fails and closes the first task as CLOSED_FAILED through the normal routes.
+      const [firstTaskId] = tr.tasks;
+      await h.claim(firstTaskId, it2.account).expect(200);
+      await h.fail(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+      await h.closeFailed(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+
+      // Destination IT Admin reopens revocation on today() -> new task gets due_on = today(), completed today().
+      await request(h.server())
+        .post(`/api/v1/department-transfers/${tr.id}/revocations`)
+        .set(h.as(it2.account))
+        .expect(200);
+      const reopenedTasks = (await taskIdsOf(tr.id)).filter((id) => id !== firstTaskId);
+      expect(reopenedTasks).toHaveLength(1);
+      for (const task of reopenedTasks) await finish(task, it2.account);
+
+      const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });
+
+      // Earliest reason due_on is effectiveDay (from the CLOSED_FAILED task), so completing today() is late (onTime = 0).
+      expect(res).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
     it('VD A-21: source=TASK counts standalone RETURN (late) and PLAN_SWITCH (on time) and excludes a task that also has a TRANSFER reason', async () => {
       const system: SystemActor = { kind: 'SYSTEM', correlationId: 'sla-vd-a21' };
       const runner = h.ctx.app.get(TransactionRunner);
