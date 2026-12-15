@@ -3,8 +3,8 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
-import { graceOf } from '../../../src/modules/personnel/transfer-grace/transfer-grace.policy';
-import { TransferGraceService } from '../../../src/modules/personnel/transfer-grace/transfer-grace.service';
+import { graceOf } from '../../../src/modules/personnel/transfer-effect/transfer-effect.policy';
+import { TransferEffectiveService } from '../../../src/modules/personnel/transfer-effect/transfer-effective.service';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -259,7 +259,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
     const before = { ledger: await ledger(r1), notices: await noticesOf(wire.id), row: await transferRow(wire.id) };
 
     const again = await h.ctx.app.get(TransactionRunner, { strict: false }).run((tx) =>
-      h.ctx.app.get(TransferGraceService, { strict: false }).open(tx, {
+      h.ctx.app.get(TransferEffectiveService, { strict: false }).takeEffect(tx, {
         id: wire.id,
         organizationId: h.seed.organizationId,
         employeeId: u.member.employeeId,

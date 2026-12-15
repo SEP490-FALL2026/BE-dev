@@ -1,7 +1,7 @@
 import { addDays } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
-import { TransferImpactService } from '../../../src/modules/personnel/transfer-grace/transfer-impact.service';
+import { TransferImpactService } from '../../../src/modules/personnel/transfer-effect/transfer-impact.service';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Person } from '../../support/request-harness';

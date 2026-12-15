@@ -10,9 +10,9 @@ import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PersonnelNotifier } from '../event-notice/personnel-notifier.service';
 import { personnelAuditEvent, personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
-import { TransferGraceRepo } from './transfer-grace.repo';
-import { heldOnOrBefore } from './transfer-grace.policy';
-import type { HeldTransfer, SweptRef } from './transfer-grace.types';
+import { TransferEffectRepo } from './transfer-effect.repo';
+import { heldOnOrBefore } from './transfer-effect.policy';
+import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import { snapshotRightOf } from './transfer-snapshot.json';
 import { legacyAnnouncementDue, pictureIdsOf, reminderDue, rightsToTakeBack, sweptOf } from './transfer-sweep.policy';
 
@@ -42,7 +42,7 @@ export class TransferTellingService {
 
   constructor(
     private readonly runner: TransactionRunner,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly organization: OrganizationApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly licensing: LicensingApi,

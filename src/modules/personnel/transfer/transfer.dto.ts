@@ -11,7 +11,7 @@ import {
   releasedMoneySchema,
   transferPhaseSchema,
   transferSnapshotSchema,
-} from '../transfer-grace/transfer-grace.dto';
+} from '../transfer-effect/transfer-effect.dto';
 import { transferHistoryMoneyBackSchema } from '../transfer-money/transfer-money.dto';
 
 const successorBodySchema = z.discriminatedUnion('kind', [

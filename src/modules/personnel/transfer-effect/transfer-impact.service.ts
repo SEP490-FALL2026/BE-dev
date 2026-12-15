@@ -9,7 +9,7 @@ import {
   rightToRevokeOf,
   vendorAdminRoleLabel,
 } from '../departure-deadline/departure-impact.policy';
-import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-grace.policy';
+import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-effect.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
 import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';

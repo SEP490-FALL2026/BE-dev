@@ -2,7 +2,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { TransferSnapshotBefore } from './transfer-snapshot.json';
 
 /** What the grace of a transfer needs to know of it when it takes effect (a `TransferRecord` has all of it; this folder does not import the capability of the transfer). */
-export interface GraceTransferFacts {
+export interface EffectiveTransferFacts {
   id: string;
   organizationId: string;
   employeeId: string;
@@ -27,7 +27,7 @@ export interface SweptRef {
 }
 
 /** A transfer held for the sweep, read after the lock: what the telling, the revocation and the closing decide on. */
-export interface HeldTransfer extends GraceTransferFacts {
+export interface HeldTransfer extends EffectiveTransferFacts {
   status: 'PENDING' | 'EFFECTIVE' | 'CANCELLED';
   closed: boolean;
   graceEndsOn: BusinessDate | null;

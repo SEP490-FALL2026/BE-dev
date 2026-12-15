@@ -3,7 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { HeldTransfer, SweptRef } from './transfer-grace.types';
+import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import {
   snapshotAfterJson,
   snapshotBeforeJson,
@@ -28,7 +28,7 @@ export interface TransferInGrace {
  * written once, and the statements here ask for a transfer that has none yet, so doing them twice changes nothing.
  */
 @Injectable()
-export class TransferGraceRepo {
+export class TransferEffectRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The transfer that took effect and whose grace has not ended (the last day is still the grace), if the person has one; the latest if more. */

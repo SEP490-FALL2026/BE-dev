@@ -7,9 +7,9 @@ import { PersonnelNotifier } from '../event-notice/personnel-notifier.service';
 import { ItHandoverMilestoneService } from '../it-handover/it-handover-milestone.service';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
 import { TransferEffectsService } from './transfer-effects.service';
-import { TransferGraceRepo } from './transfer-grace.repo';
-import { graceOf, graceStartsOn, graceWindowEnd } from './transfer-grace.policy';
-import type { GraceOpened, GraceTransferFacts } from './transfer-grace.types';
+import { TransferEffectRepo } from './transfer-effect.repo';
+import { graceOf, graceStartsOn, graceWindowEnd } from './transfer-effect.policy';
+import type { EffectiveTransferFacts, GraceOpened } from './transfer-effect.types';
 
 /**
  * The day a transfer takes effect, the system opens the grace of the old rights (`QĐ-110p`, SPEC MF3-B.4), in the transaction of the
@@ -20,10 +20,10 @@ import type { GraceOpened, GraceTransferFacts } from './transfer-grace.types';
  * whoever sees the day first (the placement, the hourly pass, the next write for the person) opens it and the others find it open and do nothing.
  */
 @Injectable()
-export class TransferGraceService {
+export class TransferEffectiveService {
   constructor(
     private readonly effects: TransferEffectsService,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly parameters: OperatingParametersApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
@@ -32,7 +32,7 @@ export class TransferGraceService {
   ) {}
 
   /** Returns what it did, or null when the grace was open already. */
-  async open(tx: DbTx, transfer: GraceTransferFacts, now: Date = new Date()): Promise<GraceOpened | null> {
+  async takeEffect(tx: DbTx, transfer: EffectiveTransferFacts, now: Date = new Date()): Promise<GraceOpened | null> {
     const today = await this.organizationReads.businessToday(now, tx);
     const startsOn = graceStartsOn(transfer.effectiveOn, today);
     const grace = graceOf({

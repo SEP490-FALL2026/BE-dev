@@ -4,8 +4,8 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { SystemActor } from '../../licensing/public/licensing.types';
 import { RequestsApi } from '../../requests/public/requests.api';
-import { heldOnOrBefore } from './transfer-grace.policy';
-import type { GraceTransferFacts } from './transfer-grace.types';
+import { heldOnOrBefore } from './transfer-effect.policy';
+import type { EffectiveTransferFacts } from './transfer-effect.types';
 import { snapshotRightOf, type TransferSnapshotBefore } from './transfer-snapshot.json';
 
 /**
@@ -22,7 +22,12 @@ export class TransferEffectsService {
     private readonly requests: RequestsApi,
   ) {}
 
-  async apply(tx: DbTx, transfer: GraceTransferFacts, today: BusinessDate, now: Date): Promise<TransferSnapshotBefore> {
+  async apply(
+    tx: DbTx,
+    transfer: EffectiveTransferFacts,
+    today: BusinessDate,
+    now: Date,
+  ): Promise<TransferSnapshotBefore> {
     const seats = heldOnOrBefore(
       await this.licensing.listPersonalSeatsOf(transfer.employeeId, today, tx),
       transfer.effectiveOn,

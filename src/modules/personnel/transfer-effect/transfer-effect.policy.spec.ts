@@ -8,7 +8,7 @@ import {
   heldOnOrBefore,
   isOldRightOf,
   transferPhase,
-} from './transfer-grace.policy';
+} from './transfer-effect.policy';
 
 const NONE: ReadonlySet<string> = new Set();
 

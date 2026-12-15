@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { RecordedGrounds } from '../personnel-grounds.policy';
-import type { TransferSnapshotAfter, TransferSnapshotBefore } from '../transfer-grace/transfer-snapshot.json';
+import type { TransferSnapshotAfter, TransferSnapshotBefore } from '../transfer-effect/transfer-snapshot.json';
 
 export type TransferStatus = 'PENDING' | 'EFFECTIVE' | 'CANCELLED';
 

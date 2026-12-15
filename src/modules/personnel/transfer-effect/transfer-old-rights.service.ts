@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import { heldOnOrBefore } from './transfer-grace.policy';
-import { OLD_RIGHTS_MAX, type OldRightWire } from './transfer-grace.dto';
+import { heldOnOrBefore } from './transfer-effect.policy';
+import { OLD_RIGHTS_MAX, type OldRightWire } from './transfer-effect.dto';
 import { snapshotRightOf, type SnapshotRight, type TransferSnapshotBefore } from './transfer-snapshot.json';
 
 /** What the old rights of one transfer are read from. */

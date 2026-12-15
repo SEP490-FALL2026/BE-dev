@@ -3,7 +3,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { RevocationListeners, type RevocationEvent } from '../../licensing/public/licensing.extension-points';
 import { PersonnelFileHookContributions } from '../public/personnel.extension-points';
 import { TransferClosureService } from './transfer-closure.service';
-import { TransferGraceRepo } from './transfer-grace.repo';
+import { TransferEffectRepo } from './transfer-effect.repo';
 
 /** The name the transfers take among the listeners of a revocation. */
 const TRANSFER_CLOSURE_LISTENER = 'personnel.transfer-closure';
@@ -29,7 +29,7 @@ export class TransferClosureListener implements OnModuleInit {
   constructor(
     private readonly revocation: RevocationListeners,
     private readonly hooks: PersonnelFileHookContributions,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly closing: TransferClosureService,
   ) {}
 

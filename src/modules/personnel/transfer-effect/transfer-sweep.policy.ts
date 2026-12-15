@@ -1,8 +1,8 @@
 import { compareSeatLockOrder } from '../../../core/seat-lock-order';
 import type { BusinessDate } from '../../../core/business-date';
 import { isRevocableType } from '../departure-deadline/departure-impact.policy';
-import { isOldRightOf } from './transfer-grace.policy';
-import type { HeldTransfer } from './transfer-grace.types';
+import { isOldRightOf } from './transfer-effect.policy';
+import type { HeldTransfer } from './transfer-effect.types';
 
 /** What the sweep needs to know of a transfer to decide what it owes it today. */
 export interface SweptTransfer {
