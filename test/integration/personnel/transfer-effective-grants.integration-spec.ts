@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
+import { RequestStatusProjection } from '../../../src/modules/requests/status/request-status-projector.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { k1Checklist } from '../../support/k1-checklist';
@@ -246,6 +247,11 @@ describe('transfer effective grants and granting rights (integration, real Postg
       expect(BigInt(row.released)).toBe(BigInt(row.committed));
       expect(BigInt(row.committed) - BigInt(row.released)).toBe(0n);
     }
+
+    // Run status projector to materialize GRANT_TASK_CANCELLED (from PROVISIONING_TASK.CANCELLED)
+    // and REQUEST_CANCELLED_BENEFICIARY_GONE (from ACCESS_REQUEST.CANCELLED).
+    const projection = h.ctx.app.get(RequestStatusProjection, { strict: false });
+    await projection.project(new Date(Date.now() + projection.delayMs() + 1_000));
 
     // Notifications: IT ENG gets 2 GRANT_TASK_CANCELLED (subject_id = requestId, params.taskId = taskId);
     // requester gets REQUEST_CANCELLED_BENEFICIARY_GONE.
