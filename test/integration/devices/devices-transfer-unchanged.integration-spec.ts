@@ -254,7 +254,7 @@ describe('department transfer device handling: LAP/OTH intact, PC return task op
       .post(`/api/v1/device-return-tasks/${taskId}/completion`)
       .set(h.as(h.it1))
       .send({ outcome: 'NOT_RECOVERED', reason: 'Không thu hồi được PC', evidenceDocumentIds: [evidenceId] })
-      .expect(200);
+      .expect(201);
 
     const sweeper = h.ctx.app.get(TransferEffectSweeper, { strict: false });
     await (sweeper as unknown as { sweep: () => Promise<void> }).sweep();

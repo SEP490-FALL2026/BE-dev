@@ -296,6 +296,22 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
   });
 
   describe('SPEC §3.8 & 0.5 §3.8: TRANSFER reason dueOn (A-8, A-17, A-22) and standalone TASK units (A-21)', () => {
+    const setTaskCompletedAt = async (taskId: string, day: string): Promise<void> => {
+      await h.ctx.sql.query('BEGIN');
+      try {
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks DISABLE TRIGGER USER');
+        await h.ctx.sql.query(`UPDATE provisioning_tasks SET completed_at = $2::timestamptz WHERE id = $1`, [
+          taskId,
+          `${day}T05:00:00.000Z`,
+        ]);
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks ENABLE TRIGGER USER');
+        await h.ctx.sql.query('COMMIT');
+      } catch (error) {
+        await h.ctx.sql.query('ROLLBACK');
+        throw error;
+      }
+    };
+
     it('VD A-22: TRANSFER unit uses effectiveOn as startOn and TRANSFER reason due_on as dueOn, with no transferReRequests', async () => {
       const effectiveDay = addDays(today(), -21);
       const tr = await transfer(des.department, eng.department, desPool, 0);
@@ -318,10 +334,7 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
       await moveEffective(tr.id, sat, sat);
       for (const task of tr.tasks) {
         await finish(task, it2.account);
-        await h.ctx.sql.query(`UPDATE provisioning_tasks SET completed_at = $2::timestamptz WHERE id = $1`, [
-          task,
-          `${mon}T05:00:00.000Z`,
-        ]);
+        await setTaskCompletedAt(task, mon);
       }
 
       const res = await report(h.sa, { source: 'TRANSFER', from: sat, to: sat });
@@ -368,10 +381,7 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
       for (const task of tr.tasks) {
         await finish(task, it2.account);
-        await h.ctx.sql.query(`UPDATE provisioning_tasks SET completed_at = $2::timestamptz WHERE id = $1`, [
-          task,
-          `${completedDay}T05:00:00.000Z`,
-        ]);
+        await setTaskCompletedAt(task, completedDay);
       }
 
       const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });

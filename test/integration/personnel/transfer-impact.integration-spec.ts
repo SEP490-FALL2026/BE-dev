@@ -159,7 +159,7 @@ describe('the impact of a transfer, read and never written (integration, real Po
   it('VD A-23: omits grace fields, puts QUEUED grant in openRequestsToCancel, IN_PROGRESS grant in provisioningInFlight, and matches moneyBack to actual execution', async () => {
     const u = await example();
     const queuedReq = await approvedFor(u, u.mover, 0);
-    await granted(queuedReq, 0);
+    await h.unclaimed(await granted(queuedReq, 0));
     const inProgressReq = await approvedFor(u, u.mover, 1);
     await h.claim(await granted(inProgressReq, 1)).expect(200);
 

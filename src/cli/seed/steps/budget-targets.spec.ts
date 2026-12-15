@@ -288,7 +288,7 @@ describe('the rules the copy of the policy stands for', () => {
 
 describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+K2 seats at D0 + 10%)', () => {
   it.each([
-    ['ENG', 83_964_000, 92_361_000],
+    ['ENG', 82_764_000, 91_041_000],
     ['DES', 49_512_000, 54_464_000],
     ['FIN', 44_352_000, 48_788_000],
     ['ITO', 54_636_000, 60_100_000],

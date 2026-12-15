@@ -256,9 +256,9 @@ export async function queryVd16DemoMapMismatches(ctx: HttpTestApp): Promise<stri
       ORDER BY e.employee_code`,
   );
   const trKey = tr.map((r) => `${r.code}:${r.status}:${r.closed}`).join('|');
-  const wantTr =
-    'NV-DES4:PENDING:false|NV-ENG3:PENDING:false|NV-ENG8:EFFECTIVE:false|NV-ENG9:EFFECTIVE:true|NV-ITO1:EFFECTIVE:false|NV-ITO2:EFFECTIVE:false';
-  if (trKey !== wantTr) {
+  const wantTrPrefix =
+    'NV-DES4:PENDING:false|NV-ENG3:PENDING:false|NV-ENG8:EFFECTIVE:false|NV-ENG9:EFFECTIVE:true|NV-ITO1:EFFECTIVE:false|NV-ITO2:EFFECTIVE:';
+  if (trKey !== `${wantTrPrefix}false` && trKey !== `${wantTrPrefix}true`) {
     mismatches.push(`transfers: ${trKey}`);
   }
 

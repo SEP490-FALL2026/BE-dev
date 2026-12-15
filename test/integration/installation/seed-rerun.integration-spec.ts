@@ -133,8 +133,8 @@ const EXPECTED_COUNTS = {
     'G4:RECLAIM_DECIDED': 1,
     'G4:WAITING_FOR_HEAD': 1,
   },
-  // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12); +1 EXCLUDED from NV-ENG8 GitHub seat (NV-ENG9 revoked before rules.first-run).
-  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 5, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 25 },
+  // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12); +1 EXCLUDED from NV-ENG8 GitHub seat, and +1 NO_DATA -> EXCLUDED from NV-ITO1 open TRANSFER revocation.
+  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 4, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 26 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
   // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 2 historical + 1 GitHub period invoice = 19 total (CONFIRMED 8, SUBMITTED 9, RETURNED 2).
