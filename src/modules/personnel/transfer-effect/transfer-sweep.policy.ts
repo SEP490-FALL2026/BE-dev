@@ -4,16 +4,11 @@ import { isRevocableType } from '../departure-deadline/departure-impact.policy';
 import { isOldRightOf } from './transfer-effect.policy';
 import type { HeldTransfer } from './transfer-effect.types';
 
-/** What the sweep needs to know of a transfer to decide what it owes it today. */
+/** What the sweep needs to know of a transfer to decide what it owes it. */
 export interface SweptTransfer {
   status: 'PENDING' | 'EFFECTIVE' | 'CANCELLED';
   closed: boolean;
-  /** The last day the person keeps the rights of the old department; null on a transfer that never opened a grace. */
-  graceEndsOn: BusinessDate | null;
-  graceReminderOn: BusinessDate | null;
-  /** The person was told once more already (`reminded_at`). */
-  reminded: boolean;
-  /** The picture of the rights the day it took effect exists: the settlement of the day wrote it, with the first notice. */
+  /** The snapshot of the rights taken when the transfer took effect exists. */
   hasSnapshot: boolean;
 }
 
@@ -21,39 +16,12 @@ export interface SweptTransfer {
 export const sweptOf = (held: HeldTransfer): SweptTransfer => ({
   status: held.status,
   closed: held.closed,
-  graceEndsOn: held.graceEndsOn,
-  graceReminderOn: held.graceReminderOn,
-  reminded: held.reminded,
   hasSnapshot: held.snapshotBefore !== null,
 });
 
-/** A transfer that took effect, is not closed and has a grace: the only kind the sweep acts on. */
-const inForce = (transfer: SweptTransfer): transfer is SweptTransfer & { graceEndsOn: BusinessDate } =>
-  transfer.status === 'EFFECTIVE' && !transfer.closed && transfer.graceEndsOn !== null;
-
-/**
- * Whether the person is to be told once more that the rights of the old department are about to be taken back (`QĐ-110p`): from the day of the
- * reminder to the last day of the grace, once. A pass that missed the day tells on a later day of the grace; after the last day the
- * revocation tells instead.
- */
-export function reminderDue(transfer: SweptTransfer, today: BusinessDate): boolean {
-  if (!inForce(transfer) || transfer.graceReminderOn === null || transfer.reminded) return false;
-
-  return transfer.graceReminderOn <= today && today <= transfer.graceEndsOn;
-}
-
-/** Whether the grace is over and the rights are to be taken back: the day after its last day (`QĐ-110p`), and every day after until the transfer closes. */
-export function revocationDue(transfer: SweptTransfer, today: BusinessDate): boolean {
-  return inForce(transfer) && today > transfer.graceEndsOn;
-}
-
-/**
- * Whether the notice of the start of the grace is still owed (m-17): a transfer that took effect before the grace existed was given its grace by the
- * migration and never told anyone on day 1. It has no picture of the rights either, which is how it is told from a transfer the settlement of the day
- * opened. Owed only while the grace lasts; after it the revocation tells the person.
- */
-export function legacyAnnouncementDue(transfer: SweptTransfer, today: BusinessDate): boolean {
-  return inForce(transfer) && !transfer.hasSnapshot && today <= transfer.graceEndsOn;
+/** Whether the transfer is effective, still open, and has its snapshot so old rights are taken back. */
+export function revocationDue(transfer: SweptTransfer): boolean {
+  return transfer.status === 'EFFECTIVE' && !transfer.closed && transfer.hasSnapshot;
 }
 
 /**
@@ -103,25 +71,14 @@ export function regrantsPendingOf(
 }
 
 /**
- * Whether the system closes the transfer (`QĐ-110r`, SPEC MF3-C.2): the grace is over and no right of the old department is left to take back —
- * every task of revocation is completed, or the person held nothing, or the rights ended another way — and no grant of a right asked for again waits
- * (a grant that fails gives its old right back, R-49). Closed at once, with no account: a transfer whose person held nothing is closed too, or the
- * person could never be moved again (`TRANSFER_SETTLING`).
+ * Whether the system closes the transfer: it is effective with a snapshot, still open, no old right is left to take back,
+ * and no pending regrant waits (removed in T-A4).
  */
-export function closureDue(
-  transfer: SweptTransfer,
-  left: { openRights: number; pendingRegrants: number },
-  today: BusinessDate,
-): boolean {
-  return inForce(transfer) && today > transfer.graceEndsOn && left.openRights === 0 && left.pendingRegrants === 0;
+export function closureDue(transfer: SweptTransfer, left: { openRights: number; pendingRegrants: number }): boolean {
+  return revocationDue(transfer) && left.openRights === 0 && left.pendingRegrants === 0;
 }
 
-/** Whether a departure recorded today takes the old rights over (`QĐ-110r`): while the grace lasts, the last day included; after it the revocation is open and the departure adds its reason to the tasks. */
-export function supersedable(transfer: SweptTransfer, today: BusinessDate): boolean {
-  return inForce(transfer) && today <= transfer.graceEndsOn;
-}
-
-/** What became of one right of the picture when the transfer closes. */
+/** What became of one right of the picture when the transfer closes (`REGRANTED`/`TAKEN_OVER` narrowed in T-A6). */
 export type RightOutcome = 'REVOKED' | 'ENDED' | 'REGRANTED' | 'TAKEN_OVER';
 
 /**

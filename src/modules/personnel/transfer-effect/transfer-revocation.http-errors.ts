@@ -15,7 +15,7 @@ const STATUS: Readonly<Record<TransferRevocationErrorCode, HttpStatus>> = {
 const MESSAGES: Readonly<Record<TransferRevocationErrorCode, string>> = {
   NOT_FOUND: 'The transfer does not exist.',
   NOT_IN_CHARGE: 'Only an acting IT Admin of the destination department can reopen transfer revocations.',
-  REVOCATION_NOT_DUE: 'The grace period has not ended yet or the transfer is already closed.',
+  REVOCATION_NOT_DUE: 'The transfer is not effective yet or is already closed.',
   NOTHING_TO_REVOKE: 'There are no open rights left to reopen revocation for.',
 };
 

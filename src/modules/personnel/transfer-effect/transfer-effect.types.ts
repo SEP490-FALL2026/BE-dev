@@ -11,10 +11,8 @@ export interface EffectiveTransferFacts {
   effectiveOn: BusinessDate;
 }
 
-/** What opening the grace did (nothing when it was open already). */
-export interface GraceOpened {
-  graceEndsOn: BusinessDate;
-  graceReminderOn: BusinessDate;
+/** What taking effect on a transfer did (null when the snapshot was already kept). */
+export interface TransferTookEffect {
   rightCount: number;
   requestsCancelled: number;
   requestsToCheck: number;
@@ -26,14 +24,10 @@ export interface SweptRef {
   employeeId: string;
 }
 
-/** A transfer held for the sweep, read after the lock: what the telling, the revocation and the closing decide on. */
+/** A transfer held for the sweep, read after the lock: what revocation and closing decide on. */
 export interface HeldTransfer extends EffectiveTransferFacts {
   status: 'PENDING' | 'EFFECTIVE' | 'CANCELLED';
   closed: boolean;
-  graceEndsOn: BusinessDate | null;
-  graceReminderOn: BusinessDate | null;
-  /** The person was told once more already. */
-  reminded: boolean;
-  /** The picture of the rights; null on a transfer that took effect before the grace existed. */
+  /** The picture of the rights taken when the transfer took effect. */
   snapshotBefore: TransferSnapshotBefore | null;
 }

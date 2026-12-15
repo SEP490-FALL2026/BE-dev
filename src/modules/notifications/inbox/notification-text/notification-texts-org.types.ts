@@ -98,67 +98,35 @@ export const ORG_TEXTS = {
         'The departure of {employeeId:name} was cancelled but {taskCount} revocation tasks are still in progress. Please check with the vendor and close the tasks according to what actually happened.',
     },
   },
-  TRANSFER_GRACE_STARTED: {
-    vi: {
-      title: 'Điều chuyển phòng: thời gian giữ quyền cũ',
-      message: {
-        by: 'audience',
-        cases: {
-          MOVER:
-            'Bạn đã chuyển từ {fromDepartmentId:name} sang {toDepartmentId:name}. Bạn tạm giữ quyền phần mềm của phòng cũ đến hết {graceEndsOn:date}, sau đó các quyền này sẽ được thu hồi.',
-          HEAD: '{employeeId:name} đã chuyển từ {fromDepartmentId:name} sang {toDepartmentId:name}. Quyền phần mềm của phòng cũ được giữ đến hết {graceEndsOn:date}, sau đó sẽ được thu hồi.',
-          IT_ADMIN:
-            '{employeeId:name} đã chuyển từ {fromDepartmentId:name} sang {toDepartmentId:name}. Quyền phần mềm của phòng cũ được giữ đến hết {graceEndsOn:date}, sau đó sẽ được thu hồi.',
-        },
-        otherwise:
-          '{employeeId:name} đã chuyển từ {fromDepartmentId:name} sang {toDepartmentId:name}. Quyền phần mềm của phòng cũ được giữ đến hết {graceEndsOn:date}, sau đó sẽ được thu hồi.',
-      },
-    },
-    en: {
-      title: 'Department transfer: grace period for old access',
-      message: {
-        by: 'audience',
-        cases: {
-          MOVER:
-            'You moved from {fromDepartmentId:name} to {toDepartmentId:name}. You keep the software access of your old department until {graceEndsOn:date}; after that it will be revoked.',
-          HEAD: '{employeeId:name} moved from {fromDepartmentId:name} to {toDepartmentId:name}. Software access from the old department is kept until {graceEndsOn:date}, then it will be revoked.',
-          IT_ADMIN:
-            '{employeeId:name} moved from {fromDepartmentId:name} to {toDepartmentId:name}. Software access from the old department is kept until {graceEndsOn:date}, then it will be revoked.',
-        },
-        otherwise:
-          '{employeeId:name} moved from {fromDepartmentId:name} to {toDepartmentId:name}. Software access from the old department is kept until {graceEndsOn:date}, then it will be revoked.',
-      },
-    },
-  },
-  TRANSFER_GRACE_ENDING: {
-    vi: {
-      title: 'Sắp hết thời gian giữ quyền của phòng cũ',
-      message:
-        'Quyền phần mềm của phòng cũ sẽ được thu hồi sau {graceEndsOn:date}. Nếu cần tiếp tục dùng phần mềm nào, hãy gửi yêu cầu cấp quyền cho phòng mới trước ngày đó.',
-    },
-    en: {
-      title: 'Access from your old department ends soon',
-      message:
-        'The software access from your old department will be revoked after {graceEndsOn:date}. If you still need any of it, send an access request for your new department before then.',
-    },
-  },
   TRANSFER_RIGHTS_REVOKING: {
     vi: {
-      title: 'Đang thu hồi quyền của phòng cũ',
+      title: 'Điều chuyển phòng: thu hồi quyền phòng cũ',
       message: {
-        by: 'recipientIsSubject',
-        cases: { true: '{rightCount} quyền phần mềm của phòng cũ của bạn đang được thu hồi.' },
+        by: 'audience',
+        cases: {
+          MOVER:
+            'Quyền của phòng cũ ({rightCount} phần mềm) được thu hồi từ {dueOn:date}. Cần dùng tiếp ở phòng mới thì gửi Request sau khi IT thu hồi xong.',
+          HEAD: '{employeeId:person} chuyển phòng: quyền của phòng cũ ({rightCount} phần mềm) được thu hồi từ {dueOn:date}.',
+          IT_ADMIN:
+            '{employeeId:person} chuyển phòng: quyền của phòng cũ ({rightCount} phần mềm) được thu hồi từ {dueOn:date}.',
+        },
         otherwise:
-          'Thời gian giữ quyền đã hết; {rightCount} quyền phần mềm của {employeeId:person} thuộc phòng cũ đang được thu hồi[ (đã chuyển sang phòng {toDepartmentId:name})].',
+          '{employeeId:person} chuyển phòng: quyền của phòng cũ ({rightCount} phần mềm) được thu hồi từ {dueOn:date}.',
       },
     },
     en: {
-      title: 'Revoking access from the old department',
+      title: 'Department transfer: old rights revoked',
       message: {
-        by: 'recipientIsSubject',
-        cases: { true: '{rightCount} software rights from your old department are being revoked.' },
+        by: 'audience',
+        cases: {
+          MOVER:
+            'The rights of the old department ({rightCount} software) are revoked from {dueOn:date}. To keep using one in the new department, send a request after IT has revoked it.',
+          HEAD: '{employeeId:person} moved department: the rights of the old department ({rightCount} software) are revoked from {dueOn:date}.',
+          IT_ADMIN:
+            '{employeeId:person} moved department: the rights of the old department ({rightCount} software) are revoked from {dueOn:date}.',
+        },
         otherwise:
-          'The grace period is over; {rightCount} software rights of {employeeId:person} from the old department are being revoked[ (moved to {toDepartmentId:name})].',
+          '{employeeId:person} moved department: the rights of the old department ({rightCount} software) are revoked from {dueOn:date}.',
       },
     },
   },

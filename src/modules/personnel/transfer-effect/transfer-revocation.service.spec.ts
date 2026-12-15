@@ -28,9 +28,6 @@ describe('TransferRevocationService', () => {
     effectiveOn: '2026-11-16',
     status: 'EFFECTIVE',
     closed: false,
-    graceEndsOn: '2026-11-20',
-    graceReminderOn: '2026-11-18',
-    reminded: false,
     snapshotBefore: {
       takenOn: '2026-11-16',
       rights: [
@@ -65,7 +62,7 @@ describe('TransferRevocationService', () => {
     };
   }) {
     const tx = {} as DbTx;
-    const pageGraceOver = jest.fn().mockResolvedValue([]);
+    const pageInForce = jest.fn().mockResolvedValue([]);
     const openRevocation = jest
       .fn()
       .mockResolvedValue(
@@ -83,7 +80,7 @@ describe('TransferRevocationService', () => {
         .fn()
         .mockResolvedValue(options?.foundEmployeeId === undefined ? 'emp-1' : options.foundEmployeeId),
       lock: jest.fn().mockResolvedValue(options?.locked === undefined ? heldTransfer() : options.locked),
-      pageGraceOver,
+      pageInForce,
       keepSnapshot: jest.fn().mockResolvedValue(true),
     } as unknown as TransferEffectRepo;
     const organization = {
@@ -139,20 +136,20 @@ describe('TransferRevocationService', () => {
       closing,
     );
 
-    return { service, tx, pageGraceOver, openRevocation, revocationOpened };
+    return { service, tx, pageInForce, openRevocation, revocationOpened };
   }
 
   describe('sweep', () => {
-    it('passes noReopenAfterFailure: true when opening revocations automatically', async () => {
-      const { service, pageGraceOver, openRevocation } = makeSut();
-      pageGraceOver.mockResolvedValueOnce([{ id: 'tr-1', employeeId: 'emp-1' }]);
+    it('passes noReopenAfterFailure: true and dueOn = max(effectiveOn, today) when opening revocations automatically', async () => {
+      const { service, pageInForce, openRevocation } = makeSut();
+      pageInForce.mockResolvedValueOnce([{ id: 'tr-1', employeeId: 'emp-1' }]);
 
       await service.sweep(new Date('2026-11-21T10:00:00Z'));
 
       expect(openRevocation).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ kind: 'SYSTEM' }),
-        expect.objectContaining({ noReopenAfterFailure: true }),
+        expect.objectContaining({ noReopenAfterFailure: true, timing: { dueOn: '2026-11-21' } }),
       );
     });
   });
@@ -199,8 +196,8 @@ describe('TransferRevocationService', () => {
       expect(openRevocation).not.toHaveBeenCalled();
     });
 
-    it('throws REVOCATION_NOT_DUE when grace has not ended yet', async () => {
-      const { service } = makeSut({ locked: heldTransfer({ graceEndsOn: '2026-11-25' }) });
+    it('throws REVOCATION_NOT_DUE when transfer is not effective yet or already closed', async () => {
+      const { service } = makeSut({ locked: heldTransfer({ status: 'PENDING' }) });
 
       await expect(service.reopen(actor, 'tr-1')).rejects.toMatchObject({
         constructor: TransferRevocationRefusedError,
@@ -228,7 +225,12 @@ describe('TransferRevocationService', () => {
       expect(openRevocation).toHaveBeenCalledWith(
         expect.anything(),
         actor,
-        expect.objectContaining({ assignmentId: 'asg-1', source: 'TRANSFER', noReopenAfterFailure: false }),
+        expect.objectContaining({
+          assignmentId: 'asg-1',
+          source: 'TRANSFER',
+          noReopenAfterFailure: false,
+          timing: { dueOn: '2026-11-21' },
+        }),
       );
       expect(revocationOpened).toHaveBeenCalledWith(
         expect.anything(),

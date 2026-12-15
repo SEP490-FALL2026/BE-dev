@@ -8,6 +8,7 @@ import {
   heldOnOrBefore,
   isOldRightOf,
   transferPhase,
+  transferRevocationDueOn,
 } from './transfer-effect.policy';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -197,13 +198,29 @@ describe('where a transfer stands (P7, QĐ-110p)', () => {
       '2026-11-25',
       'CLOSED',
     ],
-    ['a transfer that took effect and has no grace yet is in grace', { graceEndsOn: null }, '2026-11-16', 'IN_GRACE'],
+    [
+      'a transfer that took effect without a grace is revoking immediately',
+      { graceEndsOn: null },
+      '2026-11-16',
+      'REVOKING',
+    ],
   ] as const)('%s', (_name, over, today, expected) => {
     expect(transferPhase(transfer(over), today)).toBe(expected);
   });
 });
 
-describe('whether a right held is a right of the old department (QĐ-110q, P10)', () => {
+describe('transferRevocationDueOn (VD A-28: max(effectiveOn, openedOn), calendar day)', () => {
+  it.each([
+    ['opened later than effectiveOn uses openedOn', '2026-12-14', '2026-12-16', '2026-12-16'],
+    ['weekend effectiveOn opened same day stays on Saturday', '2026-12-19', '2026-12-19', '2026-12-19'],
+    ['opened on effectiveOn uses effectiveOn', '2026-12-14', '2026-12-14', '2026-12-14'],
+    ['opened earlier than effectiveOn clamps to effectiveOn', '2026-12-16', '2026-12-14', '2026-12-16'],
+  ])('%s', (_name, effectiveOn, openedOn, expected) => {
+    expect(transferRevocationDueOn(effectiveOn, openedOn)).toBe(expected);
+  });
+});
+
+describe('whether a right held is a right of the old department', () => {
   const picture = ['seat-1', 'seat-2'];
 
   it('is one the picture of the day the transfer took effect names, whatever day it began', () => {
@@ -224,11 +241,10 @@ describe('whether a right held is a right of the old department (QĐ-110q, P10)'
     ).toBe(false);
   });
 
-  it('with no picture (a transfer from before the grace) is one that began on the day it took effect or before', () => {
+  it('returns false when no snapshot picture exists (m-17 fallback removed)', () => {
     const transfer = { effectiveOn: '2026-11-16', pictureIds: null };
 
-    expect(isOldRightOf(transfer, { assignmentId: 'a', effectiveFrom: '2026-11-16' })).toBe(true);
-    expect(isOldRightOf(transfer, { assignmentId: 'a', effectiveFrom: '2026-10-01' })).toBe(true);
-    expect(isOldRightOf(transfer, { assignmentId: 'a', effectiveFrom: '2026-11-17' })).toBe(false);
+    expect(isOldRightOf(transfer, { assignmentId: 'a', effectiveFrom: '2026-11-16' })).toBe(false);
+    expect(isOldRightOf(transfer, { assignmentId: 'a', effectiveFrom: '2026-10-01' })).toBe(false);
   });
 });

@@ -94,24 +94,28 @@ export function heldOnOrBefore<T extends { effectiveFrom: BusinessDate }>(
 }
 
 /**
- * Whether a right a person holds is a right of the old department of their transfer (`QĐ-110q`, P10): one the picture of the day the transfer took effect
- * names; for a transfer that took effect before the grace existed, which has none, one begun on that day or before (the same rule as {@link heldOnOrBefore}).
+ * The revocation due date for a transfer's old right: max(effectiveOn, openedOn) as a calendar day (no working-day shift).
+ * Reopening a failed task uses the same rule with the reopen date.
  */
-export function isOldRightOf(
-  transfer: { effectiveOn: BusinessDate; pictureIds: readonly string[] | null },
-  right: { assignmentId: string; effectiveFrom: BusinessDate },
-): boolean {
-  return transfer.pictureIds === null
-    ? right.effectiveFrom <= transfer.effectiveOn
-    : transfer.pictureIds.includes(right.assignmentId);
+export function transferRevocationDueOn(effectiveOn: BusinessDate, openedOn: BusinessDate): BusinessDate {
+  return openedOn > effectiveOn ? openedOn : effectiveOn;
 }
 
-/** Where a transfer stands (P7). `SUPERSEDED`: a departure recorded in the grace took the rights over and closed the transfer (`QĐ-110r`). */
+/**
+ * Whether a right a person holds is a right of the old department of their transfer: named in the snapshot taken when the transfer took effect.
+ */
+export function isOldRightOf(
+  transfer: { effectiveOn?: BusinessDate; pictureIds: readonly string[] | null },
+  right: { assignmentId: string; effectiveFrom?: BusinessDate },
+): boolean {
+  return transfer.pictureIds !== null && transfer.pictureIds.includes(right.assignmentId);
+}
+
+/** Where a transfer stands (P7). `IN_GRACE`/`SUPERSEDED` stay on the union until T-A6 narrows DTOs. */
 export type TransferPhase = 'PENDING' | 'IN_GRACE' | 'REVOKING' | 'CLOSED' | 'CANCELLED' | 'SUPERSEDED';
 
 /**
- * The phase of a transfer (P7): waiting for its day, the person keeps the old rights until the last day of the grace, the grace is over and the
- * rights are being taken back, closed, or cancelled. The last day of the grace is still the grace: the system opens the revocation the day after.
+ * The phase of a transfer: waiting for its day, revoking once effective and open, closed, or cancelled.
  */
 export function transferPhase(
   transfer: {
@@ -126,5 +130,5 @@ export function transferPhase(
   if (transfer.status === 'CANCELLED') return 'CANCELLED';
   if (transfer.closed) return transfer.supersededByCaseId ? 'SUPERSEDED' : 'CLOSED';
 
-  return transfer.graceEndsOn === null || today <= transfer.graceEndsOn ? 'IN_GRACE' : 'REVOKING';
+  return transfer.graceEndsOn !== null && today <= transfer.graceEndsOn ? 'IN_GRACE' : 'REVOKING';
 }

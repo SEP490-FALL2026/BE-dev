@@ -224,11 +224,33 @@ describe('InboxViewService', () => {
       subjectId: EMPLOYEE,
       params: { employeeId: EMPLOYEE },
     });
-    const revoking = record({
+    const revokingMover = record({
       code: 'TRANSFER_RIGHTS_REVOKING',
       subjectType: 'DEPARTMENT_TRANSFER',
       subjectId: REQUEST_B,
-      params: { transferId: REQUEST_B, employeeId: EMPLOYEE, toDepartmentId: DEPARTMENT, rightCount: 3 },
+      params: {
+        transferId: REQUEST_B,
+        employeeId: EMPLOYEE,
+        fromDepartmentId: DEPARTMENT,
+        toDepartmentId: DEPARTMENT,
+        rightCount: 3,
+        dueOn: '2026-12-14',
+        audience: 'MOVER',
+      },
+    });
+    const revokingAdmin = record({
+      code: 'TRANSFER_RIGHTS_REVOKING',
+      subjectType: 'DEPARTMENT_TRANSFER',
+      subjectId: REQUEST_B,
+      params: {
+        transferId: REQUEST_B,
+        employeeId: EMPLOYEE,
+        fromDepartmentId: DEPARTMENT,
+        toDepartmentId: DEPARTMENT,
+        rightCount: 3,
+        dueOn: '2026-12-14',
+        audience: 'IT_ADMIN',
+      },
     });
     const personnel = record({
       code: 'PERSONNEL_EVENT_RECORDED',
@@ -256,15 +278,19 @@ describe('InboxViewService', () => {
       expect(view.message).toContain('An Nguyen');
     });
 
-    it('says "your old department" to the moved employee, and the name to the IT Admin', async () => {
+    it('renders transfer revocation text by audience (MOVER vs IT_ADMIN)', async () => {
       const service = serviceWith(people());
 
-      const [selfVi] = await service.view([revoking], 'vi', EMPLOYEE, []);
-      const [selfEn] = await service.view([revoking], 'en', EMPLOYEE, []);
-      const [admin] = await service.view([revoking], 'vi', MANAGER, []);
+      const [selfVi] = await service.view([revokingMover], 'vi', EMPLOYEE, []);
+      const [selfEn] = await service.view([revokingMover], 'en', EMPLOYEE, []);
+      const [admin] = await service.view([revokingAdmin], 'vi', MANAGER, []);
 
-      expect(selfVi.message).toBe('3 quyền phần mềm của phòng cũ của bạn đang được thu hồi.');
-      expect(selfEn.message).toBe('3 software rights from your old department are being revoked.');
+      expect(selfVi.message).toBe(
+        'Quyền của phòng cũ (3 phần mềm) được thu hồi từ 14/12/2026. Cần dùng tiếp ở phòng mới thì gửi Request sau khi IT thu hồi xong.',
+      );
+      expect(selfEn.message).toBe(
+        'The rights of the old department (3 software) are revoked from 14 Dec 2026. To keep using one in the new department, send a request after IT has revoked it.',
+      );
       expect(admin.message).toContain('An Nguyen');
     });
 

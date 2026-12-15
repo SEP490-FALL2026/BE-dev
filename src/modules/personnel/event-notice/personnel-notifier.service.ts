@@ -265,11 +265,10 @@ export class PersonnelNotifier {
   }
 
   /**
-   * The grace of the old rights of a person who moved has begun (`QĐ-110p`, `US-03-01` AC-26): the person is told the last day they keep
-   * them, and the head of each of the two departments and the IT Admin who answers for each know the rights will be taken back. One notice for
-   * each person, once for the transfer; a person who is more than one of these is told as the first of mover, head, IT Admin.
+   * Notifies the mover, both department heads (as of `dueOn` = effective date), and acting IT Admins of both departments (or Super Admin fallback)
+   * when a transfer takes effect. Each person receives at most one notice with audience priority MOVER > HEAD > IT_ADMIN, even when `rightCount` is 0.
    */
-  async transferGraceStarted(
+  async transferRightsRevoking(
     tx: DbTx,
     input: {
       organizationId: string;
@@ -277,13 +276,13 @@ export class PersonnelNotifier {
       employeeId: string;
       fromDepartmentId: string;
       toDepartmentId: string;
-      graceEndsOn: BusinessDate;
-      today: BusinessDate;
+      rightCount: number;
+      dueOn: BusinessDate;
     },
   ): Promise<void> {
     const audiences = new Map<string, 'MOVER' | 'HEAD' | 'IT_ADMIN'>([[input.employeeId, 'MOVER']]);
     const departments = [input.fromDepartmentId, input.toDepartmentId];
-    for (const head of (await this.organizationReads.getDepartmentHeads(departments, input.today, tx)).values())
+    for (const head of (await this.organizationReads.getDepartmentHeads(departments, input.dueOn, tx)).values())
       if (!audiences.has(head.employeeId)) audiences.set(head.employeeId, 'HEAD');
     for (const departmentId of departments) {
       for (const itAdmin of await this.itAdminsOrSuperAdminOfDeparture(tx, {
@@ -294,62 +293,16 @@ export class PersonnelNotifier {
       }
     }
     for (const [recipient, audience] of audiences)
-      await this.tell(tx, input.organizationId, recipient, 'TRANSFER_GRACE_STARTED', {
+      await this.tell(tx, input.organizationId, recipient, 'TRANSFER_RIGHTS_REVOKING', {
         subject: { type: 'DEPARTMENT_TRANSFER', id: input.transferId },
         params: {
           transferId: input.transferId,
           employeeId: input.employeeId,
           fromDepartmentId: input.fromDepartmentId,
           toDepartmentId: input.toDepartmentId,
-          graceEndsOn: input.graceEndsOn,
-          audience,
-        },
-        eventKey: `TRANSFER_GRACE_STARTED:${input.transferId}`,
-      });
-  }
-
-  /**
-   * The person who moved is told once more, `reminder_working_days` before the last day, that the rights of the old department are about to be
-   * taken back (`QĐ-110p`, `US-03-01`): once for the transfer. Returns whether a notice was written.
-   */
-  transferGraceEnding(
-    tx: DbTx,
-    input: { organizationId: string; transferId: string; employeeId: string; graceEndsOn: BusinessDate },
-  ): Promise<boolean> {
-    return this.tell(tx, input.organizationId, input.employeeId, 'TRANSFER_GRACE_ENDING', {
-      subject: { type: 'DEPARTMENT_TRANSFER', id: input.transferId },
-      params: { transferId: input.transferId, employeeId: input.employeeId, graceEndsOn: input.graceEndsOn },
-      eventKey: `TRANSFER_GRACE_ENDING:${input.transferId}`,
-    });
-  }
-
-  /**
-   * The grace is over and the system opened the revocation of the old rights (`QĐ-110p`): the person who moved and the IT Admin who answers for
-   * the new department, whose queue the tasks are in, are told how many there are. Once for the transfer, a person who is both once.
-   */
-  async transferRightsRevoking(
-    tx: DbTx,
-    input: {
-      organizationId: string;
-      transferId: string;
-      employeeId: string;
-      toDepartmentId: string;
-      rightCount: number;
-    },
-  ): Promise<void> {
-    const itAdmins = await this.itAdminsOrSuperAdminOfDeparture(tx, {
-      departmentId: input.toDepartmentId,
-      employeeId: input.employeeId,
-    });
-    const recipients = new Set<string>([input.employeeId, ...itAdmins]);
-    for (const recipient of recipients)
-      await this.tell(tx, input.organizationId, recipient, 'TRANSFER_RIGHTS_REVOKING', {
-        subject: { type: 'DEPARTMENT_TRANSFER', id: input.transferId },
-        params: {
-          transferId: input.transferId,
-          employeeId: input.employeeId,
-          toDepartmentId: input.toDepartmentId,
           rightCount: input.rightCount,
+          dueOn: input.dueOn,
+          audience,
         },
         eventKey: `TRANSFER_RIGHTS_REVOKING:${input.transferId}`,
       });

@@ -1,5 +1,4 @@
 import request from 'supertest';
-import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { OffboardingHarness } from '../../support/offboarding-harness';
@@ -27,22 +26,6 @@ describe('POST /api/v1/department-transfers/:id/revocations acting IT Admin enfo
       .set({ Authorization: `Bearer ${h.admin}` })
       .send();
 
-  const graceOverNow = async (transferId: string): Promise<void> => {
-    await h.ctx.sql.query('BEGIN');
-    try {
-      await h.ctx.sql.query('ALTER TABLE department_transfers DISABLE TRIGGER USER');
-      await h.ctx.sql.query(
-        `UPDATE department_transfers SET effective_on = $2, grace_ends_on = $3, grace_reminder_on = $4 WHERE id = $1`,
-        [transferId, addDays(h.today(), -10), addDays(h.today(), -1), addDays(h.today(), -3)],
-      );
-      await h.ctx.sql.query('ALTER TABLE department_transfers ENABLE TRIGGER USER');
-      await h.ctx.sql.query('COMMIT');
-    } catch (error) {
-      await h.ctx.sql.query('ROLLBACK');
-      throw error;
-    }
-  };
-
   const createClosedFailedTransfer = async (
     fromDept: Awaited<ReturnType<typeof h.departmentWithUnit>>,
     toDept: Awaited<ReturnType<typeof h.departmentWithUnit>>,
@@ -52,7 +35,6 @@ describe('POST /api/v1/department-transfers/:id/revocations acting IT Admin enfo
     const mover = await h.worker(fromDept, empCode);
     const seatId = await h.seatOf(mover, { subscriptionId }, empCode);
     const transfer = await h.moveToday(mover, toDept);
-    await graceOverNow(transfer.id);
 
     await h.ctx.app.get(TransferRevocationService, { strict: false }).sweep(new Date());
 

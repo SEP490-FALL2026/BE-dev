@@ -50,20 +50,7 @@ export class TransferEffectRepo {
     };
   }
 
-  /** Opens the grace of the transfer: its last day and its reminder. False when it has one already, is not effective, or is closed. */
-  async claim(tx: DbTx, id: string, grace: { endsOn: BusinessDate; reminderOn: BusinessDate }): Promise<boolean> {
-    const { count } = await tx.departmentTransfer.updateMany({
-      where: { id, status: 'EFFECTIVE', closedAt: null, graceEndsOn: null },
-      data: { graceEndsOn: toDateColumn(grace.endsOn), graceReminderOn: toDateColumn(grace.reminderOn) },
-    });
-
-    return count === 1;
-  }
-
-  /**
-   * Keeps the picture of the rights before, once. False when it has one: the settlement of the day wrote it, or an earlier pass of the sweep
-   * did for a transfer that took effect before the grace existed (m-17).
-   */
+  /** Keeps the picture of the rights before, once. False when it already has one. */
   async keepSnapshot(tx: DbTx, id: string, snapshot: TransferSnapshotBefore): Promise<boolean> {
     const { count } = await tx.departmentTransfer.updateMany({
       where: { id, status: 'EFFECTIVE', snapshotBefore: { equals: Prisma.DbNull } },
@@ -73,26 +60,9 @@ export class TransferEffectRepo {
     return count === 1;
   }
 
-  /** One page, by id after `afterId`, of the transfers whose person is to be told once more today (`reminded_at` empty, the day of the reminder come, the grace not over). */
-  pageReminderDue(today: BusinessDate, page: SweepPage): Promise<SweptRef[]> {
-    return this.page(
-      {
-        remindedAt: null,
-        graceReminderOn: { lte: toDateColumn(today) },
-        graceEndsOn: { gte: toDateColumn(today) },
-      },
-      page,
-    );
-  }
-
-  /** One page of the transfers whose grace is over and that are not closed: the rights are to be taken back, or the transfer closed. */
-  pageGraceOver(today: BusinessDate, page: SweepPage): Promise<SweptRef[]> {
-    return this.page({ graceEndsOn: { lt: toDateColumn(today) } }, page);
-  }
-
-  /** One page of the transfers still in grace that have no picture of the rights: the ones the migration of m-17 gave a grace and nobody told. */
-  pageUnannounced(today: BusinessDate, page: SweepPage): Promise<SweptRef[]> {
-    return this.page({ graceEndsOn: { gte: toDateColumn(today) }, snapshotBefore: { equals: Prisma.DbNull } }, page);
+  /** One page of effective, unclosed transfers whose snapshot was written: ready to open revocations or close. */
+  pageInForce(page: SweepPage): Promise<SweptRef[]> {
+    return this.page({ snapshotBefore: { not: Prisma.DbNull } }, page);
   }
 
   /** Reads only the employee id of a transfer before locking, or null when the transfer does not exist. */
@@ -133,57 +103,10 @@ export class TransferEffectRepo {
   }
 
   /**
-   * The transfer a departure superseded, held `FOR UPDATE` until the transaction ends (the caller holds the employee first); null when that departure
-   * superseded none.
+   * The system closes the transfer, once, with no account (`closed_by_system`) and the picture of what became of the rights.
+   * False when it was closed meanwhile.
    */
-  async lockSupersededBy(tx: DbTx, caseId: string): Promise<HeldTransfer | null> {
-    const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM department_transfers WHERE superseded_by_case_id = ${caseId}::uuid FOR UPDATE`;
-    if (locked.length === 0) return null;
-    const row = await tx.departmentTransfer.findUnique({ where: { id: locked[0].id } });
-
-    return row && toHeld(row);
-  }
-
-  /** Whether the person has a transfer after this one (waiting or taken effect, not cancelled): the order the person is read by, `effective_on` then id. */
-  async hasNewerThan(tx: DbTx, held: HeldTransfer): Promise<boolean> {
-    const rows = await tx.$queryRaw<{ one: number }[]>`
-      SELECT 1 AS one FROM department_transfers
-       WHERE employee_id = ${held.employeeId}::uuid AND id <> ${held.id}::uuid AND status <> 'CANCELLED'
-         AND (effective_on, id) > (${toDateColumn(held.effectiveOn)}::date, ${held.id}::uuid)
-       LIMIT 1`;
-
-    return rows.length > 0;
-  }
-
-  /**
-   * Opens a transfer again that a departure had superseded: the closing and the picture after are undone, nothing else changes (the guard of the table
-   * allows exactly this). False when it was not superseded by that case any more.
-   */
-  async reopen(tx: DbTx, id: string, caseId: string): Promise<boolean> {
-    const { count } = await tx.departmentTransfer.updateMany({
-      where: { id, status: 'EFFECTIVE', supersededByCaseId: caseId },
-      data: {
-        closedAt: null,
-        closedBySystem: false,
-        closedByAppUserId: null,
-        supersededByCaseId: null,
-        snapshotAfter: Prisma.DbNull,
-      },
-    });
-
-    return count === 1;
-  }
-
-  /**
-   * The system closes the transfer, once, with no account (`closed_by_system`) and the picture of what became of the rights; `supersededByCaseId`
-   * names the departure that took them over. False when it was closed meanwhile.
-   */
-  async close(
-    tx: DbTx,
-    id: string,
-    closing: { at: Date; after: TransferSnapshotAfter; supersededByCaseId: string | null },
-  ): Promise<boolean> {
+  async close(tx: DbTx, id: string, closing: { at: Date; after: TransferSnapshotAfter }): Promise<boolean> {
     const { count } = await tx.departmentTransfer.updateMany({
       where: { id, status: 'EFFECTIVE', closedAt: null },
       data: {
@@ -191,18 +114,7 @@ export class TransferEffectRepo {
         closedBySystem: true,
         closedByAppUserId: null,
         snapshotAfter: snapshotAfterJson.encode(closing.after),
-        ...(closing.supersededByCaseId === null ? {} : { supersededByCaseId: closing.supersededByCaseId }),
       },
-    });
-
-    return count === 1;
-  }
-
-  /** The person is told once more: written once, the guard of the table lets `reminded_at` change from empty only. False when it was written. */
-  async claimReminder(tx: DbTx, id: string, at: Date): Promise<boolean> {
-    const { count } = await tx.departmentTransfer.updateMany({
-      where: { id, status: 'EFFECTIVE', closedAt: null, remindedAt: null },
-      data: { remindedAt: at },
     });
 
     return count === 1;
@@ -233,8 +145,5 @@ const toHeld = (row: Prisma.DepartmentTransferGetPayload<Record<string, never>>)
   effectiveOn: fromDateColumn(row.effectiveOn),
   status: row.status,
   closed: row.closedAt !== null,
-  graceEndsOn: row.graceEndsOn === null ? null : fromDateColumn(row.graceEndsOn),
-  graceReminderOn: row.graceReminderOn === null ? null : fromDateColumn(row.graceReminderOn),
-  reminded: row.remindedAt !== null,
   snapshotBefore: snapshotBeforeJson.decode(row.snapshotBefore),
 });
