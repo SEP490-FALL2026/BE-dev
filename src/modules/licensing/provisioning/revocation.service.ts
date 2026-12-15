@@ -6,7 +6,6 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { AssignmentEndService } from '../assignment/assignment-end.service';
 import { SeatTargetNotFoundError } from '../public/licensing.errors';
 import {
   isSystemActor,
@@ -18,9 +17,7 @@ import {
 import { assertRevocable, assertRevocationSource, isOpenAssignment } from './revocation.policy';
 import { assertTiming, dueOnOfSource, hasStandardDeadline, type RevocationTiming } from './revocation-open.policy';
 import { ProvisioningTaskFrame } from './provisioning-task-frame.service';
-import { ProvisioningTaskReasonRepo } from './provisioning-task-reason.repo';
-import { ProvisioningTaskRepo } from './provisioning-task.repo';
-import { RevocationReadRepo } from './revocation-read.repo';
+import { RevocationOpeningQuery } from './revocation-opening-query/provisioning-revocation-opening-query.service';
 import { RevocationRecorder } from './revocation-recorder.service';
 import { RevocationTaskFactory } from './revocation-open/provisioning-revocation-open.service';
 
@@ -47,14 +44,11 @@ export class RevocationService {
   >();
 
   constructor(
-    private readonly tasks: ProvisioningTaskRepo,
-    private readonly reasons: ProvisioningTaskReasonRepo,
-    private readonly ending: AssignmentEndService,
+    private readonly opening: RevocationOpeningQuery,
     private readonly catalog: CatalogApi,
     private readonly frame: ProvisioningTaskFrame,
     private readonly factory: RevocationTaskFactory,
     private readonly recorder: RevocationRecorder,
-    private readonly queries: RevocationReadRepo,
     private readonly parameters: OperatingParametersApi,
     private readonly organizationReads: OrganizationReadApi,
   ) {}
@@ -75,18 +69,9 @@ export class RevocationService {
     const source = assertRevocationSource(input.source);
     const requestedTiming = assertTiming(input.timing);
     const now = input.now ?? new Date();
-    const referenceId = input.decision.referenceId ?? null;
-
-    let live = await this.tasks.lockLiveRevocation(tx, input.assignmentId);
-    const assignment = await this.ending.lock(tx, input.assignmentId);
-    live ??= await this.tasks.lockLiveRevocation(tx, input.assignmentId);
-    if (live && (await this.reasons.find(tx, live.id, source, referenceId))) {
-      return { taskId: live.id, created: false, reasonAdded: false, status: live.status };
-    }
-    if (!live && input.noReopenAfterFailure) {
-      const failed = await this.queries.findClosedFailedRevocationFor(tx, input.assignmentId, source, referenceId);
-      if (failed) return { taskId: failed.id, created: false, reasonAdded: false, status: 'CLOSED_FAILED' };
-    }
+    const opening = await this.opening.lock(tx, source, input);
+    if (opening.kind === 'existing') return opening.result;
+    const { assignment, live } = opening;
 
     const [plan] = await this.catalog.getPlanRevocationInfo([assignment.planId], tx);
     if (!plan) throw new SeatTargetNotFoundError('PLAN');

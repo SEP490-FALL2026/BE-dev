@@ -13,6 +13,7 @@ import type { RevocationReadRepo } from '../revocation-read.repo';
 import type { RevocationRecorder } from '../revocation-recorder.service';
 import { RevocationService } from '../revocation.service';
 import { REVOCATION_TASK_OPENED_SOURCES, RevocationTaskFactory } from './provisioning-revocation-open.service';
+import { RevocationOpeningQuery } from '../revocation-opening-query/provisioning-revocation-opening-query.service';
 
 describe('REVOCATION_TASK_OPENED_SOURCES', () => {
   it('includes PLAN_SWITCH so IT Admins are notified when a plan-switch revocation opens', () => {
@@ -38,9 +39,11 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     const record = jest.fn().mockResolvedValue(undefined);
     const findClosedFailedRevocationFor = jest.fn().mockResolvedValue(overrides?.closedFailed ?? null);
 
-    const tasks = { lockLiveRevocation: jest.fn().mockResolvedValue(null) } as unknown as ProvisioningTaskRepo;
+    const lockLiveRevocation = jest.fn().mockResolvedValue(null);
+    const lockAssignment = jest.fn().mockResolvedValue(assignment);
+    const tasks = { lockLiveRevocation } as unknown as ProvisioningTaskRepo;
     const reasons = { find: jest.fn().mockResolvedValue(null) } as unknown as ProvisioningTaskReasonRepo;
-    const ending = { lock: jest.fn().mockResolvedValue(assignment) } as unknown as AssignmentEndService;
+    const ending = { lock: lockAssignment } as unknown as AssignmentEndService;
     const catalog = {
       getPlanRevocationInfo: jest
         .fn()
@@ -57,20 +60,19 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     const getValue = jest.fn().mockResolvedValue(5);
     const getNonWorkingDates = jest.fn().mockResolvedValue(new Set());
     const businessToday = jest.fn((now: Date) => Promise.resolve(now.toISOString().slice(0, 10)));
+    const opening = new RevocationOpeningQuery(tasks, reasons, ending, queries);
     const service = new RevocationService(
-      tasks,
-      reasons,
-      ending,
+      opening,
       catalog,
       frame,
       factory,
       recorder,
-      queries,
       { getValue, getNonWorkingDates } as unknown as OperatingParametersApi,
       { businessToday } as unknown as OrganizationReadApi,
     );
 
-    return { service, create, record, findClosedFailedRevocationFor, getValue, getNonWorkingDates };
+    const locks = { lockLiveRevocation, lockAssignment };
+    return { service, create, record, findClosedFailedRevocationFor, getValue, getNonWorkingDates, locks };
   }
 
   const baseInput = {
@@ -113,7 +115,7 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
   });
 
   it('returns the CLOSED_FAILED task without creating a new one when noReopenAfterFailure is true and a closed-failed task exists for that source and reference', async () => {
-    const { service, create, record, findClosedFailedRevocationFor } = makeSut({
+    const { service, create, record, findClosedFailedRevocationFor, locks } = makeSut({
       closedFailed: { id: 'failed-task-1' },
     });
 
@@ -126,6 +128,10 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
       status: 'CLOSED_FAILED',
     });
     expect(findClosedFailedRevocationFor).toHaveBeenCalledWith(tx, 'asg-1', 'TRANSFER', 'tr-1');
+    const [firstTaskLock, secondTaskLock] = locks.lockLiveRevocation.mock.invocationCallOrder;
+    const [assignmentLock] = locks.lockAssignment.mock.invocationCallOrder;
+    expect(firstTaskLock).toBeLessThan(assignmentLock);
+    expect(assignmentLock).toBeLessThan(secondTaskLock);
     expect(create).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
   });

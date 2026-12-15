@@ -24,7 +24,7 @@ import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules
 import { DepartureClosureSweeper } from '../../../src/modules/personnel/departure-closure/departure-closure.job';
 import { BlockMomentSweeper } from '../../../src/modules/personnel/departure-deadline/block-moment.job';
 import { RevocationOverdueSweeper } from '../../../src/modules/personnel/departure-deadline/revocation-overdue.job';
-import { TransferGraceSweeper } from '../../../src/modules/personnel/transfer-grace/transfer-grace.job';
+import { TransferEffectSweeper } from '../../../src/modules/personnel/transfer-effect/transfer-effect.job';
 import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
 import { PurchaseInvoiceConfirmOverdueJob } from '../../../src/modules/requests/purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { CollectorRetentionSweeper } from '../../../src/modules/usage/collector-retention/collector-retention.job';
@@ -50,7 +50,7 @@ const seedSweeperOverrides = [
     DepartureClosureSweeper,
     BlockMomentSweeper,
     RevocationOverdueSweeper,
-    TransferGraceSweeper,
+    TransferEffectSweeper,
     InvoiceTaskJob,
     PurchaseInvoiceConfirmOverdueJob,
     CollectorRetentionSweeper,

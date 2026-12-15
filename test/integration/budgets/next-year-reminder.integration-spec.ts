@@ -1,6 +1,7 @@
 import { NextYearReminderService } from '../../../src/modules/budgets/year-end/next-year-reminder.service';
 import { addDays } from '../../support/department-harness';
 import { BudgetHarness } from '../../support/budget-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new BudgetHarness();
 
@@ -78,8 +79,11 @@ describe('the reminder of the budget of the year after, from 01/12 and every Mon
     );
     return Number(rows[0].count);
   };
-  // Advance only the reminder pass. Writes still use the calendar on which the fixtures were created.
-  const passOn = (day: string) => service().noticeDue(new Date(`${day}T05:00:00Z`));
+  const passOn = (day: string) => {
+    pretendBusinessToday(h.ctx.app, day);
+
+    return service().noticeDue(new Date());
+  };
   /** A department with a Cost Center that has the budget of the year that runs and none of the year after. */
   const bare = async () => {
     const unit = await h.departmentWithHead(`P-NYR${(counter += 1)}`);
@@ -134,6 +138,8 @@ describe('the reminder of the budget of the year after, from 01/12 and every Mon
   afterAll(async () => {
     await h.stop();
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('tells Finance and the spending approver once each on 01/12 when at least one Cost Center lacks an approved next-year budget', async () => {
     await bare();
