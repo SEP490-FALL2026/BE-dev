@@ -1,6 +1,7 @@
 import { RevocationInputError } from '../public/licensing.errors';
 import {
   assertTiming,
+  dueOnOfSource,
   effectiveTiming,
   holderNoticeDay,
   reasonFactsOf,
@@ -103,5 +104,11 @@ describe('holderNoticeDay — M5-20 (BR-MF5-04, US-10-06 AC-2): the holder is to
   it('is null when the task was already completed or dropped', () => {
     expect(holderNoticeDay('COMPLETED', [grace])).toBeNull();
     expect(holderNoticeDay('CANCELLED', [grace])).toBeNull();
+  });
+});
+
+describe('dueOnOfSource', () => {
+  it('leaves the transfer deadline to the caller', () => {
+    expect(dueOnOfSource('TRANSFER', '2026-12-11', 5, new Set())).toBeNull();
   });
 });

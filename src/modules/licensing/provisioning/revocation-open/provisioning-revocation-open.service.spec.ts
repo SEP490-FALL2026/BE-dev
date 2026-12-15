@@ -54,9 +54,13 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     const recorder = { record } as unknown as RevocationRecorder;
     const queries = { findClosedFailedRevocationFor } as unknown as RevocationReadRepo;
 
+    const getValue = jest.fn().mockResolvedValue(5);
+    const getNonWorkingDates = jest.fn().mockResolvedValue(new Set());
+    const businessToday = jest.fn((now: Date) => Promise.resolve(now.toISOString().slice(0, 10)));
     const service = new RevocationService(tasks, reasons, ending, catalog, frame, factory, recorder, queries);
+    Object.assign(service, { parameters: { getValue, getNonWorkingDates }, organizationReads: { businessToday } });
 
-    return { service, create, record, findClosedFailedRevocationFor };
+    return { service, create, record, findClosedFailedRevocationFor, getValue, getNonWorkingDates };
   }
 
   const baseInput = {
@@ -64,6 +68,39 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     source: 'TRANSFER',
     decision: { decidedRole: 'TRANSFER_PROCESS', referenceKind: 'DEPARTMENT_TRANSFER', referenceId: 'tr-1' },
   };
+
+  it.each([
+    ['RETURN', '2026-12-11', '2026-12-17'],
+    ['RETURN', '2026-12-06', '2026-12-11'],
+    ['MANAGER_NOT_NEEDED', '2026-12-14', '2026-12-18'],
+  ])('records the working-day deadline for %s opened on %s', async (source, openedOn, dueOn) => {
+    const { service, record } = makeSut();
+    await service.open(tx, actor, { ...baseInput, source, now: new Date(openedOn) });
+    expect(record).toHaveBeenCalledWith(tx, actor, expect.objectContaining({ timing: { dueOn, notBefore: null } }));
+  });
+
+  it('keeps an explicit return deadline without reading the calendar', async () => {
+    const { service, record, getValue, getNonWorkingDates } = makeSut();
+    const timing = { dueOn: '2026-12-30', notBefore: null };
+    await service.open(tx, actor, { ...baseInput, source: 'RETURN', timing: { dueOn: timing.dueOn } });
+    expect(record).toHaveBeenCalledWith(tx, actor, expect.objectContaining({ timing }));
+    expect(getValue).not.toHaveBeenCalled();
+    expect(getNonWorkingDates).not.toHaveBeenCalled();
+  });
+
+  it('loads the calendar once per transaction and respects a later notBefore', async () => {
+    const { service, record, getValue, getNonWorkingDates } = makeSut();
+    const input = { ...baseInput, source: 'RETURN', now: new Date('2026-12-11') };
+    await service.open(tx, actor, input);
+    await service.open(tx, actor, { ...input, timing: { notBefore: '2026-12-21' } });
+    expect(record).toHaveBeenLastCalledWith(
+      tx,
+      actor,
+      expect.objectContaining({ timing: { dueOn: '2026-12-21', notBefore: '2026-12-21' } }),
+    );
+    expect(getValue).toHaveBeenCalledTimes(1);
+    expect(getNonWorkingDates).toHaveBeenCalledTimes(1);
+  });
 
   it('returns the CLOSED_FAILED task without creating a new one when noReopenAfterFailure is true and a closed-failed task exists for that source and reference', async () => {
     const { service, create, record, findClosedFailedRevocationFor } = makeSut({
