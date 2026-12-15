@@ -56,5 +56,6 @@ Bước 2 giữ nguyên kết quả trên. `git range-diff` xác nhận mã lọ
 - [CI Bước 1 sau rebase](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49497079599) xanh trên SHA `e9cd5e96c131d253acb7833c78f798ad5b05f0ac`. Đã chạy ba lượt MUT theo thứ tự và xóa các nhánh tạm trên GitHub.
 - [CI Bước 2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49536203837) xanh trên commit T-B7 `77b1ec4fe0ac6abc850b7e58e25bc496dc6cc696`, 8 job kiểm tra qua. Log [integration (1)](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49536203837/job/152513174261) xác nhận ca B-37 qua.
 - [Nightly Bước 2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49542817460) xanh trên cùng SHA. Cả 6 job qua, gồm ba nhóm integration, integration in-band, flows và mutation.
+- D15-21 trên `4c389a5ca3587101d477eebfabc8ab501d8d3e39`. `pnpm prisma:validate`, cả 375 ca `pnpm test:gates` (gồm `migration-order`) và `pnpm rules:check` đều qua. [CI sau đổi tên](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49567702882) qua 8 job kiểm tra. [Nightly sau đổi tên](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49575653766) qua cả 6 job trên cùng SHA.
 
 `15/12 20:19 feat/d2b-thu-hoi 77b1ec4 CI xanh 7 D-n`
