@@ -123,7 +123,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect(parameters.get('PERSONNEL_NOTICE_REVIEW_WORKING_DAYS')?.value).toBe(2);
       expect(parameters.get('SAAS_ISSUE_RESPONSE_WORKING_DAYS')?.value).toBe(1);
       expect(parameters.get('SAAS_ISSUE_REOPEN_WORKING_DAYS')?.value).toBe(5);
-      expect(parameters.get('DEPARTURE_REVOCATION_WORKING_DAYS')?.value).toBe(1);
+      // D14-8: departure and transfer grace deadlines are fixed (3 parameters removed).
+      expect(parameters.has('DEPARTURE_REVOCATION_WORKING_DAYS')).toBe(false);
+      expect(parameters.has('TRANSFER_GRACE_WORKING_DAYS')).toBe(false);
+      expect(parameters.has('TRANSFER_GRACE_REMINDER_WORKING_DAYS')).toBe(false);
+      expect(parameters.get('GHOST_SEAT_REVOCATION_GRACE_DAYS')?.value).toBe(0);
       // The two parameters of the handover are gone with the handover (QĐ-110g).
       expect(parameters.has('ABRUPT_DEPARTURE_HOLD_WORKING_DAYS')).toBe(false);
       expect(parameters.has('HANDOVER_SHORT_DEADLINE_WORKING_DAYS')).toBe(false);
@@ -158,9 +162,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'SHARED_POOL_RESERVE_WARN_PERCENT',
         'SHARED_POOL_RESERVE_CAP_PERCENT',
         'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
-        'DEPARTURE_REVOCATION_WORKING_DAYS',
-        'TRANSFER_GRACE_WORKING_DAYS',
-        'TRANSFER_GRACE_REMINDER_WORKING_DAYS',
         'PROVISIONING_RETRY_COUNT',
         'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
         'SAAS_ISSUE_REOPEN_WORKING_DAYS',
@@ -201,8 +202,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         unit: 'working days',
         unitLabel: 'ngày làm việc',
       });
-      expect(byKey.get('TRANSFER_GRACE_WORKING_DAYS')).toMatchObject({
-        label: 'Thời gian ân hạn quyền cũ sau điều chuyển',
+      expect(byKey.get('PERSONNEL_NOTICE_REVIEW_WORKING_DAYS')).toMatchObject({
+        label: 'Hạn xử lý thông báo biến động nhân sự',
         group: 'PERSONNEL',
         groupLabel: 'Nhân sự và bàn giao',
       });
@@ -281,11 +282,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('keeps the history, newest first, and closes the value it replaces', async () => {
-      await setParameter('TRANSFER_GRACE_WORKING_DAYS', 2).expect(200);
-      await setParameter('TRANSFER_GRACE_WORKING_DAYS', 4).expect(200);
+      await setParameter('PERSONNEL_NOTICE_REVIEW_WORKING_DAYS', 3).expect(200);
+      await setParameter('PERSONNEL_NOTICE_REVIEW_WORKING_DAYS', 4).expect(200);
 
       const history = await request(server())
-        .get('/api/v1/operating-parameters/TRANSFER_GRACE_WORKING_DAYS/history')
+        .get('/api/v1/operating-parameters/PERSONNEL_NOTICE_REVIEW_WORKING_DAYS/history')
         .set(asAdmin())
         .expect(200);
 
@@ -296,9 +297,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         ]),
       ).toEqual([
         [4, true],
-        [2, false],
+        [3, false],
       ]);
-      expect((await rows('TRANSFER_GRACE_WORKING_DAYS')).filter((row) => row.valid_to === null)).toHaveLength(1);
+      expect((await rows('PERSONNEL_NOTICE_REVIEW_WORKING_DAYS')).filter((row) => row.valid_to === null)).toHaveLength(
+        1,
+      );
     });
 
     it('W6-10 A/B/C/D: requires non-blank reason, writes DB/audit, returns history actor and reason', async () => {
@@ -638,7 +641,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // TV-C adds REVOCATION_DUE_WORKING_DAYS.
       // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
       // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
-      expect(parameters.size).toBe(36);
+      // D2 (D14-8) removes 3 fixed-deadline parameters (DEPARTURE_REVOCATION_WORKING_DAYS, TRANSFER_GRACE_WORKING_DAYS, TRANSFER_GRACE_REMINDER_WORKING_DAYS).
+      expect(parameters.size).toBe(33);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {
@@ -648,6 +652,9 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'REPORTING_CURRENCY',
         'BUDGET_PERIOD_KIND',
         'FISCAL_YEAR_START_MONTH',
+        'DEPARTURE_REVOCATION_WORKING_DAYS',
+        'TRANSFER_GRACE_WORKING_DAYS',
+        'TRANSFER_GRACE_REMINDER_WORKING_DAYS',
       ]) {
         expect(errorOf(await setParameter(key, 'x').expect(404)).code).toBe('PARAMETER.NOT_FOUND');
       }

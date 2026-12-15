@@ -107,8 +107,6 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
   const transferRow = async (id: string) =>
     (
       await h.ctx.sql.query<{
-        grace_ends_on: string | null;
-        grace_reminder_on: string | null;
         snapshot_before: {
           takenOn: string;
           rights: { assignmentId: string; provisioningType: string }[];
@@ -116,11 +114,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
           requestsCancelled: number;
           requestsToCheck: number;
         } | null;
-      }>(
-        `SELECT to_char(grace_ends_on, 'YYYY-MM-DD') AS grace_ends_on, to_char(grace_reminder_on, 'YYYY-MM-DD') AS grace_reminder_on,
-                snapshot_before FROM department_transfers WHERE id = $1`,
-        [id],
-      )
+      }>(`SELECT snapshot_before FROM department_transfers WHERE id = $1`, [id])
     ).rows[0];
   const stateOf = async (requestId: string): Promise<string> =>
     (await h.ctx.sql.query<{ state: string }>('SELECT state::text FROM access_requests WHERE id = $1', [requestId]))
@@ -155,10 +149,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
 
     const wire = await h.moveToday(u.member, dest.department);
 
-    // No grace columns are written anymore.
     const stored = await transferRow(wire.id);
-    expect(stored.grace_ends_on).toBeNull();
-    expect(stored.grace_reminder_on).toBeNull();
     // The paid request that waited is closed; the one whose grant is being carried out is left to the IT Admin.
     expect(await stateOf(waiting)).toBe('CANCELLED');
     expect(await stateOf(running)).not.toBe('CANCELLED');

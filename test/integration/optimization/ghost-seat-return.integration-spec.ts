@@ -106,24 +106,35 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
   });
 
   it('AC-10 (re-decision): after a return the head reclaims again 3 days later: the same first day, no second notice to the holder, and the reason is added to the same live task without a 23505', async () => {
-    const { dept, seat, rec, taskId } = await reclaimed('RT2');
-    const before = (await w.ghostRows('id = $1', [rec]))[0].revocation_not_before;
-    // Another reason for the same seat keeps the task alive when the head's reason is taken back.
-    await w.open(seat.assignmentId, 'TIME_LIMITED_EXPIRY', { decision: { decidedRole: 'IT_ADMIN' } });
-    expect((await giveBack(w.worldItAdmin.account, rec).expect(200)).status).toBe(200);
-    expect((await revocationOf(taskId)).status).not.toBe('CANCELLED');
+    const setGrace = (value: number) =>
+      request(w.server())
+        .put('/api/v1/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS')
+        .set({ Authorization: `Bearer ${w.admin}` })
+        .send({ value, reason: 'test 7-day grace on re-decision' })
+        .expect(200);
+    await setGrace(7);
+    try {
+      const { dept, seat, rec, taskId } = await reclaimed('RT2');
+      const before = (await w.ghostRows('id = $1', [rec]))[0].revocation_not_before;
+      // Another reason for the same seat keeps the task alive when the head's reason is taken back.
+      await w.open(seat.assignmentId, 'TIME_LIMITED_EXPIRY', { decision: { decidedRole: 'IT_ADMIN' } });
+      expect((await giveBack(w.worldItAdmin.account, rec).expect(200)).status).toBe(200);
+      expect((await revocationOf(taskId)).status).not.toBe('CANCELLED');
 
-    const pretend = pretendBusinessToday(w.ctx.app, addDays(w.today(), 3));
-    const again = dataOf(await decide(dept.head, rec, 'RECLAIM', 'Vẫn không dùng').expect(201)).items?.[0];
-    pretend.mockRestore();
+      const pretend = pretendBusinessToday(w.ctx.app, addDays(w.today(), 3));
+      const again = dataOf(await decide(dept.head, rec, 'RECLAIM', 'Vẫn không dùng').expect(201)).items?.[0];
+      pretend.mockRestore();
 
-    expect(again).toMatchObject({ outcome: 'RECLAIM_DECIDED', notBefore: before, revocationTaskId: taskId });
-    expect(await w.noticesOf('REVOCATION_UPCOMING', seat.employeeId)).toHaveLength(1);
-    const { rows } = await w.ctx.sql.query(
-      `SELECT withdrawn_at FROM provisioning_task_reasons WHERE task_id = $1 AND reference_id = $2 ORDER BY created_at`,
-      [taskId, rec],
-    );
-    expect(rows.map((row: { withdrawn_at: Date | null }) => row.withdrawn_at !== null)).toEqual([true, false]);
+      expect(again).toMatchObject({ outcome: 'RECLAIM_DECIDED', notBefore: before, revocationTaskId: taskId });
+      expect(await w.noticesOf('REVOCATION_UPCOMING', seat.employeeId)).toHaveLength(1);
+      const { rows } = await w.ctx.sql.query(
+        `SELECT withdrawn_at FROM provisioning_task_reasons WHERE task_id = $1 AND reference_id = $2 ORDER BY created_at`,
+        [taskId, rec],
+      );
+      expect(rows.map((row: { withdrawn_at: Date | null }) => row.withdrawn_at !== null)).toEqual([true, false]);
+    } finally {
+      await setGrace(0);
+    }
   });
 
   it('AC-11, AC-12: after a return, a keep or an exemption of 6 months tells the holder the revocation is cancelled; an exemption of 13 months is 422 and tells nobody', async () => {
