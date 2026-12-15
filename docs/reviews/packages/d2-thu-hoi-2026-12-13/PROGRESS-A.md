@@ -2,10 +2,10 @@
 
 - **Nhánh:** `feat/d2a-bo-an-han` (tách từ `origin/dev` sau PR #235 T-A0)
 - **Commit T-A10:** `8075fe5` (`8075fe58285a42fc988f8d0d9658fa69e85b6905`)
-- **Commit cuối code (CI + Nightly xanh 100%):** `145437135` (`145437135bcc7008a9acee823f87579b3bf9327e`)
+- **Commit cuối code (CI + Nightly xanh 100%):** `45c41b2d3` (`45c41b2d33c3d2704237ac70ba024cd241884210`)
 - **Mốc CI 1 (sau T-A4):** https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49478321194 (`quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (3)` xanh; đỏ duy nhất các ca dự kiến của T-A6/T-A7 + VD A-10 `RequestStatusProjection` đã sửa ở `39da4fcb9`)
-- **CI cuối (`ci.yml`, `145437135`):** https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49503554014 — **XANH** (`select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1/2/3)` đều `success`)
-- **Nightly cuối (`nightly.yml`, `-f ref=145437135bcc7008a9acee823f87579b3bf9327e`):** https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49503560281 — **XANH** (`flows`, `mutation`, `integration-inband`, `integration (1/2/3)` đều `success`)
+- **CI cuối (`ci.yml`, `45c41b2d3`):** https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49522577052 — **XANH** (`select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1/2/3)` đều `success`)
+- **Nightly cuối (`nightly.yml`, `-f ref=45c41b2d33c3d2704237ac70ba024cd241884210`):** https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49522583262 — **XANH** (`flows`, `mutation`, `integration-inband`, `integration (1/2/3)` đều `success`)
 
 ## 1. Bảng tiến độ theo task
 
@@ -23,6 +23,7 @@
 | T-A10 | `8075fe582` | `prisma:validate`, `prisma:generate`, `prisma-migration-reviewer` (`…5200`), `prettier`, `typecheck`, `eslint`, `jest` 45/45 suites (310 tests), `arch:graph`, `arch:check`, `rules:check`, `openapi:export`, `test:gates` 19/19 (375 tests), grep điều kiện 0 tham chiếu cột xóa, MUT-A9 máy | Xanh; migration `20261231005200_personnel_drop_transfer_grace` PASS 6/6; MUT-A9 chết (VD A-20, A-24, A-25) |
 | Cuối nhánh (tài liệu & sinh tệp) | `b2b5c06a1` | `openapi:export`, `arch:routes` (506 ops), `arch:graph`, `arch:check` (0 violations), `rules:check` (567 files, 4248 links, 0 errors) | Xanh |
 | Sửa CI & Nightly cuối | `cf8570a3e`, `145437135` | `prettier`, `typecheck`, `eslint`, `jest src/cli/seed` 70/70 (688 tests), `test:gates` 19/19 (375 tests), `ci.yml` (`49503554014`), `nightly.yml` (`49503560281`) | **XANH 100%** cả CI & Nightly |
+| Sửa review điều phối (trước merge) | `45c41b2d3` | `prettier`, `typecheck`, `eslint`, `arch:check`, `rules:check`, `jest src/modules/personnel` 49/49 (616 tests), `test:gates` 19/19 (375 tests), `ci.yml` (`49522577052`), `nightly.yml` (`49522583262`), MUT CI `MUT-A7b` (`49522608790`) | **XANH 100%** cả CI & Nightly; sửa `takeBack`/`transferRightDueOn` (`grantedOn > effectiveOn`), thêm VD A-7b + 4 README; MUT-A7b chết bởi VD A-7b |
 
 ## 2. Kết quả `prisma-migration-reviewer` (4/4 migration)
 
@@ -33,7 +34,7 @@
 | `20261231005100_devices_return_task_transfer` | T-A8 | PASS 6/6 (0 blocking) |
 | `20261231005200_personnel_drop_transfer_grace` | T-A10 | PASS 6/6 (0 blocking) |
 
-## 3. Bảng `MUT-n` (13/13 CHẾT)
+## 3. Bảng `MUT-n` (14/14 CHẾT)
 
 | MUT | Đột biến | Chạy | Kết quả | Test bắt / Link CI (nhánh tạm đã xóa) |
 | --- | --- | --- | --- | --- |
@@ -50,6 +51,7 @@
 | MUT-A11 | Thu máy khi điều chuyển mọi loại máy (bỏ lọc `deviceTypes: ['PC']`) | máy | CHẾT | `device-return-task.service.spec.ts` (lọc `PC`) |
 | MUT-A12 | Hạn quyền cấp muộn dùng `effectiveFrom` thay `grantedOn` | CI | CHẾT | CI (`mut/d2a-MUT-A12`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49504899387 — `transfer-effective-grants.integration-spec.ts` (**VD A-12**) |
 | MUT-A13 | `byLine` bỏ qua `liveTaskStatus` (= `MUT-A11b`) | máy + CI | CHẾT | Máy: `beneficiary-gone-scope.policy.spec.ts` (VD A-15b). CI (`mut/d2a-MUT-A13`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49504929834 — `transfer-effective-grants.integration-spec.ts` (**VD A-11**), unit VD A-15b |
+| MUT-A7b | `takeBack` luôn dùng `grantedOn` khi có (bỏ `grantedOn > effectiveOn`) | CI | CHẾT | CI (`mut/d2a-MUT-A7b`): https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49522608790 — `transfer-grace-sweep.integration-spec.ts` (**VD A-7b**), unit `transfer-effect.policy.spec.ts` (`transferRightDueOn`) |
 
 ## 4. Bảng `D-n`
 
