@@ -313,10 +313,10 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       });
       expect(await h.timingOf(taskId)).toEqual({ not_before: notBefore, due_on: h.inDays(20) });
 
-      await h.open(assignmentId, 'TIME_LIMITED_EXPIRY');
+      await h.open(assignmentId, 'ABRUPT_DEPARTURE');
       expect(await h.timingOf(taskId)).toEqual({ not_before: null, due_on: h.inDays(20) });
 
-      expect(await h.withdraw(assignmentId, 'TIME_LIMITED_EXPIRY', null)).toMatchObject({ outcome: 'CONTINUES' });
+      expect(await h.withdraw(assignmentId, 'ABRUPT_DEPARTURE', null)).toMatchObject({ outcome: 'CONTINUES' });
       expect(await h.timingOf(taskId)).toEqual({ not_before: notBefore, due_on: h.inDays(20) });
     });
 
@@ -381,20 +381,22 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: null });
     });
 
-    it('R-J08: every other source gives no timing: no day not before, taken at once, nobody told', async () => {
-      for (const source of [
-        'RETURN',
-        'ABRUPT_DEPARTURE',
-        'TIME_LIMITED_EXPIRY',
-        'TRANSFER_REVIEW',
-        'SUBSCRIPTION_REDUCTION',
-      ]) {
+    it('R-J08: these sources are taken at once and nobody is told, including those with a deadline', async () => {
+      for (const [source, hasDeadline] of [
+        ['RETURN', true],
+        ['ABRUPT_DEPARTURE', false],
+        ['TIME_LIMITED_EXPIRY', true],
+        ['TRANSFER_REVIEW', false],
+        ['SUBSCRIPTION_REDUCTION', false],
+      ] as const) {
         const assignmentId = await h.seat({ subscriptionId: k2 }, code());
         const holder = await holderOf(assignmentId);
 
         const { taskId } = await h.open(assignmentId, source);
 
-        expect(await h.timingOf(taskId)).toEqual({ not_before: null, due_on: null });
+        const timing = await h.timingOf(taskId);
+        expect(timing.not_before).toBeNull();
+        expect(timing.due_on !== null).toBe(hasDeadline);
         expect(await h.noticesOf(holder, 'REVOCATION_UPCOMING')).toHaveLength(0);
         await h.claim(taskId).expect(200);
       }
@@ -449,7 +451,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
         timing: { notBefore: h.inDays(4), dueOn: h.inDays(10) },
         decision: { referenceId: randomUUID(), referenceKind: 'REVIEW' },
       });
-      const plain = (await h.open(await h.seat({ subscriptionId: k2 }, code()), 'RETURN')).taskId;
+      const plain = (await h.open(await h.seat({ subscriptionId: k2 }, code()), 'ABRUPT_DEPARTURE')).taskId;
 
       expect(await h.revocationOf(taskId)).toMatchObject({
         notBefore: h.inDays(4),

@@ -158,7 +158,7 @@ describe('a departure from the record to the closing, with the real sweepers (in
     expect(await h.auditEventsOf('OFFBOARDING_CASE.CLOSED', wire.id)).toHaveLength(1);
   }, 240_000);
 
-  it('closes the case of a person with no K1 seat: block, 1a, 1b written by the IT Admin while blocked, revocations done, marked as left, closed by the system', async () => {
+  it('closes a case with no K1 seat once the sweep marks the person left after IT completes the work', async () => {
     const { person, seats } = await leaver([k2]);
     const wire = await h.recordedCase(person);
     await timePasses(wire, person);
@@ -181,24 +181,20 @@ describe('a departure from the record to the closing, with the real sweepers (in
     });
     await h.revokeRights(wire.id, {}).expect(200);
     await removeK2(await taskOf(wire.id, seats[0]));
-    // Everything the IT Admin does is done, but the person has not been marked as left: the case stays open.
+    // The technical steps are done. The hourly pass still needs to mark the person left and close the case.
     expect(await wireOf(wire.id)).toMatchObject({ state: 'HANDING_OVER', closed: false, heldRights: 0 });
     await closing();
-    expect((await h.caseRow(wire.id)).closed_at).toBeNull();
 
-    await h.markLeft(wire.id).expect(200);
-    await closing();
-
-    const closed = await wireOf(wire.id);
-    expect(closed).toMatchObject({ state: 'LEFT', closed: true, blockers: {} });
-    expect(closed.closure).toMatchObject({ closedByAppUserId: null, closedBySystem: true });
+    const closed = await h.caseRow(wire.id);
+    expect(closed).toMatchObject({ state: 'LEFT', left_on: h.day(-2), closed_by_app_user_id: null });
+    expect(closed.closed_at).not.toBeNull();
     expect(await h.changeKinds(wire.id)).toEqual([
       'RECORDED',
       'ACCESS_BLOCKED',
       'ACCOUNT_LOCK_RECORDED',
       'MAILBOX_LOCKED',
       'REVOCATIONS_OPENED',
-      'MARKED_LEFT',
+      'MARKED_LEFT_BY_SYSTEM',
       'CLOSED_BY_SYSTEM',
     ]);
   }, 240_000);
