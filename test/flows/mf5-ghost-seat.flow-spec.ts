@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SUPER_ADMIN } from '../support/flows/flow-actors';
 import { FlowWorld } from '../support/flows/flow-world';
 import { seedUsageEvidence } from '../support/ghost-seat-usage-evidence';
 
@@ -101,7 +102,7 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
     // D14-12 defaults GHOST_SEAT_REVOCATION_GRACE_DAYS to 0; configure 7 days explicitly for this grace-window flow.
     expect(
       (
-        await call().put('NV-ADM1', '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
+        await call().put(SUPER_ADMIN, '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
           value: 7,
           reason: 'flow test 7-day ghost-seat grace',
         })
@@ -147,8 +148,8 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
         ),
       ).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
     } finally {
-      await world.actors.signIn('NV-ADM1');
-      await call().put('NV-ADM1', '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
+      await world.actors.signIn(SUPER_ADMIN);
+      await call().put(SUPER_ADMIN, '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
         value: 0,
         reason: 'restore D14-12 default',
       });
