@@ -1,5 +1,6 @@
 import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import type { ApiAccount } from '../../support/api-accounts';
@@ -151,6 +152,58 @@ describe('transfer revocation sweep (integration, real PostgreSQL)', () => {
 
     expect(pass).toMatchObject({ transfers: 1, rights: 1, failed: 0 });
     const tasks = await tasksOf([seat]);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].due_on).toBe(later);
+    expect((await reasonsOf(tasks[0].id))[0].due_on).toBe(later);
+    expect(wire.id).toBeTruthy();
+  }, 240_000);
+
+  // VD A-7b: seat granted via Request BEFORE effectiveOn, first sweep runs 2 days after effectiveOn -> due_on = sweep day (SPEC §3.3.4, §14.1).
+  it('VD A-7b: uses sweep day (not effectiveOn) when a Request-granted seat has granted_on before effectiveOn and first sweep runs late', async () => {
+    const { u, dest } = await example();
+    const year = Number(h.today().slice(0, 4));
+    await h.budgetFor(u, { total: 500_000_000, year });
+    await h.budgetFor(u, { total: 500_000_000, year: year + 1 });
+    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2026-01-05' WHERE employee_id = $1`, [
+      u.member.employeeId,
+    ]);
+    const planId = await h.planOf(k2);
+    const reqId = await h.waitingForApprover(u, planId, { amount: 6_000_000 });
+    await h.decideSpend(reqId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    const grantTask = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await h.grant({ requestId: reqId, subscriptionId: k2 }).expect(201),
+    ).task;
+    const evidenceId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    await h
+      .complete(grantTask.id, { evidence: 'Provisioned before transfer', evidenceDocumentIds: [evidenceId] }, h.it1)
+      .expect(200);
+
+    const grantedBefore = addDays(h.today(), -3);
+    await h.ctx.sql.query('BEGIN');
+    try {
+      await h.ctx.sql.query('ALTER TABLE license_assignments DISABLE TRIGGER USER');
+      await h.ctx.sql.query(
+        `UPDATE license_assignments SET valid_from = $2::date, granted_on = $2::date WHERE id = $1`,
+        [grantTask.assignmentId, grantedBefore],
+      );
+      await h.ctx.sql.query('ALTER TABLE license_assignments ENABLE TRIGGER USER');
+      await h.ctx.sql.query('COMMIT');
+    } catch (error) {
+      await h.ctx.sql.query('ROLLBACK');
+      throw error;
+    }
+
+    const wire = await h.moveToday(u.member, dest.department);
+    const later = addDays(h.today(), 2);
+
+    const pass = await revocation().sweep(at(later));
+
+    expect(pass).toMatchObject({ transfers: 1, rights: 1, failed: 0 });
+    const tasks = await tasksOf([grantTask.assignmentId]);
     expect(tasks).toHaveLength(1);
     expect(tasks[0].due_on).toBe(later);
     expect((await reasonsOf(tasks[0].id))[0].due_on).toBe(later);

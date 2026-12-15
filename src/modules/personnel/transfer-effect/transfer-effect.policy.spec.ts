@@ -1,4 +1,10 @@
-import { heldOnOrBefore, isOldRightOf, transferPhase, transferRevocationDueOn } from './transfer-effect.policy';
+import {
+  heldOnOrBefore,
+  isOldRightOf,
+  transferPhase,
+  transferRevocationDueOn,
+  transferRightDueOn,
+} from './transfer-effect.policy';
 
 describe('the rights that are old rights of a transfer (held when the day comes)', () => {
   const seat = (assignmentId: string, effectiveFrom: string) => ({ assignmentId, effectiveFrom });
@@ -47,6 +53,43 @@ describe('transferRevocationDueOn (VD A-28: max(effectiveOn, openedOn), calendar
     ['opened earlier than effectiveOn clamps to effectiveOn', '2026-12-16', '2026-12-14', '2026-12-16'],
   ])('%s', (_name, effectiveOn, openedOn, expected) => {
     expect(transferRevocationDueOn(effectiveOn, openedOn)).toBe(expected);
+  });
+});
+
+describe('transferRightDueOn (VD A-7, A-7b, A-12: grantedOn only when completed after effectiveOn)', () => {
+  it.each([
+    [
+      'request seat granted before effectiveOn swept late uses sweep day (VD A-7b)',
+      { effectiveOn: '2026-12-14', today: '2026-12-16', grantedOn: '2026-12-10', useLateGrantDate: true },
+      '2026-12-16',
+    ],
+    [
+      'request seat granted on effectiveOn swept late uses sweep day',
+      { effectiveOn: '2026-12-14', today: '2026-12-16', grantedOn: '2026-12-14', useLateGrantDate: true },
+      '2026-12-16',
+    ],
+    [
+      'late-completed grant after effectiveOn uses grantedOn (VD A-12)',
+      { effectiveOn: '2026-12-14', today: '2026-12-16', grantedOn: '2026-12-16', useLateGrantDate: true },
+      '2026-12-16',
+    ],
+    [
+      'late-completed grant after effectiveOn swept next day keeps grantedOn',
+      { effectiveOn: '2026-12-14', today: '2026-12-17', grantedOn: '2026-12-16', useLateGrantDate: true },
+      '2026-12-16',
+    ],
+    [
+      'baseline seat (grantedOn null) swept late uses sweep day (VD A-7)',
+      { effectiveOn: '2026-12-14', today: '2026-12-16', grantedOn: null, useLateGrantDate: true },
+      '2026-12-16',
+    ],
+    [
+      'manual reopen always uses today even when grantedOn > effectiveOn',
+      { effectiveOn: '2026-12-14', today: '2026-12-18', grantedOn: '2026-12-16', useLateGrantDate: false },
+      '2026-12-18',
+    ],
+  ])('%s', (_name, input, expected) => {
+    expect(transferRightDueOn(input)).toBe(expected);
   });
 });
 

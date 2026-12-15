@@ -21,6 +21,24 @@ export function transferRevocationDueOn(effectiveOn: BusinessDate, openedOn: Bus
 }
 
 /**
+ * The revocation due date for one old right of a transfer:
+ * - For a late-completed grant (`grantedOn > effectiveOn`) opened by the sweeper (`useLateGrantDate = true`): `grantedOn` (SPEC §14.1).
+ * - For every other right (baseline, granted on/before `effectiveOn`, or manual `reopen`): `max(effectiveOn, today)` (SPEC §3.3.4, A-7, A-7b).
+ */
+export function transferRightDueOn(input: {
+  effectiveOn: BusinessDate;
+  today: BusinessDate;
+  grantedOn: BusinessDate | null;
+  useLateGrantDate: boolean;
+}): BusinessDate {
+  if (input.useLateGrantDate && input.grantedOn !== null && input.grantedOn > input.effectiveOn) {
+    return transferRevocationDueOn(input.effectiveOn, input.grantedOn);
+  }
+
+  return transferRevocationDueOn(input.effectiveOn, input.today);
+}
+
+/**
  * Whether a right a person holds is a right of the old department of their transfer: named in the snapshot taken when the transfer took effect.
  */
 export function isOldRightOf(

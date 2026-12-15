@@ -30,7 +30,7 @@ operating-parameters, audit, notifications. Được dùng bởi: personnel, das
   `RequestStatusProjectorApi.project` — chiếu audit event của request thành thông báo inbox (US-05-15). File:
   `public/step-redetermination-sweep.api.ts`, `public/step-sla-sweep.api.ts`, `public/request-status-projector.api.ts`.
 - `public/requests.types.ts` — `OpenRequestOfBeneficiary`; `public/requests.extension-points.ts` —
-  `RequestOutcomeListeners`, `RequestOutcomeEvent`, `TransferGraceHoldContributions`, `TransferGraceHoldContribution`, `TransferGraceHolding`.
+  `RequestOutcomeListeners`, `RequestOutcomeEvent`.
 
 Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. Với Request nhóm, tham số employeeId chọn đúng người và không mở rộng quyền của người đang giữ bước.
 
@@ -134,7 +134,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   - `request-ticket-view/` (L3) — `request-ticket-view.controller.ts` (`GET /request-tickets/{id}`), `request-ticket-view.service.ts` (lọc mục người gọi được xem; ghép qua `assembleTicketView`).
   - `request-draft/` — kho bản nháp: `request-draft.repo.ts`, `request-draft.policy.ts`.
   - `request-end/` — `RequestEndService`: kết thúc request, trả cam kết ngân sách (cancellation, withdraw dùng).
-  - `grant/` — `access-request-grant.listener.ts`, `grant-settlement.service.ts`, `grant.policy.ts`, `pool-grant-release.policy.ts`, `seat-release.service.ts`: cổng grant của licensing (`licensing.grant-request-gate`). Xử lý tiết kiệm tránh chi (`avoidedCostForPoolGrant` gọi `LicensingApi.recordAvoidedCost`), cấp khóa từ lô `K4` (`F10` giải phóng cam kết cho chính Request của lô, ngược lại ghi nhận `BudgetsApi.recordExcessLotLicenseGrant`), giải phóng cam kết theo ngày cho `K2` (rải ngược theo tháng lịch) và thu hồi/điều chuyển `K1` năm (`paidThroughOn` giữ phần đã trả khi thu hồi thường; điều chuyển tách tháng cuốn còn lại sang phòng mới qua `BudgetsApi.transferK1AnnualAllocations`, tôn trọng giới hạn `D-16`), cùng bù trừ rút thành viên nhóm sau hóa đơn lô `K4` (`F13c` qua `BudgetsApi.recordLotWithdrawalAfterInvoice`).
+  - `grant/` — `access-request-grant.listener.ts`, `grant-settlement.service.ts`, `grant.policy.ts`, `pool-grant-release.policy.ts`, `seat-release.service.ts`: cổng grant của licensing (`licensing.grant-request-gate`). Xử lý tiết kiệm tránh chi (`avoidedCostForPoolGrant` gọi `LicensingApi.recordAvoidedCost`), cấp khóa từ lô `K4` (`F10` giải phóng cam kết cho chính Request của lô, ngược lại ghi nhận `BudgetsApi.recordExcessLotLicenseGrant`), giải phóng cam kết theo ngày cho `K2` (rải ngược theo tháng lịch) và thu hồi `K1` năm (`paidThroughOn` giữ phần đã trả khi thu hồi thường; điều chuyển không còn bù trừ/tách `K1` năm — D14-26), cùng bù trừ rút thành viên nhóm sau hóa đơn lô `K4` (`F13c` qua `BudgetsApi.recordLotWithdrawalAfterInvoice`).
 - **Chi tiêu**
   - `spend/` — lõi chi tiêu: `budget-check.service.ts`, `spend-routing.service.ts`, `spend-entry.service.ts`, `spend-status.service.ts`,
     `spend-decision.policy.ts`, `line-allocation.policy.ts`, repo của kiểm tra, review, batch, bước và quyết định chi.

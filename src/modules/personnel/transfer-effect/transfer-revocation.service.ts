@@ -11,7 +11,7 @@ import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { TransferClosureService } from './transfer-closure.service';
 import { TransferEffectRepo } from './transfer-effect.repo';
-import { transferRevocationDueOn } from './transfer-effect.policy';
+import { transferRightDueOn } from './transfer-effect.policy';
 import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import { TransferRevocationRefusedError } from './transfer-revocation.errors';
 import { pictureIdsOf, revocationDue, rightsToTakeBack, sweptOf } from './transfer-sweep.policy';
@@ -161,10 +161,12 @@ export class TransferRevocationService {
       { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) },
       grantStatusOf,
     )) {
-      const dueOn =
-        options.noReopenAfterFailure && right.grantedOn !== null
-          ? transferRevocationDueOn(held.effectiveOn, right.grantedOn)
-          : transferRevocationDueOn(held.effectiveOn, today);
+      const dueOn = transferRightDueOn({
+        effectiveOn: held.effectiveOn,
+        today,
+        grantedOn: right.grantedOn,
+        useLateGrantDate: options.noReopenAfterFailure,
+      });
       try {
         const opened = await this.licensing.openRevocation(tx, options.actor, {
           assignmentId: right.assignmentId,
