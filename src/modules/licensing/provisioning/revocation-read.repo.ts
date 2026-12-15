@@ -3,7 +3,12 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { ProvisioningKind, ProvisioningTaskStatus, RevocationSource } from '../public/licensing.types';
+import type {
+  HeldSoftware,
+  ProvisioningKind,
+  ProvisioningTaskStatus,
+  RevocationSource,
+} from '../public/licensing.types';
 
 export interface PersonalSeatRow {
   assignmentId: string;
@@ -23,6 +28,7 @@ export interface HeldSeatRow {
   planId: string;
   effectiveFrom: BusinessDate;
   validUntil: BusinessDate | null;
+  revocation: HeldSoftware['revocation'];
 }
 
 export interface TerminatingRow {
@@ -121,6 +127,10 @@ export class RevocationReadRepo {
         skip: page.skip,
         take: page.take,
       });
+      const revocations = await this.heldRevocations(
+        db,
+        rows.map((row) => row.id),
+      );
 
       return {
         items: rows.map((row) => ({
@@ -128,6 +138,7 @@ export class RevocationReadRepo {
           planId: row.planId,
           effectiveFrom: fromDateColumn(row.validFrom),
           validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
+          revocation: revocations.get(row.id) ?? null,
         })),
         total: await db.licenseAssignment.count({ where }),
       };
@@ -136,6 +147,29 @@ export class RevocationReadRepo {
     return tx
       ? read(tx)
       : this.prisma.$transaction(read, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  private async heldRevocations(db: DbTx, assignmentIds: readonly string[]) {
+    const revocations = new Map<string, NonNullable<HeldSoftware['revocation']>>();
+    if (assignmentIds.length === 0) return revocations;
+
+    const rows = await db.$queryRaw<{ assignmentId: string; source: RevocationSource; dueOn: Date | null }[]>`
+      SELECT DISTINCT ON (task.assignment_id) task.assignment_id AS "assignmentId", reason.source,
+             reason.due_on AS "dueOn"
+      FROM provisioning_tasks task
+      JOIN provisioning_task_reasons reason ON reason.task_id = task.id AND reason.withdrawn_at IS NULL
+      WHERE task.kind = 'REVOKE' AND task.status NOT IN ('COMPLETED', 'CANCELLED', 'CLOSED_FAILED')
+        AND task.assignment_id IN (${Prisma.join(assignmentIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ORDER BY task.assignment_id, reason.due_on ASC NULLS LAST, reason.created_at, reason.id
+    `;
+
+    for (const row of rows) {
+      revocations.set(row.assignmentId, {
+        source: row.source,
+        dueOn: row.dueOn === null ? null : fromDateColumn(row.dueOn),
+      });
+    }
+    return revocations;
   }
 
   /** How many personal seats each of these people holds on `day` or will, in one statement (the people with none are absent). */

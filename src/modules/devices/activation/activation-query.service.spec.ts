@@ -129,7 +129,7 @@ describe('ActivationQueryService', () => {
 
   describe('holderSoftware', () => {
     it('returns holder summary, paged account-bound software, and pagination for an assigned device', async () => {
-      const heldItems: HeldSoftware[] = [
+      const deviceItems: Omit<HeldSoftware, 'revocation'>[] = [
         {
           assignmentId: 'asg-1',
           applicationName: 'Figma',
@@ -144,6 +144,10 @@ describe('ActivationQueryService', () => {
           grantedOn: '2026-10-15',
           endsOn: '2027-10-15',
         },
+      ];
+      const heldItems: HeldSoftware[] = [
+        { ...deviceItems[0], revocation: { source: 'RETURN', dueOn: '2026-12-17' } },
+        { ...deviceItems[1], revocation: null },
       ];
       const ctx = setup({
         device: makeDeviceRow({ id: 'dev-4', holderEmployeeId: 'emp-an' }),
@@ -163,7 +167,7 @@ describe('ActivationQueryService', () => {
           employeeCode: 'NV-001',
           fullName: 'Nguyen Van An',
         },
-        items: heldItems,
+        items: deviceItems,
         pagination: {
           page: 2,
           pageSize: 2,

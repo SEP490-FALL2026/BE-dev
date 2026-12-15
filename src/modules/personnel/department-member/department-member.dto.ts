@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { REVOCATION_SOURCES } from '../../licensing/public/licensing.types';
 
 const departmentMemberParamSchema = z.strictObject({ id: z.uuid(), employeeId: z.uuid() });
 
@@ -42,6 +43,14 @@ const softwareRightSchema = z.strictObject({
   planName: z.string(),
   grantedOn: responseBusinessDate,
   endsOn: responseBusinessDate.nullable(),
+  revocation: z
+    .strictObject({
+      source: z.enum(REVOCATION_SOURCES).describe('Source of the standing reason with the earliest deadline.'),
+      dueOn: responseBusinessDate.nullable().describe('Due day of the revocation, when one is set.'),
+      overdue: z.boolean().describe('Whether the due day has passed in the organization’s calendar.'),
+    })
+    .nullable()
+    .describe('Open revocation of this right, when there is one.'),
 });
 
 /** A request of the person that was sent from this department and is not over: no requester, amount or reason. */

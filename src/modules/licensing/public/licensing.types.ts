@@ -568,6 +568,7 @@ export interface HeldSoftware {
   planName: string;
   grantedOn: BusinessDate;
   endsOn: BusinessDate | null;
+  revocation: { source: RevocationSource; dueOn: BusinessDate | null } | null;
 }
 
 /** A K1 seat whose renewal is cancelled and whose access runs on to the end of the paid period (`US-07-05` AC-19). */

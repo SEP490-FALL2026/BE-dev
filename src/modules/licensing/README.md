@@ -29,8 +29,7 @@ dashboards; gốc `src/app/app.module.ts`.
     - `requestOfRecord` dùng cùng luật với seat-tháng. Record nối tiếp thuộc Request của tác vụ `EXTEND` đã hoàn tất. Kết quả đọc seat tháng
       kèm Request trước và ngày hết hạn cũ để ngân sách chọn lát cam kết tháng ranh giới.
     - `pageHeldSoftwareOf` — phần mềm người đó đang giữ hôm nay (ghế cá nhân đã bắt đầu, chưa hỏng/hủy/hết), một trang và
-      tổng, cùng snapshot `RepeatableRead`, 3 câu lệnh dù bao nhiêu ghế; trưởng phòng đọc một thành viên
-      (`personnel/department-member`).
+      tổng, cùng snapshot `RepeatableRead`. Đọc thêm nguồn và hạn sớm nhất của thu hồi đang mở cho cả trang trong một câu lệnh.
   - `LicensingUsageApi` ([public/licensing-usage.api.ts](public/licensing-usage.api.ts)) — ghế đọc cho usage nhà cung cấp
     (`qd103-vendor-usage-import`): `listAssignmentIntervals` (các khoảng giữ ghế của một ứng dụng hoặc vài plan trong `[from, to]`, kèm
     `chainRootId` và `usableOn` theo `QĐ-77n` — mắt xích đầu của chuỗi gia hạn; 3 câu lệnh dù bao nhiêu ghế),

@@ -1,7 +1,10 @@
 import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import type { ApiAccount } from '../../support/api-accounts';
 import { PgRelay } from '../../support/pg-relay';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { dataStatements, QueryCounter, tablesOf } from '../../support/query-count';
 import type { Department, Person } from '../../support/request-harness';
 import { SeatRevocationHarness } from '../../support/seat-revocation-harness';
@@ -32,6 +35,7 @@ interface RightWire {
   planName: string;
   grantedOn: string;
   endsOn: string | null;
+  revocation: { source: string; dueOn: string | null; overdue: boolean } | null;
 }
 interface OpenRequestWire {
   requestId: string;
@@ -162,12 +166,59 @@ describe('a head reads one person of the department (integration, real PostgreSQ
           'endsOn',
           'grantedOn',
           'planName',
+          'revocation',
         ]);
-        expect(item).toMatchObject({ grantedOn: '2026-01-05', endsOn: null });
+        expect(item).toMatchObject({ grantedOn: '2026-01-05', endsOn: null, revocation: null });
       }
       expect(JSON.stringify(response.body)).not.toMatch(
         /grantReason|revocationNote|accountIdentifier|licenseKey|price/i,
       );
+    });
+
+    // B-13
+    it('shows the earliest standing revocation deadline and whether it has passed', async () => {
+      const day = '2026-12-14';
+      const harnessToday = jest.spyOn(h, 'today').mockReturnValue(day);
+      const organizationToday = pretendBusinessToday(h.ctx.app, day);
+      try {
+        const unit = await h.departmentWithHead('P-MD-REV');
+        const holder = await h.veteran(unit.department, 'E-MD-REV');
+        const assignmentId = await h.seatOf(holder, { subscriptionId: seatTools[0] }, 'E-MD-REV');
+        const unaffected = await h.seatOf(holder, { subscriptionId: seatTools[1] }, 'E-MD-REV');
+        const licensing = h.ctx.app.get(LicensingApi);
+        const runner = h.ctx.app.get(TransactionRunner);
+        const actor = h.actorOf(h.it1);
+        await runner.run(async (tx) => {
+          await licensing.openRevocation(tx, actor, {
+            assignmentId,
+            source: 'GHOST_SEAT',
+            decision: { decidedRole: 'MANAGER' },
+            timing: { dueOn: '2026-12-18' },
+          });
+          await licensing.openRevocation(tx, actor, {
+            assignmentId,
+            source: 'RETURN',
+            decision: { decidedRole: 'EMPLOYEE' },
+            timing: { dueOn: '2026-12-11' },
+          });
+        });
+
+        const response = await read(
+          unit.head.account,
+          path(unit.department, holder.employeeId, '/software-rights'),
+        ).expect(200);
+        const { items } = (response.body as { data: Page<RightWire> }).data;
+        expect(items).toHaveLength(2);
+        expect(items.find((item) => item.assignmentId === assignmentId)?.revocation).toEqual({
+          source: 'RETURN',
+          dueOn: '2026-12-11',
+          overdue: true,
+        });
+        expect(items.find((item) => item.assignmentId === unaffected)?.revocation).toBeNull();
+      } finally {
+        organizationToday.mockRestore();
+        harnessToday.mockRestore();
+      }
     });
 
     it('lists only the open requests sent from this department: the one sent from the department they came from stays out', async () => {
