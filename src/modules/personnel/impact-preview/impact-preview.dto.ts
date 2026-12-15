@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
-import { OLD_RIGHTS_MAX } from '../transfer-grace/transfer-grace.dto';
+import { OLD_RIGHTS_MAX } from '../transfer-effect/transfer-effect.dto';
 import { buildTransferImpactShape } from '../transfer-money/transfer-money.dto';
 
 /** The most rights, requests or entries one person has: the limit of the rights of one person (`API-LIST-DETAIL.1`); a person has no more requests or roles than rights. */

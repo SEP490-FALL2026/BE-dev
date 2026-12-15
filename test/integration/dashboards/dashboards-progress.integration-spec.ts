@@ -3,7 +3,7 @@ import { addDays } from '../../../src/core/business-date';
 import { addWorkingDays } from '../../../src/core/working-days';
 import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { DashboardHarness, OVERVIEW_PATHS, type SectionWire } from '../../support/dashboard-harness';
 import type { Department, Person } from '../../support/request-harness';

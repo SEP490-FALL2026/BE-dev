@@ -4,8 +4,8 @@ import type { PersonnelActor } from '../public/personnel.types';
 import { TransferGuardService } from '../transfer/transfer-guard.service';
 import { TransferPreconditions } from '../transfer/transfer-preconditions.service';
 import type { RecordTransferInput } from '../transfer/transfer.types';
-import type { TransferImpact } from '../transfer-grace/transfer-impact.types';
-import { TransferImpactService } from '../transfer-grace/transfer-impact.service';
+import type { TransferImpact } from '../transfer-effect/transfer-impact.types';
+import { TransferImpactService } from '../transfer-effect/transfer-impact.service';
 import { ImpactPreviewFrame } from './impact-preview-frame.service';
 
 /**

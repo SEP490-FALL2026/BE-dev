@@ -1,5 +1,5 @@
 import { addDays } from '../../../src/core/business-date';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { Barrier } from '../../support/concurrency-harness';
 import { insertProvisioningEvidenceFor } from '../../support/evidence-file';

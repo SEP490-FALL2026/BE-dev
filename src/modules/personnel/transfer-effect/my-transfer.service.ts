@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import type { MyTransferWire } from './transfer-grace.dto';
-import { TransferGraceRepo } from './transfer-grace.repo';
+import type { MyTransferWire } from './transfer-effect.dto';
+import { TransferEffectRepo } from './transfer-effect.repo';
 import { TransferOldRightsService } from './transfer-old-rights.service';
 
 /**
@@ -13,7 +13,7 @@ import { TransferOldRightsService } from './transfer-old-rights.service';
 @Injectable()
 export class MyTransferService {
   constructor(
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly oldRights: TransferOldRightsService,
   ) {}

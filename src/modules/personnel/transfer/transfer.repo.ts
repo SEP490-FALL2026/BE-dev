@@ -6,7 +6,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { recordedGroundsOf, type RecordedGrounds } from '../personnel-grounds.policy';
 import { transferHeadHandoverJson } from '../personnel-head-handover.json';
-import { snapshotAfterJson, snapshotBeforeJson } from '../transfer-grace/transfer-snapshot.json';
+import { snapshotAfterJson, snapshotBeforeJson } from '../transfer-effect/transfer-snapshot.json';
 import type {
   HeadHandoverFacts,
   TransferChangeRecord,

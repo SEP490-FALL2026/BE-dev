@@ -1,8 +1,8 @@
 import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
-import { graceOf } from '../../../src/modules/personnel/transfer-grace/transfer-grace.policy';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { graceOf } from '../../../src/modules/personnel/transfer-effect/transfer-effect.policy';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Person } from '../../support/request-harness';

@@ -5,8 +5,8 @@ import {
   type TransferGraceHoldContribution,
   type TransferGraceHolding,
 } from '../../requests/public/requests.extension-points';
-import { TransferGraceRepo } from './transfer-grace.repo';
-import { isOldRightOf } from './transfer-grace.policy';
+import { TransferEffectRepo } from './transfer-effect.repo';
+import { isOldRightOf } from './transfer-effect.policy';
 
 /** The name the transfers take among the contributions of the grace. */
 const TRANSFER_GRACE_HOLD = 'personnel.transfer-grace';
@@ -25,7 +25,7 @@ export class TransferGraceHoldListener implements TransferGraceHoldContribution,
 
   constructor(
     private readonly contributions: TransferGraceHoldContributions,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
   ) {}
 
   onModuleInit(): void {

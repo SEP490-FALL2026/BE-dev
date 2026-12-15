@@ -16,8 +16,8 @@ const SWEEP_EVERY_MS = 60 * 60 * 1000;
  * pass, and the next pass tries again. The timer never keeps the process alive.
  */
 @Injectable()
-export class TransferGraceSweeper implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly logger = new Logger(TransferGraceSweeper.name);
+export class TransferEffectSweeper implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(TransferEffectSweeper.name);
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
   private stopped = false;

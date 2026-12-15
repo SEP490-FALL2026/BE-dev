@@ -3,7 +3,7 @@ import { addDays } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
-import { graceOf } from '../../../src/modules/personnel/transfer-grace/transfer-grace.policy';
+import { graceOf } from '../../../src/modules/personnel/transfer-effect/transfer-effect.policy';
 import { changeRoleTo } from '../../support/builders/account.builder';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Unit } from '../../support/spend-harness';

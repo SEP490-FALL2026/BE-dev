@@ -6,7 +6,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { ItHandoverViewService } from '../it-handover/it-handover-view.service';
 import { PersonnelAccessRefusedError } from '../public/personnel.errors';
 import { readAccessOf, type ReadAccess } from '../personnel-self-action.policy';
-import { TransferOldRightsService } from '../transfer-grace/transfer-old-rights.service';
+import { TransferOldRightsService } from '../transfer-effect/transfer-old-rights.service';
 import { TransferRefusedError } from './transfer.errors';
 import type { TransferChangeWire, TransferDetailWire, TransferRecordedWire, TransferSummaryWire } from './transfer.dto';
 import {

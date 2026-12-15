@@ -5,8 +5,8 @@ import type { LicensingApi } from '../../licensing/public/licensing.api';
 import type { OrganizationApi } from '../../organization/public/organization.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { TransferClosureService } from './transfer-closure.service';
-import type { TransferGraceRepo } from './transfer-grace.repo';
-import type { HeldTransfer } from './transfer-grace.types';
+import type { TransferEffectRepo } from './transfer-effect.repo';
+import type { HeldTransfer } from './transfer-effect.types';
 import { TransferRevocationRefusedError } from './transfer-revocation.errors';
 import { TransferRevocationService } from './transfer-revocation.service';
 import type { TransferTellingService } from './transfer-telling.service';
@@ -85,7 +85,7 @@ describe('TransferRevocationService', () => {
       lock: jest.fn().mockResolvedValue(options?.locked === undefined ? heldTransfer() : options.locked),
       pageGraceOver,
       keepSnapshot: jest.fn().mockResolvedValue(true),
-    } as unknown as TransferGraceRepo;
+    } as unknown as TransferEffectRepo;
     const organization = {
       lockEmployeeForUpdate: jest.fn().mockResolvedValue(undefined),
     } as unknown as OrganizationApi;

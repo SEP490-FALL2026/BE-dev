@@ -3,8 +3,8 @@ import type { DepartmentBrief, EmployeeRecord } from '../../organization/public/
 import type { ItHandoverWire } from '../it-handover/it-handover.dto';
 import { groundsNoteOf } from '../personnel-grounds.policy';
 import type { ReadAccess } from '../personnel-self-action.policy';
-import type { OldRightWire, TransferSnapshotWire } from '../transfer-grace/transfer-grace.dto';
-import { transferPhase } from '../transfer-grace/transfer-grace.policy';
+import type { OldRightWire, TransferSnapshotWire } from '../transfer-effect/transfer-effect.dto';
+import { transferPhase } from '../transfer-effect/transfer-effect.policy';
 import { historyMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferChangeWire, TransferDetailWire, TransferRecordedWire, TransferSummaryWire } from './transfer.dto';
 import type { TransferChangeRecord, TransferRecord, TransferSummaryRecord } from './transfer.types';

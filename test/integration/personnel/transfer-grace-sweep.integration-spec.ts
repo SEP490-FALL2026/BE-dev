@@ -1,7 +1,7 @@
 import { addDays } from '../../../src/core/business-date';
-import { graceOf } from '../../../src/modules/personnel/transfer-grace/transfer-grace.policy';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
-import { TransferTellingService } from '../../../src/modules/personnel/transfer-grace/transfer-telling.service';
+import { graceOf } from '../../../src/modules/personnel/transfer-effect/transfer-effect.policy';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
+import { TransferTellingService } from '../../../src/modules/personnel/transfer-effect/transfer-telling.service';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import type { ApiAccount } from '../../support/api-accounts';

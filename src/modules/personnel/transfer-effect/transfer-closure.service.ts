@@ -6,9 +6,9 @@ import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { PersonalSeat } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
-import { TransferGraceRepo } from './transfer-grace.repo';
-import { heldOnOrBefore } from './transfer-grace.policy';
-import type { HeldTransfer } from './transfer-grace.types';
+import { TransferEffectRepo } from './transfer-effect.repo';
+import { heldOnOrBefore } from './transfer-effect.policy';
+import type { HeldTransfer } from './transfer-effect.types';
 import { snapshotRightOf, type SnapshotRight, type TransferSnapshotAfter } from './transfer-snapshot.json';
 import {
   closureDue,
@@ -46,7 +46,7 @@ export class TransferClosureService {
   constructor(
     private readonly licensing: LicensingApi,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly audit: AuditApi,
   ) {}
 

@@ -11,7 +11,7 @@ import { AuthenticatedOnly } from '../../../infrastructure/security/decorators/a
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { MyTransferService } from './my-transfer.service';
-import { MyTransferResponseDto, type MyTransferWire } from './transfer-grace.dto';
+import { MyTransferResponseDto, type MyTransferWire } from './transfer-effect.dto';
 
 /**
  * The transfer of the person who asks while they keep the rights of the old department (`QĐ-110p`, P8): until when, and which rights. Open to

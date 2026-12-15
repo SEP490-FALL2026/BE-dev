@@ -3,7 +3,7 @@ import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { RevocationOverdueService } from '../../../src/modules/personnel/departure-deadline/revocation-overdue.service';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { DashboardHarness } from '../../support/dashboard-harness';
 import type { Department, Person } from '../../support/request-harness';

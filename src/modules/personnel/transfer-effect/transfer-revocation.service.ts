@@ -10,9 +10,9 @@ import type { SystemActor } from '../../licensing/public/licensing.types';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { TransferClosureService } from './transfer-closure.service';
-import { TransferGraceRepo } from './transfer-grace.repo';
-import { heldOnOrBefore } from './transfer-grace.policy';
-import type { HeldTransfer, SweptRef } from './transfer-grace.types';
+import { TransferEffectRepo } from './transfer-effect.repo';
+import { heldOnOrBefore } from './transfer-effect.policy';
+import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import { TransferRevocationRefusedError } from './transfer-revocation.errors';
 import { snapshotRightOf } from './transfer-snapshot.json';
 import { pictureIdsOf, revocationDue, rightsToTakeBack, sweptOf } from './transfer-sweep.policy';
@@ -56,7 +56,7 @@ export class TransferRevocationService {
 
   constructor(
     private readonly runner: TransactionRunner,
-    private readonly graces: TransferGraceRepo,
+    private readonly graces: TransferEffectRepo,
     private readonly organization: OrganizationApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,

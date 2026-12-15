@@ -3,7 +3,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
-import { TransferGraceService } from '../transfer-grace/transfer-grace.service';
+import { TransferEffectiveService } from '../transfer-effect/transfer-effective.service';
 import { TransferRepo } from './transfer.repo';
 import type { TransferRecord } from './transfer.types';
 
@@ -19,7 +19,7 @@ export class TransferSettlementService {
   constructor(
     private readonly transfers: TransferRepo,
     private readonly audit: AuditApi,
-    private readonly grace: TransferGraceService,
+    private readonly grace: TransferEffectiveService,
   ) {}
 
   /** The transfer that opened this placement takes effect now; `source` names who noticed (kept in the audit event). */
@@ -53,6 +53,6 @@ export class TransferSettlementService {
         { status: 'EFFECTIVE', effectiveOn: transfer.effectiveOn, noticedBy: source },
       ),
     );
-    await this.grace.open(tx, transfer);
+    await this.grace.takeEffect(tx, transfer);
   }
 }

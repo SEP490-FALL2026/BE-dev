@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
-import { TransferGraceSweeper } from '../../../src/modules/personnel/transfer-grace/transfer-grace.job';
+import { TransferEffectSweeper } from '../../../src/modules/personnel/transfer-effect/transfer-effect.job';
 import { declareApplication } from '../../support/builders/catalog.builder';
 import { createDepartment } from '../../support/builders/organization.builder';
 import { TransferHarness } from '../../support/transfer-harness';
@@ -78,7 +78,7 @@ describe('department transfer keeps device registrations and activations intact 
       await h.ctx.sql.query('ROLLBACK');
       throw error;
     }
-    const sweeper = h.ctx.app.get(TransferGraceSweeper, { strict: false });
+    const sweeper = h.ctx.app.get(TransferEffectSweeper, { strict: false });
     await (sweeper as unknown as { sweep: () => Promise<void> }).sweep();
 
     const detail = h.dataOf<{
