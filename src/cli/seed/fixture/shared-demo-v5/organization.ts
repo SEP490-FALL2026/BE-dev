@@ -104,6 +104,15 @@ const PEOPLE: DemoPerson[] = [
   },
   person('NV-ENG7', 'Võ Minh Khoa', 'khoa.vo', 'ENG', 'EMPLOYEE', 'Kỹ sư Hệ thống', 460),
   person('NV-DES5', 'Lê Thị Thu Hà', 'ha.le', 'DES', 'EMPLOYEE', 'Chuyên viên Đồ họa 2D', 370),
+  // Additional staff for >= 2 REVOKING and >= 2 CLOSED transfers (SPEC §14.4).
+  {
+    ...person('NV-ENG8', 'Vũ Minh Khang', 'khang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư kiểm thử', 600),
+    placedDaysAgo: 1,
+  },
+  {
+    ...person('NV-ENG9', 'Ngô Thanh Hà', 'ha.ngo', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 640),
+    placedDaysAgo: 1,
+  },
 ];
 
 export const ORGANIZATION_V5: Pick<

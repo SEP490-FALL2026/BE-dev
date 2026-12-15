@@ -86,6 +86,12 @@ describe('the steps of the shared dataset', () => {
     expect(keys.indexOf('budget.next-year')).toBeGreaterThan(keys.indexOf('budget.year'));
   });
 
+  it('registers personnel.transfer-revocations right after personnel.events', () => {
+    const at = (key: string) => keys.indexOf(key);
+    expect(at('personnel.transfer-revocations')).toBeGreaterThan(at('personnel.events'));
+    expect(steps.find((step) => step.key === 'personnel.transfer-revocations')!.needs).toContain('personnel.events');
+  });
+
   it('opens the revocations of the person who leaves suddenly after his departure is recorded, and closes the Requests he sent only then', () => {
     const at = (key: string) => keys.indexOf(key);
     expect(at('personnel.abrupt-revocations')).toBeGreaterThan(at('personnel.abrupt-departure'));

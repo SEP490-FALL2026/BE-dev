@@ -26,7 +26,12 @@ import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
 import { POLICY_ACK_STEPS } from './steps/policy-ack.steps';
 import { NOTICE_STEPS } from './steps/notices.steps';
-import { ABRUPT_DEPARTURE_STEPS, ABRUPT_REVOCATION_STEPS, PERSONNEL_STEPS } from './steps/personnel.steps';
+import {
+  ABRUPT_DEPARTURE_STEPS,
+  ABRUPT_REVOCATION_STEPS,
+  PERSONNEL_STEPS,
+  TRANSFER_REVOCATION_STEPS,
+} from './steps/personnel.steps';
 import { requestSteps, stepKeyOf } from './steps/request.steps';
 import { SAAS_ISSUE_STEPS } from './steps/saas-issues.steps';
 import { RETURN_STEPS } from './steps/returns.steps';
@@ -138,6 +143,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // The machines handed to the two people who leave come before their records of departure, which look for an open registration to take back.
     ...NEW_DEVICE_STEPS,
     ...PERSONNEL_STEPS,
+    ...TRANSFER_REVOCATION_STEPS,
     ...NOTICE_STEPS,
     ...ABRUPT_DEPARTURE_STEPS,
     ...ABRUPT_REVOCATION_STEPS,
