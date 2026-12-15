@@ -3,6 +3,7 @@ import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { insertPendingEvidence } from '../../support/evidence-file';
+import { k1Checklist } from '../../support/k1-checklist';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -159,15 +160,10 @@ describe('transfer effective grants and granting rights (integration, real Postg
         ? {
             evidenceDocumentIds,
             completion: 'RENEWAL_CANCELLED',
-            accessState: 'CUT',
+            paidThroughOn: addDays(day, 30),
+            accessState: 'UNTIL_PAID_END',
             evidence: 'Cancelled K1 renewal',
-            k1Checklist: {
-              items: [
-                { code: 'RENEWAL_DISABLED', done: true, doneAt: `${day}T08:00:00Z` },
-                { code: 'EVIDENCE_RECORDED', done: true, doneAt: `${day}T08:01:00Z` },
-              ],
-              evidence: 'Checklist completed',
-            },
+            k1Checklist: k1Checklist('STILL_EMPLOYED', 'Checklist completed'),
           }
         : { evidenceDocumentIds, completion: 'ACCOUNT_REMOVED', evidence: 'Removed K2 account' };
     await h.revoked(taskId, body, it2).expect(200);
@@ -251,14 +247,18 @@ describe('transfer effective grants and granting rights (integration, real Postg
       expect(BigInt(row.committed) - BigInt(row.released)).toBe(0n);
     }
 
-    // Notifications: IT ENG gets 2 GRANT_TASK_CANCELLED; requester gets REQUEST_CANCELLED_BENEFICIARY_GONE.
+    // Notifications: IT ENG gets 2 GRANT_TASK_CANCELLED (subject_id = requestId, params.taskId = taskId);
+    // requester gets REQUEST_CANCELLED_BENEFICIARY_GONE.
     const itNotices = (
-      await h.ctx.sql.query<{ subject_id: string }>(
-        `SELECT subject_id FROM in_app_notifications WHERE code = 'GRANT_TASK_CANCELLED' AND recipient_employee_id = $1 AND subject_id = ANY($2::uuid[])`,
-        [h.it1.employeeId, [grantTask.id, renewal.taskId]],
+      await h.ctx.sql.query<{ subject_id: string; task_id: string | null }>(
+        `SELECT subject_id, params->>'taskId' AS task_id
+           FROM in_app_notifications
+          WHERE code = 'GRANT_TASK_CANCELLED' AND recipient_employee_id = $1 AND subject_id = ANY($2::uuid[])`,
+        [h.it1.employeeId, [grantReq, renewal.requestId]],
       )
     ).rows;
     expect(itNotices).toHaveLength(2);
+    expect(itNotices.map((row) => row.task_id).sort()).toEqual([grantTask.id, renewal.taskId].sort());
     const reqNotices = (
       await h.ctx.sql.query<{ subject_id: string }>(
         `SELECT subject_id FROM in_app_notifications WHERE code = 'REQUEST_CANCELLED_BENEFICIARY_GONE' AND recipient_employee_id = $1 AND subject_id = ANY($2::uuid[])`,
