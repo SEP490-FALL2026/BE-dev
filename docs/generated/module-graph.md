@@ -69,12 +69,12 @@ flowchart BT
   dashboards -->|2| catalog
   dashboards -->|2| devices
   dashboards -->|4| identity_access
-  dashboards -->|7| licensing
+  dashboards -->|8| licensing
   dashboards -->|2| operating_parameters
   dashboards -->|3| optimization
   dashboards -->|6| organization
   dashboards -->|6| personnel
-  dashboards -->|5| requests
+  dashboards -->|4| requests
   dashboards -->|3| usage
   data_import -->|6| audit
   data_import -->|1| catalog

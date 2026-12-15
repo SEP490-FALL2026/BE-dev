@@ -3,7 +3,6 @@ import type { BusinessDate } from '../../../core/business-date';
 import { PersonnelDashboardFactsRepo } from '../dashboard-facts/dashboard-facts.repo';
 import { PersonnelDashboardFactsService } from '../dashboard-facts/dashboard-facts.service';
 import type {
-  GraceWindowFacts,
   LateDepartureFacts,
   PersonnelProgressFacts,
   PersonnelProgressScope,
@@ -48,10 +47,5 @@ export class PersonnelDashboardApi {
   /** The departures past the deadline of their revocations with a right left without a completed task, as the list of departures gives them for `revocationOverdue=true`. */
   lateDepartures(today: BusinessDate, departmentIds?: readonly string[]): Promise<LateDepartureFacts[]> {
     return this.progressFacts.lateDepartures(today, departmentIds);
-  }
-
-  /** The graces of the transfers of these people that took effect, newest first. */
-  graceWindowsOf(employeeIds: readonly string[]): Promise<GraceWindowFacts[]> {
-    return this.progressFacts.graceWindowsOf(employeeIds);
   }
 }

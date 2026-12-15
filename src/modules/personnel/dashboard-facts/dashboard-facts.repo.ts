@@ -4,7 +4,6 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type {
   CalendarWindow,
-  GraceWindowFacts,
   RevocationWindowQuery,
   TransferDashboardFacts,
 } from '../public/personnel-dashboard.types';
@@ -186,57 +185,27 @@ export class PersonnelDashboardFactsRepo {
   }
 
   /**
-   * The transfers whose window of revocations opens in a range of days (the day after the grace): the ones that took effect with a grace, not taken over
-   * by a departure (its rights are the departure's to take back). `departmentIds` narrows to the departments they enter, where the tasks go.
+   * The transfers that took effect in `[from, to]`. `departmentIds` narrows to the departments they enter, where the revocation tasks go.
    */
   async transferWindows(
     query: WindowRange,
-  ): Promise<{ id: string; employeeId: string; departmentId: string; graceEndsOn: BusinessDate }[]> {
+  ): Promise<{ id: string; employeeId: string; departmentId: string; effectiveOn: BusinessDate }[]> {
     if (query.departmentIds?.length === 0) return [];
     const rows = await this.prisma.departmentTransfer.findMany({
       where: {
         status: 'EFFECTIVE',
-        supersededByCaseId: null,
-        graceEndsOn: { gte: toDateColumn(addDays(query.from, -1)), lte: toDateColumn(addDays(query.to, -1)) },
+        effectiveOn: { gte: toDateColumn(query.from), lte: toDateColumn(query.to) },
         ...(query.departmentIds ? { toDepartmentId: { in: [...query.departmentIds] } } : {}),
       },
-      select: { id: true, employeeId: true, toDepartmentId: true, graceEndsOn: true },
+      select: { id: true, employeeId: true, toDepartmentId: true, effectiveOn: true },
       orderBy: { id: 'asc' },
     });
 
-    return rows.flatMap((row) =>
-      row.graceEndsOn
-        ? [
-            {
-              id: row.id,
-              employeeId: row.employeeId,
-              departmentId: row.toDepartmentId,
-              graceEndsOn: fromDateColumn(row.graceEndsOn),
-            },
-          ]
-        : [],
-    );
-  }
-
-  /** The graces of the transfers of these people that took effect, newest first: the days they keep the rights of the old department. */
-  async graceWindowsOf(employeeIds: readonly string[]): Promise<GraceWindowFacts[]> {
-    if (employeeIds.length === 0) return [];
-    const rows = await this.prisma.departmentTransfer.findMany({
-      where: { employeeId: { in: [...employeeIds] }, status: 'EFFECTIVE', graceEndsOn: { not: null } },
-      select: { employeeId: true, effectiveOn: true, graceEndsOn: true },
-      orderBy: [{ effectiveOn: 'desc' }, { id: 'asc' }],
-    });
-
-    return rows.flatMap((row) =>
-      row.graceEndsOn
-        ? [
-            {
-              employeeId: row.employeeId,
-              effectiveOn: fromDateColumn(row.effectiveOn),
-              graceEndsOn: fromDateColumn(row.graceEndsOn),
-            },
-          ]
-        : [],
-    );
+    return rows.map((row) => ({
+      id: row.id,
+      employeeId: row.employeeId,
+      departmentId: row.toDepartmentId,
+      effectiveOn: fromDateColumn(row.effectiveOn),
+    }));
   }
 }

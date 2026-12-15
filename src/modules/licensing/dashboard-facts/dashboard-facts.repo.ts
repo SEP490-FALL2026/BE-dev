@@ -11,6 +11,19 @@ import type { ItAdminLicensingFacts, SeatsReturnedFacts } from '../public/licens
 export interface RevocationTaskRow {
   referenceId: string;
   status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+  reasonDueOn: Date | null;
+  completedAt: Date | null;
+  responsibleEmployeeId: string | null;
+}
+
+/** A standalone revocation task (`source = TASK`) read from licensing before resolving business dates and fallback department. */
+export interface RevocationTaskUnitRow {
+  taskId: string;
+  employeeId: string;
+  owningDepartmentId: string | null;
+  status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+  dueOn: Date;
+  createdAt: Date;
   completedAt: Date | null;
   responsibleEmployeeId: string | null;
 }
@@ -124,6 +137,7 @@ export class DashboardFactsRepo {
         },
         select: {
           referenceId: true,
+          dueOn: true,
           task: { select: { status: true, completedAt: true, defaultResponsibleEmployeeId: true } },
         },
         orderBy: [{ referenceId: 'asc' }, { taskId: 'asc' }],
@@ -133,6 +147,7 @@ export class DashboardFactsRepo {
         rows.push({
           referenceId: row.referenceId,
           status: row.task.status as RevocationTaskRow['status'],
+          reasonDueOn: row.dueOn,
           completedAt: row.task.completedAt,
           responsibleEmployeeId: row.task.defaultResponsibleEmployeeId,
         });
@@ -140,6 +155,49 @@ export class DashboardFactsRepo {
     }
 
     return rows;
+  }
+
+  /**
+   * Standalone revocation tasks with a `due_on` and no active `DEPARTURE`, `ABRUPT_DEPARTURE`, or `TRANSFER` reason,
+   * created in `[from, to)` (`source = TASK`, SPEC-0.5 §3.8).
+   */
+  async revocationTaskUnitsOf(input: { from: Date; to: Date }): Promise<RevocationTaskUnitRow[]> {
+    const found = await this.prisma.provisioningTask.findMany({
+      where: {
+        kind: 'REVOKE',
+        status: { in: [...OPEN_TASK, 'COMPLETED'] },
+        dueOn: { not: null },
+        createdAt: { gte: input.from, lt: input.to },
+        reasons: { none: { withdrawnAt: null, source: { in: [...LEAVING_SOURCES] } } },
+      },
+      select: {
+        id: true,
+        status: true,
+        dueOn: true,
+        createdAt: true,
+        completedAt: true,
+        defaultResponsibleEmployeeId: true,
+        assignment: { select: { employeeId: true, owningDepartmentId: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    return found.flatMap((row) =>
+      row.dueOn
+        ? [
+            {
+              taskId: row.id,
+              employeeId: row.assignment.employeeId,
+              owningDepartmentId: row.assignment.owningDepartmentId,
+              status: row.status as RevocationTaskUnitRow['status'],
+              dueOn: row.dueOn,
+              createdAt: row.createdAt,
+              completedAt: row.completedAt,
+              responsibleEmployeeId: row.defaultResponsibleEmployeeId,
+            },
+          ]
+        : [],
+    );
   }
 
   /**

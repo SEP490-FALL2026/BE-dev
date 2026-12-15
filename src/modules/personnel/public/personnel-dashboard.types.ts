@@ -46,9 +46,9 @@ export interface PersonnelProgressScope {
 export type RevocationWindowSource = 'OFFBOARDING' | 'TRANSFER';
 
 /**
- * A window in which the IT Admin takes the rights of a person away (SPEC P22): the first day it opens, the day the IT Admin has until (the first working day
- * of it, `QĐ-110c`) and the department the work is in. A departure keeps its deadline on the case; a transfer has none, so it is worked out the same way
- * from the day after its grace (D-99: its tasks carry no `due_on`).
+ * A window in which the IT Admin takes the rights of a person away (SPEC P22): the first day it opens, the day the IT Admin has until
+ * and the department the work is in. A departure keeps its deadline on the case; a transfer starts on `effectiveOn` (its final `dueOn`
+ * comes from the earliest `TRANSFER` reason `due_on`, or `effectiveOn` if no reason exists yet).
  */
 export interface RevocationWindowFacts {
   source: RevocationWindowSource;
@@ -78,11 +78,4 @@ export interface RevocationWindowQuery {
 export interface LateDepartureFacts {
   id: string;
   departmentId: string | null;
-}
-
-/** The grace of a transfer that took effect: the days a person keeps the rights of the old department. */
-export interface GraceWindowFacts {
-  employeeId: string;
-  effectiveOn: BusinessDate;
-  graceEndsOn: BusinessDate;
 }

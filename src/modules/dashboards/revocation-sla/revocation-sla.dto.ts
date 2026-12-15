@@ -19,8 +19,9 @@ const queryShape = {
     description:
       'A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused). The last day they open on; today when left out. At most 366 days after `from`.',
   }),
-  source: z.enum(['OFFBOARDING', 'TRANSFER']).optional().meta({
-    description: 'Only the departures (`OFFBOARDING`) or only the transfers (`TRANSFER`); both when left out.',
+  source: z.enum(['OFFBOARDING', 'TRANSFER', 'TASK']).optional().meta({
+    description:
+      'Only departures (`OFFBOARDING`), only transfers (`TRANSFER`), or only standalone revocation tasks (`TASK`); all three when left out.',
   }),
   groupBy: z.enum(['itAdmin', 'department']).default('department').meta({
     description: 'What each row of the report is for: the IT Admin the tasks were given to, or the department.',
@@ -37,17 +38,17 @@ const querySchema = z
     { message: 'The range must start on or before its end and last at most 366 days.', path: ['to'] },
   );
 
-/** The figures of a set of departures and transfers, the same at the top of the report and in each row. */
+/** The figures of a set of departures, transfers, and standalone tasks, the same at the top of the report and in each row. */
 const figures = {
   completed: z.number().int().nonnegative().meta({
-    description: 'The departures or transfers whose every task of revocation is completed.',
+    description: 'The units (departures, transfers, or standalone tasks) whose every task of revocation is completed.',
   }),
   onTime: z.number().int().nonnegative().meta({
-    description: 'Of those, the ones completed by the first working day of their window, the deadline of the IT Admin.',
+    description: 'Of those, the ones completed on or before their deadline (`dueOn`).',
   }),
   overdueOpen: z.number().int().nonnegative().meta({
     description:
-      'Open and past the deadline today. A departure is overdue as the list of departures says (`revocationOverdue=true`), a right with no task opened included; a transfer, by a task still to do.',
+      'Open and past the deadline today. A departure is overdue as the list of departures says (`revocationOverdue=true`), a right with no task opened included; a transfer or standalone task, by an open task past its deadline.',
   }),
   medianWorkingDays: z.number().nonnegative().nullable().meta({
     description:
@@ -73,7 +74,7 @@ const rowSchema = z.strictObject({
 const reportSchema = z.strictObject({
   from: responseBusinessDate,
   to: responseBusinessDate,
-  source: z.enum(['OFFBOARDING', 'TRANSFER']).nullable(),
+  source: z.enum(['OFFBOARDING', 'TRANSFER', 'TASK']).nullable(),
   groupBy: z.enum(['itAdmin', 'department']),
   ...figures,
   rows: z.array(rowSchema).max(REPORT_PAGE_SIZE_MAX).meta({
@@ -85,15 +86,6 @@ const reportSchema = z.strictObject({
     pageSize: z.number().int().positive(),
     totalItems: z.number().int().nonnegative(),
     totalPages: z.number().int().nonnegative(),
-  }),
-  transferReRequests: z.strictObject({
-    total: z.number().int().nonnegative().meta({
-      description:
-        'The requests sent from `from` to `to` by a person in the grace of their transfer for software they already hold (`limitExemption = TRANSFER_GRACE`).',
-    }),
-    provisionedWithinGrace: z.number().int().nonnegative().meta({
-      description: 'Of those, the ones whose grant was completed by the last day of the grace of the transfer.',
-    }),
   }),
 });
 

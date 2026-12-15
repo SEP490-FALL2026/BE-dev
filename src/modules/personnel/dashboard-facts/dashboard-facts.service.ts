@@ -1,14 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { instantAtWallClock } from '../../../core/working-days';
 import { CatalogResponsibilityApi } from '../../catalog/public/catalog-responsibility.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { RevocationOverdueService } from '../departure-deadline/revocation-overdue.service';
-import { revocationDueOn } from '../departure-deadline/departure-deadline.policy';
 import type {
-  GraceWindowFacts,
   LateDepartureFacts,
   PersonnelProgressFacts,
   PersonnelProgressScope,
@@ -68,9 +66,8 @@ export class PersonnelDashboardFactsService {
   }
 
   /**
-   * The windows of revocations that open in a range of days, of departures and of transfers (SPEC P22, R5 E3). A departure keeps its deadline; a
-   * transfer's is the first working day after its grace, counted the way the deadline of a departure is (`DEPARTURE_REVOCATION_WORKING_DAYS`), because the
-   * tasks the sweeper opens for it carry none (D-99).
+   * The windows of revocations that open in a range of days, of departures and of transfers (SPEC P22, §3.8). A departure keeps its deadline; a
+   * transfer starts on `effectiveOn`, with fallback `dueOn = effectiveOn` until overridden by the earliest `TRANSFER` reason `due_on`.
    */
   async revocationWindows(query: RevocationWindowQuery): Promise<RevocationWindowFacts[]> {
     const windows: RevocationWindowFacts[] = [];
@@ -90,12 +87,12 @@ export class PersonnelDashboardFactsService {
     }
     if (query.source !== 'OFFBOARDING') {
       const transfers = await this.repo.transferWindows(query);
-      for (const { graceEndsOn, ...row } of transfers) {
+      for (const { effectiveOn, ...row } of transfers) {
         windows.push({
           source: 'TRANSFER',
           ...row,
-          startOn: addDays(graceEndsOn, 1),
-          dueOn: revocationDueOn(graceEndsOn),
+          startOn: effectiveOn,
+          dueOn: effectiveOn,
           rightsLeft: false,
         });
       }
@@ -110,11 +107,6 @@ export class PersonnelDashboardFactsService {
       id: late.id,
       departmentId: late.departmentId,
     }));
-  }
-
-  /** The graces of the transfers of these people that took effect (SPEC P22, R5 E7). */
-  graceWindowsOf(employeeIds: readonly string[]): Promise<GraceWindowFacts[]> {
-    return this.repo.graceWindowsOf(employeeIds);
   }
 
   /** The first of the month of `today` and the first of the next, as the instants they begin at in the time zone of the organization. */

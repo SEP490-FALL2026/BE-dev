@@ -15,7 +15,7 @@ import { toDashboardApiException } from '../section/dashboard-section.http-error
 import { RevocationSlaQueryDto, RevocationSlaResponseDto, type RevocationSlaWire } from './revocation-sla.dto';
 import { RevocationSlaQueryService } from './revocation-sla-query.service';
 
-/** How fast the rights of the people who leave or move away are taken back, and how many requests sent again in the grace were granted in time. */
+/** How fast rights are revoked for departures, transfers, and standalone revocation tasks against their deadlines. */
 @ApiTags('reports')
 @Controller({ path: 'reports/revocation-sla', version: '1' })
 export class RevocationSlaController {
@@ -23,11 +23,14 @@ export class RevocationSlaController {
 
   @Get()
   @RequireRoles('SUPER_ADMIN', 'IT_ADMIN')
-  @ApiOperation({ operationId: 'revocationSlaGet', summary: 'Read the SLA of the revocations of leavers and movers' })
+  @ApiOperation({
+    operationId: 'revocationSlaGet',
+    summary: 'Read the SLA of revocations for departures, transfers, and tasks',
+  })
   @ApiSuccessResponse(RevocationSlaResponseDto, {
     message: 'REPORT.REVOCATION_SLA_RETRIEVED',
     description:
-      'The report of the revocations of the departures and the transfers whose window of revocations opens from `from` to `to` (the day after the last working day, or the day after the end of the grace). The deadline of a window is its first working day: the IT Admin is on time when the last task of the departure or the transfer is completed by then. The figures are the departures or transfers completed, on time, open and overdue today, the median of the working days the completed ones took and the share on time; each row is one IT Admin or one department, those with the most overdue first. A departure is overdue as the list of departures says it (`revocationOverdue=true`), a right with no task opened included; a transfer, by a task still to do (its tasks carry no due date of their own). `transferReRequests` counts the requests sent again by a person in the grace of their transfer for software they already hold and those granted by the last day of the grace. It is an operational figure beside the overviews, not a KPI. The Super Admin reads the whole company, an IT Admin only the departments they are in charge of or stand in for.',
+      'The report of revocation SLA for departures, transfers, and standalone revocation tasks whose window opens from `from` to `to` (the day after the last working day for a departure, the effective day for a transfer, or the creation day for a standalone task). A unit is on time when its last revocation task completes on or before its deadline (`dueOn`: the case deadline for a departure, the earliest `TRANSFER` reason `due_on` or effective day for a transfer, or the task `due_on` for a standalone task). The figures are units completed, on time, open and overdue today, median working days taken, and on-time share; each row is one IT Admin or one department, most overdue first. It is an operational figure beside the overviews, not a KPI. The Super Admin reads the whole company, an IT Admin only the departments they are in charge of or stand in for.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
