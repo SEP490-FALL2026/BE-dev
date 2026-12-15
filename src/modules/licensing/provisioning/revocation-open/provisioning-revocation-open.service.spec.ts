@@ -57,8 +57,18 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     const getValue = jest.fn().mockResolvedValue(5);
     const getNonWorkingDates = jest.fn().mockResolvedValue(new Set());
     const businessToday = jest.fn((now: Date) => Promise.resolve(now.toISOString().slice(0, 10)));
-    const service = new RevocationService(tasks, reasons, ending, catalog, frame, factory, recorder, queries);
-    Object.assign(service, { parameters: { getValue, getNonWorkingDates }, organizationReads: { businessToday } });
+    const service = new RevocationService(
+      tasks,
+      reasons,
+      ending,
+      catalog,
+      frame,
+      factory,
+      recorder,
+      queries,
+      { getValue, getNonWorkingDates } as unknown as OperatingParametersApi,
+      { businessToday } as unknown as OrganizationReadApi,
+    );
 
     return { service, create, record, findClosedFailedRevocationFor, getValue, getNonWorkingDates };
   }

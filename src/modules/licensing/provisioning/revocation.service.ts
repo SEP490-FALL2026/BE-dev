@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import type { NonWorkingDates } from '../../../core/working-days';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -37,12 +37,6 @@ const REVOCATION_CALENDAR_LOOKAHEAD_DAYS = 120;
  */
 @Injectable()
 export class RevocationService {
-  @Inject(OperatingParametersApi)
-  private readonly parameters!: OperatingParametersApi;
-
-  @Inject(OrganizationReadApi)
-  private readonly organizationReads!: OrganizationReadApi;
-
   private readonly calendars = new WeakMap<
     DbTx,
     {
@@ -61,6 +55,8 @@ export class RevocationService {
     private readonly factory: RevocationTaskFactory,
     private readonly recorder: RevocationRecorder,
     private readonly queries: RevocationReadRepo,
+    private readonly parameters: OperatingParametersApi,
+    private readonly organizationReads: OrganizationReadApi,
   ) {}
 
   selfExecutionMode(actor: AuthenticatedPrincipal, beneficiaryEmployeeId: string) {
