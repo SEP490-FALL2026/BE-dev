@@ -277,7 +277,9 @@ export type GrantCancellation =
   | { status: 'CANCELLED'; taskId: string; taskStatus: ProvisioningTaskStatus }
   | { status: 'FAILED'; taskId: string }
   /** The task is being worked and the person it was for left: the IT Admin must say, with evidence, that the work is undone. */
-  | { status: 'EVIDENCE_REQUIRED' };
+  | { status: 'EVIDENCE_REQUIRED' }
+  /** The task is not in a state this cause cancels (e.g. `TRANSFER_EFFECTIVE` on a non-QUEUED task). */
+  | { status: 'NOT_APPLICABLE' };
 
 /** The reason kept on a task that was cancelled because its request was withdrawn. */
 export const WITHDRAWAL_CANCEL_REASON = 'REQUESTER_WITHDREW';
@@ -567,6 +569,8 @@ export interface PersonalSeat {
   /** Why the seat was given, as the Assignment kept it (`US-03-07`: the head who reviews it reads it). */
   grantReason: string | null;
   effectiveFrom: BusinessDate;
+  /** The business date the grant task completed (`license_assignments.granted_on`); null for baseline or uncompleted grants. */
+  grantedOn: BusinessDate | null;
   validUntil: BusinessDate | null;
   revocation: { taskId: string; status: ProvisioningTaskStatus; source: RevocationSource } | null;
 }

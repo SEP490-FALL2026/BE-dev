@@ -12,6 +12,7 @@ export interface PersonalSeatRow {
   subscriptionId: string | null;
   grantReason: string | null;
   effectiveFrom: BusinessDate;
+  grantedOn: BusinessDate | null;
   validUntil: BusinessDate | null;
   revocation: { taskId: string; status: ProvisioningTaskStatus; source: RevocationSource } | null;
 }
@@ -59,6 +60,7 @@ export class RevocationReadRepo {
         subscriptionId: true,
         reason: true,
         validFrom: true,
+        grantedOn: true,
         validUntil: true,
         provisioningTasks: {
           // Under way only while a reason that was not withdrawn asks for it (a withdrawn reason is read nowhere).
@@ -83,6 +85,7 @@ export class RevocationReadRepo {
         subscriptionId: row.subscriptionId,
         grantReason: row.reason,
         effectiveFrom: fromDateColumn(row.validFrom),
+        grantedOn: row.grantedOn ? fromDateColumn(row.grantedOn) : null,
         validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
         revocation:
           task && task.revocationSource

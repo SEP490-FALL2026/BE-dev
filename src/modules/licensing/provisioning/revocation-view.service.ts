@@ -57,6 +57,7 @@ export class RevocationViewService {
               subscriptionId: row.subscriptionId,
               grantReason: row.grantReason,
               effectiveFrom: row.effectiveFrom,
+              grantedOn: row.grantedOn,
               validUntil: row.validUntil,
               revocation: row.revocation,
             },

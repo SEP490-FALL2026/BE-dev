@@ -35,16 +35,17 @@ export class TransferImpactService {
 
   async impactOf(tx: DbTx, input: TransferImpactInput): Promise<TransferImpact> {
     const seats = await this.licensing.listPersonalSeatsOf(input.employeeId, input.today, tx);
-    // The picture of the rights the day the transfer takes effect would keep (the very call `TransferEffectsService` makes) and the rights the sweeper of
-    // the grace then takes back from it (`rightsToTakeBack`, which tells an old right by `isOldRightOf`): one definition of the old rights for the grace and for this reading.
-    const picture = heldOnOrBefore(seats, input.effectiveOn);
-    const toTakeBack = rightsToTakeBack(seats, {
-      effectiveOn: input.effectiveOn,
-      pictureIds: picture.map((seat) => seat.assignmentId),
-    });
     const gone = await this.requests.previewBeneficiaryGone(tx, {
       employeeId: input.employeeId,
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: input.fromDepartmentId },
+    });
+    // Exclude assignments of QUEUED GRANT tasks that will be cancelled first, matching `TransferEffectsService.apply` (§14.2).
+    const cancelledAssignmentIds = new Set(gone.cancelledAssignmentIds);
+    const remainingSeats = seats.filter((seat) => !cancelledAssignmentIds.has(seat.assignmentId));
+    const picture = heldOnOrBefore(remainingSeats, input.effectiveOn);
+    const toTakeBack = rightsToTakeBack(remainingSeats, {
+      effectiveOn: input.effectiveOn,
+      pictureIds: picture.map((seat) => seat.assignmentId),
     });
     // Step (1) cancelled requests first, then step (2) unused right months on remaining commitments after subtracting (1).
     const alreadyReleasedByRequest = new Map<string, bigint>();

@@ -6,7 +6,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { AssignmentNotOpenError } from '../../licensing/public/licensing.errors';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { SystemActor } from '../../licensing/public/licensing.types';
+import type { ProvisioningTaskStatus, SystemActor } from '../../licensing/public/licensing.types';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { TransferClosureService } from './transfer-closure.service';
@@ -149,9 +149,22 @@ export class TransferRevocationService {
     options: { noReopenAfterFailure: boolean; actor: AuthenticatedPrincipal | SystemActor; bySubstitute?: boolean },
   ): Promise<Omit<TransfersRevoked, 'closed'>> {
     const seats = await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx);
-    const dueOn = transferRevocationDueOn(held.effectiveOn, today);
+    const grantStatusOf = new Map<string, ProvisioningTaskStatus | null>();
+    for (const seat of seats) {
+      if (seat.grantedOn === null) {
+        grantStatusOf.set(seat.assignmentId, await this.licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
+      }
+    }
     const done = { created: 0, reasonAdded: 0 };
-    for (const right of rightsToTakeBack(seats, { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) })) {
+    for (const right of rightsToTakeBack(
+      seats,
+      { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) },
+      grantStatusOf,
+    )) {
+      const dueOn =
+        options.noReopenAfterFailure && right.grantedOn !== null
+          ? transferRevocationDueOn(held.effectiveOn, right.grantedOn)
+          : transferRevocationDueOn(held.effectiveOn, today);
       try {
         const opened = await this.licensing.openRevocation(tx, options.actor, {
           assignmentId: right.assignmentId,

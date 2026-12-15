@@ -33,7 +33,7 @@ export class TransferEffectiveService {
     now: Date = new Date(),
   ): Promise<TransferTookEffect | null> {
     const today = await this.organizationReads.businessToday(now, tx);
-    const snapshot = await this.effects.apply(tx, transfer, today, now);
+    const { snapshot, grantsCancelled } = await this.effects.apply(tx, transfer, today, now);
     if (!(await this.repo.keepSnapshot(tx, transfer.id, snapshot))) return null;
     await this.audit.record(
       tx,
@@ -47,7 +47,7 @@ export class TransferEffectiveService {
         {
           rights: snapshot.rights.length,
           requestsCancelled: snapshot.requestsCancelled,
-          grantsCancelled: 0,
+          grantsCancelled,
           requestsToCheck: snapshot.requestsToCheck,
         },
       ),

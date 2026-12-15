@@ -116,10 +116,12 @@ describe('TransferRevocationService', () => {
           assignmentId: 'asg-1',
           subscriptionId: 'sub-1',
           effectiveFrom: '2026-09-01',
+          grantedOn: null,
           validUntil: null,
           provisioningType: 'K2',
         },
       ]),
+      grantTaskStatusOfAssignment: jest.fn().mockResolvedValue(null),
       openRevocation,
     } as unknown as LicensingApi;
     const telling = { revocationOpened } as unknown as TransferTellingService;

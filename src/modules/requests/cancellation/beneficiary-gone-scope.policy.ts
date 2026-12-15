@@ -1,3 +1,4 @@
+import type { ProvisioningTaskStatus } from '../../licensing/public/licensing.types';
 import type { AccessRequestBranchCode } from '../access-request/access-request.policy';
 import { ENDED_STATES, type AccessRequestKind, type AccessRequestState } from '../access-request/access-request.types';
 import { OPEN_LINE_STATES, type LineState, type SystemCancelCause } from '../access-request/group-request.types';
@@ -74,19 +75,29 @@ function hasLiveTask(request: GoneRequestFacts): boolean {
 
 /**
  * The verdict on one request of the person. A request for a group is judged by the line of the person (`line`, null when they have none),
- * since the others carry on; any other request by its own state. A task is alive when the request is `EXECUTING` (or the line is), or when
- * it is a renewal that waits for its extension.
+ * since the others carry on; any other request by its own state. For `PAID_OLD_DEPARTMENT`, a live task (`EXECUTING`, group line
+ * `EXECUTING`, or `RENEWAL` `AWAITING_EXECUTION`) is cancelled automatically when `liveTaskStatus === 'QUEUED'`, and left to IT
+ * otherwise; `ALL_OPEN` ignores `liveTaskStatus`.
  */
-export function verdictOf(scope: GoneScope, request: GoneRequestFacts, line: LineState | null): GoneVerdict {
+export function verdictOf(
+  scope: GoneScope,
+  request: GoneRequestFacts,
+  line: LineState | null,
+  liveTaskStatus: ProvisioningTaskStatus | null = null,
+): GoneVerdict {
   if (!inScope(scope, request)) return 'SKIP';
-  if (request.type === 'GROUP_GRANT') return line === null ? 'SKIP' : byLine(line);
+  const taskStatus = scope.kind === 'PAID_OLD_DEPARTMENT' ? liveTaskStatus : null;
+  if (request.type === 'GROUP_GRANT') return line === null ? 'SKIP' : byLine(line, taskStatus);
   if (request.state === 'DRAFT' || ENDED_STATES.includes(request.state)) return 'SKIP';
+  if (request.state === 'AWAITING_IT_CLOSE') return 'NEEDS_IT_CHECK';
+  if (hasLiveTask(request)) return taskStatus === 'QUEUED' ? 'CANCEL' : 'NEEDS_IT_CHECK';
 
-  return hasLiveTask(request) || request.state === 'AWAITING_IT_CLOSE' ? 'NEEDS_IT_CHECK' : 'CANCEL';
+  return 'CANCEL';
 }
 
-function byLine(line: LineState): GoneVerdict {
-  if (line === 'EXECUTING' || line === 'AWAITING_IT_CLOSE') return 'NEEDS_IT_CHECK';
+function byLine(line: LineState, liveTaskStatus: ProvisioningTaskStatus | null): GoneVerdict {
+  if (line === 'AWAITING_IT_CLOSE') return 'NEEDS_IT_CHECK';
+  if (line === 'EXECUTING') return liveTaskStatus === 'QUEUED' ? 'CANCEL' : 'NEEDS_IT_CHECK';
 
   return (OPEN_LINE_STATES as readonly LineState[]).includes(line) ? 'CANCEL' : 'SKIP';
 }

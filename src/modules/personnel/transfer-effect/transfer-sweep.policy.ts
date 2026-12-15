@@ -1,5 +1,6 @@
 import { compareSeatLockOrder } from '../../../core/seat-lock-order';
 import type { BusinessDate } from '../../../core/business-date';
+import type { ProvisioningTaskStatus } from '../../licensing/public/licensing.types';
 import { isRevocableType } from '../departure-deadline/departure-impact.policy';
 import { isOldRightOf } from './transfer-effect.policy';
 import type { HeldTransfer } from './transfer-effect.types';
@@ -25,26 +26,76 @@ export function revocationDue(transfer: SweptTransfer): boolean {
 }
 
 /**
- * The personal rights the system takes back when the grace ends (`QĐ-110p`, C.1): the rights of the old department (the ones the picture of the day the
- * transfer took effect names; for a transfer from before the grace, which has none, the ones begun on that day or before — `isOldRightOf`), that are still
- * in force (a right with an end is revoked already or ends by itself) and that a task can take away (K3 has no revocation: nothing could close the
- * transfer if it waited for one). A right granted after the picture, even on the day itself, is the new department's. A right the person asked for again on
- * the same subscription in the grace was ended by the grant (R-49) and is not listed.
+ * Whether a seat is still being granted (SPEC 0.10 §14.1): `grantedOn` is null and its latest `GRANT` task is open
+ * (`QUEUED`, `RETRY_SCHEDULED`, `IN_PROGRESS`, `FAILED`), or skewed-read (`COMPLETED` while `grantedOn` is still null —
+ * treated as granting for this pass so `dueOn` is never computed from a null `grantedOn`). Baseline seats and seats with
+ * only `EXTEND` tasks have `null` in `grantStatusOf` and are NOT granting.
+ */
+function isGranting(
+  seat: { assignmentId: string; grantedOn?: BusinessDate | null },
+  grantStatusOf?: ReadonlyMap<string, ProvisioningTaskStatus | null>,
+): boolean {
+  if (!grantStatusOf) return false;
+  if (seat.grantedOn !== null && seat.grantedOn !== undefined) return false;
+  const status = grantStatusOf.get(seat.assignmentId) ?? null;
+
+  return (
+    status === 'QUEUED' ||
+    status === 'RETRY_SCHEDULED' ||
+    status === 'IN_PROGRESS' ||
+    status === 'FAILED' ||
+    status === 'COMPLETED'
+  );
+}
+
+/**
+ * The personal rights the system takes back: rights of the old department in the snapshot (`isOldRightOf`), still in force
+ * (`validUntil === null`), revocable (not K3), and not currently being granted (`!isGranting`).
  */
 export function rightsToTakeBack<
   T extends {
     assignmentId: string;
     subscriptionId: string | null;
     effectiveFrom: BusinessDate;
+    grantedOn?: BusinessDate | null;
     validUntil: BusinessDate | null;
     provisioningType: string;
   },
->(seats: readonly T[], transfer: { effectiveOn: BusinessDate; pictureIds: readonly string[] | null }): T[] {
+>(
+  seats: readonly T[],
+  transfer: { effectiveOn: BusinessDate; pictureIds: readonly string[] | null },
+  grantStatusOf?: ReadonlyMap<string, ProvisioningTaskStatus | null>,
+): T[] {
   return seats
     .filter(
-      (seat) => isOldRightOf(transfer, seat) && seat.validUntil === null && isRevocableType(seat.provisioningType),
+      (seat) =>
+        isOldRightOf(transfer, seat) &&
+        seat.validUntil === null &&
+        isRevocableType(seat.provisioningType) &&
+        !isGranting(seat, grantStatusOf),
     )
     .sort(compareSeatLockOrder);
+}
+
+/**
+ * Rights of the old department in the snapshot that are still being granted (`isOldRightOf`, `validUntil === null`,
+ * `isGranting`): not yet revoked, and keeping the transfer open until the `GRANT` task completes or closes as failed (§14.1).
+ */
+export function grantingRightsOf<
+  T extends {
+    assignmentId: string;
+    effectiveFrom: BusinessDate;
+    grantedOn?: BusinessDate | null;
+    validUntil: BusinessDate | null;
+  },
+>(
+  seats: readonly T[],
+  transfer: { effectiveOn: BusinessDate; pictureIds: readonly string[] | null },
+  grantStatusOf: ReadonlyMap<string, ProvisioningTaskStatus | null>,
+): T[] {
+  return seats.filter(
+    (seat) => isOldRightOf(transfer, seat) && seat.validUntil === null && isGranting(seat, grantStatusOf),
+  );
 }
 
 /** The ids of the rights the picture of a held transfer names; null when it has none (a transfer from before the grace). */
@@ -72,10 +123,13 @@ export function regrantsPendingOf(
 
 /**
  * Whether the system closes the transfer: it is effective with a snapshot, still open, no old right is left to take back,
- * and no pending regrant waits (removed in T-A4).
+ * no old right is still being granted (§14.1), and no pending regrant waits (removed in T-A4).
  */
-export function closureDue(transfer: SweptTransfer, left: { openRights: number; pendingRegrants: number }): boolean {
-  return revocationDue(transfer) && left.openRights === 0 && left.pendingRegrants === 0;
+export function closureDue(
+  transfer: SweptTransfer,
+  left: { openRights: number; grantingRights: number; pendingRegrants: number },
+): boolean {
+  return revocationDue(transfer) && left.openRights === 0 && left.grantingRights === 0 && left.pendingRegrants === 0;
 }
 
 /** What became of one right of the picture when the transfer closes (`REGRANTED`/`TAKEN_OVER` narrowed in T-A6). */

@@ -3,7 +3,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { PersonalSeat } from '../../licensing/public/licensing.types';
+import type { PersonalSeat, ProvisioningTaskStatus } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
 import { TransferEffectRepo } from './transfer-effect.repo';
@@ -11,6 +11,7 @@ import type { HeldTransfer } from './transfer-effect.types';
 import type { SnapshotRight, TransferSnapshotAfter } from './transfer-snapshot.json';
 import {
   closureDue,
+  grantingRightsOf,
   pictureIdsOf,
   regrantsPendingOf,
   rightOutcome,
@@ -41,10 +42,17 @@ export class TransferClosureService {
   async closeIfDue(tx: DbTx, held: HeldTransfer, now: Date = new Date()): Promise<boolean> {
     const today = await this.organizationReads.businessToday(now, tx);
     const seats = await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx);
+    const grantStatusOf = new Map<string, ProvisioningTaskStatus | null>();
+    for (const seat of seats) {
+      if (seat.grantedOn === null) {
+        grantStatusOf.set(seat.assignmentId, await this.licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
+      }
+    }
     const picture = { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) };
     const waiting = await this.licensing.listWaitingRegrants(held.employeeId, tx);
     const left = {
-      openRights: rightsToTakeBack(seats, picture).length,
+      openRights: rightsToTakeBack(seats, picture, grantStatusOf).length,
+      grantingRights: grantingRightsOf(seats, picture, grantStatusOf).length,
       pendingRegrants: regrantsPendingOf(waiting, picture),
     };
     if (!closureDue(sweptOf(held), left)) return false;

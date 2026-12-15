@@ -22,6 +22,7 @@ import type {
   ExistingAssignment,
   NewBaselineAssignment,
   SeatHolder,
+  SystemActor,
   WaitingRegrant,
 } from '../public/licensing.types';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
@@ -408,14 +409,14 @@ export class AssignmentService {
     return this.endWithoutSeat(tx, actor, input, 'FAILED');
   }
 
-  /** The same for the grant of a request that was withdrawn (`US-05-08`): a cancelled assignment holds no seat either. */
-  cancel(tx: DbTx, actor: AuthenticatedPrincipal, input: EndWithoutSeatInput): Promise<void> {
+  /** The same for the grant of a request that was withdrawn (`US-05-08`) or cancelled on transfer effective day: a cancelled assignment holds no seat either. */
+  cancel(tx: DbTx, actor: AuthenticatedPrincipal | SystemActor, input: EndWithoutSeatInput): Promise<void> {
     return this.endWithoutSeat(tx, actor, input, 'CANCELLED');
   }
 
   private async endWithoutSeat(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     input: EndWithoutSeatInput,
     how: 'FAILED' | 'CANCELLED',
   ): Promise<void> {
@@ -589,7 +590,7 @@ export class AssignmentService {
    */
   private async giveBackReplaced(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     assignmentId: string,
     input: EndWithoutSeatInput,
     cause: 'GRANT_FAILED' | 'GRANT_CANCELLED',

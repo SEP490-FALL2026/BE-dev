@@ -5,6 +5,7 @@ describe('the reason a cancelled task keeps (F29)', () => {
     expect(cancelReasonOf('REQUESTER_WITHDREW')).toBe('REQUESTER_WITHDREW');
     expect(cancelReasonOf('BENEFICIARY_LEFT')).toBe('BENEFICIARY_LEFT');
     expect(cancelReasonOf('BENEFICIARY_TRANSFERRED')).toBe('BENEFICIARY_TRANSFERRED');
+    expect(cancelReasonOf('TRANSFER_EFFECTIVE')).toBe('TRANSFER_EFFECTIVE');
   });
 });
 
@@ -38,6 +39,15 @@ describe('what cancelling the grant of a request does to its task (US-05-08, US-
     // The withdrawal of the requester and the departure of the beneficiary are judged as before: no evidence needed for a task nobody works.
     ['RETRY_SCHEDULED', 'REQUESTER_WITHDREW', true, 'CANCEL'],
     ['FAILED', 'BENEFICIARY_LEFT', true, 'CANCEL'],
+    // Transfer taking effect: only QUEUED is cancelled by system without evidence; every other state is NOT_APPLICABLE.
+    ['QUEUED', 'TRANSFER_EFFECTIVE', false, 'CANCEL'],
+    ['RETRY_SCHEDULED', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
+    ['IN_PROGRESS', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
+    ['IN_PROGRESS', 'TRANSFER_EFFECTIVE', true, 'NOT_APPLICABLE'],
+    ['FAILED', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
+    ['COMPLETED', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
+    ['CLOSED_FAILED', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
+    ['CANCELLED', 'TRANSFER_EFFECTIVE', false, 'NOT_APPLICABLE'],
   ] as const)('%s with the cause %s (evidence %s) is %s', (status, cause, hasEvidence, expected) => {
     expect(grantCancelAction(status, cause, hasEvidence)).toBe(expected);
   });

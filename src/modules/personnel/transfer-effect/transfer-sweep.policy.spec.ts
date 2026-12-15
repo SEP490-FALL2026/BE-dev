@@ -1,5 +1,6 @@
 import {
   closureDue,
+  grantingRightsOf,
   regrantsPendingOf,
   revocationDue,
   rightOutcome,
@@ -32,11 +33,17 @@ describe('rightsToTakeBack (personal rights in snapshot, still in force, revocab
   const seat = (
     assignmentId: string,
     effectiveFrom: string,
-    extra: { validUntil?: string | null; provisioningType?: string; subscriptionId?: string | null } = {},
+    extra: {
+      validUntil?: string | null;
+      grantedOn?: string | null;
+      provisioningType?: string;
+      subscriptionId?: string | null;
+    } = {},
   ) => ({
     assignmentId,
     subscriptionId: extra.subscriptionId ?? null,
     effectiveFrom,
+    grantedOn: extra.grantedOn ?? null,
     validUntil: extra.validUntil ?? null,
     provisioningType: extra.provisioningType ?? 'K2',
   });
@@ -92,16 +99,53 @@ describe('rightsToTakeBack (personal rights in snapshot, still in force, revocab
       'b-2',
     ]);
   });
+
+  it('excludes seats whose GRANT task is still open or skewed-COMPLETED with grantedOn null, while keeping baseline and completed grants (§14.1)', () => {
+    const seats = [
+      seat('baseline', '2026-09-01', { grantedOn: null }),
+      seat('queued', '2026-11-16', { grantedOn: null }),
+      seat('retry', '2026-11-16', { grantedOn: null }),
+      seat('in-progress', '2026-11-16', { grantedOn: null }),
+      seat('failed', '2026-11-16', { grantedOn: null }),
+      seat('skewed-completed', '2026-11-16', { grantedOn: null }),
+      seat('granted', '2026-11-16', { grantedOn: '2026-11-18' }),
+    ];
+    const grantStatusOf = new Map([
+      ['baseline', null],
+      ['queued', 'QUEUED' as const],
+      ['retry', 'RETRY_SCHEDULED' as const],
+      ['in-progress', 'IN_PROGRESS' as const],
+      ['failed', 'FAILED' as const],
+      ['skewed-completed', 'COMPLETED' as const],
+    ]);
+    const pic = picture(seats.map((s) => s.assignmentId));
+
+    expect(ids(rightsToTakeBack(seats, pic, grantStatusOf))).toEqual(['baseline', 'granted']);
+    expect(ids(grantingRightsOf(seats, pic, grantStatusOf))).toEqual([
+      'queued',
+      'retry',
+      'in-progress',
+      'failed',
+      'skewed-completed',
+    ]);
+  });
 });
 
-describe('closureDue (closes once effective with snapshot and no open old right or pending regrant)', () => {
+describe('closureDue (closes once effective with snapshot and no open old right, granting right, or pending regrant)', () => {
   it.each([
     ['no open right on effective day', 0, true],
     ['later day with no right left', 0, true],
     ['one right still held', 1, false],
     ['three rights still held', 3, false],
   ])('%s (%s open) ⟹ %s', (_name, open, expected) => {
-    expect(closureDue(effective, { openRights: open, pendingRegrants: 0 })).toBe(expected);
+    expect(closureDue(effective, { openRights: open, grantingRights: 0, pendingRegrants: 0 })).toBe(expected);
+  });
+
+  it.each([
+    ['one right is still being granted', 1, false],
+    ['no right is being granted', 0, true],
+  ])('%s (%s granting) ⟹ %s', (_name, grantingRights, expected) => {
+    expect(closureDue(effective, { openRights: 0, grantingRights, pendingRegrants: 0 })).toBe(expected);
   });
 
   it.each([
@@ -109,7 +153,7 @@ describe('closureDue (closes once effective with snapshot and no open old right 
     ['two grants wait', 2, false],
     ['no grant waits', 0, true],
   ])('%s (%s waiting) ⟹ %s', (_name, pendingRegrants, expected) => {
-    expect(closureDue(effective, { openRights: 0, pendingRegrants })).toBe(expected);
+    expect(closureDue(effective, { openRights: 0, grantingRights: 0, pendingRegrants })).toBe(expected);
   });
 
   it.each([
@@ -118,7 +162,9 @@ describe('closureDue (closes once effective with snapshot and no open old right 
     ['waiting', { status: 'PENDING' as const }],
     ['without snapshot', { hasSnapshot: false }],
   ])('never closes a transfer that is %s', (_name, change) => {
-    expect(closureDue({ ...effective, ...change }, { openRights: 0, pendingRegrants: 0 })).toBe(false);
+    expect(closureDue({ ...effective, ...change }, { openRights: 0, grantingRights: 0, pendingRegrants: 0 })).toBe(
+      false,
+    );
   });
 });
 
