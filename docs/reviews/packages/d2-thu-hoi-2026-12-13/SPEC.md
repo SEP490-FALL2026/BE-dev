@@ -253,7 +253,7 @@ Tập nguồn = `RETURN`, `MANAGER_NOT_NEEDED`, `TIME_LIMITED_EXPIRY` (bỏ `TRA
 
 ### 4.5. Job tự chuyển _đã nghỉ việc_ (0.5 §3.6) + mô tả hạn nghỉ việc
 
-Như 0.5 §3.6, migration đổi tên `20261231006200_personnel_marked_left_by_system_value`, `20261231006300_personnel_system_marks_left`. Mô tả OpenAPI `revocation.dueOn` (`offboarding.dto.ts`) và mô tả danh sách (`offboarding.controller.ts`) thành "the last working day itself (the IT Admin is late from the next day)" — **A làm ở T-A1** (§14.5), B không sửa.
+Như 0.5 §3.6, migration đổi tên `20261231005300_personnel_marked_left_by_system_value`, `20261231005400_personnel_system_marks_left`. Mô tả OpenAPI `revocation.dueOn` (`offboarding.dto.ts`) và mô tả danh sách (`offboarding.controller.ts`) thành "the last working day itself (the IT Admin is late from the next day)" — **A làm ở T-A1** (§14.5), B không sửa.
 
 ### 4.6. Test khóa phần đã có — 0.5 T9 (VD-27, VD-28)
 
@@ -378,7 +378,7 @@ D14-31 B làm đủ · D14-32 giữ tạm dừng ghost seat, lý do `TRANSFER_RE
 
 ## 12. Lịch sử
 
-0.1 → 0.5 (13/12). **0.10 (15/12)** §14: đang cấp chỉ xét `GRANT`, đọc lệch, nơi đọc; `GrantTaskRef`, khóa hàng loạt, pha 3a/3b, preview, actor, thứ tự khóa + E5, fixture `QUEUED`, anchor literal; chữ thông báo theo `audience`; seed idempotent; tệp / VD / MUT theo task. **0.9 (15/12)** §13: quyền đang cấp dở chờ cấp xong rồi thu (D15-13, D15-14), bảng quyết định + luồng hủy + khóa + VD đồng thời, thông báo, thứ tự task, seed qua route (D15-15), R-49 bổ sung, grep / tệp / mức VD, nhánh B. **0.8 (14/12)** điều phối tự review trên code: hệ thống hủy tác vụ cấp cần nới CHECK `provisioning_tasks_status_columns` + actor `SYSTEM` (D14-39, migration `…5010`, A-37); seed 2 điều chuyển mỗi pha (D14-40); thông báo hủy dùng luật trạng thái có sẵn. **0.6 (14/12)** gỡ ân hạn + R-49, chia nhánh. **0.7 (14/12)** sau EGM đầy đủ: 2 hàm trigger + CHECK nghỉ việc; bỏ listener (bộ quét bắt quyền cấp muộn qua
+0.1 → 0.5 (13/12). **0.10a (15/12)** D15-21: hai migration nhánh B đổi tên `…5300`, `…5400` (phút 62/63 của tên cũ sai DB-15), nội dung giữ. **0.10 (15/12)** §14: đang cấp chỉ xét `GRANT`, đọc lệch, nơi đọc; `GrantTaskRef`, khóa hàng loạt, pha 3a/3b, preview, actor, thứ tự khóa + E5, fixture `QUEUED`, anchor literal; chữ thông báo theo `audience`; seed idempotent; tệp / VD / MUT theo task. **0.9 (15/12)** §13: quyền đang cấp dở chờ cấp xong rồi thu (D15-13, D15-14), bảng quyết định + luồng hủy + khóa + VD đồng thời, thông báo, thứ tự task, seed qua route (D15-15), R-49 bổ sung, grep / tệp / mức VD, nhánh B. **0.8 (14/12)** điều phối tự review trên code: hệ thống hủy tác vụ cấp cần nới CHECK `provisioning_tasks_status_columns` + actor `SYSTEM` (D14-39, migration `…5010`, A-37); seed 2 điều chuyển mỗi pha (D14-40); thông báo hủy dùng luật trạng thái có sẵn. **0.6 (14/12)** gỡ ân hạn + R-49, chia nhánh. **0.7 (14/12)** sau EGM đầy đủ: 2 hàm trigger + CHECK nghỉ việc; bỏ listener (bộ quét bắt quyền cấp muộn qua
 `requestsToCheckIds`); bỏ `claim`; thông báo trong giao dịch hiệu lực; ghost seat giữ tạm dừng; danh sách R-49 đủ (SQL thô, giữ guard GH-4); không bước dữ liệu; đóng băng 0.5;
 ánh xạ VD; MUT CI rút gọn; seed theo tệp thật; reset VPS bằng `scripts/ops/seed.sh`.
 

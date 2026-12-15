@@ -1,6 +1,6 @@
 # PLAN 0.10 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.10](SPEC.md)
 
-> 15/12/2026 (0.10: **SPEC §14.5 thắng mọi bảng / danh sách dưới** — tệp, VD, MUT theo task. 0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
+> 15/12/2026 (0.10: **SPEC §14.5 thắng mọi bảng / danh sách dưới** — tệp, VD, MUT theo task. 0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…5300`, `…5400` (D15-21: đổi tên trước merge vì phút 62/63 sai DB-15)). Điều phối thêm tên migration vào
 > `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi SPEC/PLAN 0.9 trên `dev` (SPEC §13.7).
 > Vòng mỗi task: viết test `VD-n` mức U ⟹ chạy trên máy, thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm (SPEC §9) ⟹ MUT máy của task ⟹ commit. Task chỉ có VD mức I/H/M: viết test, chạy
 > lệnh kiểm, commit — xanh/đỏ xem ở mốc CI. Đường dẫn tính từ gốc repo BE; `…/` = `src/modules/`. S = sửa, T = tạo, X = xóa, R = đổi tên.
@@ -76,7 +76,7 @@ T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thêm điều kiện quy
 | T-B2 | Nhắc quá hạn chung, mã mới, audit      | §4.2 | B-7 → B-10, B-29, B-29b, B-30 | MUT-7 (CI); 5, 6, 14, 15    | —                                                                                                    |
 | T-B3 | `revocation` ở quyền người             | §4.3 | B-13                          | 17                          | —                                                                                                    |
 | T-B4 | Route ứng viên kế nhiệm                | §4.4 | B-14 → B-17                   | 9                           | —                                                                                                    |
-| T-B5 | Job tự nghỉ việc + mô tả hạn nghỉ việc | §4.5 | B-18 → B-22b, B-32            | MUT-10, MUT-11 (CI); 16, 18 | `20261231006200_personnel_marked_left_by_system_value`, `20261231006300_personnel_system_marks_left` |
+| T-B5 | Job tự nghỉ việc + mô tả hạn nghỉ việc | §4.5 | B-18 → B-22b, B-32            | MUT-10, MUT-11 (CI); 16, 18 | `20261231005300_personnel_marked_left_by_system_value`, `20261231005400_personnel_system_marks_left` |
 | T-B6 | Test khóa phần đã có                   | §4.6 | B-27, B-28                    | —                           | —                                                                                                    |
 | T-B7 | Sau rebase lên `dev` có A: kiểm chéo   | §4.5 | B-37                          | —                           | —                                                                                                    |
 
@@ -89,7 +89,7 @@ MUT không ghi "(CI)"/"(máy)": chạy máy nếu có spec unit bắt, không th
 - **T-B2** — như PLAN-0.5 T3 (tệp chung: SPEC §5).
 - **T-B3** — như PLAN-0.5 T5 phần §3.4 (bỏ phần §3.3 điều chuyển).
 - **T-B4** — như PLAN-0.5 T6.
-- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…6200`, `…6300`) (mô tả `offboarding.{dto,controller}.ts` do A làm ở T-A1 — SPEC §14.5).
+- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…5300`, `…5400` (D15-21: đổi tên trước merge vì phút 62/63 sai DB-15)) (mô tả `offboarding.{dto,controller}.ts` do A làm ở T-A1 — SPEC §14.5).
 - **T-B6** — như PLAN-0.5 T9.
 - **T-B7** — T/S `test/http/**/offboarding-cases.http-spec.ts` (B-37).
 - **Cuối nhánh** — tệp sinh, `docs/reviews/packages/d2-thu-hoi-2026-12-13/PROGRESS-B.md` (Bảo ghi dòng log cuối tệp này).
