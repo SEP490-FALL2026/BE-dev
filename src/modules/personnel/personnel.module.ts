@@ -9,6 +9,8 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestsModule } from '../requests/requests.module';
 import { DepartmentMemberController } from './department-member/department-member.controller';
+import { SuccessorCandidatesController } from './successor-candidates/successor-candidates.controller';
+import { SuccessorCandidatesService } from './successor-candidates/successor-candidates.service';
 import { DepartureClosureSweeper } from './departure-closure/departure-closure.job';
 import { DepartureClosureRepo } from './departure-closure/departure-closure.repo';
 import { DepartureClosureService } from './departure-closure/departure-closure.service';
@@ -182,6 +184,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     ItHandoverController,
     OpenRequestsController,
     DepartmentMemberController,
+    SuccessorCandidatesController,
     MeDepartureNoticeController,
     MeDepartmentTransferController,
     SuperAdminWatchController,
@@ -275,6 +278,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     OpenRequestsService,
     OpenRequestsSource,
     DepartmentMemberQueryService,
+    SuccessorCandidatesService,
     RoleDutiesRepo,
     RoleDutiesService,
     RoleDutiesViewService,

@@ -6,13 +6,19 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PersonnelAccessRefusedError } from '../public/personnel.errors';
-import { successorRequiredRefusal, type SuccessorFacts } from '../personnel-successor.policy';
+import { successorRequiredRefusal, type SuccessorCandidate, type SuccessorFacts } from '../personnel-successor.policy';
 import { operatorSubjectRefusal, userWriterRefusal } from '../personnel-self-action.policy';
 import type { PersonnelActor } from '../public/personnel.types';
 import { TransferRefusedError } from './transfer.errors';
 import { TransferRepo } from './transfer.repo';
 import { type TransferRefusal } from './transfer.policy';
 import type { SuccessorChoice } from './transfer.types';
+
+interface SuccessorSelection {
+  employeeId: string;
+  employeeCode: string;
+  fullName: string;
+}
 
 /** What the writes of a transfer judge alike: who the actor is to the person moved, and how the next head of a department stands. */
 @Injectable()
@@ -70,16 +76,28 @@ export class TransferGuardService {
   ): Promise<SuccessorFacts> {
     const { required, chosen } = input;
     if (!required || chosen?.kind !== 'EMPLOYEE') return { required, chosen, candidate: null };
-    const candidateId = chosen.employeeId;
+    const found = await this.successorCandidate(tx, { ...input, candidateId: chosen.employeeId, lock: true });
+
+    return { required, chosen, candidate: found?.facts ?? null };
+  }
+
+  /** Reads the candidate facts used by writes and by the advisory list. Writes hold the account for share. */
+  async successorCandidate(
+    tx: DbTx,
+    input: { candidateId: string; transfereeId: string; oldDepartmentId: string; day: BusinessDate; lock: boolean },
+  ): Promise<{ item: SuccessorSelection; facts: SuccessorCandidate } | null> {
+    const { candidateId } = input;
     const employee = await this.organizationReads.getEmployee(candidateId, tx);
-    if (!employee) return { required, chosen, candidate: null };
+    if (!employee) return null;
+
     const placement = await this.organizationReads.getEmployeePlacement(candidateId, input.day, tx);
-    const account = await this.identity.inspectEmployeeAccount(tx, candidateId);
+    const account = input.lock
+      ? await this.identity.inspectEmployeeAccount(tx, candidateId)
+      : await this.identity.readEmployeeAccount(tx, candidateId);
 
     return {
-      required,
-      chosen,
-      candidate: {
+      item: { employeeId: candidateId, employeeCode: employee.employeeCode, fullName: employee.fullName },
+      facts: {
         isTransferee: candidateId === input.transfereeId,
         memberOfOldDepartmentOnDay: placement?.departmentId === input.oldDepartmentId,
         stillWorking: employee.status === 'ACTIVE' && employee.workState !== 'LEFT',

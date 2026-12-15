@@ -212,11 +212,15 @@ export class AccountRecordService {
    * in a statement of its own, so a grant or a lock that commits after this cannot change what was judged before
    * commit.
    */
-  async inspectEmployeeAccount(tx: DbTx, employeeId: string): Promise<EmployeeAccountInspection> {
+  async inspectEmployeeAccount(
+    tx: DbTx,
+    employeeId: string,
+    options: { lock: boolean } = { lock: true },
+  ): Promise<EmployeeAccountInspection> {
     const appUserId = await this.accounts.findAccountIdByEmployee(tx, employeeId);
     if (appUserId === null) return { hasAccount: false, usable: false, roles: [] };
 
-    await this.accounts.lockAppUser(tx, appUserId, 'SHARE');
+    if (options.lock) await this.accounts.lockAppUser(tx, appUserId, 'SHARE');
     const account = await this.accounts.readAccount(tx, appUserId);
     const roles = await this.grants.effectiveRoles(appUserId, tx);
 

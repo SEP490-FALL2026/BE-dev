@@ -171,6 +171,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   departmentMemberList: 'DEPARTMENT.MEMBERS_LISTED',
   departmentMemberOpenRequestList: 'DEPARTMENT_MEMBER.OPEN_REQUESTS_LISTED',
   departmentMemberSoftwareRightList: 'DEPARTMENT_MEMBER.SOFTWARE_RIGHTS_LISTED',
+  departmentSuccessorCandidatesList: 'DEPARTMENT.SUCCESSOR_CANDIDATES_LISTED',
   departmentSoftwareList: 'DEPARTMENT_SOFTWARE.LISTED',
   departmentSoftwareListChange: 'DEPARTMENT_SOFTWARE.CHANGED',
   departmentSoftwareProposalAccept: 'DEPARTMENT_SOFTWARE.PROPOSAL_ACCEPTED',

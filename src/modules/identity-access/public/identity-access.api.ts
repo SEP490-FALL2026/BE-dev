@@ -91,6 +91,11 @@ export class IdentityAccessApi {
     return this.accounts.inspectEmployeeAccount(tx, employeeId);
   }
 
+  /** The same account facts as inspectEmployeeAccount, read without holding a row lock for an advisory list. */
+  readEmployeeAccount(tx: DbTx, employeeId: string): Promise<EmployeeAccountInspection> {
+    return this.accounts.inspectEmployeeAccount(tx, employeeId, { lock: false });
+  }
+
   /**
    * The person behind the account of this employee left on `leftOn` (the record of a departure calls it once, in its transaction): the
    * Super Admin then lists such accounts and locks them with a reason. The sign-in and the guard refuse the person from the status of

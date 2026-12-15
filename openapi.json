@@ -16806,7 +16806,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the personal seats the person holds today, oldest first: the software and the plan by name, since when and until when. No price, key, account identifier or reason of the grant.",
+            "description": "A page of the personal seats the person holds today, oldest first: the software and plan by name, since when and until when, and the source, due day and overdue flag of an open revocation. No price, key, account identifier or reason of the grant.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17186,6 +17186,201 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "List the requests of a person of the department that are not over",
+        "tags": ["departments"]
+      }
+    },
+    "/api/v1/departments/{id}/successor-candidates": {
+      "get": {
+        "operationId": "departmentSuccessorCandidatesList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Department whose head may need a successor.",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "name": "leavingEmployeeId",
+            "required": true,
+            "in": "query",
+            "description": "Employee who will leave the department.",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "name": "on",
+            "required": true,
+            "in": "query",
+            "description": "Date on which to check the head and the candidates’ department memberships.",
+            "schema": { "format": "date", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the employee leaving the department needs a successor on the requested date, with all eligible candidates in employee code order. A write rechecks eligibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/SuccessorCandidatesResponseDto" },
+                    { "properties": { "message": { "example": "DEPARTMENT.SUCCESSOR_CANDIDATES_LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Super Admin can list candidates.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The department does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DEPARTMENT.NOT_FOUND": {
+                    "summary": "Department not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEPARTMENT.NOT_FOUND",
+                        "message": "Department not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An identifier or the date is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List eligible department head successors",
         "tags": ["departments"]
       }
     },
@@ -129164,9 +129359,48 @@
                       "format": "date",
                       "description": "A calendar date as YYYY-MM-DD.",
                       "nullable": true
+                    },
+                    "revocation": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "RETURN",
+                            "MANAGER_NOT_NEEDED",
+                            "TRANSFER_REVIEW",
+                            "GHOST_SEAT",
+                            "DEPARTURE",
+                            "ABRUPT_DEPARTURE",
+                            "TIME_LIMITED_EXPIRY",
+                            "SUBSCRIPTION_REDUCTION",
+                            "SUBSCRIPTION_CANCELLATION",
+                            "SUBSCRIPTION_EXPIRED",
+                            "NOT_LEGALIZED",
+                            "POST_SETUP_REVIEW",
+                            "TRANSFER",
+                            "PLAN_SWITCH"
+                          ],
+                          "description": "Source of the standing reason with the earliest deadline."
+                        },
+                        "dueOn": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "Due day of the revocation, when one is set.",
+                          "nullable": true
+                        },
+                        "overdue": {
+                          "type": "boolean",
+                          "description": "Whether the due day has passed in the organization’s calendar."
+                        }
+                      },
+                      "required": ["source", "dueOn", "overdue"],
+                      "additionalProperties": false,
+                      "description": "Open revocation of this right, when there is one.",
+                      "nullable": true
                     }
                   },
-                  "required": ["assignmentId", "applicationName", "planName", "grantedOn", "endsOn"],
+                  "required": ["assignmentId", "applicationName", "planName", "grantedOn", "endsOn", "revocation"],
                   "additionalProperties": false
                 }
               },
@@ -129239,6 +129473,46 @@
               }
             },
             "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "SuccessorCandidatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean",
+                "description": "Whether the employee heads this department on the requested date."
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "employeeId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Employee who can be chosen as successor."
+                    },
+                    "employeeCode": { "type": "string", "description": "Employee code used to sort the list." },
+                    "fullName": { "type": "string", "description": "Full name of the candidate." }
+                  },
+                  "required": ["employeeId", "employeeCode", "fullName"],
+                  "additionalProperties": false
+                },
+                "description": "All eligible candidates in employee code order. Empty when a successor is unnecessary."
+              }
+            },
+            "required": ["required", "candidates"],
             "additionalProperties": false,
             "nullable": true
           }
