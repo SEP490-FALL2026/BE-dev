@@ -23,6 +23,7 @@ const listRow = (overrides: Partial<ReturnTaskListRow> = {}): ReturnTaskListRow 
   registrationId: 'reg-1',
   employeeId: 'emp-1',
   offboardingCaseId: 'case-1',
+  transferId: null,
   departmentId: 'dep-1',
   dueOn: '2026-11-20',
   state: 'OPEN',

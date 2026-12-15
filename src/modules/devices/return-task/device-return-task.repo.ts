@@ -24,6 +24,7 @@ function toRecord(row: TaskRow): ReturnTaskRecord {
     registrationId: row.registrationId,
     employeeId: row.employeeId,
     offboardingCaseId: row.offboardingCaseId,
+    transferId: row.transferId,
     departmentId: row.departmentId,
     dueOn: fromDateColumn(row.dueOn),
     state: row.state,
@@ -132,7 +133,8 @@ export class DeviceReturnTaskRepo {
       deviceId: string;
       registrationId: string;
       employeeId: string;
-      offboardingCaseId: string;
+      offboardingCaseId: string | null;
+      transferId: string | null;
       departmentId: string | null;
       dueOn: BusinessDate;
     },
@@ -145,6 +147,7 @@ export class DeviceReturnTaskRepo {
         registrationId: input.registrationId,
         employeeId: input.employeeId,
         offboardingCaseId: input.offboardingCaseId,
+        transferId: input.transferId,
         departmentId: input.departmentId,
         dueOn: toDateColumn(input.dueOn),
         state: 'OPEN',

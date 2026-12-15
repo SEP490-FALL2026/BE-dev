@@ -19,6 +19,7 @@ import type {
   EndRegistrationsOfHolderInput,
   MoveReturnTaskDueInput,
   OpenReturnTasksForDepartureInput,
+  OpenReturnTasksForTransferInput,
   ReturnDueFacts,
   ReturnTaskCounts,
   ReturnTaskCountScope,
@@ -52,6 +53,11 @@ export class DevicesApi {
 
   openReturnTasksForDeparture(tx: DbTx, input: OpenReturnTasksForDepartureInput): Promise<{ taskIds: string[] }> {
     return this.returnTasks.openForDeparture(tx, input);
+  }
+
+  /** Opens device return tasks for `PC` machines held by a transferred employee, assigned to the old department (SPEC-0.5 §3.7). */
+  openReturnTasksForTransfer(tx: DbTx, input: OpenReturnTasksForTransferInput): Promise<{ taskIds: string[] }> {
+    return this.returnTasks.openForTransfer(tx, input);
   }
 
   moveReturnTaskDue(tx: DbTx, input: MoveReturnTaskDueInput): Promise<{ updatedIds: string[] }> {

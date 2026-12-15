@@ -134,11 +134,11 @@ flowchart BT
   organization -->|12| notifications
   personnel -->|24| audit
   personnel -->|14| catalog
-  personnel -->|3| devices
+  personnel -->|4| devices
   personnel -->|24| identity_access
   personnel -->|32| licensing
   personnel -->|6| notifications
-  personnel -->|5| operating_parameters
+  personnel -->|6| operating_parameters
   personnel -->|101| organization
   personnel -->|7| requests
   policies -->|5| audit

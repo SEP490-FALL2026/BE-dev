@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
+import type { DeviceType } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { DeviceCondition } from '../devices-custody.policy';
@@ -252,6 +253,31 @@ export class RegistryRepo {
     });
 
     return rows.map(toRegistrationRecord);
+  }
+
+  /**
+   * Every open registration of a person with its machine's `deviceType`, locked in standard order
+   * (`managed_devices` ascending id, then `device_registrations` ascending id).
+   */
+  async lockOpenRegistrationsOfHolderWithType(
+    tx: DbTx,
+    employeeId: string,
+  ): Promise<Array<RegistrationRecord & { deviceType: DeviceType }>> {
+    const heads = await tx.$queryRaw<{ device_id: string }[]>`
+      SELECT device_id FROM device_registrations WHERE holder_employee_id = ${employeeId}::uuid AND ended_at IS NULL`;
+    if (heads.length === 0) return [];
+    const deviceIds = heads.map((row) => row.device_id);
+    await tx.$queryRaw`SELECT id FROM managed_devices WHERE id = ANY(${deviceIds}::uuid[]) ORDER BY id FOR UPDATE`;
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM device_registrations
+       WHERE holder_employee_id = ${employeeId}::uuid AND ended_at IS NULL ORDER BY id FOR UPDATE`;
+    const rows = await tx.deviceRegistration.findMany({
+      where: { id: { in: locked.map((row) => row.id) } },
+      include: { device: { select: { deviceType: true } } },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => ({ ...toRegistrationRecord(row), deviceType: row.device.deviceType }));
   }
 
   async insertRegistration(

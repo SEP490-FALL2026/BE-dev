@@ -17,7 +17,7 @@ import { DeviceReturnTaskQueryService } from './device-return-task-query.service
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 
-/** Lists offboarding device return tasks for acting IT Admins and read-only Super Admin oversight. */
+/** Lists device return tasks (from offboarding or department transfer PC returns) for acting IT Admins and read-only Super Admin oversight. */
 @ApiTags('device-return-tasks')
 @Controller({ path: 'device-return-tasks', version: '1' })
 @RequireRoles('IT_ADMIN', 'SUPER_ADMIN')
@@ -27,12 +27,12 @@ export class DeviceReturnTaskController {
   @Get()
   @ApiOperation({
     operationId: 'deviceReturnTaskList',
-    summary: 'List offboarding device return tasks',
+    summary: 'List offboarding and transfer device return tasks',
   })
   @ApiSuccessResponse(DeviceReturnTaskPageResponseDto, {
     message: 'DEVICE_RETURN_TASK.LISTED',
     description:
-      'Returns offboarding device return tasks ordered by due date and id, computing current acting IT Admins per task department.',
+      'Returns offboarding and transfer (PC) device return tasks ordered by due date and id, computing current acting IT Admins per task department.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

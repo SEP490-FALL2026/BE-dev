@@ -71668,7 +71668,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns offboarding device return tasks ordered by due date and id, computing current acting IT Admins per task department.",
+            "description": "Returns offboarding and transfer (PC) device return tasks ordered by due date and id, computing current acting IT Admins per task department.",
             "content": {
               "application/json": {
                 "schema": {
@@ -71810,7 +71810,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "List offboarding device return tasks",
+        "summary": "List offboarding and transfer device return tasks",
         "tags": ["device-return-tasks"]
       }
     },
@@ -147717,7 +147717,18 @@
                       "required": ["id", "employeeCode", "fullName"],
                       "additionalProperties": false
                     },
-                    "offboardingCaseId": { "type": "string", "format": "uuid" },
+                    "offboardingCaseId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Offboarding case that opened the return task, or null when opened by a department transfer.",
+                      "nullable": true
+                    },
+                    "transferId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Department transfer that opened the PC return task, or null when opened by an offboarding case.",
+                      "nullable": true
+                    },
                     "department": {
                       "type": "object",
                       "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
@@ -147750,6 +147761,7 @@
                     "device",
                     "employee",
                     "offboardingCaseId",
+                    "transferId",
                     "department",
                     "actingItAdmins",
                     "waiting",
@@ -147858,7 +147870,18 @@
                     "required": ["id", "employeeCode", "fullName"],
                     "additionalProperties": false
                   },
-                  "offboardingCaseId": { "type": "string", "format": "uuid" },
+                  "offboardingCaseId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Offboarding case that opened the return task, or null when opened by a department transfer.",
+                    "nullable": true
+                  },
+                  "transferId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Department transfer that opened the PC return task, or null when opened by an offboarding case.",
+                    "nullable": true
+                  },
                   "department": {
                     "type": "object",
                     "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
@@ -147891,6 +147914,7 @@
                   "device",
                   "employee",
                   "offboardingCaseId",
+                  "transferId",
                   "department",
                   "actingItAdmins",
                   "waiting",
