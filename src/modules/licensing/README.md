@@ -201,6 +201,9 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   (dòng 3 T−7 ở `expiry/`, dòng 12 bàn giao đã bỏ theo `QĐ-110g`, dòng 13 tài khoản dịch vụ đã bỏ theo `QĐ-110m`, dòng 38 `K1` của
   người nghỉ ở `provisioning/revocation-completion/`; hạng mục `a03-license-inbox-alerts`).
 
+- `provisioning/revocation-due/` — nhắc IT mỗi ngày làm việc khi tác vụ thu hồi còn mở đã quá hạn. Tác vụ có lý do hồ sơ nghỉ việc đang hiệu lực được nhắc theo hồ sơ.
+  Dùng `GHOST_SEAT_REVOCATION_OVERDUE` nếu lý do ghost seat đã quá hạn, dùng `REVOCATION_TASK_OVERDUE` cho các trường hợp còn lại.
+  Hai mã dùng chung khóa chống trùng theo tác vụ và ngày. Mỗi tác vụ có thông báo mới ghi một audit `PROVISIONING_TASK.REVOCATION_OVERDUE` cùng giao dịch.
 - `provisioning/evidence-files/` — gắn bằng chứng trong transaction hoàn tất cấp/thu hồi/cắt truy cập; đọc qua `provisioning-evidence-files.service.ts`, controller và DTO cùng nhóm.
   `GET /provisioning-tasks/{id}/evidence-files` trả tối đa 6 file; `POST …/{fileId}/links` ký link 300 giây, không cache.
   Chỉ IT đang phụ trách theo `requireActingItAdmin` và Super Admin được đọc; ngoài phạm vi trả `PROVISIONING_TASK.NOT_FOUND`, file không thuộc tác vụ trả `PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND`.

@@ -256,6 +256,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'UNPLACED_WORK_WAITING',
   'UNPLACED_WORK_DESIGNATED',
   'GHOST_SEAT_REVOCATION_OVERDUE',
+  'REVOCATION_TASK_OVERDUE',
   // Periodic invoice submission tasks (K2 subscription, K1 request, K4 lot): opened, overdue, or missing a usable IT Admin recipient.
   'INVOICE_TASK_OPENED',
   'INVOICE_TASK_OVERDUE',
