@@ -1,7 +1,4 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { addDays } from '../../../src/core/business-date';
-import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { AccountLockOverdueService } from '../../../src/modules/personnel/departure-deadline/account-lock-overdue.service';
 import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -11,7 +8,6 @@ import type { Unit } from '../../support/spend-harness';
 
 const h = new OffboardingHarness();
 const M = 1_000_000;
-const NONE: ReadonlySet<string> = new Set();
 const LOCK = { note: 'Đã đặt lại mật khẩu hộp thư và đăng xuất mọi phiên' };
 
 interface RequestRow {
@@ -59,8 +55,6 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
   /** The hourly pass run by hand at noon (UTC) of `day`. */
   const passAt = (day: string) => announcement().announce(new Date(`${day}T12:00:00Z`));
   const lockPassAt = (day: string) => lockOverdue().notice(new Date(`${day}T12:00:00Z`));
-  const dueAfter = (lastWorkingDay: string, days = 1): string =>
-    nthWorkingDayFrom(addDays(lastWorkingDay, 1), days, NONE);
 
   /** A department with a head, an IT Admin in charge, a budget, and a person of it who will leave. */
   const example = async (): Promise<Unit & { leaver: Person }> => {
@@ -180,7 +174,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
       const registration = await machineOf(person.employeeId);
       const wire = await h.recordedCase(person);
       const due = (await caseRow(wire.id)).due;
-      expect(due).toBe(dueAfter(h.day(10)));
+      expect(due).toBe(h.day(10));
       const tasks = await taskCount();
 
       // The last working day: the person still works, nothing is announced.
@@ -282,35 +276,21 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
       expect(await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED')).toEqual([]);
     }, 180_000);
 
-    it('never changes the deadline of revocation written with the case, even when the parameter changed meanwhile, and gives one to a case that has none', async () => {
-      const organization = (await h.ctx.sql.query<{ id: string }>('SELECT id FROM organizations LIMIT 1')).rows[0].id;
+    it('never changes the deadline of revocation written with the case, and gives the last working day to a case that has none', async () => {
       const recorded = await h.recordedCase((await example()).leaver);
       const kept = (await caseRow(recorded.id)).due;
-      await h.ctx.sql.query(
-        `INSERT INTO parameter_values (id, organization_id, key, value)
-         VALUES ($2, $1, 'DEPARTURE_REVOCATION_WORKING_DAYS', '3'::jsonb)`,
-        [organization, randomUUID()],
-      );
-      try {
-        const old = await h.recordedCase((await example()).leaver, { lastWorkingDay: h.day(20) });
-        await h.ctx.sql.query('BEGIN');
-        await h.ctx.sql.query('ALTER TABLE offboarding_cases DISABLE TRIGGER USER');
-        await h.ctx.sql.query('UPDATE offboarding_cases SET revocation_due_on = NULL WHERE id = $1', [old.id]);
-        await h.ctx.sql.query('ALTER TABLE offboarding_cases ENABLE TRIGGER USER');
-        await h.ctx.sql.query('COMMIT');
+      const old = await h.recordedCase((await example()).leaver, { lastWorkingDay: h.day(20) });
+      await h.ctx.sql.query('BEGIN');
+      await h.ctx.sql.query('ALTER TABLE offboarding_cases DISABLE TRIGGER USER');
+      await h.ctx.sql.query('UPDATE offboarding_cases SET revocation_due_on = NULL WHERE id = $1', [old.id]);
+      await h.ctx.sql.query('ALTER TABLE offboarding_cases ENABLE TRIGGER USER');
+      await h.ctx.sql.query('COMMIT');
 
-        await passAt(h.day(21));
+      await passAt(h.day(21));
 
-        expect((await caseRow(recorded.id)).due).toBe(kept);
-        expect((await caseRow(old.id)).due).toBe(dueAfter(h.day(20), 3));
-        expect((await noticesOf(old.id, 'DEPARTURE_ACCESS_BLOCKED'))[0].params.revocationDueOn).toBe(
-          dueAfter(h.day(20), 3),
-        );
-      } finally {
-        await h.ctx.sql.query(
-          `UPDATE parameter_values SET valid_to = now() WHERE key = 'DEPARTURE_REVOCATION_WORKING_DAYS' AND valid_to IS NULL`,
-        );
-      }
+      expect((await caseRow(recorded.id)).due).toBe(kept);
+      expect((await caseRow(old.id)).due).toBe(h.day(20));
+      expect((await noticesOf(old.id, 'DEPARTURE_ACCESS_BLOCKED'))[0].params.revocationDueOn).toBe(h.day(20));
     }, 240_000);
   });
 
@@ -364,7 +344,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
         expect(await requestRow(id)).toEqual({ state: 'CANCELLED', cancel_cause: 'SYSTEM_BENEFICIARY_LEFT' });
       }
       expect(await requestRow(open.working)).toMatchObject({ state: 'EXECUTING' });
-      expect((await caseRow(wire.id)).due).toBe(dueAfter(h.today()));
+      expect((await caseRow(wire.id)).due).toBe(h.today());
       const told = await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED');
       expect(told.map((notice) => notice.params.audience)).toEqual(['IT_ADMIN']);
       expect(told[0].params.blockedOn).toBe(h.today());

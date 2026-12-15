@@ -90,18 +90,14 @@ export class PersonnelDashboardFactsService {
     }
     if (query.source !== 'OFFBOARDING') {
       const transfers = await this.repo.transferWindows(query);
-      if (transfers.length > 0) {
-        const workingDays = Number(await this.parameters.getValue('DEPARTURE_REVOCATION_WORKING_DAYS'));
-        const nonWorking = await this.parameters.getNonWorkingDates(query.from, addDays(query.to, 120));
-        for (const { graceEndsOn, ...row } of transfers) {
-          windows.push({
-            source: 'TRANSFER',
-            ...row,
-            startOn: addDays(graceEndsOn, 1),
-            dueOn: revocationDueOn(graceEndsOn, workingDays, nonWorking),
-            rightsLeft: false,
-          });
-        }
+      for (const { graceEndsOn, ...row } of transfers) {
+        windows.push({
+          source: 'TRANSFER',
+          ...row,
+          startOn: addDays(graceEndsOn, 1),
+          dueOn: revocationDueOn(graceEndsOn),
+          rightsLeft: false,
+        });
       }
     }
 

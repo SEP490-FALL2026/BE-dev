@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
-import { PROJECT_ROOT } from '../../support/cli-process';
-import { migrationEndingWith } from '../../support/migration-history';
 import { RevocationOverdueService } from '../../../src/modules/personnel/departure-deadline/revocation-overdue.service';
 import { OffboardingHarness, type CaseWire } from '../../support/offboarding-harness';
 import type { Department, Person } from '../../support/request-harness';
@@ -36,9 +32,6 @@ describe('the deadline of the revocations of a departure (integration, real Post
   });
 
   const leaver = async (): Promise<Person> => h.worker(des, `E-RD-${(counter += 1)}`);
-  /** The deadline of the rule over a calendar with no day off: the working day number `days` from the day after `lastWorkingDay`. */
-  const dueAfter = (lastWorkingDay: string, days = 1, off: ReadonlySet<string> = NONE): string =>
-    nthWorkingDayFrom(addDays(lastWorkingDay, 1), days, off);
   const dueOf = async (id: string): Promise<string | null> =>
     (
       await h.ctx.sql.query<{ due: string | null }>(
@@ -47,26 +40,26 @@ describe('the deadline of the revocations of a departure (integration, real Post
       )
     ).rows[0].due;
 
-  it('keeps the working day after the last working day on a planned departure, and the same day in the first change of the case', async () => {
+  it('keeps the last working day itself on a planned departure, and the same day in the first change of the case', async () => {
     const person = await leaver();
 
     const wire = await h.recordedCase(person);
 
-    expect(await dueOf(wire.id)).toBe(dueAfter(h.day(10)));
+    expect(await dueOf(wire.id)).toBe(h.day(10));
     const changes = await h.ctx.sql.query<{ detail: { impact: { revocationDueOn: string } } }>(
       `SELECT detail FROM offboarding_case_changes WHERE case_id = $1 AND kind = 'RECORDED'`,
       [wire.id],
     );
-    expect(changes.rows[0].detail.impact.revocationDueOn).toBe(dueAfter(h.day(10)));
+    expect(changes.rows[0].detail.impact.revocationDueOn).toBe(h.day(10));
   }, 120_000);
 
-  it('keeps the working day after today on a departure blocked now (the last working day is the day it is recorded)', async () => {
+  it('keeps today on a departure blocked now (the last working day is the day it is recorded)', async () => {
     const person = await leaver();
 
     const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
 
     expect(wire.lastWorkingDay).toBe(h.today());
-    expect(await dueOf(wire.id)).toBe(dueAfter(h.today()));
+    expect(await dueOf(wire.id)).toBe(h.today());
   }, 120_000);
 
   it('moves the deadline with the last working day of a handover under way', async () => {
@@ -75,96 +68,40 @@ describe('the deadline of the revocations of a departure (integration, real Post
 
     await h.changeLastDay(wire.id, { lastWorkingDay: h.day(20), reason: 'Kéo dài thời gian bàn giao' }).expect(200);
 
-    expect(await dueOf(wire.id)).toBe(dueAfter(h.day(20)));
+    expect(await dueOf(wire.id)).toBe(h.day(20));
   }, 120_000);
 
-  describe('the parameter and the calendar of the organization', () => {
+  describe('calendar independence and CHECK constraint', () => {
     const organization = async (): Promise<string> =>
       (await h.ctx.sql.query<{ id: string }>('SELECT id FROM organizations LIMIT 1')).rows[0].id;
 
-    it('counts the working days the parameter says from the day after the last one and skips the days off', async () => {
+    it('keeps the last working day itself even when it falls on a non-working date', async () => {
       const org = await organization();
       const lastDay = h.day(30);
-      const dayOff = dueAfter(lastDay);
-      await h.ctx.sql.query(
-        `INSERT INTO parameter_values (id, organization_id, key, value)
-         VALUES (gen_random_uuid(), $1, 'DEPARTURE_REVOCATION_WORKING_DAYS', '2'::jsonb)`,
-        [org],
-      );
       await h.ctx.sql.query(
         `INSERT INTO non_working_dates (id, organization_id, date, reason) VALUES (gen_random_uuid(), $1, $2, 'Nghỉ lễ thử nghiệm')`,
-        [org, dayOff],
+        [org, lastDay],
       );
       try {
         const person = await leaver();
 
         const wire = await h.recordedCase(person, { lastWorkingDay: lastDay });
 
-        expect(await dueOf(wire.id)).toBe(dueAfter(lastDay, 2, new Set([dayOff])));
-        expect(await dueOf(wire.id)).not.toBe(dueAfter(lastDay, 2));
+        expect(await dueOf(wire.id)).toBe(lastDay);
       } finally {
-        await h.ctx.sql.query(
-          `UPDATE parameter_values SET valid_to = now() WHERE key = 'DEPARTURE_REVOCATION_WORKING_DAYS' AND valid_to IS NULL`,
-        );
-        await h.ctx.sql.query('DELETE FROM non_working_dates WHERE date = $1', [dayOff]);
+        await h.ctx.sql.query('DELETE FROM non_working_dates WHERE date = $1', [lastDay]);
       }
     }, 120_000);
-  });
 
-  describe('the migration that gives the deadline to the departures still open', () => {
-    const migration = () =>
-      readFileSync(
-        join(
-          PROJECT_ROOT,
-          'prisma',
-          'migrations',
-          migrationEndingWith('_personnel_revocation_due_on'),
-          'migration.sql',
-        ),
-        'utf8',
-      );
-    /** Cases as an older release wrote them: no deadline. The guard of the table is off for this fixture only, inside one transaction. */
-    const withoutDeadline = async (ids: readonly string[]): Promise<void> => {
-      await h.ctx.sql.query('BEGIN');
-      try {
-        await h.ctx.sql.query('ALTER TABLE offboarding_cases DISABLE TRIGGER USER');
-        await h.ctx.sql.query('UPDATE offboarding_cases SET revocation_due_on = NULL WHERE id = ANY($1::uuid[])', [
-          ids,
-        ]);
-        await h.ctx.sql.query('ALTER TABLE offboarding_cases ENABLE TRIGGER USER');
-        await h.ctx.sql.query('COMMIT');
-      } catch (error) {
-        await h.ctx.sql.query('ROLLBACK');
-        throw error;
-      }
-    };
-
-    it('fills a handover under way and a person who has left with the deadline of the rule, leaves a cancelled case alone, and is safe to run twice', async () => {
-      const planned = await h.recordedCase(await leaver());
-      const blockedNow = await h.recordedCase(await leaver(), {
-        accessBlockMode: 'BLOCK_NOW',
-        lastWorkingDay: undefined,
-      });
-      const cancelled = await h.recordedCase(await leaver());
-      await h.cancelCase(cancelled.id, { reason: 'Người ở lại làm việc' }).expect(200);
-      const cancelledDue = await dueOf(cancelled.id);
-      await withoutDeadline([planned.id, blockedNow.id]);
-      expect([await dueOf(planned.id), await dueOf(blockedNow.id)]).toEqual([null, null]);
-
-      await h.ctx.sql.query(migration());
-
-      expect(await dueOf(planned.id)).toBe(dueAfter(h.day(10)));
-      expect(await dueOf(blockedNow.id)).toBe(dueAfter(h.today()));
-      expect(await dueOf(cancelled.id)).toBe(cancelledDue);
-      await h.ctx.sql.query(migration());
-      expect(await dueOf(planned.id)).toBe(dueAfter(h.day(10)));
-    }, 180_000);
-
-    it('refuses a deadline that is not after the last working day', async () => {
+    it('accepts a deadline equal to the last working day and refuses one before it', async () => {
       const wire = await h.recordedCase(await leaver());
 
+      expect(await dueOf(wire.id)).toBe(h.day(10));
       await expect(
-        h.ctx.sql.query('UPDATE offboarding_cases SET revocation_due_on = last_working_day WHERE id = $1', [wire.id]),
+        h.ctx.sql.query(
+          `UPDATE offboarding_cases SET revocation_due_on = last_working_day - INTERVAL '1 day' WHERE id = $1`,
+          [wire.id],
+        ),
       ).rejects.toThrow(/offboarding_cases_revocation_due_check/);
     }, 120_000);
   });
@@ -274,7 +211,7 @@ describe('the deadline of the revocations of a departure (integration, real Post
     it('counts the rights left without a completed task: a task that waits still counts, a completed one does not, and the telling stops when none is left', async () => {
       const { person, seats } = await holder();
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
-      const due = workingDayAfter(h.today());
+      const due = h.today();
       const [late1, late2, late3, late4] = [1, 2, 3, 4].map((n) => workingDayAfter(due, n));
       const taskOf = async (seat: string): Promise<string> => (await h.liveTaskOf(seat)) as string;
       const rightCountOn = async (day: string): Promise<unknown> =>
@@ -345,10 +282,43 @@ describe('the deadline of the revocations of a departure (integration, real Post
       return { person, seats };
     };
 
-    it('opens the tasks of a departure with the due day of the case, and the card of the task says it', async () => {
+    // VD A-1: WITH_LAST_DAY records revocation_due_on = last_working_day and opens 2 DEPARTURE reasons with the same due_on.
+    it('opens the tasks of a planned departure with DEPARTURE reasons due on the last working day itself', async () => {
+      const { person, seats } = await holder();
+      const lastDay = h.today();
+      const wire = await h.recordedCase(person, { accessBlockMode: 'WITH_LAST_DAY', lastWorkingDay: lastDay });
+      expect(await dueOf(wire.id)).toBe(lastDay);
+      await h.leaveOnLastDay(wire.id).expect(200);
+
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: seats,
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
+
+      const reasons = await h.ctx.sql.query<{ source: string; due: string | null }>(
+        `SELECT r.source::text, to_char(r.due_on, 'YYYY-MM-DD') AS due
+           FROM provisioning_task_reasons r
+          WHERE r.reference_id = $1
+          ORDER BY r.id`,
+        [wire.id],
+      );
+      expect(reasons.rows).toEqual([
+        { source: 'DEPARTURE', due: lastDay },
+        { source: 'DEPARTURE', due: lastDay },
+      ]);
+      for (const seat of seats) {
+        const taskId = (await h.liveTaskOf(seat)) as string;
+        expect(await dueOnOfTask(taskId)).toBe(lastDay);
+        expect(h.dataOf<{ task: { dueOn: string } }>(await h.getTask(taskId).expect(200)).task.dueOn).toBe(lastDay);
+      }
+    }, 180_000);
+
+    it('opens the tasks of a departure blocked now with the due day of the case, and the card of the task says it', async () => {
       const { person, seats } = await holder();
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
-      const due = dueAfter(h.today());
+      const due = h.today();
 
       await h
         .revokeRights(wire.id, {
@@ -400,7 +370,7 @@ describe('the deadline of the revocations of a departure (integration, real Post
       const detail = h.dataOf<CaseWire>(await h.readCase(lateOne.id).expect(200));
       expect(detail.revocation).toEqual({ dueOn: '2026-10-01', overdue: true, rightsWithoutCompletedTask: 2 });
       expect(h.dataOf<CaseWire>(await h.readCase(onTime.id).expect(200)).revocation).toEqual({
-        dueOn: dueAfter(h.day(10)),
+        dueOn: h.day(10),
         overdue: false,
         rightsWithoutCompletedTask: 2,
       });
@@ -461,9 +431,7 @@ describe('the deadline of the revocations of a departure (integration, real Post
 
       const detail = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200)).revocation.rightsWithoutCompletedTask;
       const listed = (await casePage('?pageSize=100')).items.find((item) => item.id === wire.id);
-      const late = await h.ctx.app
-        .get(RevocationOverdueService, { strict: false })
-        .overdueCases(addDays(dueAfter(h.today()), 1));
+      const late = await h.ctx.app.get(RevocationOverdueService, { strict: false }).overdueCases(addDays(h.today(), 1));
 
       expect(detail).toBe(2);
       expect(listed?.revocation.rightsWithoutCompletedTask).toBe(2);
