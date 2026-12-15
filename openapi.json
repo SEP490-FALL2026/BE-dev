@@ -127815,7 +127815,11 @@
                   "leftOn": { "type": "string" },
                   "leftAt": { "type": "string", "format": "date-time" },
                   "leftByAppUserId": { "type": "string", "format": "uuid", "nullable": true },
-                  "leftByProcedure": { "type": "boolean" }
+                  "leftByProcedure": { "type": "boolean" },
+                  "leftBySystem": {
+                    "description": "True when the hourly sweep marked the departure left.",
+                    "type": "boolean"
+                  }
                 },
                 "required": ["leftOn", "leftAt", "leftByAppUserId", "leftByProcedure"],
                 "additionalProperties": false,
@@ -128286,6 +128290,7 @@
                         "LAST_DAY_CHANGED",
                         "CANCELLED",
                         "MARKED_LEFT",
+                        "MARKED_LEFT_BY_SYSTEM",
                         "ACCOUNT_LOCK_RECORDED",
                         "REVOCATIONS_OPENED",
                         "CLOSED",
@@ -128905,7 +128910,11 @@
                   "leftOn": { "type": "string" },
                   "leftAt": { "type": "string", "format": "date-time" },
                   "leftByAppUserId": { "type": "string", "format": "uuid", "nullable": true },
-                  "leftByProcedure": { "type": "boolean" }
+                  "leftByProcedure": { "type": "boolean" },
+                  "leftBySystem": {
+                    "description": "True when the hourly sweep marked the departure left.",
+                    "type": "boolean"
+                  }
                 },
                 "required": ["leftOn", "leftAt", "leftByAppUserId", "leftByProcedure"],
                 "additionalProperties": false,

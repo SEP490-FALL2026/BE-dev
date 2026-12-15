@@ -12,9 +12,51 @@ import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/l
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
+import { CycleDeadlineSweeper } from '../../../src/modules/budgets/cycle/cycle-deadline.job';
+import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
+import { SeatMonthSweeper } from '../../../src/modules/budgets/seat-month/seat-month.job';
+import { DeviceReturnOverdueSweeper } from '../../../src/modules/devices/return-task/device-return-task.job';
+import { ItCoverageSweeper } from '../../../src/modules/identity-access/it-coverage/it-coverage.job';
+import { ProfilePurgeSweeper } from '../../../src/modules/identity-access/profile/profile-purge.job';
+import { ExpiryRenewalWindowSweeper } from '../../../src/modules/licensing/expiry/expiry-renewal-window.job';
+import { GhostSeatRevocationOverdueJob } from '../../../src/modules/licensing/provisioning/revocation-due/ghost-seat-revocation-overdue.job';
+import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
+import { DepartureClosureSweeper } from '../../../src/modules/personnel/departure-closure/departure-closure.job';
+import { BlockMomentSweeper } from '../../../src/modules/personnel/departure-deadline/block-moment.job';
+import { RevocationOverdueSweeper } from '../../../src/modules/personnel/departure-deadline/revocation-overdue.job';
+import { TransferGraceSweeper } from '../../../src/modules/personnel/transfer-grace/transfer-grace.job';
+import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
+import { PurchaseInvoiceConfirmOverdueJob } from '../../../src/modules/requests/purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
+import { CollectorRetentionSweeper } from '../../../src/modules/usage/collector-retention/collector-retention.job';
+import { VendorAccountEvidenceSweeper } from '../../../src/modules/usage/vendor-account-review/vendor-account-evidence-retention.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
+import { SWEEPER_OVERRIDES } from '../../support/flows/flow-template';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
+
+/** Keep scheduled business passes out of the seed snapshots, including jobs added after the flow template. */
+const seedSweeperOverrides = [
+  ...SWEEPER_OVERRIDES,
+  ...[
+    CycleDeadlineSweeper,
+    BudgetReviewSweeper,
+    SeatMonthSweeper,
+    DeviceReturnOverdueSweeper,
+    ItCoverageSweeper,
+    ProfilePurgeSweeper,
+    ExpiryRenewalWindowSweeper,
+    GhostSeatRevocationOverdueJob,
+    UsageRulesSweeper,
+    DepartureClosureSweeper,
+    BlockMomentSweeper,
+    RevocationOverdueSweeper,
+    TransferGraceSweeper,
+    InvoiceTaskJob,
+    PurchaseInvoiceConfirmOverdueJob,
+    CollectorRetentionSweeper,
+    VendorAccountEvidenceSweeper,
+  ].map((token) => ({ token, useValue: {} })),
+];
 
 /**
  * `pnpm ops:seed` at the edges of the year, on a controlled clock: only `Date` is faked (the API and the command
@@ -95,7 +137,7 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     });
     await seedStorage.start();
     ctx = await createHttpTestApp({
-      providerOverrides: [seedStorage.override],
+      providerOverrides: [...seedSweeperOverrides, seedStorage.override],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
     });
