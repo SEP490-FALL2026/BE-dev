@@ -224,6 +224,7 @@ describe('the reminder of the budget of the year after, from 01/12 and every Mon
     await passOn(m2);
     expect(await noticesAll()).toHaveLength(2);
 
+    jest.restoreAllMocks();
     const proposal = await h.budgetProposed(unit.head, lacking, undefined, h.next);
     await h.current(proposal.id);
     await passOn(m3);
