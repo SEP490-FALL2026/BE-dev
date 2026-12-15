@@ -52,11 +52,7 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
 
 - Mở: `InvoiceDiscrepancyReferralListeners` (`requests.invoice-discrepancy-referral`, Listeners, RC-1, R-29) — phát ở `invoice-discrepancy/invoice-discrepancy-closure.service.ts` khi Finance đóng hồ sơ hóa đơn lệch với `OUT_OF_PROCESS_SUSPECTED`, trong transaction đóng, mang cả hai vế (số lượng, đơn giá gốc: hóa đơn và nơi so khớp) và số chênh VND. Bên đăng ký: `usage` (`SBF-08`, RC-2.1) — **chưa có**, nên lúc này sự kiện chưa tạo mục nào; listener ném lỗi hoàn tác việc đóng.
 - Mở: `RequestOutcomeListeners` (`requests.outcome`, Listeners) — chưa có bên đăng ký (rà soát của trưởng phòng mới, bên đăng ký duy nhất, đã gỡ ở MF3-A);
-  phát qua `outcome/request-outcome.service.ts`.
-- Mở: `TransferGraceHoldContributions` (`requests.transfer-grace-hold`, Contributions 0..n, MF3-C.3, P10) — `personnel` bind ở `personnel/transfer-grace/transfer-grace-hold.listener.ts`:
-  quyền đang giữ có phải quyền cũ của điều chuyển còn ân hạn không. `access-request/request-facts.service.ts` hỏi nó (`Assessment.graceHold`); có ⟹ `request-intake/access-request.service.ts` không ném
-  `ALREADY_HOLDS_ACCESS`, `request-limits` bỏ GH-2 (`limitExemption = TRANSFER_GRACE`; trùng gói GH-1 vẫn chặn) và Request lưu `access_requests.replaces_assignment_id` (nội bộ, R-49);
-  preview trả `limitExemption`, Request trả `limitExemption`. Không `Hook` vì worker nạp requests mà không nạp personnel. Chỉ Request cá nhân (không dòng nhóm, không gia hạn).
+  phát qua `outcome/request-outcome.service.ts`. (R-49 / `TransferGraceHoldContributions` đã bỏ ở D2, D14-9: người chuyển phòng chờ IT thu hồi xong rồi mới gửi Request mới.)
 - Đăng ký vào licensing: `licensing.grant-request-gate` ← `grant/access-request-grant.listener.ts`;
   `licensing.revocation` ← `return-request/return-revocation.listener.ts` và `grant/seat-revocation.listener.ts` (G9-02: hoàn tất
   thu hồi `K1`/`K2` ⟹ giải phóng theo ngày khoản của Request cấp và Request tiếp tục của chuỗi, `grant/seat-release.*`; cấp `K2` muộn
