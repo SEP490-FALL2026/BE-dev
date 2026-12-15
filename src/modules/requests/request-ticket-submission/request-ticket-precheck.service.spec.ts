@@ -53,7 +53,7 @@ const party: TicketPartyCheck = {
 
 function okCheck(
   planId: string,
-  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; grace?: boolean; applicationId?: string } = {},
+  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; applicationId?: string } = {},
 ): ItemCheck {
   const assessed = {
     unit: party.facts.unit,
@@ -68,7 +68,6 @@ function okCheck(
     term: { start: '2026-06-01', months: 6, end: '2026-11-30', cutAt: null, startedMonths: 6 },
     target: { provisioningType: 'K2' as TermKind, applicationId: options.applicationId ?? `app-${planId}` },
     heldAccess: null,
-    graceHold: options.grace ? { transferId: 'tr-1', assignmentId: 'seat-old' } : null,
     termRefusal: null,
     contractEndDate: null,
   } as unknown as Assessment;
@@ -265,33 +264,6 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
       weeklyLimit: 10,
     });
     expect(result.refusals).toEqual([{ position: 1, planId: FIGMA, reason }]);
-  });
-
-  it('skips TRANSFER_GRACE items from GH-2 count while still enforcing GH-1 against exempt open requests', async () => {
-    const { service } = build({
-      checkMap: {
-        [FIGMA]: okCheck(FIGMA, { grace: true }),
-        [MIRO]: okCheck(MIRO),
-      },
-      openIncludingExempt: [{ requestId: OPEN_REQ, planId: FIGMA }],
-      sentThisWeek: 10,
-      weeklyLimit: 10,
-    });
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: FIGMA, businessReason: 'Grace' },
-        { planId: MIRO, businessReason: 'Over limit' },
-      ],
-      { weeklyLimit: 10 },
-    );
-
-    expect(result.refusals).toEqual([
-      { position: 1, planId: FIGMA, reason: 'HAS_OPEN_REQUEST', openRequestId: OPEN_REQ },
-      { position: 2, planId: MIRO, reason: 'OPEN_LIMIT_REACHED', resetsOn: '2026-06-08' },
-    ]);
   });
 
   it('rethrows non-item errors outside the 6 item refusal classes', async () => {

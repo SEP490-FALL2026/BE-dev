@@ -123,7 +123,7 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   },
   { ...monthly('canva', 'canva-teams', '625000', 'NV-ITA2', 3), renewalInDays: 5 },
   {
-    ...monthly('github', 'github-team', '100000', 'NV-ITA1', 4),
+    ...monthly('github', 'github-team', '100000', 'NV-ITA1', 2),
     originalPrice: { amount: '4.00', currency: 'USD' },
     renewalInDays: 5,
   },

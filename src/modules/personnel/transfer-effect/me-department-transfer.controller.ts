@@ -14,8 +14,8 @@ import { MyTransferService } from './my-transfer.service';
 import { MyTransferResponseDto, type MyTransferWire } from './transfer-effect.dto';
 
 /**
- * The transfer of the person who asks while they keep the rights of the old department (`QĐ-110p`, P8): until when, and which rights. Open to
- * every signed-in account, and only ever about the account that asks.
+ * The active (`REVOKING`) department transfer of the signed-in person: departments, effective date, and old-department rights.
+ * Open to every signed-in account and only ever about the caller.
  */
 @ApiTags('me')
 @Controller({ path: 'me/department-transfer', version: '1' })
@@ -24,11 +24,11 @@ export class MeDepartmentTransferController {
 
   @Get()
   @AuthenticatedOnly()
-  @ApiOperation({ operationId: 'meDepartmentTransferGet', summary: 'Read my own transfer while the grace lasts' })
+  @ApiOperation({ operationId: 'meDepartmentTransferGet', summary: 'Read my own active department transfer' })
   @ApiSuccessResponse(MyTransferResponseDto, {
     message: 'ME.DEPARTMENT_TRANSFER_RETRIEVED',
     description:
-      'The transfer of the signed-in person that took effect and whose grace has not ended, or no data when there is none: the old and the new department, the day it took effect, the last day they keep the rights of the old department and the day they are told once more, and the rights that are still theirs and will be taken back when the grace ends. It is never about anyone else. After the last day the rights are being taken back and the answer is no data.',
+      'The effective, unclosed (REVOKING) transfer of the signed-in person, or null when there is none: the old and new departments, the effective date, and the old-department rights not yet ended. Never returns another employee.',
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE)
   async get(@CurrentPrincipal() principal: AuthenticatedPrincipal): Promise<MyTransferWire> {

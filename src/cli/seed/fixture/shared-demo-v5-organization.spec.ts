@@ -3,8 +3,8 @@ import { ORGANIZATION_V5 as O } from './shared-demo-v5/organization';
 const person = (code: string) => O.people.find((candidate) => candidate.code === code)!;
 
 describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
-  it('has 23 people in the fixture (the Super Admin comes from the installation) and unique codes and emails', () => {
-    expect(O.people).toHaveLength(23);
+  it('has 25 people in the fixture (the Super Admin comes from the installation) and unique codes and emails', () => {
+    expect(O.people).toHaveLength(25);
     expect(new Set(O.people.map((p) => p.code)).size).toBe(O.people.length);
     expect(new Set(O.people.map((p) => p.email)).size).toBe(O.people.length);
     for (const p of O.people) {
@@ -45,15 +45,15 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
     expect(person('NV-CEO').department).toBe('FIN');
   });
 
-  it('has 22 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
-    expect(O.people.filter((p) => p.account !== null)).toHaveLength(22);
+  it('has 24 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
+    expect(O.people.filter((p) => p.account !== null)).toHaveLength(24);
     expect(O.accountStates.locked.map((l) => l.employee)).toEqual(['NV-ENG5']);
     expect(O.accountStates.invited).toEqual(['NV-DES4']);
     expect(person('NV-DES4').account).toBeNull();
   });
 
-  // Owner 02/12/2026 (O-4) + VD-8: the two who transfer today; Owner 06/12/2026: the three a live demo may transfer today, even when seeded that morning.
-  it('gives an earlier start of placement, one day, to the two who transfer today and the three a live demo may transfer', () => {
+  // Owner 02/12/2026 (O-4) + VD-8 + SPEC §14.4: the four who transfer today and the three a live demo may transfer today.
+  it('gives an earlier start of placement, one day, to the four who transfer today and the three a live demo may transfer', () => {
     const earlier = O.people.filter((p) => p.placedDaysAgo !== undefined);
 
     expect(earlier.map((p) => [p.code, p.department, p.placedDaysAgo])).toEqual([
@@ -62,6 +62,8 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
       ['NV-DES1', 'DES', 1],
       ['NV-ITO1', 'ITO', 1],
       ['NV-ITO2', 'ITO', 1],
+      ['NV-ENG8', 'ENG', 1],
+      ['NV-ENG9', 'ENG', 1],
     ]);
   });
 

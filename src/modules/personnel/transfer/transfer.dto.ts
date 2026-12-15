@@ -6,7 +6,6 @@ import { groundsNoteBodySchema } from '../personnel-grounds.dto';
 import { itHandoverSchema } from '../it-handover/it-handover.dto';
 import {
   OLD_RIGHTS_MAX,
-  graceSchema,
   oldRightSchema,
   releasedMoneySchema,
   transferPhaseSchema,
@@ -45,10 +44,6 @@ const listQuerySchema = z.strictObject({
   status: z.enum(['PENDING', 'EFFECTIVE', 'CANCELLED']).optional(),
   effectiveFrom: businessDay.optional(),
   effectiveTo: businessDay.optional(),
-  /** The transfers whose grace ends before this day (P7): the ones about to end, or over and not closed. */
-  graceEndsBefore: businessDay.optional(),
-  /** The transfers whose grace ends on or after this day (P7): with `graceEndsBefore` the calendar of the graces that end in the next working days. */
-  graceEndsFrom: businessDay.optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
@@ -78,10 +73,8 @@ export const transferSummarySchema = z.strictObject({
   to: place,
   effectiveOn: z.string(),
   status: z.enum(['PENDING', 'EFFECTIVE', 'CANCELLED']),
-  /** Where it stands: waiting, in grace (the person keeps the old rights), revoking (the grace is over), closed, cancelled. */
+  /** Where it stands: waiting, revoking old rights, closed, or cancelled. */
   phase: transferPhaseSchema,
-  /** The last day the person keeps the rights of the old department and the day they are told once more; null until the transfer took effect. */
-  grace: graceSchema.nullable(),
 });
 
 export const transferDetailSchema = transferSummarySchema.extend({
@@ -110,8 +103,6 @@ export const transferDetailSchema = transferSummarySchema.extend({
       closedAt: z.iso.datetime(),
       closedByAppUserId: z.uuid().nullable(),
       closedBySystem: z.boolean(),
-      /** The departure that took the old rights over while the grace lasted (the phase is then `SUPERSEDED`); null for every other closing. */
-      supersededByCaseId: z.uuid().nullable(),
     })
     .nullable(),
   /** The rights of the old department with where each stands; empty before the transfer took effect. Bounded by the rights of one person. */

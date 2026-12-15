@@ -70,7 +70,7 @@ export interface LimitFacts {
   weeklyLimit: number;
   /** The Monday the count starts again: what a refusal says. */
   resetsOn: BusinessDate;
-  /** The request is exempt: `ROLE_ENDED` from GH-1 and GH-2, `TRANSFER_GRACE` from GH-2 only (a duplicate of its plan is still refused). */
+  /** The request is exempt: `ROLE_ENDED` from GH-1 and GH-2. */
   exemption: LimitExemption | null;
 }
 
@@ -84,33 +84,19 @@ export interface LimitVerdict {
   resetsOn: BusinessDate;
 }
 
-/** Finds an open request for `planId` under GH-1, reading exempt requests too when `exemption` is `TRANSFER_GRACE`. */
+/** Finds an open request for `planId` under GH-1 when not exempt. */
 export function openRequestOfPlan(input: {
   planId: string | null;
   exemption: LimitExemption | null;
   openNew: readonly OpenNewRequest[];
-  openIncludingExempt?: readonly OpenNewRequest[];
 }): OpenNewRequest | undefined {
-  if (input.planId === null) return undefined;
-  if (input.exemption === 'TRANSFER_GRACE') {
-    return (input.openIncludingExempt ?? input.openNew).find((open) => open.planId === input.planId);
-  }
-  if (input.exemption !== null) return undefined;
+  if (input.planId === null || input.exemption !== null) return undefined;
 
   return input.openNew.find((open) => open.planId === input.planId);
 }
 
 export function judgeNewRequestLimits(facts: LimitFacts): LimitVerdict {
   const base = { openRequestId: null, resetsOn: facts.resetsOn };
-  // A request in the grace of a transfer is left out of the count (GH-2), not out of the duplicate: a second open request of the same plan, an exempt one
-  // included, is refused (`QĐ-110q` frees the count of the limit, it does not let the same software be asked for twice).
-  if (facts.exemption === 'TRANSFER_GRACE') {
-    const duplicate = openRequestOfPlan(facts);
-
-    return duplicate
-      ? { ...base, refusal: 'HAS_OPEN_REQUEST', openRequestId: duplicate.requestId, sentThisWeek: 0 }
-      : { ...base, refusal: null, sentThisWeek: 0 };
-  }
   if (facts.exemption !== null) return { ...base, refusal: null, sentThisWeek: 0 };
 
   const counted = { ...base, sentThisWeek: facts.sentThisWeek };

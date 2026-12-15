@@ -212,6 +212,111 @@ export const PERSONNEL_STEPS: readonly DemoStep[] = [
   },
 ];
 
+interface TransferDetailView {
+  id: string;
+  phase: string;
+  oldRights: Array<{
+    assignmentId: string;
+    state: 'HELD' | 'REVOKING' | 'ENDED';
+    revocation: { taskId: string; status: string } | null;
+  }>;
+}
+
+async function completeTransferTasks(
+  ctx: DemoRunContext,
+  email: string,
+  employeeCode: string,
+  transferId: string,
+): Promise<void> {
+  const detail = await ctx.api.call<TransferDetailView>(email, 'GET', `/department-transfers/${transferId}`);
+  for (const right of detail.oldRights) {
+    if (!right.revocation || right.revocation.status === 'COMPLETED') continue;
+    if (right.revocation.status === 'QUEUED') {
+      await ctx.api.call(email, 'POST', `/provisioning-tasks/${right.revocation.taskId}/claim`);
+    }
+    const documentId = await uploadEvidence(ctx, email, 'PROVISIONING_EVIDENCE', {
+      key: `${employeeCode}-${right.revocation.taskId.slice(0, 8)}`,
+      title: 'Xác nhận thu hồi quyền sau điều chuyển',
+      detail: 'Đã gỡ tài khoản khỏi workspace sau điều chuyển phòng ban.',
+    });
+    await ctx.api.call(email, 'POST', `/provisioning-tasks/${right.revocation.taskId}/revocation-completion`, {
+      evidenceDocumentIds: [documentId],
+      completion: 'ACCOUNT_REMOVED',
+      evidence: `${ctx.fixture.marker}-TR-${employeeCode}: Đã gỡ tài khoản khỏi workspace sau điều chuyển.`,
+    });
+  }
+}
+
+const needsTransferOpen = (detail: TransferDetailView): boolean =>
+  detail.oldRights.some((right) => right.state === 'HELD' && right.revocation === null);
+
+const hasOpenTransferTask = (detail: TransferDetailView): boolean =>
+  detail.oldRights.some(
+    (right) =>
+      right.revocation !== null && (right.revocation.status === 'QUEUED' || right.revocation.status === 'IN_PROGRESS'),
+  );
+
+function transferRevocationWork(
+  detail: TransferDetailView,
+  closeAfterRevoke: boolean,
+): { needsOpen: boolean; needsWork: boolean } {
+  if (detail.phase === 'CLOSED') return { needsOpen: false, needsWork: false };
+  const needsOpen = needsTransferOpen(detail);
+  const needsClose = closeAfterRevoke && (needsOpen || hasOpenTransferTask(detail));
+
+  return { needsOpen, needsWork: needsOpen || needsClose };
+}
+
+async function handleOneTransferRevocation(
+  ctx: DemoRunContext,
+  event: Extract<DemoPersonnelEvent, { kind: 'TRANSFER' }>,
+): Promise<Result> {
+  const label = eventLabel(event);
+  const employeeId = ctx.ids.employees.get(event.employee);
+  const admin = ctx.fixture.departments.find((candidate) => candidate.code === event.toDepartment)?.itAdmin;
+  if (!employeeId || !admin) return { status: 'conflict', label: `${label}: thiếu nhân viên hoặc IT Admin phòng mới` };
+  const email = await as(ctx, admin);
+  const transfer = (await listAll<{ id: string }>(ctx, email, `/department-transfers?employeeId=${employeeId}`))[0];
+  if (!transfer) return { status: 'conflict', label: `${label}: chưa có điều chuyển` };
+  const detail = await ctx.api.call<TransferDetailView>(email, 'GET', `/department-transfers/${transfer.id}`);
+  const { needsOpen, needsWork } = transferRevocationWork(detail, Boolean(event.closeAfterRevoke));
+  if (!needsWork) return { status: 'present', label };
+  if (ctx.mode === 'plan') return { status: 'planned', label };
+  if (needsOpen) await ctx.api.call(email, 'POST', `/department-transfers/${transfer.id}/revocations`);
+  if (event.closeAfterRevoke) await completeTransferTasks(ctx, email, event.employee, transfer.id);
+
+  return {
+    status: 'done',
+    label: event.closeAfterRevoke ? `${label} (đã thu hồi & đóng)` : `${label} (đã mở thu hồi)`,
+  };
+}
+
+/**
+ * Opens transfer revocation tasks (due D0) for effective-today transfers whose holder has >= 1 personal seat
+ * (`NV-ITO1`, `NV-ENG8`, `NV-ENG9`), and completes them for `closeAfterRevoke` (`NV-ENG9`) so the transfer closes.
+ * Transfers with 0 seats (`NV-ITO2`) are intentionally skipped and auto-close on the first API sweep (SPEC §14.4).
+ */
+export async function openTransferRevocations(ctx: DemoRunContext): Promise<StepOutcome> {
+  const seatHolders = new Set(ctx.fixture.seats.map((seat) => seat.holder));
+  const targets = ctx.fixture.personnel.filter(
+    (event): event is Extract<DemoPersonnelEvent, { kind: 'TRANSFER' }> =>
+      event.kind === 'TRANSFER' && event.effectiveInDays === 0 && seatHolders.has(event.employee),
+  );
+  const results: Result[] = [];
+  for (const event of targets) results.push(await handleOneTransferRevocation(ctx, event));
+
+  return summarize(results);
+}
+
+export const TRANSFER_REVOCATION_STEPS: readonly DemoStep[] = [
+  {
+    key: 'personnel.transfer-revocations',
+    title: 'Điều chuyển hiệu lực hôm nay: mở tác vụ thu hồi (hạn D0) và hoàn tất ca đóng',
+    needs: ['personnel.events'],
+    run: openTransferRevocations,
+  },
+];
+
 /** DEV7 sends R57 first; the departure then blocks access without preventing a rerun from reading R57 as the head. */
 export const ABRUPT_DEPARTURE_STEPS: readonly DemoStep[] = [
   {

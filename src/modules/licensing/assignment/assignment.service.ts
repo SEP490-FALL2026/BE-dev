@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
-import { fromDateColumn, type BusinessDate } from '../../../core/business-date';
+import type { BusinessDate } from '../../../core/business-date';
 import { endAfterGrant } from '../../../core/term-limit';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -22,18 +22,12 @@ import type {
   ExistingAssignment,
   NewBaselineAssignment,
   SeatHolder,
-  WaitingRegrant,
+  SystemActor,
 } from '../public/licensing.types';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
 import { toAssignmentFailure } from './assignment-conflicts.repo';
 import { AssignmentDepartmentRepo } from './assignment-department.repo';
-import {
-  assignmentCreatedSnapshot,
-  carriedPast,
-  nextPeriodStart,
-  replacedByGrant,
-  seatsToCarry,
-} from './assignment.policy';
+import { assignmentCreatedSnapshot, carriedPast, nextPeriodStart, seatsToCarry } from './assignment.policy';
 import { assertBaselineTarget, assertSeatTargetUsable, toSeatTargetRef } from './baseline-target.policy';
 import { AssignmentRepo } from './assignment.repo';
 import { AssignmentCarryRepo } from './assignment-carry.repo';
@@ -56,8 +50,6 @@ interface GrantedSeat {
   holder: AssignmentHolder;
   effectiveFrom: BusinessDate;
   expectedEndDate: BusinessDate | null;
-  /** The right of the person that this grant ended the same day (`endReplacedByGrant`, R-49); kept on the new right. */
-  replacesAssignmentId?: string | null;
   /** Personal commitment term in months for subscription-free K1 grants (`1 | 12`). */
   personalCommitmentMonths?: 1 | 12 | null;
   /** Rolling billing anchor date for subscription-free K1 grants (`YYYY-MM-DD`). */
@@ -257,7 +249,7 @@ export class AssignmentService {
    * Writes the seat a request is granted, in the caller transaction (which holds the lock of the seat target), with its
    * audit event: a personal seat, or a service account with its reason, owning department and Cost Center (`US-05-21`). The seats
    * of a subscription are one pool for every department (`QĐ-103d`): the seat is held by the department of the request
-   * (`departmentId`), the department of the person it is for; `replacesAssignmentId` is the right this grant ended the same day (`endReplacedByGrant`, R-49).
+   * (`departmentId`), the department of the person it is for.
    * When a next period, recorded ahead of its start, continues the subscription, the seat goes on into it in the same transaction (`carryToNextPeriod`).
    * Throws AssignmentConflictError when the database refuses the seat:
    * an overlap, the seats all taken, the identifier in use, no expected end date for time-limited staff, or a rule of the baseline;
@@ -286,7 +278,6 @@ export class AssignmentService {
         expectedEndDate: input.expectedEndDate,
         predecessorId: null,
         baselineImportId: null,
-        replacesAssignmentId: input.replacesAssignmentId ?? null,
         personalCommitmentMonths: input.personalCommitmentMonths ?? null,
         billingAnchorOn: input.billingAnchorOn ?? null,
         // A new grant is a plain seat: the flag is put on it afterwards, by the IT Admin (`QĐ-110m`).
@@ -319,84 +310,9 @@ export class AssignmentService {
     return record;
   }
 
-  /**
-   * Ends the right a grant replaces, the day it is given, before the new right is written (R-49, `QĐ-110q`, SPEC MF3-C.4): a person in the grace of a
-   * transfer asked again, on the same subscription, for software they hold, and the database would refuse two personal rights of one person at once
-   * (`INV-02`). The old right ends that day (`valid_until`), so the new one begins as it ends and the seat is counted once; nothing is done at the
-   * vendor and no task of revocation is made (it is the same account: the grant of the new right carries on from it), and the grace no longer takes it back.
-   * Done in the transaction of the grant, which holds the lock of the seat target. Returns the id of the right it ended, or null when the right is not
-   * one it ends (`replacedByGrant`: another person, another subscription, not open, a revocation under way).
-   */
-  async endReplacedByGrant(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    input: {
-      organizationId: string;
-      requestId: string;
-      employeeId: string;
-      replacesAssignmentId: string;
-      target: SeatTarget;
-      today: BusinessDate;
-      /** A task of revocation is working the old right already: it ends the right itself. */
-      revocationUnderWay: boolean;
-    },
-  ): Promise<string | null> {
-    const old = await this.repo.lock(tx, input.replacesAssignmentId);
-    if (
-      !old ||
-      !replacedByGrant(old, {
-        employeeId: input.employeeId,
-        target: input.target,
-        today: input.today,
-        revocationUnderWay: input.revocationUnderWay,
-      })
-    )
-      return null;
-    await this.repo.end(tx, old.id, input.today);
-    await this.audit.record(
-      tx,
-      licensingAuditEvent(
-        actor,
-        input.organizationId,
-        'LICENSE_ASSIGNMENT.ENDED',
-        'LicenseAssignment',
-        old.id,
-        { validUntil: null },
-        { validUntil: input.today, regrantRequestId: input.requestId },
-      ),
-    );
-
-    return old.id;
-  }
-
   /** Reads a single assignment record by ID within an optional transaction. */
   findRecord(id: string, tx?: DbTx): Promise<AssignmentRecord | null> {
     return this.repo.find(id, tx);
-  }
-
-  /** Whether the old right is one a grant on this target would end if no revocation task stood in the way. */
-  async canEndReplacedByGrant(
-    tx: DbTx,
-    input: { employeeId: string; replacesAssignmentId: string; target: SeatTarget; today: BusinessDate },
-  ): Promise<boolean> {
-    const old = await this.repo.lock(tx, input.replacesAssignmentId);
-
-    return old !== null && replacedByGrant(old, { ...input, revocationUnderWay: false });
-  }
-
-  /** Which of these rights a later right replaced (R-49): the ones a grant ended the day it gave the person the same software again. */
-  regrantedAmong(ids: readonly string[], tx?: DbTx): Promise<Set<string>> {
-    return this.repo.replacedAmong(ids, tx);
-  }
-
-  /** The grants of a right asked for again (R-49) of this person that wait, with the day each replaced right began: if one fails that right is open again. */
-  async waitingRegrantsOf(employeeId: string, tx?: DbTx): Promise<WaitingRegrant[]> {
-    const rows = await this.repo.waitingReplacementsOf(employeeId, tx);
-
-    return rows.map((row) => ({
-      replacedAssignmentId: row.replacedAssignmentId,
-      replacedEffectiveFrom: fromDateColumn(row.replacedValidFrom),
-    }));
   }
 
   /**
@@ -408,14 +324,14 @@ export class AssignmentService {
     return this.endWithoutSeat(tx, actor, input, 'FAILED');
   }
 
-  /** The same for the grant of a request that was withdrawn (`US-05-08`): a cancelled assignment holds no seat either. */
-  cancel(tx: DbTx, actor: AuthenticatedPrincipal, input: EndWithoutSeatInput): Promise<void> {
+  /** The same for the grant of a request that was withdrawn (`US-05-08`) or cancelled on transfer effective day: a cancelled assignment holds no seat either. */
+  cancel(tx: DbTx, actor: AuthenticatedPrincipal | SystemActor, input: EndWithoutSeatInput): Promise<void> {
     return this.endWithoutSeat(tx, actor, input, 'CANCELLED');
   }
 
   private async endWithoutSeat(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     input: EndWithoutSeatInput,
     how: 'FAILED' | 'CANCELLED',
   ): Promise<void> {
@@ -439,7 +355,6 @@ export class AssignmentService {
         { [failed ? 'failedAt' : 'cancelledAt']: input.now.toISOString(), requestId: input.requestId },
       ),
     );
-    await this.giveBackReplaced(tx, actor, current.id, input, failed ? 'GRANT_FAILED' : 'GRANT_CANCELLED');
   }
 
   /** Carries these seats of a subscription to its next period from the first day of it, and ends them that day (the renewal recorded); returns how many. */
@@ -581,33 +496,6 @@ export class AssignmentService {
     }
 
     return current;
-  }
-
-  /**
-   * A grant that ended a right of the person (R-49) did not come to be: the right is open again, so the person is not left with neither (the grace takes it
-   * back with the rest). Same transaction, under the lock of the seat target the grant held.
-   */
-  private async giveBackReplaced(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    assignmentId: string,
-    input: EndWithoutSeatInput,
-    cause: 'GRANT_FAILED' | 'GRANT_CANCELLED',
-  ): Promise<void> {
-    const reopened = await this.repo.reopenReplacedBy(tx, assignmentId);
-    if (reopened === null) return;
-    await this.audit.record(
-      tx,
-      licensingAuditEvent(
-        actor,
-        input.organizationId,
-        'LICENSE_ASSIGNMENT.END_REVERSED',
-        'LicenseAssignment',
-        reopened,
-        { validUntil: await this.organizationReads.businessToday(input.now, tx) },
-        { validUntil: null, requestId: input.requestId, cause },
-      ),
-    );
   }
 
   findByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {

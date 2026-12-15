@@ -10,7 +10,8 @@ export interface ReturnTaskRecord {
   deviceId: string;
   registrationId: string;
   employeeId: string;
-  offboardingCaseId: string;
+  offboardingCaseId: string | null;
+  transferId: string | null;
   departmentId: string | null;
   dueOn: BusinessDate;
   state: ReturnTaskState;
@@ -27,6 +28,13 @@ export interface ReturnTaskRecord {
 export interface OpenReturnTasksInput {
   employeeId: string;
   caseId: string;
+  departmentId: string | null;
+  dueOn: BusinessDate;
+}
+
+export interface OpenTransferReturnTasksInput {
+  employeeId: string;
+  transferId: string;
   departmentId: string | null;
   dueOn: BusinessDate;
 }

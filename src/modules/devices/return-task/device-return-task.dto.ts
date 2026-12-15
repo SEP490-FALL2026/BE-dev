@@ -67,7 +67,12 @@ export const deviceReturnTaskItemSchema = z.strictObject({
     employeeCode: z.string(),
     fullName: z.string(),
   }),
-  offboardingCaseId: z.uuid(),
+  offboardingCaseId: z.uuid().nullable().meta({
+    description: 'Offboarding case that opened the return task, or null when opened by a department transfer.',
+  }),
+  transferId: z.uuid().nullable().meta({
+    description: 'Department transfer that opened the PC return task, or null when opened by an offboarding case.',
+  }),
   department: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
   actingItAdmins: z
     .array(z.strictObject({ id: z.uuid(), fullName: z.string(), bySubstitute: z.boolean() }))

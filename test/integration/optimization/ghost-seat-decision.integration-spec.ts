@@ -69,49 +69,60 @@ describe('the decision of the head on a recommendation (integration, real Postgr
     await w.stop();
   });
 
-  it('AC-2, AC-16, US-10-07 AC-18: a reclaim opens the SBF-18 task with a grace of 7 days, tells the holder once; the IT Admin is refused (409 NOT_BEFORE) before the day and completes it after, so the recommendation is ACCEPTED', async () => {
-    const { dept, seat, rec } = await waiting('DC1');
+  it('AC-2, AC-16, US-10-07 AC-18: when ghost-seat grace is set to 7 days, a reclaim opens SBF-18 with that grace, tells the holder once; IT Admin is refused (409 NOT_BEFORE) before the day and completes it after, so the recommendation is ACCEPTED', async () => {
+    const setGrace = (value: number) =>
+      request(w.server())
+        .put('/api/v1/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS')
+        .set({ Authorization: `Bearer ${w.admin}` })
+        .send({ value, reason: 'test 7-day grace window' })
+        .expect(200);
+    await setGrace(7);
+    try {
+      const { dept, seat, rec } = await waiting('DC1');
 
-    const response = await decide(dept.head, {
-      items: [{ recommendationId: rec }],
-      choice: 'RECLAIM',
-      reason: 'Không dùng nữa',
-    }).expect(201);
+      const response = await decide(dept.head, {
+        items: [{ recommendationId: rec }],
+        choice: 'RECLAIM',
+        reason: 'Không dùng nữa',
+      }).expect(201);
 
-    const [item] = body(response).data.items ?? [];
-    const notBefore = addDays(w.today(), 7);
-    expect(item).toMatchObject({ recommendationId: rec, outcome: 'RECLAIM_DECIDED', notBefore, selfDecided: false });
-    const taskId = String(item.revocationTaskId);
-    expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({
-      state: 'RECLAIM_DECIDED',
-      revocation_task_id: taskId,
-      revocation_not_before: notBefore,
-    });
-    expect((await w.timingOf(taskId)).not_before).toBe(notBefore);
-    expect(await w.noticesOf('REVOCATION_UPCOMING', seat.employeeId)).toHaveLength(1);
-    expect(await decisionRows(rec)).toEqual([
-      expect.objectContaining({ choice: 'RECLAIM', reason: 'Không dùng nữa', self_decided: false, batch_id: null }),
-    ]);
-    expect(w.codeOf(await w.claim(taskId, w.worldItAdmin.account).expect(409))).toBe('PROVISIONING_TASK.NOT_BEFORE');
+      const [item] = body(response).data.items ?? [];
+      const notBefore = addDays(w.today(), 7);
+      expect(item).toMatchObject({ recommendationId: rec, outcome: 'RECLAIM_DECIDED', notBefore, selfDecided: false });
+      const taskId = String(item.revocationTaskId);
+      expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({
+        state: 'RECLAIM_DECIDED',
+        revocation_task_id: taskId,
+        revocation_not_before: notBefore,
+      });
+      expect((await w.timingOf(taskId)).not_before).toBe(notBefore);
+      expect(await w.noticesOf('REVOCATION_UPCOMING', seat.employeeId)).toHaveLength(1);
+      expect(await decisionRows(rec)).toEqual([
+        expect.objectContaining({ choice: 'RECLAIM', reason: 'Không dùng nữa', self_decided: false, batch_id: null }),
+      ]);
+      expect(w.codeOf(await w.claim(taskId, w.worldItAdmin.account).expect(409))).toBe('PROVISIONING_TASK.NOT_BEFORE');
 
-    const pretend = pretendBusinessToday(w.ctx.app, notBefore);
-    await w.claim(taskId, w.worldItAdmin.account).expect(200);
-    await w
-      .revoked(
-        taskId,
-        {
-          completion: 'ACCOUNT_REMOVED',
-          evidence: 'đã gỡ',
-          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
-        },
-        w.worldItAdmin.account,
-      )
-      .expect(200);
-    pretend.mockRestore();
+      const pretend = pretendBusinessToday(w.ctx.app, notBefore);
+      await w.claim(taskId, w.worldItAdmin.account).expect(200);
+      await w
+        .revoked(
+          taskId,
+          {
+            completion: 'ACCOUNT_REMOVED',
+            evidence: 'đã gỡ',
+            evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+          },
+          w.worldItAdmin.account,
+        )
+        .expect(200);
+      pretend.mockRestore();
 
-    expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
-    const events = (await w.auditOf('GHOST_SEAT_RECOMMENDATION', rec)).map((event) => event.action);
-    expect(events).toEqual(expect.arrayContaining(['GHOST_SEAT.DECIDED', 'GHOST_SEAT.CLOSED']));
+      expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
+      const events = (await w.auditOf('GHOST_SEAT_RECOMMENDATION', rec)).map((event) => event.action);
+      expect(events).toEqual(expect.arrayContaining(['GHOST_SEAT.DECIDED', 'GHOST_SEAT.CLOSED']));
+    } finally {
+      await setGrace(0);
+    }
   });
 
   it('AC-3, US-12-15 AC-9: a keep with a reason closes it KEPT and tells the holder nothing', async () => {

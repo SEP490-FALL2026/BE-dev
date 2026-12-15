@@ -31,12 +31,10 @@ const beforeSchema = z.object({
   requestsToCheck: z.number().int().nonnegative(),
 });
 
-/** What is left of those rights when the transfer closes (written by the closing, MF3-C.2): what became of each right. */
+/** What is left of those rights when the transfer closes: what became of each right. */
 const afterSchema = z.object({
   takenOn: businessDate,
-  rights: z.array(
-    z.object({ assignmentId: z.string(), outcome: z.enum(['REVOKED', 'ENDED', 'REGRANTED', 'TAKEN_OVER']) }),
-  ),
+  rights: z.array(z.object({ assignmentId: z.string(), outcome: z.enum(['REVOKED', 'ENDED']) })),
 });
 
 export type TransferSnapshotBefore = z.output<typeof beforeSchema>;

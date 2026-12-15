@@ -3,7 +3,6 @@ import type { SubmitBodyDto } from '../access-request/access-request.dto';
 import { hasSpendStep } from '../access-request/access-request.policy';
 import type { NewAccessRequest } from '../access-request/access-request.types';
 import type { Assessment } from '../access-request/request-facts.service';
-import type { TransferGraceHolding } from '../public/requests.extension-points';
 
 /** What a request that is sent is made of: who sent it, what they asked for, what it was judged by, and the day. */
 export interface SubmittedRequest {
@@ -14,8 +13,6 @@ export interface SubmittedRequest {
   now: Date;
   /** The draft the request is sent from: its row becomes the request. */
   draftId?: string;
-  /** The grace of a transfer in which the person asks again for a right they hold from before it: left out of GH-1/GH-2, and the old right it replaces (`QĐ-110q`, R-49). */
-  graceHold?: TransferGraceHolding | null;
   /** Ticket envelope and 1-based position when submitted as part of a multi-item ticket. */
   ticket?: { id: string; position: number };
 }
@@ -58,9 +55,6 @@ export function newRequestOf(facts: SubmittedRequest): NewAccessRequest {
     },
     draftId: facts.draftId ?? null,
     ...(facts.ticket ? { ticket: facts.ticket } : {}),
-    ...(facts.graceHold
-      ? { limitExemption: 'TRANSFER_GRACE' as const, replacesAssignmentId: facts.graceHold.assignmentId }
-      : {}),
     ...(body.switchFromAssignmentId ? { switchFromAssignmentId: body.switchFromAssignmentId } : {}),
   };
 }
@@ -88,14 +82,6 @@ export function submittedAuditDetail(facts: SubmittedRequest): { [key: string]: 
     amountMinor: pricing.amount?.amountMinor.toString() ?? null,
     amountCurrency: pricing.amount?.currency ?? null,
     budgetYear: pricing.budgetYear,
-    // The grace of a transfer (`QĐ-110q`, R-49): the request is left out of GH-1/GH-2 and replaces the right the person holds from before it.
-    ...(facts.graceHold
-      ? {
-          limitExemption: 'TRANSFER_GRACE',
-          replacesAssignmentId: facts.graceHold.assignmentId,
-          transferId: facts.graceHold.transferId,
-        }
-      : {}),
     ...(body.switchFromAssignmentId ? { switchFromAssignmentId: body.switchFromAssignmentId } : {}),
   };
 }

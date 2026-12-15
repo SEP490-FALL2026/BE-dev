@@ -64,15 +64,27 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
       ],
       [
         'TRANSFER_RIGHTS_REVOKING',
-        { transferId: CASE_ID, employeeId: AN, rightCount: 3, toDepartmentId: NEW_DEPT },
+        { transferId: CASE_ID, employeeId: AN, rightCount: 3, dueOn: '2026-12-14', audience: 'IT_ADMIN' },
         'vi',
-        'Thời gian giữ quyền đã hết; 3 quyền phần mềm của Nguyễn Văn An (NV0001) thuộc phòng cũ đang được thu hồi (đã chuyển sang phòng Kỹ thuật).',
+        'Nguyễn Văn An (NV0001) chuyển phòng: quyền của phòng cũ (3 phần mềm) được thu hồi từ 14/12/2026.',
       ],
       [
         'TRANSFER_RIGHTS_REVOKING',
-        { transferId: CASE_ID, employeeId: AN, rightCount: 3, toDepartmentId: NEW_DEPT },
+        { transferId: CASE_ID, employeeId: AN, rightCount: 3, dueOn: '2026-12-14', audience: 'IT_ADMIN' },
         'en',
-        'The grace period is over; 3 software rights of Nguyễn Văn An (NV0001) from the old department are being revoked (moved to Kỹ thuật).',
+        'Nguyễn Văn An (NV0001) moved department: the rights of the old department (3 software) are revoked from 14 Dec 2026.',
+      ],
+      [
+        'TRANSFER_RIGHTS_REVOKING',
+        { transferId: CASE_ID, employeeId: AN, rightCount: 3, dueOn: '2026-12-14', audience: 'MOVER' },
+        'vi',
+        'Quyền của phòng cũ (3 phần mềm) được thu hồi từ 14/12/2026. Cần dùng tiếp ở phòng mới thì gửi Request sau khi IT thu hồi xong.',
+      ],
+      [
+        'TRANSFER_RIGHTS_REVOKING',
+        { transferId: CASE_ID, employeeId: AN, rightCount: 3, dueOn: '2026-12-14', audience: 'MOVER' },
+        'en',
+        'The rights of the old department (3 software) are revoked from 14 Dec 2026. To keep using one in the new department, send a request after IT has revoked it.',
       ],
       [
         'ABRUPT_DEPARTURE_RECORDED',

@@ -25,7 +25,7 @@ const PROGRESS = progressOf({
       itHandoverPending: 1,
       mailboxLockPending: 2,
     },
-    transfers: { inGrace: 5, graceEndingSoon: 2, revoking: 1, revocationFailed: 0 },
+    transfers: { revoking: 1, revocationFailed: 0 },
   },
   seats: { returned: 6, reused: 3 },
   plansBelowMinimum: 2,
@@ -170,7 +170,7 @@ describe('ItAdminDashboardService', () => {
     });
     expect(overview.calendar).toEqual({ from: '2026-10-23', to: '2026-11-06' });
     expect(overview.sections.departures.upcoming).toMatchObject({ state: 'COUNTED', count: 3 });
-    expect(overview.sections.transfers.graceEndingSoon.count).toBe(2);
+    expect(overview.sections.transfers.revoking.count).toBe(1);
     expect(overview.sections.seatsReturned.reusedThisMonth.count).toBe(3);
     expect(overview.sections.plansBelowVendorAdminMinimum.count).toBe(2);
     expect(overview.sections.workspacesBelowVendorAdminMinimum.count).toBe(1);

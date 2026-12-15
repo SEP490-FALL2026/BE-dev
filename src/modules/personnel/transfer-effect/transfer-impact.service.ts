@@ -2,14 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogResponsibilityApi } from '../../catalog/public/catalog-responsibility.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsApi } from '../../requests/public/requests.api';
 import {
   commitmentToRelease,
   rightToRevokeOf,
   vendorAdminRoleLabel,
 } from '../departure-deadline/departure-impact.policy';
-import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-effect.policy';
+import { heldOnOrBefore } from './transfer-effect.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
 import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
@@ -29,22 +28,22 @@ export class TransferImpactService {
   constructor(
     private readonly licensing: LicensingApi,
     private readonly requests: RequestsApi,
-    private readonly parameters: OperatingParametersApi,
     private readonly responsibilities: CatalogResponsibilityApi,
   ) {}
 
   async impactOf(tx: DbTx, input: TransferImpactInput): Promise<TransferImpact> {
     const seats = await this.licensing.listPersonalSeatsOf(input.employeeId, input.today, tx);
-    // The picture of the rights the day the transfer takes effect would keep (the very call `TransferEffectsService` makes) and the rights the sweeper of
-    // the grace then takes back from it (`rightsToTakeBack`, which tells an old right by `isOldRightOf`): one definition of the old rights for the grace and for this reading.
-    const picture = heldOnOrBefore(seats, input.effectiveOn);
-    const toTakeBack = rightsToTakeBack(seats, {
-      effectiveOn: input.effectiveOn,
-      pictureIds: picture.map((seat) => seat.assignmentId),
-    });
     const gone = await this.requests.previewBeneficiaryGone(tx, {
       employeeId: input.employeeId,
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: input.fromDepartmentId },
+    });
+    // Exclude assignments of QUEUED GRANT tasks that will be cancelled first, matching `TransferEffectsService.apply` (§14.2).
+    const cancelledAssignmentIds = new Set(gone.cancelledAssignmentIds);
+    const remainingSeats = seats.filter((seat) => !cancelledAssignmentIds.has(seat.assignmentId));
+    const picture = heldOnOrBefore(remainingSeats, input.effectiveOn);
+    const toTakeBack = rightsToTakeBack(remainingSeats, {
+      effectiveOn: input.effectiveOn,
+      pictureIds: picture.map((seat) => seat.assignmentId),
     });
     // Step (1) cancelled requests first, then step (2) unused right months on remaining commitments after subtracting (1).
     const alreadyReleasedByRequest = new Map<string, bigint>();
@@ -75,7 +74,6 @@ export class TransferImpactService {
     });
     const openRequestsToCancel = gone.wouldCancel.map(ofItem);
     const provisioningInFlight = gone.needsItCheck.map(ofItem);
-    const grace = await this.graceDays(input.effectiveOn, input.today);
 
     return {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),
@@ -89,24 +87,6 @@ export class TransferImpactService {
         vendorAdminRoleLabel,
       ),
       headSuccessorRequired: input.headSuccessorRequired,
-      ...grace,
     };
-  }
-
-  /** The last day of the grace and the day of the reminder, from the two parameters and the days off of the calendar of the organization. */
-  private async graceDays(
-    effectiveOn: string,
-    today: string,
-  ): Promise<Pick<TransferImpact, 'graceEndsOn' | 'graceReminderOn'>> {
-    const startsOn = graceStartsOn(effectiveOn, today);
-    const grace = graceOf({
-      effectiveOn,
-      notedOn: today,
-      workingDays: Number(await this.parameters.getValue('TRANSFER_GRACE_WORKING_DAYS')),
-      reminderWorkingDays: Number(await this.parameters.getValue('TRANSFER_GRACE_REMINDER_WORKING_DAYS')),
-      nonWorkingDates: await this.parameters.getNonWorkingDates(startsOn, graceWindowEnd(startsOn)),
-    });
-
-    return { graceEndsOn: grace.endsOn, graceReminderOn: grace.reminderOn };
   }
 }

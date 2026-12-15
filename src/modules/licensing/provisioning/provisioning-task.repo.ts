@@ -11,6 +11,7 @@ import type {
   RevocationCompletion,
   RevocationSource,
 } from '../public/licensing.types';
+import type { GrantTaskRef } from '../public/licensing-open-grants.types';
 import { SUMMARY_SELECT, WITH_ASSIGNMENT, toRecord, type ProvisioningTaskRecord } from './provisioning-task.types';
 
 export interface TaskPageFilter {
@@ -336,11 +337,70 @@ export class ProvisioningTaskRepo {
     return this.find(locked[0].id, tx);
   }
 
+  /** Reads the latest `GRANT`/`EXTEND` task of a request (or group line) without locking, for transfer preview. */
+  async findGrantRefOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<GrantTaskRef | null> {
+    const row = await tx.provisioningTask.findFirst({
+      where: { requestId, kind: { in: ['GRANT', 'EXTEND'] }, ...(employeeId ? { assignment: { employeeId } } : {}) },
+      select: {
+        id: true,
+        kind: true,
+        status: true,
+        assignmentId: true,
+        assignment: { select: { subscriptionId: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    return row
+      ? {
+          taskId: row.id,
+          kind: row.kind === 'EXTEND' ? 'EXTEND' : 'GRANT',
+          status: row.status,
+          assignmentId: row.assignmentId,
+          subscriptionId: row.assignment.subscriptionId,
+        }
+      : null;
+  }
+
+  /** Locks the latest `GRANT`/`EXTEND` task per `(requestId, employeeId?)` ordered by `t.id ASC` (`FOR UPDATE OF t`, tier 3a, §14.2). */
+  async lockGrantsOfRequests(
+    tx: DbTx,
+    refs: readonly { requestId: string; employeeId?: string }[],
+  ): Promise<Map<string, GrantTaskRef>> {
+    if (refs.length === 0) return new Map();
+    const requestIds = refs.map((ref) => ref.requestId);
+    const employeeIds = refs.map((ref) => ref.employeeId ?? null);
+    const rows = await tx.$queryRaw<(GrantTaskRef & { requestId: string })[]>`
+      WITH wanted AS (SELECT * FROM unnest(${requestIds}::uuid[], ${employeeIds}::uuid[]) AS w(request_id, employee_id)),
+      latest AS (
+        SELECT DISTINCT ON (w.request_id) t.id FROM wanted w
+        JOIN provisioning_tasks t ON t.request_id = w.request_id AND t.kind IN ('GRANT', 'EXTEND')
+        JOIN license_assignments a ON a.id = t.assignment_id
+        WHERE w.employee_id IS NULL OR a.employee_id = w.employee_id
+        ORDER BY w.request_id, t.created_at DESC, t.id DESC
+      )
+      SELECT t.id AS "taskId", t.request_id AS "requestId", t.kind::text AS "kind", t.status::text AS "status",
+             t.assignment_id AS "assignmentId", a.subscription_id AS "subscriptionId"
+        FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
+       WHERE t.id IN (SELECT id FROM latest) ORDER BY t.id ASC FOR UPDATE OF t`;
+    return new Map(rows.map(({ requestId, ...ref }) => [requestId, ref]));
+  }
+
+  /** Reads the latest `GRANT` task status of an assignment without locking (`ORDER BY created_at DESC LIMIT 1`, §14.1). */
+  async latestGrantOfAssignment(tx: DbTx, assignmentId: string): Promise<ProvisioningTaskStatus | null> {
+    const row = await tx.provisioningTask.findFirst({
+      where: { assignmentId, kind: 'GRANT' },
+      select: { status: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    return row?.status ?? null;
+  }
+
   /**
-   * The cancellation of a task whose request was withdrawn: the end of it. A failure it had stays on the task, but a cancelled task
-   * waits for no try (`provisioning_tasks_status_columns`), so the moment of the next one goes.
+   * The cancellation of a task whose request was withdrawn or cancelled on transfer effective day: the end of it. A failure
+   * it had stays on the task, but a cancelled task waits for no try (`provisioning_tasks_status_columns`), so the moment of
+   * the next one goes. `appUserId` is null when cancelled automatically by `SYSTEM` (`TRANSFER_EFFECTIVE`).
    */
-  async markCancelled(tx: DbTx, id: string, appUserId: string, reason: string, now: Date): Promise<void> {
+  async markCancelled(tx: DbTx, id: string, appUserId: string | null, reason: string, now: Date): Promise<void> {
     await tx.provisioningTask.update({
       where: { id },
       data: {

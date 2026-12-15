@@ -300,19 +300,6 @@ export interface K1YearStartApplyInput {
   }[];
 }
 
-export interface K1TransferAllocationInput {
-  lockSubjectKey: string;
-  invoiceIds: readonly string[];
-  billingAnchorOn: BusinessDate;
-  endedOn: BusinessDate;
-  oldCostCenterId: string;
-  newCostCenterId: string;
-  oldRequestIds: readonly string[];
-  newRequestId: string | null;
-  reference: string;
-  now: Date;
-}
-
 export interface ExcessLicenseGrantInput {
   organizationId: string;
   licenseLotId: string;

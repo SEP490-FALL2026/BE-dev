@@ -2,6 +2,7 @@ import { WITHDRAWAL_CANCEL_REASON, type ProvisioningTaskStatus } from '../../pub
 import {
   BENEFICIARY_LEFT_CANCEL_REASON,
   BENEFICIARY_TRANSFERRED_CANCEL_REASON,
+  TRANSFER_EFFECTIVE_CANCEL_REASON,
   type GrantCancelCause,
 } from '../../public/licensing-open-grants.types';
 
@@ -27,7 +28,8 @@ export type GrantCancelAction =
   /** The task failed and the requester withdrew: the IT Admin closes it as cancelled, and only then does the request end. */
   | 'WAIT_FOR_IT_ADMIN'
   | 'COMPLETED'
-  | 'ENDED';
+  | 'ENDED'
+  | 'NOT_APPLICABLE';
 
 /** The reason a task keeps when it is cancelled for this cause (a text of the task, not a value of an enum). */
 export function cancelReasonOf(cause: GrantCancelCause): string {
@@ -36,6 +38,8 @@ export function cancelReasonOf(cause: GrantCancelCause): string {
       return BENEFICIARY_LEFT_CANCEL_REASON;
     case 'BENEFICIARY_TRANSFERRED':
       return BENEFICIARY_TRANSFERRED_CANCEL_REASON;
+    case 'TRANSFER_EFFECTIVE':
+      return TRANSFER_EFFECTIVE_CANCEL_REASON;
     case 'REQUESTER_WITHDREW':
       return WITHDRAWAL_CANCEL_REASON;
   }
@@ -46,6 +50,9 @@ export function grantCancelAction(
   cause: GrantCancelCause,
   hasEvidence: boolean,
 ): GrantCancelAction {
+  if (cause === 'TRANSFER_EFFECTIVE') {
+    return status === 'QUEUED' ? 'CANCEL' : 'NOT_APPLICABLE';
+  }
   // A task of a transferred beneficiary that is open, in any state, is cancelled only on the confirmation of the check with the vendor.
   const vendorCheckMissing = cause === 'BENEFICIARY_TRANSFERRED' && !hasEvidence;
   switch (status) {

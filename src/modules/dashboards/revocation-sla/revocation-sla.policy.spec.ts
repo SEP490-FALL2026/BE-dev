@@ -1,13 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
-import {
-  medianOf,
-  outcomeOf,
-  rowsOf,
-  summaryOf,
-  transferReRequestsOf,
-  type SlaTask,
-  type SlaUnit,
-} from './revocation-sla.policy';
+import { medianOf, outcomeOf, rowsOf, summaryOf, type SlaTask, type SlaUnit } from './revocation-sla.policy';
 
 const none = new Set<BusinessDate>();
 const noLate = new Set<string>();
@@ -275,35 +267,18 @@ describe('summaryOf and rowsOf: the rate is of the units judged (finished or ove
   });
 });
 
-describe('transferReRequestsOf: a new request of a person in the grace of their transfer, granted by its last day', () => {
-  const graces = [
-    { employeeId: 'p-1', effectiveOn: '2026-11-16', graceEndsOn: '2026-11-20' },
-    { employeeId: 'p-2', effectiveOn: '2026-11-16', graceEndsOn: '2026-11-20' },
-  ];
+describe('outcomeOf: standalone revocation task (`source = TASK`)', () => {
+  const taskUnit = unit('2026-12-11', '2026-12-15', { source: 'TASK', id: 'task-1' });
 
-  it('counts the requests and the ones granted by the last day of the grace, the last day included', () => {
-    const result = transferReRequestsOf(
-      [
-        { requesterEmployeeId: 'p-1', submittedOn: '2026-11-17', grantedOn: '2026-11-20' },
-        { requesterEmployeeId: 'p-1', submittedOn: '2026-11-18', grantedOn: '2026-11-23' },
-        { requesterEmployeeId: 'p-2', submittedOn: '2026-11-16', grantedOn: null },
-        { requesterEmployeeId: 'p-2', submittedOn: '2026-11-17', grantedOn: '2026-11-17' },
-      ],
-      graces,
-    );
-
-    expect(result).toEqual({ total: 4, provisionedWithinGrace: 2 });
-  });
-
-  it('leaves out a request that falls in no grace of that person (another transfer, or none)', () => {
+  it('is on time when completed on or before dueOn, late after, and overdue when open past dueOn', () => {
     expect(
-      transferReRequestsOf(
-        [
-          { requesterEmployeeId: 'p-1', submittedOn: '2026-11-21', grantedOn: '2026-11-21' },
-          { requesterEmployeeId: 'p-9', submittedOn: '2026-11-17', grantedOn: '2026-11-17' },
-        ],
-        graces,
-      ),
-    ).toEqual({ total: 0, provisionedWithinGrace: 0 });
+      outcomeOf(taskUnit, [done('2026-12-15')], { today: '2026-12-16', nonWorking: none, lateCaseIds: noLate }),
+    ).toMatchObject({ state: 'FINISHED', onTime: true });
+    expect(
+      outcomeOf(taskUnit, [done('2026-12-16')], { today: '2026-12-16', nonWorking: none, lateCaseIds: noLate }),
+    ).toMatchObject({ state: 'FINISHED', onTime: false });
+    expect(
+      outcomeOf(taskUnit, [open('QUEUED')], { today: '2026-12-16', nonWorking: none, lateCaseIds: noLate }),
+    ).toMatchObject({ state: 'OVERDUE_OPEN' });
   });
 });

@@ -30,7 +30,6 @@ const ANSWER = {
     { key: { id: null, name: null }, completed: 2, onTime: 1, overdueOpen: 0, medianWorkingDays: 1, onTimeRate: 0.5 },
   ],
   pagination: { page: 1, pageSize: 20, totalItems: 2, totalPages: 1 },
-  transferReRequests: { total: 2, provisionedWithinGrace: 1 },
 };
 const ALL_ROLES = ['EMPLOYEE', 'MANAGER', 'IT_ADMIN', 'SUPER_ADMIN', 'FINANCE', 'SPENDING_APPROVER'];
 
@@ -111,12 +110,27 @@ describe('report of the SLA of the revocations (e2e, no database)', () => {
     });
   });
 
+  it('accepts source=TASK in addition to OFFBOARDING and TRANSFER', async () => {
+    await request(app.getHttpServer())
+      .get(PATH)
+      .query({ source: 'TASK' })
+      .set('Authorization', bearer(principal(['SUPER_ADMIN'])))
+      .expect(200);
+
+    expect(report).toHaveBeenCalledWith(expect.anything(), {
+      source: 'TASK',
+      groupBy: 'department',
+      page: 1,
+      pageSize: 20,
+    });
+  });
+
   it.each([
     ['a day that does not exist', { from: '2026-02-30' }],
     ['a day that is not a day', { to: 'soon' }],
     ['a range that ends before it starts', { from: '2026-11-14', to: '2026-11-01' }],
     ['a range of over a year', { from: '2025-01-01', to: '2026-11-14' }],
-    ['a source that is not one of the two', { source: 'RETURN' }],
+    ['a source that is not one of the three', { source: 'RETURN' }],
     ['a grouping that is not one of the two', { groupBy: 'person' }],
     ['a page size over the limit', { pageSize: 101 }],
     ['a page that is not a number', { page: 'first' }],

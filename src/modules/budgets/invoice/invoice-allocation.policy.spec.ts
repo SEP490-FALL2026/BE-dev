@@ -1,9 +1,4 @@
-import {
-  applyPairYearAllocations,
-  deriveK1AllocationMonths,
-  planK1TransferAllocationOffsets,
-  splitK1AnnualInvoice,
-} from './invoice-allocation.policy';
+import { applyPairYearAllocations, deriveK1AllocationMonths, splitK1AnnualInvoice } from './invoice-allocation.policy';
 
 describe('invoice-allocation.policy', () => {
   describe('deriveK1AllocationMonths (F9(b))', () => {
@@ -153,66 +148,6 @@ describe('invoice-allocation.policy', () => {
         taxVarianceMinor: c.expectedTaxVariance,
         uncommittedExcessMinor: c.expectedUncommittedExcess,
       });
-    });
-  });
-
-  describe('planK1TransferAllocationOffsets (F8)', () => {
-    it('moves remaining months >= 2027-04-01 from old CC to new CC with TRANSFER_OUT and TRANSFER_IN', () => {
-      const months = deriveK1AllocationMonths('2026-11-01');
-      const existingLines = months.map((month, idx) => ({
-        id: `alloc-${idx}`,
-        invoiceId: 'inv-1',
-        month,
-        bucket: 'COST_CENTER' as const,
-        costCenterId: 'cc-a',
-        commitmentId: null,
-        amountMinor: 495_000n,
-        taxPartMinor: 45_000n,
-        kind: 'ORIGINAL' as const,
-        adjustsAllocationId: null,
-        createdAt: new Date('2026-11-20T00:00:00Z'),
-      }));
-
-      const plan = planK1TransferAllocationOffsets({
-        transferStartMonth: '2027-04-01',
-        oldCostCenterId: 'cc-a',
-        newCostCenterId: 'cc-b',
-        existingLines,
-      });
-
-      expect(plan.offsets).toHaveLength(14); // 7 TRANSFER_OUT + 7 TRANSFER_IN (04..10/2027)
-      expect(plan.offsets.filter((o) => o.kind === 'TRANSFER_OUT')).toHaveLength(7);
-      expect(plan.offsets.filter((o) => o.kind === 'TRANSFER_IN')).toHaveLength(7);
-      expect(plan.offsets.every((o) => o.month >= '2027-04-01')).toBe(true);
-      expect(
-        plan.offsets
-          .filter((o) => o.kind === 'TRANSFER_OUT')
-          .every((o) => o.amountMinor === -495_000n && o.taxPartMinor === 0n && o.costCenterId === 'cc-a'),
-      ).toBe(true);
-      expect(
-        plan.offsets
-          .filter((o) => o.kind === 'TRANSFER_IN')
-          .every((o) => o.amountMinor === 495_000n && o.taxPartMinor === 45_000n && o.costCenterId === 'cc-b'),
-      ).toBe(true);
-      expect(plan.movedByInvoiceYear).toEqual([
-        {
-          invoiceId: 'inv-1',
-          year: 2027,
-          movedAmountMinor: 3_465_000n,
-          movedTaxPartMinor: 315_000n,
-        },
-      ]);
-    });
-
-    it('returns empty plan when oldCostCenterId equals newCostCenterId', () => {
-      const plan = planK1TransferAllocationOffsets({
-        transferStartMonth: '2027-04-01',
-        oldCostCenterId: 'cc-a',
-        newCostCenterId: 'cc-a',
-        existingLines: [],
-      });
-      expect(plan.offsets).toEqual([]);
-      expect(plan.movedByInvoiceYear).toEqual([]);
     });
   });
 });

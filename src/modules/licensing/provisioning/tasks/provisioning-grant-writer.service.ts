@@ -54,7 +54,7 @@ export class ProvisioningGrantWriter {
     planned: Planned,
   ): Promise<ProvisioningTaskRecord> {
     const { answer, plan, organization, today, inCharge, maxAttempts } = planned;
-    const { bySubstitute, lockedRevocation } = await this.lockAndAuthorize(tx, actor, answer);
+    const { bySubstitute } = await this.lockAndAuthorize(tx, actor, answer);
     const claimed = await this.claimGrantableRequest(tx, input, answer, plan);
     const subscriptionId = await this.subscriptionOf(
       tx,
@@ -66,20 +66,11 @@ export class ProvisioningGrantWriter {
     );
     const target = await this.lockGrantTarget(tx, plan, subscriptionId, input.subscriptionId, claimed, today);
     await this.assertLockedK4Grantable(tx, plan, target, input.requestId);
-    const replaced = await this.replacements.endReplacedRight(tx, actor, {
-      claimed,
-      target,
-      requestId: input.requestId,
-      today,
-      organizationId: organization.id,
-      lockedRevocation,
-    });
     const purchase = await this.reserveSeat(tx, actor, {
       plan,
       target,
       requested: input.purchase,
       today,
-      carriesOn: replaced !== null,
       requestId: input.requestId,
       beneficiaryEmployeeId: claimed.employeeId,
     });
@@ -88,7 +79,6 @@ export class ProvisioningGrantWriter {
       planned,
       claimed,
       target,
-      replaced,
     });
 
     return this.claimInsertedTask(tx, actor, {
@@ -99,7 +89,6 @@ export class ProvisioningGrantWriter {
       maxAttempts,
       provisioningType: plan.provisioningType,
       purchase,
-      carriesOn: replaced !== null,
       selfExecuted: holder.selfExecuted,
       bySubstitute,
       ...(claimed.grantDueOn ? { dueOn: claimed.grantDueOn } : {}),
@@ -151,16 +140,13 @@ export class ProvisioningGrantWriter {
       planned: Planned;
       claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>;
       target: SeatTarget;
-      replaced: string | null;
     },
   ) {
-    const { input, planned, claimed, target, replaced } = facts;
+    const { input, planned, claimed, target } = facts;
     const { answer, serviceIdentifier, organization, today, holderContractEnd, holderHasTerm } = planned;
     const holder = await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today });
-    const k1Terms = await this.k1GrantFields(
-      tx,
+    const k1Terms = this.k1GrantFields(
       target,
-      replaced,
       today,
       this.endOfSeat(claimed, today, { contractEnd: holderContractEnd, hasTerm: holderHasTerm }),
     );
@@ -172,7 +158,6 @@ export class ProvisioningGrantWriter {
       holder,
       effectiveFrom: today,
       expectedEndDate: k1Terms.expectedEndDate,
-      replacesAssignmentId: replaced,
       ...(k1Terms.k1Fields ?? {}),
     });
 
@@ -187,12 +172,8 @@ export class ProvisioningGrantWriter {
       beneficiaryEmployeeId: answer.employeeId,
       ...(answer.seat === 'SERVICE' ? { departmentId: answer.serviceAccount.departmentId } : {}),
     });
-    const lockedRevocation =
-      answer.seat === 'PERSONAL' && answer.replacesAssignmentId
-        ? await this.replacements.lockLiveRevocation(tx, answer.replacesAssignmentId)
-        : null;
 
-    return { bySubstitute, lockedRevocation };
+    return { bySubstitute };
   }
 
   private async reserveSeat(
@@ -203,21 +184,18 @@ export class ProvisioningGrantWriter {
       target: SeatTarget;
       requested: GrantInput['purchase'];
       today: string;
-      carriesOn: boolean;
       requestId: string;
       beneficiaryEmployeeId: string;
     },
   ) {
-    const { plan, target, today, carriesOn } = facts;
+    const { plan, target, today } = facts;
     if (plan.provisioningType === 'K2' && target.seatCounting === 'MEMBERS' && target.subscriptionLineId) {
-      if (!carriesOn) {
-        const future = await this.seatLedger.futureMemberChanges(target.subscriptionLineId, today, tx);
-        const effectiveOn = memberGrantEffectiveOn(today, future);
-        await this.seatLedger.recordMember(tx, target.subscriptionLineId, 1, effectiveOn, {
-          recordedByEmployeeId: actor.employeeId,
-          alreadyLocked: true,
-        });
-      }
+      const future = await this.seatLedger.futureMemberChanges(target.subscriptionLineId, today, tx);
+      const effectiveOn = memberGrantEffectiveOn(today, future);
+      await this.seatLedger.recordMember(tx, target.subscriptionLineId, 1, effectiveOn, {
+        recordedByEmployeeId: actor.employeeId,
+        alreadyLocked: true,
+      });
 
       return { purchased: false as const };
     }
@@ -233,7 +211,6 @@ export class ProvisioningGrantWriter {
       target,
       purchased: decision.purchased,
       stock,
-      carriesOn,
       requestId: facts.requestId,
       beneficiaryEmployeeId: facts.beneficiaryEmployeeId,
       today,
@@ -320,7 +297,6 @@ export class ProvisioningGrantWriter {
       target: SeatTarget;
       purchased: boolean;
       stock: PoolStock | null;
-      carriesOn: boolean;
       requestId: string;
       beneficiaryEmployeeId: string;
       today: string;
@@ -381,28 +357,16 @@ export class ProvisioningGrantWriter {
     });
   }
 
-  private async k1GrantFields(
-    tx: DbTx,
+  private k1GrantFields(
     target: SeatTarget,
-    replaced: string | null,
     today: string,
     defaultEndDate: string | null,
-  ): Promise<{
+  ): {
     expectedEndDate: string | null;
     k1Fields: { personalCommitmentMonths: 1 | 12; billingAnchorOn: string } | null;
-  }> {
+  } {
     if (target.provisioningType !== 'K1') {
       return { expectedEndDate: defaultEndDate, k1Fields: null };
-    }
-    const replacedTerms = replaced !== null ? await this.replacements.k1TermsOfReplaced(tx, replaced) : null;
-    if (replacedTerms?.personalCommitmentMonths === 12) {
-      return {
-        expectedEndDate: replacedTerms.expectedEndDate ?? defaultEndDate,
-        k1Fields: {
-          personalCommitmentMonths: 12,
-          billingAnchorOn: replacedTerms.billingAnchorOn ?? today,
-        },
-      };
     }
 
     return {

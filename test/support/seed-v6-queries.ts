@@ -179,11 +179,6 @@ export async function queryVd15BadMilestones(ctx: HttpTestApp) {
        FROM department_transfers
       WHERE status = 'PENDING' AND effective_on >= $1::date AND effective_on < $2::date
      UNION ALL
-     SELECT 'transfer.grace_ends', to_char(grace_ends_on, 'YYYY-MM-DD')
-       FROM department_transfers
-      WHERE status = 'EFFECTIVE' AND grace_ends_on IS NOT NULL
-        AND grace_ends_on >= $1::date AND grace_ends_on < $2::date
-     UNION ALL
      SELECT 'offboarding.last_working_day', to_char(last_working_day, 'YYYY-MM-DD')
        FROM offboarding_cases
       WHERE state = 'HANDING_OVER' AND last_working_day >= $1::date AND last_working_day < $2::date`,
@@ -254,14 +249,16 @@ export async function queryVd16DemoMapMismatches(ctx: HttpTestApp): Promise<stri
     'NV-DES5:LEFT:true|NV-ENG4:LEFT:false|NV-ENG6:LEFT:false|NV-ENG7:LEFT:true|NV-ITA3:HANDING_OVER:false';
   if (offKey !== wantOff) mismatches.push(`offboardings: ${offKey}`);
 
-  const { rows: tr } = await ctx.sql.query<{ code: string; status: string }>(
-    `SELECT e.employee_code AS code, t.status::text FROM department_transfers t
+  const { rows: tr } = await ctx.sql.query<{ code: string; status: string; closed: boolean }>(
+    `SELECT e.employee_code AS code, t.status::text, (t.closed_at IS NOT NULL) AS closed FROM department_transfers t
        JOIN employees e ON e.id = t.employee_id
-      WHERE e.employee_code IN ('NV-DES4', 'NV-ENG3', 'NV-ITO1', 'NV-ITO2')
+      WHERE e.employee_code IN ('NV-DES4', 'NV-ENG3', 'NV-ENG8', 'NV-ENG9', 'NV-ITO1', 'NV-ITO2')
       ORDER BY e.employee_code`,
   );
-  const trKey = tr.map((r) => `${r.code}:${r.status}`).join('|');
-  if (trKey !== 'NV-DES4:PENDING|NV-ENG3:PENDING|NV-ITO1:EFFECTIVE|NV-ITO2:EFFECTIVE') {
+  const trKey = tr.map((r) => `${r.code}:${r.status}:${r.closed}`).join('|');
+  const wantTrPrefix =
+    'NV-DES4:PENDING:false|NV-ENG3:PENDING:false|NV-ENG8:EFFECTIVE:false|NV-ENG9:EFFECTIVE:true|NV-ITO1:EFFECTIVE:false|NV-ITO2:EFFECTIVE:';
+  if (trKey !== `${wantTrPrefix}false` && trKey !== `${wantTrPrefix}true`) {
     mismatches.push(`transfers: ${trKey}`);
   }
 

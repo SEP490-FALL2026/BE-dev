@@ -37,7 +37,7 @@ const commitmentSchema = z.strictObject({
 const impactShape = {
   rightsToRevoke: z.array(rightToRevokeSchema).max(PREVIEW_ARRAY_MAX).meta({
     description:
-      'The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the rights of the old department that the grace ends with, the very ones the system then opens a revocation for (granted after the transfer takes effect, ended or without a revocation are not in it).',
+      'The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the old-department rights held on the effective date that a revocation can take away.',
   }),
   openRequestsToCancel: z.array(openRequestSchema).max(PREVIEW_ARRAY_MAX).meta({
     description:
@@ -76,12 +76,6 @@ const transferImpactShape = buildTransferImpactShape(impactShape);
 
 const transferPreviewSchema = z.strictObject({
   ...transferImpactShape,
-  graceEndsOn: responseBusinessDate.meta({
-    description: 'The last day the person keeps the rights of the old department.',
-  }),
-  graceReminderOn: responseBusinessDate.meta({
-    description: 'The day the person is told once more that the rights are about to be taken back.',
-  }),
 });
 
 export class DeparturePreviewResponseDto extends createZodDto(successEnvelopeSchema(departurePreviewSchema)) {}

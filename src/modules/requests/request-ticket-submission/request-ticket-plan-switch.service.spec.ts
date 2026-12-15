@@ -51,7 +51,6 @@ function okCheck(planId: string, applicationId: string): ItemCheck {
     term: { start: '2026-06-01', months: 6, end: '2026-11-30', cutAt: null, startedMonths: 6 },
     target: { provisioningType: 'K2' as TermKind, applicationId },
     heldAccess: null,
-    graceHold: null,
     termRefusal: null,
     contractEndDate: null,
   } as unknown as Assessment;

@@ -76,6 +76,7 @@ export function toReturnTaskItem(
     },
     employee,
     offboardingCaseId: row.offboardingCaseId,
+    transferId: row.transferId,
     department: row.departmentId ? (context.departments.get(row.departmentId) ?? null) : null,
     actingItAdmins: acting,
     waiting: acting.length === 0,

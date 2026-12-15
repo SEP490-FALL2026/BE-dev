@@ -7,7 +7,7 @@ import { counted, type DashboardSection } from '../section/dashboard-section.pol
  * and of the Super Admin show them (SPEC P21, R5 E1, E2, E6, E9). Pure: no store, no clock.
  */
 export interface DashboardProgress {
-  /** The calendar of the next working days the counts of `upcoming` are over: the client reads the rows with the same days (`lastWorkingDayFrom/To`, `graceEndsFrom`/`graceEndsBefore`). */
+  /** The calendar of the next working days the counts of `upcoming` are over: the client reads the rows with the same days (`lastWorkingDayFrom/To`). */
   calendar: { from: string; to: string };
   departures: {
     upcoming: DashboardSection;
@@ -18,8 +18,6 @@ export interface DashboardProgress {
     mailboxLockPending: DashboardSection;
   };
   transfers: {
-    inGrace: DashboardSection;
-    graceEndingSoon: DashboardSection;
     revoking: DashboardSection;
     revocationFailed: DashboardSection;
   };
@@ -62,8 +60,6 @@ export function progressOf(facts: ProgressFacts): DashboardProgress {
       mailboxLockPending: counted(departures.mailboxLockPending, null),
     },
     transfers: {
-      inGrace: counted(transfers.inGrace, null),
-      graceEndingSoon: counted(transfers.graceEndingSoon, null),
       revoking: counted(transfers.revoking, null),
       revocationFailed: counted(transfers.revocationFailed, null),
     },

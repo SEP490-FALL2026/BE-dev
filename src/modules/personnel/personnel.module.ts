@@ -99,7 +99,6 @@ import { MyTransferService } from './transfer-effect/my-transfer.service';
 import { TransferClosureListener } from './transfer-effect/transfer-closure.listener';
 import { TransferClosureService } from './transfer-effect/transfer-closure.service';
 import { TransferEffectsService } from './transfer-effect/transfer-effects.service';
-import { TransferGraceHoldListener } from './transfer-effect/transfer-grace-hold.listener';
 import { TransferEffectSweeper } from './transfer-effect/transfer-effect.job';
 import { TransferEffectRepo } from './transfer-effect/transfer-effect.repo';
 import { TransferEffectiveService } from './transfer-effect/transfer-effective.service';
@@ -220,7 +219,6 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     TransferEffectSweeper,
     TransferClosureService,
     TransferClosureListener,
-    TransferGraceHoldListener,
     TransferTellingService,
     TransferRevocationService,
     TransferOldRightsService,

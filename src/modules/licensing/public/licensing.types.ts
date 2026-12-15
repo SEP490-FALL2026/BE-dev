@@ -216,11 +216,6 @@ export type GrantRequestAnswer =
        * end by term (`qd96-100-approved-end-date`, `Q-03` a1).
        */
       termBound: boolean;
-      /**
-       * The right of the person the request replaces (R-49): a request sent in the grace of a transfer for software they hold. The grant ends it the day it
-       * is given when it lands on the same subscription. Absent for every other request.
-       */
-      replacesAssignmentId?: string | null;
       /** Plan switch (GH-4, SPEC §3.4): the old right being replaced, used only for the same-subscription guard. */
       switchFromAssignmentId?: string | null;
       /** Business date the grant task is due on (`TC-1007`, `GRANT_SLA_WORKING_DAYS`); set by `claimForGrant`. */
@@ -277,7 +272,9 @@ export type GrantCancellation =
   | { status: 'CANCELLED'; taskId: string; taskStatus: ProvisioningTaskStatus }
   | { status: 'FAILED'; taskId: string }
   /** The task is being worked and the person it was for left: the IT Admin must say, with evidence, that the work is undone. */
-  | { status: 'EVIDENCE_REQUIRED' };
+  | { status: 'EVIDENCE_REQUIRED' }
+  /** The task is not in a state this cause cancels (e.g. `TRANSFER_EFFECTIVE` on a non-QUEUED task). */
+  | { status: 'NOT_APPLICABLE' };
 
 /** The reason kept on a task that was cancelled because its request was withdrawn. */
 export const WITHDRAWAL_CANCEL_REASON = 'REQUESTER_WITHDREW';
@@ -514,7 +511,7 @@ export interface RightChain {
   assignmentId: string;
   grantRequestId: string | null;
   chainAssignmentIds: string[];
-  /** Top-most ancestor across `predecessor_id` and `replaces_assignment_id`, used for Tier 0 `k1-allocation` locking. */
+  /** Top-most ancestor across `predecessor_id`, used for Tier 0 `k1-allocation` locking. */
   k1RootAssignmentId?: string;
   /** The start and the end of the seat the request's grant made, as in {@link RevocationCompletedFacts.grantedStartDate}. */
   grantedStartDate: BusinessDate | null;
@@ -543,15 +540,6 @@ export interface RevocationReasonFacts {
   referenceId: string | null;
 }
 
-/**
- * A grant of a right asked for again (R-49) that has not been done, failed or cancelled yet, with the right of the person it ended the day it was given:
- * if the grant fails or is cancelled that right is open again.
- */
-export interface WaitingRegrant {
-  replacedAssignmentId: string;
-  replacedEffectiveFrom: BusinessDate;
-}
-
 /** A personal seat a person still holds with the plan that tells how it is taken away, and the revocation that is under way. */
 export interface PersonalSeat {
   assignmentId: string;
@@ -567,6 +555,8 @@ export interface PersonalSeat {
   /** Why the seat was given, as the Assignment kept it (`US-03-07`: the head who reviews it reads it). */
   grantReason: string | null;
   effectiveFrom: BusinessDate;
+  /** The business date the grant task completed (`license_assignments.granted_on`); null for baseline or uncompleted grants. */
+  grantedOn: BusinessDate | null;
   validUntil: BusinessDate | null;
   revocation: { taskId: string; status: ProvisioningTaskStatus; source: RevocationSource } | null;
 }

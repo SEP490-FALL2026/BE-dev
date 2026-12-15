@@ -124,10 +124,8 @@ export interface NewAccessRequest {
   createdByAppUserId: string;
   now: Date;
   needStep: NewNeedStep;
-  /** Why the request was left out of GH-1/GH-2 when it was sent; absent or null when it was not (`QĐ-110q`). */
+  /** Why the request was left out of GH-1/GH-2 when it was sent; absent or null when it was not (`QĐ-108c`). */
   limitExemption?: LimitExemption | null;
-  /** The old right of the person, held from before a transfer, that this request replaces (R-49): only beside the exemption of the grace. */
-  replacesAssignmentId?: string | null;
   /** Plan switch (GH-4): the open right of another K1/K2 plan of the same application that this GRANT request replaces. */
   switchFromAssignmentId?: string | null;
   /**
@@ -204,18 +202,16 @@ export interface CancellationRecord {
   note: string | null;
 }
 
-/** Why a request is left out of GH-1/GH-2: a request again in the grace of a transfer (`QĐ-110q`, R-49), or after a role ended (`QĐ-108c`). */
-export const LIMIT_EXEMPTIONS = ['TRANSFER_GRACE', 'ROLE_ENDED'] as const;
+/** Why a request is left out of GH-1/GH-2: after a role ended (`QĐ-108c`). */
+export const LIMIT_EXEMPTIONS = ['ROLE_ENDED'] as const;
 export type LimitExemption = (typeof LIMIT_EXEMPTIONS)[number];
 
 export interface AccessRequestRecord {
   routing?: import('./routing.policy').RequestRouting;
-  /** Why the request was left out of GH-1/GH-2 when it was sent (`QĐ-110q`: `TRANSFER_GRACE`); null (or absent) when it was not. */
+  /** Why the request was left out of GH-1/GH-2 when it was sent (`ROLE_ENDED`); null (or absent) when it was not. */
   limitExemption?: LimitExemption | null;
   /** Plan switch (GH-4): the open right of another K1/K2 plan of the same application that this GRANT request replaces. */
   switchFromAssignmentId?: string | null;
-  /** The old right of the person this request replaces (R-49); internal, never on the wire. */
-  replacesAssignmentId?: string | null;
   oneStepBlockedReason?: 'PRICE_MISSING' | null;
   id: string;
   organizationId: string;

@@ -68,7 +68,6 @@ function makeRequestRow(over: Partial<RequestRow> = {}): RequestRow {
     oneStepReason: null,
     oneStepBlockedReason: null,
     limitExemption: null,
-    replacesAssignmentId: null,
     switchFromAssignmentId: null,
     planId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
     requesterEmployeeId: '22222222-2222-4222-8222-222222222222',

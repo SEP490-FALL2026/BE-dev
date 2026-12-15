@@ -6,21 +6,20 @@ import { TransferEffectRepo } from './transfer-effect.repo';
 import { TransferOldRightsService } from './transfer-old-rights.service';
 
 /**
- * The transfer of the person who asks, told to them while the grace lasts (P8, `QĐ-110p`): from where to where, until when they keep the rights of
- * the old department, and which of them are still theirs. Open to every signed-in account and only ever about the account that asks. After the
- * last day of the grace the rights are being taken back and there is nothing to decide, so the answer is no data.
+ * The effective, unclosed (`REVOKING`) transfer of the signed-in person: old and new departments, effective date,
+ * and old-department rights not yet ended. Open to every signed-in account and only ever about the caller.
  */
 @Injectable()
 export class MyTransferService {
   constructor(
-    private readonly graces: TransferEffectRepo,
+    private readonly effects: TransferEffectRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly oldRights: TransferOldRightsService,
   ) {}
 
   async of(principal: AuthenticatedPrincipal): Promise<MyTransferWire> {
     const today = await this.organizationReads.businessToday();
-    const found = await this.graces.findInGraceOf(principal.employeeId, today);
+    const found = await this.effects.findRevokingOf(principal.employeeId);
     if (found === null) return null;
     const places = new Map(
       (await this.organizationReads.getDepartmentBriefs([found.fromDepartmentId, found.toDepartmentId])).map(
@@ -43,7 +42,6 @@ export class MyTransferService {
       from: place(found.fromDepartmentId),
       to: place(found.toDepartmentId),
       effectiveOn: found.effectiveOn,
-      grace: { endsOn: found.graceEndsOn, reminderOn: found.graceReminderOn },
       rights: rights.filter((right) => right.state !== 'ENDED'),
     };
   }

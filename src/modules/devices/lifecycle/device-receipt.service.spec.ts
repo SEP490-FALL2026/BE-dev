@@ -81,6 +81,7 @@ describe('DeviceReceiptService', () => {
           registrationId: 'reg-1',
           employeeId: 'emp-1',
           offboardingCaseId: 'case-1',
+          transferId: null,
           departmentId: 'dept-1',
           dueOn: '2026-11-30',
           state: 'OPEN',

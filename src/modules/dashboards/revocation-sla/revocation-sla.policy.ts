@@ -2,12 +2,11 @@ import { addDays, type BusinessDate } from '../../../core/business-date';
 import { workingDaysBetween, type NonWorkingDates } from '../../../core/working-days';
 
 /**
- * The SLA of the revocations of a departure or a transfer (SPEC P22, R5 E3, E7, `QĐ-110c`): a figure of operation, not a KPI. A unit is one departure
- * (an offboarding case) or one transfer: the window of its revocations opens the day after the last working day, or the day after the grace, and the
- * IT Admin has until `dueOn` (the first working day of the window, `DEPARTURE_REVOCATION_WORKING_DAYS`) to take every right away. It is on time when
- * its last task completes by then. Pure: no store, no clock.
+ * The SLA of revocations for departures, transfers, and standalone revocation tasks (SPEC P22, §3.8): an operational figure, not a KPI.
+ * A unit is one departure (`OFFBOARDING`), one transfer (`TRANSFER`), or one standalone revocation task (`TASK`). It is on time when its
+ * last task completes on or before `dueOn`. Pure: no store, no clock.
  */
-export type SlaSource = 'OFFBOARDING' | 'TRANSFER';
+export type SlaSource = 'OFFBOARDING' | 'TRANSFER' | 'TASK';
 
 export interface SlaUnit {
   source: SlaSource;
@@ -15,9 +14,9 @@ export interface SlaUnit {
   departmentId: string | null;
   /** The first day of the window of the revocations. */
   startOn: BusinessDate;
-  /** The day the IT Admin has until: the stored deadline of a departure, or the one worked out the same way for a transfer (its tasks have none, D-99). */
+  /** The day the IT Admin has until: stored on the case for a departure, earliest `TRANSFER` reason `due_on` (or `effectiveOn`) for a transfer, or `due_on` for a standalone task. */
   dueOn: BusinessDate;
-  /** A right of the person is left with no completed task, whether or not a task was opened for it and whatever the day (`QĐ-110c`); always false for a transfer. */
+  /** A right of the person is left with no completed task, whether or not a task was opened for it and whatever the day (`QĐ-110c`); always false for a transfer or standalone task. */
   rightsLeft: boolean;
 }
 
@@ -134,42 +133,4 @@ export function rowsOf(outcomes: readonly SlaOutcome[], groupBy: SlaGroupBy): Sl
         (a.id === null ? 1 : 0) - (b.id === null ? 1 : 0) ||
         (a.id ?? '').localeCompare(b.id ?? ''),
     );
-}
-
-/** A new request of a person in the grace of their transfer (`limitExemption = TRANSFER_GRACE`): when it was sent and the day its grant was completed. */
-export interface GraceReRequest {
-  requesterEmployeeId: string;
-  submittedOn: BusinessDate;
-  grantedOn: BusinessDate | null;
-}
-
-export interface GraceWindow {
-  employeeId: string;
-  effectiveOn: BusinessDate;
-  graceEndsOn: BusinessDate;
-}
-
-/**
- * How many of those requests are of a person in the grace of a transfer on the day they sent it, and how many of them were granted by the last day
- * of that grace, the last day included (R5 E7, the evidence of the five working days of `QĐ-110p`). A request that falls in no grace of its person is left out.
- */
-export function transferReRequestsOf(
-  requests: readonly GraceReRequest[],
-  graces: readonly GraceWindow[],
-): { total: number; provisionedWithinGrace: number } {
-  let total = 0;
-  let provisionedWithinGrace = 0;
-  for (const request of requests) {
-    const grace = graces.find(
-      (window) =>
-        window.employeeId === request.requesterEmployeeId &&
-        window.effectiveOn <= request.submittedOn &&
-        request.submittedOn <= window.graceEndsOn,
-    );
-    if (!grace) continue;
-    total += 1;
-    if (request.grantedOn !== null && request.grantedOn <= grace.graceEndsOn) provisionedWithinGrace += 1;
-  }
-
-  return { total, provisionedWithinGrace };
 }

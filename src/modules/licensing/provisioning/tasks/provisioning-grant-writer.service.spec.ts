@@ -3,7 +3,7 @@ import type { CatalogApi } from '../../../catalog/public/catalog.api';
 import type { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
 import type { AssignmentService } from '../../assignment/assignment.service';
 import type { GrantRequestGateHook } from '../../public/licensing.extension-points';
-import { GrantRequestRefusedError, ProvisioningPlanBoundToDeviceError } from '../../public/licensing.errors';
+import { ProvisioningPlanBoundToDeviceError } from '../../public/licensing.errors';
 import type { SharedPoolService } from '../../shared-pool/shared-pool.service';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import type { RequestPartyEligibilityApi } from '../../../identity-access/public/request-party-eligibility.api';
@@ -38,7 +38,6 @@ function makeWriter(overrides: WriterOverrides = {}) {
         employeeId: 'emp-1',
         planId: 'plan-1',
         departmentId: 'dept-1',
-        replacesAssignmentId: null,
         expectedEndDate: null,
         termBound: false,
         termMonths: null,
@@ -140,7 +139,6 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
         employeeId: 'emp-1',
         planId: 'plan-1',
         departmentId: 'dept-1',
-        replacesAssignmentId: null,
         expectedEndDate: null,
         termBound: false,
         termMonths: null,
@@ -168,7 +166,6 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
         employeeId: 'emp-1',
         planId: 'plan-1',
         serviceAccount: { departmentId: 'dept-1', accountName: 'svc-1' },
-        replacesAssignmentId: null,
         expectedEndDate: null,
         termBound: false,
         termMonths: null,
@@ -195,112 +192,6 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
     expect(claimForGrant).toHaveBeenCalledWith(tx, 'req-1', 'emp-1');
   });
 
-  it('locks live revocation after lockPersonalEmployee and BEFORE claimForGrant when replacesAssignmentId is present', async () => {
-    const order: string[] = [];
-    const lockedRev = { id: 'rev-1', status: 'QUEUED' };
-    const lockPersonalEmployee = jest.fn(() => {
-      order.push('lockPersonalEmployee');
-      return Promise.resolve();
-    });
-    const lockLiveRevocation = jest.fn(() => {
-      order.push('lockLiveRevocation');
-      return Promise.resolve(lockedRev);
-    });
-    const claimForGrant = jest.fn(() => {
-      order.push('claimForGrant');
-      return Promise.resolve({
-        status: 'GRANTABLE' as const,
-        seat: 'PERSONAL' as const,
-        employeeId: 'emp-1',
-        planId: 'plan-1',
-        departmentId: 'dept-1',
-        replacesAssignmentId: 'asg-old',
-        expectedEndDate: null,
-        termBound: false,
-        termMonths: null,
-      });
-    });
-    const lockSeatTarget = jest.fn(() => {
-      order.push('lockSeatTarget');
-      return Promise.resolve({ kind: 'PLAN', planId: 'plan-1', provisioningType: 'K5' });
-    });
-    const endReplacedRight = jest.fn(() => {
-      order.push('endReplacedRight');
-      return Promise.resolve('asg-old');
-    });
-
-    const writer = makeWriter({
-      lockPersonalEmployee,
-      lockLiveRevocation,
-      claimForGrant,
-      lockSeatTarget,
-      endReplacedRight,
-    });
-    await writer.write(
-      tx as never,
-      actor,
-      baseInput,
-      plannedOf({
-        seat: 'PERSONAL',
-        employeeId: 'emp-1',
-        planId: 'plan-1',
-        departmentId: 'dept-1',
-        replacesAssignmentId: 'asg-old',
-      }),
-    );
-
-    expect(lockLiveRevocation).toHaveBeenCalledWith(tx, 'asg-old');
-    expect(order).toEqual([
-      'lockPersonalEmployee',
-      'lockLiveRevocation',
-      'claimForGrant',
-      'lockSeatTarget',
-      'endReplacedRight',
-    ]);
-    expect(endReplacedRight).toHaveBeenCalledWith(
-      tx,
-      actor,
-      expect.objectContaining({
-        lockedRevocation: lockedRev,
-        requestId: 'req-1',
-        today: '2026-11-23',
-        organizationId: 'org-1',
-      }),
-    );
-  });
-
-  it('refuses with NOT_APPROVED when claimed.replacesAssignmentId differs from answer.replacesAssignmentId', async () => {
-    const claimForGrant = jest.fn(() =>
-      Promise.resolve({
-        status: 'GRANTABLE' as const,
-        seat: 'PERSONAL' as const,
-        employeeId: 'emp-1',
-        planId: 'plan-1',
-        departmentId: 'dept-1',
-        replacesAssignmentId: 'asg-other',
-        expectedEndDate: null,
-        termBound: false,
-        termMonths: null,
-      }),
-    );
-
-    const writer = makeWriter({ claimForGrant });
-    await expect(
-      writer.write(
-        tx as never,
-        actor,
-        baseInput,
-        plannedOf({
-          seat: 'PERSONAL',
-          employeeId: 'emp-1',
-          planId: 'plan-1',
-          departmentId: 'dept-1',
-          replacesAssignmentId: 'asg-old',
-        }),
-      ),
-    ).rejects.toEqual(new GrantRequestRefusedError('NOT_APPROVED'));
-  });
-
   it('checks requireActingItAdmin inside tx and forwards bySubstitute to insertAndClaim; refuses before claiming request when not in charge', async () => {
     const claimForGrant = jest.fn();
     const insertAndClaim = jest.fn(() => Promise.resolve({ id: 'task-1' }));
@@ -323,7 +214,6 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
       employeeId: 'emp-1',
       planId: 'plan-1',
       departmentId: 'dept-1',
-      replacesAssignmentId: null,
       expectedEndDate: null,
       termBound: false,
       termMonths: null,

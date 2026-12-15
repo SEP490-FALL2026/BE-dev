@@ -135,12 +135,12 @@ describe('department transfer routes (e2e, no database)', () => {
       ['a state that does not exist', (server: App) => request(server).get('/api/v1/department-transfers?status=DONE')],
       ['a page size over the limit', (server: App) => request(server).get('/api/v1/department-transfers?pageSize=101')],
       [
-        'a day the grace ends before that is not a date',
-        (server: App) => request(server).get('/api/v1/department-transfers?graceEndsBefore=soon'),
+        'the removed graceEndsBefore query parameter (VD A-18a)',
+        (server: App) => request(server).get('/api/v1/department-transfers?graceEndsBefore=2026-12-20'),
       ],
       [
-        'a day the grace ends from that is not a date',
-        (server: App) => request(server).get('/api/v1/department-transfers?graceEndsFrom=2026-02-30x'),
+        'the removed graceEndsFrom query parameter (VD A-18a)',
+        (server: App) => request(server).get('/api/v1/department-transfers?graceEndsFrom=2026-12-10'),
       ],
       [
         'a new day that is not a date',
@@ -177,7 +177,7 @@ describe('department transfer routes (e2e, no database)', () => {
     });
   });
 
-  describe('the transfer of the person who asks, while the grace lasts (P8, QĐ-110p)', () => {
+  describe('the transfer of the person who asks, while revoking (P8, QĐ-110p)', () => {
     it('is closed to a request with no token: 401', async () => {
       const response = await request(app.getHttpServer()).get('/api/v1/me/department-transfer').expect(401);
 

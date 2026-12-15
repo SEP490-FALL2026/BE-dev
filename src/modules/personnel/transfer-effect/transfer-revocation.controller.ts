@@ -32,7 +32,7 @@ export class TransferRevocationReopenedResponseDto extends createZodDto(
 ) {}
 
 /**
- * Manual reopening of failed transfer revocations by an IT Admin after the grace period has ended.
+ * Manual opening or reopening of transfer revocations by an IT Admin once a transfer has taken effect.
  */
 @ApiTags('department-transfers')
 @Controller({ path: 'department-transfers', version: '1' })
@@ -49,8 +49,7 @@ export class TransferRevocationController {
   @ApiSuccessResponse(TransferRevocationReopenedResponseDto, {
     status: HttpStatus.OK,
     message: 'DEPARTMENT_TRANSFER.REVOCATION_REOPENED',
-    description:
-      'Reopens revocation tasks for open rights of a transfer whose grace period has ended when prior revocation tasks were closed as failed.',
+    description: 'Opens or reopens revocation tasks for open old-department rights of an effective, unclosed transfer.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -69,7 +68,7 @@ export class TransferRevocationController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The transfer grace has not ended or is already closed (DEPARTMENT_TRANSFER.REVOCATION_NOT_DUE), or no open rights remain to reopen revocation for (DEPARTMENT_TRANSFER.NOTHING_TO_REVOKE).',
+        'The transfer is not effective yet or is already closed (DEPARTMENT_TRANSFER.REVOCATION_NOT_DUE), or no open rights remain to revoke (DEPARTMENT_TRANSFER.NOTHING_TO_REVOKE).',
       examples: [EXAMPLES.REVOCATION_NOT_DUE, EXAMPLES.NOTHING_TO_REVOKE],
     },
     {

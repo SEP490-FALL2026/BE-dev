@@ -2,16 +2,30 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { ProvisioningChannel, ProvisioningTaskStatus } from './licensing.types';
 
 /**
- * Why the grant of a request is cancelled: the requester withdrew it (`US-05-08`), the person it was for left (`US-03-04` AC-25) or
- * was transferred to another department (`QĐ-89b`: the IT Admin closes the part not yet granted, with evidence).
+ * Why the grant of a request is cancelled: the requester withdrew it (`US-05-08`), the person it was for left (`US-03-04` AC-25),
+ * was transferred to another department (`QĐ-89b`: the IT Admin closes the part not yet granted, with evidence), or the system
+ * cancels a queued grant/extend task automatically when a department transfer takes effect.
  */
-export type GrantCancelCause = 'REQUESTER_WITHDREW' | 'BENEFICIARY_LEFT' | 'BENEFICIARY_TRANSFERRED';
+export type GrantCancelCause =
+  'REQUESTER_WITHDREW' | 'BENEFICIARY_LEFT' | 'BENEFICIARY_TRANSFERRED' | 'TRANSFER_EFFECTIVE';
 
 /** The reason kept on a task that was cancelled because the person it was for left. */
 export const BENEFICIARY_LEFT_CANCEL_REASON = 'BENEFICIARY_LEFT';
 
 /** The reason kept on a task that was cancelled because the person it was for was transferred to another department. */
 export const BENEFICIARY_TRANSFERRED_CANCEL_REASON = 'BENEFICIARY_TRANSFERRED';
+
+/** The reason kept on a task that was cancelled automatically by the system when a department transfer took effect. */
+export const TRANSFER_EFFECTIVE_CANCEL_REASON = 'TRANSFER_EFFECTIVE';
+
+/** Minimal identity and lock-order key of the latest GRANT/EXTEND task for a request (or group line). */
+export interface GrantTaskRef {
+  taskId: string;
+  kind: 'GRANT' | 'EXTEND';
+  status: ProvisioningTaskStatus;
+  assignmentId: string;
+  subscriptionId: string | null;
+}
 
 /** The states of a grant task that is not finished: the work is still to be done, is being done, or failed and waits for a decision. */
 export const OPEN_GRANT_TASK_STATUSES = ['QUEUED', 'RETRY_SCHEDULED', 'IN_PROGRESS', 'FAILED'] as const;
@@ -85,14 +99,13 @@ export interface PoolTopUpPurchase {
   purchasedAt: Date | null;
 }
 
-/** One holder segment along the chain of a K1 annual assignment (initial grant, handover, or transfer replacement). */
+/** One holder segment along the chain of a K1 annual assignment (initial grant or handover). */
 export interface K1AnnualHolderSegment {
   assignmentId: string;
   requestId: string | null;
   owningDepartmentId: string | null;
   billingAnchorOn: string | null;
   endedOn: string | null;
-  replacedFromAssignmentId: string | null;
 }
 
 /** Timeline of a K1 annual right starting at `rootAssignmentId`, used for advisory locks and post-transfer confirmations. */

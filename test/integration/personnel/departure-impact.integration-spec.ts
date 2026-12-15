@@ -1,5 +1,3 @@
-import { addDays } from '../../../src/core/business-date';
-import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
 import { DepartureImpactService } from '../../../src/modules/personnel/departure-deadline/departure-impact.service';
@@ -129,8 +127,8 @@ describe('the impact of a departure, read and never written (integration, real P
     expect(found.responsibilities).toEqual({ subscriptions: 0, applications: 0 });
     expect(found.vendorAdminRoles).toEqual([]);
     expect(found.headSuccessorRequired).toBe(false);
-    // The working day after the last one is the first of the days the IT Admin has (QĐ-110c): no day off in a test installation.
-    expect(found.revocationDueOn).toBe(nthWorkingDayFrom(addDays(lastWorkingDay, 1), 1, new Set()));
+    // The deadline of the revocations is the last working day itself.
+    expect(found.revocationDueOn).toBe(lastWorkingDay);
   });
 
   it('counts the subscriptions and the applications the person answers for in the catalog (R-8)', async () => {

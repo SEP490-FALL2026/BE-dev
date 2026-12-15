@@ -18,14 +18,7 @@ function build() {
     }),
     lockDepartmentShared: jest.fn(),
   };
-  const service = new RequestFactsService(
-    organization as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
+  const service = new RequestFactsService(organization as never, {} as never, {} as never, {} as never, {} as never);
 
   return { service, organization };
 }

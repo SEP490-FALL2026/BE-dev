@@ -1,3 +1,5 @@
+import type { BusinessDate } from '../../../core/business-date';
+
 /** What the overview of an Employee counts of their own rights and reports (`US-12-15` AC-2). */
 export interface EmployeeLicensingFacts {
   /** Rights held on the business day or starting later, as "my software" lists them by default. */
@@ -34,12 +36,25 @@ export interface SeatsReturnedFacts {
   reused: number;
 }
 
-/** What a report of the revocations a departure or a transfer asked for reads of one task (SPEC P22): where it stands, the day it was completed, who it was given to. */
+/** What a report of the revocations a departure or a transfer asked for reads of one task (SPEC P22): where it stands, the reason's due date, the day it was completed, who it was given to. */
 export interface RevocationTaskFacts {
   /** The id of the departure or the transfer that asked for it. */
   referenceId: string;
   status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
-  completedOn: string | null;
+  /** The deadline carried by the reason itself (`provisioning_task_reasons.due_on`), never mixed with another reason on the same task. */
+  dueOn: BusinessDate | null;
+  completedOn: BusinessDate | null;
   /** The IT Admin in charge by default when the task was made. */
+  responsibleEmployeeId: string | null;
+}
+
+/** A standalone revocation task measured as its own SLA unit (`source = TASK`): has `due_on` and no active departure or transfer reason. */
+export interface RevocationTaskUnitFacts {
+  taskId: string;
+  departmentId: string | null;
+  startOn: BusinessDate;
+  dueOn: BusinessDate;
+  status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+  completedOn: BusinessDate | null;
   responsibleEmployeeId: string | null;
 }

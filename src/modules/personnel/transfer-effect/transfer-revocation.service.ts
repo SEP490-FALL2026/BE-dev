@@ -6,15 +6,14 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { AssignmentNotOpenError } from '../../licensing/public/licensing.errors';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { SystemActor } from '../../licensing/public/licensing.types';
+import type { ProvisioningTaskStatus, SystemActor } from '../../licensing/public/licensing.types';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { TransferClosureService } from './transfer-closure.service';
 import { TransferEffectRepo } from './transfer-effect.repo';
-import { heldOnOrBefore } from './transfer-effect.policy';
+import { transferRightDueOn } from './transfer-effect.policy';
 import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import { TransferRevocationRefusedError } from './transfer-revocation.errors';
-import { snapshotRightOf } from './transfer-snapshot.json';
 import { pictureIdsOf, revocationDue, rightsToTakeBack, sweptOf } from './transfer-sweep.policy';
 import { TransferTellingService } from './transfer-telling.service';
 
@@ -70,7 +69,7 @@ export class TransferRevocationService {
     const pass: RevocationPass = { transfers: 0, rights: 0, closed: 0, failed: 0 };
     let afterId: string | null = null;
     for (;;) {
-      const page: SweptRef[] = await this.graces.pageGraceOver(today, { afterId, take: PAGE });
+      const page: SweptRef[] = await this.graces.pageInForce({ afterId, take: PAGE });
       for (const ref of page) {
         try {
           const done = await this.runner.run((tx) => this.withinTransaction(tx, ref, today, now));
@@ -111,7 +110,7 @@ export class TransferRevocationService {
       const access = await this.resolveReopenAccess(tx, actor.employeeId, held);
       if (!access.inReadScope) throw new TransferRevocationRefusedError('NOT_FOUND');
       if (!access.isActing) throw new TransferRevocationRefusedError('NOT_IN_CHARGE');
-      if (!revocationDue(sweptOf(held), today)) throw new TransferRevocationRefusedError('REVOCATION_NOT_DUE');
+      if (!revocationDue(sweptOf(held))) throw new TransferRevocationRefusedError('REVOCATION_NOT_DUE');
 
       const done = await this.takeBack(tx, held, today, now, {
         noReopenAfterFailure: false,
@@ -133,15 +132,12 @@ export class TransferRevocationService {
   ): Promise<TransfersRevoked | null> {
     await this.organization.lockEmployeeForUpdate(tx, ref.employeeId);
     const held = await this.graces.lock(tx, ref.id);
-    if (!held || !revocationDue(sweptOf(held), today)) return null;
+    if (!held || !revocationDue(sweptOf(held))) return null;
 
-    const system: SystemActor = { kind: 'SYSTEM', correlationId: `transfer-grace:${held.id}` };
+    const system: SystemActor = { kind: 'SYSTEM', correlationId: `transfer-effect:${held.id}` };
     const done = await this.takeBack(tx, held, today, now, { noReopenAfterFailure: true, actor: system });
-    // Nothing may be left to take back (the person held nothing, or every right ended): the transfer closes now, or the person could never be moved again.
-    // Read again, for the picture of the rights that taking back may have kept.
-    const current = (await this.graces.lock(tx, held.id)) ?? held;
 
-    return { ...done, closed: await this.closing.closeIfDue(tx, current, now) };
+    return { ...done, closed: await this.closing.closeIfDue(tx, held, now) };
   }
 
   /** Opens the revocation of every right of the held transfer, in the caller's transaction, which holds the employee and the transfer. */
@@ -153,27 +149,42 @@ export class TransferRevocationService {
     options: { noReopenAfterFailure: boolean; actor: AuthenticatedPrincipal | SystemActor; bySubstitute?: boolean },
   ): Promise<Omit<TransfersRevoked, 'closed'>> {
     const seats = await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx);
-    if (held.snapshotBefore === null) await this.keepPicture(tx, held, seats, today);
+    const grantStatusOf = new Map<string, ProvisioningTaskStatus | null>();
+    for (const seat of seats) {
+      if (seat.grantedOn === null) {
+        grantStatusOf.set(seat.assignmentId, await this.licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
+      }
+    }
     const done = { created: 0, reasonAdded: 0 };
-    for (const right of rightsToTakeBack(seats, { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) })) {
+    for (const right of rightsToTakeBack(
+      seats,
+      { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) },
+      grantStatusOf,
+    )) {
+      const dueOn = transferRightDueOn({
+        effectiveOn: held.effectiveOn,
+        today,
+        grantedOn: right.grantedOn,
+        useLateGrantDate: options.noReopenAfterFailure,
+      });
       try {
         const opened = await this.licensing.openRevocation(tx, options.actor, {
           assignmentId: right.assignmentId,
           source: 'TRANSFER',
-          // The decision is the one of the process of the transfer, not of a person: the rights are taken back because the grace is over.
           decision: {
             decidedRole: 'TRANSFER_PROCESS',
             referenceKind: 'DEPARTMENT_TRANSFER',
             referenceId: held.id,
           },
           context: { departmentId: held.toDepartmentId },
+          timing: { dueOn },
           noReopenAfterFailure: options.noReopenAfterFailure,
           now,
         });
         if (opened.created) done.created += 1;
         else if (opened.reasonAdded) done.reasonAdded += 1;
       } catch (error) {
-        // The right ended between the reading and the asking (a return, a grant that replaced it): there is nothing left to take back.
+        // The right ended between the reading and the asking: there is nothing left to take back.
         if (!(error instanceof AssignmentNotOpenError)) throw error;
       }
     }
@@ -200,20 +211,5 @@ export class TransferRevocationService {
     const isActing = Boolean(acting?.actors.includes(actorEmployeeId));
 
     return { inReadScope: true, isActing, bySubstitute: isActing && acting?.substitute === actorEmployeeId };
-  }
-
-  private async keepPicture(
-    tx: DbTx,
-    held: HeldTransfer,
-    seats: Awaited<ReturnType<LicensingApi['listPersonalSeatsOf']>>,
-    today: BusinessDate,
-  ): Promise<void> {
-    await this.graces.keepSnapshot(tx, held.id, {
-      takenOn: today,
-      rights: heldOnOrBefore(seats, held.effectiveOn).map(snapshotRightOf),
-      commitmentsReleased: [],
-      requestsCancelled: 0,
-      requestsToCheck: 0,
-    });
   }
 }

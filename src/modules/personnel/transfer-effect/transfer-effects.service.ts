@@ -27,17 +27,18 @@ export class TransferEffectsService {
     transfer: EffectiveTransferFacts,
     today: BusinessDate,
     now: Date,
-  ): Promise<TransferSnapshotBefore> {
-    const seats = heldOnOrBefore(
-      await this.licensing.listPersonalSeatsOf(transfer.employeeId, today, tx),
-      transfer.effectiveOn,
-    );
+  ): Promise<{ snapshot: TransferSnapshotBefore; grantsCancelled: number }> {
+    // Cancel open paid requests (and any QUEUED grant/extend tasks) FIRST so voided assignments never enter the snapshot or releaseForTransfer (§13.2).
     const system: SystemActor = { kind: 'SYSTEM', correlationId: `transfer-effective:${transfer.id}` };
     const gone = await this.requests.cancelForBeneficiaryGone(tx, system, {
       employeeId: transfer.employeeId,
       scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: transfer.fromDepartmentId },
       now,
     });
+    const seats = heldOnOrBefore(
+      await this.licensing.listPersonalSeatsOf(transfer.employeeId, today, tx),
+      transfer.effectiveOn,
+    );
     const released = await this.requests.releaseForTransfer(tx, {
       transferId: transfer.id,
       effectiveOn: transfer.effectiveOn,
@@ -46,18 +47,21 @@ export class TransferEffectsService {
     });
 
     return {
-      takenOn: today,
-      rights: seats.map(snapshotRightOf),
-      commitmentsReleased: released.released.map((item) => ({
-        currency: item.currency,
-        amountMinor: item.amountMinor.toString(),
-      })),
-      requestsReleased: gone.released.map((item) => ({
-        currency: item.currency,
-        amountMinor: item.amountMinor.toString(),
-      })),
-      requestsCancelled: gone.cancelled.length,
-      requestsToCheck: gone.needsItCheck.length,
+      snapshot: {
+        takenOn: today,
+        rights: seats.map(snapshotRightOf),
+        commitmentsReleased: released.released.map((item) => ({
+          currency: item.currency,
+          amountMinor: item.amountMinor.toString(),
+        })),
+        requestsReleased: gone.released.map((item) => ({
+          currency: item.currency,
+          amountMinor: item.amountMinor.toString(),
+        })),
+        requestsCancelled: gone.cancelled.length,
+        requestsToCheck: gone.needsItCheck.length,
+      },
+      grantsCancelled: gone.grantsCancelled,
     };
   }
 }

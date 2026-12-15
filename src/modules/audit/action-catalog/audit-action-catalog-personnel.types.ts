@@ -24,6 +24,7 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Mở thời gian ân hạn sử dụng phần mềm sau chuyển phòng ban',
     module: 'personnel',
     resourceTypes: ['DepartmentTransfer'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'DEPARTMENT_TRANSFER.IT_ADMIN_HANDED_OVER',
@@ -42,6 +43,7 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Mở lại hồ sơ chuyển phòng ban do sự cố thực thi',
     module: 'personnel',
     resourceTypes: ['DepartmentTransfer'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'DEPARTMENT_TRANSFER.RESCHEDULED',
@@ -58,6 +60,13 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
     action: 'DEPARTMENT_TRANSFER.SUPERSEDED',
     label: 'Thay thế hồ sơ chuyển phòng ban cũ bằng lịch mới',
+    module: 'personnel',
+    resourceTypes: ['DepartmentTransfer'],
+    exemptFromWriterCheck: true,
+  },
+  {
+    action: 'DEPARTMENT_TRANSFER.TOOK_EFFECT',
+    label: 'Ghi nhận điều chuyển phòng ban có hiệu lực và chốt ảnh chụp quyền cũ',
     module: 'personnel',
     resourceTypes: ['DepartmentTransfer'],
   },

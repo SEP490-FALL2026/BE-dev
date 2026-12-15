@@ -22,15 +22,11 @@ export interface DepartureDashboardFacts {
   mailboxLockPending: number;
 }
 
-/** The transfers in the scope of an overview, by phase (SPEC P21). */
+/** The transfers in the scope of an overview, by phase. */
 export interface TransferDashboardFacts {
-  /** Took effect, not closed, the grace still lasts (its last day included). */
-  inGrace: number;
-  /** Of those, the ones from the day of the reminder on: the grace ends within the reminder days. */
-  graceEndingSoon: number;
-  /** The grace is over and the rights are being taken back. */
+  /** Effective and not closed: old-department rights are being taken back. */
   revoking: number;
-  /** The grace is over and at least one open right has a closed-failed transfer revocation with no live revocation task. */
+  /** Effective, unclosed transfers with at least one open right having a closed-failed transfer revocation and no live revocation task. */
   revocationFailed: number;
 }
 
@@ -50,9 +46,9 @@ export interface PersonnelProgressScope {
 export type RevocationWindowSource = 'OFFBOARDING' | 'TRANSFER';
 
 /**
- * A window in which the IT Admin takes the rights of a person away (SPEC P22): the first day it opens, the day the IT Admin has until (the first working day
- * of it, `QĐ-110c`) and the department the work is in. A departure keeps its deadline on the case; a transfer has none, so it is worked out the same way
- * from the day after its grace (D-99: its tasks carry no `due_on`).
+ * A window in which the IT Admin takes the rights of a person away (SPEC P22): the first day it opens, the day the IT Admin has until
+ * and the department the work is in. A departure keeps its deadline on the case; a transfer starts on `effectiveOn` (its final `dueOn`
+ * comes from the earliest `TRANSFER` reason `due_on`, or `effectiveOn` if no reason exists yet).
  */
 export interface RevocationWindowFacts {
   source: RevocationWindowSource;
@@ -82,11 +78,4 @@ export interface RevocationWindowQuery {
 export interface LateDepartureFacts {
   id: string;
   departmentId: string | null;
-}
-
-/** The grace of a transfer that took effect: the days a person keeps the rights of the old department. */
-export interface GraceWindowFacts {
-  employeeId: string;
-  effectiveOn: BusinessDate;
-  graceEndsOn: BusinessDate;
 }

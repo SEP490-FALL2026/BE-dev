@@ -5,11 +5,8 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 /** The most old rights of one person a transfer lists (`API-LIST-DETAIL.1`: the rights of one person are bounded). */
 export const OLD_RIGHTS_MAX = 200;
 
-/** Where a transfer stands (P7): waiting, the person keeps the old rights, the grace is over and they are being taken back, closed by the system, cancelled, or taken over by a departure recorded in the grace. */
-export const transferPhaseSchema = z.enum(['PENDING', 'IN_GRACE', 'REVOKING', 'CLOSED', 'CANCELLED', 'SUPERSEDED']);
-
-/** The last day the person keeps the rights of the old department and the day they are told once more. */
-export const graceSchema = z.strictObject({ endsOn: z.string(), reminderOn: z.string() });
+/** Where a transfer stands: waiting, revoking old rights, closed by the system, or cancelled. */
+export const transferPhaseSchema = z.enum(['PENDING', 'REVOKING', 'CLOSED', 'CANCELLED']);
 
 const named = z.strictObject({ id: z.uuid(), name: z.string() });
 
@@ -22,8 +19,6 @@ export const oldRightSchema = z.strictObject({
   /** `HELD` the person still has it and no task works on it, `REVOKING` a task takes it away, `ENDED` the person does not hold it any more. */
   state: z.enum(['HELD', 'REVOKING', 'ENDED']),
   revocation: z.strictObject({ taskId: z.uuid(), status: z.string() }).nullable(),
-  /** The person asked for it again in the grace and was given it on the same subscription (R-49): it is not taken back. Always false until the grace ends in a grant. */
-  regranted: z.boolean(),
 });
 
 /** What went back to the budget of the old department the day the transfer took effect, by currency in the smallest unit as a string. */
@@ -38,16 +33,14 @@ const snapshotRight = z.strictObject({
   validUntil: z.string().nullable(),
 });
 
-/** The picture of the rights the day the transfer took effect and, once it is closed, what became of each (P7). */
+/** The picture of the rights the day the transfer took effect and, once it is closed, what became of each. */
 export const transferSnapshotSchema = z.strictObject({
   before: z.strictObject({ takenOn: z.string(), rights: z.array(snapshotRight).max(OLD_RIGHTS_MAX) }).nullable(),
   after: z
     .strictObject({
       takenOn: z.string(),
       rights: z
-        .array(
-          z.strictObject({ assignmentId: z.uuid(), outcome: z.enum(['REVOKED', 'ENDED', 'REGRANTED', 'TAKEN_OVER']) }),
-        )
+        .array(z.strictObject({ assignmentId: z.uuid(), outcome: z.enum(['REVOKED', 'ENDED']) }))
         .max(OLD_RIGHTS_MAX),
     })
     .nullable(),
@@ -58,14 +51,13 @@ export type TransferSnapshotWire = z.infer<typeof transferSnapshotSchema>;
 
 const department = z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() });
 
-/** The transfer of the person who asks, while the grace lasts (P8): where they come from and go to, until when they keep the old rights, and which. */
+/** The effective, unclosed transfer of the signed-in person: departments, effective date, and old-department rights being revoked. */
 export const myTransferSchema = z
   .strictObject({
     id: z.uuid(),
     from: z.strictObject({ department }),
     to: z.strictObject({ department }),
     effectiveOn: z.string(),
-    grace: graceSchema,
     rights: z.array(oldRightSchema).max(OLD_RIGHTS_MAX),
   })
   .nullable();

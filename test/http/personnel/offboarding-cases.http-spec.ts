@@ -381,17 +381,19 @@ describe('offboarding case routes (e2e, no database)', () => {
   );
 
   it(
-    'QĐ-110c: words the day of the deadline of the revocations as the Nth working day after the block moment, not the working day after the last working day',
+    'words the day of the deadline of the revocations as the last working day itself',
     () => {
       const document = createOpenApiDocument(app);
       const list = (
         document.paths['/api/v1/offboarding-cases'] as { get: { responses: Record<string, { description?: string }> } }
       ).get;
       const text = list.responses['200']?.description ?? '';
+      const schemas = JSON.stringify(document.components?.schemas ?? {});
 
-      expect(text).toMatch(/Nth working day after the block moment/);
-      expect(text).toMatch(/DEPARTURE_REVOCATION_WORKING_DAYS/);
-      expect(text).not.toMatch(/the working day after the last working day/);
+      expect(text).toContain('the last working day itself (the IT Admin is late from the next day)');
+      expect(schemas).toContain('the last working day itself (the IT Admin is late from the next day)');
+      expect(text).not.toMatch(/Nth working day after the block moment/);
+      expect(text).not.toMatch(/DEPARTURE_REVOCATION_WORKING_DAYS/);
     },
     OPENAPI_DOCUMENT_BUDGET_MS,
   );

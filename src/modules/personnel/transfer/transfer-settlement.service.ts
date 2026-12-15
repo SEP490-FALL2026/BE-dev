@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { addDays, type BusinessDate } from '../../../core/business-date';
+import { nthWorkingDayFrom } from '../../../core/working-days';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
+import { DevicesApi } from '../../devices/public/devices.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
 import { TransferEffectiveService } from '../transfer-effect/transfer-effective.service';
 import { TransferRepo } from './transfer.repo';
 import type { TransferRecord } from './transfer.types';
 
 /**
- * A transfer reaches its day (`DEPARTMENT_TRANSFER.EFFECTIVE`): the system marks it effective and says so in the Audit Trail, then opens the
- * grace of the old rights of the person (`TransferGraceService`: the paid requests of the old department closed, the money held for the old
- * rights given back, the last day of the grace kept and told).
+ * A transfer reaches its day (`DEPARTMENT_TRANSFER.EFFECTIVE`): the system marks it effective and says so in the Audit Trail,
+ * runs transfer effects (`TransferEffectiveService`: snapshot, cancel open requests, release commitments, notify), and opens
+ * `PC` device return tasks for the old department (`DevicesApi.openReturnTasksForTransfer`, SPEC-0.5 §3.7).
  * Whoever sees the day first does it: the write of a transfer for today, the organization telling its listeners that the
  * placement began, or the next write for the same person when the hourly sweep has not run yet. Doing it twice is a no-op.
  */
@@ -20,6 +23,8 @@ export class TransferSettlementService {
     private readonly transfers: TransferRepo,
     private readonly audit: AuditApi,
     private readonly grace: TransferEffectiveService,
+    private readonly devices: DevicesApi,
+    private readonly parameters: OperatingParametersApi,
   ) {}
 
   /** The transfer that opened this placement takes effect now; `source` names who noticed (kept in the audit event). */
@@ -54,5 +59,16 @@ export class TransferSettlementService {
       ),
     );
     await this.grace.takeEffect(tx, transfer);
+    const nonWorking = await this.parameters.getNonWorkingDates(
+      transfer.effectiveOn,
+      addDays(transfer.effectiveOn, 31),
+    );
+    const dueOn = nthWorkingDayFrom(transfer.effectiveOn, 1, nonWorking);
+    await this.devices.openReturnTasksForTransfer(tx, {
+      employeeId: transfer.employeeId,
+      transferId: transfer.id,
+      departmentId: transfer.fromDepartmentId,
+      dueOn,
+    });
   }
 }

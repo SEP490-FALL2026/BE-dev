@@ -59,7 +59,7 @@ anh em `event-notice` để báo, nên `event-notice` không được import l�
 
 ## Capability → file chính
 
-- `transfer/` — chuyển phòng ban: ghi, dời ngày, hủy (US-03-01); không còn route đóng và không còn rà soát của trưởng phòng mới (`QĐ-110p`, `QĐ-110r`: ngày hiệu lực mở ân hạn — `transfer-effect/`; hết ân hạn hệ thống thu hồi mọi quyền cũ và tự đóng — MF3-C); `transfers.controller.ts`; `TransferService` điều phối ba bước:
+- `transfer/` — chuyển phòng ban: ghi, dời ngày, hủy (US-03-01); không còn route đóng và không còn ân hạn hay rà soát của trưởng phòng mới (D14-5, D14-17: ngày hiệu lực báo thu hồi ngay — `transfer-effect/`; bộ quét mở tác vụ thu hồi mọi quyền cũ và tự đóng khi xong); `transfers.controller.ts`; `TransferService` điều phối ba bước:
   `TransferPreconditions` (đọc, khóa theo thứ tự T-11, kiểm lại sau khóa, chính sách từ chối), `TransferRecorder` (ghi kỳ, bản ghi,
   audit, thông báo). `TransferChangeService` (dời ngày, hủy) giao phần ghi cho `TransferChangeWriter`. `placementHeld`,
   `subjectRefusal`, `headSuccessorLabel`, `previousSuccessorChoice` là hàm thuần trong `transfer.policy.ts`.
@@ -85,34 +85,28 @@ anh em `event-notice` để báo, nên `event-notice` không được import l�
   giữ nguyên nhưng rút lý do nghỉ việc khỏi tác vụ thu hồi qua `LicensingApi.withdrawRevocationReason` (đếm `revocationsWithdrawn`, báo IT phụ trách
   `DEPARTURE_REVOCATION_IT_CLOSE` khi còn tác vụ đang làm) và, qua hook `onCancelled` (`accessBlockInForce`), kết thúc đăng ký thiết bị;
   `offboarding-change.policy.ts`). Hồ sơ đã `LEFT` không hủy được (409 `CASE_LEFT`, R-41).
-- `transfer-effect/` — ân hạn quyền cũ sau điều chuyển (`QĐ-110p`, `QĐ-110r`, `QĐ-111bg`; MF3-A.2 mở thư mục, MF3-B thêm ngày hiệu lực, MF3-C thêm sweeper): ngày
-  hiệu lực, `TransferSettlementService.record` gọi `TransferEffectiveService.takeEffect` (idempotent bằng `TransferEffectRepo.claim`: chỉ ghi khi chưa có `grace_ends_on`) trong cùng
-  transaction: `TransferEffectsService` hủy Request trả phí phòng cũ (`RequestsApi.cancelForBeneficiaryGone`, phạm vi `PAID_OLD_DEPARTMENT`, `SystemActor`), giải phóng cam kết
-  quyền cũ một lần (`RequestsApi.releaseForTransfer`) và dựng `snapshot_before` (codec `transfer-snapshot.json.ts`); ghi `grace_ends_on`/`grace_reminder_on`, audit
-  `DEPARTMENT_TRANSFER.GRACE_OPENED` (SYSTEM), báo người chuyển / hai trưởng phòng / IT hai phòng (`PersonnelNotifier.transferGraceStarted`). Không thu hồi gì ở đây.
-  `TransferImpactService.impactOf(tx, …)` **chỉ đọc**, cùng khuôn với `DepartureImpactService` (xem trước `P23` thêm ở RD.3); `TransferOldRightsService` đọc quyền cũ cho P7 (chi tiết
-  điều chuyển) và P8 (`MeDepartmentTransferController`, `GET /me/department-transfer`). `transfer-effect.policy.ts` giữ ngày thuần (`graceStartsOn`, `graceOf`, `graceEndsOn`,
-  `graceReminderOn`, `graceWindowEnd`), quyền cũ (`heldOnOrBefore`) và giai đoạn (`transferPhase`); dùng lại `rightToRevokeOf`/`commitmentToRelease` của `departure-impact.policy.ts`.
-  **Sweeper (MF3-C.1)** `TransferEffectSweeper` (`transfer-effect.job.ts`, mỗi giờ): `TransferTellingService.announceUnannounced` báo `TRANSFER_GRACE_STARTED` cho điều chuyển cũ do
-  migration m-17 cho ân hạn (không có `snapshot_before`; chụp ảnh quyền rồi mới báo, nên chỉ một lần), `remind` báo người chuyển `TRANSFER_GRACE_ENDING` từ `grace_reminder_on` (claim `reminded_at`),
-  `TransferRevocationService.sweep` ngày sau `grace_ends_on` mở `LicensingApi.openRevocation` nguồn `TRANSFER` (actor `SystemActor`, `referenceKind DEPARTMENT_TRANSFER`, `referenceId` = điều chuyển, `noReopenAfterFailure: true`) theo thứ tự `(subscriptionId, assignmentId)` cho
-  mọi quyền cá nhân giữ từ ngày hiệu lực trở về trước còn hiệu lực và có tác vụ thu hồi (`rightsToTakeBack` trong `transfer-sweep.policy.ts`: K3 không có thu hồi nên không tính), giao IT phụ trách
+- `transfer-effect/` — hiệu lực điều chuyển và thu hồi quyền cũ không ân hạn (D14-5, D14-14, D14-16, D14-17): ngày
+  hiệu lực, `TransferSettlementService.record` gọi `TransferEffectiveService.takeEffect` (idempotent bằng `TransferEffectRepo.claim`: chỉ ghi khi chưa có `snapshot_before`) trong cùng
+  transaction: `TransferEffectsService` hủy Request trả phí phòng cũ (`RequestsApi.cancelForBeneficiaryGone`, phạm vi `PAID_OLD_DEPARTMENT`, `SystemActor`, hủy cả tác vụ cấp `QUEUED` với `close_reason = 'TRANSFER_EFFECTIVE'`), giải phóng cam kết
+  quyền cũ một lần (`RequestsApi.releaseForTransfer`) và dựng `snapshot_before` (codec `transfer-snapshot.json.ts`); ghi audit
+  `DEPARTMENT_TRANSFER.TOOK_EFFECT` (SYSTEM), mở tác vụ thu máy `PC` cho phòng cũ (`DevicesApi.openReturnTasksForTransfer`, hạn +1 ngày làm việc), và gửi một thông báo `TRANSFER_RIGHTS_REVOKING` tới người chuyển / hai trưởng phòng / IT hai phòng (`PersonnelNotifier.transferRightsRevoking`). Không thu hồi quyền SaaS trong bước này.
+  `TransferImpactService.impactOf(tx, …)` **chỉ đọc**, cùng khuôn với `DepartureImpactService` (xem trước `P23`); `TransferOldRightsService` đọc quyền cũ cho P7 (chi tiết
+  điều chuyển) và P8 (`MeDepartmentTransferController`, `GET /me/department-transfer`). `transfer-effect.policy.ts` giữ luật thuần (`transferRevocationDueOn`, `heldOnOrBefore`, `transferPhase` gồm `PENDING`/`REVOKING`/`CLOSED`/`CANCELLED`); dùng lại `rightToRevokeOf`/`commitmentToRelease` của `departure-impact.policy.ts`.
+  **Sweeper** `TransferEffectSweeper` (`transfer-effect.job.ts`, mỗi giờ): `TransferRevocationService.sweep` mở `LicensingApi.openRevocation` nguồn `TRANSFER` (actor `SystemActor`, `referenceKind DEPARTMENT_TRANSFER`, `referenceId` = điều chuyển, `timing.dueOn = max(effectiveOn, openedOn)` hoặc `max(effectiveOn, grantedOn)` cho quyền cấp muộn, `noReopenAfterFailure: true`) theo thứ tự `(subscriptionId, assignmentId)` cho
+  mọi quyền cá nhân giữ từ ngày hiệu lực trở về trước (hoặc quyền đang cấp sau khi cấp xong) còn hiệu lực và có tác vụ thu hồi (`rightsToTakeBack` trong `transfer-sweep.policy.ts`: bỏ qua quyền đang cấp qua `grantTaskStatusOfAssignment` và K3 không có thu hồi), giao IT phụ trách
   phòng mới. Tác vụ đã đóng `CLOSED_FAILED` không bị lượt quét tự mở lại; acting IT Admin của phòng đích mở lại thủ công qua `POST
 /department-transfers/{id}/revocations` (`TransferRevocationController`, `TransferRevocationService.reopen` với
   `noReopenAfterFailure: false`; ngoài phạm vi đọc ⟹ 404 `NOT_FOUND`, trong phạm vi đọc nhưng không phải acting IT Admin của phòng
   đích ⟹ 403 `DEPARTMENT_TRANSFER.NOT_IN_CHARGE`; người làm thay ghi `bySubstitute: true` trong Audit Trail). Idempotent bằng chính cổng `openRevocation`; mỗi điều chuyển một transaction khóa nhân viên rồi điều chuyển.
-  **Cấp lại trong ân hạn (MF3-C.3/C.4, R-49)**: `TransferGraceHoldListener` bind `TransferGraceHoldContributions` của `requests` (quyền đang giữ ∈ `snapshot_before`, `isOldRightOf`); lúc cấp trên cùng thuê bao `licensing` kết thúc quyền cũ
-  (`valid_until` = ngày cấp), nên `rightsToTakeBack` không thấy nó, `oldRights[].regranted` và kết cục `REGRANTED` đọc `LicensingApi.listRegrantedAssignments`.
-  **Đóng điều chuyển (MF3-C.2, `QĐ-110r`)** `TransferClosureService.closeIfDue`: hết ân hạn và không còn quyền cũ cần thu hồi (`closureDue`) ⟹ hệ thống đóng (`closed_by_system`, không tài khoản,
-  `snapshot_after` = kết cục từng quyền `REVOKED`/`ENDED`/`REGRANTED`/`TAKEN_OVER` qua `rightOutcome`), gồm cả điều chuyển người không giữ quyền nào và điều chuyển m-17; được hỏi ngay khi một tác vụ thu hồi
-  của người đó hoàn tất (`TransferClosureListener` bind `RevocationListeners` `AFTER_WORK`, khóa `SKIP LOCKED`) và ở cuối mỗi lượt quét giờ. `supersede`: ghi nghỉ việc trong ân hạn (hook
-  `PersonnelFileHookContributions.onRecorded` của hồ sơ `OFFBOARDING`) ⟹ điều chuyển đóng `SUPERSEDED` (`superseded_by_case_id`), sweeper không mở thu hồi, MF-2 thu hồi theo hạn của hồ sơ.
+  **Đóng điều chuyển** `TransferClosureService.closeIfDue`: không còn quyền cũ cần thu hồi và không còn quyền đang cấp (`grantingRightsOf`, `closureDue`) ⟹ hệ thống đóng (`closed_by_system`, không tài khoản,
+  `snapshot_after` = kết cục từng quyền `REVOKED`/`ENDED`/`TAKEN_OVER` qua `rightOutcome`), gồm cả điều chuyển người không giữ quyền nào; được hỏi ngay khi một tác vụ thu hồi
+  của người đó hoàn tất (`TransferClosureListener` bind `RevocationListeners` `AFTER_WORK`, khóa `SKIP LOCKED`) và ở cuối mỗi lượt quét giờ. Không còn pha `SUPERSEDED` (nghỉ việc trong lúc `REVOKING` chỉ thêm lý do `DEPARTURE` vào tác vụ đang mở).
 - `departure-deadline/` — hạn thu hồi và tác động của nghỉ việc (MF2-B.3, MF2-D…): `DepartureImpactService.impactOf(tx, …)` **chỉ đọc** (quyền sẽ thu hồi qua
   `LicensingApi.listPersonalSeatsOf`, Request sẽ hủy / tác vụ cấp đang chạy / cam kết sẽ giải phóng qua `RequestsApi.previewBeneficiaryGone`, hạn thu hồi;
   `responsibilities` null và `vendorAdminRoles` rỗng tới X-IT). `OffboardingService` đọc nó trước khi ghi và lưu số đếm vào thay đổi `RECORDED`; route xem
   trước `P23` thêm sau (RD.3) trên cùng service. `departure-impact.policy.ts` giữ luật thuần (cộng cam kết theo tiền tệ, `isRevocableType`).
-  **Hạn thu hồi trên hồ sơ** (`QĐ-110c`, MF2-D): `departure-deadline.policy.ts` (`revocationDueOn` = `nthWorkingDayFrom(ngày cuối + 1, N)`,
-  `isRevocationOverdue`, `overdueNoticeOwed`), `DepartureDeadlineService.revocationDueOn` đọc `DEPARTURE_REVOCATION_WORKING_DAYS` và lịch nghỉ; cột
+  **Hạn thu hồi trên hồ sơ** (D14-8): `departure-deadline.policy.ts` (`revocationDueOn` = chính `lastWorkingDay` theo ngày lịch,
+  `isRevocationOverdue`, `overdueNoticeOwed`), `DepartureDeadlineService.revocationDueOn` trả đúng `lastWorkingDay`; cột
   `offboarding_cases.revocation_due_on` được ghi lúc ghi hồ sơ và tính lại khi đổi ngày cuối; tác vụ thu hồi IT mở lấy `due_on` = hạn này. **Quá hạn** =
   hôm nay > hạn và còn quyền cá nhân chưa có tác vụ `COMPLETED` (kể cả chưa mở tác vụ, đếm qua
   `LicensingApi.countPersonalSeatsWithoutCompletedTaskOf`); `RevocationOverdueSweeper` (mỗi giờ, API) → `RevocationOverdueService.noticeOverdue(now)` báo
@@ -160,10 +154,10 @@ anh em `event-notice` để báo, nên `event-notice` không được import l�
   `me-departure-notice.controller.ts`, `super-admin-watch.controller.ts`; `RoleDutiesService`.
 - `dashboard-facts/` — số đếm cho trang tổng quan theo vai: ca nghỉ việc đang bàn giao của các phòng, thông báo của trưởng phòng chờ
   xử lý, tiến độ nghỉ việc/điều chuyển của IT Admin/Super Admin (`progress`: `departures`, `transfers` gồm `revocationFailed` đếm qua `LicensingApi.listTransferIdsWithFailedRevocation`, lịch 10 ngày làm việc —
-  `departure-calendar.policy.ts`; RD.1) và các cửa sổ thu hồi cho báo cáo SLA (`revocationWindows`, `lateDepartures`, `graceWindowsOf`; RD.2: hạn của điều chuyển =
-  ngày làm việc đầu sau ân hạn, tính như hạn nghỉ việc vì tác vụ của nó không có `due_on`, D-99/D-124); cùng điều kiện với danh sách tương ứng. Đọc qua
+  `departure-calendar.policy.ts`; RD.1) và các cửa sổ thu hồi cho báo cáo SLA (`revocationWindows`, `lateDepartures`; hạn SLA điều chuyển =
+  `due_on` sớm nhất của lý do `TRANSFER`, không có thì ngày hiệu lực); cùng điều kiện với danh sách tương ứng. Đọc qua
   `RevocationOverdueService` và `CatalogResponsibilityApi`; chỉ ra `PersonnelDashboardApi`.
-- `impact-preview/` — `POST /offboarding-cases/preview` và `POST /department-transfers/preview` (P23, SUPER_ADMIN; RD.3): chạy các kiểm tra của lệnh ghi (`OffboardingPreconditions`, `TransferPreconditions`) rồi đọc tác động bằng `DepartureImpactService`/`TransferImpactService`, trong giao dịch **luôn rollback** (`ImpactPreviewFrame`) nên không ghi gì và lỗi có đúng mã của lệnh ghi. Xem trước điều chuyển = đúng tập quyền sweeper ân hạn sẽ mở thu hồi (`rightsToTakeBack`). Capability riêng vì hai bộ kiểm tra ở `offboarding/`/`transfer/` là cấp trên `departure-deadline/`/`transfer-effect/` (D-125); không capability nào import nó.
+- `impact-preview/` — `POST /offboarding-cases/preview` và `POST /department-transfers/preview` (P23, SUPER_ADMIN; RD.3): chạy các kiểm tra của lệnh ghi (`OffboardingPreconditions`, `TransferPreconditions`) rồi đọc tác động bằng `DepartureImpactService`/`TransferImpactService`, trong giao dịch **luôn rollback** (`ImpactPreviewFrame`) nên không ghi gì và lỗi có đúng mã của lệnh ghi. Xem trước điều chuyển = đúng tập quyền bộ quét điều chuyển sẽ mở thu hồi (`rightsToTakeBack`). Capability riêng vì hai bộ kiểm tra ở `offboarding/`/`transfer/` là cấp trên `departure-deadline/`/`transfer-effect/` (D-125); không capability nào import nó.
 - `event-notice/` — `personnel-file-hooks.service.ts` (chạy file hook), `personnel-notifier.service.ts` (inbox, F17).
 - `super-admin-event/` — Nest module riêng của lệnh (`super-admin-event-cli.module.ts`), policy, repo ticket, ba service theo họ sự kiện (điều chuyển, nghỉ dài hạn,
   thôi việc) và `profile-correction`; tiến trình API và worker không load nó.

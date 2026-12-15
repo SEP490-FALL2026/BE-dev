@@ -21,6 +21,7 @@ describe('DeviceReturnTaskRepo', () => {
             registrationId: 'reg-1',
             employeeId: 'emp-1',
             offboardingCaseId: 'case-1',
+            transferId: null,
             departmentId: 'dep-1',
             dueOn: new Date('2026-11-30T00:00:00.000Z'),
             state: 'OPEN',
@@ -100,6 +101,7 @@ describe('DeviceReturnTaskRepo', () => {
       registrationId: 'reg-2',
       employeeId: 'emp-1',
       offboardingCaseId: 'case-1',
+      transferId: null,
       departmentId: null,
       dueOn: '2026-12-01',
     });

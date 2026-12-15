@@ -78,44 +78,6 @@ describe('judgeNewRequestLimits (BR-MF1-01)', () => {
       expect(verdict).toMatchObject({ refusal: null, sentThisWeek: 0 });
     });
   });
-
-  describe('QĐ-110q: a request in the grace of a transfer (TRANSFER_GRACE) is left out of the count, not of the duplicate', () => {
-    const grace = (over: Partial<LimitFacts> = {}) => facts({ exemption: 'TRANSFER_GRACE', ...over });
-
-    it('skips GH-2: a person at the most requests of the week may ask again for what they hold', () => {
-      const verdict = judgeNewRequestLimits(grace({ sentThisWeek: 10 }));
-
-      expect(verdict).toMatchObject({ refusal: null, sentThisWeek: 0 });
-    });
-
-    it('still refuses a second open request of the same plan, an exempt one included (QĐ-110q frees the count, not the duplicate)', () => {
-      const verdict = judgeNewRequestLimits(
-        grace({
-          openNew: [],
-          openIncludingExempt: [{ requestId: 'r-exempt', planId: 'plan-figma-pro' }],
-        }),
-      );
-
-      expect(verdict).toMatchObject({ refusal: 'HAS_OPEN_REQUEST', openRequestId: 'r-exempt' });
-    });
-
-    it('refuses the open request of the same plan the person sent before the transfer', () => {
-      const open = [{ requestId: 'r-before', planId: 'plan-figma-pro' }];
-
-      expect(judgeNewRequestLimits(grace({ openNew: open, openIncludingExempt: open }))).toMatchObject({
-        refusal: 'HAS_OPEN_REQUEST',
-        openRequestId: 'r-before',
-      });
-    });
-
-    it('lets through when the only open requests are of other plans, exempt ones included', () => {
-      const verdict = judgeNewRequestLimits(
-        grace({ openIncludingExempt: [{ requestId: 'r-1', planId: 'plan-figma-org' }] }),
-      );
-
-      expect(verdict.refusal).toBeNull();
-    });
-  });
 });
 
 describe('weekWindowOf (QĐ-111h, T-RQ1: the calendar week of the organization, not of UTC)', () => {
@@ -157,32 +119,15 @@ describe('weekWindowOf (QĐ-111h, T-RQ1: the calendar week of the organization, 
 
 describe('openRequestOfPlan', () => {
   const openNew = [{ requestId: 'r-open', planId: 'plan-a' }];
-  const openIncludingExempt = [
-    { requestId: 'r-open', planId: 'plan-a' },
-    { requestId: 'r-grace', planId: 'plan-b' },
-  ];
 
   it('returns undefined for null planId or ROLE_ENDED exemption', () => {
     expect(openRequestOfPlan({ planId: null, exemption: null, openNew })).toBeUndefined();
-    expect(
-      openRequestOfPlan({ planId: 'plan-a', exemption: 'ROLE_ENDED', openNew, openIncludingExempt }),
-    ).toBeUndefined();
+    expect(openRequestOfPlan({ planId: 'plan-a', exemption: 'ROLE_ENDED', openNew })).toBeUndefined();
   });
 
-  it('checks openIncludingExempt for TRANSFER_GRACE and falls back to openNew when absent', () => {
-    expect(openRequestOfPlan({ planId: 'plan-b', exemption: 'TRANSFER_GRACE', openNew, openIncludingExempt })).toEqual({
-      requestId: 'r-grace',
-      planId: 'plan-b',
-    });
-    expect(openRequestOfPlan({ planId: 'plan-a', exemption: 'TRANSFER_GRACE', openNew })).toEqual({
-      requestId: 'r-open',
-      planId: 'plan-a',
-    });
-  });
-
-  it('ignores exempt-only requests when there is no exemption', () => {
-    expect(openRequestOfPlan({ planId: 'plan-b', exemption: null, openNew, openIncludingExempt })).toBeUndefined();
-    expect(openRequestOfPlan({ planId: 'plan-a', exemption: null, openNew, openIncludingExempt })).toEqual({
+  it('finds matching open request when there is no exemption', () => {
+    expect(openRequestOfPlan({ planId: 'plan-b', exemption: null, openNew })).toBeUndefined();
+    expect(openRequestOfPlan({ planId: 'plan-a', exemption: null, openNew })).toEqual({
       requestId: 'r-open',
       planId: 'plan-a',
     });

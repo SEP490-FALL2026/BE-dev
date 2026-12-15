@@ -67,6 +67,8 @@ export interface BeneficiaryGoneResult {
   needsItCheck: BeneficiaryGoneItem[];
   /** Money released back to the budget from cancelled requests and group lines, summed by currency. */
   released: { currency: string; amountMinor: bigint }[];
+  /** Number of QUEUED grant/extend tasks cancelled automatically by SYSTEM (PAID_OLD_DEPARTMENT only). */
+  grantsCancelled: number;
 }
 
 /** Grant lifecycle stage of an open request or group line in transfer preview (SPEC 1.7 §4.5.1). */
@@ -90,6 +92,8 @@ export interface BeneficiaryGonePreview {
   wouldCancel: BeneficiaryGonePreviewItem[];
   needsItCheck: BeneficiaryGonePreviewItem[];
   heldToRelease: { requestId: string; currency: string; heldMinor: bigint }[];
+  /** Assignment IDs of QUEUED GRANT tasks that cancelling open requests would void (excluded from seat release preview). */
+  cancelledAssignmentIds: string[];
 }
 
 /**

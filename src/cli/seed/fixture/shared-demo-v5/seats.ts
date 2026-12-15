@@ -22,8 +22,8 @@ export const SEATS_V5: DemoSeat[] = [
   ...seat('figma', ['NV-ITA1'], { grantedDaysAgo: 40 }),
   // Canva: bought 6, 3 baseline (ITO1 holds one outside the software list of ENG).
   ...seat('canva', ['NV-DESH', 'NV-ITA2', 'NV-ITO1']),
-  // GitHub: bought 8, 4 baseline.
-  ...seat('github', ['NV-ENGH', 'NV-ENG4', 'NV-ITA1', 'NV-ENG5']),
+  // GitHub: bought 8, 6 baseline.
+  ...seat('github', ['NV-ENGH', 'NV-ENG4', 'NV-ITA1', 'NV-ENG5', 'NV-ENG8', 'NV-ENG9']),
   // Jira: bought 8, 5 baseline; ITA1 flags ITA2's seat as a machine account before the rules run (T1).
   ...seat('jira', ['NV-ENG5', 'NV-ITA1', 'NV-ENGH', 'NV-FIN1']),
   ...seat('jira', ['NV-ITA2']),

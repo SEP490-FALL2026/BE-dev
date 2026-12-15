@@ -11,7 +11,7 @@ const facts: ProgressFacts = {
       itHandoverPending: 1,
       mailboxLockPending: 2,
     },
-    transfers: { inGrace: 5, graceEndingSoon: 2, revoking: 1, revocationFailed: 1 },
+    transfers: { revoking: 2, revocationFailed: 1 },
   },
   seats: { returned: 6, reused: 3 },
   plansBelowMinimum: 2,
@@ -55,12 +55,12 @@ describe('progressOf (SPEC P21)', () => {
     }
   });
 
-  it('maps the transfers, the seats of the pools and the plans short of admins', () => {
+  it('maps the transfers, the seats of the pools and the plans short of admins (VD A-26)', () => {
     const progress = progressOf(facts);
 
-    expect(progress.transfers.inGrace.count).toBe(5);
-    expect(progress.transfers.graceEndingSoon.count).toBe(2);
-    expect(progress.transfers.revoking.count).toBe(1);
+    expect('inGrace' in progress.transfers).toBe(false);
+    expect('graceEndingSoon' in progress.transfers).toBe(false);
+    expect(progress.transfers.revoking.count).toBe(2);
     expect(progress.transfers.revocationFailed.count).toBe(1);
     expect(progress.seatsReturned.thisMonth.count).toBe(6);
     expect(progress.seatsReturned.reusedThisMonth.count).toBe(3);
