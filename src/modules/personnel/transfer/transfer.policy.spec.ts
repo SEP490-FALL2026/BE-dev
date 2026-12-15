@@ -45,7 +45,7 @@ describe('whether a transfer may be recorded (US-03-01)', () => {
       'EMPLOYEE_LEFT',
     ],
     ['the department does not change', { target: { departmentId: 'dep-des' } }, 'NO_CHANGE'],
-    ['the day is before today (AC-16)', { effectiveOn: '2026-10-01' }, 'EFFECTIVE_DATE_IN_PAST'],
+    ['the effective day was yesterday (AC-16)', { effectiveOn: '2026-10-14' }, 'EFFECTIVE_DATE_IN_PAST'],
     [
       'the day is the first day of the current placement',
       { effectiveOn: '2026-01-01', today: '2026-01-01' },
