@@ -12,6 +12,7 @@ Nhánh `feat/d2b-thu-hoi` tách từ `origin/dev` tại `e85f32c86`. Mốc T-B6 
 | T-B4 | `da604308d` | `typecheck`, ESLint, Jest 44 ca, `arch:check`, `rules:check` và gate 375 ca qua. Sinh OpenAPI cho T-B3 và T-B4, cùng `arch:routes` và `arch:graph`.                                                                                                                         |
 | T-B5 | `5aef67971` | `prisma:validate`, `prisma:generate`, `typecheck`, ESLint, Jest 348 ca, `arch:check` và `rules:check` qua. Gate audit qua 16 ca sau khi đồng bộ hai số dòng khai báo. 18 suite gate còn lại qua. Review migration tĩnh đã đối chiếu enum, CHECK, thứ tự áp và timeout khóa. |
 | T-B6 | `a3589ef87` | `typecheck`, ESLint, Jest 112 ca, `arch:check`, `rules:check`, gate 375 ca và `arch:docs:check` qua sau khi sinh lại module graph.                                                                                                                                          |
+| Sau review | `55bf7ec9b`, `e9cd5e96c` | Rebase B lên `dev` `68687d24a` (#234, #235). Giữ test ngân sách từ `dev`, đổi seed-calendar sang `TransferEffectSweeper`. Hai API đi qua constructor, phần đọc và khóa chuyển vào provider riêng. `prisma:generate`, `typecheck`, ESLint, `arch:check`, `rules:check`, 375 gate và 14 unit test qua. Sau khi chỉnh vị trí nhóm, chạy lại 101 gate liên quan và cả 14 unit test. OpenAPI qua bằng Node 22, `arch:routes` và `arch:graph` qua, tệp sinh không có diff nội dung. |
 | T-B7 | Chờ A       | Kiểm tra `origin/dev` lúc bắt đầu CI T-B6 chưa thấy hai migration của A. Còn rebase, B-37 và xác minh sau rebase.                                                                                                                                                           |
 
 OpenAPI được sinh bằng trình sinh của repo chạy trên JavaScript biên dịch cục bộ. Lệnh trực tiếp qua `ts-node` trên máy lỗi phân giải module có sẵn. Kiểm tra HTTP, integration, migration trên PostgreSQL và nightly dùng GitHub CI.
@@ -23,7 +24,9 @@ OpenAPI được sinh bằng trình sinh của repo chạy trên JavaScript biê
 | MUT-1                                                              | Máy             | Chết tại B-1 khi bỏ hạn `RETURN`.                                        |
 | MUT-2                                                              | Máy             | Chết tại B-1 và B-3 khi bắt đầu đếm từ ngày kế tiếp.                     |
 | MUT-9                                                              | Máy             | Chết ở ca lọc ứng viên khi bỏ điều kiện giữ `MANAGER`.                   |
-| MUT-7, MUT-10, MUT-11                                              | CI              | Chờ mốc CI sau rebase.                                                   |
+| MUT-7                                                              | CI              | Chết tại B-9 khi bỏ điều kiện loại tác vụ có lý do nghỉ việc. [CI MUT-7](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49502879698) |
+| MUT-10                                                             | CI              | Chết tại B-20 khi cho job đánh dấu nghỉ việc ngay ngày làm việc cuối. [CI MUT-10](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49509614574) |
+| MUT-11                                                             | CI              | B-21 vẫn qua dù job thử xử lý hồ sơ đã hủy. Unit test khóa và kiểm tra lại việc hủy bắt được đột biến. Xem D-7. [CI MUT-11](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49519262456) |
 | MUT-3, MUT-4, MUT-5, MUT-6, MUT-14, MUT-15, MUT-16, MUT-17, MUT-18 | Bỏ theo SPEC §8 | Ca tương ứng ở mức integration. Chưa có unit test bắt đúng đột biến này. |
 
 ## Quyết định và điểm chờ
@@ -36,6 +39,7 @@ OpenAPI được sinh bằng trình sinh của repo chạy trên JavaScript biê
 | D-4 | B-28          | `board-reclaim.service.spec.ts`                                   | G2 mở `ABRUPT_DEPARTURE` mà không có hạn. Ca mở lại G3/G4 truyền hạn `GHOST_SEAT`.                                                   | Ngày 15/12/2026 người giao việc duyệt B-28 theo G3/G4, giữ hành vi G2.                                 |
 | D-5 | CI ngân sách  | `test/integration/budgets/next-year-reminder.integration-spec.ts` | Ca dừng nhắc khi đủ phiên bản trả 403 `BUDGET.NOT_YOUR_COST_CENTER` lúc tạo đề xuất.                                                 | Ngoài phạm vi thay đổi nhánh B. Ghi nhận ở CI mốc T-B6.                                                |
 | D-6 | CI seed-rerun | `test/integration/installation/seed-calendar.integration-spec.ts` | Snapshot sau nửa đêm thay đổi ở nhiều bảng, gồm `assignment_renewal_windows` từ 0 lên 12 và `offboarding_case_changes` từ 17 lên 22. | Giữ nguyên kỳ vọng seed-rerun. Cần rà lại các tác vụ nền chạy trong khoảng lấy snapshot.               |
+| D-7 | MUT-11 | `departure-left-sweep.integration-spec.ts` | Đột biến cho job đưa hồ sơ đã hủy vào danh sách và thử chuyển trạng thái. Unit test bắt lần ghi thừa, còn B-21 vẫn qua trên PostgreSQL. | Ghi MUT-11 chưa bị ca B-21 bắt theo tiêu chí SPEC. Giữ nguyên test và ràng buộc trạng thái hủy của cơ sở dữ liệu. |
 
 ## GitHub Actions
 
@@ -43,4 +47,5 @@ OpenAPI được sinh bằng trình sinh của repo chạy trên JavaScript biê
 - HTTP contract báo hai lỗi ở mô tả ngày và số route sau khi thêm endpoint ứng viên. Commit `ddaa81b33` đồng bộ số route và sinh lại OpenAPI. Kiểm tra tĩnh xác nhận 507 route có đúng envelope 429 và tham số `on` có ngày bắt buộc kèm mô tả.
 - Nhóm integration 2 báo ba ca cũ dùng nguồn hiện đã có hạn, một ca đóng hồ sơ còn đợi ghi nghỉ việc bằng tay, B-32 và lỗi ngân sách D-5. Commit `38e7983c9` đồng bộ các fixture cũ theo SPEC. Các ca B-18 đến B-22b qua. B-32 trả 500 tại phần chi tiết dùng serializer của DTO chưa nhận cờ hệ thống.
 - Nhóm integration 1 báo lỗi seed-rerun D-6 và fixture định sửa trực tiếp phòng của vị trí đã có hiệu lực trong B-14/B-17. Commit `75c23ab6b` chuyển fixture sang API lập lịch thay đổi vị trí và dùng thứ tự khóa hiện hành. Các sửa sau CI đã qua kiểm tra nhanh trên máy, còn chờ chạy lại trên GitHub sau rebase.
-- CI sau rebase, nightly và MUT CI chờ nhánh A merge.
+- [CI Bước 1 sau rebase](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49497079599) xanh trên SHA `e9cd5e96c131d253acb7833c78f798ad5b05f0ac`. Đã chạy ba lượt MUT theo thứ tự và xóa các nhánh tạm trên GitHub.
+- `origin/dev` tại `68687d24a` chưa có migration `20261231005200_personnel_drop_transfer_grace`. Bước 2, B-37 và nightly chờ nhánh A vào `dev`.
