@@ -136,14 +136,13 @@ export class TransferGuardService {
 
   /**
    * The account a few columns and facades that demand a signed-in person see for the actor. A person who signed in is themselves.
-   * The controlled procedure has no account, yet `offboarding_cases.left_by_app_user_id` (a person who is `LEFT` says who marked it)
-   * and the handover confirmations `licensing` opens (`created_by_app_user_id`) are still NOT NULL: for the procedure the stand-in is
-   * the account of the Super Admin it serves, with the ticket as its session. It fills those columns and nothing else: who did the
-   * event is the ticket in its own column and in the Audit Trail, and the facade of the handover is told the ticket
-   * (`OperatorAuditActor`) so that what it audits is `OPERATOR` with no account, never this stand-in.
+   * The controlled procedure keeps the account of the Super Admin it serves in the departure attribution and handover confirmation,
+   * with the ticket as its session. The event records the ticket in its own column and in the Audit Trail. The handover facade
+   * receives the ticket (`OperatorAuditActor`) and audits it as `OPERATOR`. The system records its departures without an account.
    */
   async standIn(tx: DbTx, actor: PersonnelActor): Promise<AuthenticatedPrincipal> {
     if (actor.kind === 'USER') return actor.principal;
+    if (actor.kind === 'SYSTEM') throw new PersonnelAccessRefusedError('FORBIDDEN');
     const holder = await this.identity.getSuperAdminHolder(tx);
     if (!holder) throw new PersonnelAccessRefusedError('FORBIDDEN');
 

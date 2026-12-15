@@ -210,11 +210,10 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
       const lines = await blockedLines(wire.id);
       expect(lines.map((line) => [line.changed_by_app_user_id, line.changed_by_ticket_id])).toEqual([[null, null]]);
       expect(lines[0].detail).toMatchObject({ blockedOn: h.day(11), requestsCancelled: 4 });
-      // The Super Admin is asked to mark the person as left, the IT Admin to block the account and open the revocation.
+      // The IT Admin is told to lock the account and open the revocation.
       const told = await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED');
       expect(told.map((notice) => [notice.recipient, notice.params.audience, notice.event_key])).toEqual([
         [h.it1.employeeId, 'IT_ADMIN', `DEPARTURE_ACCESS_BLOCKED:${wire.id}:IT_ADMIN`],
-        [h.sa.employeeId, 'SUPER_ADMIN', `DEPARTURE_ACCESS_BLOCKED:${wire.id}:SUPER_ADMIN`],
       ]);
       expect(told[0].params).toEqual({
         caseId: wire.id,
@@ -236,7 +235,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
       expect(await passAt(h.day(15))).toEqual({ announced: 0, failed: 0 });
       expect(await auditOf(wire.id, 'OFFBOARDING_CASE.ACCESS_BLOCKED')).toHaveLength(1);
       expect(await blockedLines(wire.id)).toHaveLength(1);
-      expect(await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED')).toHaveLength(2);
+      expect(await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED')).toHaveLength(1);
     }, 360_000);
 
     it('judges the day in the calendar of the organization: 23:59 of the last day in Ho Chi Minh City is not the moment, midnight is', async () => {
@@ -257,7 +256,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
 
       expect(passes.reduce((sum, pass) => sum + pass.announced, 0)).toBe(1);
       expect(await auditOf(wire.id, 'OFFBOARDING_CASE.ACCESS_BLOCKED')).toHaveLength(1);
-      expect(await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED')).toHaveLength(2);
+      expect(await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED')).toHaveLength(1);
     }, 180_000);
 
     it('announces nothing for a handover cancelled before the moment, and touches no request of the person', async () => {

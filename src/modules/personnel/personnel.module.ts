@@ -13,6 +13,8 @@ import { SuccessorCandidatesController } from './successor-candidates/successor-
 import { SuccessorCandidatesService } from './successor-candidates/successor-candidates.service';
 import { DepartureClosureSweeper } from './departure-closure/departure-closure.job';
 import { DepartureClosureRepo } from './departure-closure/departure-closure.repo';
+import { DepartureLeftSweepRepo } from './departure-closure/departure-left-sweep.repo';
+import { DepartureLeftSweepService } from './departure-closure/departure-left-sweep.service';
 import { DepartureClosureService } from './departure-closure/departure-closure.service';
 import { MailboxLockRevocationListener } from './departure-closure/mailbox-lock-revocation.listener';
 import { MailboxLockController } from './departure-closure/mailbox-lock.controller';
@@ -199,6 +201,8 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     ItHandoverMilestoneService,
     ItHandoverRecorder,
     DepartureClosureRepo,
+    DepartureLeftSweepRepo,
+    DepartureLeftSweepService,
     DepartureClosureService,
     DepartureClosureSweeper,
     MailboxLockService,

@@ -1,9 +1,4 @@
-import {
-  accountLockOverdueOwed,
-  blockMomentReached,
-  firstDayRefused,
-  superAdminToMarkLeft,
-} from './block-moment.policy';
+import { accountLockOverdueOwed, blockMomentReached, firstDayRefused } from './block-moment.policy';
 
 describe('the first day a departure refuses the person (QĐ-100q, QĐ-110b)', () => {
   const block = { blockedFrom: '2026-10-31' };
@@ -40,11 +35,6 @@ describe('the block moment of a departure (QĐ-110b, QĐ-110d): when the system 
     ['for a person already marked as left whom nobody announced', { ...open, state: 'LEFT' }, '2026-10-02', true],
   ] as const)('is reached %s', (_name, facts, today, reached) => {
     expect(blockMomentReached(facts, today)).toBe(reached);
-  });
-
-  it('asks the Super Admin to mark the person as left only while the handover is under way', () => {
-    expect(superAdminToMarkLeft('HANDING_OVER')).toBe(true);
-    expect(superAdminToMarkLeft('LEFT')).toBe(false);
   });
 });
 

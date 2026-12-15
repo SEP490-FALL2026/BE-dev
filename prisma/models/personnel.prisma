@@ -213,6 +213,7 @@ enum OffboardingChangeKind {
   CLOSED_BY_SYSTEM
   // The IT Admin recorded item (1b) of BM-08, the mailbox locked for good (B-1).
   MAILBOX_LOCKED
+  MARKED_LEFT_BY_SYSTEM
 }
 
 // The record of a person who leaves, from the day it is written until it is closed (g6-offboarding-record): a planned handover

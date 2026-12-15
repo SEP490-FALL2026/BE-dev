@@ -94,12 +94,9 @@ describe('a departure from the record to the closing, with the real sweepers (in
     await blockMoment();
     await blockMoment();
     expect(await h.changeKinds(wire.id)).toEqual(['RECORDED', 'ACCESS_BLOCKED']);
-    expect((await blockNotices(wire.id)).map((notice) => [notice.recipient, notice.audience])).toEqual(
-      [
-        [h.sa.employeeId, 'SUPER_ADMIN'],
-        [h.it1.employeeId, 'IT_ADMIN'],
-      ].sort(),
-    );
+    expect((await blockNotices(wire.id)).map((notice) => [notice.recipient, notice.audience])).toEqual([
+      [h.it1.employeeId, 'IT_ADMIN'],
+    ]);
     expect(await wireOf(wire.id)).toMatchObject({ state: 'HANDING_OVER', accessBlocked: true, closed: false });
 
     // The IT Admin blocks the company account (1a) and opens the revocation of both seats.

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { subtractWorkingDays } from '../../src/core/working-days';
+import { DepartureClosureSweeper } from '../../src/modules/personnel/departure-closure/departure-closure.job';
 import { BlockMomentSweeper } from '../../src/modules/personnel/departure-deadline/block-moment.job';
 import { insertPendingEvidence } from './evidence-file';
 import type { ApiAccount } from './api-accounts';
@@ -28,7 +29,13 @@ export interface CaseWire {
   headSuccessor?: { kind: 'EMPLOYEE' | 'NONE'; employee: { id: string } | null } | null;
   recordedByAppUserId?: string | null;
   recordedByProcedure?: boolean;
-  left?: { leftOn: string; leftAt: string; leftByAppUserId: string | null; leftByProcedure: boolean } | null;
+  left?: {
+    leftOn: string;
+    leftAt: string;
+    leftByAppUserId: string | null;
+    leftByProcedure: boolean;
+    leftBySystem?: boolean;
+  } | null;
   cancellation?: { cancelledAt: string; cancelledByProcedure: boolean; reason: string } | null;
   accountLock?: { recordedAt: string; recordedByAppUserId: string; note: string } | null;
   mailboxLock?: {
@@ -134,6 +141,10 @@ export class OffboardingHarness extends SeatRevocationHarness {
    */
   blockPass = async (): Promise<void> => {
     const sweeper: BlockMomentSweeper = this.ctx.app.get(BlockMomentSweeper, { strict: false });
+    await (sweeper as unknown as { sweep: () => Promise<void> }).sweep();
+  };
+  departureClosurePass = async (): Promise<void> => {
+    const sweeper = this.ctx.app.get(DepartureClosureSweeper, { strict: false });
     await (sweeper as unknown as { sweep: () => Promise<void> }).sweep();
   };
   /**

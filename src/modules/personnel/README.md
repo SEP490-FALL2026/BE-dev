@@ -116,10 +116,12 @@ anh em `event-notice` để báo, nên `event-notice` không được import l�
   (cột `offboarding_cases.block_announced_at`, đặt trong giao dịch của hồ sơ dưới khóa nhân viên rồi hồ sơ) khi người đó bị từ chối từ hôm nay trở về trước
   (`firstDayRefused` ở `block-moment.policy.ts`): `BlockMomentEffects` kết thúc đăng ký thiết bị (`DEPARTURE_BLOCKED`), gọi
   `RequestsApi.cancelForBeneficiaryGone` phạm vi `ALL_OPEN`, ghi audit `OFFBOARDING_CASE.ACCESS_BLOCKED` (SYSTEM) và dòng nhật ký `ACCESS_BLOCKED` (không tài
-  khoản, không ticket), báo Super Admin (chỉ khi chưa `LEFT`) và IT (`DEPARTURE_ACCESS_BLOCKED`, audience `SUPER_ADMIN`/`IT_ADMIN`); hạn thu hồi đã có trên
+  khoản, không ticket), báo IT (`DEPARTURE_ACCESS_BLOCKED`, audience `IT_ADMIN`); hạn thu hồi đã có trên
   hồ sơ **không đổi**, chỉ ghi khi còn NULL. `AccountLockOverdueService.notice(now)` (cùng job) báo IT + Super Admin `ACCOUNT_LOCK_OVERDUE` một lần mỗi hồ sơ khi
   hồ sơ chặn ngay chưa ghi `account-lock` tới hết ngày ghi. Hồ sơ hủy trước mốc không bao giờ được báo. Capability này không import `offboarding/`.
-- `departure-closure/` — mục **(1b) khóa hẳn hộp thư** của `BM-08` và hệ thống **tự đóng** hồ sơ nghỉ việc (MF2-G, `QĐ-110e`, `B-1`, SPEC P28):
+- `departure-closure/` — `DepartureLeftSweepService` chuyển hồ sơ `HANDING_OVER` sang `LEFT` khi đã qua ngày làm cuối, dưới khóa nhân viên rồi hồ sơ. Dòng
+  `MARKED_LEFT_BY_SYSTEM` và audit `OFFBOARDING_CASE.LEFT` ghi tác nhân hệ thống. Bộ quét lưu ngày nghỉ bằng ngày làm cuối và giữ lời nhắc ghi khóa tài khoản.
+  Capability này cũng thực hiện **(1b) khóa hẳn hộp thư** của `BM-08` và hệ thống **tự đóng** hồ sơ nghỉ việc (MF2-G, `QĐ-110e`, `B-1`, SPEC P28):
   `POST /offboarding-cases/{id}/mailbox-lock` (`mailbox-lock.controller.ts`, IT Admin, `{ note? }`) → `MailboxLockService` (khung `OffboardingFrame`;
   `departure-closure.policy.ts`: `mailboxLockRefusal` — hồ sơ đóng, chưa chặn, chưa có (1a) ⟹ 409 `ACCOUNT_LOCK_FIRST`, còn ghế `K1` chưa có tác vụ thu hồi
   `COMPLETED` ⟹ 409 `MAILBOX_LOCK_BEFORE_K1`; ghi lần hai 200 không đổi). `MailboxLockRevocationListener` gắn `RevocationListeners` (`AFTER_WORK`, tác vụ
