@@ -6,7 +6,9 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 const params = z.strictObject({ id: z.uuid().describe('Department whose head may need a successor.') });
 const query = z.strictObject({
   leavingEmployeeId: z.uuid().describe('Employee who will leave the department.'),
-  on: businessDate.describe('Date on which to check the head and the candidates’ department memberships.'),
+  on: businessDate.describe(
+    'Calendar date (YYYY-MM-DD) for checking the head and the candidates’ department memberships. The date must exist.',
+  ),
 });
 const result = z.strictObject({
   required: z.boolean().describe('Whether the employee heads this department on the requested date.'),

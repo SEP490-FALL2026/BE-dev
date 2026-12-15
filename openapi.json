@@ -17211,7 +17211,7 @@
             "name": "on",
             "required": true,
             "in": "query",
-            "description": "Date on which to check the head and the candidates’ department memberships.",
+            "description": "Calendar date (YYYY-MM-DD) for checking the head and the candidates’ department memberships. The date must exist.",
             "schema": { "format": "date", "type": "string" }
           }
         ],
