@@ -42,7 +42,10 @@ describe('who the IT Admin may push early from the watch tier to the review tier
   });
 
   it('judges the transfer before the leave, and the leave before the department', () => {
-    expect(verdict({ inTransfer: true, onLeaveOrHandover: true })).toEqual({ kind: 'SKIP', reason: 'TRANSFER_GRACE' });
+    expect(verdict({ inTransfer: true, onLeaveOrHandover: true })).toEqual({
+      kind: 'SKIP',
+      reason: 'TRANSFER_REVOKING',
+    });
     expect(verdict({ onLeaveOrHandover: true, placementDepartmentId: null })).toEqual({
       kind: 'SKIP',
       reason: 'LEAVE_OR_HANDOVER',
@@ -57,9 +60,10 @@ describe('who the IT Admin may push early from the watch tier to the review tier
     expect(verdict({ seat: { isMachineAccount: true } })).toEqual({ kind: 'SKIP', reason: 'MACHINE_ACCOUNT' });
   });
 
-  it('refuses a holder in the grace of a transfer, whether the pass already paused the recommendation or not yet (QĐ-110p)', () => {
-    expect(verdict({ inTransfer: true })).toEqual({ kind: 'SKIP', reason: 'TRANSFER_GRACE' });
-    expect(verdict({ record: record({ state: 'PAUSED' }) })).toEqual({ kind: 'SKIP', reason: 'TRANSFER_GRACE' });
+  // VD A-19: holder with a REVOKING transfer (inTransfer or PAUSED) is skipped with TRANSFER_REVOKING.
+  it('refuses a holder whose transfer is still revoking, whether the pass already paused the recommendation or not yet', () => {
+    expect(verdict({ inTransfer: true })).toEqual({ kind: 'SKIP', reason: 'TRANSFER_REVOKING' });
+    expect(verdict({ record: record({ state: 'PAUSED' }) })).toEqual({ kind: 'SKIP', reason: 'TRANSFER_REVOKING' });
   });
 
   it('refuses a holder who has no department today: the queue of no head can take it', () => {

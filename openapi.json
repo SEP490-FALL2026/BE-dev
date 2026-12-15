@@ -170498,7 +170498,7 @@
                         "NOT_WATCH",
                         "SEAT_ENDED",
                         "MACHINE_ACCOUNT",
-                        "TRANSFER_GRACE",
+                        "TRANSFER_REVOKING",
                         "LEAVE_OR_HANDOVER",
                         "NO_DEPARTMENT",
                         "NOT_IN_CHARGE",

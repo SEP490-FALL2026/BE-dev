@@ -6,7 +6,7 @@ export const ESCALATION_SKIP_REASONS = [
   'NOT_WATCH',
   'SEAT_ENDED',
   'MACHINE_ACCOUNT',
-  'TRANSFER_GRACE',
+  'TRANSFER_REVOKING',
   'LEAVE_OR_HANDOVER',
   'NO_DEPARTMENT',
   'NOT_IN_CHARGE',
@@ -35,7 +35,7 @@ export interface EscalationFacts {
   record: EscalationCandidate | null;
   /** The seat of the chain today; null when the chain no longer holds a seat. */
   seat: { isMachineAccount: boolean } | null;
-  /** The holder is in a transfer that has taken effect and is not closed (the grace of `QĐ-110p`). */
+  /** The holder is in a transfer that has taken effect and is still revoking (not yet closed). */
   inTransfer: boolean;
   /** The holder is on a long leave today or is handing over before leaving (gate 3 of `FR-4.9`, which the early push still passes: `FR-4.12`). */
   onLeaveOrHandover: boolean;
