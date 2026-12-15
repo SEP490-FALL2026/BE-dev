@@ -198,8 +198,13 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
     const dest = await h.departmentWithHead('P-EG-DEST2');
     await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.setItAdminInCharge(dest.department, { employeeId: it2.employeeId, account: it2 });
-    const k2Seat = await h.seatOf(u.member, { subscriptionId: plans[0].subscriptionId }, 'EG-A5-K2');
-    const k1Seat = await h.seatOf(u.member, { subscriptionId: k1Sub }, 'EG-A5-K1');
+    const code = (
+      await h.ctx.sql.query<{ employee_code: string }>(`SELECT employee_code FROM employees WHERE id = $1`, [
+        u.member.employeeId,
+      ])
+    ).rows[0].employee_code;
+    const k2Seat = await h.seatOf(u.member, { subscriptionId: plans[0].subscriptionId }, code);
+    const k1Seat = await h.seatOf(u.member, { subscriptionId: k1Sub }, code);
 
     const wire = await h.moveToday(u.member, dest.department);
 

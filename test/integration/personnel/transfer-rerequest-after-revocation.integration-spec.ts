@@ -25,6 +25,7 @@ describe('transfer re-request after revocation (VD A-16, integration, real Postg
 
   beforeAll(async () => {
     await h.start();
+    await h.enforceRequestLimits();
     pretendBusinessToday(h.ctx.app, DAY_T2);
     await h.withApprover();
     figmaSub = await h.subscription(20, 'K2');

@@ -1,6 +1,7 @@
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { Barrier } from '../../support/concurrency-harness';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -128,11 +129,20 @@ describe('transfer effective grants concurrency (VD A-38, A-39)', () => {
     ).task;
 
     await h.moveToday(eng.member, des.department);
+    const evidenceDoc = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: it2.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
 
     const barrier = new Barrier(2);
     const [sweepPass, completeRes] = await Promise.all([
       barrier.wait().then(() => revocation().sweep(new Date(`${DAY}T12:00:00Z`))),
-      barrier.wait().then(() => h.complete(task.id, { evidence: 'Provisioned concurrently' })),
+      barrier
+        .wait()
+        .then(() =>
+          h.complete(task.id, { evidence: 'Provisioned concurrently', evidenceDocumentIds: [evidenceDoc] }, it2),
+        ),
     ]);
 
     expect(sweepPass.failed).toBe(0);

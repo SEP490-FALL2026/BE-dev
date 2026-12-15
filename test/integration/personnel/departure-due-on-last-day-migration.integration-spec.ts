@@ -59,13 +59,17 @@ describe('migration personnel_departure_due_on_last_day (PostgreSQL)', () => {
     return { orgId, empId, appUserId };
   }
 
-  const sqlCode = async (query: string, params: unknown[]): Promise<string | null> => {
+  const sqlErr = async (
+    query: string,
+    params: unknown[],
+  ): Promise<{ code: string; constraint: string | null } | null> => {
     try {
       await sql.query(query, params);
 
       return null;
     } catch (error) {
-      return (error as { code?: string }).code ?? 'unknown';
+      const err = error as { code?: string; constraint?: string };
+      return { code: err.code ?? 'unknown', constraint: err.constraint ?? null };
     }
   };
 
@@ -74,24 +78,30 @@ describe('migration personnel_departure_due_on_last_day (PostgreSQL)', () => {
     async () => {
       const { orgId, empId, appUserId } = await seedUpTo(migrationBefore(MIGRATION));
       const insertCase = (dueOn: string) =>
-        sqlCode(
+        sqlErr(
           `INSERT INTO offboarding_cases (
             id, organization_id, employee_id, state, access_block_mode, prior_work_state,
-            last_working_day, departure_effective_on, revocation_due_on,
+            last_working_day, departure_effective_on, handover_due_on, revocation_due_on,
             grounds_reference, recorded_by_app_user_id
           ) VALUES (
             gen_random_uuid(), $1, $2, 'HANDING_OVER'::"OffboardingState", 'WITH_LAST_DAY'::"OffboardingAccessBlockMode",
-            'WORKING'::"EmployeeWorkState", '2026-12-18', '2026-12-19', $3::date, 'QĐ-A1', $4
+            'WORKING'::"EmployeeWorkState", '2026-12-18', '2026-12-19', '2026-12-18', $3::date, 'QĐ-A1', $4
           )`,
           [orgId, empId, dueOn, appUserId],
         );
 
-      expect(await insertCase('2026-12-18')).toBe(CHECK);
+      expect(await insertCase('2026-12-18')).toEqual({
+        code: CHECK,
+        constraint: 'offboarding_cases_revocation_due_check',
+      });
 
       const after = await deployMigrations(database, { through: MIGRATION });
       expect(after.code).toBe(0);
 
-      expect(await insertCase('2026-12-17')).toBe(CHECK);
+      expect(await insertCase('2026-12-17')).toEqual({
+        code: CHECK,
+        constraint: 'offboarding_cases_revocation_due_check',
+      });
       expect(await insertCase('2026-12-18')).toBeNull();
     },
     DEPLOY_TIMEOUT_MS * 2,

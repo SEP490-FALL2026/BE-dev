@@ -78,9 +78,9 @@ describe('migration 20261231005010_licensing_task_cancelled_by_system (VD A-37)'
     );
     planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, application_id, name, normalized_name, provisioning_type)
-       VALUES ($1, $2, 'Standard', 'standard', 'K5')`,
-      [planId, applicationId],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type)
+       VALUES ($1, $2, $3, 'Standard', 'standard', 'K5')`,
+      [planId, organizationId, applicationId],
     );
   }, 180000);
 

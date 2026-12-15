@@ -2,6 +2,7 @@ import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -127,6 +128,7 @@ describe('transfer effective grants and granting rights (integration, real Postg
       .set(h.as(eng.head.account))
       .send(h.checklists.withYes('1.2', { decision: 'APPROVE' }))
       .expect(200);
+    await h.setPayments(created.id, { amount: 5 * M });
     await h.sendOn([created.id], eng.head.account).expect(201);
     await h.decideSpend(created.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     const { rows } = await h.ctx.sql.query<{ id: string }>(
@@ -137,6 +139,13 @@ describe('transfer effective grants and granting rights (integration, real Postg
     return { requestId: created.id, taskId: rows[0].id };
   };
 
+  const it2Evidence = () =>
+    insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: it2.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+
   const completeRevocation = async (assignmentId: string, kind: 'K1' | 'K2', day: string) => {
     const { rows } = await h.ctx.sql.query<{ id: string }>(
       `SELECT id FROM provisioning_tasks WHERE kind = 'REVOKE' AND assignment_id = $1 AND status NOT IN ('CLOSED_FAILED', 'CANCELLED')`,
@@ -144,9 +153,11 @@ describe('transfer effective grants and granting rights (integration, real Postg
     );
     const taskId = rows[0].id;
     await h.claim(taskId, it2).expect(200);
+    const evidenceDocumentIds = [await it2Evidence()];
     const body =
       kind === 'K1'
         ? {
+            evidenceDocumentIds,
             completion: 'RENEWAL_CANCELLED',
             accessState: 'CUT',
             evidence: 'Cancelled K1 renewal',
@@ -158,7 +169,7 @@ describe('transfer effective grants and granting rights (integration, real Postg
               evidence: 'Checklist completed',
             },
           }
-        : { completion: 'ACCOUNT_REMOVED', evidence: 'Removed K2 account' };
+        : { evidenceDocumentIds, completion: 'ACCOUNT_REMOVED', evidence: 'Removed K2 account' };
     await h.revoked(taskId, body, it2).expect(200);
   };
 
@@ -333,7 +344,9 @@ describe('transfer effective grants and granting rights (integration, real Postg
     expect(await isClosed(wire.id)).toBe(false);
 
     setDay(DAY_T4);
-    await h.complete(miroTask.id, { evidence: 'Provisioned Miro' }).expect(200);
+    await h
+      .complete(miroTask.id, { evidence: 'Provisioned Miro', evidenceDocumentIds: [await it2Evidence()] }, it2)
+      .expect(200);
     await revocation().sweep(at(DAY_T4));
     expect(await revokeTaskOf(miroTask.assignmentId)).toMatchObject({ status: 'QUEUED', due_on: DAY_T4 });
     expect(await isClosed(wire.id)).toBe(false);
@@ -357,13 +370,13 @@ describe('transfer effective grants and granting rights (integration, real Postg
 
     // A-13b: GRANT is FAILED (not yet closed) → no revocation opened, transfer stays open.
     setDay(DAY_T4);
-    await h.fail(miroTask.id, { reason: 'Vendor invite failed' }).expect(200);
+    await h.fail(miroTask.id, { reason: 'Vendor invite failed' }, it2).expect(200);
     await revocation().sweep(at(DAY_T4));
     expect(await revokeTaskOf(miroTask.assignmentId)).toBeNull();
     expect(await isClosed(wire.id)).toBe(false);
 
     // A-13: IT closes failed GRANT → assignment voided → sweep closes transfer with no revocation.
-    await h.closeFailed(miroTask.id, { reason: 'Abandon after transfer' }).expect(200);
+    await h.closeFailed(miroTask.id, { reason: 'Abandon after transfer' }, it2).expect(200);
     await revocation().sweep(at(DAY_T4));
     expect(await revokeTaskOf(miroTask.assignmentId)).toBeNull();
     expect(await isClosed(wire.id)).toBe(true);
@@ -387,8 +400,8 @@ describe('transfer effective grants and granting rights (integration, real Postg
     await revocation().sweep(at(DAY_T2));
     expect(await isClosed(wire.id)).toBe(false);
 
-    await h.fail(moverTask.id, { reason: 'Stop grant for mover' }).expect(200);
-    await h.closeFailed(moverTask.id, { reason: 'Closed after transfer' }).expect(200);
+    await h.fail(moverTask.id, { reason: 'Stop grant for mover' }, it2).expect(200);
+    await h.closeFailed(moverTask.id, { reason: 'Closed after transfer' }, it2).expect(200);
     await revocation().sweep(at(DAY_T2));
     expect(await isClosed(wire.id)).toBe(true);
   });
