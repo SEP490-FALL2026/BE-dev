@@ -1,37 +1,48 @@
-# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module; SPEC 1.4, PLAN 1.5 phân công)
+# PROMPT pha 2 cho Neon — Đợt 1c `feat/d1c-van-ban-tran` (BE + AI-module) — SPEC 1.5, PLAN 1.6
 
-Bạn code pha 2 Đợt 1c: Finance đính tùy chọn văn bản giao Trần (PDF lớp chữ) vào kỳ, bấm kiểm; AI đọc năm, số tiền, ngày ký; BE chấm và cảnh báo (không chặn).
+Thứ tự ưu tiên khi tài liệu khác nhau: **SPEC 1.5 > PLAN 1.6 > prompt này > skill > tài liệu repo.** Bạn code pha 2 Đợt 1c: Finance đính tùy chọn văn bản giao Trần (PDF lớp chữ)
+vào kỳ, bấm kiểm; AI đọc năm, số tiền, ngày ký; BE chấm và cảnh báo (không chặn).
 
-**Điều kiện bắt đầu:** tin nhắn giao việc của Owner ghi ngày ≤ 22/12/2026 **và** sau `git fetch origin` (BE): `git ls-tree origin/dev prisma/migrations/20261231007100_budgets_form_documents`
-có kết quả (PR migration làn Neon đã merge). Thiếu ⟹ không tạo nhánh, một dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran CHƯA-BẮT-ĐẦU <lý do>`, dừng.
+## Điều kiện bắt đầu (SPEC §5.3)
 
-## Đọc trước (mâu thuẫn: SPEC 1.4 > PLAN 1.4 > skill > tài liệu repo)
+- **AI-module (P2-1, P2-2):** sau `git fetch origin` (BE): `git ls-tree origin/dev prisma/migrations/20261231005600_budgets_form_documents` có kết quả.
+- **BE (P2-0, P2-3 → P2-5):** `git ls-tree origin/dev src/modules/budgets/budget-forms/ceiling-form.policy.ts` có kết quả (làn Bảo đã merge) **và** thời điểm merge của PR làn Bảo
+  (`gh pr list --state merged --search "head:feat/d1c-tai-lieu" --json mergedAt`) ≤ 22/12/2026 23:59 giờ VN. Sau mốc ⟹ bỏ phần BE, giữ nhánh AI-module không merge. Nhánh BE tạo từ
+  `origin/dev` **sau** khi điều kiện đạt.
+- Thiếu ⟹ không tạo nhánh phần đó, một dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran CHƯA-BẮT-ĐẦU <phần> <lý do>`, dừng phần đó.
 
-BE `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/SPEC.md` §0, §2, §4, §5 (C-28 → C-37), §6, §7; `PLAN.md` phần pha 2 + "Phân công 1.5". AI-module: `AGENTS.md`, `README.md`, `eval/eval_invoice_real.py`.
-BE: `AGENTS.md`, `ARCHITECTURE.md` (tầng module: `ai-assist` import `budgets`, không chiều ngược).
+## Đọc trước
+
+BE `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/SPEC.md` §0 → §3, §4.7, §4.8 (tệp kỳ, cột `ceiling_document_check`, cảnh báo, kiểm lại dưới khóa), §5, §6 (cột Làn = P2),
+§7 (Làn = P2), §8; `PLAN.md` mục "Làn", "Task — pha 2", "VD → tệp test". AI-module: `AGENTS.md`, `README.md`, `eval/eval_invoice_real.py`. BE: `AGENTS.md`, `ARCHITECTURE.md` (tầng:
+`ai-assist` import `budgets/public`, không chiều ngược), `docs/rules/security-jobs.md`.
 
 ## Nhánh và thứ tự
 
-Hai repo, nhánh cùng tên `feat/d1c-van-ban-tran` từ `origin/dev` (BE) và `origin/main` (AI-module). Tuần tự P2-1 → P2-5. **P2-3 → P2-5 (BE) chỉ bắt đầu khi** `git ls-tree origin/dev src/modules/budgets/version/form/version-form-reader.policy.ts` có kết quả (làn
-Bảo đã merge); chưa có ⟹ dừng sau P2-2, ghi `logs.txt`, chờ. Làn Bảo chưa merge trước 22/12 ⟹ bỏ P2-3 → P2-5 (D14-54). P2-2 chạy eval trên dịch vụ AI
-của nhóm (Modal), không API trả phí.
+Nhánh `feat/d1c-van-ban-tran` ở AI-module (từ `origin/main`) và BE (từ `origin/dev`). Tuần tự P2-1 → P2-2 (AI-module) rồi P2-0 → P2-3 → P2-4 → P2-5 (BE). P2-2 chạy eval trên app dev
+`saas-sentry-ai-dev` chỉ khi Owner đã ghi cho phép trong tin nhắn giao việc (deploy commit P2-1 lên app dev, ghi SHA, chạy, rồi `uv run modal app stop saas-sentry-ai-dev`); chưa có ⟹
+ghi `GAP-n`, không chạy. Không API trả phí, không dữ liệu thật.
 
 ## Skill
 
-`superpowers:executing-plans` + `superpowers:test-driven-development`; `superpowers:verification-before-completion` cuối pha.
+`superpowers:executing-plans` + `superpowers:test-driven-development`; P2-0: `.claude/skills/create-migration/SKILL.md` + agent `prisma-migration-reviewer`;
+`superpowers:verification-before-completion` cuối pha.
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 1.4. Điều chưa nói: giữ hành vi hiện có, ghi `D-n` vào `PROGRESS-1C-P2.md`, làm tiếp. Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
-   (`allow_ocr` mặc định `True`).
-2. `budgets` không import `ai-assist`. Cảnh báo tính lúc đọc theo Trần hiện tại. `CEILING_AI_TRUSTED` mặc định `OFF`; bật hay không là việc Super Admin sau khi đọc báo cáo eval.
-3. Mỗi `VD-n` ≥ 1 test đúng mức; không sửa kỳ vọng; unit spec cạnh tệp. AI-module: `uv run pytest`, `uv run ruff check` xanh.
-4. Chỉ sửa / tạo tệp trong danh sách task PLAN. Cần tệp khác ⟹ dừng phiên. Không nới test / gate / fixture hợp đồng để xanh (cập nhật `MANIFEST.sha256` chỉ cho tệp hợp đồng mới).
-5. BE: không chạy `pnpm check`, `test:http`, `test:integration`, `test:e2e`, Docker, seed trên máy; cuối pha CI + nightly SHA 40 ký tự; MUT CI nhánh tạm `mut/d1c-<MUT>`.
-6. Push chỉ nhánh `feat/d1c-van-ban-tran` (hai repo) và `mut/d1c-*`. Không PR, không merge, không deploy Modal production nếu chưa được Owner cho. Không `git stash`. Commit không attribution AI.
-7. Không agent con khác, không chạy song song.
+1. Làm đúng SPEC 1.5. Điều chưa nói: giữ hành vi code hiện có, ghi `GAP-n` vào `PROGRESS-1C-P2.md`, làm tiếp. Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
+   (`allow_ocr=True`, `busy_is_unavailable=False` mặc định).
+2. `budgets` không import `ai-assist`. Cảnh báo tính lúc đọc theo Trần hiện tại. `CEILING_AI_TRUSTED` mặc định `OFF`; bật là việc Super Admin sau khi đọc báo cáo eval.
+3. Mỗi `C-n` cột Làn = P2 ≥ 1 test ở tệp ghi trong PLAN; không sửa kỳ vọng; unit spec cạnh tệp. AI-module: `uv run pytest -q --basetemp=./.pytest_temp`, `uv run ruff check src tests`
+   xanh. Migration P2-0 đúng tên SPEC §5.2; gate `migration-order` đỏ ⟹ dừng phiên, báo điều phối.
+4. Chỉ sửa / tạo tệp trong danh sách task PLAN 1.6. Cần tệp khác ⟹ dừng phiên. Không nới test / gate / fixture hợp đồng để xanh (`MANIFEST.sha256` chỉ thêm tệp hợp đồng mới);
+   `uv.lock` chỉ qua `uv`. Đổi route / DTO ⟹ cùng commit sinh lại `openapi.json`, `docs/generated/*`, cập nhật manifest và số route ghim.
+5. BE: không chạy `pnpm check`, `test:http`, `test:integration`, `test:e2e`, Docker, seed trên máy; cuối pha `gh workflow run ci.yml` + `nightly.yml` trên SHA 40 ký tự; MUT CI nhánh tạm
+   `mut/d1c-<MUT>` (một thay đổi, đỏ đúng test SPEC §7, xóa sau khi ghi).
+6. Push chỉ nhánh `feat/d1c-van-ban-tran` (hai repo) và `mut/d1c-*`. Không mở PR, không merge, không deploy / dừng app demo `saas-sentry-ai`. Không `git stash`. Commit không attribution AI.
+7. Không agent con khác, không chạy hai phiên song song.
 
 ## Báo cáo
 
-BE `PROGRESS-1C-P2.md`: mỗi task một dòng, kết quả eval (cổng đạt / không, số liệu, link báo cáo AI-module), bảng MUT, bảng `D-n`, link CI + nightly. Một dòng cuối
-`"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran <SHA 7 BE> <SHA 7 AI> eval <đạt|không> <số D-n>`.
+BE `PROGRESS-1C-P2.md`: mỗi task một dòng, kết quả eval (đạt / không, số liệu, SHA app dev, link báo cáo AI-module), bảng MUT, bảng `GAP-n`, link CI + nightly. Một dòng cuối
+`"D:/FPT/FALL2026/NOTE MD/logs.txt"`: `<dd/mm hh:mm giờ VN> feat/d1c-van-ban-tran <SHA 7 BE> <SHA 7 AI> eval <đạt|không|chưa-chạy> <số GAP>`.
