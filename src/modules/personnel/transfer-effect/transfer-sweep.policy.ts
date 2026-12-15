@@ -98,38 +98,16 @@ export function grantingRightsOf<
   );
 }
 
-/** The ids of the rights the picture of a held transfer names; null when it has none (a transfer from before the grace). */
+/** The ids of the rights the picture of a held transfer names; null when it has none. */
 export const pictureIdsOf = (held: Pick<HeldTransfer, 'snapshotBefore'>): string[] | null =>
   held.snapshotBefore?.rights.map((right) => right.assignmentId) ?? null;
 
-/** A grant of a right asked for again (R-49) that has neither been done nor failed nor been cancelled, and the right of the person it ended. */
-export interface WaitingRegrant {
-  replacedAssignmentId: string;
-  replacedEffectiveFrom: BusinessDate;
-}
-
-/**
- * How many grants of a right asked for again wait for the picture of a transfer (R-49): the right they ended is a right of the old department
- * (`isOldRightOf`). If one fails or is cancelled the old right is open again and the grace has to take it back, so the transfer cannot be closed yet.
- */
-export function regrantsPendingOf(
-  waiting: readonly WaitingRegrant[],
-  transfer: { effectiveOn: BusinessDate; pictureIds: readonly string[] | null },
-): number {
-  return waiting.filter((grant) =>
-    isOldRightOf(transfer, { assignmentId: grant.replacedAssignmentId, effectiveFrom: grant.replacedEffectiveFrom }),
-  ).length;
-}
-
 /**
  * Whether the system closes the transfer: it is effective with a snapshot, still open, no old right is left to take back,
- * no old right is still being granted (§14.1), and no pending regrant waits (removed in T-A4).
+ * and no old right is still being granted (§14.1).
  */
-export function closureDue(
-  transfer: SweptTransfer,
-  left: { openRights: number; grantingRights: number; pendingRegrants: number },
-): boolean {
-  return revocationDue(transfer) && left.openRights === 0 && left.grantingRights === 0 && left.pendingRegrants === 0;
+export function closureDue(transfer: SweptTransfer, left: { openRights: number; grantingRights: number }): boolean {
+  return revocationDue(transfer) && left.openRights === 0 && left.grantingRights === 0;
 }
 
 /** What became of one right of the picture when the transfer closes (`REGRANTED`/`TAKEN_OVER` narrowed in T-A6). */

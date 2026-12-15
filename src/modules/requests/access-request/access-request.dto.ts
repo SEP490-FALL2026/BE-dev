@@ -8,8 +8,7 @@ import { LIMIT_EXEMPTIONS, MAX_CROSS_CHECK_CANDIDATES } from './access-request.t
 import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
- * Why a request was left out of the limits (`QĐ-110q`: `TRANSFER_GRACE`, the person asked again in the grace of a transfer for software they hold: left out of
- * the count of GH-2, not of the duplicate of GH-1 (an open request of the same plan still refuses it); `QĐ-108c`: `ROLE_ENDED`: left out of GH-1 and GH-2).
+ * Why a request was left out of the limits (`QĐ-108c`: `ROLE_ENDED`: left out of GH-1 and GH-2).
  */
 export const limitExemptionSchema = z.enum(LIMIT_EXEMPTIONS);
 
@@ -288,7 +287,7 @@ export const requestSchema = z.strictObject({
       }),
     })
     .nullable(),
-  /** Why the request was left out of the count of the limits when it was sent (`TRANSFER_GRACE` is not left out of the duplicate of GH-1); null for every other request (P10, `QĐ-110q`). */
+  /** Why the request was left out of the count of the limits when it was sent; null for every other request. */
   limitExemption: limitExemptionSchema.nullable(),
   /** Plan-switch context when this GRANT request replaces an existing K1/K2 seat of the same application (SPEC §5). */
   planSwitch: planSwitchViewSchema,

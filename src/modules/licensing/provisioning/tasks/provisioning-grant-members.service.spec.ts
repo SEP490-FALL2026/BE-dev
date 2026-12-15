@@ -65,7 +65,6 @@ describe('ProvisioningGrantWriter MEMBERS K2 grant (W3-19 Ca 7)', () => {
             employeeId: 'emp-1',
             planId: 'plan-1',
             departmentId: 'dept-1',
-            replacesAssignmentId: null,
             expectedEndDate: null,
             termBound: false,
             termMonths: null,

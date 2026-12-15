@@ -1,7 +1,6 @@
 import {
   closureDue,
   grantingRightsOf,
-  regrantsPendingOf,
   revocationDue,
   rightOutcome,
   rightsToTakeBack,
@@ -131,29 +130,21 @@ describe('rightsToTakeBack (personal rights in snapshot, still in force, revocab
   });
 });
 
-describe('closureDue (closes once effective with snapshot and no open old right, granting right, or pending regrant)', () => {
+describe('closureDue (closes once effective with snapshot and no open old right or granting right)', () => {
   it.each([
     ['no open right on effective day', 0, true],
     ['later day with no right left', 0, true],
     ['one right still held', 1, false],
     ['three rights still held', 3, false],
   ])('%s (%s open) ⟹ %s', (_name, open, expected) => {
-    expect(closureDue(effective, { openRights: open, grantingRights: 0, pendingRegrants: 0 })).toBe(expected);
+    expect(closureDue(effective, { openRights: open, grantingRights: 0 })).toBe(expected);
   });
 
   it.each([
     ['one right is still being granted', 1, false],
     ['no right is being granted', 0, true],
   ])('%s (%s granting) ⟹ %s', (_name, grantingRights, expected) => {
-    expect(closureDue(effective, { openRights: 0, grantingRights, pendingRegrants: 0 })).toBe(expected);
-  });
-
-  it.each([
-    ['one grant of a right asked for again is still waiting', 1, false],
-    ['two grants wait', 2, false],
-    ['no grant waits', 0, true],
-  ])('%s (%s waiting) ⟹ %s', (_name, pendingRegrants, expected) => {
-    expect(closureDue(effective, { openRights: 0, grantingRights: 0, pendingRegrants })).toBe(expected);
+    expect(closureDue(effective, { openRights: 0, grantingRights })).toBe(expected);
   });
 
   it.each([
@@ -162,30 +153,7 @@ describe('closureDue (closes once effective with snapshot and no open old right,
     ['waiting', { status: 'PENDING' as const }],
     ['without snapshot', { hasSnapshot: false }],
   ])('never closes a transfer that is %s', (_name, change) => {
-    expect(closureDue({ ...effective, ...change }, { openRights: 0, grantingRights: 0, pendingRegrants: 0 })).toBe(
-      false,
-    );
-  });
-});
-
-describe('regrantsPendingOf (kept until T-A4)', () => {
-  const waiting = [
-    { replacedAssignmentId: 'a-canva', replacedEffectiveFrom: '2026-01-10' },
-    { replacedAssignmentId: 'a-other', replacedEffectiveFrom: '2026-02-01' },
-  ];
-
-  it('counts the grants whose replaced right is named by the picture of the transfer', () => {
-    const count = regrantsPendingOf(waiting, { effectiveOn: '2026-11-16', pictureIds: ['a-canva', 'a-figma'] });
-
-    expect(count).toBe(1);
-  });
-
-  it('returns 0 when no snapshot picture exists', () => {
-    expect(regrantsPendingOf(waiting, { effectiveOn: '2026-11-16', pictureIds: null })).toBe(0);
-  });
-
-  it('counts none when nothing waits', () => {
-    expect(regrantsPendingOf([], { effectiveOn: '2026-11-16', pictureIds: ['a-canva'] })).toBe(0);
+    expect(closureDue({ ...effective, ...change }, { openRights: 0, grantingRights: 0 })).toBe(false);
   });
 });
 

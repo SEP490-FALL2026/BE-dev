@@ -113,7 +113,7 @@ function applyWeeklyLimitRefusals(
     items: entries.map((entry) => ({
       position: entry.position,
       refused: refusals.has(entry.position),
-      exempt: entry.facts !== null && entry.facts.assessed.graceHold !== null,
+      exempt: false,
     })),
   });
   for (const position of overLimit) {
@@ -179,18 +179,14 @@ export class RequestTicketPrecheckService {
     limitSettings: LimitSettings,
     refusals: Map<number, TicketItemRefusal>,
   ): Promise<void> {
-    const hasGrace = entries.some(
-      (entry) => !refusals.has(entry.position) && entry.facts !== null && entry.facts.assessed.graceHold !== null,
-    );
-    const limits = await this.limits.factsOf(tx, actor.employeeId, party.now, { includeExempt: hasGrace });
+    const limits = await this.limits.factsOf(tx, actor.employeeId, party.now);
 
     for (const entry of entries) {
       if (refusals.has(entry.position)) continue;
       const existing = openRequestOfPlan({
         planId: entry.body.planId,
-        exemption: entry.facts?.assessed.graceHold ? 'TRANSFER_GRACE' : null,
+        exemption: null,
         openNew: limits.openNew,
-        ...(limits.openIncludingExempt !== null ? { openIncludingExempt: limits.openIncludingExempt } : {}),
       });
       if (existing) {
         refusals.set(entry.position, {

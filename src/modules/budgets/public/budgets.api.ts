@@ -5,7 +5,6 @@ import { planYearRelease as planCommitmentYearRelease } from '../budget/commitme
 import { CommitmentService } from '../commitment/commitment.service';
 import { OutOfProcessSpendRecorderService } from '../invoice/out-of-process-spend-recorder.service';
 import { PurchaseInvoiceRecorderService } from '../invoice/purchase-invoice-recorder.service';
-import { InvoiceAllocationTransferService } from '../invoice/invoice-allocation-transfer.service';
 import { K1YearStartApplicationService } from '../invoice/k1-year-start-application.service';
 import { RunningUncommittedFactsService } from '../running-uncommitted/running-uncommitted-facts.service';
 import { LicenseLotCostService } from '../shared-pool-line/license-lot-cost.service';
@@ -18,7 +17,6 @@ import type {
   ExcessLicenseGrantRecorded,
   HeldAmount,
   HeldCommitment,
-  K1TransferAllocationInput,
   K1YearStartApplyInput,
   LotWithdrawalAfterInvoiceInput,
   OutOfProcessSpendInput,
@@ -49,7 +47,6 @@ export class BudgetsApi {
     private readonly outOfProcessSpends: OutOfProcessSpendRecorderService,
     private readonly runningUncommitted: RunningUncommittedFactsService,
     private readonly k1YearStart: K1YearStartApplicationService,
-    private readonly k1Transfer: InvoiceAllocationTransferService,
     private readonly lotCosts: LicenseLotCostService,
   ) {}
 
@@ -201,11 +198,6 @@ export class BudgetsApi {
   /** Applies existing K1 annual `invoice_allocations` to newly created 01/01 year-start commitments in the same tx. */
   applyK1YearStartAllocations(tx: DbTx, input: K1YearStartApplyInput): Promise<void> {
     return this.k1YearStart.applyYearStart(tx, input);
-  }
-
-  /** Transfers remaining K1 annual allocation months on replacement (`F8`) with `TRANSFER_OUT`/`TRANSFER_IN` and `D-16` guard. */
-  transferK1AnnualAllocations(tx: DbTx, input: K1TransferAllocationInput): Promise<{ transferredMinor: bigint }> {
-    return this.k1Transfer.transfer(tx, input);
   }
 
   /** Number of excess license charges already recorded on each lot id (used for F11 reservation checks). */

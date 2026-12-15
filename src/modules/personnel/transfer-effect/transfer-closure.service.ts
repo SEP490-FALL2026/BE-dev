@@ -13,7 +13,6 @@ import {
   closureDue,
   grantingRightsOf,
   pictureIdsOf,
-  regrantsPendingOf,
   rightOutcome,
   rightsToTakeBack,
   sweptOf,
@@ -49,11 +48,9 @@ export class TransferClosureService {
       }
     }
     const picture = { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) };
-    const waiting = await this.licensing.listWaitingRegrants(held.employeeId, tx);
     const left = {
       openRights: rightsToTakeBack(seats, picture, grantStatusOf).length,
       grantingRights: grantingRightsOf(seats, picture, grantStatusOf).length,
-      pendingRegrants: regrantsPendingOf(waiting, picture),
     };
     if (!closureDue(sweptOf(held), left)) return false;
 
@@ -97,7 +94,6 @@ export class TransferClosureService {
       ids,
       tx,
     );
-    const regranted = await this.licensing.listRegrantedAssignments(ids, tx);
 
     return {
       takenOn: how.today,
@@ -106,7 +102,7 @@ export class TransferClosureService {
         outcome: rightOutcome({
           held: false,
           revoked: revoked.has(right.assignmentId),
-          regranted: regranted.has(right.assignmentId),
+          regranted: false,
         }),
       })),
     };

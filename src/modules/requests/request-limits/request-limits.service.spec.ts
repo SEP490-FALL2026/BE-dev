@@ -87,31 +87,16 @@ describe('RequestLimitsService.factsOf & judge', () => {
     );
   });
 
-  it('produces identical verdicts for single-person judgeOne and multi-person judge including TRANSFER_GRACE', async () => {
-    const exemptions = new Map<string, LimitExemption>([
-      ['emp-grace-exempt-dup', 'TRANSFER_GRACE'],
-      ['emp-grace-ok', 'TRANSFER_GRACE'],
-      ['emp-role-ended', 'ROLE_ENDED'],
-    ]);
+  it('produces identical verdicts for single-person judgeOne and multi-person judge including ROLE_ENDED', async () => {
+    const exemptions = new Map<string, LimitExemption>([['emp-role-ended', 'ROLE_ENDED']]);
     const setup = () =>
       build({
         openNewByEmp: {
-          'emp-grace-exempt-dup': [{ requestId: 'r-other', planId: 'plan-1' }],
-          'emp-grace-ok': [],
           'emp-normal-dup': [{ requestId: 'r-dup', planId: 'plan-target' }],
           'emp-normal-limit': [],
           'emp-role-ended': [{ requestId: 'r-ended', planId: 'plan-target' }],
         },
-        openExemptByEmp: {
-          'emp-grace-exempt-dup': [
-            { requestId: 'r-other', planId: 'plan-1' },
-            { requestId: 'r-exempt', planId: 'plan-target' },
-          ],
-          'emp-grace-ok': [],
-        },
         sentByEmp: {
-          'emp-grace-exempt-dup': 10,
-          'emp-grace-ok': 10,
           'emp-normal-dup': 10,
           'emp-normal-limit': 10,
           'emp-role-ended': 10,
@@ -119,7 +104,7 @@ describe('RequestLimitsService.factsOf & judge', () => {
       });
 
     const multi = setup();
-    const ids = ['emp-grace-exempt-dup', 'emp-grace-ok', 'emp-normal-dup', 'emp-normal-limit', 'emp-role-ended'];
+    const ids = ['emp-normal-dup', 'emp-normal-limit', 'emp-role-ended'];
     const multiVerdicts = await multi.service.judge(tx, {
       employeeIds: ids,
       planId: 'plan-target',
@@ -128,18 +113,10 @@ describe('RequestLimitsService.factsOf & judge', () => {
       exemptions,
     });
 
-    expect(multi.openNewRequestsOf).toHaveBeenCalledTimes(2);
-    expect(multi.openNewRequestsOf).toHaveBeenNthCalledWith(1, tx, ids);
-    expect(multi.openNewRequestsOf).toHaveBeenNthCalledWith(2, tx, ['emp-grace-exempt-dup', 'emp-grace-ok'], {
-      includeExempt: true,
-    });
+    expect(multi.openNewRequestsOf).toHaveBeenCalledTimes(1);
+    expect(multi.openNewRequestsOf).toHaveBeenCalledWith(tx, ids);
     expect(multiVerdicts).toEqual(
       new Map([
-        [
-          'emp-grace-exempt-dup',
-          { refusal: 'HAS_OPEN_REQUEST', openRequestId: 'r-exempt', sentThisWeek: 0, resetsOn: '2026-06-08' },
-        ],
-        ['emp-grace-ok', { refusal: null, openRequestId: null, sentThisWeek: 0, resetsOn: '2026-06-08' }],
         [
           'emp-normal-dup',
           { refusal: 'HAS_OPEN_REQUEST', openRequestId: 'r-dup', sentThisWeek: 10, resetsOn: '2026-06-08' },
@@ -165,7 +142,7 @@ describe('RequestLimitsService.factsOf & judge', () => {
     }
   });
 
-  it('skips the exempt query in judge when no employee has TRANSFER_GRACE', async () => {
+  it('reads open requests once in judge', async () => {
     const { service, openNewRequestsOf, sentNewRequestsOf } = build({
       sentByEmp: { 'emp-1': 2, 'emp-2': 10 },
     });

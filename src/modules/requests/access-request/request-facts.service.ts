@@ -23,18 +23,11 @@ import {
   AccessRequestPlanNotFoundError,
   isDeviceBoundKeyBinding,
 } from './access-request.errors';
-import {
-  hasSpendStep,
-  k1TransferReplacementPeriod,
-  policyFor,
-  proposalPolicy,
-  type RequestPolicy,
-} from './access-request.policy';
+import { hasSpendStep, policyFor, proposalPolicy, type RequestPolicy } from './access-request.policy';
 import type { PricingRecord } from './access-request.types';
 import { pricingRecordFor, type RequestPriceInput } from './pricing.policy';
 import { RoutingFactsService, type GatheredRouting } from './routing-facts.service';
 import { routeNeedStep, requestRoutingOf, type RoutingDecision } from './routing.policy';
-import { TransferGraceHoldContributions, type TransferGraceHolding } from '../public/requests.extension-points';
 
 /** The parameter that says how long an approval step may wait; read when a request is sent and fixed in its policy. */
 const APPROVAL_SLA_PARAMETER = 'APPROVAL_SLA_WORKING_DAYS';
@@ -69,11 +62,6 @@ export interface Assessment {
   pricing: PricingRecord;
   routing: GatheredRouting & { decision: RoutingDecision };
   heldAccess: HeldAccess | null;
-  /**
-   * The seat held is a right from before a transfer whose grace still lasts (`QĐ-110q`, R-49): asking for it again is let through the check of the seat
-   * held and the count of the limits (GH-2; a duplicate of the plan stays refused), and the request replaces that right. Null when nothing is held, or the seat is not one of those.
-   */
-  graceHold: TransferGraceHolding | null;
   /** What is wrong with the time of use asked for, or null (`QĐ-111i`, `FR-2.8`); and the run it has for the person from today (R-38, R-39). */
   termRefusal: TermRefusal | null;
   term: TermRun;
@@ -142,7 +130,6 @@ export class RequestFactsService {
     private readonly routing: RoutingFactsService,
     private readonly parameters: OperatingParametersApi,
     private readonly licensing: LicensingApi,
-    private readonly graceHolds: TransferGraceHoldContributions,
   ) {}
 
   /** Read before the transaction opens, so a slow parameter read never holds a lock. */
@@ -206,7 +193,7 @@ export class RequestFactsService {
         : this.organizationReads.requireUnitCostCenter(found);
     if (input.lockDepartment) await this.organizationReads.lockDepartmentShared(tx, unit.departmentId);
 
-    const { heldAccess, graceHold, judged, term, pricing } = await this.assessTermAndPrice(
+    const { heldAccess, judged, term, pricing } = await this.assessTermAndPrice(
       tx,
       target,
       policy.branch === 'INTERNAL_FREE',
@@ -232,7 +219,6 @@ export class RequestFactsService {
       pricing,
       routing: { ...gathered, decision: routeNeedStep(gathered.facts) },
       heldAccess,
-      graceHold,
       termRefusal: judged.termRefusal,
       term,
       termUntilYearEnd: judged.termUntilYearEnd,
@@ -249,13 +235,7 @@ export class RequestFactsService {
   ) {
     const employee = await this.organizationReads.getEmployee(input.employeeId, tx);
     const renewing = input.termStart !== undefined;
-    const { heldAccess, graceHold, k1Transfer } = await this.resolveTransferContext(
-      tx,
-      input.employeeId,
-      target,
-      today,
-      renewing,
-    );
+    const heldAccess = await this.heldAccessOf(tx, input.employeeId, target.planId);
     const termMonths = this.effectiveTermMonths(target, renewing, input.termMonths);
     const judged = this.termOf({
       today: input.termStart ?? today,
@@ -264,24 +244,20 @@ export class RequestFactsService {
       termMonths,
       employee,
       renewing,
-      requiredEndDate: k1Transfer?.paidThroughOn,
     });
-    const term =
-      k1Transfer !== null && judged.termRefusal === null
-        ? { ...judged.term, end: k1Transfer.chargeThrough }
-        : judged.term;
+    const term = judged.term;
     const pricing = await this.priceFor(tx, {
       planId: input.planId,
       free,
       provisioningType: target.provisioningType,
       beneficiaries: 1,
       checkDate: today,
-      endDate: k1Transfer?.chargeThrough ?? term.end,
+      endDate: term.end,
       endIsDerived: !renewing,
-      from: k1Transfer?.chargeFrom ?? input.renewalChargedFrom ?? input.termStart,
+      from: input.renewalChargedFrom ?? input.termStart,
     });
 
-    return { heldAccess, graceHold, judged, term, pricing };
+    return { heldAccess, judged, term, pricing };
   }
 
   private effectiveTermMonths(target: SeatTarget, renewing: boolean, termMonths: number | null | undefined) {
@@ -352,7 +328,6 @@ export class RequestFactsService {
     employee: { employmentType: string; contractEndDate?: BusinessDate | null } | null;
     /** The time of use is the one of a request to go on using a right: a plan bought once has no end to move, so it is never renewed (`QĐ-111l`). */
     renewing?: boolean;
-    requiredEndDate?: BusinessDate;
   }): Pick<Assessment, 'termRefusal' | 'term' | 'termUntilYearEnd' | 'contractEndDate'> {
     const fixedTermPerson = (facts.employee?.employmentType ?? 'STAFF') !== 'STAFF';
     const contractEndDate = facts.employee?.contractEndDate ?? null;
@@ -365,7 +340,6 @@ export class RequestFactsService {
       renewing: facts.renewing === true,
       contractEndDate,
       termStart: facts.today,
-      requiredEndDate: facts.requiredEndDate,
     });
     const termUntilYearEnd = termRefusal === null && facts.kind !== 'K4' && facts.termMonths === undefined;
     const months =
@@ -386,71 +360,14 @@ export class RequestFactsService {
   }
 
   /**
-   * Whether the seat held is a right from before a transfer whose grace still lasts (`QĐ-110q`, R-49): asked of the personnel context through the
-   * contributions this module opens (ADR-0019), the first that knows the right answering. With none added there is no grace, and the seat held refuses
-   * the request as it always did.
-   */
-  private async graceHoldOf(
-    tx: DbTx,
-    employeeId: string,
-    held: HeldAccess,
-    today: BusinessDate,
-  ): Promise<TransferGraceHolding | null> {
-    for (const contribution of this.graceHolds.all()) {
-      const found = await contribution.holdingOf(
-        { employeeId, assignmentId: held.assignmentId, effectiveFrom: held.effectiveFrom, today },
-        tx,
-      );
-      if (found !== null) return found;
-    }
-
-    return null;
-  }
-
-  /**
    * The seat the person holds of the plan today, if any. Read in the caller's transaction so the check and the decision see
    * the same snapshot; the grant itself still refuses an overlapping seat (`LICENSE_ASSIGNMENT.OVERLAP`).
    */
-  private async resolveTransferContext(
-    tx: DbTx,
-    employeeId: string,
-    target: SeatTarget,
-    today: BusinessDate,
-    renewing: boolean,
-  ) {
-    const heldRecord = await this.heldAccessRecord(tx, employeeId, target.planId);
-    const heldAccess = heldRecord?.held ?? null;
-    const graceHold = heldAccess ? await this.graceHoldOf(tx, employeeId, heldAccess, today) : null;
-    const k1Transfer =
-      !renewing && graceHold !== null && target.provisioningType === 'K1' && target.referenceCommitmentMonths === 12
-        ? k1TransferReplacementPeriod({
-            billingAnchorOn: heldRecord?.billingAnchorOn ?? null,
-            personalCommitmentMonths: heldRecord?.personalCommitmentMonths ?? null,
-            today,
-          })
-        : null;
-
-    return { heldAccess, graceHold, k1Transfer };
-  }
-
-  private async heldAccessRecord(
-    tx: DbTx,
-    employeeId: string,
-    planId: string,
-  ): Promise<{
-    held: HeldAccess;
-    personalCommitmentMonths: 1 | 12 | null;
-    billingAnchorOn: BusinessDate | null;
-  } | null> {
+  private async heldAccessOf(tx: DbTx, employeeId: string, planId: string): Promise<HeldAccess | null> {
     const { items } = await this.licensing.getSeatsHeldInPlans(employeeId, [planId], { skip: 0, take: 1 }, tx);
     const [seat] = items;
-    if (!seat) return null;
 
-    return {
-      held: { assignmentId: seat.id, effectiveFrom: seat.effectiveFrom, validUntil: seat.validUntil },
-      personalCommitmentMonths: seat.personalCommitmentMonths ?? null,
-      billingAnchorOn: seat.billingAnchorOn ?? null,
-    };
+    return seat ? { assignmentId: seat.id, effectiveFrom: seat.effectiveFrom, validUntil: seat.validUntil } : null;
   }
 
   /**

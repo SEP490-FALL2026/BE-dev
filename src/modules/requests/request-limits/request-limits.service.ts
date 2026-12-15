@@ -104,10 +104,7 @@ export class RequestLimitsService {
   }
 
   async judge(tx: DbTx, input: LimitInput): Promise<Map<string, LimitVerdict>> {
-    const inGrace = new Set(
-      input.employeeIds.filter((employeeId) => input.exemptions?.get(employeeId) === 'TRANSFER_GRACE'),
-    );
-    const factsByEmployee = await this.factsOfMany(tx, input.employeeIds, input.now, inGrace);
+    const factsByEmployee = await this.factsOfMany(tx, input.employeeIds, input.now, new Set());
 
     return new Map(
       input.employeeIds.map((employeeId) => {
@@ -119,7 +116,6 @@ export class RequestLimitsService {
           judgeNewRequestLimits({
             planId: input.planId,
             openNew: facts.openNew,
-            ...(facts.openIncludingExempt !== null ? { openIncludingExempt: facts.openIncludingExempt } : {}),
             sentThisWeek: facts.sentThisWeek,
             weeklyLimit: input.settings.weeklyLimit,
             resetsOn: facts.resetsOn,

@@ -99,14 +99,13 @@ export interface PoolTopUpPurchase {
   purchasedAt: Date | null;
 }
 
-/** One holder segment along the chain of a K1 annual assignment (initial grant, handover, or transfer replacement). */
+/** One holder segment along the chain of a K1 annual assignment (initial grant or handover). */
 export interface K1AnnualHolderSegment {
   assignmentId: string;
   requestId: string | null;
   owningDepartmentId: string | null;
   billingAnchorOn: string | null;
   endedOn: string | null;
-  replacedFromAssignmentId: string | null;
 }
 
 /** Timeline of a K1 annual right starting at `rootAssignmentId`, used for advisory locks and post-transfer confirmations. */

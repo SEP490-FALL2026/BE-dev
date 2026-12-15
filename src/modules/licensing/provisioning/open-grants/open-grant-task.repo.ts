@@ -236,7 +236,7 @@ export class OpenGrantTaskRepo {
     }));
   }
 
-  /** Resolves root assignment and downstream replacement/handover segments for a K1 annual request. */
+  /** Resolves root assignment and downstream handover segments for a K1 annual request. */
   async k1AnnualHolderTimeline(
     requestId: string,
     renewedAssignmentId: string | null,
@@ -255,26 +255,26 @@ export class OpenGrantTaskRepo {
          ORDER BY a."valid_from" ASC, a."id" ASC LIMIT 1
       ),
       "anc" AS (
-        SELECT a."id", a."predecessor_id", a."replaces_assignment_id", 0 AS "depth"
+        SELECT a."id", a."predecessor_id", 0 AS "depth"
           FROM "license_assignments" a JOIN "start" s ON s."id" = a."id"
         UNION
-        SELECT p."id", p."predecessor_id", p."replaces_assignment_id", anc."depth" + 1
+        SELECT p."id", p."predecessor_id", anc."depth" + 1
           FROM "license_assignments" p
-          JOIN "anc" ON p."id" = anc."predecessor_id" OR p."id" = anc."replaces_assignment_id"
+          JOIN "anc" ON p."id" = anc."predecessor_id"
          WHERE anc."depth" < ${MAX_CHAIN_DEPTH}
       ),
       "true_root" AS (
         SELECT "id" FROM "anc" ORDER BY "depth" DESC, "id" ASC LIMIT 1
       ),
       "chain" AS (
-        SELECT a."id", a."predecessor_id", a."replaces_assignment_id", a."owning_department_id",
+        SELECT a."id", a."predecessor_id", a."owning_department_id",
                a."billing_anchor_on", a."valid_until", a."valid_from", 0 AS "depth"
           FROM "license_assignments" a JOIN "start" s ON s."id" = a."id"
         UNION ALL
-        SELECT n."id", n."predecessor_id", n."replaces_assignment_id", n."owning_department_id",
+        SELECT n."id", n."predecessor_id", n."owning_department_id",
                n."billing_anchor_on", n."valid_until", n."valid_from", c."depth" + 1
           FROM "license_assignments" n
-          JOIN "chain" c ON n."predecessor_id" = c."id" OR n."replaces_assignment_id" = c."id"
+          JOIN "chain" c ON n."predecessor_id" = c."id"
          WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_CHAIN_DEPTH}
       )
       SELECT DISTINCT ON (c."depth", c."id")
@@ -282,8 +282,7 @@ export class OpenGrantTaskRepo {
              c."id"::text AS "assignment_id", t."request_id"::text AS "request_id",
              c."owning_department_id"::text AS "owning_department_id",
              to_char(c."billing_anchor_on", 'YYYY-MM-DD') AS "billing_anchor_on",
-             to_char(c."valid_until", 'YYYY-MM-DD') AS "ended_on",
-             c."replaces_assignment_id"::text AS "replaced_from_assignment_id"
+             to_char(c."valid_until", 'YYYY-MM-DD') AS "ended_on"
         FROM "chain" c
         CROSS JOIN "true_root" tr
         LEFT JOIN "provisioning_tasks" t
@@ -342,12 +341,12 @@ export class OpenGrantTaskRepo {
          WHERE a."failed_at" IS NULL AND a."cancelled_at" IS NULL
       ),
       "anc" AS (
-        SELECT s."request_id", a."id", a."predecessor_id", a."replaces_assignment_id", a."valid_from", 0 AS "depth"
+        SELECT s."request_id", a."id", a."predecessor_id", a."valid_from", 0 AS "depth"
           FROM "seed" s JOIN "license_assignments" a ON a."id" = s."assignment_id"
         UNION
-        SELECT c."request_id", p."id", p."predecessor_id", p."replaces_assignment_id", p."valid_from", c."depth" + 1
+        SELECT c."request_id", p."id", p."predecessor_id", p."valid_from", c."depth" + 1
           FROM "anc" c
-          JOIN "license_assignments" p ON p."id" = c."predecessor_id" OR p."id" = c."replaces_assignment_id"
+          JOIN "license_assignments" p ON p."id" = c."predecessor_id"
          WHERE c."depth" < ${MAX_CHAIN_DEPTH}
       ),
       "roots" AS (
@@ -361,7 +360,7 @@ export class OpenGrantTaskRepo {
         UNION
         SELECT d."request_id", d."root_id", n."id", d."depth" + 1
           FROM "down" d
-          JOIN "license_assignments" n ON n."predecessor_id" = d."id" OR n."replaces_assignment_id" = d."id"
+          JOIN "license_assignments" n ON n."predecessor_id" = d."id"
          WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND d."depth" < ${MAX_CHAIN_DEPTH}
       )
       SELECT d."request_id"::text AS "request_id",
@@ -422,11 +421,6 @@ export class OpenGrantTaskRepo {
         JOIN "license_assignments" root ON root."id" = t."root_id"
        WHERE t."personal_commitment_months" = 12 AND t."billing_anchor_on" IS NOT NULL
          AND t."valid_until" IS NOT NULL AND t."valid_until" <= ${onDate}::date
-         AND NOT EXISTS (
-           SELECT 1 FROM "license_assignments" rep
-            WHERE rep."replaces_assignment_id" = t."assignment_id"
-              AND rep."failed_at" IS NULL AND rep."cancelled_at" IS NULL
-         )
        ORDER BY t."request_id", t."root_id"`;
 
     return rows.map(toPaidSeat);
@@ -439,7 +433,6 @@ interface TimelineRow {
   owning_department_id: string | null;
   billing_anchor_on: string | null;
   ended_on: string | null;
-  replaced_from_assignment_id: string | null;
 }
 
 const toHolderSegment = (row: TimelineRow): K1AnnualHolderSegment => ({
@@ -448,7 +441,6 @@ const toHolderSegment = (row: TimelineRow): K1AnnualHolderSegment => ({
   owningDepartmentId: row.owning_department_id,
   billingAnchorOn: row.billing_anchor_on,
   endedOn: row.ended_on,
-  replacedFromAssignmentId: row.replaced_from_assignment_id,
 });
 
 const toPaidSeat = (row: HeldSeatRow & { billing_anchor_on: string }): K1AnnualPaidSeat => ({

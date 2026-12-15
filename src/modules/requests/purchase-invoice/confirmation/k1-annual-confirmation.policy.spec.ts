@@ -1,7 +1,7 @@
 import { resolveK1AnnualMonthAllocations } from './k1-annual-confirmation.policy';
 
 describe('k1-annual-confirmation.policy', () => {
-  it('returns undefined when no transfer replacement occurred and chargedCostCenterId exists', () => {
+  it('returns undefined when fallbackCostCenterId already exists', () => {
     expect(
       resolveK1AnnualMonthAllocations({
         serviceMonth: '2026-11-01',
@@ -12,7 +12,6 @@ describe('k1-annual-confirmation.policy', () => {
             owningDepartmentId: 'dept-a',
             billingAnchorOn: '2026-11-05',
             endedOn: null,
-            replacedFromAssignmentId: null,
           },
         ],
         costCenterByDepartment: new Map([['dept-a', 'cc-a']]),
@@ -22,7 +21,7 @@ describe('k1-annual-confirmation.policy', () => {
     ).toBeUndefined();
   });
 
-  it('assigns old CC before k1RemainingBillingStart and new CC from transfer month onward', () => {
+  it('assigns all 12 service months to the first segment cost center when fallbackCostCenterId is null', () => {
     const allocations = resolveK1AnnualMonthAllocations({
       serviceMonth: '2026-11-01',
       segments: [
@@ -31,30 +30,17 @@ describe('k1-annual-confirmation.policy', () => {
           requestId: 'req-1',
           owningDepartmentId: 'dept-a',
           billingAnchorOn: '2026-11-05',
-          endedOn: '2027-03-20',
-          replacedFromAssignmentId: null,
-        },
-        {
-          assignmentId: 'a-2',
-          requestId: 'req-2',
-          owningDepartmentId: 'dept-b',
-          billingAnchorOn: '2026-11-05',
           endedOn: null,
-          replacedFromAssignmentId: 'a-1',
         },
       ],
-      costCenterByDepartment: new Map([
-        ['dept-a', 'cc-a'],
-        ['dept-b', 'cc-b'],
-      ]),
-      fallbackCostCenterId: 'cc-a',
+      costCenterByDepartment: new Map([['dept-a', 'cc-a']]),
+      fallbackCostCenterId: null,
       primaryRequestId: 'req-1',
     });
 
     expect(allocations).toHaveLength(12);
-    expect(allocations?.slice(0, 5).every((a) => a.costCenterId === 'cc-a' && a.requestId === 'req-1')).toBe(true);
-    expect(allocations?.slice(5).every((a) => a.costCenterId === 'cc-b' && a.requestId === 'req-2')).toBe(true);
-    expect(allocations?.[4]?.month).toBe('2027-03-01');
-    expect(allocations?.[5]?.month).toBe('2027-04-01');
+    expect(allocations?.every((a) => a.costCenterId === 'cc-a' && a.requestId === 'req-1')).toBe(true);
+    expect(allocations?.[0]?.month).toBe('2026-11-01');
+    expect(allocations?.[11]?.month).toBe('2027-10-01');
   });
 });

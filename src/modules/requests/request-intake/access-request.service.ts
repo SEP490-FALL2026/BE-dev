@@ -211,7 +211,6 @@ export class AccessRequestService {
         planId: body.planId,
         now: party.now,
         settings: options.limitSettings ?? (await this.limits.settings()),
-        exemptions: assessed.graceHold ? new Map([[actor.employeeId, 'TRANSFER_GRACE' as const]]) : undefined,
       });
     }
 
@@ -269,7 +268,6 @@ export class AccessRequestService {
       assessed: item.assessed,
       now: party.now,
       draftId: item.draftId,
-      graceHold: item.assessed.graceHold,
       ...(ticket ? { ticket } : {}),
     };
     const created = await this.repo.insert(tx, newRequestOf(sent));
@@ -282,16 +280,12 @@ export class AccessRequestService {
   }
 
   /**
-   * The seat the person already holds of the plan refuses the request, but for the one a renewal tolerates and a right held from before a transfer whose
-   * grace lasts: they may ask again for what they are about to lose, and the request replaces that right (`QĐ-110q`, R-49).
+   * The seat the person already holds of the plan refuses the request, except for the one a late renewal tolerates.
    * Throws AccessRequestAlreadyHoldsAccessError.
    */
-  private requireNotHeld(
-    assessed: Pick<Assessment, 'heldAccess' | 'graceHold'>,
-    toleratedSeatId: string | undefined,
-  ): void {
+  private requireNotHeld(assessed: Pick<Assessment, 'heldAccess'>, toleratedSeatId: string | undefined): void {
     const held = assessed.heldAccess;
-    if (held && held.assignmentId !== toleratedSeatId && assessed.graceHold === null) {
+    if (held && held.assignmentId !== toleratedSeatId) {
       throw new AccessRequestAlreadyHoldsAccessError(held);
     }
   }

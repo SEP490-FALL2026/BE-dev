@@ -59,9 +59,7 @@ function ticketColumns(ticket?: { id: string; position: number }) {
 const NEED_SEQUENCE = 1;
 
 const exemptionColumns = (input: NewAccessRequest) => ({
-  ...(input.limitExemption
-    ? { limitExemption: input.limitExemption, replacesAssignmentId: input.replacesAssignmentId ?? null }
-    : {}),
+  ...(input.limitExemption ? { limitExemption: input.limitExemption } : {}),
   ...(input.switchFromAssignmentId ? { switchFromAssignmentId: input.switchFromAssignmentId } : {}),
 });
 

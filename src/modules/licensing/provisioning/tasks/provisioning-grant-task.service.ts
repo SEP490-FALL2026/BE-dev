@@ -32,13 +32,12 @@ export class ProvisioningGrantTaskService {
       maxAttempts: number;
       provisioningType: string;
       purchase: { purchased: false } | { purchased: true; kind: 'POOL_TOP_UP' | 'KEY_PURCHASE'; reason: string | null };
-      carriesOn: boolean;
       selfExecuted: boolean | null;
       bySubstitute?: boolean;
       dueOn?: BusinessDate;
     },
   ): Promise<ProvisioningTaskRecord> {
-    const bought = grantPurchaseOf(facts.provisioningType, facts.purchase, new Date(), facts.carriesOn);
+    const bought = grantPurchaseOf(facts.provisioningType, facts.purchase, new Date());
     const task = await this.repo.insert(tx, {
       organizationId: facts.organizationId,
       assignmentId: facts.assignmentId,

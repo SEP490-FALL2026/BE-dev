@@ -72,6 +72,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Hoàn tác kết thúc phân bổ bản quyền',
     module: 'licensing',
     resourceTypes: ['LicenseAssignment'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'LICENSE_ASSIGNMENT.EXPIRY_REMINDER',

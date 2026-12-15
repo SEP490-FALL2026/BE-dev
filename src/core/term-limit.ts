@@ -92,8 +92,6 @@ export function checkTermMonths(facts: {
    */
   contractEndDate?: BusinessDate | null;
   termStart?: BusinessDate;
-  /** Override minimum contract end date (e.g. paidThroughOn during K1 annual transfer-grace replacement). */
-  requiredEndDate?: BusinessDate;
 }): TermRefusal | null {
   if (contractEnded(facts)) return 'TERM_CONTRACT_ENDED';
   if (isK1Annual(facts)) return checkK1AnnualTerm(facts);
@@ -129,12 +127,11 @@ function checkK1AnnualTerm(facts: {
   termMonths: number | null | undefined;
   contractEndDate?: BusinessDate | null;
   termStart?: BusinessDate;
-  requiredEndDate?: BusinessDate;
 }): TermRefusal | null {
   if (facts.termMonths !== K1_ANNUAL_COMMITMENT_MONTHS) return 'K1_ANNUAL_TERM_FIXED';
   const { contractEndDate, termStart } = facts;
   if (contractEndDate !== undefined && contractEndDate !== null && termStart !== undefined) {
-    const requiredEnd = facts.requiredEndDate ?? termEndOf(termStart, K1_ANNUAL_COMMITMENT_MONTHS);
+    const requiredEnd = termEndOf(termStart, K1_ANNUAL_COMMITMENT_MONTHS);
     if (contractEndDate < requiredEnd) return 'K1_ANNUAL_CONTRACT_TOO_SHORT';
   }
 

@@ -67,13 +67,12 @@ const costTermInput = (
 
 /** The request can be sent as it is: nobody holds it already, nothing blocks the parties, and the time of use is one the plan takes (`FR-2.8`, `QĐ-111i`). */
 const canSubmitOf = (
-  assessed: { heldAccess: unknown; graceHold: unknown; termRefusal: string | null },
+  assessed: { heldAccess: unknown; termRefusal: string | null },
   blockedBy: unknown,
   limits: { refusal: PreviewLimitRefusal | null },
   gh4Verdict: Gh4Verdict,
 ): boolean =>
-  // A right held from before a transfer in its grace does not stop the person asking for it again (`QĐ-110q`).
-  (assessed.heldAccess === null || assessed.graceHold !== null) &&
+  assessed.heldAccess === null &&
   blockedBy === null &&
   assessed.termRefusal === null &&
   limits.refusal === null &&
@@ -141,7 +140,7 @@ export class RequestPreviewService {
       otherPlansHeld,
       blockedBy,
       limits: limitsWire,
-      limitExemption: assessed.graceHold ? ('TRANSFER_GRACE' as const) : null,
+      limitExemption: null,
       canSubmit: canSubmitOf(assessed, blockedBy, limitsWire, gh4Verdict),
       budgetYear: pricing.budgetYear,
       pricing: priceView,
@@ -192,7 +191,6 @@ export class RequestPreviewService {
         planId: body.planId,
         now,
         settings: limitSettings,
-        exemptions: assessed.graceHold ? new Map([[actor.employeeId, 'TRANSFER_GRACE' as const]]) : undefined,
       });
       const gh4 = await this.planSwitch.otherPlanFacts(tx, {
         employeeId: actor.employeeId,

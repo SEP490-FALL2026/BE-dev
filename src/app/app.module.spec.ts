@@ -40,7 +40,6 @@ import { ImportTemplateContributions } from '../modules/policies/public/policies
 import {
   InvoiceDiscrepancyReferralListeners,
   RequestOutcomeListeners,
-  TransferGraceHoldContributions,
 } from '../modules/requests/public/requests.extension-points';
 import { UsageImportListeners } from '../modules/usage/public/usage.extension-points';
 import { AppModule } from './app.module';
@@ -87,7 +86,6 @@ describe('AppModule DI graph', () => {
         moduleRef.get(OffboardingWarningContributions),
         moduleRef.get(NoticeRecorderContributions),
         moduleRef.get(ImportTemplateContributions),
-        moduleRef.get(TransferGraceHoldContributions),
         moduleRef.get(InvoiceDiscrepancyReferralListeners),
         moduleRef.get(UsageImportListeners),
       ];

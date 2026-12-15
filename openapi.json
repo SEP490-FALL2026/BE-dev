@@ -154893,11 +154893,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "planSwitch": {
                     "type": "object",
                     "properties": {
@@ -155603,11 +155599,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "planSwitch": {
                     "type": "object",
                     "properties": {
@@ -156275,11 +156267,7 @@
                     "required": ["openNewCount", "openNewMax", "resetsOn", "refusal", "openRequestId"],
                     "additionalProperties": false
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "canSubmit": { "type": "boolean" },
                   "budgetYear": {
                     "type": "integer",
@@ -156783,11 +156771,7 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "limitExemption": {
-                        "type": "string",
-                        "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                        "nullable": true
-                      },
+                      "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                       "planSwitch": {
                         "type": "object",
                         "properties": {
@@ -158744,11 +158728,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "planSwitch": {
                     "type": "object",
                     "properties": {
@@ -162534,11 +162514,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "planSwitch": {
                     "type": "object",
                     "properties": {
@@ -165243,11 +165219,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "limitExemption": {
-                    "type": "string",
-                    "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
-                    "nullable": true
-                  },
+                  "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
                   "planSwitch": {
                     "type": "object",
                     "properties": {

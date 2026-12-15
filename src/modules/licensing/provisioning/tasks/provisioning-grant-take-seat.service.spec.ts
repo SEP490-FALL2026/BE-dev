@@ -27,7 +27,6 @@ function makeWriter(overrides: {
   responsibleItAdminEmployeeId?: string | null;
   referenceCommitmentMonths?: 1 | 12 | null;
   purchased?: boolean;
-  replacesAssignmentId?: string | null;
 }) {
   const buyForItems = jest.fn().mockResolvedValue({
     purchase: { id: 'pur-1', organizationId: 'org-1', code: 'MUA-000001', quantity: 1 },
@@ -78,7 +77,6 @@ function makeWriter(overrides: {
           employeeId: 'emp-1',
           planId: 'plan-1',
           departmentId: 'dept-1',
-          replacesAssignmentId: overrides.replacesAssignmentId ?? null,
           expectedEndDate: null,
           termBound: false,
           termMonths: null,
@@ -94,11 +92,7 @@ function makeWriter(overrides: {
         stock: { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map([['sub-1', 0]]) },
       }),
     } as unknown as SharedPoolService,
-    {
-      lockLiveRevocation: jest.fn().mockResolvedValue(null),
-      endReplacedRight: jest.fn().mockResolvedValue(overrides.replacesAssignmentId ?? null),
-      k1TermsOfReplaced: jest.fn().mockResolvedValue(null),
-    } as unknown as ProvisioningReplacementService,
+    {} as unknown as ProvisioningReplacementService,
     { buyForItems, notifySeatsBought } as unknown as SeatLedgerApi,
   );
 
@@ -222,7 +216,6 @@ describe('ProvisioningGrantWriter.takeSeat (W3-18 K2 shortcut + K1 legacy)', () 
             employeeId: 'emp-1',
             planId: 'plan-1',
             departmentId: 'dept-1',
-            replacesAssignmentId: null,
             expectedEndDate: null,
             termBound: false,
             termMonths: null,

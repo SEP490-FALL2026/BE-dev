@@ -1,15 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { GrantRequestGateHook, type GrantRequestGate } from '../../licensing/public/licensing.extension-points';
-import type {
-  GrantOutcome,
-  GrantOutcomeFacts,
-  GrantRequestAnswer,
-  ProvisioningKind,
-} from '../../licensing/public/licensing.types';
+import type { GrantOutcome, GrantOutcomeFacts, GrantRequestAnswer } from '../../licensing/public/licensing.types';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { GroupGrantService } from '../group-request/group-grant.service';
@@ -98,19 +92,6 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     });
 
     return grantable;
-  }
-
-  reportRightReplaced(
-    tx: DbTx,
-    input: {
-      assignmentId: string;
-      provisioningType: ProvisioningKind;
-      endedOn: BusinessDate;
-      now: Date;
-      newRequestId?: string;
-    },
-  ): Promise<void> {
-    return this.seats.afterRightReplaced(tx, input);
   }
 
   async reportOutcome(

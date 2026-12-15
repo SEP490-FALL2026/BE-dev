@@ -1,11 +1,6 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
-import {
-  k1PaidThroughOn,
-  k1RemainingBillingStart,
-  lastMonthBeginsOn,
-  monthsBeginningIn,
-} from '../../../core/term-limit';
+import { k1PaidThroughOn, lastMonthBeginsOn } from '../../../core/term-limit';
 import type { MonthReleaseInput, SeatCommitment } from '../../budgets/public/budgets.types';
 import type { ProvisioningKind, RevocationCompletedFacts } from '../../licensing/public/licensing.types';
 import { monthCostBefore, releaseOnLateGrant, releaseOnRevocation } from '../../../core/seat-month-cost';
@@ -308,28 +303,6 @@ export const releasesBeforeGrant = (kind: ProvisioningKind): boolean => kind ===
  */
 export function transferReleaseEndsOn(kind: ProvisioningKind, effectiveOn: BusinessDate): BusinessDate | null {
   return BY_THE_MONTH.includes(kind) ? effectiveOn : null;
-}
-
-/**
- * Exact rolling-month commitment release for a K1 annual transfer replacement (`QĐ-117c`):
- * keeps the running rolling cycle in the old department and releases `monthly × remaining rolling months` from the next billing cycle through `paidThroughOn`.
- */
-export function k1TransferReleaseBreakdown(input: {
-  commitment: SeatCommitment;
-  billingAnchorOn: BusinessDate;
-  endedOn: BusinessDate;
-  currentYear: number;
-}): SeatReleaseBreakdown {
-  const { commitment, billingAnchorOn, endedOn, currentYear } = input;
-  if (!releasable(commitment, currentYear)) return ZERO_BREAKDOWN;
-  const paidThroughOn = paidThroughOnOfK1Annual(billingAnchorOn, endedOn);
-  const chargeFrom = k1RemainingBillingStart(billingAnchorOn, endedOn);
-  if (chargeFrom > paidThroughOn) return ZERO_BREAKDOWN;
-  const months = monthsBeginningIn({ start: chargeFrom, end: paidThroughOn, year: commitment.year });
-  if (months <= 0) return ZERO_BREAKDOWN;
-  const amount = commitment.seatMonthlyMinor * BigInt(months);
-
-  return amount > 0n ? { amountMinor: smaller(amount, commitment.heldMinor), months: [] } : ZERO_BREAKDOWN;
 }
 
 /** The reference of the release a commitment gives for a right the day the transfer takes effect: one for each transfer and right. */

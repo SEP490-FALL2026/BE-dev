@@ -7,7 +7,6 @@ import { FinanceSetupIncompleteError } from '../../organization/public/organizat
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { RequestFactsService, type AssessmentInput } from '../access-request/request-facts.service';
 import { RoutingFactsService } from '../access-request/routing-facts.service';
-import { TransferGraceHoldContributions } from '../public/requests.extension-points';
 
 const COST_CENTER = { id: 'cc-1', code: 'CC-1', status: 'ACTIVE' as const };
 
@@ -24,7 +23,6 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
   const catalog = { findPlanSeatTargets: jest.fn(), getPlanPrice: jest.fn() };
   const routing = { gather: jest.fn() };
   const licensing = { getSeatsHeldInPlans: jest.fn() };
-  const graceHolds = { holdingOf: jest.fn() };
   let service: RequestFactsService;
 
   const input = (over: Partial<AssessmentInput> = {}): AssessmentInput => ({
@@ -65,7 +63,6 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
     organization.getEmployee.mockResolvedValue({ employmentType: 'CONTRACTOR', contractEndDate: '2027-11-04' });
     routing.gather.mockResolvedValue({ facts: { requesterRoles: ['EMPLOYEE'] } });
     licensing.getSeatsHeldInPlans.mockResolvedValue({ items: [], total: 0 });
-    graceHolds.holdingOf.mockResolvedValue(null);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -75,7 +72,6 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
         { provide: RoutingFactsService, useValue: routing },
         { provide: OperatingParametersApi, useValue: { getValue: jest.fn().mockResolvedValue('2') } },
         { provide: LicensingApi, useValue: licensing },
-        { provide: TransferGraceHoldContributions, useValue: { all: () => [graceHolds] } },
       ],
     }).compile();
     service = moduleRef.get(RequestFactsService);
@@ -102,33 +98,5 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
     const renewed = await service.assess(tx, input({ termStart: '2027-11-05', termMonths: undefined }));
     expect(renewed.termRefusal).toBeNull();
     expect(renewed.term.end).toBe('2028-11-04');
-  });
-
-  it('QĐ-117c: prices K1 annual transfer replacement on 20/03/2027 from 05/04/2027 to 04/11/2027 (7m = 3.15M)', async () => {
-    organization.businessToday.mockResolvedValue('2027-03-20');
-    licensing.getSeatsHeldInPlans.mockResolvedValue({
-      items: [
-        {
-          id: 'a-1',
-          effectiveFrom: '2026-11-05',
-          validUntil: null,
-          personalCommitmentMonths: 12,
-          billingAnchorOn: '2026-11-05',
-        },
-      ],
-      total: 1,
-    });
-    graceHolds.holdingOf.mockResolvedValue({ transferId: 't-1', assignmentId: 'a-1' });
-
-    const assessed = await service.assess(tx, input({ termMonths: 12 }));
-
-    expect(assessed.termRefusal).toBeNull();
-    expect(assessed.term.end).toBe('2027-11-04');
-    expect(assessed.pricing).toMatchObject({
-      status: 'PRICED',
-      amountMonths: 7,
-      amount: { amountMinor: 3_150_000n, currency: 'VND' },
-      nextYearAmount: null,
-    });
   });
 });
