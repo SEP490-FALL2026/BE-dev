@@ -89,41 +89,21 @@ export class PersonnelDashboardFactsRepo {
     );
   }
 
-  /** The transfers by phase on `today`, as `transferPhase` tells them: only a transfer that took effect and is not closed has one of these three. */
+  /** The transfers that took effect and are not closed (phase REVOKING). */
   async transferCounts(input: {
     departmentIds?: readonly string[] | undefined;
-    today: BusinessDate;
   }): Promise<Omit<TransferDashboardFacts, 'revocationFailed'>> {
-    if (input.departmentIds?.length === 0) return { inGrace: 0, graceEndingSoon: 0, revoking: 0 };
-    const day = toDateColumn(input.today);
+    if (input.departmentIds?.length === 0) return { revoking: 0 };
     const open = this.openTransfersWhere(input.departmentIds);
-    // A transfer that has no grace (it took effect before the grace existed and was not given one) is still in the grace, as the phase says.
-    const keepsGrace: Prisma.DepartmentTransferWhereInput = {
-      OR: [{ graceEndsOn: null }, { graceEndsOn: { gte: day } }],
-    };
 
-    return this.prisma.$transaction(
-      async (tx) => ({
-        inGrace: await tx.departmentTransfer.count({ where: { AND: [open, keepsGrace] } }),
-        graceEndingSoon: await tx.departmentTransfer.count({
-          where: { AND: [open, { graceEndsOn: { gte: day }, graceReminderOn: { lte: day } }] },
-        }),
-        revoking: await tx.departmentTransfer.count({ where: { AND: [open, { graceEndsOn: { lt: day } }] } }),
-      }),
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    return { revoking: await this.prisma.departmentTransfer.count({ where: open }) };
   }
 
-  /** Ids of effective, unclosed transfers whose grace ended before `today`, in the given department scope. */
-  async revokingTransferIds(input: {
-    departmentIds?: readonly string[] | undefined;
-    today: BusinessDate;
-  }): Promise<string[]> {
+  /** Ids of effective, unclosed transfers in the given department scope. */
+  async revokingTransferIds(input: { departmentIds?: readonly string[] | undefined }): Promise<string[]> {
     if (input.departmentIds?.length === 0) return [];
     const rows = await this.prisma.departmentTransfer.findMany({
-      where: {
-        AND: [this.openTransfersWhere(input.departmentIds), { graceEndsOn: { lt: toDateColumn(input.today) } }],
-      },
+      where: this.openTransfersWhere(input.departmentIds),
       select: { id: true },
     });
 

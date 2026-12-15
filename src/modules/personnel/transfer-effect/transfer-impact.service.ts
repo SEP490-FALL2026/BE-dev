@@ -2,14 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogResponsibilityApi } from '../../catalog/public/catalog-responsibility.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsApi } from '../../requests/public/requests.api';
 import {
   commitmentToRelease,
   rightToRevokeOf,
   vendorAdminRoleLabel,
 } from '../departure-deadline/departure-impact.policy';
-import { graceOf, graceStartsOn, graceWindowEnd, heldOnOrBefore } from './transfer-effect.policy';
+import { heldOnOrBefore } from './transfer-effect.policy';
 import { rightsToTakeBack } from './transfer-sweep.policy';
 import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
@@ -29,7 +28,6 @@ export class TransferImpactService {
   constructor(
     private readonly licensing: LicensingApi,
     private readonly requests: RequestsApi,
-    private readonly parameters: OperatingParametersApi,
     private readonly responsibilities: CatalogResponsibilityApi,
   ) {}
 
@@ -76,7 +74,6 @@ export class TransferImpactService {
     });
     const openRequestsToCancel = gone.wouldCancel.map(ofItem);
     const provisioningInFlight = gone.needsItCheck.map(ofItem);
-    const grace = await this.graceDays(input.effectiveOn, input.today);
 
     return {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),
@@ -90,24 +87,6 @@ export class TransferImpactService {
         vendorAdminRoleLabel,
       ),
       headSuccessorRequired: input.headSuccessorRequired,
-      ...grace,
     };
-  }
-
-  /** The last day of the grace and the day of the reminder, from the two parameters and the days off of the calendar of the organization. */
-  private async graceDays(
-    effectiveOn: string,
-    today: string,
-  ): Promise<Pick<TransferImpact, 'graceEndsOn' | 'graceReminderOn'>> {
-    const startsOn = graceStartsOn(effectiveOn, today);
-    const grace = graceOf({
-      effectiveOn,
-      notedOn: today,
-      workingDays: Number(await this.parameters.getValue('TRANSFER_GRACE_WORKING_DAYS')),
-      reminderWorkingDays: Number(await this.parameters.getValue('TRANSFER_GRACE_REMINDER_WORKING_DAYS')),
-      nonWorkingDates: await this.parameters.getNonWorkingDates(startsOn, graceWindowEnd(startsOn)),
-    });
-
-    return { graceEndsOn: grace.endsOn, graceReminderOn: grace.reminderOn };
   }
 }

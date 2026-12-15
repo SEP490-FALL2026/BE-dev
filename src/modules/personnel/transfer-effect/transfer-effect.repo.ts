@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
+import { fromDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -11,41 +11,35 @@ import {
   type TransferSnapshotBefore,
 } from './transfer-snapshot.json';
 
-/** The transfer of a person while its grace lasts, with what P8 shows of it. */
-export interface TransferInGrace {
+/** The effective, unclosed transfer of a person whose old-department rights are being revoked. */
+export interface RevokingTransfer {
   id: string;
   fromDepartmentId: string;
   toDepartmentId: string;
   effectiveOn: BusinessDate;
-  graceEndsOn: BusinessDate;
-  graceReminderOn: BusinessDate;
   snapshotBefore: TransferSnapshotBefore | null;
 }
 
 /**
- * Reads and writes the grace of a transfer that took effect (`QĐ-110p`, P8): the one place the columns `grace_ends_on`, `grace_reminder_on` and
- * `snapshot_before` are written. The table keeps the transfer itself (`TransferRepo`); the guard of the table lets each of these columns be
- * written once, and the statements here ask for a transfer that has none yet, so doing them twice changes nothing.
+ * Reads and writes the lifecycle snapshot and closure of an effective transfer.
  */
 @Injectable()
 export class TransferEffectRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The transfer that took effect and whose grace has not ended (the last day is still the grace), if the person has one; the latest if more. */
-  async findInGraceOf(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<TransferInGrace | null> {
+  /** The effective, unclosed transfer of the person (phase REVOKING), or null when none; latest if more. */
+  async findRevokingOf(employeeId: string, tx?: DbTx): Promise<RevokingTransfer | null> {
     const row = await (tx ?? this.prisma).departmentTransfer.findFirst({
-      where: { employeeId, status: 'EFFECTIVE', closedAt: null, graceEndsOn: { gte: toDateColumn(today) } },
+      where: { employeeId, status: 'EFFECTIVE', closedAt: null },
       orderBy: [{ effectiveOn: 'desc' }, { id: 'desc' }],
     });
-    if (row === null || row.graceEndsOn === null || row.graceReminderOn === null) return null;
+    if (row === null) return null;
 
     return {
       id: row.id,
       fromDepartmentId: row.fromDepartmentId,
       toDepartmentId: row.toDepartmentId,
       effectiveOn: fromDateColumn(row.effectiveOn),
-      graceEndsOn: fromDateColumn(row.graceEndsOn),
-      graceReminderOn: fromDateColumn(row.graceReminderOn),
       snapshotBefore: snapshotBeforeJson.decode(row.snapshotBefore),
     };
   }

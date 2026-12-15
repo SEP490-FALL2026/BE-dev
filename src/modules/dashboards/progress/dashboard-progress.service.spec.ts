@@ -16,7 +16,7 @@ describe('DashboardProgressService (W3-12)', () => {
           itHandoverPending: 0,
           mailboxLockPending: 0,
         },
-        transfers: { inGrace: 0, graceEndingSoon: 0, revoking: 0, revocationFailed: 0 },
+        transfers: { revoking: 0, revocationFailed: 0 },
       }),
     } as unknown as PersonnelDashboardApi;
     const licensing = {

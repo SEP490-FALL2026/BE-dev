@@ -49,8 +49,8 @@ export class PersonnelDashboardFactsService {
       overdueIds: late.map((row) => row.id),
     });
 
-    const transferCounts = await this.repo.transferCounts({ departmentIds: scope.departmentIds, today });
-    const revokingIds = await this.repo.revokingTransferIds({ departmentIds: scope.departmentIds, today });
+    const transferCounts = await this.repo.transferCounts({ departmentIds: scope.departmentIds });
+    const revokingIds = await this.repo.revokingTransferIds({ departmentIds: scope.departmentIds });
     const failedIds =
       revokingIds.length === 0
         ? new Set<string>()

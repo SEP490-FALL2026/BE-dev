@@ -8191,7 +8191,7 @@
         },
         "responses": {
           "201": {
-            "description": "The transfer was recorded: the placement the person has ends on the day and the new one begins on it, and the head of the department they leave is handed over or left empty as chosen. A day of today takes effect at once: the paid requests sent from the old department that are still open are closed by the system, the money held for the old rights goes back to the budget of the old department, and the grace of the old rights begins. The seats the person holds are not touched.",
+            "description": "The transfer was recorded: the placement the person has ends on the day and the new one begins on it, and the head of the department they leave is handed over or left empty as chosen. A day of today takes effect at once: the paid requests sent from the old department that are still open (including queued grant and extend tasks) are closed by the system, the money held for the old rights goes back to the budget of the old department, and old rights become eligible for revocation. The seats the person holds are not touched.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8617,20 +8617,6 @@
             "schema": { "format": "date", "type": "string" }
           },
           {
-            "name": "graceEndsBefore",
-            "required": false,
-            "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
-            "schema": { "format": "date", "type": "string" }
-          },
-          {
-            "name": "graceEndsFrom",
-            "required": false,
-            "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
-            "schema": { "format": "date", "type": "string" }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -8651,7 +8637,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of transfers, the latest day first, optionally of one person, one state or a range of days. Each row says who, what changes, from where to where, the day, where it stands (phase: PENDING, IN_GRACE while the person keeps the rights of the old department, REVOKING once the grace is over, CLOSED when the system closed it with nothing left to take back, SUPERSEDED when a departure recorded in the grace took the rights over, CANCELLED) and the grace (the last day the person keeps those rights and the day they are told once more; graceEndsBefore keeps the transfers whose grace ends before a day and graceEndsFrom those whose grace ends on or after one, so both give the graces that end in a range of days, as the calendar of the next working days of the overview reads them); the basis, the head handover and the old rights are in the detail. An IT Admin reads only the transfers that leave or enter a department they are in charge of.",
+            "description": "A page of transfers, the latest day first, optionally filtered by employee, status, or effective date range. Each row says who, from where to where, the effective date, status, and phase (PENDING, REVOKING once effective and open, CLOSED when the system closed it with nothing left to take back, CANCELLED); the basis, head handover, and old rights are in the detail. An IT Admin reads only the transfers that leave or enter a department they are in charge of.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8805,7 +8791,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The transfer with its basis, who follows the head of the old department, who recorded it (an account, or the controlled procedure) and how it ended (closure: the system closes it with no account once every right of the old department is taken back, or a departure recorded in the grace closes it as superseded and names the case), where it stands and its grace, the rights of the old department (oldRights: each with whether it is still held, the task that takes it away and whether the person was given it again), the money that went back to the budget of the old department the day it took effect (commitmentsReleased) and the picture of the rights before and after (snapshot). The IT Admin reads a minimal projection: no basis, no head handover, no reason of a cancellation, no money and no snapshot.",
+            "description": "The transfer with its basis, who follows the head of the old department, who recorded it (an account, or the controlled procedure) and how it ended (closure: the system closes it with no account once every right of the old department is taken back), where it stands (phase), the rights of the old department (oldRights: each with whether it is still held and the task that takes it away), the money that went back to the budget of the old department the day it took effect (commitmentsReleased / moneyBack) and the picture of the rights before and after (snapshot). The IT Admin reads a minimal projection: no basis, no head handover, no reason of a cancellation, no money and no snapshot.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14170,7 +14156,7 @@
         },
         "responses": {
           "200": {
-            "description": "What recording the transfer would do, without writing anything: the personal rights of the old department that the system takes back when the grace ends (the ones the person holds the day the transfer takes effect that a revocation can take away, the very ones it then opens), the paid requests sent from the old department that it closes the day the transfer takes effect and the ones with a grant under way that it leaves to the IT Admin, the money held for the closed ones that goes back to the budget (by currency), what the person answers for in the catalog if they are an IT Admin, the plans they administer at the vendor, whether a successor must be named for the head, and the last day of the grace with the day the person is told once more. The body is the one of the record and is refused the way the record refuses it, with the same codes. Nothing is saved, no notice is sent and no audit event is written.",
+            "description": "What recording the transfer would do, without writing anything: the personal rights of the old department that the system takes back when the transfer takes effect, the paid requests sent from the old department that it closes on the effective date (including queued grant and extend tasks) and the ones with an active grant under way that it leaves to the IT Admin, the money returned to the old department budget (by currency), what the person answers for in the catalog if they are an IT Admin, the plans they administer at the vendor, and whether a successor must be named for the head. The body is the one of the record and is refused the way the record refuses it, with the same codes. Nothing is saved, no notice is sent and no audit event is written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17318,7 +17304,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The transfer of the signed-in person that took effect and whose grace has not ended, or no data when there is none: the old and the new department, the day it took effect, the last day they keep the rights of the old department and the day they are told once more, and the rights that are still theirs and will be taken back when the grace ends. It is never about anyone else. After the last day the rights are being taken back and the answer is no data.",
+            "description": "The effective, unclosed (REVOKING) transfer of the signed-in person, or null when there is none: the old and new departments, the effective date, and the old-department rights not yet ended. Never returns another employee.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17417,7 +17403,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Read my own transfer while the grace lasts",
+        "summary": "Read my own active department transfer",
         "tags": ["me"]
       }
     },
@@ -126474,17 +126460,7 @@
               },
               "effectiveOn": { "type": "string" },
               "status": { "type": "string", "enum": ["PENDING", "EFFECTIVE", "CANCELLED"] },
-              "phase": {
-                "type": "string",
-                "enum": ["PENDING", "IN_GRACE", "REVOKING", "CLOSED", "CANCELLED", "SUPERSEDED"]
-              },
-              "grace": {
-                "type": "object",
-                "properties": { "endsOn": { "type": "string" }, "reminderOn": { "type": "string" } },
-                "required": ["endsOn", "reminderOn"],
-                "additionalProperties": false,
-                "nullable": true
-              },
+              "phase": { "type": "string", "enum": ["PENDING", "REVOKING", "CLOSED", "CANCELLED"] },
               "groundsNote": { "type": "string", "nullable": true },
               "headSuccessor": {
                 "type": "object",
@@ -126527,10 +126503,9 @@
                 "properties": {
                   "closedAt": { "type": "string", "format": "date-time" },
                   "closedByAppUserId": { "type": "string", "format": "uuid", "nullable": true },
-                  "closedBySystem": { "type": "boolean" },
-                  "supersededByCaseId": { "type": "string", "format": "uuid", "nullable": true }
+                  "closedBySystem": { "type": "boolean" }
                 },
-                "required": ["closedAt", "closedByAppUserId", "closedBySystem", "supersededByCaseId"],
+                "required": ["closedAt", "closedByAppUserId", "closedBySystem"],
                 "additionalProperties": false,
                 "nullable": true
               },
@@ -126564,18 +126539,9 @@
                       "required": ["taskId", "status"],
                       "additionalProperties": false,
                       "nullable": true
-                    },
-                    "regranted": { "type": "boolean" }
+                    }
                   },
-                  "required": [
-                    "assignmentId",
-                    "application",
-                    "plan",
-                    "provisioningType",
-                    "state",
-                    "revocation",
-                    "regranted"
-                  ],
+                  "required": ["assignmentId", "application", "plan", "provisioningType", "state", "revocation"],
                   "additionalProperties": false
                 }
               },
@@ -126682,7 +126648,7 @@
                           "type": "object",
                           "properties": {
                             "assignmentId": { "type": "string", "format": "uuid" },
-                            "outcome": { "type": "string", "enum": ["REVOKED", "ENDED", "REGRANTED", "TAKEN_OVER"] }
+                            "outcome": { "type": "string", "enum": ["REVOKED", "ENDED"] }
                           },
                           "required": ["assignmentId", "outcome"],
                           "additionalProperties": false
@@ -126730,7 +126696,6 @@
               "effectiveOn",
               "status",
               "phase",
-              "grace",
               "groundsNote",
               "headSuccessor",
               "recordedByAppUserId",
@@ -126813,19 +126778,9 @@
                     },
                     "effectiveOn": { "type": "string" },
                     "status": { "type": "string", "enum": ["PENDING", "EFFECTIVE", "CANCELLED"] },
-                    "phase": {
-                      "type": "string",
-                      "enum": ["PENDING", "IN_GRACE", "REVOKING", "CLOSED", "CANCELLED", "SUPERSEDED"]
-                    },
-                    "grace": {
-                      "type": "object",
-                      "properties": { "endsOn": { "type": "string" }, "reminderOn": { "type": "string" } },
-                      "required": ["endsOn", "reminderOn"],
-                      "additionalProperties": false,
-                      "nullable": true
-                    }
+                    "phase": { "type": "string", "enum": ["PENDING", "REVOKING", "CLOSED", "CANCELLED"] }
                   },
-                  "required": ["id", "employee", "from", "to", "effectiveOn", "status", "phase", "grace"],
+                  "required": ["id", "employee", "from", "to", "effectiveOn", "status", "phase"],
                   "additionalProperties": false
                 }
               },
@@ -126910,17 +126865,7 @@
               },
               "effectiveOn": { "type": "string" },
               "status": { "type": "string", "enum": ["PENDING", "EFFECTIVE", "CANCELLED"] },
-              "phase": {
-                "type": "string",
-                "enum": ["PENDING", "IN_GRACE", "REVOKING", "CLOSED", "CANCELLED", "SUPERSEDED"]
-              },
-              "grace": {
-                "type": "object",
-                "properties": { "endsOn": { "type": "string" }, "reminderOn": { "type": "string" } },
-                "required": ["endsOn", "reminderOn"],
-                "additionalProperties": false,
-                "nullable": true
-              },
+              "phase": { "type": "string", "enum": ["PENDING", "REVOKING", "CLOSED", "CANCELLED"] },
               "groundsNote": { "type": "string", "nullable": true },
               "headSuccessor": {
                 "type": "object",
@@ -126963,10 +126908,9 @@
                 "properties": {
                   "closedAt": { "type": "string", "format": "date-time" },
                   "closedByAppUserId": { "type": "string", "format": "uuid", "nullable": true },
-                  "closedBySystem": { "type": "boolean" },
-                  "supersededByCaseId": { "type": "string", "format": "uuid", "nullable": true }
+                  "closedBySystem": { "type": "boolean" }
                 },
-                "required": ["closedAt", "closedByAppUserId", "closedBySystem", "supersededByCaseId"],
+                "required": ["closedAt", "closedByAppUserId", "closedBySystem"],
                 "additionalProperties": false,
                 "nullable": true
               },
@@ -127000,18 +126944,9 @@
                       "required": ["taskId", "status"],
                       "additionalProperties": false,
                       "nullable": true
-                    },
-                    "regranted": { "type": "boolean" }
+                    }
                   },
-                  "required": [
-                    "assignmentId",
-                    "application",
-                    "plan",
-                    "provisioningType",
-                    "state",
-                    "revocation",
-                    "regranted"
-                  ],
+                  "required": ["assignmentId", "application", "plan", "provisioningType", "state", "revocation"],
                   "additionalProperties": false
                 }
               },
@@ -127118,7 +127053,7 @@
                           "type": "object",
                           "properties": {
                             "assignmentId": { "type": "string", "format": "uuid" },
-                            "outcome": { "type": "string", "enum": ["REVOKED", "ENDED", "REGRANTED", "TAKEN_OVER"] }
+                            "outcome": { "type": "string", "enum": ["REVOKED", "ENDED"] }
                           },
                           "required": ["assignmentId", "outcome"],
                           "additionalProperties": false
@@ -127166,7 +127101,6 @@
               "effectiveOn",
               "status",
               "phase",
-              "grace",
               "groundsNote",
               "headSuccessor",
               "recordedByAppUserId",
@@ -128315,7 +128249,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the rights of the old department that the grace ends with, the very ones the system then opens a revocation for (granted after the transfer takes effect, ended or without a revocation are not in it)."
+                "description": "The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the old-department rights held on the effective date that a revocation can take away."
               },
               "openRequestsToCancel": {
                 "maxItems": 200,
@@ -128471,7 +128405,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the rights of the old department that the grace ends with, the very ones the system then opens a revocation for (granted after the transfer takes effect, ended or without a revocation are not in it)."
+                "description": "The personal rights the system takes back: for a departure the seats the person holds, which the IT Admin takes away; for a transfer the old-department rights held on the effective date that a revocation can take away."
               },
               "openRequestsToCancel": {
                 "maxItems": 200,
@@ -128606,16 +128540,6 @@
                 "required": ["notApproved", "waitingGrant", "granting", "willCancel", "itCheck"],
                 "additionalProperties": false,
                 "description": "Counts of open requests by grantStage alongside willCancel and itCheck totals."
-              },
-              "graceEndsOn": {
-                "type": "string",
-                "format": "date",
-                "description": "The last day the person keeps the rights of the old department."
-              },
-              "graceReminderOn": {
-                "type": "string",
-                "format": "date",
-                "description": "The day the person is told once more that the rights are about to be taken back."
               }
             },
             "required": [
@@ -128627,9 +128551,7 @@
               "vendorAdminRoles",
               "headSuccessorRequired",
               "moneyBack",
-              "grantSummary",
-              "graceEndsOn",
-              "graceReminderOn"
+              "grantSummary"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -129403,12 +129325,6 @@
                 "additionalProperties": false
               },
               "effectiveOn": { "type": "string" },
-              "grace": {
-                "type": "object",
-                "properties": { "endsOn": { "type": "string" }, "reminderOn": { "type": "string" } },
-                "required": ["endsOn", "reminderOn"],
-                "additionalProperties": false
-              },
               "rights": {
                 "maxItems": 200,
                 "type": "array",
@@ -129439,23 +129355,14 @@
                       "required": ["taskId", "status"],
                       "additionalProperties": false,
                       "nullable": true
-                    },
-                    "regranted": { "type": "boolean" }
+                    }
                   },
-                  "required": [
-                    "assignmentId",
-                    "application",
-                    "plan",
-                    "provisioningType",
-                    "state",
-                    "revocation",
-                    "regranted"
-                  ],
+                  "required": ["assignmentId", "application", "plan", "provisioningType", "state", "revocation"],
                   "additionalProperties": false
                 }
               }
             },
-            "required": ["id", "from", "to", "effectiveOn", "grace", "rights"],
+            "required": ["id", "from", "to", "effectiveOn", "rights"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -171100,7 +171007,7 @@
                   "to": {
                     "type": "string",
                     "format": "date",
-                    "description": "The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`); the transfers whose grace ends in the same days are read from `departmentTransferList` with `graceEndsFrom=from` and `graceEndsBefore` the day after `to`."
+                    "description": "The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`)."
                   }
                 },
                 "required": ["from", "to"],
@@ -171342,78 +171249,6 @@
                   "transfers": {
                     "type": "object",
                     "properties": {
-                      "inGrace": {
-                        "type": "object",
-                        "properties": {
-                          "state": {
-                            "type": "string",
-                            "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
-                            "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991,
-                            "description": "Set only when state is COUNTED.",
-                            "nullable": true
-                          },
-                          "sourceOperationId": {
-                            "description": "The operation that lists the rows of the section; null when there is none yet.",
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "FINANCE_FIGURES_NOT_DELIVERED",
-                              "USAGE_DATA_NOT_DELIVERED",
-                              "NO_DATA_SOURCE",
-                              null
-                            ],
-                            "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
-                            "nullable": true
-                          }
-                        },
-                        "required": ["state", "count", "sourceOperationId", "reason"],
-                        "additionalProperties": false,
-                        "description": "The transfers that took effect and are not closed, the grace of the old rights still lasting (its last day included)."
-                      },
-                      "graceEndingSoon": {
-                        "type": "object",
-                        "properties": {
-                          "state": {
-                            "type": "string",
-                            "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
-                            "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991,
-                            "description": "Set only when state is COUNTED.",
-                            "nullable": true
-                          },
-                          "sourceOperationId": {
-                            "description": "The operation that lists the rows of the section; null when there is none yet.",
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "FINANCE_FIGURES_NOT_DELIVERED",
-                              "USAGE_DATA_NOT_DELIVERED",
-                              "NO_DATA_SOURCE",
-                              null
-                            ],
-                            "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
-                            "nullable": true
-                          }
-                        },
-                        "required": ["state", "count", "sourceOperationId", "reason"],
-                        "additionalProperties": false,
-                        "description": "Of those in the grace, the ones from the day of the reminder on: the grace ends within the reminder days (the parameter TRANSFER_GRACE_REMINDER_WORKING_DAYS)."
-                      },
                       "revoking": {
                         "type": "object",
                         "properties": {
@@ -171448,7 +171283,7 @@
                         },
                         "required": ["state", "count", "sourceOperationId", "reason"],
                         "additionalProperties": false,
-                        "description": "The transfers whose grace is over and whose old rights are being taken back."
+                        "description": "The transfers that took effect and are not yet closed, whose old-department rights are being taken back."
                       },
                       "revocationFailed": {
                         "type": "object",
@@ -171484,10 +171319,10 @@
                         },
                         "required": ["state", "count", "sourceOperationId", "reason"],
                         "additionalProperties": false,
-                        "description": "The transfers whose grace is over that have at least one open right with a closed-failed transfer revocation and no live revocation task."
+                        "description": "The effective, unclosed transfers that have at least one open right with a closed-failed transfer revocation and no live revocation task."
                       }
                     },
-                    "required": ["inGrace", "graceEndingSoon", "revoking", "revocationFailed"],
+                    "required": ["revoking", "revocationFailed"],
                     "additionalProperties": false
                   },
                   "seatsReturned": {
@@ -172183,7 +172018,7 @@
                   "to": {
                     "type": "string",
                     "format": "date",
-                    "description": "The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`); the transfers whose grace ends in the same days are read from `departmentTransferList` with `graceEndsFrom=from` and `graceEndsBefore` the day after `to`."
+                    "description": "The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`)."
                   }
                 },
                 "required": ["from", "to"],
@@ -172425,78 +172260,6 @@
                   "transfers": {
                     "type": "object",
                     "properties": {
-                      "inGrace": {
-                        "type": "object",
-                        "properties": {
-                          "state": {
-                            "type": "string",
-                            "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
-                            "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991,
-                            "description": "Set only when state is COUNTED.",
-                            "nullable": true
-                          },
-                          "sourceOperationId": {
-                            "description": "The operation that lists the rows of the section; null when there is none yet.",
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "FINANCE_FIGURES_NOT_DELIVERED",
-                              "USAGE_DATA_NOT_DELIVERED",
-                              "NO_DATA_SOURCE",
-                              null
-                            ],
-                            "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
-                            "nullable": true
-                          }
-                        },
-                        "required": ["state", "count", "sourceOperationId", "reason"],
-                        "additionalProperties": false,
-                        "description": "The transfers that took effect and are not closed, the grace of the old rights still lasting (its last day included)."
-                      },
-                      "graceEndingSoon": {
-                        "type": "object",
-                        "properties": {
-                          "state": {
-                            "type": "string",
-                            "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
-                            "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991,
-                            "description": "Set only when state is COUNTED.",
-                            "nullable": true
-                          },
-                          "sourceOperationId": {
-                            "description": "The operation that lists the rows of the section; null when there is none yet.",
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "FINANCE_FIGURES_NOT_DELIVERED",
-                              "USAGE_DATA_NOT_DELIVERED",
-                              "NO_DATA_SOURCE",
-                              null
-                            ],
-                            "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
-                            "nullable": true
-                          }
-                        },
-                        "required": ["state", "count", "sourceOperationId", "reason"],
-                        "additionalProperties": false,
-                        "description": "Of those in the grace, the ones from the day of the reminder on: the grace ends within the reminder days (the parameter TRANSFER_GRACE_REMINDER_WORKING_DAYS)."
-                      },
                       "revoking": {
                         "type": "object",
                         "properties": {
@@ -172531,7 +172294,7 @@
                         },
                         "required": ["state", "count", "sourceOperationId", "reason"],
                         "additionalProperties": false,
-                        "description": "The transfers whose grace is over and whose old rights are being taken back."
+                        "description": "The transfers that took effect and are not yet closed, whose old-department rights are being taken back."
                       },
                       "revocationFailed": {
                         "type": "object",
@@ -172567,10 +172330,10 @@
                         },
                         "required": ["state", "count", "sourceOperationId", "reason"],
                         "additionalProperties": false,
-                        "description": "The transfers whose grace is over that have at least one open right with a closed-failed transfer revocation and no live revocation task."
+                        "description": "The effective, unclosed transfers that have at least one open right with a closed-failed transfer revocation and no live revocation task."
                       }
                     },
-                    "required": ["inGrace", "graceEndingSoon", "revoking", "revocationFailed"],
+                    "required": ["revoking", "revocationFailed"],
                     "additionalProperties": false
                   },
                   "seatsReturned": {

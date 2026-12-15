@@ -99,11 +99,7 @@ export class TransferClosureService {
       takenOn: how.today,
       rights: rights.map((right) => ({
         assignmentId: right.assignmentId,
-        outcome: rightOutcome({
-          held: false,
-          revoked: revoked.has(right.assignmentId),
-          regranted: false,
-        }),
+        outcome: rightOutcome({ revoked: revoked.has(right.assignmentId) }),
       })),
     };
   }
@@ -111,10 +107,9 @@ export class TransferClosureService {
 
 /** How many rights ended in each way, for the Audit Trail. */
 function countsOf(after: TransferSnapshotAfter): Record<string, number> {
-  const counts = { revoked: 0, ended: 0, regranted: 0 };
+  const counts = { revoked: 0, ended: 0 };
   for (const right of after.rights) {
     if (right.outcome === 'REVOKED') counts.revoked += 1;
-    else if (right.outcome === 'REGRANTED') counts.regranted += 1;
     else counts.ended += 1;
   }
 

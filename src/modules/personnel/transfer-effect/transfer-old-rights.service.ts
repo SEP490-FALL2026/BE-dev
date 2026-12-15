@@ -44,7 +44,6 @@ export class TransferOldRightsService {
         provisioningType: right.provisioningType,
         state: seat === undefined ? 'ENDED' : seat.revocation === null ? 'HELD' : 'REVOKING',
         revocation: seat?.revocation ? { taskId: seat.revocation.taskId, status: seat.revocation.status } : null,
-        regranted: false,
       };
     });
   }

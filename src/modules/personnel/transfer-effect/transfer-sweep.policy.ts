@@ -110,17 +110,13 @@ export function closureDue(transfer: SweptTransfer, left: { openRights: number; 
   return revocationDue(transfer) && left.openRights === 0 && left.grantingRights === 0;
 }
 
-/** What became of one right of the picture when the transfer closes (`REGRANTED`/`TAKEN_OVER` narrowed in T-A6). */
-export type RightOutcome = 'REVOKED' | 'ENDED' | 'REGRANTED' | 'TAKEN_OVER';
+/** What became of one right of the picture when the transfer closes. */
+export type RightOutcome = 'REVOKED' | 'ENDED';
 
 /**
- * What became of a right of the picture of the transfer (`snapshot_after`): asked for again and granted on the same subscription (R-49), taken over by
- * a departure that was recorded in the grace (`held`: it is still the person's, and now the departure's to take back), taken back by the revocation
- * this transfer opened, or ended some other way (a return, an expiry, a revocation of a departure).
+ * What became of a right of the picture of the transfer (`snapshot_after`): taken back by a transfer revocation,
+ * or ended some other way (return, expiry, departure revocation).
  */
-export function rightOutcome(facts: { held: boolean; revoked: boolean; regranted: boolean }): RightOutcome {
-  if (facts.regranted) return 'REGRANTED';
-  if (facts.held) return 'TAKEN_OVER';
-
+export function rightOutcome(facts: { revoked: boolean }): RightOutcome {
   return facts.revoked ? 'REVOKED' : 'ENDED';
 }

@@ -159,11 +159,8 @@ describe('closureDue (closes once effective with snapshot and no open old right 
 
 describe('rightOutcome', () => {
   it.each([
-    ['asked for again', { held: false, revoked: false, regranted: true }, 'REGRANTED'],
-    ['taken over', { held: true, revoked: false, regranted: false }, 'TAKEN_OVER'],
-    ['revoked by transfer', { held: false, revoked: true, regranted: false }, 'REVOKED'],
-    ['ended some other way', { held: false, revoked: false, regranted: false }, 'ENDED'],
-    ['regranted wins over revoked', { held: false, revoked: true, regranted: true }, 'REGRANTED'],
+    ['revoked by transfer', { revoked: true }, 'REVOKED'],
+    ['ended some other way', { revoked: false }, 'ENDED'],
   ])('%s ⟹ %s', (_name, facts, expected) => {
     expect(rightOutcome(facts)).toBe(expected);
   });

@@ -22,15 +22,11 @@ export interface DepartureDashboardFacts {
   mailboxLockPending: number;
 }
 
-/** The transfers in the scope of an overview, by phase (SPEC P21). */
+/** The transfers in the scope of an overview, by phase. */
 export interface TransferDashboardFacts {
-  /** Took effect, not closed, the grace still lasts (its last day included). */
-  inGrace: number;
-  /** Of those, the ones from the day of the reminder on: the grace ends within the reminder days. */
-  graceEndingSoon: number;
-  /** The grace is over and the rights are being taken back. */
+  /** Effective and not closed: old-department rights are being taken back. */
   revoking: number;
-  /** The grace is over and at least one open right has a closed-failed transfer revocation with no live revocation task. */
+  /** Effective, unclosed transfers with at least one open right having a closed-failed transfer revocation and no live revocation task. */
   revocationFailed: number;
 }
 

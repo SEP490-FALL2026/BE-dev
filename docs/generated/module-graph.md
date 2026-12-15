@@ -138,7 +138,7 @@ flowchart BT
   personnel -->|24| identity_access
   personnel -->|32| licensing
   personnel -->|6| notifications
-  personnel -->|6| operating_parameters
+  personnel -->|5| operating_parameters
   personnel -->|101| organization
   personnel -->|7| requests
   policies -->|5| audit

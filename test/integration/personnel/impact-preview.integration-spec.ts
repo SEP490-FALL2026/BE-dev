@@ -36,8 +36,6 @@ interface PreviewWire {
   vendorAdminRoles: string[];
   headSuccessorRequired: boolean;
   revocationDueOn?: string;
-  graceEndsOn?: string;
-  graceReminderOn?: string;
 }
 
 /**
@@ -283,24 +281,7 @@ describe('the preview of a departure and of a transfer (integration, real Postgr
     });
   });
 
-  describe('a transfer: the rights the sweeper of the grace then takes back', () => {
-    /** The grace of a transfer moved into the past: the table guards its columns, so only this fixture turns the guard off. */
-    const endGrace = async (transferId: string): Promise<void> => {
-      const ends = addDays(today(), -3);
-      await h.ctx.sql.query('BEGIN');
-      try {
-        await h.ctx.sql.query('ALTER TABLE department_transfers DISABLE TRIGGER USER');
-        await h.ctx.sql.query(
-          'UPDATE department_transfers SET effective_on = $2, grace_reminder_on = $3, grace_ends_on = $4 WHERE id = $1',
-          [transferId, addDays(ends, -4), addDays(ends, -2), ends],
-        );
-        await h.ctx.sql.query('ALTER TABLE department_transfers ENABLE TRIGGER USER');
-        await h.ctx.sql.query('COMMIT');
-      } catch (error) {
-        await h.ctx.sql.query('ROLLBACK');
-        throw error;
-      }
-    };
+  describe('a transfer: the rights the sweeper then takes back', () => {
     const taskedBy = async (transferId: string): Promise<string[]> =>
       (
         await h.ctx.sql.query<{ assignment_id: string }>(
@@ -330,7 +311,6 @@ describe('the preview of a departure and of a transfer (integration, real Postgr
         'SELECT id FROM department_transfers WHERE employee_id = $1',
         [mover.employeeId],
       );
-      await endGrace(rows[0].id);
       await h.ctx.app.get(TransferRevocationService, { strict: false }).sweep(new Date());
 
       const previewed = preview.data.rightsToRevoke.map((right) => right.assignmentId).sort();
@@ -338,20 +318,8 @@ describe('the preview of a departure and of a transfer (integration, real Postgr
       expect(await taskedBy(rows[0].id)).toEqual(previewed);
       expect(previewed).not.toContain(ending);
       expect(preview.data.rightsToRevoke.every((right) => right.revocable)).toBe(true);
-    });
-
-    it('keeps the grace of the record: the last day and the reminder the record then keeps on the transfer', async () => {
-      const mover = await person(des.department);
-
-      const preview = (await previewTransfer(transferBody(mover)).expect(200)).body as { data: PreviewWire };
-      await h.moveToday(mover, dest.department);
-      const { rows } = await h.ctx.sql.query<{ ends: string; reminder: string }>(
-        `SELECT to_char(grace_ends_on, 'YYYY-MM-DD') AS ends, to_char(grace_reminder_on, 'YYYY-MM-DD') AS reminder
-           FROM department_transfers WHERE employee_id = $1`,
-        [mover.employeeId],
-      );
-
-      expect([preview.data.graceEndsOn, preview.data.graceReminderOn]).toEqual([rows[0].ends, rows[0].reminder]);
+      expect('graceEndsOn' in preview.data).toBe(false);
+      expect('graceReminderOn' in preview.data).toBe(false);
     });
   });
 });

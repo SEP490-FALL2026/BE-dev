@@ -41,13 +41,7 @@ export interface TransferRecord {
   closedByAppUserId: string | null;
   /** The system closed it (no account did): once every right of the old department was taken back (`QĐ-110r`). */
   closedBySystem: boolean;
-  /** The departure that took the old rights over while the grace lasted and so closed this transfer (`QĐ-110r`); null for every other. */
-  supersededByCaseId: string | null;
-  /** The last day the person keeps the rights of the old department, and the day they are told once more; null until the transfer took effect. */
-  graceEndsOn: BusinessDate | null;
-  graceReminderOn: BusinessDate | null;
-  remindedAt: Date | null;
-  /** The rights the person held the day it took effect, and what became of them when it closed; null for a transfer from before the grace. */
+  /** The rights the person held the day it took effect, and what became of them when it closed. */
   snapshotBefore: TransferSnapshotBefore | null;
   snapshotAfter: TransferSnapshotAfter | null;
 }
@@ -61,9 +55,6 @@ export interface TransferSummaryRecord {
   effectiveOn: BusinessDate;
   status: TransferStatus;
   closed: boolean;
-  supersededByCaseId: string | null;
-  graceEndsOn: BusinessDate | null;
-  graceReminderOn: BusinessDate | null;
 }
 
 export interface TransferChangeRecord {
@@ -86,10 +77,6 @@ export interface TransferListFilter {
   status?: TransferStatus;
   effectiveFrom?: BusinessDate;
   effectiveTo?: BusinessDate;
-  /** Only the transfers whose grace ends before this day (the ones about to end, or already over and not closed). */
-  graceEndsBefore?: BusinessDate;
-  /** Only the transfers whose grace ends on or after this day: with `graceEndsBefore` the graces that end in a range of days. */
-  graceEndsFrom?: BusinessDate;
   page: number;
   pageSize: number;
 }

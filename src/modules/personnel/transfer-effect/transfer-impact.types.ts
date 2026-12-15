@@ -43,10 +43,6 @@ export interface TransferImpact {
   responsibilities: { subscriptions: number; applications: number };
   vendorAdminRoles: string[];
   headSuccessorRequired: boolean;
-  /** The last day the person keeps the rights of the old department. */
-  graceEndsOn: BusinessDate;
-  /** The day the person is told once more that the rights are about to be taken back. */
-  graceReminderOn: BusinessDate;
 }
 
 /** What the impact of a transfer is read from: the facts the caller already judged. */
