@@ -145,6 +145,9 @@ model BudgetVersion {
   expiredAt             DateTime?          @map("expired_at") @db.Timestamptz(3)
   // The refused version this one follows when the head's proposal stayed reviewed (QĐ-92c(1)). Set by the system.
   rejectedPredecessorId String?            @unique @map("rejected_predecessor_id") @db.Uuid
+  formLines             Json?              @map("form_lines")
+  formWarnings          Json?              @map("form_warnings")
+  formAttachmentId      String?            @map("form_attachment_id") @db.Uuid
   updatedAt             DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization        Organization                @relation(fields: [organizationId], references: [id])
@@ -159,11 +162,13 @@ model BudgetVersion {
   decisions           BudgetVersionDecision[]
   attachedCommitments BudgetCommitment[]          @relation("BudgetCommitmentAttached")
   attachments         BudgetAttachment[]
+  formAttachment      BudgetAttachment?           @relation("BudgetVersionForm", fields: [formAttachmentId], references: [id], onDelete: Restrict)
   adjustmentsMade     BudgetAdjustment[]          @relation("BudgetAdjustmentVersion")
 
   @@unique([costCenterId, year, number])
   @@index([costCenterId, year, state])
   @@index([state, createdAt])
+  @@index([formAttachmentId])
   @@map("budget_versions")
 }
 
@@ -442,6 +447,9 @@ model BudgetVersionHistoryEntry {
 enum BudgetAttachmentTarget {
   PROPOSAL
   VERSION
+  ADJUSTMENT_REQUEST
+  CYCLE
+  CYCLE_FORM
 }
 
 enum BudgetAttachmentStatus {
@@ -467,17 +475,24 @@ model BudgetAttachment {
   uploadedByEmployeeId String                 @map("uploaded_by_employee_id") @db.Uuid
   proposalId           String?                @map("proposal_id") @db.Uuid
   versionId            String?                @map("version_id") @db.Uuid
+  adjustmentRequestId  String?                @map("adjustment_request_id") @db.Uuid
+  cycleId              String?                @map("cycle_id") @db.Uuid
   attachedAt           DateTime?              @map("attached_at") @db.Timestamptz(3)
   removedAt            DateTime?              @map("removed_at") @db.Timestamptz(3)
   removedByEmployeeId  String?                @map("removed_by_employee_id") @db.Uuid
   createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  organization Organization    @relation(fields: [organizationId], references: [id])
-  proposal     BudgetProposal? @relation(fields: [proposalId], references: [id], onDelete: Restrict)
-  version      BudgetVersion?  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  organization      Organization             @relation(fields: [organizationId], references: [id])
+  proposal          BudgetProposal?          @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  version           BudgetVersion?           @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  adjustmentRequest BudgetAdjustmentRequest? @relation(fields: [adjustmentRequestId], references: [id], onDelete: Restrict)
+  cycle             BudgetCycle?             @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  formForVersions   BudgetVersion[]          @relation("BudgetVersionForm")
 
   @@index([proposalId, attachedAt, id])
   @@index([versionId, status, attachedAt, id])
+  @@index([adjustmentRequestId])
+  @@index([cycleId])
   @@index([status, createdAt])
   @@index([uploadedByEmployeeId, status, createdAt], map: "budget_attachments_uploaded_by_status_created_at_idx")
   @@map("budget_attachments")
@@ -497,13 +512,15 @@ model BudgetCycle {
   sharedPoolReserveMinor BigInt?  @map("shared_pool_reserve_minor")
   currency              String    @db.Char(3)
   priorities            String?
-  openedByEmployeeId    String?   @map("opened_by_employee_id") @db.Uuid
-  openedAt              DateTime? @map("opened_at") @db.Timestamptz(3)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  openedByEmployeeId     String?   @map("opened_by_employee_id") @db.Uuid
+  openedAt               DateTime? @map("opened_at") @db.Timestamptz(3)
+  ceilingDocumentCheck   Json?     @map("ceiling_document_check")
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization   Organization              @relation(fields: [organizationId], references: [id])
   currencyRecord Currency                  @relation("BudgetCycleCurrency", fields: [currency], references: [code], onDelete: Restrict)
   openedBy       Employee?                 @relation("BudgetCycleOpener", fields: [openedByEmployeeId], references: [id], onDelete: Restrict)
+  attachments    BudgetAttachment[]
 
   @@unique([organizationId, year])
   @@map("budget_cycles")
@@ -712,8 +729,10 @@ model BudgetAdjustmentRequest {
   answeredAt              DateTime? @map("answered_at") @db.Timestamptz(3)
   declineReason           String?   @map("decline_reason")
   adjustmentId            String?   @unique(map: "budget_adjustment_requests_adjustment_id_key") @map("adjustment_id") @db.Uuid
+  formLines               Json?     @map("form_lines")
 
-  adjustment BudgetAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
+  adjustment  BudgetAdjustment?  @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
+  attachments BudgetAttachment[]
 
   @@index([organizationId, year, state])
   @@map("budget_adjustment_requests")

@@ -307,6 +307,8 @@ function toRecord(row: Prisma.BudgetAttachmentGetPayload<object>): BudgetAttachm
     uploadedByEmployeeId: row.uploadedByEmployeeId,
     proposalId: row.proposalId,
     versionId: row.versionId,
+    adjustmentRequestId: row.adjustmentRequestId,
+    cycleId: row.cycleId,
     attachedAt: row.attachedAt,
     removedAt: row.removedAt,
     removedByEmployeeId: row.removedByEmployeeId,
