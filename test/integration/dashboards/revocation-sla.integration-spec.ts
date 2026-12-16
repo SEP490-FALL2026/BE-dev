@@ -111,9 +111,8 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
     return { leaver, id: wire.id, tasks: await taskIdsOf(wire.id) };
   };
-  /** The window of the departure moved back so its deadline is in the past (the way the tests of the deadline age a case). */
-  const age = async (caseId: string, daysAgo: number): Promise<void> => {
-    const lastDay = addDays(today(), -daysAgo);
+  /** The window of the departure moved to a chosen last working day (disabling table guards in fixture). */
+  const ageOn = async (caseId: string, lastDay: string): Promise<void> => {
     await h.ctx.sql.query('BEGIN');
     try {
       // A case of a person who has left keeps its days: only this fixture, to put its window in the past, turns the guard of the table off.
@@ -130,6 +129,8 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
       throw error;
     }
   };
+  /** The window of the departure moved back so its deadline is in the past (the way the tests of the deadline age a case). */
+  const age = (caseId: string, daysAgo: number): Promise<void> => ageOn(caseId, addDays(today(), -daysAgo));
   /** Moves a transfer's effective_on and its TRANSFER reason/task due_on to chosen days (disabling table guards in fixture). */
   const moveEffective = async (
     transferId: string,
@@ -388,6 +389,86 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
       // Completed on D-23 <= TRANSFER reason due_on (D-22) -> onTime: 1 (even though task.due_on was D-26).
       expect(res).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
+    it('VD A-40 (D15-19): TRANSFER dueOn still uses earliest reason due_on from a CLOSED_FAILED task after reopen', async () => {
+      const effectiveDay = addDays(today(), -6);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await moveEffective(tr.id, effectiveDay, effectiveDay);
+
+      // IT fails and closes the first task as CLOSED_FAILED through the normal routes.
+      const [firstTaskId] = tr.tasks;
+      await h.claim(firstTaskId, it2.account).expect(200);
+      await h.fail(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+      await h.closeFailed(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+
+      // Destination IT Admin reopens revocation on today() -> new task gets due_on = today(), completed today().
+      await request(h.server())
+        .post(`/api/v1/department-transfers/${tr.id}/revocations`)
+        .set(h.as(it2.account))
+        .expect(200);
+      const reopenedTasks = (await taskIdsOf(tr.id)).filter((id) => id !== firstTaskId);
+      expect(reopenedTasks).toHaveLength(1);
+      for (const task of reopenedTasks) await finish(task, it2.account);
+
+      const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });
+
+      // Earliest reason due_on is effectiveDay (from the CLOSED_FAILED task), so completing today() is late (onTime = 0).
+      expect(res).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
+    it('VD A-41 (D15-20): OFFBOARDING startOn = dueOn = lastWorkingDay (before = 0 wd onTime, Fri->Mon = 2 wd late, day-before-from excluded)', async () => {
+      // Pick a Friday at least 50 days ago so the [windowFrom, windowTo] slice is completely disjoint from beforeAll and other tests.
+      let fri = addDays(today(), -50);
+      while (new Date(`${fri}T00:00:00.000Z`).getUTCDay() !== 5) fri = addDays(fri, -1);
+      const thu = addDays(fri, -1);
+      const mon = addDays(fri, 3);
+      const windowFrom = addDays(fri, -17);
+      const windowTo = addDays(fri, 13);
+      const dayBeforeFrom = addDays(windowFrom, -1);
+
+      // Case X (ENG): lastWorkingDay = Friday, completed Thursday -> onTime = true, workingDays = 0.
+      const caseX = await departure(eng.department, engPool, it2.account);
+      await ageOn(caseX.id, fri);
+      for (const task of caseX.tasks) {
+        await finish(task, it2.account);
+        await setTaskCompletedAt(task, thu);
+      }
+
+      // Case Y (DES): lastWorkingDay = Friday, completed Monday -> onTime = false, workingDays = 2 (Fri, Mon).
+      const caseY = await departure(des.department, desPool, it1);
+      await ageOn(caseY.id, fri);
+      for (const task of caseY.tasks) {
+        await finish(task, it1);
+        await setTaskCompletedAt(task, mon);
+      }
+
+      // Case Z (DES): lastWorkingDay = windowFrom - 1 -> outside [windowFrom, windowTo], must not be counted.
+      const caseZ = await departure(des.department, desPool, it1);
+      await ageOn(caseZ.id, dayBeforeFrom);
+      for (const task of caseZ.tasks) {
+        await finish(task, it1);
+        await setTaskCompletedAt(task, dayBeforeFrom);
+      }
+
+      const res = await report(h.sa, {
+        source: 'OFFBOARDING',
+        from: windowFrom,
+        to: windowTo,
+        groupBy: 'department',
+      });
+
+      expect(res).toMatchObject({
+        completed: 2,
+        onTime: 1,
+        overdueOpen: 0,
+        medianWorkingDays: 1,
+        source: 'OFFBOARDING',
+      });
+      const engRow = res.rows.find((row) => row.key.id === eng.department.id);
+      const desRow = res.rows.find((row) => row.key.id === des.department.id);
+      expect(engRow).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, medianWorkingDays: 0 });
+      expect(desRow).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, medianWorkingDays: 2 });
     });
 
     it('VD A-21: source=TASK counts standalone RETURN (late) and PLAN_SWITCH (on time) and excludes a task that also has a TRANSFER reason', async () => {

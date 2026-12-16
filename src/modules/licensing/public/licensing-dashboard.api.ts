@@ -53,6 +53,17 @@ export class LicensingDashboardApi {
   }
 
   /**
+   * Earliest `due_on` among non-withdrawn revocation reasons for each departure or transfer across all revocation tasks,
+   * including tasks closed as failed or cancelled (SPEC §3.8, D15-19).
+   */
+  revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, BusinessDate>> {
+    return this.facts.revocationReasonDueOf(referenceKind, referenceIds);
+  }
+
+  /**
    * Standalone revocation tasks with a `due_on` and no active departure or transfer reason, created in `[from, to]` in the organization's calendar (`source = TASK`).
    */
   revocationTaskUnitsOf(input: {

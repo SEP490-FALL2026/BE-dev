@@ -70,6 +70,7 @@ describe('RevocationSlaQueryService (SPEC §3.8)', () => {
               ])
             : Promise.resolve([]),
         ),
+        revocationReasonDueOf: jest.fn().mockResolvedValue(new Map([['tr-1', '2026-12-16']])),
         revocationTaskUnitsOf: jest.fn().mockResolvedValue([]),
       } as unknown as LicensingDashboardApi,
       { getNonWorkingDates: jest.fn().mockResolvedValue(new Set()) } as unknown as OperatingParametersApi,
@@ -86,6 +87,196 @@ describe('RevocationSlaQueryService (SPEC §3.8)', () => {
 
     expect(result).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
     expect('transferReRequests' in result).toBe(false);
+  });
+
+  it('uses earliest TRANSFER reason dueOn from revocationReasonDueOf (including reasons on CLOSED_FAILED tasks)', async () => {
+    const revocationReasonDueOf = jest.fn().mockResolvedValue(new Map([['tr-reopen', '2026-12-14']]));
+    const service = new RevocationSlaQueryService(
+      {
+        businessToday: jest.fn().mockResolvedValue('2026-12-20'),
+        getDepartmentBriefs: jest.fn().mockResolvedValue([{ id: 'd-des', name: 'Design' }]),
+        getEmployees: jest.fn().mockResolvedValue([]),
+      } as unknown as OrganizationReadApi,
+      {} as unknown as IdentityAccessApi,
+      {
+        revocationWindows: jest.fn().mockResolvedValue([
+          {
+            source: 'TRANSFER',
+            id: 'tr-reopen',
+            employeeId: 'e-1',
+            departmentId: 'd-des',
+            startOn: '2026-12-14',
+            dueOn: '2026-12-14',
+            rightsLeft: false,
+          },
+        ]),
+        lateDepartures: jest.fn().mockResolvedValue([]),
+      } as unknown as PersonnelDashboardApi,
+      {
+        // Only the reopened task (due 2026-12-20) appears in revocationTasksOf; the earlier CLOSED_FAILED task (due 2026-12-14) is excluded from it.
+        revocationTasksOf: jest.fn().mockImplementation((kind: string) =>
+          kind === 'DEPARTMENT_TRANSFER'
+            ? Promise.resolve([
+                {
+                  referenceId: 'tr-reopen',
+                  status: 'COMPLETED',
+                  dueOn: '2026-12-20',
+                  completedOn: '2026-12-20',
+                  responsibleEmployeeId: 'it-1',
+                },
+              ])
+            : Promise.resolve([]),
+        ),
+        revocationReasonDueOf,
+        revocationTaskUnitsOf: jest.fn().mockResolvedValue([]),
+      } as unknown as LicensingDashboardApi,
+      { getNonWorkingDates: jest.fn().mockResolvedValue(new Set()) } as unknown as OperatingParametersApi,
+    );
+
+    const result = await service.report(superAdmin, {
+      from: '2026-12-01',
+      to: '2026-12-31',
+      source: 'TRANSFER',
+      groupBy: 'department',
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(revocationReasonDueOf).toHaveBeenCalledWith('DEPARTMENT_TRANSFER', ['tr-reopen']);
+    // Effective dueOn is 2026-12-14 (from CLOSED_FAILED task reason), not 2026-12-20 -> completed 2026-12-20 is late.
+    expect(result).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+  });
+
+  it('uses earliest TRANSFER reason dueOn when two active tasks carry different reason deadlines', async () => {
+    const service = new RevocationSlaQueryService(
+      {
+        businessToday: jest.fn().mockResolvedValue('2026-12-20'),
+        getDepartmentBriefs: jest.fn().mockResolvedValue([{ id: 'd-des', name: 'Design' }]),
+        getEmployees: jest.fn().mockResolvedValue([]),
+      } as unknown as OrganizationReadApi,
+      {} as unknown as IdentityAccessApi,
+      {
+        revocationWindows: jest.fn().mockResolvedValue([
+          {
+            source: 'TRANSFER',
+            id: 'tr-two',
+            employeeId: 'e-1',
+            departmentId: 'd-des',
+            startOn: '2026-12-14',
+            dueOn: '2026-12-14',
+            rightsLeft: false,
+          },
+        ]),
+        lateDepartures: jest.fn().mockResolvedValue([]),
+      } as unknown as PersonnelDashboardApi,
+      {
+        revocationTasksOf: jest.fn().mockImplementation((kind: string) =>
+          kind === 'DEPARTMENT_TRANSFER'
+            ? Promise.resolve([
+                {
+                  referenceId: 'tr-two',
+                  status: 'COMPLETED',
+                  dueOn: '2026-12-15',
+                  completedOn: '2026-12-16',
+                  responsibleEmployeeId: 'it-1',
+                },
+                {
+                  referenceId: 'tr-two',
+                  status: 'COMPLETED',
+                  dueOn: '2026-12-19',
+                  completedOn: '2026-12-17',
+                  responsibleEmployeeId: 'it-1',
+                },
+              ])
+            : Promise.resolve([]),
+        ),
+        revocationReasonDueOf: jest.fn().mockResolvedValue(new Map([['tr-two', '2026-12-15']])),
+        revocationTaskUnitsOf: jest.fn().mockResolvedValue([]),
+      } as unknown as LicensingDashboardApi,
+      { getNonWorkingDates: jest.fn().mockResolvedValue(new Set()) } as unknown as OperatingParametersApi,
+    );
+
+    const result = await service.report(superAdmin, {
+      from: '2026-12-01',
+      to: '2026-12-31',
+      source: 'TRANSFER',
+      groupBy: 'department',
+      page: 1,
+      pageSize: 20,
+    });
+
+    // Completed on 2026-12-17 > earliest dueOn 2026-12-15 (even though second reason is 2026-12-19) -> late.
+    expect(result).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+  });
+
+  it('falls back to effectiveOn when TRANSFER has no reason dueOn', async () => {
+    const service = new RevocationSlaQueryService(
+      {
+        businessToday: jest.fn().mockResolvedValue('2026-12-20'),
+        getDepartmentBriefs: jest.fn().mockResolvedValue([{ id: 'd-des', name: 'Design' }]),
+        getEmployees: jest.fn().mockResolvedValue([]),
+      } as unknown as OrganizationReadApi,
+      {} as unknown as IdentityAccessApi,
+      {
+        revocationWindows: jest.fn().mockResolvedValue([
+          {
+            source: 'TRANSFER',
+            id: 'tr-none-ontime',
+            employeeId: 'e-1',
+            departmentId: 'd-des',
+            startOn: '2026-12-14',
+            dueOn: '2026-12-14',
+            rightsLeft: false,
+          },
+          {
+            source: 'TRANSFER',
+            id: 'tr-none-late',
+            employeeId: 'e-2',
+            departmentId: 'd-des',
+            startOn: '2026-12-14',
+            dueOn: '2026-12-14',
+            rightsLeft: false,
+          },
+        ]),
+        lateDepartures: jest.fn().mockResolvedValue([]),
+      } as unknown as PersonnelDashboardApi,
+      {
+        revocationTasksOf: jest.fn().mockImplementation((kind: string) =>
+          kind === 'DEPARTMENT_TRANSFER'
+            ? Promise.resolve([
+                {
+                  referenceId: 'tr-none-ontime',
+                  status: 'COMPLETED',
+                  dueOn: null,
+                  completedOn: '2026-12-14',
+                  responsibleEmployeeId: 'it-1',
+                },
+                {
+                  referenceId: 'tr-none-late',
+                  status: 'COMPLETED',
+                  dueOn: null,
+                  completedOn: '2026-12-15',
+                  responsibleEmployeeId: 'it-1',
+                },
+              ])
+            : Promise.resolve([]),
+        ),
+        revocationReasonDueOf: jest.fn().mockResolvedValue(new Map()),
+        revocationTaskUnitsOf: jest.fn().mockResolvedValue([]),
+      } as unknown as LicensingDashboardApi,
+      { getNonWorkingDates: jest.fn().mockResolvedValue(new Set()) } as unknown as OperatingParametersApi,
+    );
+
+    const result = await service.report(superAdmin, {
+      from: '2026-12-01',
+      to: '2026-12-31',
+      source: 'TRANSFER',
+      groupBy: 'department',
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(result).toMatchObject({ completed: 2, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
   });
 
   it('reads only standalone TASK units when source=TASK', async () => {

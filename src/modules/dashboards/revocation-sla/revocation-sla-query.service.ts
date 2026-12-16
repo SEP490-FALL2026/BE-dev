@@ -77,6 +77,13 @@ export class RevocationSlaQueryService {
     const departures = windows.filter((window) => window.source === 'OFFBOARDING');
     const transfers = windows.filter((window) => window.source === 'TRANSFER');
     const tasks = await this.loadWindowTasks(departures, transfers);
+    const transferReasonDue =
+      transfers.length === 0
+        ? new Map<string, BusinessDate>()
+        : await this.licensing.revocationReasonDueOf(
+            'DEPARTMENT_TRANSFER',
+            transfers.map((unit) => unit.id),
+          );
     const late =
       departures.length === 0 ? [] : await this.personnel.lateDepartures(context.today, context.departmentIds);
     const nonWorking = await this.parameters.getNonWorkingDates(
@@ -88,12 +95,9 @@ export class RevocationSlaQueryService {
     const windowOutcomes = windows.map((unit) => {
       const unitTasks =
         tasks.get(`${unit.source === 'OFFBOARDING' ? 'OFFBOARDING_CASE' : 'DEPARTMENT_TRANSFER'}:${unit.id}`) ?? [];
-      // SPEC §3.8: for TRANSFER, `dueOn` is the earliest `provisioning_task_reasons.due_on` of TRANSFER reasons; fallback is `effectiveOn` (`unit.dueOn`).
-      const reasonDueDates = unit.source === 'TRANSFER' ? unitTasks.flatMap((t) => (t.dueOn ? [t.dueOn] : [])) : [];
-      const effectiveUnit =
-        reasonDueDates.length > 0
-          ? { ...unit, dueOn: reasonDueDates.reduce((min, day) => (day < min ? day : min)) }
-          : unit;
+      // SPEC §3.8, D15-19: for TRANSFER, `dueOn` is the earliest `provisioning_task_reasons.due_on` across all revocation tasks (including CLOSED_FAILED/CANCELLED); fallback is `effectiveOn` (`unit.dueOn`).
+      const reasonDue = unit.source === 'TRANSFER' ? transferReasonDue.get(unit.id) : undefined;
+      const effectiveUnit = reasonDue ? { ...unit, dueOn: reasonDue } : unit;
 
       return outcomeOf(effectiveUnit, unitTasks, slaContext);
     });
@@ -116,7 +120,7 @@ export class RevocationSlaQueryService {
   }
 
   private async loadWindowTasks(departures: readonly SlaUnit[], transfers: readonly SlaUnit[]) {
-    const tasks = new Map<string, (SlaTask & { dueOn: BusinessDate | null })[]>();
+    const tasks = new Map<string, SlaTask[]>();
     const keep = (
       kind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
       found: Awaited<ReturnType<LicensingDashboardApi['revocationTasksOf']>>,
@@ -126,7 +130,6 @@ export class RevocationSlaQueryService {
           ...(tasks.get(`${kind}:${task.referenceId}`) ?? []),
           {
             status: task.status,
-            dueOn: task.dueOn,
             completedOn: task.completedOn,
             responsibleEmployeeId: task.responsibleEmployeeId,
           },

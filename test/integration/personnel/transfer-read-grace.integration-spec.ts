@@ -294,14 +294,14 @@ describe('reading a transfer and its grace (integration, real PostgreSQL)', () =
     await changeRoleTo(h.ctx, h.admin, u.member.employeeId, 'MANAGER');
     const before = await h.ctx.sql.query<{ n: string }>(
       `SELECT (SELECT count(*) FROM department_transfers) || '/' ||
-              (SELECT count(*) FROM in_app_notifications WHERE code = 'TRANSFER_EFFECTIVE') AS n`,
+              (SELECT count(*) FROM in_app_notifications WHERE code = 'TRANSFER_RIGHTS_REVOKING') AS n`,
     );
 
     await changeRoleTo(h.ctx, h.admin, u.member.employeeId, 'EMPLOYEE');
 
     const after = await h.ctx.sql.query<{ n: string }>(
       `SELECT (SELECT count(*) FROM department_transfers) || '/' ||
-              (SELECT count(*) FROM in_app_notifications WHERE code = 'TRANSFER_EFFECTIVE') AS n`,
+              (SELECT count(*) FROM in_app_notifications WHERE code = 'TRANSFER_RIGHTS_REVOKING') AS n`,
     );
     expect(after.rows).toEqual(before.rows);
     expect(await mine(u.member.account)).toBeNull();

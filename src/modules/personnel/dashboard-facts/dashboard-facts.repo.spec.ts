@@ -28,12 +28,16 @@ describe('the windows of the revocations of the departures', () => {
     const windows = await repo.departureWindows({ from: FROM, to: TO });
 
     expect(findMany.mock.calls[0][0].where).not.toHaveProperty('departmentId');
+    expect(findMany.mock.calls[0][0].where.lastWorkingDay).toEqual({
+      gte: toDateColumn(FROM),
+      lte: toDateColumn(TO),
+    });
     expect(windows.map((window) => window.departmentId)).toEqual([null, 'dep-1']);
     expect(windows[0]).toEqual({
       id: 'case-1',
       employeeId: 'emp-1',
       departmentId: null,
-      startOn: '2026-11-11',
+      startOn: '2026-11-10',
       dueOn: '2026-11-12',
     });
   });

@@ -158,6 +158,39 @@ export class DashboardFactsRepo {
   }
 
   /**
+   * Earliest `due_on` among non-withdrawn revocation reasons of each departure or transfer across all revocation tasks,
+   * regardless of task status (including `CLOSED_FAILED` and `CANCELLED`, SPEC §3.8, D15-19).
+   * One statement for each hundred references.
+   */
+  async revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, Date>> {
+    const earliest = new Map<string, Date>();
+    for (let at = 0; at < referenceIds.length; at += REFERENCES_PER_READ) {
+      const groups = await this.prisma.provisioningTaskReason.groupBy({
+        by: ['referenceId'],
+        where: {
+          referenceKind,
+          referenceId: { in: referenceIds.slice(at, at + REFERENCES_PER_READ) },
+          withdrawnAt: null,
+          dueOn: { not: null },
+          task: { kind: 'REVOKE' },
+        },
+        _min: { dueOn: true },
+        orderBy: { referenceId: 'asc' },
+      });
+      for (const group of groups) {
+        if (group.referenceId && group._min.dueOn) {
+          earliest.set(group.referenceId, group._min.dueOn);
+        }
+      }
+    }
+
+    return earliest;
+  }
+
+  /**
    * Standalone revocation tasks with a `due_on` and no active `DEPARTURE`, `ABRUPT_DEPARTURE`, or `TRANSFER` reason,
    * created in `[from, to)` (`source = TASK`, SPEC-0.5 §3.8).
    */

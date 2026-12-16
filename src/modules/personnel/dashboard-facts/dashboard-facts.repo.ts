@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { addDays, fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
+import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type {
@@ -148,7 +148,7 @@ export class PersonnelDashboardFactsRepo {
   }
 
   /**
-   * The departures whose window of revocations opens in a range of days (the day after the last working day), with the deadline kept on the case: the
+   * The departures whose window of revocations opens in a range of days (the last working day), with the deadline kept on the case: the
    * ones not cancelled that have one. `departmentIds` narrows to the departments of an IT Admin; without it the whole company is read, a person who was
    * never placed in a department included (their `departmentId` is null).
    */
@@ -163,7 +163,7 @@ export class PersonnelDashboardFactsRepo {
         state: { not: 'CANCELLED' },
         revocationDueOn: { not: null },
         ...(query.departmentIds ? { departmentId: { in: [...query.departmentIds] } } : {}),
-        lastWorkingDay: { gte: toDateColumn(addDays(query.from, -1)), lte: toDateColumn(addDays(query.to, -1)) },
+        lastWorkingDay: { gte: toDateColumn(query.from), lte: toDateColumn(query.to) },
       },
       select: { id: true, employeeId: true, departmentId: true, lastWorkingDay: true, revocationDueOn: true },
       orderBy: { id: 'asc' },
@@ -176,7 +176,7 @@ export class PersonnelDashboardFactsRepo {
               id: row.id,
               employeeId: row.employeeId,
               departmentId: row.departmentId,
-              startOn: addDays(fromDateColumn(row.lastWorkingDay), 1),
+              startOn: fromDateColumn(row.lastWorkingDay),
               dueOn: fromDateColumn(row.revocationDueOn),
             },
           ]
