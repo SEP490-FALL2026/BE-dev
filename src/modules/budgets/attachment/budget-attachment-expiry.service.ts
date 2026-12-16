@@ -17,8 +17,8 @@ export class BudgetAttachmentExpiryService {
   ) {}
 
   /**
-   * Gives up the files whose upload never came (24 hours) or that no proposal took (7 days), at most `limit`: each one in
-   * its own transaction, picked and locked `FOR UPDATE SKIP LOCKED` so a file a proposal send holds is left to it and
+   * Gives up the files whose upload never came (24 hours) or that no proposal / ASK adjustment request took (7 days), at most `limit`: each one in
+   * its own transaction, picked and locked `FOR UPDATE SKIP LOCKED` so a file a send holds is left to it and
    * the sweep never waits; the object goes after the commit. Safe to run often and from several instances.
    */
   async expire(now: Date, limit = 100): Promise<{ expired: number }> {

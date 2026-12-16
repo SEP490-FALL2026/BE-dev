@@ -28,7 +28,7 @@ import type { ProposalFormCheck } from './proposal-form.types';
 const BM10_MAX_BYTES = 1_048_576;
 const UNREADABLE_FORM = { kind: 'UNREADABLE', problem: 'FILE_UNREADABLE', column: null } as const;
 
-interface UploadedForm {
+export interface UploadedForm {
   id: string;
   finalObjectKey: string;
   sizeBytes: number;
@@ -59,7 +59,7 @@ export class ProposalFormService {
         await this.requireOpenCycle(tx, input.year, today);
       }
       await this.requireVnd(tx);
-      const form = await this.uploadedForm(actor.employeeId, input.formAttachmentId, tx);
+      const form = await this.uploadedFormOf(actor.employeeId, input.formAttachmentId, 'PROPOSAL', tx);
       if (!form) throw new BudgetAttachmentNotAttachableError([input.formAttachmentId]);
       return form;
     });
@@ -72,7 +72,7 @@ export class ProposalFormService {
     const { form, requestedMinor } = await this.runner.run(async (tx) => {
       await this.facts.requireHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date(), tx), tx);
       await this.requireVnd(tx);
-      const form = await this.uploadedForm(actor.employeeId, input.attachmentId, tx);
+      const form = await this.uploadedFormOf(actor.employeeId, input.attachmentId, 'PROPOSAL', tx);
       if (!form) throw new BudgetAttachmentNotFoundError();
       const requestedMinor = input.amount ? await this.facts.money(input.amount, 'VND', 'amount', tx) : null;
       return { form, requestedMinor };
@@ -96,11 +96,16 @@ export class ProposalFormService {
     return checkProposalForm(await readProposalFormBytes(bytes), requestedMinor);
   }
 
-  private async uploadedForm(employeeId: string, id: string, tx?: DbTx): Promise<UploadedForm | null> {
+  async uploadedFormOf(
+    employeeId: string,
+    id: string,
+    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST',
+    tx?: DbTx,
+  ): Promise<UploadedForm | null> {
     const record = await this.attachments.find(id, tx);
     if (
       !record ||
-      record.target !== 'PROPOSAL' ||
+      record.target !== target ||
       record.status !== 'UPLOADED' ||
       record.uploadedByEmployeeId !== employeeId ||
       !record.finalObjectKey
@@ -110,7 +115,7 @@ export class ProposalFormService {
     return { id: record.id, finalObjectKey: record.finalObjectKey, sizeBytes: record.sizeBytes };
   }
 
-  private async requireVnd(tx?: DbTx): Promise<void> {
+  async requireVnd(tx?: DbTx): Promise<void> {
     const reporting = await this.facts.reportingCurrency(tx);
     if (reporting !== 'VND') throw new BudgetCurrencyError(reporting, 'VND');
   }

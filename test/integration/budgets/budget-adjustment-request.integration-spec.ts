@@ -2,6 +2,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { adjustmentCalls } from '../../support/adjustment-calls';
 import type { ApiAccount } from '../../support/api-accounts';
+import { buildAskForm, withAskFormFile } from '../../support/budget-ask-form';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Unit } from '../../support/spend-harness';
@@ -31,18 +32,23 @@ describe('the requests of the heads for a transfer of the budget (integration, r
   let drafting: Unit;
   let preparing: Unit;
 
-  const send = (unit: Unit, body: Record<string, unknown> = {}, account: ApiAccount = unit.head.account) =>
-    request(h.server())
-      .post('/api/v1/budget-adjustment-requests')
-      .set(h.as(account))
-      .send({
-        year: h.year,
-        costCenterId: unit.department.unitId,
-        direction: 'ASK',
-        amount: h.money(4 * M),
-        reason: 'Gia hạn giữa năm',
-        ...body,
-      });
+  const send = (unit: Unit, body: Record<string, unknown> = {}, account: ApiAccount = unit.head.account) => {
+    const payload = {
+      year: h.year,
+      costCenterId: unit.department.unitId,
+      direction: 'ASK',
+      amount: h.money(4 * M),
+      reason: 'Gia hạn giữa năm',
+      ...body,
+    };
+
+    return withAskFormFile(
+      request(h.server()).post('/api/v1/budget-adjustment-requests').set(h.as(account)).send(payload),
+      h,
+      account,
+      payload,
+    );
+  };
   const give = (from: Unit, to: Unit) =>
     send(from, { direction: 'GIVE', counterpartCostCenterId: to.department.unitId });
   const decline = (id: string) =>
@@ -187,8 +193,26 @@ describe('the requests of the heads for a transfer of the budget (integration, r
   };
 
   it('two requests of one Cost Center sent at once take turns on the cycle: one waits, the other is 409 OPEN_EXISTS, no deadlock', async () => {
+    const prebuilt = [
+      await buildAskForm(h, { account: other.head.account, amountMinor: BigInt(4 * M), includePdf: false }),
+      await buildAskForm(h, { account: other.head.account, amountMinor: BigInt(4 * M), includePdf: false }),
+    ];
     const answers = await behindTheLock('SELECT id FROM budget_cycles WHERE year = $1 FOR UPDATE', [h.year], () =>
-      [1, 2].map(() => send(other).then((response) => response)),
+      prebuilt.map((files) =>
+        request(h.server())
+          .post('/api/v1/budget-adjustment-requests')
+          .set(h.as(other.head.account))
+          .send({
+            year: h.year,
+            costCenterId: other.department.unitId,
+            direction: 'ASK',
+            amount: h.money(4 * M),
+            reason: 'Gia hạn giữa năm',
+            attachmentIds: files.attachmentIds,
+            formAttachmentId: files.formAttachmentId,
+          })
+          .then((response) => response),
+      ),
     );
 
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);

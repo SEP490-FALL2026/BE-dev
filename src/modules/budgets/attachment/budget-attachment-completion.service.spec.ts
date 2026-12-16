@@ -1,5 +1,6 @@
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetAttachmentCompletionService } from './budget-attachment-completion.service';
+import { BudgetAttachmentForbiddenRoleError } from './budget-attachment.errors';
 import type { BudgetAttachmentRecord } from './budget-attachment.types';
 
 const FINAL_KEY = 'budget-documents/2026/11/final-copy';
@@ -35,7 +36,7 @@ describe('BudgetAttachmentCompletionService: the copy and the upload around the 
   } as unknown as AuthenticatedPrincipal;
 
   const build = (options: {
-    target: 'VERSION' | 'PROPOSAL';
+    target: 'VERSION' | 'PROPOSAL' | 'ADJUSTMENT_REQUEST';
     commit: 'fails' | 'succeeds';
     rowAfter: Partial<BudgetAttachmentRecord>;
   }) => {
@@ -68,7 +69,7 @@ describe('BudgetAttachmentCompletionService: the copy and the upload around the 
     return { service, storage };
   };
 
-  it.each(['VERSION', 'PROPOSAL'] as const)(
+  it.each(['VERSION', 'PROPOSAL', 'ADJUSTMENT_REQUEST'] as const)(
     'takes its copy back when the commit of a %s file failed and the row does not name it',
     async (target) => {
       const { service, storage } = build({ target, commit: 'fails', rowAfter: {} });
@@ -81,7 +82,7 @@ describe('BudgetAttachmentCompletionService: the copy and the upload around the 
     },
   );
 
-  it.each(['VERSION', 'PROPOSAL'] as const)(
+  it.each(['VERSION', 'PROPOSAL', 'ADJUSTMENT_REQUEST'] as const)(
     'keeps the copy of a %s file whose commit did happen although the answer was lost',
     async (target) => {
       const { service, storage } = build({
@@ -96,16 +97,29 @@ describe('BudgetAttachmentCompletionService: the copy and the upload around the 
     },
   );
 
-  it.each(['VERSION', 'PROPOSAL'] as const)('deletes the upload after the commit of a %s file', async (target) => {
-    const { service, storage } = build({
-      target,
-      commit: 'succeeds',
-      rowAfter: { status: target === 'VERSION' ? 'ATTACHED' : 'UPLOADED', finalObjectKey: FINAL_KEY },
-    });
+  it.each(['VERSION', 'PROPOSAL', 'ADJUSTMENT_REQUEST'] as const)(
+    'deletes the upload after the commit of a %s file',
+    async (target) => {
+      const { service, storage } = build({
+        target,
+        commit: 'succeeds',
+        rowAfter: { status: target === 'VERSION' ? 'ATTACHED' : 'UPLOADED', finalObjectKey: FINAL_KEY },
+      });
 
-    await service.complete(actor, 'a1');
+      await service.complete(actor, 'a1');
 
-    expect(storage.delete).toHaveBeenCalledTimes(1);
-    expect(storage.delete).toHaveBeenCalledWith(PENDING_KEY);
+      expect(storage.delete).toHaveBeenCalledTimes(1);
+      expect(storage.delete).toHaveBeenCalledWith(PENDING_KEY);
+    },
+  );
+
+  it('requires active MANAGER role (actor.roles) to complete an ADJUSTMENT_REQUEST attachment', async () => {
+    const { service } = build({ target: 'ADJUSTMENT_REQUEST', commit: 'succeeds', rowAfter: { status: 'UPLOADED' } });
+    const upcomingOnly = {
+      employeeId: 'e1',
+      roles: ['EMPLOYEE'],
+      directRoles: ['MANAGER'],
+    } as unknown as AuthenticatedPrincipal;
+    await expect(service.complete(upcomingOnly, 'a1')).rejects.toBeInstanceOf(BudgetAttachmentForbiddenRoleError);
   });
 });

@@ -1,6 +1,18 @@
+jest.mock('./budget-files', () => ({
+  proposalFile: jest.fn().mockResolvedValue({
+    fileName: 'BM-10.xlsx',
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    bytes: Buffer.from('x'),
+  }),
+}));
+jest.mock('./file-kit', () => ({
+  uploadBudgetFile: jest.fn().mockResolvedValue('ask-file-1'),
+}));
+
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { ADJUSTMENT_REQUESTS, BUDGET_ADJUSTMENT_REQUEST_STEPS } from './budget-adjustment-requests.steps';
+import { uploadBudgetFile } from './file-kit';
 
 const step = BUDGET_ADJUSTMENT_REQUEST_STEPS[0];
 
@@ -97,7 +109,19 @@ describe('the requests of the heads for a transfer (budget-review-v2 R2, SPEC 9)
       as: expect.stringContaining('cuong.le') as unknown,
       body: { year: 2026, costCenterId: 'cc-ENG', direction: 'GIVE', counterpartCostCenterId: 'cc-DES' },
     });
+    expect(sent[0].body).not.toHaveProperty('attachmentIds');
     expect(sent[1].body).not.toHaveProperty('counterpartCostCenterId');
+    expect(sent[1].body).toMatchObject({
+      direction: 'ASK',
+      attachmentIds: ['ask-file-1'],
+      formAttachmentId: 'ask-file-1',
+    });
+    expect(uploadBudgetFile).toHaveBeenCalledWith(
+      ctx,
+      expect.any(String),
+      '/budget-adjustment-requests/attachments',
+      expect.any(Object),
+    );
     const transfers = posts.filter((post) => post.path === '/budget-adjustments');
     expect(transfers.map((post) => post.body)).toEqual([
       expect.objectContaining({

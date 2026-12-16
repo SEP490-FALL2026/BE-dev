@@ -162,6 +162,32 @@ export class BudgetAttachmentRepo {
     });
   }
 
+  async markAttachedAdjustmentRequest(
+    tx: DbTx,
+    id: string,
+    adjustmentRequestId: string,
+    attachedAt: Date,
+  ): Promise<void> {
+    await tx.budgetAttachment.update({
+      where: { id },
+      data: {
+        status: 'ATTACHED',
+        adjustmentRequestId,
+        attachedAt,
+      },
+    });
+  }
+
+  /** Reads the owning Cost Center of an ADJUSTMENT_REQUEST attachment through the relation (SPEC §4.6). */
+  async findAdjustmentRequestCostCenterId(attachmentId: string): Promise<string | null> {
+    const row = await this.prisma.budgetAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { adjustmentRequest: { select: { costCenterId: true } } },
+    });
+
+    return row?.adjustmentRequest?.costCenterId ?? null;
+  }
+
   async markRemoved(tx: DbTx, id: string, removedByEmployeeId: string, removedAt: Date): Promise<void> {
     await tx.budgetAttachment.update({
       where: { id },

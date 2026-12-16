@@ -12,6 +12,8 @@ import { RequireRoles } from '../../../infrastructure/security/decorators/access
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BUDGET_ADJUSTMENT_ERROR_EXAMPLES as ADJUSTMENT } from '../adjustment/budget-adjustment.http-errors';
+import { BUDGET_ATTACHMENT_ERROR_EXAMPLES as ATTACHMENT } from '../attachment/budget-attachment.http-errors';
+import { BUDGET_ERROR_EXAMPLES as BUDGET } from '../budget/budget.http-errors';
 import {
   AdjustmentRequestIdParamDto,
   AdjustmentRequestListResponseDto,
@@ -72,12 +74,15 @@ export class BudgetAdjustmentRequestController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR; a GIVE with no counterpart or its own Cost Center, or an ASK with one: path counterpartCostCenterId), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED), is too large (MONEY_OUT_OF_RANGE) or is not above nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), the year has ended (BUDGET.YEAR_ENDED) or the Cost Center of a GIVE has no current budget of the year (BUDGET_ADJUSTMENT.NO_BUDGET).',
+        'The body is invalid (VALIDATION_ERROR; a GIVE with no counterpart or its own Cost Center, an ASK with a counterpart or missing attachmentIds/formAttachmentId, or a GIVE with attachments), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED), is too large (MONEY_OUT_OF_RANGE) or is not above nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), the reporting currency is not VND for BM-10 (BUDGET.CURRENCY_NOT_REPORTING), an ASK attachment cannot be attached (BUDGET_ATTACHMENT.NOT_ATTACHABLE), the BM-10 workbook is invalid or does not match the amount (BUDGET_ADJUSTMENT_REQUEST.FORM_INVALID), the year has ended (BUDGET.YEAR_ENDED) or the Cost Center of a GIVE has no current budget of the year (BUDGET_ADJUSTMENT.NO_BUDGET).',
       examples: [
         VALIDATION_EXAMPLE,
         ADJUSTMENT.MONEY_SCALE_EXCEEDED,
         ADJUSTMENT.MONEY_OUT_OF_RANGE,
         ADJUSTMENT.INVALID_SHAPE,
+        BUDGET.CURRENCY_NOT_REPORTING,
+        ATTACHMENT.NOT_ATTACHABLE,
+        EXAMPLES.FORM_INVALID,
         ADJUSTMENT.YEAR_ENDED,
         ADJUSTMENT.NO_BUDGET,
       ],

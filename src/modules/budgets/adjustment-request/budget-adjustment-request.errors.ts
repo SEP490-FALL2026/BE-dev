@@ -13,3 +13,20 @@ export class BudgetAdjustmentRequestOpenExistsError extends Error {
     this.name = 'BudgetAdjustmentRequestOpenExistsError';
   }
 }
+
+/** Local BM-10 problem shape so adjustment-request never imports proposal/form internals (SPEC §3). */
+export interface AdjustmentRequestFormProblem {
+  kind: string;
+  row: number | null;
+  column: string | null;
+  expected: string | null;
+  actual: string | null;
+}
+
+/** The BM-10 workbook of an ASK request has validation problems or does not match the requested amount (SPEC §4.6). */
+export class BudgetAdjustmentRequestFormInvalidError extends Error {
+  constructor(readonly details: { problems: readonly AdjustmentRequestFormProblem[]; truncated: boolean }) {
+    super('The BM-10 file does not match the form or the amount asked for.');
+    this.name = 'BudgetAdjustmentRequestFormInvalidError';
+  }
+}

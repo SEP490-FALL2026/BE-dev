@@ -108,6 +108,21 @@ export class BudgetAttachmentDeclarationService {
     actor: AuthenticatedPrincipal,
     input: CreateBudgetAttachmentDto,
   ): Promise<DeclareAttachmentResult> {
+    return this.declareUnattached(actor, input, 'PROPOSAL');
+  }
+
+  async declareAdjustmentRequest(
+    actor: AuthenticatedPrincipal,
+    input: CreateBudgetAttachmentDto,
+  ): Promise<DeclareAttachmentResult> {
+    return this.declareUnattached(actor, input, 'ADJUSTMENT_REQUEST');
+  }
+
+  private async declareUnattached(
+    actor: AuthenticatedPrincipal,
+    input: CreateBudgetAttachmentDto,
+    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST',
+  ): Promise<DeclareAttachmentResult> {
     const today = await this.facts.today(new Date());
     await this.facts.requireHeadOfAnyUnit(actor.employeeId, today);
     const organizationId = await this.facts.organizationId();
@@ -126,7 +141,7 @@ export class BudgetAttachmentDeclarationService {
 
       const inserted = await this.attachments.insert(tx, {
         organizationId,
-        target: 'PROPOSAL',
+        target,
         fileName: file.fileName,
         contentType: file.contentType,
         sizeBytes: input.sizeBytes,
@@ -137,7 +152,7 @@ export class BudgetAttachmentDeclarationService {
       await this.audit.record(
         tx,
         budgetAuditEvent(actor, organizationId, 'BUDGET_ATTACHMENT.DECLARED', 'BUDGET_ATTACHMENT', inserted.id, {
-          target: 'PROPOSAL',
+          target,
           fileName: inserted.fileName,
           contentType: inserted.contentType,
           sizeBytes: inserted.sizeBytes,

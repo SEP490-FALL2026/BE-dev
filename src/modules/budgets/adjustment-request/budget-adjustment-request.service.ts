@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -18,16 +18,21 @@ import {
   type AdjustmentRequestRecord,
 } from '../adjustment/budget-adjustment-request.repo';
 import type { AdjustmentRequestDirection, AdjustmentRequestState } from '../adjustment/budget-adjustment.types';
+import { AdjustmentRequestAttachmentBinder } from '../attachment/adjustment-request-attachment-binder.service';
+import { extensionOf } from '../attachment/budget-attachment.policy';
+import type { ProposalFormLines } from '../budget/budget.dto';
 import { BudgetCostCenterNotFoundError, BudgetYearEndedError } from '../budget/budget.errors';
 import { yearHasEnded } from '../budget/budget.policy';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
 import { VersionRepo } from '../budget/version.repo';
+import { AskFormService } from '../proposal/ask-form.service';
 import type {
   AdjustmentRequestWire,
   CreateAdjustmentRequestBodyDto,
   DeclineAdjustmentRequestBodyDto,
 } from './budget-adjustment-request.dto';
 import {
+  BudgetAdjustmentRequestFormInvalidError,
   BudgetAdjustmentRequestNotHeadError,
   BudgetAdjustmentRequestOpenExistsError,
 } from './budget-adjustment-request.errors';
@@ -48,6 +53,12 @@ interface RequestQuery {
  */
 @Injectable()
 export class BudgetAdjustmentRequestService {
+  @Inject(AskFormService)
+  private readonly askForms!: AskFormService;
+
+  @Inject(AdjustmentRequestAttachmentBinder)
+  private readonly attachmentBinder!: AdjustmentRequestAttachmentBinder;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly facts: BudgetFactsService,
@@ -68,9 +79,27 @@ export class BudgetAdjustmentRequestService {
   async submit(actor: AuthenticatedPrincipal, body: CreateAdjustmentRequestBodyDto): Promise<AdjustmentRequestWire> {
     const amountMinor = await this.facts.money(body.amount, await this.facts.reportingCurrency(), 'amount');
     if (amountMinor <= 0n) throw new BudgetAdjustmentShapeError('AMOUNT_NOT_POSITIVE');
-    const made = await this.runner.run((tx) => this.write(tx, actor, body, amountMinor));
+    const formLines =
+      body.direction === 'ASK' ? await this.checkedAskForm(actor, body.formAttachmentId as string, amountMinor) : null;
+    const made = await this.runner.run((tx) => this.write(tx, actor, body, amountMinor, formLines));
 
     return (await this.wires([made]))[0];
+  }
+
+  private async checkedAskForm(
+    actor: AuthenticatedPrincipal,
+    formAttachmentId: string,
+    amountMinor: bigint,
+  ): Promise<ProposalFormLines> {
+    const checked = await this.askForms.check(actor, formAttachmentId, amountMinor);
+    if (!checked.ok) {
+      throw new BudgetAdjustmentRequestFormInvalidError({
+        problems: checked.problems,
+        truncated: checked.truncated,
+      });
+    }
+
+    return checked.formLines;
   }
 
   /** Throws BudgetNotFinanceError, BudgetAdjustmentRequestNotFoundError and BudgetAdjustmentRequestNotOpenError. */
@@ -135,6 +164,7 @@ export class BudgetAdjustmentRequestService {
     actor: AuthenticatedPrincipal,
     body: CreateAdjustmentRequestBodyDto,
     amountMinor: bigint,
+    formLines: ProposalFormLines | null,
   ): Promise<AdjustmentRequestRecord> {
     const today = await this.facts.today(new Date(), tx);
     if (yearHasEnded(body.year, today)) throw new BudgetYearEndedError(body.year);
@@ -156,7 +186,11 @@ export class BudgetAdjustmentRequestService {
       reason: body.reason,
       requestedByEmployeeId: actor.employeeId,
       requestedAt: new Date(),
+      formLines,
     });
+    if (body.direction === 'ASK' && body.attachmentIds) {
+      await this.attachmentBinder.bind(tx, actor, record.id, body.attachmentIds);
+    }
     await this.notifier.requestSubmitted(tx, record);
     await this.audit.record(
       tx,
@@ -206,11 +240,12 @@ export class BudgetAdjustmentRequestService {
   }
 
   private async wires(records: readonly AdjustmentRequestRecord[]): Promise<AdjustmentRequestWire[]> {
-    const [costCenters, people] = await Promise.all([
+    const [costCenters, people, attachmentsByRequest] = await Promise.all([
       this.facts.costCenters(
         records.flatMap((one) => [one.costCenterId, one.counterpartCostCenterId]).filter((id) => id !== null),
       ),
       this.facts.people(records.flatMap((one) => [one.requestedByEmployeeId, one.answeredByEmployeeId])),
+      this.repo.attachmentsOfRequests(records.map((one) => one.id)),
     ]);
     const centerOf = (id: string) => {
       const found = costCenters.get(id);
@@ -236,6 +271,13 @@ export class BudgetAdjustmentRequestService {
         answeredAt: one.answeredAt?.toISOString() ?? null,
         declineReason: one.declineReason,
         adjustmentId: one.adjustmentId,
+        attachments: (attachmentsByRequest.get(one.id) ?? []).map((file) => ({
+          id: file.id,
+          fileName: file.fileName,
+          extension: extensionOf(file.fileName),
+          sizeBytes: file.sizeBytes,
+        })),
+        formLines: one.formLines,
       });
     }
 

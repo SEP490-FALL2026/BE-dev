@@ -74,9 +74,11 @@ import { DecisionRepo } from './budget/decision.repo';
 import { PROPOSAL_FORM_LINES_CODEC, ProposalRepo } from './budget/proposal.repo';
 import { loadProposalFormLinesCodec } from './proposal/form/proposal-form.types';
 import { ProposalFormService } from './proposal/form/proposal-form.service';
+import { AskFormService } from './proposal/ask-form.service';
 import { ProposalService } from './proposal/proposal.service';
 import { ProposalSender } from './proposal/proposal-sender.service';
 import { ProposalAttachmentBinder } from './attachment/proposal-attachment-binder.service';
+import { AdjustmentRequestAttachmentBinder } from './attachment/adjustment-request-attachment-binder.service';
 import { ProposalViewService } from './proposal/proposal-view.service';
 import { VersionAccessService } from './version/version-access.service';
 import { VersionHistoryRepo } from './version/version-history.repo';
@@ -122,7 +124,10 @@ import { BudgetAdjustmentQueryService } from './adjustment/budget-adjustment-que
 import { BudgetAdjustmentRequestController } from './adjustment-request/budget-adjustment-request.controller';
 import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
 import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
-import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
+import {
+  ADJUSTMENT_REQUEST_FORM_LINES_CODEC,
+  BudgetAdjustmentRequestRepo,
+} from './adjustment/budget-adjustment-request.repo';
 import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
@@ -208,7 +213,9 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetProposalTemplateListener,
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    { provide: ADJUSTMENT_REQUEST_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
     ProposalFormService,
+    AskFormService,
     VersionRepo,
     VersionHistoryRepo,
     DecisionRepo,
@@ -218,6 +225,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ProposalService,
     ProposalSender,
     ProposalAttachmentBinder,
+    AdjustmentRequestAttachmentBinder,
     VersionViewService,
     VersionAccessService,
     VersionHistoryService,

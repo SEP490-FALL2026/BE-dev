@@ -1,6 +1,8 @@
 import { as, listAll, summarize, tag, yearOf } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import { transferBody, transferWithCode } from './budget-adjustments.steps';
+import { proposalFile } from './budget-files';
+import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
 
 type Result = { status: StepOutcome['status']; label: string };
@@ -90,14 +92,26 @@ const textOf = (ctx: DemoRunContext, spec: RequestSpec): string => `${tag(ctx, s
 async function send(ctx: DemoRunContext, spec: RequestSpec): Promise<RequestRow> {
   const head = ctx.fixture.departments.find((candidate) => candidate.code === spec.department)?.head ?? '';
   const unit = (department: string) => ctx.ids.costCenters.get(department) ?? '';
+  const headEmail = await as(ctx, head);
+  let askFiles: { attachmentIds: string[]; formAttachmentId: string } | undefined;
+  if (spec.direction === 'ASK') {
+    const file = await uploadBudgetFile(
+      ctx,
+      headEmail,
+      '/budget-adjustment-requests/attachments',
+      await proposalFile(ctx, headEmail, { department: spec.department, amount: spec.amount }, yearOf(ctx).year),
+    );
+    askFiles = { attachmentIds: [file], formAttachmentId: file };
+  }
 
-  return ctx.api.call<RequestRow>(await as(ctx, head), 'POST', '/budget-adjustment-requests', {
+  return ctx.api.call<RequestRow>(headEmail, 'POST', '/budget-adjustment-requests', {
     year: yearOf(ctx).year,
     costCenterId: unit(spec.department),
     direction: spec.direction,
     ...(spec.counterpart ? { counterpartCostCenterId: unit(spec.counterpart) } : {}),
     amount: money(spec.amount),
     reason: textOf(ctx, spec),
+    ...(askFiles ?? {}),
   });
 }
 
