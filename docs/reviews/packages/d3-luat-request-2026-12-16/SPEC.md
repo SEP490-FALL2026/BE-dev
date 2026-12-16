@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.2 — 16/12/2026 (§12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.3 — 16/12/2026 (§12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -962,3 +962,54 @@ Lý do không dùng listener trong giao dịch đổi vai: giao dịch đó phá
    - **VD-45d:** Finance đọc phòng có Cost Center hiện hành, kỳ 2027 mở, chưa có gì ⟹ `total = 1`, cặp (2027, Cost Center hiện hành, `null`, `null`).
    - Dữ kiện Cost Center: `OrganizationReadApi.getUnitCostCenterHistory([departmentId], tx)` (lịch sử theo thời gian), `getUnitCostCenterIds([departmentId], tx)` (hiện hành), `costCentersByIds(ids, tx)` (lấy `code` để sắp) — `organization-read.api.ts:98`, `:414`.
 3. **K4 R8 gắn khóa:** gọi `LicenseKeyAssignmentService.assign` với `licenseLotId = lotId`, `subscriptionId = null` (Assignment K4 của R8 không có `subscriptionId`).
+
+### 12.11. Sửa sau readiness hẹp §12.10 (16/12, bản 1.3, thắng §12.1–§12.10; báo cáo `egm/08-readiness-hep-s12.10.md`)
+
+Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới sửa phát hiện 11–18. Không có quyết định nghiệp vụ mới: mọi mục giữ hành vi hiện có của đường thu hồi / gia hạn.
+
+#### 12.11.1. Job chạy ở API, theo `ExpiryRevocationSweeper` (thay §12.10.2 mục "Job")
+
+- `RoleRightEndSweeper` theo đúng mẫu `licensing/expiry/expiry-revocation.job.ts` (chờ 5 phút sau khởi động, lượt kế đặt 60 phút **sau khi lượt trước xong**), đăng ký provider ở `licensing/licensing.module.ts` cạnh `ExpiryRevocationSweeper` (`licensing.module.ts:310`) — chạy trong process API như sweeper đó (ADR-0018, ADR-0020). Không sửa `worker.module.ts`.
+- "Trễ tối đa 60 phút" (§12.10.2) đổi thành: **nhịp quét dự kiến 60 phút**; lượt lỗi hoặc lượt chạy lâu làm lượt kế đến muộn hơn.
+- `sweep(now)` truyền `now` xuống `openRevocation` (hạn tính theo ngày tổ chức của `now`).
+
+#### 12.11.2. Tác vụ xuất hiện giữa hai lượt đọc: thử lại cả giao dịch (Blocker 11)
+
+- `RevocationOpeningQuery.lock` (`provisioning-revocation-opening-query.service.ts:29-46`) khóa tác vụ lần hai **sau** đích và Assignment khi lần đầu chưa có tác vụ. Đường này có sẵn, các luồng khác giữ nguyên.
+- Thêm cờ `lateTaskRetry?: boolean` vào `OpenRevocationInput` (`licensing.types.ts`). Khi `true`: lượt kiểm thứ hai **đọc không khóa** bằng `ProvisioningTaskRepo.hasLiveRevocation(tx, assignmentId)` có sẵn (`provisioning-task.repo.ts:463`); thấy tác vụ mới ⟹ ném `RevocationRetryError` (lỗi nội bộ mới ở `licensing/provisioning/revocation-opening-query/`), **không** khóa tác vụ đó.
+- `RoleRightEndService` truyền `lateTaskRetry: true`; bắt `RevocationRetryError` ⟹ rollback giao dịch của hàng đó và chạy lại từ bước 1 (khóa tài khoản), **tối đa 3 lần**; lần 3 vẫn lỗi ⟹ ghi log, sang hàng sau (lượt quét kế xử lý).
+- **VD-39e:** sweep đọc chưa có tác vụ; giữa lần đọc đầu và lần đọc hai, một giao dịch khác mở tác vụ `DEPARTURE` cho cùng hàng (barrier 2 connection) ⟹ không deadlock; sau cùng có **một** tác vụ với hai lý do `DEPARTURE` + `ROLE_ENDED`.
+
+#### 12.11.3. Thứ tự khóa K2 / K4 của lượt mở (Major 14)
+
+- Dùng nguyên `AssignmentEndService.lock` (`assignment-end.service.ts:34-42`): K2 (`subscriptionId` có giá trị) ⟹ tác vụ `3b` ⟹ đích thuê bao (kỳ `6` / dòng `6c` / plan `7`) ⟹ Assignment `8`; K4 của R8 (`subscriptionId = null`) ⟹ tác vụ `3b` ⟹ Assignment `8`, **không** khóa lô ở lượt mở (như mọi thu hồi K4 hiện có). Thứ tự quét ứng viên: `(subscription_id NULLS LAST, id)` tăng.
+
+#### 12.11.4. Gia hạn khi còn tác vụ `ROLE_ENDED` (Major 13) — giữ guard hiện có
+
+- Ghế cần carry có tác vụ thu hồi đang mở (kể cả `ROLE_ENDED`) ⟹ gia hạn trả 409 `SEATS_HAVE_OPEN_TASKS` như hôm nay (`renewal-outcome.service.ts:314`); IT hoàn tất / đóng tác vụ rồi ghi gia hạn. Đường tự gia hạn (`subscription-renewal-auto.service.ts`) theo đúng hành vi hiện có của nó khi gặp lỗi này.
+- Carry chạy trước sweep ⟹ hàng mới (`valid_until IS NULL`) là ứng viên ở lượt quét kế.
+- **VD-42d:** sweep mở `ROLE_ENDED` trên hàng đang hiệu lực rồi IT ghi gia hạn ⟹ 409 `SEATS_HAVE_OPEN_TASKS`. **VD-42e:** gia hạn (carry) xong rồi mới sweep ⟹ tác vụ mở cho hàng mới, hàng kỳ cũ không đổi.
+
+#### 12.11.5. Hàng gia hạn chưa bắt đầu và hạn (Major 16) — giữ hành vi hiện có
+
+- Mở thu hồi trên hàng `RENEWAL_CARRY` chưa tới `valid_from` được, `notBefore = null`; IT **được** hoàn tất trước ngày bắt đầu, `valid_until` ghi theo luật hoàn tất K2 hiện có (`revocation-completion.service.ts:62-87`). Ghi vào VD-42b: kỳ vọng thêm "hoàn tất ngay ⟹ hàng mới có `valid_until` theo luật hiện có, không lỗi".
+- Giữ §3 R8: `ROLE_ENDED` thêm vào `REVOCATION_SOURCES` và `hasStandardDeadline` (`revocation-open.policy.ts`) — PLAN "Sửa 1.2" **không** bỏ phần này. Hạn của **lý do** `ROLE_ENDED` = `REVOCATION_DUE_WORKING_DAYS` từ ngày của `now`; hạn hiệu lực của tác vụ ghép = ngày sớm nhất trong các lý do còn đứng (luật hiện có). VD-42c kiểm cả hai.
+
+#### 12.11.6. `noReopenAfterFailure` (Major 15) — giữ code hiện có
+
+- Chỉ khi **không** có tác vụ sống mới tra tác vụ `CLOSED_FAILED` cùng `(source, referenceId)` (`provisioning-revocation-opening-query.service.ts:38-46`).
+- **VD-39f:** tác vụ `ROLE_ENDED` cũ đã `CLOSED_FAILED`, không tác vụ sống ⟹ sweep không mở mới. **VD-39g:** như VD-39f nhưng có tác vụ `DEPARTURE` mới đang sống ⟹ sweep thêm `ROLE_ENDED` vào tác vụ `DEPARTURE`.
+
+#### 12.11.7. R9 — rỗng và chọn đề xuất (Major 17, thay §12.10.4 mục 2 câu cuối)
+
+- `items = []` / `total = 0` khi và chỉ khi `V ∪ cặp mặc định` rỗng: phòng không có Cost Center hiện hành **và** không cặp nào trong `V`; hoặc mọi kỳ là `DRAFT`.
+- **VD-45e:** phòng chỉ còn Cost Center `INACTIVE`, không cặp đủ điều kiện ⟹ `total = 0`.
+- **`proposalState` của một cặp:** trong các đề xuất của cặp mà vai được xem, lấy bản `submittedAt DESC, id ASC` đầu tiên (đề xuất chưa gửi có `submittedAt` null đứng sau). Đọc bằng hàm mới `ProposalRepo.latestOfPairs(pairs, tx?)` một câu theo lô.
+- VD-46b: dựng dữ liệu nhìn thấy cho cả hai cặp (2026, CC cũ) và (2027, CC mới) — mỗi cặp một đề xuất `SUBMITTED`.
+- Sửa chú thích §12.10.4 mục 2: `getUnitCostCenterHistory` trả **tập Cost Center từng thuộc phòng** (không theo thời gian).
+
+#### 12.11.8. Đồng bộ VD / MUT (Minor 18)
+
+- **VD-39d (viết lại):** sweep chạy song song với **gỡ vai A** (2 connection, barrier). Sweep vào trước ⟹ lượt đó 0 tác vụ, lượt sau 1; gỡ vai vào trước ⟹ lượt đó 1 tác vụ. Không deadlock.
+- PLAN "Ràng buộc chung" dòng 2–3 (hai IT ghi R8 vào ghế cuối; `VD-39b` đổi vai lúc ghi R8): thay bằng VD-38 bản §12.10.4 và ca "đổi vai đúng lúc ghi R8" thành **VD-38c** (`role-right.integration-spec.ts`), giữ kỳ vọng tuần tự hóa qua khóa tài khoản.
+- **MUT-8 (thay):** bỏ điều kiện `role_right = true` ở `AssignmentRepo.openRoleRights` ⟹ VD-40 đỏ (VD-40 gọi `sweep`: ghế baseline Slack của A **không** có tác vụ).
