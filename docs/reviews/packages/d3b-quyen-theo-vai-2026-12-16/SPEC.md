@@ -97,9 +97,9 @@ Trả 201: Assignment theo hình phần tử danh sách §3.2.
 - `AssignmentSeatMonthRepo` chọn thêm `role_right`; facade truyền `roleRight`; `seat-month-seat-facts.service.ts` chép sang `SeatToCharge.roleRight`; `seat-month-plan.policy.ts` gán `costCenterId = null` khi `roleRight` — **mọi** ngày của đoạn, kể cả sau thôi vai chờ thu hồi. Không khoản cam kết. K4 không tính seat-tháng.
 - `assignment.dto.ts` và `department-tools.controller.ts` mở danh sách `source` thêm `ROLE_RIGHT`.
 
-### 3.7. Quyết định chờ Owner (bản nháp ghi theo đề xuất; Owner xác nhận trước EGM)
+### 3.7. Quyết định Owner (16/12, `D16-AI`)
 
-| #   | Câu                                                 | Đề xuất (đã viết vào SPEC)                                        | Phương án khác                                                                                           |
+| #   | Câu                                                 | Đã chốt                                                           | Phương án đã bỏ                                                                                          |
 | --- | --------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Q1  | Cấp K2 khi thuê bao đã có kỳ kế tiếp được ghi trước | Từ chối 409 `NEXT_PERIOD_RECORDED`; IT cấp sau khi kỳ mới bắt đầu | Chép sang kỳ kế ngay lúc cấp như đường Request (`carryToNextPeriod`), thêm khóa kỳ kế + mã hết ghế kỳ kế |
 | Q2  | Người nhận là CONTRACTOR / FREELANCER / INTERN      | Body `expectedEndDate` (bắt buộc với nhóm này, DB đã chặn)        | Không cấp quyền theo vai cho nhóm này (422)                                                              |
