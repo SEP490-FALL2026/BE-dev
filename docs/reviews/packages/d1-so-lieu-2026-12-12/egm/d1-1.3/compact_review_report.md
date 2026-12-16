@@ -1,0 +1,20 @@
+# EGM gọn (Stage 7 + 9, 3 reviewer Sonnet) — Đợt 1 SPEC/PLAN/PROMPT 1.3 — 13/12/2026
+
+Target: `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/TARGET-d1-1.3.md` (SPEC 1..289, PLAN+PROMPT 290..362). Kết luận chung: **NO-GO cho phần C**; A, B, E, F sửa được bằng chỉnh SPEC.
+
+## Đã sửa thật từ 1.2
+F-B1 (dòng nhóm), F-B2 (tách khung impact, giữ trường cũ), F-B7 (`.refine`), F-B9 (F, FB-07 tách), F-M10 (5 tệp test E), dải timestamp migration.
+
+## Blocker mới
+| # | Phát hiện | Bằng chứng | Reviewer |
+| --- | --- | --- | --- |
+| C-1 | Hạn 31/12 ghi lúc gửi, không luật khi cấp/duyệt/định giá lại sau 31/12 ⟹ seat `expected_end_date < valid_from` nổ CHECK | `20261020190100_licensing_assignments/migration.sql:50-52`; `provisioning-grant-writer.service.ts:457`; `repricing.service.ts:62` | design B1 |
+| C-2 | Dùng lại `expected_end_date` đổi ngữ nghĩa: 4/6 nơi `termRunOf` đã bị chặn khi cột khác null (`cutOn` vô nghĩa); Request nhóm mất cắt hợp đồng theo từng người (`pricing.policy.ts:375`); đếm tháng chuyển chế độ "nhập tay" (`seat-release.policy.ts:64-67`, `seat-release.repo.ts:80`); bổ sung chỉ rút ngắn (`supplement-pricing.service.ts:36-43,61`); màn chi phí mất "bị cắt" (`request-cost-view.service.ts:60`); lúc gửi đang ghi cứng `null` (`access-request-submission.mapper.ts:44-46`) | design B2, codebase B3/B4 |
+| C-3 | Migration bỏ sót `access_request_renewals.new_expected_end_date` (renewal "lâu dài" vẫn ra quyền không hạn); RENEWAL dùng sai ngày bắt đầu | `20261113003300_rq3_renewal_long_term/migration.sql:6`; `seat-release.repo.ts:79` | design B3 |
+| C-4 | CLI `requests:reprice-term-cut`: repo không có script `cli` (mẫu `ops:<tên>`), thiếu đăng ký `commands.ts`, gate `operational-commands`; `RepricingService.reprice` chỉ tính, không ghi/audit, không đụng cam kết; nhóm đọc `access_request_line_amounts` | `package.json:22-30`; `src/cli/commands.ts`; `repricing.service.ts:38` | readiness B1, codebase B1/B2, design M7 |
+| C-5 | SQL migration còn đoán: cột/join kiểu K1/K2/K5 (`plans.provisioning_type`), K1 năm bị gom, cột ngày gửi + múi giờ, "năm hiện hành" theo `now()`, điều kiện `IS NULL` cho cả 3 bảng, trạng thái dòng kết thúc (bản hiệu lực `20261113102700_pl2_group_need_return/migration.sql:53-56` có `CANCELLED`), quyền `valid_from` > 31/12 | readiness B2, codebase M8 |
+| B-1 | VD-45 sai số: RENEWAL `AWAITING_EXECUTION` vào `itCheck` ⟹ `willCancel` 3 | `beneficiary-gone-scope.policy.ts:71-73` | design M2, codebase B5 |
+| B-2 | VD-15b không xảy ra: phiên bản điều chỉnh chỉ tạo khi Cost Center **chưa** có phiên bản (`budget-adjustment-apply.service.ts:50`); route là `budgetAdjustmentCreate` | codebase B6 |
+
+## Major
+VD-21c mâu thuẫn §4.3.2 (term_months 7 hay 4); `grantStageOf` không thay được `CASE` SQL của hàng việc (thiếu `DONE`, `AWAITING_IT_CLOSE`); Cost Center 01/01 không lọc được ở truy vấn (là kết quả phán xét) + chi phí tính toàn tổ chức; nguồn thứ tư `NextYearBudgetService.keptByOthersMinor` còn theo Cost Center lúc duyệt; thiếu API `BudgetsReadApi` cho trần/dự phòng; nâng trần vs `BUDGET_CYCLE.LOCKED`; rủi ro mọi quyền K1/K2/K5 hết hạn 01/01; `cancelRefundOf` thiếu cổng `holdsMoney`, đếm đôi giữa (1) và (2); thêm dòng nhóm vào preview đổi cả nghỉ việc (`heldToRelease`, `departure-impact.service.ts:50`); `readSeatCommitments` phải đọc cả `commitmentMonths` + `transferReleases`, giới hạn ở `commitment-release.policy.ts:43-61`, `give` dùng chung 3 đường; `PENDING_SPEND` nguồn `queryPending` private và gộp; mã lỗi budgets không ở `src/app/messages` (theo `budget.errors.ts`/`budget.http-errors.ts`); sửa số là `PUT /budget-versions/:id` (`VersionFigures.patchOf`); registry `api-collection` cần 3 khóa + sự kiện; test bị ảnh hưởng (term-limit.spec, pricing.policy.spec, integration preview/transfer, seed); MUT quy trình (thời điểm, SHA, `gh run list`, đỏ đúng chỗ, MUT sống, ngoại lệ luật CI đỏ); đặt tệp `readSeatCommitments`, `capReleaseToRemaining`, `previewReleaseForTransfer`, `cancelRefundOf`, đăng ký module; điều kiện bắt đầu kiểm bằng lệnh; thư mục/mẫu test http/integration/migration.
