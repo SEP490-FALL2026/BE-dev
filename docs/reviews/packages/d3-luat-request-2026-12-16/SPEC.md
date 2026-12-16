@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.1 — 16/12/2026 (§12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.2 — 16/12/2026 (§12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -915,3 +915,50 @@ VD (bổ sung VD-42b của §12.4):
 - Unique index chỉ cho một grant `SPENDING_APPROVER` hiệu lực mỗi tổ chức (`20261102082906_identity_direct_roles/migration.sql:104-108`), nên không dựng được hai Người duyệt chi cùng lúc.
 - **VD-38 mới:** dòng K2 còn đúng 1 ghế _Trống_. Song song (barrier hai connection): IT ghi quyền theo vai cho Người duyệt chi A **và** IT hoàn tất tác vụ cấp theo Request của nhân viên E trên cùng dòng. Kỳ vọng: đúng một bên thành công; bên thua: R8 ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, hoặc tác vụ cấp ⟹ lỗi hết ghế có sẵn của đường hoàn tất (mã ghi theo code hiện có, kiểm trên dây). Sau cùng dòng có đúng 0 ghế _Trống_.
 - VD-38b giữ (cùng người, cùng gói, gửi hai lần ⟹ 409 `ROLE_RIGHT.ALREADY_HELD`).
+
+### 12.10. Sửa sau readiness hẹp §12.9 (16/12, bản 1.2, thắng §12.1–§12.9; báo cáo `egm/07-readiness-hep-s12.9.md`)
+
+Quyết định Owner 16/12: `D16-AD` (thay `D16-AA`) — quyền theo vai **vẫn tự gia hạn**; thôi vai thu hồi **từng hàng còn mở** qua đường mở thu hồi có sẵn, không đụng chuỗi carry.
+
+#### 12.10.1. Bỏ toàn bộ cơ chế "takeBack khi thôi vai" (thay §12.4 phần listener, §12.8.2, §12.9.2)
+
+- **Bỏ:** `takeBackCarry`, `RevocationService.openForRoleEnd`, `RoleEndRevocationOutcome`, `AssignmentCarryRepo.liveSuccessorOf`, thứ tự khóa cặp của §12.9.2, các ca K1–K4, VD-42c, VD-42d (bản §12.9), MUT-17 / MUT-17b (bản §12.8, §12.9), listener `role-right-ended.listener.ts`. `RevocationService.open`, `RevocationOpeningQuery.lock`, `AssignmentCarryRepo.takeBack` **không đổi**.
+- **Giữ:** carry chép cờ `role_right` vô điều kiện, không đọc vai (§12.4 đoạn "Carry").
+
+#### 12.10.2. Thu hồi khi thôi vai bằng job quét (thay listener)
+
+Lý do không dùng listener trong giao dịch đổi vai: giao dịch đó phát tối đa hai sự kiện đổi vai, listener `requests` đã khóa `access_requests` (tầng `4`) trước hoặc sau; listener `licensing` khóa tác vụ thu hồi (tầng `3b`) và kho / Assignment (`6`–`8`) sẽ ngược thứ tự khóa ở một trong hai lần phát (`role-grant.service.ts:31-60`, `docs/rules/database-business.md` bảng tầng).
+
+- **Job** `licensing/role-right/role-right-end.job.ts` (`RoleRightEndSweeper`, theo mẫu `budgets/attachment/budget-attachment-expiry.job.ts`: chờ 5 phút sau khởi động, quét mỗi 60 phút, lỗi một lượt chỉ ghi log, đăng ký trong module `licensing` chạy ở process worker như các sweeper hiện có). Logic ở `role-right-end.service.ts` (`RoleRightEndService.sweep(now)`), job chỉ gọi.
+- **Ứng viên** (đọc, không khóa) — hàm mới `AssignmentRepo.openRoleRights(tx?)`: Assignment `role_right = true`, `kind = PERSONAL`, `failed_at IS NULL`, `cancelled_at IS NULL`, `valid_until IS NULL` (gồm cả hàng gia hạn **chưa tới ngày bắt đầu**), **và không** có tác vụ `REVOKE` đang sống (trạng thái ngoài `CLOSED_FAILED`, `CANCELLED`, `COMPLETED`) mang lý do `ROLE_ENDED` chưa rút. Hàng có `valid_until` (hàng kỳ cũ đã carry, tự hết theo kỳ) **không** là ứng viên, không ghi gì.
+- **Mỗi ứng viên một giao dịch riêng**, theo thứ tự `(subscription_id hoặc license_lot_id, id)` tăng:
+  1. `IdentityAccessApi.lockSpendingApproverAmong(tx, [employeeId])` — khóa tài khoản `FOR SHARE` (cùng hàng mà cấp / thu hồi vai giữ `FOR UPDATE`, `account-record.service.ts:66-76`) ⟹ quét và đổi vai chạy nối tiếp. Người đó **vẫn** giữ `SPENDING_APPROVER` ⟹ bỏ qua, commit rỗng.
+  2. `LicensingApi.openRevocation(tx, SYSTEM, { assignmentId, source: 'ROLE_ENDED', decision: { decidedRole: 'SYSTEM', referenceKind: 'ROLE_RIGHT', referenceId: assignmentId }, noReopenAfterFailure: true })` — đường mở thu hồi có sẵn, giữ nguyên thứ tự khóa tác vụ `3b` ⟹ kỳ / dòng / lô ⟹ Assignment `8`.
+     - Đã có tác vụ thu hồi đang sống (ví dụ `DEPARTURE`) ⟹ thêm lý do `ROLE_ENDED` vào tác vụ đó (`reasonAdded`), theo luật hiện có.
+     - Tác vụ `ROLE_ENDED` trước đó đã `CLOSED_FAILED` ⟹ `noReopenAfterFailure` trả lại tác vụ cũ, không mở lại (IT xử lý tay).
+     - `AssignmentNotOpenError` (hàng vừa kết thúc giữa lúc đọc và lúc khóa) ⟹ bắt, bỏ qua hàng đó, commit rỗng. Lỗi khác ⟹ rollback giao dịch của hàng đó, ghi log, sang hàng sau.
+- **Hạn tác vụ:** `REVOCATION_DUE_WORKING_DAYS` tính từ ngày job mở (giữ §3 R8). Trễ tối đa một chu kỳ quét (60 phút) so với lúc đổi vai.
+- **Hệ quả đã chấp nhận (`D16-AD`):** hàng kỳ cũ (đã có `valid_until` vì carry) vẫn ghi nhận tới hết kỳ; seat-tháng của nó vào _Chưa phân bổ_ như mọi ngày quyền theo vai (§11.4.6).
+
+#### 12.10.3. VD và MUT (thay VD-39, VD-42, VD-42b–42d; giữ VD-40, VD-41)
+
+| VD     | Cho                                                                                  | Khi                              | Thì                                                                                                                                           | Mức |
+| ------ | ------------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| VD-39  | A giữ quyền theo vai M365 (K2), Super Admin chuyển vai Người duyệt chi từ A sang B   | Chạy `RoleRightEndService.sweep` | Tác vụ `REVOKE` nguồn `ROLE_ENDED`, `referenceKind = ROLE_RIGHT`, `referenceId` = id Assignment của A; hạn theo `REVOCATION_DUE_WORKING_DAYS` | I   |
+| VD-39b | Như VD-39                                                                            | Chạy `sweep` hai lần             | Vẫn đúng 1 tác vụ, 1 lý do `ROLE_ENDED`                                                                                                       | I   |
+| VD-39c | A thôi vai rồi được cấp lại `SPENDING_APPROVER` trước lượt quét                      | `sweep`                          | Không tác vụ nào                                                                                                                              | I   |
+| VD-39d | Đổi vai và `sweep` chạy song song (2 connection, barrier)                            | —                                | Không deadlock (`40P01`); kết quả là VD-39 hoặc VD-39c tùy bên vào trước                                                                      | I   |
+| VD-42  | Quyền theo vai của A được gia hạn (`RENEWAL_CARRY`)                                  | Đọc                              | Hàng mới `role_right = true`                                                                                                                  | I   |
+| VD-42b | A đã carry (hàng kỳ cũ có `valid_until`, hàng mới chưa tới ngày bắt đầu), A thôi vai | `sweep`                          | Tác vụ `ROLE_ENDED` mở cho **hàng mới**; hàng kỳ cũ không có tác vụ, không đổi                                                                | I   |
+| VD-42c | Như VD-42b, hàng mới đã có tác vụ `DEPARTURE` đang mở                                | `sweep`, rồi hủy hồ sơ nghỉ việc | Sau `sweep`: cùng tác vụ, thêm lý do `ROLE_ENDED`. Sau hủy nghỉ việc: lý do `DEPARTURE` bị rút, tác vụ **vẫn sống** với lý do `ROLE_ENDED`    | I   |
+
+- **MUT-17 (CI):** bỏ bước 1 (không kiểm người còn giữ vai) ⟹ VD-39c đỏ.
+- **MUT-17b (CI):** ứng viên chỉ lấy hàng đã bắt đầu (`valid_from <= hôm nay`) ⟹ VD-42b đỏ.
+
+#### 12.10.4. Sửa chung khác (từ `egm/07-readiness-hep-s12.9.md`)
+
+1. **VD-38 (thay §12.9.4):** dòng K2 thuê bao mua cố định còn đúng 1 ghế _Trống_. Song song (2 connection, barrier): `POST /api/v1/role-rights` cho Người duyệt chi A **và** `POST /api/v1/provisioning-tasks` **mở cấp** một Request đã duyệt của nhân viên E, chỉ định cùng dòng, không gửi `purchase`. Đúng một bên `201`. Bên thua: R8 ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`; mở cấp ⟹ 409 `LICENSE_ASSIGNMENT.SEAT_CAPACITY` (mã đã ghim ở `test/integration/licensing/provisioning-grant-http.integration-spec.ts:142`). Sau cùng dòng có 0 ghế _Trống_.
+2. **R9 — cặp mặc định cho mọi vai (bổ sung §12.9.3 mục 2):** "phòng chưa có cặp" xét **sau** khi thêm cặp mặc định. Finance / Người duyệt chi đọc phòng có Cost Center hiện hành và có kỳ khác `DRAFT` nhưng chưa có BM-10 / phiên bản ⟹ 200, mỗi năm một cặp mặc định (hai trạng thái `null`). Chỉ phòng **chưa từng** có Cost Center mới ra `items = []`.
+   - **VD-45d:** Finance đọc phòng có Cost Center hiện hành, kỳ 2027 mở, chưa có gì ⟹ `total = 1`, cặp (2027, Cost Center hiện hành, `null`, `null`).
+   - Dữ kiện Cost Center: `OrganizationReadApi.getUnitCostCenterHistory([departmentId], tx)` (lịch sử theo thời gian), `getUnitCostCenterIds([departmentId], tx)` (hiện hành), `costCentersByIds(ids, tx)` (lấy `code` để sắp) — `organization-read.api.ts:98`, `:414`.
+3. **K4 R8 gắn khóa:** gọi `LicenseKeyAssignmentService.assign` với `licenseLotId = lotId`, `subscriptionId = null` (Assignment K4 của R8 không có `subscriptionId`).

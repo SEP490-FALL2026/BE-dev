@@ -1,4 +1,4 @@
-# PLAN Đợt 3 (Đ3) — bản 1.1 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1" cuối tệp thắng phần trên) — 16/12/2026
+# PLAN Đợt 3 (Đ3) — bản 1.2 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2" cuối tệp thắng phần trên) — 16/12/2026
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
@@ -439,21 +439,21 @@ Các bước 5–6 phải dùng đúng hàm chiếm ghế/gắn khóa mà đư�
 
 ## VD → test
 
-| VD                                | Tệp                                                                                                                                                                 | Task |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 1–4                               | `request-limits.policy.spec.ts`, `request-limits.integration-spec.ts`, `operating-parameters-http.integration-spec.ts`, `request-ticket-submit.integration-spec.ts` | A1   |
-| 5–15                              | `department-software.policy.spec.ts`, `department-software-new-application.integration-spec.ts`                                                                     | R2   |
-| 16                                | `department-software-proposals.http-spec.ts`                                                                                                                        | R2   |
-| 17–20                             | http OpenAPI/route, `new-software-drop-migration.integration-spec.ts`, `seed-rerun`                                                                                 | R12  |
-| 21–26                             | `plan.policy.spec.ts`, `subscription-tier.integration-spec.ts`, http plan                                                                                           | A5   |
-| 27                                | `plan-http.integration-spec.ts` + read-contract specs                                                                                                               | A2   |
-| 28–29                             | `plan-switch-lists.integration-spec.ts`                                                                                                                             | A4   |
-| 30–31                             | `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-pool-variance.integration-spec.ts`                                                                       | A3   |
-| 32                                | gate audit + spec chữ thông báo + http                                                                                                                              | A3   |
-| 33–43, 39b, 34b–34e, 38b, 42b–42d | `role-right.integration-spec.ts` (mọi ca có hậu tố), `role-right-seat-month.integration-spec.ts`                                                                    | C1   |
-| 44–46, 44b, 44c, 45b, 45c         | `department-budget-cycles.integration-spec.ts` (mọi ca có hậu tố)                                                                                                   | B1   |
-| 47–52, 51b                        | `review-explanation-form.service.spec.ts`, `review-explanation-needs-form.integration-spec.ts`                                                                      | B3   |
-| 53–57                             | `budget-adjustment.policy.spec.ts`, `pool-transfer-answers-ask.integration-spec.ts`, http                                                                           | B2   |
+| VD                                     | Tệp                                                                                                                                                                 | Task |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1–4                                    | `request-limits.policy.spec.ts`, `request-limits.integration-spec.ts`, `operating-parameters-http.integration-spec.ts`, `request-ticket-submit.integration-spec.ts` | A1   |
+| 5–15                                   | `department-software.policy.spec.ts`, `department-software-new-application.integration-spec.ts`                                                                     | R2   |
+| 16                                     | `department-software-proposals.http-spec.ts`                                                                                                                        | R2   |
+| 17–20                                  | http OpenAPI/route, `new-software-drop-migration.integration-spec.ts`, `seed-rerun`                                                                                 | R12  |
+| 21–26                                  | `plan.policy.spec.ts`, `subscription-tier.integration-spec.ts`, http plan                                                                                           | A5   |
+| 27                                     | `plan-http.integration-spec.ts` + read-contract specs                                                                                                               | A2   |
+| 28–29                                  | `plan-switch-lists.integration-spec.ts`                                                                                                                             | A4   |
+| 30–31                                  | `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-pool-variance.integration-spec.ts`                                                                       | A3   |
+| 32                                     | gate audit + spec chữ thông báo + http                                                                                                                              | A3   |
+| 33–43, 34b–34e, 38b, 39b–39d, 42b, 42c | `role-right.integration-spec.ts` (mọi ca có hậu tố), `role-right-seat-month.integration-spec.ts`                                                                    | C1   |
+| 44–46, 44b, 44c, 45b, 45c              | `department-budget-cycles.integration-spec.ts` (mọi ca có hậu tố)                                                                                                   | B1   |
+| 47–52, 51b                             | `review-explanation-form.service.spec.ts`, `review-explanation-needs-form.integration-spec.ts`                                                                      | B3   |
+| 53–57                                  | `budget-adjustment.policy.spec.ts`, `pool-transfer-answers-ask.integration-spec.ts`, http                                                                           | B2   |
 
 ## Tệp chung và thứ tự tích hợp
 
@@ -626,7 +626,7 @@ Theo SPEC §11.4.
 
 **Tệp thêm:**
 
-- `licensing/provisioning/provisioning-grant-writer.service.ts`: tách `takeFreeSeat`.
+- `licensing/provisioning/tasks/provisioning-grant-writer.service.ts`: tách `takeFreeSeat`.
 - `assignment/assignment.repo.ts`: `NewAssignment` thêm `grantedOn`, `roleRight`.
 - `assignment/assignment-carry.repo.ts`: chép cờ; bỏ qua hàng của người đã thôi vai.
 - `role-right/role-right-evidence-read.listener.ts`.
@@ -680,3 +680,14 @@ Theo SPEC §11.4.
   - Mã lỗi, tập cặp, cặp mặc định theo SPEC §12.9.3; Cost Center của phòng lấy qua `OrganizationReadApi` rồi truyền vào `department-cycles.repo.ts`.
   - Tệp thêm: `budgets/budgets.module.ts` (đăng ký controller + provider của B1 trong chính task B1).
   - Test: VD-44b, VD-44c (so toàn bộ phản hồi hai trạng thái), VD-45b, VD-45c ở `department-budget-cycles.integration-spec.ts`.
+
+## Sửa 1.2 (đi cùng SPEC 1.2 §12.10 — thắng mọi mục trên)
+
+- **C1 (Neon):**
+  - **Bỏ** khỏi "Sửa 1.1": `liveSuccessorOf`, `takeBackCarry`, `openForRoleEnd`, `RoleEndRevocationOutcome`, mọi sửa ở `revocation.service.ts`, `provisioning-revocation-opening-query.service.ts`, `revocation-open.policy.ts` cho việc thôi vai; bỏ `role-right-ended.listener.ts` (mục C1 ở trên và bảng tệp).
+  - **Tệp thêm:** `licensing/role-right/role-right-end.job.ts` (`RoleRightEndSweeper`), `licensing/role-right/role-right-end.service.ts` (+ spec), `licensing/assignment/assignment.repo.ts` (`openRoleRights`), đăng ký provider sweeper + service trong module `licensing` (đúng chỗ các sweeper khác chạy ở worker), cập nhật `licensing/README.md`.
+  - `assignment-carry.repo.ts`: chỉ chép cờ `role_right` vô điều kiện; không đọc vai.
+  - `LicenseKeyAssignmentService.assign` cho K4 R8 với `licenseLotId`, `subscriptionId = null` (§12.10.4 mục 3).
+  - Test (`role-right.integration-spec.ts`): VD-34b–34e, VD-38 (bản §12.10.4), VD-38b, VD-39, VD-39b, VD-39c, VD-39d (2 connection, barrier), VD-42, VD-42b, VD-42c.
+  - MUT-17 (CI): bỏ bước kiểm vai ⟹ VD-39c đỏ. MUT-17b (CI): ứng viên bỏ hàng chưa bắt đầu ⟹ VD-42b đỏ.
+- **B1 (Bảo):** cặp mặc định xét sau khi thêm (§12.10.4 mục 2); dữ kiện Cost Center qua ba hàm `OrganizationReadApi` ghi ở SPEC. Test thêm VD-45d, VD-46b ở `department-budget-cycles.integration-spec.ts`.
