@@ -83,7 +83,6 @@ describe('download a BM-12 version template', () => {
     versionId = (
       await h.built(proposal.id, {
         base: h.money(57_000_000),
-        baseReason: 'Include the carried amounts',
         reserve: h.money(5_000_000),
       })
     ).id;

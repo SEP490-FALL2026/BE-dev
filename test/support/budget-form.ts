@@ -129,7 +129,6 @@ export async function versionFormExample(harness: BudgetAttachmentHarness, suffi
   );
   const version = await harness.built(proposal.id, {
     base: harness.money(base),
-    baseReason: 'Set BM-12 base',
     reserve: harness.money(5_000_000),
   });
   const fixture = { costCenterId: department.unitId, departmentId: department.id, planName: 'Pro', state: '' };
