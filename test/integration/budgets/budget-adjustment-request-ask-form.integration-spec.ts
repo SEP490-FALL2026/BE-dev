@@ -146,7 +146,7 @@ describe('ASK adjustment request with BM-10 attachments (SPEC §4.6, C-21, C-22,
   it('C-25 (MUT-9): allows Finance and ENG head to download C-21 attachment; refuses spending approver and DES head with 404', async () => {
     const targetAttachmentId = createdAttachments.formAttachmentId;
     const linkAs = (account: typeof h.finance) =>
-      request(h.server()).post(`/api/v1/budget-attachments/${targetAttachmentId}/link`).set(h.as(account));
+      request(h.server()).post(`/api/v1/budget-attachments/${targetAttachmentId}/links`).set(h.as(account));
 
     await linkAs(h.finance).expect(200);
     await linkAs(eng.head.account).expect(200);
