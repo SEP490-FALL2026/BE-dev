@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.0 — 16/12/2026 (§12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.1 — 16/12/2026 (§12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -838,3 +838,80 @@ Thay §11.4.4:
    - Bộ lọc áp **khi dựng tập cặp**, trước khi đếm và phân trang.
    - `FINANCE`, `SPENDING_APPROVER`: mọi phiên bản.
    - VD-44c: Cost Center cũ của phòng chỉ có một `DRAFT` do Finance tạo ⟹ trưởng phòng không thấy cặp đó, `total` không tính.
+
+### 12.9. Sửa sau readiness hẹp §12.8 (16/12, bản 1.1, thắng §12.3, §12.4, §12.5, §12.6, §12.8; báo cáo `egm/06-readiness-hep-s12.8.md`)
+
+Quyết định Owner 16/12: `D16-Z`, `D16-AA`, `D16-AB` (`../../coordinator/2026-12-13/DECISIONS.md`).
+
+#### 12.9.1. K4 của quyền theo vai chỉ lấy lô không giữ cho Request (`D16-Z`, thay §12.3 bước 4–5 và §12.8.1)
+
+Một giao dịch, theo thứ tự (giữ bước 1–3 và 6–7 của §12.3):
+
+1. Khóa tài khoản qua `lockSpendingApproverAmong`.
+2. Khóa và kiểm tệp bằng chứng.
+3. Khóa lô qua `LicenseLotApi.lockLot`, rồi khóa plan.
+4. Đọc lô bằng `LicenseLotStockApi.accountLotCandidates(planId, undefined, tx)` (API công khai của `catalog`, đúng lời gọi `SharedPoolService.assertK4LotGrantable` đang dùng, `shared-pool.service.ts:305`; `grantable` đã trừ tác vụ cấp chưa có khóa, `license-lot-stock.service.ts:263`). Lô không có trong danh sách ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`.
+5. Lô có `purpose = 'REQUEST'` ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'LOT_RESERVED_FOR_REQUEST'`. Quyền theo vai **không** dùng lô mua cho Request, kể cả lô còn dư theo F11. Không gọi `assertK4LotGrantable`, không ghi chi phí lô.
+6. `grantable ≤ 0` (đã trừ tác vụ cấp đang chờ) ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'NO_FREE_KEY'`.
+7. Chọn và khóa khóa bằng hàm mới `LicenseKeyRepo.lockFreeOfLot(tx, lotId)`: `SELECT … FROM license_keys WHERE license_lot_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL ORDER BY id ASC LIMIT 1 FOR UPDATE` (cùng cột trả về như `lock(tx, id)`, `license-key.repo.ts:325`). Không có ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'NO_FREE_KEY'`.
+8. Insert Assignment, rồi `LicenseKeyAssignmentService.assign(tx, …)`. Lỗi ở bước này ⟹ hủy cả giao dịch.
+
+VD (thay VD-34b của §12.3 và §12.8.1):
+
+- **VD-34b:** lô `purpose = REQUEST` của Request khác còn khóa `IN_STORE` ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = LOT_RESERVED_FOR_REQUEST`; không Assignment, khóa vẫn `IN_STORE`.
+- **VD-34d:** lô thường có 2 khóa `IN_STORE`, khóa id nhỏ hơn đã rút (`withdrawn_at` có giá trị) ⟹ 201, khóa được gắn là khóa **chưa rút**.
+- **VD-34e:** lô thường có 1 khóa `IN_STORE` nhưng có 1 tác vụ cấp K4 đang chờ của lô (`grantable = 0`) ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = NO_FREE_KEY`.
+- VD-34c giữ nguyên.
+
+#### 12.9.2. Thôi vai khi đã carry: kết quả rõ cho từng ca (`D16-AA`, thay §12.8.2)
+
+`OpenRevocationInput.takeBackCarry?: boolean` giữ như §12.8.2, chỉ cho nguồn `ROLE_ENDED` (nguồn khác ⟹ `RevocationInputError`).
+
+**Thứ tự khóa khi `takeBackCarry`** (thay bước khóa của `RevocationOpeningQuery.lock`, `provisioning-revocation-opening-query.service.ts:29-48`; mọi khóa tác vụ đứng trước mọi khóa Assignment, như đường hiện có):
+
+1. Đọc (không khóa) successor bằng hàm mới `AssignmentCarryRepo.liveSuccessorOf(tx, predecessorId)`: hàng `predecessor_id = $1 AND source = 'RENEWAL_CARRY' AND failed_at IS NULL AND cancelled_at IS NULL AND valid_until IS NULL` (cùng điều kiện `takeBack`, `assignment-carry.repo.ts:82-100`).
+2. `tasks.lockLiveRevocation(tx, predecessorId)`, rồi (có successor) `tasks.lockLiveRevocation(tx, successorId)`.
+3. `ending.lock(tx, predecessorId)`, rồi (có successor) `ending.lock(tx, successorId)`.
+4. Đọc lại successor dưới khóa (bước 1 có thể đã đổi).
+
+**Quyết định theo ca** (sau bước 4):
+
+| Ca  | Điều kiện                                                                 | Làm                                                                                                                       | Kết quả trả về                                |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| K1  | Có successor, successor **có** tác vụ thu hồi đang mở (ví dụ `DEPARTURE`) | **Không** gọi `takeBack`; successor để tác vụ có sẵn xử lý. Predecessor: như K3/K4 theo `validUntil` của nó               | Theo K3 / K4                                  |
+| K2  | Có successor, successor **không** có tác vụ đang mở                       | `takeBack(tx, predecessorId, 'CANCELLED', now)` ⟹ predecessor `valid_until = NULL`, rồi đi tiếp K4                        | Theo K4                                       |
+| K3  | Predecessor còn `validUntil` (hết theo kỳ)                                | Không mở tác vụ; ghi audit `ROLE_RIGHT.ENDED_WITH_PERIOD` (`assignmentId`, `validUntil`, `changeId`) trong cùng giao dịch | `{ kind: 'ENDED_WITH_PERIOD', assignmentId }` |
+| K4  | Predecessor `validUntil = NULL`                                           | `assertRevocable` rồi mở / thêm lý do như hiện có (luật `reasons.find` chống trùng)                                       | `{ kind: 'OPENED', …OpenedRevocation }`       |
+
+- Kiểu trả về mới `RoleEndRevocationOutcome = { kind: 'OPENED' } & OpenedRevocation | { kind: 'ENDED_WITH_PERIOD'; assignmentId: string }` ở `licensing.types.ts`; chỉ đường `takeBackCarry` trả kiểu này (hàm riêng `RevocationService.openForRoleEnd`, gọi chung phần mở tác vụ với `open`). `open` giữ kiểu `OpenedRevocation` cho mọi nguồn khác.
+- Không ca nào ném lỗi làm rollback giao dịch đổi vai.
+- **Đồng thời với nghỉ việc:** giao dịch đổi vai đã khóa tài khoản / nhân viên (tầng đầu của thứ tự khóa chuẩn) trước listener; luồng nghỉ việc cũng khóa nhân viên trước khi mở thu hồi ⟹ hai luồng chạy nối tiếp. Reviewer readiness kiểm lại điều này trên code (`account-status.service.ts:112-135`, `offboarding-revocation.service.ts:53-92`); sai ⟹ dừng, báo điều phối.
+
+VD (bổ sung VD-42b của §12.4):
+
+- **VD-42c (K1):** A đã carry, successor đã có tác vụ `DEPARTURE` đang mở; thôi vai trước ngày kỳ mới ⟹ đổi vai commit; successor **không** bị hủy, tác vụ `DEPARTURE` giữ nguyên; predecessor theo K3 (nếu còn `validUntil`) ⟹ không thêm tác vụ, có audit `ROLE_RIGHT.ENDED_WITH_PERIOD`.
+- **VD-42d (K3, không successor):** predecessor đã hết theo kỳ, không hàng gia hạn ⟹ đổi vai commit, không tác vụ, có audit `ROLE_RIGHT.ENDED_WITH_PERIOD`.
+- **MUT-17** (giữ §12.8.2): bỏ nhánh `takeBack` ở K2 ⟹ VD-42b đỏ. **MUT-17b** (mới): K1 vẫn gọi `takeBack` ⟹ VD-42c đỏ.
+
+#### 12.9.3. R9: tập cặp, cặp mặc định và mã lỗi (`D16-AB`, thay §12.6.2 và §12.8.3 phần cặp)
+
+1. **Mã lỗi** (thay R9 "Quyền"):
+   - Người gọi chỉ có vai trưởng phòng: phòng `id` không phải phòng mình đang làm trưởng ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER`, **kể cả** khi `id` không tồn tại (không lộ phòng có hay không).
+   - `FINANCE`, `SPENDING_APPROVER`: phòng không tồn tại ⟹ 404 `DEPARTMENT.NOT_FOUND`; phòng có nhưng chưa có cặp ⟹ 200, `items = []`, `total = 0`.
+   - Người có cả vai trưởng phòng và `FINANCE` / `SPENDING_APPROVER` ⟹ theo luật `FINANCE` / `SPENDING_APPROVER`.
+2. **Tập cặp:** điều kiện "cặp được tính" áp **trước** mọi bước khác, rồi mới xét cặp mặc định:
+   - Tập `V` = các cặp (năm có kỳ khác `DRAFT`, Cost Center trong lịch sử phòng) thỏa điều kiện xem của vai (§12.8.3: trưởng phòng ⟹ có đề xuất BM-10 của chính Cost Center hoặc phiên bản `APPROVED_AWAITING_ISSUE` / `APPROVED` chưa tách; `FINANCE` / `SPENDING_APPROVER` ⟹ có đề xuất hoặc phiên bản chưa tách bất kỳ).
+   - **Cặp mặc định:** với mỗi năm có kỳ khác `DRAFT` mà **`V` không có cặp nào của năm đó**, thêm cặp (năm, Cost Center hiện hành của phòng) với `proposalState = null`, `latestVersionState = null` — chỉ khi phòng có Cost Center hiện hành.
+   - Phiên bản "chưa tách" dùng cùng điều kiện `detached_at IS NULL` ở cả bước dựng cặp và `VersionRepo.latestVisibleOf`.
+   - Sắp, `skip`/`take`/`total` trên `V ∪ cặp mặc định` (§12.6.2).
+3. **Ranh giới module:** id và mã Cost Center trong lịch sử phòng lấy qua `OrganizationReadApi` (hàm có sẵn đọc Cost Center của phòng; tên hàm ghi PROGRESS, không có ⟹ `GAP`, dừng) rồi truyền vào `DepartmentCyclesRepo`; SQL của repo chỉ đọc bảng của `budgets` (`docs/rules/module-structure.md`).
+4. VD:
+   - **VD-44c (thay §12.8.3):** Cost Center cũ của phòng chỉ có `DRAFT` do Finance tạo, Cost Center hiện hành chưa có gì, kỳ 2027 mở ⟹ trưởng phòng thấy **đúng một** cặp (2027, Cost Center hiện hành, hai trạng thái `null`), `total = 1`. Thêm / bỏ `DRAFT` ẩn đó ⟹ toàn bộ phản hồi (kể cả `total`, trang rỗng khi `page = 2`) giống hệt.
+   - **VD-45 (giữ):** trưởng phòng ENG đọc DES ⟹ 403. **VD-45b:** trưởng phòng ENG đọc UUID không tồn tại ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER`.
+   - **VD-45c:** Finance đọc UUID không tồn tại ⟹ 404 `DEPARTMENT.NOT_FOUND`; Finance đọc phòng có nhưng chưa có Cost Center ⟹ 200, `total = 0`.
+
+#### 12.9.4. VD-38 dựng được (thay §12.5 phần VD-38)
+
+- Unique index chỉ cho một grant `SPENDING_APPROVER` hiệu lực mỗi tổ chức (`20261102082906_identity_direct_roles/migration.sql:104-108`), nên không dựng được hai Người duyệt chi cùng lúc.
+- **VD-38 mới:** dòng K2 còn đúng 1 ghế _Trống_. Song song (barrier hai connection): IT ghi quyền theo vai cho Người duyệt chi A **và** IT hoàn tất tác vụ cấp theo Request của nhân viên E trên cùng dòng. Kỳ vọng: đúng một bên thành công; bên thua: R8 ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, hoặc tác vụ cấp ⟹ lỗi hết ghế có sẵn của đường hoàn tất (mã ghi theo code hiện có, kiểm trên dây). Sau cùng dòng có đúng 0 ghế _Trống_.
+- VD-38b giữ (cùng người, cùng gói, gửi hai lần ⟹ 409 `ROLE_RIGHT.ALREADY_HELD`).

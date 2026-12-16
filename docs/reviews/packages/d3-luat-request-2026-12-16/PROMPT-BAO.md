@@ -1,6 +1,6 @@
-# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.0, PLAN 1.0
+# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.1, PLAN 1.1
 
-Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.0 > PLAN 1.0 > prompt này > skill > tài liệu repo**. Trong SPEC, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, mục "Sửa 0.5" thắng "Sửa 0.4", "Sửa 0.4" thắng phần trên.
+Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.1 > PLAN 1.1 > prompt này > skill > tài liệu repo**. Trong SPEC, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, mục "Sửa 0.5" thắng "Sửa 0.4", "Sửa 0.4" thắng phần trên.
 
 Bạn code hai làn của Bảo, theo thứ tự:
 
@@ -25,7 +25,7 @@ Làn B chỉ bắt đầu khi A-cat **đã merge** `dev` (điều phối báo). 
 Trong `docs/reviews/packages/d3-luat-request-2026-12-16/`:
 
 - `SPEC.md` §0 (thuật ngữ), §1, §2, §3 phần R1, R3, R4, R5, R6, R7, R9, R10, R11, §4, §5, §6, §7, §8, cùng §11 và §12 phần tương ứng.
-- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", bảng "VD → test", "Tệp chung".
+- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", bảng "VD → test", "Tệp chung".
 
 Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md`, `docs/rules/api-contract.md`.
 
@@ -48,7 +48,7 @@ Migration dùng **đúng tên** ở SPEC §4: A-cat có M1 `…5800`, M2 `…590
 
 ## Luật cứng
 
-1. Làm đúng SPEC 1.0. Điều SPEC chưa nói: giữ hành vi hiện có, ghi `GAP-n` vào PROGRESS rồi làm tiếp. GAP chặn task thì dừng và báo.
+1. Làm đúng SPEC 1.1. Điều SPEC chưa nói: giữ hành vi hiện có, ghi `GAP-n` vào PROGRESS rồi làm tiếp. GAP chặn task thì dừng và báo.
 2. Mỗi `VD-n` có ít nhất 1 test ở tệp ghi trong PLAN; tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD. Test lỗi phải kiểm mã lỗi trên dây.
 3. Test cũ chỉ đổi kỳ vọng khi SPEC đổi đúng hành vi đó. Ghi lý do trong thân commit: `SPEC R<n>: <cũ> ⟹ <mới>`.
 4. Chỉ sửa hoặc tạo tệp trong task của làn mình (PLAN) và phần của mình ở bảng "Tệp chung". Cần sửa tệp khác thì dừng phiên và báo điều phối.
