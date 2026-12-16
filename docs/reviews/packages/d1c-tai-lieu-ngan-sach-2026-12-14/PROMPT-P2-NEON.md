@@ -30,8 +30,13 @@ ghi `GAP-n`, không chạy. Không API trả phí, không dữ liệu thật.
 
 ## LUẬT CỨNG
 
-1. Làm đúng SPEC 1.5. Điều chưa nói: giữ hành vi code hiện có, ghi `GAP-n` vào `PROGRESS-1C-P2.md`, làm tiếp. Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
-   (`allow_ocr=True`, `busy_is_unavailable=False` mặc định).
+1. Làm đúng SPEC 1.5. Ghi `GAP-n` vào bảng GAP của `PROGRESS-1C-P2.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm (D16-AC, `docs/reviews/templates/PROMPT-CODER-LUAT-CUNG.md`):
+   - (a) SPEC chưa nói ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
+   - (b) SPEC đọc được hai nghĩa ⟹ ghi GAP nêu cả hai cách hiểu, dừng task đó, báo điều phối.
+   - (c) Test có kỳ vọng không nằm trong bảng `C-n`/`MUT-n` ⟹ ghi GAP kèm tên test và kỳ vọng.
+   - (d) SPEC lệch code thật ⟹ ghi GAP; lệch làm đổi hành vi ⟹ dừng task, báo.
+     Hóa đơn (`/v2/extractions/invoice`, `readInvoice`) **không đổi hành vi**
+     (`allow_ocr=True`, `busy_is_unavailable=False` mặc định).
 2. `budgets` không import `ai-assist`. Cảnh báo tính lúc đọc theo Trần hiện tại. `CEILING_AI_TRUSTED` mặc định `OFF`; bật là việc Super Admin sau khi đọc báo cáo eval.
 3. Mỗi `C-n` cột Làn = P2 ≥ 1 test ở tệp ghi trong PLAN; không sửa kỳ vọng; unit spec cạnh tệp. AI-module: `uv run pytest -q --basetemp=./.pytest_temp`, `uv run ruff check src tests`
    xanh. Migration P2-0 đúng tên SPEC §5.2; gate `migration-order` đỏ ⟹ dừng phiên, báo điều phối.
