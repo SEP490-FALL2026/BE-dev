@@ -1,76 +1,85 @@
-# PLAN Đợt 3b — Quyền theo vai (R8) — bản 0.1 nháp — 16/12/2026
+# PLAN Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.2 — 16/12/2026
 
-> **Trạng thái:** nháp, đi cùng SPEC 0.1; chưa EGM, chưa giao code. SPEC thắng PLAN.
+> SPEC thắng PLAN. Chưa giao code cho tới khi readiness hẹp trên 0.2 đạt.
 >
-> - **Một làn:** Neon, nhánh `feat/d3b-role-right` từ `origin/dev` **sau khi Đợt 3 (A-cat, A-req, B) merge hết**.
-> - **Người code:** `superpowers:executing-plans` + `superpowers:test-driven-development` từng task; `create-migration` + `prisma-migration-reviewer` cho T1; `superpowers:verification-before-completion` cuối làn.
-> - **Luật cứng:** `docs/reviews/templates/PROMPT-CODER-LUAT-CUNG.md` (vùng nhạy cảm ⟹ SPEC hai nghĩa thì dừng task, hỏi).
-> - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI.
+> - **Một làn:** Neon (coder), nhánh `feat/d3b-role-right`.
+> - **Skill coder:** `superpowers:executing-plans` + `superpowers:test-driven-development` từng task; `create-migration` + `prisma-migration-reviewer` cho T1; `superpowers:verification-before-completion` cuối làn.
+> - **Luật cứng:** `../../templates/PROMPT-CODER-LUAT-CUNG.md` (vùng nhạy cảm).
+> - **Đường dẫn:** mã dưới `src/modules/`; test, `prisma/`, `docs/` tính từ gốc repo.
+> - **Trên máy** chỉ `be-quick-check` (+ `pnpm test:gates`, `pnpm arch:check` ở mỗi mốc build được); integration, http, nightly, MUT chạy CI.
 
-## Task (theo thứ tự; mốc CI sau T2 và cuối làn)
+## Bắt đầu (điều phối điền trước khi giao)
 
-### T1 — Migration (SPEC §4) · không VD riêng
+- SHA `origin/dev` sau khi Đợt 3 merge hết: `…`.
+- Tên migration chính thức (lớn hơn migration cuối trong `scripts/verify/merged-migrations.txt`): M1 `…`, M2 `…`.
+- Số operation OpenAPI trên SHA bắt đầu: `N` (sau gói = `N + 2`).
 
-- Tạo: `prisma/migrations/20261231010400_licensing_role_right_values/migration.sql`, `prisma/migrations/20261231010500_licensing_role_right_flag/migration.sql`, test migration `test/integration/licensing/role-right-migration.integration-spec.ts` (CHECK mới chặn hàng sai; guard bất biến chặn đổi `role_right`, `role_right_lot_id`).
-- Sửa: `prisma/models/licensing.prisma` (cột, quan hệ lô), `prisma/models/catalog.prisma` (enum `EvidenceOwnerKind`, `DocumentPurpose` nếu ở đó), `prisma/models/*` chứa `AssignmentSource`, `RevocationSource`.
-- Tên migration phải lớn hơn migration cuối đã merge lúc làm; không ⟹ dừng, báo điều phối.
+## Ánh xạ
 
-### T2 — Ghi quyền theo vai (SPEC §3.1) · VD-1 → VD-16 · MUT-1 → MUT-5
+| SPEC           | Task |
+| -------------- | ---- |
+| §5 Migration   | T1   |
+| §3.1, §3.2     | T2   |
+| §3.3           | T3   |
+| §3.4, §3.5     | T4   |
+| §3.6           | T5   |
+| §8 (bảng tầng) | T6   |
 
-- Tạo capability `src/modules/licensing/role-right/`:
-  - `role-right.controller.ts` (`POST /role-rights` `roleRightGrant`, `GET /role-rights` `roleRightList`, `@Controller({ version: '1' })`, `RequireRoles('IT_ADMIN')` cho POST; `IT_ADMIN`, `SUPER_ADMIN` cho GET).
-  - `role-right.service.ts` (`grant`), `role-right.policy.ts` (+ spec: ánh xạ lỗi, kiểm `ALREADY_HELD` theo gói thuần), `role-right.dto.ts` (+ spec), `role-right.errors.ts`, `role-right.http-errors.ts`, `role-right.repo.ts` (đọc `ALREADY_HELD` theo `employee_id` + `plan_id`; danh sách §3.2).
+## Task
+
+### T1 — Migration và kiểu công khai (SPEC §5) · không VD
+
+- Tạo `prisma/migrations/<M1>/migration.sql`, `prisma/migrations/<M2>/migration.sql`; test `test/integration/licensing/role-right-migration.integration-spec.ts` (ca nêu ở SPEC §5).
+- Sửa `prisma/models/licensing.prisma` (`AssignmentSource`, `RevocationSource`, ba cột, quan hệ tự tham chiếu và quan hệ lô hai phía), `prisma/models/catalog.prisma` (`EvidenceOwnerKind`, `DocumentPurpose`).
+- Cùng mốc (để typecheck xanh sau khi sinh Prisma client): `licensing/public/licensing.types.ts` (`AssignmentSource`), `licensing/public/licensing-seat-month.types.ts` (`SeatInForceSource`), `budgets/running-uncommitted/running-uncommitted.policy.ts` (`source`), `catalog/public/catalog.types.ts` (`EVIDENCE_OWNER_KINDS`, `IT_EVIDENCE_PURPOSES`), `catalog/contract/contract.policy.ts` (purpose khai được, cặp owner–purpose `LICENSE_ASSIGNMENT`/`ROLE_RIGHT_EVIDENCE`) + spec.
+- Commit M1 riêng, M2 riêng.
+
+### T2 — Ghi và danh sách (SPEC §3.1, §3.2, §4) · VD-1 → VD-15, VD-17 · MUT-1 → MUT-5
+
+- Tạo capability `licensing/role-right/`: `role-right.controller.ts` (`@Controller({ version: '1' })`, `POST /role-rights` `roleRightGrant` `IT_ADMIN`; `GET /role-rights` `roleRightList` `IT_ADMIN`, `SUPER_ADMIN`), `role-right.service.ts` (`grant`, `list`), `role-right.dto.ts` (+ spec), `role-right.errors.ts`, `role-right.http-errors.ts` (bảng SPEC §4; ví dụ OpenAPI cho mỗi mã).
 - Sửa:
-  - `licensing/assignment/assignment.repo.ts` (`NewAssignment` thêm `grantedOn`, `roleRight`, `roleRightLotId`; `toRecord` đọc cột mới).
+  - `licensing/assignment/assignment.repo.ts` (`insert` nhận `id`, `grantedOn`, `roleRight`, `roleRightOriginId`, `roleRightLotId`; `personalOfPlan`; truy vấn danh sách lọc phạm vi trước phân trang), `licensing/assignment/assignment-record.mapper.ts` (`toRecord`, `RECORD_SELECT` đọc cột mới).
   - `licensing/license-key/license-key.repo.ts` (`lockFreeOfLot`) + spec.
+  - `licensing/shared-pool/shared-pool.service.ts` (`isEnding`) + spec.
   - `licensing/licensing.module.ts` (controller, provider).
-  - `notifications` mã `ROLE_RIGHT_GRANTED` + chữ; `audit/action-catalog` `ROLE_RIGHT.GRANTED` (theo cách các mã hiện có được khai; tên tệp ghi PROGRESS).
-  - `openapi.json`, `docs/generated/*`, manifest / `openapi-example-route-codes-*` / `openapi-example-messages-*`, số route ghim `openapi-presentation.http-spec.ts` (+2).
-- Test: `test/integration/licensing/role-right.integration-spec.ts` (VD-1 → VD-13, VD-17), `test/integration/licensing/role-right-concurrency.integration-spec.ts` (VD-11, VD-14, VD-15, VD-16: 2 connection, barrier theo `test/support/concurrency-harness.ts`), `test/http/licensing/role-right.http-spec.ts` (validation body, 403).
-- **Mốc CI 1** sau T2.
+  - `audit/action-catalog/audit-action-catalog-licensing.types.ts` (`ROLE_RIGHT.GRANTED`).
+  - `openapi.json`, `docs/generated/routes.md`, `docs/generated/module-graph.md` (sinh lại), `test/support/api-coverage-manifest*.ts`, `test/support/openapi-example-route-codes-*.ts`, `test/support/openapi-example-messages-*.ts`, `test/http/platform/openapi-presentation.http-spec.ts` (`N + 2`).
+- Test: `test/integration/licensing/role-right.integration-spec.ts` (VD-1 → VD-12, VD-17), `test/integration/licensing/role-right-concurrency.integration-spec.ts` (VD-13, VD-14, VD-15 theo lịch SPEC §8), `test/http/licensing/role-right.http-spec.ts` (validation body, quyền route).
+- **Mốc CI 1:** `gh workflow run ci.yml --ref feat/d3b-role-right` trên SHA cuối của T2; xanh mới sang T3.
 
-### T3 — Bằng chứng qua route chung (SPEC §3.3) · VD-18 · MUT-11
+### T3 — Bằng chứng qua route chung (SPEC §3.3) · VD-18 · MUT-9
 
-- Tạo `licensing/role-right/role-right-evidence-read.listener.ts` (+ spec), mẫu `license-key/license-key-evidence-read.listener.ts`; đăng ký ở `licensing.module.ts`.
-- Kiểm `catalog/contract/contract.policy.ts` (danh sách purpose / cặp owner–purpose cho attach) nhận `LICENSE_ASSIGNMENT` + `ROLE_RIGHT_EVIDENCE`; sửa nếu thiếu.
+- Tạo `licensing/role-right/role-right-evidence-read.listener.ts` (+ spec); đăng ký ở `licensing.module.ts`.
+- Test VD-18 trong `role-right.integration-spec.ts` (list + link, ba người gọi).
 
-### T4 — Gia hạn + thôi vai (SPEC §3.4, §3.5) · VD-19 → VD-26 · MUT-6 → MUT-9
+### T4 — Gia hạn và job quét (SPEC §3.4, §3.5) · VD-16, VD-19 → VD-23 · MUT-6, MUT-7
 
-- Sửa `licensing/assignment/assignment-carry.repo.ts` (chép `role_right`, `role_right_lot_id`) + spec.
-- Sửa `licensing/provisioning/revocation-open.policy.ts` (+ spec), `revocation.policy.spec.ts` (danh sách nguồn ghim), `licensing/public/licensing.types.ts` (`REVOCATION_SOURCES` thêm `ROLE_ENDED`).
-- Tạo `licensing/role-right/role-right-end.job.ts`, `role-right-end.service.ts` (+ spec), theo `expiry/expiry-revocation.{job,service}.ts`; `AssignmentRepo.openRoleRights` (`assignment.repo.ts`).
-- Test thêm vào `role-right.integration-spec.ts`: VD-19 → VD-26.
+- Sửa `licensing/assignment/assignment-carry.repo.ts` (chép ba cột, `granted_on` cho hàng `role_right`) + spec; `licensing/provisioning/revocation-open.policy.ts` (+ spec), `licensing/provisioning/revocation.policy.spec.ts` (danh sách nguồn ghim), `licensing/public/licensing.types.ts` (`REVOCATION_SOURCES`).
+- Tạo `licensing/role-right/role-right-end.job.ts`, `licensing/role-right/role-right-end.service.ts` (+ spec); `AssignmentRepo.openRoleRights`; đăng ký job ở `licensing.module.ts` cạnh `ExpiryRevocationSweeper`.
+- Sinh lại `openapi.json` nếu enum nguồn thu hồi hiện trên route.
+- Test: VD-19 → VD-23 trong `role-right.integration-spec.ts`; VD-16 trong `role-right-concurrency.integration-spec.ts`.
 
-### T5 — Chi phí và danh sách nguồn (SPEC §3.6) · VD-27 · MUT-10
+### T5 — Chi phí (SPEC §3.6) · VD-24 · MUT-8
 
-- Sửa `licensing/seat-history/assignment-seat-month.repo.ts`, kiểu facade, `budgets/seat-month/seat-month-seat-facts.service.ts`, `budgets/seat-month/seat-month-plan.policy.ts` (+ spec), `licensing/assignment/assignment.dto.ts`, `department-tools.controller.ts` (mở `source` thêm `ROLE_RIGHT`).
-- Test: `test/integration/licensing/role-right-seat-month.integration-spec.ts` (VD-27).
+- Sửa `licensing/seat-history/assignment-seat-month.repo.ts`, `licensing/public/licensing-seat-month.types.ts` (`roleRight`), `budgets/seat-month/seat-month-seat-facts.service.ts`, `budgets/seat-month/seat-month-plan.policy.ts` (+ spec), `licensing/assignment/assignment.dto.ts`, `licensing/department-tools/department-tools.controller.ts` (`source` thêm `ROLE_RIGHT`; đường dẫn đúng theo `git grep`).
+- Test: `test/integration/licensing/role-right-seat-month.integration-spec.ts` (VD-24).
 
 ### T6 — Quy tắc khóa
 
-- Sửa `docs/rules/database-business.md`: ghi chú `app_users` sau `employees` (1), trước `departments` (2); ví dụ ghi R8 và job quét (SPEC §7).
-
-## VD → test
-
-| VD               | Tệp                                                                     |
-| ---------------- | ----------------------------------------------------------------------- |
-| 1–10, 12, 13, 17 | `role-right.integration-spec.ts`                                        |
-| 11, 14, 15, 16   | `role-right-concurrency.integration-spec.ts`                            |
-| 18               | `role-right.integration-spec.ts` (đọc bằng chứng qua `/evidence-files`) |
-| 19–26            | `role-right.integration-spec.ts`                                        |
-| 27               | `role-right-seat-month.integration-spec.ts`                             |
+- `docs/rules/database-business.md`: thêm dòng `app_users` (sau `employees` tầng 1, trước `departments` tầng 2).
 
 ## Cuối làn
 
-- CI + nightly trên SHA cuối; MUT-1 → MUT-11 trên nhánh `mut/d3b-<MUT>` (xóa sau khi ghi link).
-- `PROGRESS-D3B.md`: mỗi task một dòng (commit, lệnh, kết quả), bảng MUT, bảng `GAP-n`, link CI + nightly; một dòng cuối `logs.txt`.
-- Không mở PR, không merge.
+- **Mốc CI 2:** CI trên SHA cuối (`gh workflow run ci.yml --ref feat/d3b-role-right`), nightly (`gh workflow run nightly.yml --ref feat/d3b-role-right -f ref=<SHA 40 ký tự>`).
+- MUT-1 → MUT-9: mỗi MUT một nhánh `mut/d3b-mut-<n>` từ SHA xanh cuối, một thay đổi, `gh workflow run ci.yml --ref mut/d3b-mut-<n>`; log phải cho thấy **assertion của VD đích** đỏ; ghi link rồi xóa nhánh.
+- `PROGRESS-D3B.md`: mỗi task một dòng (commit, lệnh, kết quả), bảng MUT (link), bảng `GAP-n`, link CI + nightly. Một dòng cuối `D:/FPT/FALL2026/NOTE MD/logs.txt`: `<dd/mm hh:mm> feat/d3b-role-right <SHA7> CI <xanh|đỏ> <số GAP>`.
+- CI đỏ: sửa tối đa 3 vòng; vẫn đỏ ⟹ dừng, báo điều phối. Không mở PR, không merge.
 
 ## Rủi ro
 
-| Rủi ro                                          | Giảm                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| Vòng chờ khóa mới với hồ sơ nhân viên / đổi vai | Khóa `employees` trước `app_users` (SPEC §7); VD-15, VD-16 |
-| Rủi ro có sẵn của cổng mở thu hồi               | Chấp nhận (`D16-AG`, BL-D3-1); job làm lại lượt sau        |
-| Migration lệch tên sau Đợt 3                    | Kiểm tên trước khi code; gate `migration-order`            |
-| Q1–Q3 đổi khi Owner chốt                        | Sửa SPEC trước EGM                                         |
+| Rủi ro                                      | Cách giảm                                                     |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| Vòng chờ khóa với hồ sơ nhân viên / đổi vai | Thứ tự `employees → app_users` (SPEC §8); VD-13, VD-15, VD-16 |
+| Rủi ro có sẵn của cổng mở thu hồi           | Chấp nhận (`D16-AG`, BL-D3-1); job làm lại lượt sau           |
+| Migration lệch tên sau Đợt 3                | Điều phối chốt tên ở mục "Bắt đầu"                            |
+| Đổi kiểu công khai làm vỡ typecheck         | Đổi kiểu cùng mốc với enum Prisma (T1)                        |
