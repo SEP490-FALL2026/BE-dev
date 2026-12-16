@@ -95,6 +95,13 @@ import lõi (`pnpm arch:capabilities --module budgets`).
   `BUDGET_CYCLE.LOCKED`).
 - `budget-forms/` — Finance tải mẫu **BM-12** cho phiên bản nháp hoặc được trả sửa qua `GET /budget-versions/{id}/form-template`.
   Mẫu gồm số chạy sang, số chờ duyệt chi, các dòng BM-10 của đề xuất và dự phòng của phiên bản. Mỗi mẫu có tối đa 200 dòng.
+  Finance cũng có thể tải `GET /budget-cycles/{year}/form-template` với một sheet cho mỗi phòng và sheet `Kho`, rồi tải lên kỳ với `purpose: FORM`.
+  `POST /budget-versions/{id}/form-check` nhận `{ formAttachmentId }`, trả vấn đề, cảnh báo và tổng `Số chốt` để Finance đối chiếu trước khi gửi.
+  `POST /budget-versions/{id}/submission` bắt buộc cùng `formAttachmentId`. Chi tiết phiên bản trả `formCheck` đã lưu sau khi gửi.
+- Finance quản lý tệp kỳ qua `POST /budget-cycles/{year}/attachments` và `POST /budget-cycles/{year}/attachments/{id}/removal`.
+  Finance và Người duyệt chi có thể liệt kê và tải tệp kỳ. Tệp BM-12 đang được phiên bản đã gửi sử dụng chỉ gỡ được khi phiên bản trở lại trạng thái cho phép.
+  Finance tải mẫu **BM-13** tại `GET /budget-cycles/{year}/ceiling-template`, tải lên với `purpose: CEILING` và chạy `POST /budget-cycles/{year}/ceiling-document-check`.
+  Chi tiết kỳ và gói ngân sách hiển thị kết quả BM-13 cùng cảnh báo dựa trên Trần và dự phòng kho hiện tại.
 - `version/` — phiên bản: tạo, sửa số, gửi duyệt, quyết định, **ban hành** (budget-review-v2 R5: `APPROVE` ⟹ `APPROVED_AWAITING_ISSUE`; Finance ban hành một hoặc nhiều phiên bản bằng một mã email, `version/issuance/`, `POST /budget-version-issuances[/confirmation-challenges]`, mục đích `BUDGET_VERSION_ISSUE`; lúc đó mới là `APPROVED` hiện hành và cam kết chờ được gắn), lịch sử (US-06-09, US-06-11); `budget-versions.controller.ts`;
   `VersionService`, `VersionDecisionService` (`VersionDecisionJudge` + `VersionDecisionWriter`; `decision` nhận `checklist` của bước `4.7`, `QĐ-111ap`: _Không_ khóa `APPROVE`, `RETURN` lấy lý do từ các mục _Không_ khi không gõ; `APPROVE` kiểm lại Trần năm trừ dự phòng kho, mục `4.7-02`, trước khi duyệt: 409 `BUDGET_VERSION.OVER_CEILING`), `VersionCreationService`,
   `VersionBaselineCreationService`, `VersionFigures`, `VersionTrail`, `VersionAccessService`. Một số cho cả năm, không dòng (`QĐ-111ac`,
