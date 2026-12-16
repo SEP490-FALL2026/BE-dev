@@ -93,6 +93,8 @@ import lõi (`pnpm arch:capabilities --module budgets`).
   Gửi, gửi lại và rút chỉ khi kỳ năm đang mở. Finance trả về chỉ trước hạn nộp
   (`proposalWorkRefusal` ở `cycle/cycle.policy.ts`: nháp/không có kỳ ⟹ 409 `BUDGET_CYCLE.NOT_OPEN`, từ ngày sau hạn nộp ⟹ 409
   `BUDGET_CYCLE.LOCKED`).
+- `budget-forms/` — Finance tải mẫu **BM-12** cho phiên bản nháp hoặc được trả sửa qua `GET /budget-versions/{id}/form-template`.
+  Mẫu gồm số chạy sang, số chờ duyệt chi, các dòng BM-10 của đề xuất và dự phòng của phiên bản. Mỗi mẫu có tối đa 200 dòng.
 - `version/` — phiên bản: tạo, sửa số, gửi duyệt, quyết định, **ban hành** (budget-review-v2 R5: `APPROVE` ⟹ `APPROVED_AWAITING_ISSUE`; Finance ban hành một hoặc nhiều phiên bản bằng một mã email, `version/issuance/`, `POST /budget-version-issuances[/confirmation-challenges]`, mục đích `BUDGET_VERSION_ISSUE`; lúc đó mới là `APPROVED` hiện hành và cam kết chờ được gắn), lịch sử (US-06-09, US-06-11); `budget-versions.controller.ts`;
   `VersionService`, `VersionDecisionService` (`VersionDecisionJudge` + `VersionDecisionWriter`; `decision` nhận `checklist` của bước `4.7`, `QĐ-111ap`: _Không_ khóa `APPROVE`, `RETURN` lấy lý do từ các mục _Không_ khi không gõ; `APPROVE` kiểm lại Trần năm trừ dự phòng kho, mục `4.7-02`, trước khi duyệt: 409 `BUDGET_VERSION.OVER_CEILING`), `VersionCreationService`,
   `VersionBaselineCreationService`, `VersionFigures`, `VersionTrail`, `VersionAccessService`. Một số cho cả năm, không dòng (`QĐ-111ac`,

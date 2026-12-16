@@ -58,7 +58,7 @@ flowchart BT
   budgets -->|11| licensing
   budgets -->|13| notifications
   budgets -->|6| operating_parameters
-  budgets -->|29| organization
+  budgets -->|30| organization
   budgets -->|8| policies
   catalog -->|38| audit
   catalog -->|12| finance

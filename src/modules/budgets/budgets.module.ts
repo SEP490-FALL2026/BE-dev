@@ -11,6 +11,9 @@ import { IdentityAccessConfirmationFacadeModule } from '../identity-access/ident
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { OrganizationReadApi } from '../organization/public/organization-read.api';
+import { BudgetFormsController } from './budget-forms/budget-forms.controller';
+import { VERSION_FORM_DEPARTMENT, VersionFormTemplateService } from './budget-forms/version-form-template.service';
 import { BudgetCostCenterUseReader } from './commitment/budget-cost-center-use.listener';
 import { BudgetHeadChangeListener } from './proposal/budget-head-change.listener';
 import { BudgetSpendingApproverGrantCheck } from './proposal/spending-approver-grant.listener';
@@ -190,6 +193,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ObjectStorageModule,
   ],
   controllers: [
+    BudgetFormsController,
     BudgetProposalsController,
     BudgetVersionsController,
     VersionIssuanceController,
@@ -210,6 +214,17 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetAdjustmentRequestController,
   ],
   providers: [
+    VersionFormTemplateService,
+    {
+      provide: VERSION_FORM_DEPARTMENT,
+      useFactory: (organization: OrganizationReadApi) => async (costCenterId: string) => {
+        const [center] = await organization.costCentersByIds([costCenterId]);
+        if (center?.kind !== 'UNIT') return null;
+        const department = await organization.getDepartmentBrief(center.departmentId);
+        return department ? { code: center.code, name: department.name } : null;
+      },
+      inject: [OrganizationReadApi],
+    },
     BudgetProposalTemplateListener,
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },

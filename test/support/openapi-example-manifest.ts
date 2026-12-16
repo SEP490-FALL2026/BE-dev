@@ -373,6 +373,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
 export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'authLogout 204': 'Signed out: 204 No Content has no body (@RawResponse).',
   'importTemplateGet 200': 'A file (xlsx or csv) sent as raw bytes with its own content type (@RawResponse).',
+  'budgetVersionFormTemplate 200': 'A BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
   ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};

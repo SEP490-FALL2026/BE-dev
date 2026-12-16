@@ -269,6 +269,10 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       ],
       '422': ['BUDGET.YEAR_ENDED', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
     },
+    budgetVersionFormTemplate: {
+      '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
+      '409': ['BUDGET.VERSION_NOT_EDITABLE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
+    },
     budgetVersionGet: {
       '403': ['AUTHORIZATION.FORBIDDEN'],
       '404': ['BUDGET.VERSION_NOT_FOUND'],
