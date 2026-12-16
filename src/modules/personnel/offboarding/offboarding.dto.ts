@@ -184,9 +184,10 @@ export const offboardingDetailSchema = offboardingSummarySchema.extend({
     .strictObject({
       leftOn: z.string(),
       leftAt: z.iso.datetime(),
-      /** The account that marked the person left; null when the controlled procedure recorded the sudden departure. */
+      /** The account that marked the person left, or null for a system or controlled procedure action. */
       leftByAppUserId: z.uuid().nullable(),
       leftByProcedure: z.boolean(),
+      leftBySystem: z.boolean().optional().describe('True when the hourly sweep marked the departure left.'),
     })
     .nullable(),
   /** How the handover was cancelled; null while it was not, and in the minimal projection. */
@@ -285,6 +286,7 @@ const changeSchema = z.strictObject({
     'LAST_DAY_CHANGED',
     'CANCELLED',
     'MARKED_LEFT',
+    'MARKED_LEFT_BY_SYSTEM',
     'ACCOUNT_LOCK_RECORDED',
     'REVOCATIONS_OPENED',
     'CLOSED',

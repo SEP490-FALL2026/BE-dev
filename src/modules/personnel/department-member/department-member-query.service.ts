@@ -83,7 +83,18 @@ export class DepartmentMemberQueryService {
     const today = await this.requireMember(principal, departmentId, employeeId);
     const { items, total } = await this.licensing.pageHeldSoftwareOf(employeeId, today, slice(query));
 
-    return pageOf(items, total, query.page, query.pageSize);
+    return pageOf(
+      items.map(({ revocation, ...right }) => ({
+        ...right,
+        revocation: revocation && {
+          ...revocation,
+          overdue: revocation.dueOn !== null && revocation.dueOn < today,
+        },
+      })),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** Throws DepartmentMemberRefusedError (`OUT_OF_SCOPE`, `NOT_FOUND`). */

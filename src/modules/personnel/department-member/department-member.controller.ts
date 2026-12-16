@@ -83,7 +83,7 @@ export class DepartmentMemberController {
   @ApiSuccessResponse(DepartmentMemberSoftwareRightPageResponseDto, {
     message: 'DEPARTMENT_MEMBER.SOFTWARE_RIGHTS_LISTED',
     description:
-      'A page of the personal seats the person holds today, oldest first: the software and the plan by name, since when and until when. No price, key, account identifier or reason of the grant.',
+      'A page of the personal seats the person holds today, oldest first: the software and plan by name, since when and until when, and the source, due day and overdue flag of an open revocation. No price, key, account identifier or reason of the grant.',
   })
   @ApiErrorResponses(...COMMON)
   async softwareRights(

@@ -86,6 +86,9 @@ export const ROUTE_ERROR_CODES_ORGANIZATION: Readonly<
   departmentSuccessorClear: {
     '404': ['DEPARTMENT.NOT_FOUND'],
   },
+  departmentSuccessorCandidatesList: {
+    '404': ['DEPARTMENT.NOT_FOUND'],
+  },
   departmentSuccessorDesignate: {
     '404': ['DEPARTMENT.NOT_FOUND'],
     '409': ['DEPARTMENT.HEAD_SUCCESSOR_ALREADY_NAMED', 'DEPARTMENT.INACTIVE'],

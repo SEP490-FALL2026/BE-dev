@@ -343,4 +343,14 @@ export const LICENSING_TEXTS = {
         'The task to reclaim the {applicationId:name} seat held by {employeeId:name} is past its due date ({dueOn:date}). Open the task list to act.',
     },
   },
+  REVOCATION_TASK_OVERDUE: {
+    vi: {
+      title: 'Tác vụ thu hồi quá hạn',
+      message: 'Quyền của {employeeId:name} ở {applicationId:name} quá hạn thu hồi từ {dueOn:date}.',
+    },
+    en: {
+      title: 'Revocation task overdue',
+      message: 'The right of {employeeId:name} on {applicationId:name} was due to be revoked on {dueOn:date}.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

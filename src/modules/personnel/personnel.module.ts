@@ -9,8 +9,12 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestsModule } from '../requests/requests.module';
 import { DepartmentMemberController } from './department-member/department-member.controller';
+import { SuccessorCandidatesController } from './successor-candidates/successor-candidates.controller';
+import { SuccessorCandidatesService } from './successor-candidates/successor-candidates.service';
 import { DepartureClosureSweeper } from './departure-closure/departure-closure.job';
 import { DepartureClosureRepo } from './departure-closure/departure-closure.repo';
+import { DepartureLeftSweepRepo } from './departure-closure/departure-left-sweep.repo';
+import { DepartureLeftSweepService } from './departure-closure/departure-left-sweep.service';
 import { DepartureClosureService } from './departure-closure/departure-closure.service';
 import { MailboxLockRevocationListener } from './departure-closure/mailbox-lock-revocation.listener';
 import { MailboxLockController } from './departure-closure/mailbox-lock.controller';
@@ -182,6 +186,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     ItHandoverController,
     OpenRequestsController,
     DepartmentMemberController,
+    SuccessorCandidatesController,
     MeDepartureNoticeController,
     MeDepartmentTransferController,
     SuperAdminWatchController,
@@ -196,6 +201,8 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     ItHandoverMilestoneService,
     ItHandoverRecorder,
     DepartureClosureRepo,
+    DepartureLeftSweepRepo,
+    DepartureLeftSweepService,
     DepartureClosureService,
     DepartureClosureSweeper,
     MailboxLockService,
@@ -275,6 +282,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     OpenRequestsService,
     OpenRequestsSource,
     DepartmentMemberQueryService,
+    SuccessorCandidatesService,
     RoleDutiesRepo,
     RoleDutiesService,
     RoleDutiesViewService,

@@ -237,6 +237,12 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['ProvisioningTask'],
   },
   {
+    action: 'PROVISIONING_TASK.REVOCATION_OVERDUE',
+    label: 'Nhắc tác vụ thu hồi quá hạn',
+    module: 'licensing',
+    resourceTypes: ['ProvisioningTask'],
+  },
+  {
     action: 'SAAS_ISSUE.ASSIGNED',
     label: 'Phân công xử lý sự cố tài khoản SaaS',
     module: 'licensing',

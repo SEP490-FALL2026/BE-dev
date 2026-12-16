@@ -15,6 +15,7 @@ export const API_COVERAGE_ORGANIZATION: readonly string[] = [
   'GET /api/v1/departments/{id}/employees/{employeeId}',
   'GET /api/v1/departments/{id}/employees/{employeeId}/software-rights',
   'GET /api/v1/departments/{id}/employees/{employeeId}/open-requests',
+  'GET /api/v1/departments/{id}/successor-candidates',
   'POST /api/v1/departments/{id}/head-assignments',
   'POST /api/v1/departments/{id}/head-vacancies',
   'POST /api/v1/departments/{id}/successor-designations',

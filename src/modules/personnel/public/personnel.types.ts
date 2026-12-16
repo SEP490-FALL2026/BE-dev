@@ -11,12 +11,14 @@ import type { AuditValue } from '../../audit/public/audit.types';
  */
 export type PersonnelActor =
   | { kind: 'USER'; principal: AuthenticatedPrincipal }
+  | { kind: 'SYSTEM' }
   | { kind: 'OPERATOR'; ticketId: string; ticketRef: string; context?: { readonly [key: string]: AuditValue } };
 
 export const userActor = (principal: AuthenticatedPrincipal): PersonnelActor => ({ kind: 'USER', principal });
 
-/** The two columns that say who did an event: an application account or the ticket, exactly one of them set. */
+/** The account or ticket for a person’s action. A system action has neither. */
 export function actorColumns(actor: PersonnelActor): { appUserId: string | null; ticketId: string | null } {
+  if (actor.kind === 'SYSTEM') return { appUserId: null, ticketId: null };
   return actor.kind === 'USER'
     ? { appUserId: actor.principal.appUserId, ticketId: null }
     : { appUserId: null, ticketId: actor.ticketId };

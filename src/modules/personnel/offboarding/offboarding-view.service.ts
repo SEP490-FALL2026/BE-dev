@@ -10,12 +10,7 @@ import { PersonnelAccessRefusedError } from '../public/personnel.errors';
 import { readAccessOf, type ReadAccess } from '../personnel-self-action.policy';
 import { RoleDutiesService } from '../role-duties/role-duties.service';
 import { OffboardingDetailService } from './detail/offboarding-detail.service';
-import type {
-  OffboardingChangeWire,
-  OffboardingDetailWire,
-  OffboardingRightWire,
-  OffboardingSummaryWire,
-} from './offboarding.dto';
+import type { OffboardingDetailWire, OffboardingRightWire, OffboardingSummaryWire } from './offboarding.dto';
 import { OffboardingRefusedError } from './offboarding.errors';
 import { toChange, toRight, toSummary } from './offboarding.mapper';
 import { OffboardingListRepo } from './offboarding-list.repo';
@@ -157,7 +152,7 @@ export class OffboardingViewService {
     actor: AuthenticatedPrincipal,
     id: string,
     page: { page: number; pageSize: number },
-  ): Promise<Paged<OffboardingChangeWire>> {
+  ): Promise<Paged<ReturnType<typeof toChange>>> {
     if (readAccessOf(actor) !== 'FULL') throw new PersonnelAccessRefusedError('FORBIDDEN');
     if (!(await this.repo.find(id))) throw new OffboardingRefusedError('NOT_FOUND');
     const { items, total } = await this.repo.listChanges(id, page);

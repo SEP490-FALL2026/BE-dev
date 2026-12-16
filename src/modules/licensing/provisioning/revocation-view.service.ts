@@ -68,7 +68,8 @@ export class RevocationViewService {
 
   /**
    * The software a person holds on `onDate`, one page and how many there are in all: the plan and its application by name, and the
-   * days the seat begins and ends. Three statements however many seats (the page, the count, the names of the page).
+   * days the seat begins and ends, with the earliest deadline of an open revocation. The number of statements is bounded
+   * for any page size.
    */
   async heldSoftwareOf(
     employeeId: string,
@@ -94,6 +95,7 @@ export class RevocationViewService {
                 planName: plan.planName,
                 grantedOn: row.effectiveFrom,
                 endsOn: row.validUntil,
+                revocation: row.revocation,
               },
             ]
           : [];

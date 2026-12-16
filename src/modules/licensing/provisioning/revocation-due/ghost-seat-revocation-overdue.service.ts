@@ -2,17 +2,21 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import { isWorkingDay } from '../../../../core/working-days';
 import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
+import { AuditApi } from '../../../audit/public/audit.api';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { licensingAuditEvent } from '../../licensing-audit-event.mapper';
 import { GhostSeatRevocationOverdueRepo } from './ghost-seat-revocation-overdue.repo';
 import { overdueRecipientsOf } from './revocation-overdue-recipient.policy';
 
 const PAGE = 200;
 type OverdueTask = Awaited<ReturnType<GhostSeatRevocationOverdueRepo['page']>>[number];
+type OverdueCode = 'GHOST_SEAT_REVOCATION_OVERDUE' | 'REVOCATION_TASK_OVERDUE';
 
+/** Reminds IT about late revocation tasks across sources, with departures handled by the departure case reminder. */
 @Injectable()
 export class GhostSeatRevocationOverdueService {
   constructor(
@@ -23,6 +27,7 @@ export class GhostSeatRevocationOverdueService {
     private readonly notifications: NotificationsApi,
     private readonly parameters: OperatingParametersApi,
     private readonly organization: OrganizationReadApi,
+    private readonly audit: AuditApi,
   ) {}
 
   async noticeOverdue(now: Date = new Date()): Promise<number> {
@@ -80,7 +85,8 @@ export class GhostSeatRevocationOverdueService {
         applicationId,
         dueOn: task.dueOn,
       };
-      if (await this.tell(organizationId, today, recipients, params)) told += 1;
+      const code = task.hasOverdueGhostSeat ? 'GHOST_SEAT_REVOCATION_OVERDUE' : 'REVOCATION_TASK_OVERDUE';
+      if (await this.tell(organizationId, today, recipients, params, code)) told += 1;
     }
     return told;
   }
@@ -96,19 +102,35 @@ export class GhostSeatRevocationOverdueService {
       applicationId: string;
       dueOn: BusinessDate;
     },
+    code: OverdueCode,
   ): Promise<boolean> {
     return this.runner.run(async (tx) => {
+      const eventKey = `GHOST_SEAT_REVOCATION_OVERDUE:${params.taskId}:${today}`;
       let written = false;
       for (const recipientEmployeeId of recipients) {
         const created = await this.notifications.notifyInApp(tx, {
           organizationId,
           recipientEmployeeId,
-          code: 'GHOST_SEAT_REVOCATION_OVERDUE',
+          code,
           subject: { type: 'PROVISIONING_TASK', id: params.taskId },
           params,
-          eventKey: `GHOST_SEAT_REVOCATION_OVERDUE:${params.taskId}:${today}`,
+          eventKey,
         });
         if (created) written = true;
+      }
+      if (written) {
+        await this.audit.record(
+          tx,
+          licensingAuditEvent(
+            { kind: 'SYSTEM', correlationId: eventKey },
+            organizationId,
+            'PROVISIONING_TASK.REVOCATION_OVERDUE',
+            'ProvisioningTask',
+            params.taskId,
+            null,
+            { ...params, code, day: today },
+          ),
+        );
       }
       return written;
     });

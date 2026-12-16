@@ -130,9 +130,19 @@ export class OffboardingRepo {
   }
 
   async find(id: string, tx?: DbTx): Promise<OffboardingRecord | null> {
-    const row = await (tx ?? this.prisma).offboardingCase.findUnique({ where: { id } });
+    const db = tx ?? this.prisma;
+    const row = await db.offboardingCase.findUnique({ where: { id } });
+    if (!row) return null;
 
-    return row && toRecord(row);
+    const record = toRecord(row);
+    if (record.state === 'LEFT' && record.leftByAppUserId === null) {
+      const marker = await db.offboardingCaseChange.findFirst({
+        where: { caseId: id, kind: 'MARKED_LEFT_BY_SYSTEM' },
+        select: { id: true },
+      });
+      record.leftBySystem = marker !== null;
+    }
+    return record;
   }
 
   /** The row held `FOR UPDATE` until the transaction ends, read after the lock; null when there is none. */
@@ -212,7 +222,11 @@ export class OffboardingRepo {
     return toRecord(row);
   }
 
-  async markLeft(tx: DbTx, id: string, by: { appUserId: string; leftOn: BusinessDate }): Promise<OffboardingRecord> {
+  async markLeft(
+    tx: DbTx,
+    id: string,
+    by: { appUserId: string | null; leftOn: BusinessDate },
+  ): Promise<OffboardingRecord> {
     const row = await tx.offboardingCase.update({
       where: { id },
       data: { state: 'LEFT', leftOn: toDateColumn(by.leftOn), leftAt: new Date(), leftByAppUserId: by.appUserId },
