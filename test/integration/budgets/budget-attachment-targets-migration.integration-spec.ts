@@ -36,9 +36,19 @@ describe('budget_attachments target migration 5500/5600 (C-26a, C-26b, C-26c)', 
     const costCenterId = await freshCostCenter();
     await h.ctx.sql.query(
       `INSERT INTO budget_proposals
-         (id, organization_id, cost_center_id, year, state, total_minor, currency, submitted_by_employee_id)
-       VALUES ($1, $2, $3, 2027, $4::"BudgetProposalState", 100, 'VND', $5)`,
-      [id, h.seed.organizationId, costCenterId, state, employeeId],
+         (id, organization_id, cost_center_id, year, state, total_minor, currency, submitted_by_employee_id,
+          returned_reason, returned_by_employee_id, returned_at)
+       VALUES ($1, $2, $3, 2027, $4::"BudgetProposalState", 100, 'VND', $5, $6, $7, $8)`,
+      [
+        id,
+        h.seed.organizationId,
+        costCenterId,
+        state,
+        employeeId,
+        state === 'RETURNED' ? 'Needs revision' : null,
+        state === 'RETURNED' ? employeeId : null,
+        state === 'RETURNED' ? new Date() : null,
+      ],
     );
     return { id, costCenterId };
   };
