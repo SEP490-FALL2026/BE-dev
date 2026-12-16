@@ -93,4 +93,16 @@ export class CycleReserveService {
       ),
     );
   }
+
+  async inReview(cycle: CycleRecord, tx?: DbTx): Promise<boolean> {
+    return (await this.versions.yearsWithVersionInReview(cycle.organizationId, [cycle.year], tx)).has(cycle.year);
+  }
+
+  async inReviewYearsOf(cycles: readonly CycleRecord[]): Promise<Set<number>> {
+    if (cycles.length === 0) return new Set();
+    return this.versions.yearsWithVersionInReview(
+      cycles[0].organizationId,
+      cycles.map((cycle) => cycle.year),
+    );
+  }
 }

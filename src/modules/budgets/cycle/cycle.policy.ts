@@ -94,6 +94,7 @@ export interface CycleUpdate {
 
 export type CycleChangePlan =
   | { kind: 'LOCKED' }
+  | { kind: 'RESERVE_LOCKED_BY_REVIEW' }
   | { kind: 'DEADLINES_INVALID' }
   | { kind: 'RESERVE_OVER_CEILING' }
   | { kind: 'DEADLINE_IN_PAST' }
@@ -200,17 +201,18 @@ function ceilingRaiseRefusal(
 function lockedRefusal(
   update: CycleUpdate,
   stored: StoredCycle,
-  locked: { allDepartmentsApproved: boolean; approvedCarriedOverTotalMinor?: bigint },
-): { kind: 'LOCKED' | 'REASON_REQUIRED' } | null {
+  locked: { allDepartmentsApproved: boolean; inReview: boolean; approvedCarriedOverTotalMinor?: bigint },
+): { kind: 'LOCKED' | 'RESERVE_LOCKED_BY_REVIEW' | 'REASON_REQUIRED' } | null {
   if (isCeilingOnlyUpdate(update)) {
     return ceilingRaiseRefusal(update, stored, locked.approvedCarriedOverTotalMinor ?? 0n);
   }
+  if (isReserveOnlyUpdate(update) && locked.inReview) return { kind: 'RESERVE_LOCKED_BY_REVIEW' };
   if (locked.allDepartmentsApproved || !isReserveOnlyUpdate(update)) return { kind: 'LOCKED' };
   return !update.reason ? { kind: 'REASON_REQUIRED' } : null;
 }
 
 /**
- * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21, `SPEC §4.2.5(b)`). A locked cycle changes only the reserve with a reason until every department has an undetached approval, OR raises only the annual ceiling with a reason up to `Σ APPROVED carried-over + sharedPoolReserve` when that sum already exceeds the current ceiling. A draft takes any, with no reason. An open one may move the submission deadline to
+ * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21, `SPEC §4.2.5(b)`, `SPEC §4.9`). A locked cycle changes only the reserve with a reason while no version is in review and until every department has an undetached approval, OR raises only the annual ceiling with a reason up to `Σ APPROVED carried-over + sharedPoolReserve` when that sum already exceeds the current ceiling. A draft takes any, with no reason. An open one may move the submission deadline to
  * today or later, and change the annual ceiling or the reserve, each with a reason that is kept; the decision deadline and the priorities
  * move freely. A change that changes nothing is `NOTHING`: no write and no record.
  */
@@ -219,7 +221,7 @@ export function planCycleChange(
   update: CycleUpdate,
   stored: StoredCycle,
   today: BusinessDate,
-  locked: { allDepartmentsApproved: boolean; approvedCarriedOverTotalMinor?: bigint },
+  locked: { allDepartmentsApproved: boolean; inReview: boolean; approvedCarriedOverTotalMinor?: bigint },
 ): CycleChangePlan {
   if (state === 'LOCKED') {
     const refusal = lockedRefusal(update, stored, locked);

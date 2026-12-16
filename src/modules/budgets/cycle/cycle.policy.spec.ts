@@ -20,8 +20,8 @@ describe('reserve after lock (budget-pool O-1)', () => {
     sharedPoolReserveMinor: 200_000_000n,
     priorities: null,
   };
-  const plan = (update: object, allDepartmentsApproved = false) =>
-    planCycleChange('LOCKED', update, stored, '2026-12-05', { allDepartmentsApproved });
+  const plan = (update: object, allDepartmentsApproved = false, inReview = false) =>
+    planCycleChange('LOCKED', update, stored, '2026-12-05', { allDepartmentsApproved, inReview });
   it('VD-1: changes only the reserve with a reason while one department is not approved', () => {
     expect(plan({ sharedPoolReserveMinor: 150_000_000n, reason: 'Balance after proposals' })).toMatchObject({
       kind: 'CHANGE',
@@ -46,6 +46,49 @@ describe('reserve after lock (budget-pool O-1)', () => {
     expect(allDepartmentsApprovedOf([], new Map(), new Set())).toBe(true);
     expect(allDepartmentsApprovedOf(['DES'], new Map(), new Set())).toBe(false);
     expect(allDepartmentsApprovedOf(['DES'], new Map([['DES', 'cc']]), new Set(['cc']))).toBe(true);
+  });
+  it.each([
+    [
+      'C-44: reserve change while inReview',
+      { sharedPoolReserveMinor: 150_000_000n, reason: 'x' },
+      false,
+      true,
+      'RESERVE_LOCKED_BY_REVIEW',
+    ],
+    [
+      'C-44b: unchanged reserve without reason while inReview',
+      { sharedPoolReserveMinor: 200_000_000n },
+      false,
+      true,
+      'RESERVE_LOCKED_BY_REVIEW',
+    ],
+    [
+      'C-60 (MUT-22): inReview takes precedence over allDepartmentsApproved',
+      { sharedPoolReserveMinor: 150_000_000n, reason: 'x' },
+      true,
+      true,
+      'RESERVE_LOCKED_BY_REVIEW',
+    ],
+    [
+      'mixed fields while inReview stay LOCKED',
+      { sharedPoolReserveMinor: 150_000_000n, priorities: 'focus', reason: 'x' },
+      false,
+      true,
+      'LOCKED',
+    ],
+  ] as const)('%s', (_label, update, allApproved, inReview, kind) => {
+    expect(plan(update, allApproved, inReview)).toEqual({ kind });
+  });
+  it('keeps ceiling-only raise allowed when inReview is true', () => {
+    expect(
+      planCycleChange(
+        'LOCKED',
+        { annualCeilingMinor: 2_100_000_000n, reason: 'cover carried over' },
+        stored,
+        '2026-12-05',
+        { allDepartmentsApproved: false, inReview: true, approvedCarriedOverTotalMinor: 1_900_000_000n },
+      ),
+    ).toMatchObject({ kind: 'CHANGE', ceilingChanged: true });
   });
 });
 
@@ -99,7 +142,7 @@ describe('the state of a cycle (QĐ-111z, BG-1)', () => {
 
 describe('what a change of a cycle may be, by its state (QĐ-111z, R-14, US-06-15 AC-21)', () => {
   const change = (state: 'DRAFT' | 'OPEN' | 'LOCKED', update: object, today = '2026-11-15') =>
-    planCycleChange(state, update, STORED, today, { allDepartmentsApproved: true });
+    planCycleChange(state, update, STORED, today, { allDepartmentsApproved: true, inReview: false });
 
   it('budget-pool O-1: refuses every change of a locked cycle after all departments are approved', () => {
     expect(change('LOCKED', { submissionDeadline: '2026-12-20', reason: 'late' })).toEqual({ kind: 'LOCKED' });
@@ -109,7 +152,7 @@ describe('what a change of a cycle may be, by its state (QĐ-111z, R-14, US-06-1
   });
 
   it('VD-17d (MUT-15, MUT-24): allows ceiling-only raise past LOCKED up to approvedCarriedOver + reserve, refuses above or mixed fields', () => {
-    const lockedCtx = { allDepartmentsApproved: true, approvedCarriedOverTotalMinor: 950n };
+    const lockedCtx = { allDepartmentsApproved: true, inReview: false, approvedCarriedOverTotalMinor: 950n };
     // STORED: annualCeilingMinor = 1000n, sharedPoolReserveMinor = 100n -> required floor = 1050n > 1000n
     expect(
       planCycleChange(
@@ -216,7 +259,7 @@ describe('what a change of a cycle may be, by its state (QĐ-111z, R-14, US-06-1
       { sharedPoolReserveMinor: 0n },
       { ...STORED, sharedPoolReserveMinor: null },
       '2026-11-15',
-      { allDepartmentsApproved: true },
+      { allDepartmentsApproved: true, inReview: false },
     );
 
     expect(plan).toMatchObject({ kind: 'CHANGE', reserveChanged: true });
@@ -289,7 +332,7 @@ describe('proposalWorkRefusal (BM-10 is sent, sent again, taken back or given ba
 
 describe('isReserveOverCeiling and planCycleChange reserve cap', () => {
   const change = (state: 'DRAFT' | 'OPEN' | 'LOCKED', update: object, today = '2026-11-15') =>
-    planCycleChange(state, update, STORED, today, { allDepartmentsApproved: true });
+    planCycleChange(state, update, STORED, today, { allDepartmentsApproved: true, inReview: false });
 
   it('refuses when shared-pool reserve exceeds annual ceiling, and allows when equal', () => {
     expect(isReserveOverCeiling(1000n, 1001n)).toBe(true);

@@ -13,6 +13,7 @@ import {
   BudgetCycleDeadlinesInvalidError,
   BudgetCycleExistsError,
   BudgetCycleLockedError,
+  BudgetCycleReserveLockedByReviewError,
   BudgetCycleNotDraftError,
   BudgetCycleNotFoundError,
   BudgetCycleReasonRequiredError,
@@ -160,9 +161,9 @@ export class CycleService {
             items[0].organizationId,
             items.map((item) => item.year),
           );
-    const approvedYears = await this.reserve.approvedYearsOf(
-      items.filter((item) => cycleStateOf(item, today) === 'LOCKED'),
-    );
+    const lockedCycles = items.filter((item) => cycleStateOf(item, today) === 'LOCKED');
+    const approvedYears = await this.reserve.approvedYearsOf(lockedCycles);
+    const inReviewYears = await this.reserve.inReviewYearsOf(lockedCycles);
     return pageOf(
       items.map((item) => {
         const { priorities, ...summary } = this.view(
@@ -171,6 +172,7 @@ export class CycleService {
           today,
           thresholds,
           approvedYears.has(item.year),
+          inReviewYears.has(item.year),
           deltas.get(item.year) ?? 0n,
         );
         void priorities;
@@ -224,15 +226,7 @@ export class CycleService {
     // The amounts are read in the currency the cycle was made in, not in the reporting currency of today.
     const update = updateOf(body, await this.facts.parserOf(cycle.currency, tx));
     const state = cycleStateOf(cycle, today);
-    const allDepartmentsApproved = state === 'LOCKED' ? await this.reserve.allDepartmentsApproved(cycle, tx) : false;
-    const approvedCarriedOverTotalMinor =
-      state === 'LOCKED' && update.annualCeilingMinor !== undefined
-        ? await this.reserve.approvedCarriedOverTotal(year, tx)
-        : 0n;
-    const plan = planCycleChange(state, update, cycle, today, {
-      allDepartmentsApproved,
-      approvedCarriedOverTotalMinor,
-    });
+    const plan = planCycleChange(state, update, cycle, today, await this.lockedContext(tx, cycle, state, update));
     if (plan.kind !== 'CHANGE' && plan.kind !== 'NOTHING') throw this.refusal(plan, year);
     await this.reserve.requireChange(tx, cycle, update, plan, state);
     if (plan.kind === 'NOTHING') return cycle;
@@ -260,6 +254,18 @@ export class CycleService {
     }
 
     return after;
+  }
+
+  private async lockedContext(tx: DbTx, cycle: CycleRecord, state: CycleState, update: CycleUpdate) {
+    if (state !== 'LOCKED') {
+      return { allDepartmentsApproved: false, inReview: false, approvedCarriedOverTotalMinor: 0n };
+    }
+    return {
+      allDepartmentsApproved: await this.reserve.allDepartmentsApproved(cycle, tx),
+      inReview: await this.reserve.inReview(cycle, tx),
+      approvedCarriedOverTotalMinor:
+        update.annualCeilingMinor !== undefined ? await this.reserve.approvedCarriedOverTotal(cycle.year, tx) : 0n,
+    };
   }
 
   /** The head of each department of the year, today (none for a department nobody heads): the active departments that take effect by the end of that year. */
@@ -338,6 +344,8 @@ export class CycleService {
     switch (plan.kind) {
       case 'LOCKED':
         return new BudgetCycleLockedError(year);
+      case 'RESERVE_LOCKED_BY_REVIEW':
+        return new BudgetCycleReserveLockedByReviewError(year);
       case 'DEADLINES_INVALID':
         return new BudgetCycleDeadlinesInvalidError();
       case 'RESERVE_OVER_CEILING':
@@ -356,6 +364,7 @@ export class CycleService {
     today: BusinessDate,
     thresholds: { warnPercent: number; capPercent: number },
     allApproved: boolean,
+    inReview: boolean,
     poolDelta: bigint,
   ): CycleWire {
     const state: CycleState = cycleStateOf(cycle, today);
@@ -378,18 +387,21 @@ export class CycleService {
       available: format(available > 0n ? available : 0n),
       priorities: cycle.priorities,
       status: state,
-      reserveEditable: !isPastYear(cycle.year, Number(today.slice(0, 4))) && (state !== 'LOCKED' || !allApproved),
+      reserveEditable:
+        !isPastYear(cycle.year, Number(today.slice(0, 4))) && (state !== 'LOCKED' || (!allApproved && !inReview)),
       openedAt: cycle.openedAt?.toISOString() ?? null,
     };
   }
 
   private async wire(cycle: CycleRecord, today: BusinessDate): Promise<CycleWire> {
+    const locked = cycleStateOf(cycle, today) === 'LOCKED' ? [cycle] : [];
     return this.view(
       cycle,
       await this.facts.formatter(cycle.currency),
       today,
       await this.reserve.thresholds(),
-      (await this.reserve.approvedYearsOf(cycleStateOf(cycle, today) === 'LOCKED' ? [cycle] : [])).has(cycle.year),
+      (await this.reserve.approvedYearsOf(locked)).has(cycle.year),
+      (await this.reserve.inReviewYearsOf(locked)).has(cycle.year),
       await this.budgetFacts.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year),
     );
   }

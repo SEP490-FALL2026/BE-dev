@@ -59555,7 +59555,7 @@
             }
           },
           "409": {
-            "description": "The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).",
+            "description": "The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), a budget version of the year is waiting for review or issue (BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -59567,6 +59567,18 @@
                       "error": {
                         "code": "BUDGET_CYCLE.LOCKED",
                         "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                        "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW": {
+                    "summary": "The shared-pool reserve of 2027 cannot be changed while a budget version is waiting for review or issue.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW",
+                        "message": "The shared-pool reserve of 2027 cannot be changed while a budget version is waiting for review or issue.",
                         "details": { "year": 2027 },
                         "requestId": "req_example"
                       }
