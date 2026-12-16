@@ -10,6 +10,10 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
+> **Trạng thái 16/12/2026:** Đ1 (+ 1b) và Đ2 đã merge `dev` và `main` (#243). Đợt 1c (tài liệu ngân sách, NEW-14c) đang code: N1 đã merge (#244). Đ3 đã có gói
+> `packages/d3-luat-request-2026-12-16/` (SPEC 1.0). Gói này gồm FB-13, BUG-01, 06, 07, 08, 14, 15, BL-#96, #76, #52, #44, cùng `shared-pool-budget-gaps` và `gói.md`; NEW-12 để sau.
+> Quyết định ở D16-A → D16-W (`coordinator/2026-12-13/DECISIONS.md`).
+
 ## 0. Cách đọc
 
 - **Mã:** `R3-Txx` = góp ý hội đồng (`Docs/Requiments/REVIEW 3/GFA26SE125_Feedback_Review_Action_Items.xlsx`);
