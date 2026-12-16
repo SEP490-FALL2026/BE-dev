@@ -1,0 +1,840 @@
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.0 — 16/12/2026 (§12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+
+> Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
+>
+> - **Nền code:** `origin/dev` `95b87a1f5`.
+> - **Điều kiện code:** Đ3 chỉ bắt đầu khi Đợt 1c đã merge (migration cuối của 1c là `20261231005700_ai_assist_ceiling_feature`).
+> - **Thứ tự thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN 0.3. SPEC thắng PLAN.
+> - **Sau khi chép vào repo BE**, đường dẫn là `docs/reviews/packages/d3-luat-request-2026-12-16/` (`SPEC.md`, `PLAN.md`, `R12-INVENTORY.md`).
+
+## 0. Thuật ngữ
+
+| Từ                               | Nghĩa trong SPEC này                                                                                                                                                                                                                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request                          | Phiếu xin quyền dùng phần mềm (`access_requests`).                                                                                                                                                                                                                                            |
+| Case A                           | Request xin phần mềm **đã có trong danh mục**: nhánh `PAID_IN_CATALOG` (trả phí, có bước duyệt chi) hoặc `INTERNAL_FREE` (nội bộ miễn phí).                                                                                                                                                   |
+| Case B (luồng cũ)                | Request xin phần mềm **chưa có trong danh mục**: nhánh `NEW_SOFTWARE`. Chạy qua bước IT đánh giá (`IT_ASSESSMENT`), rồi duyệt chi. Đ3 **gỡ hẳn** luồng này (R12).                                                                                                                             |
+| Đề xuất phần mềm cho phòng       | Trưởng phòng đề xuất đưa phần mềm vào danh sách phần mềm của phòng mình (`department_software_proposals`, route `/api/v1/department-software-proposals`). Có hai loại: `CATALOG` (phần mềm đã có trong danh mục) và `NEW_APPLICATION` (phần mềm mới, R2). Khác hẳn "đề xuất ngân sách BM-10". |
+| Danh sách phần mềm của phòng     | `department_software_entries`: các phần mềm mà nhân viên phòng đó gửi Request case A được.                                                                                                                                                                                                    |
+| GH-1 / GH-2                      | Hai giới hạn khi gửi Request cấp mới (`BR-MF1-01`). GH-1: không gửi trùng khi đang giữ gói đó hoặc đang có Request cấp mới mở cho cùng gói. GH-2: tối đa N Request cấp mới mỗi tuần. Đ3 bỏ GH-2.                                                                                              |
+| K1 / K2 / K4 / K5                | Kiểu cấp của gói (`ProvisioningType`). K1: tài khoản cá nhân trả theo tháng. K2: ghế trong thuê bao của workspace công ty. K4: lô license/khóa. K5: phần mềm nội bộ, IT cấp tay.                                                                                                              |
+| Ghế _Trống_ / kho ghế            | Ghế K2 hoặc license K4 đã mua nhưng chưa gán cho ai. "Kho ghế" luôn có nghĩa này.                                                                                                                                                                                                             |
+| Quỹ dự phòng chung               | Số tiền dự phòng của năm dùng cho chi phí kho (`budget_cycles.shared_pool_reserve_minor` + _Chuyển_ vào/ra). Lệnh API dùng `TO_SHARED_POOL` / `FROM_SHARED_POOL`. **Không** gọi tắt là "kho".                                                                                                 |
+| Đề nghị ngân sách `ASK` / `GIVE` | Trưởng phòng đề nghị Finance _Chuyển_ ngân sách (`budget_adjustment_requests`). `ASK`: phòng xin thêm tiền. `GIVE`: phòng nhường phần dư cho Cost Center khác.                                                                                                                                |
+| BM-10                            | Mẫu Excel đề xuất ngân sách của phòng (Đợt 1b), gồm các dòng và một dòng Tổng. Bộ đọc: `budgets/proposal/form/proposal-form.service.ts` `ProposalFormService.read(form, amountMinor)`.                                                                                                        |
+| Cost Center                      | Đơn vị chịu chi phí của phòng (`cost_centers`). _Chưa phân bổ_ nghĩa là chi phí không vào Cost Center nào.                                                                                                                                                                                    |
+| Quyền theo vai                   | Quyền dùng phần mềm của Người duyệt chi do IT ghi thẳng, không qua Request (`QĐ-121b`, R8).                                                                                                                                                                                                   |
+| Mã email                         | Mã một lần gửi qua email để ký thao tác tiền (`confirmation-challenges`).                                                                                                                                                                                                                     |
+| Làn                              | Nhóm task giao cho một người code: A-cat, A-req, B, C (§7).                                                                                                                                                                                                                                   |
+| U / I / H                        | Loại test: unit (máy), integration (CI, PostgreSQL thật), http (CI).                                                                                                                                                                                                                          |
+
+## 1. Tóm tắt
+
+| Mã  | Việc                                                                                                                                                                    | Làn   | Migration |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --------- |
+| R1  | Gỡ hẳn GH-2 và tham số `REQUEST_OPEN_NEW_LIMIT`. Nguồn: FB-13, `D14-7`.                                                                                                 | A-cat | không     |
+| R2  | Phần mềm mới (trả phí hoặc nội bộ) đi bằng đề xuất `NEW_APPLICATION` của trưởng phòng. IT xét theo phiếu kiểm soát, đưa vào danh mục và danh sách phòng. Nguồn: BUG-07. | A-req | có        |
+| R3  | Một thuê bao K2 chỉ gồm các dòng cùng tier. Nguồn: BUG-15 / BL-#76.                                                                                                     | A-cat | có        |
+| R4  | Bỏ hẳn `dataLossOnRemoval` (API + cột). Nguồn: BUG-01.                                                                                                                  | A-cat | có        |
+| R5  | Đổi tên "Ghi suất sử dụng theo nhà cung cấp" thành "Đối chiếu số seat với nhà cung cấp". Nguồn: BUG-14.                                                                 | A-cat | không     |
+| R6  | Thêm khối gọn `planSwitch` trên 4 danh sách Request. Nguồn: BL-#52.                                                                                                     | A-cat | không     |
+| R7  | Hóa đơn K2 nộp theo Request luôn bị chặn. Nguồn: BL-#96, `QĐ-116be`.                                                                                                    | A-cat | không     |
+| R8  | Quyền theo vai cho Người duyệt chi, bản đầy đủ (K2 + K4 + tệp bằng chứng + danh sách). Nguồn: BL-#44, `QĐ-121b`.                                                        | C     | có        |
+| R9  | Trưởng phòng xem kỳ ngân sách các năm của phòng mình. Nguồn: BUG-08.                                                                                                    | B     | không     |
+| R10 | Giải trình rà soát quý có nhu cầu > 0 thì kèm bảng BM-10. Nguồn: BUG-06; quyết định này sửa `D14-37`.                                                                   | B     | có        |
+| R11 | Đề nghị `ASK` được Finance đáp bằng _Chuyển_ từ quỹ dự phòng chung. Nguồn: BUG-06.                                                                                      | B     | không     |
+| R12 | Gỡ hẳn luồng case B cũ: code, route, seed, test, bảng, enum.                                                                                                            | A-req | có        |
+
+Ngoài phạm vi:
+
+- NEW-12 (rà toàn bộ flow workspace/gói).
+- Đề nghị `GIVE` sang quỹ dự phòng.
+- Tính tháng đang chạy vào "quỹ đã tiêu".
+- Quyền theo vai cho Super Admin.
+- Mọi việc FE/Mobile (team FE làm theo tài liệu API, §9).
+
+## 2. Hiện trạng đã kiểm (`origin/dev` `95b87a1f5`)
+
+### R1
+
+- GH-2 nằm ở các chỗ sau:
+  - `requests/request-limits/request-limits.{policy,service,repo}.ts`: `judgeNewRequestLimits` trả lý do `OPEN_LIMIT_REACHED`; tham số đọc ở `request-limits.service.ts:57`.
+  - Lý do theo dòng nhóm/phiếu: `group-request.policy.ts:145-148`, `group-submission-facts.service.ts:191-193`, `request-ticket-precheck.service.ts:121-128`.
+  - Trường trên dây: preview `limits.openNewCount/openNewMax/resetsOn` (`request-preview.dto.ts:104-112`), phiếu `resetsOn` (`request-ticket.dto.ts:41-55`).
+  - Ví dụ lỗi OpenAPI ở `draft/request-drafts.controller.ts:74,189`, `renewal-request/renewal-requests.controller.ts:54-60`, `test/support/openapi-example-route-codes-requests.ts:129,192,218,250`.
+- Mã HTTP của GH-1: 409 `ACCESS_REQUEST.OPEN_REQUEST_EXISTS` kèm `details.requestId` (`access-request.http-errors.ts:152-156`). `HAS_OPEN_REQUEST` chỉ là lý do nội bộ.
+- PATCH khóa tham số không tồn tại trả 404 `PARAMETER.NOT_FOUND`.
+
+### R2 / R12
+
+- Cửa gửi case B: `POST /api/v1/access-requests/proposals` (`accessRequestPropose`, `requests/proposal-review/proposals.controller.ts:83` → `assessment/proposal.service.ts:58-109`). Seed gửi qua cửa này ở `src/cli/seed/steps/request.steps.ts:107-140`.
+- Preview, nhóm, phiếu nhiều mục chỉ nhận `planId` (đã có trong danh mục), nên không mang case B.
+- Routes của luồng cũ (10 route):
+  - `assessmentQueueList`, `assessmentQueueDepartmentList`, `assessmentDecisionList`
+  - `accessRequestPropose`
+  - `accessRequestAssessmentGet`, `accessRequestAssessmentSave`, `accessRequestAssessmentComplete`, `accessRequestAssessmentReject`
+  - `accessRequestInternalRegister`, `accessRequestCatalogLink`
+- Đăng ký phần mềm nội bộ hiện đi qua case B (`assessment/internal-registration.service.ts:44-87`). IT tạo được ứng dụng nội bộ trực tiếp bằng `applicationCreate` (`K5` ⟹ `INTERNAL`).
+- Dữ liệu của luồng cũ:
+  - Bảng `access_request_proposals`, `access_request_assessments`.
+  - Enum riêng: `AssessmentClassification`, `AssessmentStatus`, `ItRejectionKind`, `OpinionStatus`.
+  - Giá trị enum: `AccessRequestBranch.NEW_SOFTWARE`, `AccessRequestState.AWAITING_IT_ASSESSMENT`, `AccessRequestState.IT_REJECTED`, `AccessRequestStepKind.IT_ASSESSMENT`.
+  - CHECK `access_requests_plan_check` tham chiếu `NEW_SOFTWARE` (`20261023160100_requests_new_software_tables`).
+- Danh mục tệp chạm tới: `R12-INVENTORY.md` (quét tại `95b87a1f5`).
+- Đề xuất phòng (`licensing/department-tools/*`) hiện chỉ có loại catalog. Body `{ applicationId, planId?, reason }` không có `kind`. Index "một đề xuất mở cho một vị trí" theo `(department_id, application_id, plan_id)` (`20261113002600_licensing_department_software:68-70`).
+- Kiểm trùng phần mềm đã public: `CatalogApi.findCatalogEntryOfSoftware` (`catalog/public/catalog.api.ts:105-119`), so tên chuẩn hóa rồi so tên miền.
+- CD (`scripts/ops/deploy-release.sh:318`) chạy `prisma migrate deploy` trên DB đang có dữ liệu. Seed hiện tạo Request ở `AWAITING_IT_ASSESSMENT`.
+
+### R3
+
+- `Plan` chưa có tier. `normalizedName` dùng `searchKey` (`src/core/search-key.ts`). Tên gói dài tối đa 200 ký tự.
+- Các cửa ghi dòng K2:
+  - Tạo kỳ thuê bao nhiều dòng: `catalog/subscription/lines/subscription-lines.service.ts:118-154`.
+  - Thêm dòng: `catalog/subscription-line/subscription-line.service.ts:147-263`.
+  - Kỳ gia hạn: `catalog/subscription/period/subscription-period.service.ts:256-308`, `recordNext`.
+- Thứ tự khóa chuẩn: kỳ → dòng → plan (`docs/rules/database-business.md:117-132`).
+
+### R4
+
+- `dataLossOnRemoval` xuất hiện ở 61 dòng / 31 tệp `src`, cùng CHECK DB `plans_data_loss_needs_note` (`20261020130000_catalog_plans`).
+
+### R5
+
+- Route: `POST /api/v1/subscription-lines/{id}/seat-corrections` (`subscriptionLineSeatCorrection`).
+- Audit `SEAT_LEDGER.VENDOR_RECORDED` (`audit-action-catalog-catalog.types.ts:149`); thông báo `SEAT_LEDGER_VENDOR_RECORDED` (`notification-texts-subscription.types.ts:236`).
+
+### R6
+
+- Bốn danh sách và nơi xử lý:
+
+  | Route                             | Service                                              |
+  | --------------------------------- | ---------------------------------------------------- |
+  | `GET /api/v1/need-decision-queue` | `need-decision-queue.service.ts`                     |
+  | `GET /api/v1/spend-approvals`     | `spend-approval-view/spend-approval-view.service.ts` |
+  | `GET /api/v1/grant-queue`         | `grant-queue.service.ts`                             |
+  | `GET /api/v1/me/access-requests`  | `my-requests/my-requests.service.ts`                 |
+
+- Chi tiết Request đọc `planSwitch` bằng `LicensingApi.findAssignmentsByIds` + `CatalogApi.findPlanSeatTargets` (`request-view/access-request-view-facts.service.ts:82-111`). Cả hai hàm đều nhận danh sách id.
+- Công cụ đếm SQL trong test: `test/support/query-count.ts` (`QueryCounter`, `dataStatements`).
+
+### R7
+
+- `purchase-invoice-plan.service.ts:270-280` `ensureNoK2SeatPurchase` chỉ chặn khi Request đã có lần mua `TOP_UP`.
+- Đường xác nhận hóa đơn cũ ở `:314-364` giữ nguyên.
+
+### R8
+
+- `AssignmentSource` chỉ có `BASELINE | HANDOVER | REQUEST | RENEWAL_CARRY | MACHINE_ACCOUNT_CONVERSION`. Bản gia hạn được chép thành hàng `RENEWAL_CARRY` (`assignment-carry.repo.ts:34`).
+- Các đường ghi hiện có:
+
+  | Hàm                                | Dùng cho             |
+  | ---------------------------------- | -------------------- |
+  | `AssignmentService.createBaseline` | pha khởi tạo dữ liệu |
+  | `createFromRequest`                | ghi theo Request     |
+  | `AssignmentRepo.insert`            | ghi thô, ở tầng repo |
+
+- Khóa kho ghế: `CatalogApi.lockSeatTarget` (K2) và khóa lô K4. Gắn khóa license: `LicenseKeyAssignmentService.assign`.
+- Bằng chứng gắn qua cơ chế chung: `CatalogApi.attachEvidence({ owner: { kind, id }, purpose, documentIds })`, với `EvidenceOwnerKind` / `DocumentPurpose` trong `catalog.prisma`.
+- Điểm mở khi đổi vai: `ApprovalRoleChangeListeners` (`identity-access.extension-points.ts`); `ApprovalRoleChange { id, role, fromEmployeeId, toEmployeeId }`. Giao dịch đổi vai khóa nhân viên `FOR SHARE` rồi khóa tài khoản. `IdentityAccessApi.lockSpendingApproverAmong(tx, ids)` khóa và trả người đang giữ vai.
+- Danh sách nguồn thu hồi công khai: `REVOCATION_SOURCES` (`licensing.types.ts:288-307`).
+- Chi phí seat-tháng chia theo phòng của người giữ (`budgets/seat-month/seat-month-plan.policy.ts:125-155`). Đoạn dữ liệu lấy qua facade licensing (`seat-history/assignment-seat-month.repo.ts:79-101`).
+
+### R9
+
+- `GET /api/v1/budget-cycles` chỉ cho `FINANCE`, `SPENDING_APPROVER` (`budget-cycles.controller.ts:103-125`).
+- Danh sách kỳ có sẵn ở `CycleRepo.page` (`cycle.repo.ts:101`). Lỗi phạm vi của module là `BUDGET.NOT_YOUR_COST_CENTER`.
+
+### R10
+
+- Giải trình ghi vào `budget_review_lines` qua `BudgetReviewRepo` (`budget-review.repo.ts:336-377`). Route: `PUT /api/v1/budget-review-periods/{id}/lines/{costCenterId}/explanation` (`budgetReviewLineExplain`, `MANAGER`). Cột:
+  - `explanation_needs_amount_minor`, `explanation_needs_note`;
+  - unique `(period_id, cost_center_id)`.
+- Kỳ được khóa `FOR SHARE` khi giải trình; Finance ký thì khóa ghi.
+- Mẫu tệp của 1c (§4.6, §4.10 SPEC 1c) là khuôn để chép:
+  - Khai tệp theo đích riêng.
+  - Đọc BM-10 ngoài giao dịch.
+  - Gắn tệp bằng `lockManyAsc` dưới khóa.
+  - Lưu `form_lines` bằng codec.
+  - Thêm 4 CHECK theo đích và `budget_attachment_guard()`.
+
+### R11
+
+- Hai cửa dùng chung refine `requestAllowed` (`budget-adjustment.dto.ts:42-57`):
+  - `POST /budget-adjustments/confirmation-challenges` (xin mã email);
+  - `POST /budget-adjustments` (tạo).
+- Refine này cấm kiểu quỹ mang `adjustmentRequestId`.
+- Phần khóa và trả lời đã đủ:
+  - `BudgetAdjustmentLockService.lock` lọc `null` rồi sắp Cost Center.
+  - `BudgetAdjustmentRequestLinkService.lock` khóa đề nghị sau kỳ và Cost Center-năm.
+  - `answeredBy` đóng đề nghị và báo trưởng phòng.
+- Mã lỗi thật:
+
+  | Lỗi                  | Mã                                          |
+  | -------------------- | ------------------------------------------- |
+  | Lệch đề nghị         | 422 `BUDGET_ADJUSTMENT_REQUEST.MISMATCH`    |
+  | Đề nghị không còn mở | 409 `BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN`    |
+  | Quỹ không đủ         | 422 `BUDGET_ADJUSTMENT.OVER_POOL_REMAINING` |
+
+## 3. Luật nghiệp vụ
+
+### R1 — Bỏ GH-2
+
+1. Mọi cửa gửi Request cấp mới (đơn, nhóm, phiếu nhiều mục, nháp gửi) không còn đếm số Request trong tuần. GH-1 giữ nguyên, kể cả mã 409 `ACCESS_REQUEST.OPEN_REQUEST_EXISTS`.
+2. Xóa định nghĩa `REQUEST_OPEN_NEW_LIMIT`. `GET /api/v1/operating-parameters` không còn khóa này; `PATCH …/REQUEST_OPEN_NEW_LIMIT` trả 404 `PARAMETER.NOT_FOUND`. Giá trị cũ đã lưu (nếu có) bị bỏ qua khi đọc, theo cách hiện hành của khóa đã xóa ở Đợt 2.
+3. Preview `limits` chỉ còn `refusal` (bỏ giá trị `OPEN_LIMIT_REACHED`) và `openRequestId`. Phiếu nhiều mục bỏ `resetsOn`. Lý do `OPEN_LIMIT_REACHED` và mã lỗi tương ứng bị xóa khỏi code và ví dụ OpenAPI. DB không lưu mã này.
+
+### R2 — Đề xuất `NEW_APPLICATION` thay case B
+
+1. `POST /api/v1/department-software-proposals` nhận thêm `kind`:
+   - Body không có `kind` ⟹ coi là `CATALOG` (giữ tương thích client cũ).
+   - `NEW_APPLICATION` yêu cầu đủ các trường bảng dưới.
+
+   | Trường                   | Ràng buộc                                      |
+   | ------------------------ | ---------------------------------------------- |
+   | `softwareName`           | 1–200 ký tự                                    |
+   | `homepageUrl`            | URL `https`, ≤ 500                             |
+   | `vendorName`             | 1–200                                          |
+   | `purpose`                | 1–2000                                         |
+   | `expectedUsers`          | số nguyên 1–10000                              |
+   | `dataClass`              | `NONE` / `INTERNAL` / `PERSONAL` / `SENSITIVE` |
+   | `needsSso`               | boolean                                        |
+   | `integrationNote`        | ≤ 1000, có thể rỗng                            |
+   | `alternativesConsidered` | 1–2000                                         |
+   | `internalSoftware`       | boolean: phần mềm công ty tự xây               |
+   | `expectedPlanNote`       | ≤ 500, tùy chọn                                |
+   | `referenceUrl`           | `https`, tùy chọn                              |
+   | `reason`                 | như hiện có                                    |
+
+   Không có tệp đính kèm (`D16-R`).
+
+2. Người gửi: người đang làm trưởng phòng, cho phòng mình (luật `proposerDepartment` hiện có). Người khác ⟹ 403 `AUTHORIZATION.FORBIDDEN` (hiện có).
+3. Kiểm trùng ở cửa gửi: `CatalogApi.findCatalogEntryOfSoftware({ name, homepageUrl })` thấy ứng dụng ⟹ 409 `DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG` `details: { applicationId }`; trưởng phòng gửi loại `CATALOG`. Cùng phòng đã có đề xuất `NEW_APPLICATION` `PENDING` cùng `normalized_software_name` ⟹ 409 `DEPARTMENT_SOFTWARE.PROPOSAL_OPEN` (mã có sẵn).
+4. IT xét: IT Admin phụ trách phòng đề xuất, theo luật xét hiện có (`department-software-access.service.ts`); IT không phụ trách ⟹ 404/403 như luật hiện có.
+5. **Chấp nhận:** `POST /api/v1/department-software-proposals/{id}/acceptance` với `NEW_APPLICATION` nhận body `{ applicationId, planId, review }`, trong đó `review` gồm:
+
+   | Trường             | Kiểu                                   |
+   | ------------------ | -------------------------------------- |
+   | `adminConsole`     | boolean                                |
+   | `sso`              | boolean                                |
+   | `memberExport`     | boolean                                |
+   | `controlLevel`     | giá trị của enum `ControlLevel`        |
+   | `securityEvidence` | `SOC2` / `ISO27001` / `OTHER` / `NONE` |
+   | `dataLocation`     | ≤ 200                                  |
+   | `securityOpinion`  | ≤ 2000, tùy chọn                       |
+
+   Các kiểm theo thứ tự:
+   - `dataClass = SENSITIVE` mà `securityOpinion` rỗng ⟹ 422 `DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED` (mới).
+   - `applicationId` / `planId` phải tồn tại, cùng nhau và đang dùng được (`assertInCatalog` hiện có) ⟹ ngược lại 422 `DEPARTMENT_SOFTWARE.NOT_IN_CATALOG`.
+   - Ứng dụng phải khớp phần mềm được đề xuất: kiểm lại `findCatalogEntryOfSoftware` theo tên/miền của intake. Kết quả là chính `applicationId` hoặc không có ⟹ hợp lệ; khớp một ứng dụng **khác** ⟹ 409 `DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG` kèm id đó.
+   - `internalSoftware = true` thì gói phải là K5 và ngược lại ⟹ 422 `DEPARTMENT_SOFTWARE.KIND_MISMATCH` (mới).
+
+   Ghi một câu cập nhật có điều kiện `state = 'PENDING'`, gồm `state`, `application_id`, `plan_id`, phiếu xét, `decided_*`. Không còn `PENDING` ⟹ 409 `DEPARTMENT_SOFTWARE.PROPOSAL_NOT_PENDING` (hiện có). Sau đó vị trí vào danh sách phòng như loại `CATALOG` (`ensureEntry` hiện có).
+
+   IT tạo ứng dụng/gói **trước** bằng `applicationCreate` / `planCreate` có sẵn. Nếu IT tạo xong rồi từ chối đề xuất, ứng dụng vẫn nằm trong danh mục: đây là hành vi chấp nhận được, vì IT có thể ngừng dùng ứng dụng bằng `applicationRetire`.
+
+6. **Từ chối:** route có sẵn `…/{id}/rejection` `{ reason }` áp dụng cho cả hai loại. Phiếu xét không bắt buộc khi từ chối.
+7. **Thông báo:**
+   - Gửi đề xuất ⟹ IT phụ trách được báo (mã thông báo hiện có của đề xuất).
+   - Chấp nhận / từ chối ⟹ trưởng phòng được báo (mã hiện có).
+   - Nội dung thông báo dùng `softwareName` khi `applicationId` còn rỗng.
+8. **Sau khi vào danh sách:** nhân viên phòng gửi Request case A. Gói trả phí ⟹ `PAID_IN_CATALOG`, có duyệt chi. Gói K5 ⟹ `INTERNAL_FREE`.
+9. Đưa phần mềm trả phí vào danh mục **không qua Người duyệt chi** (`D16-2`; sửa `QĐ-22`, `QĐ-50a` ở Docs). Code không còn bước này sau R12.
+10. Đọc (`GET /api/v1/department-software-proposals`): mỗi mục thêm `kind`, `intake` (hoặc `null`), `review` (hoặc `null`); `applicationId` / `applicationName` có thể `null` khi `NEW_APPLICATION` chưa chấp nhận.
+
+### R12 — Gỡ hẳn luồng case B
+
+1. Gỡ 10 route của luồng cũ (§2), các capability `requests/assessment/`, `requests/assessment-queue/`, `requests/proposal-review/`, cùng mọi nhánh còn lại ở các tệp khác theo `R12-INVENTORY.md`. Phần đăng ký phần mềm nội bộ của luồng cũ bị gỡ; phần mềm nội bộ đi theo R2 (`D16-O`).
+2. Không gỡ: `NEW_APPLICATION` của R2, phần mềm nội bộ đã có, Request case A, trạng thái và bước dùng chung.
+3. **Migration `…_requests_drop_new_software`**, theo mẫu `20261231001500_requests_drop_retired_enum_values` và `20261231001300_personnel_drop_transfer_reviews`:
+   - (a) `SET LOCAL lock_timeout = '5s'`.
+   - (b) Precheck: còn Request nào có `branch = 'NEW_SOFTWARE'`, hoặc còn hàng ở `access_request_proposals`, `access_request_assessments`, hoặc còn hàng bước có `kind = 'IT_ASSESSMENT'` ⟹ `RAISE EXCEPTION` kèm số hàng, không đổi gì (`D16-Q`).
+   - (c) Tháo CHECK, index, trigger phụ thuộc rồi xóa hai bảng và bốn enum riêng.
+   - (d) Tạo lại `AccessRequestBranch` không có `NEW_SOFTWARE`, `AccessRequestState` không có `AWAITING_IT_ASSESSMENT`, `IT_REJECTED`, `AccessRequestStepKind` không có `IT_ASSESSMENT`, cho mọi cột dùng các enum đó.
+   - (e) Tạo lại các ràng buộc đã tháo, theo định nghĩa mới nhất trừ phần nhắc tới giá trị bị bỏ.
+4. **Quy trình deploy Đợt 3** (`D16-Q`): Owner chạy `scripts/ops/seed.sh --confirm-reset <database>` (xóa DB, migrate trên DB trống, seed lại), không để CD migrate trên dữ liệu cũ. Seed mới không tạo Request case B; seed tạo 2 đề xuất `NEW_APPLICATION` (một `PENDING`, một `ACCEPTED`) để demo R2.
+
+### R3 — Một thuê bao một tier
+
+1. `Plan` thêm `tier` (hiển thị, 1–100 ký tự sau khi bỏ khoảng trắng hai đầu) và `normalized_tier` (= `searchKey(tier)`). K2 bắt buộc có; kiểu khác phải `null`. Tạo/sửa gói vi phạm ⟹ 422 `VALIDATION_ERROR`.
+2. **Bất biến:** mọi dòng đang chạy của một kỳ thuê bao K2 cùng `normalized_tier`. "Dòng đang chạy" là dòng có trạng thái mà luật trùng gói hiện có đang coi là đang chạy; PLAN ghi đúng điều kiện code. Kiểm ở mọi cửa ghi dòng (tạo kỳ, thêm dòng, `recordNext`). Vi phạm ⟹ 409 `SUBSCRIPTION.TIER_MISMATCH` (mới). Kiểm **sau khi khóa** theo thứ tự kỳ → dòng → plan và đọc lại tier dưới khóa.
+3. Sửa `tier` của gói: kiểm **bất biến sau sửa** cho mọi kỳ đang có dòng chạy của gói. Kỳ nào sẽ còn dòng khác `normalized_tier` mới ⟹ 409 `PLAN.TIER_IN_USE` (mới). Cách này cho IT chữa dần dữ liệu cũ đang trộn tier (đổi các gói về cùng tier) mà không bị kẹt. Thứ tự khóa: kỳ (các kỳ có dòng của gói, theo id tăng) → dòng → plan.
+4. **Dữ liệu cũ:** migration điền `tier = left(name, 100)` và `normalized_tier = searchKey` tương đương (SQL `lower(btrim(...))`, theo đúng công thức `search-key.ts`; PLAN ghi biểu thức) cho mọi gói K2. Kỳ đang trộn tier vẫn hợp lệ cho tới lần ghi tiếp. `recordNext` của kỳ cũ đang trộn được phép chép nguyên các dòng (không kiểm), để gia hạn không bị kẹt. Chỉ thêm dòng mới mới bị kiểm.
+5. Seed đặt tier đúng (`Team`, `Enterprise`, …) cho mọi gói K2.
+
+### R4 — Bỏ hẳn `dataLossOnRemoval`
+
+1. Bỏ khỏi body tạo/sửa gói (gửi ⟹ 422 `VALIDATION_ERROR`), mọi DTO đọc, kiểu public, mapper, seed. Bỏ luật bắt `revocationNote` và lỗi `PLAN.DATA_LOSS_NOTE_REQUIRED`. `revocationNote` luôn tùy chọn.
+2. Migration xóa CHECK `plans_data_loss_needs_note` và cột `plans.data_loss_on_removal`.
+
+### R5 — Đổi tên
+
+Tên nghiệp vụ mới: **"Đối chiếu số seat với nhà cung cấp"**. Đổi các chỗ sau:
+
+- `summary` route `subscriptionLineSeatCorrection` = "Reconcile the seat count of a subscription line with the vendor";
+- nhãn audit `SEAT_LEDGER.VENDOR_RECORDED` = "Đối chiếu số seat với nhà cung cấp";
+- chữ thông báo `SEAT_LEDGER_VENDOR_RECORDED` (vi): tiêu đề "Đối chiếu số seat với nhà cung cấp".
+
+Không đổi route, `operationId`, mã lỗi, mã audit hay mã thông báo.
+
+### R6 — `planSwitch` trên 4 danh sách
+
+1. Mỗi mục của 4 danh sách (§2) thêm `planSwitch: { fromAssignmentId, fromPlan: { id, name } } | null`. Request không đổi gói, hoặc quyền nguồn không còn đọc được ⟹ `null`.
+2. Nạp theo lô cho cả trang bằng `findAssignmentsByIds` + `findPlanSeatTargets`: số câu SQL của một trang **không tăng** theo số dòng đổi gói.
+
+### R7 — Hóa đơn K2 theo Request
+
+Thứ tự kiểm giữ như hiện có: phạm vi, trạng thái, nhà cung cấp, rồi tới kiểu gói. Với K2 + liên kết `REQUEST` ⟹ **luôn** 422 `PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED` `details.seatPurchaseIds` (danh sách lần mua của Request, có thể `[]`). Bỏ nhánh tạo mới `POOL_TOP_UP` theo Request. Đường xác nhận hóa đơn đã lưu (`:314-364`) và K1/K4 theo Request **giữ nguyên**.
+
+### R8 — Quyền theo vai cho Người duyệt chi (đầy đủ, `D16-P`)
+
+1. **Ghi:** `POST /api/v1/role-rights` (`roleRightGrant`, `IT_ADMIN`). Body:
+   - `beneficiaryEmployeeId`;
+   - `source`: một trong hai
+     - `{ kind: 'SUBSCRIPTION_LINE', subscriptionLineId }` (K2),
+     - `{ kind: 'LICENSE_LOT', licenseLotId }` (K4, hệ thống chọn khóa _Trống_ có id nhỏ nhất);
+   - `accountIdentifier`;
+   - `evidenceDocumentIds` (1–3 tệp, như hoàn tất cấp);
+   - `note?`.
+2. Kiểm theo thứ tự:
+   - (a) IT phụ trách thuê bao/lô nguồn, ngược lại 403 `AUTHORIZATION.FORBIDDEN`.
+   - (b) Trong giao dịch: `IdentityAccessApi.lockSpendingApproverAmong(tx, [beneficiaryEmployeeId])` trả đúng người đó, ngược lại 422 `ROLE_RIGHT.NOT_SPENDING_APPROVER`.
+   - (c) Khóa kho ghế: K2 `CatalogApi.lockSeatTarget`; K4 khóa lô rồi khóa khóa license.
+   - (d) Không còn _Trống_ ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`.
+   - (e) Người nhận đã giữ gói đó ⟹ 409 `ROLE_RIGHT.ALREADY_HELD`.
+3. **Ghi trong một giao dịch:**
+   - Assignment nguồn mới `ROLE_RIGHT`, cờ `role_right = true`, `costCenterId = null`.
+   - K2: chiếm ghế như đường cấp hiện có. K4: gắn khóa bằng `LicenseKeyAssignmentService.assign`.
+   - Gắn bằng chứng qua `CatalogApi.attachEvidence({ owner: { kind: 'LICENSE_ASSIGNMENT', id }, purpose: 'ROLE_RIGHT_EVIDENCE' })`. Gắn lỗi ⟹ hủy cả giao dịch, 422 `ROLE_RIGHT.EVIDENCE_INVALID`.
+   - Audit `ROLE_RIGHT.GRANTED` (actor IT, `after` có `source`, `planId`).
+   - Thông báo `ROLE_RIGHT_GRANTED` cho Super Admin.
+4. **Đọc:** `GET /api/v1/role-rights` (`roleRightList`, `SUPER_ADMIN` thấy cả công ty, `IT_ADMIN` thấy quyền của thuê bao/lô mình phụ trách). Có phân trang như chuẩn API, gồm người giữ, phần mềm, gói, ngày cấp, trạng thái thu hồi. `GET /api/v1/role-rights/{assignmentId}/evidence` liệt kê tệp; link tải lấy qua cơ chế chung `issueEvidenceLink`.
+5. **Cờ bền:** `license_assignments.role_right BOOLEAN NOT NULL DEFAULT false`. Hàng gia hạn `RENEWAL_CARRY` chép cờ này (`assignment-carry.repo.ts`). Quyền baseline hay theo Request **không bao giờ** mang cờ, kể cả khi người giữ là Người duyệt chi.
+6. **Thôi vai:** listener `licensing/role-right/role-right-ended.listener.ts` nối `ApprovalRoleChangeListeners`. Khi `role = 'SPENDING_APPROVER'` và `fromEmployeeId ≠ null` ⟹ mở thu hồi cho mọi quyền đang hiệu lực có `role_right = true` của `fromEmployeeId`:
+   - nguồn `ROLE_ENDED`, actor hệ thống, theo thứ tự `compareSeatLockOrder`;
+   - hạn thường (`REVOCATION_DUE_WORKING_DAYS`, như `RETURN` / `MANAGER_NOT_NEEDED` / `TIME_LIMITED_EXPIRY`).
+
+   `ROLE_ENDED` thêm vào `REVOCATION_SOURCES` và `hasStandardDeadline`. Đã có tác vụ thu hồi mở cho quyền ⟹ thêm lý do (`reasonAdded`), không lỗi. Nghỉ việc vẫn đi luồng nghỉ việc riêng.
+
+7. **Chi phí:** đoạn seat-tháng của Assignment `role_right = true` ⟹ _Chưa phân bổ_ (`costCenterId = null`) cho **mọi** ngày của đoạn, kể cả những ngày sau thôi vai còn chờ thu hồi. Không khoản cam kết. Cờ đi qua facade licensing (trường `roleRight` trong dữ kiện đoạn), budgets không đọc bảng licensing.
+8. Không ghi quyền theo vai cho Super Admin hay người không giữ `SPENDING_APPROVER` (`D16-I`).
+
+### R9 — Trưởng phòng xem kỳ ngân sách của phòng
+
+`GET /api/v1/departments/{id}/budget-cycles` (`departmentBudgetCycleList`).
+
+- **Quyền:**
+  - Trưởng phòng hiện tại của phòng `id`; trưởng phòng phòng khác ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER`.
+  - `FINANCE`, `SPENDING_APPROVER` đọc mọi phòng.
+  - Phòng không tồn tại ⟹ 404 `DEPARTMENT.NOT_FOUND`.
+- **Mỗi năm có kỳ ở trạng thái khác `DRAFT`**, năm mới nhất trước, phân trang chuẩn:
+  - `year`, `cycleState`, `submissionDeadline`, `decisionDeadline`;
+  - `proposalState` (trạng thái đề xuất BM-10 của Cost Center của phòng **năm đó**, hoặc `null`; đã nộp ⟺ `SUBMITTED` hoặc `REVIEWED`);
+  - `latestVersionState` (phiên bản ngân sách mới nhất của Cost Center năm đó mà trưởng phòng được xem theo luật hiện có, hoặc `null`).
+- **Không trả** Trần, dự phòng, số tiền hay số của phòng khác.
+- **Ghép phòng với Cost Center theo năm** bằng quan hệ Cost Center-năm hiện có; phòng đổi Cost Center giữa các năm thì mỗi năm lấy Cost Center của năm đó.
+
+### R10 — Giải trình quý kèm BM-10 (sửa `D14-37`)
+
+1. **Khai tệp:** `POST /api/v1/budget-review-explanations/attachments` (`budgetReviewExplanationAttachmentDeclare`, `MANAGER`), theo khuôn khai tệp `ADJUSTMENT_REQUEST` của 1c, đích mới `REVIEW_EXPLANATION`. Hoàn tất qua route chung (`UPLOADED`). `UPLOADED` chưa gắn hết hạn sau 7 ngày.
+2. **Body giải trình** thêm:
+   - `needsFormAttachmentId?` (`.xlsx` mẫu BM-10);
+   - `evidenceAttachmentIds?` (0–5, không trùng, không chứa `needsFormAttachmentId`; loại tệp theo `ALLOWED_EXTENSIONS`; hệ thống không đọc nội dung).
+3. **Luật:**
+
+   | Ca                                                                                                             | Kết quả                                                                                                                  |
+   | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+   | `knownNeedsToYearEnd.amount > 0` thiếu `needsFormAttachmentId`                                                 | 422 `BUDGET_REVIEW.NEEDS_FORM_INVALID` `details.problems = [{ code: 'FORM_REQUIRED' }]`                                  |
+   | Có tệp: đọc **ngoài giao dịch** bằng `ProposalFormService.read(form, amountMinor)`, sai mẫu hoặc Tổng ≠ amount | 422 `BUDGET_REVIEW.NEEDS_FORM_INVALID` `details: { problems, truncated }` (cùng dạng vấn đề BM-10, gồm `TOTAL_MISMATCH`) |
+   | `amount = 0` mà gửi `needsFormAttachmentId`                                                                    | 422 `VALIDATION_ERROR`                                                                                                   |
+   | `amount = 0` mà gửi `evidenceAttachmentIds`                                                                    | Được                                                                                                                     |
+
+4. **Trong giao dịch giải trình:**
+   - Thứ tự khóa: kỳ (`FOR SHARE`, như hiện có) → dòng `budget_review_lines` (`FOR UPDATE`) → các tệp liên quan (`lockManyAsc`), gồm tệp cũ đang gắn của dòng và tệp mới.
+   - Tệp mới phải `UPLOADED`, người tải = người gọi, đích `REVIEW_EXPLANATION`; sai ⟹ 422 `BUDGET_ATTACHMENT.NOT_ATTACHABLE`.
+   - Tệp cũ đang gắn ⟹ `REMOVED`, tệp mới ⟹ `ATTACHED` (`review_line_id` = dòng).
+   - Lưu `budget_review_lines.explanation_needs_form_lines` (codec BM-10) cùng 4 trường giải trình.
+   - `amount = 0` ⟹ `explanation_needs_form_lines = null`, tệp BM-10 cũ ⟹ `REMOVED`.
+5. **Đọc:** dòng giải trình (response PUT và chi tiết kỳ) thêm:
+   - `needsForm: { attachmentId, fileName, lines, total } | null`;
+   - `evidence: { attachmentId, fileName, extension, sizeBytes }[]`.
+
+   Tải tệp: Finance, Người duyệt chi, trưởng phòng của Cost Center. Người khác ⟹ 404 `BUDGET_ATTACHMENT.NOT_FOUND`.
+
+6. **Giải trình cũ** đã có `amount > 0` mà không tệp: vẫn đọc được (`needsForm = null`). Luật mới chỉ áp cho lần ghi sau deploy.
+
+### R11 — `ASK` đáp từ quỹ dự phòng chung
+
+1. Sửa refine dùng chung `requestAllowed` (`budget-adjustment.dto.ts`): `FROM_SHARED_POOL` **được** mang `adjustmentRequestId`; `TO_SHARED_POOL` vẫn không. Áp cho **cả hai** cửa (xin mã email và tạo). Mã email ràng buộc payload có `adjustmentRequestId` như hiện có.
+2. Khóa và trả lời: giữ nguyên `BudgetAdjustmentRequestLinkService` (kỳ → Cost Center-năm → đề nghị → mã email). `ASK` khớp `toCostCenterId`. `FROM_SHARED_POOL` gắn đề nghị `GIVE` ⟹ 422 `BUDGET_ADJUSTMENT_REQUEST.MISMATCH`.
+3. Luật quỹ giữ nguyên: rút ≤ dự phòng hiệu lực − quỹ đã tiêu (các tháng đã hết); vượt ⟹ 422 `BUDGET_ADJUSTMENT.OVER_POOL_REMAINING`. Dự phòng hiệu lực = số Finance nhập + _Chuyển_ vào − _Chuyển_ ra (#177).
+
+## 4. Migration (theo thứ tự; tên sau `20261231005700`; phút/giây 00–59 theo DB-15)
+
+| #   | Tên                                                 | Làn   | Nội dung                                                                                                                                                                                                                                                                                                                                                                |
+| --- | --------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | `20261231005800_catalog_drop_data_loss`             | A-cat | Xóa CHECK `plans_data_loss_needs_note`, cột `data_loss_on_removal`                                                                                                                                                                                                                                                                                                      |
+| M2  | `20261231005900_catalog_plan_tier`                  | A-cat | `plans.tier VARCHAR(100)`, `normalized_tier VARCHAR(100)`; điền cho K2; CHECK `plans_tier_k2`: `(provisioning_type = 'K2') = (tier IS NOT NULL)` và `(tier IS NULL) = (normalized_tier IS NULL)`                                                                                                                                                                        |
+| M3  | `20261231010000_licensing_proposal_new_application` | A-req | `department_software_proposals`: thêm `kind TEXT NOT NULL DEFAULT 'CATALOG'`; `application_id` cho NULL; thêm cột intake và cột phiếu xét; CHECK theo `kind` + trạng thái; thay index "đề xuất mở" bằng hai index một phần: `CATALOG` theo `(department_id, application_id, plan_id)`, `NEW_APPLICATION` theo `(department_id, normalized_software_name)` khi `PENDING` |
+| M4  | `20261231010100_requests_drop_new_software`         | A-req | R12 §3.3                                                                                                                                                                                                                                                                                                                                                                |
+| M5  | `20261231010200_budgets_review_target_value`        | B     | `ALTER TYPE "BudgetAttachmentTarget" ADD VALUE 'REVIEW_EXPLANATION'` (tệp riêng)                                                                                                                                                                                                                                                                                        |
+| M6  | `20261231010300_budgets_review_explanation_files`   | B     | `budget_attachments.review_line_id UUID` FK → `budget_review_lines(id)` + index; `budget_review_lines.explanation_needs_form_lines JSONB`; 4 CHECK theo đích và `budget_attachment_guard()` chép **từ bản đã merge của 1c**, thêm `REVIEW_EXPLANATION` (như `ADJUSTMENT_REQUEST`, nhưng được chuyển `ATTACHED` ⟹ `REMOVED`)                                             |
+| M7  | `20261231010400_licensing_role_right_values`        | C     | `ADD VALUE`: `AssignmentSource.ROLE_RIGHT`, `RevocationSource.ROLE_ENDED`, `EvidenceOwnerKind.LICENSE_ASSIGNMENT`, `DocumentPurpose.ROLE_RIGHT_EVIDENCE` (tệp riêng)                                                                                                                                                                                                    |
+| M8  | `20261231010500_licensing_role_right_flag`          | C     | `license_assignments.role_right BOOLEAN NOT NULL DEFAULT false`; CHECK `source = 'ROLE_RIGHT' ⟹ role_right`; CHECK các chủ bằng chứng nếu bảng tài liệu có CHECK theo `evidence_owner_kind` (chép bản mới nhất)                                                                                                                                                         |
+
+- Mọi migration có `SET LOCAL lock_timeout = '5s'` và in `prisma migrate diff` rỗng (DB-16).
+- **Nếu thứ tự merge thực tế khác bảng**, điều phối đổi tên trước merge (tiền lệ D15-21); người code không tự đổi.
+
+## 5. Ví dụ nghiệp vụ (`VD-n`)
+
+Mỗi dòng có ít nhất 1 test, tên test bắt đầu bằng mã VD.
+
+| VD    | Cho                                                                                                          | Khi                                                                                                                           | Thì                                                                                                                                                  | Loại          |
+| ----- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| VD-1  | Nhân viên E đã gửi 12 Request cấp mới tuần này, các gói khác nhau                                            | Gửi Request thứ 13 (gói mới)                                                                                                  | 201                                                                                                                                                  | U + I         |
+| VD-2  | E có Request cấp mới gói Figma đang mở                                                                       | Gửi lại gói Figma                                                                                                             | Policy trả `HAS_OPEN_REQUEST`; HTTP 409 `ACCESS_REQUEST.OPEN_REQUEST_EXISTS` `details.requestId`                                                     | U + I         |
+| VD-3  | Super Admin                                                                                                  | `GET` tham số; `PATCH …/REQUEST_OPEN_NEW_LIMIT`                                                                               | GET không có khóa; PATCH 404 `PARAMETER.NOT_FOUND`                                                                                                   | I             |
+| VD-4  | Phiếu nhiều mục 3 gói khác nhau của E, E đã gửi 15 Request tuần này                                          | Gửi phiếu                                                                                                                     | Cả 3 mục được nhận (không lý do GH-2)                                                                                                                | I             |
+| VD-5  | Trưởng phòng H của ENG                                                                                       | Đề xuất `NEW_APPLICATION` "Miro" đủ trường                                                                                    | 201 `PENDING`; IT phụ trách ENG được báo                                                                                                             | I             |
+| VD-6  | H đề xuất `NEW_APPLICATION` "Figma" (đã có trong danh mục)                                                   | Gửi                                                                                                                           | 409 `DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG` `details.applicationId` = Figma                                                                         | U + I         |
+| VD-7  | ENG đã có đề xuất "Miro" `PENDING`                                                                           | H gửi "miro " lần nữa                                                                                                         | 409 `DEPARTMENT_SOFTWARE.PROPOSAL_OPEN`                                                                                                              | I             |
+| VD-8  | Trưởng phòng ENG và trưởng phòng DES                                                                         | Mỗi người gửi đề xuất `NEW_APPLICATION` "Notion" cho phòng mình                                                               | Hai đề xuất `PENDING` cùng tồn tại (index theo phòng)                                                                                                | I             |
+| VD-9  | Đề xuất Miro `PENDING`, `dataClass = SENSITIVE`; IT đã tạo ứng dụng + gói Miro                               | IT chấp nhận, `review.securityOpinion` rỗng                                                                                   | 422 `DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED`, đề xuất vẫn `PENDING`                                                                           | U + I         |
+| VD-10 | Như VD-9, có `securityOpinion`                                                                               | Chấp nhận                                                                                                                     | 200 `ACCEPTED`, `applicationId` = Miro, Miro vào danh sách ENG, H được báo                                                                           | I             |
+| VD-11 | Đề xuất "Miro"; IT chấp nhận nhưng đưa `applicationId` của Figma                                             | Chấp nhận                                                                                                                     | 409 `DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG` (Miro đã có id khác) hoặc 422 `NOT_IN_CATALOG`; đề xuất `PENDING`                                       | I             |
+| VD-12 | Đề xuất `internalSoftware = true`; IT tạo ứng dụng nội bộ "HR Portal" gói K5                                 | Chấp nhận                                                                                                                     | 200; nhân viên ENG gửi Request case A "HR Portal" ⟹ nhánh `INTERNAL_FREE`, không bước duyệt chi                                                      | I             |
+| VD-13 | Đề xuất trả phí đã `ACCEPTED`, gói K2                                                                        | Nhân viên ENG gửi Request                                                                                                     | Nhánh `PAID_IN_CATALOG`, có bước duyệt chi                                                                                                           | I             |
+| VD-14 | Đề xuất `PENDING`                                                                                            | IT từ chối kèm lý do                                                                                                          | `REJECTED`, H được báo                                                                                                                               | I             |
+| VD-15 | Hai IT cùng chấp nhận một đề xuất                                                                            | Song song                                                                                                                     | Một 200, một 409 `PROPOSAL_NOT_PENDING`                                                                                                              | I             |
+| VD-16 | Client cũ gửi body `CATALOG` không có `kind`                                                                 | Gửi                                                                                                                           | 201 như trước                                                                                                                                        | H             |
+| VD-17 | Sau R12                                                                                                      | Gọi `POST /api/v1/access-requests/proposals` và 9 route cũ                                                                    | 404                                                                                                                                                  | H             |
+| VD-18 | Sau R12                                                                                                      | Đọc `openapi.json`                                                                                                            | Các schema Request không còn `NEW_SOFTWARE`, `AWAITING_IT_ASSESSMENT`, `IT_REJECTED`, `IT_ASSESSMENT`; schema đề xuất phòng **có** `NEW_APPLICATION` | H             |
+| VD-19 | DB có 1 Request `branch = NEW_SOFTWARE`                                                                      | Chạy M4                                                                                                                       | Migration dừng với thông báo có số hàng, schema không đổi                                                                                            | I (migration) |
+| VD-20 | DB trống                                                                                                     | Chạy M4 rồi seed                                                                                                              | Thành công; seed-rerun xanh với số đếm mới ghi ở PLAN                                                                                                | I             |
+| VD-21 | `Team Standard` (tier Team) và `Enterprise` (tier Enterprise) cùng nhà cung cấp                              | Tạo kỳ 2 dòng                                                                                                                 | 409 `SUBSCRIPTION.TIER_MISMATCH`                                                                                                                     | U + I         |
+| VD-22 | `Team Standard` tier "Team", `Team Premium` tier " team "                                                    | Tạo kỳ 2 dòng                                                                                                                 | 201 (cùng `normalized_tier`)                                                                                                                         | U + I         |
+| VD-23 | Kỳ Team có dòng `Team Standard`                                                                              | Thêm dòng gói `Enterprise`                                                                                                    | 409 `SUBSCRIPTION.TIER_MISMATCH`                                                                                                                     | I             |
+| VD-24 | `Team Standard` và `Team Premium` chạy chung một kỳ                                                          | Sửa tier `Team Standard` thành "Pro"                                                                                          | 409 `PLAN.TIER_IN_USE`                                                                                                                               | I             |
+| VD-25 | Kỳ cũ trộn tier sau migration: `Team Standard` (tier "Team Standard") + `Team Premium` (tier "Team Premium") | (a) Sửa tier `Team Premium` thành "team standard"; (b) thêm dòng `Team Plus` tier "Team" khi kỳ còn trộn; (c) gia hạn kỳ trộn | (a) 200, kỳ hết trộn; (b) 409 `SUBSCRIPTION.TIER_MISMATCH`; (c) gia hạn chép đủ dòng, không lỗi                                                      | I             |
+| VD-26 | Gói K2 thiếu tier; gói K1 có tier                                                                            | Tạo                                                                                                                           | 422 `VALIDATION_ERROR` cả hai                                                                                                                        | H             |
+| VD-27 | IT tạo gói                                                                                                   | Body có `dataLossOnRemoval`                                                                                                   | 422 `VALIDATION_ERROR`; mọi response gói/quyền/hồ sơ nghỉ không còn trường                                                                           | H + I         |
+| VD-28 | Request đổi gói Pro ⟹ Plus đang chờ trưởng phòng                                                             | Đọc `need-decision-queue`, `grant-queue`, `spend-approvals`, `me/access-requests`                                             | Dòng đó có `planSwitch.fromPlan.name = "Pro"`; Request thường `null`                                                                                 | I             |
+| VD-29 | Trang 20 Request: một lần 1 đổi gói, một lần 10 đổi gói                                                      | Đọc `grant-queue`                                                                                                             | Số câu SQL hai lần bằng nhau (`QueryCounter`)                                                                                                        | I             |
+| VD-30 | Request K2 cấp từ ghế _Trống_ (không lần mua)                                                                | IT nộp hóa đơn theo `requestId`                                                                                               | 422 `PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED`, `seatPurchaseIds = []`                                                                                | U + I         |
+| VD-31 | Request K1                                                                                                   | IT nộp hóa đơn theo `requestId`                                                                                               | Như hiện có (được)                                                                                                                                   | I             |
+| VD-32 | Route đối chiếu seat                                                                                         | Đọc `openapi.json`, nhãn audit, chữ thông báo                                                                                 | Có tên mới; `operationId` và route giữ                                                                                                               | U + H         |
+| VD-33 | Người duyệt chi A; dòng M365 còn 2 ghế _Trống_; IT phụ trách                                                 | `POST /role-rights` K2 kèm 1 tệp                                                                                              | 201; A giữ ghế, `source = ROLE_RIGHT`, `role_right = true`, audit `ROLE_RIGHT.GRANTED`, Super Admin được báo, kho còn 1                              | I             |
+| VD-34 | Lô K4 Office còn 1 khóa _Trống_                                                                              | `POST /role-rights` K4 cho A                                                                                                  | 201; khóa gắn cho A; lô còn 0                                                                                                                        | I             |
+| VD-35 | Như VD-33 nhưng hết ghế                                                                                      | Gửi                                                                                                                           | 409 `ROLE_RIGHT.NO_FREE_SEAT`                                                                                                                        | I             |
+| VD-36 | Nhân viên thường E                                                                                           | IT `POST /role-rights` cho E                                                                                                  | 422 `ROLE_RIGHT.NOT_SPENDING_APPROVER`                                                                                                               | I             |
+| VD-37 | Tệp bằng chứng của người khác hoặc chưa tải xong                                                             | Gửi                                                                                                                           | 422 `ROLE_RIGHT.EVIDENCE_INVALID`; không Assignment nào được ghi, kho không đổi                                                                      | I             |
+| VD-38 | Hai IT cùng ghi quyền theo vai vào ghế _Trống_ cuối                                                          | Song song                                                                                                                     | Một 201, một 409 `NO_FREE_SEAT`                                                                                                                      | I             |
+| VD-39 | A giữ quyền theo vai M365                                                                                    | Super Admin chuyển vai Người duyệt chi từ A sang B                                                                            | Tác vụ thu hồi nguồn `ROLE_ENDED` cho A, hạn = ngày làm việc thứ `REVOCATION_DUE_WORKING_DAYS`                                                       | I             |
+| VD-40 | A vừa lên vai, có ghế baseline Slack                                                                         | Đổi vai khỏi A                                                                                                                | Ghế baseline **không** bị thu hồi                                                                                                                    | I             |
+| VD-41 | A giữ quyền theo vai cả tháng 12, thôi vai 20/12, thu hồi xong 26/12                                         | Chốt seat-tháng 12                                                                                                            | Mọi ngày tới 26/12 vào _Chưa phân bổ_                                                                                                                | I             |
+| VD-42 | Quyền theo vai của A được gia hạn (`RENEWAL_CARRY`)                                                          | Đọc / đổi vai                                                                                                                 | Hàng mới vẫn `role_right = true`; thôi vai thu hồi cả hàng mới                                                                                       | I             |
+| VD-43 | IT X không phụ trách thuê bao M365                                                                           | `GET /role-rights`                                                                                                            | Không thấy quyền M365                                                                                                                                | I             |
+| VD-44 | Trưởng phòng H của ENG; kỳ 2027 mở, ENG đã nộp BM-10                                                         | `GET /departments/{ENG}/budget-cycles`                                                                                        | Có 2027: `cycleState`, hạn, `proposalState = SUBMITTED`; không trường tiền                                                                           | I             |
+| VD-45 | H                                                                                                            | `GET /departments/{DES}/budget-cycles`                                                                                        | 403 `BUDGET.NOT_YOUR_COST_CENTER`                                                                                                                    | I             |
+| VD-46 | Kỳ 2028 đang `DRAFT`                                                                                         | H đọc                                                                                                                         | Không có năm 2028                                                                                                                                    | I             |
+| VD-47 | Quý 3 đã đóng, dòng ENG Đỏ                                                                                   | H giải trình `amount = 12.000.000` kèm BM-10 Tổng 12.000.000                                                                  | 200; `needsForm.total = 12000000`                                                                                                                    | I             |
+| VD-48 | Như VD-47                                                                                                    | Không tệp                                                                                                                     | 422 `BUDGET_REVIEW.NEEDS_FORM_INVALID` `problems[0].code = FORM_REQUIRED`                                                                            | U + I         |
+| VD-49 | Như VD-47                                                                                                    | BM-10 Tổng 10.000.000                                                                                                         | 422 `BUDGET_REVIEW.NEEDS_FORM_INVALID` có `TOTAL_MISMATCH`                                                                                           | U + I         |
+| VD-50 | `amount = 0`                                                                                                 | Gửi không tệp; lần khác gửi kèm `needsFormAttachmentId`                                                                       | Lần 1 200; lần 2 422 `VALIDATION_ERROR`                                                                                                              | I             |
+| VD-51 | Đã giải trình kèm tệp X                                                                                      | Giải trình lại kèm Y                                                                                                          | X `REMOVED`, Y `ATTACHED`, đọc chỉ thấy Y                                                                                                            | I             |
+| VD-52 | Nhân viên E (không phải trưởng phòng ENG)                                                                    | Tải tệp giải trình ENG                                                                                                        | 404 `BUDGET_ATTACHMENT.NOT_FOUND`                                                                                                                    | I             |
+| VD-53 | ENG gửi `ASK` 5.000.000; quỹ còn rút được 8.000.000                                                          | Finance xin mã email rồi tạo `FROM_SHARED_POOL` 5.000.000 vào ENG kèm `adjustmentRequestId`                                   | 201; đề nghị `TRANSFERRED`; ngân sách hiệu lực ENG +5.000.000; dự phòng hiệu lực −5.000.000; H được báo                                              | I             |
+| VD-54 | Như VD-53, quỹ còn 3.000.000                                                                                 | Tạo 5.000.000                                                                                                                 | 422 `BUDGET_ADJUSTMENT.OVER_POOL_REMAINING`; đề nghị vẫn `SUBMITTED`                                                                                 | I             |
+| VD-55 | Đề nghị `GIVE` của DES                                                                                       | `FROM_SHARED_POOL` mang đề nghị đó                                                                                            | 422 `BUDGET_ADJUSTMENT_REQUEST.MISMATCH`                                                                                                             | U + I         |
+| VD-56 | Đề nghị `ASK` của ENG                                                                                        | `TO_SHARED_POOL` mang đề nghị                                                                                                 | 422 `VALIDATION_ERROR` ở cả hai cửa                                                                                                                  | H             |
+| VD-57 | ENG rút đề nghị sau khi Finance đã xin mã email                                                              | Finance tạo `FROM_SHARED_POOL`                                                                                                | 409 `BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN`, không chuyển tiền                                                                                          | I             |
+
+## 6. Đột biến bắt buộc (`MUT-n`)
+
+| MUT    | Đột biến                                                     | Test phải đỏ | Nơi          |
+| ------ | ------------------------------------------------------------ | ------------ | ------------ |
+| MUT-1  | Chấp nhận `NEW_APPLICATION` không cần ý kiến khi `SENSITIVE` | VD-9         | máy (U)      |
+| MUT-2  | Bỏ kiểm lại khớp ứng dụng lúc chấp nhận                      | VD-11        | CI           |
+| MUT-3  | Bỏ kiểm "K5 ⟺ nội bộ"                                        | VD-12        | máy (U)      |
+| MUT-4a | Bỏ kiểm tier khi thêm dòng                                   | VD-23        | CI           |
+| MUT-4b | So `tier` thô thay `normalized_tier`                         | VD-22        | máy (U)      |
+| MUT-5  | Hóa đơn K2 theo Request chỉ chặn khi có lần mua              | VD-30        | máy (U) + CI |
+| MUT-6  | Quyền theo vai cho người không giữ `SPENDING_APPROVER`       | VD-36        | CI           |
+| MUT-7  | Không chiếm ghế / không gắn khóa K4                          | VD-33, VD-34 | CI           |
+| MUT-8  | Listener thôi vai thu cả quyền không có cờ                   | VD-40        | CI           |
+| MUT-9  | Gia hạn không chép cờ                                        | VD-42        | CI           |
+| MUT-10 | Chi phí quyền theo vai về phòng người giữ                    | VD-41        | CI           |
+| MUT-11 | Route kỳ ngân sách bỏ kiểm phòng                             | VD-45        | CI           |
+| MUT-12 | Giải trình bỏ so Tổng                                        | VD-49        | máy (U)      |
+| MUT-13 | Tải tệp giải trình bỏ kiểm Cost Center                       | VD-52        | CI           |
+| MUT-14 | `FROM_SHARED_POOL` đáp `ASK` bỏ kiểm quỹ còn lại             | VD-54        | CI           |
+| MUT-15 | `requestAllowed` cho cả `TO_SHARED_POOL`                     | VD-56        | máy (U)      |
+| MUT-16 | Migration M4 bỏ precheck                                     | VD-19        | CI           |
+
+## 7. Làn, người, thứ tự
+
+| Làn   | Việc                        | Người           | Bắt đầu khi     |
+| ----- | --------------------------- | --------------- | --------------- |
+| A-cat | R1 → R4 → R5 → R7 → R6 → R3 | Bảo             | 1c đã merge hết |
+| A-req | R2 → R12                    | Neon            | 1c đã merge hết |
+| B     | R9 → R11 → R10              | Bảo, sau A-cat  | A-cat merge     |
+| C     | R8                          | Neon, sau A-req | A-req merge     |
+
+Thứ tự merge dự kiến là A-cat → A-req → B → C, khớp số migration ở §4. A-cat và A-req chạy song song. Xung đột chỉ ở tệp chung (PLAN "Tệp chung").
+
+## 8. Kiểm
+
+- Theo SPEC Đợt 1 bản 1.7 §8: quick check trên máy; integration/http/e2e trên CI; nightly trên SHA cuối; MUT CI ở nhánh `mut/d3-<MUT>` (một thay đổi, CI đỏ đúng test ghi ở §6, ghi link rồi xóa nhánh).
+- Đổi route/DTO thì cùng commit chạy `pnpm openapi:export`, `pnpm arch:routes`, `pnpm arch:graph`, sửa manifest `test/support/*` và số route ghim. Bên merge sau tính lại số route, cả tăng lẫn giảm.
+
+## 9. Sau merge (điều phối)
+
+- **Tài liệu API cho FE** (`Docs/Figma UI-UX/API-Integration/changes/`):
+  - R1: bỏ trường preview.
+  - R2: form đề xuất mới, phiếu xét IT.
+  - R12: bỏ 10 route, bỏ màn đánh giá; Request phần mềm mới chuyển sang đề xuất.
+  - R3: ô tier.
+  - R4: bỏ ô.
+  - R5: nhãn mới.
+  - R6.
+  - R7: ẩn nút nộp hóa đơn K2 theo Request.
+  - R8: màn IT ghi quyền theo vai và danh sách cho Super Admin; thông báo `ROLE_RIGHT_GRANTED`.
+  - R9, R10, R11.
+- **Docs Đ8:**
+  - QĐ mới cho R2 + R12 (sửa `QĐ-22`, `QĐ-50a`, `QĐ-111a`, `QĐ-111b`, `US-05-02`, `US-05-06`, `US-05-18`, `US-05-20`, MF-1 case B, SBF-15);
+  - R8 (thu gọn `QĐ-121b`: bỏ Super Admin);
+  - R10 (sửa `D14-37`);
+  - R3, R5.
+- **Deploy Đợt 3:** Owner chạy `seed.sh --confirm-reset` (R12 §4).
+
+## 10. Quyết định
+
+| D     | Nội dung                                                   | Áp vào  |
+| ----- | ---------------------------------------------------------- | ------- |
+| D16-A | Gỡ hẳn GH-2 (`D14-7`)                                      | R1      |
+| D16-B | Chặn trộn tier                                             | R3      |
+| D16-M | Bỏ hẳn `dataLossOnRemoval`, cả cột (thay D16-C)            | R4      |
+| D16-E | Giữ chức năng đối chiếu seat, đổi tên                      | R5      |
+| D16-K | `planSwitch` phương án B (khối gọn)                        | R6      |
+| D16-F | Trưởng phòng xem kỳ + trạng thái, không số tiền            | R9      |
+| D16-G | Rà soát quý: BM-10 khi nhu cầu > 0                         | R10     |
+| D16-H | `ASK` đáp từ quỹ dự phòng chung                            | R11     |
+| D16-I | Quyền theo vai chỉ Người duyệt chi, IT ghi thẳng           | R8      |
+| D16-P | R8 làm đầy đủ (Owner 16/12 sau EGM)                        | R8      |
+| D16-L | Phần mềm mới đi bằng đề xuất trưởng phòng + IT xét         | R2      |
+| D16-2 | Đưa phần mềm vào danh mục không qua Người duyệt chi        | R2      |
+| D16-N | Gỡ hẳn luồng case B                                        | R12     |
+| D16-O | Phần mềm nội bộ đi qua đề xuất R2 + `applicationCreate` K5 | R2, R12 |
+| D16-Q | R12: precheck dừng; deploy Đợt 3 bằng reset DB             | R12     |
+| D16-R | Đề xuất không đính tệp, chỉ `referenceUrl`                 | R2      |
+| D16-J | NEW-12 để sau                                              | —       |
+
+**Lựa chọn thiết kế của điều phối** (Owner giao "theo khuyến nghị nếu đúng nghiệp vụ"):
+
+- DĐ-1: tên loại `NEW_APPLICATION` để không trùng nhánh Request cũ `NEW_SOFTWARE`.
+- DĐ-2: R3 kiểm bất biến sau sửa; dữ liệu cũ được chữa dần; gia hạn kỳ cũ không bị kiểm.
+- DĐ-3: R8 cờ bền `role_right` trên Assignment, chép qua gia hạn.
+- DĐ-4: R8 chi phí _Chưa phân bổ_ cả trong những ngày chờ thu hồi.
+- DĐ-5: R8 tệp bằng chứng 1–3, như hoàn tất cấp.
+- DĐ-6: R9 không hiện kỳ `DRAFT`.
+- DĐ-7: R10 giải trình cũ không tệp vẫn đọc được.
+- DĐ-8: IT tạo ứng dụng trước khi chấp nhận đề xuất; từ chối sau đó để lại ứng dụng, IT tự ngừng dùng ứng dụng nếu cần.
+
+## 11. Sửa 0.4 sau review "sẵn sàng code" bản 0.3 (thắng §1–§10)
+
+Nguồn: `egm/03-readiness-ban-0.3.md`. Quyết định mới của Owner: `D16-S`, `D16-T`, `D16-U` (§11.10).
+
+### 11.1. R3 — không lưu `normalized_tier`; khóa khi sửa tier
+
+1. Bỏ cột `normalized_tier`. Code so tier bằng `searchKey(tier)` (`src/core/search-key.ts`: NFD, bỏ dấu, chữ thường, gộp khoảng trắng, trim). Không có bản SQL của hàm này.
+   M2 chỉ thêm `plans.tier VARCHAR(100)`, điền `tier = left(btrim(name), 100)` cho gói K2, và CHECK `plans_tier_k2`: `(provisioning_type = 'K2') = (tier IS NOT NULL)` cùng `tier IS NULL OR char_length(btrim(tier)) BETWEEN 1 AND 100`.
+2. Ghi dòng (tạo kỳ, thêm dòng):
+   - Giữ các khóa đang có (workspace ⟹ kỳ ⟹ dòng).
+   - Sau đó khóa `FOR SHARE` **tất cả** plan của các dòng đang chạy trong kỳ, kể cả plan mới, theo id tăng, trong một câu. Không thêm khóa nào khác trên các plan này.
+   - Đọc lại tier dưới khóa rồi mới so.
+3. Sửa tier (`PlanService.update`), các bước trong cùng giao dịch:
+   - (a) Đọc các kỳ có dòng đang chạy của gói P và các plan của những dòng đó.
+   - (b) Khóa các plan đó theo id tăng: P `FOR UPDATE`, các plan khác `FOR SHARE`.
+   - (c) Đọc lại tập kỳ và tập plan. Khác bước (a) ⟹ quay lại (a), tối đa 3 lần, quá thì 409 `PLAN.TIER_IN_USE`.
+   - (d) Kiểm bất biến sau sửa.
+
+   Đường sửa không khóa kỳ hay dòng, nên không ngược thứ tự với đường ghi dòng.
+
+4. "Dòng đang chạy" = dòng của **kỳ đó** có `closedReason = null`, đúng điều kiện ở `catalog/subscription-line/subscription-line.repo.ts:354-358`, kể cả khi kỳ ở `DRAFT`.
+   Gia hạn (`recordNext`) chép dòng sang kỳ mới không kiểm tier. Chỉ thêm dòng mới vào kỳ (cả kỳ mới gia hạn) mới bị kiểm.
+5. PATCH đổi `provisioningType`:
+   - Từ K2 sang kiểu khác ⟹ body phải gửi `tier: null` (tier tự xóa); gửi tier khác null ⟹ 422 `VALIDATION_ERROR`.
+   - Từ kiểu khác sang K2 ⟹ bắt buộc có `tier`.
+   - Các lỗi cũ của việc đổi kiểu giữ nguyên.
+6. Thêm VD-25b: hai kết nối, một bên sửa tier của P, một bên thêm dòng plan Q (cùng kỳ với P) theo tier cũ ⟹ kết quả cuối không có kỳ trộn tier. Một bên thành công, bên kia nhận 409 `TIER_MISMATCH` hoặc `TIER_IN_USE`. MUT-4b nay là "so `tier` thô thay `searchKey`".
+
+### 11.2. R2 — luật khớp ứng dụng (`D16-T`), hợp đồng chấp nhận
+
+1. **Chấp nhận `NEW_APPLICATION`:** gọi `CatalogApi.findCatalogEntryOfSoftware(tx, { name: softwareName, homepageUrl })` và đọc ứng dụng trong `entry` của kết quả.
+   Đúng `applicationId` IT gửi ⟹ hợp lệ. `null` hoặc khác ⟹ 422 `DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH` (mới) `details: { expectedName, expectedHost }`.
+   Thay luật ở §3 R2.5 (bỏ nhánh "null hợp lệ" và 409 khi khớp id khác).
+2. **VD-11 thay bằng hai ca:**
+   - VD-11a: đề xuất "Miro", IT đưa `applicationId` của Figma ⟹ 422 `APPLICATION_MISMATCH`.
+   - VD-11b: đề xuất "Miro", IT đưa một ứng dụng tên "Board" trang chủ khác ⟹ 422 `APPLICATION_MISMATCH`.
+
+   Đề xuất vẫn `PENDING` ở cả hai ca. MUT-2 = bỏ phép kiểm khớp ⟹ VD-11a đỏ.
+
+3. **Chấp nhận `CATALOG`:** route không đọc body (giữ hành vi cũ, body gửi kèm bị bỏ qua).
+   `NEW_APPLICATION`: body `{ applicationId, planId, review }` bắt buộc ⟹ thiếu ⟹ 422 `VALIDATION_ERROR`.
+   Service đọc `kind` của đề xuất đã lưu rồi mới kiểm body.
+4. **Giao dịch chấp nhận** giữ nguyên khung hiện có của `department-software-proposal.service.ts:112-129`: khóa phòng, kiểm IT đang xử lý, cập nhật có điều kiện, `ensureEntry`, audit, thông báo. Không khóa catalog. Đọc ứng dụng và gói như `assertInCatalog` (ứng dụng chưa ngừng dùng, gói thuộc ứng dụng).
+5. **Thông báo:**
+   - `department-software-notice.service.ts` thêm tham số `softwareName` khi `applicationId` rỗng.
+   - Cho phép tham số mới ở `notifications/inbox/inbox.policy.ts:299-300` và cho chữ dùng nó ở `notification-texts-licensing.types.ts:282-305` (dùng `{softwareName}` khi không có `{applicationId:name}`).
+6. **Seed:**
+   - Đề xuất `PENDING`: "Miro" (chưa có trong danh mục).
+   - Đề xuất `ACCEPTED`: tạo đề xuất "HR Portal" (`internalSoftware = true`) ⟹ tạo ứng dụng nội bộ "HR Portal" K5 ⟹ chấp nhận.
+
+   Khóa nhận diện khi chạy lại seed là `(department, normalized_software_name)`. Không seed đề xuất trùng tên ứng dụng đã có.
+
+7. `referenceUrl` ≤ 500 ký tự, `https`.
+   Cột intake bắt buộc khi `NEW_APPLICATION` gồm: `software_name`, `normalized_software_name`, `homepage_url`, `vendor_name`, `purpose`, `expected_users`, `data_class`, `needs_sso`, `alternatives_considered`, `internal_software`.
+
+### 11.3. R12 — phạm vi xóa mở rộng; precheck và giao dịch M4; runbook deploy (`D16-S`)
+
+1. **Xóa thêm** hai capability chỉ phục vụ luồng cũ, kèm route và provider:
+   - `requests/assessment-decision/` (`assessmentDecisionList`, trả lại đánh giá);
+   - `requests/catalog-link/` (`accessRequestCatalogLink`).
+2. **Sửa thêm:**
+   - Bỏ phần đánh giá trong `requests/need-decision/need-decision-effects.service.ts`.
+   - Bỏ dùng `proposal` ở:
+     - `need-decision-queue.mapper.ts:68`;
+     - `spend-approval.mapper.ts:5,123`, `spend-queue.service.ts:73`, `spend-request.repo.ts:81`;
+     - `access-request-query.service.ts:3,103,231,271`;
+     - `request-actions.ts:281,559`;
+     - `requests/year-start-commitments/year-start-commitments.repo.ts:210,249` (đúng đường dẫn).
+   - Kiểu còn dùng cho case A trong `access-request/assessment-record.types.ts` (vd. `Quote`, dùng ở `repricing/quote-pricing.policy.ts:5`, `requests-routing-facade.module.ts`) chuyển sang `requests/access-request/quote.types.ts`. Phần còn lại của tệp xóa.
+   - **Giữ** `CatalogApi.findCatalogEntryOfSoftware` và helper của nó.
+3. **Cách xác định hết chỗ cần sửa:**
+   - Sau khi xóa thư mục, `pnpm typecheck` báo lỗi ⟹ mỗi lỗi là một chỗ phải sửa.
+   - `git grep` theo `R12-INVENTORY.md` bắt các literal còn lại.
+   - Bảng "test ngoài inventory" ở PLAN 0.4 liệt kê các test gọi helper.
+4. **M4:**
+   - Một giao dịch `BEGIN … COMMIT`, `SET LOCAL lock_timeout = '5s'`.
+   - Đầu giao dịch: `LOCK TABLE access_requests, access_request_steps, controlled_wait_alerts, step_sla_reminders, access_request_proposals, access_request_assessments IN ACCESS EXCLUSIVE MODE`. Tên bảng thật lấy ở `requests.prisma:429,852,1030`.
+   - Precheck đếm từng chỗ, mỗi chỗ > 0 ⟹ `RAISE EXCEPTION` liệt kê **mọi** số đếm:
+     - `access_requests.branch = 'NEW_SOFTWARE'`;
+     - `access_requests.state IN ('AWAITING_IT_ASSESSMENT','IT_REJECTED')`;
+     - các cột `AccessRequestStepKind` ở ba bảng `= 'IT_ASSESSMENT'`;
+     - số hàng hai bảng cũ.
+   - DDL chạy cùng giao dịch.
+   - VD-19 kiểm từng cột (một ca mỗi cột) và kiểm thông báo lỗi có số đếm.
+5. **Runbook deploy Đợt 3** (`D16-S`, thay `seed.sh --confirm-reset` ở §3 R12.4 và §9). Owner chạy, điều phối soạn lệnh chi tiết trước deploy:
+   1. Backup DB (`pg_dump`).
+   2. Dừng `api`, `worker`.
+   3. `DROP DATABASE` / `CREATE DATABASE` cùng tên, cùng owner, bằng tài khoản quản trị Postgres trên VPS.
+   4. Chạy CD `Backend CD (Deploy to VPS)` `mode = deploy` cho `main` có Đợt 3. Migration chạy trên DB trống, precheck M4 qua.
+   5. Chạy `scripts/ops/seed.sh --app-dir <dir> --config <file>`. DB trống nên script đi nhánh `NOT_MIGRATED`/`EMPTY` và seed bằng image Đợt 3 vừa promote.
+   6. Điều phối kiểm chỉ đọc.
+
+### 11.4. R8 — đường ghi, nguồn (`D16-U`), gia hạn, bằng chứng, chi phí
+
+1. **Thứ tự kiểm** (sửa §3 R8.2):
+   - (a) IT phụ trách nguồn ⟹ 403.
+   - (b) Trong giao dịch: `lockSpendingApproverAmong` ⟹ 422 `NOT_SPENDING_APPROVER`.
+   - (c) Khóa và kiểm tệp bằng chứng: gắn trước kho, theo tầng tệp của `docs/rules/database-business.md`.
+   - (d) Khóa nguồn và kiểm lại IT phụ trách trên nguồn đã khóa.
+   - (e) Kiểm `ALREADY_HELD`.
+   - (f) Lấy ghế hoặc khóa.
+   - (g) Ghi Assignment.
+2. **Nguồn (`D16-U`):**
+   - K2 chỉ khi dòng thuộc thuê bao **mua cố định** và còn ghế _Trống_ theo đúng hàm đếm sức chứa mà đường cấp dùng dưới khóa. Thuê bao tính theo thành viên (`seatCounting = MEMBERS`) ⟹ 409 `ROLE_RIGHT.SOURCE_NOT_POOL` (mới).
+   - K4: chọn khóa _Trống_ id nhỏ nhất bằng hàm chọn khóa rảnh có sẵn ở `license-key.repo.ts:325-335`, dưới khóa lô `LicenseLotApi.lockLot`. Rồi gắn bằng `LicenseKeyAssignmentService.assign`. Xung đột ⟹ 409 `NO_FREE_SEAT`.
+3. **Ghi:**
+   - Tách phần lấy ghế K2 của `ProvisioningGrantWriterService` (`provisioning-grant-writer.service.ts:70-95,179-208`) thành hàm dùng chung `takeFreeSeat(tx, …)`. Đường cấp theo Request gọi lại hàm này, hành vi không đổi; R8 cũng gọi nó.
+   - `AssignmentRepo.insert` nhận thêm `grantedOn` và `roleRight`.
+   - Trường của Assignment quyền theo vai:
+     - `kind PERSONAL`, `source ROLE_RIGHT`;
+     - `planId` lấy từ dòng hoặc lô, `subscriptionId` lấy từ dòng (K2) hoặc `null` (K4);
+     - `accountIdentifier` chuẩn hóa như `createFromRequest`;
+     - `costCenterId null`, `owningDepartmentId` = phòng hiện tại của người nhận hoặc `null`;
+     - `validFrom = grantedOn = hôm nay` (ngày tổ chức), `validFromBasis ACTUAL`;
+     - `validUntil null`, `roleRight true`.
+   - Guard bất biến của `license_assignments` (`20261231005200_personnel_drop_transfer_grace:52-71`) thêm `role_right` vào bộ cột không được đổi.
+   - CHECK M8: `role_right` ⟹ `source IN ('ROLE_RIGHT','RENEWAL_CARRY')`.
+4. **Gia hạn và thôi vai:**
+   - `AssignmentCarryRepo.carry` chép `role_right`. Khi chép một hàng `role_right`, nếu người giữ không còn `SPENDING_APPROVER` (đọc qua `IdentityAccessApi`, trong giao dịch gia hạn) thì **không chép** hàng đó; ghế về _Trống_ ở kỳ mới.
+   - Listener thôi vai xử lý mọi Assignment `role_right` chưa kết thúc của người đó:
+     - đang hiệu lực ⟹ `openRevocation` nguồn `ROLE_ENDED`, `referenceKind 'ROLE_CHANGE'`, `referenceId = change.id`. Gọi lại cùng sự kiện không tạo lý do trùng (luật `reasons.find` hiện có);
+     - bắt đầu trong tương lai (`validFrom > hôm nay`, hàng gia hạn đã chép trước) ⟹ hủy bằng đường hủy Assignment chưa bắt đầu có sẵn trong `licensing/assignment` (`cancelledAt`). Tên hàm ghi vào PROGRESS. Không có hàm ⟹ `GAP`, dừng.
+   - Thêm VD-42b: thôi vai trước ngày kỳ mới, đã có hàng gia hạn tương lai ⟹ hàng tương lai bị hủy, hàng hiện tại có thu hồi.
+5. **Bằng chứng:**
+   - Khai tệp dùng route khai tài liệu chung của `catalog` với `purpose = ROLE_RIGHT_EVIDENCE`, theo cách SaaS issue khai `SAAS_ISSUE_EVIDENCE`.
+   - Đọc: `GET /api/v1/role-rights/{assignmentId}/evidence` trả danh sách. `POST /api/v1/role-rights/{assignmentId}/evidence/{documentId}/link` (`roleRightEvidenceLinkIssue`) gọi `CatalogApi.issueEvidenceLink`, theo mẫu `saas-issues.controller.ts:222`.
+   - Quyền đọc qua `EvidenceReadAccess` listener của `licensing` (mẫu `saas-issue-evidence-read.listener.ts`): Super Admin, IT phụ trách nguồn.
+   - M8 mở **cả hai** CHECK của `20261222000100_it_evidence_owner` (purpose, cặp owner/purpose) cho `LICENSE_ASSIGNMENT` + `ROLE_RIGHT_EVIDENCE`. Owner id là id Assignment được sinh trước khi insert.
+   - VD-37b: tải link trái quyền ⟹ 404. Tệp đã gắn cho quyền khác ⟹ 422 `EVIDENCE_INVALID`.
+6. **Chi phí:**
+   - `AssignmentSeatMonthRepo` (`assignment-seat-month.repo.ts:64-85,112-126`) chọn thêm `role_right`.
+   - Kiểu dữ kiện facade thêm `roleRight`.
+   - `seat-month-seat-facts.service.ts:63` chép sang `SeatToCharge.roleRight`.
+   - `seat-month-plan.policy.ts:122-155` gán `costCenterId = null` khi `seat.roleRight`.
+   - K4 không tính seat-tháng nên không đổi.
+   - `assignment.dto.ts:14,27` và `department-tools.controller.ts:48` mở danh sách `source` thêm `ROLE_RIGHT`.
+
+### 11.5. B1 — Cost Center theo năm
+
+1. Mỗi mục trả về theo **cặp (năm, Cost Center)**: `items[] = { year, costCenter: { id, code }, cycleState, submissionDeadline, decisionDeadline, proposalState, latestVersionState }`.
+   Cost Center lấy từ `OrganizationReadApi.getUnitCostCenterHistory(departmentId)`. Một năm có mục cho mỗi Cost Center của phòng có đề xuất hoặc phiên bản năm đó. Năm không có dữ liệu ⟹ một mục với Cost Center hiện hành, `proposalState` và `latestVersionState` = `null`.
+2. `CycleRepo.page` thêm tham số `excludeDraft: boolean` (lọc cả câu đếm).
+3. Phiên bản mới nhất lấy bằng `VersionRepo.latestOf` (`version.repo.ts:570-580`) theo lô. Đề xuất lấy theo lô bằng repo đề xuất có sẵn.
+4. Thêm VD-46b: phòng đổi Cost Center giữa 2026 và 2027 ⟹ mỗi năm hiện Cost Center của năm đó.
+
+### 11.6. B2 — cửa thất bại
+
+- VD-54 và VD-55 bị từ chối ngay ở cửa **xin mã email** (`budget-transfer-confirmation.service.ts:47-57,102-125` kiểm trước khi phát mã).
+- Thêm VD-54b: xin mã khi quỹ đủ, giảm quỹ bằng một _Chuyển_ khác, rồi tạo ⟹ 422 `OVER_POOL_REMAINING` ở cửa tạo.
+- `budget-pool-transfer.integration-spec.ts:149-153`: tách ca `adjustmentRequestId` khỏi ca `transferReason`. Ca `transferReason` giữ nguyên kỳ vọng.
+
+### 11.7. B3 — nhận diện BM-10, guard, ký
+
+1. Thêm cột `budget_review_lines.explanation_needs_form_attachment_id UUID` FK ⟹ `budget_attachments(id)`.
+   Tệp BM-10 = tệp có id này. Minh chứng = các tệp `ATTACHED` khác có `review_line_id` = dòng.
+2. Guard `budget_review_lines_explanation_guard` (`20261113102200_rv3_budget_review_explanations:35-63`) thêm `explanation_needs_form_lines` và `explanation_needs_form_attachment_id` vào bộ cột chỉ đổi khi kỳ chưa ký.
+3. Mỗi lần giải trình **thay toàn bộ** tập tệp:
+   - không gửi `evidenceAttachmentIds` ⟹ bỏ mọi minh chứng cũ (`REMOVED`);
+   - gửi lại đúng id đang gắn ⟹ giữ, không đổi trạng thái.
+
+   Link tới tệp `REMOVED` ⟹ 404.
+
+4. Mã vấn đề dùng `kind`, như bộ đọc BM-10 (`proposal-form.policy.ts:68,161`): `details.problems[0].kind = 'FORM_REQUIRED'`, `truncated: false`. Sửa VD-48.
+5. Thứ tự trong service:
+   - kiểm phạm vi và trạng thái kỳ (`AWAITING_EXPLANATIONS`) trước khi đọc tệp;
+   - đọc tệp ngoài giao dịch;
+   - trong giao dịch: khóa kỳ `FOR SHARE` ⟹ khóa dòng `FOR UPDATE` ⟹ khóa tệp ⟹ **kiểm lại** trạng thái kỳ và trạng thái tệp ⟹ ghi.
+
+   Kỳ đã ký khi ghi ⟹ 409 mã có sẵn của giải trình sau ký.
+
+6. Thêm VD-51c: hai trưởng phòng/hai lần gửi cùng dòng song song ⟹ kết quả cuối có đúng một tập tệp `ATTACHED`.
+7. Thêm VD-51d: sửa trực tiếp `explanation_needs_form_lines` bằng SQL sau ký ⟹ guard chặn.
+
+### 11.8. R6 — đường dẫn đúng
+
+- Route của trưởng phòng là `GET /api/v1/need-decisions` (`need-decision-queue.controller.ts:30`).
+- Danh sách duyệt chi đi qua `spend-approval-view/spend-approval-queue.service.ts` (`SpendApprovalQueueService`), không qua `SpendApprovalViewService`.
+- `grant-queue.repo.ts` có hai nhánh SQL (`:126`, `:143`), nhánh nào cũng phải chọn `switch_from_assignment_id`.
+
+### 11.9. R7 — fixture
+
+- VD-30 dùng fixture **mới**: Request K2 cấp từ ghế _Trống_, không lần mua.
+- Ca `purchase-invoice-pool-variance.integration-spec.ts:289-329` có lần mua: hóa đơn tạo bằng route trước ⟹ đổi sang chèn hóa đơn đã lưu bằng fixture, để giữ test Finance ký.
+- Giữ `poolSubscriptionOfPlan` cho đường xác nhận.
+- Hai tệp đổi kết quả: `purchase-invoice-line-price.integration-spec.ts:102-136`, `purchase-invoice.integration-spec.ts:501,529-576`. Ca K2 theo Request ⟹ 422; ca theo `seatPurchaseId` giữ.
+
+### 11.10. Quyết định Owner thêm (16/12)
+
+| D     | Nội dung                                                              |
+| ----- | --------------------------------------------------------------------- |
+| D16-P | R8 làm đầy đủ                                                         |
+| D16-S | Deploy Đợt 3 bằng runbook xóa trắng DB tay (§11.3.5)                  |
+| D16-T | R2 chấp nhận phải khớp tên/miền (§11.2.1)                             |
+| D16-U | R8 chỉ ghế _Trống_ thuê bao mua cố định + khóa K4 còn trống (§11.4.2) |
+
+Lựa chọn thiết kế của điều phối, thêm vào danh sách ở §10:
+
+- DĐ-9: R3 không lưu `normalized_tier`.
+- DĐ-10: B1 trả theo cặp năm–Cost Center.
+- DĐ-11: B3 mỗi lần giải trình thay toàn bộ tập tệp.
+- DĐ-12: R8 gia hạn không chép quyền của người đã thôi vai.
+
+## 12. Sửa 0.5 sau review "sẵn sàng code" bản 0.4 (thắng §11)
+
+Nguồn: `egm/04-readiness-ban-0.4.md`.
+
+### 12.1. R3 — thử lại bằng giao dịch mới
+
+- Sửa tier làm như §11.1.3 (a)–(d). Khi tập kỳ/plan đổi thì ném lỗi nội bộ `TierSetChanged`. `PlanService.update` bắt lỗi này ở **ngoài** giao dịch rồi chạy lại toàn bộ giao dịch (`runner.run` mới), tối đa 3 lần. Quá 3 lần ⟹ 409 `PLAN.TIER_IN_USE`.
+- Không thử lại trong cùng giao dịch.
+- Khóa plan hiện có ở `plan.service.ts:214-216` (đường sửa) và `subscription-line.service.ts:239-249` (đường thêm dòng) được **thay** bằng lượt khóa sắp theo id của §11.1.2–§11.1.3, không khóa chồng thêm.
+- Thêm VD-25c: tập plan nở thêm một plan có id nhỏ hơn P trong lúc sửa ⟹ không deadlock; kết quả là 200 hoặc 409.
+
+### 12.2. R12 — runbook theo hướng dẫn cài mới (`D16-S`)
+
+- Bước 3–5 của §11.3.5 làm đúng mục "Fresh installation over an old release state" ở `docs/guides/containers.md:406-413`:
+  - giữ host lock;
+  - lưu riêng trạng thái release cũ (`releases/current-image`, container API cũ) theo hướng dẫn trước khi gọi CD, để `deploy-release.sh:295-312` không dừng vì DB trống.
+- Điều phối soạn runbook từng lệnh từ hướng dẫn này trước ngày deploy. Owner chạy.
+
+### 12.3. R8 — trình tự K4
+
+Một giao dịch, theo thứ tự:
+
+1. Khóa tài khoản qua `lockSpendingApproverAmong`.
+2. Khóa và kiểm tệp bằng chứng.
+3. Khóa lô qua `LicenseLotApi.lockLot`, rồi khóa plan.
+4. Áp điều kiện sức chứa F11 như `shared-pool.service.ts:296-315`: số khóa _Trống_ trừ số khóa đã dành cho Request đang chờ. Không còn ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`.
+5. Chọn khóa đủ điều kiện có id nhỏ nhất: `IN_STORE` và không bị dành. Khóa nó qua `license-key.repo.ts` `lock(tx, id)`.
+6. Insert Assignment.
+7. `LicenseKeyAssignmentService.assign(tx, …)` gắn khóa vào Assignment.
+
+Lỗi DB ở bước 6–7 ⟹ hủy cả giao dịch. Thêm các ca:
+
+- VD-34b: lô còn 1 khóa nhưng khóa đó đã dành cho Request ⟹ 409 `NO_FREE_SEAT`.
+- VD-34c: gắn khóa thất bại ⟹ không có Assignment nào được ghi.
+
+### 12.4. R8 — thôi vai khi đã có kỳ gia hạn
+
+Thay §11.4.4:
+
+- **Carry** chép cờ `role_right` vô điều kiện. Carry **không đọc vai** và không khóa tài khoản, nên không ngược thứ tự khóa với giao dịch đổi vai. Bỏ MUT-17.
+- **Listener thôi vai**, với mỗi Assignment `role_right` đang hiệu lực của người đó, xử lý trong giao dịch đổi vai, các Assignment sắp theo `compareSeatLockOrder`:
+  1. Nếu có hàng gia hạn tương lai chưa bắt đầu ⟹ gọi `AssignmentCarryRepo.takeBack(tx, predecessorId, 'CANCELLED', now)` (`assignment-carry.repo.ts:82-98`). Hàm này hủy hàng tương lai và mở lại predecessor (`valid_until = NULL`).
+  2. Sau đó `openRevocation` cho predecessor, nguồn `ROLE_ENDED`.
+- `takeBack` trả `false` mà predecessor vẫn có `validUntil` ⟹ không mở thu hồi. Quyền tự hết ở ngày đó, ghi audit `ROLE_RIGHT.ENDED_WITH_PERIOD`.
+- **VD-42b:** người giữ thôi vai sau khi đã carry, trước ngày kỳ mới. Kỳ vọng:
+  - đổi vai commit;
+  - hàng tương lai bị hủy (`cancelled_at` có giá trị);
+  - predecessor có `valid_until = null` và có tác vụ `ROLE_ENDED`.
+- **MUT-17 mới:** bỏ bước `takeBack` ⟹ VD-42b đỏ (hoặc `openRevocation` lỗi, rollback cả lần đổi vai).
+
+### 12.5. R8 — VD-38 và `ALREADY_HELD`
+
+- VD-38 đổi thành: hai IT ghi quyền theo vai cho **hai** Người duyệt chi khác nhau vào cùng một dòng còn đúng 1 ghế _Trống_ (đổi vai Người duyệt chi giữa hai lần dựng fixture, hoặc tạo bằng SQL). Một bên 201, bên kia 409 `NO_FREE_SEAT`.
+- Thêm VD-38b: cùng người, cùng gói, gửi hai lần ⟹ lần sau 409 `ROLE_RIGHT.ALREADY_HELD`.
+
+### 12.6. R9 — phiên bản được xem và phân trang
+
+1. `latestVersionState`:
+   - Trưởng phòng: phiên bản mới nhất **chưa tách** có `state ∈ { APPROVED_AWAITING_ISSUE, APPROVED }` (`QĐ-122h`: trưởng phòng không xem phiên bản Finance chốt trước khi Người duyệt chi duyệt).
+   - `FINANCE`, `SPENDING_APPROVER`: phiên bản mới nhất chưa tách, mọi trạng thái.
+   - Lọc theo trạng thái **trước** khi chọn bản mới nhất. Dùng một câu theo lô mới `VersionRepo.latestVisibleOf(pairs, states)`, không dùng `latestOf`.
+   - VD-44b: Finance có bản `DRAFT` mới hơn bản `APPROVED` ⟹ trưởng phòng thấy `APPROVED`.
+2. **Phân trang theo cặp năm–Cost Center:**
+   - Tập cặp dựng bằng một câu SQL: các kỳ không `DRAFT` × các Cost Center trong lịch sử của phòng. Chỉ giữ cặp có đề xuất hoặc phiên bản, cộng một cặp với Cost Center hiện hành cho năm không có cặp nào.
+   - Sắp `year DESC, costCenterCode ASC`. `skip`/`take`/`total` tính trên tập cặp. `CycleRepo.page` không dùng cho route này (bỏ §11.5.2).
+   - Phòng chưa từng có Cost Center ⟹ `items` rỗng, `total = 0`.
+
+### 12.7. R10 — gửi lại BM-10 đang gắn
+
+- `needsFormAttachmentId` trỏ tệp `ATTACHED` của **chính dòng đó** ⟹ đọc lại tệp đó bằng hàm mới `ProposalFormService.attachedFormOf(tx, attachmentId, 'REVIEW_EXPLANATION', reviewLineId)`, rồi `read` với `amount` **mới**.
+- Dưới khóa, kiểm lại tệp vẫn `ATTACHED` của dòng. Tệp `UPLOADED` đi đường `uploadedFormOf` như cũ.
+- VD-51e: gửi lại cùng id, Tổng khớp số mới ⟹ 200. Tổng lệch ⟹ 422 `NEEDS_FORM_INVALID`.
+
+### 12.8. Sửa sau review hẹp §12 (16/12, thắng §12.3, §12.4, §12.6)
+
+1. **F11 cho K4 (thay §12.3 bước 4–5):**
+   - Dùng đúng luật F11 hiện hành: gọi `SharedPoolService.assertK4LotGrantable(tx, { planId, lotId, requestId: null, afterKeyAssigned: false })` (`shared-pool.service.ts:296-315`), tức luật giữ chỗ theo **số lượng của cả lô**. Lỗi `LicenseLotReservedForRequestError` ⟹ map 409 `ROLE_RIGHT.NO_FREE_SEAT`.
+   - Sau đó chọn khóa `IN_STORE` có id nhỏ nhất của lô, khóa nó, rồi làm tiếp bước 6–7 của §12.3.
+   - Bỏ luật "loại từng khóa đã dành".
+   - VD-34b thay bằng hai ca:
+     - lô `REQUEST` của Request khác, mua 3 suất, 2 người thụ hưởng đang chờ, mới nhập 1 khóa ⟹ 201 (phần dư 3 − 2 = 1 > 0 theo F11);
+     - lô `REQUEST` của Request khác đã hết phần dư ⟹ 409.
+2. **Thôi vai sau khi đã carry (thay §12.4 phần listener):**
+   - Thêm `takeBackCarry?: boolean` vào `OpenRevocationInput` (`licensing.types.ts`).
+   - `RevocationService.open` (`revocation.service.ts`):
+     - Giữ nguyên thứ tự khóa hiện có: `RevocationOpeningQuery.lock`, gồm tác vụ ⟹ `AssignmentEndService.lock(predecessor)`.
+     - Sau đó, **chỉ khi** `takeBackCarry`: gọi `AssignmentCarryRepo.takeBack(tx, assignmentId, 'CANCELLED', now)`. Hàm này cập nhật successor (hàng sau trong chuỗi carry, khóa **sau** predecessor, giống đường hủy cấp đang dùng `takeBack`), rồi đọc lại predecessor.
+     - Rồi mới `assertRevocable` và mở tác vụ như hiện có.
+   - Listener gọi `openRevocation(…, { source: 'ROLE_ENDED', takeBackCarry: true, … })` cho từng Assignment `role_right` đang hiệu lực, sắp theo `compareSeatLockOrder`. Listener không gọi `takeBack` trực tiếp.
+   - Như vậy mọi khóa đi theo đúng một đường của luồng thu hồi, không có thứ tự khóa riêng.
+   - `takeBackCarry` chỉ dùng cho nguồn `ROLE_ENDED`; nguồn khác truyền vào ⟹ lỗi lập trình (`RevocationInputError`).
+3. **R9 che cả sự tồn tại (thay §12.6.2 phần dựng tập cặp):**
+   - Với trưởng phòng, một cặp (năm, Cost Center) chỉ được tính khi có **đề xuất BM-10 của chính Cost Center đó** (mọi trạng thái), hoặc có phiên bản ở `APPROVED_AWAITING_ISSUE` / `APPROVED` chưa tách.
+   - Phiên bản `DRAFT`, `SENT`, `CHANGES_REQUESTED`… không làm cặp xuất hiện.
+   - Bộ lọc áp **khi dựng tập cặp**, trước khi đếm và phân trang.
+   - `FINANCE`, `SPENDING_APPROVER`: mọi phiên bản.
+   - VD-44c: Cost Center cũ của phòng chỉ có một `DRAFT` do Finance tạo ⟹ trưởng phòng không thấy cặp đó, `total` không tính.
