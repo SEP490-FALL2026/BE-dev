@@ -200,8 +200,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'REVOCATION_OVERDUE',
   'DEPARTURE_ACCESS_BLOCKED',
   'ACCOUNT_LOCK_OVERDUE',
-  'TRANSFER_GRACE_STARTED',
-  'TRANSFER_GRACE_ENDING',
   'TRANSFER_RIGHTS_REVOKING',
   'REQUEST_CANCELLED_BENEFICIARY_GONE',
   // The grant of a request of that person is being carried out, so the system did not close it: the IT Admin checks the vendor and closes it.
@@ -258,6 +256,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'UNPLACED_WORK_WAITING',
   'UNPLACED_WORK_DESIGNATED',
   'GHOST_SEAT_REVOCATION_OVERDUE',
+  'REVOCATION_TASK_OVERDUE',
   // Periodic invoice submission tasks (K2 subscription, K1 request, K4 lot): opened, overdue, or missing a usable IT Admin recipient.
   'INVOICE_TASK_OPENED',
   'INVOICE_TASK_OVERDUE',

@@ -51,7 +51,6 @@ function build() {
     termRefusal: null,
     contractEndDate: null,
     heldAccess: null,
-    graceHold: null,
   };
   const stored = { id: 'request' } as unknown as AccessRequestRecord;
   const repo = {

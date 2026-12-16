@@ -47,7 +47,6 @@ import {
   InvoiceDiscrepancyReferralListeners,
   PurchaseInvoiceReconciliationSnapshotHook,
   RequestOutcomeListeners,
-  TransferGraceHoldContributions,
 } from './public/requests.extension-points';
 import { RequestOutcomeService } from './outcome/request-outcome.service';
 import { AssessmentRepo } from './assessment/assessment.repo';
@@ -349,8 +348,6 @@ const HTTP_FACING_SERVICES = [
     RequestCostViewService,
     RequestLimitsRepo,
     RequestLimitsService,
-    // The grace of a transfer, the extension point this module opens for personnel (`QĐ-110q`, R-49).
-    TransferGraceHoldContributions,
     RequestReplyRepo,
     RequestTicketRepo,
     RequestTicketPrecheckService,
@@ -498,7 +495,6 @@ const HTTP_FACING_SERVICES = [
   exports: [
     RequestsApi,
     RequestOutcomeListeners,
-    TransferGraceHoldContributions,
     InvoiceDiscrepancyReferralListeners,
     PurchaseInvoiceReconciliationSnapshotHook,
     RequestsDashboardApi,

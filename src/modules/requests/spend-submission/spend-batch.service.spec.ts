@@ -84,7 +84,6 @@ function makeRequest(id: string, ticket: AccessRequestRecord['ticket'] = null): 
     serviceAccount: null,
     oneStepBlockedReason: null,
     limitExemption: null,
-    replacesAssignmentId: null,
     beneficiaryEmployeeIds: ['00000000-0000-4000-8000-000000000e01'],
     needStep: {
       id: 'step-need',

@@ -168,7 +168,7 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
     });
   });
 
-  it('FIX-B1 F2 (A-I2): group 2 seats (A ends 31/03, B ends 31/12) only releases Feb-Mar for A on revocation, transfer, and replacement', async () => {
+  it('FIX-B1 F2 (A-I2): group 2 seats (A ends 31/03, B ends 31/12) only releases Feb-Mar for A on revocation and transfer', async () => {
     const queryRaw = jest.fn().mockResolvedValue([
       {
         id: 'req-group',
@@ -267,23 +267,9 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
       amounts: expectedAmounts,
       now: NOW,
     });
-
-    await service.afterRightReplaced(tx, {
-      assignmentId: 'assign-A',
-      provisioningType: 'K2',
-      endedOn: '2027-02-15',
-      now: NOW,
-    });
-    expect(releaseForRequest).toHaveBeenLastCalledWith(tx, {
-      requestId: 'req-group',
-      reason: 'TRANSFER_EFFECTIVE',
-      reference: 'transfer:regrant:assignment:assign-A',
-      amounts: expectedAmounts,
-      now: NOW,
-    });
   });
 
-  it('P13a W3-17 Case 6 & 7: K1 annual releases 0 on transfer/normal revocation and releases exact 3.150.000 on replacement', async () => {
+  it('P13a W3-17 Case 7: K1 annual releases 0 on transfer and normal revocation', async () => {
     const queryRaw = jest.fn().mockResolvedValue([
       {
         id: 'req-k1-annual',
@@ -355,7 +341,7 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
     );
     expect(releaseForRequest).not.toHaveBeenCalled();
 
-    // Transfer effective alone: does not release paid K1 annual commitment before replacement
+    // Transfer effective: does not release paid K1 annual commitment
     const transferResult = await service.afterTransferEffective(
       tx,
       {
@@ -367,21 +353,5 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
     );
     expect(transferResult).toEqual({ released: [] });
     expect(releaseForRequest).not.toHaveBeenCalled();
-
-    // Replacement in transfer grace (Case 6): releases exact 7 months (3.150.000) from 2027 commitment
-    await service.afterRightReplaced(tx, {
-      assignmentId: 'asg-k1',
-      provisioningType: 'K1',
-      endedOn: '2027-03-20',
-      now: NOW,
-    });
-    expect(releaseForRequest).toHaveBeenCalledTimes(1);
-    expect(releaseForRequest).toHaveBeenCalledWith(tx, {
-      requestId: 'req-k1-annual',
-      reason: 'TRANSFER_EFFECTIVE',
-      reference: 'transfer:regrant:assignment:asg-k1',
-      amounts: [{ year: 2027, amountMinor: 3_150_000n }],
-      now: NOW,
-    });
   });
 });

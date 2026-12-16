@@ -36,11 +36,6 @@ export function blockMomentReached(
   );
 }
 
-/** The Super Admin is asked to mark the person as left only while the handover is under way: a person already marked has nothing to mark. */
-export function superAdminToMarkLeft(state: CaseState): boolean {
-  return state === 'HANDING_OVER';
-}
-
 /**
  * Whether the lock of the company account of a departure blocked now is late (`QĐ-94m`(12), R-1): the block is that day, the IT Admin has the
  * day to write the lock, and from the next day it is still not written. A departure with a last working day has no such rule.

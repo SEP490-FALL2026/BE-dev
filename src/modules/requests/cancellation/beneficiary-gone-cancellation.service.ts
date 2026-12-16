@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { compareSeatLockOrder } from '../../../core/seat-lock-order';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
+import type { GrantTaskRef } from '../../licensing/public/licensing-open-grants.types';
 import type { SystemActor } from '../../licensing/public/licensing.types';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -19,6 +21,12 @@ import { BeneficiaryGoneClosing } from './beneficiary-gone-closing.service';
 import { BeneficiaryGoneItNotice } from './beneficiary-gone-it-notice.service';
 import { goneCauseOf, verdictOf, type GoneVerdict } from './beneficiary-gone-scope.policy';
 import { cancelRefundOf, type CancelRefundLineAmount } from './cancel-refund.policy';
+
+function cancelledGrantAssignmentIdOf(verdict: GoneVerdict, taskRef: GrantTaskRef | null): string | null {
+  if (verdict !== 'CANCEL' || taskRef === null) return null;
+
+  return taskRef.status === 'QUEUED' && taskRef.kind === 'GRANT' ? taskRef.assignmentId : null;
+}
 
 function toPreviewItem(
   requestId: string,
@@ -66,6 +74,10 @@ export class BeneficiaryGoneCancellation {
     input: BeneficiaryGoneInput,
     openRequestIds: readonly string[],
   ): Promise<BeneficiaryGoneResult> {
+    if (input.scope.kind === 'PAID_OLD_DEPARTMENT') {
+      return this.runPaidOldDepartment(tx, actor, input, openRequestIds);
+    }
+
     const now = input.now ?? new Date();
     const cancelled: BeneficiaryGoneResult['cancelled'] = [];
     const needsItCheck: BeneficiaryGoneResult['needsItCheck'] = [];
@@ -90,7 +102,132 @@ export class BeneficiaryGoneCancellation {
       cancelled.push(item);
     }
 
-    return { cancelled, needsItCheck, released: await this.releasedByCurrency(tx, byRequest) };
+    return { cancelled, needsItCheck, released: await this.releasedByCurrency(tx, byRequest), grantsCancelled: 0 };
+  }
+
+  /**
+   * Three-phase cancellation for `PAID_OLD_DEPARTMENT` (SPEC 0.10 §14.2):
+   * Phase 1 locks GRANT/EXTEND tasks in `t.id ASC`; Phase 2 locks requests in `id ASC` + group line;
+   * Phase 3a cancels QUEUED tasks in `compareSeatLockOrder`; Phase 3b closes requests/lines in `request.id ASC`.
+   */
+  private async runPaidOldDepartment(
+    tx: DbTx,
+    actor: SystemActor,
+    input: BeneficiaryGoneInput,
+    openRequestIds: readonly string[],
+  ): Promise<BeneficiaryGoneResult> {
+    const now = input.now ?? new Date();
+    const { ordered, lockedTasks } = await this.lockPaidOldTasks(tx, input.employeeId, openRequestIds);
+    const { needsItCheck, toCancel } = await this.lockAndJudgePaidOld(tx, ordered, lockedTasks, input);
+    const grantsCancelled = await this.cancelQueuedTasks(tx, actor, toCancel, input.employeeId, now);
+    const { cancelled, byRequest } = await this.closePaidOldRequests(
+      tx,
+      actor,
+      toCancel,
+      goneCauseOf(input.scope),
+      now,
+    );
+
+    return { cancelled, needsItCheck, released: await this.releasedByCurrency(tx, byRequest), grantsCancelled };
+  }
+
+  private async lockPaidOldTasks(tx: DbTx, employeeId: string, openRequestIds: readonly string[]) {
+    const candidates: AccessRequestRecord[] = [];
+    for (const requestId of openRequestIds) {
+      const found = await this.requests.findById(requestId, tx);
+      if (found) candidates.push(found);
+    }
+    const refs = candidates.map((request) => ({
+      requestId: request.id,
+      employeeId: request.type === 'GROUP_GRANT' ? employeeId : undefined,
+    }));
+    const lockedTasks = await this.licensing.lockGrantTasksOf(tx, refs);
+    const ordered = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
+
+    return { ordered, lockedTasks };
+  }
+
+  private async lockAndJudgePaidOld(
+    tx: DbTx,
+    ordered: readonly AccessRequestRecord[],
+    lockedTasks: ReadonlyMap<string, GrantTaskRef>,
+    input: BeneficiaryGoneInput,
+  ) {
+    const needsItCheck: BeneficiaryGoneResult['needsItCheck'] = [];
+    const toCancel: Array<{ request: AccessRequestRecord; line: LineRecord | null; taskRef: GrantTaskRef | null }> = [];
+    for (const candidate of ordered) {
+      const request = await this.requests.lockById(tx, candidate.id);
+      if (!request) continue;
+      const [line = null] =
+        request.type === 'GROUP_GRANT' ? await this.lines.lock(tx, request.id, [input.employeeId]) : [];
+      const taskRef = lockedTasks.get(request.id) ?? null;
+      const verdict = verdictOf(input.scope, request, line?.state ?? null, taskRef?.status ?? null);
+      if (verdict === 'SKIP') continue;
+      if (verdict === 'NEEDS_IT_CHECK') {
+        await this.itNotice.tell(tx, request, input.employeeId, input.scope);
+        needsItCheck.push({ requestId: request.id, line: line !== null });
+        continue;
+      }
+      toCancel.push({ request, line, taskRef });
+    }
+
+    return { needsItCheck, toCancel };
+  }
+
+  private async cancelQueuedTasks(
+    tx: DbTx,
+    actor: SystemActor,
+    toCancel: readonly { request: AccessRequestRecord; line: LineRecord | null; taskRef: GrantTaskRef | null }[],
+    employeeId: string,
+    now: Date,
+  ): Promise<number> {
+    const queued = toCancel
+      .filter(
+        (item): item is { request: AccessRequestRecord; line: LineRecord | null; taskRef: GrantTaskRef } =>
+          item.taskRef !== null && item.taskRef.status === 'QUEUED',
+      )
+      .sort((a, b) =>
+        compareSeatLockOrder(
+          { subscriptionId: a.taskRef.subscriptionId, assignmentId: a.taskRef.assignmentId },
+          { subscriptionId: b.taskRef.subscriptionId, assignmentId: b.taskRef.assignmentId },
+        ),
+      );
+    for (const item of queued) {
+      const result = await this.licensing.cancelGrantOfRequest(tx, actor, {
+        organizationId: item.request.organizationId,
+        requestId: item.request.id,
+        employeeId: item.line !== null ? employeeId : undefined,
+        now,
+        cause: 'TRANSFER_EFFECTIVE',
+      });
+      if (result.status !== 'CANCELLED') {
+        throw new Error(`Expected CANCELLED for queued grant task of request ${item.request.id}, got ${result.status}`);
+      }
+    }
+
+    return queued.length;
+  }
+
+  private async closePaidOldRequests(
+    tx: DbTx,
+    actor: SystemActor,
+    toCancel: readonly { request: AccessRequestRecord; line: LineRecord | null }[],
+    cause: ReturnType<typeof goneCauseOf>,
+    now: Date,
+  ) {
+    const cancelled: BeneficiaryGoneResult['cancelled'] = [];
+    const byRequest = new Map<string, bigint>();
+    for (const item of toCancel) {
+      const items =
+        item.line === null
+          ? await this.closing.cancelRequest(tx, actor, item.request, cause, now)
+          : await this.closing.cancelLine(tx, actor, item.request, item.line, cause, now);
+      const sum = items.reduce((acc, released) => acc + released.releasedMinor, 0n);
+      if (sum > 0n) byRequest.set(item.request.id, (byRequest.get(item.request.id) ?? 0n) + sum);
+      cancelled.push({ requestId: item.request.id, line: item.line !== null });
+    }
+
+    return { cancelled, byRequest };
   }
 
   /**
@@ -105,20 +242,41 @@ export class BeneficiaryGoneCancellation {
   ): Promise<BeneficiaryGonePreview> {
     const wouldCancel: BeneficiaryGonePreviewItem[] = [];
     const needsItCheck: BeneficiaryGonePreviewItem[] = [];
+    const cancelledAssignmentIds: string[] = [];
     for (const requestId of openRequestIds) {
-      const request = await this.requests.findById(requestId, tx);
-      if (!request) continue;
-      const [line = null] =
-        request.type === 'GROUP_GRANT' ? await this.lines.read(tx, requestId, [input.employeeId]) : [];
-      const verdict = verdictOf(input.scope, request, line?.state ?? null);
-      if (verdict === 'SKIP') continue;
-      (verdict === 'CANCEL' ? wouldCancel : needsItCheck).push(toPreviewItem(requestId, request, line));
+      const evaluated = await this.previewOne(tx, requestId, input);
+      if (!evaluated) continue;
+      if (evaluated.verdict === 'CANCEL') {
+        wouldCancel.push(evaluated.item);
+        if (evaluated.cancelledGrantAssignmentId) cancelledAssignmentIds.push(evaluated.cancelledGrantAssignmentId);
+      } else {
+        needsItCheck.push(evaluated.item);
+      }
     }
 
     const facts = await this.refundFactsOf(tx, input.employeeId, wouldCancel);
     const heldToRelease = wouldCancel.flatMap((item) => cancelRefundOf(item, facts));
 
-    return { wouldCancel, needsItCheck, heldToRelease };
+    return { wouldCancel, needsItCheck, heldToRelease, cancelledAssignmentIds };
+  }
+
+  private async previewOne(tx: DbTx, requestId: string, input: BeneficiaryGoneInput) {
+    const request = await this.requests.findById(requestId, tx);
+    if (!request) return null;
+    const group = request.type === 'GROUP_GRANT';
+    const [line = null] = group ? await this.lines.read(tx, requestId, [input.employeeId]) : [];
+    const taskRef =
+      input.scope.kind === 'PAID_OLD_DEPARTMENT'
+        ? await this.licensing.grantTaskStatusOfRequest(tx, requestId, group ? input.employeeId : undefined)
+        : null;
+    const verdict = verdictOf(input.scope, request, line?.state ?? null, taskRef?.status ?? null);
+    if (verdict === 'SKIP') return null;
+
+    return {
+      verdict,
+      item: toPreviewItem(requestId, request, line),
+      cancelledGrantAssignmentId: cancelledGrantAssignmentIdOf(verdict, taskRef),
+    };
   }
 
   private async refundFactsOf(tx: DbTx, employeeId: string, wouldCancel: readonly BeneficiaryGonePreviewItem[]) {

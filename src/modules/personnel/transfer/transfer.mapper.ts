@@ -1,10 +1,9 @@
-import type { BusinessDate } from '../../../core/business-date';
 import type { DepartmentBrief, EmployeeRecord } from '../../organization/public/organization.types';
 import type { ItHandoverWire } from '../it-handover/it-handover.dto';
 import { groundsNoteOf } from '../personnel-grounds.policy';
 import type { ReadAccess } from '../personnel-self-action.policy';
-import type { OldRightWire, TransferSnapshotWire } from '../transfer-grace/transfer-grace.dto';
-import { transferPhase } from '../transfer-grace/transfer-grace.policy';
+import type { OldRightWire, TransferSnapshotWire } from '../transfer-effect/transfer-effect.dto';
+import { transferPhase } from '../transfer-effect/transfer-effect.policy';
 import { historyMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferChangeWire, TransferDetailWire, TransferRecordedWire, TransferSummaryWire } from './transfer.dto';
 import type { TransferChangeRecord, TransferRecord, TransferSummaryRecord } from './transfer.types';
@@ -29,11 +28,7 @@ const employeeBrief = (names: TransferNames, employeeId: string) => {
   return { id: employeeId, employeeCode: employee?.employeeCode ?? UNKNOWN, fullName: employee?.fullName ?? UNKNOWN };
 };
 
-export function toSummary(
-  record: TransferSummaryRecord,
-  names: TransferNames,
-  today: BusinessDate,
-): TransferSummaryWire {
+export function toSummary(record: TransferSummaryRecord, names: TransferNames): TransferSummaryWire {
   return {
     id: record.id,
     employee: employeeBrief(names, record.employeeId),
@@ -41,17 +36,12 @@ export function toSummary(
     to: placeOf(names, record.toDepartmentId),
     effectiveOn: record.effectiveOn,
     status: record.status,
-    phase: transferPhase(record, today),
-    grace:
-      record.graceEndsOn !== null && record.graceReminderOn !== null
-        ? { endsOn: record.graceEndsOn, reminderOn: record.graceReminderOn }
-        : null,
+    phase: transferPhase(record),
   };
 }
 
-/** What the detail needs besides the record and the names: the day it is read and the old rights, read from the licensing context. */
+/** What the detail needs besides the record and the names: the old rights and any IT Admin handover. */
 export interface TransferDetailExtras {
-  today: BusinessDate;
   oldRights: OldRightWire[];
   /** What the person answers for in the catalog and the hand-over of it; null when there is nothing. */
   itHandover: ItHandoverWire | null;
@@ -89,7 +79,7 @@ export function toDetail(
   const full = access === 'FULL';
 
   return {
-    ...toSummary({ ...record, closed: record.closedAt !== null }, names, extras.today),
+    ...toSummary({ ...record, closed: record.closedAt !== null }, names),
     groundsNote: full ? groundsNoteOf(record.grounds) : null,
     headSuccessor:
       full && handover
@@ -116,7 +106,6 @@ export function toDetail(
           closedAt: record.closedAt.toISOString(),
           closedByAppUserId: record.closedByAppUserId,
           closedBySystem: record.closedBySystem,
-          supersededByCaseId: record.supersededByCaseId,
         }
       : null,
     oldRights: extras.oldRights,

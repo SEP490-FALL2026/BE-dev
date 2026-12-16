@@ -231,7 +231,11 @@ describe('the step that moves the start of a placement back for the transfer of 
       call: jest.fn(() =>
         Promise.resolve({
           items: options.audited
-            ? ['emp-eng1', 'emp-eng2', 'emp-des1', 'emp-ito1', 'emp-ito2'].map((resourceId) => ({ resourceId }))
+            ? ['emp-eng1', 'emp-eng2', 'emp-des1', 'emp-ito1', 'emp-ito2', 'emp-eng8', 'emp-eng9'].map(
+                (resourceId) => ({
+                  resourceId,
+                }),
+              )
             : [{ resourceId: 'emp-somebody-else' }],
           pagination: { page: 1, totalPages: 1 },
         }),
@@ -251,6 +255,8 @@ describe('the step that moves the start of a placement back for the transfer of 
           ['NV-DES1', 'emp-des1'],
           ['NV-ITO1', 'emp-ito1'],
           ['NV-ITO2', 'emp-ito2'],
+          ['NV-ENG8', 'emp-eng8'],
+          ['NV-ENG9', 'emp-eng9'],
         ]),
       },
     } as unknown as DemoRunContext;
@@ -265,7 +271,9 @@ describe('the step that moves the start of a placement back for the transfer of 
     expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO1', 1);
     expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO2', 1);
     expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG2', 1);
-    expect(backdatePlacement).toHaveBeenCalledTimes(5);
+    expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG8', 1);
+    expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG9', 1);
+    expect(backdatePlacement).toHaveBeenCalledTimes(7);
   });
 
   it('is present, and moves nothing, once the Audit Trail has the move: the same day after the transfer (two placements)', async () => {

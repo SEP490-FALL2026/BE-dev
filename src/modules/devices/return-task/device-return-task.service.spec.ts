@@ -8,7 +8,11 @@ import type { DeviceReturnTaskRepo } from './device-return-task.repo';
 import { DeviceReturnTaskService } from './device-return-task.service';
 import type { ReturnTaskRecord } from './device-return-task.types';
 
-const reg = (id: string, deviceId: string): RegistrationRecord => ({
+const reg = (
+  id: string,
+  deviceId: string,
+  deviceType: 'LAP' | 'PC' | 'OTH' = 'LAP',
+): RegistrationRecord & { deviceType: 'LAP' | 'PC' | 'OTH' } => ({
   id,
   organizationId: 'org-1',
   deviceId,
@@ -20,6 +24,7 @@ const reg = (id: string, deviceId: string): RegistrationRecord => ({
   collectorInstalled: false,
   acknowledgedFrom: null,
   collectionStoppedAt: null,
+  deviceType,
 });
 
 const task = (id: string, overrides: Partial<ReturnTaskRecord> = {}): ReturnTaskRecord => ({
@@ -29,6 +34,7 @@ const task = (id: string, overrides: Partial<ReturnTaskRecord> = {}): ReturnTask
   registrationId: 'reg-1',
   employeeId: 'emp-1',
   offboardingCaseId: 'case-1',
+  transferId: null,
   departmentId: 'dep-1',
   dueOn: '2026-11-30',
   state: 'OPEN',
@@ -45,9 +51,9 @@ const task = (id: string, overrides: Partial<ReturnTaskRecord> = {}): ReturnTask
 
 function buildService() {
   const registry = {
-    lockOpenRegistrationsOfHolder: jest.fn(),
+    lockOpenRegistrationsOfHolderWithType: jest.fn(),
     findDevice: jest.fn().mockResolvedValue({ assetCode: 'LAP-26-0002' }),
-  } as unknown as jest.Mocked<Pick<RegistryRepo, 'lockOpenRegistrationsOfHolder' | 'findDevice'>>;
+  } as unknown as jest.Mocked<Pick<RegistryRepo, 'lockOpenRegistrationsOfHolderWithType' | 'findDevice'>>;
   const repo = {
     findExistingRegistrationIds: jest.fn(),
     insertOpen: jest.fn(),
@@ -94,7 +100,7 @@ function buildService() {
 describe('DeviceReturnTaskService', () => {
   it('opens one task per missing open registration, preserves null departmentId, and audits each creation', async () => {
     const { service, registry, repo, audit, waitingIfUnassigned, tx } = buildService();
-    registry.lockOpenRegistrationsOfHolder.mockResolvedValue([reg('reg-1', 'dev-1'), reg('reg-2', 'dev-2')]);
+    registry.lockOpenRegistrationsOfHolderWithType.mockResolvedValue([reg('reg-1', 'dev-1'), reg('reg-2', 'dev-2')]);
     repo.findExistingRegistrationIds.mockResolvedValue(new Set(['reg-1']));
     const createdTask = task('task-2', { deviceId: 'dev-2', registrationId: 'reg-2', departmentId: null });
     repo.insertOpen.mockResolvedValue(createdTask);
@@ -114,6 +120,7 @@ describe('DeviceReturnTaskService', () => {
       registrationId: 'reg-2',
       employeeId: 'emp-1',
       offboardingCaseId: 'case-1',
+      transferId: null,
       departmentId: null,
       dueOn: '2026-11-30',
     });
@@ -134,9 +141,57 @@ describe('DeviceReturnTaskService', () => {
     );
   });
 
+  it('openForTransfer opens return tasks only for PC devices, skipping LAP and OTH (VD A-30, MUT-A11)', async () => {
+    const { service, registry, repo, audit, tx } = buildService();
+    registry.lockOpenRegistrationsOfHolderWithType.mockResolvedValue([
+      reg('reg-lap', 'dev-lap', 'LAP'),
+      reg('reg-pc', 'dev-pc', 'PC'),
+      reg('reg-oth', 'dev-oth', 'OTH'),
+    ]);
+    repo.findExistingRegistrationIds.mockResolvedValue(new Set());
+    const createdTask = task('task-pc', {
+      deviceId: 'dev-pc',
+      registrationId: 'reg-pc',
+      offboardingCaseId: null,
+      transferId: 'tr-1',
+      departmentId: 'dep-old',
+      dueOn: '2026-12-14',
+    });
+    repo.insertOpen.mockResolvedValue(createdTask);
+
+    const result = await service.openForTransfer(tx, {
+      employeeId: 'emp-1',
+      transferId: 'tr-1',
+      departmentId: 'dep-old',
+      dueOn: '2026-12-14',
+    });
+
+    expect(result).toEqual({ taskIds: ['task-pc'] });
+    expect(repo.insertOpen).toHaveBeenCalledTimes(1);
+    expect(repo.insertOpen).toHaveBeenCalledWith(tx, {
+      organizationId: 'org-1',
+      deviceId: 'dev-pc',
+      registrationId: 'reg-pc',
+      employeeId: 'emp-1',
+      offboardingCaseId: null,
+      transferId: 'tr-1',
+      departmentId: 'dep-old',
+      dueOn: '2026-12-14',
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        actorKind: 'SYSTEM',
+        correlationId: 'tr-1',
+        action: 'DEVICE_RETURN_TASK.OPENED',
+        resourceId: 'task-pc',
+      }),
+    );
+  });
+
   it('returns empty without querying tasks when holder has no open registrations', async () => {
     const { service, registry, repo, tx } = buildService();
-    registry.lockOpenRegistrationsOfHolder.mockResolvedValue([]);
+    registry.lockOpenRegistrationsOfHolderWithType.mockResolvedValue([]);
 
     const result = await service.openForDeparture(tx, {
       employeeId: 'emp-1',

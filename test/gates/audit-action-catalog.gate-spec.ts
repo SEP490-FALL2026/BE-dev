@@ -41,7 +41,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
   {
     file: 'personnel/personnel-audit-event.mapper.ts',
     name: 'personnelSystemAuditEvent',
-    line: 51,
+    line: 54,
     actionParamIndex: 2,
   },
   { file: 'policies/policies-audit-event.mapper.ts', name: 'policiesEvent', line: 7, actionParamIndex: 3 },
@@ -103,7 +103,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     line: 111,
     actionParamIndex: 4,
   },
-  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 236, actionParamIndex: 3 },
+  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 217, actionParamIndex: 3 },
   { file: 'requests/group-request/group-grant.service.ts', name: 'record', line: 113, actionParamIndex: 3 },
   { file: 'requests/group-request/group-resolution-ending.service.ts', name: 'event', line: 86, actionParamIndex: 3 },
   {
@@ -113,7 +113,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     actionParamIndex: 3,
   },
   { file: 'personnel/offboarding/offboarding-audit.service.ts', name: 'changed', line: 20, actionParamIndex: 4 },
-  { file: 'personnel/offboarding/offboarding-audit.service.ts', name: 'systemChanged', line: 35, actionParamIndex: 3 },
+  { file: 'personnel/offboarding/offboarding-audit.service.ts', name: 'systemChanged', line: 38, actionParamIndex: 3 },
   { file: 'personnel/transfer/transfer-change-writer.service.ts', name: 'auditChange', line: 265, actionParamIndex: 3 },
   { file: 'optimization/ghost-seat/ghost-seat.service.ts', name: 'transition', line: 172, actionParamIndex: 5 },
   { file: 'optimization/ghost-seat/ghost-seat.service.ts', name: 'note', line: 197, actionParamIndex: 3 },

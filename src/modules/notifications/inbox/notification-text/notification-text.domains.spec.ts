@@ -60,7 +60,6 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'REQUEST_SUBMITTED.stage': { values: ['WAITING_NEED_DECISION', 'WAITING_CONTROLLED', 'CONFIRMED'] },
   // `false` (the viewer is someone else, or has no employee record) is the sentence with the name: the `otherwise`.
   'EMPLOYEE_PROFILE_UPDATED.recipientIsSubject': { values: ['true', 'false'], viaOtherwise: ['false'] },
-  'TRANSFER_RIGHTS_REVOKING.recipientIsSubject': { values: ['true', 'false'], viaOtherwise: ['false'] },
   'REQUEST_WITHDRAWN.byRequester': { values: ['true', 'false'] },
   'RETURN_REQUESTED.source': { values: ['EMPLOYEE_RETURN', 'HEAD_CONFIRMATION'] },
   'REVOCATION_TASK_OPENED.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
@@ -111,7 +110,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
     values: ['SUBSCRIPTION', 'REQUEST', 'LICENSE_LOT'],
     viaOtherwise: ['SUBSCRIPTION'],
   },
-  'TRANSFER_GRACE_STARTED.audience': { values: ['MOVER', 'HEAD', 'IT_ADMIN'] },
+  'TRANSFER_RIGHTS_REVOKING.audience': { values: ['MOVER', 'HEAD', 'IT_ADMIN'] },
   'USAGE_SOURCE_STALE.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   'WITHDRAWAL_AWAITING_IT_CLOSE.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
 };

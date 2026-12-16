@@ -88,7 +88,12 @@ describe('a renewal approved and waiting for its extension, when the person is g
     const result = await run({ employeeId: member.employeeId, scope: { kind: 'ALL_OPEN' } });
     await run({ employeeId: member.employeeId, scope: { kind: 'ALL_OPEN' } });
 
-    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }], released: [] });
+    expect(result).toEqual({
+      cancelled: [],
+      grantsCancelled: 0,
+      needsItCheck: [{ requestId, line: false }],
+      released: [],
+    });
     expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
     expect(await taskStatus(taskId)).not.toBe('CANCELLED');
     expect(await commitment(requestId)).toEqual(held);
@@ -101,17 +106,36 @@ describe('a renewal approved and waiting for its extension, when the person is g
     expect(notices).toEqual([{ recipient_employee_id: h.it1.employeeId, code: 'REQUEST_BENEFICIARY_GONE_IT_CHECK' }]);
   });
 
-  it('does the same for a person who was moved, for the renewal sent from the old department', async () => {
-    const { unit, member, requestId, taskId } = await approvedRenewal();
-
-    const result = await run({
-      employeeId: member.employeeId,
-      scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: unit.department.id },
+  it('cancels a QUEUED extension for a moved person on PAID_OLD_DEPARTMENT, and leaves an IN_PROGRESS extension for IT check', async () => {
+    const queued = await approvedRenewal();
+    const queuedResult = await run({
+      employeeId: queued.member.employeeId,
+      scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: queued.unit.department.id },
     });
 
-    expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }], released: [] });
-    expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
-    expect(await taskStatus(taskId)).not.toBe('CANCELLED');
+    expect(queuedResult).toMatchObject({
+      cancelled: [{ requestId: queued.requestId, line: false }],
+      grantsCancelled: 1,
+      needsItCheck: [],
+    });
+    expect(await stateOf(queued.requestId)).toBe('CANCELLED');
+    expect(await taskStatus(queued.taskId)).toBe('CANCELLED');
+
+    const claimed = await approvedRenewal();
+    await h.claim(claimed.taskId).expect(200);
+    const claimedResult = await run({
+      employeeId: claimed.member.employeeId,
+      scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: claimed.unit.department.id },
+    });
+
+    expect(claimedResult).toEqual({
+      cancelled: [],
+      grantsCancelled: 0,
+      needsItCheck: [{ requestId: claimed.requestId, line: false }],
+      released: [],
+    });
+    expect(await stateOf(claimed.requestId)).toBe('AWAITING_EXECUTION');
+    expect(await taskStatus(claimed.taskId)).toBe('IN_PROGRESS');
   });
 
   it('cancels a claimed extension with evidence while the renewal still awaits execution', async () => {

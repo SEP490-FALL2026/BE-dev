@@ -151,15 +151,19 @@ describe('notificationTarget', () => {
 
   it('chooses by audience where the code says so', () => {
     const subject = { type: 'DEPARTMENT_TRANSFER', id: ID };
-    expect(targetOf('TRANSFER_GRACE_STARTED', subject, { audience: 'MOVER' })).toEqual({
+    expect(targetOf('TRANSFER_RIGHTS_REVOKING', subject, { audience: 'MOVER' })).toEqual({
       operationId: 'meDepartmentTransferGet',
       pathParams: {},
     });
-    expect(targetOf('TRANSFER_GRACE_STARTED', subject, { audience: 'HEAD' })).toEqual({
+    expect(targetOf('TRANSFER_RIGHTS_REVOKING', subject, { audience: 'HEAD' })).toEqual({
       operationId: 'departmentTransferGet',
       pathParams: { id: ID },
     });
-    expect(targetOf('TRANSFER_GRACE_STARTED', subject, { audience: 'SOMEONE' })).toEqual({
+    expect(targetOf('TRANSFER_RIGHTS_REVOKING', subject, { audience: 'IT_ADMIN' })).toEqual({
+      operationId: 'departmentTransferGet',
+      pathParams: { id: ID },
+    });
+    expect(targetOf('TRANSFER_RIGHTS_REVOKING', subject, { audience: 'SOMEONE' })).toEqual({
       operationId: 'departmentTransferGet',
       pathParams: { id: ID },
     });
@@ -271,7 +275,6 @@ describe('notificationTarget', () => {
   });
 
   it('gives null where the catalogue names no single screen', () => {
-    expect(targetOf('TRANSFER_RIGHTS_REVOKING', { type: 'DEPARTMENT_TRANSFER', id: ID }, {})).toBeNull();
     expect(targetOf('USAGE_TRACKING_NOTICE', { type: 'APPLICATION', id: ID }, {})).toBeNull();
     expect(targetOf('IT_ADMIN_HANDOVER_RECEIVED', { type: 'OFFBOARDING_CASE', id: ID }, {})).toBeNull();
   });

@@ -1,23 +1,27 @@
 import { Injectable } from '@nestjs/common';
+import { addDays, type BusinessDate } from '../../../core/business-date';
+import type { NonWorkingDates } from '../../../core/working-days';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
-import { AssignmentEndService } from '../assignment/assignment-end.service';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { SeatTargetNotFoundError } from '../public/licensing.errors';
 import {
   isSystemActor,
   type OpenedRevocation,
   type OpenRevocationInput,
+  type RevocationSource,
   type SystemActor,
 } from '../public/licensing.types';
 import { assertRevocable, assertRevocationSource, isOpenAssignment } from './revocation.policy';
-import { assertTiming } from './revocation-open.policy';
+import { assertTiming, dueOnOfSource, hasStandardDeadline, type RevocationTiming } from './revocation-open.policy';
 import { ProvisioningTaskFrame } from './provisioning-task-frame.service';
-import { ProvisioningTaskReasonRepo } from './provisioning-task-reason.repo';
-import { ProvisioningTaskRepo } from './provisioning-task.repo';
-import { RevocationReadRepo } from './revocation-read.repo';
+import { RevocationOpeningQuery } from './revocation-opening-query/provisioning-revocation-opening-query.service';
 import { RevocationRecorder } from './revocation-recorder.service';
 import { RevocationTaskFactory } from './revocation-open/provisioning-revocation-open.service';
+
+const REVOCATION_CALENDAR_LOOKAHEAD_DAYS = 120;
 
 /**
  * The one gate that opens the revocation of a seat (`US-07-05` AC-3, AC-11, AC-12): every source (a return, a departure, a
@@ -30,15 +34,23 @@ import { RevocationTaskFactory } from './revocation-open/provisioning-revocation
  */
 @Injectable()
 export class RevocationService {
+  private readonly calendars = new WeakMap<
+    DbTx,
+    {
+      openedOn: BusinessDate;
+      days: number;
+      nonWorking: NonWorkingDates;
+    }
+  >();
+
   constructor(
-    private readonly tasks: ProvisioningTaskRepo,
-    private readonly reasons: ProvisioningTaskReasonRepo,
-    private readonly ending: AssignmentEndService,
+    private readonly opening: RevocationOpeningQuery,
     private readonly catalog: CatalogApi,
     private readonly frame: ProvisioningTaskFrame,
     private readonly factory: RevocationTaskFactory,
     private readonly recorder: RevocationRecorder,
-    private readonly queries: RevocationReadRepo,
+    private readonly parameters: OperatingParametersApi,
+    private readonly organizationReads: OrganizationReadApi,
   ) {}
 
   selfExecutionMode(actor: AuthenticatedPrincipal, beneficiaryEmployeeId: string) {
@@ -55,20 +67,11 @@ export class RevocationService {
     input: OpenRevocationInput,
   ): Promise<OpenedRevocation> {
     const source = assertRevocationSource(input.source);
-    const timing = assertTiming(input.timing);
+    const requestedTiming = assertTiming(input.timing);
     const now = input.now ?? new Date();
-    const referenceId = input.decision.referenceId ?? null;
-
-    let live = await this.tasks.lockLiveRevocation(tx, input.assignmentId);
-    const assignment = await this.ending.lock(tx, input.assignmentId);
-    live ??= await this.tasks.lockLiveRevocation(tx, input.assignmentId);
-    if (live && (await this.reasons.find(tx, live.id, source, referenceId))) {
-      return { taskId: live.id, created: false, reasonAdded: false, status: live.status };
-    }
-    if (!live && input.noReopenAfterFailure) {
-      const failed = await this.queries.findClosedFailedRevocationFor(tx, input.assignmentId, source, referenceId);
-      if (failed) return { taskId: failed.id, created: false, reasonAdded: false, status: 'CLOSED_FAILED' };
-    }
+    const opening = await this.opening.lock(tx, source, input);
+    if (opening.kind === 'existing') return opening.result;
+    const { assignment, live } = opening;
 
     const [plan] = await this.catalog.getPlanRevocationInfo([assignment.planId], tx);
     if (!plan) throw new SeatTargetNotFoundError('PLAN');
@@ -79,6 +82,7 @@ export class RevocationService {
     });
     const selfExecuted = await this.selfExecuted(actor, assignment.employeeId);
     const organizationId = await this.frame.requireOrganizationId(tx);
+    const timing = await this.timingOf(tx, source, requestedTiming, now);
 
     const task =
       live ??
@@ -103,6 +107,31 @@ export class RevocationService {
     });
 
     return { taskId: task.id, created: live === null, reasonAdded: live !== null, status: task.status };
+  }
+
+  private async timingOf(
+    tx: DbTx,
+    source: RevocationSource,
+    timing: RevocationTiming,
+    now: Date,
+  ): Promise<RevocationTiming> {
+    if (timing.dueOn !== null || !hasStandardDeadline(source)) return timing;
+
+    let calendar = this.calendars.get(tx);
+    if (!calendar) {
+      const openedOn = await this.organizationReads.businessToday(now, tx);
+      const days = Number(await this.parameters.getValue('REVOCATION_DUE_WORKING_DAYS', tx));
+      const nonWorking = await this.parameters.getNonWorkingDates(
+        openedOn,
+        addDays(openedOn, REVOCATION_CALENDAR_LOOKAHEAD_DAYS),
+      );
+      calendar = { openedOn, days, nonWorking };
+      this.calendars.set(tx, calendar);
+    }
+
+    const dueOn = dueOnOfSource(source, calendar.openedOn, calendar.days, calendar.nonWorking);
+    const { notBefore } = timing;
+    return { notBefore, dueOn: dueOn && notBefore && notBefore > dueOn ? notBefore : dueOn };
   }
 
   /** Marks self-execution when an acting IT Admin opens a revocation on their own seat. */

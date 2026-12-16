@@ -26,16 +26,17 @@ import type {
   PersonalSeat,
   ProvisioningFailureKind,
   ProvisioningKind,
+  ProvisioningTaskStatus,
   RightChain,
   SeatHolding,
   RevocationSource,
   SelfExecutionMode,
   SystemActor,
   TerminatingAccess,
-  WaitingRegrant,
   WithdrawnRevocation,
   WithdrawRevocationInput,
 } from './licensing.types';
+import type { GrantTaskRef } from './licensing-open-grants.types';
 
 /**
  * The licensing facade other modules call for the revocation of personal seats, the grant task of a request, the failures of the
@@ -101,22 +102,6 @@ export class LicensingApi {
    */
   listRightChainsOf(tx: DbTx, assignmentIds: readonly string[]): Promise<RightChain[]> {
     return this.revocationView.rightChainsOf(tx, assignmentIds);
-  }
-
-  /**
-   * Which of these rights a later right replaced (R-49): the ones the grant of a request ended the day it gave the person the same software again on
-   * the same subscription, and so the grace of a transfer does not take back. One statement.
-   */
-  listRegrantedAssignments(assignmentIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
-    return this.assignments.regrantedAmong(assignmentIds, tx);
-  }
-
-  /**
-   * The grants of a right asked for again (R-49) of this person that still wait (not done, not failed, not cancelled), with the day the right each
-   * ended began: a transfer is not closed while one waits, because a grant that fails gives its old right back. One statement.
-   */
-  listWaitingRegrants(employeeId: string, tx?: DbTx): Promise<WaitingRegrant[]> {
-    return this.assignments.waitingRegrantsOf(employeeId, tx);
   }
 
   /**
@@ -240,6 +225,29 @@ export class LicensingApi {
     return this.cancellations.lockGrantOf(tx, requestId, employeeId);
   }
 
+  /** Locks the latest `GRANT`/`EXTEND` task of a request (or group line) and returns its reference, or null. */
+  lockGrantTaskStatusOf(tx: DbTx, requestId: string, employeeId?: string): Promise<GrantTaskRef | null> {
+    return this.cancellations.lockGrantTaskStatusOf(tx, requestId, employeeId);
+  }
+
+  /** Locks the latest `GRANT`/`EXTEND` tasks for multiple requests in `t.id ASC` order (`FOR UPDATE OF t`). */
+  lockGrantTasksOf(
+    tx: DbTx,
+    refs: readonly { requestId: string; employeeId?: string }[],
+  ): Promise<Map<string, GrantTaskRef>> {
+    return this.cancellations.lockGrantTasksOf(tx, refs);
+  }
+
+  /** Reads the latest `GRANT`/`EXTEND` task reference of a request (or group line) without locking. */
+  grantTaskStatusOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<GrantTaskRef | null> {
+    return this.cancellations.grantTaskStatusOfRequest(tx, requestId, employeeId);
+  }
+
+  /** Reads the latest `GRANT` task status of an assignment without locking (§14.1). */
+  grantTaskStatusOfAssignment(tx: DbTx, assignmentId: string): Promise<ProvisioningTaskStatus | null> {
+    return this.cancellations.grantTaskStatusOfAssignment(tx, assignmentId);
+  }
+
   /**
    * The seat the grant of a request made, when that grant is done: where a person whose request cannot be withdrawn goes on, with
    * the return of that seat (`US-05-13`). Null when the request has no grant or its grant is not done.
@@ -249,11 +257,15 @@ export class LicensingApi {
   }
 
   /**
-   * What the withdrawal of a request does to its grant (`US-05-08`): a task nobody has worked is cancelled with its assignment,
-   * and every other case is answered for the caller to act on. Done in the caller transaction. Throws AssignmentNotFoundError
-   * and AssignmentNotOpenError.
+   * What the withdrawal of a request or an effective transfer does to its grant (`US-05-08`, SPEC 0.10 §3.4): a task nobody has worked is
+   * cancelled with its assignment, and every other case is answered for the caller to act on. Done in the caller transaction. Throws
+   * AssignmentNotFoundError and AssignmentNotOpenError.
    */
-  cancelGrantOfRequest(tx: DbTx, actor: AuthenticatedPrincipal, input: GrantCancelInput): Promise<GrantCancellation> {
+  cancelGrantOfRequest(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal | SystemActor,
+    input: GrantCancelInput,
+  ): Promise<GrantCancellation> {
     return this.cancellations.cancelForWithdrawal(tx, actor, input);
   }
 

@@ -305,7 +305,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 504 with don-code A1 (X-4): removed budgetAdjustmentDecide.
       // 505 with d1-so-lieu (B): added budgetCycleCarriedOverList.
       // 506 with the BM-10 form check.
-      expect(operations).toHaveLength(506);
+      // 507 with D2 branch B: added departmentSuccessorCandidatesList.
+      expect(operations).toHaveLength(507);
       expect(missing).toEqual([]);
     });
 

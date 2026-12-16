@@ -6,6 +6,7 @@ import type {
   EmployeeLicensingFacts,
   ItAdminLicensingFacts,
   RevocationTaskFacts,
+  RevocationTaskUnitFacts,
   SeatsReturnedFacts,
 } from './licensing-dashboard.types';
 
@@ -42,12 +43,35 @@ export class LicensingDashboardApi {
 
   /**
    * The tasks of revocation that these departures (`OFFBOARDING_CASE`) or transfers (`DEPARTMENT_TRANSFER`) asked for, still to do, failed or completed (SPEC
-   * P22): one row for each task and reference, with the day it was completed and the IT Admin in charge. A task cancelled or closed as failed is left out.
+   * P22): one row for each task and reference, with the reason's due date, the day it was completed and the IT Admin in charge. A task cancelled or closed as failed is left out.
    */
   revocationTasksOf(
     referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
     referenceIds: readonly string[],
   ): Promise<RevocationTaskFacts[]> {
     return this.facts.revocationTasksOf(referenceKind, referenceIds);
+  }
+
+  /**
+   * Earliest `due_on` among non-withdrawn revocation reasons for each departure or transfer across all revocation tasks,
+   * including tasks closed as failed or cancelled (SPEC §3.8, D15-19).
+   */
+  revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, BusinessDate>> {
+    return this.facts.revocationReasonDueOf(referenceKind, referenceIds);
+  }
+
+  /**
+   * Standalone revocation tasks with a `due_on` and no active departure or transfer reason, created in `[from, to]` in the organization's calendar (`source = TASK`).
+   */
+  revocationTaskUnitsOf(input: {
+    from: BusinessDate;
+    to: BusinessDate;
+    today: BusinessDate;
+    departmentIds?: readonly string[] | undefined;
+  }): Promise<RevocationTaskUnitFacts[]> {
+    return this.facts.revocationTaskUnitsOf(input);
   }
 }

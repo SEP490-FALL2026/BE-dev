@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
+import type { DeviceType } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationApi } from '../../organization/public/organization.api';
@@ -8,7 +10,12 @@ import { RegistryRepo } from '../registry/registry.repo';
 import { DeviceReturnTaskNotifier } from './device-return-task-notifier.service';
 import { shouldClearOverdueNotice } from './device-return-task.policy';
 import { DeviceReturnTaskRepo } from './device-return-task.repo';
-import type { CancelReturnTasksInput, MoveReturnTaskDueInput, OpenReturnTasksInput } from './device-return-task.types';
+import type {
+  CancelReturnTasksInput,
+  MoveReturnTaskDueInput,
+  OpenReturnTasksInput,
+  OpenTransferReturnTasksInput,
+} from './device-return-task.types';
 
 /**
  * Manages the lifecycle of offboarding device return tasks (creation on departure recording, due-date updates,
@@ -32,13 +39,46 @@ export class DeviceReturnTaskService {
     private readonly notifier: DeviceReturnTaskNotifier,
   ) {}
 
-  async openForDeparture(tx: DbTx, input: OpenReturnTasksInput): Promise<{ taskIds: string[] }> {
-    const registrations = await this.registry.lockOpenRegistrationsOfHolder(tx, input.employeeId);
+  openForDeparture(tx: DbTx, input: OpenReturnTasksInput): Promise<{ taskIds: string[] }> {
+    return this.openForOwner(tx, {
+      employeeId: input.employeeId,
+      owner: { caseId: input.caseId },
+      departmentId: input.departmentId,
+      dueOn: input.dueOn,
+    });
+  }
+
+  /** Opens return tasks for `PC` devices held by an employee whose department transfer took effect (SPEC-0.5 §3.7). */
+  openForTransfer(tx: DbTx, input: OpenTransferReturnTasksInput): Promise<{ taskIds: string[] }> {
+    return this.openForOwner(tx, {
+      employeeId: input.employeeId,
+      owner: { transferId: input.transferId },
+      departmentId: input.departmentId,
+      dueOn: input.dueOn,
+      deviceTypes: ['PC'],
+    });
+  }
+
+  private async openForOwner(
+    tx: DbTx,
+    input: {
+      employeeId: string;
+      owner: { caseId: string } | { transferId: string };
+      departmentId: string | null;
+      dueOn: BusinessDate;
+      deviceTypes?: readonly DeviceType[];
+    },
+  ): Promise<{ taskIds: string[] }> {
+    const all = await this.registry.lockOpenRegistrationsOfHolderWithType(tx, input.employeeId);
+    const registrations = input.deviceTypes ? all.filter((reg) => input.deviceTypes!.includes(reg.deviceType)) : all;
     if (registrations.length === 0) return { taskIds: [] };
     const existing = await this.repo.findExistingRegistrationIds(
       tx,
       registrations.map((reg) => reg.id),
     );
+    const offboardingCaseId = 'caseId' in input.owner ? input.owner.caseId : null;
+    const transferId = 'transferId' in input.owner ? input.owner.transferId : null;
+    const correlationId = offboardingCaseId ?? transferId!;
     const createdIds: string[] = [];
     for (const registration of registrations) {
       if (existing.has(registration.id)) continue;
@@ -47,29 +87,12 @@ export class DeviceReturnTaskService {
         deviceId: registration.deviceId,
         registrationId: registration.id,
         employeeId: input.employeeId,
-        offboardingCaseId: input.caseId,
+        offboardingCaseId,
+        transferId,
         departmentId: input.departmentId,
         dueOn: input.dueOn,
       });
-      await this.audit.record(
-        tx,
-        devicesEvent(
-          { kind: 'SYSTEM', correlationId: input.caseId },
-          registration.organizationId,
-          'DEVICE_RETURN_TASK.OPENED',
-          'DeviceReturnTask',
-          task.id,
-          null,
-          {
-            deviceId: task.deviceId,
-            registrationId: task.registrationId,
-            employeeId: task.employeeId,
-            offboardingCaseId: task.offboardingCaseId,
-            departmentId: task.departmentId,
-            dueOn: task.dueOn,
-          },
-        ),
-      );
+      await this.auditOpened(tx, correlationId, task);
       const device = await this.registry.findDevice(registration.deviceId, tx);
       await this.notifier.waitingIfUnassigned(tx, {
         organizationId: registration.organizationId,
@@ -80,6 +103,33 @@ export class DeviceReturnTaskService {
     }
 
     return { taskIds: createdIds };
+  }
+
+  private async auditOpened(
+    tx: DbTx,
+    correlationId: string,
+    task: Awaited<ReturnType<DeviceReturnTaskRepo['insertOpen']>>,
+  ): Promise<void> {
+    await this.audit.record(
+      tx,
+      devicesEvent(
+        { kind: 'SYSTEM', correlationId },
+        task.organizationId,
+        'DEVICE_RETURN_TASK.OPENED',
+        'DeviceReturnTask',
+        task.id,
+        null,
+        {
+          deviceId: task.deviceId,
+          registrationId: task.registrationId,
+          employeeId: task.employeeId,
+          offboardingCaseId: task.offboardingCaseId,
+          transferId: task.transferId,
+          departmentId: task.departmentId,
+          dueOn: task.dueOn,
+        },
+      ),
+    );
   }
 
   async moveDue(tx: DbTx, input: MoveReturnTaskDueInput): Promise<{ updatedIds: string[] }> {

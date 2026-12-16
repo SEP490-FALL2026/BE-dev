@@ -133,25 +133,29 @@ describe('BoardReclaimService', () => {
     expect(relinkTask).not.toHaveBeenCalled();
   });
 
-  it('starts the reopened deadline today if the original grace already elapsed', async () => {
-    const { service, revocationTiming, openRevocation } = build({
-      record: makeRecord({
-        group: 'G4',
-        state: 'RECLAIM_DECIDED',
-        revocationTaskId: 'task-old',
-        revocationNotBefore: '2026-12-03',
-      }),
-    });
-    await service.reclaim(actor, 'rec-1');
-    expect(revocationTiming).toHaveBeenCalledWith(TX, '2026-12-03', '2026-12-04');
-    expect(openRevocation).toHaveBeenCalledWith(
-      TX,
-      actor,
-      expect.objectContaining({
-        timing: { notBefore: '2026-12-03', dueOn: '2026-12-10' },
-      }),
-    );
-  });
+  it.each(['G3', 'G4'] as const)(
+    'gives a reopened %s reclaim a deadline from today when the original grace elapsed',
+    async (group) => {
+      const { service, revocationTiming, openRevocation } = build({
+        record: makeRecord({
+          group,
+          state: 'RECLAIM_DECIDED',
+          revocationTaskId: 'task-old',
+          revocationNotBefore: '2026-12-03',
+        }),
+      });
+      await service.reclaim(actor, 'rec-1');
+      expect(revocationTiming).toHaveBeenCalledWith(TX, '2026-12-03', '2026-12-04');
+      expect(openRevocation).toHaveBeenCalledWith(
+        TX,
+        actor,
+        expect.objectContaining({
+          source: 'GHOST_SEAT',
+          timing: { notBefore: '2026-12-03', dueOn: '2026-12-10' },
+        }),
+      );
+    },
+  );
 
   it('allows usable in-charge IT Admin on G2 without bySubstitute', async () => {
     const record = makeRecord({ departmentId: null });

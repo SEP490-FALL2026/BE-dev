@@ -6,7 +6,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { ItHandoverViewService } from '../it-handover/it-handover-view.service';
 import { PersonnelAccessRefusedError } from '../public/personnel.errors';
 import { readAccessOf, type ReadAccess } from '../personnel-self-action.policy';
-import { TransferOldRightsService } from '../transfer-grace/transfer-old-rights.service';
+import { TransferOldRightsService } from '../transfer-effect/transfer-old-rights.service';
 import { TransferRefusedError } from './transfer.errors';
 import type { TransferChangeWire, TransferDetailWire, TransferRecordedWire, TransferSummaryWire } from './transfer.dto';
 import {
@@ -65,7 +65,6 @@ export class TransferQueryService {
   async list(actor: AuthenticatedPrincipal, filter: TransferListFilter): Promise<Paged<TransferSummaryWire>> {
     const { departmentIds } = await this.scopeOf(actor);
     const { items, total } = await this.transfers.list({ ...filter, ...(departmentIds ? { departmentIds } : {}) });
-    const today = await this.organizationReads.businessToday();
     const names = await this.namesOf(
       items.map((item) => ({
         employeeIds: [item.employeeId],
@@ -74,7 +73,7 @@ export class TransferQueryService {
     );
 
     return paged(
-      items.map((item) => toSummary(item, names, today)),
+      items.map((item) => toSummary(item, names)),
       total,
       filter,
     );
@@ -107,7 +106,6 @@ export class TransferQueryService {
     const today = await this.organizationReads.businessToday();
 
     return {
-      today,
       itHandover: await this.itHandovers.wireOf({ kind: 'DEPARTMENT_TRANSFER', id: record.id }, record.employeeId),
       oldRights:
         record.status === 'EFFECTIVE'

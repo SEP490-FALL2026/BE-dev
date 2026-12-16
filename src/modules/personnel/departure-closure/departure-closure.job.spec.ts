@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { DepartureClosureSweeper } from './departure-closure.job';
 import type { DepartureClosureService } from './departure-closure.service';
+import type { DepartureLeftSweepService } from './departure-left-sweep.service';
 import type { MailboxLockSettlement } from './mailbox-lock-settlement.service';
 
-/** The two works of the hourly pass, each of which can fail on its own. */
+/** The work of the hourly pass can fail independently in each step. */
 function sweeperOf(works: { settle: () => Promise<unknown>; close: () => Promise<unknown> }) {
   const order: string[] = [];
   const settle = jest.fn(() => {
@@ -19,6 +20,12 @@ function sweeperOf(works: { settle: () => Promise<unknown>; close: () => Promise
   const sweeper = new DepartureClosureSweeper(
     { settle } as unknown as MailboxLockSettlement,
     { sweep } as unknown as DepartureClosureService,
+    {
+      sweep: jest.fn(() => {
+        order.push('mark left');
+        return Promise.resolve(0);
+      }),
+    } as unknown as DepartureLeftSweepService,
   );
   const pass = () => (sweeper as unknown as { sweep: () => Promise<void> }).sweep();
 
@@ -45,7 +52,7 @@ describe('the hourly pass that settles the lock of the mailbox and closes the de
     await pass();
     await sweeper.onModuleDestroy();
 
-    expect(order).toEqual(['settle', 'close']);
+    expect(order).toEqual(['mark left', 'settle', 'close']);
     expect(logged).not.toHaveBeenCalled();
   });
 

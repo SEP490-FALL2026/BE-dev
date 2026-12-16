@@ -10,14 +10,7 @@ describe('T6: ProvisioningReplacementService.assertNotSameSwitchSubscription', (
     const chains = {
       forwardSubscriptionsHeldFrom: jest.fn().mockResolvedValue(heldSubIds),
     };
-    const service = new ProvisioningReplacementService(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      chains as never,
-    );
+    const service = new ProvisioningReplacementService(chains as never);
     return { service, chains };
   }
 

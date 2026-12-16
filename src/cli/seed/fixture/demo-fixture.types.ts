@@ -573,7 +573,7 @@ export interface DemoGhostDecision {
 export type DemoPersonnelEvent =
   | { kind: 'LONG_LEAVE'; employee: string; returnInDays: number }
   | { kind: 'OFFBOARDING'; employee: string; lastDayInWorkingDays?: number; closeAfterBlock?: true }
-  | { kind: 'TRANSFER'; employee: string; toDepartment: string; effectiveInDays: number };
+  | { kind: 'TRANSFER'; employee: string; toDepartment: string; effectiveInDays: number; closeAfterRevoke?: true };
 
 /** The software list of a department (`QĐ-111c`): what its people are shown first when they ask for software, written by its IT Admin. */
 export interface DemoDepartmentSoftware {

@@ -135,8 +135,8 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
         .expect(200),
     );
 
-    expect(preview.openRequestsToCancel.map((item) => item.requestId).sort()).toEqual([reqA, reqB, reqD].sort());
-    expect(preview.provisioningInFlight.map((item) => item.requestId).sort()).toEqual([reqC, reqE].sort());
+    expect(preview.openRequestsToCancel.map((item) => item.requestId).sort()).toEqual([reqA, reqB, reqD, reqE].sort());
+    expect(preview.provisioningInFlight.map((item) => item.requestId).sort()).toEqual([reqC].sort());
 
     const byId = new Map(
       [...preview.openRequestsToCancel, ...preview.provisioningInFlight].map((item) => [item.requestId, item]),
@@ -151,8 +151,8 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
       notApproved: 1,
       waitingGrant: 3,
       granting: 1,
-      willCancel: 3,
-      itCheck: 2,
+      willCancel: 4,
+      itCheck: 1,
     });
 
     // VD-46: IT grant queue for the same employee: WAITING = 2 (A, B; no RENEWAL), EXECUTING = 1 (C)

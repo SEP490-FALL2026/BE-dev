@@ -25,6 +25,9 @@ export class OffboardingAuditService {
     before: Snapshot,
     after: Snapshot,
   ): Promise<void> {
+    if (actor.kind === 'SYSTEM') {
+      return this.systemChanged(tx, record, action, before, after);
+    }
     await this.audit.record(
       tx,
       personnelAuditEvent(actor, record.organizationId, action, 'OffboardingCase', record.id, before, after),

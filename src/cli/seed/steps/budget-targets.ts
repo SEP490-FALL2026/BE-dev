@@ -21,6 +21,7 @@ import {
 type Day = string;
 type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'> & {
   returns?: DemoFixture['returns'];
+  personnel?: DemoFixture['personnel'];
 };
 export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
@@ -181,9 +182,15 @@ export function nextYearBaselineAmount(fixture: Basis, department: string): numb
   const completedReturns = new Set(
     (fixture.returns ?? []).filter((ret) => ret.complete).map((ret) => `${ret.holder}:${ret.subscription}`),
   );
+  const closedTransferMovers = new Set(
+    (fixture.personnel ?? [])
+      .filter((event) => event.kind === 'TRANSFER' && event.closeAfterRevoke)
+      .map((event) => event.employee),
+  );
   let monthly = 0;
   for (const seat of fixture.seats) {
     if (completedReturns.has(`${seat.holder}:${seat.subscription}`)) continue;
+    if (closedTransferMovers.has(seat.holder)) continue;
     const info = k2SeatInfo(fixture, department, seat);
     if (info) monthly += monthlyPriceOf(info.subscription, info.planKey);
   }

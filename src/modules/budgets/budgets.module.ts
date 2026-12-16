@@ -55,7 +55,6 @@ import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.servi
 import { LicenseLotInvoiceLedgerService } from './invoice/license-lot-invoice-ledger.service';
 import { LicenseLotInvoiceService } from './invoice/license-lot-invoice.service';
 import { InvoiceAllocationRepo } from './invoice/invoice-allocation.repo';
-import { InvoiceAllocationTransferService } from './invoice/invoice-allocation-transfer.service';
 import { InvoiceYearApplicationRepo } from './invoice/invoice-year-application.repo';
 import { K1YearStartApplicationService } from './invoice/k1-year-start-application.service';
 import { BudgetInvoicesController } from './invoice/budget-invoices.controller';
@@ -316,7 +315,6 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     LicenseLotInvoiceService,
     LicenseLotCostService,
     InvoiceAllocationRepo,
-    InvoiceAllocationTransferService,
     InvoiceYearApplicationRepo,
     K1YearStartApplicationService,
     SharedPoolLineFactsService,

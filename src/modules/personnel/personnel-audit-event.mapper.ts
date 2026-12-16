@@ -17,6 +17,9 @@ export function personnelAuditEvent(
   before: Snapshot,
   after: Snapshot,
 ): AuditEventInput {
+  if (actor.kind === 'SYSTEM') {
+    return personnelSystemAuditEvent(organizationId, action, resourceType, resourceId, resourceId, before, after);
+  }
   if (actor.kind === 'USER') {
     return {
       organizationId,

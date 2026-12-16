@@ -17,7 +17,6 @@ export const SELECT_REQUEST = {
   oneStepReason: true,
   oneStepBlockedReason: true,
   limitExemption: true,
-  replacesAssignmentId: true,
   switchFromAssignmentId: true,
   planId: true,
   requesterEmployeeId: true,
@@ -191,7 +190,6 @@ export function toRecord(row: RequestRow): AccessRequestRecord {
         ? null
         : currentMissingReasonOf(row.oneStepBlockedReason as 'PRICE_MISSING' | 'RATE_MISSING'),
     limitExemption: limitExemptionOf(row.limitExemption),
-    replacesAssignmentId: row.replacesAssignmentId,
     switchFromAssignmentId: row.switchFromAssignmentId,
     id: row.id,
     organizationId: row.organizationId,

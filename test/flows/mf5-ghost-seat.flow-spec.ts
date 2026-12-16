@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SUPER_ADMIN } from '../support/flows/flow-actors';
 import { FlowWorld } from '../support/flows/flow-world';
 import { seedUsageEvidence } from '../support/ghost-seat-usage-evidence';
 
@@ -98,44 +99,61 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('định tuyến tới trưởng phòng ⟹ Thu hồi ⟹ claim sớm 409 NOT_BEFORE ⟹ sau ân hạn hoàn tất ⟹ ACCEPTED @B5', async () => {
-    // NV-ENG1 stays in ENG (NV-ENG3 transfers ENG -> DES on D0+7 in v6) and holds no GitHub Team seat.
-    await holdSeat('NV-ENG1', 'GitHub Team');
-    const rec = await recommend('NV-ENG1', 'GitHub Team');
-
-    await world.clock.sweep('ghostSeatQueue');
-
-    const queue = call().data<{ items: { id: string; state: string }[] }>(
-      await call().get('NV-ENGH', '/ghost-seat-queue'),
-    );
-    expect(queue.items.map((item) => item.id)).toContain(rec.id);
-    expect((await call().get('NV-ITA1', '/ghost-seat-queue')).status).toBe(403);
-
-    const decided = call().data<{ items: { revocationTaskId: string; notBefore: string; outcome: string }[] }>(
-      await decide('RECLAIM', rec.id),
-    );
-    const [item] = decided.items;
-    expect(item).toMatchObject({ outcome: 'RECLAIM_DECIDED', notBefore: call().inDays(7) });
-    expect(await world.facts.notices('REVOCATION_UPCOMING', item.revocationTaskId)).toHaveLength(1);
-
-    const early = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`);
-    expect([early.status, call().codeOf(early)]).toEqual([409, 'PROVISIONING_TASK.NOT_BEFORE']);
-
-    world.clock.jumpDays(7);
-    // A week later the sessions of the morning have expired: the IT Admin and the head sign in again (as the other flows do after a jump).
-    for (const code of ['NV-ITA1', 'NV-ENGH']) await world.actors.signIn(code);
-    expect((await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`)).status).toBe(200);
-    const done = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/revocation-completion`, {
-      evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
-      completion: 'ACCOUNT_REMOVED',
-      evidence: 'đã gỡ tài khoản',
-    });
-    expect(done.status).toBe(200);
+    // D14-12 defaults GHOST_SEAT_REVOCATION_GRACE_DAYS to 0; configure 7 days explicitly for this grace-window flow.
     expect(
-      await world.facts.one<{ state: string; close_reason: string }>(
-        `SELECT state::text, close_reason::text FROM ghost_seat_recommendations WHERE id = $1`,
-        [rec.id],
-      ),
-    ).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
+      (
+        await call().put(SUPER_ADMIN, '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
+          value: 7,
+          reason: 'flow test 7-day ghost-seat grace',
+        })
+      ).status,
+    ).toBe(200);
+    try {
+      // NV-ENG1 stays in ENG (NV-ENG3 transfers ENG -> DES on D0+7 in v6) and holds no GitHub Team seat.
+      await holdSeat('NV-ENG1', 'GitHub Team');
+      const rec = await recommend('NV-ENG1', 'GitHub Team');
+
+      await world.clock.sweep('ghostSeatQueue');
+
+      const queue = call().data<{ items: { id: string; state: string }[] }>(
+        await call().get('NV-ENGH', '/ghost-seat-queue'),
+      );
+      expect(queue.items.map((item) => item.id)).toContain(rec.id);
+      expect((await call().get('NV-ITA1', '/ghost-seat-queue')).status).toBe(403);
+
+      const decided = call().data<{ items: { revocationTaskId: string; notBefore: string; outcome: string }[] }>(
+        await decide('RECLAIM', rec.id),
+      );
+      const [item] = decided.items;
+      expect(item).toMatchObject({ outcome: 'RECLAIM_DECIDED', notBefore: call().inDays(7) });
+      expect(await world.facts.notices('REVOCATION_UPCOMING', item.revocationTaskId)).toHaveLength(1);
+
+      const early = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`);
+      expect([early.status, call().codeOf(early)]).toEqual([409, 'PROVISIONING_TASK.NOT_BEFORE']);
+
+      world.clock.jumpDays(7);
+      // A week later the sessions of the morning have expired: the IT Admin and the head sign in again (as the other flows do after a jump).
+      for (const code of ['NV-ITA1', 'NV-ENGH']) await world.actors.signIn(code);
+      expect((await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`)).status).toBe(200);
+      const done = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/revocation-completion`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'đã gỡ tài khoản',
+      });
+      expect(done.status).toBe(200);
+      expect(
+        await world.facts.one<{ state: string; close_reason: string }>(
+          `SELECT state::text, close_reason::text FROM ghost_seat_recommendations WHERE id = $1`,
+          [rec.id],
+        ),
+      ).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });
+    } finally {
+      await world.actors.signIn(SUPER_ADMIN);
+      await call().put(SUPER_ADMIN, '/operating-parameters/GHOST_SEAT_REVOCATION_GRACE_DAYS', {
+        value: 0,
+        reason: 'restore D14-12 default',
+      });
+    }
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {

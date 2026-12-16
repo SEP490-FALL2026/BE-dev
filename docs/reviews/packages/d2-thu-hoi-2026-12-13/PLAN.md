@@ -1,7 +1,7 @@
-# PLAN 0.8 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.8](SPEC.md)
+# PLAN 0.10 — Đợt 2: nhánh A `feat/d2a-bo-an-han` (Neon) + nhánh B `feat/d2b-thu-hoi` (Bảo), theo [SPEC 0.10](SPEC.md)
 
-> 14/12/2026. Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…6200`, `…6300`). Điều phối thêm tên migration vào
-> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi Bảo xong Đợt 1b nấc 2.
+> 15/12/2026 (0.10: **SPEC §14.5 thắng mọi bảng / danh sách dưới** — tệp, VD, MUT theo task. 0.9: **SPEC §13 thắng bảng / danh sách tệp dưới khi khác** — tệp thêm §13.6, thứ tự xóa §13.4, seed §13.5, nhánh B §13.7). Thứ tự merge: Đợt 1b (`…4000`) ⟹ PR đổi tên T-A0 ⟹ **A** (`…5000`, `…5010`, `…5100`, `…5200`) ⟹ **B** (`…5300`, `…5400` (D15-21: đổi tên trước merge vì phút 62/63 sai DB-15)). Điều phối thêm tên migration vào
+> `scripts/verify/merged-migrations.txt` lúc merge; coder không sửa tệp đó. A bắt đầu khi SPEC/PLAN 0.8 merge `dev`, Đợt 1b merge `dev` (Owner 14/12) và T-A0 merge. B bắt đầu khi SPEC/PLAN 0.9 trên `dev` (SPEC §13.7).
 > Vòng mỗi task: viết test `VD-n` mức U ⟹ chạy trên máy, thấy đỏ ⟹ code ⟹ U xanh ⟹ lệnh kiểm (SPEC §9) ⟹ MUT máy của task ⟹ commit. Task chỉ có VD mức I/H/M: viết test, chạy
 > lệnh kiểm, commit — xanh/đỏ xem ở mốc CI. Đường dẫn tính từ gốc repo BE; `…/` = `src/modules/`. S = sửa, T = tạo, X = xóa, R = đổi tên.
 > **Quy tắc danh sách tệp:** tệp có trong danh sách của task, **cộng** mọi tệp mà lệnh `git grep` ghi ở task đó tìm thấy (trừ `src/generated/**`), thuộc task đó. Tệp ngoài cả hai ⟹
@@ -14,7 +14,7 @@
 | T-A0  | Đổi tên (PR riêng `chore/d2a0-rename-transfer-effect`)                  | §3.1        | — (test cũ xanh)           | —               | —                                                    |
 | T-A1  | Hạn nghỉ việc = ngày cuối                                               | §3.2        | A-1 → A-4                  | MUT-A3          | `20261231005000_personnel_departure_due_on_last_day` |
 | T-A2  | Ghi hiệu lực, thông báo, bộ quét, hạn, pha, nghỉ việc chồng             | §3.3        | A-5 → A-9, A-17, A-28      | MUT-A1, MUT-A2  | —                                                    |
-| T-A3  | Request phòng cũ chờ cấp, quyền cấp muộn, `pendingOldGrants`            | §3.4        | A-10 → A-15                | MUT-A4 → MUT-A8 | `20261231005010_licensing_task_cancelled_by_system`  |
+| T-A3  | Request phòng cũ chờ cấp, quyền đang cấp dở (SPEC §13.1, §13.2)       | §3.4        | A-10 → A-15                | MUT-A4 → MUT-A8 | `20261231005010_licensing_task_cancelled_by_system`  |
 | T-A4  | Bỏ R-49 + `K1` năm                                                      | §3.5        | A-16                       | —               | —                                                    |
 | T-A5  | Ghost seat: lý do `TRANSFER_REVOKING`                                   | §3.6        | A-19                       | MUT-A10         | —                                                    |
 | T-A6  | API điều chuyển, `/me`, xem trước, bảng điều khiển                      | §3.7        | A-18, A-23, A-26, A-29     | —               | —                                                    |
@@ -23,9 +23,9 @@
 | T-A9  | Seed (2 điều chuyển mỗi pha)                                            | §3.10       | A-27                       | —               | —                                                    |
 | T-A10 | Tham số (ghost seat mặc định 0, bỏ 3 khóa) + migration xóa cột + Prisma | §3.11, §3.6 | A-20, A-24, A-25           | MUT-A9          | `20261231005200_personnel_drop_transfer_grace`       |
 
-Mốc CI 1 sau T-A3; CI cuối sau T-A10. T-A10 chỉ bắt đầu khi lệnh grep ở SPEC §3.11 trả 0 kết quả.
+Mốc CI 1 sau T-A4 (SPEC §13.4); CI cuối sau T-A10. T-A10 chỉ bắt đầu khi lệnh grep ở SPEC §3.11 trả 0 kết quả.
 **Trong lúc chuyển tiếp:** T-A1 sửa lời gọi `revocationDueOn` ở `dashboard-facts.service.ts` theo chữ ký mới (hạn SLA điều chuyển tạm = ngày hết ân hạn cũ) — T-A7 viết lại.
-T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldGrants`; T-A4 xóa `regrantsPendingOf`. T-A2 bỏ ghi `grace_*` nhưng cột còn tới T-A10.
+T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thêm điều kiện quyền đang cấp (SPEC §13.1); T-A4 xóa `regrantsPendingOf`. T-A2 bỏ ghi `grace_*` nhưng cột còn tới T-A10.
 
 ### Tệp nhánh A
 
@@ -44,7 +44,7 @@ T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldG
 - **T-A3** — T migration `…5010` + test M (A-37); S `…/licensing/provisioning/provisioning-task.repo.ts` (`markCancelled` nhận `appUserId: string | null`); S `…/requests/cancellation/{beneficiary-gone-scope.policy,beneficiary-gone-cancellation.service,beneficiary-gone-closing.service}.ts` (+ spec),
   `…/licensing/provisioning/grant-cancellation/grant-cancellation.policy.ts` (+ spec), `…/licensing/provisioning/grant-cancellation/provisioning-cancellation.service.ts` (+ spec),
   `…/licensing/public/{licensing.api,licensing-open-grants.types}.ts`, repo đọc trạng thái tác vụ cấp (`…/licensing/provisioning/provisioning-task.repo.ts`),
-  `…/requests/public/requests.api.ts` (`openRequestIdsAmong`) + repo đọc, `…/personnel/transfer-effect/{transfer-effects.service,transfer-revocation.service,transfer-closure.service,transfer-sweep.policy,transfer-snapshot.json}.ts`
+  `…/requests/public/requests.api.ts`, `…/personnel/transfer-effect/{transfer-effects.service,transfer-revocation.service,transfer-closure.service,transfer-sweep.policy,transfer-snapshot.json}.ts`
   (+ spec), `…/personnel/transfer-effect/transfer-impact.service.ts` (preview), test integration điều chuyển + nghỉ việc chặn quyền.
 - **T-A4** — S/X theo SPEC §3.5; grep: `git grep -l -E "TransferGraceHold|graceHold|k1Transfer|K1TransferAllocation|transferK1Annual|InvoiceAllocationTransfer|reportRightReplaced|replacedFromAssignmentId|replacesAssignment|replaces_assignment_id|listRegrantedAssignments|listWaitingRegrants|WaitingRegrant|regrantsPendingOf|REGRANT_REFERENCE|requiredEndDate|TRANSFER_GRACE|QĐ-117c" src test`
   (không xóa `provisioning-replacement.service.ts`; `requests.module.ts`, `licensing.module.ts`, `budgets.module.ts`, `src/app/app.module.spec.ts`,
@@ -76,7 +76,7 @@ T-A2 giữ `regrantsPendingOf` trong `closureDue`; T-A3 thay bằng `pendingOldG
 | T-B2 | Nhắc quá hạn chung, mã mới, audit      | §4.2 | B-7 → B-10, B-29, B-29b, B-30 | MUT-7 (CI); 5, 6, 14, 15    | —                                                                                                    |
 | T-B3 | `revocation` ở quyền người             | §4.3 | B-13                          | 17                          | —                                                                                                    |
 | T-B4 | Route ứng viên kế nhiệm                | §4.4 | B-14 → B-17                   | 9                           | —                                                                                                    |
-| T-B5 | Job tự nghỉ việc + mô tả hạn nghỉ việc | §4.5 | B-18 → B-22b, B-32            | MUT-10, MUT-11 (CI); 16, 18 | `20261231006200_personnel_marked_left_by_system_value`, `20261231006300_personnel_system_marks_left` |
+| T-B5 | Job tự nghỉ việc + mô tả hạn nghỉ việc | §4.5 | B-18 → B-22b, B-32            | MUT-10, MUT-11 (CI); 16, 18 | `20261231005300_personnel_marked_left_by_system_value`, `20261231005400_personnel_system_marks_left` |
 | T-B6 | Test khóa phần đã có                   | §4.6 | B-27, B-28                    | —                           | —                                                                                                    |
 | T-B7 | Sau rebase lên `dev` có A: kiểm chéo   | §4.5 | B-37                          | —                           | —                                                                                                    |
 
@@ -89,7 +89,7 @@ MUT không ghi "(CI)"/"(máy)": chạy máy nếu có spec unit bắt, không th
 - **T-B2** — như PLAN-0.5 T3 (tệp chung: SPEC §5).
 - **T-B3** — như PLAN-0.5 T5 phần §3.4 (bỏ phần §3.3 điều chuyển).
 - **T-B4** — như PLAN-0.5 T6.
-- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…6200`, `…6300`) + `…/personnel/offboarding/{offboarding.dto,offboarding.controller}.ts` (mô tả).
+- **T-B5** — như PLAN-0.5 T7 (migration đổi tên `…5300`, `…5400` (D15-21: đổi tên trước merge vì phút 62/63 sai DB-15)) (mô tả `offboarding.{dto,controller}.ts` do A làm ở T-A1 — SPEC §14.5).
 - **T-B6** — như PLAN-0.5 T9.
 - **T-B7** — T/S `test/http/**/offboarding-cases.http-spec.ts` (B-37).
 - **Cuối nhánh** — tệp sinh, `docs/reviews/packages/d2-thu-hoi-2026-12-13/PROGRESS-B.md` (Bảo ghi dòng log cuối tệp này).
@@ -115,9 +115,9 @@ MUT không ghi "(CI)"/"(máy)": chạy máy nếu có spec unit bắt, không th
 
 | Rủi ro                                              | Giảm                                                                                   |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Diff A lớn (IMPACT.md: ~106 tệp `src` nhắc `grace`) | T-A0 PR riêng; task nhỏ; mốc CI sau T-A3; điều phối review theo task                   |
+| Diff A lớn (IMPACT.md: ~106 tệp `src` nhắc `grace`) | T-A0 PR riêng; task nhỏ; mốc CI sau T-A4; điều phối review theo task                   |
 | Trigger DB đọc cột đã xóa                           | SPEC §3.11 bước 1–2, 4; A-24 chạy `UPDATE` trên hai bảng                               |
 | Hủy nhầm tác vụ cấp đã làm                          | Chỉ `QUEUED` đọc sau khóa, nguyên nhân riêng; A-12, A-14, A-15, MUT-A4, MUT-A5, MUT-A8 |
-| Quyền cấp muộn sót / điều chuyển đóng sớm           | `requestsToCheckIds` + `pendingOldGrants` đọc trước; A-12, A-13, MUT-A6, MUT-A7        |
+| Quyền cấp muộn sót / điều chuyển đóng sớm           | Quyền đang cấp theo `granted_on` + trạng thái tác vụ đọc không khóa (SPEC §13.1); A-12, A-13, A-13b, A-13c, MUT-A6, MUT-A7        |
 | Xóa test khóa nghiệp vụ còn sống                    | Chỉ xóa test **chỉ** kiểm ân hạn / R-49; liệt kê trong PROGRESS; điều phối soát        |
 | B xung đột A                                        | B rebase sau A merge; tệp chung ở SPEC §5                                              |

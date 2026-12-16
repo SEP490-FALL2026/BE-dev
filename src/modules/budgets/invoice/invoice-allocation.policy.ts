@@ -1,11 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 import { addMonths, fiscalYearOf } from '../../../core/fiscal-year';
 import { roundHalfAway } from '../../../core/seat-month-cost';
-import type {
-  InvoiceAllocationBucket,
-  InvoiceAllocationKind,
-  InvoiceAllocationRecord,
-} from './invoice-allocation.repo';
+import type { InvoiceAllocationRecord } from './invoice-allocation.repo';
 
 export const K1_ANNUAL_PERIODS = 12;
 
@@ -15,24 +11,6 @@ export interface K1AllocationLinePlan {
   readonly costCenterId: string;
   readonly amountMinor: bigint;
   readonly taxPartMinor: bigint;
-}
-
-export interface K1TransferAllocationOffsetPlan {
-  readonly invoiceId: string;
-  readonly month: BusinessDate;
-  readonly bucket: InvoiceAllocationBucket;
-  readonly costCenterId: string;
-  readonly amountMinor: bigint;
-  readonly taxPartMinor: bigint;
-  readonly kind: Extract<InvoiceAllocationKind, 'TRANSFER_OUT' | 'TRANSFER_IN'>;
-  readonly adjustsAllocationId: string;
-}
-
-export interface K1MovedInvoiceYearTotal {
-  readonly invoiceId: string;
-  readonly year: number;
-  readonly movedAmountMinor: bigint;
-  readonly movedTaxPartMinor: bigint;
 }
 
 export interface PairYearApplicationOutcome {
@@ -138,77 +116,4 @@ export function summarizeActiveCostCenterAllocations(lines: readonly InvoiceAllo
   }
 
   return summary;
-}
-
-/** Builds offsetting `TRANSFER_OUT` / `TRANSFER_IN` allocation lines for remaining months at or after `transferStartMonth`. */
-export function planK1TransferAllocationOffsets(input: {
-  transferStartMonth: BusinessDate;
-  oldCostCenterId: string;
-  newCostCenterId: string;
-  existingLines: readonly InvoiceAllocationRecord[];
-}): { offsets: K1TransferAllocationOffsetPlan[]; movedByInvoiceYear: K1MovedInvoiceYearTotal[] } {
-  if (input.oldCostCenterId === input.newCostCenterId) return { offsets: [], movedByInvoiceYear: [] };
-
-  const reversedIds = new Set(
-    input.existingLines
-      .filter((line) => line.kind === 'TRANSFER_OUT' && line.adjustsAllocationId !== null)
-      .map((line) => line.adjustsAllocationId as string),
-  );
-
-  const offsets: K1TransferAllocationOffsetPlan[] = [];
-  const movedMap = new Map<string, K1MovedInvoiceYearTotal>();
-
-  for (const line of input.existingLines) {
-    if (!isTransferableLine(line, input.oldCostCenterId, input.transferStartMonth, reversedIds)) continue;
-
-    offsets.push(
-      {
-        invoiceId: line.invoiceId,
-        month: line.month,
-        bucket: 'COST_CENTER',
-        costCenterId: input.oldCostCenterId,
-        amountMinor: -line.amountMinor,
-        taxPartMinor: 0n,
-        kind: 'TRANSFER_OUT',
-        adjustsAllocationId: line.id,
-      },
-      {
-        invoiceId: line.invoiceId,
-        month: line.month,
-        bucket: 'COST_CENTER',
-        costCenterId: input.newCostCenterId,
-        amountMinor: line.amountMinor,
-        taxPartMinor: line.taxPartMinor,
-        kind: 'TRANSFER_IN',
-        adjustsAllocationId: line.id,
-      },
-    );
-
-    const year = fiscalYearOf(line.month);
-    const key = `${line.invoiceId}:${year}`;
-    const prev = movedMap.get(key) ?? { invoiceId: line.invoiceId, year, movedAmountMinor: 0n, movedTaxPartMinor: 0n };
-    movedMap.set(key, {
-      ...prev,
-      movedAmountMinor: prev.movedAmountMinor + line.amountMinor,
-      movedTaxPartMinor: prev.movedTaxPartMinor + line.taxPartMinor,
-    });
-  }
-
-  return { offsets, movedByInvoiceYear: [...movedMap.values()] };
-}
-
-function isTransferableLine(
-  line: InvoiceAllocationRecord,
-  oldCostCenterId: string,
-  transferStartMonth: BusinessDate,
-  reversedIds: ReadonlySet<string>,
-): boolean {
-  return (
-    line.bucket === 'COST_CENTER' &&
-    line.costCenterId === oldCostCenterId &&
-    line.month >= transferStartMonth &&
-    (line.kind === 'ORIGINAL' || line.kind === 'TRANSFER_IN') &&
-    line.amountMinor > 0n &&
-    !reversedIds.has(line.id)
-  );
 }

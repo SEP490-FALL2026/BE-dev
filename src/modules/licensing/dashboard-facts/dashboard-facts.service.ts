@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { businessDateAt, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { addDays, businessDateAt, fromDateColumn, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { instantAtWallClock } from '../../../core/working-days';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AssignmentDepartmentRepo } from '../assignment/assignment-department.repo';
@@ -9,6 +9,7 @@ import type {
   EmployeeLicensingFacts,
   ItAdminLicensingFacts,
   RevocationTaskFacts,
+  RevocationTaskUnitFacts,
   SeatsReturnedFacts,
 } from '../public/licensing-dashboard.types';
 import { DashboardFactsRepo } from './dashboard-facts.repo';
@@ -71,8 +72,64 @@ export class DashboardFactsService {
     return (await this.repo.revocationTasksOf(referenceKind, referenceIds)).map((row) => ({
       referenceId: row.referenceId,
       status: row.status,
+      dueOn: row.reasonDueOn ? fromDateColumn(row.reasonDueOn) : null,
       completedOn: row.completedAt ? businessDateAt(row.completedAt, zone) : null,
       responsibleEmployeeId: row.responsibleEmployeeId,
     }));
   }
+
+  /** Earliest `due_on` of non-withdrawn revocation reasons per reference across all revocation task statuses (SPEC §3.8, D15-19). */
+  async revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, BusinessDate>> {
+    if (referenceIds.length === 0) return new Map();
+    const earliest = await this.repo.revocationReasonDueOf(referenceKind, referenceIds);
+
+    return new Map([...earliest.entries()].map(([id, date]) => [id, fromDateColumn(date)]));
+  }
+
+  /** Standalone revocation tasks (`source = TASK`) created in `[from, to]`, optionally narrowed to an IT Admin's departments. */
+  async revocationTaskUnitsOf(input: {
+    from: BusinessDate;
+    to: BusinessDate;
+    today: BusinessDate;
+    departmentIds?: readonly string[] | undefined;
+  }): Promise<RevocationTaskUnitFacts[]> {
+    if (input.departmentIds?.length === 0) return [];
+    const zone = (await this.organizationReads.getOrganization())?.timeZone ?? 'UTC';
+    const rows = await this.repo.revocationTaskUnitsOf({
+      from: instantAtWallClock({ date: input.from, msOfDay: 0 }, zone),
+      to: instantAtWallClock({ date: addDays(input.to, 1), msOfDay: 0 }, zone),
+    });
+    if (rows.length === 0) return [];
+    const missingDeptEmployees = [
+      ...new Set(rows.filter((row) => row.owningDepartmentId === null).map((row) => row.employeeId)),
+    ];
+    const workDepartments =
+      missingDeptEmployees.length === 0
+        ? new Map<string, string>()
+        : await this.organizationReads.workDepartmentsOf(missingDeptEmployees, input.today);
+    const scope = input.departmentIds ? new Set(input.departmentIds) : null;
+
+    return rows
+      .map((row) => toTaskUnit(row, workDepartments, zone))
+      .filter((unit) => !scope || (unit.departmentId !== null && scope.has(unit.departmentId)));
+  }
+}
+
+function toTaskUnit(
+  row: Awaited<ReturnType<DashboardFactsRepo['revocationTaskUnitsOf']>>[number],
+  workDepartments: ReadonlyMap<string, string>,
+  zone: string,
+): RevocationTaskUnitFacts {
+  return {
+    taskId: row.taskId,
+    departmentId: row.owningDepartmentId ?? workDepartments.get(row.employeeId) ?? null,
+    startOn: businessDateAt(row.createdAt, zone),
+    dueOn: fromDateColumn(row.dueOn),
+    status: row.status,
+    completedOn: row.completedAt ? businessDateAt(row.completedAt, zone) : null,
+    responsibleEmployeeId: row.responsibleEmployeeId,
+  };
 }

@@ -17,9 +17,7 @@ export function grantPurchaseOf(
   provisioningType: string,
   decision: { purchased: false } | { purchased: true; kind: 'POOL_TOP_UP' | 'KEY_PURCHASE'; reason: string | null },
   now: Date,
-  carriesOnRight = false,
 ): GrantPurchase | null {
-  if (carriesOnRight) return null;
   if (provisioningType === 'K1') return { kind: 'K1_SUBSCRIPTION', reason: null, purchasedAt: now };
   if (!decision.purchased) return null;
 
@@ -40,33 +38,12 @@ export function beneficiaryGrantRefusal(facts: {
   return facts.accessBlocked ? 'ACCESS_BLOCKED' : null;
 }
 
-/** Whether the request claimed in the transaction of the grant is still the one that was read before it: the same person, plan, kind of seat and replaced assignment. */
+/** Whether the request claimed in the transaction of the grant is still the one that was read before it: the same person, plan and kind of seat. */
 export const claimMatchesAnswer = (
-  claimed: { employeeId: string; planId: string; seat: string; replacesAssignmentId?: string | null },
-  answer: { employeeId: string; planId: string; seat: string; replacesAssignmentId?: string | null },
+  claimed: { employeeId: string; planId: string; seat: string },
+  answer: { employeeId: string; planId: string; seat: string },
 ): boolean =>
-  claimed.employeeId === answer.employeeId &&
-  claimed.planId === answer.planId &&
-  claimed.seat === answer.seat &&
-  (claimed.replacesAssignmentId ?? null) === (answer.replacesAssignmentId ?? null);
-
-export type RevocationActionForRegrant = 'PROCEED' | 'WITHDRAW_TRANSFER' | 'BLOCK';
-
-/**
- * Decides how a regrant handles a live revocation task on the replaced right: proceed when none exists,
- * withdraw when the task is still queued with only transfer reasons, or block otherwise.
- */
-export function revocationActionForRegrant(
-  task: { status: string } | null,
-  reasonSources: readonly string[],
-): RevocationActionForRegrant {
-  if (task === null) return 'PROCEED';
-  if (task.status === 'QUEUED' && reasonSources.length > 0 && reasonSources.every((source) => source === 'TRANSFER')) {
-    return 'WITHDRAW_TRANSFER';
-  }
-
-  return 'BLOCK';
-}
+  claimed.employeeId === answer.employeeId && claimed.planId === answer.planId && claimed.seat === answer.seat;
 
 /**
  * What the audit entry `PROVISIONING_TASK.CREATED` says: the request and the seat the task is for, its channel, and who is in charge by

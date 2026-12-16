@@ -105,6 +105,27 @@ describe('what the system does to the request of a person who is gone', () => {
       expect(verdictOf(OLD_DEPARTMENT, paid('AWAITING_IT_CLOSE'), null)).toBe('NEEDS_IT_CHECK');
       expect(verdictOf(OLD_DEPARTMENT, paid('AWAITING_IT_CLOSE', NEW), null)).toBe('SKIP');
     });
+
+    // VD A-15: PAID_OLD_DEPARTMENT + EXECUTING cancels only QUEUED; IN_PROGRESS / RETRY_SCHEDULED go to NEEDS_IT_CHECK.
+    it('VD A-15: cancels QUEUED grant/extend tasks in PAID_OLD_DEPARTMENT and leaves IN_PROGRESS/RETRY_SCHEDULED to IT', () => {
+      expect(verdictOf(OLD_DEPARTMENT, paid('EXECUTING'), null, 'QUEUED')).toBe('CANCEL');
+      expect(verdictOf(OLD_DEPARTMENT, paid('EXECUTING'), null, 'IN_PROGRESS')).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(OLD_DEPARTMENT, paid('EXECUTING'), null, 'RETRY_SCHEDULED')).toBe('NEEDS_IT_CHECK');
+      const renewal = { ...paid('AWAITING_EXECUTION'), type: 'RENEWAL' } as const;
+      expect(verdictOf(OLD_DEPARTMENT, renewal, null, 'QUEUED')).toBe('CANCEL');
+      expect(verdictOf(OLD_DEPARTMENT, renewal, null, 'IN_PROGRESS')).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(OLD_DEPARTMENT, renewal, null, null)).toBe('NEEDS_IT_CHECK');
+    });
+
+    // VD A-15b: group line EXECUTING and non-group EXECUTING with null task status; ALL_OPEN ignores liveTaskStatus.
+    it('VD A-15b: judges group line EXECUTING by liveTaskStatus in PAID_OLD_DEPARTMENT, null → NEEDS_IT_CHECK, and ALL_OPEN ignores QUEUED', () => {
+      expect(verdictOf(OLD_DEPARTMENT, group(), 'EXECUTING', 'QUEUED')).toBe('CANCEL');
+      expect(verdictOf(OLD_DEPARTMENT, group(), 'EXECUTING', 'IN_PROGRESS')).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(OLD_DEPARTMENT, group(), 'EXECUTING', null)).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(OLD_DEPARTMENT, paid('EXECUTING'), null, null)).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(ALL, paid('EXECUTING'), null, 'QUEUED')).toBe('NEEDS_IT_CHECK');
+      expect(verdictOf(ALL, group(), 'EXECUTING', 'QUEUED')).toBe('NEEDS_IT_CHECK');
+    });
   });
 
   describe('the line of the person in a request for a group (M-12)', () => {

@@ -237,10 +237,7 @@ export class YearStartCommitmentsBatchService {
     const k1Candidates = rows.filter((r) => k1PlanIds.has(r.planId));
     if (k1Candidates.length === 0) return new Map();
 
-    const namedRoots = [
-      ...(await this.repo.renewalSuccessors(tx, k1Candidates)),
-      ...(await this.repo.replacedAssignments(tx, k1Candidates)),
-    ];
+    const namedRoots = await this.repo.renewalSuccessors(tx, k1Candidates);
     const seatRoots = {
       grantRequestIds: k1Candidates.filter((c) => c.type !== 'RENEWAL').map((c) => c.id),
       namedRoots,

@@ -3,27 +3,18 @@ import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/busines
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LicensingDashboardApi } from '../../licensing/public/licensing-dashboard.api';
+import type { RevocationTaskUnitFacts } from '../../licensing/public/licensing-dashboard.types';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PersonnelDashboardApi } from '../../personnel/public/personnel-dashboard.api';
-import { RequestsDashboardApi } from '../../requests/public/requests-dashboard.api';
 import { assertHoldsOneOf } from '../section/dashboard-section.policy';
 import { REPORT_MAX_DAYS, type RevocationSlaQuery, type RevocationSlaWire } from './revocation-sla.dto';
-import {
-  outcomeOf,
-  rowsOf,
-  summaryOf,
-  transferReRequestsOf,
-  type SlaTask,
-  type SlaUnit,
-} from './revocation-sla.policy';
+import { outcomeOf, rowsOf, summaryOf, type SlaOutcome, type SlaTask, type SlaUnit } from './revocation-sla.policy';
 
 /**
- * The report of the SLA of the revocations (SPEC P22, R5 E3, E7): how fast the IT Admin takes the rights of the people who leave or move away,
- * against the first working day of the window of each departure or transfer, and how many of the requests sent again in the grace of a transfer
- * were granted by its last day. An operational figure beside the overviews, not a KPI. The Super Admin reads the whole company; an IT Admin only the
- * departments they are in charge of or stand in for, so a department outside the scope has no row and no figure in the total. Every read goes through the
- * facade of the module that owns the data: the windows and the graces from personnel, the tasks from licensing, the requests from requests. Reads only.
+ * The report of the SLA of the revocations (SPEC P22, §3.8): how fast IT Admins revoke rights for departures, transfers, and standalone
+ * revocation tasks against each unit's deadline. An operational figure beside the overviews, not a KPI. The Super Admin reads the whole
+ * company; an IT Admin only the departments they are in charge of or stand in for. Reads only.
  */
 @Injectable()
 export class RevocationSlaQueryService {
@@ -32,7 +23,6 @@ export class RevocationSlaQueryService {
     private readonly identity: IdentityAccessApi,
     private readonly personnel: PersonnelDashboardApi,
     private readonly licensing: LicensingDashboardApi,
-    private readonly requests: RequestsDashboardApi,
     private readonly parameters: OperatingParametersApi,
   ) {}
 
@@ -46,8 +36,15 @@ export class RevocationSlaQueryService {
       : await this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
           this.identity.findUsableItAdminEmployeeIds(ids),
         );
-    const windows = await this.personnel.revocationWindows({ from, to, today, source: query.source, departmentIds });
-    const outcomes = await this.outcomesOf(windows, { today, from, departmentIds });
+    const windows =
+      query.source === 'TASK'
+        ? []
+        : await this.personnel.revocationWindows({ from, to, today, source: query.source, departmentIds });
+    const taskUnits =
+      query.source === undefined || query.source === 'TASK'
+        ? await this.licensing.revocationTaskUnitsOf({ from, to, today, departmentIds })
+        : [];
+    const outcomes = await this.outcomesOf(windows, taskUnits, { today, from, to, departmentIds });
     const rows = rowsOf(outcomes, query.groupBy);
     const page = rows.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
 
@@ -64,19 +61,65 @@ export class RevocationSlaQueryService {
         totalItems: rows.length,
         totalPages: Math.ceil(rows.length / query.pageSize),
       },
-      transferReRequests:
-        query.source === 'OFFBOARDING'
-          ? { total: 0, provisionedWithinGrace: 0 }
-          : await this.reRequests(from, to, departmentIds),
     };
   }
 
   private async outcomesOf(
     windows: readonly SlaUnit[],
-    context: { today: BusinessDate; from: BusinessDate; departmentIds: readonly string[] | undefined },
-  ) {
+    taskUnits: readonly RevocationTaskUnitFacts[],
+    context: {
+      today: BusinessDate;
+      from: BusinessDate;
+      to: BusinessDate;
+      departmentIds: readonly string[] | undefined;
+    },
+  ): Promise<SlaOutcome[]> {
     const departures = windows.filter((window) => window.source === 'OFFBOARDING');
     const transfers = windows.filter((window) => window.source === 'TRANSFER');
+    const tasks = await this.loadWindowTasks(departures, transfers);
+    const transferReasonDue =
+      transfers.length === 0
+        ? new Map<string, BusinessDate>()
+        : await this.licensing.revocationReasonDueOf(
+            'DEPARTMENT_TRANSFER',
+            transfers.map((unit) => unit.id),
+          );
+    const late =
+      departures.length === 0 ? [] : await this.personnel.lateDepartures(context.today, context.departmentIds);
+    const nonWorking = await this.parameters.getNonWorkingDates(
+      addDays(context.from, -1),
+      maxDay(context.today, context.to),
+    );
+    const slaContext = { today: context.today, nonWorking, lateCaseIds: new Set(late.map((row) => row.id)) };
+
+    const windowOutcomes = windows.map((unit) => {
+      const unitTasks =
+        tasks.get(`${unit.source === 'OFFBOARDING' ? 'OFFBOARDING_CASE' : 'DEPARTMENT_TRANSFER'}:${unit.id}`) ?? [];
+      // SPEC §3.8, D15-19: for TRANSFER, `dueOn` is the earliest `provisioning_task_reasons.due_on` across all revocation tasks (including CLOSED_FAILED/CANCELLED); fallback is `effectiveOn` (`unit.dueOn`).
+      const reasonDue = unit.source === 'TRANSFER' ? transferReasonDue.get(unit.id) : undefined;
+      const effectiveUnit = reasonDue ? { ...unit, dueOn: reasonDue } : unit;
+
+      return outcomeOf(effectiveUnit, unitTasks, slaContext);
+    });
+    const standaloneOutcomes = taskUnits.map((task) =>
+      outcomeOf(
+        {
+          source: 'TASK',
+          id: task.taskId,
+          departmentId: task.departmentId,
+          startOn: task.startOn,
+          dueOn: task.dueOn,
+          rightsLeft: false,
+        },
+        [{ status: task.status, completedOn: task.completedOn, responsibleEmployeeId: task.responsibleEmployeeId }],
+        slaContext,
+      ),
+    );
+
+    return [...windowOutcomes, ...standaloneOutcomes];
+  }
+
+  private async loadWindowTasks(departures: readonly SlaUnit[], transfers: readonly SlaUnit[]) {
     const tasks = new Map<string, SlaTask[]>();
     const keep = (
       kind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
@@ -85,7 +128,11 @@ export class RevocationSlaQueryService {
       for (const task of found) {
         tasks.set(`${kind}:${task.referenceId}`, [
           ...(tasks.get(`${kind}:${task.referenceId}`) ?? []),
-          { status: task.status, completedOn: task.completedOn, responsibleEmployeeId: task.responsibleEmployeeId },
+          {
+            status: task.status,
+            completedOn: task.completedOn,
+            responsibleEmployeeId: task.responsibleEmployeeId,
+          },
         ]);
       }
     };
@@ -103,28 +150,8 @@ export class RevocationSlaQueryService {
         transfers.map((unit) => unit.id),
       ),
     );
-    const late =
-      departures.length === 0 ? [] : await this.personnel.lateDepartures(context.today, context.departmentIds);
-    const nonWorking = await this.parameters.getNonWorkingDates(addDays(context.from, -1), context.today);
 
-    return windows.map((unit) =>
-      outcomeOf(
-        unit,
-        tasks.get(`${unit.source === 'OFFBOARDING' ? 'OFFBOARDING_CASE' : 'DEPARTMENT_TRANSFER'}:${unit.id}`) ?? [],
-        { today: context.today, nonWorking, lateCaseIds: new Set(late.map((row) => row.id)) },
-      ),
-    );
-  }
-
-  /** The requests sent again in a grace and the ones granted by its last day, matched to the graces of the people who sent them. */
-  private async reRequests(from: BusinessDate, to: BusinessDate, departmentIds: readonly string[] | undefined) {
-    const sent = await this.requests.transferGraceRequests({ from, to, departmentIds });
-    if (sent.length === 0) return { total: 0, provisionedWithinGrace: 0 };
-    const graces = await this.personnel.graceWindowsOf([
-      ...new Set(sent.map((request) => request.requesterEmployeeId)),
-    ]);
-
-    return transferReRequestsOf(sent, graces);
+    return tasks;
   }
 
   /** The rows of the page with the name of the department or of the IT Admin: one read of each, whatever the number of rows. */
@@ -159,3 +186,4 @@ export function rangeOf(
 }
 
 const minDay = (a: BusinessDate, b: BusinessDate): BusinessDate => (a <= b ? a : b);
+const maxDay = (a: BusinessDate, b: BusinessDate): BusinessDate => (a >= b ? a : b);

@@ -161,8 +161,10 @@ model DeviceReturnTask {
   deviceId            String                 @map("device_id") @db.Uuid
   registrationId      String                 @map("registration_id") @db.Uuid
   employeeId          String                 @map("employee_id") @db.Uuid
-  // Values, not foreign keys: the offboarding case belongs to a higher module and the department can be left later.
-  offboardingCaseId   String                 @map("offboarding_case_id") @db.Uuid
+  // Values, not foreign keys: the offboarding case or transfer belongs to a higher module and the department can be left later.
+  // Exactly one of `offboardingCaseId` or `transferId` is non-null (`device_return_tasks_one_owner` CHECK).
+  offboardingCaseId   String?                @map("offboarding_case_id") @db.Uuid
+  transferId          String?                @map("transfer_id") @db.Uuid
   departmentId        String?                @map("department_id") @db.Uuid
   dueOn               DateTime               @map("due_on") @db.Date
   state               DeviceReturnTaskState  @default(OPEN)
@@ -184,6 +186,7 @@ model DeviceReturnTask {
   @@index([state, dueOn])
   @@index([departmentId, state])
   @@index([offboardingCaseId])
+  @@index([transferId])
   @@map("device_return_tasks")
 }
 

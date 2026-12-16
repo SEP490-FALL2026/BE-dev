@@ -6,7 +6,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { recordedGroundsOf, type RecordedGrounds } from '../personnel-grounds.policy';
 import { transferHeadHandoverJson } from '../personnel-head-handover.json';
-import { snapshotAfterJson, snapshotBeforeJson } from '../transfer-grace/transfer-snapshot.json';
+import { snapshotAfterJson, snapshotBeforeJson } from '../transfer-effect/transfer-snapshot.json';
 import type {
   HeadHandoverFacts,
   TransferChangeRecord,
@@ -25,12 +25,7 @@ const SUMMARY = {
   effectiveOn: true,
   status: true,
   closedAt: true,
-  supersededByCaseId: true,
-  graceEndsOn: true,
-  graceReminderOn: true,
 } as const;
-
-const dayOrNull = (value: Date | null): BusinessDate | null => (value === null ? null : fromDateColumn(value));
 
 function toRecord(row: TransferRow): TransferRecord {
   return {
@@ -56,10 +51,6 @@ function toRecord(row: TransferRow): TransferRecord {
     closedAt: row.closedAt,
     closedByAppUserId: row.closedByAppUserId,
     closedBySystem: row.closedBySystem,
-    supersededByCaseId: row.supersededByCaseId,
-    graceEndsOn: dayOrNull(row.graceEndsOn),
-    graceReminderOn: dayOrNull(row.graceReminderOn),
-    remindedAt: row.remindedAt,
     snapshotBefore: snapshotBeforeJson.decode(row.snapshotBefore),
     snapshotAfter: snapshotAfterJson.decode(row.snapshotAfter),
   };
@@ -134,10 +125,6 @@ export class TransferRepo {
       | 'closedAt'
       | 'closedByAppUserId'
       | 'closedBySystem'
-      | 'supersededByCaseId'
-      | 'graceEndsOn'
-      | 'graceReminderOn'
-      | 'remindedAt'
       | 'snapshotBefore'
       | 'snapshotAfter'
     > & { noticeId?: string | null },
@@ -337,14 +324,6 @@ export class TransferRepo {
         : {}),
       ...(filter.employeeId ? { employeeId: filter.employeeId } : {}),
       ...(filter.status ? { status: filter.status } : {}),
-      ...(filter.graceEndsBefore || filter.graceEndsFrom
-        ? {
-            graceEndsOn: {
-              ...(filter.graceEndsBefore ? { lt: toDateColumn(filter.graceEndsBefore) } : {}),
-              ...(filter.graceEndsFrom ? { gte: toDateColumn(filter.graceEndsFrom) } : {}),
-            },
-          }
-        : {}),
       ...(filter.effectiveFrom || filter.effectiveTo
         ? {
             effectiveOn: {
@@ -370,8 +349,6 @@ export class TransferRepo {
             ...row,
             effectiveOn: fromDateColumn(row.effectiveOn),
             closed: closedAt !== null,
-            graceEndsOn: dayOrNull(row.graceEndsOn),
-            graceReminderOn: dayOrNull(row.graceReminderOn),
           })),
           total: await tx.departmentTransfer.count({ where }),
         };

@@ -1,8 +1,11 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { LicensingGhostSeatApi } from '../../licensing/public/licensing-ghost-seat.api';
+import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import type { LicensingApi } from '../../licensing/public/licensing.api';
 import type { NotificationsApi } from '../../notifications/public/notifications.api';
-import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { DecisionReclaimService, REVOCATION_DUE_WORKING_DAYS_PARAMETER } from './decision-reclaim.service';
 import { DecisionReminderService } from './decision-reminder.service';
 
@@ -26,6 +29,47 @@ describe('DecisionReclaimService revocation deadline', () => {
       const tx = {} as DbTx;
       await expect(service.revocationTiming(tx, notBefore, start)).resolves.toEqual({ notBefore, dueOn });
       expect(getValue).toHaveBeenCalledWith(REVOCATION_DUE_WORKING_DAYS_PARAMETER, tx);
+    },
+  );
+
+  // VD A-20 (D14-12): GHOST_SEAT_REVOCATION_GRACE_DAYS defaults to 0 (not_before = decidedOn); setting 7 shifts by +7 calendar days.
+  it.each([
+    ['default unset (0 days)', [], '2026-12-14'],
+    ['configured to 7 days', [{ key: 'GHOST_SEAT_REVOCATION_GRACE_DAYS', value: 7 }], '2026-12-21'],
+  ])(
+    'VD A-20: computes ghost seat reclaim notBefore when grace is %s',
+    async (_label, storedRows, expectedNotBefore) => {
+      const parameters = new OperatingParametersApi(
+        {
+          currentRows: jest.fn().mockResolvedValue(storedRows),
+          listNonWorkingDates: jest.fn().mockResolvedValue([]),
+        } as never,
+        {} as never,
+      );
+      const openRevocation = jest.fn().mockResolvedValue({ taskId: 'task-1' });
+      const service = new DecisionReclaimService(
+        { openRevocation } as unknown as LicensingApi,
+        {} as LicensingGhostSeatApi,
+        parameters,
+        {} as NotificationsApi,
+      );
+      const tx = {} as DbTx;
+      const graceDays = await service.graceDays(tx);
+      const opened = await service.open(
+        tx,
+        { employeeId: 'head-1' } as AuthenticatedPrincipal,
+        { id: 'rec-1', returnCount: 0, revocationNotBefore: null } as GhostSeatRecord,
+        { assignmentId: 'seat-1' } as RuleSeat,
+        { reason: 'Unused', today: '2026-12-14', graceDays },
+      );
+
+      expect(opened.notBefore).toBe(expectedNotBefore);
+      const openCalls = openRevocation.mock.calls as [
+        DbTx,
+        AuthenticatedPrincipal,
+        { timing: { notBefore: string } },
+      ][];
+      expect(openCalls[0][2].timing.notBefore).toBe(expectedNotBefore);
     },
   );
 });

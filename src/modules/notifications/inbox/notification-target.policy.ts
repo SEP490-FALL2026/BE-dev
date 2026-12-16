@@ -62,7 +62,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   STEP_BACKLOG_ALERT: route('stepCongestionList'),
   // MF-2 and MF-3.
   DEPARTURE_ACCESS_BLOCKED: route('offboardingCaseGet', { id: 'subject' }),
-  TRANSFER_GRACE_STARTED: {
+  TRANSFER_RIGHTS_REVOKING: {
     by: 'audience',
     cases: {
       MOVER: route('meDepartmentTransferGet'),
@@ -70,8 +70,6 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
       IT_ADMIN: route('departmentTransferGet', { id: 'subject' }),
     },
   },
-  TRANSFER_GRACE_ENDING: route('meDepartmentTransferGet'),
-  TRANSFER_RIGHTS_REVOKING: null, // the mover reads their rights, the IT Admin the transfer: nothing in the notice tells which
   // Budgets: the screens that list, where the subject is not one record to read.
   BUDGET_NEXT_YEAR_MISSING: route('budgetTable'),
   BUDGET_REVIEW_DUE: route('budgetReviewPeriodList'),
@@ -127,6 +125,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   UNPLACED_WORK_WAITING: route('unplacedWorkDesignationList'),
   UNPLACED_WORK_DESIGNATED: route('unplacedWorkDesignationList'),
   GHOST_SEAT_REVOCATION_OVERDUE: route('provisioningTaskList'),
+  REVOCATION_TASK_OVERDUE: route('provisioningTaskList'),
   WORKSPACE_ADMIN_NOT_WORKING: route('workspaceGet', { id: 'workspaceId' }),
   // The stock tasks of idle cost (budget-lite H5): the list, which names the subjects.
   STOCK_IDLE_TASK_OPENED: route('stockIdleTaskList'),

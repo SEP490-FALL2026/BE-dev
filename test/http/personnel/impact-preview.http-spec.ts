@@ -54,8 +54,6 @@ const TRANSFER = {
     total: [{ currency: 'VND', amountMinor: '6013710' }],
   },
   grantSummary: { notApproved: 0, waitingGrant: 1, granting: 0, willCancel: 1, itCheck: 0 },
-  graceEndsOn: '2026-11-20',
-  graceReminderOn: '2026-11-18',
 };
 const DEPARTURE_BODY = {
   employeeId: EMPLOYEE,

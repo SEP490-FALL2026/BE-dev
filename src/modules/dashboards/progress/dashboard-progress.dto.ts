@@ -9,7 +9,7 @@ export const progressCalendarSchema = z.strictObject({
   from: responseBusinessDate.meta({ description: 'Today: the first day of the calendar of the next working days.' }),
   to: responseBusinessDate.meta({
     description:
-      'The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`); the transfers whose grace ends in the same days are read from `departmentTransferList` with `graceEndsFrom=from` and `graceEndsBefore` the day after `to`.',
+      'The tenth working day after today. The rows of `upcoming` are the departures handing over with the last working day from `from` to `to` (`offboardingCaseList`: `state=HANDING_OVER&lastWorkingDayFrom&lastWorkingDayTo`).',
   }),
 });
 
@@ -37,15 +37,11 @@ export const progressSectionsShape = {
     ),
   }),
   transfers: z.strictObject({
-    inGrace: section(
-      'The transfers that took effect and are not closed, the grace of the old rights still lasting (its last day included).',
+    revoking: section(
+      'The transfers that took effect and are not yet closed, whose old-department rights are being taken back.',
     ),
-    graceEndingSoon: section(
-      'Of those in the grace, the ones from the day of the reminder on: the grace ends within the reminder days (the parameter TRANSFER_GRACE_REMINDER_WORKING_DAYS).',
-    ),
-    revoking: section('The transfers whose grace is over and whose old rights are being taken back.'),
     revocationFailed: section(
-      'The transfers whose grace is over that have at least one open right with a closed-failed transfer revocation and no live revocation task.',
+      'The effective, unclosed transfers that have at least one open right with a closed-failed transfer revocation and no live revocation task.',
     ),
   }),
   seatsReturned: z.strictObject({

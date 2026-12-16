@@ -36,7 +36,7 @@ const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
  * - Jira (`Last seen in Jira`): G3 ENG5 (the word "Never": a row the template cannot read as a date, left out of the import, so absent), G4 FIN1 65 days
  *   (Review, exempted for 90 days by the head); ENG2 holds a seat granted today, with an empty date: too new. The grant for DES2 failed in R45.
  * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
- *   G4 FINH 95 days (Action, reclaimed with 7 days of grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
+ *   G4 FINH 95 days (Action, reclaimed with default 0-day grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
  *   give nothing.
  * - GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
  *   the rules. ChatGPT pairs Members with Tokens Leaderboard reports for four windows; Tokens including Chat remains unverified.
@@ -126,7 +126,14 @@ const SOURCES: DemoUsageSource[] = [
       '[W8] GitHub — danh sách thành viên tổ chức, xuất 10 ngày trước',
       'NV-ITA1',
       'Có tên trong tổ chức GitHub (chỉ danh sách thành viên; cấu trúc tệp suy từ mô tả của hãng).',
-      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null)],
+      [
+        row('NV-ENGH', null),
+        row('NV-ENG4', null),
+        row('NV-ITA1', null),
+        row('NV-ENG5', null),
+        row('NV-ENG8', null),
+        row('NV-ENG9', null),
+      ],
       { windowFromDaysAgo: 100, windowToDaysAgo: 10, notice: 'SYSTEM_SENT' },
     ),
     profile: 'GITHUB_MEMBERS',
@@ -172,13 +179,16 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   // Leaves suddenly today and nobody has handled it (MF-2): the record blocks access at once (BLOCK_NOW), the rights and the machine wait for IT. It comes after R51
   // and R52, which he sent, and the system closes R52 afterwards.
   { kind: 'OFFBOARDING', employee: 'NV-ENG6' },
-  // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): the grace of five working days opens in the transaction that records it, and R53 is closed.
+  // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): phase REVOKING immediately, R53 is closed.
   { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
   // Transfer DES -> FIN effective in 7 days (>= D0+3b demo window, FIX-1 D); he has no open Request.
   { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 7 },
-  // Second PENDING transfer (ENG -> DES in 7 days) and second EFFECTIVE transfer (ITO -> ENG today) for VD-8.
+  // Second PENDING transfer (ENG -> DES in 7 days) and 0-right EFFECTIVE transfer (ITO -> ENG today, auto-closes on first sweep).
   { kind: 'TRANSFER', employee: 'NV-ENG3', toDepartment: 'DES', effectiveInDays: 7 },
   { kind: 'TRANSFER', employee: 'NV-ITO2', toDepartment: 'ENG', effectiveInDays: 0 },
+  // Second REVOKING transfer (ENG -> DES today, GitHub seat) and CLOSED transfer (ENG -> FIN today, GitHub revoked) per SPEC §14.4.
+  { kind: 'TRANSFER', employee: 'NV-ENG8', toDepartment: 'DES', effectiveInDays: 0 },
+  { kind: 'TRANSFER', employee: 'NV-ENG9', toDepartment: 'FIN', effectiveInDays: 0, closeAfterRevoke: true },
   // Two closed MF-2 departures (BLOCK_NOW + account-lock + mailbox-lock -> closedAt set by system) for VD-8.
   { kind: 'OFFBOARDING', employee: 'NV-ENG7', closeAfterBlock: true },
   { kind: 'OFFBOARDING', employee: 'NV-DES5', closeAfterBlock: true },
@@ -186,7 +196,7 @@ const PERSONNEL: DemoPersonnelEvent[] = [
 
 export const USAGE_V5: Pick<DemoFixture, 'usageSources' | 'ghostDecisions' | 'personnel' | 'abruptDeparture'> = {
   usageSources: SOURCES,
-  // The head of Finance decides two of what the rules raised (SEED-TABLE §3.10): the Figma seat idle for 95 days is reclaimed (7 days of grace),
+  // The head of Finance decides two of what the rules raised (SEED-TABLE §3.10): the Figma seat idle for 95 days is reclaimed (default 0-day grace),
   // the Jira seat idle for 65 days is exempted for 90 days. DESH·Canva and the two never-used seats stay waiting for the demo.
   ghostDecisions: [
     {

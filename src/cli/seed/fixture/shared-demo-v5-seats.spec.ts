@@ -9,7 +9,7 @@ const TABLE: Record<string, { bought: number; held: number; free: number; comple
   'google-workspace': { bought: 10, held: 6, free: 4, completed: 2, returned: 1 },
   figma: { bought: 9, held: 8, free: 1, completed: 2, returned: 0 },
   canva: { bought: 6, held: 3, free: 3, completed: 1, returned: 1 },
-  github: { bought: 8, held: 4, free: 4, completed: 0, returned: 0 },
+  github: { bought: 8, held: 6, free: 2, completed: 0, returned: 0 },
   jira: { bought: 8, held: 6, free: 2, completed: 1, returned: 0 },
   chatgpt: { bought: 5, held: 4, free: 1, completed: 1, returned: 0 },
 };

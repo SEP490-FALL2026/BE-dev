@@ -131,6 +131,7 @@ import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
 import { RevocationTaskFactory } from './provisioning/revocation-open/provisioning-revocation-open.service';
+import { RevocationOpeningQuery } from './provisioning/revocation-opening-query/provisioning-revocation-opening-query.service';
 import { RevocationService } from './provisioning/revocation.service';
 import { RevocationWithdrawalService } from './provisioning/revocation-withdrawal/revocation-withdrawal.service';
 import { ForRevocationWithdrawalService } from './provisioning/revocation-withdrawal/for-revocation-withdrawal.service';
@@ -285,6 +286,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RevocationListeners,
     RevocationTaskFactory,
     RevocationRecorder,
+    RevocationOpeningQuery,
     RevocationService,
     RevocationWithdrawalService,
     ForRevocationWithdrawalService,

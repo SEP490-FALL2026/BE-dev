@@ -11,6 +11,19 @@ import type { ItAdminLicensingFacts, SeatsReturnedFacts } from '../public/licens
 export interface RevocationTaskRow {
   referenceId: string;
   status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+  reasonDueOn: Date | null;
+  completedAt: Date | null;
+  responsibleEmployeeId: string | null;
+}
+
+/** A standalone revocation task (`source = TASK`) read from licensing before resolving business dates and fallback department. */
+export interface RevocationTaskUnitRow {
+  taskId: string;
+  employeeId: string;
+  owningDepartmentId: string | null;
+  status: 'QUEUED' | 'RETRY_SCHEDULED' | 'IN_PROGRESS' | 'FAILED' | 'COMPLETED';
+  dueOn: Date;
+  createdAt: Date;
   completedAt: Date | null;
   responsibleEmployeeId: string | null;
 }
@@ -124,6 +137,7 @@ export class DashboardFactsRepo {
         },
         select: {
           referenceId: true,
+          dueOn: true,
           task: { select: { status: true, completedAt: true, defaultResponsibleEmployeeId: true } },
         },
         orderBy: [{ referenceId: 'asc' }, { taskId: 'asc' }],
@@ -133,6 +147,7 @@ export class DashboardFactsRepo {
         rows.push({
           referenceId: row.referenceId,
           status: row.task.status as RevocationTaskRow['status'],
+          reasonDueOn: row.dueOn,
           completedAt: row.task.completedAt,
           responsibleEmployeeId: row.task.defaultResponsibleEmployeeId,
         });
@@ -140,6 +155,82 @@ export class DashboardFactsRepo {
     }
 
     return rows;
+  }
+
+  /**
+   * Earliest `due_on` among non-withdrawn revocation reasons of each departure or transfer across all revocation tasks,
+   * regardless of task status (including `CLOSED_FAILED` and `CANCELLED`, SPEC §3.8, D15-19).
+   * One statement for each hundred references.
+   */
+  async revocationReasonDueOf(
+    referenceKind: 'OFFBOARDING_CASE' | 'DEPARTMENT_TRANSFER',
+    referenceIds: readonly string[],
+  ): Promise<Map<string, Date>> {
+    const earliest = new Map<string, Date>();
+    for (let at = 0; at < referenceIds.length; at += REFERENCES_PER_READ) {
+      const groups = await this.prisma.provisioningTaskReason.groupBy({
+        by: ['referenceId'],
+        where: {
+          referenceKind,
+          referenceId: { in: referenceIds.slice(at, at + REFERENCES_PER_READ) },
+          withdrawnAt: null,
+          dueOn: { not: null },
+          task: { kind: 'REVOKE' },
+        },
+        _min: { dueOn: true },
+        orderBy: { referenceId: 'asc' },
+      });
+      for (const group of groups) {
+        if (group.referenceId && group._min.dueOn) {
+          earliest.set(group.referenceId, group._min.dueOn);
+        }
+      }
+    }
+
+    return earliest;
+  }
+
+  /**
+   * Standalone revocation tasks with a `due_on` and no active `DEPARTURE`, `ABRUPT_DEPARTURE`, or `TRANSFER` reason,
+   * created in `[from, to)` (`source = TASK`, SPEC-0.5 §3.8).
+   */
+  async revocationTaskUnitsOf(input: { from: Date; to: Date }): Promise<RevocationTaskUnitRow[]> {
+    const found = await this.prisma.provisioningTask.findMany({
+      where: {
+        kind: 'REVOKE',
+        status: { in: [...OPEN_TASK, 'COMPLETED'] },
+        dueOn: { not: null },
+        createdAt: { gte: input.from, lt: input.to },
+        reasons: { none: { withdrawnAt: null, source: { in: [...LEAVING_SOURCES] } } },
+      },
+      select: {
+        id: true,
+        status: true,
+        dueOn: true,
+        createdAt: true,
+        completedAt: true,
+        defaultResponsibleEmployeeId: true,
+        assignment: { select: { employeeId: true, owningDepartmentId: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    return found.flatMap((row) =>
+      row.dueOn
+        ? [
+            {
+              taskId: row.id,
+              employeeId: row.assignment.employeeId,
+              owningDepartmentId: row.assignment.owningDepartmentId,
+              status: row.status as RevocationTaskUnitRow['status'],
+              dueOn: row.dueOn,
+              createdAt: row.createdAt,
+              completedAt: row.completedAt,
+              responsibleEmployeeId: row.defaultResponsibleEmployeeId,
+            },
+          ]
+        : [],
+    );
   }
 
   /**

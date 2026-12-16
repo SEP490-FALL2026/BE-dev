@@ -29,8 +29,7 @@ dashboards; gốc `src/app/app.module.ts`.
     - `requestOfRecord` dùng cùng luật với seat-tháng. Record nối tiếp thuộc Request của tác vụ `EXTEND` đã hoàn tất. Kết quả đọc seat tháng
       kèm Request trước và ngày hết hạn cũ để ngân sách chọn lát cam kết tháng ranh giới.
     - `pageHeldSoftwareOf` — phần mềm người đó đang giữ hôm nay (ghế cá nhân đã bắt đầu, chưa hỏng/hủy/hết), một trang và
-      tổng, cùng snapshot `RepeatableRead`, 3 câu lệnh dù bao nhiêu ghế; trưởng phòng đọc một thành viên
-      (`personnel/department-member`).
+      tổng, cùng snapshot `RepeatableRead`. Đọc thêm nguồn và hạn sớm nhất của thu hồi đang mở cho cả trang trong một câu lệnh.
   - `LicensingUsageApi` ([public/licensing-usage.api.ts](public/licensing-usage.api.ts)) — ghế đọc cho usage nhà cung cấp
     (`qd103-vendor-usage-import`): `listAssignmentIntervals` (các khoảng giữ ghế của một ứng dụng hoặc vài plan trong `[from, to]`, kèm
     `chainRootId` và `usableOn` theo `QĐ-77n` — mắt xích đầu của chuỗi gia hạn; 3 câu lệnh dù bao nhiêu ghế),
@@ -153,8 +152,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   `revocation.service.ts` (mở thu hồi) với `RevocationTaskFactory` ở entry `revocation-open/provisioning-revocation-open.service.ts` (unit cạnh entry),
   `RevocationRecorder`, `revocation-open.policy.ts`; `provisioning.policy.ts`. Con: `tasks/`
   (`provisioning-tasks.controller.ts`; grant: `ProvisioningGrantService` → `ProvisioningGrantPlanner` (xét trước khóa) +
-  `ProvisioningGrantWriter` (ghi trong transaction; Request xin lại trong ân hạn điều chuyển có `replacesAssignmentId` ⟹ `AssignmentService.endReplacedByGrant` kết thúc quyền cũ cùng thuê bao
-  `valid_until` = ngày cấp trước khi chèn quyền mới, R-49; cấp hỏng/hủy ⟹ `giveBackReplaced` mở lại; `LicensingApi.listRegrantedAssignments`), `provisioning-grant.policy.ts`; `ProvisioningService` giữ danh sách,
+  `ProvisioningGrantWriter` (ghi trong transaction), `provisioning-grant.policy.ts`; `ProvisioningService` giữ danh sách,
   claim, hoàn tất, báo lỗi; `ProvisioningDecisionService`; người bấm "Cấp" tự nhận tác vụ ngay trong giao dịch cấp (`IN_PROGRESS`, sự kiện `CLAIMED` sau `CREATED`, QĐ-111m); bấm lại hoặc IT khác bấm cho cùng Request và người trả về tác vụ đã có (`takenBy`, không cấp lần hai); `public/licensing-grant-execution.policy.ts` nói nút nào bật ở mỗi trạng thái tác vụ), `revocation-completion/`
   (`revocation-tasks.controller.ts`), `grant-cancellation/`, `open-grants/`, `department-use/`, `k1-checklist/` (checklist `K1`,
   `QĐ-111az`: thu hồi — biến thể `DEPARTURE` 6 mục / `STILL_EMPLOYED` 2 mục suy từ các lý do còn đứng; cấp — biến thể `GRANT` 2 mục; kiểm đủ tick + bằng chứng + `doneAt` không giảm theo
@@ -190,7 +188,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   hạn phản hồi đầu tiên; `SAAS_ISSUE_STATE_CHANGED` cho bên còn lại — người báo khi IT Admin đổi trạng thái, IT Admin được giao khi
   người báo trả lời hoặc mở lại, người báo khi lượt quét tự đóng phiếu hết hạn mở lại (`REOPEN_WINDOW_LAPSED`) — không báo người tự
   làm. Tham số chỉ gồm id, mã phiếu và từ trạng thái; không có nội dung người báo hay IT Admin viết, trưởng phòng không được báo.
-- Quyền cá nhân của gói `K1`: không còn thuê bao `K1` mới (`subscription_id = null`); quyền `K1` mang `license_assignments.personal_commitment_months` (`1` hoặc `12`) và `billing_anchor_on` (bất biến qua trigger `license_assignments_k1_terms`). Gói `K1` cam kết năm cố định 12 tháng (cấp mới, tiếp tục, kiểm tra hợp đồng ngắn); khi thu hồi thường/điều chuyển, phần đã trả tới `paidThroughOn` không giải phóng (còn điều chuyển tách phần tháng cuốn còn lại sang phòng mới qua `budgets`). Thuê bao `K1` cũ đã đóng (`subscriptions.closed_at`, `closed_reason = K1_WITHOUT_SUBSCRIPTION`); quyền cũ giữ `subscription_id`. `assignment-record.mapper.ts` giữ cột đọc và ánh xạ của `AssignmentRepo`.
+- Quyền cá nhân của gói `K1`: không còn thuê bao `K1` mới (`subscription_id = null`); quyền `K1` mang `license_assignments.personal_commitment_months` (`1` hoặc `12`) và `billing_anchor_on` (bất biến qua trigger `license_assignments_k1_terms`). Gói `K1` cam kết năm cố định 12 tháng (cấp mới, tiếp tục, kiểm tra hợp đồng ngắn); khi thu hồi thường/điều chuyển, phần đã trả tới `paidThroughOn` không giải phóng (điều chuyển không còn bù trừ hóa đơn `K1` năm, D14-26). Thuê bao `K1` cũ đã đóng (`subscriptions.closed_at`, `closed_reason = K1_WITHOUT_SUBSCRIPTION`); quyền cũ giữ `subscription_id`. `assignment-record.mapper.ts` giữ cột đọc và ánh xạ của `AssignmentRepo`.
 - `subscription-renewal/` — điều chỉnh/gia hạn thuê bao kho `K2` theo kỳ và theo dòng (`EP-11`, `SBF-20`):
   - `lines/` (`SubscriptionRenewalLinesService`, `SubscriptionRenewalLinesFactsService`, `SubscriptionRenewalAutoService`, `subscription-line-target.repo.ts` ghi `subscription_line_targets`, `subscription-renewal-auto.repo.ts` ghi `auto_recorded`, `minimum_total_*`): tính `need`/`target`/`shortfall` từng dòng (gồm `R-LATE` sau hạn chót của gói cam kết 12 tháng: không giảm dưới `seatsAtDeadline`), khóa mục tiêu lúc qua hạn chót (`lockedBy: 'SYSTEM'`), tự ghi gia hạn `UNCONFIRMED` + `AUTO_RENEWAL_INCIDENT` nếu `autoRenew = true` hoặc đóng dòng `ENDED` nếu `autoRenew = false`, mở kỳ mới với `lines[]` (`renewedFromLineId`) và đóng dòng kỳ cũ `RENEWED` tại `startDate - 1`.
   - `kpi/` (`KpiMissedAdjustmentService`, `SubscriptionRenewalKpiService`, `kpi-missed-adjustment.policy.ts`): tính `KPI-4` cộng dần theo sổ ngày (`K2` `FIXED`; `MEMBERS` luôn `0`) từ mục tiêu đã chốt của kỳ trước; `KPI-3` tính mẫu số từ tổng sổ cuối kỳ (`kpi3DenominatorOfLines`).
@@ -202,6 +200,9 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   (dòng 3 T−7 ở `expiry/`, dòng 12 bàn giao đã bỏ theo `QĐ-110g`, dòng 13 tài khoản dịch vụ đã bỏ theo `QĐ-110m`, dòng 38 `K1` của
   người nghỉ ở `provisioning/revocation-completion/`; hạng mục `a03-license-inbox-alerts`).
 
+- `provisioning/revocation-due/` — nhắc IT mỗi ngày làm việc khi tác vụ thu hồi còn mở đã quá hạn. Tác vụ có lý do hồ sơ nghỉ việc đang hiệu lực được nhắc theo hồ sơ.
+  Dùng `GHOST_SEAT_REVOCATION_OVERDUE` nếu lý do ghost seat đã quá hạn, dùng `REVOCATION_TASK_OVERDUE` cho các trường hợp còn lại.
+  Hai mã dùng chung khóa chống trùng theo tác vụ và ngày. Mỗi tác vụ có thông báo mới ghi một audit `PROVISIONING_TASK.REVOCATION_OVERDUE` cùng giao dịch.
 - `provisioning/evidence-files/` — gắn bằng chứng trong transaction hoàn tất cấp/thu hồi/cắt truy cập; đọc qua `provisioning-evidence-files.service.ts`, controller và DTO cùng nhóm.
   `GET /provisioning-tasks/{id}/evidence-files` trả tối đa 6 file; `POST …/{fileId}/links` ký link 300 giây, không cache.
   Chỉ IT đang phụ trách theo `requireActingItAdmin` và Super Admin được đọc; ngoài phạm vi trả `PROVISIONING_TASK.NOT_FOUND`, file không thuộc tác vụ trả `PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND`.
@@ -215,8 +216,8 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
 - `K1` (không thuê bao): `ProvisioningGrantWriter` không đụng `subscriptions`/`SeatLedgerApi`; ghi thẳng quyền cá nhân với `subscriptionId = null`, `personalCommitmentMonths` (`1 | 12`) và `billingAnchorOn`.
 - _Tránh được_ (`BR-MF1-09c`): hoàn tất tác vụ cấp `K2`/`K4` không mua ⟹ `GrantSettlementService` tính số tiết kiệm tránh chi (bỏ qua dòng giá trong `shared-pool.policy.ts`) và gọi `LicensingApi.recordAvoidedCost` (`months = null`, một lần theo tác vụ).
 - `grantQueueList` (module `requests`) đọc `stock { kind, free, inRevocation }` qua `LicensingPoolStockApi.getStockOfPlans` (số lần đọc cố định, không N+1).
-- Thu hồi hoàn tất phát `RevocationTaskFacts.completed` (`grantRequestId`, `grantedStartDate`, `grantedEndDate`, `provisioningType`, `personalCommitmentMonths`, `billingAnchorOn`, `endedOn`, `paidThroughOn`, `sources`) để `requests` giải phóng cam kết và tách phân bổ `K1` năm khi điều chuyển. `LicensingApi.listRightChainsOf` trả cùng thông tin chuỗi cho điều chuyển.
-- Thứ tự khóa của grant: `employee` `FOR SHARE` (`1`) → tác vụ cấp (`3a`) / thu hồi sống bị thay (`3b`) → request (`4`) → kỳ thuê bao (`6`) + dòng (`6c`) cho `K2` hoặc lô (`6a`) cho `K4` → plan `FOR SHARE` (`7`) → khóa (`7b`) → assignment (`8`). Khi cấp lại quyền trong ân hạn điều chuyển mà tác vụ thu hồi `QUEUED` chỉ mang lý do `TRANSFER`, `ProvisioningReplacementService` rút lý do để hủy tác vụ trước khi kết thúc quyền cũ; còn lý do khác hoặc tác vụ `IN_PROGRESS`/`FAILED`/`COMPLETED` thì từ chối `422 LICENSE_ASSIGNMENT.OVERLAP`.
+- Thu hồi hoàn tất phát `RevocationTaskFacts.completed` (`grantRequestId`, `grantedStartDate`, `grantedEndDate`, `provisioningType`, `personalCommitmentMonths`, `billingAnchorOn`, `endedOn`, `paidThroughOn`, `sources`) để `requests` giải phóng cam kết. `LicensingApi.listRightChainsOf` trả cùng thông tin chuỗi cho điều chuyển.
+- Thứ tự khóa của grant: `employee` `FOR SHARE` (`1`) → tác vụ cấp (`3a`) → request (`4`) → kỳ thuê bao (`6`) + dòng (`6c`) cho `K2` hoặc lô (`6a`) cho `K4` → plan `FOR SHARE` (`7`) → khóa (`7b`) → assignment (`8`). Khi điều chuyển hiệu lực, `ProvisioningCancellationService` hủy tác vụ cấp `QUEUED` (actor `SYSTEM`, `close_reason = 'TRANSFER_EFFECTIVE'`); `LicensingApi.grantTaskStatusOfAssignment` / `lockGrantTasksOf` đọc trạng thái tác vụ cấp đang mở.
 
 ## Bất biến quan trọng
 

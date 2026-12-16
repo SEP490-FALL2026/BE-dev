@@ -1,9 +1,8 @@
 import request from 'supertest';
-import { addDays } from '../../../src/core/business-date';
 import { addWorkingDays } from '../../../src/core/working-days';
 import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { DashboardHarness, OVERVIEW_PATHS, type SectionWire } from '../../support/dashboard-harness';
 import type { Department, Person } from '../../support/request-harness';
@@ -23,7 +22,7 @@ interface Progress {
       | 'mailboxLockPending',
       SectionWire
     >;
-    transfers: Record<'inGrace' | 'graceEndingSoon' | 'revoking' | 'revocationFailed', SectionWire>;
+    transfers: Record<'revoking' | 'revocationFailed', SectionWire>;
     seatsReturned: Record<'thisMonth' | 'reusedThisMonth', SectionWire>;
     plansBelowVendorAdminMinimum: SectionWire;
     workspacesBelowVendorAdminMinimum: SectionWire;
@@ -53,22 +52,6 @@ describe('progress of the departures and the transfers on the overviews (integra
   };
   const announce = () => h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce(new Date());
   const closing = () => h.ctx.app.get(DepartureClosureService);
-  /** The days of the grace of a transfer moved to days of our choice: the table guards its columns, so only this fixture turns the guard off. */
-  const moveGrace = async (transferId: string, days: { effective: string; reminder: string; ends: string }) => {
-    await h.ctx.sql.query('BEGIN');
-    try {
-      await h.ctx.sql.query('ALTER TABLE department_transfers DISABLE TRIGGER USER');
-      await h.ctx.sql.query(
-        'UPDATE department_transfers SET effective_on = $2, grace_reminder_on = $3, grace_ends_on = $4 WHERE id = $1',
-        [transferId, days.effective, days.reminder, days.ends],
-      );
-      await h.ctx.sql.query('ALTER TABLE department_transfers ENABLE TRIGGER USER');
-      await h.ctx.sql.query('COMMIT');
-    } catch (error) {
-      await h.ctx.sql.query('ROLLBACK');
-      throw error;
-    }
-  };
 
   beforeAll(async () => {
     await h.start();
@@ -213,51 +196,18 @@ describe('progress of the departures and the transfers on the overviews (integra
   });
 
   describe('the transfers', () => {
-    it('counts each by phase, in the departments it leaves or enters, and P7 filters the graces that end in a range of days', async () => {
+    it('counts effective unclosed transfers in revoking without grace keys, in the departments it leaves or enters', async () => {
       const mover = await person(des.department);
       await h.moveToday(mover, eng.department);
-      const transfers = await h.itemsOf<{ id: string; employee: { id: string }; grace: { endsOn: string } }>(
-        '/api/v1/department-transfers',
-        h.sa,
-      );
-      const transfer = transfers.find((item) => item.employee.id === mover.employeeId);
-      if (!transfer) throw new Error('the transfer is not listed');
-      const today = h.today();
 
-      // Day 1 of the grace: in the grace, the reminder is still ahead.
-      const desIt = async () => (await progressOf(OVERVIEW_PATHS.itAdmin, it1)).sections.transfers;
-      expect((await desIt()).inGrace.count).toBe(1);
-      expect((await desIt()).graceEndingSoon.count).toBe(0);
-      expect((await desIt()).revoking.count).toBe(0);
+      const desTransfers = (await progressOf(OVERVIEW_PATHS.itAdmin, it1)).sections.transfers;
+      expect('inGrace' in desTransfers).toBe(false);
+      expect('graceEndingSoon' in desTransfers).toBe(false);
+      expect(desTransfers.revoking.count).toBe(1);
       // The department that enters sees it too; a department that neither leaves nor enters does not; the company sees it.
-      expect((await progressOf(OVERVIEW_PATHS.itAdmin, it2.account)).sections.transfers.inGrace.count).toBe(1);
-      expect((await progressOf(OVERVIEW_PATHS.itAdmin, it3.account)).sections.transfers.inGrace.count).toBe(0);
-      expect((await progressOf(OVERVIEW_PATHS.superAdmin, h.sa)).sections.transfers.inGrace.count).toBe(1);
-
-      // From the day of the reminder on the grace is ending.
-      await moveGrace(transfer.id, { effective: addDays(today, -2), reminder: today, ends: addDays(today, 2) });
-      expect((await desIt()).graceEndingSoon.count).toBe(1);
-      expect((await desIt()).inGrace.count).toBe(1);
-
-      // P7: the graces that end in the window of the calendar (from the day, before the day after it).
-      const ending = async (query: Record<string, string>) =>
-        (await h.itemsOf<{ id: string }>('/api/v1/department-transfers', h.sa, query)).map((item) => item.id);
-      expect(await ending({ graceEndsFrom: today, graceEndsBefore: addDays(today, 3) })).toEqual([transfer.id]);
-      expect(await ending({ graceEndsFrom: addDays(today, 2), graceEndsBefore: addDays(today, 3) })).toEqual([
-        transfer.id,
-      ]);
-      expect(await ending({ graceEndsFrom: addDays(today, 3) })).toEqual([]);
-      expect(await ending({ graceEndsBefore: addDays(today, 2) })).toEqual([]);
-
-      // The grace is over: the rights are being taken back.
-      await moveGrace(transfer.id, {
-        effective: addDays(today, -7),
-        reminder: addDays(today, -3),
-        ends: addDays(today, -1),
-      });
-      expect((await desIt()).revoking.count).toBe(1);
-      expect((await desIt()).inGrace.count).toBe(0);
-      expect((await desIt()).graceEndingSoon.count).toBe(0);
+      expect((await progressOf(OVERVIEW_PATHS.itAdmin, it2.account)).sections.transfers.revoking.count).toBe(1);
+      expect((await progressOf(OVERVIEW_PATHS.itAdmin, it3.account)).sections.transfers.revoking.count).toBe(0);
+      expect((await progressOf(OVERVIEW_PATHS.superAdmin, h.sa)).sections.transfers.revoking.count).toBe(1);
     });
   });
 
@@ -353,7 +303,6 @@ describe('progress of the departures and the transfers on the overviews (integra
       const mover = await person(des.department);
       const seat = await h.rightOf(mover, mover.code, { subscriptionId: k2 });
       const transfer = await h.moveToday(mover, eng.department);
-      await moveGrace(transfer.id, { effective: h.day(-10), reminder: h.day(-5), ends: h.day(-1) });
 
       await h.ctx.app.get(TransferRevocationService, { strict: false }).sweep(new Date());
       const taskId = (

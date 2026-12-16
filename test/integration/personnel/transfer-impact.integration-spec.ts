@@ -1,7 +1,7 @@
 import { addDays } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
-import { TransferImpactService } from '../../../src/modules/personnel/transfer-grace/transfer-impact.service';
+import { TransferImpactService } from '../../../src/modules/personnel/transfer-effect/transfer-impact.service';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Person } from '../../support/request-harness';
@@ -137,9 +137,8 @@ describe('the impact of a transfer, read and never written (integration, real Po
     expect(found.responsibilities).toEqual({ subscriptions: 0, applications: 0 });
     expect(found.vendorAdminRoles).toEqual([]);
     expect(found.headSuccessorRequired).toBe(false);
-    // Day 1 is the Monday the transfer takes effect: day 5 is that Friday, and the person is told again on Wednesday (SPEC T-MF3, no day off here).
-    expect(found.graceEndsOn).toBe(addDays(effectiveOn, 4));
-    expect(found.graceReminderOn).toBe(addDays(effectiveOn, 2));
+    expect('graceEndsOn' in found).toBe(false);
+    expect('graceReminderOn' in found).toBe(false);
   });
 
   it('counts the subscriptions and the applications the person answers for in the catalog (R-8)', async () => {
@@ -157,15 +156,36 @@ describe('the impact of a transfer, read and never written (integration, real Po
     expect((await impact(u, u.mover, mondayFrom(10))).responsibilities).toEqual({ subscriptions: 1, applications: 1 });
   });
 
-  it('counts the grace from the next working day when the transfer takes effect on a day off', async () => {
-    const { u } = await busyMover();
-    const monday = mondayFrom(10);
-    const saturday = addDays(monday, -2);
+  it('VD A-23: omits grace fields, puts QUEUED grant in openRequestsToCancel, IN_PROGRESS grant in provisioningInFlight, and matches moneyBack to actual execution', async () => {
+    const u = await example();
+    const queuedReq = await approvedFor(u, u.mover, 0);
+    await h.unclaimed(await granted(queuedReq, 0));
+    const inProgressReq = await approvedFor(u, u.mover, 1);
+    await h.claim(await granted(inProgressReq, 1)).expect(200);
 
-    const found = await impact(u, u.mover, saturday);
+    const found = await impact(u, u.mover, h.today());
 
-    expect(found.graceEndsOn).toBe(addDays(monday, 4));
-    expect(found.graceReminderOn).toBe(addDays(monday, 2));
+    expect('graceEndsOn' in found).toBe(false);
+    expect('graceReminderOn' in found).toBe(false);
+    expect(found.openRequestsToCancel.map((item) => item.requestId)).toEqual([queuedReq]);
+    expect(found.provisioningInFlight.map((item) => item.requestId)).toEqual([inProgressReq]);
+    expect(found.grantSummary).toMatchObject({ willCancel: 1, itCheck: 1 });
+
+    const done = await h.ctx.app.get(TransactionRunner, { strict: false }).run((tx) =>
+      h.ctx.app.get(RequestsApi, { strict: false }).cancelForBeneficiaryGone(tx, SYSTEM, {
+        employeeId: u.mover.employeeId,
+        scope: { kind: 'PAID_OLD_DEPARTMENT', oldDepartmentId: u.department.id },
+      }),
+    );
+    expect(done.cancelled.map((item) => item.requestId)).toEqual([queuedReq]);
+    expect(done.needsItCheck.map((item) => item.requestId)).toEqual([inProgressReq]);
+    const { rows } = await h.ctx.sql.query<{ released: string }>(
+      `SELECT coalesce(sum(r.amount_minor), 0)::text AS released
+         FROM budget_commitment_releases r JOIN budget_commitments c ON c.id = r.commitment_id WHERE c.request_id = ANY($1::uuid[])`,
+      [[queuedReq, inProgressReq]],
+    );
+    expect(found.moneyBack.cancelledRequests).toEqual([{ currency: 'VND', amountMinor: rows[0].released }]);
+    expect(found.moneyBack.total).toEqual(found.moneyBack.cancelledRequests);
   });
 
   it('says a head who is moved needs a successor, as the caller judged it', async () => {

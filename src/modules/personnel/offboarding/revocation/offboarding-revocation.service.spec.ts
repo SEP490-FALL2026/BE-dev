@@ -74,6 +74,7 @@ const seat = (assignmentId: string, subscriptionId: string | null, hasTask = fal
   subscriptionId,
   grantReason: null,
   effectiveFrom: '2026-01-01',
+  grantedOn: null,
   validUntil: null,
   revocation: hasTask ? { taskId: `task-${assignmentId}`, status: 'QUEUED', source: 'RETURN' } : null,
 });

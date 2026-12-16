@@ -9,7 +9,7 @@ import type {
   SeatCommitment,
 } from '../../budgets/public/budgets.types';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { GrantOutcomeFacts, ProvisioningKind, RevocationTaskFacts } from '../../licensing/public/licensing.types';
+import type { GrantOutcomeFacts, RevocationTaskFacts } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type {
   TransferReleaseInput,
@@ -20,7 +20,6 @@ import { planTransferRelease } from './transfer-release.policy';
 import {
   givenAtTransfer,
   k1RevocationOutcome,
-  k1TransferReleaseBreakdown,
   lateGrantBreakdown,
   releasesBeforeGrant,
   revocationBreakdown,
@@ -30,9 +29,6 @@ import {
   type SeatReleaseBreakdown,
 } from './seat-release.policy';
 import { SeatReleaseRepo } from './seat-release.repo';
-
-/** Where the reference of the release of a transfer has its id, the release of a right given again (R-49) says `regrant`. */
-const REGRANT_REFERENCE = 'regrant';
 
 /**
  * Gives back by the day what a request holds for one seat (`RV-07`, `M-06`, `M-10`), in the transaction of the event: when the revocation of
@@ -171,113 +167,6 @@ export class SeatReleaseService {
     }
 
     return { chains, coverage, requestIds: [...requestIdSet] };
-  }
-
-  /**
-   * The grant of a request ended the old right of the person the day it was given (R-49): the money the department they came from still holds for
-   * that right goes back from that day, once (the reference names the right), by the share a revocation on that day would give. A commitment that
-   * gave back the day the transfer took effect (its ledger says so) gives nothing again; one that did not (a transfer from before the release) or
-   * that was held after it (the pass of 01/01) gives now. The reason is that of the transfer and the reference carries `regrant` where a transfer
-   * has its id, which the rule of the ledger (`givenAtTransfer`) reads the same. A right whose kind is not priced by the month gives nothing.
-   */
-  async afterRightReplaced(
-    tx: DbTx,
-    input: {
-      assignmentId: string;
-      provisioningType: ProvisioningKind;
-      endedOn: BusinessDate;
-      now: Date;
-      newRequestId?: string;
-    },
-  ): Promise<void> {
-    const endsOn = transferReleaseEndsOn(input.provisioningType, input.endedOn);
-    if (endsOn === null) return;
-    const [chain] = await this.licensing.listRightChainsOf(tx, [input.assignmentId]);
-    if (chain === undefined) return;
-    const coverages = await this.repo.coverageOf(tx, {
-      requestIds: chain.grantRequestId === null ? [] : [chain.grantRequestId],
-      assignmentIds: chain.chainAssignmentIds,
-      grant: { requestId: chain.grantRequestId, startDate: chain.grantedStartDate, endDate: chain.grantedEndDate },
-    });
-    if (
-      input.provisioningType === 'K1' &&
-      chain.personalCommitmentMonths === 12 &&
-      chain.billingAnchorOn &&
-      input.newRequestId
-    ) {
-      const transferred = await this.transferK1AnnualIfInvoiced(tx, chain, coverages, input);
-      if (transferred) return;
-    }
-    await this.give(tx, coverages, input.now, {
-      reason: 'TRANSFER_EFFECTIVE',
-      reference: transferReleaseReference(REGRANT_REFERENCE, input.assignmentId),
-      breakdownOf: (commitment, coverage, currentYear) => {
-        if (givenAtTransfer(commitment, chain.chainAssignmentIds)) return { amountMinor: 0n, months: [] };
-        if (input.provisioningType === 'K1' && chain.personalCommitmentMonths === 12 && chain.billingAnchorOn) {
-          return k1TransferReleaseBreakdown({
-            commitment,
-            billingAnchorOn: chain.billingAnchorOn,
-            endedOn: input.endedOn,
-            currentYear,
-          });
-        }
-
-        return revocationBreakdown({ commitment, coverage, endsOn, currentYear });
-      },
-    });
-  }
-
-  private async transferK1AnnualIfInvoiced(
-    tx: DbTx,
-    chain: Awaited<ReturnType<LicensingApi['listRightChainsOf']>>[number],
-    coverages: ReadonlyMap<string, SeatCoverage>,
-    input: { assignmentId: string; endedOn: BusinessDate; now: Date; newRequestId?: string },
-  ): Promise<boolean> {
-    if (!input.newRequestId || !chain.billingAnchorOn) return false;
-    const oldRequestIds = [...new Set([...coverages.keys(), ...(chain.grantRequestId ? [chain.grantRequestId] : [])])];
-    if (oldRequestIds.length === 0) return false;
-
-    const confirmedMap = await this.repo.confirmedInvoiceIdsByRequests(tx, oldRequestIds);
-    const invoiceIds = oldRequestIds.flatMap((id) => confirmedMap.get(id) ?? []);
-    if (invoiceIds.length === 0) return false;
-
-    const ccPair = await this.resolveTransferCostCenters(
-      tx,
-      chain.grantRequestId ?? oldRequestIds[0],
-      input.newRequestId,
-    );
-    if (!ccPair) return false;
-
-    await this.budgets.transferK1AnnualAllocations(tx, {
-      lockSubjectKey:
-        chain.k1RootAssignmentId ?? chain.chainAssignmentIds[chain.chainAssignmentIds.length - 1] ?? input.assignmentId,
-      invoiceIds,
-      billingAnchorOn: chain.billingAnchorOn,
-      endedOn: input.endedOn,
-      oldCostCenterId: ccPair.oldCostCenterId,
-      newCostCenterId: ccPair.newCostCenterId,
-      oldRequestIds,
-      newRequestId: input.newRequestId,
-      reference: transferReleaseReference(REGRANT_REFERENCE, input.assignmentId),
-      now: input.now,
-    });
-
-    return true;
-  }
-
-  private async resolveTransferCostCenters(
-    tx: DbTx,
-    oldRequestId: string,
-    newRequestId: string,
-  ): Promise<{ oldCostCenterId: string; newCostCenterId: string } | null> {
-    const ccMap = await this.repo.requestCostCenters(tx, [oldRequestId, newRequestId]);
-    const oldCc = ccMap.get(oldRequestId) ?? null;
-    const newCc = ccMap.get(newRequestId) ?? null;
-    if (!oldCc || !newCc || oldCc === newCc) {
-      return null;
-    }
-
-    return { oldCostCenterId: oldCc, newCostCenterId: newCc };
   }
 
   /** The grant of `requestId` was completed: a K2 right granted after its commitment began gives back the days before it. */

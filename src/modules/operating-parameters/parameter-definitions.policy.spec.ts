@@ -20,13 +20,19 @@ describe('operating parameter definitions (US-01-04)', () => {
     expect(defaults.PERSONNEL_NOTICE_REVIEW_WORKING_DAYS).toBe(2);
     expect(defaults.SAAS_ISSUE_RESPONSE_WORKING_DAYS).toBe(1);
     expect(defaults.SAAS_ISSUE_REOPEN_WORKING_DAYS).toBe(5);
-    expect(defaults.DEPARTURE_REVOCATION_WORKING_DAYS).toBe(1);
-    expect(defaults.TRANSFER_GRACE_WORKING_DAYS).toBe(5);
-    expect(defaults.TRANSFER_GRACE_REMINDER_WORKING_DAYS).toBe(2);
+    // D14-8: departure and transfer grace deadlines are fixed (no operating parameters).
+    for (const removed of [
+      'DEPARTURE_REVOCATION_WORKING_DAYS',
+      'TRANSFER_GRACE_WORKING_DAYS',
+      'TRANSFER_GRACE_REMINDER_WORKING_DAYS',
+    ]) {
+      expect(defaults).not.toHaveProperty(removed);
+      expect(definitionOf(removed)).toBeUndefined();
+    }
     expect(defaults.BACKLOG_ALERT_THRESHOLD).toBe(10);
     expect(defaults.DETECTION_THRESHOLD_DAYS).toEqual([30, 60, 90]);
     expect(defaults.GHOST_SEAT_DECISION_WORKING_DAYS).toBe(5);
-    expect(defaults.GHOST_SEAT_REVOCATION_GRACE_DAYS).toBe(7);
+    expect(defaults.GHOST_SEAT_REVOCATION_GRACE_DAYS).toBe(0);
     expect(defaults.REVOCATION_DUE_WORKING_DAYS).toBe(5);
     expect(defaults.RULE_SCHEDULE_G1_G2).toBe('DAILY');
     expect(defaults.RULE_SCHEDULE_G3_G4).toBe('WEEKLY');
@@ -152,9 +158,6 @@ const EXPECTED_KEYS = [
   'SHARED_POOL_RESERVE_WARN_PERCENT',
   'SHARED_POOL_RESERVE_CAP_PERCENT',
   'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
-  'DEPARTURE_REVOCATION_WORKING_DAYS',
-  'TRANSFER_GRACE_WORKING_DAYS',
-  'TRANSFER_GRACE_REMINDER_WORKING_DAYS',
   'PROVISIONING_RETRY_COUNT',
   'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
   'SAAS_ISSUE_REOPEN_WORKING_DAYS',
@@ -240,9 +243,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'SHARED_POOL_RESERVE_WARN_PERCENT | Ngưỡng cảnh báo dự phòng kho | BUDGET | percent | %',
       'SHARED_POOL_RESERVE_CAP_PERCENT | Giới hạn dự phòng kho | BUDGET | percent | %',
       'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS | Hạn xử lý thông báo biến động nhân sự | PERSONNEL | working days | ngày làm việc',
-      'DEPARTURE_REVOCATION_WORKING_DAYS | Hạn thu hồi quyền sau khi chặn người nghỉ việc | PERSONNEL | working days | ngày làm việc',
-      'TRANSFER_GRACE_WORKING_DAYS | Thời gian ân hạn quyền cũ sau điều chuyển | PERSONNEL | working days | ngày làm việc',
-      'TRANSFER_GRACE_REMINDER_WORKING_DAYS | Nhắc người chuyển trước khi hết ân hạn | PERSONNEL | working days | ngày làm việc',
       'PROVISIONING_RETRY_COUNT | Số lần thử lại cấp/thu hồi | PROVISIONING | attempts | lần',
       'SAAS_ISSUE_RESPONSE_WORKING_DAYS | Hạn tiếp nhận báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',
       'SAAS_ISSUE_REOPEN_WORKING_DAYS | Hạn mở lại báo lỗi SaaS | PROVISIONING | working days | ngày làm việc',

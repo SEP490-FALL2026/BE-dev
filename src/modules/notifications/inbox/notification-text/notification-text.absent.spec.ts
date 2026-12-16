@@ -103,7 +103,6 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'previousQuantity', 'renewalOn', 'nextSubscriptionId'],
   SUBSCRIPTION_RENEWAL_RED_ALERT: ['audience', 'purchasedQuantity', 'workspaceId', 'responsibleItAdminEmployeeId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
-  TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],
   UNPLACED_WORK_WAITING: ['planId'],
   USAGE_SOURCE_STALE: ['audience'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],

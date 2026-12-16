@@ -72,6 +72,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Hoàn tác kết thúc phân bổ bản quyền',
     module: 'licensing',
     resourceTypes: ['LicenseAssignment'],
+    exemptFromWriterCheck: true,
   },
   {
     action: 'LICENSE_ASSIGNMENT.EXPIRY_REMINDER',
@@ -232,6 +233,12 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
     action: 'PROVISIONING_TASK.REVOCATION_REASON_ADDED',
     label: 'Bổ sung lý do thu hồi vào tác vụ thu hồi',
+    module: 'licensing',
+    resourceTypes: ['ProvisioningTask'],
+  },
+  {
+    action: 'PROVISIONING_TASK.REVOCATION_OVERDUE',
+    label: 'Nhắc tác vụ thu hồi quá hạn',
     module: 'licensing',
     resourceTypes: ['ProvisioningTask'],
   },

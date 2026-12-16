@@ -10,6 +10,7 @@ export type OffboardingChangeKind =
   | 'LAST_DAY_CHANGED'
   | 'CANCELLED'
   | 'MARKED_LEFT'
+  | 'MARKED_LEFT_BY_SYSTEM'
   | 'ACCOUNT_LOCK_RECORDED'
   | 'REVOCATIONS_OPENED'
   | 'CLOSED'
@@ -56,6 +57,7 @@ export interface OffboardingRecord {
   leftOn: BusinessDate | null;
   leftAt: Date | null;
   leftByAppUserId: string | null;
+  leftBySystem?: boolean;
   cancelledAt: Date | null;
   cancelledByAppUserId: string | null;
   cancelledByTicketId: string | null;

@@ -6,13 +6,19 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PersonnelAccessRefusedError } from '../public/personnel.errors';
-import { successorRequiredRefusal, type SuccessorFacts } from '../personnel-successor.policy';
+import { successorRequiredRefusal, type SuccessorCandidate, type SuccessorFacts } from '../personnel-successor.policy';
 import { operatorSubjectRefusal, userWriterRefusal } from '../personnel-self-action.policy';
 import type { PersonnelActor } from '../public/personnel.types';
 import { TransferRefusedError } from './transfer.errors';
 import { TransferRepo } from './transfer.repo';
 import { type TransferRefusal } from './transfer.policy';
 import type { SuccessorChoice } from './transfer.types';
+
+interface SuccessorSelection {
+  employeeId: string;
+  employeeCode: string;
+  fullName: string;
+}
 
 /** What the writes of a transfer judge alike: who the actor is to the person moved, and how the next head of a department stands. */
 @Injectable()
@@ -70,16 +76,28 @@ export class TransferGuardService {
   ): Promise<SuccessorFacts> {
     const { required, chosen } = input;
     if (!required || chosen?.kind !== 'EMPLOYEE') return { required, chosen, candidate: null };
-    const candidateId = chosen.employeeId;
+    const found = await this.successorCandidate(tx, { ...input, candidateId: chosen.employeeId, lock: true });
+
+    return { required, chosen, candidate: found?.facts ?? null };
+  }
+
+  /** Reads the candidate facts used by writes and by the advisory list. Writes hold the account for share. */
+  async successorCandidate(
+    tx: DbTx,
+    input: { candidateId: string; transfereeId: string; oldDepartmentId: string; day: BusinessDate; lock: boolean },
+  ): Promise<{ item: SuccessorSelection; facts: SuccessorCandidate } | null> {
+    const { candidateId } = input;
     const employee = await this.organizationReads.getEmployee(candidateId, tx);
-    if (!employee) return { required, chosen, candidate: null };
+    if (!employee) return null;
+
     const placement = await this.organizationReads.getEmployeePlacement(candidateId, input.day, tx);
-    const account = await this.identity.inspectEmployeeAccount(tx, candidateId);
+    const account = input.lock
+      ? await this.identity.inspectEmployeeAccount(tx, candidateId)
+      : await this.identity.readEmployeeAccount(tx, candidateId);
 
     return {
-      required,
-      chosen,
-      candidate: {
+      item: { employeeId: candidateId, employeeCode: employee.employeeCode, fullName: employee.fullName },
+      facts: {
         isTransferee: candidateId === input.transfereeId,
         memberOfOldDepartmentOnDay: placement?.departmentId === input.oldDepartmentId,
         stillWorking: employee.status === 'ACTIVE' && employee.workState !== 'LEFT',
@@ -118,14 +136,13 @@ export class TransferGuardService {
 
   /**
    * The account a few columns and facades that demand a signed-in person see for the actor. A person who signed in is themselves.
-   * The controlled procedure has no account, yet `offboarding_cases.left_by_app_user_id` (a person who is `LEFT` says who marked it)
-   * and the handover confirmations `licensing` opens (`created_by_app_user_id`) are still NOT NULL: for the procedure the stand-in is
-   * the account of the Super Admin it serves, with the ticket as its session. It fills those columns and nothing else: who did the
-   * event is the ticket in its own column and in the Audit Trail, and the facade of the handover is told the ticket
-   * (`OperatorAuditActor`) so that what it audits is `OPERATOR` with no account, never this stand-in.
+   * The controlled procedure keeps the account of the Super Admin it serves in the departure attribution and handover confirmation,
+   * with the ticket as its session. The event records the ticket in its own column and in the Audit Trail. The handover facade
+   * receives the ticket (`OperatorAuditActor`) and audits it as `OPERATOR`. The system records its departures without an account.
    */
   async standIn(tx: DbTx, actor: PersonnelActor): Promise<AuthenticatedPrincipal> {
     if (actor.kind === 'USER') return actor.principal;
+    if (actor.kind === 'SYSTEM') throw new PersonnelAccessRefusedError('FORBIDDEN');
     const holder = await this.identity.getSuperAdminHolder(tx);
     if (!holder) throw new PersonnelAccessRefusedError('FORBIDDEN');
 

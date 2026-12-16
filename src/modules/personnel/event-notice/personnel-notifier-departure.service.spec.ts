@@ -149,31 +149,24 @@ describe('departure, transfer, and handover notifications', () => {
     expect(recipients(told, 'ABRUPT_DEPARTURE_RECORDED')).toEqual(['sa:-', 'sub1:-']);
   });
 
-  it('tells acting IT Admins or Super Admin fallback on transferGraceStarted and transferRightsRevoking', async () => {
+  it('tells mover, both heads, and acting IT Admins (or Super Admin fallback) once each on transferRightsRevoking', async () => {
     const { notifier, told } = notifierOf({
       usableSuperAdmin: 'sa',
       heads: { from: 'h-from', to: 'h-to' },
       actingByDept: { from: { inCharge: 'it-from', substitute: 'sub-from', usable: ['it-from', 'sub-from'] }, to: {} },
     });
 
-    await notifier.transferGraceStarted(TX, {
+    await notifier.transferRightsRevoking(TX, {
       organizationId: ORGANIZATION,
       transferId: 'tr-1',
       employeeId: 'mover',
       fromDepartmentId: 'from',
       toDepartmentId: 'to',
-      graceEndsOn: '2026-11-10',
-      today: '2026-11-01',
-    });
-    await notifier.transferRightsRevoking(TX, {
-      organizationId: ORGANIZATION,
-      transferId: 'tr-1',
-      employeeId: 'mover',
-      toDepartmentId: 'to',
       rightCount: 2,
+      dueOn: '2026-12-14',
     });
 
-    expect(recipients(told, 'TRANSFER_GRACE_STARTED')).toEqual([
+    expect(recipients(told, 'TRANSFER_RIGHTS_REVOKING')).toEqual([
       'h-from:HEAD',
       'h-to:HEAD',
       'it-from:IT_ADMIN',
@@ -181,7 +174,15 @@ describe('departure, transfer, and handover notifications', () => {
       'sa:IT_ADMIN',
       'sub-from:IT_ADMIN',
     ]);
-    expect(recipients(told, 'TRANSFER_RIGHTS_REVOKING')).toEqual(['mover:-', 'sa:-']);
+    expect(told.find((n) => n.recipientEmployeeId === 'mover')?.params).toEqual({
+      transferId: 'tr-1',
+      employeeId: 'mover',
+      fromDepartmentId: 'from',
+      toDepartmentId: 'to',
+      rightCount: 2,
+      dueOn: '2026-12-14',
+      audience: 'MOVER',
+    });
   });
 
   it('notifies only usable Super Admin on itHandoverPending and excludes leaver', async () => {

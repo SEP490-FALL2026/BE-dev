@@ -102,6 +102,7 @@ function leftOf(leftOn: string, leftAt: Date, record: OffboardingRecord) {
   // The controlled procedure records a departure blocked now and, when its last working day is not ahead, leaves the person in the same
   // transaction: the moment of leaving is then the moment of recording. A person the Super Admin marks left later is theirs.
   const byProcedure =
+    record.leftByAppUserId !== null &&
     record.recordedByTicketId !== null &&
     record.accessBlockMode === 'BLOCK_NOW' &&
     leftAt.getTime() - record.recordedAt.getTime() < SAME_TRANSACTION_MS;
@@ -111,6 +112,7 @@ function leftOf(leftOn: string, leftAt: Date, record: OffboardingRecord) {
     leftAt: leftAt.toISOString(),
     leftByAppUserId: byProcedure ? null : record.leftByAppUserId,
     leftByProcedure: byProcedure,
+    ...(record.leftBySystem ? { leftBySystem: true } : {}),
   };
 }
 
@@ -231,7 +233,9 @@ export function toRight(seat: PersonalSeat, facts: { accessRunsOnUntil: string |
   };
 }
 
-export function toChange(change: OffboardingChangeRecord): OffboardingChangeWire {
+export function toChange(
+  change: OffboardingChangeRecord,
+): Omit<OffboardingChangeWire, 'kind'> & { kind: OffboardingChangeRecord['kind'] } {
   const count = change.detail?.count;
 
   return {

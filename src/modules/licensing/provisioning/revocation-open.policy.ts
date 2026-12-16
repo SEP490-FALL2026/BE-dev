@@ -1,6 +1,20 @@
 import type { BusinessDate } from '../../../core/business-date';
+import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-days';
 import { RevocationInputError } from '../public/licensing.errors';
-import type { RevocationReasonFacts } from '../public/licensing.types';
+import type { RevocationReasonFacts, RevocationSource } from '../public/licensing.types';
+
+export function hasStandardDeadline(source: RevocationSource): boolean {
+  return source === 'RETURN' || source === 'MANAGER_NOT_NEEDED' || source === 'TIME_LIMITED_EXPIRY';
+}
+
+export function dueOnOfSource(
+  source: RevocationSource,
+  openedOn: BusinessDate,
+  days: number,
+  nonWorking: NonWorkingDates,
+): BusinessDate | null {
+  return hasStandardDeadline(source) ? nthWorkingDayFrom(openedOn, days, nonWorking) : null;
+}
 
 /** The timing a task carries: read from the reasons that stand, never from one alone. */
 export interface RevocationTiming {

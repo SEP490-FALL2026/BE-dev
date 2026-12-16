@@ -103,13 +103,16 @@ export const offboardingSummarySchema = z.strictObject({
   accessBlockedFrom: z.string().nullable(),
   heldRights: z.number().int().nonnegative(),
   /**
-   * The deadline of the revocations is on the case (`QĐ-110c`, `M-09`): `dueOn` is the Nth working day after the block moment (N is
-   * `DEPARTURE_REVOCATION_WORKING_DAYS`; null for a case closed or cancelled before the rule), `rightsWithoutCompletedTask` the personal
-   * seats of the person that have no task of revocation completed (those nobody opened a task for included; 0 for a cancelled case) and
-   * `overdue` whether today is past `dueOn` with such a seat left.
+   * The deadline of the revocations is on the case: `dueOn` is the last working day itself (the IT Admin is late from the next day;
+   * null for a case closed or cancelled before the rule), `rightsWithoutCompletedTask` the personal seats of the person that have no
+   * task of revocation completed (those nobody opened a task for included; 0 for a cancelled case) and `overdue` whether today is past
+   * `dueOn` with such a seat left.
    */
   revocation: z.strictObject({
-    dueOn: z.string().nullable(),
+    dueOn: z.string().nullable().meta({
+      description:
+        'The revocation deadline of the departure: the last working day itself (the IT Admin is late from the next day). Null for a case closed or cancelled before the rule.',
+    }),
     overdue: z.boolean(),
     rightsWithoutCompletedTask: z.number().int().nonnegative(),
   }),
@@ -181,9 +184,10 @@ export const offboardingDetailSchema = offboardingSummarySchema.extend({
     .strictObject({
       leftOn: z.string(),
       leftAt: z.iso.datetime(),
-      /** The account that marked the person left; null when the controlled procedure recorded the sudden departure. */
+      /** The account that marked the person left, or null for a system or controlled procedure action. */
       leftByAppUserId: z.uuid().nullable(),
       leftByProcedure: z.boolean(),
+      leftBySystem: z.boolean().optional().describe('True when the hourly sweep marked the departure left.'),
     })
     .nullable(),
   /** How the handover was cancelled; null while it was not, and in the minimal projection. */
@@ -282,6 +286,7 @@ const changeSchema = z.strictObject({
     'LAST_DAY_CHANGED',
     'CANCELLED',
     'MARKED_LEFT',
+    'MARKED_LEFT_BY_SYSTEM',
     'ACCOUNT_LOCK_RECORDED',
     'REVOCATIONS_OPENED',
     'CLOSED',

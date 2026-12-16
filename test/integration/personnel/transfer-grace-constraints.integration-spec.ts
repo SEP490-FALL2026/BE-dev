@@ -4,11 +4,10 @@ import type { Department } from '../../support/request-harness';
 const h = new TransferHarness();
 
 /**
- * `MF3-B.1` (`QĐ-110p`, `QĐ-110r`, SPEC §6): what the database holds about the grace of a transfer — the two days of the grace come together
- * on a transfer that took effect, are written once, the snapshots follow the transfer, and the closing names an account or the system. On real
- * PostgreSQL, with SQL only (the rows are the ones the routes write; no route writes the grace yet).
+ * Transfer snapshot and closure DB constraints on `department_transfers`: snapshots are written once,
+ * an effective transfer changes only its snapshots and its closing, and a closing names an account or the system.
  */
-describe('the grace of a transfer, as the database keeps it (integration, real PostgreSQL)', () => {
+describe('transfer snapshots and closure constraints (integration, real PostgreSQL)', () => {
   let des: Department;
   let fin: Department;
   let sequence = 0;
@@ -24,8 +23,8 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
   });
 
   /**
-   * A transfer that took effect today, left as the old release left it — no grace and no snapshot, because the system opens them the day a
-   * transfer takes effect and these cases write them by hand. The guard of the table is off for this reset only, inside one transaction.
+   * A transfer that took effect today, reset to have no snapshot_before so the test can write snapshots and closing directly.
+   * The guard trigger is disabled for this reset only, inside one transaction.
    */
   const effective = async (): Promise<{ id: string; effectiveOn: string }> => {
     sequence += 1;
@@ -35,10 +34,7 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
     await h.ctx.sql.query('BEGIN');
     try {
       await h.ctx.sql.query('ALTER TABLE department_transfers DISABLE TRIGGER USER');
-      await h.ctx.sql.query(
-        `UPDATE department_transfers SET grace_ends_on = NULL, grace_reminder_on = NULL, reminded_at = NULL, snapshot_before = NULL WHERE id = $1`,
-        [wire.id],
-      );
+      await h.ctx.sql.query(`UPDATE department_transfers SET snapshot_before = NULL WHERE id = $1`, [wire.id]);
       await h.ctx.sql.query('ALTER TABLE department_transfers ENABLE TRIGGER USER');
       await h.ctx.sql.query('COMMIT');
     } catch (error) {
@@ -65,26 +61,16 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
   const row = async (id: string) =>
     (
       await sql(
-        `SELECT to_char(grace_ends_on, 'YYYY-MM-DD') AS grace_ends_on, to_char(grace_reminder_on, 'YYYY-MM-DD') AS grace_reminder_on,
-                reminded_at, snapshot_before, snapshot_after, closed_at, closed_by_app_user_id, closed_by_system
+        `SELECT snapshot_before, snapshot_after, closed_at, closed_by_app_user_id, closed_by_system
            FROM department_transfers WHERE id = $1`,
         [id],
       )
     ).rows[0] as Record<string, unknown>;
-  const openGrace = (id: string, ends: string, reminder: string) =>
-    sql(`UPDATE department_transfers SET grace_ends_on = $2, grace_reminder_on = $3 WHERE id = $1`, [
-      id,
-      ends,
-      reminder,
-    ]);
 
-  it('has no grace, no snapshot and no closing on a transfer from before the grace, and the system did not close it', async () => {
+  it('starts with no snapshot and no closing after reset, and the system did not close it', async () => {
     const { id } = await effective();
 
     expect(await row(id)).toMatchObject({
-      grace_ends_on: null,
-      grace_reminder_on: null,
-      reminded_at: null,
       snapshot_before: null,
       snapshot_after: null,
       closed_at: null,
@@ -93,71 +79,14 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
     });
   });
 
-  it('opens the grace of a transfer that took effect, with its reminder, and the snapshot of what the person held', async () => {
-    const { id, effectiveOn } = await effective();
+  it('writes snapshot_before once on an effective transfer: a second write is refused', async () => {
+    const { id } = await effective();
+    await sql(`UPDATE department_transfers SET snapshot_before = '{"rights":[]}'::jsonb WHERE id = $1`, [id]);
 
-    await sql(
-      `UPDATE department_transfers SET grace_ends_on = $2::date + 4, grace_reminder_on = $2::date + 2,
-              snapshot_before = '{"rights":[]}'::jsonb WHERE id = $1`,
-      [id, effectiveOn],
-    );
-
-    const found = await row(id);
-    expect(found.snapshot_before).toEqual({ rights: [] });
-    expect(found.grace_ends_on).not.toBeNull();
-  });
-
-  it('refuses a grace on a transfer that waits, and the two days of the grace apart', async () => {
-    const waiting = await pending();
-    const { id, effectiveOn } = await effective();
-
-    await expect(openGrace(waiting, h.day(34), h.day(32))).rejects.toThrow(/department_transfers_grace_check/);
+    expect((await row(id)).snapshot_before).toEqual({ rights: [] });
     await expect(
-      sql(`UPDATE department_transfers SET grace_ends_on = $2 WHERE id = $1`, [id, h.day(4)]),
-    ).rejects.toThrow(/department_transfers_grace_check/);
-    await expect(
-      sql(`UPDATE department_transfers SET grace_reminder_on = $2 WHERE id = $1`, [id, effectiveOn]),
-    ).rejects.toThrow(/department_transfers_grace_check/);
-    await expect(sql(`UPDATE department_transfers SET reminded_at = now() WHERE id = $1`, [id])).rejects.toThrow(
-      /department_transfers_grace_check/,
-    );
-  });
-
-  it('refuses a grace that ends before the transfer took effect and a reminder after the end', async () => {
-    const { id, effectiveOn } = await effective();
-
-    await expect(
-      sql(
-        `UPDATE department_transfers SET grace_ends_on = $2::date - 1, grace_reminder_on = $2::date - 1 WHERE id = $1`,
-        [id, effectiveOn],
-      ),
-    ).rejects.toThrow(/department_transfers_grace_check/);
-    await expect(
-      sql(
-        `UPDATE department_transfers SET grace_ends_on = $2::date + 4, grace_reminder_on = $2::date + 5 WHERE id = $1`,
-        [id, effectiveOn],
-      ),
-    ).rejects.toThrow(/department_transfers_grace_check/);
-  });
-
-  it('writes the grace, the reminder and the snapshot once: a second write of any of them is refused', async () => {
-    const { id, effectiveOn } = await effective();
-    await sql(
-      `UPDATE department_transfers SET grace_ends_on = $2::date + 4, grace_reminder_on = $2::date + 2,
-              snapshot_before = '{"rights":[]}'::jsonb WHERE id = $1`,
-      [id, effectiveOn],
-    );
-    await sql(`UPDATE department_transfers SET reminded_at = now() WHERE id = $1`, [id]);
-
-    for (const change of [
-      `grace_ends_on = grace_ends_on + 1`,
-      `grace_reminder_on = grace_reminder_on + 1`,
-      `reminded_at = now() + interval '1 hour'`,
-      `snapshot_before = '{"rights":[1]}'::jsonb`,
-    ])
-      await expect(sql(`UPDATE department_transfers SET ${change} WHERE id = $1`, [id])).rejects.toThrow(
-        /written once/,
-      );
+      sql(`UPDATE department_transfers SET snapshot_before = '{"rights":[1]}'::jsonb WHERE id = $1`, [id]),
+    ).rejects.toThrow(/written once/);
   });
 
   it('changes nothing else of a transfer that took effect: not the department, not the day, not the status', async () => {
@@ -169,16 +98,12 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
       `status = 'PENDING'`,
     ])
       await expect(sql(`UPDATE department_transfers SET ${change} WHERE id = $1`, [id])).rejects.toThrow(
-        /changes only its grace, its snapshots and its closing/,
+        /changes only its snapshots and its closing/,
       );
   });
 
   it('closes a transfer by the system with a snapshot after, and never changes it again', async () => {
-    const { id, effectiveOn } = await effective();
-    await sql(
-      `UPDATE department_transfers SET grace_ends_on = $2::date + 4, grace_reminder_on = $2::date + 2 WHERE id = $1`,
-      [id, effectiveOn],
-    );
+    const { id } = await effective();
 
     await sql(
       `UPDATE department_transfers SET closed_at = now(), closed_by_system = true, snapshot_after = '{"rights":[]}'::jsonb WHERE id = $1`,
@@ -190,9 +115,9 @@ describe('the grace of a transfer, as the database keeps it (integration, real P
       closed_by_app_user_id: null,
       snapshot_after: { rights: [] },
     });
-    await expect(sql(`UPDATE department_transfers SET reminded_at = now() WHERE id = $1`, [id])).rejects.toThrow(
-      /cannot change again|changes only its grace/,
-    );
+    await expect(
+      sql(`UPDATE department_transfers SET snapshot_after = '{"rights":[1]}'::jsonb WHERE id = $1`, [id]),
+    ).rejects.toThrow(/cannot change again/);
   });
 
   it('closes a transfer by an account as before, and refuses a closing that names both the system and an account, or neither', async () => {

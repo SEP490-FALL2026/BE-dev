@@ -57,6 +57,13 @@ export interface OpenReturnTasksForDepartureInput {
   dueOn: BusinessDate;
 }
 
+export interface OpenReturnTasksForTransferInput {
+  employeeId: string;
+  transferId: string;
+  departmentId: string | null;
+  dueOn: BusinessDate;
+}
+
 export interface MoveReturnTaskDueInput {
   caseId: string;
   dueOn: BusinessDate;

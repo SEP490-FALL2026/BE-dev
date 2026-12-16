@@ -49,7 +49,6 @@ function buildPreviewSut() {
       departmentHeadEmployeeId: 'head-1',
     },
     heldAccess: null,
-    graceHold: null,
     termRefusal: null,
     term: { start: '2026-12-03', months: 3, end: '2027-03-02', cutAt: null, startedMonths: 1 },
     contractEndDate: null,

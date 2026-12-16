@@ -4,12 +4,24 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { AuditApi } from '../../../audit/public/audit.api';
 import { OrganizationApi } from '../../../organization/public/organization.api';
 import { AssignmentService } from '../../assignment/assignment.service';
-import type { GrantCancellation } from '../../public/licensing.types';
-import type { GrantCancelCause } from '../../public/licensing-open-grants.types';
+import {
+  isSystemActor,
+  type GrantCancellation,
+  type ProvisioningTaskStatus,
+  type SystemActor,
+} from '../../public/licensing.types';
+import type { GrantCancelCause, GrantTaskRef } from '../../public/licensing-open-grants.types';
 import { licensingAuditEvent } from '../../licensing-audit-event.mapper';
 import { cancelReasonOf, grantCancelAction } from './grant-cancellation.policy';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
+
+const DIRECT_STATUS = {
+  RUNNING: 'RUNNING',
+  EVIDENCE_REQUIRED: 'EVIDENCE_REQUIRED',
+  ENDED: 'ENDED',
+  NOT_APPLICABLE: 'NOT_APPLICABLE',
+} as const;
 
 /** What cancels the grant of a request: why, and for a beneficiary who left the evidence that the work was undone. */
 export interface GrantCancelInput {
@@ -54,6 +66,38 @@ export class ProvisioningCancellationService {
     return task !== null && grantCancelAction(task.status, 'BENEFICIARY_LEFT', true) === 'CANCEL';
   }
 
+  /** Locks the latest `GRANT`/`EXTEND` task of a request (or group line) and returns its reference, or null. */
+  async lockGrantTaskStatusOf(tx: DbTx, requestId: string, employeeId?: string): Promise<GrantTaskRef | null> {
+    const task = await this.tasks.lockGrantOfRequest(tx, requestId, employeeId);
+    if (!task) return null;
+
+    return {
+      taskId: task.id,
+      kind: task.kind === 'EXTEND' ? 'EXTEND' : 'GRANT',
+      status: task.status,
+      assignmentId: task.assignmentId,
+      subscriptionId: task.assignment.subscriptionId,
+    };
+  }
+
+  /** Locks the latest `GRANT`/`EXTEND` tasks for multiple requests in `t.id ASC` order (`FOR UPDATE OF t`). */
+  lockGrantTasksOf(
+    tx: DbTx,
+    refs: readonly { requestId: string; employeeId?: string }[],
+  ): Promise<Map<string, GrantTaskRef>> {
+    return this.tasks.lockGrantsOfRequests(tx, refs);
+  }
+
+  /** Reads the latest `GRANT`/`EXTEND` task reference of a request (or group line) without locking. */
+  grantTaskStatusOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<GrantTaskRef | null> {
+    return this.tasks.findGrantRefOfRequest(tx, requestId, employeeId);
+  }
+
+  /** Reads the latest `GRANT` task status of an assignment without locking (§14.1). */
+  grantTaskStatusOfAssignment(tx: DbTx, assignmentId: string): Promise<ProvisioningTaskStatus | null> {
+    return this.tasks.latestGrantOfAssignment(tx, assignmentId);
+  }
+
   /** The seat the grant of the request made, when that grant is done; null for a request that has no grant or whose grant is not done. */
   async completedGrantOf(tx: DbTx, requestId: string, employeeId?: string): Promise<string | null> {
     const task = await this.tasks.lockGrantOfRequest(tx, requestId, employeeId);
@@ -64,7 +108,7 @@ export class ProvisioningCancellationService {
   /** Throws AssignmentNotFoundError and AssignmentNotOpenError. */
   async cancelForWithdrawal(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     input: GrantCancelInput,
   ): Promise<GrantCancellation> {
     const task = await this.tasks.lockGrantOfRequest(tx, input.requestId, input.employeeId);
@@ -75,39 +119,31 @@ export class ProvisioningCancellationService {
 
   private async decide(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     task: ProvisioningTaskRecord,
     input: GrantCancelInput,
   ): Promise<GrantCancellation> {
     const cause = input.cause ?? 'REQUESTER_WITHDREW';
-    const action = grantCancelAction(task.status, cause, (input.evidenceDocumentIds?.length ?? 0) > 0);
-    // An extension (`EXTEND`) that failed has nothing for the IT Admin to undo: the right was not extended and no seat was taken, and the
-    // IT Admin cannot close it as cancelled (`ProvisioningDecisionService.cancel` is for a grant), so it is cancelled with the request.
-    switch (task.kind === 'EXTEND' && action === 'WAIT_FOR_IT_ADMIN' ? 'CANCEL' : action) {
-      case 'RUNNING':
-        return { status: 'RUNNING' };
-      case 'EVIDENCE_REQUIRED':
-        return { status: 'EVIDENCE_REQUIRED' };
-      case 'COMPLETED':
-        return { status: 'COMPLETED', assignmentId: task.assignmentId };
-      case 'ENDED':
-        return { status: 'ENDED' };
-      case 'WAIT_FOR_IT_ADMIN':
-        return { status: 'FAILED', taskId: task.id };
-      case 'CANCEL':
-        await this.cancelTask(tx, actor, task, input, cause);
-        return { status: 'CANCELLED', taskId: task.id, taskStatus: task.status };
-    }
+    const raw = grantCancelAction(task.status, cause, (input.evidenceDocumentIds?.length ?? 0) > 0);
+    // An extension (`EXTEND`) that failed has nothing for the IT Admin to undo, so it is cancelled with the request.
+    const action = task.kind === 'EXTEND' && raw === 'WAIT_FOR_IT_ADMIN' ? 'CANCEL' : raw;
+    if (action in DIRECT_STATUS) return { status: DIRECT_STATUS[action as keyof typeof DIRECT_STATUS] };
+    if (action === 'COMPLETED') return { status: 'COMPLETED', assignmentId: task.assignmentId };
+    if (action === 'WAIT_FOR_IT_ADMIN') return { status: 'FAILED', taskId: task.id };
+
+    await this.cancelTask(tx, actor, task, input, cause);
+    return { status: 'CANCELLED', taskId: task.id, taskStatus: task.status };
   }
 
   private async cancelTask(
     tx: DbTx,
-    actor: AuthenticatedPrincipal,
+    actor: AuthenticatedPrincipal | SystemActor,
     task: ProvisioningTaskRecord,
     input: GrantCancelInput,
     cause: GrantCancelCause,
   ): Promise<void> {
     const reason = cancelReasonOf(cause);
+    const closedBy = isSystemActor(actor) ? null : actor.appUserId;
     // An extension keeps its existing assignment and end date.
     if (task.kind !== 'EXTEND') {
       await this.assignments.cancel(tx, actor, {
@@ -117,11 +153,11 @@ export class ProvisioningCancellationService {
         now: input.now,
       });
     }
-    await this.tasks.markCancelled(tx, task.id, actor.appUserId, reason, input.now);
+    await this.tasks.markCancelled(tx, task.id, closedBy, reason, input.now);
     await this.organization.endUnplacedWorkDesignations(tx, {
       workKind: 'PROVISIONING_TASK',
       workId: task.id,
-      endedByAppUserId: actor.appUserId,
+      endedByAppUserId: closedBy,
       endedAt: input.now,
     });
     await this.audit.record(

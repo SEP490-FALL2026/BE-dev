@@ -7,7 +7,6 @@ import { RequestsApi } from '../../requests/public/requests.api';
 import { PersonnelNotifier } from '../event-notice/personnel-notifier.service';
 import { ItHandoverMilestoneService } from '../it-handover/it-handover-milestone.service';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
-import { superAdminToMarkLeft } from './block-moment.policy';
 import { BlockMomentRepo, type OpenDeparture } from './block-moment.repo';
 
 /** The moment the access of a person is blocked, as the effects need it. */
@@ -76,7 +75,7 @@ export class BlockMomentEffects {
       caseId: departure.id,
       blockedOn: moment.blockedOn,
       revocationDueOn: moment.revocationDueOn,
-      markLeft: superAdminToMarkLeft(departure.state),
+      markLeft: false,
       accountLocked: departure.accountLocked,
     });
     // An IT Admin who leaves and still answers for something in the catalog: the Super Admin is told, the case is not held back (`R-26`).

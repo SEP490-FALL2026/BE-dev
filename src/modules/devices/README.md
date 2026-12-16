@@ -14,8 +14,8 @@ notifications. Được dùng bởi: personnel, onboarding, dashboards; gốc `s
 - `DevicesApi` ([public/devices.api.ts](public/devices.api.ts)):
   - `endRegistrationsOfHolder` — kết thúc mọi đăng ký mở của một người trong transaction của người gọi (nghỉ việc), lặp lại không đổi
     gì.
-  - `openReturnTasksForDeparture`, `moveReturnTaskDue`, `cancelReturnTasksOfCase`, `returnDueOn`, `countReturnTasks` — quản lý tác
-    vụ thu máy công ty khi nhân viên nghỉ việc (`personnel`, `dashboards`).
+  - `openReturnTasksForDeparture`, `openReturnTasksForTransfer`, `moveReturnTaskDue`, `cancelReturnTasksOfCase`, `returnDueOn`, `countReturnTasks` — quản lý tác
+    vụ thu máy công ty khi nhân viên nghỉ việc (mọi máy đang giữ) hoặc điều chuyển phòng (chỉ máy `PC`, gắn `transferId`, phòng cũ) (`personnel`, `dashboards`).
   - `initialRecordProgress` — đếm máy nhập hiện trạng và máy còn thiếu bản ký `BM-06` cho bước 6 checklist khởi tạo (`onboarding`).
   - `countByCollectionState`, `getIntakeContext`, `recordAccepted` — trạng thái thu thập của sổ máy và ngữ cảnh nhận dữ liệu từ
     collector theo credential (`usage`).
@@ -52,7 +52,7 @@ SHARE`, tầng `0b`), kèm phần mềm cài sẵn (`DEVICE_KEY`/`DEVICE_BUNDLED
   `retirementKind = DISPOSED | LOST` và đóng mọi kích hoạt mở), hủy ghi nhầm (`void`), hoàn tất tác vụ thu máy
   (`return-task-completion`). Mọi lệnh ghi chỉ cho acting IT Admin của phòng liên quan (hoặc người được chỉ định làm thay / chỉ định
   việc chưa xếp phòng).
-- `return-task/` — tác vụ thu máy khi nghỉ việc (`GET /device-return-tasks`), thông báo `DEVICE_RETURN_WAITING` (tới Super Admin khi
+- `return-task/` — tác vụ thu máy khi nghỉ việc hoặc điều chuyển `PC` (`GET /device-return-tasks`), thông báo `DEVICE_RETURN_WAITING` (tới Super Admin khi
   chưa có acting IT Admin) và `DeviceReturnOverdueSweeper` (`device-return-task.job.ts`, mỗi giờ, ngày làm việc) nhắc
   `DEVICE_RETURN_OVERDUE` tới acting IT Admins (trừ người nghỉ) và Super Admin.
 - `activation/` — mở/gỡ/chuyển/liệt kê kích hoạt phần mềm gắn thiết bị qua `LicensingDeviceActivationApi` (`POST

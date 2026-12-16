@@ -2,8 +2,11 @@ import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
+import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
 import { RevocationOverdueService } from '../../../src/modules/personnel/departure-deadline/revocation-overdue.service';
-import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { DashboardHarness } from '../../support/dashboard-harness';
 import type { Department, Person } from '../../support/request-harness';
@@ -31,7 +34,6 @@ interface ReportWire {
     onTimeRate: number | null;
   }[];
   pagination: { page: number; pageSize: number; totalItems: number; totalPages: number };
-  transferReRequests: { total: number; provisionedWithinGrace: number };
 }
 
 /**
@@ -109,17 +111,16 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
     return { leaver, id: wire.id, tasks: await taskIdsOf(wire.id) };
   };
-  /** The window of the departure moved back so its deadline is in the past (the way the tests of the deadline age a case). */
-  const age = async (caseId: string, daysAgo: number): Promise<void> => {
-    const lastDay = addDays(today(), -daysAgo);
+  /** The window of the departure moved to a chosen last working day (disabling table guards in fixture). */
+  const ageOn = async (caseId: string, lastDay: string): Promise<void> => {
     await h.ctx.sql.query('BEGIN');
     try {
       // A case of a person who has left keeps its days: only this fixture, to put its window in the past, turns the guard of the table off.
       await h.ctx.sql.query('ALTER TABLE offboarding_cases DISABLE TRIGGER USER');
-      // A departure blocked now has no handover day (the table holds it): only the days of the window move.
+      // A departure blocked now has no handover day: revocation_due_on equals last_working_day (SPEC §3.2).
       await h.ctx.sql.query(
-        `UPDATE offboarding_cases SET last_working_day = $2, departure_effective_on = $3, revocation_due_on = $4 WHERE id = $1`,
-        [caseId, lastDay, addDays(lastDay, 1), nthWorkingDayFrom(addDays(lastDay, 1), 1, NO_DAYS_OFF)],
+        `UPDATE offboarding_cases SET last_working_day = $2, departure_effective_on = $3, revocation_due_on = $2 WHERE id = $1`,
+        [caseId, lastDay, addDays(lastDay, 1)],
       );
       await h.ctx.sql.query('ALTER TABLE offboarding_cases ENABLE TRIGGER USER');
       await h.ctx.sql.query('COMMIT');
@@ -128,16 +129,33 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
       throw error;
     }
   };
-  /** The grace of a transfer moved to days of our choice: the table guards its columns, so only this fixture turns the guard off. */
-  const moveGrace = async (transferId: string, endsDaysAgo: number): Promise<void> => {
-    const ends = addDays(today(), -endsDaysAgo);
+  /** The window of the departure moved back so its deadline is in the past (the way the tests of the deadline age a case). */
+  const age = (caseId: string, daysAgo: number): Promise<void> => ageOn(caseId, addDays(today(), -daysAgo));
+  /** Moves a transfer's effective_on and its TRANSFER reason/task due_on to chosen days (disabling table guards in fixture). */
+  const moveEffective = async (
+    transferId: string,
+    effectiveOn: string,
+    reasonDueOn: string = effectiveOn,
+  ): Promise<void> => {
     await h.ctx.sql.query('BEGIN');
     try {
       await h.ctx.sql.query('ALTER TABLE department_transfers DISABLE TRIGGER USER');
+      await h.ctx.sql.query('ALTER TABLE provisioning_task_reasons DISABLE TRIGGER USER');
+      await h.ctx.sql.query('UPDATE department_transfers SET effective_on = $2 WHERE id = $1', [
+        transferId,
+        effectiveOn,
+      ]);
       await h.ctx.sql.query(
-        'UPDATE department_transfers SET effective_on = $2, grace_reminder_on = $3, grace_ends_on = $4 WHERE id = $1',
-        [transferId, addDays(ends, -4), addDays(ends, -2), ends],
+        `UPDATE provisioning_task_reasons SET due_on = $2 WHERE reference_kind = 'DEPARTMENT_TRANSFER' AND reference_id = $1`,
+        [transferId, reasonDueOn],
       );
+      await h.ctx.sql.query(
+        `UPDATE provisioning_tasks SET due_on = $2 WHERE id IN (
+           SELECT task_id FROM provisioning_task_reasons WHERE reference_kind = 'DEPARTMENT_TRANSFER' AND reference_id = $1
+         )`,
+        [transferId, reasonDueOn],
+      );
+      await h.ctx.sql.query('ALTER TABLE provisioning_task_reasons ENABLE TRIGGER USER');
       await h.ctx.sql.query('ALTER TABLE department_transfers ENABLE TRIGGER USER');
       await h.ctx.sql.query('COMMIT');
     } catch (error) {
@@ -145,19 +163,19 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
       throw error;
     }
   };
-  /** A person with a K2 seat moves between the departments today; the grace ended `endsDaysAgo` days ago and the system opened the revocation. */
-  const transfer = async (from: Department, to: Department, pool: string, endsDaysAgo: number) => {
+  /** A person with a K2 seat moves between departments; sweep opens revocation, then effective_on/due_on are aged by `daysAgo`. */
+  const transfer = async (from: Department, to: Department, pool: string, daysAgo: number) => {
     const mover = await person(from);
-    await h.rightOf(mover, mover.code, { subscriptionId: pool });
+    const assignmentId = await h.rightOf(mover, mover.code, { subscriptionId: pool });
     await h.moveToday(mover, to);
     const { rows } = await h.ctx.sql.query<{ id: string }>(
       'SELECT id FROM department_transfers WHERE employee_id = $1 ORDER BY recorded_at DESC LIMIT 1',
       [mover.employeeId],
     );
-    await moveGrace(rows[0].id, endsDaysAgo);
     await h.ctx.app.get(TransferRevocationService, { strict: false }).sweep(new Date());
+    if (daysAgo > 0) await moveEffective(rows[0].id, addDays(today(), -daysAgo));
 
-    return { id: rows[0].id, mover, tasks: await taskIdsOf(rows[0].id) };
+    return { id: rows[0].id, mover, assignmentId, tasks: await taskIdsOf(rows[0].id) };
   };
 
   beforeAll(async () => {
@@ -183,10 +201,10 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     const u4 = await departure(eng.department, engPool, it2.account);
     for (const task of u4.tasks) await finish(task, it2.account);
 
-    // Transfers: T1 into ENG, the grace ended long ago and done late; T2 into DES, ended yesterday and done at once; T3 into DES, ended long ago and still open.
+    // Transfers: T1 into ENG effective 9 days ago and done late; T2 into DES effective today and done on time; T3 into DES effective 9 days ago and still open.
     const t1 = await transfer(des.department, eng.department, desPool, 9);
     for (const task of t1.tasks) await finish(task, it2.account);
-    const t2 = await transfer(eng.department, des.department, engPool, 1);
+    const t2 = await transfer(eng.department, des.department, engPool, 0);
     for (const task of t2.tasks) await finish(task, it1);
     transferOverdue = await transfer(eng.department, des.department, engPool, 9);
   }, 600000);
@@ -254,7 +272,7 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
     expect([none.completed, none.onTime, none.overdueOpen, none.rows.length]).toEqual([0, 0, 0, 0]);
     expect([none.medianWorkingDays, none.onTimeRate]).toEqual([null, null]);
-    expect(none.transferReRequests).toEqual({ total: 0, provisionedWithinGrace: 0 });
+    expect('transferReRequests' in none).toBe(false);
   });
 
   it('refuses a range that ends before it starts or lasts over a year, a source or a grouping that does not exist, with 422', async () => {
@@ -278,44 +296,227 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     expect((await request(h.server()).get('/api/v1/reports/revocation-sla')).status).toBe(401);
   });
 
-  describe('the new requests of the people in the grace of their transfer', () => {
-    it('counts them, and the ones granted by the last day of the grace, in the scope of the reader', async () => {
-      const { mover } = transferOverdue;
-      const { rows } = await h.ctx.sql.query<{ effective_on: string; grace_ends_on: string }>(
-        `SELECT to_char(effective_on, 'YYYY-MM-DD') AS effective_on, to_char(grace_ends_on, 'YYYY-MM-DD') AS grace_ends_on
-           FROM department_transfers WHERE id = $1`,
-        [transferOverdue.id],
-      );
-      const { effective_on: effective, grace_ends_on: ends } = rows[0];
-      // Two requests of the person, sent in the grace for software they hold (`limitExemption`); one granted by the last day, one a day after.
-      const planA = await h.plan('K5');
-      const planB = await h.plan('K5');
-      const inGrace = await h.sent(mover, planA);
-      const late = await h.sent(mover, planB);
-      await h.ctx.sql.query('ALTER TABLE access_requests DISABLE TRIGGER USER');
+  describe('SPEC §3.8 & 0.5 §3.8: TRANSFER reason dueOn (A-8, A-17, A-22) and standalone TASK units (A-21)', () => {
+    const setTaskCompletedAt = async (taskId: string, day: string): Promise<void> => {
+      await h.ctx.sql.query('BEGIN');
       try {
-        for (const [id, sentOn, grantedOn] of [
-          [inGrace.id, addDays(effective, 1), ends],
-          [late.id, addDays(effective, 2), addDays(ends, 1)],
-        ])
-          await h.ctx.sql.query(
-            `UPDATE access_requests SET limit_exemption = 'TRANSFER_GRACE', submitted_at = $2::date + time '10:00',
-                    granted_on = $3 WHERE id = $1`,
-            [id, sentOn, grantedOn],
-          );
-      } finally {
-        await h.ctx.sql.query('ALTER TABLE access_requests ENABLE TRIGGER USER');
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks DISABLE TRIGGER USER');
+        await h.ctx.sql.query(`UPDATE provisioning_tasks SET completed_at = $2::timestamptz WHERE id = $1`, [
+          taskId,
+          `${day}T05:00:00.000Z`,
+        ]);
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks ENABLE TRIGGER USER');
+        await h.ctx.sql.query('COMMIT');
+      } catch (error) {
+        await h.ctx.sql.query('ROLLBACK');
+        throw error;
+      }
+    };
+
+    it('VD A-22: TRANSFER unit uses effectiveOn as startOn and TRANSFER reason due_on as dueOn, with no transferReRequests', async () => {
+      const effectiveDay = addDays(today(), -21);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      // Simulates A-7: effective 21 days ago, sweep opened revocation with due_on = today; completing today is on time.
+      await moveEffective(tr.id, effectiveDay, today());
+      for (const task of tr.tasks) await finish(task, it2.account);
+
+      const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });
+
+      expect(res).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
+      expect('transferReRequests' in res).toBe(false);
+    });
+
+    it('VD A-8 (SLA): transfer effective on a Saturday with due_on = that Saturday completed on Monday is late', async () => {
+      // Find a Saturday at least 14 days ago (disjoint from beforeAll transfers) so Monday = sat + 2 <= today.
+      let sat = addDays(today(), -15);
+      while (new Date(`${sat}T00:00:00.000Z`).getUTCDay() !== 6) sat = addDays(sat, -1);
+      const mon = addDays(sat, 2);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await moveEffective(tr.id, sat, sat);
+      for (const task of tr.tasks) {
+        await finish(task, it2.account);
+        await setTaskCompletedAt(task, mon);
       }
 
-      const all = await report(h.sa, { from: addDays(today(), -30), to: addDays(today(), 5) });
-      const asDepartureOnly = await report(h.sa, { source: 'OFFBOARDING' });
+      const res = await report(h.sa, { source: 'TRANSFER', from: sat, to: sat });
 
-      expect(all.transferReRequests).toEqual({ total: 2, provisionedWithinGrace: 1 });
-      // A departure has no grace: its report carries none.
-      expect(asDepartureOnly.transferReRequests).toEqual({ total: 0, provisionedWithinGrace: 0 });
-      // The requests are sent from the department the person moved to (DES): the IT Admin of ENG does not count them.
-      expect((await report(it1)).transferReRequests).toEqual({ total: 2, provisionedWithinGrace: 1 });
-      expect((await report(it2.account)).transferReRequests).toEqual({ total: 0, provisionedWithinGrace: 0 });
+      expect(res).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
+    it('VD A-17 (SLA): TRANSFER unit uses TRANSFER reason due_on even when same task has an earlier DEPARTURE reason', async () => {
+      const effectiveDay = addDays(today(), -25);
+      const transferReasonDue = addDays(today(), -22);
+      const departureReasonDue = addDays(today(), -26);
+      const completedDay = addDays(today(), -23);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await moveEffective(tr.id, effectiveDay, transferReasonDue);
+      // Record departure for same person in ENG and open revocation on same assignment -> adds DEPARTURE reason on the same task.
+      const wire = await h.recordedCase(tr.mover, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: today() });
+      await h
+        .lockAccount(
+          wire.id,
+          { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE', it2.account)] },
+          it2.account,
+        )
+        .expect(200);
+      await h.revokeRights(wire.id, {}, it2.account).expect(200);
+
+      // Force task.due_on = departureReasonDue (earlier than completedDay), while TRANSFER reason due_on stays transferReasonDue (after completedDay).
+      await h.ctx.sql.query('BEGIN');
+      try {
+        await h.ctx.sql.query('ALTER TABLE provisioning_task_reasons DISABLE TRIGGER USER');
+        await h.ctx.sql.query(
+          `UPDATE provisioning_task_reasons SET due_on = $2 WHERE reference_kind = 'OFFBOARDING_CASE' AND reference_id = $1`,
+          [wire.id, departureReasonDue],
+        );
+        await h.ctx.sql.query(`UPDATE provisioning_tasks SET due_on = $2 WHERE id = ANY($1::uuid[])`, [
+          tr.tasks,
+          departureReasonDue,
+        ]);
+        await h.ctx.sql.query('ALTER TABLE provisioning_task_reasons ENABLE TRIGGER USER');
+        await h.ctx.sql.query('COMMIT');
+      } catch (error) {
+        await h.ctx.sql.query('ROLLBACK');
+        throw error;
+      }
+
+      for (const task of tr.tasks) {
+        await finish(task, it2.account);
+        await setTaskCompletedAt(task, completedDay);
+      }
+
+      const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });
+
+      // Completed on D-23 <= TRANSFER reason due_on (D-22) -> onTime: 1 (even though task.due_on was D-26).
+      expect(res).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
+    it('VD A-40 (D15-19): TRANSFER dueOn still uses earliest reason due_on from a CLOSED_FAILED task after reopen', async () => {
+      const effectiveDay = addDays(today(), -6);
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await moveEffective(tr.id, effectiveDay, effectiveDay);
+
+      // IT fails and closes the first task as CLOSED_FAILED through the normal routes.
+      const [firstTaskId] = tr.tasks;
+      await h.claim(firstTaskId, it2.account).expect(200);
+      await h.fail(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+      await h.closeFailed(firstTaskId, { reason: 'Vendor unreachable' }, it2.account).expect(200);
+
+      // Destination IT Admin reopens revocation on today() -> new task gets due_on = today(), completed today().
+      await request(h.server())
+        .post(`/api/v1/department-transfers/${tr.id}/revocations`)
+        .set(h.as(it2.account))
+        .expect(200);
+      const reopenedTasks = (await taskIdsOf(tr.id)).filter((id) => id !== firstTaskId);
+      expect(reopenedTasks).toHaveLength(1);
+      for (const task of reopenedTasks) await finish(task, it2.account);
+
+      const res = await report(h.sa, { source: 'TRANSFER', from: effectiveDay, to: effectiveDay });
+
+      // Earliest reason due_on is effectiveDay (from the CLOSED_FAILED task), so completing today() is late (onTime = 0).
+      expect(res).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, source: 'TRANSFER' });
+    });
+
+    it('VD A-41 (D15-20): OFFBOARDING startOn = dueOn = lastWorkingDay (before = 0 wd onTime, Fri->Mon = 2 wd late, day-before-from excluded)', async () => {
+      // Pick a Friday at least 50 days ago so the [windowFrom, windowTo] slice is completely disjoint from beforeAll and other tests.
+      let fri = addDays(today(), -50);
+      while (new Date(`${fri}T00:00:00.000Z`).getUTCDay() !== 5) fri = addDays(fri, -1);
+      const thu = addDays(fri, -1);
+      const mon = addDays(fri, 3);
+      const windowFrom = addDays(fri, -17);
+      const windowTo = addDays(fri, 13);
+      const dayBeforeFrom = addDays(windowFrom, -1);
+
+      // Case X (ENG): lastWorkingDay = Friday, completed Thursday -> onTime = true, workingDays = 0.
+      const caseX = await departure(eng.department, engPool, it2.account);
+      await ageOn(caseX.id, fri);
+      for (const task of caseX.tasks) {
+        await finish(task, it2.account);
+        await setTaskCompletedAt(task, thu);
+      }
+
+      // Case Y (DES): lastWorkingDay = Friday, completed Monday -> onTime = false, workingDays = 2 (Fri, Mon).
+      const caseY = await departure(des.department, desPool, it1);
+      await ageOn(caseY.id, fri);
+      for (const task of caseY.tasks) {
+        await finish(task, it1);
+        await setTaskCompletedAt(task, mon);
+      }
+
+      // Case Z (DES): lastWorkingDay = windowFrom - 1 -> outside [windowFrom, windowTo], must not be counted.
+      const caseZ = await departure(des.department, desPool, it1);
+      await ageOn(caseZ.id, dayBeforeFrom);
+      for (const task of caseZ.tasks) {
+        await finish(task, it1);
+        await setTaskCompletedAt(task, dayBeforeFrom);
+      }
+
+      const res = await report(h.sa, {
+        source: 'OFFBOARDING',
+        from: windowFrom,
+        to: windowTo,
+        groupBy: 'department',
+      });
+
+      expect(res).toMatchObject({
+        completed: 2,
+        onTime: 1,
+        overdueOpen: 0,
+        medianWorkingDays: 1,
+        source: 'OFFBOARDING',
+      });
+      const engRow = res.rows.find((row) => row.key.id === eng.department.id);
+      const desRow = res.rows.find((row) => row.key.id === des.department.id);
+      expect(engRow).toMatchObject({ completed: 1, onTime: 1, overdueOpen: 0, medianWorkingDays: 0 });
+      expect(desRow).toMatchObject({ completed: 1, onTime: 0, overdueOpen: 0, medianWorkingDays: 2 });
+    });
+
+    it('VD A-21: source=TASK counts standalone RETURN (late) and PLAN_SWITCH (on time) and excludes a task that also has a TRANSFER reason', async () => {
+      const system: SystemActor = { kind: 'SYSTEM', correlationId: 'sla-vd-a21' };
+      const runner = h.ctx.app.get(TransactionRunner);
+      const licensing = h.ctx.app.get(LicensingApi);
+
+      // 1) RETURN task with due_on = today - 4, completed today -> late.
+      const p1 = await person(des.department);
+      const seat1 = await h.rightOf(p1, p1.code, { subscriptionId: desPool });
+      const retTask = await runner.run((tx) =>
+        licensing.openRevocation(tx, system, {
+          assignmentId: seat1,
+          source: 'RETURN',
+          decision: { decidedRole: 'EMPLOYEE', decidedByEmployeeId: p1.employeeId },
+          timing: { dueOn: addDays(today(), -4) },
+        }),
+      );
+      await finish(retTask.taskId, it1);
+
+      // 2) PLAN_SWITCH task with due_on = today, completed today -> on time.
+      const p2 = await person(des.department);
+      const seat2 = await h.rightOf(p2, p2.code, { subscriptionId: desPool });
+      const switchTask = await runner.run((tx) =>
+        licensing.openRevocation(tx, system, {
+          assignmentId: seat2,
+          source: 'PLAN_SWITCH',
+          decision: { decidedRole: 'SYSTEM' },
+          timing: { dueOn: today() },
+        }),
+      );
+      await finish(switchTask.taskId, it1);
+
+      // 3) Task with BOTH TRANSFER and RETURN reasons -> belongs to TRANSFER, NOT TASK.
+      const tr = await transfer(des.department, eng.department, desPool, 0);
+      await runner.run((tx) =>
+        licensing.openRevocation(tx, system, {
+          assignmentId: tr.assignmentId,
+          source: 'RETURN',
+          decision: { decidedRole: 'EMPLOYEE', decidedByEmployeeId: tr.mover.employeeId },
+          timing: { dueOn: today() },
+        }),
+      );
+      for (const task of tr.tasks) await finish(task, it2.account);
+
+      const res = await report(h.sa, { source: 'TASK', from: today(), to: today() });
+
+      expect(res).toMatchObject({ completed: 2, onTime: 1, overdueOpen: 0, source: 'TASK' });
     });
   });
 

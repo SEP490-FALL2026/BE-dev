@@ -33,6 +33,7 @@ import {
   queryVd16DemoMapMismatches,
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
+import { queryVdA27TransferPhases } from '../../support/seed-d2-queries';
 
 /**
  * A-04 (RA-08): `ops:seed` run again and again while its own database connections are slow, as through the SSH
@@ -48,8 +49,8 @@ const EXPECTED_COUNTS = {
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
   activeDepartments: 4,
   superAdminPlacements: 0,
-  // D-v6-1: +3 staff (NV-ITO2 for 2nd EFFECTIVE transfer; NV-ENG7, NV-DES5 for 2 closed MF-2 departures) -> 24 total.
-  employees: 24,
+  // D-v6-1 + D2 §14.4: +2 staff (NV-ENG8 REVOKING transfer, NV-ENG9 CLOSED transfer) -> 26 total.
+  employees: 26,
   // D-v6-2 + FIX-1 C: Slack/Zoom/Adobe removed, Claude Team 2 lines + Figma Professional 2 lines -> 9 active apps, 15 active plans, 8 subscriptions, 4 lots.
   catalog: { applications: 9, plans: 15, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
@@ -132,8 +133,8 @@ const EXPECTED_COUNTS = {
     'G4:RECLAIM_DECIDED': 1,
     'G4:WAITING_FOR_HEAD': 1,
   },
-  // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12).
-  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 5, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 24 },
+  // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12); +1 EXCLUDED from NV-ENG8 GitHub seat, and +1 NO_DATA -> EXCLUDED from NV-ITO1 open TRANSFER revocation.
+  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 4, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 26 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
   // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 2 historical + 1 GitHub period invoice = 19 total (CONFIRMED 8, SUBMITTED 9, RETURNED 2).
@@ -781,6 +782,10 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     it('VD-17 & VD-18: enforces <Tier> — <SeatType> naming within each multi-line K2 tier and exact DB/README plan counts', async () => {
       expect(await queryVd1718TierNaming(ctx)).toEqual([]);
+    });
+
+    it('VD A-27: leaves 2 PENDING, 2 REVOKING (due D0), and 2 CLOSED transfers after the first transfer sweep', async () => {
+      expect(await queryVdA27TransferPhases(ctx)).toEqual([]);
     });
   });
 });

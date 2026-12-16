@@ -264,16 +264,22 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
-  // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation by `revocationDueOn`;
+  // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation no later than `revocationDueOn`;
   // `SUPER_ADMIN_AND_IT_ADMIN` is the one notice of a Super Admin who must do both (no IT Admin of the department can act). `blockedOn` is the
   // first day the person is refused. `ACCOUNT_LOCK_OVERDUE` says item 1a of a departure blocked now was still not recorded at the end of the day `blockedOn`.
   REVOCATION_OVERDUE: ['caseId', 'employeeId', 'dueOn', 'rightCount', 'departmentId'],
   DEPARTURE_ACCESS_BLOCKED: ['caseId', 'employeeId', 'departmentId', 'blockedOn', 'revocationDueOn', 'audience'],
   ACCOUNT_LOCK_OVERDUE: ['caseId', 'employeeId', 'blockedOn', 'departmentId'],
-  // MF-3 (`QĐ-110p`): the grace of a transfer; `audience` is the mover, a head or an IT Admin of one of the two departments.
-  TRANSFER_GRACE_STARTED: ['transferId', 'employeeId', 'fromDepartmentId', 'toDepartmentId', 'graceEndsOn', 'audience'],
-  TRANSFER_GRACE_ENDING: ['transferId', 'employeeId', 'graceEndsOn'],
-  TRANSFER_RIGHTS_REVOKING: ['transferId', 'employeeId', 'toDepartmentId', 'rightCount'],
+  // MF-3: transfer took effect; `audience` is MOVER, HEAD or IT_ADMIN of either department.
+  TRANSFER_RIGHTS_REVOKING: [
+    'transferId',
+    'employeeId',
+    'fromDepartmentId',
+    'toDepartmentId',
+    'rightCount',
+    'dueOn',
+    'audience',
+  ],
   // A request closed because its beneficiary left or moved (`QĐ-110d`, `QĐ-110o`): `reasonKind` is DEPARTURE or TRANSFER.
   REQUEST_CANCELLED_BENEFICIARY_GONE: ['requestId', 'beneficiaryEmployeeId', 'reasonKind'],
   // The same, for the request the system left to the IT Admin because its grant is being carried out (`QĐ-110d`).
@@ -358,6 +364,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId', 'planId'],
   UNPLACED_WORK_DESIGNATED: ['designationId', 'workKind', 'workId', 'employeeId'],
   GHOST_SEAT_REVOCATION_OVERDUE: ['taskId', 'assignmentId', 'employeeId', 'applicationId', 'dueOn'],
+  REVOCATION_TASK_OVERDUE: ['taskId', 'assignmentId', 'employeeId', 'applicationId', 'dueOn'],
   // Periodic invoice submission tasks.
   INVOICE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],
   INVOICE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],

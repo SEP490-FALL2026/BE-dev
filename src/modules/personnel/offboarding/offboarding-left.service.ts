@@ -16,8 +16,8 @@ import type { AccountLockInput, OffboardingRecord } from './offboarding.types';
 
 /**
  * The person becomes `LEFT` and the lock of their company account is written (`US-03-04` AC-3, AC-9, AC-10, AC-18, `QĐ-77i`). The
- * handover under way turns into the departure at any time, also after the last working day (a day past it never takes the rights
- * away by itself); from the next action the sign-in and the guard refuse the person because the employee has the status
+ * handover under way turns into the departure when the Super Admin records it or the hourly sweep finds the last working day has passed.
+ * From the next action the sign-in and the guard refuse the person because the employee has the status
  * `TERMINATED`. Nothing here takes a seat away: the rights are listed, and the IT Admin revokes them, after the lock of the account.
  */
 @Injectable()
@@ -60,12 +60,14 @@ export class OffboardingLeftService {
   ): Promise<void> {
     await this.history.markEmployeeLeft(tx, record.employeeId, leftOn);
     await this.identity.markEmployeeLeft(tx, record.employeeId, leftOn);
+    const system = actor.kind === 'SYSTEM';
+    const by = actorColumns(actor);
     await this.repo.insertChange(tx, {
       caseId: record.id,
-      kind: 'MARKED_LEFT',
-      detail: { leftOn, accessBlockMode: record.accessBlockMode, from },
-      changedByAppUserId: actorColumns(actor).appUserId,
-      changedByTicketId: actorColumns(actor).ticketId,
+      kind: system ? 'MARKED_LEFT_BY_SYSTEM' : 'MARKED_LEFT',
+      detail: { leftOn, accessBlockMode: record.accessBlockMode, from, ...(system ? { by: 'SYSTEM' } : {}) },
+      changedByAppUserId: by.appUserId,
+      changedByTicketId: by.ticketId,
     });
     // The alert of the highest level for the IT Admin and the reminder for the Super Admin to lock the account (`AC-3`, `QĐ-77c`).
     await this.audit.changed(

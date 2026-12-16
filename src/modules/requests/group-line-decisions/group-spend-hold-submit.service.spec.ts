@@ -15,7 +15,6 @@ import type { LineAmountRepo, NewLineAmount } from '../group-request/line-amount
 import { GroupRequestWriter } from '../group-request-submission/group-request-writer.service';
 import { GroupRequestService } from '../group-request-submission/group-request.service';
 import { GroupSubmissionFactsService } from '../group-request-submission/group-submission-facts.service';
-import { TransferGraceHoldContributions } from '../public/requests.extension-points';
 import { RequestLimitsService } from '../request-limits/request-limits.service';
 import type { RequestTermEndsService } from '../repricing/request-term-ends.service';
 import type { SpendEffectsService } from '../spend-effects/spend-effects.service';
@@ -138,7 +137,6 @@ describe('GroupSpendHold (B-5 submit-time price retention)', () => {
           provide: LicensingApi,
           useValue: { getSeatsHeldInPlans: jest.fn().mockResolvedValue({ items: [], total: 0 }) },
         },
-        { provide: TransferGraceHoldContributions, useValue: { all: () => [] } },
       ],
     }).compile();
     const requestFacts = moduleRef.get(RequestFactsService);
