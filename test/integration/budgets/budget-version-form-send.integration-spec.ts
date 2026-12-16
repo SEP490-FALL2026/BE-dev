@@ -175,7 +175,7 @@ describe('send a budget version with BM-12', () => {
   });
 
   it('C-57 sends using a combined workbook without a VERSION attachment', async () => {
-    const year = h.year + 10;
+    const year = h.year + 2;
     await h.openedCycle(year);
     const { version } = await versionFormExample(h, 'C57', 48_000_000, year);
     const id = await buildCycleForm(h, year);

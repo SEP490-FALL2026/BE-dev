@@ -4,11 +4,13 @@ import {
   CarriedOverContributions,
   type CarriedOverRow,
 } from '../../../src/modules/budgets/public/budgets.extension-points';
-import { BudgetHarness } from '../../support/budget-harness';
 import { BudgetAttachmentHarness } from '../../support/budget-attachment-harness';
 import { buildCycleForm, versionFormExample } from '../../support/budget-form';
 
-const h = new BudgetHarness();
+const h = new BudgetAttachmentHarness();
+
+beforeAll(async () => h.start(), 240_000);
+afterAll(async () => h.stop());
 
 describe('download a BM-12 version template', () => {
   let costCenterId: string;
@@ -50,11 +52,10 @@ describe('download a BM-12 version template', () => {
   }
 
   beforeAll(async () => {
-    await h.start();
     const { department, head } = await h.departmentWithHead('BM12-ENG');
     costCenterId = department.unitId;
     departmentId = department.id;
-    await h.ctx.sql.query(`UPDATE cost_centers SET code = 'ENG' WHERE id = $1`, [costCenterId]);
+    await h.ctx.sql.query(`UPDATE cost_centers SET code = 'ENG-SINGLE' WHERE id = $1`, [costCenterId]);
     const proposal = await h.budgetProposed(head, costCenterId, 48_000_000);
     const lines = [
       {
@@ -93,7 +94,6 @@ describe('download a BM-12 version template', () => {
 
   beforeEach(() => jest.spyOn(carried, 'rowsOf').mockResolvedValue(rows()));
   afterEach(() => jest.restoreAllMocks());
-  afterAll(async () => h.stop());
 
   it('C-1 downloads the system rows and cached totals with the correct attachment name', async () => {
     const { sheet, response } = await readSheet();
@@ -106,7 +106,7 @@ describe('download a BM-12 version template', () => {
     expect(sheet.getCell('I13').result).toBe(57_000_000);
     expect(sheet.getCell('I14').value).toBe(5_000_000);
     expect(sheet.getCell('I15').result).toBe(62_000_000);
-    expect(response.headers['content-disposition']).toContain(`filename="BM-12_ENG_${h.next}.xlsx"`);
+    expect(response.headers['content-disposition']).toContain(`filename="BM-12_ENG-SINGLE_${h.next}.xlsx"`);
   });
 
   it('C-20 includes only carried rows for a baseline without a proposal', async () => {
@@ -148,15 +148,10 @@ describe('download a BM-12 version template', () => {
 });
 
 describe('download a combined BM-12 template', () => {
-  const cycles = new BudgetAttachmentHarness();
-
-  beforeAll(async () => cycles.start(), 240_000);
-  afterAll(async () => cycles.stop());
-
   async function workbookOf(year: number) {
-    const response = await request(cycles.server())
+    const response = await request(h.server())
       .get(`/api/v1/budget-cycles/${year}/form-template`)
-      .set(cycles.as(cycles.finance))
+      .set(h.as(h.finance))
       .buffer(true)
       .parse((incoming, done) => {
         const chunks: Buffer[] = [];
@@ -171,15 +166,15 @@ describe('download a combined BM-12 template', () => {
   }
 
   async function draft(year: number, code: string, suffix: string) {
-    const example = await versionFormExample(cycles, suffix, 48_000_000, year);
-    await cycles.ctx.sql.query('UPDATE cost_centers SET code = $2 WHERE id = $1', [example.department.unitId, code]);
+    const example = await versionFormExample(h, suffix, 48_000_000, year);
+    await h.ctx.sql.query('UPDATE cost_centers SET code = $2 WHERE id = $1', [example.department.unitId, code]);
     return example;
   }
 
   it('C-38 orders the two department sheets and appends the warehouse reserve', async () => {
-    const year = cycles.year + 6;
-    await cycles.openedCycle(year);
-    await cycles.ctx.sql.query('UPDATE budget_cycles SET shared_pool_reserve_minor = 50000000 WHERE year = $1', [year]);
+    const year = h.year + 2;
+    await h.openedCycle(year);
+    await h.ctx.sql.query('UPDATE budget_cycles SET shared_pool_reserve_minor = 50000000 WHERE year = $1', [year]);
     await draft(year, 'ENG', 'C38E');
     await draft(year, 'DES', 'C38D');
     const workbook = await workbookOf(year);
@@ -188,28 +183,28 @@ describe('download a combined BM-12 template', () => {
   });
 
   it('C-47 resolves truncated sheet names and submits the second version by its Cost Center cell', async () => {
-    const year = cycles.year + 7;
-    await cycles.openedCycle(year);
+    const year = h.year + 3;
+    await h.openedCycle(year);
     await draft(year, 'ENGINEERING-PLATFORM-SERVICES1', 'C47A');
     const second = await draft(year, 'ENGINEERING-PLATFORM-SERVICES2', 'C47B');
     const book = await workbookOf(year);
     expect(book.worksheets.slice(0, 2).map((sheet) => sheet.name.length)).toEqual([31, 31]);
     expect(book.worksheets[1].name).toMatch(/~2$/u);
-    const form = await buildCycleForm(cycles, year);
-    await cycles.lockedCycle(year);
-    await request(cycles.server())
+    const form = await buildCycleForm(h, year);
+    await h.lockedCycle(year);
+    await request(h.server())
       .post(`/api/v1/budget-versions/${second.version.id}/submission`)
-      .set(cycles.as(cycles.finance))
+      .set(h.as(h.finance))
       .send({ formAttachmentId: form })
       .expect(200);
   });
 
   it('C-63 excludes detached drafts and revisions left by earlier releases', async () => {
-    const year = cycles.year + 8;
-    await cycles.openedCycle(year);
+    const year = h.year + 4;
+    await h.openedCycle(year);
     const { version: active } = await draft(year, 'ENG-LEGACY', 'C63E');
     const { version: legacy, proposal } = await draft(year, 'DES-LEGACY', 'C63D');
-    const sql = cycles.ctx.sql;
+    const sql = h.ctx.sql;
     await sql.query(
       `INSERT INTO budget_versions
       SELECT (jsonb_populate_record(NULL::budget_versions, to_jsonb(v) || jsonb_build_object(

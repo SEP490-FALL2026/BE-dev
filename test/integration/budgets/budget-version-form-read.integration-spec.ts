@@ -114,7 +114,7 @@ describe('read the stored BM-12 check', () => {
   });
 
   it('C-49 clears the cycle form reference and both snapshots on editing a returned version', async () => {
-    const year = h.year + 10;
+    const year = h.year + 2;
     await h.openedCycle(year);
     const { version } = await versionFormExample(h, 'C49', 48_000_000, year);
     const id = await buildCycleForm(h, year);

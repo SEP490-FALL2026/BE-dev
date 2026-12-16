@@ -6,7 +6,7 @@ const h = new BudgetAttachmentHarness();
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 describe('files of a budget cycle', () => {
-  let offset = 15;
+  let offset = 0;
   let boss: Awaited<ReturnType<BudgetAttachmentHarness['staff']>>;
   const path = (year: number) => `/api/v1/budget-cycles/${year}`;
   const post = (route: string) => request(h.server()).post(route).set(h.as(h.finance));

@@ -18,7 +18,7 @@ describe('concurrent changes to budget cycle files', () => {
   afterAll(async () => h.stop());
 
   it('C-58 keeps one of two simultaneous ceiling workbooks and withdraws the losing copy', async () => {
-    const year = h.year + 35;
+    const year = h.next;
     await h.openedCycle(year);
     const bytes = await ceilingFormWorkbook(year);
     const first = await declareCycleFile(h, year, 'CEILING', bytes);
@@ -39,7 +39,7 @@ describe('concurrent changes to budget cycle files', () => {
   });
 
   it('C-59 serializes a submission and removal of the same CYCLE_FORM under the cycle lock', async () => {
-    const year = h.year + 36;
+    const year = h.year + 2;
     await h.openedCycle(year);
     const { version } = await versionFormExample(h, 'RACE', 48_000_000, year);
     const id = await buildCycleForm(h, year);
