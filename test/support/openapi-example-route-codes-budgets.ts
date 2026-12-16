@@ -311,3 +311,30 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       ],
     },
   };
+
+export const API_COVERAGE_BUDGET_VERSIONS = [
+  'POST /api/v1/budget-versions',
+  'GET /api/v1/budget-versions',
+  'GET /api/v1/budget-versions/{id}',
+  'GET /api/v1/budget-versions/{id}/form-template',
+  'GET /api/v1/budget-versions/{id}/attachments',
+  'POST /api/v1/budget-versions/{id}/attachments',
+  'POST /api/v1/budget-versions/{id}/attachments/{attachmentId}/removal',
+  'PUT /api/v1/budget-versions/{id}',
+  'GET /api/v1/budget-versions/{id}/history',
+  'POST /api/v1/budget-versions/{id}/submission',
+  'POST /api/v1/budget-versions/{id}/decision',
+] as const;
+
+export const SUCCESS_MESSAGES_BUDGET_VERSIONS = {
+  budgetVersionAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
+  budgetVersionAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetVersionAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
+  budgetVersionCreate: 'BUDGET_VERSION.CREATED',
+  budgetVersionDecide: 'BUDGET_VERSION.DECIDED',
+  budgetVersionGet: 'BUDGET_VERSION.FETCHED',
+  budgetVersionHistoryList: 'BUDGET_VERSION.HISTORY_LISTED',
+  budgetVersionList: 'BUDGET_VERSION.LISTED',
+  budgetVersionSend: 'BUDGET_VERSION.SENT',
+  budgetVersionUpdate: 'BUDGET_VERSION.UPDATED',
+} as const;

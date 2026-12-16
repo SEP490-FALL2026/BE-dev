@@ -1,3 +1,4 @@
+import { API_COVERAGE_BUDGET_VERSIONS } from './openapi-example-route-codes-budgets';
 import { API_COVERAGE_PROVISIONING_EVIDENCE } from './api-coverage-manifest-provisioning-evidence';
 import { API_COVERAGE_ORGANIZATION } from './api-coverage-manifest-organization';
 import { API_COVERAGE_REDESIGN } from './api-coverage-manifest-redesign';
@@ -69,17 +70,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/budget-proposals/{id}/withdrawal',
   'POST /api/v1/budget-proposals/{id}/return',
   'POST /api/v1/budget-proposals/{id}/resubmission',
-  'POST /api/v1/budget-versions',
-  'GET /api/v1/budget-versions',
-  'GET /api/v1/budget-versions/{id}',
-  'GET /api/v1/budget-versions/{id}/form-template',
-  'GET /api/v1/budget-versions/{id}/attachments',
-  'POST /api/v1/budget-versions/{id}/attachments',
-  'POST /api/v1/budget-versions/{id}/attachments/{attachmentId}/removal',
-  'PUT /api/v1/budget-versions/{id}',
-  'GET /api/v1/budget-versions/{id}/history',
-  'POST /api/v1/budget-versions/{id}/submission',
-  'POST /api/v1/budget-versions/{id}/decision',
+  ...API_COVERAGE_BUDGET_VERSIONS,
   'GET /api/v1/controlled-waits',
   'GET /api/v1/step-congestion',
   'GET /api/v1/step-congestion/steps',
