@@ -1,6 +1,6 @@
-# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.3 — 16/12/2026
+# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.4 — 16/12/2026
 
-> **Trạng thái:** bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). **Chưa giao code** cho tới khi readiness trên 0.3 đạt.
+> **Trạng thái:** bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). **Chưa giao code** cho tới khi readiness trên 0.3 đạt.
 >
 > - **Nền code:** `origin/dev` `30852d362`. Số dòng trong tài liệu chỉ để tra nhanh; coder tìm lại theo **tên hàm** trên SHA bắt đầu làm.
 > - **Điều kiện bắt đầu code:** Đợt 3 (`../d3-luat-request-2026-12-16/`, làn A-cat, A-req, B) đã merge hết vào `dev`. Điều phối ghi SHA bắt đầu và tên migration chính thức vào mục "Bắt đầu" của PLAN trước khi giao.
@@ -274,8 +274,57 @@ Mặc định: ngày test cố định; A giữ `SPENDING_APPROVER`; dòng M365 
 - Migration: `create-migration` + `prisma-migration-reviewer`.
 - Luật GAP: `PROMPT-CODER-LUAT-CUNG.md`.
 
+## 11. Sửa 0.4 sau readiness 0.3 (`egm/09`; thắng mọi mục trên)
+
+### 11.1. Fixture `AssignmentRecord` (Blocker 1)
+
+- Commit M2 thêm `roleRight: false`, `roleRightOriginId: null`, `roleRightLotId: null` vào object `AssignmentRecord` dựng tay ở `licensing/assignment/assignment.policy.spec.ts` (`bot`) và `licensing/machine-account/machine-account.policy.spec.ts` (`seat()`); hai tệp vào allowlist M2. Mọi chỗ khác dựng `AssignmentRecord` bằng literal (tìm bằng `pnpm typecheck` sau khi thêm trường) ⟹ sửa cùng commit, ghi tên tệp ở PROGRESS; tệp ngoài `src/modules/licensing/**` và `test/**` ⟹ `GAP`, dừng.
+
+### 11.2. Chi phí — điểm lọc và điểm cộng (Major 2, thay phần tương ứng của §3.6)
+
+- **Cờ:** chọn `role_right` một lần ở `AssignmentSeatMonthRepo.loadHeldSeats` (dùng chung cho `getSeatsOfMonth` và `getSeatsInForceOn`); hai mapper chỉ đặt `roleRight: true` khi cờ DB bật.
+- **Lọc:** (1) `budgets/seat-month/seat-month-seat-facts.service.ts` bỏ ghế `roleRight` trước khi tạo đầu vào chia tiền; (2) `budgets/running-uncommitted/running-uncommitted-facts.service.ts` bỏ ghế `roleRight` trước khi tìm Cost Center. **Không** lọc ở tập ghế dòng kho dùng để đếm seat-ngày.
+- **Cộng:** `roleRightMinor` đi qua `poolPeriodMonthCost` → `evaluatePeriodCosts` → `buildLineDetail` (chi tiết dòng) → `unallocatedMinorOf`, và **cả hai nhánh** của `yearFigures` (có `only` và toàn công ty) cộng `roleRightMinor` vào tổng năm và vào `unallocatedMinor` năm. `SeatMonthPoolService.PoolLineFigures` giữ 6 trường.
+- **Fixture phải sửa theo trường mới (allowlist T5):** `shared-pool-line-alert.service.spec.ts`, `budget-table-view.service.spec.ts`, `test/http/budgets/budget-summary.http-spec.ts`, cùng các spec của tệp đã sửa.
+
+### 11.3. VD-24 — mốc đọc và đối chứng (Major 1, Major 3; thay VD-24, MUT-8, MUT-10)
+
+- **VD-24 (a):** dữ liệu như §6, thuê bao M365 bắt đầu **01/12/2026** (không có tháng nào khác trong năm 2026); kỳ ngân sách 2026 tiền VND, dự phòng kho 5.000.000. Ngày tổ chức **01/01/2027**: chốt seat-tháng 12/2026, rồi (i) `SharedPoolLineFactsService.linesOfMonth(2026-12)` dòng M365: `roleRightMinor = 2.500.000`, `idleCostMinor = 600.000`, `unallocatedMinor = 3.100.000`; (ii) tổng quan ngân sách 2026: `sharedPoolLines.roleRight = 2.500.000`, `sharedPoolLines.idleCost = 600.000`, `sharedPoolUnallocated = 3.100.000`, `sharedPoolOverReserve = false`; (iii) bảng seat-tháng 12/2026 không có hàng nào `assignmentId` = quyền của A, có hàng của E (ENG, 3.100.000).
+- **VD-24 (b):** **bộ dữ liệu riêng** (không dùng chung với (a)): ngày tổ chức **15/12/2026**, chưa chốt tháng 12; FIN có Cost Center thật; thuê bao trả 3 ghế; A giữ quyền theo vai, F (FIN) giữ một ghế thường; dự báo chạy của Cost Center FIN **gồm** ghế của F và **không** gồm ghế của A.
+- **MUT-8:** bỏ bộ lọc ở `seat-month-seat-facts.service.ts` ⟹ VD-24 (a)(iii) đỏ (có hàng của A ở FIN).
+- **MUT-10:** bỏ ghế `roleRight` khỏi **đầu vào** của `poolPeriodMonthCost` (trước cả hai phép đếm) ⟹ VD-24 (a)(i) đỏ ở `idleCostMinor` (3.100.000) và `roleRightMinor` (0). Test kiểm **riêng** từng khoản, không chỉ tổng.
+- **MUT-11 (mới):** bỏ bộ lọc ở `running-uncommitted-facts.service.ts` ⟹ VD-24 (b) đỏ.
+
+### 11.4. Lịch 2 connection (Major 4; bổ sung §8)
+
+- **Chờ đúng khóa:** thêm helper test `waitUntilBlockedBy(sql, { blockerPid, count })` ở `test/support/lock-wait.ts` dùng `pg_blocking_pids(pid)` (theo mẫu `super-admin-recovery-harness.ts`): chờ đến khi đúng `count` backend **khác nhau** đang bị `blockerPid` (hoặc backend đã đăng ký) chặn. Gửi request thứ hai chỉ sau khi request thứ nhất được thấy chờ đúng blocker. Ngân sách chờ của suite ≤ 2.500 ms mỗi bước (nhỏ hơn `DB_LOCK_TIMEOUT_MS` 3.000 ms của test), lỗi ghi rõ bước. `holder` nhả trong `finally`; đợi **cả hai** request trả về rồi mới `DROP TRIGGER`/`DROP FUNCTION`.
+- **VD-13:** dùng **hai workspace** (hai thuê bao, mỗi thuê bao một dòng cùng plan) để fixture qua ràng buộc K2. Mã đúng: request 1 bị advisory của `holder` chặn; request 2 bị request 1 chặn ở `employees`. Mã MUT-4: cả hai bị `holder` chặn. Bước chờ thứ hai chấp nhận **một trong hai** hình (đếm phiên bị chặn trực tiếp hoặc gián tiếp bởi `holder`, tổng 2). Sau khi nhả: kiểm **số Assignment của A cho gói = 1 trước**, rồi mới kiểm mã HTTP (201 + 409).
+- **VD-14:** cả hai luồng khóa thuê bao trước dòng; `holder` khóa dòng ⟹ request 1 chờ `holder` ở dòng, request 2 chờ request 1 ở thuê bao. Request mở cấp gửi đích `subscriptionId`, người nhận E ≠ A. Kiểm đúng quan hệ chờ đó, rồi kết quả; writer của Request tự kiểm lại sức chứa sau khóa.
+- **VD-15 / VD-16:** `holder` trên `employees` của A cho cả hai lượt; người sửa hồ sơ / đổi vai là một Super Admin khác A. `changeRole` lấy advisory nhóm vai → `employees FOR SHARE` → `app_users`.
+
+### 11.5. VD-25 — fixture bắt lọc nhầm nguồn tác vụ (Major 5; thay VD-25)
+
+- **(a):** hàng của A có tác vụ **`DEPARTURE`** đã `CLOSED_FAILED`, trên đó có lý do `ROLE_ENDED` còn đứng `reference_id` = hàng (dựng bằng fixture SQL); không tác vụ sống. Kiểm **trực tiếp** `AssignmentRepo.openRoleRights` không trả hàng của A; `sweep` không thêm tác vụ / lý do.
+- **(b):** sau (a), hồ sơ nghỉ việc của A hiệu lực và IT **mở thu hồi** theo luồng nghỉ việc hiện có ⟹ tác vụ `DEPARTURE` sống mới; `openRoleRights` **trả** hàng của A; `sweep` thêm lý do `ROLE_ENDED` vào tác vụ đó, không mở tác vụ mới.
+- `L` (§3.5) = có tác vụ `REVOKE` của hàng thỏa predicate của `ProvisioningTaskRepo.lockLiveRevocation` (đọc, không khóa).
+
+### 11.6. T2 — phân rã và tệp hợp đồng (Major 6)
+
+- `licensing/role-right/`: `role-right-grant.service.ts` (giao dịch ghi §3.1), `role-right-source.service.ts` (kiểm và khóa nguồn K2/K4, bước 6–7), `role-right-query.service.ts` (danh sách §3.2), `role-right.controller.ts`, `role-right.dto.ts`, `role-right.errors.ts`, `role-right.http-errors.ts`. Mỗi service ≤ 8 dependency (`docs/rules/module-structure.md`).
+- Danh sách: một truy vấn SQL xếp hạng hàng hiện tại của mọi chuỗi (cùng biểu thức với `currentOfRoleRightChain`), chọn hàng **trước** khi lọc phạm vi IT và phân trang; tên ứng dụng / gói qua `CatalogApi.getPlanSummaries`, danh tính qua `OrganizationReadApi.getEmployees` (theo lô); "hôm nay" qua `OrganizationReadApi.businessToday`.
+- Listener T3 đăng ký qua `EvidenceReadAccess` công khai của Catalog (`catalog/public/catalog.extension-points.ts`).
+- Thêm vào allowlist T2: `test/support/openapi-example-manifest.ts` (hoặc tệp phân mảnh mà manifest đó nạp — ghi tên ở PROGRESS) cho `ROLE_RIGHT.GRANTED`, `ROLE_RIGHT.LISTED`.
+
+### 11.7. Minor
+
+- Chữ ký job: `AssignmentRepo.openRoleRights(afterId, take)` (không `today`).
+- Bước 2 §3.1: bắt `EmployeeNotFoundError` (repo nhân viên ném khi thiếu hàng) ⟹ 404 `ROLE_RIGHT.BENEFICIARY_NOT_FOUND`.
+- Insert bước 9: `isMachineAccount: false`, `machineAccountNote: null`, `reason: null`, `predecessorId: null`, `baselineImportId: null`, `createdByAppUserId` = actor.
+- VD-21: tạo carry qua luồng gia hạn thật (chép IT phụ trách P1 sang P2), rồi đặt IT phụ trách của P2 thành V bằng fixture, giữ X ở P1; danh sách, `GET /evidence-files` và `POST …/links` dùng id hàng gốc và cùng ngày tổ chức ở mỗi mốc. **Không** dùng `liveSuccessorOf` cho listener (chọn hàng `valid_until IS NULL` quá sớm).
+
 ## 10. Lịch sử
 
 - 0.1 (16/12/2026): bản nháp từ SPEC Đợt 3 R8.
 - 0.2 (16/12/2026): sau EGM 7 vòng (`egm/01…07`): mở CHECK nguồn; thêm `role_right_origin_id`; bằng chứng gắn sớm với id sinh trước; K4 kiểm `keyBinding`, IT phụ trách trên bản đã khóa; K2 chặn thuê bao đang hủy; chặn `expectedEndDate` quá khứ; carry giữ `granted_on`; seat-tháng một đoạn không dựa placement; bảng mã lỗi; bảng tầng khóa và lịch 2 connection; E1–E6 (`D16-AJ`).
 - 0.3 (16/12/2026): sau readiness `egm/08` và `D16-AL`: bắt `EvidenceFileInvalidError` (`reason` = `problem`), VD-9 dùng tệp của Y; `REVOCATION_SOURCES` + OpenAPI về M1; chi phí chuyển sang khoản _Quyền theo vai_ của dòng kho (bỏ seat-tháng cho ghế này, không đổi schema seat-tháng, bỏ khỏi dự báo phòng); carry **không** chép `granted_on`, `grantedOn` đọc từ hàng gốc; điều kiện loại ứng viên của job theo bảng lý do (VD-25); "hàng hiện tại của chuỗi" dùng chung cho danh sách và listener, VD-21 hai IT; lịch 2 connection bằng `holder` + trigger chỉ cho test (VD-13); FK `ON DELETE RESTRICT ON UPDATE CASCADE` hai phía; envelope `VALIDATION_ERROR`, mã đầy đủ bước 7; 25 VD / 10 MUT.
+- 0.4 (16/12/2026): §11 sau readiness `egm/09`: fixture `AssignmentRecord`; điểm lọc / cộng chi phí và hai nhánh tổng năm; VD-24 mốc 01/01/2027 + đối chứng dự báo, MUT-10 rõ, MUT-11 mới; helper chờ đúng khóa và lịch VD-13–16; VD-25 fixture `DEPARTURE`; T2 tách ba service; các Minor. 25 VD / 11 MUT.

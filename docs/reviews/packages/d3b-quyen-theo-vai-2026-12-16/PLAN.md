@@ -1,6 +1,6 @@
-# PLAN Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.3 — 16/12/2026
+# PLAN Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.4 — 16/12/2026
 
-> SPEC thắng PLAN. Chưa giao code cho tới khi readiness trên 0.3 đạt.
+> SPEC thắng PLAN. Chưa giao code cho tới khi readiness trên 0.4 đạt.
 >
 > - **Một làn:** Neon (coder), nhánh `feat/d3b-role-right`.
 > - **Skill coder:** `superpowers:executing-plans` + `superpowers:test-driven-development` từng task; `create-migration` + `prisma-migration-reviewer` cho T1; `superpowers:verification-before-completion` cuối làn.
@@ -98,3 +98,11 @@
 | Đổi kiểu công khai làm vỡ typecheck         | Enum Prisma + kiểu TS + OpenAPI cùng commit M1 (T1)                                              |
 | Tiền tính trùng hoặc mất                    | Ghế quyền theo vai: không seat-tháng, có trong `heldSeatDays`, khoản riêng; VD-24, MUT-8, MUT-10 |
 | Test song song treo thay vì đỏ              | Lịch `holder` + trigger test (SPEC §8): mã đúng và mã đột biến đều đủ số phiên chờ               |
+
+## Sửa 0.4 (đi cùng SPEC 0.4 §11 — thắng mọi mục trên)
+
+- **T1 commit M2:** thêm `licensing/assignment/assignment.policy.spec.ts`, `licensing/machine-account/machine-account.policy.spec.ts` (SPEC §11.1).
+- **T2:** tách `role-right-grant.service.ts`, `role-right-source.service.ts`, `role-right-query.service.ts` thay `role-right.service.ts`; thêm `test/support/openapi-example-manifest.ts` (hoặc tệp phân mảnh nó nạp); `test/support/lock-wait.ts` (`waitUntilBlockedBy`) cho lịch SPEC §11.4.
+- **T4:** `AssignmentRepo.openRoleRights(afterId, take)`; VD-25 theo SPEC §11.5 (kiểm trực tiếp truy vấn ứng viên).
+- **T5:** điểm lọc / cộng theo SPEC §11.2 (`assignment-seat-month.repo.ts` `loadHeldSeats`, `seat-month-seat-facts.service.ts`, `running-uncommitted-facts.service.ts`, `shared-pool-line.policy.ts`, `shared-pool-line-facts.service.ts` — `evaluatePeriodCosts`, `buildLineDetail`, hai nhánh `yearFigures`); thêm `shared-pool-line-alert.service.spec.ts`, `budget-table-view.service.spec.ts`, `test/http/budgets/budget-summary.http-spec.ts`. VD-24 theo SPEC §11.3; MUT-8, MUT-10, **MUT-11**.
+- Cuối làn: MUT-1 → MUT-11.
