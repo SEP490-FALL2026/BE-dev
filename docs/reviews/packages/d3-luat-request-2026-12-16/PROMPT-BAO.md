@@ -7,7 +7,7 @@ Bạn code hai làn của Bảo, theo thứ tự:
 1. **A-cat:** R1 bỏ GH-2, R4 bỏ `dataLossOnRemoval`, R5 đổi tên đối chiếu seat, R7 chặn hóa đơn K2 theo Request, R6 `planSwitch` trên 4 danh sách, R3 tier.
 2. **B:** R9 kỳ ngân sách của phòng, R11 `ASK` đáp từ quỹ dự phòng, R10 giải trình quý kèm BM-10.
 
-Làn A-req và C của Neon chạy song song.
+Neon làm làn A-req song song với A-cat (làn C / R8 tách sang Đợt 3b).
 
 ## Điều kiện bắt đầu
 

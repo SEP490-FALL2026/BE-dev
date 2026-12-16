@@ -2,7 +2,7 @@
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
-**Mục tiêu:** cài đúng SPEC 0.3 gồm R1 → R12, chia bốn làn A-cat, A-req, B, C.
+**Mục tiêu:** cài đúng SPEC gồm R1 → R12 trừ R8 (R8 tách sang Đợt 3b, "Sửa 1.6"), chia ba làn A-cat, A-req, B.
 
 **Kiến trúc:** module giữ ranh giới theo ADR-0019: chỉ gọi module khác qua `public/` hoặc extension point. Đề xuất phần mềm nằm ở `licensing/department-tools`. Quyền theo vai là capability mới `licensing/role-right/`. Tệp giải trình chép khuôn tệp `ADJUSTMENT_REQUEST` của 1c.
 
@@ -292,7 +292,7 @@ Mỗi repo đọc thêm `switch_from_assignment_id` của trang. Cột này có 
 
 ### Task B1 — R9
 
-**Tạo** `src/modules/budgets/cycle/department-cycles/department-cycles.{controller,service,dto}.ts`:
+**Tạo** `src/modules/budgets/department-cycles/department-cycles.{controller,service,dto,repo,errors,http-errors}.ts` (SPEC §12.14.4 mục 2):
 
 - `GET /v1/departments/:id/budget-cycles`, `operationId: 'departmentBudgetCycleList'`.
 - Quyền: `RequireRolesOrGrants(['FINANCE','SPENDING_APPROVER','MANAGER'], ['MANAGER'])`, như `budget-cycles.controller.ts:261`.
@@ -724,6 +724,9 @@ Theo SPEC §11.4.
 ## Sửa 1.6 (đi cùng SPEC 1.6 §12.14 — thắng mọi mục trên)
 
 - **R8 / task C1 / làn C tách sang Đợt 3b** (`D16-AH`). Mọi mục C1 ở trên (Task C1, "Sửa 0.4" C1, "Sửa 0.5" C1, "Sửa 1.1"–"Sửa 1.5" C1), hàng VD 33–43 và biến thể ở bảng "VD → test", MUT-6 → MUT-10, MUT-17/17b/17c, và mọi dòng "Tệp chung" chỉ thuộc C1 **không làm** trong Đợt 3. Neon chỉ làm làn A-req.
-- Ràng buộc chung mục 2–3 (ghi quyền theo vai tranh ghế, đổi vai lúc ghi R8) chuyển theo Đợt 3b.
+- Mục 2–3 của "Trọng tâm review" (ghi quyền theo vai tranh ghế, đổi vai lúc ghi R8) chuyển theo Đợt 3b.
+- Bảng "Tệp chung": mọi phần ghi cho **C** không áp dụng trong Đợt 3.
+- **B1:** cặp mặc định cho mọi vai và VD-45d (SPEC §12.10.4 mục 2) **vẫn thuộc Đợt 3** (§12.14.4 mục 1).
+- **R12 (Neon):** vẫn bỏ `IT_REJECTED` ở `requests/renewal-apply/renewal-request.repo.ts` và test theo `R12-INVENTORY.md` (§12.14.4 mục 3).
 - **B1 (Bảo):** thêm `budgets/department-cycles/department-cycles.errors.ts`, `department-cycles.http-errors.ts` (404 `DEPARTMENT.NOT_FOUND`, SPEC §12.14.2); VD-45c kiểm mã trên dây.
 - Thứ tự merge Đợt 3: A-cat ⟹ A-req ⟹ B.

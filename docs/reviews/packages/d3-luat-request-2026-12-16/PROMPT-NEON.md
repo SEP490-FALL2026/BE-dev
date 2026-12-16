@@ -2,9 +2,6 @@
 
 **Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.6 > PLAN 1.6 > prompt này > skill > tài liệu repo. Trong SPEC: §12.14 > §12.13 > §12.12 > §12.11 > §12.10 > §12.9 > §12.1–§12.8 > §11 > §1–§10; trong PLAN: "Sửa 1.6" > "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
 
-- Trong SPEC: §12 thắng §11, §11 thắng §1–§10.
-- Trong PLAN: mục "Sửa 0.5" thắng "Sửa 0.4", "Sửa 0.4" thắng phần trên.
-
 Bạn code làn A-req của Neon (làn C / R8 tách sang Đợt 3b):
 
 1. **A-req.**
@@ -68,7 +65,7 @@ Gate `migration-order` đỏ ⟹ dừng phiên, báo điều phối. Không tự
 1. Giống luật 1–3 và 5–8 của `PROMPT-BAO.md`.
    - Ở luật 8: push chỉ `feat/d3-a-req`, `mut/d3-*`.
 2. Chỉ sửa tệp trong task của làn mình và phần của mình trong bảng "Tệp chung". R12 được sửa mọi tệp theo `R12-INVENTORY.md` và mọi tệp do `pnpm typecheck` báo sau khi xóa thư mục.
-3. **R8 không thuộc Đợt 3** (§12.14): không tạo `role-right/`, không sửa luồng thu hồi, gia hạn hay cổng mở thu hồi.
+3. **R8 không thuộc Đợt 3** (§12.14): không tạo `role-right/`, không làm thay đổi thu hồi / gia hạn / cổng mở thu hồi do R8 thiết kế. R12 vẫn bỏ `IT_REJECTED` ở `renewal-request.repo.ts` và test theo `R12-INVENTORY.md` (§12.14.4 mục 3).
 4. **R12:**
    - Không xóa chỗ nào là `NEW_APPLICATION` của R2.
    - Không xóa `CatalogApi.findCatalogEntryOfSoftware` cùng helper của nó.

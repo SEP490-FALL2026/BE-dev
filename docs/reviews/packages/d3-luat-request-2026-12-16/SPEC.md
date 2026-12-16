@@ -1081,3 +1081,9 @@ Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới s�
 #### 12.14.3. Số route
 
 - Đợt 3 sau khi tách: A-cat 0, A-req +0 −10, B +2. Không còn `C +3` / `C +4`.
+
+#### 12.14.4. Làm rõ sau readiness §12.14 (`egm/12-readiness-hep-s12.14.md`)
+
+1. **Phần R9 vẫn thuộc Đợt 3** dù nằm trong các mục §12.10–§12.13 vừa liệt kê ở §12.14.1: §12.6, §12.8.3, §12.9.3, **§12.10.4 mục 2 (cặp mặc định cho mọi vai, VD-45d, ba hàm `OrganizationReadApi`)**, §12.11.7, §12.12.3, §12.13.3, §12.14.2. Chỉ phần R8 của các mục đó chuyển sang Đợt 3b.
+2. **Một đường dẫn cho R9:** toàn bộ controller, service, DTO, repo, lỗi và mapper ở capability **`budgets/department-cycles/`** (`department-cycles.{controller,service,dto,repo,errors,http-errors}.ts`), không dùng `budgets/cycle/department-cycles/`. Controller bọc lời gọi service bằng mapper mới (như các controller `budgets` khác) và khai ví dụ 404 `DEPARTMENT.NOT_FOUND` trong `@ApiErrorResponses`. VD-45c: UUID hợp lệ chưa tồn tại ⟹ 404, `error.code = 'DEPARTMENT.NOT_FOUND'`; phòng có thật chưa từng có Cost Center (tạo bằng `createDepartment` trực tiếp, không qua `ProvisioningHarness.department` vì hàm đó tự tạo Cost Center) ⟹ 200, `items = []`, `total = 0`.
+3. **R12 vẫn dọn gia hạn phần enum:** lệnh "không sửa luồng gia hạn" trong prompt Neon chỉ cấm thay đổi gia hạn **do R8 thiết kế**. R12 vẫn bỏ `IT_REJECTED` ở `requests/renewal-apply/renewal-request.repo.ts` (`ENDED_STATES`) và các test liệt kê trong `R12-INVENTORY.md`.
