@@ -1,7 +1,9 @@
+import ExcelJS from 'exceljs';
+import { integerCell } from '../../../infrastructure/spreadsheet/cells';
 import type { DemoRunContext } from '../demo-run.types';
 import { person } from '../demo-step-kit';
 import { DEFAULT_RESERVE_PERCENT } from './budget-targets';
-import { type BudgetLine, type BuiltFile, bm10Workbook, versionWorkbook } from './file-builders';
+import { type BudgetLine, type BuiltFile, bm10Workbook, XLSX_TYPE } from './file-builders';
 
 const departmentOf = (ctx: DemoRunContext, code: string) =>
   ctx.fixture.departments.find((candidate) => candidate.code === code);
@@ -56,60 +58,54 @@ export async function proposalFile(
   );
 }
 
-/** The share of the base a reserve amount is, to one decimal, for the explaining file (a version records no share). */
-const shareOf = (reserve: number, base: number): number => (base === 0 ? 0 : Math.round((reserve * 1000) / base) / 10);
+/** Fits the final amounts of a generated BM-12 worksheet to the approved draft figures. */
+export function fitVersionSheet(sheet: ExcelJS.Worksheet, baseMinor: bigint, reason: string): void {
+  const firstLine = 9;
+  let baseRow = sheet.rowCount - 2;
+  let delta = baseMinor;
+  for (let row = firstLine; row < baseRow; row++) {
+    delta -= integerCell(sheet.getCell(row, 9).value) ?? 0n;
+  }
 
-interface Money {
-  amount: string;
+  if (delta > 0n) {
+    sheet.insertRow(baseRow, [null, null, 'Điều chỉnh', null, null, null, null, null, Number(delta), reason]);
+    baseRow += 1;
+  } else {
+    for (let row = baseRow - 1; row >= firstLine && delta < 0n; row--) {
+      const amount = integerCell(sheet.getCell(row, 9).value) ?? 0n;
+      if (amount <= 0n) continue;
+      const cut = amount < -delta ? amount : -delta;
+      sheet.getCell(row, 9).value = Number(amount - cut);
+      sheet.getCell(row, 10).value = reason;
+      delta += cut;
+    }
+  }
+
+  const reserve = integerCell(sheet.getCell(baseRow + 1, 9).value) ?? 0n;
+  const firstAmount = Math.min(firstLine, baseRow - 1);
+  sheet.getCell(baseRow, 9).value = {
+    formula: 'SUM(I' + firstAmount + ':I' + (baseRow - 1) + ')',
+    result: Number(baseMinor + (delta < 0n ? -delta : 0n)),
+  };
+  sheet.getCell(baseRow + 2, 9).value = {
+    formula: 'I' + baseRow + '+I' + (baseRow + 1),
+    result: Number(baseMinor + (delta < 0n ? -delta : 0n) + reserve),
+  };
 }
 
-interface VersionView {
-  costCenter: { code: string };
-  year: number;
-  number: number;
-  proposalId: string | null;
-  base: Money;
-  reserve: Money;
-  reserveReason: string | null;
-  baseReason: string | null;
-}
-
-/**
- * The file Finance attaches to a draft version: the figures are the ones the system holds right now (`GET /budget-versions/{id}`, and the
- * proposal it came from), so every number in the file is a number of the system (SPEC S23 section 3, Q-E).
- */
 export async function versionFile(
   ctx: DemoRunContext,
   finance: string,
   versionId: string,
   fileName: string,
 ): Promise<BuiltFile> {
-  const { version } = await ctx.api.call<{ version: VersionView }>(finance, 'GET', `/budget-versions/${versionId}`);
-  const agreedBase = Number(version.base.amount);
-  const requested = version.proposalId
-    ? Number(
-        (
-          await ctx.api.call<{ proposal: { requestedAmount: Money } }>(
-            finance,
-            'GET',
-            `/budget-proposals/${version.proposalId}`,
-          )
-        ).proposal.requestedAmount.amount,
-      )
-    : agreedBase;
-
-  return versionWorkbook(
-    {
-      costCenterCode: version.costCenter.code,
-      year: version.year,
-      versionNumber: version.number,
-      proposedBase: requested,
-      proposedPercent: DEFAULT_RESERVE_PERCENT,
-      agreedBase,
-      agreedReserve: Number(version.reserve.amount),
-      agreedPercent: shareOf(Number(version.reserve.amount), agreedBase),
-      reason: version.reserveReason ?? version.baseReason ?? 'Số đã chốt đi theo đề xuất của trưởng phòng.',
-    },
-    fileName,
-  );
+  const path = '/budget-versions/' + versionId;
+  const [{ version }, template] = await Promise.all([
+    ctx.api.call<{ version: { base: { amount: string }; baseReason: string | null } }>(finance, 'GET', path),
+    ctx.api.download(finance, path + '/form-template'),
+  ]);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Uint8Array.from(template).buffer);
+  fitVersionSheet(book.worksheets[0], BigInt(version.base.amount), version.baseReason ?? 'Theo số chốt của Finance.');
+  return { fileName, contentType: XLSX_TYPE, bytes: new Uint8Array(await book.xlsx.writeBuffer()) };
 }

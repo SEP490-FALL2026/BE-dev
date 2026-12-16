@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { VersionFormRepo } from '../budget-forms/version-form.repo';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
 import { VersionAccessService } from '../version/version-access.service';
 import { VersionHistoryService } from '../version/version-history.service';
@@ -20,6 +21,7 @@ export class BudgetAttachmentRemovalService {
     private readonly history: VersionHistoryService,
     private readonly audit: AuditApi,
     private readonly facts: BudgetFactsService,
+    private readonly versionForms: VersionFormRepo,
   ) {}
 
   async remove(actor: AuthenticatedPrincipal, versionId: string, attachmentId: string): Promise<BudgetAttachmentWire> {
@@ -33,6 +35,7 @@ export class BudgetAttachmentRemovalService {
 
       const removedAt = new Date();
       await this.attachments.markRemoved(tx, record.id, actor.employeeId, removedAt);
+      if (version.state === 'CHANGES_REQUESTED') await this.versionForms.clear(tx, versionId);
 
       await this.history.attachmentRemoved(tx, actor, version, {
         attachmentId: record.id,

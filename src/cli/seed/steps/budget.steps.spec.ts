@@ -122,6 +122,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
         return Promise.resolve({ year: 2026, status: cycleLocked ? 'LOCKED' : 'OPEN' });
       }
       if (method === 'POST' && path.endsWith('/submission')) {
+        expect(body).toEqual({ formAttachmentId: 'uploaded-file-1' });
         events.push(`submit:${path}:${cycleLocked ? 'LOCKED' : 'OPEN'}`);
         const id = path.split('/')[2];
         const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-DES';

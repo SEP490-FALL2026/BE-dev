@@ -1,11 +1,12 @@
 import { Test } from '@nestjs/testing';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { VersionFormService } from '../budget-forms/version-form.service';
 import { BudgetYearLockRepo } from '../budget/budget-year-lock.repo';
 import { ProposalRepo } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
 import { VersionViewService } from '../budget/version-view.service';
-import { CarriedOverContributions } from '../public/budgets.extension-points';
+import { CarriedOverContributions, type CarriedOverRow } from '../public/budgets.extension-points';
 import { VersionAccessService } from './version-access.service';
 import { VersionFigures } from './version-figures.service';
 import { VersionService } from './version.service';
@@ -24,13 +25,22 @@ it('VD-48b: refuses to send when the total is one dong below the floor with pend
   };
   const setSent = jest.fn().mockResolvedValue(undefined);
   const carriedOver = new CarriedOverContributions();
-  const totals = jest.spyOn(carriedOver, 'totalsByGroup').mockResolvedValue({
-    approved: new Map([['cc', 2_000_000n]]),
-    pendingSpend: new Map([['cc', 500_000n]]),
-  });
+  const rows = jest
+    .spyOn(carriedOver, 'rowsOf')
+    .mockResolvedValue([
+      { costCenterId: 'cc', group: 'APPROVED', amountMinor: 2_000_000n } as CarriedOverRow,
+      { costCenterId: 'cc', group: 'PENDING_SPEND', amountMinor: 500_000n } as CarriedOverRow,
+    ]);
   const module = await Test.createTestingModule({
     providers: [
       VersionService,
+      {
+        provide: VersionFormService,
+        useValue: {
+          prepareForSend: jest.fn().mockResolvedValue({ file: { target: 'VERSION' } }),
+          requireCurrentFile: jest.fn(),
+        },
+      },
       { provide: CarriedOverContributions, useValue: carriedOver },
       { provide: TransactionRunner, useValue: { run: (work: (inner: DbTx) => Promise<unknown>) => work(tx) } },
       { provide: VersionRepo, useValue: { findById: () => Promise.resolve(version), setSent } },
@@ -55,7 +65,7 @@ it('VD-48b: refuses to send when the total is one dong below the floor with pend
   }).compile();
   const service = module.get(VersionService);
 
-  await expect(service.send(actor, version.id)).rejects.toMatchObject({
+  await expect(service.send(actor, version.id, 'bm12')).rejects.toMatchObject({
     name: 'BudgetBelowCarriedOverWithPendingError',
     details: {
       carriedOverMinor: 2_000_000n,
@@ -64,6 +74,6 @@ it('VD-48b: refuses to send when the total is one dong below the floor with pend
       shortfallMinor: 1n,
     },
   });
-  expect(totals).toHaveBeenCalledWith(['cc'], 2027, tx);
+  expect(rows).toHaveBeenCalledWith(2027, tx);
   expect(setSent).not.toHaveBeenCalled();
 });

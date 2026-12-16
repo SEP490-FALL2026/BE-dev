@@ -269,6 +269,10 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       ],
       '422': ['BUDGET.YEAR_ENDED', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
     },
+    budgetVersionFormCheck: {
+      '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
+      '409': ['BUDGET.VERSION_NOT_EDITABLE'],
+    },
     budgetVersionFormTemplate: {
       '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
       '409': ['BUDGET.VERSION_NOT_EDITABLE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
@@ -295,7 +299,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'BUDGET.PROPOSAL_NOT_SUBMITTED',
         'BUDGET.VERSION_NOT_EDITABLE',
       ],
-      '422': ['BUDGET_VERSION.ATTACHMENT_REQUIRED', 'BUDGET.YEAR_ENDED'],
+      '422': ['BUDGET_VERSION.FORM_INVALID', 'BUDGET.YEAR_ENDED'],
     },
     budgetVersionUpdate: {
       '404': ['BUDGET.VERSION_NOT_FOUND'],
@@ -317,6 +321,7 @@ export const API_COVERAGE_BUDGET_VERSIONS = [
   'GET /api/v1/budget-versions',
   'GET /api/v1/budget-versions/{id}',
   'GET /api/v1/budget-versions/{id}/form-template',
+  'POST /api/v1/budget-versions/{id}/form-check',
   'GET /api/v1/budget-versions/{id}/attachments',
   'POST /api/v1/budget-versions/{id}/attachments',
   'POST /api/v1/budget-versions/{id}/attachments/{attachmentId}/removal',
@@ -332,6 +337,7 @@ export const SUCCESS_MESSAGES_BUDGET_VERSIONS = {
   budgetVersionAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
   budgetVersionCreate: 'BUDGET_VERSION.CREATED',
   budgetVersionDecide: 'BUDGET_VERSION.DECIDED',
+  budgetVersionFormCheck: 'BUDGET_VERSION.FORM_CHECKED',
   budgetVersionGet: 'BUDGET_VERSION.FETCHED',
   budgetVersionHistoryList: 'BUDGET_VERSION.HISTORY_LISTED',
   budgetVersionList: 'BUDGET_VERSION.LISTED',

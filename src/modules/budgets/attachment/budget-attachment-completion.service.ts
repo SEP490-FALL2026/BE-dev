@@ -5,6 +5,7 @@ import { matchesFormat } from '../../../infrastructure/object-storage/file-signa
 import { UploadInspection } from '../../../infrastructure/object-storage/upload-inspection';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { VersionFormRepo } from '../budget-forms/version-form.repo';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
 import { VersionAccessService } from '../version/version-access.service';
 import { VersionHistoryService } from '../version/version-history.service';
@@ -30,6 +31,9 @@ import type { BudgetAttachmentRecord } from './budget-attachment.types';
 
 @Injectable()
 export class BudgetAttachmentCompletionService {
+  @Inject(VersionFormRepo)
+  private readonly versionForms!: VersionFormRepo;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly attachments: BudgetAttachmentRepo,
@@ -191,6 +195,7 @@ export class BudgetAttachmentCompletionService {
 
       const attachedAt = new Date();
       await this.attachments.markAttachedVersion(tx, record.id, finalObjectKey, attachedAt);
+      if (version.state === 'CHANGES_REQUESTED') await this.versionForms.clear(tx, version.id);
 
       await this.history.attachmentAdded(tx, actor, version, {
         attachmentId: record.id,

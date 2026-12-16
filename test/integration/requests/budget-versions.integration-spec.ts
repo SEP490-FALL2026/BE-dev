@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { attachedVersionFile, sendingCycleLock } from '../../support/budget-files';
+import { sendingCycleLock } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { BudgetHarness, Pageable, VersionWire } from '../../support/budget-harness';
 import type { Person } from '../../support/request-harness';
 
@@ -247,7 +248,7 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
       );
     });
 
-    it('saves a draft with no file, and sends it only with one: 422 BUDGET_VERSION.ATTACHMENT_REQUIRED, nothing is written', async () => {
+    it('saves a draft with no file and requires BM-12 on submission (422 VALIDATION_ERROR)', async () => {
       const { proposal } = await waiting();
       const version = await h.built(proposal.id);
       await h.updateVersion(version.id, { reserve: h.money(10_000_000) }).expect(200);
@@ -256,13 +257,20 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
         request(h.server()).post(`/api/v1/budget-versions/${version.id}/submission`).set(h.as(h.finance));
 
       await sendingCycleLock.run(h.ctx.sql, version.id, h.today(), async () => {
-        const refused = await send().expect(422);
+        const refused = await send().send({}).expect(422);
 
-        expect(h.codeOf(refused)).toBe('BUDGET_VERSION.ATTACHMENT_REQUIRED');
+        expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');
+        expect(refused.body).toMatchObject({
+          error: { details: { issues: [expect.objectContaining({ path: 'formAttachmentId' })] } },
+        });
         expect(await stateOf(version.id)).toBe('DRAFT');
         expect(await proposalState(proposal.id)).toBe('SUBMITTED');
-        await attachedVersionFile(h.ctx.sql, version.id, h.finance.employeeId);
-        await send().expect(200);
+        await withVersionForm(send(), {
+          ctx: h.ctx,
+          storage: h.storage,
+          versionId: version.id,
+          employeeId: h.finance.employeeId,
+        }).expect(200);
       });
     });
 

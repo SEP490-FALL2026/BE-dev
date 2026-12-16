@@ -308,7 +308,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 507 with D2 branch B: added departmentSuccessorCandidatesList.
       // 508 with D1c Neon N2: added budgetAdjustmentRequestAttachmentDeclare.
       // 509 with the BM-12 template for a budget version.
-      expect(operations).toHaveLength(509);
+      // 510 with BM-12 precheck.
+      expect(operations).toHaveLength(510);
       expect(missing).toEqual([]);
     });
 

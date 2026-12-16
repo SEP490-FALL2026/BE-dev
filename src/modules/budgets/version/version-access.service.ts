@@ -103,7 +103,8 @@ export class VersionAccessService {
   }
 
   /** One file at least explains a version that is sent (`QĐ-111ac`); a draft is saved without one. Throws BudgetVersionAttachmentRequiredError. */
-  async requireExplained(tx: DbTx, versionId: string): Promise<void> {
+  async requireExplained(tx: DbTx, versionId: string, options?: { formIsCycleFile: boolean }): Promise<void> {
+    if (options?.formIsCycleFile) return;
     if (versionAttachmentMissing(await this.versions.countAttachedFiles(tx, versionId))) {
       throw new BudgetVersionAttachmentRequiredError();
     }

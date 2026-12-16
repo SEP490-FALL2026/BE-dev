@@ -6,7 +6,8 @@ import { VersionDecisionService } from '../../../src/modules/budgets/version/ver
 import { VersionCreationService } from '../../../src/modules/budgets/version/version-creation.service';
 import { VersionService } from '../../../src/modules/budgets/version/version.service';
 import type { HttpTestApp } from '../http-test-app';
-import { attachedVersionFile, sendingCycleLock, uploadedProposalFile } from '../budget-files';
+import { sendingCycleLock, uploadedProposalFile } from '../budget-files';
+import { attachedVersionForm, MISSING_FORM_ATTACHMENT_ID } from '../budget-form';
 import { issueVersions } from '../budget-issuance';
 import { DecisionChecklists } from '../decision-checklist';
 import { fixtureMinor } from '../bm10-file';
@@ -56,9 +57,11 @@ export async function approvedBudget<T>(ctx: HttpTestApp, input: ApprovedBudgetI
         { proposalId: string }
       >,
     );
-  await attachedVersionFile(ctx.sql, version.id, finance.employeeId);
+  const formId = await attachedVersionForm({ ctx, storage, versionId: version.id, employeeId: finance.employeeId });
   const today = await ctx.app.get(BudgetFactsService, { strict: false }).today(new Date());
-  await sendingCycleLock.run(ctx.sql, version.id, today, () => versions.send(finance, version.id));
+  await sendingCycleLock.run(ctx.sql, version.id, today, () =>
+    versions.send(finance, version.id, formId ?? MISSING_FORM_ATTACHMENT_ID),
+  );
   // The decision of the spending approver answers the checklist of the step of the version all Yes (`QĐ-111ap`).
   const decider = await principalOf(ctx, input.deciderToken);
   const checklists = new DecisionChecklists();

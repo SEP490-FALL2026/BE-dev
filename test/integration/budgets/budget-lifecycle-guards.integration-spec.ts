@@ -306,7 +306,9 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       await expect(versions.update(head, version.id, { reserveReason: null })).rejects.toBeInstanceOf(
         BudgetNotFinanceError,
       );
-      await expect(versions.send(head, version.id)).rejects.toBeInstanceOf(BudgetNotFinanceError);
+      await expect(versions.send(head, version.id, '00000000-0000-4000-8000-000000000000')).rejects.toBeInstanceOf(
+        BudgetNotFinanceError,
+      );
       expect(await count(`budget_proposals WHERE id = '${w.proposal.id}' AND state = 'SUBMITTED'`)).toBe(1);
     });
   });

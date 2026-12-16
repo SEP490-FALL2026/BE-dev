@@ -13,6 +13,8 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { OrganizationModule } from '../organization/organization.module';
 import { OrganizationReadApi } from '../organization/public/organization-read.api';
 import { BudgetFormsController } from './budget-forms/budget-forms.controller';
+import { VersionFormRepo } from './budget-forms/version-form.repo';
+import { VersionFormService } from './budget-forms/version-form.service';
 import { VERSION_FORM_DEPARTMENT, VersionFormTemplateService } from './budget-forms/version-form-template.service';
 import { BudgetCostCenterUseReader } from './commitment/budget-cost-center-use.listener';
 import { BudgetHeadChangeListener } from './proposal/budget-head-change.listener';
@@ -215,6 +217,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
   ],
   providers: [
     VersionFormTemplateService,
+    VersionFormRepo,
+    VersionFormService,
     {
       provide: VERSION_FORM_DEPARTMENT,
       useFactory: (organization: OrganizationReadApi) => async (costCenterId: string) => {

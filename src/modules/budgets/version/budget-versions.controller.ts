@@ -12,6 +12,9 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { AuthenticatedOnly, RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { SendVersionBodyDto, VersionDetailResponseDto } from '../budget-forms/budget-forms.dto';
+import { VERSION_FORM_INVALID_EXAMPLE, toBudgetFormsApiException } from '../budget-forms/budget-forms.http-errors';
+import { VersionFormService } from '../budget-forms/version-form.service';
 import { BudgetVersionHistoryPageResponseDto } from './budget-history.dto';
 import {
   DecisionBodyDto,
@@ -89,6 +92,7 @@ const MONEY_EXAMPLES = [
 export class BudgetVersionsController {
   constructor(
     private readonly versions: VersionService,
+    private readonly forms: VersionFormService,
     private readonly creations: VersionCreationService,
     private readonly decisions: VersionDecisionService,
     private readonly views: VersionViewService,
@@ -197,7 +201,7 @@ export class BudgetVersionsController {
   @Get(':id')
   @AuthenticatedOnly()
   @ApiOperation({ operationId: 'budgetVersionGet', summary: 'Get a version of a budget' })
-  @ApiSuccessResponse(VersionResponseDto, {
+  @ApiSuccessResponse(VersionDetailResponseDto, {
     message: 'BUDGET_VERSION.FETCHED',
     description:
       'Returns the annual base and reserve, the amount approved requests carry into the year (carriedOverNextYear), the red flag (belowCarriedOver) and the approved shortfall (carriedOverShortfall). Sending must also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall. noProposalSubmitted marks versions built from the baseline without a department proposal.',
@@ -205,7 +209,8 @@ export class BudgetVersionsController {
   @ApiErrorResponses(...AUTH_ERRORS, READERS_ONLY, NOT_FOUND, INVALID)
   async get(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
     try {
-      return { version: await this.views.get(actor, params.id) };
+      const version = await this.views.get(actor, params.id);
+      return { version: { ...version, formCheck: await this.forms.formCheckOf(params.id) } };
     } catch (error) {
       throw toBudgetApiException(error);
     }
@@ -214,7 +219,7 @@ export class BudgetVersionsController {
   @Put(':id')
   @RequireRoles('FINANCE')
   @ApiOperation({ operationId: 'budgetVersionUpdate', summary: 'Change the figures of a version being built' })
-  @ApiSuccessResponse(VersionResponseDto, {
+  @ApiSuccessResponse(VersionDetailResponseDto, {
     message: 'BUDGET_VERSION.UPDATED',
     description:
       'The base and the reserve, each as an amount; the total is the base and the reserve, one amount for the whole year. The reserve changes only when it is given: moving the base leaves it as it is. reserveReason is an optional note. A draft is saved whatever its figures: the ceiling is checked when it is sent.',
@@ -237,7 +242,8 @@ export class BudgetVersionsController {
     @Body() body: VersionPatchDto,
   ) {
     try {
-      return { version: await this.versions.update(actor, params.id, body) };
+      const version = await this.versions.update(actor, params.id, body);
+      return { version: { ...version, formCheck: await this.forms.formCheckOf(params.id) } };
     } catch (error) {
       throw toBudgetApiException(error);
     }
@@ -246,10 +252,10 @@ export class BudgetVersionsController {
   @Post(':id/submission')
   @RequireRoles('FINANCE')
   @ApiOperation({ operationId: 'budgetVersionSend', summary: 'Send a version to the spending approver' })
-  @ApiSuccessResponse(VersionResponseDto, {
+  @ApiSuccessResponse(VersionDetailResponseDto, {
     message: 'BUDGET_VERSION.SENT',
     description:
-      'The version waits for the spending approver. It is sent with one file at least that explains it; no reserve asks a reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).',
+      'The version waits for the spending approver after Finance submits a checked BM-12 workbook. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -272,15 +278,20 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.ATTACHMENT_REQUIRED, EXAMPLES.YEAR_ENDED],
+        'The request or selected BM-12 attachment is invalid (VALIDATION_ERROR), BM-12 has blocking problems (BUDGET_VERSION.FORM_INVALID), or the year has ended (BUDGET.YEAR_ENDED).',
+      examples: [VALIDATION_EXAMPLE, VERSION_FORM_INVALID_EXAMPLE, EXAMPLES.YEAR_ENDED],
     },
   )
-  async send(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
+  async send(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: IdParamDto,
+    @Body() body: SendVersionBodyDto,
+  ) {
     try {
-      return { version: await this.versions.send(actor, params.id) };
+      const version = await this.versions.send(actor, params.id, body.formAttachmentId);
+      return { version: { ...version, formCheck: await this.forms.formCheckOf(params.id) } };
     } catch (error) {
-      throw toBudgetApiException(error);
+      throw toBudgetFormsApiException(error);
     }
   }
 
