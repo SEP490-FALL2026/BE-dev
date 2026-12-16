@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.4 — 16/12/2026 (§12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.5 — 16/12/2026 (§12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1044,3 +1044,21 @@ Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới s�
 - **VD-46b (thay):** gọi bằng **trưởng phòng hiện tại**; cặp (2026, CC cũ) có đề xuất `SUBMITTED`, cặp (2027, CC mới) có đề xuất `SUBMITTED` ⟹ kiểm đúng `costCenter.id` và `proposalState` của cả hai năm.
 - **VD-46c:** một cặp có hai đề xuất, bản mới nhất `WITHDRAWN` ⟹ `proposalState = WITHDRAWN`.
 - **VD-45e (bổ sung):** có kỳ 2027 khác `DRAFT`; phòng chỉ còn Cost Center `INACTIVE`, không cặp đủ điều kiện ⟹ `total = 0`.
+
+### 12.13. Sửa sau readiness hẹp §12.12 (16/12, bản 1.5, thắng §12.1–§12.12; báo cáo `egm/10-readiness-hep-s12.12.md`)
+
+#### 12.13.1. Không đổi cổng mở thu hồi dùng chung (thay §12.12.1 phần advisory, §12.11.2)
+
+- **Bỏ** khóa advisory `revocation-open:<assignmentId>`, hàng `3b0`, VD-39e, MUT-17c. `RevocationOpeningQuery`, `ProvisioningTaskRepo` và `docs/rules/database-business.md` **không đổi** trong Đợt 3.
+- Lý do: mọi cách tuần tự hóa ở cổng dùng chung đều đụng caller có sẵn đang giữ tác vụ trước khi mở (đổi gói `PLAN_SWITCH`: `provisioning-holder.service.ts:53`) hoặc mở nhiều ghế trong một giao dịch (ghost seat: `decision-reclaim.service.ts:85`) — sửa đúng phải đổi các luồng đó, ngoài phạm vi Đợt 3.
+- `RoleRightEndSweeper` / `RoleRightEndService` dùng **đúng** mẫu `ExpiryRevocationSweeper` / `ExpiryRevocationService` đang chạy production (mỗi hàng một giao dịch, gọi `RevocationService.open`). Khả năng hai người mở thu hồi cùng một ghế chen nhau giữa hai lượt đọc của `RevocationOpeningQuery.lock` là **rủi ro có sẵn** của mọi người mở (hết hạn, hoàn trả, nghỉ việc, điều chuyển, ghost seat); job mới không tạo loại rủi ro mới. Khi xảy ra, PostgreSQL hủy một giao dịch (`40P01`): job ghi log và xử lý lại ở lượt quét sau; người dùng API nhận lỗi và gửi lại.
+- Ghi backlog **BL-D3-1** "Cổng mở thu hồi: lượt khóa tác vụ thứ hai sau khóa đích (`provisioning-revocation-opening-query.service.ts:31-33`) — vòng chờ khi hai người mở cùng một ghế chen nhau; cần sửa đồng bộ `PLAN_SWITCH` và ghost seat" — làm trong đợt riêng.
+- Giữ VD-39h (hai lượt `sweep` song song ⟹ một tác vụ, một lý do `ROLE_ENDED`) và VD-39d.
+
+#### 12.13.2. `takeFreeSeat` ở cấp capability (Major 5, thay §11.4.3 vị trí tệp)
+
+- Tách phần lấy ghế K2 dưới khóa (kiểm sức chứa + chọn dòng) của `ProvisioningGrantWriterService.takeSeat` (`provisioning/tasks/provisioning-grant-writer.service.ts:292`) thành tệp **cấp capability** `licensing/provisioning/provisioning-free-seat.service.ts` (`ProvisioningFreeSeatService.takeFreeSeat(tx, …)`), ngoài nhóm riêng `tasks/`. Đường cấp theo Request gọi lại, hành vi và mã lỗi không đổi (`LICENSE_ASSIGNMENT.SEAT_CAPACITY`); R8 gọi và map hết ghế thành `ROLE_RIGHT.NO_FREE_SEAT`. Đăng ký provider ở `licensing.module.ts`.
+
+#### 12.13.3. VD-46c fixture (Minor 6)
+
+- Cùng một cặp: đề xuất bản 1 bị Finance trả (`RETURNED`) ⟹ trưởng phòng gửi lại (bản 2, `submittedAt` muộn hơn) ⟹ trưởng phòng rút bản 2 (`WITHDRAWN`). Gọi R9 bằng trưởng phòng ⟹ `proposalState = WITHDRAWN` cho đúng cặp đó.

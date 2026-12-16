@@ -1,6 +1,6 @@
-# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.4, PLAN 1.4
+# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.5, PLAN 1.5
 
-Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.4 > PLAN 1.4 > prompt này > skill > tài liệu repo**. Trong SPEC, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
+Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.5 > PLAN 1.5 > prompt này > skill > tài liệu repo**. Trong SPEC, §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
 
 Bạn code hai làn của Bảo, theo thứ tự:
 
@@ -25,7 +25,7 @@ Làn B chỉ bắt đầu khi A-cat **đã merge** `dev` (điều phối báo). 
 Trong `docs/reviews/packages/d3-luat-request-2026-12-16/`:
 
 - `SPEC.md` §0 (thuật ngữ), §1, §2, §3 phần R1, R3, R4, R5, R6, R7, R9, R10, R11, §4, §5, §6, §7, §8, cùng §11 và §12 phần tương ứng.
-- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", bảng "VD → test", "Tệp chung".
+- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", bảng "VD → test", "Tệp chung".
 
 Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md`, `docs/rules/api-contract.md`.
 
@@ -48,7 +48,7 @@ Migration dùng **đúng tên** ở SPEC §4: A-cat có M1 `…5800`, M2 `…590
 
 ## Luật cứng
 
-1. Làm đúng SPEC 1.4. Ghi `GAP-n` vào bảng GAP của PROGRESS (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm (luật chung D16-AC):
+1. Làm đúng SPEC 1.5. Ghi `GAP-n` vào bảng GAP của PROGRESS (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm (luật chung D16-AC):
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
