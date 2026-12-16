@@ -1,6 +1,6 @@
-# PROMPT làn Neon — Đợt 3: làn A-req rồi làn C — SPEC 1.3, PLAN 1.3
+# PROMPT làn Neon — Đợt 3: làn A-req rồi làn C — SPEC 1.4, PLAN 1.4
 
-**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.3 > PLAN 1.3 > prompt này > skill > tài liệu repo. Trong SPEC: §12.11 > §12.10 > §12.9 > §12.1–§12.8 > §11 > §1–§10; trong PLAN: "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
+**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.4 > PLAN 1.4 > prompt này > skill > tài liệu repo. Trong SPEC: §12.12 > §12.11 > §12.10 > §12.9 > §12.1–§12.8 > §11 > §1–§10; trong PLAN: "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
 
 - Trong SPEC: §12 thắng §11, §11 thắng §1–§10.
 - Trong PLAN: mục "Sửa 0.5" thắng "Sửa 0.4", "Sửa 0.4" thắng phần trên.
@@ -29,8 +29,8 @@ Làn C chỉ bắt đầu khi A-req **đã merge** vào `dev`. Chưa merge thì 
 
 Trong `docs/reviews/packages/d3-luat-request-2026-12-16/`:
 
-- `SPEC.md`: §0 (thuật ngữ), §1, §2, §3 phần R2, R8, R12, §4, §5, §6, §7, §8, và §11, §12 phần tương ứng. Đọc kỹ §11.2–§11.4, §12.2–§12.5, §12.9–§12.11.
-- `PLAN.md`: phần "Ràng buộc chung", các task R2, R12, C1, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", bảng "VD → test", bảng "Tệp chung".
+- `SPEC.md`: §0 (thuật ngữ), §1, §2, §3 phần R2, R8, R12, §4, §5, §6, §7, §8, và §11, §12 phần tương ứng. Đọc kỹ §11.2–§11.4, §12.2–§12.5, §12.9–§12.12.
+- `PLAN.md`: phần "Ràng buộc chung", các task R2, R12, C1, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", bảng "VD → test", bảng "Tệp chung".
 - `R12-INVENTORY.md`.
 
 Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md` (thứ tự khóa), `docs/rules/api-contract.md`, `docs/rules/security-jobs.md`.
@@ -75,8 +75,8 @@ Gate `migration-order` đỏ ⟹ dừng phiên, báo điều phối. Không tự
    - Ở luật 8: push chỉ `feat/d3-a-req`, `feat/d3-c`, `mut/d3-*`.
 2. Chỉ sửa tệp trong task của làn mình và phần của mình trong bảng "Tệp chung". R12 được sửa mọi tệp theo `R12-INVENTORY.md` và mọi tệp do `pnpm typecheck` báo sau khi xóa thư mục.
 3. **Tiền, quyền, thu hồi (R8):**
-   - Giữ đúng thứ tự khóa ở SPEC §11.4.1, §12.9.1, §12.10.2 và §12.11.2–§12.11.3.
-   - Thu hồi khi thôi vai **chỉ** qua job `RoleRightEndSweeper` gọi `LicensingApi.openRevocation` từng hàng (§12.10.2); không thêm listener đổi vai, không gọi `takeBack`.
+   - Giữ đúng thứ tự khóa ở SPEC §11.4.1, §12.9.1, §12.10.2, §12.11.3 và §12.12.1.
+   - Thu hồi khi thôi vai **chỉ** qua job `RoleRightEndSweeper` gọi `RevocationService.open` từng hàng (§12.12.1); không thêm listener đổi vai, không gọi `takeBack`.
    - Không tự đặt thứ tự khóa khác.
 4. **R12:**
    - Không xóa chỗ nào là `NEW_APPLICATION` của R2.

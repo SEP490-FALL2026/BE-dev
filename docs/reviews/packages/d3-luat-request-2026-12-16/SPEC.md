@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.3 — 16/12/2026 (§12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.4 — 16/12/2026 (§12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1013,3 +1013,34 @@ Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới s�
 - **VD-39d (viết lại):** sweep chạy song song với **gỡ vai A** (2 connection, barrier). Sweep vào trước ⟹ lượt đó 0 tác vụ, lượt sau 1; gỡ vai vào trước ⟹ lượt đó 1 tác vụ. Không deadlock.
 - PLAN "Ràng buộc chung" dòng 2–3 (hai IT ghi R8 vào ghế cuối; `VD-39b` đổi vai lúc ghi R8): thay bằng VD-38 bản §12.10.4 và ca "đổi vai đúng lúc ghi R8" thành **VD-38c** (`role-right.integration-spec.ts`), giữ kỳ vọng tuần tự hóa qua khóa tài khoản.
 - **MUT-8 (thay):** bỏ điều kiện `role_right = true` ở `AssignmentRepo.openRoleRights` ⟹ VD-40 đỏ (VD-40 gọi `sweep`: ghế baseline Slack của A **không** có tác vụ).
+
+### 12.12. Sửa sau readiness hẹp §12.11 (16/12, bản 1.4, thắng §12.1–§12.11; báo cáo `egm/09-readiness-hep-s12.11.md`)
+
+#### 12.12.1. Tuần tự hóa người mở thu hồi theo Assignment (thay §12.11.2, Blocker 1–2)
+
+- **Bỏ** `lateTaskRetry`, `RevocationRetryError` và vòng thử lại của §12.11.2.
+- Mọi tác vụ `REVOKE` chỉ được tạo qua `RevocationService.open` ⟹ `RevocationOpeningQuery.lock` (đã kiểm: không chỗ nào khác chèn tác vụ thu hồi). Thêm vào **đầu** `RevocationOpeningQuery.lock` (`provisioning-revocation-opening-query.service.ts:29`), trước `lockLiveRevocation` lần một: `SELECT pg_advisory_xact_lock(hashtextextended('revocation-open:' || assignmentId, 0))` (mẫu `provisioning-k1-checklist.repo.ts:34`).
+  - Hai người mở thu hồi cùng một Assignment (sweep, `RETURN`, `DEPARTURE`, điều chuyển, ghost seat, hết hạn…) chạy nối tiếp ⟹ giữa lần đọc một và lần đọc hai **không** thể có tác vụ mới do người mở khác tạo ⟹ lượt `lockLiveRevocation` thứ hai không bao giờ phải chờ tác vụ của luồng khác ⟹ vòng chờ ở `egm/08` mục 11 và `egm/09` mục 2 không xảy ra. Lượt đọc hai giữ nguyên (vô hại).
+  - Hoàn tất / rút / hủy tác vụ không lấy khóa này (không tạo tác vụ) — giữ nguyên.
+  - Luồng mở nhiều Assignment trong một giao dịch (nghỉ việc) lấy khóa advisory của từng Assignment theo đúng thứ tự `compareSeatLockOrder` đang dùng ⟹ như luật vòng lặp hiện có của tầng `3b`.
+  - `docs/rules/database-business.md`: thêm hàng **`3b0`** ngay trên `3b`: "advisory `revocation-open:<assignmentId>` — mọi lượt mở thu hồi, trước khóa tác vụ thu hồi của chính Assignment đó; nhiều Assignment theo `compareSeatLockOrder`".
+- `RoleRightEndService` **tiêm `RevocationService`** và gọi `open(tx, system, …)` trong `runner.run` riêng cho từng hàng, theo đúng mẫu `licensing/expiry/expiry-revocation.service.ts:65-80` (không gọi `LicensingApi` từ trong module). Input như §12.10.2 bước 2 (`decidedByEmployeeId: null`, `decidedRole: 'SYSTEM'`, `referenceKind: 'ROLE_RIGHT'`, `referenceId: assignmentId`, `noReopenAfterFailure: true`). `AssignmentNotOpenError` ⟹ bỏ qua hàng; lỗi khác ⟹ log, sang hàng sau.
+- **VD-39e (thay):** barrier giữ sweep **sau khi lấy khóa advisory, trước `lockLiveRevocation`**; connection kia mở `DEPARTURE` cho cùng Assignment ⟹ connection kia **chờ** tới khi sweep commit (kiểm bằng `pg_locks` hoặc thời điểm trả về), không deadlock; sau cùng một tác vụ, hai lý do `ROLE_ENDED` + `DEPARTURE`.
+- **VD-39h:** hai lượt `sweep` song song trên cùng tập ứng viên ⟹ một tác vụ, một lý do `ROLE_ENDED`.
+- MUT-17c (CI): bỏ khóa advisory ⟹ VD-39e đỏ (không còn chờ; có thể deadlock hoặc hai lượt đọc).
+
+#### 12.12.2. VD-38c, VD-42d, VD-42e ghim điều kiện (Major 4, 5)
+
+- **VD-38c:** barrier ép hai thứ tự giữa `POST /role-rights` cho A và gỡ vai `SPENDING_APPROVER` của A:
+  - gỡ vai trước ⟹ POST 422 `ROLE_RIGHT.NOT_SPENDING_APPROVER`, không Assignment;
+  - ghi quyền trước ⟹ POST 201; sau khi gỡ vai commit, gọi `sweep(now)` ⟹ đúng một tác vụ `ROLE_ENDED` cho Assignment vừa ghi.
+- **VD-42d:** kỳ mới đủ sức chứa (theo dòng và tổng), ghế của A thuộc tập carry; sweep đã mở `ROLE_ENDED` trên ghế A ⟹ ghi gia hạn trả 409 `SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS` (kiểm mã trên dây).
+- **VD-42e:** thứ tự gỡ vai A ⟹ gia hạn thành công (chưa sweep) ⟹ sweep ⟹ hàng mới có `role_right = true` và **chỉ** hàng mới nhận tác vụ `ROLE_ENDED`; hàng kỳ cũ không tác vụ.
+
+#### 12.12.3. R9 — trưởng phòng xem trạng thái tóm tắt của Cost Center cũ của phòng (Major 6, Minor 7)
+
+- Trên route R9, trưởng phòng hiện tại của phòng **được** thấy `proposalState` và `latestVersionState` (theo luật xem §12.6.1, §12.8.3) của **mọi** Cost Center trong lịch sử phòng, kể cả Cost Center đã thay thế — chỉ trạng thái tóm tắt, không số tiền, không mở được đề xuất cũ qua route đề xuất (quyền route đó không đổi).
+- `latestOfPairs`: trong các đề xuất của cặp (mọi trạng thái), lấy bản `submittedAt DESC, id ASC` đầu tiên (`submittedAt` luôn có giá trị — bỏ câu "đề xuất chưa gửi có `submittedAt` null" ở §12.11.7).
+- **VD-46b (thay):** gọi bằng **trưởng phòng hiện tại**; cặp (2026, CC cũ) có đề xuất `SUBMITTED`, cặp (2027, CC mới) có đề xuất `SUBMITTED` ⟹ kiểm đúng `costCenter.id` và `proposalState` của cả hai năm.
+- **VD-46c:** một cặp có hai đề xuất, bản mới nhất `WITHDRAWN` ⟹ `proposalState = WITHDRAWN`.
+- **VD-45e (bổ sung):** có kỳ 2027 khác `DRAFT`; phòng chỉ còn Cost Center `INACTIVE`, không cặp đủ điều kiện ⟹ `total = 0`.

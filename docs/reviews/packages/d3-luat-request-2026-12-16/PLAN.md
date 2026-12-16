@@ -1,4 +1,4 @@
-# PLAN Đợt 3 (Đ3) — bản 1.3 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3" cuối tệp thắng phần trên) — 16/12/2026
+# PLAN Đợt 3 (Đ3) — bản 1.4 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4" cuối tệp thắng phần trên) — 16/12/2026
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
@@ -450,7 +450,7 @@ Các bước 5–6 phải dùng đúng hàm chiếm ghế/gắn khóa mà đư�
 | 28–29                                      | `plan-switch-lists.integration-spec.ts`                                                                                                                             | A4   |
 | 30–31                                      | `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-pool-variance.integration-spec.ts`                                                                       | A3   |
 | 32                                         | gate audit + spec chữ thông báo + http                                                                                                                              | A3   |
-| 33–43, 34b–34e, 38b, 38c, 39b–39g, 42b–42e | `role-right.integration-spec.ts` (mọi ca có hậu tố), `role-right-seat-month.integration-spec.ts`                                                                    | C1   |
+| 33–43, 34b–34e, 38b, 38c, 39b–39h, 42b–42e | `role-right.integration-spec.ts` (mọi ca có hậu tố), `role-right-seat-month.integration-spec.ts`                                                                    | C1   |
 | 44–46, 44b, 44c, 45b, 45c                  | `department-budget-cycles.integration-spec.ts` (mọi ca có hậu tố)                                                                                                   | B1   |
 | 47–52, 51b                                 | `review-explanation-form.service.spec.ts`, `review-explanation-needs-form.integration-spec.ts`                                                                      | B3   |
 | 53–57                                      | `budget-adjustment.policy.spec.ts`, `pool-transfer-answers-ask.integration-spec.ts`, http                                                                           | B2   |
@@ -701,3 +701,13 @@ Theo SPEC §11.4.
   - Test (`role-right.integration-spec.ts`): thêm VD-38c, VD-39e (barrier), VD-39f, VD-39g, VD-42d, VD-42e; VD-39d viết lại theo §12.11.8; VD-40 gọi `sweep`.
   - MUT-8: bỏ điều kiện `role_right = true` ở `openRoleRights` ⟹ VD-40 đỏ.
 - **B1 (Bảo):** `ProposalRepo.latestOfPairs` (`budgets/budget/proposal.repo.ts`) chọn đề xuất `submittedAt DESC, id ASC`; test VD-45e, VD-46b (hai cặp có đề xuất) ở `department-budget-cycles.integration-spec.ts`.
+
+## Sửa 1.4 (đi cùng SPEC 1.4 §12.12 — thắng mọi mục trên)
+
+- **C1 (Neon):**
+  - **Bỏ** khỏi "Sửa 1.3": `lateTaskRetry`, `revocation-retry.error.ts`, vòng thử lại.
+  - `licensing/provisioning/revocation-opening-query/provisioning-revocation-opening-query.service.ts` (+ spec): khóa advisory `revocation-open:<assignmentId>` đầu `lock`. `docs/rules/database-business.md`: hàng `3b0`.
+  - `licensing/role-right/role-right-end.service.ts`: tiêm `RevocationService` (mẫu `expiry/expiry-revocation.service.ts`), không gọi `LicensingApi`.
+  - Test: VD-38c (hai thứ tự), VD-39e (barrier sau advisory), VD-39h, VD-42d, VD-42e theo §12.12.2. MUT-17c (CI): bỏ khóa advisory ⟹ VD-39e đỏ.
+  - Hồi quy: chạy lại integration các luồng mở thu hồi hiện có (nghỉ việc, điều chuyển, hoàn trả, ghost seat, hết hạn) — không đổi kỳ vọng.
+- **B1 (Bảo):** quyền xem tóm tắt Cost Center cũ của trưởng phòng trên R9 (§12.12.3); `latestOfPairs` mọi trạng thái; test VD-45e (có kỳ khác `DRAFT`), VD-46b (gọi bằng trưởng phòng), VD-46c.
