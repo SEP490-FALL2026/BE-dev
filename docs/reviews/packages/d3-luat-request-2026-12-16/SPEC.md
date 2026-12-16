@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.6 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.7 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1087,3 +1087,60 @@ Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới s�
 1. **Phần R9 vẫn thuộc Đợt 3** dù nằm trong các mục §12.10–§12.13 vừa liệt kê ở §12.14.1: §12.6, §12.8.3, §12.9.3, **§12.10.4 mục 2 (cặp mặc định cho mọi vai, VD-45d, ba hàm `OrganizationReadApi`)**, §12.11.7, §12.12.3, §12.13.3, §12.14.2. Chỉ phần R8 của các mục đó chuyển sang Đợt 3b.
 2. **Một đường dẫn cho R9:** toàn bộ controller, service, DTO, repo, lỗi và mapper ở capability **`budgets/department-cycles/`** (`department-cycles.{controller,service,dto,repo,errors,http-errors}.ts`), không dùng `budgets/cycle/department-cycles/`. Controller bọc lời gọi service bằng mapper mới (như các controller `budgets` khác) và khai ví dụ 404 `DEPARTMENT.NOT_FOUND` trong `@ApiErrorResponses`. VD-45c: UUID hợp lệ chưa tồn tại ⟹ 404, `error.code = 'DEPARTMENT.NOT_FOUND'`; phòng có thật chưa từng có Cost Center (tạo bằng `createDepartment` trực tiếp, không qua `ProvisioningHarness.department` vì hàm đó tự tạo Cost Center) ⟹ 200, `items = []`, `total = 0`.
 3. **R12 vẫn dọn gia hạn phần enum:** lệnh "không sửa luồng gia hạn" trong prompt Neon chỉ cấm thay đổi gia hạn **do R8 thiết kế**. R12 vẫn bỏ `IT_REJECTED` ở `requests/renewal-apply/renewal-request.repo.ts` (`ENDED_STATES`) và các test liệt kê trong `R12-INVENTORY.md`.
+
+### 12.15. R13 — Hóa đơn lần mua thêm seat `K2`: người ghi lần mua cũng nộp được (16/12, bản 1.7, `D16-AK`, `QĐ-137a` → `QĐ-137d`, BACKLOG 106; làn A-cat)
+
+Lý do gộp vào Đợt 3: R7 bảo IT nộp hóa đơn K2 theo mã lần mua (`seatPurchaseIds`); không có R13 thì IT phòng đã mua seat bị 403 `NOT_RESPONSIBLE` ở đường đó.
+
+#### 12.15.1. Hiện trạng đã kiểm (`30852d362`)
+
+- `requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts`: `factsOf` gọi `requireResponsible` (người gọi = `CatalogApi.getSubscriptionResponsibleItAdmin`) **trước** `validateSeatPurchaseLink` (đọc `pool.findSeatPurchase`, kiểm dòng thuộc thuê bao, `seatPurchaseHasOpenInvoice`); `requireToResubmit` (thuê bao: chỉ người phụ trách hiện tại); `recipientOf` (một người: người phụ trách hiện tại, hoặc người nộp khi là hóa đơn Request).
+- `SeatPurchaseRecord.recordedByEmployeeId` (`catalog/subscription-line/purchase/seat-purchase.types.ts`) = IT đã ghi lần mua.
+- Trùng hóa đơn một lần mua: chỉ mục duy nhất `purchase_invoices_seat_purchase_open_key` (`seat_purchase_id`, `state <> 'RETURNED'`); `PurchaseInvoiceSubmissionService.insert` đổi P2002 thành 409 `PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED`. Nộp lại song song: chỉ mục `resubmission` ⟹ 409 `ALREADY_RESUBMITTED`.
+- Thông báo kết quả: `purchase-invoice-confirmation.service.ts` `tell` gửi `PURCHASE_INVOICE_CONFIRMED`/`RETURNED` cho `recipientOf`, `eventKey = <code>:<invoiceId>`; chống trùng thông báo theo (`recipientEmployeeId`, `eventKey`) ⟹ gửi nhiều người không mất tin.
+- Nhắc quá hạn: `licensing/shared-pool/seat-purchase-invoice-due.service.ts` + `overduePurchaseInvoiceRecipients` (`catalog/subscription-line/purchase/seat-purchase.policy.ts`): người phụ trách nếu dùng được, không thì Super Admin.
+- Preview (`toPreview`, `purchase-invoice.mapper.ts`) chỉ trả `label`, `servicePeriodMonth`, `periodIndex`, `periodCount`, `matchResult`, `flags`, `chargedCostCenter`, `commitment` — **không** có số trần cấp thuê bao (`ceilingParts` chỉ dùng nội bộ).
+- Route nộp / preview / nộp lại yêu cầu vai `IT_ADMIN` (Super Admin không nộp).
+
+#### 12.15.2. Luật
+
+1. **Người được nộp hóa đơn gắn thuê bao có `seatPurchaseId`** (preview và nộp, cùng `factsOf`):
+   - Tập được nộp = { IT phụ trách thuê bao } ∪ { `recordedByEmployeeId` của lần mua, **chỉ khi** lần mua tồn tại và dòng của nó thuộc thuê bao gửi lên }.
+   - Người gọi ∉ tập ⟹ 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE` (kiểm **trước** mọi lỗi khác của liên kết, như hiện nay: người ngoài không phân biệt được lần mua có hay không).
+   - Người gọi ∈ tập ⟹ các kiểm còn lại giữ nguyên thứ tự và mã: `LINK_NOT_FOUND`, `INVALID_LINE_SELECTION`, `SEAT_PURCHASE_INVOICED`, rồi phần sau của `factsOf`.
+   - "IT Admin dùng được" (`QĐ-137a`) do guard vai `IT_ADMIN` của route bảo đảm; không kiểm thêm phòng hay phạm vi phòng của người ghi.
+   - Hóa đơn gắn thuê bao **không** có `seatPurchaseId` (kỳ, gia hạn, chọn dòng): giữ nguyên, chỉ IT phụ trách.
+2. **Nộp lại** (`requireToResubmit`): hóa đơn `SUBSCRIPTION` có `seatPurchaseId` ⟹ được khi người gọi = IT phụ trách thuê bao **hiện tại** hoặc = `submittedByEmployeeId` của hóa đơn bị trả; khác ⟹ 403 `NOT_RESPONSIBLE`. Các loại khác giữ nguyên.
+3. **Thông báo kết quả:** đổi `recipientOf` thành `recipientsOf(row, tx): Promise<string[]>` (cả ở `PurchaseInvoicePlanService`): hóa đơn `SUBSCRIPTION` có `seatPurchaseId` ⟹ { IT phụ trách hiện tại (nếu có), `submittedByEmployeeId` } bỏ trùng; mọi loại khác ⟹ mảng một người như hiện nay. `tell` gửi cho từng người, `eventKey` giữ nguyên.
+4. **Nhắc quá hạn:** `overduePurchaseInvoiceRecipients` nhận thêm `recorder: string`, `recorderUsable: boolean`: kết quả = người phụ trách (nếu dùng được) ∪ người ghi lần mua (nếu dùng được), bỏ trùng; tập rỗng ⟹ Super Admin (nếu có) như hiện nay. `SeatPurchaseInvoiceDueService` thêm `recordedByEmployeeId` của các lần mua quá hạn vào `findUsableItAdminEmployeeIds`. `eventKey` giữ `SEAT_PURCHASE_INVOICE_OVERDUE:<purchaseId>`.
+5. **Hiển thị tiền (`QĐ-137d`):** không thêm trường nào vào phản hồi preview / nộp / đọc; người ghi lần mua nhận cùng hình phản hồi như IT phụ trách. Route kỳ vọng tiền của thuê bao (`purchase-invoice-pool-expectation.service.ts`, `NOT_RESPONSIBLE` cho người khác) giữ nguyên chỉ IT phụ trách.
+6. **Audit** `PURCHASE_INVOICE.SUBMITTED`: hóa đơn có `seatPurchaseId` thêm `after.seatPurchaseId` và `after.submitterCapacity` = `'SUBSCRIPTION_RESPONSIBLE'` (người gọi là IT phụ trách, kể cả khi cũng là người ghi) hoặc `'PURCHASE_RECORDER'`.
+7. **Tài liệu API:** sửa mô tả 403 `NOT_RESPONSIBLE` ở `purchase-invoices.controller.ts` (thêm: hóa đơn lần mua — người ghi lần mua cũng nộp được) và `requests/README.md` mục "Ai nộp, nộp lại, thấy"; `pnpm openapi:export`. Không đổi route, mã lỗi, mã thông báo.
+
+#### 12.15.3. Ví dụ (`VD-58` → `VD-65`; integration)
+
+Mặc định: thuê bao K2 S, IT phụ trách T; IT phòng D đã ghi lần mua `MUA-1` (2 seat) trên dòng của S; IT Z không liên quan; hóa đơn hợp lệ theo khuôn test hiện có của hóa đơn lần mua.
+
+| VD    | Cho                                          | Khi                                                                                                                                            | Thì                                                                                                                                                 |
+| ----- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-58 | —                                            | D preview rồi nộp hóa đơn gắn `MUA-1`                                                                                                          | Preview 200; nộp 201; audit `after.submitterCapacity = PURCHASE_RECORDER`, `after.seatPurchaseId = MUA-1`                                           |
+| VD-59 | —                                            | T nộp hóa đơn gắn `MUA-1`                                                                                                                      | 201; `submitterCapacity = SUBSCRIPTION_RESPONSIBLE`                                                                                                 |
+| VD-60 | —                                            | (a) Z nộp gắn `MUA-1`; (b) Z nộp gắn một `seatPurchaseId` không tồn tại; (c) D nộp gắn lần mua `MUA-2` do người khác ghi trên thuê bao S2 khác | (a)(b)(c) 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`; không hóa đơn nào được ghi                                                                        |
+| VD-61 | —                                            | D nộp hóa đơn **kỳ** của S (không `seatPurchaseId`)                                                                                            | 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`                                                                                                              |
+| VD-62 | —                                            | D và T cùng nộp hóa đơn gắn `MUA-1` song song (số hóa đơn khác nhau)                                                                           | Một 201, một 409 `PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED`; đúng 1 hóa đơn chưa trả lại của `MUA-1`                                                 |
+| VD-63 | Hóa đơn của D gắn `MUA-1` bị Finance trả lại | (a) đọc hộp thư D, T; (b) Z nộp lại; (c) D nộp lại; (d) dữ liệu mới: T nộp lại hóa đơn D đã nộp                                                | (a) D và T mỗi người đúng 1 `PURCHASE_INVOICE_RETURNED`; (b) 403 `NOT_RESPONSIBLE`; (c) 201; (d) 201                                                |
+| VD-64 | `MUA-1` quá hạn nộp, chưa hóa đơn            | (a) chạy nhắc quá hạn; (b) dữ liệu mới, tài khoản D bị khóa, chạy nhắc                                                                         | (a) D và T mỗi người đúng 1 `SEAT_PURCHASE_INVOICE_OVERDUE`; chạy lại không thêm; (b) chỉ T                                                         |
+| VD-65 | —                                            | D và T preview cùng hóa đơn gắn `MUA-1`                                                                                                        | Hai phản hồi cùng tập khóa (`label`, `servicePeriodMonth`, `periodIndex`, `periodCount`, `matchResult`, `flags`, `chargedCostCenter`, `commitment`) |
+
+#### 12.15.4. Đột biến
+
+| MUT    | Đột biến                                                        | VD phải đỏ |
+| ------ | --------------------------------------------------------------- | ---------- |
+| MUT-18 | Cho mọi IT nộp hóa đơn có `seatPurchaseId` (bỏ so tập được nộp) | VD-60 (a)  |
+| MUT-19 | Người ghi lần mua được nộp cả hóa đơn kỳ                        | VD-61      |
+| MUT-20 | `recipientsOf` chỉ trả IT phụ trách                             | VD-63 (a)  |
+| MUT-21 | Nhắc quá hạn không lọc người ghi dùng được                      | VD-64 (b)  |
+
+#### 12.15.5. Tệp (allowlist A6)
+
+`requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts` (+ spec), `requests/purchase-invoice/purchase-invoice-plan.service.ts`, `requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts`, `requests/purchase-invoice/purchase-invoice-submission.service.ts` (audit), `requests/purchase-invoice/purchase-invoices.controller.ts` (mô tả 403), `requests/README.md`, `catalog/subscription-line/purchase/seat-purchase.policy.ts` (+ spec), `catalog/public/seat-ledger.api.ts` (nếu chữ ký export đổi), `licensing/shared-pool/seat-purchase-invoice-due.service.ts` (+ spec), `openapi.json`; test `test/integration/requests/purchase-invoice-seat-purchase-recorder.integration-spec.ts` (VD-58 → VD-65) và các test hiện có kiểm `recipientOf` / `overduePurchaseInvoiceRecipients` (sửa theo chữ ký mới, không đổi kỳ vọng cũ ngoài ca liên quan R13). Cần tệp khác ⟹ `GAP`, dừng.

@@ -1,4 +1,4 @@
-# PLAN Đợt 3 (Đ3) — bản 1.6 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6" cuối tệp thắng phần trên; R8 / C1 tách sang Đợt 3b) — 16/12/2026
+# PLAN Đợt 3 (Đ3) — bản 1.7 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6", "Sửa 1.7" cuối tệp thắng phần trên; R8 / C1 tách sang Đợt 3b) — 16/12/2026
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
@@ -730,3 +730,13 @@ Theo SPEC §11.4.
 - **R12 (Neon):** vẫn bỏ `IT_REJECTED` ở `requests/renewal-apply/renewal-request.repo.ts` và test theo `R12-INVENTORY.md` (§12.14.4 mục 3).
 - **B1 (Bảo):** thêm `budgets/department-cycles/department-cycles.errors.ts`, `department-cycles.http-errors.ts` (404 `DEPARTMENT.NOT_FOUND`, SPEC §12.14.2); VD-45c kiểm mã trên dây.
 - Thứ tự merge Đợt 3: A-cat ⟹ A-req ⟹ B.
+
+## Sửa 1.7 (đi cùng SPEC 1.7 §12.15 — thắng mọi mục trên)
+
+### Task A6 — R13: người ghi lần mua nộp hóa đơn lần mua (làn A-cat, sau A3 vì cùng vùng hóa đơn)
+
+- Làm theo SPEC §12.15; tệp theo §12.15.5.
+- Test: VD-58 → VD-65 (integration); unit cho `overduePurchaseInvoiceRecipients` và tập được nộp.
+- MUT-18 → MUT-21 (CI, nhánh `mut/d3-<MUT>`).
+- Commit `feat(requests): let the IT Admin who recorded a seat purchase submit its invoice (R13, QĐ-137)`.
+- Thứ tự làn A-cat: A1 ⟹ A2 ⟹ A3 ⟹ **A6** ⟹ A4 ⟹ A5.

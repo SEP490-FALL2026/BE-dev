@@ -1,10 +1,10 @@
-# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.6, PLAN 1.6
+# PROMPT làn Bảo — Đợt 3: làn A-cat rồi làn B — SPEC 1.7, PLAN 1.7
 
-Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.6 > PLAN 1.6 > prompt này > skill > tài liệu repo**. Trong SPEC, §12.14 thắng mọi mục, §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, "Sửa 1.6" > "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
+Thứ tự ưu tiên khi các tài liệu nói khác nhau: **SPEC 1.7 > PLAN 1.7 > prompt này > skill > tài liệu repo**. Trong SPEC, §12.15 (R13) và §12.14 thắng mọi mục, §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10. Trong PLAN, "Sửa 1.7" > "Sửa 1.6" > "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
 
 Bạn code hai làn của Bảo, theo thứ tự:
 
-1. **A-cat:** R1 bỏ GH-2, R4 bỏ `dataLossOnRemoval`, R5 đổi tên đối chiếu seat, R7 chặn hóa đơn K2 theo Request, R6 `planSwitch` trên 4 danh sách, R3 tier.
+1. **A-cat:** R1 bỏ GH-2, R4 bỏ `dataLossOnRemoval`, R5 đổi tên đối chiếu seat, R7 chặn hóa đơn K2 theo Request, R13 người ghi lần mua nộp hóa đơn lần mua (SPEC §12.15, task A6), R6 `planSwitch` trên 4 danh sách, R3 tier.
 2. **B:** R9 kỳ ngân sách của phòng, R11 `ASK` đáp từ quỹ dự phòng, R10 giải trình quý kèm BM-10.
 
 Neon làm làn A-req song song với A-cat (làn C / R8 tách sang Đợt 3b).
@@ -24,8 +24,8 @@ Làn B chỉ bắt đầu khi A-cat **đã merge** `dev` (điều phối báo). 
 
 Trong `docs/reviews/packages/d3-luat-request-2026-12-16/`:
 
-- `SPEC.md` §0 (thuật ngữ), §1, §2, §3 phần R1, R3, R4, R5, R6, R7, R9, R10, R11, §4, §5, §6, §7, §8, cùng §11 và §12 phần tương ứng.
-- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6", bảng "VD → test", "Tệp chung".
+- `SPEC.md` §0 (thuật ngữ), §1, §2, §3 phần R1, R3, R4, R5, R6, R7, R9, R10, R11, §4, §5, §6, §7, §8, cùng §11 và §12 phần tương ứng, và toàn bộ §12.15 (R13).
+- `PLAN.md`: phần "Ràng buộc chung", các task A1–A5 và B1–B3, mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6", "Sửa 1.7" (task A6), bảng "VD → test", "Tệp chung".
 
 Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/module-structure.md`, `docs/rules/database-business.md`, `docs/rules/api-contract.md`.
 
