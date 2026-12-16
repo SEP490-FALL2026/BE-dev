@@ -48,7 +48,12 @@ Migration dùng **đúng tên** ở SPEC §4: A-cat có M1 `…5800`, M2 `…590
 
 ## Luật cứng
 
-1. Làm đúng SPEC 1.1. Điều SPEC chưa nói: giữ hành vi hiện có, ghi `GAP-n` vào PROGRESS rồi làm tiếp. GAP chặn task thì dừng và báo.
+1. Làm đúng SPEC 1.1. Ghi `GAP-n` vào bảng GAP của PROGRESS (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm (luật chung D16-AC):
+   - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
+   - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca) ⟹ ghi GAP nêu cả hai cách hiểu, **dừng task đó**, báo điều phối; làm task khác không phụ thuộc trong lúc chờ.
+   - (c) Viết test có **kỳ vọng không nằm trong bảng VD/MUT** (ca lai, ca biên tự nghĩ ra) ⟹ ghi GAP kèm tên test và kỳ vọng để điều phối duyệt; không tự coi đó là luật.
+   - (d) SPEC lệch code thật (tên hàm, tệp, dòng không đúng) ⟹ ghi GAP; lệch làm đổi hành vi ⟹ dừng task, báo.
+   - GAP chặn task thì dừng và báo.
 2. Mỗi `VD-n` có ít nhất 1 test ở tệp ghi trong PLAN; tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD. Test lỗi phải kiểm mã lỗi trên dây.
 3. Test cũ chỉ đổi kỳ vọng khi SPEC đổi đúng hành vi đó. Ghi lý do trong thân commit: `SPEC R<n>: <cũ> ⟹ <mới>`.
 4. Chỉ sửa hoặc tạo tệp trong task của làn mình (PLAN) và phần của mình ở bảng "Tệp chung". Cần sửa tệp khác thì dừng phiên và báo điều phối.
