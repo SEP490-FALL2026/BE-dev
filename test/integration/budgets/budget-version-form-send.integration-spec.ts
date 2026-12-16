@@ -3,7 +3,7 @@ import type { Response } from 'supertest';
 import { VersionFormService } from '../../../src/modules/budgets/budget-forms/version-form.service';
 import { CarriedOverContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
 import { BudgetAttachmentHarness, SAMPLE_PDF } from '../../support/budget-attachment-harness';
-import { buildVersionForm, versionFormExample } from '../../support/budget-form';
+import { buildCycleForm, buildVersionForm, versionFormExample } from '../../support/budget-form';
 
 const h = new BudgetAttachmentHarness();
 
@@ -172,5 +172,20 @@ describe('send a budget version with BM-12', () => {
     expect(detail.version.formCheck.lines).toContainEqual(
       expect.objectContaining({ lineCode: 'CS-Slack', requestedMinor: '6000000' }),
     );
+  });
+
+  it('C-57 sends using a combined workbook without a VERSION attachment', async () => {
+    const year = h.year + 10;
+    await h.openedCycle(year);
+    const { version } = await versionFormExample(h, 'C57', 48_000_000, year);
+    const id = await buildCycleForm(h, year);
+    await h.lockedCycle(year);
+    expect(h.dataOf(await h.listVersionAttachments(version.id).expect(200))).toMatchObject({ items: [] });
+    await request(h.server())
+      .post(`/api/v1/budget-versions/${version.id}/submission`)
+      .set(h.as(h.finance))
+      .send({ formAttachmentId: id })
+      .expect(200);
+    expect(await snapshot(version.id)).toMatchObject({ state: 'SENT', form_attachment_id: id });
   });
 });

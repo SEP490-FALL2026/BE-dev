@@ -247,6 +247,27 @@ export class BudgetCycleNotFoundError extends Error {
   }
 }
 
+export class BudgetCycleHasAttachmentsError extends Error {
+  constructor() {
+    super('A budget cycle with attachments cannot be deleted.');
+    this.name = 'BudgetCycleHasAttachmentsError';
+  }
+}
+
+export class BudgetCycleCeilingDocumentMissingError extends Error {
+  constructor() {
+    super('The budget cycle has no attached BM-13 workbook.');
+    this.name = 'BudgetCycleCeilingDocumentMissingError';
+  }
+}
+
+export class BudgetCycleFormTooLargeError extends Error {
+  constructor() {
+    super('Tải mẫu từng phòng.');
+    this.name = 'BudgetCycleFormTooLargeError';
+  }
+}
+
 /** A year has one budget cycle. */
 export class BudgetCycleExistsError extends Error {
   constructor(readonly year: number) {

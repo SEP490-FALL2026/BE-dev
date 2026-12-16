@@ -1,23 +1,23 @@
 import type { NestedArrayEntry, RegistryEvent } from './api-collection-registry';
 
-const VERSION_FORM_COLLECTIONS = [
+const FORM_COLLECTIONS = [
   { key: 'budgetVersionGet#version.formCheck.lines', maxItems: 200, source: 'VERSION_FORM_LINES_MAX' },
   { key: 'budgetVersionGet#version.formCheck.warnings', maxItems: 401, source: 'VERSION_FORM_WARNINGS_MAX' },
+  { key: 'budgetCycleGet#ceilingDocument.warnings', maxItems: 8, source: 'CEILING_DOCUMENT_WARNINGS_MAX' },
+  { key: 'budgetCyclePackage#ceilingDocument.warnings', maxItems: 8, source: 'CEILING_DOCUMENT_WARNINGS_MAX' },
 ] as const;
 
-export const D1C_BAO_NESTED_ARRAYS: readonly NestedArrayEntry[] = VERSION_FORM_COLLECTIONS.map(
-  ({ key, maxItems, source }) => ({
-    key,
-    classification: 'bounded',
-    findings: ['LD-82'],
-    owner: 'openapi-response-examples',
-    businessMaximum: { maxItems, source: `${source} in budget-forms/version-form.types.ts` },
-    rationale: 'Version detail includes the stored BM-12 check.',
-    removeWhen: 'Review when the BM-12 reader, persistence or the DTO limit changes.',
-  }),
-);
+export const D1C_BAO_NESTED_ARRAYS: readonly NestedArrayEntry[] = FORM_COLLECTIONS.map(({ key, maxItems, source }) => ({
+  key,
+  classification: 'bounded',
+  findings: ['LD-82'],
+  owner: 'openapi-response-examples',
+  businessMaximum: { maxItems, source },
+  rationale: 'Budget details read the bounded workbook lines or warnings.',
+  removeWhen: 'Review when a workbook reader or its DTO limit changes.',
+}));
 
-export const D1C_BAO_REGISTRY_EVENTS: readonly RegistryEvent[] = VERSION_FORM_COLLECTIONS.map(({ key, source }) => ({
+export const D1C_BAO_REGISTRY_EVENTS: readonly RegistryEvent[] = FORM_COLLECTIONS.map(({ key, source }) => ({
   registry: 'nested',
   key,
   change: 'added',
@@ -26,5 +26,5 @@ export const D1C_BAO_REGISTRY_EVENTS: readonly RegistryEvent[] = VERSION_FORM_CO
   finding: 'LD-82',
   item: 'openapi-response-examples',
   date: '2026-12-16',
-  reason: 'The stored BM-12 check is read with the version.',
+  reason: 'Budget details read bounded workbook lines or warnings.',
 }));

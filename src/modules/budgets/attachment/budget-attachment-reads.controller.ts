@@ -13,6 +13,7 @@ import { CurrentPrincipal } from '../../../infrastructure/security/models/curren
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { IdParamDto } from '../budget/budget.dto';
 import { BUDGET_ERROR_EXAMPLES as EXAMPLES } from '../budget/budget.http-errors';
+import { CycleYearParamDto } from '../cycle/cycle.dto';
 import { BudgetAttachmentLinkService } from './budget-attachment-link.service';
 import { BudgetAttachmentQueryService } from './budget-attachment-query.service';
 import {
@@ -20,6 +21,7 @@ import {
   BudgetAttachmentListQueryDto,
   BudgetAttachmentMinePageResponseDto,
   BudgetAttachmentPageResponseDto,
+  CycleAttachmentPageResponseDto,
 } from './budget-attachment.dto';
 import {
   BUDGET_ATTACHMENT_ERROR_EXAMPLES as ATTACHMENT_EXAMPLES,
@@ -64,6 +66,39 @@ export class BudgetAttachmentReadsController {
     private readonly query: BudgetAttachmentQueryService,
     private readonly links: BudgetAttachmentLinkService,
   ) {}
+
+  @Get('budget-cycles/:year/attachments')
+  @AuthenticatedOnly()
+  @ApiOperation({ operationId: 'budgetCycleAttachmentList', summary: 'List the attachments of a budget cycle' })
+  @ApiSuccessResponse(CycleAttachmentPageResponseDto, {
+    message: 'BUDGET_ATTACHMENT.LISTED',
+    description: 'Attached and removed ceiling documents and BM-12 workbooks.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: 'Only Finance and the spending approver list cycle attachments.',
+      examples: [FORBIDDEN_EXAMPLE],
+    },
+    {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The budget cycle does not exist.',
+      examples: [EXAMPLES.CYCLE_NOT_FOUND],
+    },
+    INVALID,
+  )
+  async listCycleAttachments(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: CycleYearParamDto,
+    @Query() query: BudgetAttachmentListQueryDto,
+  ) {
+    try {
+      return await this.query.listCycleAttachments(actor, params.year, query);
+    } catch (error) {
+      throw toBudgetAttachmentApiException(error);
+    }
+  }
 
   @Get('budget-proposals/:id/attachments')
   @AuthenticatedOnly()

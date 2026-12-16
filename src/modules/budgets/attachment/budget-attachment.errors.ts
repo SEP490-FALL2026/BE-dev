@@ -7,6 +7,13 @@ export class BudgetAttachmentNotFoundError extends Error {
   }
 }
 
+export class BudgetAttachmentInUseError extends Error {
+  constructor() {
+    super('A submitted budget version uses this form.');
+    this.name = 'BudgetAttachmentInUseError';
+  }
+}
+
 export class BudgetAttachmentNotAReaderError extends Error {
   constructor(message = 'Only Finance, the spending approver or the head of the Cost Center may view documents.') {
     super(message);

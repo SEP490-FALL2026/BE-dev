@@ -15,13 +15,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '404': ['BUDGET_ATTACHMENT.NOT_FOUND'],
       '409': [
         'BUDGET.VERSION_NOT_EDITABLE',
+        'BUDGET_CYCLE.LOCKED',
         'FINANCE.SETUP_INCOMPLETE',
         'BUDGET_ATTACHMENT.LIMIT_REACHED',
         'BUDGET_ATTACHMENT.NOT_AWAITING_UPLOAD',
         'BUDGET_ATTACHMENT.UPLOAD_EXPIRED',
         'BUDGET_ATTACHMENT.UPLOAD_PENDING',
       ],
-      '422': ['BUDGET.YEAR_ENDED', 'BUDGET_ATTACHMENT.UPLOAD_MISMATCH'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST', 'BUDGET.YEAR_ENDED', 'BUDGET_ATTACHMENT.UPLOAD_MISMATCH'],
     },
     budgetAttachmentDiscard: {
       '404': ['BUDGET_ATTACHMENT.NOT_FOUND'],
@@ -47,6 +48,35 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetCycleCarriedOverList: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    },
+    budgetCycleAttachmentDeclare: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_ATTACHMENT.LIMIT_REACHED', 'BUDGET_CYCLE.LOCKED'],
+      '422': [
+        'BUDGET.CYCLE_YEAR_PAST',
+        'BUDGET_ATTACHMENT.FILE_INVALID',
+        'BUDGET_ATTACHMENT.TOO_LARGE',
+        'BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED',
+      ],
+    },
+    budgetCycleAttachmentList: {
+      '403': ['AUTHORIZATION.FORBIDDEN'],
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    },
+    budgetCycleAttachmentRemove: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND', 'BUDGET_ATTACHMENT.NOT_FOUND'],
+      '409': ['BUDGET_ATTACHMENT.ALREADY_REMOVED', 'BUDGET_ATTACHMENT.IN_USE', 'BUDGET_CYCLE.LOCKED'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    },
+    budgetCycleCeilingTemplate: { '404': ['BUDGET.CYCLE_NOT_FOUND'] },
+    budgetCycleCeilingDocumentCheck: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.CEILING_DOCUMENT_MISSING'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    },
+    budgetCycleFormTemplate: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.FORM_TOO_LARGE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
     },
     budgetCycleGet: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
@@ -124,7 +154,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetCycleDelete: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
-      '409': ['BUDGET_CYCLE.NOT_DRAFT'],
+      '409': ['BUDGET_CYCLE.HAS_ATTACHMENTS', 'BUDGET_CYCLE.NOT_DRAFT'],
       '422': ['BUDGET.CYCLE_YEAR_PAST'],
     },
     budgetCycleOpen: {

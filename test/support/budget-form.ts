@@ -1,7 +1,9 @@
 import ExcelJS from 'exceljs';
 import type { Client } from 'pg';
 import type { Test } from 'supertest';
+import request from 'supertest';
 import { fitVersionSheet } from '../../src/cli/seed/steps/budget-files';
+import { ceilingFormWorkbook } from '../../src/modules/budgets/budget-forms/ceiling-form.policy';
 import { VersionFormTemplateService } from '../../src/modules/budgets/budget-forms/version-form-template.service';
 import type { CarriedOverRow } from '../../src/modules/budgets/public/budgets.extension-points';
 import type { BudgetAttachmentHarness } from './budget-attachment-harness';
@@ -98,9 +100,14 @@ export async function buildVersionForm(
 }
 
 /** The shared workbook data for C-1 through C-12. Its budget cycle is left open for callers to exercise preview as well. */
-export async function versionFormExample(harness: BudgetAttachmentHarness, suffix: string, base = 57_000_000) {
+export async function versionFormExample(
+  harness: BudgetAttachmentHarness,
+  suffix: string,
+  base = 57_000_000,
+  year = harness.next,
+) {
   const { department, head } = await harness.departmentWithHead(`BM12-${suffix}`);
-  const proposal = await harness.budgetProposed(head, department.unitId, 48_000_000);
+  const proposal = await harness.budgetProposed(head, department.unitId, 48_000_000, year);
   const lines = [
     {
       row: 6,
@@ -137,4 +144,68 @@ export async function versionFormExample(harness: BudgetAttachmentHarness, suffi
     { ...fixture, requestId: 'Notion', applicationName: 'Notion', group: 'PENDING_SPEND', amountMinor: 3_000_000n },
   ];
   return { version, department, proposal, head, carried };
+}
+
+export async function declareCycleFile(
+  harness: BudgetAttachmentHarness,
+  year: number,
+  purpose: 'CEILING' | 'FORM',
+  bytes: Uint8Array,
+) {
+  const body = {
+    purpose,
+    fileName: purpose === 'CEILING' ? 'BM-13.xlsx' : 'BM-12.xlsx',
+    contentType: XLSX,
+    sizeBytes: bytes.length,
+  };
+  const res = await request(harness.server())
+    .post(`/api/v1/budget-cycles/${year}/attachments`)
+    .set(harness.as(harness.finance))
+    .send(body);
+  if (res.status !== 201) throw new Error(`declare cycle file: ${res.status} ${JSON.stringify(res.body)}`);
+  const { attachment } = harness.dataOf<{ attachment: { id: string } }>(res);
+  await harness.putObject(attachment.id, { content: bytes, contentLength: bytes.length, contentType: XLSX });
+  return attachment.id;
+}
+
+async function completeCycleFile(harness: BudgetAttachmentHarness, id: string): Promise<string> {
+  const completed = await harness.completeAttachment(id);
+  if (completed.status !== 200)
+    throw new Error(`complete cycle file: ${completed.status} ${JSON.stringify(completed.body)}`);
+  return id;
+}
+
+export async function buildCycleForm(
+  harness: BudgetAttachmentHarness,
+  year: number,
+  poolReserve?: number,
+): Promise<string> {
+  const { bytes } = await harness.ctx.app.get(VersionFormTemplateService, { strict: false }).forCycle(year);
+  if (poolReserve === undefined)
+    return completeCycleFile(harness, await declareCycleFile(harness, year, 'FORM', bytes));
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
+  workbook.getWorksheet('Kho')!.getCell('B3').value = poolReserve;
+  return completeCycleFile(
+    harness,
+    await declareCycleFile(harness, year, 'FORM', new Uint8Array(await workbook.xlsx.writeBuffer())),
+  );
+}
+
+export async function buildCeilingForm(
+  harness: BudgetAttachmentHarness,
+  year: number,
+  input: { year: number; ceilingMinor: number; reserveMinor: number },
+): Promise<string> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Uint8Array.from(await ceilingFormWorkbook(year)).buffer);
+  const sheet = workbook.getWorksheet('BM-13')!;
+  sheet.getCell('B3').value = input.year;
+  sheet.getCell('B4').value = input.ceilingMinor;
+  sheet.getCell('B5').value = input.reserveMinor;
+  return completeCycleFile(
+    harness,
+    await declareCycleFile(harness, year, 'CEILING', new Uint8Array(await workbook.xlsx.writeBuffer())),
+  );
 }

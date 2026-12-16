@@ -47,4 +47,13 @@ describe('BM-12 template', () => {
   it('limits a worksheet name to Excel’s 31 characters', () => {
     expect(versionFormSheetName('A'.repeat(30))).toBe(`BM-12 ${'A'.repeat(25)}`);
   });
+
+  it('C-47 suffixes truncated collisions without regard to case', () => {
+    const used = new Set<string>();
+    const first = versionFormSheetName('ENGINEERING-PLATFORM-SERVICES1', used);
+    const second = versionFormSheetName('engineering-platform-services2', used);
+    expect(first).toHaveLength(31);
+    expect(second).toHaveLength(31);
+    expect(second.endsWith('~2')).toBe(true);
+  });
 });

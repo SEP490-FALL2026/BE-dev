@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { versionSchema } from '../budget/budget.dto';
+import { ceilingDocumentXlsxSchema } from '../cycle/ceiling-document-check.json';
 import { versionFormLinesSchema } from './version-form-lines.json';
 import { versionFormWarningsSchema } from './version-form-warnings.json';
 import { VERSION_FORM_PROBLEM_KINDS, VERSION_FORM_PROBLEMS_MAX } from './version-form.types';
 
 export const BUDGET_FORM_XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export class CeilingDocumentCheckResponseDto extends createZodDto(successEnvelopeSchema(ceilingDocumentXlsxSchema)) {}
 
 const versionFormBody = z.strictObject({ formAttachmentId: z.uuid() });
 export class SendVersionBodyDto extends createZodDto(versionFormBody) {}

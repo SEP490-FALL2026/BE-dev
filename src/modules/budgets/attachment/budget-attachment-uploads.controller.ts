@@ -17,6 +17,7 @@ import { CurrentPrincipal } from '../../../infrastructure/security/models/curren
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { IdParamDto } from '../budget/budget.dto';
 import { BUDGET_ERROR_EXAMPLES as EXAMPLES } from '../budget/budget.http-errors';
+import { CycleYearParamDto } from '../cycle/cycle.dto';
 import { BudgetAttachmentCompletionService } from './budget-attachment-completion.service';
 import { BudgetAttachmentDeclarationService } from './budget-attachment-declaration.service';
 import { BudgetAttachmentDiscardService } from './budget-attachment-discard.service';
@@ -24,6 +25,8 @@ import {
   BudgetAttachmentCompletedResponseDto,
   BudgetAttachmentResponseDto,
   CreateBudgetAttachmentDto,
+  CreateCycleAttachmentDto,
+  CycleAttachmentParamDto,
   VersionAttachmentParamDto,
 } from './budget-attachment.dto';
 import {
@@ -33,6 +36,16 @@ import {
 import { BudgetAttachmentRemovalService } from './budget-attachment-removal.service';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
+const CYCLE_FILE_FINANCE = {
+  status: HttpStatus.FORBIDDEN,
+  description: 'Only Finance edits cycle attachments.',
+  examples: [FORBIDDEN_EXAMPLE],
+} as const;
+const CYCLE_NOT_FOUND = {
+  status: HttpStatus.NOT_FOUND,
+  description: 'The budget cycle does not exist.',
+  examples: [EXAMPLES.CYCLE_NOT_FOUND],
+} as const;
 
 @ApiTags('budgets')
 @Controller({ version: '1' })
@@ -43,6 +56,88 @@ export class BudgetAttachmentUploadsController {
     private readonly removal: BudgetAttachmentRemovalService,
     private readonly discardService: BudgetAttachmentDiscardService,
   ) {}
+
+  @Post('budget-cycles/:year/attachments')
+  @RequireRoles('FINANCE')
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ operationId: 'budgetCycleAttachmentDeclare', summary: 'Declare an attachment to a budget cycle' })
+  @ApiSuccessResponse(BudgetAttachmentResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'BUDGET_ATTACHMENT.DECLARED',
+    description: 'Upload instructions for a ceiling document or a shared BM-12.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    CYCLE_FILE_FINANCE,
+    CYCLE_NOT_FOUND,
+    {
+      status: HttpStatus.CONFLICT,
+      description: 'The cycle is locked for ceiling changes or the attachment limit was reached.',
+      examples: [EXAMPLES.CYCLE_LOCKED, ATTACHMENT_EXAMPLES.CYCLE_LIMIT_REACHED],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The file metadata is invalid or the cycle year has ended.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        ATTACHMENT_EXAMPLES.FILE_INVALID_NAME,
+        ATTACHMENT_EXAMPLES.CYCLE_TYPE_NOT_ALLOWED,
+        ATTACHMENT_EXAMPLES.TOO_LARGE,
+        EXAMPLES.CYCLE_YEAR_PAST,
+      ],
+    },
+  )
+  async declareCycleAttachment(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: CycleYearParamDto,
+    @Body() body: CreateCycleAttachmentDto,
+  ) {
+    try {
+      return await this.declaration.declareCycle(actor, params.year, body);
+    } catch (error) {
+      throw toBudgetAttachmentApiException(error);
+    }
+  }
+
+  @Post('budget-cycles/:year/attachments/:id/removal')
+  @RequireRoles('FINANCE')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ operationId: 'budgetCycleAttachmentRemove', summary: 'Remove an attachment from a budget cycle' })
+  @ApiSuccessResponse(BudgetAttachmentCompletedResponseDto, {
+    status: HttpStatus.OK,
+    message: 'BUDGET_ATTACHMENT.REMOVED',
+    description: 'The cycle attachment has been removed.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    CYCLE_FILE_FINANCE,
+    {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The budget cycle or the attachment does not exist.',
+      examples: [EXAMPLES.CYCLE_NOT_FOUND, ATTACHMENT_EXAMPLES.NOT_FOUND],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description: 'The cycle is locked, the form is in use, or the file was already removed.',
+      examples: [EXAMPLES.CYCLE_LOCKED, ATTACHMENT_EXAMPLES.IN_USE, ATTACHMENT_EXAMPLES.ALREADY_REMOVED],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The parameters are invalid or the cycle year has ended.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.CYCLE_YEAR_PAST],
+    },
+  )
+  async removeCycleAttachment(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: CycleAttachmentParamDto,
+  ) {
+    try {
+      return { attachment: await this.removal.removeCycle(actor, params.year, params.id) };
+    } catch (error) {
+      throw toBudgetAttachmentApiException(error);
+    }
+  }
 
   @Post('budget-versions/:id/attachments')
   @RequireRoles('FINANCE')
@@ -238,6 +333,7 @@ export class BudgetAttachmentUploadsController {
         'The upload is still pending, expired, not awaiting upload, the version is not editable, or the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE).',
       examples: [
         EXAMPLES.VERSION_NOT_EDITABLE,
+        EXAMPLES.CYCLE_LOCKED,
         EXAMPLES.FINANCE_SETUP_INCOMPLETE,
         ATTACHMENT_EXAMPLES.LIMIT_REACHED,
         ATTACHMENT_EXAMPLES.NOT_AWAITING_UPLOAD,
@@ -249,15 +345,17 @@ export class BudgetAttachmentUploadsController {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
         'The uploaded file does not match what was declared (BUDGET_ATTACHMENT.UPLOAD_MISMATCH), or the fiscal year has ended.',
-      examples: [VALIDATION_EXAMPLE, ATTACHMENT_EXAMPLES.UPLOAD_MISMATCH, EXAMPLES.YEAR_ENDED],
+      examples: [
+        VALIDATION_EXAMPLE,
+        ATTACHMENT_EXAMPLES.UPLOAD_MISMATCH,
+        EXAMPLES.YEAR_ENDED,
+        EXAMPLES.CYCLE_YEAR_PAST,
+      ],
     },
   )
   async completeAttachment(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
     try {
-      const attachment = await this.completion.complete(actor, params.id);
-      return {
-        attachment,
-      };
+      return { attachment: await this.completion.complete(actor, params.id) };
     } catch (error) {
       throw toBudgetAttachmentApiException(error);
     }

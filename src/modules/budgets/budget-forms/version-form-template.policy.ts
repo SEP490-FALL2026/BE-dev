@@ -23,8 +23,15 @@ export const BUDGET_VERSION_FORM_TEMPLATE = {
   headerRow: 8,
 } as const;
 
-export function versionFormSheetName(code: string): string {
-  return `${BUDGET_VERSION_FORM_TEMPLATE.sheetPrefix} ${code}`.slice(0, 31);
+export function versionFormSheetName(code: string, used = new Set<string>()): string {
+  const base = `${BUDGET_VERSION_FORM_TEMPLATE.sheetPrefix} ${code}`;
+  let name = base.slice(0, 31);
+  for (let index = 2; used.has(name.toLowerCase()); index++) {
+    const suffix = `~${index}`;
+    name = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  used.add(name.toLowerCase());
+  return name;
 }
 
 export function carriedFormRows(rows: readonly CarriedOverRow[], costCenterId: string): CarriedFormRow[] {

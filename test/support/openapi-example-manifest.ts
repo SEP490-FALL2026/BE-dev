@@ -116,6 +116,10 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetCycleList: 'BUDGET_CYCLE.LISTED',
   budgetCyclePackage: 'BUDGET_CYCLE.PACKAGE_FETCHED',
   budgetCycleCreate: 'BUDGET_CYCLE.CREATED',
+  budgetCycleAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
+  budgetCycleAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetCycleAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
+  budgetCycleCeilingDocumentCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_CHECKED',
   budgetReviewPeriodClose: 'BUDGET_REVIEW.CLOSED',
   budgetReviewPeriodGet: 'BUDGET_REVIEW.RETRIEVED',
   budgetReviewPeriodList: 'BUDGET_REVIEW.LISTED',
@@ -365,6 +369,8 @@ export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'authLogout 204': 'Signed out: 204 No Content has no body (@RawResponse).',
   'importTemplateGet 200': 'A file (xlsx or csv) sent as raw bytes with its own content type (@RawResponse).',
   'budgetVersionFormTemplate 200': 'A BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleFormTemplate 200': 'A combined BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleCeilingTemplate 200': 'A BM-13 workbook sent as raw xlsx bytes (@RawResponse).',
   ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};

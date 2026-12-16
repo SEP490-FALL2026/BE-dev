@@ -13,6 +13,7 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { OrganizationModule } from '../organization/organization.module';
 import { OrganizationReadApi } from '../organization/public/organization-read.api';
 import { BudgetFormsController } from './budget-forms/budget-forms.controller';
+import { CeilingFormService } from './budget-forms/ceiling-form.service';
 import { VersionFormRepo } from './budget-forms/version-form.repo';
 import { VersionFormService } from './budget-forms/version-form.service';
 import { VERSION_FORM_DEPARTMENT, VersionFormTemplateService } from './budget-forms/version-form-template.service';
@@ -217,6 +218,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
   ],
   providers: [
     VersionFormTemplateService,
+    CeilingFormService,
     VersionFormRepo,
     VersionFormService,
     {

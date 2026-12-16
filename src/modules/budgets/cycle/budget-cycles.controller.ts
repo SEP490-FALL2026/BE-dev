@@ -20,6 +20,7 @@ import {
   CycleDeletedResponseDto,
   CycleListResponseDto,
   CycleResponseDto,
+  CycleDetailResponseDto,
   CycleYearParamDto,
   ListCyclesQueryDto,
   UpdateCycleBodyDto,
@@ -124,7 +125,7 @@ export class BudgetCyclesController {
   @Get(':year')
   @RequireRoles('FINANCE', 'SPENDING_APPROVER')
   @ApiOperation({ operationId: 'budgetCycleGet', summary: 'Get the budget cycle of a year' })
-  @ApiSuccessResponse(CycleResponseDto, {
+  @ApiSuccessResponse(CycleDetailResponseDto, {
     message: 'BUDGET_CYCLE.FETCHED',
     description:
       'The cycle of the year: deadlines, annual ceiling, shared-pool reserve, what is available to the departments and its status (DRAFT, OPEN or LOCKED).',
@@ -210,8 +211,8 @@ export class BudgetCyclesController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: 'The cycle was opened: only a draft is deleted (BUDGET_CYCLE.NOT_DRAFT).',
-      examples: [EXAMPLES.CYCLE_NOT_DRAFT],
+      description: 'Only a draft without attachments can be deleted.',
+      examples: [EXAMPLES.CYCLE_NOT_DRAFT, EXAMPLES.CYCLE_HAS_ATTACHMENTS],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,

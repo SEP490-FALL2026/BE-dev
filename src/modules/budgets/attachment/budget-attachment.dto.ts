@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { employeeRef, page, pageQuery } from '../budget/budget.dto';
+import { cycleYearParamSchema } from '../cycle/cycle.dto';
 
 export const createBudgetAttachmentBodySchema = z.strictObject({
   fileName: z.string().min(1).max(400),
@@ -71,6 +72,11 @@ export const versionAttachmentParamSchema = z.strictObject({
 });
 
 export class CreateBudgetAttachmentDto extends createZodDto(createBudgetAttachmentBodySchema) {}
+const cycleAttachmentPurposeSchema = z.enum(['CEILING', 'FORM']);
+export class CreateCycleAttachmentDto extends createZodDto(
+  createBudgetAttachmentBodySchema.extend({ purpose: cycleAttachmentPurposeSchema }),
+) {}
+export class CycleAttachmentParamDto extends createZodDto(cycleYearParamSchema.extend({ id: z.uuid() })) {}
 export class BudgetAttachmentListQueryDto extends createZodDto(budgetAttachmentListQuerySchema) {}
 export class VersionAttachmentParamDto extends createZodDto(versionAttachmentParamSchema) {}
 
@@ -83,6 +89,9 @@ export class BudgetAttachmentCompletedResponseDto extends createZodDto(
 ) {}
 
 export class BudgetAttachmentPageResponseDto extends createZodDto(page(budgetAttachmentSummarySchema)) {}
+const cycleAttachmentSummarySchema = budgetAttachmentSummarySchema.extend({ purpose: cycleAttachmentPurposeSchema });
+export class CycleAttachmentPageResponseDto extends createZodDto(page(cycleAttachmentSummarySchema)) {}
+export type CycleAttachmentSummaryWire = z.infer<typeof cycleAttachmentSummarySchema>;
 export class BudgetAttachmentMinePageResponseDto extends createZodDto(page(budgetUploadSummarySchema)) {}
 
 export class BudgetAttachmentLinkResponseDto extends createZodDto(successEnvelopeSchema(budgetAttachmentLinkSchema)) {}

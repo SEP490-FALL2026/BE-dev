@@ -12,6 +12,7 @@ import type { PackageWire } from './cycle.dto';
 import type { ProposalRecord } from '../budget/proposal.repo';
 import type { VersionRecord } from '../budget/version.repo';
 import { CycleRepo, type CycleRecord } from './cycle.repo';
+import { ceilingDocumentOf } from './ceiling-document.policy';
 
 type Money = (minor: bigint) => { amount: string; currency: string };
 
@@ -128,12 +129,11 @@ export class PackageService {
     const proposalsTotal = [...proposals.values()].reduce((total, proposal) => total + proposal.totalMinor, 0n);
     const listed = inOrderOf(listedIds, briefs).map((brief) => {
       const costCenterId = costCenters.get(brief.id) ?? '';
-      const proposal = proposals.get(costCenterId);
 
       return departmentOf(
         brief,
         {
-          proposal,
+          proposal: proposals.get(costCenterId),
           version: counted.get(costCenterId),
           head: heads.get(brief.id) ?? { status: 'NO_HEAD', refusal: 'CYCLE_NOT_OPEN' },
         },
@@ -143,6 +143,7 @@ export class PackageService {
 
     return {
       year,
+      ceilingDocument: ceilingDocumentOf(cycle, false),
       annualCeiling: format(cycle.annualCeilingMinor),
       sharedPoolReserve: reserve === null ? null : format(reserve),
       available: format(available),

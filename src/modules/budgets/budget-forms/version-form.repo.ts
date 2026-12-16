@@ -32,6 +32,36 @@ export class VersionFormRepo {
     return (tx ?? this.prisma).budgetAttachment.findUnique({ where: { id }, select: formFileSelect });
   }
 
+  ceilingFileOf(cycleId: string, extension: 'xlsx' | 'pdf', tx?: DbTx) {
+    return (tx ?? this.prisma).budgetAttachment.findFirst({
+      where: {
+        cycleId,
+        target: 'CYCLE',
+        status: 'ATTACHED',
+        fileName: { endsWith: `.${extension}`, mode: 'insensitive' },
+      },
+      orderBy: { id: 'asc' },
+      select: formFileSelect,
+    });
+  }
+
+  async isFormInUse(tx: DbTx, attachmentId: string): Promise<boolean> {
+    return (
+      (await tx.budgetVersion.count({
+        where: { formAttachmentId: attachmentId, state: { notIn: ['DRAFT', 'CHANGES_REQUESTED'] } },
+        take: 1,
+      })) > 0
+    );
+  }
+
+  draftsForCycle(organizationId: string, year: number) {
+    return this.prisma.budgetVersion.findMany({
+      where: { organizationId, year, state: { in: ['DRAFT', 'CHANGES_REQUESTED'] }, detachedAt: null, kind: 'INITIAL' },
+      select: { id: true, year: true, costCenterId: true, proposalId: true, reserveMinor: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
   async record(tx: DbTx, versionId: string, form: FormRecord): Promise<void> {
     await tx.budgetVersion.update({
       where: { id: versionId },

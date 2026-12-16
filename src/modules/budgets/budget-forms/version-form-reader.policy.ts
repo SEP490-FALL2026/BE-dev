@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import { cellText, normalizeLabel } from '../../../infrastructure/spreadsheet/cells';
+import { cellText, integerCell, normalizeLabel } from '../../../infrastructure/spreadsheet/cells';
 import { BUDGET_VERSION_FORM_TEMPLATE as layout } from './version-form-template.policy';
 import {
   VERSION_FORM_LINES_MAX,
@@ -77,5 +77,9 @@ export function readVersionForm(workbook: ExcelJS.Workbook, costCenterCode: stri
   if (!header) return unreadableVersionForm('NOT_A_FORM');
   const missing = layout.columns.find((label) => !header.values.includes(normalizeLabel(label)));
   if (missing) return unreadableVersionForm('MISSING_COLUMN', header.row, missing);
-  return readRows(sheet, header.row, fieldsOf(sheet));
+  const read = readRows(sheet, header.row, fieldsOf(sheet));
+  if (read.kind === 'UNREADABLE') return read;
+
+  const poolReserve = integerCell(workbook.getWorksheet('Kho')?.getCell('B3').value);
+  return { ...read, poolReserve: poolReserve === null || poolReserve < 0n ? null : poolReserve };
 }

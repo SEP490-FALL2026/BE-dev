@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { CarriedOverContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
 import { BudgetAttachmentHarness, SAMPLE_PDF } from '../../support/budget-attachment-harness';
-import { buildVersionForm, versionFormExample } from '../../support/budget-form';
+import { buildCycleForm, buildVersionForm, versionFormExample } from '../../support/budget-form';
 import type { Person } from '../../support/request-harness';
 
 const h = new BudgetAttachmentHarness();
@@ -111,5 +111,32 @@ describe('read the stored BM-12 check', () => {
     if (action === 'add') await h.uploaded(SAMPLE_PDF, h.finance, { versionId: version.id });
     else await h.removeVersionAttachment(version.id, attachmentId).expect(200);
     expect(h.dataOf(await h.versionOf(version.id).expect(200))).toMatchObject({ version: { formCheck: null } });
+  });
+
+  it('C-49 clears the cycle form reference and both snapshots on editing a returned version', async () => {
+    const year = h.year + 10;
+    await h.openedCycle(year);
+    const { version } = await versionFormExample(h, 'C49', 48_000_000, year);
+    const id = await buildCycleForm(h, year);
+    await h.lockedCycle(year);
+    await request(h.server())
+      .post(`/api/v1/budget-versions/${version.id}/submission`)
+      .set(h.as(h.finance))
+      .send({ formAttachmentId: id })
+      .expect(200);
+    expect(h.dataOf(await h.versionOf(version.id).expect(200))).toMatchObject({
+      version: { formCheck: { attachmentId: id } },
+    });
+    await returned(version.id);
+    await h.updateVersion(version.id, { base: h.money(47_000_000) }).expect(200);
+    const { rows } = await h.ctx.sql.query(
+      'SELECT form_attachment_id, form_lines, form_warnings FROM budget_versions WHERE id = $1',
+      [version.id],
+    );
+    expect(rows[0]).toEqual({ form_attachment_id: null, form_lines: null, form_warnings: null });
+    await request(h.server())
+      .post(`/api/v1/budget-cycles/${year}/attachments/${id}/removal`)
+      .set(h.as(h.finance))
+      .expect(200);
   });
 });

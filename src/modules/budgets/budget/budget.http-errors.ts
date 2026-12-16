@@ -16,6 +16,9 @@ import {
   BudgetCycleDeadlinesInvalidError,
   BudgetCycleExistsError,
   BudgetCycleNotFoundError,
+  BudgetCycleHasAttachmentsError,
+  BudgetCycleCeilingDocumentMissingError,
+  BudgetCycleFormTooLargeError,
   BudgetCycleAlreadyOpenError,
   BudgetCycleDeadlinePassedError,
   BudgetCycleLockedError,
@@ -182,6 +185,15 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetCycleNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET.CYCLE_NOT_FOUND', error.message);
+  }
+  if (error instanceof BudgetCycleHasAttachmentsError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.HAS_ATTACHMENTS', error.message);
+  }
+  if (error instanceof BudgetCycleCeilingDocumentMissingError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING', error.message);
+  }
+  if (error instanceof BudgetCycleFormTooLargeError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.FORM_TOO_LARGE', error.message);
   }
   if (error instanceof BudgetCycleExistsError || isUniqueViolation(error, 'budget_cycles_organization_id_year_key')) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET.CYCLE_EXISTS', 'The budget cycle of that year already exists.');
@@ -381,6 +393,9 @@ export const BUDGET_ERROR_EXAMPLES = {
   ),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
+  CYCLE_HAS_ATTACHMENTS: example(new BudgetCycleHasAttachmentsError()),
+  CYCLE_CEILING_DOCUMENT_MISSING: example(new BudgetCycleCeilingDocumentMissingError()),
+  CYCLE_FORM_TOO_LARGE: example(new BudgetCycleFormTooLargeError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
   CYCLE_YEAR_PAST: example(new BudgetCycleYearPastError(2025)),
   CYCLE_DEADLINES_INVALID: example(new BudgetCycleDeadlinesInvalidError()),
