@@ -141847,8 +141847,8 @@
                     },
                     "software": { "type": "string", "maxLength": 200 },
                     "plan": { "type": "string", "maxLength": 200 },
-                    "requestedMinor": { "type": "string", "pattern": "^\\d+$", "nullable": true },
-                    "finalMinor": { "type": "string", "pattern": "^\\d+$" },
+                    "requestedMinor": { "type": "string", "nullable": true },
+                    "finalMinor": { "type": "string" },
                     "reason": { "type": "string", "maxLength": 500, "nullable": true }
                   },
                   "required": ["lineCode", "source", "software", "plan", "requestedMinor", "finalMinor", "reason"],
@@ -142906,8 +142906,8 @@
                             },
                             "software": { "type": "string", "maxLength": 200 },
                             "plan": { "type": "string", "maxLength": 200 },
-                            "requestedMinor": { "type": "string", "pattern": "^\\d+$", "nullable": true },
-                            "finalMinor": { "type": "string", "pattern": "^\\d+$" },
+                            "requestedMinor": { "type": "string", "nullable": true },
+                            "finalMinor": { "type": "string" },
                             "reason": { "type": "string", "maxLength": 500, "nullable": true }
                           },
                           "required": [

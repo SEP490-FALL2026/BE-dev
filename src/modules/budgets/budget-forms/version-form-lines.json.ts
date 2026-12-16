@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { nullableJsonColumn } from '../../../infrastructure/database/json-column';
 import { VERSION_FORM_LINES_MAX, VERSION_FORM_SOURCES } from './version-form.types';
 
-const minor = z.string().regex(/^\d+$/u);
+const minor = z.string().refine((amount) => /^\d+$/u.test(amount), { message: 'Use a whole number of dong.' });
 export const versionFormLinesSchema = z
   .array(
     z.strictObject({
