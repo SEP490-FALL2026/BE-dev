@@ -144147,7 +144147,10 @@
                 "type": "object",
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
-                  "target": { "type": "string", "enum": ["PROPOSAL", "VERSION"] },
+                  "target": {
+                    "type": "string",
+                    "enum": ["PROPOSAL", "VERSION", "ADJUSTMENT_REQUEST", "CYCLE", "CYCLE_FORM"]
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -144251,7 +144254,10 @@
                 "type": "object",
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
-                  "target": { "type": "string", "enum": ["PROPOSAL", "VERSION"] },
+                  "target": {
+                    "type": "string",
+                    "enum": ["PROPOSAL", "VERSION", "ADJUSTMENT_REQUEST", "CYCLE", "CYCLE_FORM"]
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -144434,7 +144440,10 @@
                   "type": "object",
                   "properties": {
                     "id": { "type": "string", "format": "uuid" },
-                    "target": { "type": "string", "enum": ["PROPOSAL", "VERSION"] },
+                    "target": {
+                      "type": "string",
+                      "enum": ["PROPOSAL", "VERSION", "ADJUSTMENT_REQUEST", "CYCLE", "CYCLE_FORM"]
+                    },
                     "status": { "type": "string", "enum": ["AWAITING_UPLOAD", "UPLOADED"] },
                     "fileName": { "type": "string" },
                     "contentType": { "type": "string" },

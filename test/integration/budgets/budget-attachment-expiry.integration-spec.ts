@@ -17,9 +17,11 @@ const DAY = 24 * HOUR;
 
 /** Every field a record has: a field read under the wrong name is `undefined`, never null (a raw `SELECT *` does that). */
 const RECORD_FIELDS = [
+  'adjustmentRequestId',
   'attachedAt',
   'contentType',
   'createdAt',
+  'cycleId',
   'fileName',
   'finalObjectKey',
   'id',

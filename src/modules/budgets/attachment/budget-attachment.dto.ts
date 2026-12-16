@@ -21,7 +21,7 @@ export const uploadInstructionsSchema = z.strictObject({
 
 export const budgetAttachmentSchema = z.strictObject({
   id: z.uuid(),
-  target: z.enum(['PROPOSAL', 'VERSION']),
+  target: z.enum(['PROPOSAL', 'VERSION', 'ADJUSTMENT_REQUEST', 'CYCLE', 'CYCLE_FORM']),
   status: z.enum(['AWAITING_UPLOAD', 'UPLOADED', 'ATTACHED', 'REMOVED', 'QUARANTINED', 'EXPIRED', 'DISCARDED']),
   fileName: z.string(),
   contentType: z.string(),
@@ -48,7 +48,7 @@ export const budgetAttachmentSummarySchema = z.strictObject({
 
 export const budgetUploadSummarySchema = z.strictObject({
   id: z.uuid(),
-  target: z.enum(['PROPOSAL', 'VERSION']),
+  target: z.enum(['PROPOSAL', 'VERSION', 'ADJUSTMENT_REQUEST', 'CYCLE', 'CYCLE_FORM']),
   status: z.enum(['AWAITING_UPLOAD', 'UPLOADED']),
   fileName: z.string(),
   contentType: z.string(),

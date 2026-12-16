@@ -172,8 +172,9 @@ describe('the table of the adjustments keeps what was asked and is decided once 
     await expect(h.ctx.sql.query(`DELETE FROM budget_adjustments WHERE id = $1`, [pending.id])).rejects.toThrow(
       /keeps what was asked/,
     );
-    // The requests of the heads point at the adjustments: PostgreSQL refuses a TRUNCATE that leaves them out before any trigger, so both are named.
-    await expect(h.ctx.sql.query(`TRUNCATE budget_adjustments, budget_adjustment_requests`)).rejects.toThrow(
+    // The requests of the heads point at the adjustments, and `budget_attachments.adjustment_request_id` points at those requests:
+    // CASCADE lets PostgreSQL reach the BEFORE TRUNCATE trigger on `budget_adjustments` instead of refusing on the foreign key first.
+    await expect(h.ctx.sql.query(`TRUNCATE budget_adjustments, budget_adjustment_requests CASCADE`)).rejects.toThrow(
       /keeps what was asked/,
     );
   });
