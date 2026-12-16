@@ -1,6 +1,6 @@
-# PROMPT làn Neon — Đợt 3: làn A-req — SPEC 1.6, PLAN 1.6 (làn C / R8 tách sang Đợt 3b)
+# PROMPT làn Neon — Đợt 3: làn A-req — SPEC 1.8, PLAN 1.8 (làn C / R8 tách sang Đợt 3b)
 
-**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.6 > PLAN 1.6 > prompt này > skill > tài liệu repo. Trong SPEC: §12.14 > §12.13 > §12.12 > §12.11 > §12.10 > §12.9 > §12.1–§12.8 > §11 > §1–§10; trong PLAN: "Sửa 1.6" > "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
+**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.8 > PLAN 1.8 > prompt này > skill > tài liệu repo. Trong SPEC: §12.15–§12.16 (R13, làn A-cat của Bảo — **không** thuộc A-req) và §12.14 > §12.13 > §12.12 > §12.11 > §12.10 > §12.9 > §12.1–§12.8 > §11 > §1–§10; trong PLAN: "Sửa 1.8" > "Sửa 1.7" (A6 của Bảo, không thuộc A-req) > "Sửa 1.6" > "Sửa 1.5" > "Sửa 1.4" > "Sửa 1.3" > "Sửa 1.2" > "Sửa 1.1" > "Sửa 0.5" > "Sửa 0.4" > phần trên.
 
 Bạn code làn A-req của Neon (làn C / R8 tách sang Đợt 3b):
 

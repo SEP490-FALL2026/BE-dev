@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.7 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.8 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15, §12.16 thắng §12.15; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1144,3 +1144,71 @@ Mặc định: thuê bao K2 S, IT phụ trách T; IT phòng D đã ghi lần mua
 #### 12.15.5. Tệp (allowlist A6)
 
 `requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts` (+ spec), `requests/purchase-invoice/purchase-invoice-plan.service.ts`, `requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts`, `requests/purchase-invoice/purchase-invoice-submission.service.ts` (audit), `requests/purchase-invoice/purchase-invoices.controller.ts` (mô tả 403), `requests/README.md`, `catalog/subscription-line/purchase/seat-purchase.policy.ts` (+ spec), `catalog/public/seat-ledger.api.ts` (nếu chữ ký export đổi), `licensing/shared-pool/seat-purchase-invoice-due.service.ts` (+ spec), `openapi.json`; test `test/integration/requests/purchase-invoice-seat-purchase-recorder.integration-spec.ts` (VD-58 → VD-65) và các test hiện có kiểm `recipientOf` / `overduePurchaseInvoiceRecipients` (sửa theo chữ ký mới, không đổi kỳ vọng cũ ngoài ca liên quan R13). Cần tệp khác ⟹ `GAP`, dừng.
+
+### 12.16. R13 — sửa sau readiness (`egm/13-readiness-r13-codex.md`; bản 1.8, thắng §12.15)
+
+#### 12.16.1. Thứ tự kiểm khi nộp hóa đơn có `seatPurchaseId` (thay §12.15.2 mục 1)
+
+Trong `factsOf`, theo thứ tự:
+
+1. Thuê bao không tồn tại ⟹ 404/422 `LINK_NOT_FOUND` (như hiện có).
+2. **Tra không ném lỗi** lần mua (`pool.findSeatPurchase`) và dòng của nó (`pool.linesOfIds`); `recorderEligible` = lần mua tồn tại **và** dòng thuộc thuê bao gửi lên **và** `recordedByEmployeeId` = người gọi.
+3. **Quyền:** người gọi = IT phụ trách thuê bao **hoặc** `recorderEligible` **hoặc** (chỉ khi nộp lại) quyền nộp lại của §12.16.2 ⟹ qua; khác ⟹ 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`. Với người không được nộp, mã lần mua hợp lệ, không tồn tại, sai thuê bao hay đã có hóa đơn **đều** ra 403 này.
+4. Phần còn lại giữ thứ tự hiện có: `NO_VENDOR` ⟹ `validateSeatPurchaseLink` (`LINK_NOT_FOUND`, `INVALID_LINE_SELECTION`, `SEAT_PURCHASE_INVOICED`) ⟹ phần sau.
+
+Hóa đơn không có `seatPurchaseId`: giữ nguyên (`requireResponsible` ở vị trí cũ).
+
+#### 12.16.2. Nộp lại (thay §12.15.2 mục 2; Blocker 1)
+
+- `requireToResubmit` (hóa đơn `SUBSCRIPTION` có `seatPurchaseId`): được khi người gọi = IT phụ trách thuê bao **hiện tại** hoặc = `submittedByEmployeeId` của hóa đơn `RETURNED` đã khóa; trả về **tư cách** (`'SUBSCRIPTION_RESPONSIBLE'` | `'RETURNED_INVOICE_SUBMITTER'`).
+- Tư cách này được truyền qua `keep` → `plan` → `factsOf` dưới dạng tham số nội bộ có kiểu (`ResubmissionGrant { returnedInvoiceId, seatPurchaseId, capacity }`, khai ở `purchase-invoice.types.ts`), **chỉ** áp cho đúng hóa đơn cũ và đúng `seatPurchaseId` của nó; `factsOf` coi grant hợp lệ là qua bước 3 §12.16.1. Mọi kiểm khác (dòng, hóa đơn mở, dữ liệu, chứng từ) giữ nguyên. Không có grant từ client.
+- Người ghi lần mua **không** tự có quyền nộp lại hóa đơn do người khác nộp (ngoài khi họ là IT phụ trách hiện tại).
+
+#### 12.16.3. Trùng và lỗi DB (Blocker 2)
+
+- `PurchaseInvoiceSubmissionService.insert`: nhận diện vi phạm duy nhất bằng `isUniqueViolation` (`infrastructure/database/unique-violation.ts`, đọc toàn bộ `meta`, gồm `driverAdapterError`) thay cho đọc `meta.target`: `purchase_invoices_seat_purchase_open_key` ⟹ 409 `SEAT_PURCHASE_INVOICED`; chỉ mục lô ⟹ `LOT_ALREADY_INVOICED`; chỉ mục `resubmission` ⟹ `ALREADY_RESUBMITTED`; còn lại ⟹ `NUMBER_TAKEN`. Tên chỉ mục đúng theo migration (`20261203000100_…:186`, `20261113004500_pi1_purchase_invoices:98`, chỉ mục lô ở migration lô).
+- Unit test cho cả bốn ánh xạ với hai dạng `meta` (có `target` và chỉ có `driverAdapterError`).
+
+#### 12.16.4. Hiển thị cho người ghi lần mua (thay §12.15.2 mục 5; Major 4)
+
+- Phản hồi preview / nộp / đọc **giống hệt** cho D và T, gồm cả `matchResult` và `flags` (so với giá gốc của thuê bao như hiện có). `matchResult`/`flags` là kết quả so khớp, **không** phải số tiền; không thêm, không bớt trường. Đây là cách hiểu `QĐ-137d` của điều phối (ghi ở §12.16.8).
+- Sửa mô tả: không có route IT đọc "kỳ vọng tiền của thuê bao"; `purchase-invoice-pool-expectation.service.ts` là helper nội bộ; route đối chiếu (`invoice-reconciliation`) yêu cầu `FINANCE` — không đổi.
+- **Đọc:** D (chỉ ghi lần mua) **không** thấy hóa đơn do T nộp trong danh sách và nhận 404 ở `GET /{id}` (như hiện có, `purchase-invoice.repo.ts`); D đọc hóa đơn D nộp. Ghi vào `requests/README.md`.
+
+#### 12.16.5. VD — thay §12.15.3
+
+Mặc định thêm: dựng bằng `InvoiceHarness` và mẫu chèn `TOP_UP` hiện có (`purchase-invoice-line-price.integration-spec.ts`), tài khoản IT bằng helper ở `purchase-invoice-responsible.integration-spec.ts`; "`MUA-1`" là nhãn, body và audit dùng UUID `seat_purchases.id`; mỗi ca thành công dùng **lần mua mới**; chứng từ thuộc người gọi; trả hóa đơn bằng route Finance thật.
+
+| VD    | Khi / Cho                                                                                                                                                                                                                                                   | Thì                                                                                                                                                                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-58 | D preview rồi nộp gắn `MUA-1`                                                                                                                                                                                                                               | Preview 200; nộp 201; audit `submitterCapacity = PURCHASE_RECORDER`, `seatPurchaseId`                                                                                                                               |
+| VD-59 | (a) T nộp gắn `MUA-1`; (b) lần mua do **chính T** ghi, T nộp                                                                                                                                                                                                | (a)(b) 201, `submitterCapacity = SUBSCRIPTION_RESPONSIBLE`                                                                                                                                                          |
+| VD-60 | Z (không phụ trách S, không ghi) preview **và** nộp: (a) `MUA-1` hợp lệ; (b) id không tồn tại; (c) lần mua `MUA-2` do **chính D** ghi trên S2, D gửi `subscriptionId` = S                                                                                   | (a)(b) Z: 403 `NOT_RESPONSIBLE` ở cả preview và nộp; (c) D: 403 `NOT_RESPONSIBLE`; không hóa đơn nào được ghi                                                                                                       |
+| VD-61 | D nộp gắn S nhưng **không** `seatPurchaseId`: (a) hóa đơn kỳ; (b) chọn dòng (`subscriptionLineIds`); (c) hóa đơn gia hạn (fixture hợp lệ)                                                                                                                   | 403 `NOT_RESPONSIBLE` cả ba                                                                                                                                                                                         |
+| VD-62 | D và T nộp gắn cùng lần mua song song, hai số hóa đơn và hai chứng từ hợp lệ riêng; đồng bộ sau khi cả hai đã qua kiểm "chưa có hóa đơn mở" (barrier test) rồi cùng ghi                                                                                     | Mã `[201, 409]` (không quan tâm ai thắng); 409 là `SEAT_PURCHASE_INVOICED`; đúng 1 hóa đơn chưa `RETURNED` của lần mua                                                                                              |
+| VD-63 | (a) Hóa đơn D nộp bị trả ⟹ hộp thư; (b) Z nộp lại ⟹; (c) D nộp lại ⟹; (d) dữ liệu mới: T nộp, Super Admin chuyển phụ trách S sang T2, Finance trả ⟹ T nộp lại; (e) dữ liệu như (d): T2 nộp lại; (f) dữ liệu như (d): D (người ghi) nộp lại hóa đơn T đã nộp | (a) D và T mỗi người đúng 1 `PURCHASE_INVOICE_RETURNED`; (b) 403; (c) 201 (`submitterCapacity = RETURNED_INVOICE_SUBMITTER`); (d) 201 (`RETURNED_INVOICE_SUBMITTER`); (e) 201 (`SUBSCRIPTION_RESPONSIBLE`); (f) 403 |
+| VD-64 | Lần mua có nghĩa vụ, `invoiceDueOn < hôm nay`, chưa hóa đơn mở: (a) chạy `remindOverdue`, chạy lại; (b) fixture mới, khóa tài khoản D trước khi chạy                                                                                                        | (a) D và T mỗi người đúng 1 `SEAT_PURCHASE_INVOICE_OVERDUE` (lọc theo người nhận + `eventKey`), lần 2 không thêm; (b) chỉ T                                                                                         |
+| VD-65 | Giá gốc thuê bao khác giá dòng; D và T preview cùng hóa đơn gắn cùng lần mua                                                                                                                                                                                | Hai phản hồi bằng nhau từng khóa (gồm `matchResult`, `flags`); đúng 8 khóa của `toPreview`                                                                                                                          |
+| VD-66 | Hóa đơn được Finance xác nhận: (a) người nộp D ≠ T; (b) người nộp là T                                                                                                                                                                                      | (a) D và T mỗi người 1 `PURCHASE_INVOICE_CONFIRMED`; (b) chỉ T, đúng 1 thông báo                                                                                                                                    |
+
+#### 12.16.6. Đột biến — thay §12.15.4 (dải mã riêng `MUT-30` → `MUT-34`)
+
+| MUT    | Đột biến (một thay đổi)                                                          | Assertion phải đỏ                       |
+| ------ | -------------------------------------------------------------------------------- | --------------------------------------- |
+| MUT-30 | Bước 3 §12.16.1 cho qua khi lần mua tồn tại (bỏ so người gọi)                    | VD-60 (a): Z nhận 201 thay 403          |
+| MUT-31 | Nhánh **không** `seatPurchaseId` dùng tập được nộp của nhánh có `seatPurchaseId` | VD-61: D nhận khác 403                  |
+| MUT-32 | `recipientsOf` chỉ trả IT phụ trách                                              | VD-63 (a): D thiếu thông báo            |
+| MUT-33 | Bỏ lọc `recorderUsable`                                                          | VD-64 (b): có thông báo gửi D           |
+| MUT-34 | `insert` quay lại đọc `meta.target`                                              | Unit §12.16.3 dạng `driverAdapterError` |
+
+MUT chạy bằng `gh workflow run ci.yml --ref mut/d3-<MUT>` (`workflow_dispatch`; push nhánh không tự chạy CI); ghi tên test và assertion đỏ.
+
+#### 12.16.7. Tệp (thay §12.15.5) và đồng bộ
+
+- Thêm vào allowlist A6: `requests/purchase-invoice/purchase-invoice.types.ts`, `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-submission.service.spec.ts`, ba spec confirmation (`purchase-invoice-confirmation.service.spec.ts`, `…-w3.spec.ts`, `…-b9.spec.ts` — tên đúng theo `git ls-files`) đang mock `recipientOf`, `licensing/shared-pool/seat-purchase-invoice-due.service.spec.ts` (đổi kỳ vọng cũ loại người ghi dùng được), `infrastructure/database/unique-violation.spec.ts` nếu thêm ca. Mô tả OpenAPI: 403 **và** 201 của submit + resubmit (`purchase-invoices.controller.ts`); `pnpm openapi:export`. Không cần sửa manifest, ví dụ lỗi, số route, đồ thị module. Dùng `SeatLedgerApi` (`catalog/public/`) cho policy nhắc và `recordedByEmployeeId`.
+- **R7 và hóa đơn K2 `REQUEST` đã lưu bị trả:** sau R7, nộp lại hóa đơn đó đi qua bộ lập kế hoạch ⟹ 422 `SEAT_PURCHASE_REQUIRED` như nộp mới; Finance vẫn xác nhận được bản đã lưu (giữ VD-30/31 và ca xác nhận ở A3). Deploy Đợt 3 xóa trắng DB (`D16-S`) nên không có dữ liệu cũ dạng này.
+- Mốc CI 1 của A-cat chạy trên SHA đã có A6. Rebase sau khi A-req / B merge: sinh lại `openapi.json`.
+
+#### 12.16.8. Cách hiểu của điều phối cần Owner xác nhận
+
+- `QĐ-137d` "IT phòng chỉ thấy tiền của lần mua": hiểu là **không thêm** trường số tiền cấp thuê bao nào cho D; `matchResult`/`flags` (kết quả so khớp, không có số) giữ như IT phụ trách thấy. Nếu Owner muốn D không thấy cả kết quả so khớp với giá thuê bao ⟹ sửa §12.16.4 trước khi giao code.

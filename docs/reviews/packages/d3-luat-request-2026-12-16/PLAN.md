@@ -1,4 +1,4 @@
-# PLAN Đợt 3 (Đ3) — bản 1.7 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6", "Sửa 1.7" cuối tệp thắng phần trên; R8 / C1 tách sang Đợt 3b) — 16/12/2026
+# PLAN Đợt 3 (Đ3) — bản 1.8 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6", "Sửa 1.7", "Sửa 1.8" cuối tệp thắng phần trên; R8 / C1 tách sang Đợt 3b) — 16/12/2026
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
@@ -740,3 +740,8 @@ Theo SPEC §11.4.
 - MUT-18 → MUT-21 (CI, nhánh `mut/d3-<MUT>`).
 - Commit `feat(requests): let the IT Admin who recorded a seat purchase submit its invoice (R13, QĐ-137)`.
 - Thứ tự làn A-cat: A1 ⟹ A2 ⟹ A3 ⟹ **A6** ⟹ A4 ⟹ A5.
+
+## Sửa 1.8 (đi cùng SPEC 1.8 §12.16 — thắng "Sửa 1.7")
+
+- Task A6 làm theo SPEC §12.16 (thứ tự kiểm, grant nộp lại, `isUniqueViolation`, VD-58 → VD-66, MUT-30 → MUT-34, allowlist §12.16.7).
+- Thứ tự làn A-cat: A1 ⟹ A2 ⟹ A3 ⟹ A6 ⟹ A4 ⟹ A5; Mốc CI 1 trên SHA đã có A6.
