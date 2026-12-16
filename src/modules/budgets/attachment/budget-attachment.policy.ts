@@ -131,3 +131,12 @@ export function budgetRecordView(params: {
 
   return 'NONE';
 }
+
+/** Finance and the head of the requesting Cost Center read ASK attachments; the spending approver does not (SPEC §4.6, C-25). */
+export function canReadAdjustmentRequestAttachment(params: {
+  isFinance: boolean;
+  headedCostCenterIds: readonly string[];
+  requestCostCenterId: string;
+}): boolean {
+  return params.isFinance || params.headedCostCenterIds.includes(params.requestCostCenterId);
+}

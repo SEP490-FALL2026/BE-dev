@@ -27,7 +27,13 @@ const GIVE = {
   amount: { amount: '8000000' },
   reason: 'Còn dư từ gói công cụ',
 } as CreateAdjustmentRequestBodyDto;
-const ASK = { ...GIVE, direction: 'ASK', counterpartCostCenterId: undefined } as CreateAdjustmentRequestBodyDto;
+const ASK = {
+  ...GIVE,
+  direction: 'ASK',
+  counterpartCostCenterId: undefined,
+  attachmentIds: ['att-form', 'att-pdf'],
+  formAttachmentId: 'att-form',
+} as CreateAdjustmentRequestBodyDto;
 
 const build = () => {
   const facts = {
@@ -64,6 +70,7 @@ const build = () => {
     answeredAt: null,
     declineReason: null,
     adjustmentId: null,
+    formLines: null,
   };
   const locks = { lock: jest.fn().mockResolvedValue({ currency: 'VND' }) };
   const versions = { current: jest.fn().mockResolvedValue({ id: 'v-1' }) };
@@ -73,10 +80,18 @@ const build = () => {
     insert: jest.fn().mockResolvedValue(record),
     lockById: jest.fn().mockResolvedValue(record),
     answer: jest.fn().mockResolvedValue({ ...record, state: 'DECLINED', declineReason: 'Chưa cần' }),
+    attachmentsOfRequests: jest.fn().mockResolvedValue(new Map()),
   };
   const notifier = { requestSubmitted: jest.fn(), requestAnswered: jest.fn() };
   const audit = { record: jest.fn() };
   const runner = { run: jest.fn((fn: (tx: DbTx) => Promise<unknown>) => fn({} as DbTx)) };
+  const askForms = {
+    check: jest.fn().mockResolvedValue({
+      ok: true,
+      formLines: { attachmentId: 'att-form', lines: [], linesTotalMinor: '8000000' },
+    }),
+  };
+  const attachmentBinder = { bind: jest.fn().mockResolvedValue(undefined) };
   const service = new BudgetAdjustmentRequestService(
     runner as unknown as TransactionRunner,
     facts as unknown as BudgetFactsService,
@@ -87,8 +102,9 @@ const build = () => {
     notifier as unknown as BudgetAdjustmentNotifierService,
     audit as unknown as AuditApi,
   );
+  Object.assign(service, { askForms, attachmentBinder });
 
-  return { service, facts, locks, versions, judge, repo, notifier, audit, record };
+  return { service, facts, locks, versions, judge, repo, notifier, audit, record, runner, askForms, attachmentBinder };
 };
 
 /** The wire code of what a call throws. */
@@ -201,5 +217,26 @@ describe('a head proposes a transfer either way and Finance answers it (budget-r
       'BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND',
     );
     expect(answered.repo.answer).not.toHaveBeenCalled();
+  });
+
+  it('SPEC §4.6: validates ASK BM-10 outside write tx, binds attachments on success, and rejects invalid BM-10 without locking', async () => {
+    const ok = build();
+    ok.repo.attachmentsOfRequests.mockResolvedValue(
+      new Map([['req-1', [{ id: 'att-form', fileName: 'BM-10.xlsx', sizeBytes: 1024 }]]]),
+    );
+    const wire = await ok.service.submit(HEAD, ASK);
+    expect(ok.askForms.check).toHaveBeenCalledWith(HEAD, 'att-form', 8_000_000n);
+    expect(ok.attachmentBinder.bind).toHaveBeenCalledWith(expect.anything(), HEAD, 'req-1', ['att-form', 'att-pdf']);
+    expect(wire.attachments).toEqual([{ id: 'att-form', fileName: 'BM-10.xlsx', extension: 'xlsx', sizeBytes: 1024 }]);
+
+    const bad = build();
+    bad.askForms.check.mockResolvedValue({
+      ok: false,
+      problems: [{ kind: 'TOTAL_MISMATCH', row: 8, column: null, expected: '8000000', actual: '6000000' }],
+      truncated: false,
+    });
+    expect(await codeOf(bad.service.submit(HEAD, ASK))).toBe('BUDGET_ADJUSTMENT_REQUEST.FORM_INVALID');
+    expect(bad.runner.run).not.toHaveBeenCalled();
+    expect(bad.attachmentBinder.bind).not.toHaveBeenCalled();
   });
 });

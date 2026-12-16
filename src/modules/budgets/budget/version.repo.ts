@@ -170,6 +170,22 @@ export class VersionRepo {
     return result;
   }
 
+  /** Years that currently have an undetached version waiting for review (`SENT`) or issue (`APPROVED_AWAITING_ISSUE`). */
+  async yearsWithVersionInReview(organizationId: string, years: readonly number[], tx?: DbTx): Promise<Set<number>> {
+    if (years.length === 0) return new Set();
+    const rows = await (tx ?? this.prisma).budgetVersion.findMany({
+      where: {
+        organizationId,
+        year: { in: [...years] },
+        detachedAt: null,
+        state: { in: ['SENT', 'APPROVED_AWAITING_ISSUE'] },
+      },
+      select: { year: true },
+      distinct: ['year'],
+    });
+    return new Set(rows.map((row) => row.year));
+  }
+
   /** The number the next version of the Cost Center and year takes, from the versions already there. */
   async nextNumber(tx: DbTx, costCenterId: string, year: number): Promise<number> {
     const last = await tx.budgetVersion.aggregate({ where: { costCenterId, year }, _max: { number: true } });

@@ -52,4 +52,19 @@ describe('reserve allocation under the cycle lock', () => {
       service.requireChange({} as DbTx, cycle, { sharedPoolReserveMinor: 250_000_000n }, plan, 'LOCKED'),
     ).resolves.toBeUndefined();
   });
+
+  it('delegates inReview and inReviewYearsOf to VersionRepo.yearsWithVersionInReview', async () => {
+    const yearsWithVersionInReview = jest.fn().mockResolvedValue(new Set([2027]));
+    const reviewService = new CycleReserveService(
+      {} as OperatingParametersApi,
+      {} as OrganizationReadApi,
+      {} as BudgetFactsRepo,
+      { yearsWithVersionInReview } as unknown as VersionRepo,
+      new CarriedOverContributions(),
+    );
+    expect(await reviewService.inReview(cycle)).toBe(true);
+    expect(yearsWithVersionInReview).toHaveBeenCalledWith('org', [2027], undefined);
+    expect(await reviewService.inReviewYearsOf([cycle, { ...cycle, year: 2028 }])).toEqual(new Set([2027]));
+    expect(await reviewService.inReviewYearsOf([])).toEqual(new Set());
+  });
 });

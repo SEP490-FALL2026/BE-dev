@@ -160,8 +160,12 @@ export class BudgetCyclesController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).',
-      examples: [EXAMPLES.CYCLE_LOCKED, EXAMPLES.CYCLE_RESERVE_OVER_ALLOCATION],
+        'The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), a budget version of the year is waiting for review or issue (BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).',
+      examples: [
+        EXAMPLES.CYCLE_LOCKED,
+        EXAMPLES.CYCLE_RESERVE_LOCKED_BY_REVIEW,
+        EXAMPLES.CYCLE_RESERVE_OVER_ALLOCATION,
+      ],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,

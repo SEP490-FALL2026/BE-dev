@@ -7,7 +7,11 @@ import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.ser
 import { ProposalRepo } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
 import { BudgetAttachmentNotFoundError } from './budget-attachment.errors';
-import { budgetRecordView, DOWNLOAD_LINK_SECONDS } from './budget-attachment.policy';
+import {
+  budgetRecordView,
+  canReadAdjustmentRequestAttachment,
+  DOWNLOAD_LINK_SECONDS,
+} from './budget-attachment.policy';
 import { BudgetAttachmentRepo } from './budget-attachment.repo';
 import type { BudgetAttachmentRecord } from './budget-attachment.types';
 
@@ -72,8 +76,30 @@ export class BudgetAttachmentLinkService {
 
     if (record.target === 'PROPOSAL') {
       await this.assertProposalAccess(actor, record);
+    } else if (record.target === 'ADJUSTMENT_REQUEST') {
+      await this.assertAdjustmentRequestAccess(actor, record);
     } else {
       await this.assertVersionAccess(actor, record);
+    }
+  }
+
+  private async assertAdjustmentRequestAccess(
+    actor: AuthenticatedPrincipal,
+    record: BudgetAttachmentRecord,
+  ): Promise<void> {
+    if (!record.adjustmentRequestId || record.status !== 'ATTACHED') {
+      throw new BudgetAttachmentNotFoundError();
+    }
+    const requestCostCenterId = await this.attachments.findAdjustmentRequestCostCenterId(record.id);
+    if (!requestCostCenterId) {
+      throw new BudgetAttachmentNotFoundError();
+    }
+    const isFinance = actor.roles.includes('FINANCE');
+    const headedCostCenterIds = isFinance
+      ? []
+      : await this.facts.headedCostCenters(actor.employeeId, await this.facts.today(new Date()));
+    if (!canReadAdjustmentRequestAttachment({ isFinance, headedCostCenterIds, requestCostCenterId })) {
+      throw new BudgetAttachmentNotFoundError();
     }
   }
 

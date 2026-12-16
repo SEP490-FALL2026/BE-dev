@@ -2,6 +2,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { adjustmentCalls } from '../../support/adjustment-calls';
 import type { ApiAccount } from '../../support/api-accounts';
+import { withAskFormFile } from '../../support/budget-ask-form';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
@@ -30,17 +31,22 @@ describe('Finance transfers budget with a code by email (integration, real Postg
   let newcomer: Unit;
   let redisCleanup: (() => Promise<void>) | undefined;
 
-  const send = (unit: Unit, body: Record<string, unknown>, account: ApiAccount = unit.head.account) =>
-    request(h.server())
-      .post('/api/v1/budget-adjustment-requests')
-      .set(h.as(account))
-      .send({
-        year: h.year,
-        costCenterId: unit.department.unitId,
-        amount: h.money(4 * M),
-        reason: 'Gia hạn giữa năm',
-        ...body,
-      });
+  const send = (unit: Unit, body: Record<string, unknown>, account: ApiAccount = unit.head.account) => {
+    const payload = {
+      year: h.year,
+      costCenterId: unit.department.unitId,
+      amount: h.money(4 * M),
+      reason: 'Gia hạn giữa năm',
+      ...body,
+    };
+
+    return withAskFormFile(
+      request(h.server()).post('/api/v1/budget-adjustment-requests').set(h.as(account)).send(payload),
+      h,
+      account,
+      payload,
+    );
+  };
   const sent = async (unit: Unit, body: Record<string, unknown>) =>
     h.dataOf<RequestWire>(await send(unit, body).expect(201));
   const decline = (id: string) =>

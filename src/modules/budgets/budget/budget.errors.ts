@@ -288,6 +288,16 @@ export class BudgetCycleLockedError extends Error {
   }
 }
 
+/** The shared-pool reserve of a locked cycle cannot be edited while a version of the year waits for review or issue (SPEC §4.9). */
+export class BudgetCycleReserveLockedByReviewError extends Error {
+  constructor(readonly year: number) {
+    super(
+      `The shared-pool reserve of ${year} cannot be changed while a budget version is waiting for review or issue.`,
+    );
+    this.name = 'BudgetCycleReserveLockedByReviewError';
+  }
+}
+
 /** Only a draft cycle is deleted (`QĐ-111z`). */
 export class BudgetCycleNotDraftError extends Error {
   constructor(readonly year: number) {

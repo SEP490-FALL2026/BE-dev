@@ -76,11 +76,7 @@ export class BudgetAttachmentCompletionService {
 
     const finalObjectKey = result.finalObjectKey;
     // The database first, the upload last: a commit that fails takes its own copy back and keeps the upload.
-    const commit =
-      record.target === 'PROPOSAL'
-        ? this.completeProposal(actor, record, finalObjectKey)
-        : this.completeVersion(actor, record, finalObjectKey);
-    await commit.catch(async (error: unknown) => {
+    await this.commitCompletion(actor, record, finalObjectKey).catch(async (error: unknown) => {
       await this.withdrawCopy(record.id, finalObjectKey);
       throw error;
     });
@@ -105,6 +101,12 @@ export class BudgetAttachmentCompletionService {
     }
     // The same question as the declaration asked: a person who no longer answers for a unit completes nothing for a proposal.
     if (record.target === 'PROPOSAL') {
+      await this.facts.requireHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date()));
+    }
+    if (record.target === 'ADJUSTMENT_REQUEST') {
+      if (!actor.roles.includes('MANAGER')) {
+        throw new BudgetAttachmentForbiddenRoleError();
+      }
       await this.facts.requireHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date()));
     }
   }
@@ -140,6 +142,16 @@ export class BudgetAttachmentCompletionService {
       : new BudgetAttachmentNotAwaitingUploadError();
   }
 
+  private commitCompletion(
+    actor: AuthenticatedPrincipal,
+    record: BudgetAttachmentRecord,
+    finalObjectKey: string,
+  ): Promise<void> {
+    return record.target === 'PROPOSAL' || record.target === 'ADJUSTMENT_REQUEST'
+      ? this.completeProposal(actor, record, finalObjectKey)
+      : this.completeVersion(actor, record, finalObjectKey);
+  }
+
   private async completeProposal(
     actor: AuthenticatedPrincipal,
     record: BudgetAttachmentRecord,
@@ -154,7 +166,7 @@ export class BudgetAttachmentCompletionService {
       await this.audit.record(
         tx,
         budgetAuditEvent(actor, record.organizationId, 'BUDGET_ATTACHMENT.UPLOADED', 'BUDGET_ATTACHMENT', record.id, {
-          target: 'PROPOSAL',
+          target: record.target,
         }),
       );
     });

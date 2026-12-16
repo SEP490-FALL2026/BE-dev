@@ -12,6 +12,7 @@ import type { BudgetAttachmentRecord } from './budget-attachment.types';
 
 interface MockAttachments {
   find: jest.Mock<Promise<BudgetAttachmentRecord | null>, [string, DbTx]>;
+  findAdjustmentRequestCostCenterId: jest.Mock<Promise<string | null>, [string]>;
 }
 
 interface MockFacts {
@@ -83,6 +84,7 @@ describe('BudgetAttachmentLinkService', () => {
   beforeEach(() => {
     attachments = {
       find: jest.fn<Promise<BudgetAttachmentRecord | null>, [string, DbTx]>(),
+      findAdjustmentRequestCostCenterId: jest.fn<Promise<string | null>, [string]>(),
     };
     facts = {
       today: jest.fn<Promise<Date>, [Date, DbTx]>().mockResolvedValue(new Date('2026-11-03')),
@@ -221,5 +223,44 @@ describe('BudgetAttachmentLinkService', () => {
     });
     const result2 = await service.issue(actor, 'att-1');
     expect(result2.url).toBe('https://storage.local/download/att-1');
+  });
+
+  it('C-25 (MUT-9): allows Finance and requesting Cost Center head to download ADJUSTMENT_REQUEST attachment; refuses spending approver and other heads with 404', async () => {
+    const askRecord: BudgetAttachmentRecord = {
+      ...sampleRecord,
+      target: 'ADJUSTMENT_REQUEST',
+      proposalId: null,
+      adjustmentRequestId: 'req-1',
+    };
+    attachments.find.mockResolvedValue(askRecord);
+    attachments.findAdjustmentRequestCostCenterId.mockResolvedValue('cc-1');
+
+    // Requesting Cost Center head -> OK
+    expect((await service.issue(actor, 'att-1')).url).toBe('https://storage.local/download/att-1');
+
+    // Finance -> OK
+    const finance: AuthenticatedPrincipal = {
+      ...actor,
+      employeeId: 'emp-fin',
+      roles: ['FINANCE'],
+      directRoles: ['FINANCE'],
+    };
+    facts.headedCostCenters.mockResolvedValue([]);
+    expect((await service.issue(finance, 'att-1')).url).toBe('https://storage.local/download/att-1');
+
+    // Spending Approver -> 404 (not allowed for ASK)
+    const approver: AuthenticatedPrincipal = {
+      ...actor,
+      employeeId: 'emp-app',
+      roles: ['SPENDING_APPROVER'],
+      directRoles: ['SPENDING_APPROVER'],
+    };
+    facts.isSpendingApprover.mockResolvedValue(true);
+    await expect(service.issue(approver, 'att-1')).rejects.toThrow(BudgetAttachmentNotFoundError);
+
+    // Other Cost Center head -> 404
+    facts.isSpendingApprover.mockResolvedValue(false);
+    facts.headedCostCenters.mockResolvedValue(['cc-2']);
+    await expect(service.issue(actor, 'att-1')).rejects.toThrow(BudgetAttachmentNotFoundError);
   });
 });

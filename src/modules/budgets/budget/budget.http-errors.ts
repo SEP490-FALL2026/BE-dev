@@ -19,6 +19,7 @@ import {
   BudgetCycleAlreadyOpenError,
   BudgetCycleDeadlinePassedError,
   BudgetCycleLockedError,
+  BudgetCycleReserveLockedByReviewError,
   BudgetCycleNotDraftError,
   BudgetCycleNotLockedError,
   BudgetCycleNotOpenError,
@@ -196,6 +197,9 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetCycleLockedError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.LOCKED', error.message, { year: error.year });
+  }
+  if (error instanceof BudgetCycleReserveLockedByReviewError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW', error.message, { year: error.year });
   }
   if (error instanceof BudgetCycleNotDraftError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.NOT_DRAFT', error.message, { year: error.year });
@@ -382,6 +386,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_DEADLINES_INVALID: example(new BudgetCycleDeadlinesInvalidError()),
   CYCLE_REASON_REQUIRED: example(new BudgetCycleReasonRequiredError()),
   CYCLE_LOCKED: example(new BudgetCycleLockedError(2027)),
+  CYCLE_RESERVE_LOCKED_BY_REVIEW: example(new BudgetCycleReserveLockedByReviewError(2027)),
   ATTACHMENT_REQUIRED: example(new BudgetVersionAttachmentRequiredError()),
   CYCLE_NOT_DRAFT: example(new BudgetCycleNotDraftError(2027)),
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),

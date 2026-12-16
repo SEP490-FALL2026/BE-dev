@@ -11,6 +11,7 @@ const L2_REVIEW: Readonly<Record<string, string>> = {
 
 // L3 transfer
 const L3_TRANSFER: Readonly<Record<string, string>> = {
+  budgetAdjustmentRequestAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
   budgetAdjustmentRequestCreate: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
   budgetAdjustmentRequestDecline: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
   budgetAdjustmentRequestList: 'BUDGET_ADJUSTMENT_REQUEST.LISTED',

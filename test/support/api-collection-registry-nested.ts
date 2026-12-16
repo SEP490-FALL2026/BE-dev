@@ -12,6 +12,7 @@ import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11'
 import { NESTED_ARRAYS_BUDGET_LITE_STOCK } from './api-collection-registry-nested-budget-lite-stock';
 import { NESTED_ARRAYS_BRV2 } from './api-collection-registry-nested-brv2';
 import { NESTED_ARRAYS_D2B } from './api-collection-registry-nested-d2b';
+import { NESTED_ARRAYS_D1C_NEON } from './api-collection-registry-events-d1c-neon';
 
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
@@ -380,4 +381,5 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_W5A_B11,
   ...NESTED_ARRAYS_BUDGET_LITE_STOCK,
   ...NESTED_ARRAYS_BRV2,
+  ...NESTED_ARRAYS_D1C_NEON,
 ];
