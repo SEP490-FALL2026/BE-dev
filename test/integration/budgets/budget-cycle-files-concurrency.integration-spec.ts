@@ -47,14 +47,25 @@ describe('concurrent changes to budget cycle files', () => {
     const repo = h.ctx.app.get(CycleRepo, { strict: false });
     const lock = repo.lockByYear.bind(repo);
     const barrier = new Barrier(2);
+    let release!: () => void;
+    const requestEnded = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lockAttempts = 0;
     jest.spyOn(repo, 'lockByYear').mockImplementation(async (tx, organizationId, targetYear, mode) => {
-      if (targetYear === year && mode === 'UPDATE') await barrier.wait();
+      if (targetYear === year && mode === 'UPDATE') {
+        lockAttempts += 1;
+        await Promise.race([barrier.wait(), requestEnded]);
+      }
       return lock(tx, organizationId, targetYear, mode);
     });
     const [send, remove] = await Promise.all([
-      post(`/api/v1/budget-versions/${version.id}/submission`).send({ formAttachmentId: id }),
-      post(`/api/v1/budget-cycles/${year}/attachments/${id}/removal`),
+      Promise.resolve(post(`/api/v1/budget-versions/${version.id}/submission`).send({ formAttachmentId: id })).finally(
+        release,
+      ),
+      Promise.resolve(post(`/api/v1/budget-cycles/${year}/attachments/${id}/removal`)).finally(release),
     ]);
+    expect({ lockAttempts, statuses: [send.status, remove.status] }).toMatchObject({ lockAttempts: 2 });
     if (send.status === 200) {
       expect(remove.status).toBe(409);
       expect(h.codeOf(remove)).toBe('BUDGET_ATTACHMENT.IN_USE');
