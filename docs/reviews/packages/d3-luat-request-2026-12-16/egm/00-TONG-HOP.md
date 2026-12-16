@@ -16,3 +16,5 @@
 **Ghi chú:** bản đầy đủ của từng báo cáo nằm trong lịch sử phiên điều phối 16/12; các tệp ở đây là tóm tắt. Từ gói sau, phải lưu nguyên văn báo cáo (memory `feedback-reports-into-be-repo`).
 
 Mọi quyết định của Owner: `D16-A` → `D16-U` (`../../coordinator/2026-12-13/DECISIONS.md`, `SCOPE.md`).
+
+**16/12 cuối ngày:** Owner chọn tách R8 sang Đợt 3b (`D16-AH`, SPEC 1.6 §12.14). Phát hiện R8 của `egm/07`–`egm/11` là đầu vào cho gói Đợt 3b. Phần còn lại của Đợt 3 chờ một lượt readiness hẹp cho §12.14 trước khi giao.

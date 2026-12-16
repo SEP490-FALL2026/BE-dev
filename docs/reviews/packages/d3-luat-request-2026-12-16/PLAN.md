@@ -1,4 +1,4 @@
-# PLAN Đợt 3 (Đ3) — bản 1.5 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5" cuối tệp thắng phần trên) — 16/12/2026
+# PLAN Đợt 3 (Đ3) — bản 1.6 (mục "Sửa 0.4", "Sửa 0.5", "Sửa 1.1", "Sửa 1.2", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5", "Sửa 1.6" cuối tệp thắng phần trên; R8 / C1 tách sang Đợt 3b) — 16/12/2026
 
 > **Người code:** dùng `superpowers:executing-plans` + `superpowers:test-driven-development` cho từng task; dùng `superpowers:verification-before-completion` ở cuối làn. Task nào có migration thì đọc thêm `.claude/skills/create-migration/SKILL.md` và chạy agent `prisma-migration-reviewer` trước khi commit.
 
@@ -457,14 +457,14 @@ Các bước 5–6 phải dùng đúng hàm chiếm ghế/gắn khóa mà đư�
 
 ## Tệp chung và thứ tự tích hợp
 
-| Tệp                                                                                                                                          | Ai sửa                                                   | Quy ước                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `openapi.json`, `docs/generated/*`, `test/support/*manifest*`, `openapi-presentation.http-spec.ts`                                           | Mọi làn                                                  | Bên merge sau rebase rồi **sinh lại**, không chép tay. Số route tính lại: A-cat 0, A-req +0 −10, B +2, C +3 |
-| `src/modules/licensing/public/licensing.types.ts`                                                                                            | A-cat (bỏ `dataLossOnRemoval`), C (`REVOCATION_SOURCES`) | C sau A-cat                                                                                                 |
-| `src/modules/notifications/public/notifications.types.ts`, `notification-texts-*`, `notification-target.policy.ts`, `audit/action-catalog/*` | A-cat (R5), A-req (gỡ mã cũ), C (mã mới)                 | Giữ cả hai phía; gỡ mã của luồng cũ chỉ ở A-req                                                             |
-| `src/cli/seed/**`                                                                                                                            | A-cat (tier, bỏ trường), A-req (gỡ case B, thêm đề xuất) | Bên sau rebase                                                                                              |
-| `requests/requests.module.ts`                                                                                                                | A-cat (R6 provider), A-req (gỡ provider)                 | Bên sau rebase                                                                                              |
-| `prisma/models/*.prisma`                                                                                                                     | Mọi làn có migration                                     | Giữ cả hai phía                                                                                             |
+| Tệp                                                                                                                                          | Ai sửa                                                   | Quy ước                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `openapi.json`, `docs/generated/*`, `test/support/*manifest*`, `openapi-presentation.http-spec.ts`                                           | Mọi làn                                                  | Bên merge sau rebase rồi **sinh lại**, không chép tay. Số route tính lại: A-cat 0, A-req +0 −10, B +2 (C1 tách sang Đợt 3b) |
+| `src/modules/licensing/public/licensing.types.ts`                                                                                            | A-cat (bỏ `dataLossOnRemoval`), C (`REVOCATION_SOURCES`) | C sau A-cat                                                                                                                 |
+| `src/modules/notifications/public/notifications.types.ts`, `notification-texts-*`, `notification-target.policy.ts`, `audit/action-catalog/*` | A-cat (R5), A-req (gỡ mã cũ), C (mã mới)                 | Giữ cả hai phía; gỡ mã của luồng cũ chỉ ở A-req                                                                             |
+| `src/cli/seed/**`                                                                                                                            | A-cat (tier, bỏ trường), A-req (gỡ case B, thêm đề xuất) | Bên sau rebase                                                                                                              |
+| `requests/requests.module.ts`                                                                                                                | A-cat (R6 provider), A-req (gỡ provider)                 | Bên sau rebase                                                                                                              |
+| `prisma/models/*.prisma`                                                                                                                     | Mọi làn có migration                                     | Giữ cả hai phía                                                                                                             |
 
 Merge dự kiến: A-cat → A-req → B → C. Lệch thứ tự thì điều phối đổi tên migration trước khi merge.
 
@@ -720,3 +720,10 @@ Theo SPEC §11.4.
   - `RoleRightEndService` / `RoleRightEndSweeper` theo đúng mẫu `licensing/expiry/expiry-revocation.service.ts` / `expiry-revocation.job.ts`.
 - **B1 (Bảo):** VD-46c theo fixture SPEC §12.13.3.
 - **Điều phối:** ghi BL-D3-1 vào `docs/reviews/backlog/BACKLOG.md`.
+
+## Sửa 1.6 (đi cùng SPEC 1.6 §12.14 — thắng mọi mục trên)
+
+- **R8 / task C1 / làn C tách sang Đợt 3b** (`D16-AH`). Mọi mục C1 ở trên (Task C1, "Sửa 0.4" C1, "Sửa 0.5" C1, "Sửa 1.1"–"Sửa 1.5" C1), hàng VD 33–43 và biến thể ở bảng "VD → test", MUT-6 → MUT-10, MUT-17/17b/17c, và mọi dòng "Tệp chung" chỉ thuộc C1 **không làm** trong Đợt 3. Neon chỉ làm làn A-req.
+- Ràng buộc chung mục 2–3 (ghi quyền theo vai tranh ghế, đổi vai lúc ghi R8) chuyển theo Đợt 3b.
+- **B1 (Bảo):** thêm `budgets/department-cycles/department-cycles.errors.ts`, `department-cycles.http-errors.ts` (404 `DEPARTMENT.NOT_FOUND`, SPEC §12.14.2); VD-45c kiểm mã trên dây.
+- Thứ tự merge Đợt 3: A-cat ⟹ A-req ⟹ B.

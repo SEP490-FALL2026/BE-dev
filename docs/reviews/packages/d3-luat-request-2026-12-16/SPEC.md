@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.5 — 16/12/2026 (§12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.6 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1062,3 +1062,22 @@ Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới s�
 #### 12.13.3. VD-46c fixture (Minor 6)
 
 - Cùng một cặp: đề xuất bản 1 bị Finance trả (`RETURNED`) ⟹ trưởng phòng gửi lại (bản 2, `submittedAt` muộn hơn) ⟹ trưởng phòng rút bản 2 (`WITHDRAWN`). Gọi R9 bằng trưởng phòng ⟹ `proposalState = WITHDRAWN` cho đúng cặp đó.
+
+### 12.14. Tách R8 sang Đợt 3b (16/12, bản 1.6, thắng mọi mục trên; `D16-AH`; báo cáo `egm/11-readiness-hep-s12.13.md`)
+
+#### 12.14.1. R8 ra khỏi Đợt 3
+
+- **Đợt 3 không còn R8.** Mọi nội dung R8 trong tệp này — §1 dòng R8, §2 "R8", §3 "R8 — Quyền theo vai…", §4 M7 (`…010400`) và M8 (`…010500`), §5 VD-33 → VD-43 và mọi biến thể (VD-34b–34e, VD-38, 38b, 38c, VD-39 → 39h, VD-42 → 42e), §6 MUT-6 → MUT-10, MUT-17/17b/17c, §11.4, §12.3, §12.4, §12.5, §12.8.1–12.8.2, §12.9.1, §12.9.2, §12.9.4, §12.10, §12.11.1–12.11.6, §12.11.8 (phần R8), §12.12.1–12.12.2, §12.13.1–12.13.2 — **không giao code** trong Đợt 3. Giữ nguyên văn làm đầu vào cho gói **Đợt 3b — quyền theo vai** (`../d3b-quyen-theo-vai-<ngày>/`, điều phối dựng sau, có EGM riêng; `D16-P` "R8 làm đầy đủ" giữ cho Đợt 3b).
+- **Làn C** (Neon, task C1) bỏ khỏi Đợt 3. Không tạo M7, M8. Migration còn lại của Đợt 3 giữ tên ở §4 (khoảng trống `…010400`, `…010500` không ảnh hưởng gate `migration-order`, chỉ cần tên tăng dần).
+- Lưu ý BL-D3-1 (backlog mục 101, `D16-AG`) chuyển theo Đợt 3b; Đợt 3 không đụng cổng mở thu hồi.
+- `ROLE_ENDED` trong `limit_exemption` của `access_requests` (có sẵn từ trước) không liên quan, giữ nguyên.
+
+#### 12.14.2. R9 — ánh xạ 404 trong phạm vi B1 (Minor 9 của `egm/11`)
+
+- Kiểm tồn tại phòng bằng `OrganizationReadApi.getDepartmentBrief(departmentId, tx)` (`organization-read.api.ts:161`, trả `null` khi không có), **sau** bước phân quyền của §12.9.3 mục 1.
+- Lỗi miền mới `DepartmentCycleDepartmentNotFoundError` ở `budgets/department-cycles/department-cycles.errors.ts`; ánh xạ ở `department-cycles.http-errors.ts` sang 404 `DEPARTMENT.NOT_FOUND` (cùng mã và hình phản hồi với mapper của `organization`, `department.http-errors.ts:37-44`). Không import phần riêng của `organization`.
+- VD-45c kiểm mã `DEPARTMENT.NOT_FOUND` trên dây.
+
+#### 12.14.3. Số route
+
+- Đợt 3 sau khi tách: A-cat 0, A-req +0 −10, B +2. Không còn `C +3` / `C +4`.
