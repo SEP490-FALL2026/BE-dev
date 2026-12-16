@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.0 — 16/12/2026 (§12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.8 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15, §12.16 thắng §12.15; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -838,3 +838,377 @@ Thay §11.4.4:
    - Bộ lọc áp **khi dựng tập cặp**, trước khi đếm và phân trang.
    - `FINANCE`, `SPENDING_APPROVER`: mọi phiên bản.
    - VD-44c: Cost Center cũ của phòng chỉ có một `DRAFT` do Finance tạo ⟹ trưởng phòng không thấy cặp đó, `total` không tính.
+
+### 12.9. Sửa sau readiness hẹp §12.8 (16/12, bản 1.1, thắng §12.3, §12.4, §12.5, §12.6, §12.8; báo cáo `egm/06-readiness-hep-s12.8.md`)
+
+Quyết định Owner 16/12: `D16-Z`, `D16-AA`, `D16-AB` (`../../coordinator/2026-12-13/DECISIONS.md`).
+
+#### 12.9.1. K4 của quyền theo vai chỉ lấy lô không giữ cho Request (`D16-Z`, thay §12.3 bước 4–5 và §12.8.1)
+
+Một giao dịch, theo thứ tự (giữ bước 1–3 và 6–7 của §12.3):
+
+1. Khóa tài khoản qua `lockSpendingApproverAmong`.
+2. Khóa và kiểm tệp bằng chứng.
+3. Khóa lô qua `LicenseLotApi.lockLot`, rồi khóa plan.
+4. Đọc lô bằng `LicenseLotStockApi.accountLotCandidates(planId, undefined, tx)` (API công khai của `catalog`, đúng lời gọi `SharedPoolService.assertK4LotGrantable` đang dùng, `shared-pool.service.ts:305`; `grantable` đã trừ tác vụ cấp chưa có khóa, `license-lot-stock.service.ts:263`). Lô không có trong danh sách ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`.
+5. Lô có `purpose = 'REQUEST'` ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'LOT_RESERVED_FOR_REQUEST'`. Quyền theo vai **không** dùng lô mua cho Request, kể cả lô còn dư theo F11. Không gọi `assertK4LotGrantable`, không ghi chi phí lô.
+6. `grantable ≤ 0` (đã trừ tác vụ cấp đang chờ) ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'NO_FREE_KEY'`.
+7. Chọn và khóa khóa bằng hàm mới `LicenseKeyRepo.lockFreeOfLot(tx, lotId)`: `SELECT … FROM license_keys WHERE license_lot_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL ORDER BY id ASC LIMIT 1 FOR UPDATE` (cùng cột trả về như `lock(tx, id)`, `license-key.repo.ts:325`). Không có ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = 'NO_FREE_KEY'`.
+8. Insert Assignment, rồi `LicenseKeyAssignmentService.assign(tx, …)`. Lỗi ở bước này ⟹ hủy cả giao dịch.
+
+VD (thay VD-34b của §12.3 và §12.8.1):
+
+- **VD-34b:** lô `purpose = REQUEST` của Request khác còn khóa `IN_STORE` ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = LOT_RESERVED_FOR_REQUEST`; không Assignment, khóa vẫn `IN_STORE`.
+- **VD-34d:** lô thường có 2 khóa `IN_STORE`, khóa id nhỏ hơn đã rút (`withdrawn_at` có giá trị) ⟹ 201, khóa được gắn là khóa **chưa rút**.
+- **VD-34e:** lô thường có 1 khóa `IN_STORE` nhưng có 1 tác vụ cấp K4 đang chờ của lô (`grantable = 0`) ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, `details.reason = NO_FREE_KEY`.
+- VD-34c giữ nguyên.
+
+#### 12.9.2. Thôi vai khi đã carry: kết quả rõ cho từng ca (`D16-AA`, thay §12.8.2)
+
+`OpenRevocationInput.takeBackCarry?: boolean` giữ như §12.8.2, chỉ cho nguồn `ROLE_ENDED` (nguồn khác ⟹ `RevocationInputError`).
+
+**Thứ tự khóa khi `takeBackCarry`** (thay bước khóa của `RevocationOpeningQuery.lock`, `provisioning-revocation-opening-query.service.ts:29-48`; mọi khóa tác vụ đứng trước mọi khóa Assignment, như đường hiện có):
+
+1. Đọc (không khóa) successor bằng hàm mới `AssignmentCarryRepo.liveSuccessorOf(tx, predecessorId)`: hàng `predecessor_id = $1 AND source = 'RENEWAL_CARRY' AND failed_at IS NULL AND cancelled_at IS NULL AND valid_until IS NULL` (cùng điều kiện `takeBack`, `assignment-carry.repo.ts:82-100`).
+2. `tasks.lockLiveRevocation(tx, predecessorId)`, rồi (có successor) `tasks.lockLiveRevocation(tx, successorId)`.
+3. `ending.lock(tx, predecessorId)`, rồi (có successor) `ending.lock(tx, successorId)`.
+4. Đọc lại successor dưới khóa (bước 1 có thể đã đổi).
+
+**Quyết định theo ca** (sau bước 4):
+
+| Ca  | Điều kiện                                                                 | Làm                                                                                                                       | Kết quả trả về                                |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| K1  | Có successor, successor **có** tác vụ thu hồi đang mở (ví dụ `DEPARTURE`) | **Không** gọi `takeBack`; successor để tác vụ có sẵn xử lý. Predecessor: như K3/K4 theo `validUntil` của nó               | Theo K3 / K4                                  |
+| K2  | Có successor, successor **không** có tác vụ đang mở                       | `takeBack(tx, predecessorId, 'CANCELLED', now)` ⟹ predecessor `valid_until = NULL`, rồi đi tiếp K4                        | Theo K4                                       |
+| K3  | Predecessor còn `validUntil` (hết theo kỳ)                                | Không mở tác vụ; ghi audit `ROLE_RIGHT.ENDED_WITH_PERIOD` (`assignmentId`, `validUntil`, `changeId`) trong cùng giao dịch | `{ kind: 'ENDED_WITH_PERIOD', assignmentId }` |
+| K4  | Predecessor `validUntil = NULL`                                           | `assertRevocable` rồi mở / thêm lý do như hiện có (luật `reasons.find` chống trùng)                                       | `{ kind: 'OPENED', …OpenedRevocation }`       |
+
+- Kiểu trả về mới `RoleEndRevocationOutcome = { kind: 'OPENED' } & OpenedRevocation | { kind: 'ENDED_WITH_PERIOD'; assignmentId: string }` ở `licensing.types.ts`; chỉ đường `takeBackCarry` trả kiểu này (hàm riêng `RevocationService.openForRoleEnd`, gọi chung phần mở tác vụ với `open`). `open` giữ kiểu `OpenedRevocation` cho mọi nguồn khác.
+- Không ca nào ném lỗi làm rollback giao dịch đổi vai.
+- **Đồng thời với nghỉ việc:** giao dịch đổi vai đã khóa tài khoản / nhân viên (tầng đầu của thứ tự khóa chuẩn) trước listener; luồng nghỉ việc cũng khóa nhân viên trước khi mở thu hồi ⟹ hai luồng chạy nối tiếp. Reviewer readiness kiểm lại điều này trên code (`account-status.service.ts:112-135`, `offboarding-revocation.service.ts:53-92`); sai ⟹ dừng, báo điều phối.
+
+VD (bổ sung VD-42b của §12.4):
+
+- **VD-42c (K1):** A đã carry, successor đã có tác vụ `DEPARTURE` đang mở; thôi vai trước ngày kỳ mới ⟹ đổi vai commit; successor **không** bị hủy, tác vụ `DEPARTURE` giữ nguyên; predecessor theo K3 (nếu còn `validUntil`) ⟹ không thêm tác vụ, có audit `ROLE_RIGHT.ENDED_WITH_PERIOD`.
+- **VD-42d (K3, không successor):** predecessor đã hết theo kỳ, không hàng gia hạn ⟹ đổi vai commit, không tác vụ, có audit `ROLE_RIGHT.ENDED_WITH_PERIOD`.
+- **MUT-17** (giữ §12.8.2): bỏ nhánh `takeBack` ở K2 ⟹ VD-42b đỏ. **MUT-17b** (mới): K1 vẫn gọi `takeBack` ⟹ VD-42c đỏ.
+
+#### 12.9.3. R9: tập cặp, cặp mặc định và mã lỗi (`D16-AB`, thay §12.6.2 và §12.8.3 phần cặp)
+
+1. **Mã lỗi** (thay R9 "Quyền"):
+   - Người gọi chỉ có vai trưởng phòng: phòng `id` không phải phòng mình đang làm trưởng ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER`, **kể cả** khi `id` không tồn tại (không lộ phòng có hay không).
+   - `FINANCE`, `SPENDING_APPROVER`: phòng không tồn tại ⟹ 404 `DEPARTMENT.NOT_FOUND`; phòng có nhưng chưa có cặp ⟹ 200, `items = []`, `total = 0`.
+   - Người có cả vai trưởng phòng và `FINANCE` / `SPENDING_APPROVER` ⟹ theo luật `FINANCE` / `SPENDING_APPROVER`.
+2. **Tập cặp:** điều kiện "cặp được tính" áp **trước** mọi bước khác, rồi mới xét cặp mặc định:
+   - Tập `V` = các cặp (năm có kỳ khác `DRAFT`, Cost Center trong lịch sử phòng) thỏa điều kiện xem của vai (§12.8.3: trưởng phòng ⟹ có đề xuất BM-10 của chính Cost Center hoặc phiên bản `APPROVED_AWAITING_ISSUE` / `APPROVED` chưa tách; `FINANCE` / `SPENDING_APPROVER` ⟹ có đề xuất hoặc phiên bản chưa tách bất kỳ).
+   - **Cặp mặc định:** với mỗi năm có kỳ khác `DRAFT` mà **`V` không có cặp nào của năm đó**, thêm cặp (năm, Cost Center hiện hành của phòng) với `proposalState = null`, `latestVersionState = null` — chỉ khi phòng có Cost Center hiện hành.
+   - Phiên bản "chưa tách" dùng cùng điều kiện `detached_at IS NULL` ở cả bước dựng cặp và `VersionRepo.latestVisibleOf`.
+   - Sắp, `skip`/`take`/`total` trên `V ∪ cặp mặc định` (§12.6.2).
+3. **Ranh giới module:** id và mã Cost Center trong lịch sử phòng lấy qua `OrganizationReadApi` (hàm có sẵn đọc Cost Center của phòng; tên hàm ghi PROGRESS, không có ⟹ `GAP`, dừng) rồi truyền vào `DepartmentCyclesRepo`; SQL của repo chỉ đọc bảng của `budgets` (`docs/rules/module-structure.md`).
+4. VD:
+   - **VD-44c (thay §12.8.3):** Cost Center cũ của phòng chỉ có `DRAFT` do Finance tạo, Cost Center hiện hành chưa có gì, kỳ 2027 mở ⟹ trưởng phòng thấy **đúng một** cặp (2027, Cost Center hiện hành, hai trạng thái `null`), `total = 1`. Thêm / bỏ `DRAFT` ẩn đó ⟹ toàn bộ phản hồi (kể cả `total`, trang rỗng khi `page = 2`) giống hệt.
+   - **VD-45 (giữ):** trưởng phòng ENG đọc DES ⟹ 403. **VD-45b:** trưởng phòng ENG đọc UUID không tồn tại ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER`.
+   - **VD-45c:** Finance đọc UUID không tồn tại ⟹ 404 `DEPARTMENT.NOT_FOUND`; Finance đọc phòng có nhưng chưa có Cost Center ⟹ 200, `total = 0`.
+
+#### 12.9.4. VD-38 dựng được (thay §12.5 phần VD-38)
+
+- Unique index chỉ cho một grant `SPENDING_APPROVER` hiệu lực mỗi tổ chức (`20261102082906_identity_direct_roles/migration.sql:104-108`), nên không dựng được hai Người duyệt chi cùng lúc.
+- **VD-38 mới:** dòng K2 còn đúng 1 ghế _Trống_. Song song (barrier hai connection): IT ghi quyền theo vai cho Người duyệt chi A **và** IT hoàn tất tác vụ cấp theo Request của nhân viên E trên cùng dòng. Kỳ vọng: đúng một bên thành công; bên thua: R8 ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`, hoặc tác vụ cấp ⟹ lỗi hết ghế có sẵn của đường hoàn tất (mã ghi theo code hiện có, kiểm trên dây). Sau cùng dòng có đúng 0 ghế _Trống_.
+- VD-38b giữ (cùng người, cùng gói, gửi hai lần ⟹ 409 `ROLE_RIGHT.ALREADY_HELD`).
+
+### 12.10. Sửa sau readiness hẹp §12.9 (16/12, bản 1.2, thắng §12.1–§12.9; báo cáo `egm/07-readiness-hep-s12.9.md`)
+
+Quyết định Owner 16/12: `D16-AD` (thay `D16-AA`) — quyền theo vai **vẫn tự gia hạn**; thôi vai thu hồi **từng hàng còn mở** qua đường mở thu hồi có sẵn, không đụng chuỗi carry.
+
+#### 12.10.1. Bỏ toàn bộ cơ chế "takeBack khi thôi vai" (thay §12.4 phần listener, §12.8.2, §12.9.2)
+
+- **Bỏ:** `takeBackCarry`, `RevocationService.openForRoleEnd`, `RoleEndRevocationOutcome`, `AssignmentCarryRepo.liveSuccessorOf`, thứ tự khóa cặp của §12.9.2, các ca K1–K4, VD-42c, VD-42d (bản §12.9), MUT-17 / MUT-17b (bản §12.8, §12.9), listener `role-right-ended.listener.ts`. `RevocationService.open`, `RevocationOpeningQuery.lock`, `AssignmentCarryRepo.takeBack` **không đổi**.
+- **Giữ:** carry chép cờ `role_right` vô điều kiện, không đọc vai (§12.4 đoạn "Carry").
+
+#### 12.10.2. Thu hồi khi thôi vai bằng job quét (thay listener)
+
+Lý do không dùng listener trong giao dịch đổi vai: giao dịch đó phát tối đa hai sự kiện đổi vai, listener `requests` đã khóa `access_requests` (tầng `4`) trước hoặc sau; listener `licensing` khóa tác vụ thu hồi (tầng `3b`) và kho / Assignment (`6`–`8`) sẽ ngược thứ tự khóa ở một trong hai lần phát (`role-grant.service.ts:31-60`, `docs/rules/database-business.md` bảng tầng).
+
+- **Job** `licensing/role-right/role-right-end.job.ts` (`RoleRightEndSweeper`, theo mẫu `budgets/attachment/budget-attachment-expiry.job.ts`: chờ 5 phút sau khởi động, quét mỗi 60 phút, lỗi một lượt chỉ ghi log, đăng ký trong module `licensing` chạy ở process worker như các sweeper hiện có). Logic ở `role-right-end.service.ts` (`RoleRightEndService.sweep(now)`), job chỉ gọi.
+- **Ứng viên** (đọc, không khóa) — hàm mới `AssignmentRepo.openRoleRights(tx?)`: Assignment `role_right = true`, `kind = PERSONAL`, `failed_at IS NULL`, `cancelled_at IS NULL`, `valid_until IS NULL` (gồm cả hàng gia hạn **chưa tới ngày bắt đầu**), **và không** có tác vụ `REVOKE` đang sống (trạng thái ngoài `CLOSED_FAILED`, `CANCELLED`, `COMPLETED`) mang lý do `ROLE_ENDED` chưa rút. Hàng có `valid_until` (hàng kỳ cũ đã carry, tự hết theo kỳ) **không** là ứng viên, không ghi gì.
+- **Mỗi ứng viên một giao dịch riêng**, theo thứ tự `(subscription_id hoặc license_lot_id, id)` tăng:
+  1. `IdentityAccessApi.lockSpendingApproverAmong(tx, [employeeId])` — khóa tài khoản `FOR SHARE` (cùng hàng mà cấp / thu hồi vai giữ `FOR UPDATE`, `account-record.service.ts:66-76`) ⟹ quét và đổi vai chạy nối tiếp. Người đó **vẫn** giữ `SPENDING_APPROVER` ⟹ bỏ qua, commit rỗng.
+  2. `LicensingApi.openRevocation(tx, SYSTEM, { assignmentId, source: 'ROLE_ENDED', decision: { decidedRole: 'SYSTEM', referenceKind: 'ROLE_RIGHT', referenceId: assignmentId }, noReopenAfterFailure: true })` — đường mở thu hồi có sẵn, giữ nguyên thứ tự khóa tác vụ `3b` ⟹ kỳ / dòng / lô ⟹ Assignment `8`.
+     - Đã có tác vụ thu hồi đang sống (ví dụ `DEPARTURE`) ⟹ thêm lý do `ROLE_ENDED` vào tác vụ đó (`reasonAdded`), theo luật hiện có.
+     - Tác vụ `ROLE_ENDED` trước đó đã `CLOSED_FAILED` ⟹ `noReopenAfterFailure` trả lại tác vụ cũ, không mở lại (IT xử lý tay).
+     - `AssignmentNotOpenError` (hàng vừa kết thúc giữa lúc đọc và lúc khóa) ⟹ bắt, bỏ qua hàng đó, commit rỗng. Lỗi khác ⟹ rollback giao dịch của hàng đó, ghi log, sang hàng sau.
+- **Hạn tác vụ:** `REVOCATION_DUE_WORKING_DAYS` tính từ ngày job mở (giữ §3 R8). Trễ tối đa một chu kỳ quét (60 phút) so với lúc đổi vai.
+- **Hệ quả đã chấp nhận (`D16-AD`):** hàng kỳ cũ (đã có `valid_until` vì carry) vẫn ghi nhận tới hết kỳ; seat-tháng của nó vào _Chưa phân bổ_ như mọi ngày quyền theo vai (§11.4.6).
+
+#### 12.10.3. VD và MUT (thay VD-39, VD-42, VD-42b–42d; giữ VD-40, VD-41)
+
+| VD     | Cho                                                                                  | Khi                              | Thì                                                                                                                                           | Mức |
+| ------ | ------------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| VD-39  | A giữ quyền theo vai M365 (K2), Super Admin chuyển vai Người duyệt chi từ A sang B   | Chạy `RoleRightEndService.sweep` | Tác vụ `REVOKE` nguồn `ROLE_ENDED`, `referenceKind = ROLE_RIGHT`, `referenceId` = id Assignment của A; hạn theo `REVOCATION_DUE_WORKING_DAYS` | I   |
+| VD-39b | Như VD-39                                                                            | Chạy `sweep` hai lần             | Vẫn đúng 1 tác vụ, 1 lý do `ROLE_ENDED`                                                                                                       | I   |
+| VD-39c | A thôi vai rồi được cấp lại `SPENDING_APPROVER` trước lượt quét                      | `sweep`                          | Không tác vụ nào                                                                                                                              | I   |
+| VD-39d | Đổi vai và `sweep` chạy song song (2 connection, barrier)                            | —                                | Không deadlock (`40P01`); kết quả là VD-39 hoặc VD-39c tùy bên vào trước                                                                      | I   |
+| VD-42  | Quyền theo vai của A được gia hạn (`RENEWAL_CARRY`)                                  | Đọc                              | Hàng mới `role_right = true`                                                                                                                  | I   |
+| VD-42b | A đã carry (hàng kỳ cũ có `valid_until`, hàng mới chưa tới ngày bắt đầu), A thôi vai | `sweep`                          | Tác vụ `ROLE_ENDED` mở cho **hàng mới**; hàng kỳ cũ không có tác vụ, không đổi                                                                | I   |
+| VD-42c | Như VD-42b, hàng mới đã có tác vụ `DEPARTURE` đang mở                                | `sweep`, rồi hủy hồ sơ nghỉ việc | Sau `sweep`: cùng tác vụ, thêm lý do `ROLE_ENDED`. Sau hủy nghỉ việc: lý do `DEPARTURE` bị rút, tác vụ **vẫn sống** với lý do `ROLE_ENDED`    | I   |
+
+- **MUT-17 (CI):** bỏ bước 1 (không kiểm người còn giữ vai) ⟹ VD-39c đỏ.
+- **MUT-17b (CI):** ứng viên chỉ lấy hàng đã bắt đầu (`valid_from <= hôm nay`) ⟹ VD-42b đỏ.
+
+#### 12.10.4. Sửa chung khác (từ `egm/07-readiness-hep-s12.9.md`)
+
+1. **VD-38 (thay §12.9.4):** dòng K2 thuê bao mua cố định còn đúng 1 ghế _Trống_. Song song (2 connection, barrier): `POST /api/v1/role-rights` cho Người duyệt chi A **và** `POST /api/v1/provisioning-tasks` **mở cấp** một Request đã duyệt của nhân viên E, chỉ định cùng dòng, không gửi `purchase`. Đúng một bên `201`. Bên thua: R8 ⟹ 409 `ROLE_RIGHT.NO_FREE_SEAT`; mở cấp ⟹ 409 `LICENSE_ASSIGNMENT.SEAT_CAPACITY` (mã đã ghim ở `test/integration/licensing/provisioning-grant-http.integration-spec.ts:142`). Sau cùng dòng có 0 ghế _Trống_.
+2. **R9 — cặp mặc định cho mọi vai (bổ sung §12.9.3 mục 2):** "phòng chưa có cặp" xét **sau** khi thêm cặp mặc định. Finance / Người duyệt chi đọc phòng có Cost Center hiện hành và có kỳ khác `DRAFT` nhưng chưa có BM-10 / phiên bản ⟹ 200, mỗi năm một cặp mặc định (hai trạng thái `null`). Chỉ phòng **chưa từng** có Cost Center mới ra `items = []`.
+   - **VD-45d:** Finance đọc phòng có Cost Center hiện hành, kỳ 2027 mở, chưa có gì ⟹ `total = 1`, cặp (2027, Cost Center hiện hành, `null`, `null`).
+   - Dữ kiện Cost Center: `OrganizationReadApi.getUnitCostCenterHistory([departmentId], tx)` (lịch sử theo thời gian), `getUnitCostCenterIds([departmentId], tx)` (hiện hành), `costCentersByIds(ids, tx)` (lấy `code` để sắp) — `organization-read.api.ts:98`, `:414`.
+3. **K4 R8 gắn khóa:** gọi `LicenseKeyAssignmentService.assign` với `licenseLotId = lotId`, `subscriptionId = null` (Assignment K4 của R8 không có `subscriptionId`).
+
+### 12.11. Sửa sau readiness hẹp §12.10 (16/12, bản 1.3, thắng §12.1–§12.10; báo cáo `egm/08-readiness-hep-s12.10.md`)
+
+Lượt §12.10 đóng cả 10 phát hiện của `egm/07-…`. Mục dưới sửa phát hiện 11–18. Không có quyết định nghiệp vụ mới: mọi mục giữ hành vi hiện có của đường thu hồi / gia hạn.
+
+#### 12.11.1. Job chạy ở API, theo `ExpiryRevocationSweeper` (thay §12.10.2 mục "Job")
+
+- `RoleRightEndSweeper` theo đúng mẫu `licensing/expiry/expiry-revocation.job.ts` (chờ 5 phút sau khởi động, lượt kế đặt 60 phút **sau khi lượt trước xong**), đăng ký provider ở `licensing/licensing.module.ts` cạnh `ExpiryRevocationSweeper` (`licensing.module.ts:310`) — chạy trong process API như sweeper đó (ADR-0018, ADR-0020). Không sửa `worker.module.ts`.
+- "Trễ tối đa 60 phút" (§12.10.2) đổi thành: **nhịp quét dự kiến 60 phút**; lượt lỗi hoặc lượt chạy lâu làm lượt kế đến muộn hơn.
+- `sweep(now)` truyền `now` xuống `openRevocation` (hạn tính theo ngày tổ chức của `now`).
+
+#### 12.11.2. Tác vụ xuất hiện giữa hai lượt đọc: thử lại cả giao dịch (Blocker 11)
+
+- `RevocationOpeningQuery.lock` (`provisioning-revocation-opening-query.service.ts:29-46`) khóa tác vụ lần hai **sau** đích và Assignment khi lần đầu chưa có tác vụ. Đường này có sẵn, các luồng khác giữ nguyên.
+- Thêm cờ `lateTaskRetry?: boolean` vào `OpenRevocationInput` (`licensing.types.ts`). Khi `true`: lượt kiểm thứ hai **đọc không khóa** bằng `ProvisioningTaskRepo.hasLiveRevocation(tx, assignmentId)` có sẵn (`provisioning-task.repo.ts:463`); thấy tác vụ mới ⟹ ném `RevocationRetryError` (lỗi nội bộ mới ở `licensing/provisioning/revocation-opening-query/`), **không** khóa tác vụ đó.
+- `RoleRightEndService` truyền `lateTaskRetry: true`; bắt `RevocationRetryError` ⟹ rollback giao dịch của hàng đó và chạy lại từ bước 1 (khóa tài khoản), **tối đa 3 lần**; lần 3 vẫn lỗi ⟹ ghi log, sang hàng sau (lượt quét kế xử lý).
+- **VD-39e:** sweep đọc chưa có tác vụ; giữa lần đọc đầu và lần đọc hai, một giao dịch khác mở tác vụ `DEPARTURE` cho cùng hàng (barrier 2 connection) ⟹ không deadlock; sau cùng có **một** tác vụ với hai lý do `DEPARTURE` + `ROLE_ENDED`.
+
+#### 12.11.3. Thứ tự khóa K2 / K4 của lượt mở (Major 14)
+
+- Dùng nguyên `AssignmentEndService.lock` (`assignment-end.service.ts:34-42`): K2 (`subscriptionId` có giá trị) ⟹ tác vụ `3b` ⟹ đích thuê bao (kỳ `6` / dòng `6c` / plan `7`) ⟹ Assignment `8`; K4 của R8 (`subscriptionId = null`) ⟹ tác vụ `3b` ⟹ Assignment `8`, **không** khóa lô ở lượt mở (như mọi thu hồi K4 hiện có). Thứ tự quét ứng viên: `(subscription_id NULLS LAST, id)` tăng.
+
+#### 12.11.4. Gia hạn khi còn tác vụ `ROLE_ENDED` (Major 13) — giữ guard hiện có
+
+- Ghế cần carry có tác vụ thu hồi đang mở (kể cả `ROLE_ENDED`) ⟹ gia hạn trả 409 `SEATS_HAVE_OPEN_TASKS` như hôm nay (`renewal-outcome.service.ts:314`); IT hoàn tất / đóng tác vụ rồi ghi gia hạn. Đường tự gia hạn (`subscription-renewal-auto.service.ts`) theo đúng hành vi hiện có của nó khi gặp lỗi này.
+- Carry chạy trước sweep ⟹ hàng mới (`valid_until IS NULL`) là ứng viên ở lượt quét kế.
+- **VD-42d:** sweep mở `ROLE_ENDED` trên hàng đang hiệu lực rồi IT ghi gia hạn ⟹ 409 `SEATS_HAVE_OPEN_TASKS`. **VD-42e:** gia hạn (carry) xong rồi mới sweep ⟹ tác vụ mở cho hàng mới, hàng kỳ cũ không đổi.
+
+#### 12.11.5. Hàng gia hạn chưa bắt đầu và hạn (Major 16) — giữ hành vi hiện có
+
+- Mở thu hồi trên hàng `RENEWAL_CARRY` chưa tới `valid_from` được, `notBefore = null`; IT **được** hoàn tất trước ngày bắt đầu, `valid_until` ghi theo luật hoàn tất K2 hiện có (`revocation-completion.service.ts:62-87`). Ghi vào VD-42b: kỳ vọng thêm "hoàn tất ngay ⟹ hàng mới có `valid_until` theo luật hiện có, không lỗi".
+- Giữ §3 R8: `ROLE_ENDED` thêm vào `REVOCATION_SOURCES` và `hasStandardDeadline` (`revocation-open.policy.ts`) — PLAN "Sửa 1.2" **không** bỏ phần này. Hạn của **lý do** `ROLE_ENDED` = `REVOCATION_DUE_WORKING_DAYS` từ ngày của `now`; hạn hiệu lực của tác vụ ghép = ngày sớm nhất trong các lý do còn đứng (luật hiện có). VD-42c kiểm cả hai.
+
+#### 12.11.6. `noReopenAfterFailure` (Major 15) — giữ code hiện có
+
+- Chỉ khi **không** có tác vụ sống mới tra tác vụ `CLOSED_FAILED` cùng `(source, referenceId)` (`provisioning-revocation-opening-query.service.ts:38-46`).
+- **VD-39f:** tác vụ `ROLE_ENDED` cũ đã `CLOSED_FAILED`, không tác vụ sống ⟹ sweep không mở mới. **VD-39g:** như VD-39f nhưng có tác vụ `DEPARTURE` mới đang sống ⟹ sweep thêm `ROLE_ENDED` vào tác vụ `DEPARTURE`.
+
+#### 12.11.7. R9 — rỗng và chọn đề xuất (Major 17, thay §12.10.4 mục 2 câu cuối)
+
+- `items = []` / `total = 0` khi và chỉ khi `V ∪ cặp mặc định` rỗng: phòng không có Cost Center hiện hành **và** không cặp nào trong `V`; hoặc mọi kỳ là `DRAFT`.
+- **VD-45e:** phòng chỉ còn Cost Center `INACTIVE`, không cặp đủ điều kiện ⟹ `total = 0`.
+- **`proposalState` của một cặp:** trong các đề xuất của cặp mà vai được xem, lấy bản `submittedAt DESC, id ASC` đầu tiên (đề xuất chưa gửi có `submittedAt` null đứng sau). Đọc bằng hàm mới `ProposalRepo.latestOfPairs(pairs, tx?)` một câu theo lô.
+- VD-46b: dựng dữ liệu nhìn thấy cho cả hai cặp (2026, CC cũ) và (2027, CC mới) — mỗi cặp một đề xuất `SUBMITTED`.
+- Sửa chú thích §12.10.4 mục 2: `getUnitCostCenterHistory` trả **tập Cost Center từng thuộc phòng** (không theo thời gian).
+
+#### 12.11.8. Đồng bộ VD / MUT (Minor 18)
+
+- **VD-39d (viết lại):** sweep chạy song song với **gỡ vai A** (2 connection, barrier). Sweep vào trước ⟹ lượt đó 0 tác vụ, lượt sau 1; gỡ vai vào trước ⟹ lượt đó 1 tác vụ. Không deadlock.
+- PLAN "Ràng buộc chung" dòng 2–3 (hai IT ghi R8 vào ghế cuối; `VD-39b` đổi vai lúc ghi R8): thay bằng VD-38 bản §12.10.4 và ca "đổi vai đúng lúc ghi R8" thành **VD-38c** (`role-right.integration-spec.ts`), giữ kỳ vọng tuần tự hóa qua khóa tài khoản.
+- **MUT-8 (thay):** bỏ điều kiện `role_right = true` ở `AssignmentRepo.openRoleRights` ⟹ VD-40 đỏ (VD-40 gọi `sweep`: ghế baseline Slack của A **không** có tác vụ).
+
+### 12.12. Sửa sau readiness hẹp §12.11 (16/12, bản 1.4, thắng §12.1–§12.11; báo cáo `egm/09-readiness-hep-s12.11.md`)
+
+#### 12.12.1. Tuần tự hóa người mở thu hồi theo Assignment (thay §12.11.2, Blocker 1–2)
+
+- **Bỏ** `lateTaskRetry`, `RevocationRetryError` và vòng thử lại của §12.11.2.
+- Mọi tác vụ `REVOKE` chỉ được tạo qua `RevocationService.open` ⟹ `RevocationOpeningQuery.lock` (đã kiểm: không chỗ nào khác chèn tác vụ thu hồi). Thêm vào **đầu** `RevocationOpeningQuery.lock` (`provisioning-revocation-opening-query.service.ts:29`), trước `lockLiveRevocation` lần một: `SELECT pg_advisory_xact_lock(hashtextextended('revocation-open:' || assignmentId, 0))` (mẫu `provisioning-k1-checklist.repo.ts:34`).
+  - Hai người mở thu hồi cùng một Assignment (sweep, `RETURN`, `DEPARTURE`, điều chuyển, ghost seat, hết hạn…) chạy nối tiếp ⟹ giữa lần đọc một và lần đọc hai **không** thể có tác vụ mới do người mở khác tạo ⟹ lượt `lockLiveRevocation` thứ hai không bao giờ phải chờ tác vụ của luồng khác ⟹ vòng chờ ở `egm/08` mục 11 và `egm/09` mục 2 không xảy ra. Lượt đọc hai giữ nguyên (vô hại).
+  - Hoàn tất / rút / hủy tác vụ không lấy khóa này (không tạo tác vụ) — giữ nguyên.
+  - Luồng mở nhiều Assignment trong một giao dịch (nghỉ việc) lấy khóa advisory của từng Assignment theo đúng thứ tự `compareSeatLockOrder` đang dùng ⟹ như luật vòng lặp hiện có của tầng `3b`.
+  - `docs/rules/database-business.md`: thêm hàng **`3b0`** ngay trên `3b`: "advisory `revocation-open:<assignmentId>` — mọi lượt mở thu hồi, trước khóa tác vụ thu hồi của chính Assignment đó; nhiều Assignment theo `compareSeatLockOrder`".
+- `RoleRightEndService` **tiêm `RevocationService`** và gọi `open(tx, system, …)` trong `runner.run` riêng cho từng hàng, theo đúng mẫu `licensing/expiry/expiry-revocation.service.ts:65-80` (không gọi `LicensingApi` từ trong module). Input như §12.10.2 bước 2 (`decidedByEmployeeId: null`, `decidedRole: 'SYSTEM'`, `referenceKind: 'ROLE_RIGHT'`, `referenceId: assignmentId`, `noReopenAfterFailure: true`). `AssignmentNotOpenError` ⟹ bỏ qua hàng; lỗi khác ⟹ log, sang hàng sau.
+- **VD-39e (thay):** barrier giữ sweep **sau khi lấy khóa advisory, trước `lockLiveRevocation`**; connection kia mở `DEPARTURE` cho cùng Assignment ⟹ connection kia **chờ** tới khi sweep commit (kiểm bằng `pg_locks` hoặc thời điểm trả về), không deadlock; sau cùng một tác vụ, hai lý do `ROLE_ENDED` + `DEPARTURE`.
+- **VD-39h:** hai lượt `sweep` song song trên cùng tập ứng viên ⟹ một tác vụ, một lý do `ROLE_ENDED`.
+- MUT-17c (CI): bỏ khóa advisory ⟹ VD-39e đỏ (không còn chờ; có thể deadlock hoặc hai lượt đọc).
+
+#### 12.12.2. VD-38c, VD-42d, VD-42e ghim điều kiện (Major 4, 5)
+
+- **VD-38c:** barrier ép hai thứ tự giữa `POST /role-rights` cho A và gỡ vai `SPENDING_APPROVER` của A:
+  - gỡ vai trước ⟹ POST 422 `ROLE_RIGHT.NOT_SPENDING_APPROVER`, không Assignment;
+  - ghi quyền trước ⟹ POST 201; sau khi gỡ vai commit, gọi `sweep(now)` ⟹ đúng một tác vụ `ROLE_ENDED` cho Assignment vừa ghi.
+- **VD-42d:** kỳ mới đủ sức chứa (theo dòng và tổng), ghế của A thuộc tập carry; sweep đã mở `ROLE_ENDED` trên ghế A ⟹ ghi gia hạn trả 409 `SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS` (kiểm mã trên dây).
+- **VD-42e:** thứ tự gỡ vai A ⟹ gia hạn thành công (chưa sweep) ⟹ sweep ⟹ hàng mới có `role_right = true` và **chỉ** hàng mới nhận tác vụ `ROLE_ENDED`; hàng kỳ cũ không tác vụ.
+
+#### 12.12.3. R9 — trưởng phòng xem trạng thái tóm tắt của Cost Center cũ của phòng (Major 6, Minor 7)
+
+- Trên route R9, trưởng phòng hiện tại của phòng **được** thấy `proposalState` và `latestVersionState` (theo luật xem §12.6.1, §12.8.3) của **mọi** Cost Center trong lịch sử phòng, kể cả Cost Center đã thay thế — chỉ trạng thái tóm tắt, không số tiền, không mở được đề xuất cũ qua route đề xuất (quyền route đó không đổi).
+- `latestOfPairs`: trong các đề xuất của cặp (mọi trạng thái), lấy bản `submittedAt DESC, id ASC` đầu tiên (`submittedAt` luôn có giá trị — bỏ câu "đề xuất chưa gửi có `submittedAt` null" ở §12.11.7).
+- **VD-46b (thay):** gọi bằng **trưởng phòng hiện tại**; cặp (2026, CC cũ) có đề xuất `SUBMITTED`, cặp (2027, CC mới) có đề xuất `SUBMITTED` ⟹ kiểm đúng `costCenter.id` và `proposalState` của cả hai năm.
+- **VD-46c:** một cặp có hai đề xuất, bản mới nhất `WITHDRAWN` ⟹ `proposalState = WITHDRAWN`.
+- **VD-45e (bổ sung):** có kỳ 2027 khác `DRAFT`; phòng chỉ còn Cost Center `INACTIVE`, không cặp đủ điều kiện ⟹ `total = 0`.
+
+### 12.13. Sửa sau readiness hẹp §12.12 (16/12, bản 1.5, thắng §12.1–§12.12; báo cáo `egm/10-readiness-hep-s12.12.md`)
+
+#### 12.13.1. Không đổi cổng mở thu hồi dùng chung (thay §12.12.1 phần advisory, §12.11.2)
+
+- **Bỏ** khóa advisory `revocation-open:<assignmentId>`, hàng `3b0`, VD-39e, MUT-17c. `RevocationOpeningQuery`, `ProvisioningTaskRepo` và `docs/rules/database-business.md` **không đổi** trong Đợt 3.
+- Lý do: mọi cách tuần tự hóa ở cổng dùng chung đều đụng caller có sẵn đang giữ tác vụ trước khi mở (đổi gói `PLAN_SWITCH`: `provisioning-holder.service.ts:53`) hoặc mở nhiều ghế trong một giao dịch (ghost seat: `decision-reclaim.service.ts:85`) — sửa đúng phải đổi các luồng đó, ngoài phạm vi Đợt 3.
+- `RoleRightEndSweeper` / `RoleRightEndService` dùng **đúng** mẫu `ExpiryRevocationSweeper` / `ExpiryRevocationService` đang chạy production (mỗi hàng một giao dịch, gọi `RevocationService.open`). Khả năng hai người mở thu hồi cùng một ghế chen nhau giữa hai lượt đọc của `RevocationOpeningQuery.lock` là **rủi ro có sẵn** của mọi người mở (hết hạn, hoàn trả, nghỉ việc, điều chuyển, ghost seat); job mới không tạo loại rủi ro mới. Khi xảy ra, PostgreSQL hủy một giao dịch (`40P01`): job ghi log và xử lý lại ở lượt quét sau; người dùng API nhận lỗi và gửi lại.
+- Ghi backlog **BL-D3-1** "Cổng mở thu hồi: lượt khóa tác vụ thứ hai sau khóa đích (`provisioning-revocation-opening-query.service.ts:31-33`) — vòng chờ khi hai người mở cùng một ghế chen nhau; cần sửa đồng bộ `PLAN_SWITCH` và ghost seat" — làm trong đợt riêng.
+- Giữ VD-39h (hai lượt `sweep` song song ⟹ một tác vụ, một lý do `ROLE_ENDED`) và VD-39d.
+
+#### 12.13.2. `takeFreeSeat` ở cấp capability (Major 5, thay §11.4.3 vị trí tệp)
+
+- Tách phần lấy ghế K2 dưới khóa (kiểm sức chứa + chọn dòng) của `ProvisioningGrantWriterService.takeSeat` (`provisioning/tasks/provisioning-grant-writer.service.ts:292`) thành tệp **cấp capability** `licensing/provisioning/provisioning-free-seat.service.ts` (`ProvisioningFreeSeatService.takeFreeSeat(tx, …)`), ngoài nhóm riêng `tasks/`. Đường cấp theo Request gọi lại, hành vi và mã lỗi không đổi (`LICENSE_ASSIGNMENT.SEAT_CAPACITY`); R8 gọi và map hết ghế thành `ROLE_RIGHT.NO_FREE_SEAT`. Đăng ký provider ở `licensing.module.ts`.
+
+#### 12.13.3. VD-46c fixture (Minor 6)
+
+- Cùng một cặp: đề xuất bản 1 bị Finance trả (`RETURNED`) ⟹ trưởng phòng gửi lại (bản 2, `submittedAt` muộn hơn) ⟹ trưởng phòng rút bản 2 (`WITHDRAWN`). Gọi R9 bằng trưởng phòng ⟹ `proposalState = WITHDRAWN` cho đúng cặp đó.
+
+### 12.14. Tách R8 sang Đợt 3b (16/12, bản 1.6, thắng mọi mục trên; `D16-AH`; báo cáo `egm/11-readiness-hep-s12.13.md`)
+
+#### 12.14.1. R8 ra khỏi Đợt 3
+
+- **Đợt 3 không còn R8.** Mọi nội dung R8 trong tệp này — §1 dòng R8, §2 "R8", §3 "R8 — Quyền theo vai…", §4 M7 (`…010400`) và M8 (`…010500`), §5 VD-33 → VD-43 và mọi biến thể (VD-34b–34e, VD-38, 38b, 38c, VD-39 → 39h, VD-42 → 42e), §6 MUT-6 → MUT-10, MUT-17/17b/17c, §11.4, §12.3, §12.4, §12.5, §12.8.1–12.8.2, §12.9.1, §12.9.2, §12.9.4, §12.10, §12.11.1–12.11.6, §12.11.8 (phần R8), §12.12.1–12.12.2, §12.13.1–12.13.2 — **không giao code** trong Đợt 3. Giữ nguyên văn làm đầu vào cho gói **Đợt 3b — quyền theo vai** (`../d3b-quyen-theo-vai-<ngày>/`, điều phối dựng sau, có EGM riêng; `D16-P` "R8 làm đầy đủ" giữ cho Đợt 3b).
+- **Làn C** (Neon, task C1) bỏ khỏi Đợt 3. Không tạo M7, M8. Migration còn lại của Đợt 3 giữ tên ở §4 (khoảng trống `…010400`, `…010500` không ảnh hưởng gate `migration-order`, chỉ cần tên tăng dần).
+- Lưu ý BL-D3-1 (backlog mục 101, `D16-AG`) chuyển theo Đợt 3b; Đợt 3 không đụng cổng mở thu hồi.
+- `ROLE_ENDED` trong `limit_exemption` của `access_requests` (có sẵn từ trước) không liên quan, giữ nguyên.
+
+#### 12.14.2. R9 — ánh xạ 404 trong phạm vi B1 (Minor 9 của `egm/11`)
+
+- Kiểm tồn tại phòng bằng `OrganizationReadApi.getDepartmentBrief(departmentId, tx)` (`organization-read.api.ts:161`, trả `null` khi không có), **sau** bước phân quyền của §12.9.3 mục 1.
+- Lỗi miền mới `DepartmentCycleDepartmentNotFoundError` ở `budgets/department-cycles/department-cycles.errors.ts`; ánh xạ ở `department-cycles.http-errors.ts` sang 404 `DEPARTMENT.NOT_FOUND` (cùng mã và hình phản hồi với mapper của `organization`, `department.http-errors.ts:37-44`). Không import phần riêng của `organization`.
+- VD-45c kiểm mã `DEPARTMENT.NOT_FOUND` trên dây.
+
+#### 12.14.3. Số route
+
+- Đợt 3 sau khi tách: A-cat 0, A-req +0 −10, B +2. Không còn `C +3` / `C +4`.
+
+#### 12.14.4. Làm rõ sau readiness §12.14 (`egm/12-readiness-hep-s12.14.md`)
+
+1. **Phần R9 vẫn thuộc Đợt 3** dù nằm trong các mục §12.10–§12.13 vừa liệt kê ở §12.14.1: §12.6, §12.8.3, §12.9.3, **§12.10.4 mục 2 (cặp mặc định cho mọi vai, VD-45d, ba hàm `OrganizationReadApi`)**, §12.11.7, §12.12.3, §12.13.3, §12.14.2. Chỉ phần R8 của các mục đó chuyển sang Đợt 3b.
+2. **Một đường dẫn cho R9:** toàn bộ controller, service, DTO, repo, lỗi và mapper ở capability **`budgets/department-cycles/`** (`department-cycles.{controller,service,dto,repo,errors,http-errors}.ts`), không dùng `budgets/cycle/department-cycles/`. Controller bọc lời gọi service bằng mapper mới (như các controller `budgets` khác) và khai ví dụ 404 `DEPARTMENT.NOT_FOUND` trong `@ApiErrorResponses`. VD-45c: UUID hợp lệ chưa tồn tại ⟹ 404, `error.code = 'DEPARTMENT.NOT_FOUND'`; phòng có thật chưa từng có Cost Center (tạo bằng `createDepartment` trực tiếp, không qua `ProvisioningHarness.department` vì hàm đó tự tạo Cost Center) ⟹ 200, `items = []`, `total = 0`.
+3. **R12 vẫn dọn gia hạn phần enum:** lệnh "không sửa luồng gia hạn" trong prompt Neon chỉ cấm thay đổi gia hạn **do R8 thiết kế**. R12 vẫn bỏ `IT_REJECTED` ở `requests/renewal-apply/renewal-request.repo.ts` (`ENDED_STATES`) và các test liệt kê trong `R12-INVENTORY.md`.
+
+### 12.15. R13 — Hóa đơn lần mua thêm seat `K2`: người ghi lần mua cũng nộp được (16/12, bản 1.7, `D16-AK`, `QĐ-137a` → `QĐ-137d`, BACKLOG 106; làn A-cat)
+
+Lý do gộp vào Đợt 3: R7 bảo IT nộp hóa đơn K2 theo mã lần mua (`seatPurchaseIds`); không có R13 thì IT phòng đã mua seat bị 403 `NOT_RESPONSIBLE` ở đường đó.
+
+#### 12.15.1. Hiện trạng đã kiểm (`30852d362`)
+
+- `requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts`: `factsOf` gọi `requireResponsible` (người gọi = `CatalogApi.getSubscriptionResponsibleItAdmin`) **trước** `validateSeatPurchaseLink` (đọc `pool.findSeatPurchase`, kiểm dòng thuộc thuê bao, `seatPurchaseHasOpenInvoice`); `requireToResubmit` (thuê bao: chỉ người phụ trách hiện tại); `recipientOf` (một người: người phụ trách hiện tại, hoặc người nộp khi là hóa đơn Request).
+- `SeatPurchaseRecord.recordedByEmployeeId` (`catalog/subscription-line/purchase/seat-purchase.types.ts`) = IT đã ghi lần mua.
+- Trùng hóa đơn một lần mua: chỉ mục duy nhất `purchase_invoices_seat_purchase_open_key` (`seat_purchase_id`, `state <> 'RETURNED'`); `PurchaseInvoiceSubmissionService.insert` đổi P2002 thành 409 `PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED`. Nộp lại song song: chỉ mục `resubmission` ⟹ 409 `ALREADY_RESUBMITTED`.
+- Thông báo kết quả: `purchase-invoice-confirmation.service.ts` `tell` gửi `PURCHASE_INVOICE_CONFIRMED`/`RETURNED` cho `recipientOf`, `eventKey = <code>:<invoiceId>`; chống trùng thông báo theo (`recipientEmployeeId`, `eventKey`) ⟹ gửi nhiều người không mất tin.
+- Nhắc quá hạn: `licensing/shared-pool/seat-purchase-invoice-due.service.ts` + `overduePurchaseInvoiceRecipients` (`catalog/subscription-line/purchase/seat-purchase.policy.ts`): người phụ trách nếu dùng được, không thì Super Admin.
+- Preview (`toPreview`, `purchase-invoice.mapper.ts`) chỉ trả `label`, `servicePeriodMonth`, `periodIndex`, `periodCount`, `matchResult`, `flags`, `chargedCostCenter`, `commitment` — **không** có số trần cấp thuê bao (`ceilingParts` chỉ dùng nội bộ).
+- Route nộp / preview / nộp lại yêu cầu vai `IT_ADMIN` (Super Admin không nộp).
+
+#### 12.15.2. Luật
+
+1. **Người được nộp hóa đơn gắn thuê bao có `seatPurchaseId`** (preview và nộp, cùng `factsOf`):
+   - Tập được nộp = { IT phụ trách thuê bao } ∪ { `recordedByEmployeeId` của lần mua, **chỉ khi** lần mua tồn tại và dòng của nó thuộc thuê bao gửi lên }.
+   - Người gọi ∉ tập ⟹ 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE` (kiểm **trước** mọi lỗi khác của liên kết, như hiện nay: người ngoài không phân biệt được lần mua có hay không).
+   - Người gọi ∈ tập ⟹ các kiểm còn lại giữ nguyên thứ tự và mã: `LINK_NOT_FOUND`, `INVALID_LINE_SELECTION`, `SEAT_PURCHASE_INVOICED`, rồi phần sau của `factsOf`.
+   - "IT Admin dùng được" (`QĐ-137a`) do guard vai `IT_ADMIN` của route bảo đảm; không kiểm thêm phòng hay phạm vi phòng của người ghi.
+   - Hóa đơn gắn thuê bao **không** có `seatPurchaseId` (kỳ, gia hạn, chọn dòng): giữ nguyên, chỉ IT phụ trách.
+2. **Nộp lại** (`requireToResubmit`): hóa đơn `SUBSCRIPTION` có `seatPurchaseId` ⟹ được khi người gọi = IT phụ trách thuê bao **hiện tại** hoặc = `submittedByEmployeeId` của hóa đơn bị trả; khác ⟹ 403 `NOT_RESPONSIBLE`. Các loại khác giữ nguyên.
+3. **Thông báo kết quả:** đổi `recipientOf` thành `recipientsOf(row, tx): Promise<string[]>` (cả ở `PurchaseInvoicePlanService`): hóa đơn `SUBSCRIPTION` có `seatPurchaseId` ⟹ { IT phụ trách hiện tại (nếu có), `submittedByEmployeeId` } bỏ trùng; mọi loại khác ⟹ mảng một người như hiện nay. `tell` gửi cho từng người, `eventKey` giữ nguyên.
+4. **Nhắc quá hạn:** `overduePurchaseInvoiceRecipients` nhận thêm `recorder: string`, `recorderUsable: boolean`: kết quả = người phụ trách (nếu dùng được) ∪ người ghi lần mua (nếu dùng được), bỏ trùng; tập rỗng ⟹ Super Admin (nếu có) như hiện nay. `SeatPurchaseInvoiceDueService` thêm `recordedByEmployeeId` của các lần mua quá hạn vào `findUsableItAdminEmployeeIds`. `eventKey` giữ `SEAT_PURCHASE_INVOICE_OVERDUE:<purchaseId>`.
+5. **Hiển thị tiền (`QĐ-137d`):** không thêm trường nào vào phản hồi preview / nộp / đọc; người ghi lần mua nhận cùng hình phản hồi như IT phụ trách. Route kỳ vọng tiền của thuê bao (`purchase-invoice-pool-expectation.service.ts`, `NOT_RESPONSIBLE` cho người khác) giữ nguyên chỉ IT phụ trách.
+6. **Audit** `PURCHASE_INVOICE.SUBMITTED`: hóa đơn có `seatPurchaseId` thêm `after.seatPurchaseId` và `after.submitterCapacity` = `'SUBSCRIPTION_RESPONSIBLE'` (người gọi là IT phụ trách, kể cả khi cũng là người ghi) hoặc `'PURCHASE_RECORDER'`.
+7. **Tài liệu API:** sửa mô tả 403 `NOT_RESPONSIBLE` ở `purchase-invoices.controller.ts` (thêm: hóa đơn lần mua — người ghi lần mua cũng nộp được) và `requests/README.md` mục "Ai nộp, nộp lại, thấy"; `pnpm openapi:export`. Không đổi route, mã lỗi, mã thông báo.
+
+#### 12.15.3. Ví dụ (`VD-58` → `VD-65`; integration)
+
+Mặc định: thuê bao K2 S, IT phụ trách T; IT phòng D đã ghi lần mua `MUA-1` (2 seat) trên dòng của S; IT Z không liên quan; hóa đơn hợp lệ theo khuôn test hiện có của hóa đơn lần mua.
+
+| VD    | Cho                                          | Khi                                                                                                                                            | Thì                                                                                                                                                 |
+| ----- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-58 | —                                            | D preview rồi nộp hóa đơn gắn `MUA-1`                                                                                                          | Preview 200; nộp 201; audit `after.submitterCapacity = PURCHASE_RECORDER`, `after.seatPurchaseId = MUA-1`                                           |
+| VD-59 | —                                            | T nộp hóa đơn gắn `MUA-1`                                                                                                                      | 201; `submitterCapacity = SUBSCRIPTION_RESPONSIBLE`                                                                                                 |
+| VD-60 | —                                            | (a) Z nộp gắn `MUA-1`; (b) Z nộp gắn một `seatPurchaseId` không tồn tại; (c) D nộp gắn lần mua `MUA-2` do người khác ghi trên thuê bao S2 khác | (a)(b)(c) 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`; không hóa đơn nào được ghi                                                                        |
+| VD-61 | —                                            | D nộp hóa đơn **kỳ** của S (không `seatPurchaseId`)                                                                                            | 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`                                                                                                              |
+| VD-62 | —                                            | D và T cùng nộp hóa đơn gắn `MUA-1` song song (số hóa đơn khác nhau)                                                                           | Một 201, một 409 `PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED`; đúng 1 hóa đơn chưa trả lại của `MUA-1`                                                 |
+| VD-63 | Hóa đơn của D gắn `MUA-1` bị Finance trả lại | (a) đọc hộp thư D, T; (b) Z nộp lại; (c) D nộp lại; (d) dữ liệu mới: T nộp lại hóa đơn D đã nộp                                                | (a) D và T mỗi người đúng 1 `PURCHASE_INVOICE_RETURNED`; (b) 403 `NOT_RESPONSIBLE`; (c) 201; (d) 201                                                |
+| VD-64 | `MUA-1` quá hạn nộp, chưa hóa đơn            | (a) chạy nhắc quá hạn; (b) dữ liệu mới, tài khoản D bị khóa, chạy nhắc                                                                         | (a) D và T mỗi người đúng 1 `SEAT_PURCHASE_INVOICE_OVERDUE`; chạy lại không thêm; (b) chỉ T                                                         |
+| VD-65 | —                                            | D và T preview cùng hóa đơn gắn `MUA-1`                                                                                                        | Hai phản hồi cùng tập khóa (`label`, `servicePeriodMonth`, `periodIndex`, `periodCount`, `matchResult`, `flags`, `chargedCostCenter`, `commitment`) |
+
+#### 12.15.4. Đột biến
+
+| MUT    | Đột biến                                                        | VD phải đỏ |
+| ------ | --------------------------------------------------------------- | ---------- |
+| MUT-18 | Cho mọi IT nộp hóa đơn có `seatPurchaseId` (bỏ so tập được nộp) | VD-60 (a)  |
+| MUT-19 | Người ghi lần mua được nộp cả hóa đơn kỳ                        | VD-61      |
+| MUT-20 | `recipientsOf` chỉ trả IT phụ trách                             | VD-63 (a)  |
+| MUT-21 | Nhắc quá hạn không lọc người ghi dùng được                      | VD-64 (b)  |
+
+#### 12.15.5. Tệp (allowlist A6)
+
+`requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts` (+ spec), `requests/purchase-invoice/purchase-invoice-plan.service.ts`, `requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts`, `requests/purchase-invoice/purchase-invoice-submission.service.ts` (audit), `requests/purchase-invoice/purchase-invoices.controller.ts` (mô tả 403), `requests/README.md`, `catalog/subscription-line/purchase/seat-purchase.policy.ts` (+ spec), `catalog/public/seat-ledger.api.ts` (nếu chữ ký export đổi), `licensing/shared-pool/seat-purchase-invoice-due.service.ts` (+ spec), `openapi.json`; test `test/integration/requests/purchase-invoice-seat-purchase-recorder.integration-spec.ts` (VD-58 → VD-65) và các test hiện có kiểm `recipientOf` / `overduePurchaseInvoiceRecipients` (sửa theo chữ ký mới, không đổi kỳ vọng cũ ngoài ca liên quan R13). Cần tệp khác ⟹ `GAP`, dừng.
+
+### 12.16. R13 — sửa sau readiness (`egm/13-readiness-r13-codex.md`; bản 1.8, thắng §12.15)
+
+#### 12.16.1. Thứ tự kiểm khi nộp hóa đơn có `seatPurchaseId` (thay §12.15.2 mục 1)
+
+Trong `factsOf`, theo thứ tự:
+
+1. Thuê bao không tồn tại ⟹ 404/422 `LINK_NOT_FOUND` (như hiện có).
+2. **Tra không ném lỗi** lần mua (`pool.findSeatPurchase`) và dòng của nó (`pool.linesOfIds`); `recorderEligible` = lần mua tồn tại **và** dòng thuộc thuê bao gửi lên **và** `recordedByEmployeeId` = người gọi.
+3. **Quyền:** người gọi = IT phụ trách thuê bao **hoặc** `recorderEligible` **hoặc** (chỉ khi nộp lại) quyền nộp lại của §12.16.2 ⟹ qua; khác ⟹ 403 `PURCHASE_INVOICE.NOT_RESPONSIBLE`. Với người không được nộp, mã lần mua hợp lệ, không tồn tại, sai thuê bao hay đã có hóa đơn **đều** ra 403 này.
+4. Phần còn lại giữ thứ tự hiện có: `NO_VENDOR` ⟹ `validateSeatPurchaseLink` (`LINK_NOT_FOUND`, `INVALID_LINE_SELECTION`, `SEAT_PURCHASE_INVOICED`) ⟹ phần sau.
+
+Hóa đơn không có `seatPurchaseId`: giữ nguyên (`requireResponsible` ở vị trí cũ).
+
+#### 12.16.2. Nộp lại (thay §12.15.2 mục 2; Blocker 1)
+
+- `requireToResubmit` (hóa đơn `SUBSCRIPTION` có `seatPurchaseId`): được khi người gọi = IT phụ trách thuê bao **hiện tại** hoặc = `submittedByEmployeeId` của hóa đơn `RETURNED` đã khóa; trả về **tư cách** (`'SUBSCRIPTION_RESPONSIBLE'` | `'RETURNED_INVOICE_SUBMITTER'`).
+- Tư cách này được truyền qua `keep` → `plan` → `factsOf` dưới dạng tham số nội bộ có kiểu (`ResubmissionGrant { returnedInvoiceId, seatPurchaseId, capacity }`, khai ở `purchase-invoice.types.ts`), **chỉ** áp cho đúng hóa đơn cũ và đúng `seatPurchaseId` của nó; `factsOf` coi grant hợp lệ là qua bước 3 §12.16.1. Mọi kiểm khác (dòng, hóa đơn mở, dữ liệu, chứng từ) giữ nguyên. Không có grant từ client.
+- Người ghi lần mua **không** tự có quyền nộp lại hóa đơn do người khác nộp (ngoài khi họ là IT phụ trách hiện tại).
+
+#### 12.16.3. Trùng và lỗi DB (Blocker 2)
+
+- `PurchaseInvoiceSubmissionService.insert`: nhận diện vi phạm duy nhất bằng `isUniqueViolation` (`infrastructure/database/unique-violation.ts`, đọc toàn bộ `meta`, gồm `driverAdapterError`) thay cho đọc `meta.target`: `purchase_invoices_seat_purchase_open_key` ⟹ 409 `SEAT_PURCHASE_INVOICED`; chỉ mục lô ⟹ `LOT_ALREADY_INVOICED`; chỉ mục `resubmission` ⟹ `ALREADY_RESUBMITTED`; còn lại ⟹ `NUMBER_TAKEN`. Tên chỉ mục đúng theo migration (`20261203000100_…:186`, `20261113004500_pi1_purchase_invoices:98`, chỉ mục lô ở migration lô).
+- Unit test cho cả bốn ánh xạ với hai dạng `meta` (có `target` và chỉ có `driverAdapterError`).
+
+#### 12.16.4. Hiển thị cho người ghi lần mua (thay §12.15.2 mục 5; Major 4)
+
+- Phản hồi preview / nộp / đọc **giống hệt** cho D và T, gồm cả `matchResult` và `flags` (so với giá gốc của thuê bao như hiện có). `matchResult`/`flags` là kết quả so khớp, **không** phải số tiền; không thêm, không bớt trường. Đây là cách hiểu `QĐ-137d` của điều phối (ghi ở §12.16.8).
+- Sửa mô tả: không có route IT đọc "kỳ vọng tiền của thuê bao"; `purchase-invoice-pool-expectation.service.ts` là helper nội bộ; route đối chiếu (`invoice-reconciliation`) yêu cầu `FINANCE` — không đổi.
+- **Đọc:** D (chỉ ghi lần mua) **không** thấy hóa đơn do T nộp trong danh sách và nhận 404 ở `GET /{id}` (như hiện có, `purchase-invoice.repo.ts`); D đọc hóa đơn D nộp. Ghi vào `requests/README.md`.
+
+#### 12.16.5. VD — thay §12.15.3
+
+Mặc định thêm: dựng bằng `InvoiceHarness` và mẫu chèn `TOP_UP` hiện có (`purchase-invoice-line-price.integration-spec.ts`), tài khoản IT bằng helper ở `purchase-invoice-responsible.integration-spec.ts`; "`MUA-1`" là nhãn, body và audit dùng UUID `seat_purchases.id`; mỗi ca thành công dùng **lần mua mới**; chứng từ thuộc người gọi; trả hóa đơn bằng route Finance thật.
+
+| VD    | Khi / Cho                                                                                                                                                                                                                                                   | Thì                                                                                                                                                                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-58 | D preview rồi nộp gắn `MUA-1`                                                                                                                                                                                                                               | Preview 200; nộp 201; audit `submitterCapacity = PURCHASE_RECORDER`, `seatPurchaseId`                                                                                                                               |
+| VD-59 | (a) T nộp gắn `MUA-1`; (b) lần mua do **chính T** ghi, T nộp                                                                                                                                                                                                | (a)(b) 201, `submitterCapacity = SUBSCRIPTION_RESPONSIBLE`                                                                                                                                                          |
+| VD-60 | Z (không phụ trách S, không ghi) preview **và** nộp: (a) `MUA-1` hợp lệ; (b) id không tồn tại; (c) lần mua `MUA-2` do **chính D** ghi trên S2, D gửi `subscriptionId` = S                                                                                   | (a)(b) Z: 403 `NOT_RESPONSIBLE` ở cả preview và nộp; (c) D: 403 `NOT_RESPONSIBLE`; không hóa đơn nào được ghi                                                                                                       |
+| VD-61 | D nộp gắn S nhưng **không** `seatPurchaseId`: (a) hóa đơn kỳ; (b) chọn dòng (`subscriptionLineIds`); (c) hóa đơn gia hạn (fixture hợp lệ)                                                                                                                   | 403 `NOT_RESPONSIBLE` cả ba                                                                                                                                                                                         |
+| VD-62 | D và T nộp gắn cùng lần mua song song, hai số hóa đơn và hai chứng từ hợp lệ riêng; đồng bộ sau khi cả hai đã qua kiểm "chưa có hóa đơn mở" (barrier test) rồi cùng ghi                                                                                     | Mã `[201, 409]` (không quan tâm ai thắng); 409 là `SEAT_PURCHASE_INVOICED`; đúng 1 hóa đơn chưa `RETURNED` của lần mua                                                                                              |
+| VD-63 | (a) Hóa đơn D nộp bị trả ⟹ hộp thư; (b) Z nộp lại ⟹; (c) D nộp lại ⟹; (d) dữ liệu mới: T nộp, Super Admin chuyển phụ trách S sang T2, Finance trả ⟹ T nộp lại; (e) dữ liệu như (d): T2 nộp lại; (f) dữ liệu như (d): D (người ghi) nộp lại hóa đơn T đã nộp | (a) D và T mỗi người đúng 1 `PURCHASE_INVOICE_RETURNED`; (b) 403; (c) 201 (`submitterCapacity = RETURNED_INVOICE_SUBMITTER`); (d) 201 (`RETURNED_INVOICE_SUBMITTER`); (e) 201 (`SUBSCRIPTION_RESPONSIBLE`); (f) 403 |
+| VD-64 | Lần mua có nghĩa vụ, `invoiceDueOn < hôm nay`, chưa hóa đơn mở: (a) chạy `remindOverdue`, chạy lại; (b) fixture mới, khóa tài khoản D trước khi chạy                                                                                                        | (a) D và T mỗi người đúng 1 `SEAT_PURCHASE_INVOICE_OVERDUE` (lọc theo người nhận + `eventKey`), lần 2 không thêm; (b) chỉ T                                                                                         |
+| VD-65 | Giá gốc thuê bao khác giá dòng; D và T preview cùng hóa đơn gắn cùng lần mua                                                                                                                                                                                | Hai phản hồi bằng nhau từng khóa (gồm `matchResult`, `flags`); đúng 8 khóa của `toPreview`                                                                                                                          |
+| VD-66 | Hóa đơn được Finance xác nhận: (a) người nộp D ≠ T; (b) người nộp là T                                                                                                                                                                                      | (a) D và T mỗi người 1 `PURCHASE_INVOICE_CONFIRMED`; (b) chỉ T, đúng 1 thông báo                                                                                                                                    |
+
+#### 12.16.6. Đột biến — thay §12.15.4 (dải mã riêng `MUT-30` → `MUT-34`)
+
+| MUT    | Đột biến (một thay đổi)                                                          | Assertion phải đỏ                       |
+| ------ | -------------------------------------------------------------------------------- | --------------------------------------- |
+| MUT-30 | Bước 3 §12.16.1 cho qua khi lần mua tồn tại (bỏ so người gọi)                    | VD-60 (a): Z nhận 201 thay 403          |
+| MUT-31 | Nhánh **không** `seatPurchaseId` dùng tập được nộp của nhánh có `seatPurchaseId` | VD-61: D nhận khác 403                  |
+| MUT-32 | `recipientsOf` chỉ trả IT phụ trách                                              | VD-63 (a): D thiếu thông báo            |
+| MUT-33 | Bỏ lọc `recorderUsable`                                                          | VD-64 (b): có thông báo gửi D           |
+| MUT-34 | `insert` quay lại đọc `meta.target`                                              | Unit §12.16.3 dạng `driverAdapterError` |
+
+MUT chạy bằng `gh workflow run ci.yml --ref mut/d3-<MUT>` (`workflow_dispatch`; push nhánh không tự chạy CI); ghi tên test và assertion đỏ.
+
+#### 12.16.7. Tệp (thay §12.15.5) và đồng bộ
+
+- Thêm vào allowlist A6: `requests/purchase-invoice/purchase-invoice.types.ts`, `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-submission.service.spec.ts`, ba spec confirmation (`purchase-invoice-confirmation.service.spec.ts`, `…-w3.spec.ts`, `…-b9.spec.ts` — tên đúng theo `git ls-files`) đang mock `recipientOf`, `licensing/shared-pool/seat-purchase-invoice-due.service.spec.ts` (đổi kỳ vọng cũ loại người ghi dùng được), `infrastructure/database/unique-violation.spec.ts` nếu thêm ca. Mô tả OpenAPI: 403 **và** 201 của submit + resubmit (`purchase-invoices.controller.ts`); `pnpm openapi:export`. Không cần sửa manifest, ví dụ lỗi, số route, đồ thị module. Dùng `SeatLedgerApi` (`catalog/public/`) cho policy nhắc và `recordedByEmployeeId`.
+- **R7 và hóa đơn K2 `REQUEST` đã lưu bị trả:** sau R7, nộp lại hóa đơn đó đi qua bộ lập kế hoạch ⟹ 422 `SEAT_PURCHASE_REQUIRED` như nộp mới; Finance vẫn xác nhận được bản đã lưu (giữ VD-30/31 và ca xác nhận ở A3). Deploy Đợt 3 xóa trắng DB (`D16-S`) nên không có dữ liệu cũ dạng này.
+- Mốc CI 1 của A-cat chạy trên SHA đã có A6. Rebase sau khi A-req / B merge: sinh lại `openapi.json`.
+
+#### 12.16.8. Cách hiểu của điều phối cần Owner xác nhận
+
+- `QĐ-137d` "IT phòng chỉ thấy tiền của lần mua": hiểu là **không thêm** trường số tiền cấp thuê bao nào cho D; `matchResult`/`flags` (kết quả so khớp, không có số) giữ như IT phụ trách thấy. Nếu Owner muốn D không thấy cả kết quả so khớp với giá thuê bao ⟹ sửa §12.16.4 trước khi giao code.
