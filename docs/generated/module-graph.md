@@ -42,7 +42,7 @@ flowchart BT
     ai_assist["ai-assist"]
   end
   ai_assist -->|9| audit
-  ai_assist -->|6| budgets
+  ai_assist -->|5| budgets
   ai_assist -->|4| catalog
   ai_assist -->|2| finance
   ai_assist -->|2| identity_access
