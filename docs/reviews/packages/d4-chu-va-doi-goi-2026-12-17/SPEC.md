@@ -1,6 +1,6 @@
-# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.9 — 17/12/2026
+# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 1.2 — 17/12/2026
 
-> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`); 0.9 thêm §19 theo `egm/19` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§19 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`); 0.9 thêm §19 theo `egm/19`; readiness 0.9 đạt (`egm/20`); 1.0 thêm §20 theo readiness prompt `egm/21`–`egm/22`; 1.1 thêm §21 theo `egm/23` (`D17-C`); 1.2 thêm §21.6 theo `egm/24` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§21 thắng §0–§14**). Prompt: `PROMPT-BAO.md`, `PROMPT-NEON.md`.
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -707,3 +707,62 @@ PLAN S2 thêm `provisioning/tasks/provisioning-grant-take-seat.service.spec.ts`:
 ### 19.3. `accountIdentifier` rỗng (Minor; bổ sung §4.2 #8, §18.1 mô tả)
 
 Đổi tại chỗ: "vắng" = **không có trường** trong body. Gửi `""` hoặc toàn khoảng trắng ⟹ so sau chuẩn hóa với tài khoản `L` ⟹ khác ⟹ 409 `SWITCH_SAME_SUBSCRIPTION` `reason = ACCOUNT_DIFFERS`. Cấp thường giữ hành vi hiện có (`chooseAccount` coi rỗng như vắng). Mô tả OpenAPI `accountIdentifier` (`provisioning.dto.ts`) ghi cả hai hành vi. VD-5 (d) thêm biến thể body `accountIdentifier: ""` ⟹ 409 `ACCOUNT_DIFFERS`.
+
+## 20. Sửa 1.0 sau readiness prompt (`egm/21`; thắng §19 và mọi mục trên)
+
+### 20.1. Số khóa tham số (Blocker 1; thay §2.1 "33 khóa", VD-20 phần tham số, PLAN T3 "đủ 33 khóa")
+
+Tập khóa = **tập khóa trên SHA bắt đầu của làn T**. Đợt 1c pha 2 thêm `CEILING_AI_TRUSTED` (nhãn, mô tả đã tiếng Việt) ⟹ khi 1c đã merge là **34 khóa**; `CEILING_AI_TRUSTED` **giữ nguyên** nhãn và mô tả (như các khóa AI ở §3.3). VD-20 kiểm: mọi khóa trong bảng §3.3 đúng chuỗi mới, các khóa còn lại giữ nguyên, tổng số khóa bằng số khóa trên SHA bắt đầu. Khóa chưa được §3.3 (kể cả câu "giữ nguyên" cho `AI_ENABLED`, `AI_PROVIDER_MODE`, 3 khóa `AI_SWITCHES`) hoặc §20.1 quy định ⟹ GAP (d).
+
+### 20.2. Tệp test VD-21 phần R4 (Blocker 2; bổ sung PLAN T4)
+
+Tệp mới `test/http/platform/openapi-descriptions-d4.http-spec.ts` (theo mẫu `openapi-read-wording.http-spec.ts`: dựng tài liệu bằng `createOpenApiDocument` qua `createHttpContractApp`), assertion theo operation + đường dẫn schema/property. Phần R9 `IN_PLACE` của VD-21 vẫn ở `plan-switch-in-place.integration-spec.ts` (làn S).
+
+### 20.3. Chạy MUT (Major 1; bổ sung §9)
+
+Push nhánh `mut/d4-<n>` **không** tự chạy CI: sau push chạy `gh workflow run ci.yml --ref mut/d4-<n>`; chỉ ghi nhận khi assertion của VD đích ở cột "VD phải đỏ" đỏ (đọc log job, ghi tên test).
+
+### 20.4. `GET /license-assignments` (Blocker `egm/22`; bổ sung bảng §4.7) — **Owner chọn Giữ (`D17-B`)**
+
+Thêm dòng vào bảng §4.7: `assignment-list.service.ts` `list` → `AssignmentRepo.page` (lọc `subscriptionId`, `planId`, `employeeId`, `source`, `kind`, `holdingOn`) ⟹ **Giữ** — `N` đang chờ hiện như mọi quyền đang chờ cấp khác, kể cả khi lọc `holdingOn` (`HOLDING` không loại hàng chờ); wire theo §4.8 (`grantedOn` rỗng khi chờ, không có `switchSourceAssignmentId`). Không sửa `assignment.repo.ts` `page` / `HOLDING`.
+
+## 21. Sửa 1.1 — đủ đường đọc `N` đang chờ (`egm/23`; Owner chốt `D17-C`; thắng §20 và mọi mục trên)
+
+Nguyên tắc: `N` đang chờ xử lý **như mọi quyền đang chờ cấp khác**, trừ chỗ một người bị tính **hai lần** cho cùng một quyền (L + N) hoặc `N` có thể thành quyền nguồn. Bảng này bổ sung và sửa bảng §4.7 (+ §20.4); số dòng tra trên `06e7f3370`. Đường đọc nào khác lọc `license_assignments` theo người–kỳ / tài khoản ngoài §4.7 + §20.4 + bảng này ⟹ GAP vùng nhạy cảm, dừng (giữ §4.7 câu cuối).
+
+### 21.1. Đổi hành vi (Loại `N`, dùng `NOT_PENDING_IN_PLACE` ở cả trang và tổng)
+
+| Đường đọc                                                                                                                                                                                                                                 | Quyết định                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `assignment.repo.ts` `pageHeldOfPlans` (`:327-350`; caller `similar-seats.service.ts`, `group-need-preconditions.service.ts`, `group-submission-facts.service.ts`, `plan-switch-facts.service.ts` qua `LicensingApi.getSeatsHeldInPlans`) | **Loại** (`D17-C` a) — `N` không thành quyền nguồn đổi gói, không tính đôi khi duyệt / yêu cầu nhóm                                                                                           |
+| `assignment.repo.ts` `openHolders` (`:372-380`; `employee-import-review-queue.service.ts`)                                                                                                                                                | **Loại** (`D17-C` f)                                                                                                                                                                          |
+| `revocation-read.repo.ts` `heldPage` (`:108-146`) ⟹ `revocation-view.service.ts` `heldSoftwareOf` / `LicensingApi.pageHeldSoftwareOf` (thành viên phòng, người giữ thiết bị)                                                              | **Loại** (`D17-C` g) — **sửa** §4.7: bỏ `revocation-view.service.ts:74-104` khỏi dòng "hiển thị — Giữ"; dòng `revocation-read.repo.ts … :108-146` giữ **Loại**. Không đổi kiểu `HeldSoftware` |
+
+### 21.2. Giữ (không đổi code) — ghi rõ để coder không dừng
+
+| Đường đọc                                                                                                                                                                                                                                                                                            | Lý do                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open-grant-task.repo.ts` `heldSeatsOfRequests` (`:179-223`; hóa đơn kỳ thiếu, kế hoạch hóa đơn, `year-start-commitments-batch.service.ts`)                                                                                                                                                          | **Giữ** (`D17-C` b, tiền): như mọi cấp đang chờ; cam kết `RQ-A` được trả khi hoàn tất (§4.5/§15.7, `currentYear` lúc hoàn tất). Thêm **VD-30** |
+| `provisioning-task.repo.ts` `findOpenGrantTasksForItems`, `countPendingGrantTasksOfPlan` (`:575-621`; `seat-purchase-route.service.ts`)                                                                                                                                                              | **Giữ**: tác vụ của `N` là tác vụ `GRANT` mở như mọi cấp đang chờ                                                                              |
+| `saas-issue-facts.repo.ts` (`:68-134`), `saas-issue.service.ts`, `saas-issue-sweep.service.ts`                                                                                                                                                                                                       | **Giữ**: báo sự cố trên quyền có tác vụ cấp chưa xong đã là tính năng hiện có (`grantTaskId`)                                                  |
+| `assignment.repo.ts` `subscriptionIdsHolding` (`:288-296`), `holdingOfPlans` (`:300-319`)                                                                                                                                                                                                            | **Giữ**: sức chứa kỳ; chặn dừng ứng dụng / gói khi còn tác vụ cấp mở                                                                           |
+| `provisioning-task.repo.ts` `findGrantOf`, `lockGrantOfRequest`, `findGrantRefOfRequest`, `lockGrantsOfRequests`, trang tác vụ (`:47-77,153-165,325-385,540-568`); `open-grant-task.repo.ts:97-168`; `open-requests.service.ts`; `provisioning-department-use.repo.ts`; `saas-issue.repo.ts:377-405` | **Giữ**: đọc / khóa tác vụ, cần cho hủy / thất bại §4.6                                                                                        |
+| Guard DB `20261023110000_time_limited_staff_open_assignment_end`                                                                                                                                                                                                                                     | Không đổi kết quả: lúc `N` chờ thì `L` vẫn mở nên `EXISTS` đã đúng                                                                             |
+
+### 21.3. Không áp dụng cho `N` (phạm vi tự loại) — không đổi code
+
+`countHoldersOfPlans` (chỉ gói K1); `ownedServiceAccounts`, `migration-preflight.repo.ts` (chỉ `SERVICE`); `assignment-seat-month.repo.ts` (`seatHeldRange` đã bỏ hàng `REQUEST` chưa cấp; `standalone…` lọc `subscriptionId = null`); `open-grant-task.repo.ts:240-424` (chuỗi / ghế K1); `provisioning-k1-checklist.*` (K1); `revocation-read.repo.ts` `terminatingOf`, `listTransferIdsWithFailedRevocation` (cần `REVOKE` hoàn tất / đóng thất bại); `dashboard-facts.repo.ts:197-262` (tính theo `REVOKE`; kết thúc `L` tại chỗ không tạo dòng thu hồi); `assignment-facts.repo.ts` + cổng trả / gia hạn (`GRANT_NOT_COMPLETED`), mở thu hồi hết hạn (qua `RevocationService.open`, §4.7); `device-activation.repo.ts`, `shared-pool-capacity.repo.ts:247-280` (K4); guard Cost Center / lô khóa (lịch sử, K4); `assignment-carry.repo.ts` (§6 bước 7; `takeBack` theo `predecessor_id`); SQL trong migration cũ (chạy một lần, không backfill).
+
+### 21.4. VD-30 (tiền, integration, `plan-switch-in-place.integration-spec.ts`)
+
+Như VD-11 nhưng `N` mở ngày 30/12 năm Y và chưa hoàn tất khi chạy lô cam kết đầu năm Y+1: (a) sau lô 01/01 ⟹ cả `RQ-A` (giữ `L`) và `RQ-B` (giữ `N` qua tác vụ cấp mở) đều có cam kết năm Y+1 như luật hiện có; (b) hoàn tất ngày 05/01 Y+1 ⟹ cam kết Y+1 của `RQ-A` có đúng một khoản `REVOKED` `planSwitchInPlace:<id tác vụ cấp>`; cam kết Y+1 của `RQ-B` không có khoản `REVOKED`. Số tiền tính theo `revocationBreakdown` hiện có (test lấy kỳ vọng từ bảng giá fixture, ghi công thức trong tên test).
+
+### 21.5. PLAN / MUT
+
+- S3 thêm tệp: `licensing/assignment/assignment.repo.ts` (`pageHeldOfPlans`, `openHolders` — tệp đã trong S3), `licensing/provisioning/revocation-read.repo.ts` (`heldPage` — tệp đã trong S3). Test S3 thêm VD-31: `N` đang chờ ⟹ không có trong `getSeatsHeldInPlans`, `openHolders`, `pageHeldSoftwareOf`; sau hoàn tất có. VD-30 vào S3.
+- **MUT-16:** bỏ lọc `N` ở `pageHeldOfPlans` ⟹ VD-31 đỏ.
+
+### 21.6. Sửa 1.2 sau `egm/24` (thay §21.4 phần fixture và §21.5 VD-31)
+
+- **VD-30 fixture:** kỳ `S` **trả theo năm** phục vụ `01/07/Y → 30/06/Y+1` (một kỳ, không ghi kỳ kế tiếp), hai dòng `D-Collab` 310 000/tháng và `D-Full` 620 000/tháng; `L` (RQ-A, Collab) và `N` (RQ-B, Full) không có ngày kết thúc trước 30/06/Y+1; cùng Cost Center, đã có ngân sách năm Y+1 ban hành. `L` dựng với `expected_end_date = 30/06/Y+1`, `valid_until = NULL` trước hoàn tất (lô đầu năm lấy mốc cuối từ quyền, không từ ngày hết kỳ `S` — `egm/25`). `N` mở 30/12/Y; chạy lô cam kết đầu năm Y+1; hoàn tất 05/01/Y+1. Kỳ vọng: (a) sau lô ⟹ cam kết Y+1 của `RQ-A` và của `RQ-B` đều có; **assert trước** `months` của cam kết Y+1 `RQ-A` = `Y+1-01 … Y+1-06` (lệch ⟹ GAP (d), dừng); (b) sau hoàn tất ⟹ cam kết Y+1 `RQ-A` có đúng một khoản `REVOKED` `planSwitchInPlace:<id tác vụ cấp>` = `270000` (05–31/01: `310000 − 310000×4/31`) `+ 5 × 310000` = **`1820000`** (chặn trên bởi `heldMinor`); cam kết Y+1 `RQ-B` không có khoản `REVOKED`.
+- **VD-31 kỳ vọng** (E chỉ có `L`, `N`): `getSeatsHeldInPlans(E, [gói đích])` ⟹ `[]`, `0` khi chờ; `[N]`, `1` sau hoàn tất (assertion lúc chờ là assertion MUT-16 phải làm đỏ). `pageHeldSoftwareOf(E)` ⟹ `[L]`, `1` khi chờ; `[N]`, `1` sau hoàn tất. `openHolders(ngày)` ⟹ dòng của E `seats = 1` khi chờ và sau hoàn tất.
