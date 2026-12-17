@@ -1,6 +1,6 @@
-# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.6 — 17/12/2026
+# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.7 — 17/12/2026
 
-> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo readiness `egm/16` (**§16 thắng §15, §15 thắng mọi mục trên**). Chờ readiness Codex lượt kế. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§17 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -497,6 +497,7 @@ MUT-4, MUT-7, MUT-9 của 0.3 bỏ (E5: VD-2, VD-5 (b), VD-14 (a) đã bắt). G
 | 0.4 | 17/12 | Sửa theo EGM 0.3 và `D16-AZ` (E1–E5): `N` chờ không tính là quyền đang giữ, kiểm kỳ sau lúc hoàn tất, chặn cấp chen, ngày cấp hiển thị; hoàn tất không khóa 3b; chữ ký hàm; migration đủ chỉ dẫn; VD/MUT viết lại; ký hiệu mới                                                                                                                                                                                 |
 | 0.5 | 17/12 | §15 sửa theo readiness `egm/15`: E3 tách hai phép kiểm; một mốc CI cho mọi hành vi R9; helper hoàn tất thay `OrganizationReadApi`, dùng `RevocationViewService`; ca dòng đích không phục vụ (`TARGET_NOT_SERVING`); VD-17 thứ tự waiter + lượt lô có `REVOKE(L)`; E4 kiểu và allowlist; hoàn cam kết nguồn không Request; fixture VD-5 (e), VD-14, VD-15, VD-16 (b), VD-24; thêm VD-26 → VD-28, MUT-14, MUT-15 |
 | 0.6 | 17/12 | §16 sửa theo readiness `egm/16`: luồng ghi lúc mở (holder một lần, E3 trước `reserveSeat`), dữ kiện tác vụ có `switchSourceAssignmentId`, chữ ký `prepare`, lịch VD-17 (c) ba lượt bắt khóa 3b, VD-26 gọi thẳng cổng, thứ tự `lockSeatTarget`, VD-14/15/16/27/28 ghim fixture                                                                                                                                  |
+| 0.7 | 17/12 | §17 theo readiness `egm/17`: thứ tự phân loại → kiểm §4.2 → holder bằng tài khoản `L`; helper dùng `AssignmentRepo`; barrier VD-17 loại `PID₁`; VD-14 (b) gia hạn hợp lệ; `completedOn` giữ mọi chỗ dùng ngày nghiệp vụ; PLAN S2–S4                                                                                                                                                                            |
 
 ## 15. Sửa 0.5 sau readiness 0.4 (`egm/15`; mục này thắng mọi mục trên)
 
@@ -631,3 +632,36 @@ Integration test gọi trực tiếp `LicensingApi.openRevocation` trong `Transa
 
 - §8.1 dòng mở tác vụ cấp: nhân viên `FOR SHARE` (1) → claim Request (4) → kỳ `S` (6) → dòng đích (6c) → plan đích (7) → chèn `N` (8; FK `FOR KEY SHARE` trên `L`) → chèn tác vụ cấp (`insertAndClaim`, 3a chèn, không chờ khóa).
 - `markCompleted` dùng `now`; `completedOn` chỉ cho `until` của `L` và `recordGranted`.
+
+## 17. Sửa 0.7 sau readiness 0.6 (`egm/17`; mục này thắng §16, §15 và mọi mục trên)
+
+### 17.1. Thứ tự ghi lúc mở (Blocker; thay §16.1 gạch đầu)
+
+Trong `ProvisioningGrantWriter.write`: khóa đích (kỳ → dòng → plan) → **phân loại** (đổi tại chỗ hay không, §4.2 điều kiện áp) → nếu đổi tại chỗ: chạy 9 kiểm §4.2 **trên body gốc** (kiểm 8 so `body.accountIdentifier` với tài khoản `L`) → **dựng holder một lần**: đổi tại chỗ ⟹ `accountIdentifier = L.accountIdentifier` (D4-19, bỏ qua mặc định email công việc); cấp thường ⟹ như hiện có (`holderOf`) → E3 (§15.1) → `reserveSeat` → `createGrantAssignment` với chính holder đó → `insertAndClaim`. Quy tắc tài khoản của `L` ở §4.3 điểm 1 giữ nguyên.
+
+VD-1 bổ sung: email công việc của E (`e.work@`) **khác** tài khoản của `L` (`e.figma@`) ⟹ `N` ghi `e.figma@`.
+
+### 17.2. Dependency của helper hoàn tất (Major 1; thay §15.3 câu `AssignmentService.findRecord`)
+
+`InPlaceSwitchCompletion` dùng `AssignmentRepo` cho cả đọc trước khóa (`find(L.id, tx)`) lẫn khóa và đọc lại (`lock(tx, id)`); không dùng `AssignmentService.findRecord`. Dependency: `AssignmentRepo`, `AssignmentEndService`, `RevocationViewService`, `ProvisioningTaskRepo`, `SeatLedgerApi`, `CatalogApi`, `SubscriptionPeriodApi`, `OrganizationReadApi` (≤ 8).
+
+### 17.3. Barrier thứ hai của VD-17 (Major 2; bổ sung §16.3)
+
+- Lần poll thứ hai gọi helper với `excludePids = [observer, holder, PID₁]`, chấp nhận cạnh có `blockedBy` chứa `holder` hoặc `PID₁`.
+- (c): `A` đứng trước `L` theo `compareSeatLockOrder` (kiểm trong test trước barrier); `expectedEndDate` của `A` và `L` là `null` (để lô tới cổng thu hồi, không rẽ `LEFT_TO_EXPIRE`).
+
+### 17.4. VD-14 (b) — gia hạn hợp lệ (Major 3; thay §16.8 VD-14 (b), §15.8 VD-14 (b))
+
+- Thêm hai quyền còn hiệu lực qua ngày gia hạn: `P` (người F) trên `D-Collab`, `Q` (người G) trên `D-Full`, `expected_end_date` rỗng.
+- Ngày ghi gia hạn: 19/12 (sau mở 17/12, trước hoàn tất 20/12). Gửi `lines` và `nextPeriod.lines` theo id dòng kỳ cũ với mục tiêu dương của từng dòng (`D-Collab`: 1, `D-Full`: 1 — đúng số quyền chép `P`, `Q`).
+- Assert 2xx, `S.renewedById` có, hàng chép chỉ có `P′`, `Q′` (không có của `L`, `N`); 20/12 hoàn tất ⟹ 409 `NEXT_PERIOD_RECORDED`.
+
+### 17.5. Dùng `completedOn` (Major 4; thay §15.3 gạch cuối và §16.9 gạch cuối)
+
+`markCompleted` dùng `now` (timestamp). Mọi chỗ dùng ngày nghiệp vụ hiện có giữ nguyên `completedOn` (vd. `reportOutcome` `grantedOn: completedOn`, `recordGranted`); chỗ dùng mới: `until` của `L`, `servingOn` khi kiểm dòng đích (§16.5), `endedOn` của `inPlaceSwitch`.
+
+### 17.6. PLAN
+
+- S3 được bổ sung VD-26 vào `test/integration/licensing/plan-switch-in-place.integration-spec.ts` (tệp do S2 tạo).
+- S4 cột tệp: `test/support/lock-wait.ts`.
+- S2: `ProvisioningTaskRecord`, `ASSIGNMENT_SELECT`, `toRecord` đều ở `provisioning/provisioning-task.types.ts`; `findLiveRevocationId` ở `provisioning/provisioning-task.repo.ts`.
