@@ -97,7 +97,6 @@ export class RequestTimingsController {
 function wireOf(timings: Awaited<ReturnType<RequestTimingService['timingsOf']>>): RequestTimingsWire {
   const segments: RequestTimingsWire['segments'] = {
     NEED: null,
-    IT_ASSESSMENT: null,
     QUEUE_WAIT: null,
     SPEND_DECISION: null,
     GRANT: null,

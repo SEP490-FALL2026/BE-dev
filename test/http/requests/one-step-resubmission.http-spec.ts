@@ -22,7 +22,6 @@ const view = {
   state: 'AWAITING_REQUESTER_REVISION',
   routing: { mode: 'ONE_STEP', oneStepReason: 'REQUESTER_IS_HEAD' },
   plan: null,
-  proposal: null,
   department: { id: ID, code: 'D1', name: 'Design' },
   costCenter: { id: ID, code: 'CC1' },
   requester: person,

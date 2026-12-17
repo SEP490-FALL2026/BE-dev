@@ -25,7 +25,7 @@ describe('which request the IT Admin closes because its beneficiary left (US-03-
     },
   );
 
-  it.each(['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const)(
+  it.each(['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const)(
     'has nothing to close once the request is %s',
     (state) => {
       expect(checkCancellation(facts(state))).toBe('ALREADY_ENDED');
@@ -80,7 +80,7 @@ describe('which request the IT Admin closes because its beneficiary was transfer
     },
   );
 
-  it.each(['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const)(
+  it.each(['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const)(
     'does not close a request that is %s: a grant that is done goes to the held rights, not to a cancellation',
     (state) => {
       expect(checkTransferCancellation(transferred(state))).toBe('ALREADY_ENDED');

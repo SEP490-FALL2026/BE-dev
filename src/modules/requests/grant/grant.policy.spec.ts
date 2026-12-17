@@ -71,7 +71,7 @@ describe('grantAnswerFor a request of a person (US-07-01 AC-3, AC-16)', () => {
     for (const state of ['PENDING', 'AWAITING_SPEND_DECISION', 'AWAITING_SPEND_SUBMISSION'] as const) {
       expect(grantAnswerFor(request(state))).toEqual({ status: 'NOT_APPROVED' });
     }
-    for (const state of ['REJECTED', 'IT_REJECTED', 'EXECUTING', 'COMPLETED', 'FAILED', 'WITHDRAWN'] as const) {
+    for (const state of ['REJECTED', 'EXECUTING', 'COMPLETED', 'FAILED', 'WITHDRAWN'] as const) {
       expect(grantAnswerFor(request(state))).toEqual({ status: 'ENDED' });
     }
   });
@@ -130,7 +130,7 @@ describe('grantAnswerFor a request of a service account (US-05-21 AC-3)', () => 
 
   it('is judged by the state before the boundary: an open step is not approved, an ended request is ended', () => {
     expect(grantAnswerFor(request('AWAITING_SPEND_DECISION', detail('PENDING')))).toEqual({ status: 'NOT_APPROVED' });
-    expect(grantAnswerFor(request('IT_REJECTED', detail('REJECTED')))).toEqual({ status: 'ENDED' });
+    expect(grantAnswerFor(request('REJECTED', detail('REJECTED')))).toEqual({ status: 'ENDED' });
     expect(grantAnswerFor(request('EXECUTING', detail('ACCEPTED')))).toEqual({ status: 'ENDED' });
   });
 });

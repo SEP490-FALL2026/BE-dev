@@ -104,7 +104,6 @@ export class GroupWithdrawalService {
         actorHeadsDepartment: await this.heads(tx, actor, request),
         state: request.state,
         needStep: needStepOfGroup(request.needSteps, request.needStep, lines, request.requesterEmployeeId),
-        hasAssessmentStep: false,
         hasSpendStep: hasSpendStep(request.policy),
         spendStage: (await this.spendStatus.of(request))?.stage ?? null,
         reason,

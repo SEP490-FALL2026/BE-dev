@@ -17,7 +17,7 @@ interface RequestRow {
 
 /**
  * `MF2-E` (`QĐ-110b`, `QĐ-110d`, M-12, R-1, SPEC T-MF2): the system announces the block moment of a departure once. It ends the machines the
- * person registered, closes every request of theirs that is still open (a free `K5` one and a proposal of new software as well as the paid
+ * person registered, closes every request of theirs that is still open (a free `K5` one as well as the paid
  * ones), writes the audit event and the line of the log, and tells the Super Admin and the IT Admin; and it reminds that the lock of the
  * company account of a departure blocked now is late. The pass is run by hand at the instant a test names, in the calendar of the
  * organization, on real PostgreSQL.
@@ -78,17 +78,16 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
   const granted = async (requestId: string, which: number): Promise<void> => {
     await h.grant({ requestId, subscriptionId: plans[which].subscriptionId }).expect(201);
   };
-  /** Every kind of request a person can have open: one not decided, one approved and waiting, a free K5 one, a proposal of new software, and one whose grant is being carried out. */
+  /** Every kind of request a person can have open: one not decided, one approved and waiting, a free K5 one, and one whose grant is being carried out. */
   const openRequestsOf = async (u: Unit, person: Person) => {
     const pending = (await h.sent(person, plans[0].plan, { termMonths: 1 })).id;
     const waiting = await approvedFor(u, person, 1);
     const internal = (await h.sent(person, free)).id;
     await h.decide(internal, { decision: 'APPROVE' }, u.head.account).expect(200);
-    const proposal = (await h.proposed(person)).id;
     const working = await approvedFor(u, person, 2);
     await granted(working, 2);
 
-    return { pending, waiting, internal, proposal, working };
+    return { pending, waiting, internal, working };
   };
   const requestRow = async (id: string): Promise<RequestRow> =>
     (
@@ -186,7 +185,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
 
       expect(await caseRow(wire.id)).toEqual({ state: 'HANDING_OVER', announced: true, due });
       // Every open request that has no grant begun ends as cancelled by the system; the grant being carried out is left to the IT Admin.
-      for (const id of [open.pending, open.waiting, open.internal, open.proposal]) {
+      for (const id of [open.pending, open.waiting, open.internal]) {
         expect(await requestRow(id)).toEqual({ state: 'CANCELLED', cancel_cause: 'SYSTEM_BENEFICIARY_LEFT' });
       }
       expect(await requestRow(open.working)).toMatchObject({ state: 'EXECUTING', cancel_cause: null });
@@ -331,7 +330,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
       expect(await h.auditEventsOf('OFFBOARDING_CASE.ACCESS_BLOCKED', wire.id)).toHaveLength(1);
     }, 240_000);
 
-    it('closes every open request at once for a departure blocked now (K5 and a proposal of new software too) and gives the case its deadline', async () => {
+    it('closes every open request at once for a departure blocked now (K5 too) and gives the case its deadline', async () => {
       const u = await example();
       const open = await openRequestsOf(u, u.leaver);
       const wire = await h.recordedCase(u.leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
@@ -339,7 +338,7 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
 
       expect(await announcement().announce()).toEqual({ announced: 1, failed: 0 });
 
-      for (const id of [open.pending, open.waiting, open.internal, open.proposal]) {
+      for (const id of [open.pending, open.waiting, open.internal]) {
         expect(await requestRow(id)).toEqual({ state: 'CANCELLED', cancel_cause: 'SYSTEM_BENEFICIARY_LEFT' });
       }
       expect(await requestRow(open.working)).toMatchObject({ state: 'EXECUTING' });

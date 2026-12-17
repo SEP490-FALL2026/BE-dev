@@ -8,7 +8,6 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
-import { AssessmentReadRepo } from '../access-request/assessment-read.repo';
 import { RequestReplyRepo } from '../request-reply/request-reply.repo';
 import { SpendStatusService } from '../spend/spend-status.service';
 import { AccessRequestQueryService } from './access-request-query.service';
@@ -101,7 +100,6 @@ describe('AccessRequestQueryService', () => {
     moneyView: jest.fn(),
   };
   const costs = { of: jest.fn() };
-  const assessments = { findProposal: jest.fn() };
   const spendStatus = { of: jest.fn() };
   const readAccess = { accessOf: jest.fn(), heads: jest.fn().mockResolvedValue(false) };
   const replies = { latestOf: jest.fn() };
@@ -119,7 +117,6 @@ describe('AccessRequestQueryService', () => {
         { provide: CatalogApi, useValue: catalog },
         { provide: PricingViewService, useValue: pricing },
         { provide: RequestCostViewService, useValue: costs },
-        { provide: AssessmentReadRepo, useValue: assessments },
         { provide: SpendStatusService, useValue: spendStatus },
         { provide: RequestReadAccessService, useValue: readAccess },
         { provide: RequestReplyRepo, useValue: replies },

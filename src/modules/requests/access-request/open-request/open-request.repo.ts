@@ -28,15 +28,7 @@ export interface GrantRequestRow {
 }
 
 /** The states in which a Request to grant is no help to the person: it ended with no right (or never was one), or waits for the IT Admin to close its withdrawal. */
-const NO_RIGHT_STATES = [
-  'DRAFT',
-  'REJECTED',
-  'IT_REJECTED',
-  'FAILED',
-  'WITHDRAWN',
-  'CANCELLED',
-  'AWAITING_IT_CLOSE',
-] as const;
+const NO_RIGHT_STATES = ['DRAFT', 'REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'AWAITING_IT_CLOSE'] as const;
 
 /**
  * The requests a person is the beneficiary of that are still open (`US-03-04` AC-24): one of their own that has not ended, or a line of

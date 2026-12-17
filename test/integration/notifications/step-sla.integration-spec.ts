@@ -157,32 +157,6 @@ describe('the reminders of a step that is late, over PostgreSQL (US-05-09, US-05
       const [reminder] = await h.remindersOf(stepId);
       expect(reminder.due_at).toEqual(at(19, '16:00'));
     });
-
-    it('reminds the holder of an IT assessment and their own head, and leaves the request where it was (US-05-06 AC-10)', async () => {
-      const u = await scene();
-      await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, APPROVE, u.head.account).expect(200);
-      const step = await h.stepOf(proposed.id, 'IT_ASSESSMENT');
-      expect(step).toMatchObject({ state: 'PENDING', assignee_employee_id: h.it1.employeeId });
-      await h.beganAt(proposed.id, 'IT_ASSESSMENT', FRIDAY_16);
-
-      await h.sweepAt(at(5, '10:00'));
-
-      const [reminder] = await h.remindersOf(step.id);
-      expect(reminder).toMatchObject({
-        step_kind: 'IT_ASSESSMENT',
-        age_working_days: 3,
-        holder_employee_id: h.it1.employeeId,
-      });
-      // The IT Admin sits in the seed department, whose head is the superior; nobody there: the Super Admin is told instead.
-      expect(reminder.recipients.map((row) => row.role)).toContain('HOLDER');
-      expect(await h.stepOf(proposed.id, 'IT_ASSESSMENT')).toMatchObject({
-        state: 'PENDING',
-        assignee_employee_id: h.it1.employeeId,
-      });
-      expect(await h.state(proposed.id)).toBe('AWAITING_IT_ASSESSMENT');
-    });
   });
 
   describe('one a working day, and no decision (AC-3, AC-4)', () => {

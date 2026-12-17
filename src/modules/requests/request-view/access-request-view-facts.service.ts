@@ -7,7 +7,6 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
-import { AssessmentReadRepo } from '../access-request/assessment-read.repo';
 import type { LatestReply } from '../request-reply/request-reply.types';
 import { RequestReplyRepo } from '../request-reply/request-reply.repo';
 
@@ -40,7 +39,6 @@ export class AccessRequestViewFactsService {
   constructor(
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
-    private readonly assessments: AssessmentReadRepo,
     private readonly replies: RequestReplyRepo,
     private readonly licensing: LicensingApi,
     private readonly audit: AuditApi,
@@ -48,14 +46,13 @@ export class AccessRequestViewFactsService {
   ) {}
 
   async load(record: AccessRequestRecord, peopleIds: string[]) {
-    const [people, plans, department, costCenters, proposal, rawReply, planSwitch] = await Promise.all([
+    const [people, plans, department, costCenters, rawReply, planSwitch] = await Promise.all([
       this.organizationReads.getEmployees(peopleIds),
       record.planId === null ? Promise.resolve([]) : this.catalog.getPlanSummaries([record.planId]),
       this.organizationReads.getDepartmentBrief(record.departmentId),
       record.costCenterId === null
         ? Promise.resolve([])
         : this.organizationReads.costCentersByIds([record.costCenterId]),
-      record.branch === 'NEW_SOFTWARE' ? this.assessments.findProposal(record.id) : Promise.resolve(null),
       this.replies.latestOf(record.id),
       this.loadPlanSwitch(record),
     ]);
@@ -76,7 +73,7 @@ export class AccessRequestViewFactsService {
       };
     }
 
-    return { people, plans, department, costCenters, proposal, latestReply, planSwitch };
+    return { people, plans, department, costCenters, latestReply, planSwitch };
   }
 
   private async loadPlanSwitch(record: AccessRequestRecord): Promise<PlanSwitchRawView | null> {

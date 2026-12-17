@@ -39,7 +39,6 @@ const segmentSchema = z.strictObject({
 /** The kinds of segment, one property each: a segment the request never had is null. */
 const segmentsSchema = z.strictObject({
   NEED: segmentSchema.nullable(),
-  IT_ASSESSMENT: segmentSchema.nullable(),
   QUEUE_WAIT: segmentSchema.nullable(),
   SPEND_DECISION: segmentSchema.nullable(),
   GRANT: segmentSchema.nullable(),
@@ -79,7 +78,6 @@ export const requestTimingSummarySchema = z.strictObject({
   medianGrantSeconds: z.number().nonnegative().nullable(),
   segments: z.strictObject({
     NEED: segmentSummarySchema,
-    IT_ASSESSMENT: segmentSummarySchema,
     QUEUE_WAIT: segmentSummarySchema,
     SPEND_DECISION: segmentSummarySchema,
     GRANT: segmentSummarySchema,

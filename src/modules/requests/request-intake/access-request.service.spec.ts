@@ -283,29 +283,26 @@ describe('AccessRequestService ticket item check', () => {
     expect(f.assessment.settings).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['INTERNAL_FREE', 'NEW_SOFTWARE'] as const)(
-    'returns %s ticket item as ok despite held access and term refusal, while SINGLE submission still rejects held access',
-    async (branch) => {
-      const f = await buildTicket();
-      const nonPaidHeld = {
-        ...f.assessed,
-        policy: { ...f.assessed.policy, branch },
-        heldAccess: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
-        termRefusal: 'TERM_NOT_ASKED',
-      };
-      f.assessment.assess.mockResolvedValue(nonPaidHeld);
+  it('returns INTERNAL_FREE ticket item as ok despite held access and term refusal, while SINGLE submission still rejects held access', async () => {
+    const f = await buildTicket();
+    const nonPaidHeld = {
+      ...f.assessed,
+      policy: { ...f.assessed.policy, branch: 'INTERNAL_FREE' as const },
+      heldAccess: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+      termRefusal: 'TERM_NOT_ASKED',
+    };
+    f.assessment.assess.mockResolvedValue(nonPaidHeld);
 
-      await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).resolves.toEqual({
-        ok: true,
-        facts: { body, assessed: nonPaidHeld, draftId: undefined },
-      });
+    await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).resolves.toEqual({
+      ok: true,
+      facts: { body, assessed: nonPaidHeld, draftId: undefined },
+    });
 
-      const singleErr = await f.service.submit(actor, body).catch((error: unknown) => error);
-      expect(singleErr).toBeInstanceOf(AccessRequestAlreadyHoldsAccessError);
-      expect(singleErr).toMatchObject({
-        name: 'AccessRequestAlreadyHoldsAccessError',
-        held: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
-      });
-    },
-  );
+    const singleErr = await f.service.submit(actor, body).catch((error: unknown) => error);
+    expect(singleErr).toBeInstanceOf(AccessRequestAlreadyHoldsAccessError);
+    expect(singleErr).toMatchObject({
+      name: 'AccessRequestAlreadyHoldsAccessError',
+      held: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+    });
+  });
 });

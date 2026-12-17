@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import type { ProposalRecord } from '../access-request/assessment-record.types';
 import {
   PricingViewService,
   type CostView,
@@ -99,8 +98,6 @@ export interface AccessRequestView extends Omit<
   | 'ticket'
 > {
   plan: { planId: string; planName: string; applicationId: string; applicationName: string } | null;
-  /** What the Employee declared of software that is not in the catalog; null for any other request. */
-  proposal: ProposalRecord | null;
   department: { id: string; code: string; name: string };
   /** Null for a free internal request of a department that has no Cost Center in use (`QĐ-87g(2)`). */
   costCenter: { id: string; code: string } | null;
@@ -227,17 +224,14 @@ export class AccessRequestQueryService {
         ].filter((v) => v !== null),
       ),
     ];
-    const [
-      { people, plans, department, costCenters, proposal, latestReply, planSwitch },
-      spend,
-      vendorChargeUntilRenewal,
-    ] = await Promise.all([
-      this.facts.load(record, peopleIds),
-      this.spendStatus.of(record, reader),
-      record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
-        ? Promise.resolve(undefined)
-        : this.pricing.vendorChargeUntilRenewalOf(record.planId),
-    ]);
+    const [{ people, plans, department, costCenters, latestReply, planSwitch }, spend, vendorChargeUntilRenewal] =
+      await Promise.all([
+        this.facts.load(record, peopleIds),
+        this.spendStatus.of(record, reader),
+        record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
+          ? Promise.resolve(undefined)
+          : this.pricing.vendorChargeUntilRenewalOf(record.planId),
+      ]);
     const spendView = spend && (await this.spendViewOf(spend));
     const person = (id: string): EmployeeRefView => {
       const found = people.find((candidate) => candidate.id === id);
@@ -268,7 +262,6 @@ export class AccessRequestQueryService {
         applicationId: plan.applicationId,
         applicationName: plan.applicationName,
       },
-      proposal,
       department: { id: department.id, code: department.code, name: department.name },
       costCenter: costCenter && { id: costCenter.id, code: costCenter.code },
       requester: person(record.requesterEmployeeId),

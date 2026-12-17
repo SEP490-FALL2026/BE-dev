@@ -151,20 +151,7 @@ describe('user message catalog completeness gate (W6-16)', () => {
     );
   });
 
-  it('translates ASSESSMENT.REFERENCE_NOT_FOUND fields, PARAMETER.VALUE_INVALID problems, and refined Wave-6/common vi phrasings', () => {
-    expect(APP_USER_MESSAGES.error('ASSESSMENT.REFERENCE_NOT_FOUND', 'vi', { field: 'vendorId' })).toBe(
-      'Không tìm thấy nhà cung cấp được tham chiếu trong hồ sơ đánh giá.',
-    );
-    expect(APP_USER_MESSAGES.error('ASSESSMENT.REFERENCE_NOT_FOUND', 'en', { field: 'equivalentPlanId' })).toBe(
-      'The referenced equivalent plan in the assessment does not exist.',
-    );
-    expect(
-      APP_USER_MESSAGES.isDefaultErrorMessage(
-        'ASSESSMENT.REFERENCE_NOT_FOUND',
-        'The vendorId of the assessment does not exist.',
-        { field: 'vendorId' },
-      ),
-    ).toBe(true);
+  it('translates PARAMETER.VALUE_INVALID problems and refined Wave-6/common vi phrasings', () => {
     expect(APP_USER_MESSAGES.error('AUTHENTICATION_REQUIRED', 'vi')).toBe(
       'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại.',
     );

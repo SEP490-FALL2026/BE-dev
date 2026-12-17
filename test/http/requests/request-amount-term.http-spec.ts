@@ -35,17 +35,6 @@ describe('the end date and the supplementary file of a request (http contract)',
       ['accessRequestSubmit', '/api/v1/access-requests', { planId: ID, businessReason: 'Work' }],
       ['accessRequestPreview', '/api/v1/access-requests/preview', { planId: ID }],
       [
-        'accessRequestPropose',
-        '/api/v1/access-requests/proposals',
-        {
-          softwareName: 'Tool',
-          homepageUrl: 'https://example.test',
-          purpose: 'Work',
-          dataDescription: 'None',
-          expectedUsers: 1,
-        },
-      ],
-      [
         'groupRequestSubmit',
         '/api/v1/group-requests',
         { planId: ID, businessReason: 'Work', lines: [{ employeeId: ID }] },

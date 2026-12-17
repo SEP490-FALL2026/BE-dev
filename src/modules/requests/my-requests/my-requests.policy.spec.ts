@@ -19,7 +19,6 @@ const NO_FACTS: SpendStageFacts & OutcomeFacts = {
   openSpendApproval: new Set(),
   spendRefusals: new Map(),
   needRefusals: new Map(),
-  assessmentRefusals: new Map(),
 };
 const withFacts = (facts: Partial<SpendStageFacts & OutcomeFacts>) => ({ ...NO_FACTS, ...facts });
 const row = (state: MyRequestRow['state'], extra: Partial<MyRequestRow> = {}) => ({
@@ -68,7 +67,7 @@ describe('the states a row of the list may have', () => {
       expect.arrayContaining(['PENDING', 'EXECUTING', 'AWAITING_IT_CLOSE', 'WAITING_CONTROLLED']),
     );
     expect(statesOf('ended', undefined).sort()).toEqual(
-      ['CANCELLED', 'COMPLETED', 'FAILED', 'IT_REJECTED', 'REJECTED', 'WITHDRAWN'].sort(),
+      ['CANCELLED', 'COMPLETED', 'FAILED', 'REJECTED', 'WITHDRAWN'].sort(),
     );
     expect(statesOf('open', undefined).filter((state) => statesOf('ended', undefined).includes(state))).toEqual([]);
   });
@@ -202,12 +201,6 @@ describe('why a request did not go on', () => {
     expect(outcomeOf(row('REJECTED'), 'REFUSED', facts)).toEqual({ reason: 'Over the limit' });
   });
 
-  it('is what the IT Admin wrote at the gate', () => {
-    const facts = withFacts({ assessmentRefusals: new Map([['r1', 'Cannot be controlled']]) });
-
-    expect(outcomeOf(row('IT_REJECTED'), null, facts)).toEqual({ reason: 'Cannot be controlled' });
-  });
-
   it('is nothing for a request of a group, which gives a reason for each person', () => {
     expect(outcomeOf(row('REJECTED', { type: 'GROUP_GRANT' }), null, NO_FACTS)).toEqual({ reason: null });
   });
@@ -223,38 +216,31 @@ describe('why a request did not go on', () => {
 describe('whether the sender may withdraw the request now (QĐ-113d)', () => {
   const none = 'NOT_REQUIRED';
   it.each([
-    ['PENDING', 'PENDING', true, null, true, false],
-    ['WAITING_CONTROLLED', 'WAITING', true, null, true, false],
-    ['AWAITING_REQUESTER_REVISION', 'APPROVED', true, 'RETURNED_TO_REQUESTER', true, false],
-    ['AWAITING_SPEND_SUBMISSION', none, true, 'BLOCKED', true, false],
-    ['AWAITING_SPEND_DECISION', none, true, 'WAITING_SPEND_DECISION', true, false],
-    ['AWAITING_EXECUTION', none, false, null, true, false],
-    ['AWAITING_EXECUTION', none, true, null, false, false],
-    ['AWAITING_IT_ASSESSMENT', none, true, null, true, true],
-    ['AWAITING_SPEND_SUBMISSION', none, true, 'BLOCKED', false, true],
-    ['AWAITING_SPEND_DECISION', none, true, 'WAITING_SPEND_DECISION', false, true],
-    ['AWAITING_EXECUTION', none, false, null, false, true],
-    ['AWAITING_IT_ASSESSMENT', 'APPROVED', true, null, false, false],
-    ['AWAITING_SPEND_SUBMISSION', 'APPROVED', true, 'BLOCKED', false, false],
-    ['AWAITING_SPEND_DECISION', 'APPROVED', true, 'WAITING_SPEND_DECISION', false, false],
-    ['AWAITING_EXECUTION', 'APPROVED', false, null, false, false],
-    ['EXECUTING', 'APPROVED', false, null, false, false],
-    ['AWAITING_IT_CLOSE', 'APPROVED', false, null, false, false],
-    ['COMPLETED', 'APPROVED', false, null, false, false],
-    ['REJECTED', 'REJECTED', true, 'REFUSED', false, false],
-    ['IT_REJECTED', 'APPROVED', false, null, false, false],
-    ['FAILED', 'APPROVED', false, null, false, false],
-    ['WITHDRAWN', 'CLOSED', false, null, false, false],
-    ['CANCELLED', 'CLOSED', false, null, false, false],
+    ['PENDING', 'PENDING', true, null, true],
+    ['WAITING_CONTROLLED', 'WAITING', true, null, true],
+    ['AWAITING_REQUESTER_REVISION', 'APPROVED', true, 'RETURNED_TO_REQUESTER', true],
+    ['AWAITING_SPEND_SUBMISSION', none, true, 'BLOCKED', true],
+    ['AWAITING_SPEND_DECISION', none, true, 'WAITING_SPEND_DECISION', true],
+    ['AWAITING_EXECUTION', none, false, null, true],
+    ['AWAITING_EXECUTION', none, true, null, false],
+    ['AWAITING_SPEND_SUBMISSION', 'APPROVED', true, 'BLOCKED', false],
+    ['AWAITING_SPEND_DECISION', 'APPROVED', true, 'WAITING_SPEND_DECISION', false],
+    ['AWAITING_EXECUTION', 'APPROVED', false, null, false],
+    ['EXECUTING', 'APPROVED', false, null, false],
+    ['AWAITING_IT_CLOSE', 'APPROVED', false, null, false],
+    ['COMPLETED', 'APPROVED', false, null, false],
+    ['REJECTED', 'REJECTED', true, 'REFUSED', false],
+    ['FAILED', 'APPROVED', false, null, false],
+    ['WITHDRAWN', 'CLOSED', false, null, false],
+    ['CANCELLED', 'CLOSED', false, null, false],
   ] as const)(
-    'is judged by the policy of the withdrawal: %s with need step %s (spend step %s, stage %s) is %s (assessment step %s)',
-    (state, needState, hasSpendStep, stage, expected, hasAssessmentStep = false) => {
+    'is judged by the policy of the withdrawal: %s with need step %s (spend step %s, stage %s) is %s',
+    (state, needState, hasSpendStep, stage, expected) => {
       expect(
         canWithdrawOwn(
           {
             state,
             hasSpendStep,
-            hasAssessmentStep,
             withdrawalNeedStep: needState,
             requesterEmployeeId: 'e1',
           },

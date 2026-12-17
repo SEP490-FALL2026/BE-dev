@@ -1,30 +1,10 @@
 import type { UserMessageEntry } from '../../infrastructure/http/user-messages.port';
 
-/** Localized success texts for the access-request, ticket, assessment, and spend approval flows. */
+/** Localized success texts for the access-request, ticket, and spend approval flows. */
 export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
-  'ACCESS_REQUEST.ASSESSMENT_COMPLETED': {
-    vi: 'Đã hoàn tất đánh giá đề xuất phần mềm mới.',
-    en: 'Completed the new software request assessment.',
-  },
-  'ACCESS_REQUEST.ASSESSMENT_FETCHED': {
-    vi: 'Đã lấy thông tin đánh giá kỹ thuật.',
-    en: 'Fetched the request assessment.',
-  },
-  'ACCESS_REQUEST.ASSESSMENT_REJECTED': {
-    vi: 'Đã từ chối đề xuất phần mềm mới ở bước đánh giá.',
-    en: 'Rejected the new software request at assessment.',
-  },
-  'ACCESS_REQUEST.ASSESSMENT_SAVED': {
-    vi: 'Đã lưu nháp thông tin đánh giá.',
-    en: 'Saved the assessment draft.',
-  },
   'ACCESS_REQUEST.CANCELLED': {
     vi: 'Đã đóng yêu cầu do nhân sự liên quan đã rời hoặc chuyển bộ phận.',
     en: 'Closed the access request due to departure or transfer.',
-  },
-  'ACCESS_REQUEST.CATALOG_LINKED': {
-    vi: 'Đã liên kết yêu cầu với gói trong danh mục.',
-    en: 'Linked the request to the catalog plan.',
   },
   'ACCESS_REQUEST.DRAFTS_LISTED': {
     vi: 'Đã lấy danh sách bản nháp yêu cầu.',
@@ -42,10 +22,6 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
     vi: 'Đã lấy chi tiết yêu cầu cấp quyền.',
     en: 'Fetched the access request.',
   },
-  'ACCESS_REQUEST.INTERNAL_SOFTWARE_REGISTERED': {
-    vi: 'Đã đăng ký phần mềm nội bộ và hoàn tất bước đánh giá.',
-    en: 'Registered internal software and completed assessment.',
-  },
   'ACCESS_REQUEST.LINE_CANCELLED': {
     vi: 'Đã đóng dòng yêu cầu do người nhận quyền đã rời hoặc chuyển bộ phận.',
     en: 'Closed the group request line due to departure or transfer.',
@@ -57,10 +33,6 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
   'ACCESS_REQUEST.PREVIEWED': {
     vi: 'Đã xem trước thông tin gửi yêu cầu.',
     en: 'Previewed the access request.',
-  },
-  'ACCESS_REQUEST.PROPOSED': {
-    vi: 'Đã gửi đề xuất phần mềm mới.',
-    en: 'Submitted the new software proposal.',
   },
   'ACCESS_REQUEST.RENEWAL_SUBMITTED': {
     vi: 'Đã gửi yêu cầu gia hạn quyền phần mềm.',

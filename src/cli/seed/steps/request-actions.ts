@@ -11,7 +11,6 @@ export interface RequestWire {
   id: string;
   state: string;
   businessReason?: string | null;
-  proposal?: { purpose: string } | null;
   plan?: { planId: string } | null;
   department: { code: string };
   routing: { mode: 'VIA_HEAD' | 'ONE_STEP' };
@@ -29,8 +28,6 @@ type Decision = 'APPROVE' | 'REJECT' | 'RETURN';
 const REASONS = {
   NEED_REJECT: 'Chưa cần trong quý này.',
   NEED_RETURN: 'Cần bổ sung lý do sử dụng và số người dùng trước khi duyệt.',
-  ASSESSMENT_REJECT: 'Phần mềm chưa đủ điều kiện dùng trong công ty; xem gói thay thế.',
-  ASSESSMENT_RETURN: 'Cần bổ sung mô tả dữ liệu sẽ nhập vào phần mềm.',
   SPEND_REJECT: 'Chưa ưu tiên trong ngân sách kỳ này.',
   SPEND_RETURN: 'Cần bổ sung số tháng sử dụng trước khi duyệt chi.',
   LINE_REJECT: 'Người này chưa cần dùng phần mềm trong kỳ này.',
@@ -58,37 +55,6 @@ export function needBody(
     reason: reasonOf(ctx, scenario, decision === 'REJECT' ? 'NEED_REJECT' : 'NEED_RETURN'),
     checklist,
   };
-}
-
-/** IT refuses a proposal as not eligible and points at a plan of the catalog instead (`kind: NOT_ELIGIBLE`). */
-export function assessmentRejectBody(
-  ctx: DemoRunContext,
-  scenario: DemoRequestScenario,
-  checklist: ChecklistBody,
-  alternativePlanId: string | undefined,
-) {
-  return {
-    decision: 'REJECT' as const,
-    kind: 'NOT_ELIGIBLE' as const,
-    reason: reasonOf(ctx, scenario, 'ASSESSMENT_REJECT'),
-    ...(alternativePlanId ? { alternativePlanId } : {}),
-    checklist,
-  };
-}
-
-/** The plan IT points at instead: a scenario that names one must find it, never be refused silently without it (R43). */
-function alternativePlanIdOf(ctx: DemoRunContext, scenario: DemoRequestScenario): string | undefined {
-  if (!scenario.alternativePlan) return undefined;
-  const id = ctx.ids.plans.get(scenario.alternativePlan);
-  if (!id)
-    throw new Error(`The plan ${scenario.alternativePlan} that IT suggests for ${scenario.key} is not in the catalog`);
-
-  return id;
-}
-
-/** IT sends a proposal back to the person who made it: no kind of refusal goes with a return. */
-export function assessmentReturnBody(ctx: DemoRunContext, scenario: DemoRequestScenario, checklist: ChecklistBody) {
-  return { decision: 'RETURN' as const, reason: reasonOf(ctx, scenario, 'ASSESSMENT_RETURN'), checklist };
 }
 
 /** The decision of the spending approver on a request as a whole. */
@@ -263,22 +229,6 @@ async function decideSpend(
         }
       : undefined,
   );
-}
-
-/** IT checks a proposal at the gate (step 1.3): the IT Admin in charge of the department of the request. */
-async function assess(
-  ctx: DemoRunContext,
-  scenario: DemoRequestScenario,
-  request: RequestWire,
-  decision: 'REJECT' | 'RETURN',
-): Promise<void> {
-  const admin = departmentOf(ctx, request.department.code).itAdmin;
-  const checklist = await checklistOf(ctx, admin, '1.3');
-  const body =
-    decision === 'RETURN'
-      ? assessmentReturnBody(ctx, scenario, checklist)
-      : assessmentRejectBody(ctx, scenario, checklist, alternativePlanIdOf(ctx, scenario));
-  await post(ctx, admin, `/access-requests/${request.id}/assessment/rejection`, body);
 }
 
 async function submitBatch(ctx: DemoRunContext, scenario: DemoRequestScenario, request: RequestWire): Promise<void> {
@@ -556,8 +506,6 @@ const HANDLERS: Readonly<Record<ScenarioAction, Handler>> = {
   RESUBMIT: resubmit,
   CLAIM_TASK: claimTask,
   CANCEL_FOR_DEPARTURE: cancelForDeparture,
-  ASSESSMENT_REJECT: (ctx, scenario, request) => assess(ctx, scenario, request, 'REJECT'),
-  ASSESSMENT_RETURN: (ctx, scenario, request) => assess(ctx, scenario, request, 'RETURN'),
   GRANT: grant,
   FAIL_TASK_OPEN: failTaskOpen,
   FAIL_TASK_CLOSE: failTaskClose,

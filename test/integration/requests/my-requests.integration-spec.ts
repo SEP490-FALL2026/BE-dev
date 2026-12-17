@@ -334,28 +334,5 @@ describe('my requests: whose they are and what a row says (integration, real Pos
       }
       expect((await detail(refused, unit.member.account)).spend?.refusalReason).toBe('Not this quarter');
     });
-
-    it('says what the IT Admin wrote when they refused software that is not in the catalog, and names the software proposed', async () => {
-      const unit = await h.departmentWithHead('P-MR-I');
-      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
-      const proposed = await h.proposed(unit.member, { softwareName: 'Miro Boards' });
-      await h.decide(proposed.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
-      const pending = await h.proposed(unit.member, { softwareName: 'Notion Calendar' });
-      await h
-        .rejectAssessment(proposed.id, { kind: 'NOT_ELIGIBLE', reason: 'Duplicates a tool we own' }, h.it1)
-        .expect(200);
-
-      const rows = new Map((await page(unit.member.account)).items.map((item) => [item.id, item]));
-
-      expect(rows.get(proposed.id)).toMatchObject({
-        state: 'IT_REJECTED',
-        branch: 'NEW_SOFTWARE',
-        plan: null,
-        softwareName: 'Miro Boards',
-        outcome: { reason: 'Duplicates a tool we own' },
-        canWithdraw: false,
-      });
-      expect(rows.get(pending.id)).toMatchObject({ state: 'PENDING', softwareName: 'Notion Calendar', outcome: null });
-    });
   });
 });

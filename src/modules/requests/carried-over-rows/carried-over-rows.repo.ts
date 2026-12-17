@@ -40,12 +40,6 @@ export interface PendingCarriedOverRecord {
   amountMinor: bigint;
 }
 
-/** Display fallback for `NEW_SOFTWARE` requests that do not have a catalog plan yet. */
-export interface ProposalDisplayName {
-  applicationName: string;
-  planName: string | null;
-}
-
 interface PendingRow {
   request_id: string;
   department_id: string;
@@ -56,7 +50,7 @@ interface PendingRow {
 
 /**
  * Raw SQL reads for the single-source carried-over rows (`SPEC §4.2.1`): `PENDING_SPEND` requests sharing
- * `pendingSpendCondition` with `BudgetCheckRepo.queryPending`, plus proposal names for requests without a plan.
+ * `pendingSpendCondition` with `BudgetCheckRepo.queryPending`.
  */
 @Injectable()
 export class CarriedOverRowsRepo {
@@ -117,28 +111,5 @@ export class CarriedOverRowsRepo {
       planId: row.plan_id,
       amountMinor: row.amount_minor,
     }));
-  }
-
-  /** Software/plan names for requests without a linked catalog `planId` (`NEW_SOFTWARE`). */
-  async proposalNamesOf(tx: DbTx, requestIds: readonly string[]): Promise<Map<string, ProposalDisplayName>> {
-    if (requestIds.length === 0) return new Map();
-    const rows = await tx.accessRequest.findMany({
-      where: { id: { in: [...requestIds] } },
-      select: {
-        id: true,
-        proposal: { select: { softwareName: true } },
-        assessment: { select: { plannedPlanName: true } },
-      },
-    });
-
-    return new Map(
-      rows.map((row) => [
-        row.id,
-        {
-          applicationName: row.proposal?.softwareName ?? '',
-          planName: row.assessment?.plannedPlanName ?? null,
-        },
-      ]),
-    );
   }
 }

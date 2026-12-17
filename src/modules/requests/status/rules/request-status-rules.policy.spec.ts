@@ -62,7 +62,6 @@ describe('what the inbox tells the people of a request about how it is going and
 
   describe('the need step was approved (row 2)', () => {
     it.each([
-      ['AWAITING_IT_ASSESSMENT', 'IT_ASSESSMENT'],
       ['AWAITING_SPEND_SUBMISSION', 'SPEND_SUBMISSION'],
       ['AWAITING_EXECUTION', 'EXECUTION'],
     ])('tells the requester, not the head who decided, that it goes to %s', (requestState, next) => {
@@ -75,36 +74,12 @@ describe('what the inbox tells the people of a request about how it is going and
       expect(planned[0].params).toEqual({ requestId: REQUEST_ID, next });
     });
 
-    it('gives the IT Admin who holds the assessment of new software the step', () => {
-      const planned = plan(
-        event(
-          'ACCESS_REQUEST.NEED_APPROVED',
-          { requestState: 'AWAITING_IT_ASSESSMENT' },
-          { actorEmployeeId: PEOPLE.head },
-        ),
-        facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }), assessmentHolderEmployeeId: PEOPLE.itAdmin }),
-      );
-
-      expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_NEED_APPROVED`, `${PEOPLE.itAdmin}:STEP_ASSIGNED`]);
-      expect(planned[1].params).toEqual({
-        requestId: REQUEST_ID,
-        stepKind: 'IT_ASSESSMENT',
-        cause: 'ASSESSMENT',
-        ...SELF_REQUEST_PEOPLE,
-      });
-    });
-
-    it('tells nobody of a step that waits for an IT Admin to hold it, and a renewal that it is applied at once', () => {
-      const waiting = plan(
-        event('ACCESS_REQUEST.NEED_APPROVED', { requestState: 'AWAITING_IT_ASSESSMENT' }),
-        facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }), assessmentHolderEmployeeId: null }),
-      );
+    it('tells a renewal that it is applied at once', () => {
       const renewal = plan(
         event('ACCESS_REQUEST.NEED_APPROVED', { requestState: 'AWAITING_EXECUTION' }),
         facts({ request: requestFacts({ type: 'RENEWAL' }) }),
       );
 
-      expect(told(waiting)).toEqual([`${PEOPLE.requester}:REQUEST_NEED_APPROVED`]);
       expect(renewal[0].params).toMatchObject({ next: 'RENEWAL_APPLIED' });
     });
 
@@ -145,67 +120,17 @@ describe('what the inbox tells the people of a request about how it is going and
       });
     });
 
-    it('tells the requester, the person it is for and the head of the refusal of the IT Admin, never the spending approver (row 4)', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.ASSESSMENT_REJECTED', { kind: 'UNCONTROLLABLE' }, { actorEmployeeId: PEOPLE.itAdmin }),
-        facts({
-          request: requestFacts({ beneficiaryEmployeeIds: [PEOPLE.beneficiary] }),
-          departmentHeadEmployeeId: PEOPLE.head,
-          itRejection: {
-            kind: 'UNCONTROLLABLE',
-            reason: 'No admin console',
-            alternativePlanId: null,
-            alternativeNote: null,
-          },
-        }),
-      );
-
-      expect(told(planned)).toEqual([
-        `${PEOPLE.requester}:REQUEST_IT_REJECTED`,
-        `${PEOPLE.beneficiary}:REQUEST_IT_REJECTED`,
-        `${PEOPLE.head}:REQUEST_IT_REJECTED`,
-      ]);
-      expect(planned[0].params).toEqual({
-        requestId: REQUEST_ID,
-        kind: 'UNCONTROLLABLE',
-        reason: 'No admin console',
-        alternativePlanId: null,
-        alternativeNote: null,
-        noAlternative: true,
-      });
-    });
-
-    it('carries the alternative of the IT Admin when there is one (row 4)', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.ASSESSMENT_REJECTED', {}),
-        facts({
-          itRejection: {
-            kind: 'NOT_ELIGIBLE',
-            reason: 'Duplicates Figma',
-            alternativePlanId: 'f0000000-0000-4000-8000-000000000001',
-            alternativeNote: null,
-          },
-        }),
-      );
-
-      expect(planned[0].params).toMatchObject({
-        alternativePlanId: 'f0000000-0000-4000-8000-000000000001',
-        noAlternative: false,
-      });
-    });
-
     it('tells the requester that the spend was approved, not the approver who approved it (row 5)', () => {
       const approved = plan(event('ACCESS_REQUEST.SPEND_APPROVED', {}, { actorEmployeeId: PEOPLE.approver }), facts());
 
       expect(told(approved)).toEqual([`${PEOPLE.requester}:REQUEST_SPEND_APPROVED`]);
     });
 
-    it('tells the requester a refusal of the spend with the reason and the tool that does the same work (row 6)', () => {
+    it('tells the requester a refusal of the spend with the reason (row 6)', () => {
       const planned = plan(
         event('ACCESS_REQUEST.SPEND_REJECTED', {}, { actorEmployeeId: PEOPLE.approver }),
         facts({
           decision: { deciderEmployeeId: PEOPLE.approver, reason: 'Figma already does it' },
-          equivalentPlanId: 'f0000000-0000-4000-8000-000000000002',
         }),
       );
 
@@ -214,27 +139,18 @@ describe('what the inbox tells the people of a request about how it is going and
         requestId: REQUEST_ID,
         by: 'SPEND',
         reason: 'Figma already does it',
-        suggestedPlanId: 'f0000000-0000-4000-8000-000000000002',
+        suggestedPlanId: null,
       });
     });
 
-    it('has no suggestion when the IT Admin recorded no tool that does the same work (row 6)', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.SPEND_REJECTED', {}),
-        facts({ decision: { deciderEmployeeId: PEOPLE.approver, reason: null } }),
-      );
-
-      expect(planned[0].params).toMatchObject({ suggestedPlanId: null, reason: null });
-    });
-
-    it('tells the requester how to get in and where, when the software was declared with a homepage (row 7)', () => {
-      const planned = plan(event('ACCESS_REQUEST.GRANT_COMPLETED', {}), facts({ homepageUrl: 'https://miro.com' }));
+    it('tells the requester how to get in when granted (row 7)', () => {
+      const planned = plan(event('ACCESS_REQUEST.GRANT_COMPLETED', {}), facts());
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_GRANTED`]);
       expect(planned[0].params).toEqual({
         requestId: REQUEST_ID,
         accessGuide: 'LOGIN_WITH_WORK_ACCOUNT',
-        homepageUrl: 'https://miro.com',
+        homepageUrl: null,
       });
     });
 
@@ -326,10 +242,14 @@ describe('what the inbox tells the people of a request about how it is going and
 
     it('tells a person named twice once for each code', () => {
       const planned = plan(
-        event('ACCESS_REQUEST.ASSESSMENT_REJECTED', {}),
+        event(
+          'ACCESS_REQUEST.SERVICE_ACCOUNT_BOUNDARY_REJECTED',
+          { responsibleEmployeeId: PEOPLE.requester, released: false },
+          {},
+        ),
         facts({
           departmentHeadEmployeeId: PEOPLE.requester,
-          itRejection: { kind: 'NOT_ELIGIBLE', reason: 'x', alternativePlanId: null, alternativeNote: null },
+          serviceAccount: { boundaryReason: 'x' },
         }),
       );
 

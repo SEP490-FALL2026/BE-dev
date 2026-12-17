@@ -13,7 +13,6 @@ const base: WithdrawalFacts = {
   state: 'PENDING',
   needStep: 'PENDING',
   hasSpendStep: false,
-  hasAssessmentStep: false,
   spendStage: null,
   reason: null,
 };
@@ -33,7 +32,6 @@ describe('checkWithdrawal (US-05-08)', () => {
   it('QĐ-113d: refuses with WITHDRAWAL_AFTER_DECISION once the need step is decided, whatever comes next', () => {
     for (const state of [
       'AWAITING_EXECUTION',
-      'AWAITING_IT_ASSESSMENT',
       'AWAITING_SPEND_SUBMISSION',
       'AWAITING_SPEND_DECISION',
       'EXECUTING',
@@ -44,7 +42,7 @@ describe('checkWithdrawal (US-05-08)', () => {
 
   it('QĐ-113d: with no need step the requester withdraws until the first decider has decided', () => {
     const none = { needStep: 'NOT_REQUIRED' } as const;
-    for (const state of ['AWAITING_SPEND_SUBMISSION', 'AWAITING_SPEND_DECISION', 'AWAITING_IT_ASSESSMENT'] as const) {
+    for (const state of ['AWAITING_SPEND_SUBMISSION', 'AWAITING_SPEND_DECISION'] as const) {
       expect(checkWithdrawal(withFacts({ ...none, state, hasSpendStep: true }))).toBeNull();
     }
     // A direct grant (no spend step): until the task is begun.
@@ -53,18 +51,6 @@ describe('checkWithdrawal (US-05-08)', () => {
       'WITHDRAWAL_AFTER_DECISION',
     );
     expect(checkWithdrawal(withFacts({ ...none, state: 'EXECUTING' }))).toBe('WITHDRAWAL_AFTER_DECISION');
-  });
-
-  it('QĐ-113d: once the IT Admin has decided the assessment of new software, the requester withdraws no more', () => {
-    const none = { needStep: 'NOT_REQUIRED', hasAssessmentStep: true, hasSpendStep: true } as const;
-    expect(checkWithdrawal(withFacts({ ...none, state: 'AWAITING_IT_ASSESSMENT' }))).toBeNull();
-    for (const state of ['AWAITING_SPEND_SUBMISSION', 'AWAITING_SPEND_DECISION', 'AWAITING_EXECUTION'] as const) {
-      expect(checkWithdrawal(withFacts({ ...none, state }))).toBe('WITHDRAWAL_AFTER_DECISION');
-    }
-    // Registered as free internal software: no spend step, but the IT Admin has decided.
-    expect(checkWithdrawal(withFacts({ ...none, hasSpendStep: false, state: 'AWAITING_EXECUTION' }))).toBe(
-      'WITHDRAWAL_AFTER_DECISION',
-    );
   });
 
   it('refuses anybody who is not the requester, the person it is for included (AC-4, AC-8)', () => {
@@ -79,7 +65,7 @@ describe('checkWithdrawal (US-05-08)', () => {
   });
 
   it('refuses a request that has ended, and says the seat is real for a completed one (AC-3)', () => {
-    for (const state of ['REJECTED', 'IT_REJECTED', 'FAILED', 'WITHDRAWN'] as const) {
+    for (const state of ['REJECTED', 'FAILED', 'WITHDRAWN'] as const) {
       expect(checkWithdrawal(withFacts({ state }))).toBe('ALREADY_ENDED');
     }
     expect(checkWithdrawal(withFacts({ state: 'COMPLETED' }))).toBe('GRANT_COMPLETED');

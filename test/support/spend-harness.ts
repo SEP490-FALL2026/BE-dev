@@ -229,25 +229,6 @@ export class SpendHarness extends BudgetHarness {
     );
   }
 
-  /**
-   * A proposal of software that is not in the catalog, approved by the head and assessed by the IT Admin, whose quote is no
-   * longer in force: it waits to be sent on with a price it cannot be sent on with (US-06-12 AC-8).
-   */
-  async staleRequest(unit: Unit, amount = 10_000_000): Promise<string> {
-    await this.setItAdminInCharge(unit.department, { employeeId: this.it1.employeeId, account: this.it1 });
-    const proposed = await this.proposed(unit.member);
-    await this.decide(proposed.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
-    await this.saveAssessment(proposed.id, this.assessmentBody(), this.it1).expect(200);
-    await this.completeAssessment(proposed.id, this.it1).expect(200);
-    await this.setPayments(proposed.id, { amount });
-    await this.ctx.sql.query(
-      `UPDATE access_request_assessments SET quote_valid_until = current_date - 1 WHERE request_id = $1`,
-      [proposed.id],
-    );
-
-    return proposed.id;
-  }
-
   /** Attaches the request to a line of the plan of the budget, as the head will. */
   async attachLine(requestId: string, versionId: string, position: number): Promise<void> {
     await this.ctx.sql.query(

@@ -2,7 +2,6 @@ import { renewalChargedFrom } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
-import type { AssessmentReadRepo } from '../access-request/assessment-read.repo';
 import type { RenewalBoundaryService } from './renewal-boundary.service';
 import { RepricingService } from './repricing.service';
 import type { RequestTermEndsService } from './request-term-ends.service';
@@ -34,7 +33,7 @@ describe('repricing a K2 renewal', () => {
     const chargedFromOf = jest.fn((_tx: DbTx, facts: Parameters<RenewalBoundaryService['chargedFromOf']>[1]) =>
       Promise.resolve(renewalChargedFrom({ ...facts, boundaryCounted: true })),
     );
-    const service = new RepricingService(catalog, {} as AssessmentReadRepo, termEnds, {
+    const service = new RepricingService(catalog, termEnds, {
       chargedFromOf,
     } as unknown as RenewalBoundaryService);
 

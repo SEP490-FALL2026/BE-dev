@@ -35,11 +35,6 @@ import { SeatReleaseService } from './grant/seat-release.service';
 import { SeatRevocationHook } from './grant/seat-revocation.listener';
 import { GrantQueueRepo } from './grant-queue/grant-queue.repo';
 import { GrantQueueService } from './grant-queue/grant-queue.service';
-import { AssessmentDecisionsRepo } from './assessment-queue/assessment-decisions.repo';
-import { AssessmentDecisionsService } from './assessment-queue/assessment-decisions.service';
-import { AssessmentQueueRepo } from './assessment-queue/assessment-queue.repo';
-import { AssessmentQueueReachService } from './assessment-queue/assessment-queue-reach.service';
-import { AssessmentQueueService } from './assessment-queue/assessment-queue.service';
 import { RequestCommitmentReleaseGuard } from './spend/commitment-release.listener';
 import { RequestCommitmentFacts } from './spend/commitment-request-facts.listener';
 import { RequestDraftService } from './draft/request-draft.service';
@@ -50,25 +45,6 @@ import {
   RequestOutcomeListeners,
 } from './public/requests.extension-points';
 import { RequestOutcomeService } from './outcome/request-outcome.service';
-import { AssessmentRepo } from './assessment/assessment.repo';
-import { AssessmentCompletionService } from './assessment/assessment-completion.service';
-import { AssessmentGate } from './assessment/assessment-gate.service';
-import { AssessmentPatchService } from './assessment/assessment-patch.service';
-import { AssessmentPricingService } from './assessment/assessment-pricing.service';
-import { AssessmentQueryService } from './assessment/assessment-query.service';
-import { AssessmentRejectionService } from './assessment/assessment-rejection.service';
-import { AssessmentDecisionService } from './assessment-decision/assessment-decision.service';
-import { AssessmentReturnService } from './assessment-decision/assessment-return.service';
-import { AssessmentService } from './assessment/assessment.service';
-import { AssessmentViewService } from './assessment/assessment-view.service';
-import { AssessmentStepRepo } from './assessment/assessment-step.repo';
-import { AssessmentTermFitService } from './assessment/assessment-term-fit.service';
-import { CatalogLinkDepartmentListService } from './catalog-link/catalog-link-department-list.service';
-import { CatalogLinkService } from './catalog-link/catalog-link.service';
-import { QuoteService } from './assessment/quote.service';
-import { InternalRegistrationService } from './assessment/internal-registration.service';
-import { ProposalDeclarationService } from './assessment/proposal-declaration.service';
-import { ProposalService } from './assessment/proposal.service';
 import { AccessRequestQueryService } from './request-view/access-request-query.service';
 import { AccessRequestViewFactsService } from './request-view/access-request-view-facts.service';
 import { AccessRequestService } from './request-intake/access-request.service';
@@ -247,15 +223,8 @@ const HTTP_FACING_SERVICES = [
   AccessRequestQueryService,
   AccessRequestService,
   InvoiceTaskQueryService,
-  AssessmentCompletionService,
-  AssessmentDecisionService,
-  AssessmentDecisionsService,
-  AssessmentQueryService,
-  AssessmentQueueService,
-  AssessmentService,
   BudgetCheckViewService,
   BudgetCheckYearsViewService,
-  CatalogLinkService,
   CongestionService,
   DepartureCancellationService,
   GrantQueueService,
@@ -266,14 +235,12 @@ const HTTP_FACING_SERVICES = [
   GroupRequestService,
   GroupSpendDecisionService,
   GroupWithdrawalService,
-  InternalRegistrationService,
   InvoiceDiscrepancyClosureService,
   InvoiceDiscrepancyQueryService,
   MyRequestsService,
   NeedDecisionQueueService,
   NeedDecisionService,
   PricingViewService,
-  ProposalService,
   PurchaseInvoiceConfirmationService,
   PurchaseInvoiceSigningMailService,
   PurchaseInvoiceSigningRepo,
@@ -345,8 +312,6 @@ const HTTP_FACING_SERVICES = [
     PlanSwitchBriefsService,
     PlanSwitchRevocationService,
     PendingSpendListener,
-    AssessmentRepo,
-    AssessmentStepRepo,
     RequestCostViewService,
     RequestLimitsRepo,
     RequestLimitsService,
@@ -357,16 +322,6 @@ const HTTP_FACING_SERVICES = [
     // The listeners of the outcome of a request, the extension point this module opens, and the service that tells them.
     RequestOutcomeListeners,
     RequestOutcomeService,
-    ProposalDeclarationService,
-    QuoteService,
-    AssessmentViewService,
-    AssessmentGate,
-    AssessmentPatchService,
-    AssessmentPricingService,
-    AssessmentRejectionService,
-    AssessmentReturnService,
-    AssessmentTermFitService,
-    CatalogLinkDepartmentListService,
     AccessRequestViewFactsService,
     NeedDecisionEffects,
     RequestEndService,
@@ -418,9 +373,6 @@ const HTTP_FACING_SERVICES = [
     StepDueOnService,
     NeedDecisionQueueRepo,
     GrantQueueRepo,
-    AssessmentQueueRepo,
-    AssessmentQueueReachService,
-    AssessmentDecisionsRepo,
     ReturnRequestRepo,
     ReturnSeatGate,
     ReturnRevocationHook,

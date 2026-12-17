@@ -78,11 +78,7 @@ describe('my requests: order, pages, narrowing, statements and finance data (int
     await h.withdrawRequest(withdrawn.id, {}, person.account).expect(200);
     const queued = await h.sent(person, paid, { termMonths: 1 });
     await h.decide(queued.id, { decision: 'APPROVE' }, design.head.account).expect(200);
-    const proposal = await h.proposed(person, { softwareName: `Tool ${seq}` });
-    const rejected = await h.proposed(person, { softwareName: `Other tool ${seq}` });
-    await h.decide(rejected.id, { decision: 'APPROVE' }, design.head.account).expect(200);
-    await h.rejectAssessment(rejected.id, { kind: 'NOT_ELIGIBLE', reason: `Duplicate ${seq}` }, h.it1).expect(200);
-    made.push(waiting.id, refused.id, withdrawn.id, queued.id, proposal.id, rejected.id);
+    made.push(waiting.id, refused.id, withdrawn.id, queued.id);
 
     return made;
   };
@@ -131,27 +127,27 @@ describe('my requests: order, pages, narrowing, statements and finance data (int
 
     it('cuts the list into pages that follow one another with no row twice and none missed, and says how many there are', async () => {
       const seen: string[] = [];
-      for (let number = 1; number <= 4; number += 1) {
+      for (let number = 1; number <= 3; number += 1) {
         const answer = await page(large.account, { page: number, pageSize: 5 });
-        expect(answer.pagination).toEqual({ page: number, pageSize: 5, totalItems: 18, totalPages: 4 });
-        expect(answer.items).toHaveLength(number === 4 ? 3 : 5);
+        expect(answer.pagination).toEqual({ page: number, pageSize: 5, totalItems: 12, totalPages: 3 });
+        expect(answer.items).toHaveLength(number === 3 ? 2 : 5);
         seen.push(...answer.items.map((item) => item.id));
       }
       const whole = await idsOf({});
 
       expect(seen).toEqual(whole);
-      expect(new Set(seen).size).toBe(18);
+      expect(new Set(seen).size).toBe(12);
       const past = await page(large.account, { page: 9, pageSize: 5 });
       expect(past.items).toEqual([]);
-      expect(past.pagination).toEqual({ page: 9, pageSize: 5, totalItems: 18, totalPages: 4 });
+      expect(past.pagination).toEqual({ page: 9, pageSize: 5, totalItems: 12, totalPages: 3 });
     });
 
     it('answers a page of 20 by default, never more than 100, and an empty list is a page with no rows, not a 404', async () => {
       const answer = await page(large.account);
       const nobody = await page(h.employee);
 
-      expect(answer.pagination).toMatchObject({ page: 1, pageSize: 20, totalItems: 18 });
-      expect(answer.items).toHaveLength(18);
+      expect(answer.pagination).toMatchObject({ page: 1, pageSize: 20, totalItems: 12 });
+      expect(answer.items).toHaveLength(12);
       expect(nobody).toEqual({ items: [], pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } });
       expect(h.codeOf(await list(large.account, { pageSize: 101 }).expect(422))).toBe('VALIDATION_ERROR');
     });
@@ -162,9 +158,9 @@ describe('my requests: order, pages, narrowing, statements and finance data (int
       const open = await page(large.account, { pageSize: 100, view: 'open' });
       const ended = await page(large.account, { pageSize: 100, view: 'ended' });
 
-      expect(open.pagination.totalItems + ended.pagination.totalItems).toBe(18);
+      expect(open.pagination.totalItems + ended.pagination.totalItems).toBe(12);
       expect(new Set(open.items.map((item) => item.state))).toEqual(new Set(['PENDING', 'AWAITING_SPEND_SUBMISSION']));
-      expect(new Set(ended.items.map((item) => item.state))).toEqual(new Set(['REJECTED', 'WITHDRAWN', 'IT_REJECTED']));
+      expect(new Set(ended.items.map((item) => item.state))).toEqual(new Set(['REJECTED', 'WITHDRAWN']));
     });
 
     it('narrows by several states at once, by type, and by the two together within the view', async () => {
@@ -178,7 +174,7 @@ describe('my requests: order, pages, narrowing, statements and finance data (int
       expect(none.items).toEqual([]);
       expect(groups.items).toEqual([]);
       expect(grants.items.every((item) => item.type === 'GRANT' && item.state === 'PENDING')).toBe(true);
-      expect(grants.pagination.totalItems).toBe(6);
+      expect(grants.pagination.totalItems).toBe(3);
     });
 
     it('narrows by the moment sent: the window includes its start and excludes its end', async () => {
@@ -205,7 +201,7 @@ describe('my requests: order, pages, narrowing, statements and finance data (int
       return dataStatements(run.statements);
     };
 
-    it('reads a page in the same statements for six rows and for eighteen, and for a page of three of them', async () => {
+    it('reads a page in the same statements for four rows and for twelve, and for a page of three of them', async () => {
       const few = await statementsOf(small.account);
       const many = await statementsOf(large.account);
       const cut = await statementsOf(large.account, { pageSize: 3 });

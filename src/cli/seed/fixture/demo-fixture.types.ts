@@ -377,12 +377,10 @@ export type DemoRequestTarget =
   | 'AWAITING_SPEND_SUBMISSION'
   | 'AWAITING_SPEND_DECISION'
   | 'AWAITING_EXECUTION'
-  | 'AWAITING_IT_ASSESSMENT'
   | 'RESERVE_UNCONFIRMED'
   | 'BLOCKED'
   | 'COMPLETED'
   | 'AWAITING_REQUESTER_REVISION'
-  | 'IT_REJECTED'
   | 'EXECUTING'
   | 'FAILED'
   /** Where a request is that a job may cancel later (the head of its sender is blocked): both are the end of the scenario. */
@@ -395,27 +393,15 @@ export type DemoRequestTarget =
   | 'PENDING_AFTER_REPLY';
 
 /** The step that refuses, or sends back, a request the scenario does not bring to the end. */
-export type DemoRequestStep = 'NEED' | 'ASSESSMENT' | 'SPEND';
+export type DemoRequestStep = 'NEED' | 'SPEND';
 
 export interface DemoRequestScenario {
   key: string;
   requester: string;
   /** For a group request: the people it is for (the head sends it, not among them). */
   beneficiaries?: string[];
-  /** A plan of the catalog, or a proposal of software that is not in it. */
+  /** A plan of the catalog. */
   plan?: string;
-  /**
-   * A proposal of software outside the catalog (case B). With `existingApplication` (the key of an application of the catalog) and
-   * `plannedPlanName` it is the short case B: the application is known, the plan is not (DEMO-1).
-   */
-  proposal?: {
-    softwareName: string;
-    homepageUrl: string;
-    dataDescription: string;
-    expectedUsers: number;
-    existingApplication?: string;
-    plannedPlanName?: string;
-  };
   /**
    * The time of use the request asks for, in whole months (`QĐ-111i`, RQ-2): `K1` 1 to 12, `K2`/`K5` 1 to 12 (a person with a term must give
    * months), null for a right with no end (`K2`/`K5` of a staff member) and for `K4`, which asks for none. The end date follows from it.
@@ -428,8 +414,6 @@ export interface DemoRequestScenario {
   returnAt?: DemoRequestStep;
   /** For a group request: the people the spending approver refuses (the others are approved) and who get no task of grant. */
   rejectedLines?: string[];
-  /** For `IT_REJECTED`: the plan of the catalog IT points the requester at instead (a key of the fixture). */
-  alternativePlan?: string;
   /** The person who reads the request instead of its requester, when the requester cannot sign in any more (R57, C-2). */
   readAs?: string;
   /**
@@ -455,7 +439,7 @@ export interface DemoRequestScenario {
   phase?: number;
   /** A note for the developer (README, report, step title); never sent to the API. */
   summary: string;
-  /** The business reason the requester writes: what the work is for, as a real person would say it. Sent as `businessReason` (or `purpose` of a proposal). */
+  /** The business reason the requester writes: what the work is for, as a real person would say it. Sent as `businessReason`. */
   reason: string;
 }
 

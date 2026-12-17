@@ -55,11 +55,9 @@ const EXPECTED_COUNTS = {
   catalog: { applications: 10, plans: 16, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
-    AWAITING_REQUESTER_REVISION: 3,
+    AWAITING_REQUESTER_REVISION: 2,
     PENDING: 3,
     WAITING_CONTROLLED: 3,
-    AWAITING_IT_ASSESSMENT: 2,
-    IT_REJECTED: 2,
     AWAITING_SPEND_SUBMISSION: 9,
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,

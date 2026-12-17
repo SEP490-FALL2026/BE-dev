@@ -32,7 +32,7 @@ describe('RenewalHoldReader', () => {
       const { where } = (count.mock.calls[0] as CountArgs)[0];
       expect(where.planId).toBe('plan-1');
       expect([...where.state.notIn].sort()).toEqual(
-        ['CANCELLED', 'COMPLETED', 'DRAFT', 'FAILED', 'IT_REJECTED', 'REJECTED', 'WITHDRAWN'].sort(),
+        ['CANCELLED', 'COMPLETED', 'DRAFT', 'FAILED', 'REJECTED', 'WITHDRAWN'].sort(),
       );
     });
 

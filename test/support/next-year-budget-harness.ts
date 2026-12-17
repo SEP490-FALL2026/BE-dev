@@ -223,7 +223,6 @@ export function build(input: {
     runner as unknown as TransactionRunner,
     {
       findPendingNextYear: jest.fn().mockResolvedValue([]),
-      proposalNamesOf: jest.fn().mockResolvedValue(new Map()),
     },
     organizationReads,
     { getPlanSummaries: jest.fn().mockResolvedValue([]) } as never,

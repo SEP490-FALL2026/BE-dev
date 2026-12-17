@@ -33,7 +33,6 @@ const makeRow = (id: string): MyRequestRow => ({
   submittedAt: new Date('2026-10-30T02:00:00.000Z'),
   updatedAt: new Date('2026-10-30T02:00:00.000Z'),
   hasSpendStep: true,
-  hasAssessmentStep: false,
   withdrawalNeedStep: 'PENDING',
   beneficiaryEmployeeId: 'emp-1',
   lineCount: 1,
@@ -45,14 +44,12 @@ const makeRow = (id: string): MyRequestRow => ({
 function createHarness() {
   const requests = {
     pageOf: jest.fn(),
-    proposalNames: jest.fn().mockResolvedValue(new Map()),
   };
   const facts = {
     latestChecks: jest.fn().mockResolvedValue(new Map()),
     withOpenSpendStep: jest.fn().mockResolvedValue(new Set()),
     spendRefusals: jest.fn().mockResolvedValue(new Map()),
     needRefusals: jest.fn().mockResolvedValue(new Map()),
-    assessmentRefusals: jest.fn().mockResolvedValue(new Map()),
     linesOf: jest.fn().mockResolvedValue(new Map()),
   };
   const organizationReads = {

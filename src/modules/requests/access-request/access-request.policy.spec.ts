@@ -11,7 +11,6 @@ import {
   isOpenStepState,
   mayRequest,
   policyFor,
-  proposalPolicy,
   replayOutcome,
   termDetailsOf,
   type RequestPolicy,
@@ -185,11 +184,10 @@ describe('requestPolicyJson (the codec of access_requests.policy)', () => {
     expect(() => requestPolicyJson.decode(value)).not.toThrow(/INDIVIDUAL|LUNCH|FREE_FOR_ALL/);
   });
 
-  // The JSON a request has always been written with: the object `policyFor` and `proposalPolicy` return, key for key.
+  // The JSON a request has always been written with: the object `policyFor` returns, key for key.
   it('writes the same JSON as the policy object has always been written as, for each branch', () => {
     const free = policyFor('INTERNAL', 2);
     const paid = policyFor('SAAS', 3);
-    const proposal = proposalPolicy(5);
 
     expect(requestPolicyJson.encode(free)).toEqual({
       version: CURRENT_POLICY_VERSION,
@@ -198,13 +196,7 @@ describe('requestPolicyJson (the codec of access_requests.policy)', () => {
       slaWorkingDays: 2,
     });
     expect(requestPolicyJson.encode(paid)).toEqual({ ...stored, version: CURRENT_POLICY_VERSION });
-    expect(requestPolicyJson.encode(proposal)).toEqual({
-      version: CURRENT_POLICY_VERSION,
-      branch: 'NEW_SOFTWARE',
-      chain: ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-      slaWorkingDays: 5,
-    });
-    for (const policy of [free, paid, proposal]) {
+    for (const policy of [free, paid]) {
       expect(requestPolicyJson.encode(policy)).toEqual(JSON.parse(JSON.stringify(policy)));
       expect(requestPolicyJson.decode(JSON.parse(JSON.stringify(requestPolicyJson.encode(policy))))).toEqual(policy);
     }
@@ -217,8 +209,6 @@ describe('BR-MF1-02: one-step policy chains', () => {
     expect(policyFor('INTERNAL', 2, routing).chain).toEqual(['IT_EXECUTION']));
   it('has spend then IT execution for catalog paid software', () =>
     expect(policyFor('SAAS', 2, routing).chain).toEqual(['SPEND_APPROVAL', 'IT_EXECUTION']));
-  it('keeps assessment then spend for proposed software', () =>
-    expect(proposalPolicy(2, routing).chain).toEqual(['IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION']));
 });
 
 describe('QĐ-111an, R-4: RATE_MISSING is a reason an older release wrote and is only read now', () => {

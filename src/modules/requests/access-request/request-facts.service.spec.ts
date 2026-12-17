@@ -348,12 +348,11 @@ describe('RequestFactsService.assess', () => {
     );
   });
 
-  it('rejects future-placed employee, requester, and proposal with EmployeeNotStartedError', async () => {
+  it('rejects future-placed employee and requester with EmployeeNotStartedError', async () => {
     given(COST_CENTER, 'INTERNAL');
     organization.notStartedAmong.mockResolvedValue(new Set(['e-1', 'e-req']));
     await expect(service.assess(tx, input({ requesterEmployeeId: 'e-req' }))).rejects.toThrow(EmployeeNotStartedError);
     organization.getOwningUnits.mockResolvedValue(new Map());
     await expect(service.assess(tx, input())).rejects.toThrow(EmployeeNotStartedError);
-    await expect(service.assessProposal(tx, input())).rejects.toThrow(EmployeeNotStartedError);
   });
 });

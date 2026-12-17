@@ -40,7 +40,7 @@ export async function findScenarioRequest(
   const marker = tag(ctx, scenario.key);
   for (const id of new Set(events.map((event) => event.resourceId))) {
     const data = await ctx.api.call<{ request?: RequestWire }>(reader, 'GET', `/access-requests/${id}`);
-    const texts = [data.request?.businessReason, data.request?.proposal?.purpose];
+    const texts = [data.request?.businessReason];
     if (data.request && texts.some((text) => text?.startsWith(marker))) {
       ctx.ids.requests.set(scenario.key, id);
       return data.request;
@@ -120,15 +120,7 @@ async function submit(ctx: DemoRunContext, scenario: DemoRequestScenario): Promi
   const text = requestTextOf(ctx, scenario);
   const planId = ctx.ids.plans.get(scenario.plan ?? '');
   let created: { request: RequestWire };
-  if (scenario.proposal) {
-    const { existingApplication, ...proposal } = scenario.proposal;
-    created = await ctx.api.call(requester, 'POST', '/access-requests/proposals', {
-      ...proposal,
-      ...(existingApplication ? { existingApplicationId: ctx.ids.applications.get(existingApplication) } : {}),
-      purpose: text,
-      ...termBody(scenario.termMonths),
-    });
-  } else if (scenario.beneficiaries) {
+  if (scenario.beneficiaries) {
     created = await ctx.api.call(requester, 'POST', '/group-requests', {
       planId,
       lines: scenario.beneficiaries.map((code) => ({ employeeId: ctx.ids.employees.get(code) })),

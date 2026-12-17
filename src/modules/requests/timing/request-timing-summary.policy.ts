@@ -38,7 +38,6 @@ export interface TimingSummaryResult {
   readonly medianGrantSeconds: number | null;
   readonly segments: {
     readonly NEED: SegmentSummary;
-    readonly IT_ASSESSMENT: SegmentSummary;
     readonly QUEUE_WAIT: SegmentSummary;
     readonly SPEND_DECISION: SegmentSummary;
     readonly GRANT: SegmentSummary;
@@ -124,7 +123,7 @@ export function waitingSecondsOf(intervals: readonly HeadWaitInterval[]): number
 }
 
 function emptySegments(): Record<SegmentKind, number[]> {
-  return { NEED: [], IT_ASSESSMENT: [], QUEUE_WAIT: [], SPEND_DECISION: [], GRANT: [] };
+  return { NEED: [], QUEUE_WAIT: [], SPEND_DECISION: [], GRANT: [] };
 }
 
 function summarizeSegment(values: readonly number[]): SegmentSummary {
@@ -234,7 +233,6 @@ export function summaryOf(input: {
     medianGrantSeconds: medianOfSeconds(acc.grants),
     segments: {
       NEED: summarizeSegment(acc.segments.NEED),
-      IT_ASSESSMENT: summarizeSegment(acc.segments.IT_ASSESSMENT),
       QUEUE_WAIT: summarizeSegment(acc.segments.QUEUE_WAIT),
       SPEND_DECISION: summarizeSegment(acc.segments.SPEND_DECISION),
       GRANT: summarizeSegment(acc.segments.GRANT),

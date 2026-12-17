@@ -127,7 +127,7 @@ describe('the system closes the open requests of a person who is gone (integrati
     ).rows;
 
   describe('MF-2: every open request of the person at the day access is blocked (QĐ-110d, M-12)', () => {
-    it('cancels what has no grant task begun (not yet decided, approved and waiting, a free one, a proposal of new software) and leaves the grant being carried out to the IT Admin', async () => {
+    it('cancels what has no grant task begun (not yet decided, approved and waiting, a free one) and leaves the grant being carried out to the IT Admin', async () => {
       const u = await unit();
       const person = await h.colleague(u);
       const pending = (await h.sent(person, plans[0].plan, { termMonths: 1 })).id;
@@ -136,18 +136,15 @@ describe('the system closes the open requests of a person who is gone (integrati
       const task = await granted(working, 2);
       const internal = (await h.sent(person, free)).id;
       await h.decide(internal, { decision: 'APPROVE' }, u.head.account).expect(200);
-      const proposal = (await h.proposed(person)).id;
       expect(await stateOf(waiting)).toBe('AWAITING_EXECUTION');
       expect(await stateOf(internal)).toBe('AWAITING_EXECUTION');
       expect(await stateOf(working)).toBe('EXECUTING');
 
       const result = await run(leftBy(person));
 
-      expect(result.cancelled.map((item) => item.requestId).sort()).toEqual(
-        [pending, waiting, internal, proposal].sort(),
-      );
+      expect(result.cancelled.map((item) => item.requestId).sort()).toEqual([pending, waiting, internal].sort());
       expect(result.needsItCheck).toEqual([{ requestId: working, line: false }]);
-      for (const id of [pending, waiting, internal, proposal]) {
+      for (const id of [pending, waiting, internal]) {
         expect(await row(id)).toMatchObject({
           state: 'CANCELLED',
           cancel_cause: 'SYSTEM_BENEFICIARY_LEFT',
@@ -355,7 +352,7 @@ describe('the system closes the open requests of a person who is gone (integrati
   });
 
   describe('MF-3: the paid requests of the department the person left (QĐ-110o)', () => {
-    it('cancels the paid ones sent from the old department, leaves a free one and a proposal, and asks the IT Admin to check the grant being carried out', async () => {
+    it('cancels the paid ones sent from the old department, leaves a free one, and asks the IT Admin to check the grant being carried out', async () => {
       const u = await unit();
       const person = await h.colleague(u);
       const pending = (await h.sent(person, plans[0].plan, { termMonths: 1 })).id;
@@ -363,7 +360,6 @@ describe('the system closes the open requests of a person who is gone (integrati
       const working = await approvedFor(u, person, 2);
       await granted(working, 2);
       const internal = (await h.sent(person, free)).id;
-      const proposal = (await h.proposed(person)).id;
 
       const result = await run(movedFrom(person, u.department.id));
 
@@ -377,7 +373,6 @@ describe('the system closes the open requests of a person who is gone (integrati
         });
       }
       expect(await stateOf(internal)).toBe('PENDING');
-      expect(await stateOf(proposal)).toBe('PENDING');
       expect(await stateOf(working)).toBe('EXECUTING');
       expect((await commitmentOf(waiting)).released_minor).toBe((await commitmentOf(waiting)).amount_minor);
     });

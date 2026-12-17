@@ -34,7 +34,7 @@ function sourceRow(row: DecisionFactsRow, lineEmployeeId?: string) {
     ticketId: request.ticketId,
     employeeId: lineEmployeeId ?? requestEmployee(row),
     planId: request.planId,
-    equivalentPlanId: request.assessment?.equivalentPlanId ?? null,
+    equivalentPlanId: null,
     businessReason: request.businessReason,
     replyNote: request.replies[0]?.note ?? null,
     termMonths: request.termMonths,

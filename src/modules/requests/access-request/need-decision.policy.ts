@@ -39,18 +39,13 @@ export function checkNeedDecision(facts: DecisionFacts): DecisionRefusal | null 
   return null;
 }
 
-export type ApprovedRequestState = 'AWAITING_EXECUTION' | 'AWAITING_IT_ASSESSMENT' | 'AWAITING_SPEND_SUBMISSION';
+export type ApprovedRequestState = 'AWAITING_EXECUTION' | 'AWAITING_SPEND_SUBMISSION';
 
 /**
- * Where an approved request goes next: the IT Admin for internal software, the assessment of the IT Admin for software
- * that is not in the catalog, the head's spend submission for paid software.
+ * Where an approved request goes next: the IT Admin for internal software, the head's spend submission for paid software.
  */
 export const nextRequestState = (branch: AccessRequestBranchCode): ApprovedRequestState =>
-  branch === 'INTERNAL_FREE'
-    ? 'AWAITING_EXECUTION'
-    : branch === 'NEW_SOFTWARE'
-      ? 'AWAITING_IT_ASSESSMENT'
-      : 'AWAITING_SPEND_SUBMISSION';
+  branch === 'INTERNAL_FREE' ? 'AWAITING_EXECUTION' : 'AWAITING_SPEND_SUBMISSION';
 
 /** The role a decision is recorded in from now on; the approver of last resort is gone (`QĐ-93c`), and what was recorded stays readable. */
 export type DeciderRole = 'MANAGER' | 'SPENDING_APPROVER';

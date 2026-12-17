@@ -146,23 +146,6 @@ describe('the need step of a request that costs money over PostgreSQL (US-05-04 
       ]);
     });
 
-    it('R-43 a headless new-software proposal waits at the need step and reaches the IT assessment only when the head who is named decides the need', async () => {
-      const headless = await h.departmentWithUnit('P-HN');
-      await h.setItAdminInCharge(headless, { employeeId: h.it1.employeeId, account: h.it1 });
-      const proposed = await h.proposed(await h.staff(headless, 'HN-E1'));
-      const newHead = await h.staff(headless, 'HN-H1');
-      expect(await h.state(proposed.id)).toBe('WAITING_CONTROLLED');
-      expect(await h.steps(proposed.id, 'NEED')).toEqual([
-        expect.objectContaining({ state: 'WAITING', assignee_employee_id: null, waiting_reason: 'NO_DEPARTMENT_HEAD' }),
-      ]);
-      await h.makeHead(headless, newHead);
-      expect(await h.state(proposed.id)).toBe('PENDING');
-      expect(await decisions(proposed.id)).toBe(0);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, newHead.account).expect(200);
-      expect(await h.state(proposed.id)).toBe('AWAITING_IT_ASSESSMENT');
-      expect(await decisions(proposed.id)).toBe(1);
-    });
-
     it('waits in the queue of the head when the head approved it and is not the approver', async () => {
       const sent = await sentBy(design);
 

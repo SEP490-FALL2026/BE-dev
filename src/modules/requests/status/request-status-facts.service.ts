@@ -36,17 +36,8 @@ export class RequestStatusFactsService {
       if (facts.returnRequest === null) return 'SUBJECT_MISSING';
     }
     if (needs.includes('DECISION')) facts.decision = await this.repo.decisionOf(tx, event.resourceId);
-    if (needs.includes('IT_REJECTION') || needs.includes('EQUIVALENT_PLAN')) {
-      const assessment = await this.repo.assessmentOf(tx, subjectId);
-      facts.itRejection = assessment.itRejection;
-      facts.equivalentPlanId = assessment.equivalentPlanId;
-    }
-    if (needs.includes('HOMEPAGE')) facts.homepageUrl = await this.repo.homepageOf(tx, subjectId);
     if (needs.includes('CLOSED_STEP_HOLDERS'))
       facts.closedStepHolders = await this.repo.closedStepHolders(tx, subjectId);
-    if (needs.includes('ASSESSMENT_HOLDER') && facts.request?.branch === 'NEW_SOFTWARE') {
-      facts.assessmentHolderEmployeeId = await this.repo.assessmentHolderOf(tx, subjectId);
-    }
     if (needs.includes('SERVICE_ACCOUNT')) facts.serviceAccount = await this.repo.serviceAccountOf(tx, subjectId);
     if (needs.includes('SPEND_DECIDER')) facts.spendDeciderEmployeeId = await this.repo.spendDeciderOf(tx, subjectId);
 
