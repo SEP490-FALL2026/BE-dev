@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { CeilingFormService } from '../../../src/modules/budgets/budget-forms/ceiling-form.service';
 import { BudgetAttachmentHarness } from '../../support/budget-attachment-harness';
-import { buildCeilingForm, declareCycleFile } from '../../support/budget-form';
+import { buildCeilingForm } from '../../support/budget-form';
 
 const h = new BudgetAttachmentHarness();
 
@@ -68,10 +68,15 @@ describe('BM-13 ceiling document', () => {
   it('C-R4 saves an unreadable check and warns when the workbook has no BM-13 sheet', async () => {
     const year = h.year + 15;
     await h.openedCycle(year);
-    const workbook = new ExcelJS.Workbook();
-    workbook.addWorksheet('Other').getCell('A1').value = 'Trần ngân sách';
-    const attachmentId = await declareCycleFile(h, year, 'CEILING', new Uint8Array(await workbook.xlsx.writeBuffer()));
-    await h.completeAttachment(attachmentId).expect(200);
+    const renameSheet = jest.spyOn(ExcelJS.Workbook.prototype, 'getWorksheet');
+    const getWorksheet = renameSheet.getMockImplementation()!;
+    renameSheet.mockImplementation(function (this: ExcelJS.Workbook, name) {
+      const sheet = getWorksheet.call(this, name);
+      if (name === 'BM-13' && sheet) sheet.name = 'Other';
+      return sheet;
+    });
+    const attachmentId = await buildCeilingForm(h, year, { year, ceilingMinor: 1_000_000_000, reserveMinor: 0 });
+    renameSheet.mockRestore();
 
     const xlsx = { attachmentId, unreadable: true };
     expect(h.dataOf(await check(year).expect(200))).toMatchObject(xlsx);
