@@ -309,17 +309,19 @@ export class PurchaseInvoiceConfirmationService {
     row: PurchaseInvoiceRow,
     code: 'PURCHASE_INVOICE_CONFIRMED' | 'PURCHASE_INVOICE_RETURNED',
   ): Promise<void> {
-    await this.signingVerify.notifyInApp(tx, {
-      organizationId: row.organizationId,
-      recipientEmployeeId: await this.plans.recipientOf(row, tx),
-      code,
-      subject: { type: 'PURCHASE_INVOICE', id: row.id },
-      params: {
-        purchaseInvoiceId: row.id,
-        linkKind: row.linkKind,
-        servicePeriodMonth: row.serviceMonth.toISOString().slice(0, 7),
-      },
-      eventKey: `${code}:${row.id}`,
-    });
+    for (const recipientEmployeeId of await this.plans.recipientsOf(row, tx)) {
+      await this.signingVerify.notifyInApp(tx, {
+        organizationId: row.organizationId,
+        recipientEmployeeId,
+        code,
+        subject: { type: 'PURCHASE_INVOICE', id: row.id },
+        params: {
+          purchaseInvoiceId: row.id,
+          linkKind: row.linkKind,
+          servicePeriodMonth: row.serviceMonth.toISOString().slice(0, 7),
+        },
+        eventKey: `${code}:${row.id}`,
+      });
+    }
   }
 }

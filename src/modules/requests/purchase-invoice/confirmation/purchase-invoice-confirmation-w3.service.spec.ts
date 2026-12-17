@@ -221,7 +221,7 @@ function build(
       poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf,
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
-      recipientOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve(r.submittedByEmployeeId)),
+      recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),
     } as unknown as PurchaseInvoicePlanService,
     { getValue } as unknown as OperatingParametersApi,
     signingVerify,

@@ -41,7 +41,10 @@ export class SeatPurchaseInvoiceDueService {
     const periodBySub = new Map(periodRows.map((p) => [p.subscriptionId, p]));
 
     const candidateEmployees = [
-      ...new Set(periodRows.map((p) => p.responsibleItAdminEmployeeId).filter((id): id is string => id !== null)),
+      ...new Set([
+        ...periodRows.map((p) => p.responsibleItAdminEmployeeId).filter((id): id is string => id !== null),
+        ...overdue.map((purchase) => purchase.recordedByEmployeeId),
+      ]),
     ];
     const usableItAdmins = await this.identity.findUsableItAdminEmployeeIds(candidateEmployees);
     const superAdmin = await this.identity.findUsableSuperAdminEmployeeId();
@@ -56,6 +59,8 @@ export class SeatPurchaseInvoiceDueService {
         responsible,
         responsibleUsable: responsible !== null && usableItAdmins.has(responsible),
         superAdmin,
+        recorder: purchase.recordedByEmployeeId,
+        recorderUsable: usableItAdmins.has(purchase.recordedByEmployeeId),
       });
       const result = await this.notifyPurchase(organizationId, purchase, subscriptionId, recipients);
       told += result.told;

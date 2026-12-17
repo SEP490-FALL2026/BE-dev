@@ -19,7 +19,17 @@ export interface CeilingPart {
   pricing: SeatPricing;
 }
 
+export type ResubmissionCapacity = 'SUBSCRIPTION_RESPONSIBLE' | 'RETURNED_INVOICE_SUBMITTER';
+export type SubmitterCapacity = ResubmissionCapacity | 'PURCHASE_RECORDER';
+
+export interface ResubmissionGrant {
+  returnedInvoiceId: string;
+  seatPurchaseId: string;
+  capacity: ResubmissionCapacity;
+}
+
 export interface LinkFacts {
+  submitterCapacity?: SubmitterCapacity;
   organizationId: string;
   link: PurchaseInvoiceLink;
   vendorId: string;
@@ -72,6 +82,7 @@ export interface PurchaseInvoiceMoney {
 
 /** What a preview tells and what a submission keeps: the invoice read against its request or subscription, its invoices before, and the budget. */
 export interface PurchaseInvoicePlan {
+  submitterCapacity: SubmitterCapacity | null;
   organizationId: string;
   link: PurchaseInvoiceLink;
   vendorId: string;

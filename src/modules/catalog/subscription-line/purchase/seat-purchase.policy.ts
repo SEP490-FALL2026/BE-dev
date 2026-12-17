@@ -137,16 +137,18 @@ export function seatPurchaseRecipients(input: {
   return input.superAdmin !== null && input.superAdmin !== input.actor ? [input.superAdmin] : [];
 }
 
-/** Resolves responsible IT Admin or usable Super Admin for `SEAT_PURCHASE_INVOICE_OVERDUE`. */
+/** Resolves usable IT Admins for a purchase reminder, with a Super Admin fallback. */
 export function overduePurchaseInvoiceRecipients(input: {
   responsible: string | null;
   responsibleUsable: boolean;
   superAdmin: string | null;
+  recorder: string;
+  recorderUsable: boolean;
 }): string[] {
-  if (input.responsible !== null && input.responsibleUsable) {
-    return [input.responsible];
-  }
-
+  const recipients = new Set<string>();
+  if (input.responsible !== null && input.responsibleUsable) recipients.add(input.responsible);
+  if (input.recorderUsable) recipients.add(input.recorder);
+  if (recipients.size > 0) return [...recipients];
   return input.superAdmin !== null ? [input.superAdmin] : [];
 }
 

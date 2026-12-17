@@ -34,6 +34,7 @@ import type {
   PoolExpectationFacts,
   PurchaseInvoiceMoney,
   PurchaseInvoicePlan,
+  ResubmissionGrant,
 } from './purchase-invoice.types';
 import {
   collectSegmentDepartments,
@@ -175,13 +176,21 @@ export class PurchaseInvoicePlanService {
   }
 
   /** Who is told what became of the invoice (`QĐ-118f`): the IT Admin who answers for it now. */
-  recipientOf(row: Parameters<PurchaseInvoiceSubscriptionLinkService['recipientOf']>[0], tx: DbTx): Promise<string> {
-    return this.subscriptionLink.recipientOf(row, tx);
+  recipientsOf(
+    row: Parameters<PurchaseInvoiceSubscriptionLinkService['recipientsOf']>[0],
+    tx: DbTx,
+  ): Promise<string[]> {
+    return this.subscriptionLink.recipientsOf(row, tx);
   }
 
   /** Throws PurchaseInvoiceRefusedError and the money errors of `core/money`. */
-  async plan(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput, tx?: DbTx): Promise<PurchaseInvoicePlan> {
-    const facts = await this.factsOf(actor, form, tx);
+  async plan(
+    actor: AuthenticatedPrincipal,
+    form: PurchaseInvoiceFormInput,
+    tx?: DbTx,
+    grant?: ResubmissionGrant,
+  ): Promise<PurchaseInvoicePlan> {
+    const facts = await this.factsOf(actor, form, tx, grant);
     const today = await this.organizationReads.businessToday(new Date(), tx);
     const dateRefusal = invoiceDatesRefusal({
       issuedOn: form.issuedOn,
@@ -193,10 +202,18 @@ export class PurchaseInvoicePlanService {
       throw new PurchaseInvoiceRefusedError(reason, undefined, extra);
     }
 
-    return this.read(facts, form, await this.moneyOf(form, tx), tx);
+    return {
+      ...(await this.read(facts, form, await this.moneyOf(form, tx), tx)),
+      submitterCapacity: grant?.capacity ?? facts.submitterCapacity ?? null,
+    };
   }
 
-  private async factsOf(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput, tx?: DbTx): Promise<LinkFacts> {
+  private async factsOf(
+    actor: AuthenticatedPrincipal,
+    form: PurchaseInvoiceFormInput,
+    tx?: DbTx,
+    grant?: ResubmissionGrant,
+  ): Promise<LinkFacts> {
     const scope = await this.subscriptionLink.actingScopeOf(actor.employeeId, tx);
     const serviceMonth = `${form.servicePeriodMonth}-01`;
 
@@ -221,6 +238,7 @@ export class PurchaseInvoicePlanService {
           form.link.seatPurchaseId ?? null,
           form.link.subscriptionLineIds ?? [],
           tx,
+          grant,
         );
   }
 
@@ -370,7 +388,7 @@ export class PurchaseInvoicePlanService {
     form: PurchaseInvoiceFormInput,
     money: PurchaseInvoiceMoney,
     tx?: DbTx,
-  ): Promise<PurchaseInvoicePlan> {
+  ): Promise<Omit<PurchaseInvoicePlan, 'submitterCapacity'>> {
     const serviceMonth = `${form.servicePeriodMonth}-01`;
     const earlier = await this.invoices.earlierOf(linkScopeOf(facts.link), tx);
     const period = labelOfPurchaseInvoice({
