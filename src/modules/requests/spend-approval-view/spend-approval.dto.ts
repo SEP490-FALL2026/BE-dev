@@ -1,3 +1,4 @@
+import { planSwitchBriefSchema } from '../plan-switch/plan-switch-brief.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { z } from 'zod';
@@ -181,6 +182,7 @@ const approvalSummarySchema = z.strictObject({
   slaWorkingDays: z.number().int().positive(),
   /** The business day the step is due as YYYY-MM-DD, counted on the calendar of the organization. */
   dueOn: responseBusinessDate,
+  planSwitch: planSwitchBriefSchema.nullable(),
   plan: z.strictObject({ planId: z.uuid(), planName: z.string(), applicationName: z.string() }).nullable(),
   softwareName: z.string().nullable(),
   requester: employeeRef,

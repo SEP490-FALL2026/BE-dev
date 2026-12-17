@@ -27,6 +27,7 @@ const makeRow = (id: string): MyRequestRow => ({
   requesterEmployeeId: 'emp-1',
   departmentId: 'dep-1',
   planId: 'plan-1',
+  switchFromAssignmentId: null,
   termMonths: 6,
   expectedEndDate: null,
   submittedAt: new Date('2026-10-30T02:00:00.000Z'),
@@ -81,6 +82,7 @@ function createHarness() {
     catalog as unknown as CatalogApi,
     tickets as unknown as RequestTicketRepo,
     spendDecisions as unknown as SpendDecisionRepo,
+    { briefsOf: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return { service, requests, facts, tickets, spendDecisions };

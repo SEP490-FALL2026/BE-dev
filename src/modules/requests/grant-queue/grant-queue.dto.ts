@@ -1,3 +1,4 @@
+import { planSwitchBriefSchema } from '../plan-switch/plan-switch-brief.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -44,6 +45,7 @@ const grantQueueItemSchema = z.strictObject({
   lineCount: z.number().int().positive(),
   /** The verdict of the IT Admin on a service account; null for any other request. */
   boundaryState: z.enum(['PENDING', 'ACCEPTED', 'REJECTED']).nullable(),
+  planSwitch: planSwitchBriefSchema.nullable(),
   plan: z.strictObject({
     planId: z.uuid(),
     planName: z.string(),

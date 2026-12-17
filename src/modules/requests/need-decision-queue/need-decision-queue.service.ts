@@ -1,3 +1,4 @@
+import { PlanSwitchBriefsService } from '../plan-switch/plan-switch-briefs.service';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -26,6 +27,7 @@ export class NeedDecisionQueueService {
     private readonly wireView: SpendWireViewService,
     private readonly deadlines: StepDueOnService,
     private readonly tickets: RequestTicketRepo,
+    private readonly switches: PlanSwitchBriefsService,
   ) {}
 
   /** The need steps waiting for the caller, the oldest first. */
@@ -38,10 +40,15 @@ export class NeedDecisionQueueService {
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     });
-    const lookups = await this.lookupsFor(rows);
+    const [lookups, planSwitches] = await Promise.all([
+      this.lookupsFor(rows),
+      this.switches.briefsOf(
+        rows.map(({ requestId, request }) => ({ requestId, fromAssignmentId: request.switchFromAssignmentId })),
+      ),
+    ]);
 
     return pageOf(
-      rows.map((row) => needQueueItemOf(row, lookups)),
+      rows.map((row) => needQueueItemOf(row, lookups, planSwitches.get(row.requestId) ?? null)),
       total,
       query.page,
       query.pageSize,

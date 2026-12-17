@@ -79,6 +79,7 @@ function createHarness() {
     wireView as unknown as SpendWireViewService,
     deadlines as unknown as StepDueOnService,
     tickets as unknown as RequestTicketRepo,
+    { briefsOf: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return { service, steps, tickets };

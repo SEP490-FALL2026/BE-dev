@@ -12,6 +12,7 @@ const waiting: WaitingRequestRow = {
   type: 'GRANT',
   boundaryState: null,
   planId: 'p1',
+  switchFromAssignmentId: null,
   departmentId: 'd1',
   requesterEmployeeId: 'e1',
   beneficiaryEmployeeId: 'e2',
@@ -38,7 +39,9 @@ function serviceWith(found: { plans: unknown[]; departments: unknown[] }): Grant
   const pool = { getStockOfPlans: () => Promise.resolve(new Map()) } as unknown as LicensingPoolStockApi;
   const grants = { listGrantExecutionsOfRequests: () => Promise.resolve([]) } as unknown as LicensingOpenGrantsApi;
 
-  return new GrantQueueService(queue, catalog, organization, identity, pool, grants);
+  return new GrantQueueService(queue, catalog, organization, identity, pool, grants, {
+    briefsOf: jest.fn().mockResolvedValue(new Map()),
+  } as never);
 }
 
 const actor = { employeeId: 'it1' } as AuthenticatedPrincipal;

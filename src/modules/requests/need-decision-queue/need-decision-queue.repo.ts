@@ -26,6 +26,7 @@ const ROW_SELECT = {
     select: {
       type: true,
       planId: true,
+      switchFromAssignmentId: true,
       departmentId: true,
       requesterEmployeeId: true,
       businessReason: true,

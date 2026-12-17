@@ -1,3 +1,4 @@
+import type { PlanSwitchBrief } from '../plan-switch/plan-switch-brief.dto';
 import { formatAmount } from '../../../core/money/money';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -104,11 +105,16 @@ function reserveDrawWire(draw: SubmissionDraw | null, money: SnapshotFacts['mone
 }
 
 /** A row of the queue (`US-06-01` AC-1): what the request is, what it costs, the first code of its check, and who holds which step. */
-export function approvalSummaryOf(row: OpenSpendRow, lookups: QueueLookups): ApprovalSummaryWire {
+export function approvalSummaryOf(
+  row: OpenSpendRow,
+  lookups: QueueLookups,
+  planSwitch: PlanSwitchBrief | null = null,
+): ApprovalSummaryWire {
   const { request } = row;
   const { requester, beneficiary, center } = partiesOf(row, lookups);
 
   return {
+    planSwitch,
     requestId: row.requestId,
     routing: {
       mode: request.routingMode ?? 'VIA_HEAD',

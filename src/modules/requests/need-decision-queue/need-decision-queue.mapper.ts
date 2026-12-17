@@ -1,3 +1,4 @@
+import type { PlanSwitchBrief } from '../plan-switch/plan-switch-brief.dto';
 import { fromDateColumn } from '../../../core/business-date';
 import { formatAmount } from '../../../core/money/money';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
@@ -43,7 +44,11 @@ function pricingOf(request: NeedQueueRow['request'], units: ReadonlyMap<string, 
 }
 
 /** One row of the queue of the need steps: what the request is, how long the step may wait, and what the caller decides. */
-export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): NeedQueueItemWire {
+export function needQueueItemOf(
+  row: NeedQueueRow,
+  lookups: NeedQueueLookups,
+  planSwitch: PlanSwitchBrief | null = null,
+): NeedQueueItemWire {
   const { request } = row;
   const deciderRole = deciderRoleOf(row.routingRow);
   const isGroup = request.type === 'GROUP_GRANT';
@@ -55,6 +60,7 @@ export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): N
   );
 
   return {
+    planSwitch,
     requestId: row.requestId,
     stepId: row.id,
     stepKind: 'NEED',

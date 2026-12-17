@@ -1,3 +1,4 @@
+import { planSwitchBriefSchema } from '../plan-switch/plan-switch-brief.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -110,6 +111,7 @@ export const myRequestSummarySchema = z.strictObject({
 });
 
 export const myRequestItemSchema = myRequestSummarySchema.extend({
+  planSwitch: planSwitchBriefSchema.nullable(),
   ticketRef: ticketRefSchema.nullable(),
 });
 

@@ -164212,6 +164212,21 @@
                       "minimum": 0
                     },
                     "dueOn": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "plan": {
                       "type": "object",
                       "properties": {
@@ -164366,6 +164381,7 @@
                     "openedAt",
                     "slaWorkingDays",
                     "dueOn",
+                    "planSwitch",
                     "plan",
                     "softwareName",
                     "requester",
@@ -165219,6 +165235,21 @@
                       "minimum": 0
                     },
                     "dueOn": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "plan": {
                       "type": "object",
                       "properties": {
@@ -165309,6 +165340,7 @@
                     "assignedAt",
                     "slaWorkingDays",
                     "dueOn",
+                    "planSwitch",
                     "plan",
                     "softwareName",
                     "requester",
@@ -165378,6 +165410,21 @@
                     "boundaryState": {
                       "type": "string",
                       "enum": ["PENDING", "ACCEPTED", "REJECTED", null],
+                      "nullable": true
+                    },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
                       "nullable": true
                     },
                     "plan": {
@@ -165491,6 +165538,7 @@
                     "type",
                     "lineCount",
                     "boundaryState",
+                    "planSwitch",
                     "plan",
                     "department",
                     "beneficiary",
@@ -170046,6 +170094,21 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "ticketRef": {
                       "type": "object",
                       "properties": {
@@ -170079,6 +170142,7 @@
                     "canWithdraw",
                     "involvement",
                     "myLine",
+                    "planSwitch",
                     "ticketRef"
                   ],
                   "additionalProperties": false

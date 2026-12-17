@@ -74,6 +74,7 @@ export interface MyRequestRow {
   requesterEmployeeId: string;
   departmentId: string;
   planId: string | null;
+  switchFromAssignmentId: string | null;
   termMonths: number | null;
   expectedEndDate: BusinessDate | null;
   submittedAt: Date;
