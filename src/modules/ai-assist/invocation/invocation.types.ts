@@ -7,7 +7,8 @@ import type {
 } from './invocation-content.json';
 
 /** The features of the AI that record their calls; the finance narrative (`US-15-06`) is not one yet. */
-export type AiFeature = 'ACCESS_REQUEST_QUEUE_SUMMARY' | 'ACCESS_REQUEST_ANALYSIS' | 'PURCHASE_INVOICE_READING';
+export type AiFeature =
+  'ACCESS_REQUEST_QUEUE_SUMMARY' | 'ACCESS_REQUEST_ANALYSIS' | 'PURCHASE_INVOICE_READING' | 'CEILING_DOCUMENT_READING';
 
 /**
  * PENDING and RUNNING are live; the others are final. STALE is written only by the purge, to a COMPLETED call whose content it

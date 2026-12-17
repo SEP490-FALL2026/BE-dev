@@ -122,6 +122,11 @@ export class BudgetFactsService {
     return this.parameters.getNonWorkingDates(from, to);
   }
 
+  /** Whether Super Admin trusts verified AI ceiling document readings (`CEILING_AI_TRUSTED`, default `OFF`). */
+  async ceilingAiTrusted(tx?: DbTx): Promise<boolean> {
+    return (await this.parameters.getValue('CEILING_AI_TRUSTED', tx)) === 'ON';
+  }
+
   async organizationId(tx?: DbTx): Promise<string> {
     const organization = await this.organizationReads.getOrganization(tx);
     if (!organization) throw new Error('The installation has no organization.');
