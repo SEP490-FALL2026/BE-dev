@@ -16,7 +16,6 @@ const rightToRevokeSchema = z.strictObject({
   revocable: z
     .boolean()
     .meta({ description: 'A task can take the seat away; false for the kinds with no revocation yet.' }),
-  dataLossOnRemoval: z.boolean(),
   revocationNote: z.string().nullable().meta({ description: 'The note of the plan on how the seat is taken away.' }),
   revocationUnderWay: z.boolean().meta({ description: 'A task of the queue already works on taking it away.' }),
 });

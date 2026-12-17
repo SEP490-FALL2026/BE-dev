@@ -157,9 +157,9 @@ describe('the facade that adds software to the list of a department from the lin
       // What the link of a request to the catalog does in one transaction: the plan is made, then it is linked and listed.
       await tx.$executeRawUnsafe(
         `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level,
-                            revocation_note, data_loss_on_removal, sharing_policy, has_admin_console)
+                            revocation_note, sharing_policy, has_admin_console)
          SELECT $2::uuid, organization_id, application_id, $3, $3, provisioning_type, pricing_model, control_level,
-                revocation_note, data_loss_on_removal, sharing_policy, has_admin_console
+                revocation_note, sharing_policy, has_admin_console
            FROM plans WHERE id = $1::uuid`,
         existing.planId,
         planId,

@@ -20,7 +20,6 @@ interface PlanWire {
   pricingModel: string | null;
   controlLevel: string | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: string | null;
   seatTracking: string;
   workspaceProfile?: ProfileWire | null;
@@ -163,7 +162,6 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
         provisioningType: 'K2',
         pricingModel: 'PER_SEAT',
         controlLevel: 'FULL',
-        dataLossOnRemoval: false,
         sharingPolicy: null,
         seatTracking: 'APPLICABLE',
       });
@@ -298,19 +296,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       );
     });
 
-    it('AC-6: a note about what is lost, with the flag, marks the plan; the flag needs the note; the note alone does not set it', async () => {
+    it('VD-27 rejects dataLossOnRemoval on creation and retains revocation notes', async () => {
       const app = await application();
       const note = 'Cuộc trò chuyện của người bị gỡ không chuyển được';
 
-      const marked = await plan(app, { revocationNote: `  ${note} `, dataLossOnRemoval: true });
-      expect(marked).toMatchObject({ revocationNote: note, dataLossOnRemoval: true });
-      expect(codeOf(await createPlan(k2(app, { dataLossOnRemoval: true })).expect(422))).toBe(
-        'PLAN.DATA_LOSS_NOTE_REQUIRED',
-      );
-      expect(await plan(app, { revocationNote: note })).toMatchObject({
-        revocationNote: note,
-        dataLossOnRemoval: false,
-      });
+      expect(codeOf(await createPlan(k2(app, { dataLossOnRemoval: true })).expect(422))).toBe('VALIDATION_ERROR');
+      const created = await plan(app, { revocationNote: note });
+      expect(created).toMatchObject({ revocationNote: note });
+      expect(created).not.toHaveProperty('dataLossOnRemoval');
     });
 
     it('AC-7: an internal application gets a K5 plan with no pricing, no control level and no seats', async () => {
@@ -433,9 +426,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       expect(codeOf(await patchPlan(created.id, { pricingModel: null }).expect(422))).toBe(
         'PLAN.PRICING_MODEL_REQUIRED',
       );
-      expect(codeOf(await patchPlan(created.id, { dataLossOnRemoval: true }).expect(422))).toBe(
-        'PLAN.DATA_LOSS_NOTE_REQUIRED',
-      );
+      expect(codeOf(await patchPlan(created.id, { dataLossOnRemoval: true }).expect(422))).toBe('VALIDATION_ERROR');
       expect((await auditOf(created.id)).map((event) => event.action)).toEqual(['PLAN.CREATED', 'PLAN.UPDATED']);
     });
 

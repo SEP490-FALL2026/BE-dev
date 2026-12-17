@@ -5,7 +5,6 @@ export const k2 = (key: string, name: string, extra: Partial<DemoPlan> = {}): De
   name,
   provisioningType: 'K2',
   controlLevel: 'FULL',
-  dataLossOnRemoval: false,
   sharingPolicy: 'NOT_ALLOWED',
   ...extra,
 });
@@ -15,7 +14,6 @@ export const k4 = (key: string, name: string, extra: Partial<DemoPlan> = {}): De
   name,
   provisioningType: 'K4',
   controlLevel: 'FULL',
-  dataLossOnRemoval: false,
   sharingPolicy: 'NOT_ALLOWED',
   ...extra,
 });

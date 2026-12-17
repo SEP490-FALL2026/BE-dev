@@ -53,7 +53,6 @@ const toPlan = (row: PlanRow): PlanRecord => ({
   pricingModel: row.pricingModel,
   controlLevel: row.controlLevel,
   revocationNote: row.revocationNote,
-  dataLossOnRemoval: row.dataLossOnRemoval,
   sharingPolicy: row.sharingPolicy,
   hasAdminConsole: row.hasAdminConsole,
   referencePrice: referencePriceOf(row),
@@ -110,7 +109,6 @@ export class PlanRepo {
         pricingModel: input.pricingModel,
         controlLevel: input.controlLevel,
         revocationNote: input.revocationNote,
-        dataLossOnRemoval: input.dataLossOnRemoval,
         sharingPolicy: input.sharingPolicy,
         hasAdminConsole: input.hasAdminConsole,
         referencePriceMinor: input.referencePrice?.amountMinor ?? null,
@@ -181,7 +179,6 @@ export class PlanRepo {
         ...(changes.pricingModel !== undefined ? { pricingModel: changes.pricingModel } : {}),
         ...(changes.controlLevel !== undefined ? { controlLevel: changes.controlLevel } : {}),
         ...(changes.revocationNote !== undefined ? { revocationNote: changes.revocationNote } : {}),
-        ...(changes.dataLossOnRemoval !== undefined ? { dataLossOnRemoval: changes.dataLossOnRemoval } : {}),
         ...(changes.sharingPolicy !== undefined ? { sharingPolicy: changes.sharingPolicy } : {}),
         ...(changes.hasAdminConsole !== undefined ? { hasAdminConsole: changes.hasAdminConsole } : {}),
         ...referencePriceColumns(changes.referencePrice),
@@ -262,7 +259,6 @@ export class PlanRepo {
         applicationId: true,
         provisioningType: true,
         revocationNote: true,
-        dataLossOnRemoval: true,
         application: { select: { name: true, logoUrl: true } },
       },
     });
@@ -275,7 +271,6 @@ export class PlanRepo {
       applicationLogoUrl: row.application.logoUrl,
       provisioningType: row.provisioningType,
       revocationNote: row.revocationNote,
-      dataLossOnRemoval: row.dataLossOnRemoval,
     }));
   }
 
@@ -429,7 +424,6 @@ export class PlanRepo {
             keyBinding: true,
             pricingModel: true,
             controlLevel: true,
-            dataLossOnRemoval: true,
             sharingPolicy: true,
             hasAdminConsole: true,
             referencePriceMinor: true,

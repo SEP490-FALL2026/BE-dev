@@ -21,7 +21,6 @@ export function toPlanSummaryWire(plan: PlanSummaryRecord) {
     keyBinding: plan.keyBinding,
     pricingModel: plan.pricingModel,
     controlLevel: plan.controlLevel,
-    dataLossOnRemoval: plan.dataLossOnRemoval,
     sharingPolicy: plan.sharingPolicy,
     hasAdminConsole: plan.hasAdminConsole,
     referencePrice: referencePriceWire(plan.referencePrice),
@@ -46,7 +45,6 @@ export const planAuditSnapshot = (plan: PlanRecord) => ({
   pricingModel: plan.pricingModel,
   controlLevel: plan.controlLevel,
   revocationNote: plan.revocationNote,
-  dataLossOnRemoval: plan.dataLossOnRemoval,
   sharingPolicy: plan.sharingPolicy,
   hasAdminConsole: plan.hasAdminConsole,
   // Minor units of dong as text: the audit keeps no number that could lose digits (ADR-0007).

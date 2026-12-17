@@ -13,10 +13,10 @@ describe('the return of a seat over PostgreSQL (US-05-13)', () => {
   let internalPlan: string;
   let counter = 0;
 
-  const subscriptionOf = async (type: 'K1' | 'K2', note: string | null, dataLoss: boolean) => {
+  const subscriptionOf = async (type: 'K1' | 'K2', note: string | null) => {
     const subscriptionId = await h.subscription(10, type);
     const planId = await h.planOf(subscriptionId);
-    await h.describeRemoval(planId, note, dataLoss);
+    await h.describeRemoval(planId, note);
 
     return { subscriptionId, planId };
   };
@@ -24,9 +24,9 @@ describe('the return of a seat over PostgreSQL (US-05-13)', () => {
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    lossy = await subscriptionOf('K2', NOTE, true);
-    noted = await subscriptionOf('K1', 'Cancel the renewal at the vendor first', false);
-    plain = await subscriptionOf('K2', null, false);
+    lossy = await subscriptionOf('K2', NOTE);
+    noted = await subscriptionOf('K1', 'Cancel the renewal at the vendor first');
+    plain = await subscriptionOf('K2', null);
     internalPlan = await h.plan('K5');
   }, 240000);
 

@@ -23,7 +23,6 @@ import {
   PlanPricingModelNotApplicableError,
   PlanPricingModelNotDerivedError,
   PlanControlLevelRequiredError,
-  PlanDataLossNoteRequiredError,
   PlanInUseBlocksChangeError,
   PlanKeyBindingNotApplicableError,
   PlanTermsBlockTypeChangeError,
@@ -87,8 +86,6 @@ export function toPlanApiException(error: unknown): unknown {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.REFERENCE_PRICE_NOT_APPLICABLE', error.message);
   if (error instanceof PlanControlLevelRequiredError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.CONTROL_LEVEL_REQUIRED', error.message);
-  if (error instanceof PlanDataLossNoteRequiredError)
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.DATA_LOSS_NOTE_REQUIRED', error.message);
   if (error instanceof PlanUpdateEmptyError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.UPDATE_EMPTY', error.message);
   if (error instanceof PlanAdminConsoleNotApplicableError)
@@ -174,7 +171,6 @@ export const PLAN_ERROR_EXAMPLES = {
   REFERENCE_PRICE_NOT_APPLICABLE: example(new PlanReferencePriceNotApplicableError()),
   REFERENCE_COMMITMENT_NOT_APPLICABLE: example(new PlanReferenceCommitmentNotApplicableError()),
   CONTROL_LEVEL_REQUIRED: example(new PlanControlLevelRequiredError()),
-  DATA_LOSS_NOTE_REQUIRED: example(new PlanDataLossNoteRequiredError()),
   UPDATE_EMPTY: example(new PlanUpdateEmptyError()),
   ADMIN_CONSOLE_NOT_APPLICABLE: example(new PlanAdminConsoleNotApplicableError()),
   KEY_BINDING_NOT_APPLICABLE: example(new PlanKeyBindingNotApplicableError()),

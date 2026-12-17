@@ -29,7 +29,7 @@ describe('the departure of a person, the revocations and the closing (integratio
     figma = await h.subscription(60, 'K2');
     canva = await h.subscription(60, 'K2');
     chatgpt = await h.subscription(60, 'K2');
-    await h.describePlan(chatgpt, true, NOTE);
+    await h.describePlan(chatgpt, NOTE);
   }, 300000);
 
   afterAll(async () => {

@@ -87,7 +87,6 @@ export interface DemoPlan {
   /** K4 only: how the plan is bound once bought (default: to an account). `DEVICE_BUNDLED` has no purchase, no price and no key. */
   keyBinding?: 'ACCOUNT' | 'DEVICE_KEY' | 'DEVICE_BUNDLED';
   controlLevel?: 'FULL' | 'PARTIAL' | 'UNCONTROLLABLE';
-  dataLossOnRemoval: boolean;
   revocationNote?: string;
   sharingPolicy?: 'NOT_ALLOWED' | 'ALLOWED';
   /** K4 only: the plan has an admin console at the vendor, so like a K2 plan it needs a workspace profile of two IT Admins (`QĐ-110k`, R-53). */

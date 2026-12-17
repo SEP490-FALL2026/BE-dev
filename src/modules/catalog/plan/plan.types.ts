@@ -29,7 +29,6 @@ export interface PlanRecord {
   pricingModel: PricingModel | null;
   controlLevel: ControlLevel | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: SharingPolicy | null;
   /** A `K4` plan the company administers through a console of the vendor (`R-53`); false for every other kind. */
   hasAdminConsole: boolean;
@@ -114,7 +113,6 @@ export interface NewPlan {
   pricingModel: PricingModel | null;
   controlLevel: ControlLevel | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: SharingPolicy | null;
   hasAdminConsole: boolean;
   referencePrice: ReferencePrice | null;
@@ -128,7 +126,6 @@ export interface PlanChanges {
   pricingModel?: PricingModel | null;
   controlLevel?: ControlLevel | null;
   revocationNote?: string | null;
-  dataLossOnRemoval?: boolean;
   sharingPolicy?: SharingPolicy | null;
   hasAdminConsole?: boolean;
   referencePrice?: ReferencePrice | null;

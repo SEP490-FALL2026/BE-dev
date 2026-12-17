@@ -4,7 +4,6 @@ import {
   PlanPricingModelNotDerivedError,
   PlanReferencePriceNotApplicableError,
   PlanReferencePriceNotVndError,
-  PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
   PlanPricingModelNotApplicableError,
@@ -37,7 +36,7 @@ import {
   seatTrackingOf,
 } from './plan.policy';
 
-const saas = { applicationKind: 'SAAS' as const, dataLossOnRemoval: false, revocationNote: null };
+const saas = { applicationKind: 'SAAS' as const, revocationNote: null };
 
 describe('assertPlanShape', () => {
   it.each([
@@ -137,23 +136,6 @@ describe('assertPlanShape', () => {
         pricingModel: null,
         controlLevel: 'FULL',
       }),
-    ).not.toThrow();
-  });
-
-  it('lets the data-loss flag stand only with a note', () => {
-    const base = {
-      ...saas,
-      provisioningType: 'K2' as const,
-      pricingModel: 'PER_SEAT' as const,
-      controlLevel: 'FULL' as const,
-    };
-
-    expect(() => assertPlanShape({ ...base, dataLossOnRemoval: true, revocationNote: null })).toThrow(
-      PlanDataLossNoteRequiredError,
-    );
-    expect(() => assertPlanShape({ ...base, dataLossOnRemoval: true, revocationNote: 'Chats are lost' })).not.toThrow();
-    expect(() =>
-      assertPlanShape({ ...base, dataLossOnRemoval: false, revocationNote: 'Chats are lost' }),
     ).not.toThrow();
   });
 });

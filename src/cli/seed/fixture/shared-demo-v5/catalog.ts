@@ -28,7 +28,6 @@ const APPLICATIONS: DemoApplication[] = [
   ]), // P04
   app('figma', 'Figma', 'Figma', 'Thiết kế & sáng tạo', [
     k2('figma-professional', 'Professional (Full seat)', {
-      dataLossOnRemoval: true,
       revocationNote: 'Chuyển quyền sở hữu các tệp thiết kế cá nhân sang thư mục của phòng trước khi gỡ.',
     }),
     k2('figma-professional-dev', 'Professional (Dev seat)'),
@@ -42,7 +41,6 @@ const APPLICATIONS: DemoApplication[] = [
       name: 'Google AI Pro',
       provisioningType: 'K1',
       controlLevel: 'PARTIAL',
-      dataLossOnRemoval: false,
       sharingPolicy: 'NOT_ALLOWED',
       referencePrice: '500000',
       referenceCommitmentMonths: 1,
@@ -61,7 +59,6 @@ const APPLICATIONS: DemoApplication[] = [
         name: 'Pro',
         provisioningType: 'K1',
         controlLevel: 'PARTIAL',
-        dataLossOnRemoval: false,
         sharingPolicy: 'NOT_ALLOWED',
         referencePrice: '500000',
         referenceCommitmentMonths: 1,
@@ -81,7 +78,6 @@ const APPLICATIONS: DemoApplication[] = [
         name: 'Plus',
         provisioningType: 'K1',
         controlLevel: 'PARTIAL',
-        dataLossOnRemoval: false,
         sharingPolicy: 'NOT_ALLOWED',
         referencePrice: '500000',
         referenceCommitmentMonths: 1,

@@ -114,7 +114,7 @@ describe('plan routes (e2e, no database)', () => {
       ['a pricing model that is not one', { ...VALID_PLAN, pricingModel: 'PER_USER' }],
       ['a control level outside the three (AC-5)', { ...VALID_PLAN, controlLevel: 'MOSTLY' }],
       ['a sharing policy that is not one', { ...VALID_PLAN, sharingPolicy: 'MAYBE' }],
-      ['a flag that is not a boolean', { ...VALID_PLAN, dataLossOnRemoval: 'yes' }],
+      ['the removed data-loss field', { ...VALID_PLAN, dataLossOnRemoval: true }],
       ['a note that is not text', { ...VALID_PLAN, revocationNote: 7 }],
       ['an unknown field', { ...VALID_PLAN, seats: 10 }],
     ])('turns away a POST with %s, 422 VALIDATION_ERROR', async (_name, body) => {

@@ -66,7 +66,6 @@ export interface DeclarePlanInput {
   pricingModel?: PricingModel;
   controlLevel?: ControlLevel;
   revocationNote?: string | null;
-  dataLossOnRemoval?: boolean;
   sharingPolicy?: SharingPolicy;
   /** A `K4` plan only (`R-53`); any other kind that gives it is refused. */
   hasAdminConsole?: boolean;
@@ -82,7 +81,6 @@ export interface UpdatePlanInput {
   pricingModel?: PricingModel | null;
   controlLevel?: ControlLevel | null;
   revocationNote?: string | null;
-  dataLossOnRemoval?: boolean;
   sharingPolicy?: SharingPolicy | null;
   hasAdminConsole?: boolean;
   /** `null` clears the reference price (`QĐ-113a`). */
@@ -169,7 +167,6 @@ export class PlanService {
           pricingModel: input.pricingModel ?? derivedPricingModel(input.provisioningType),
           controlLevel: input.controlLevel ?? null,
           revocationNote,
-          dataLossOnRemoval: input.dataLossOnRemoval ?? false,
           sharingPolicy: input.sharingPolicy ?? null,
           hasAdminConsole: input.hasAdminConsole ?? false,
           referencePrice,
@@ -225,7 +222,6 @@ export class PlanService {
           pricingModel: this.pricingModelOf(current, input),
           controlLevel: input.controlLevel === undefined ? current.controlLevel : input.controlLevel,
           revocationNote: revocationNote === undefined ? current.revocationNote : revocationNote,
-          dataLossOnRemoval: input.dataLossOnRemoval ?? current.dataLossOnRemoval,
           sharingPolicy: input.sharingPolicy === undefined ? current.sharingPolicy : input.sharingPolicy,
           // The flag belongs to a K4 plan: a plan that stops being one loses it (the row says so too), and one that is not K4 cannot be given it.
           hasAdminConsole:
@@ -407,7 +403,6 @@ function changesOf(current: PlanRecord, next: PlanState): PlanChanges {
   if (next.pricingModel !== current.pricingModel) changes.pricingModel = next.pricingModel;
   if (next.controlLevel !== current.controlLevel) changes.controlLevel = next.controlLevel;
   if (next.revocationNote !== current.revocationNote) changes.revocationNote = next.revocationNote;
-  if (next.dataLossOnRemoval !== current.dataLossOnRemoval) changes.dataLossOnRemoval = next.dataLossOnRemoval;
   if (next.sharingPolicy !== current.sharingPolicy) changes.sharingPolicy = next.sharingPolicy;
   if (next.hasAdminConsole !== current.hasAdminConsole) changes.hasAdminConsole = next.hasAdminConsole;
   if (!samePrice(next.referencePrice, current.referencePrice)) changes.referencePrice = next.referencePrice;

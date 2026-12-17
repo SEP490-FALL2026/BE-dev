@@ -33,7 +33,6 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
     pricing?: string | null;
     control?: string | null;
     note?: string | null;
-    dataLoss?: boolean;
   }
   const insertPlan = (input: PlanInput) => {
     const type = input.type ?? 'K2';
@@ -42,8 +41,8 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
     return sqlState(
       sql,
       `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
-         control_level, revocation_note, data_loss_on_removal, key_binding)
-       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10, $11::"PlanKeyBinding")`,
+         control_level, revocation_note, key_binding)
+       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10::"PlanKeyBinding")`,
       [
         randomUUID(),
         organizationId,
@@ -54,7 +53,6 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
         input.pricing === undefined ? (type === 'K5' ? null : 'PER_SEAT') : input.pricing,
         input.control === undefined ? (type === 'K5' ? null : 'FULL') : input.control,
         input.note ?? null,
-        input.dataLoss ?? false,
         type === 'K4' ? 'ACCOUNT' : null,
       ],
     );
@@ -139,12 +137,6 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
       expect(
         await insertPlan({ type: 'K5', applicationId: internalId, name: 'Internal plan', control: null }),
       ).toBeNull();
-    });
-
-    it('lets the data-loss flag stand only with a note saying what is lost', async () => {
-      expect(await insertPlan({ dataLoss: true, note: null })).toBe('23514');
-      expect(await insertPlan({ dataLoss: true, note: 'Chats of a removed member cannot be moved' })).toBeNull();
-      expect(await insertPlan({ dataLoss: false, note: 'A note without the flag' })).toBeNull();
     });
 
     it('refuses a second plan of the same normalized name in an application, allows it in another', async () => {

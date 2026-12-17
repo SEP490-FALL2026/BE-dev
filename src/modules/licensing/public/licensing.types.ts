@@ -550,7 +550,6 @@ export interface PersonalSeat {
   applicationName: string;
   provisioningType: ProvisioningKind;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   subscriptionId: string | null;
   /** Why the seat was given, as the Assignment kept it (`US-03-07`: the head who reviews it reads it). */
   grantReason: string | null;

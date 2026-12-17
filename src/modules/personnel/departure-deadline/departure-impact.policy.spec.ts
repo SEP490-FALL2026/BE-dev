@@ -29,19 +29,17 @@ describe('a seat the departure would take away', () => {
     applicationName: 'Figma',
     provisioningType: 'K2',
     revocationNote: null,
-    dataLossOnRemoval: false,
     revocation: null,
     ...extra,
   });
 
   it('says what the seat is, how it is taken away and whether a task already works on it', () => {
-    expect(rightToRevokeOf(seat({ dataLossOnRemoval: true, revocationNote: 'Export first' }))).toEqual({
+    expect(rightToRevokeOf(seat({ revocationNote: 'Export first' }))).toEqual({
       assignmentId: 'asg-1',
       application: { id: 'app-1', name: 'Figma' },
       plan: { id: 'plan-1', name: 'Team' },
       provisioningType: 'K2',
       revocable: true,
-      dataLossOnRemoval: true,
       revocationNote: 'Export first',
       revocationUnderWay: false,
     });

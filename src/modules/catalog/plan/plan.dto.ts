@@ -42,7 +42,6 @@ export const declarePlanBodySchema = z.strictObject({
   pricingModel: pricingModel.optional(),
   controlLevel: controlLevel.optional(),
   revocationNote: note.nullable().optional(),
-  dataLossOnRemoval: z.boolean().optional(),
   sharingPolicy: sharingPolicy.optional(),
   hasAdminConsole: z.boolean().optional(),
   referencePrice: referencePrice.optional(),
@@ -57,7 +56,6 @@ export const updatePlanBodySchema = z.strictObject({
   pricingModel: pricingModel.nullable().optional(),
   controlLevel: controlLevel.nullable().optional(),
   revocationNote: note.nullable().optional(),
-  dataLossOnRemoval: z.boolean().optional(),
   sharingPolicy: sharingPolicy.nullable().optional(),
   hasAdminConsole: z.boolean().optional(),
   referencePrice: referencePrice.nullable().optional().meta({
@@ -146,7 +144,6 @@ const planSummarySchema = z.strictObject({
   keyBinding: keyBinding.nullable(),
   pricingModel: pricingModel.nullable(),
   controlLevel: controlLevel.nullable(),
-  dataLossOnRemoval: z.boolean(),
   sharingPolicy: sharingPolicy.nullable(),
   /** A `K4` plan the company administers through a console of the vendor needs two IT Admins there (`R-53`); false for every other kind. */
   hasAdminConsole: z.boolean(),

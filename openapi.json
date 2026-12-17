@@ -25311,7 +25311,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25424,17 +25424,6 @@
                       "error": {
                         "code": "PLAN.CONTROL_LEVEL_REQUIRED",
                         "message": "A plan of kind K1, K2 or K4 names its default control level.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.DATA_LOSS_NOTE_REQUIRED": {
-                    "summary": "A plan marked as losing data on removal says in the note what is lost.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.DATA_LOSS_NOTE_REQUIRED",
-                        "message": "A plan marked as losing data on removal says in the note what is lost.",
                         "requestId": "req_example"
                       }
                     }
@@ -25982,7 +25971,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -26073,17 +26062,6 @@
                       "error": {
                         "code": "PLAN.CONTROL_LEVEL_REQUIRED",
                         "message": "A plan of kind K1, K2 or K4 names its default control level.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.DATA_LOSS_NOTE_REQUIRED": {
-                    "summary": "A plan marked as losing data on removal says in the note what is lost.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.DATA_LOSS_NOTE_REQUIRED",
-                        "message": "A plan marked as losing data on removal says in the note what is lost.",
                         "requestId": "req_example"
                       }
                     }
@@ -130667,7 +130645,6 @@
                       "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                     },
                     "revocationNote": { "type": "string", "nullable": true },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "grantReason": { "type": "string", "nullable": true },
                     "effectiveFrom": { "type": "string" },
                     "validUntil": { "type": "string", "nullable": true },
@@ -130759,7 +130736,6 @@
                     "plan",
                     "provisioningType",
                     "revocationNote",
-                    "dataLossOnRemoval",
                     "grantReason",
                     "effectiveFrom",
                     "validUntil",
@@ -130954,7 +130930,6 @@
                       "type": "boolean",
                       "description": "A task can take the seat away; false for the kinds with no revocation yet."
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "revocationNote": {
                       "description": "The note of the plan on how the seat is taken away.",
                       "type": "string",
@@ -130971,7 +130946,6 @@
                     "plan",
                     "provisioningType",
                     "revocable",
-                    "dataLossOnRemoval",
                     "revocationNote",
                     "revocationUnderWay"
                   ],
@@ -131110,7 +131084,6 @@
                       "type": "boolean",
                       "description": "A task can take the seat away; false for the kinds with no revocation yet."
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "revocationNote": {
                       "description": "The note of the plan on how the seat is taken away.",
                       "type": "string",
@@ -131127,7 +131100,6 @@
                     "plan",
                     "provisioningType",
                     "revocable",
-                    "dataLossOnRemoval",
                     "revocationNote",
                     "revocationUnderWay"
                   ],
@@ -133686,7 +133658,6 @@
               },
               "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
               "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED"] },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -133805,7 +133776,6 @@
                     "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                     "nullable": true
                   },
-                  "dataLossOnRemoval": { "type": "boolean" },
                   "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
                   "hasAdminConsole": { "type": "boolean" },
                   "referencePrice": {
@@ -133838,7 +133808,6 @@
                   "keyBinding",
                   "pricingModel",
                   "controlLevel",
-                  "dataLossOnRemoval",
                   "sharingPolicy",
                   "hasAdminConsole",
                   "referencePrice",
@@ -134020,7 +133989,6 @@
                       "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                       "nullable": true
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
                     "hasAdminConsole": { "type": "boolean" },
                     "referencePrice": {
@@ -134052,7 +134020,6 @@
                     "keyBinding",
                     "pricingModel",
                     "controlLevel",
-                    "dataLossOnRemoval",
                     "sharingPolicy",
                     "hasAdminConsole",
                     "referencePrice",
@@ -134106,7 +134073,6 @@
           },
           "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
           "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-          "dataLossOnRemoval": { "type": "boolean" },
           "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED"] },
           "hasAdminConsole": { "type": "boolean" },
           "referencePrice": {
@@ -134169,7 +134135,6 @@
                 "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                 "nullable": true
               },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -134202,7 +134167,6 @@
               "keyBinding",
               "pricingModel",
               "controlLevel",
-              "dataLossOnRemoval",
               "sharingPolicy",
               "hasAdminConsole",
               "referencePrice",
@@ -134258,7 +134222,6 @@
                 "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                 "nullable": true
               },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -134370,7 +134333,6 @@
               "keyBinding",
               "pricingModel",
               "controlLevel",
-              "dataLossOnRemoval",
               "sharingPolicy",
               "hasAdminConsole",
               "referencePrice",
@@ -134405,7 +134367,6 @@
           },
           "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null], "nullable": true },
           "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-          "dataLossOnRemoval": { "type": "boolean" },
           "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
           "hasAdminConsole": { "type": "boolean" },
           "referencePrice": {
@@ -138419,8 +138380,7 @@
                 "nullable": true
               },
               "vendorName": { "type": "string", "nullable": true },
-              "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
-              "dataLossOnRemoval": { "type": "boolean" }
+              "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true }
             },
             "required": [
               "id",
@@ -138432,8 +138392,7 @@
               "canSubmit",
               "submitBlockedReason",
               "vendorName",
-              "sharingPolicy",
-              "dataLossOnRemoval"
+              "sharingPolicy"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -141083,17 +141042,9 @@
                           "type": "string",
                           "enum": ["K1", "K2", "K3", "K4", "K5"],
                           "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                        },
-                        "dataLossOnRemoval": { "type": "boolean" }
+                        }
                       },
-                      "required": [
-                        "planId",
-                        "planName",
-                        "applicationId",
-                        "applicationName",
-                        "provisioningType",
-                        "dataLossOnRemoval"
-                      ],
+                      "required": ["planId", "planName", "applicationId", "applicationName", "provisioningType"],
                       "additionalProperties": false
                     },
                     "expectedEndDate": { "type": "string" },

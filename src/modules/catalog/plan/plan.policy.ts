@@ -3,7 +3,6 @@ import { normalizeDisplayName } from '../../../core/display-name';
 import {
   PlanControlLevelRequiredError,
   PlanK1AnnualNotOfferedError,
-  PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
   PlanPricingModelNotApplicableError,
@@ -67,8 +66,6 @@ export interface PlanShape {
   provisioningType: ProvisioningType;
   pricingModel: PricingModel | null;
   controlLevel: string | null;
-  dataLossOnRemoval: boolean;
-  revocationNote: string | null;
 }
 
 /**
@@ -87,7 +84,6 @@ export function assertPlanShape(plan: PlanShape): void {
     if (plan.pricingModel === null && plan.provisioningType !== 'K4') throw new PlanPricingModelRequiredError();
     if (plan.controlLevel === null) throw new PlanControlLevelRequiredError();
   }
-  if (plan.dataLossOnRemoval && plan.revocationNote === null) throw new PlanDataLossNoteRequiredError();
 }
 
 /**
