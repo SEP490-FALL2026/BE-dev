@@ -61,7 +61,7 @@ export async function addVersionFormSheet(
   const proposals = [...input.proposalLines].sort((left, right) => left.row - right.row);
   const sheet = workbook.addWorksheet(sheetName);
   const widths = [43, 19, 27, 24, 11, 42, 11, 22, 22, 32];
-  sheet.columns = widths.map((width, index) => ({ width, style: { protection: { locked: index === 0 } } }));
+  sheet.columns = widths.map((width) => ({ width }));
   sheet.getCell('A1').value = layout.title;
   sheet.getCell('A1').font = { bold: true, size: 14 };
   const values = [input.year, input.costCenterCode, input.departmentName, input.versionId];
@@ -103,6 +103,5 @@ export async function addVersionFormSheet(
     sheet.getCell(baseRow + index, 3).value = label;
     sheet.getCell(baseRow + index, 9).value = totals[index];
   });
-  await sheet.protect('', { insertRows: true, deleteRows: true });
-  return sheet;
+  return Promise.resolve(sheet);
 }
