@@ -7,6 +7,7 @@ import {
   BudgetAttachmentAlreadyRemovedError,
   BudgetAttachmentFileInvalidError,
   BudgetAttachmentForbiddenRoleError,
+  BudgetAttachmentInUseError,
   BudgetAttachmentLimitReachedError,
   BudgetAttachmentNotAReaderError,
   BudgetAttachmentNotAttachableError,
@@ -19,7 +20,7 @@ import {
   BudgetAttachmentUploadMismatchError,
   BudgetAttachmentUploadPendingError,
 } from './budget-attachment.errors';
-import { ALLOWED_EXTENSIONS } from './budget-attachment.policy';
+import { ALLOWED_EXTENSIONS, CEILING_EXTENSIONS } from './budget-attachment.policy';
 
 const refuse = (
   status: HttpStatus,
@@ -65,6 +66,9 @@ export function toBudgetAttachmentApiException(error: unknown): unknown {
       limit: error.limit,
     });
   }
+  if (error instanceof BudgetAttachmentInUseError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_ATTACHMENT.IN_USE', error.message);
+  }
   if (error instanceof BudgetAttachmentNotAwaitingUploadError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_ATTACHMENT.NOT_AWAITING_UPLOAD', error.message);
   }
@@ -97,10 +101,13 @@ export const BUDGET_ATTACHMENT_ERROR_EXAMPLES = {
   FILE_INVALID_NAME: example(new BudgetAttachmentFileInvalidError('NAME')),
   FILE_INVALID_EMPTY: example(new BudgetAttachmentFileInvalidError('EMPTY')),
   TYPE_NOT_ALLOWED: example(new BudgetAttachmentTypeNotAllowedError(ALLOWED_EXTENSIONS)),
+  CYCLE_TYPE_NOT_ALLOWED: example(new BudgetAttachmentTypeNotAllowedError(CEILING_EXTENSIONS)),
   TOO_LARGE: example(new BudgetAttachmentTooLargeError(10 * 1024 * 1024)),
   UPLOAD_MISMATCH: example(new BudgetAttachmentUploadMismatchError()),
   NOT_ATTACHABLE: example(new BudgetAttachmentNotAttachableError(['<attachment-id>'])),
   LIMIT_REACHED: example(new BudgetAttachmentLimitReachedError(20)),
+  CYCLE_LIMIT_REACHED: example(new BudgetAttachmentLimitReachedError(1)),
+  IN_USE: example(new BudgetAttachmentInUseError()),
   NOT_AWAITING_UPLOAD: example(new BudgetAttachmentNotAwaitingUploadError()),
   UPLOAD_PENDING: example(new BudgetAttachmentUploadPendingError()),
   UPLOAD_EXPIRED: example(new BudgetAttachmentUploadExpiredError()),

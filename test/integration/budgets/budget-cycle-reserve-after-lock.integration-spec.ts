@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { attachedVersionFile } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { BudgetHarness } from '../../support/budget-harness';
 
 const h = new BudgetHarness();
@@ -85,10 +85,17 @@ describe('reserve after lock (budget-pool O-1)', () => {
       "UPDATE budget_versions SET state = 'DRAFT', sent_at = NULL, sent_by_employee_id = NULL WHERE id = $1",
       [versionId],
     );
-    await attachedVersionFile(h.ctx.sql, versionId, h.finance.employeeId);
     const responses = await Promise.all([
       patch({ sharedPoolReserve: h.money(260_000_000), reason: 'Race' }),
-      request(h.server()).post(`/api/v1/budget-versions/${versionId}/submission`).set(h.as(h.finance)),
+      withVersionForm(
+        request(h.server()).post(`/api/v1/budget-versions/${versionId}/submission`).set(h.as(h.finance)),
+        {
+          ctx: h.ctx,
+          storage: h.storage,
+          versionId,
+          employeeId: h.finance.employeeId,
+        },
+      ),
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
     if (responses[0].status === 409) expect(h.codeOf(responses[0])).toBe('BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW');

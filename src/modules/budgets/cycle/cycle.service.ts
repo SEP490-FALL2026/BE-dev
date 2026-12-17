@@ -1,6 +1,7 @@
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
+import { ceilingDocumentOf } from './ceiling-document.policy';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -16,6 +17,7 @@ import {
   BudgetCycleReserveLockedByReviewError,
   BudgetCycleNotDraftError,
   BudgetCycleNotFoundError,
+  BudgetCycleHasAttachmentsError,
   BudgetCycleReasonRequiredError,
   BudgetCycleReserveOverCeilingError,
   BudgetCycleYearPastError,
@@ -185,12 +187,15 @@ export class CycleService {
   }
 
   /** Throws BudgetNotAReaderError and BudgetCycleNotFoundError. */
-  async get(actor: AuthenticatedPrincipal, year: number): Promise<CycleWire> {
+  async get(actor: AuthenticatedPrincipal, year: number) {
     await this.facts.requireVersionReader(actor);
     const cycle = await this.cycles.findByYear(await this.facts.organizationId(), year);
     if (!cycle) throw new BudgetCycleNotFoundError();
 
-    return this.wire(cycle, await this.facts.today(new Date()));
+    return {
+      ...(await this.wire(cycle, await this.facts.today(new Date()))),
+      ceilingDocument: ceilingDocumentOf(cycle, false),
+    };
   }
 
   /**
@@ -289,6 +294,7 @@ export class CycleService {
       if (!cycle) throw new BudgetCycleNotFoundError();
       if (isPastYear(year, Number(today.slice(0, 4)))) throw new BudgetCycleYearPastError(year);
       if (judgeDelete(cycleStateOf(cycle, today)).kind !== 'OK') throw new BudgetCycleNotDraftError(year);
+      if (await this.cycles.countAttachments(tx, cycle.id)) throw new BudgetCycleHasAttachmentsError();
       await this.cycles.remove(tx, cycle.id);
       await this.audit.record(
         tx,

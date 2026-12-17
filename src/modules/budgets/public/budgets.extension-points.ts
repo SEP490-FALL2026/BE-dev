@@ -63,6 +63,18 @@ export interface CarriedOverRow {
   state: string;
 }
 
+export function totalsOfRows(rows: readonly CarriedOverRow[], costCenterIds: readonly string[]) {
+  const approved = new Map<string, bigint>();
+  const pendingSpend = new Map<string, bigint>();
+  const wanted = new Set(costCenterIds);
+  for (const row of rows) {
+    if (!wanted.has(row.costCenterId) || row.amountMinor <= 0n) continue;
+    const target = row.group === 'APPROVED' ? approved : pendingSpend;
+    target.set(row.costCenterId, (target.get(row.costCenterId) ?? 0n) + row.amountMinor);
+  }
+  return { approved, pendingSpend };
+}
+
 /**
  * What a Cost Center carries into a year from the year before, in the reporting currency (`QĐ-111ac`, `QĐ-111k`): the amount already saved for that year
  * by the requests approved so far, a right with an end at what the approval kept of it, a right with no end at twelve months of its monthly price of
@@ -112,17 +124,8 @@ export class CarriedOverContributions extends Contributions<CarriedOverContribut
     year: number,
     tx?: DbTx,
   ): Promise<{ approved: Map<string, bigint>; pendingSpend: Map<string, bigint> }> {
-    const approved = new Map<string, bigint>();
-    const pendingSpend = new Map<string, bigint>();
-    if (costCenterIds.length === 0) return { approved, pendingSpend };
-    const wanted = new Set(costCenterIds);
-    for (const row of await this.rowsOf(year, tx)) {
-      if (!wanted.has(row.costCenterId) || row.amountMinor <= 0n) continue;
-      const target = row.group === 'APPROVED' ? approved : pendingSpend;
-      target.set(row.costCenterId, (target.get(row.costCenterId) ?? 0n) + row.amountMinor);
-    }
-
-    return { approved, pendingSpend };
+    const rows = costCenterIds.length === 0 ? [] : await this.rowsOf(year, tx);
+    return totalsOfRows(rows, costCenterIds);
   }
 }
 

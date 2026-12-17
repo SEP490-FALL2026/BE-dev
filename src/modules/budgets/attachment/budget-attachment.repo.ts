@@ -20,6 +20,7 @@ export class BudgetAttachmentRepo {
       objectKey: string;
       uploadedByEmployeeId: string;
       versionId?: string | null;
+      cycleId?: string | null;
     },
   ): Promise<BudgetAttachmentRecord> {
     const row = await tx.budgetAttachment.create({
@@ -33,6 +34,7 @@ export class BudgetAttachmentRepo {
         objectKey: data.objectKey,
         uploadedByEmployeeId: data.uploadedByEmployeeId,
         versionId: data.versionId ?? null,
+        cycleId: data.cycleId ?? null,
       },
     });
 
@@ -121,6 +123,17 @@ export class BudgetAttachmentRepo {
     });
   }
 
+  countAttachedCeiling(tx: DbTx, cycleId: string, extension: string): Promise<number> {
+    return tx.budgetAttachment.count({
+      where: {
+        cycleId,
+        target: 'CYCLE',
+        status: 'ATTACHED',
+        fileName: { endsWith: `.${extension}`, mode: 'insensitive' },
+      },
+    });
+  }
+
   async countAttachedByProposal(tx: DbTx, proposalId: string): Promise<number> {
     return tx.budgetAttachment.count({
       where: {
@@ -140,7 +153,7 @@ export class BudgetAttachmentRepo {
     });
   }
 
-  async markAttachedVersion(tx: DbTx, id: string, finalObjectKey: string, attachedAt: Date): Promise<void> {
+  async markAttached(tx: DbTx, id: string, finalObjectKey: string, attachedAt: Date): Promise<void> {
     await tx.budgetAttachment.update({
       where: { id },
       data: {
@@ -249,10 +262,21 @@ export class BudgetAttachmentRepo {
     versionId: string,
     pagination: { skip: number; take: number },
   ): Promise<{ items: BudgetAttachmentRecord[]; totalItems: number }> {
+    return this.pageAttached({ versionId }, pagination);
+  }
+
+  pageByCycle(cycleId: string, pagination: { skip: number; take: number }) {
+    return this.pageAttached({ cycleId }, pagination);
+  }
+
+  private pageAttached(
+    parent: { versionId: string } | { cycleId: string },
+    pagination: { skip: number; take: number },
+  ): Promise<{ items: BudgetAttachmentRecord[]; totalItems: number }> {
     return this.prisma.$transaction(
       async (tx) => {
         const where = {
-          versionId,
+          ...parent,
           status: { in: ['ATTACHED' as const, 'REMOVED' as const] },
         };
         const items = await tx.budgetAttachment.findMany({

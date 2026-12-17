@@ -17,7 +17,7 @@ import { ROUTE_ERROR_CODES_REDESIGN_PARTS, SUCCESS_MESSAGES_REDESIGN } from './o
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
-import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
+import { ROUTE_ERROR_CODES_BUDGETS, SUCCESS_MESSAGES_BUDGET_VERSIONS } from './openapi-example-route-codes-budgets';
 import { ROUTE_ERROR_CODES_CATALOG } from './openapi-example-route-codes-catalog';
 import { ROUTE_ERROR_CODES_DATA_IMPORT } from './openapi-example-route-codes-data-import';
 import { SUCCESS_MESSAGES_DECISION_ANALYSIS } from './openapi-example-messages-decision-analysis';
@@ -116,6 +116,10 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetCycleList: 'BUDGET_CYCLE.LISTED',
   budgetCyclePackage: 'BUDGET_CYCLE.PACKAGE_FETCHED',
   budgetCycleCreate: 'BUDGET_CYCLE.CREATED',
+  budgetCycleAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
+  budgetCycleAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetCycleAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
+  budgetCycleCeilingDocumentCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_CHECKED',
   budgetReviewPeriodClose: 'BUDGET_REVIEW.CLOSED',
   budgetReviewPeriodGet: 'BUDGET_REVIEW.RETRIEVED',
   budgetReviewPeriodList: 'BUDGET_REVIEW.LISTED',
@@ -141,16 +145,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetProposalWithdraw: 'BUDGET_PROPOSAL.WITHDRAWN',
   budgetSummary: 'BUDGET.SUMMARY_FETCHED',
   budgetTable: 'BUDGET.LISTED',
-  budgetVersionAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
-  budgetVersionAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
-  budgetVersionAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
-  budgetVersionCreate: 'BUDGET_VERSION.CREATED',
-  budgetVersionDecide: 'BUDGET_VERSION.DECIDED',
-  budgetVersionGet: 'BUDGET_VERSION.FETCHED',
-  budgetVersionHistoryList: 'BUDGET_VERSION.HISTORY_LISTED',
-  budgetVersionList: 'BUDGET_VERSION.LISTED',
-  budgetVersionSend: 'BUDGET_VERSION.SENT',
-  budgetVersionUpdate: 'BUDGET_VERSION.UPDATED',
+  ...SUCCESS_MESSAGES_BUDGET_VERSIONS,
   contractCreate: 'CONTRACT.CREATED',
   contractGet: 'CONTRACT.FETCHED',
   contractList: 'CONTRACT.LISTED',
@@ -373,6 +368,9 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
 export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'authLogout 204': 'Signed out: 204 No Content has no body (@RawResponse).',
   'importTemplateGet 200': 'A file (xlsx or csv) sent as raw bytes with its own content type (@RawResponse).',
+  'budgetVersionFormTemplate 200': 'A BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleFormTemplate 200': 'A combined BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleCeilingTemplate 200': 'A BM-13 workbook sent as raw xlsx bytes (@RawResponse).',
   ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};

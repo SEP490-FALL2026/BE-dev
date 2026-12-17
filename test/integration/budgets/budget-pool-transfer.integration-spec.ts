@@ -4,7 +4,7 @@ import { BudgetFactsRepo } from '../../../src/modules/budgets/budget/budget-fact
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
 import { BudgetReviewPoolWatchService } from '../../../src/modules/budgets/review/budget-review-pool-watch.service';
 import { adjustmentCalls } from '../../support/adjustment-calls';
-import { attachedVersionFile } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -44,7 +44,6 @@ describe('Finance transfers between a department and the pool over HTTP and emai
     await h.budgetFor(des, { total: 500_000_000 });
     const proposal = await h.budgetProposed(sending.head, sending.department.unitId, undefined, h.year);
     draftId = (await h.built(proposal.id, { base: h.money(635_000_000), reserve: h.money(0) })).id;
-    await attachedVersionFile(h.ctx.sql, draftId, h.finance.employeeId);
     const subscriptionId = await h.subscription(1, 'K2', {
       monthlyPrice: '1',
       startDate: `${h.year}-01-01`,
@@ -171,10 +170,10 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       await h
         .updateVersion(draftId, { base: { amount: (total - allocated).toString() }, reserve: h.money(0) })
         .expect(200);
-      const response = await request(h.server())
-        .post(`/api/v1/budget-versions/${draftId}/submission`)
-        .set(h.as(h.finance))
-        .expect(status);
+      const response = await withVersionForm(
+        request(h.server()).post(`/api/v1/budget-versions/${draftId}/submission`).set(h.as(h.finance)),
+        { ctx: h.ctx, storage: h.storage, versionId: draftId, employeeId: h.finance.employeeId },
+      ).expect(status);
       if (status === 409) expect(h.codeOf(response)).toBe('BUDGET_VERSION.OVER_CEILING');
     }
   });

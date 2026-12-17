@@ -11,6 +11,7 @@ import {
   budgetRecordView,
   canReadAdjustmentRequestAttachment,
   DOWNLOAD_LINK_SECONDS,
+  isCycleAttachmentTarget,
 } from './budget-attachment.policy';
 import { BudgetAttachmentRepo } from './budget-attachment.repo';
 import type { BudgetAttachmentRecord } from './budget-attachment.types';
@@ -74,7 +75,11 @@ export class BudgetAttachmentLinkService {
       throw new BudgetAttachmentNotFoundError();
     }
 
-    if (record.target === 'PROPOSAL') {
+    if (isCycleAttachmentTarget(record.target)) {
+      if (!actor.roles.includes('FINANCE') && !(await this.facts.isSpendingApprover(actor.employeeId))) {
+        throw new BudgetAttachmentNotFoundError();
+      }
+    } else if (record.target === 'PROPOSAL') {
       await this.assertProposalAccess(actor, record);
     } else if (record.target === 'ADJUSTMENT_REQUEST') {
       await this.assertAdjustmentRequestAccess(actor, record);

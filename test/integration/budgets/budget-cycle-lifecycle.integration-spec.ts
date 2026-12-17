@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { attachedVersionFile } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { BudgetHarness, type VersionWire } from '../../support/budget-harness';
 import { addDays } from '../../support/department-harness';
 import type { ApiAccount } from '../../support/api-accounts';
@@ -525,10 +525,17 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       const proposal = await h.budgetProposed(unit.head, unit.department.unitId, undefined, year);
       const draft = await h.built(proposal.id);
       await h.updateVersion(draft.id, { reserve: money(15_000_000) }).expect(200);
-      await attachedVersionFile(h.ctx.sql, draft.id, h.finance.employeeId);
 
       const directSend = () =>
-        request(h.server()).post(`/api/v1/budget-versions/${draft.id}/submission`).set(h.as(h.finance));
+        withVersionForm(
+          request(h.server()).post(`/api/v1/budget-versions/${draft.id}/submission`).set(h.as(h.finance)),
+          {
+            ctx: h.ctx,
+            storage: h.storage,
+            versionId: draft.id,
+            employeeId: h.finance.employeeId,
+          },
+        );
 
       const refused = await directSend().expect(409);
       expect(h.codeOf(refused)).toBe('BUDGET_CYCLE.NOT_LOCKED');

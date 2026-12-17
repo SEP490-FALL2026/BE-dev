@@ -52565,6 +52565,1090 @@
         "tags": ["subscription-lines"]
       }
     },
+    "/api/v1/budget-versions/{id}/form-template": {
+      "get": {
+        "operationId": "budgetVersionFormTemplate",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The BM-12 workbook for this version.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance downloads BM-12.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The version or its Cost Center does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.VERSION_NOT_FOUND": {
+                    "summary": "The version does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.VERSION_NOT_FOUND",
+                        "message": "The version does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.COST_CENTER_NOT_FOUND": {
+                    "summary": "The Cost Center does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.COST_CENTER_NOT_FOUND",
+                        "message": "The Cost Center does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version cannot be edited or has more than 200 BM-12 lines.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.VERSION_NOT_EDITABLE": {
+                    "summary": "The version is SENT, so it is not changed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.VERSION_NOT_EDITABLE",
+                        "message": "The version is SENT, so it is not changed.",
+                        "details": { "state": "SENT" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_VERSION.FORM_TOO_MANY_LINES": {
+                    "summary": "BM-12 can include up to 200 budget lines.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_VERSION.FORM_TOO_MANY_LINES",
+                        "message": "BM-12 can include up to 200 budget lines.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The identifier is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Download the BM-12 template for a budget version",
+        "tags": ["budget-versions"]
+      }
+    },
+    "/api/v1/budget-versions/{id}/form-check": {
+      "post": {
+        "operationId": "budgetVersionFormCheck",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionFormCheckBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Problems, warnings and the sum of the final amounts. This check does not save the workbook or change the budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/VersionFormCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_VERSION.FORM_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance checks BM-12.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The version or Cost Center does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.VERSION_NOT_FOUND": {
+                    "summary": "The version does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.VERSION_NOT_FOUND",
+                        "message": "The version does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.COST_CENTER_NOT_FOUND": {
+                    "summary": "The Cost Center does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.COST_CENTER_NOT_FOUND",
+                        "message": "The Cost Center does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version cannot be edited.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.VERSION_NOT_EDITABLE": {
+                    "summary": "The version is SENT, so it is not changed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.VERSION_NOT_EDITABLE",
+                        "message": "The version is SENT, so it is not changed.",
+                        "details": { "state": "SENT" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request or selected BM-12 attachment is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Check BM-12 before submitting a budget version",
+        "tags": ["budget-versions"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/form-template": {
+      "get": {
+        "operationId": "budgetCycleFormTemplate",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cycle workbook, with a sheet per editable department and a shared reserve sheet.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance works on budget cycle forms.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A department has too many lines or the whole workbook is too large.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_VERSION.FORM_TOO_MANY_LINES": {
+                    "summary": "BM-12 can include up to 200 budget lines.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_VERSION.FORM_TOO_MANY_LINES",
+                        "message": "BM-12 can include up to 200 budget lines.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.FORM_TOO_LARGE": {
+                    "summary": "Tải mẫu từng phòng.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.FORM_TOO_LARGE",
+                        "message": "Tải mẫu từng phòng.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Download BM-12 for the whole budget cycle",
+        "tags": ["budget-versions"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/ceiling-template": {
+      "get": {
+        "operationId": "budgetCycleCeilingTemplate",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The BM-13 workbook with its year filled in.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance works on budget cycle forms.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Download the BM-13 ceiling template",
+        "tags": ["budget-versions"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/ceiling-document-check": {
+      "post": {
+        "operationId": "budgetCycleCeilingDocumentCheck",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved check of the attached BM-13 workbook.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/CeilingDocumentCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_CYCLE.CEILING_DOCUMENT_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance works on budget cycle forms.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cycle has no attached BM-13 workbook.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING": {
+                    "summary": "The budget cycle has no attached BM-13 workbook.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING",
+                        "message": "The budget cycle has no attached BM-13 workbook.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is invalid or has ended.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CYCLE_YEAR_PAST": {
+                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_YEAR_PAST",
+                        "message": "The year 2025 has passed: its budget cycle can only be read.",
+                        "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read and save the attached BM-13 ceiling check",
+        "tags": ["budget-versions"]
+      }
+    },
     "/api/v1/budget-proposals": {
       "post": {
         "operationId": "budgetProposalSubmit",
@@ -55345,7 +56429,7 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/VersionResponseDto" },
+                    { "$ref": "#/components/schemas/VersionDetailResponseDto" },
                     { "properties": { "message": { "example": "BUDGET_VERSION.FETCHED" } } }
                   ]
                 }
@@ -55522,7 +56606,7 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/VersionResponseDto" },
+                    { "$ref": "#/components/schemas/VersionDetailResponseDto" },
                     { "properties": { "message": { "example": "BUDGET_VERSION.UPDATED" } } }
                   ]
                 }
@@ -55862,16 +56946,41 @@
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SendVersionBodyDto" } } }
+        },
         "responses": {
           "200": {
-            "description": "The version waits for the spending approver. It is sent with one file at least that explains it; no reserve asks a reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).",
+            "description": "The version waits for the spending approver after Finance submits a checked BM-12 workbook. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).",
             "content": {
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/VersionResponseDto" },
+                    { "$ref": "#/components/schemas/VersionDetailResponseDto" },
                     { "properties": { "message": { "example": "BUDGET_VERSION.SENT" } } }
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -56049,8 +57158,50 @@
               }
             }
           },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).",
+            "description": "The request or selected BM-12 attachment is invalid (VALIDATION_ERROR), BM-12 has blocking problems (BUDGET_VERSION.FORM_INVALID), or the year has ended (BUDGET.YEAR_ENDED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -56067,13 +57218,25 @@
                       }
                     }
                   },
-                  "BUDGET_VERSION.ATTACHMENT_REQUIRED": {
-                    "summary": "A version is sent with one file at least that explains it.",
+                  "BUDGET_VERSION.FORM_INVALID": {
+                    "summary": "The BM-12 workbook does not match the budget version.",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "BUDGET_VERSION.ATTACHMENT_REQUIRED",
-                        "message": "A version is sent with one file at least that explains it.",
+                        "code": "BUDGET_VERSION.FORM_INVALID",
+                        "message": "The BM-12 workbook does not match the budget version.",
+                        "details": {
+                          "problems": [
+                            {
+                              "kind": "BASE_MISMATCH",
+                              "row": null,
+                              "column": "Số chốt (VND)",
+                              "expected": "50000000",
+                              "actual": "57000000"
+                            }
+                          ],
+                          "truncated": false
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -59270,7 +60433,7 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/CycleResponseDto" },
+                    { "$ref": "#/components/schemas/CycleDetailResponseDto" },
                     { "properties": { "message": { "example": "BUDGET_CYCLE.FETCHED" } } }
                   ]
                 }
@@ -59913,7 +61076,7 @@
             }
           },
           "409": {
-            "description": "The cycle was opened: only a draft is deleted (BUDGET_CYCLE.NOT_DRAFT).",
+            "description": "Only a draft without attachments can be deleted.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -59926,6 +61089,17 @@
                         "code": "BUDGET_CYCLE.NOT_DRAFT",
                         "message": "The budget cycle of 2027 was opened: only a draft is deleted.",
                         "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_CYCLE.HAS_ATTACHMENTS": {
+                    "summary": "A budget cycle with attachments cannot be deleted.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.HAS_ATTACHMENTS",
+                        "message": "A budget cycle with attachments cannot be deleted.",
                         "requestId": "req_example"
                       }
                     }
@@ -60856,6 +62030,779 @@
         "security": [{ "bearer": [] }],
         "summary": "List requests carrying amounts into a budget cycle for a Cost Center",
         "tags": ["budget-cycles"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/attachments": {
+      "post": {
+        "operationId": "budgetCycleAttachmentDeclare",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateCycleAttachmentDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Upload instructions for a ceiling document or a shared BM-12.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/BudgetAttachmentResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_ATTACHMENT.DECLARED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance edits cycle attachments.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cycle is locked for ceiling changes or the attachment limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.LOCKED": {
+                    "summary": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.LOCKED",
+                        "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                        "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.LIMIT_REACHED": {
+                    "summary": "The limit of attachments has been reached.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.LIMIT_REACHED",
+                        "message": "The limit of attachments has been reached.",
+                        "details": { "limit": 1 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file metadata is invalid or the cycle year has ended.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.FILE_INVALID": {
+                    "summary": "The file name or size is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.FILE_INVALID",
+                        "message": "The file name or size is invalid.",
+                        "details": { "problem": "NAME" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED": {
+                    "summary": "The file type is not allowed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED",
+                        "message": "The file type is not allowed.",
+                        "details": { "allowed": ["xlsx", "pdf"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.TOO_LARGE": {
+                    "summary": "The file exceeds the maximum allowed size.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.TOO_LARGE",
+                        "message": "The file exceeds the maximum allowed size.",
+                        "details": { "maxBytes": 10485760 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CYCLE_YEAR_PAST": {
+                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_YEAR_PAST",
+                        "message": "The year 2025 has passed: its budget cycle can only be read.",
+                        "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Declare an attachment to a budget cycle",
+        "tags": ["budgets"]
+      },
+      "get": {
+        "operationId": "budgetCycleAttachmentList",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attached and removed ceiling documents and BM-12 workbooks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/CycleAttachmentPageResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_ATTACHMENT.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance and the spending approver list cycle attachments.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input parameters or query shape.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List the attachments of a budget cycle",
+        "tags": ["budgets"]
+      }
+    },
+    "/api/v1/budget-cycles/{year}/attachments/{id}/removal": {
+      "post": {
+        "operationId": "budgetCycleAttachmentRemove",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2999, "type": "integer" }
+          },
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cycle attachment has been removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/BudgetAttachmentCompletedResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_ATTACHMENT.REMOVED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance edits cycle attachments.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle or the attachment does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.CYCLE_NOT_FOUND": {
+                    "summary": "The budget cycle of that year does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_NOT_FOUND",
+                        "message": "The budget cycle of that year does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.NOT_FOUND": {
+                    "summary": "The document is not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.NOT_FOUND",
+                        "message": "The document is not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cycle is locked, the form is in use, or the file was already removed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.LOCKED": {
+                    "summary": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.LOCKED",
+                        "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                        "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.IN_USE": {
+                    "summary": "A submitted budget version uses this form.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.IN_USE",
+                        "message": "A submitted budget version uses this form.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ATTACHMENT.ALREADY_REMOVED": {
+                    "summary": "The document has already been removed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ATTACHMENT.ALREADY_REMOVED",
+                        "message": "The document has already been removed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The parameters are invalid or the cycle year has ended.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CYCLE_YEAR_PAST": {
+                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_YEAR_PAST",
+                        "message": "The year 2025 has passed: its budget cycle can only be read.",
+                        "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Remove an attachment from a budget cycle",
+        "tags": ["budgets"]
       }
     },
     "/api/v1/budget-versions/{id}/attachments": {
@@ -62096,6 +64043,18 @@
                       }
                     }
                   },
+                  "BUDGET_CYCLE.LOCKED": {
+                    "summary": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.LOCKED",
+                        "message": "The budget cycle of 2027 is locked: its submission deadline has passed.",
+                        "details": { "year": 2027 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "FINANCE.SETUP_INCOMPLETE": {
                     "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
                     "value": {
@@ -62193,6 +64152,18 @@
                       "error": {
                         "code": "BUDGET.YEAR_ENDED",
                         "message": "The year 2025 has ended.",
+                        "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CYCLE_YEAR_PAST": {
+                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_YEAR_PAST",
+                        "message": "The year 2025 has passed: its budget cycle can only be read.",
                         "details": { "year": 2025 },
                         "requestId": "req_example"
                       }
@@ -141187,6 +143158,164 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "VersionFormCheckBodyDto": {
+        "type": "object",
+        "properties": { "formAttachmentId": { "type": "string", "format": "uuid" } },
+        "required": ["formAttachmentId"],
+        "additionalProperties": false
+      },
+      "VersionFormCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "problems": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "FILE_UNREADABLE",
+                        "NOT_A_FORM",
+                        "MISSING_COLUMN",
+                        "NO_TOTAL_ROW",
+                        "TOO_MANY_LINES",
+                        "HEADER_MISMATCH",
+                        "REQUIRED_EMPTY",
+                        "WRONG_TYPE",
+                        "UNKNOWN_LINE_CODE",
+                        "REASON_REQUIRED",
+                        "BASE_MISMATCH",
+                        "RESERVE_MISMATCH"
+                      ]
+                    },
+                    "row": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "column": { "type": "string", "nullable": true },
+                    "expected": { "type": "string", "nullable": true },
+                    "actual": { "type": "string", "nullable": true }
+                  },
+                  "required": ["kind", "row", "column", "expected", "actual"],
+                  "additionalProperties": false
+                }
+              },
+              "truncated": { "type": "boolean" },
+              "warnings": {
+                "maxItems": 401,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CARRIED_OVER_CHANGED",
+                        "CARRIED_OVER_MISSING",
+                        "PROPOSAL_LINE_CUT",
+                        "PROPOSAL_LINE_CHANGED",
+                        "FINANCE_ADDED_LINE",
+                        "POOL_RESERVE_CHANGED"
+                      ]
+                    },
+                    "lineCode": { "type": "string", "nullable": true },
+                    "expected": { "type": "string", "nullable": true },
+                    "actual": { "type": "string", "nullable": true },
+                    "reason": { "type": "string", "maxLength": 500, "nullable": true }
+                  },
+                  "required": ["code", "lineCode", "expected", "actual", "reason"],
+                  "additionalProperties": false
+                }
+              },
+              "lines": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lineCode": { "type": "string", "nullable": true },
+                    "source": {
+                      "type": "string",
+                      "enum": ["CARRIED_OVER", "PENDING_SPEND", "PROPOSAL", "FINANCE_ADDED"]
+                    },
+                    "software": { "type": "string", "maxLength": 200 },
+                    "plan": { "type": "string", "maxLength": 200 },
+                    "requestedMinor": { "type": "string", "nullable": true },
+                    "finalMinor": { "type": "string" },
+                    "reason": { "type": "string", "maxLength": 500, "nullable": true }
+                  },
+                  "required": ["lineCode", "source", "software", "plan", "requestedMinor", "finalMinor", "reason"],
+                  "additionalProperties": false
+                }
+              },
+              "suggestedBaseMinor": { "type": "string" },
+              "baseMinor": { "type": "string" },
+              "reserveMinor": { "type": "string" }
+            },
+            "required": [
+              "problems",
+              "truncated",
+              "warnings",
+              "lines",
+              "suggestedBaseMinor",
+              "baseMinor",
+              "reserveMinor"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "CeilingDocumentCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "attachmentId": { "type": "string", "format": "uuid" },
+                  "checkedAt": { "type": "string", "format": "date-time" },
+                  "unreadable": { "type": "boolean", "enum": [true] }
+                },
+                "required": ["attachmentId", "checkedAt", "unreadable"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "attachmentId": { "type": "string", "format": "uuid" },
+                  "checkedAt": { "type": "string", "format": "date-time" },
+                  "unreadable": { "type": "boolean", "enum": [false] },
+                  "year": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "ceilingMinor": { "type": "string" },
+                  "reserveMinor": { "type": "string" }
+                },
+                "required": ["attachmentId", "checkedAt", "unreadable", "year", "ceilingMinor", "reserveMinor"],
+                "additionalProperties": false
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "BudgetProposalBodyDto": {
         "type": "object",
         "properties": {
@@ -142062,6 +144191,253 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "VersionDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "costCenter": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "code": { "type": "string" },
+                      "name": { "type": "string" }
+                    },
+                    "required": ["id", "code", "name"],
+                    "additionalProperties": false
+                  },
+                  "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "number": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "SENT",
+                      "APPROVED_AWAITING_ISSUE",
+                      "APPROVED",
+                      "REJECTED",
+                      "CHANGES_REQUESTED",
+                      "EXPIRED"
+                    ]
+                  },
+                  "proposalId": { "type": "string", "format": "uuid", "nullable": true },
+                  "rejectedPredecessorId": { "type": "string", "format": "uuid", "nullable": true },
+                  "base": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  "baseReason": { "type": "string", "nullable": true },
+                  "origin": {
+                    "type": "string",
+                    "enum": ["PROPOSAL", "BASELINE_NO_HEAD", "BASELINE_NO_PROPOSAL", "ADJUSTMENT"]
+                  },
+                  "reserve": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  "reservePercent": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "nullable": true
+                  },
+                  "reserveReason": { "type": "string", "nullable": true },
+                  "total": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  "reason": { "type": "string", "nullable": true },
+                  "carriedOverNextYear": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "What the Cost Center carries into the year of the version: the amount the requests approved so far already saved for it (zero until the requests context tells it)."
+                  },
+                  "pendingCarriedOver": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Next-year amount of requests still waiting for the spending approver; not part of carriedOverNextYear."
+                  },
+                  "belowCarriedOver": {
+                    "type": "boolean",
+                    "description": "Flags a version whose base plus reserve is below what approved requests carry into the year. Sending requires that total to also cover requests waiting for the spending approver. Approval and issuance can proceed with a shortfall."
+                  },
+                  "carriedOverShortfall": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "What the base and the reserve lack of carriedOverNextYear: zero when they cover it, the amount to tell with the red flag when they do not."
+                  },
+                  "noProposalSubmitted": {
+                    "type": "boolean",
+                    "description": "Finance built the version from the baseline because the department had no proposal at the deadline."
+                  },
+                  "waitingReason": { "type": "string", "enum": ["NO_SPENDING_APPROVER", null], "nullable": true },
+                  "decision": {
+                    "type": "object",
+                    "properties": {
+                      "decision": { "type": "string", "enum": ["APPROVED", "REJECTED", "CHANGES_REQUESTED"] },
+                      "by": {
+                        "type": "object",
+                        "properties": {
+                          "employeeId": { "type": "string", "format": "uuid" },
+                          "employeeCode": { "type": "string" },
+                          "fullName": { "type": "string" }
+                        },
+                        "required": ["employeeId", "employeeCode", "fullName"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "reason": { "type": "string", "nullable": true },
+                      "at": { "type": "string", "format": "date-time" }
+                    },
+                    "required": ["decision", "by", "reason", "at"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "createdBy": {
+                    "type": "object",
+                    "properties": {
+                      "employeeId": { "type": "string", "format": "uuid" },
+                      "employeeCode": { "type": "string" },
+                      "fullName": { "type": "string" }
+                    },
+                    "required": ["employeeId", "employeeCode", "fullName"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "createdAt": { "type": "string", "format": "date-time" },
+                  "sentAt": { "type": "string", "format": "date-time", "nullable": true },
+                  "detachedAt": { "type": "string", "format": "date-time", "nullable": true },
+                  "neverCurrent": { "type": "boolean" },
+                  "expiredAt": { "type": "string", "format": "date-time", "nullable": true },
+                  "formCheck": {
+                    "type": "object",
+                    "properties": {
+                      "checkedAt": { "type": "string", "format": "date-time" },
+                      "attachmentId": { "type": "string", "format": "uuid" },
+                      "lines": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "lineCode": { "type": "string", "nullable": true },
+                            "source": {
+                              "type": "string",
+                              "enum": ["CARRIED_OVER", "PENDING_SPEND", "PROPOSAL", "FINANCE_ADDED"]
+                            },
+                            "software": { "type": "string", "maxLength": 200 },
+                            "plan": { "type": "string", "maxLength": 200 },
+                            "requestedMinor": { "type": "string", "nullable": true },
+                            "finalMinor": { "type": "string" },
+                            "reason": { "type": "string", "maxLength": 500, "nullable": true }
+                          },
+                          "required": [
+                            "lineCode",
+                            "source",
+                            "software",
+                            "plan",
+                            "requestedMinor",
+                            "finalMinor",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nullable": true
+                      },
+                      "warnings": {
+                        "maxItems": 401,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "CARRIED_OVER_CHANGED",
+                                "CARRIED_OVER_MISSING",
+                                "PROPOSAL_LINE_CUT",
+                                "PROPOSAL_LINE_CHANGED",
+                                "FINANCE_ADDED_LINE",
+                                "POOL_RESERVE_CHANGED"
+                              ]
+                            },
+                            "lineCode": { "type": "string", "nullable": true },
+                            "expected": { "type": "string", "nullable": true },
+                            "actual": { "type": "string", "nullable": true },
+                            "reason": { "type": "string", "maxLength": 500, "nullable": true }
+                          },
+                          "required": ["code", "lineCode", "expected", "actual", "reason"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["checkedAt", "attachmentId", "lines", "warnings"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "costCenter",
+                  "year",
+                  "number",
+                  "state",
+                  "proposalId",
+                  "rejectedPredecessorId",
+                  "base",
+                  "baseReason",
+                  "origin",
+                  "reserve",
+                  "reservePercent",
+                  "reserveReason",
+                  "total",
+                  "reason",
+                  "carriedOverNextYear",
+                  "pendingCarriedOver",
+                  "belowCarriedOver",
+                  "carriedOverShortfall",
+                  "noProposalSubmitted",
+                  "waitingReason",
+                  "decision",
+                  "createdBy",
+                  "createdAt",
+                  "sentAt",
+                  "detachedAt",
+                  "neverCurrent",
+                  "expiredAt",
+                  "formCheck"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["version"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "VersionPatchDto": {
         "type": "object",
         "properties": {
@@ -142084,6 +144460,12 @@
         },
         "minProperties": 1,
         "description": "Give at least one field.",
+        "additionalProperties": false
+      },
+      "SendVersionBodyDto": {
+        "type": "object",
+        "properties": { "formAttachmentId": { "type": "string", "format": "uuid" } },
+        "required": ["formAttachmentId"],
         "additionalProperties": false
       },
       "DecisionBodyDto": {
@@ -143872,6 +146254,221 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "CycleDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+              "submissionDeadline": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD."
+              },
+              "decisionDeadline": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD."
+              },
+              "annualCeiling": {
+                "type": "object",
+                "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                "required": ["amount", "currency"],
+                "additionalProperties": false
+              },
+              "sharedPoolReserve": {
+                "type": "object",
+                "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                "required": ["amount", "currency"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "sharedPoolReserveEffective": {
+                "description": "The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.",
+                "type": "string",
+                "nullable": true
+              },
+              "sharedPoolTransferred": {
+                "type": "string",
+                "description": "Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged."
+              },
+              "reserveEditable": {
+                "type": "boolean",
+                "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
+              },
+              "reserveShareWarning": {
+                "type": "boolean",
+                "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it."
+              },
+              "available": {
+                "type": "object",
+                "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                "required": ["amount", "currency"],
+                "additionalProperties": false,
+                "description": "The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
+              },
+              "priorities": { "type": "string", "nullable": true },
+              "status": { "type": "string", "enum": ["DRAFT", "OPEN", "LOCKED"] },
+              "openedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When Finance opened the cycle; null while it is a draft.",
+                "nullable": true
+              },
+              "ceilingDocument": {
+                "type": "object",
+                "properties": {
+                  "xlsx": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [true] }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [false] },
+                          "year": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                          "ceilingMinor": { "type": "string" },
+                          "reserveMinor": { "type": "string" }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable", "year", "ceilingMinor", "reserveMinor"],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "pdf": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [true] }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [false] },
+                          "year": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "nullable": true
+                              },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          },
+                          "ceilingAmountMinor": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string", "nullable": true },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          },
+                          "signedOn": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string", "nullable": true },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "attachmentId",
+                          "checkedAt",
+                          "unreadable",
+                          "year",
+                          "ceilingAmountMinor",
+                          "signedOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "warnings": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "CEILING_FILE_UNREADABLE",
+                            "CEILING_FILE_YEAR_MISMATCH",
+                            "CEILING_FILE_AMOUNT_MISMATCH",
+                            "CEILING_FILE_RESERVE_MISMATCH",
+                            "CEILING_UNREADABLE",
+                            "CEILING_AMOUNT_MISMATCH",
+                            "CEILING_YEAR_MISMATCH",
+                            "CEILING_NEEDS_CHECK"
+                          ]
+                        },
+                        "expected": { "type": "string", "nullable": true },
+                        "actual": { "type": "string", "nullable": true }
+                      },
+                      "required": ["code", "expected", "actual"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["xlsx", "pdf", "warnings"],
+                "additionalProperties": false,
+                "nullable": true
+              }
+            },
+            "required": [
+              "year",
+              "submissionDeadline",
+              "decisionDeadline",
+              "annualCeiling",
+              "sharedPoolReserve",
+              "sharedPoolReserveEffective",
+              "sharedPoolTransferred",
+              "reserveEditable",
+              "reserveShareWarning",
+              "available",
+              "priorities",
+              "status",
+              "openedAt",
+              "ceilingDocument"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "UpdateCycleBodyDto": {
         "type": "object",
         "properties": {
@@ -144219,6 +146816,132 @@
             "type": "object",
             "properties": {
               "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+              "ceilingDocument": {
+                "type": "object",
+                "properties": {
+                  "xlsx": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [true] }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [false] },
+                          "year": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                          "ceilingMinor": { "type": "string" },
+                          "reserveMinor": { "type": "string" }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable", "year", "ceilingMinor", "reserveMinor"],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "pdf": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [true] }
+                        },
+                        "required": ["attachmentId", "checkedAt", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attachmentId": { "type": "string", "format": "uuid" },
+                          "checkedAt": { "type": "string", "format": "date-time" },
+                          "unreadable": { "type": "boolean", "enum": [false] },
+                          "year": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "nullable": true
+                              },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          },
+                          "ceilingAmountMinor": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string", "nullable": true },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          },
+                          "signedOn": {
+                            "type": "object",
+                            "properties": {
+                              "value": { "type": "string", "nullable": true },
+                              "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                            },
+                            "required": ["value", "status"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "attachmentId",
+                          "checkedAt",
+                          "unreadable",
+                          "year",
+                          "ceilingAmountMinor",
+                          "signedOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "warnings": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "CEILING_FILE_UNREADABLE",
+                            "CEILING_FILE_YEAR_MISMATCH",
+                            "CEILING_FILE_AMOUNT_MISMATCH",
+                            "CEILING_FILE_RESERVE_MISMATCH",
+                            "CEILING_UNREADABLE",
+                            "CEILING_AMOUNT_MISMATCH",
+                            "CEILING_YEAR_MISMATCH",
+                            "CEILING_NEEDS_CHECK"
+                          ]
+                        },
+                        "expected": { "type": "string", "nullable": true },
+                        "actual": { "type": "string", "nullable": true }
+                      },
+                      "required": ["code", "expected", "actual"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["xlsx", "pdf", "warnings"],
+                "additionalProperties": false,
+                "nullable": true
+              },
               "annualCeiling": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -144385,6 +147108,7 @@
             },
             "required": [
               "year",
+              "ceilingDocument",
               "annualCeiling",
               "sharedPoolReserve",
               "available",
@@ -144483,14 +147207,15 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
-      "CreateBudgetAttachmentDto": {
+      "CreateCycleAttachmentDto": {
         "type": "object",
         "properties": {
           "fileName": { "type": "string", "minLength": 1, "maxLength": 400 },
           "contentType": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+          "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
+          "purpose": { "type": "string", "enum": ["CEILING", "FORM"] }
         },
-        "required": ["fileName", "contentType", "sizeBytes"],
+        "required": ["fileName", "contentType", "sizeBytes", "purpose"],
         "additionalProperties": false
       },
       "BudgetAttachmentResponseDto": {
@@ -144684,6 +147409,94 @@
               }
             },
             "required": ["attachment"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "CreateBudgetAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "fileName": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "contentType": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+        },
+        "required": ["fileName", "contentType", "sizeBytes"],
+        "additionalProperties": false
+      },
+      "CycleAttachmentPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fileName": { "type": "string" },
+                    "contentType": { "type": "string" },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    },
+                    "status": { "type": "string", "enum": ["ATTACHED", "REMOVED"] },
+                    "uploadedBy": {
+                      "type": "object",
+                      "properties": {
+                        "employeeId": { "type": "string", "format": "uuid" },
+                        "employeeCode": { "type": "string" },
+                        "fullName": { "type": "string" }
+                      },
+                      "required": ["employeeId", "employeeCode", "fullName"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "attachedAt": { "type": "string", "format": "date-time" },
+                    "removedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "purpose": { "type": "string", "enum": ["CEILING", "FORM"] }
+                  },
+                  "required": [
+                    "id",
+                    "fileName",
+                    "contentType",
+                    "sizeBytes",
+                    "status",
+                    "uploadedBy",
+                    "attachedAt",
+                    "removedAt",
+                    "purpose"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination"],
             "additionalProperties": false,
             "nullable": true
           }
