@@ -58,3 +58,36 @@ Cả 4 đột biến P2 đều bị bắt đúng ca SPEC §7. Ba nhánh tạm CI
 | GAP-4 | SPEC §5.2, P2-3/P2-4 | `src/modules/budgets/public/budgets.api.ts`, `src/modules/ai-assist/ceiling-document/ceiling-document-reading.service.ts` | Gate `architecture-boundaries` cấm `budgets/public/budgets.api.ts` re-export class lỗi nội bộ từ `../budget/budget.errors`; gate `module-layout` cấm khai báo class lỗi trong `*.service.ts`. Đã dùng đối tượng kết quả phân biệt trạng thái (`status: 'OK' \| 'MISSING' \| 'CYCLE_NOT_FOUND' \| 'YEAR_PAST'` và `status: 'RATE_LIMITED'`). | Giữ kiểu trả về phân biệt trạng thái (không đổi hành vi HTTP/OpenAPI). |
 | GAP-5 | Luật cứng #1(c) | `test_ceiling_contract.py`, `test_pdf_isolated_allow_ocr.py`, `ceiling-document-reading.service.spec.ts`, `ai-service-client.service.spec.ts`, `invocation-content.json.spec.ts` | Các test bổ sung ngoài bảng `C-n`/`MUT-n`: roundtrip golden fixture, từ chối non-PDF, unit schema/parser, bearer 401 (`test_ceiling_contract.py`); PDF lớp chữ với `allow_ocr=False`, giữ nguyên 422 hóa đơn mặc định, gọi worker trực tiếp (`test_pdf_isolated_allow_ocr.py`); tệp > 3 MiB đánh dấu `unreadable` không gọi AI (`ceiling-document-reading.service.spec.ts`); ánh xạ 422/503 (`ai-service-client.service.spec.ts`); codec `CEILING_DOCUMENT_READING` (`invocation-content.json.spec.ts`). | Giữ các test này để tăng độ phủ hợp đồng và biên lỗi. |
 | GAP-6 | CI `50014772811` | `test/integration/licensing/k4-key-pool-return.integration-spec.ts` | Trong CI `integration (1)` có 1 lỗi không liên quan phạm vi 1c (`LICENSE_KEY.WITHDRAWN` vs `LICENSE_KEY.RETURNED_TO_STORE` cùng mili-giây); cùng suite qua trong nightly `integration (1)` (`50014779166`). | Ghi nhận là flake sẵn có ngoài phạm vi Đợt 1c. |
+
+## Sửa sau review (17/12/2026)
+
+Tiếp trên nhánh `feat/d1c-van-ban-tran` từ `81be8f6d4` (`origin/dev` giữ nguyên `ff441d1aa`, không rebase; AI-module không sửa).
+
+| Mục | Commit | Test và hành vi |
+| --- | --- | --- |
+| X1 (R1) | `5b68cf277` | `ceiling-span.policy.ts`: giới hạn dạng `<số>[.,]<phần> tỷ` chỉ nhận 1–2 chữ số phần thập phân; 3+ chữ số trả `null` (`NEEDS_CHECK`). Unit `C-X1` trong `ceiling-span.policy.spec.ts` (`1.200 tỷ` ⟹ `null`, `2,500 tỷ` ⟹ `null`, `1,25 tỷ` ⟹ `1250000000`), giữ nguyên C-37. |
+| X2 (R2) | `bb5aaaa69` | `ceiling-document.controller.ts`: đổi 404 `BUDGET_CYCLE.NOT_FOUND` thành `BUDGET.CYCLE_NOT_FOUND` (`The budget cycle of that year does not exist.`), cập nhật `test/support/openapi-example-route-codes-ai-assist.ts` và sinh lại `openapi.json`. Integration `C-X2` trong `ceiling-document-reading.integration-spec.ts` kiểm năm chưa có kỳ ⟹ 404 `BUDGET.CYCLE_NOT_FOUND`. |
+| X3 (R3) | `bb1e8ffd2` | `ai-invocations-schema.integration-spec.ts`: thêm `'CEILING_DOCUMENT_READING'` cuối mảng `AiFeature`; `operating-parameters-http.integration-spec.ts`: thêm `'CEILING_AI_TRUSTED'` (nhãn, nhóm `AI`, đơn vị `switch` / `công tắc`, mặc định `OFF`, tổng `34`). Thân commit ghi `SPEC 1c §5.2: thêm CEILING_DOCUMENT_READING / CEILING_AI_TRUSTED vào kỳ vọng`. |
+| X4 (M7) | `f02fca649` | Unit `C-X4` trong `ceiling-document-reading.service.spec.ts`: `AI_ENABLED = OFF` ⟹ `AiDisabledError`, không gọi `ceilingDocumentOf` và không gọi AI client. |
+
+### Kiểm chứng sau review
+
+- Quick check trên máy (`f02fca649e64aad4fc53ebc15a6c8293b782b24e`): `tsc --noEmit` qua, `eslint` (heap 6144 MiB) trên 8 tệp đã sửa qua, `pnpm arch:check` + `pnpm rules:check` + `pnpm arch:docs:check` qua, `pnpm exec jest --runInBand src/modules/ai-assist/ceiling-document` qua 24/24 test (2 suite), `pnpm test:gates` qua 375/375 test (19 suite).
+- **Backend CI (`f02fca649e64aad4fc53ebc15a6c8293b782b24e`):** Xanh **8/8** job (`select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1)`, `integration (2)`, `integration (3)`), bao gồm `k4-key-pool-return.integration-spec.ts` (R4). [CI 50044289599](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50044289599)
+- **Backend nightly (`-f ref=f02fca649e64aad4fc53ebc15a6c8293b782b24e`):** Xanh **6/6** job (`mutation`, `flows`, `integration-inband`, `integration (1)`, `integration (2)`, `integration (3)`). [Nightly 50044294981](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50044294981)
+
+### Đột biến sau review
+
+Hai nhánh tạm CI (`mut/d1c-X1`, `mut/d1c-X2`) đã được xóa trên cả GitHub và máy sau khi đối chiếu log.
+
+| MUT | Môi trường | Thay đổi đột biến | Ca đích | Kết quả |
+| --- | --- | --- | --- | --- |
+| MUT-X1 | CI (`mut/d1c-X1`) | Bỏ giới hạn 1–2 chữ số trên `TY_DEC_RE` (`[0-9]{1,2}` → `[0-9]+`) | C-X1 | Đỏ đúng `ceiling-span.policy.spec.ts` ở 2 ca `1.200 tỷ -> null` và `2,500 tỷ -> null` (1/1228 suite failed duy nhất). [Job quality 154275348552](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50044560430/job/154275348552) |
+| MUT-X2 | CI (`mut/d1c-X2`) | Đổi mã 404 trong `ceiling-document.controller.ts` về `BUDGET_CYCLE.NOT_FOUND` | C-X2 | Đỏ đúng `ceiling-document-reading.integration-spec.ts` (`Expected: "BUDGET.CYCLE_NOT_FOUND"`, `Received: "BUDGET_CYCLE.NOT_FOUND"`). [Job integration (3) 154274608904](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50044370207/job/154274608904) |
+| MUT-X4 | Máy (Jest) | Bỏ dòng kiểm `AI_ENABLED !== 'ON'` trong `ceiling-document-reading.service.ts` | C-X4 | Đỏ đúng `C-X4` (`Expected constructor: AiDisabledError`, `Received constructor: AiProviderUnavailableError`, exit 1). Đã hoàn tác sạch. |
+
+### GAP sau review
+
+| GAP-n | Mục | Tệp | Việc thấy | Cách xử lý |
+| --- | --- | --- | --- | --- |
+| GAP-7 | Luật cứng #1(c), X3 | `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts` | Ngoài việc bổ sung `'CEILING_AI_TRUSTED'` vào danh sách key và tăng `parameters.size` từ `33` lên `34`, đã thêm khẳng định `label`, `group: 'AI'`, `unit: 'switch'`, `unitLabel: 'công tắc'`, `value: 'OFF'`, `default: 'OFF'` theo chỉ dẫn X3 của prompt sửa sau review (khớp định nghĩa trong `parameter-definitions.policy.ts`). | Giữ nguyên; GAP-2 đã đóng ở X3 và R4 (`k4-key-pool-return.integration-spec.ts`) đã xanh trên cả CI `50044289599` lẫn Nightly `50044294981`. |
