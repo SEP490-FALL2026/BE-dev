@@ -122,6 +122,7 @@ export async function buildAnnualSubscription(world: FlowWorld): Promise<AnnualS
     plan: {
       name: ANNUAL.plan,
       provisioningType: 'K2',
+      tier: 'Team',
       controlLevel: 'FULL',
       sharingPolicy: 'NOT_ALLOWED',
       referencePrice: { amount: '375000', currency: 'VND' },

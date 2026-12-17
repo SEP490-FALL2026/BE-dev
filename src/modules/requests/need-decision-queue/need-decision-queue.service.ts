@@ -48,7 +48,10 @@ export class NeedDecisionQueueService {
     ]);
 
     return pageOf(
-      rows.map((row) => needQueueItemOf(row, lookups, planSwitches.get(row.requestId) ?? null)),
+      rows.map((row) => ({
+        ...needQueueItemOf(row, lookups),
+        planSwitch: planSwitches.get(row.requestId) ?? null,
+      })),
       total,
       query.page,
       query.pageSize,
