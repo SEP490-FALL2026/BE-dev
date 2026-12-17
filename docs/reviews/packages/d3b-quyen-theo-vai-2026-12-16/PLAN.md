@@ -1,6 +1,6 @@
-# PLAN Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.4 — 16/12/2026
+# PLAN Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.8 — 17/12/2026
 
-> SPEC thắng PLAN. Chưa giao code cho tới khi readiness trên 0.4 đạt.
+> SPEC thắng PLAN. Readiness 0.8 đạt (`egm/14`): giao code được khi Đợt 3 đã merge hết.
 >
 > - **Một làn:** Neon (coder), nhánh `feat/d3b-role-right`.
 > - **Skill coder:** `superpowers:executing-plans` + `superpowers:test-driven-development` từng task; `create-migration` + `prisma-migration-reviewer` cho T1; `superpowers:verification-before-completion` cuối làn.
@@ -106,3 +106,22 @@
 - **T4:** `AssignmentRepo.openRoleRights(afterId, take)`; VD-25 theo SPEC §11.5 (kiểm trực tiếp truy vấn ứng viên).
 - **T5:** điểm lọc / cộng theo SPEC §11.2 (`assignment-seat-month.repo.ts` `loadHeldSeats`, `seat-month-seat-facts.service.ts`, `running-uncommitted-facts.service.ts`, `shared-pool-line.policy.ts`, `shared-pool-line-facts.service.ts` — `evaluatePeriodCosts`, `buildLineDetail`, hai nhánh `yearFigures`); thêm `shared-pool-line-alert.service.spec.ts`, `budget-table-view.service.spec.ts`, `test/http/budgets/budget-summary.http-spec.ts`. VD-24 theo SPEC §11.3; MUT-8, MUT-10, **MUT-11**.
 - Cuối làn: MUT-1 → MUT-11.
+
+## Sửa 0.5 (đi cùng SPEC 0.5 §12 — thắng "Sửa 0.4")
+
+- **T1 commit M2:** thêm `licensing/assignment/assignment.mapper.ts` (+ spec): `toAssignmentWire` xóa `roleRight`, `roleRightOriginId`, `roleRightLotId`; fixture wire assert ba trường vắng (SPEC §12.1).
+- **T2:** enum nguồn `ROLE_RIGHT` ở `licensing/assignment/assignment.dto.ts`, `licensing/department-tools/department-tools.controller.ts` (chuyển từ T5); ba service theo bảng dependency SPEC §12.5; ba tệp manifest SPEC §12.6; helper `readLockWaits` / `waitForLockShape` ở `test/support/lock-wait.ts` (thay `waitUntilBlockedBy` của "Sửa 0.4"), một deadline 2.500 ms (SPEC §12.2).
+- **T4:** VD-25 (b) theo SPEC §12.4.
+- **T5:** thêm `budgets/shared-pool-line/shared-pool-line-facts.service.spec.ts`; VD-24 (a) theo §12.7, VD-24 (b) + MUT-11 theo §12.3. Bỏ việc enum nguồn khỏi T5.
+
+## Sửa 0.6 (đi cùng SPEC 0.6 §13 — thắng "Sửa 0.5")
+
+- **T2:** helper lịch khóa chốt PID theo cạnh chờ trong cùng lượt poll (SPEC §13.1); VD-13 hai workspace + bước 1 thấy chờ advisory (§13.1–§13.2); DTO từ chối `accountIdentifier` rỗng sau chuẩn hóa + ca HTTP (§13.3).
+
+## Sửa 0.7 (đi cùng SPEC 0.7 §14 — thắng "Sửa 0.6")
+
+- **T2:** câu poll có cột `waits_test_advisory` (SPEC §14); ca HTTP `accountIdentifier` kiểm `path: 'accountIdentifier'` (chuỗi).
+
+## Sửa 0.8 (đi cùng SPEC 0.8 §15 — thắng "Sửa 0.7")
+
+- **T2:** helper `readLockWaits(observer, excludePids, testKey)` / `waitForLockShape(…, testKey, …)` theo SPEC §15; VD-13 truyền khóa fixture, VD-14–16 truyền `null`.
