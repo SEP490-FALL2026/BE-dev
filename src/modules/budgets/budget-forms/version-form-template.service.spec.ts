@@ -59,4 +59,13 @@ describe('VersionFormTemplateService', () => {
     await expect(service.forCycle(year)).rejects.toBeInstanceOf(BudgetCostCenterNotFoundError);
     expect(warn).toHaveBeenCalledTimes(1);
   });
+
+  it('C-X3 reports a missing Cost Center when one lookup returns null and another rejects', async () => {
+    const { service, departmentOf, warn } = setup(['warehouse', 'unreadable']);
+    departmentOf.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('Department lookup failed'));
+
+    await expect(service.forCycle(year)).rejects.toBeInstanceOf(BudgetCostCenterNotFoundError);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no department'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Department lookup failed'));
+  });
 });

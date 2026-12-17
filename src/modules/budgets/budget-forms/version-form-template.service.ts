@@ -69,13 +69,15 @@ export class VersionFormTemplateService {
       departments.flatMap((result, index) => {
         const version = versions[index];
         if (result.status === 'fulfilled' && result.value) return [this.inputOf(version, carried, result.value)];
-        this.logger.warn(`Skipping BM-12 sheet for version ${version.id}: no department for ${version.costCenterId}`);
+        const reason = result.status === 'rejected' ? String(result.reason) : 'no department';
+        this.logger.warn(
+          `Skipping BM-12 sheet for version ${version.id} (Cost Center ${version.costCenterId}): ${reason}`,
+        );
         return [];
       }),
     );
     if (versions.length && !inputs.length) {
-      const failed = departments.find((result) => result.status === 'rejected');
-      if (failed) throw failed.reason;
+      if (departments.every((result) => result.status === 'rejected')) throw departments[0].reason;
       throw new BudgetCostCenterNotFoundError();
     }
     inputs.sort((left, right) => left.costCenterCode.toLowerCase().localeCompare(right.costCenterCode.toLowerCase()));
