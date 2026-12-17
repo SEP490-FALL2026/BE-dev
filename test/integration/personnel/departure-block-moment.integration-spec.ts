@@ -203,12 +203,12 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
         blockedOn: h.day(11),
         revocationDueOn: due,
         machinesEnded: 1,
-        requestsCancelled: 4,
+        requestsCancelled: 3,
         requestsToCheck: 1,
       });
       const lines = await blockedLines(wire.id);
       expect(lines.map((line) => [line.changed_by_app_user_id, line.changed_by_ticket_id])).toEqual([[null, null]]);
-      expect(lines[0].detail).toMatchObject({ blockedOn: h.day(11), requestsCancelled: 4 });
+      expect(lines[0].detail).toMatchObject({ blockedOn: h.day(11), requestsCancelled: 3 });
       // The IT Admin is told to lock the account and open the revocation.
       const told = await noticesOf(wire.id, 'DEPARTURE_ACCESS_BLOCKED');
       expect(told.map((notice) => [notice.recipient, notice.params.audience, notice.event_key])).toEqual([

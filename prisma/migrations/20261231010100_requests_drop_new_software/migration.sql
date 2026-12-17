@@ -22,8 +22,8 @@
 --       CHECK:  `step_sla_reminders_kind_check`
 --
 -- No data is deleted; raises P0001 with every count before any DDL if any retired row remains.
-
-BEGIN;
+-- Runs inside Prisma's per-migration transaction (or psql -1); explicit BEGIN/COMMIT omitted so Prisma
+-- reports P0001 cleanly instead of masking it with "current transaction is aborted" on COMMIT.
 
 SET LOCAL lock_timeout = '5s';
 
@@ -150,5 +150,3 @@ ALTER TABLE "access_request_steps" ADD CONSTRAINT "access_request_steps_finance_
 CREATE UNIQUE INDEX "access_request_steps_one_open_spend_step" ON public.access_request_steps USING btree (request_id, kind) WHERE ((kind = ANY (ARRAY['FINANCE_REVIEW'::"AccessRequestStepKind", 'SPEND_APPROVAL'::"AccessRequestStepKind"])) AND (state = ANY (ARRAY['PENDING'::"AccessRequestStepState", 'WAITING'::"AccessRequestStepState"])));
 
 ALTER TABLE "step_sla_reminders" ADD CONSTRAINT "step_sla_reminders_kind_check" CHECK (("subject_kind" = 'STEP'::"SlaSubjectKind") = ("step_kind" IS NOT NULL));
-
-COMMIT;

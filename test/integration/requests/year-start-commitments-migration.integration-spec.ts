@@ -64,12 +64,33 @@ describe('the migration of the commitments of 01/01 over an organization that al
          VALUES ($1, $2, 'CC-ENG', 'Engineering', 'UNIT', $3, now())`,
           [costCenterId, organizationId, departmentId],
         );
+        const vendorId = randomUUID();
+        await sql.query(
+          `INSERT INTO vendors (id, organization_id, name, normalized_name) VALUES ($1, $2, 'Acme Vendor', 'acme vendor')`,
+          [vendorId, organizationId],
+        );
+        const appId = randomUUID();
+        await sql.query(
+          `INSERT INTO applications (
+            id, organization_id, kind, vendor_id, name, normalized_name,
+            business_owner_employee_id, data_sensitivity,
+            comm_person_to_person_messaging, comm_calls_or_meetings, comm_mailbox,
+            is_communication_service
+          ) VALUES ($1, $2, 'SAAS', $3, 'Slack', 'slack', $4, 'LOW', false, false, false, false)`,
+          [appId, organizationId, vendorId, employeeId],
+        );
+        const planId = randomUUID();
+        await sql.query(
+          `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
+         VALUES ($1, $2, $3, 'Pro', 'pro', 'K2', 'PER_SEAT', 'FULL')`,
+          [planId, organizationId, appId],
+        );
         const requestId = randomUUID();
         await sql.query(
-          `INSERT INTO access_requests (id, organization_id, branch, state, requester_employee_id, department_id, cost_center_id,
+          `INSERT INTO access_requests (id, organization_id, branch, state, plan_id, requester_employee_id, department_id, cost_center_id,
             business_reason, policy, created_by_app_user_id, pricing_status, amount_minor, amount_currency, unit_price_minor, billing_cycle, budget_year)
-         VALUES ($1, $2, 'NEW_SOFTWARE', 'PENDING', $3, $4, $5, 'Design work', '{}'::jsonb, $6, 'PRICED', 20000, 'VND', 20000, 'MONTHLY', 2026)`,
-          [requestId, organizationId, employeeId, departmentId, costCenterId, randomUUID()],
+         VALUES ($1, $2, 'PAID_IN_CATALOG', 'PENDING', $3, $4, $5, $6, 'Design work', '{}'::jsonb, $7, 'PRICED', 20000, 'VND', 20000, 'MONTHLY', 2026)`,
+          [requestId, organizationId, planId, employeeId, departmentId, costCenterId, randomUUID()],
         );
         await sql.query(
           `INSERT INTO budget_commitments (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, unattached_reason)
