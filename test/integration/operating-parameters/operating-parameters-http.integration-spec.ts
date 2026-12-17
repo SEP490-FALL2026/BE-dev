@@ -183,6 +183,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'AI_INVOICE_READING_ENABLED',
         'AI_FINANCE_RECONCILIATION_ENABLED',
         'AI_PROVIDER_MODE',
+        'CEILING_AI_TRUSTED',
       ]);
       expect([...new Set(items.map((item) => item.group))]).toEqual([
         'WORKFLOW',
@@ -243,6 +244,14 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
           options: ['DAILY', 'WEEKLY'],
           optionLabels: { DAILY: 'Hằng ngày', WEEKLY: 'Hằng tuần' },
         },
+      });
+      expect(byKey.get('CEILING_AI_TRUSTED')).toMatchObject({
+        label: 'Tin cậy kết quả AI đọc văn bản Trần ngân sách',
+        group: 'AI',
+        unit: 'switch',
+        unitLabel: 'công tắc',
+        value: 'OFF',
+        default: 'OFF',
       });
       expect(byKey.get('APPROVAL_SLA_WORKING_DAYS')?.constraints).toEqual({ kind: 'int', min: 1, max: 30 });
       for (const item of items) {
@@ -642,7 +651,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
       // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
       // D2 (D14-8) removes 3 fixed-deadline parameters (DEPARTURE_REVOCATION_WORKING_DAYS, TRANSFER_GRACE_WORKING_DAYS, TRANSFER_GRACE_REMINDER_WORKING_DAYS).
-      expect(parameters.size).toBe(33);
+      // D1c P2 (SPEC 1c §5.2) adds CEILING_AI_TRUSTED.
+      expect(parameters.size).toBe(34);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {
