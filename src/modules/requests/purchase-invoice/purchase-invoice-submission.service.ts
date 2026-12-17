@@ -7,7 +7,7 @@ import { DocumentAttachRefusedError } from '../../catalog/public/catalog.errors'
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
-import { uniqueRefusalOf } from './purchase-invoice-unique.policy';
+import { uniqueRefusalOf } from './submission/purchase-invoice-unique.policy';
 import type { PurchaseInvoiceFormInput, PurchaseInvoiceSubmitInput } from './purchase-invoice.dto';
 import { PurchaseInvoicePlanService } from './purchase-invoice-plan.service';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from './purchase-invoice.repo';

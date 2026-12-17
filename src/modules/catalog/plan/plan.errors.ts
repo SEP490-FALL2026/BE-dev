@@ -270,3 +270,6 @@ export class PlanTierInUseError extends Error {
     this.name = 'PlanTierInUseError';
   }
 }
+
+/** The set of open lines changed before acquiring the plan locks. Retry outside the transaction. */
+export class TierSetChanged extends Error {}

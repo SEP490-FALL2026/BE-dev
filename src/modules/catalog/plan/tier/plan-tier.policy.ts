@@ -1,6 +1,6 @@
-import { searchKey } from '../../../core/search-key';
-import { PlanTierInvalidError } from './plan.errors';
-import type { ProvisioningType } from './plan.types';
+import { searchKey } from '../../../../core/search-key';
+import { PlanTierInvalidError } from '../plan.errors';
+import type { ProvisioningType } from '../plan.types';
 
 export function checkedTier(kind: ProvisioningType, tier: string | null | undefined): string | null {
   if (kind !== 'K2') {

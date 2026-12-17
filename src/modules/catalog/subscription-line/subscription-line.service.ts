@@ -1,5 +1,4 @@
-import { samePlanTier } from '../plan/plan-tier.policy';
-import { SubscriptionTierMismatchError } from '../subscription/subscription.errors';
+import { samePlanTier } from '../plan/tier/plan-tier.policy';
 import { Injectable } from '@nestjs/common';
 import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { DONG, parseDecimalAmount } from '../../../core/money/money';
@@ -16,6 +15,7 @@ import { WorkspaceForSubscriptionService } from '../workspace/workspace-for-subs
 import { SeatLedgerService } from './ledger/seat-ledger.service';
 import {
   SUBSCRIPTION_LINES_MAX,
+  SubscriptionTierMismatchError,
   SubscriptionLineClosedError,
   SubscriptionLinesLimitError,
   SubscriptionLineLiveTakenError,

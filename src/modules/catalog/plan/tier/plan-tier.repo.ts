@@ -1,4 +1,4 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 
 export async function lockTierPlansShared(tx: DbTx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;

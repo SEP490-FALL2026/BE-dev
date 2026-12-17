@@ -1,4 +1,3 @@
-import { SubscriptionTierMismatchError } from '../subscription/subscription.errors';
 import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toMoneyApiException } from '../../../infrastructure/http/errors/money-errors';
@@ -8,6 +7,7 @@ import { MoneyOutOfRangeError, MoneyScaleExceededError } from '../../../core/mon
 import { PlanApplicationRetiredError, PlanNotFoundError } from '../plan/plan.errors';
 import { WorkspaceNotFoundError, WorkspaceVendorMismatchError } from '../workspace/workspace.errors';
 import {
+  SubscriptionTierMismatchError,
   SubscriptionLineClosedError,
   SubscriptionLinesLimitError,
   SubscriptionLineLiveTakenError,

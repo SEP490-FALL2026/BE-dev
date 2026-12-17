@@ -395,4 +395,4 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(() => assertK1MonthlyOnly('K1', 12)).toThrow(PlanK1AnnualNotOfferedError);
   });
 });
-import { checkedTier, samePlanTier } from './plan-tier.policy';
+import { checkedTier, samePlanTier } from './tier/plan-tier.policy';

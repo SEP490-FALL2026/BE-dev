@@ -1,4 +1,4 @@
-import { samePlanTier } from '../../plan/plan-tier.policy';
+import { samePlanTier } from '../../plan/tier/plan-tier.policy';
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
@@ -7,6 +7,7 @@ import { AuditApi } from '../../../audit/public/audit.api';
 import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
 import { PlanFactsService, type LockedPlan } from '../../plan/plan-facts.service';
 import {
+  SubscriptionTierMismatchError,
   SUBSCRIPTION_LINES_MAX,
   SubscriptionLinePlanNotK2Error,
   SubscriptionLinesLimitError,
@@ -21,7 +22,6 @@ import { snapshotOf } from '../subscription.mapper';
 import {
   SubscriptionApplicationRetiredError,
   SubscriptionDuplicatePlanError,
-  SubscriptionTierMismatchError,
   SubscriptionPerpetualHasNoTermError,
   SubscriptionPlanNotFoundError,
   SubscriptionStillDraftError,

@@ -1,4 +1,4 @@
-import { checkedTier, samePlanTier } from './plan-tier.policy';
+import { checkedTier, samePlanTier } from './tier/plan-tier.policy';
 import { DONG } from '../../../core/money/money';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
@@ -17,6 +17,7 @@ import {
   PlanK1AnnualHasRunningGrantsError,
   PlanNameTakenError,
   PlanTierInUseError,
+  TierSetChanged,
   PlanNotFoundError,
   PlanProvisioningTypeMismatchError,
   PlanReferencePriceNotPositiveError,
@@ -58,8 +59,6 @@ import type {
   SharingPolicy,
   WorkspaceProfileView,
 } from './plan.types';
-
-class TierSetChanged extends Error {}
 
 export interface DeclarePlanInput {
   applicationId: string;

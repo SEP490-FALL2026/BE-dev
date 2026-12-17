@@ -1,5 +1,5 @@
-import { Prisma } from '../../../generated/prisma/client';
-import type { PurchaseInvoiceRefusal } from './purchase-invoice.errors';
+import { Prisma } from '../../../../generated/prisma/client';
+import type { PurchaseInvoiceRefusal } from '../purchase-invoice.errors';
 
 function constraintOf(error: Prisma.PrismaClientKnownRequestError): string | undefined {
   const cause = (

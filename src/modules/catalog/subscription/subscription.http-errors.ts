@@ -16,6 +16,7 @@ import {
   WorkspaceVendorMismatchError,
 } from '../workspace/workspace.errors';
 import {
+  SubscriptionTierMismatchError,
   SubscriptionLineLiveTakenError,
   SubscriptionLinePeriodStillDraftError,
   SubscriptionLinePlanNotK2Error,
@@ -53,7 +54,6 @@ import {
   SubscriptionVersionRequiredError,
   SubscriptionDatesInvalidError,
   SubscriptionDuplicatePlanError,
-  SubscriptionTierMismatchError,
   SubscriptionNotFoundError,
   SubscriptionPerpetualHasNoTermError,
   SubscriptionPerpetualNeedsLicensedApplicationError,
