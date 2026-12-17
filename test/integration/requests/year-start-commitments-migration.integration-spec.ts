@@ -142,6 +142,9 @@ describe('the migration of the commitments of 01/01 over an organization that al
         expect(await sqlState(sql, `DELETE FROM organizations WHERE id = $1`, [organizationId])).toBe('23503');
         // The migrations written after this one (10/11/2026: G9-02, K4, GH, history, MF-4) are applied the same way, so the schema is whole.
         for (const later of committedMigrations().slice(committedMigrations().indexOf(TARGET) + 1)) {
+          if (later.endsWith('_drop_dead_columns')) {
+            await sql.query(`UPDATE applications SET business_owner_employee_id = NULL WHERE id = $1`, [appId]);
+          }
           await sql.query(sqlOf(later));
         }
         expect(await schemaDrift(database).then((result) => result.code)).toBe(0);
