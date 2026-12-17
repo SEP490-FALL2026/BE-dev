@@ -117,6 +117,7 @@ export function planBody(
     applicationId,
     name: plan.name,
     provisioningType: plan.provisioningType,
+    ...(plan.tier ? { tier: plan.tier } : {}),
     ...(plan.controlLevel ? { controlLevel: plan.controlLevel } : {}),
     ...(plan.revocationNote ? { revocationNote: plan.revocationNote } : {}),
     ...(plan.sharingPolicy ? { sharingPolicy: plan.sharingPolicy } : {}),

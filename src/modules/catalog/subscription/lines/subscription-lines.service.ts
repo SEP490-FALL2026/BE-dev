@@ -1,3 +1,4 @@
+import { samePlanTier } from '../../plan/plan-tier.policy';
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
@@ -20,6 +21,7 @@ import { snapshotOf } from '../subscription.mapper';
 import {
   SubscriptionApplicationRetiredError,
   SubscriptionDuplicatePlanError,
+  SubscriptionTierMismatchError,
   SubscriptionPerpetualHasNoTermError,
   SubscriptionPlanNotFoundError,
   SubscriptionStillDraftError,
@@ -142,12 +144,10 @@ export class SubscriptionMultiLineService {
     planIds: readonly string[],
     workspaceId: string | null,
   ): Promise<Map<string, LockedPlan>> {
-    const lockedById = new Map<string, LockedPlan>();
-    for (const planId of [...planIds].sort()) {
-      const locked = await this.plans.lockExclusive(tx, planId);
-      if (!locked) throw new SubscriptionPlanNotFoundError();
-      lockedById.set(planId, locked);
-    }
+    const locked = await this.plans.lockSharedMany(tx, planIds);
+    const lockedById = new Map(locked.map((plan) => [plan.id, plan]));
+    if (lockedById.size !== planIds.length) throw new SubscriptionPlanNotFoundError();
+    if (!locked.every((plan) => samePlanTier(plan.tier, locked[0].tier))) throw new SubscriptionTierMismatchError();
     for (const planId of planIds) {
       const locked = lockedById.get(planId)!;
       // The application is read again under the lock of the plan: it may have been retired since the plans were looked up.

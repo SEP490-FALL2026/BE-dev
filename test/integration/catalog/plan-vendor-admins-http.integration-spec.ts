@@ -33,6 +33,7 @@ describe('the vendor admins of a plan: the workspace profile (integration, real 
           applicationId,
           name: h.unique('Plan'),
           provisioningType: type,
+          ...(type === 'K2' ? { tier: 'Team' } : {}),
           ...(type === 'K4' ? {} : { pricingModel: 'PER_SEAT' }),
           controlLevel: 'FULL',
           ...extra,

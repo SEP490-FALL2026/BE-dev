@@ -20,6 +20,7 @@ const VALID_PLAN = {
   applicationId: ID,
   name: 'Organization',
   provisioningType: 'K2',
+  tier: 'Team',
   pricingModel: 'PER_SEAT',
   controlLevel: 'FULL',
 };
@@ -103,6 +104,14 @@ describe('plan routes (e2e, no database)', () => {
 
   describe('validation', () => {
     const asIt = () => ({ Authorization: bearer(principal(['IT_ADMIN'])) });
+
+    it.each([
+      ['K2 without tier', without(VALID_PLAN, 'tier')],
+      ['K1 with tier', { ...VALID_PLAN, provisioningType: 'K1' }],
+    ])('VD-26 rejects a plan with %s', async (_case, body) => {
+      const response = await request(app.getHttpServer()).post('/api/v1/plans').set(asIt()).send(body).expect(422);
+      expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    });
 
     it.each([
       ['no application', without(VALID_PLAN, 'applicationId')],

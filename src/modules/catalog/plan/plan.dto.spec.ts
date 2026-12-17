@@ -9,6 +9,7 @@ const BASE_OUTPUT_PLAN = {
   applicationLogoUrl: null,
   name: 'Legacy K3 plan',
   provisioningType: 'K3',
+  tier: null,
   keyBinding: null,
   pricingModel: null,
   controlLevel: 'FULL',
@@ -24,7 +25,7 @@ const BASE_OUTPUT_PLAN = {
 
 describe('plan.dto provisioningType input vs output (W6-15)', () => {
   it('VD-27 rejects dataLossOnRemoval in plan creation and updates', () => {
-    const input = { applicationId: APP_ID, name: 'Plan', provisioningType: 'K2' };
+    const input = { applicationId: APP_ID, name: 'Plan', provisioningType: 'K2', tier: 'Team' };
     expect(declarePlanBodySchema.safeParse(input).success).toBe(true);
     expect(declarePlanBodySchema.safeParse({ ...input, dataLossOnRemoval: true }).success).toBe(false);
     expect(updatePlanBodySchema.safeParse({ dataLossOnRemoval: true }).success).toBe(false);
@@ -48,6 +49,7 @@ describe('plan.dto provisioningType input vs output (W6-15)', () => {
         applicationId: APP_ID,
         name: `Plan ${kind}`,
         provisioningType: kind,
+        ...(kind === 'K2' ? { tier: 'Team' } : {}),
       }).success,
     ).toBe(true);
     expect(updatePlanBodySchema.safeParse({ provisioningType: kind }).success).toBe(true);

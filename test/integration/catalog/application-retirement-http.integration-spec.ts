@@ -105,6 +105,7 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
           applicationId: await applicationOf(await h.plan('K2')),
           name: h.unique('Team'),
           provisioningType: 'K2',
+          tier: 'Team',
           pricingModel: 'PER_SEAT',
           controlLevel: 'FULL',
         })

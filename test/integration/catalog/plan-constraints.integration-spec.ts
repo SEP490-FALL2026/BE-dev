@@ -41,8 +41,8 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
     return sqlState(
       sql,
       `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
-         control_level, revocation_note, key_binding)
-       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10::"PlanKeyBinding")`,
+         control_level, revocation_note, key_binding, tier)
+       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10::"PlanKeyBinding", CASE WHEN ($6::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
       [
         randomUUID(),
         organizationId,
@@ -70,8 +70,8 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   const planWithType = async (type: string): Promise<string> => {
     const id = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", $6::"PlanKeyBinding")`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", $6::"PlanKeyBinding", CASE WHEN ($5::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
       [id, organizationId, saasId, `wp ${randomUUID()}`, type, type === 'K4' ? 'ACCOUNT' : null],
     );
 

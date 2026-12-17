@@ -81,9 +81,10 @@ const UPDATE_CONFLICT = {
   status: HttpStatus.CONFLICT,
   description:
     CONFLICT_DESCRIPTION +
-    ' A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).',
+    ' A tier change cannot leave open lines of the same period with different tiers (PLAN.TIER_IN_USE). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).',
   examples: [
     EXAMPLES.NAME_TAKEN,
+    EXAMPLES.TIER_IN_USE,
     EXAMPLES.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE,
     EXAMPLES.TERMS_BLOCK_TYPE_CHANGE,
     EXAMPLES.IN_USE_BLOCKS_CHANGE,

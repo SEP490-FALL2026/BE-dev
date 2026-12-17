@@ -87,8 +87,8 @@ export async function lineWorld(sql: Client) {
     );
     const planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, lower($4), $5::"ProvisioningType", $6::"PricingModel", 'FULL'::"ControlLevel", $7::"PlanKeyBinding")`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
+       VALUES ($1, $2, $3, $4, lower($4), $5::"ProvisioningType", $6::"PricingModel", 'FULL'::"ControlLevel", $7::"PlanKeyBinding", CASE WHEN ($5::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
       [planId, organizationId, applicationId, name, type, type === 'K1' || type === 'K2' ? 'PER_SEAT' : null, binding],
     );
 

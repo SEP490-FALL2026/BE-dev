@@ -77,9 +77,9 @@ describe('price of a seat of a period with lines in the running uncommitted cost
     ).rows[0].id;
     premiumPlanId = (
       await h.ctx.sql.query<{ id: string }>(
-        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
          SELECT gen_random_uuid(), organization_id, application_id, 'Premium line price', 'premium line price', provisioning_type,
-                pricing_model, control_level, key_binding
+                pricing_model, control_level, key_binding, tier
            FROM plans WHERE id = $1
          RETURNING id`,
         [standardPlanId],

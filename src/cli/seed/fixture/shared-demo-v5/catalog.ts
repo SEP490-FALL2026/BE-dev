@@ -19,22 +19,23 @@ const app = (
 
 const APPLICATIONS: DemoApplication[] = [
   app('m365', 'Microsoft 365', 'Microsoft', 'Văn phòng & cộng tác', [
-    k2('m365-business-standard', 'Business Standard'), // P01
+    k2('m365-business-standard', 'Business Standard', { tier: 'Business Standard' }), // P01
     k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY', referencePrice: '6250000' }), // P02 ($249.99)
     k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '7750000' }), // P03 ($309.99, US store)
   ]),
   app('google-workspace', 'Google Workspace', 'Google', 'Văn phòng & cộng tác', [
-    k2('gws-business-standard', 'Business Standard'),
+    k2('gws-business-standard', 'Business Standard', { tier: 'Business Standard' }),
   ]), // P04
   app('figma', 'Figma', 'Figma', 'Thiết kế & sáng tạo', [
     k2('figma-professional', 'Professional (Full seat)', {
+      tier: 'Professional',
       revocationNote: 'Chuyển quyền sở hữu các tệp thiết kế cá nhân sang thư mục của phòng trước khi gỡ.',
     }),
-    k2('figma-professional-dev', 'Professional (Dev seat)'),
+    k2('figma-professional-dev', 'Professional (Dev seat)', { tier: 'Professional' }),
   ]), // P05
-  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Business')]), // P06
+  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Business', { tier: 'Business' })]), // P06
   app('github', 'GitHub', 'GitHub', 'Lập trình & kỹ thuật', [k2('github-team', 'Team')], 'HIGH'), // P07
-  app('jira', 'Jira', 'Atlassian', 'Lập trình & kỹ thuật', [k2('jira-standard', 'Standard')]), // P08
+  app('jira', 'Jira', 'Atlassian', 'Lập trình & kỹ thuật', [k2('jira-standard', 'Standard', { tier: 'Standard' })]), // P08
   app('antigravity', 'Google Antigravity', 'Google', 'Trợ lý AI', [
     {
       key: 'antigravity-ai-pro',
@@ -72,7 +73,7 @@ const APPLICATIONS: DemoApplication[] = [
     'OpenAI',
     'Trợ lý AI',
     [
-      k2('chatgpt-team', 'Business'), // P09
+      k2('chatgpt-team', 'Business', { tier: 'Business' }), // P09
       {
         key: 'chatgpt-plus',
         name: 'Plus',
@@ -91,7 +92,7 @@ const APPLICATIONS: DemoApplication[] = [
     'Skype for Business',
     'Microsoft',
     'Liên lạc (email, chat, họp)',
-    [k2('skype-business', 'Online Plan 2')],
+    [k2('skype-business', 'Online Plan 2', { tier: 'Online Plan 2' })],
     'LOW',
   ),
 ];

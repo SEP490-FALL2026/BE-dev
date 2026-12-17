@@ -283,6 +283,7 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
         applicationId: (application.body as { data: { id: string } }).data.id,
         name: 'Organization',
         provisioningType: 'K2',
+        tier: 'Team',
         pricingModel: 'PER_SEAT',
         controlLevel: 'FULL',
       })

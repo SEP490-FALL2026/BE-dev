@@ -47,9 +47,9 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
     const standardPlanId = await h.planOf(twoPlans);
     const premiumPlanId = (
       await h.ctx.sql.query<{ id: string }>(
-        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
          SELECT gen_random_uuid(), organization_id, application_id, 'Premium ceiling', 'premium ceiling', provisioning_type,
-                pricing_model, control_level, key_binding
+                pricing_model, control_level, key_binding, tier
            FROM plans WHERE id = $1
          RETURNING id`,
         [standardPlanId],
@@ -123,7 +123,7 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
         paymentSource: 'COMPANY_CARD',
       })
       .expect(422);
-    expect(response.body.error).toMatchObject({
+    expect((response.body as { error: unknown }).error).toMatchObject({
       code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
       details: { seatPurchaseIds: [] },
     });

@@ -535,7 +535,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const refused = await api('post', '/preview', h.it1)
       .send(form(k2Request, { quantity: 1, servicePeriodMonth: `${h.year}-09`, netAmount: { amount: '3000000' } }))
       .expect(422);
-    expect(refused.body.error).toMatchObject({
+    expect((refused.body as { error: unknown }).error).toMatchObject({
       code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
       details: { seatPurchaseIds: [] },
     });

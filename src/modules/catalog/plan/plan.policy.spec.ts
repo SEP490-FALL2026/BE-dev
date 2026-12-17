@@ -38,6 +38,24 @@ import {
 
 const saas = { applicationKind: 'SAAS' as const, revocationNote: null };
 
+describe('plan tier', () => {
+  it('VD-21 distinguishes Team and Enterprise', () => {
+    expect(samePlanTier('Team', 'Enterprise')).toBe(false);
+  });
+
+  it('VD-22 compares trimmed and normalized display tiers', () => {
+    expect(samePlanTier(' Team  Plus ', 'team plus')).toBe(true);
+    expect(samePlanTier('Team', ' team ')).toBe(true);
+  });
+
+  it('VD-26 requires a nonempty K2 tier and refuses tiers on other plans', () => {
+    expect(() => checkedTier('K2', undefined)).toThrow();
+    expect(() => checkedTier('K1', 'Team')).toThrow();
+    expect(() => checkedTier('K2', 'x'.repeat(101))).toThrow();
+    expect(checkedTier('K2', ' Team ')).toBe('Team');
+  });
+});
+
 describe('assertPlanShape', () => {
   it.each([
     ['K1', 'PER_SEAT', 'PARTIAL'],
@@ -377,3 +395,4 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(() => assertK1MonthlyOnly('K1', 12)).toThrow(PlanK1AnnualNotOfferedError);
   });
 });
+import { checkedTier, samePlanTier } from './plan-tier.policy';

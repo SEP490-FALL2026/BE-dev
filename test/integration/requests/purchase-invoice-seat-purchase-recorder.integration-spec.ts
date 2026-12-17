@@ -220,6 +220,7 @@ it('VD-63 authorizes a returned invoice for its original submitter and the curre
     const fixture = await purchase();
     const original = invoiceOf(await submit(h.it1, fixture.link));
     await changeResponsible(fixture.link.subscriptionId, successor);
+    expect(errorOf(await resend(original.id, h.it1, 403))).toMatchObject({ code: 'PURCHASE_INVOICE.NOT_RESPONSIBLE' });
     await giveBack(original.id);
     expect(errorOf(await resend(original.id, recorder, 403))).toMatchObject({
       code: 'PURCHASE_INVOICE.NOT_RESPONSIBLE',

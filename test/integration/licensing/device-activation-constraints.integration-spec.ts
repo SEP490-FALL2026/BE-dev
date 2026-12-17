@@ -47,8 +47,8 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
     const id = randomUUID();
     const failure = await refusal(
       sql,
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, $4, $5, 'PER_SEAT', 'FULL', $6)`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
+       VALUES ($1, $2, $3, $4, $4, $5, 'PER_SEAT', 'FULL', $6, CASE WHEN ($5)::text = 'K2' THEN 'Team' END)`,
       [id, org, application, `plan-${id}`, type, binding],
     );
     if (failure) throw new Error(`plan fixture refused: ${failure.constraint} ${failure.message}`);

@@ -238,8 +238,13 @@ export class SubscriptionsController {
     {
       ...DUPLICATE_PLAN_CONFLICT,
       description:
-        DUPLICATE_PLAN_CONFLICT.description + ' A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT).',
-      examples: [...DUPLICATE_PLAN_CONFLICT.examples, SUBSCRIPTION_ERROR_EXAMPLES.LINES_LIMIT],
+        DUPLICATE_PLAN_CONFLICT.description +
+        ' A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT). Its open lines must share a tier (SUBSCRIPTION.TIER_MISMATCH).',
+      examples: [
+        ...DUPLICATE_PLAN_CONFLICT.examples,
+        SUBSCRIPTION_ERROR_EXAMPLES.LINES_LIMIT,
+        SUBSCRIPTION_ERROR_EXAMPLES.TIER_MISMATCH,
+      ],
     },
   )
   async declare(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: DeclareSubscriptionBodyDto) {

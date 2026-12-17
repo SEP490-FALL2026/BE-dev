@@ -23,6 +23,7 @@ export interface PlanRecord {
   applicationLogoUrl: string | null;
   applicationKind: ApplicationKind;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   /** How a K4 plan is bound once bought; null for every other kind. */
   keyBinding: KeyBinding | null;
@@ -108,6 +109,7 @@ export interface NewPlan {
   organizationId: string;
   applicationId: string;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   keyBinding: KeyBinding | null;
   pricingModel: PricingModel | null;
@@ -120,6 +122,7 @@ export interface NewPlan {
 }
 
 export interface PlanChanges {
+  tier?: string | null;
   name?: string;
   provisioningType?: ProvisioningType;
   keyBinding?: KeyBinding | null;
@@ -136,6 +139,7 @@ export interface PlanChanges {
 export interface PlanLookup {
   id: string;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   keyBinding: KeyBinding | null;
   pricingModel: PricingModel | null;

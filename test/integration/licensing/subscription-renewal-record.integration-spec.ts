@@ -313,9 +313,9 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
             WHERE s.id = $1
            RETURNING id
          )
-         INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+         INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
          SELECT gen_random_uuid(), p.organization_id, (SELECT id FROM app), 'Second line plan', 'second line plan',
-                p.provisioning_type, p.pricing_model, p.control_level, p.key_binding
+                p.provisioning_type, p.pricing_model, p.control_level, p.key_binding, p.tier
            FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.id = $1
          RETURNING id`,
         [subscriptionId],

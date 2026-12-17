@@ -1,3 +1,4 @@
+import { checkedTier, samePlanTier } from './plan-tier.policy';
 import { DONG } from '../../../core/money/money';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
@@ -15,6 +16,7 @@ import {
   PlanApplicationRetiredError,
   PlanK1AnnualHasRunningGrantsError,
   PlanNameTakenError,
+  PlanTierInUseError,
   PlanNotFoundError,
   PlanProvisioningTypeMismatchError,
   PlanReferencePriceNotPositiveError,
@@ -57,10 +59,13 @@ import type {
   WorkspaceProfileView,
 } from './plan.types';
 
+class TierSetChanged extends Error {}
+
 export interface DeclarePlanInput {
   applicationId: string;
   name: string;
   provisioningType: ProvisioningType;
+  tier?: string | null;
   /** A K4 plan only: how it is bound once bought. A K4 plan that gives none is bound to an account; any other kind that gives one is refused. */
   keyBinding?: KeyBinding;
   pricingModel?: PricingModel;
@@ -77,6 +82,7 @@ export interface DeclarePlanInput {
 export interface UpdatePlanInput {
   name?: string;
   provisioningType?: ProvisioningType;
+  tier?: string | null;
   keyBinding?: KeyBinding;
   pricingModel?: PricingModel | null;
   controlLevel?: ControlLevel | null;
@@ -163,6 +169,7 @@ export class PlanService {
           applicationId: application.id,
           name,
           provisioningType: input.provisioningType,
+          tier: checkedTier(input.provisioningType, input.tier),
           keyBinding: keyBindingOf(input.provisioningType, input.keyBinding, null),
           pricingModel: input.pricingModel ?? derivedPricingModel(input.provisioningType),
           controlLevel: input.controlLevel ?? null,
@@ -207,63 +214,114 @@ export class PlanService {
     const revocationNote = input.revocationNote === undefined ? undefined : cleanRevocationNote(input.revocationNote);
     const organizationId = await this.requireOrganizationId();
 
-    try {
-      return await this.runner.run(async (tx) => {
-        const current = await this.plans.lock(tx, id);
-        if (!current) throw new PlanNotFoundError();
-        const sentPrice = input.referencePrice
-          ? await this.readReferencePrice(input.provisioningType ?? current.provisioningType, input.referencePrice)
-          : input.referencePrice;
-
-        const next = {
-          name: name ?? current.name,
-          provisioningType: input.provisioningType ?? current.provisioningType,
-          keyBinding: keyBindingOf(input.provisioningType ?? current.provisioningType, input.keyBinding, current),
-          pricingModel: this.pricingModelOf(current, input),
-          controlLevel: input.controlLevel === undefined ? current.controlLevel : input.controlLevel,
-          revocationNote: revocationNote === undefined ? current.revocationNote : revocationNote,
-          sharingPolicy: input.sharingPolicy === undefined ? current.sharingPolicy : input.sharingPolicy,
-          // The flag belongs to a K4 plan: a plan that stops being one loses it (the row says so too), and one that is not K4 cannot be given it.
-          hasAdminConsole:
-            input.hasAdminConsole ??
-            ((input.provisioningType ?? current.provisioningType) === 'K4' ? current.hasAdminConsole : false),
-          referencePrice: this.referencePriceOf(current, input.provisioningType ?? current.provisioningType, sentPrice),
-          referenceCommitmentMonths: this.referenceCommitmentOf(
-            current,
-            input.provisioningType ?? current.provisioningType,
-            input.referenceCommitmentMonths,
-          ),
-        };
-        assertPlanShape({ ...next, applicationKind: current.applicationKind });
-        assertPricingModelDerived(next.provisioningType, input.pricingModel);
-        assertAdminConsoleApplicable(next.provisioningType, input.hasAdminConsole);
-        assertReferencePrice(next.provisioningType, next.referencePrice);
-        assertReferenceCommitmentMonths(next.provisioningType, next.referenceCommitmentMonths);
-        assertDeviceBundledShape(next.keyBinding, next.referencePrice, next.hasAdminConsole);
-        await this.assertK1CommitmentChangeAllowed(tx, id, current, next);
-        if (
-          next.provisioningType !== current.provisioningType &&
-          next.provisioningType !== 'K2' &&
-          next.provisioningType !== 'K4' &&
-          (await this.plans.findProfile(id, tx))
-        ) {
-          throw new PlanWorkspaceProfileBlocksTypeChangeError();
-        }
-
-        const changes = changesOf(current, next);
-        if (Object.keys(changes).length === 0) return current;
-
-        const updated = await this.plans.update(tx, id, changes);
-        await this.audit.record(
-          tx,
-          catalogAuditEvent(actor, organizationId, 'PLAN.UPDATED', 'Plan', id, snapshot(current), snapshot(updated)),
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.runner.run((tx) =>
+          this.applyUpdate(tx, actor, id, { input, name, revocationNote, organizationId }),
         );
-
-        return updated;
-      });
-    } catch (error) {
-      throw await this.mapWriteError(error, { planId: id, name });
+      } catch (error) {
+        if (!(error instanceof TierSetChanged)) throw await this.mapWriteError(error, { planId: id, name });
+      }
     }
+    throw new PlanTierInUseError();
+  }
+
+  private async applyUpdate(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    id: string,
+    context: {
+      input: UpdatePlanInput;
+      name: string | undefined;
+      revocationNote: string | null | undefined;
+      organizationId: string;
+    },
+  ): Promise<PlanRecord> {
+    const { input, name, revocationNote, organizationId } = context;
+    const { current, lines } = await this.lockTierUpdate(tx, id, input.tier !== undefined);
+    if (!current) throw new PlanNotFoundError();
+    const sentPrice = input.referencePrice
+      ? await this.readReferencePrice(input.provisioningType ?? current.provisioningType, input.referencePrice)
+      : input.referencePrice;
+
+    const next = {
+      name: name ?? current.name,
+      tier: input.tier === undefined ? current.tier : input.tier,
+      provisioningType: input.provisioningType ?? current.provisioningType,
+      keyBinding: keyBindingOf(input.provisioningType ?? current.provisioningType, input.keyBinding, current),
+      pricingModel: this.pricingModelOf(current, input),
+      controlLevel: input.controlLevel === undefined ? current.controlLevel : input.controlLevel,
+      revocationNote: revocationNote === undefined ? current.revocationNote : revocationNote,
+      sharingPolicy: input.sharingPolicy === undefined ? current.sharingPolicy : input.sharingPolicy,
+      // The flag belongs to a K4 plan: a plan that stops being one loses it (the row says so too), and one that is not K4 cannot be given it.
+      hasAdminConsole:
+        input.hasAdminConsole ??
+        ((input.provisioningType ?? current.provisioningType) === 'K4' ? current.hasAdminConsole : false),
+      referencePrice: this.referencePriceOf(current, input.provisioningType ?? current.provisioningType, sentPrice),
+      referenceCommitmentMonths: this.referenceCommitmentOf(
+        current,
+        input.provisioningType ?? current.provisioningType,
+        input.referenceCommitmentMonths,
+      ),
+    };
+    await this.assertUpdateAllowed(tx, id, current, next, input);
+    next.tier = checkedTier(next.provisioningType, next.tier);
+    if (next.tier !== current.tier && lines.some((line) => line.planId !== id && !samePlanTier(line.tier, next.tier))) {
+      throw new PlanTierInUseError();
+    }
+    const changes = changesOf(current, next);
+    if (Object.keys(changes).length === 0) return current;
+
+    const updated = await this.plans.update(tx, id, changes);
+    await this.audit.record(
+      tx,
+      catalogAuditEvent(actor, organizationId, 'PLAN.UPDATED', 'Plan', id, snapshot(current), snapshot(updated)),
+    );
+
+    return updated;
+  }
+
+  private async assertUpdateAllowed(
+    tx: DbTx,
+    id: string,
+    current: PlanRecord,
+    next: PlanState,
+    input: UpdatePlanInput,
+  ) {
+    assertPlanShape({ ...next, applicationKind: current.applicationKind });
+    assertPricingModelDerived(next.provisioningType, input.pricingModel);
+    assertAdminConsoleApplicable(next.provisioningType, input.hasAdminConsole);
+    assertReferencePrice(next.provisioningType, next.referencePrice);
+    assertReferenceCommitmentMonths(next.provisioningType, next.referenceCommitmentMonths);
+    assertDeviceBundledShape(next.keyBinding, next.referencePrice, next.hasAdminConsole);
+    await this.assertK1CommitmentChangeAllowed(tx, id, current, next);
+    if (
+      next.provisioningType !== current.provisioningType &&
+      next.provisioningType !== 'K2' &&
+      next.provisioningType !== 'K4' &&
+      (await this.plans.findProfile(id, tx))
+    ) {
+      throw new PlanWorkspaceProfileBlocksTypeChangeError();
+    }
+  }
+
+  private async lockTierUpdate(tx: DbTx, id: string, changesTier: boolean) {
+    if (!changesTier) return { current: await this.plans.lock(tx, id), lines: [] };
+    const before = await this.plans.tierLinesOf(tx, id);
+    const ids = [...new Set([id, ...before.map((line) => line.planId)])].sort();
+    let current: PlanRecord | null = null;
+    for (const planId of ids) {
+      if (planId === id) current = await this.plans.lock(tx, id);
+      else await this.plans.lockSharedMany(tx, [planId]);
+    }
+    const after = await this.plans.tierLinesOf(tx, id);
+    const sameMembership =
+      after.length === before.length &&
+      after.every(
+        (line, index) => line.planId === before[index].planId && line.subscriptionId === before[index].subscriptionId,
+      );
+    if (!sameMembership) throw new TierSetChanged();
+    return { current, lines: after };
   }
 
   private async assertK1CommitmentChangeAllowed(
@@ -398,6 +456,7 @@ type PlanState = Required<PlanChanges>;
 function changesOf(current: PlanRecord, next: PlanState): PlanChanges {
   const changes: PlanChanges = {};
   if (next.name !== current.name) changes.name = next.name;
+  if (next.tier !== current.tier) changes.tier = next.tier;
   if (next.provisioningType !== current.provisioningType) changes.provisioningType = next.provisioningType;
   if (next.keyBinding !== current.keyBinding) changes.keyBinding = next.keyBinding;
   if (next.pricingModel !== current.pricingModel) changes.pricingModel = next.pricingModel;

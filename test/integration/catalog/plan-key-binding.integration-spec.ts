@@ -41,7 +41,11 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
   const codeOf = (response: request.Response): string => (response.body as { error: { code: string } }).error.code;
   const reasonOf = (response: request.Response): string =>
     (response.body as { error: { details: { reason: string } } }).error.details.reason;
-  const createPlan = (body: object) => request(server()).post('/api/v1/plans').set(as(it1)).send(body);
+  const createPlan = (body: object) =>
+    request(server())
+      .post('/api/v1/plans')
+      .set(as(it1))
+      .send({ ...('provisioningType' in body && body.provisioningType === 'K2' ? { tier: 'Team' } : {}), ...body });
   const patchPlan = (id: string, body: object) =>
     request(server()).patch(`/api/v1/plans/${id}`).set(as(it1)).send(body);
   const getPlan = (id: string) => request(server()).get(`/api/v1/plans/${id}`).set(as(it1));

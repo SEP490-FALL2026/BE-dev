@@ -1,3 +1,4 @@
+import { lockTierPlansShared, readTierLines } from './plan-tier.repo';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
@@ -49,6 +50,7 @@ const toPlan = (row: PlanRow): PlanRecord => ({
   applicationKind: row.application.kind,
   name: row.name,
   provisioningType: row.provisioningType,
+  tier: row.tier,
   keyBinding: row.keyBinding,
   pricingModel: row.pricingModel,
   controlLevel: row.controlLevel,
@@ -105,6 +107,7 @@ export class PlanRepo {
         name: input.name,
         normalizedName: searchKey(input.name),
         provisioningType: input.provisioningType,
+        tier: input.tier,
         keyBinding: input.keyBinding,
         pricingModel: input.pricingModel,
         controlLevel: input.controlLevel,
@@ -128,6 +131,13 @@ export class PlanRepo {
 
     return this.find(id, tx);
   }
+
+  async lockSharedMany(tx: DbTx, ids: readonly string[]): Promise<PlanLookup[]> {
+    await lockTierPlansShared(tx, ids);
+    return this.findLookups(ids, tx);
+  }
+
+  tierLinesOf = readTierLines;
 
   /** The plans of the application, locked `FOR UPDATE` for the rest of the transaction, so a grant that holds one is waited for. */
   async lockOfApplication(tx: DbTx, applicationId: string): Promise<void> {
@@ -177,6 +187,7 @@ export class PlanRepo {
         ...(changes.provisioningType !== undefined ? { provisioningType: changes.provisioningType } : {}),
         ...(changes.keyBinding !== undefined ? { keyBinding: changes.keyBinding } : {}),
         ...(changes.pricingModel !== undefined ? { pricingModel: changes.pricingModel } : {}),
+        ...(changes.tier === undefined ? {} : { tier: changes.tier }),
         ...(changes.controlLevel !== undefined ? { controlLevel: changes.controlLevel } : {}),
         ...(changes.revocationNote !== undefined ? { revocationNote: changes.revocationNote } : {}),
         ...(changes.sharingPolicy !== undefined ? { sharingPolicy: changes.sharingPolicy } : {}),
@@ -206,6 +217,7 @@ export class PlanRepo {
           id: row.id,
           name: row.name,
           provisioningType: row.provisioningType,
+          tier: row.tier,
           keyBinding: row.keyBinding,
           pricingModel: row.pricingModel,
           sharingPolicy: row.sharingPolicy,
@@ -234,6 +246,7 @@ export class PlanRepo {
       id: row.id,
       name: row.name,
       provisioningType: row.provisioningType,
+      tier: row.tier,
       keyBinding: row.keyBinding,
       pricingModel: row.pricingModel,
       sharingPolicy: row.sharingPolicy,
@@ -429,6 +442,7 @@ export class PlanRepo {
             referencePriceMinor: true,
             referencePriceCurrency: true,
             referenceCommitmentMonths: true,
+            tier: true,
             createdAt: true,
             updatedAt: true,
             application: { select: { name: true, kind: true, logoUrl: true } },

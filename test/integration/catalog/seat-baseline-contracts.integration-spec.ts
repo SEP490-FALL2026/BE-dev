@@ -72,6 +72,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
           applicationId,
           name: unique('Plan'),
           provisioningType: type,
+          ...(type === 'K2' ? { tier: 'Team' } : {}),
           ...(type === 'K5' ? {} : { ...pricingOfBody(type, pricing ?? 'PER_SEAT'), controlLevel: 'FULL' }),
         })
         .expect(201),

@@ -34,10 +34,11 @@ const referenceCommitmentMonths = z.union([z.literal(1), z.literal(12)]).meta({
     'Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths.',
 });
 
-export const declarePlanBodySchema = z.strictObject({
+export const declarePlanShape = z.strictObject({
   applicationId: z.uuid(),
   name: text,
   provisioningType: provisioningTypeInput,
+  tier: z.string().trim().min(1).max(100).nullable().optional(),
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.optional(),
   controlLevel: controlLevel.optional(),
@@ -48,10 +49,16 @@ export const declarePlanBodySchema = z.strictObject({
   referenceCommitmentMonths: referenceCommitmentMonths.optional(),
 });
 
+export const declarePlanBodySchema = declarePlanShape.refine(
+  ({ provisioningType, tier }) => (provisioningType === 'K2') === (tier != null),
+  { path: ['tier'], message: 'A K2 plan requires a tier; other plans have no tier.' },
+);
+
 /** The application cannot change: it is not a field here, so naming it is a validation error. */
 export const updatePlanBodySchema = z.strictObject({
   name: text.optional(),
   provisioningType: provisioningTypeInput.optional(),
+  tier: z.string().trim().min(1).max(100).nullable().optional(),
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.nullable().optional(),
   controlLevel: controlLevel.nullable().optional(),
@@ -141,6 +148,7 @@ const planSummarySchema = z.strictObject({
   }),
   name: z.string(),
   provisioningType,
+  tier: z.string().nullable(),
   keyBinding: keyBinding.nullable(),
   pricingModel: pricingModel.nullable(),
   controlLevel: controlLevel.nullable(),

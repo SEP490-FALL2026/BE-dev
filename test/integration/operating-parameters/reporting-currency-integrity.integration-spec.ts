@@ -93,8 +93,8 @@ describe('reporting currency integrity (integration, DB-01 and DB-02 of the post
     );
     const planId = randomUUID();
     await admin.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, 'Pro', 'pro', 'K2', 'PER_SEAT', 'FULL')`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, tier)
+       VALUES ($1, $2, $3, 'Pro', 'pro', 'K2', 'PER_SEAT', 'FULL', 'Team')`,
       [planId, organizationId, applicationId],
     );
 

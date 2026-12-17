@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { applicationSchema, logoUrlSchema, sensitivity, text, textList } from '../catalog-entry/application.dto';
-import { declarePlanBodySchema, planSchema } from '../plan/plan.dto';
+import { declarePlanShape, planSchema } from '../plan/plan.dto';
 
 /**
  * The first plan of a new application. It is the plan body of `POST /plans` without the application (it is the one being made) and without the
  * pricing model (the system works it out from the kind of provisioning, `B-5`): whether the kind fits, a control level is named or the note says
  * what is lost is judged by the plan rules and answers with their `PLAN.*` code, and whatever they refuse undoes the application too.
  */
-const firstPlanSchema = declarePlanBodySchema.omit({ applicationId: true, pricingModel: true });
+const firstPlanSchema = declarePlanShape.omit({ applicationId: true, pricingModel: true });
 
 /**
  * One command for a new entry of the catalog (`QĐ-111f`): the application and its first plan. There is no field for the kind of the application

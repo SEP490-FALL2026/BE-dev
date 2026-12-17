@@ -85,7 +85,13 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
   const createPlan = (body: object, account: ApiAccount = it1) =>
     request(server()).post('/api/v1/plans').set(as(account)).send(body);
   const patchPlan = (id: string, body: object, account: ApiAccount = it1) =>
-    request(server()).patch(`/api/v1/plans/${id}`).set(as(account)).send(body);
+    request(server())
+      .patch(`/api/v1/plans/${id}`)
+      .set(as(account))
+      .send({
+        ...('provisioningType' in body ? { tier: body.provisioningType === 'K2' ? 'Team' : null } : {}),
+        ...body,
+      });
   const getPlan = (id: string, account: ApiAccount = it1) =>
     request(server()).get(`/api/v1/plans/${id}`).set(as(account));
   const putProfile = (id: string, body: object, account: ApiAccount = it1) =>
@@ -101,6 +107,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
     applicationId,
     name: unique('Organization'),
     provisioningType: 'K2',
+    tier: 'provisioningType' in extra && extra.provisioningType !== 'K2' ? null : 'Team',
     pricingModel: 'PER_SEAT',
     controlLevel: 'FULL',
     ...extra,
@@ -150,6 +157,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
           applicationId: app,
           name: 'Organization',
           provisioningType: 'K2',
+          tier: 'Team',
           pricingModel: 'PER_SEAT',
           controlLevel: 'FULL',
         }).expect(201),
@@ -160,6 +168,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
         applicationName: 'Figma',
         name: 'Organization',
         provisioningType: 'K2',
+        tier: 'Team',
         pricingModel: 'PER_SEAT',
         controlLevel: 'FULL',
         sharingPolicy: null,
@@ -271,7 +280,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       const withoutKind = omit(k2(app), 'provisioningType');
 
       expect(codeOf(await createPlan(withoutKind).expect(422))).toBe('VALIDATION_ERROR');
-      await createPlan(k2(app, { provisioningType: 'K1' })).expect(201);
+      await createPlan(k2(app, { provisioningType: 'K1', tier: null })).expect(201);
       await createPlan(k2(app, { provisioningType: 'K2' })).expect(201);
       // W6A-20: K3 is refused by the DTO input schema (422 VALIDATION_ERROR) rather than reaching PlanService.
       expect(
@@ -667,7 +676,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
 
     it('is only for a K2 plan: 422 on any other kind, 404 on a missing plan', async () => {
       const app = await application();
-      const k1 = dataOf<PlanWire>(await createPlan(k2(app, { provisioningType: 'K1' })).expect(201));
+      const k1 = dataOf<PlanWire>(await createPlan(k2(app, { provisioningType: 'K1', tier: null })).expect(201));
 
       expect(codeOf(await putProfile(k1.id, profileBody()).expect(422))).toBe('PLAN.WORKSPACE_PROFILE_NOT_APPLICABLE');
       expect(codeOf(await putProfile(randomUUID(), profileBody()).expect(404))).toBe('PLAN.NOT_FOUND');

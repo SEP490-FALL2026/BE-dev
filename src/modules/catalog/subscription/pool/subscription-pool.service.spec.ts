@@ -22,6 +22,7 @@ describe('SubscriptionPoolService.assertVendorAdmins and assertActivation', () =
     applicationKind: 'SAAS',
     applicationStatus: 'APPROVED',
     provisioningType: 'K2',
+    tier: 'Team',
     keyBinding: null,
     pricingModel: 'PER_SEAT',
     sharingPolicy: null,

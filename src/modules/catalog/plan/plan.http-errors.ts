@@ -6,6 +6,8 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { WorkspaceNotResponsibleError, WorkspaceStaleError } from '../workspace/workspace.errors';
 import {
   PlanNameInvalidError,
+  PlanTierInvalidError,
+  PlanTierInUseError,
   PlanK1AnnualHasRunningGrantsError,
   PlanK1AnnualNotOfferedError,
   PlanNoteInvalidError,
@@ -46,6 +48,9 @@ const refuse = (status: HttpStatus, code: string, message: string, details?: Rec
 /** Maps the errors of the plan routes to their HTTP answers; anything unknown goes on unchanged. */
 export function toPlanApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  if (error instanceof PlanTierInvalidError)
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'VALIDATION_ERROR', error.message);
+  if (error instanceof PlanTierInUseError) return refuse(HttpStatus.CONFLICT, 'PLAN.TIER_IN_USE', error.message);
   if (error instanceof PlanNameInvalidError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.NAME_INVALID', error.message);
   if (error instanceof PlanNoteInvalidError)
@@ -157,6 +162,7 @@ const example = (error: Error) => errorExampleOf(toPlanApiException(error));
 export const PLAN_ERROR_EXAMPLES = {
   NOT_FOUND: example(new PlanNotFoundError()),
   NAME_TAKEN: example(new PlanNameTakenError({ id: '<plan-id>', name: 'Team', provisioningType: 'K2' })),
+  TIER_IN_USE: example(new PlanTierInUseError()),
   NAME_INVALID: example(new PlanNameInvalidError()),
   NOTE_INVALID: example(new PlanNoteInvalidError()),
   APPLICATION_NOT_FOUND: example(new PlanApplicationNotFoundError()),

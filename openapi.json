@@ -25862,7 +25862,7 @@
             }
           },
           "409": {
-            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
+            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A tier change cannot leave open lines of the same period with different tiers (PLAN.TIER_IN_USE). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25875,6 +25875,17 @@
                         "code": "PLAN.NAME_TAKEN",
                         "message": "The application already has a plan with this name.",
                         "details": { "existing": { "id": "<plan-id>", "name": "Team", "provisioningType": "K2" } },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.TIER_IN_USE": {
+                    "summary": "The tier conflicts with another open line of a subscription period.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.TIER_IN_USE",
+                        "message": "The tier conflicts with another open line of a subscription period.",
                         "requestId": "req_example"
                       }
                     }
@@ -28599,7 +28610,7 @@
             }
           },
           "409": {
-            "description": "The plan is a K2 or K4 plan and another live subscription (a draft, or active and not continued by a later period, not ended) already exists in the same workspace: add seats to that one, renew it, or choose a different workspace instead (SUBSCRIPTION.DUPLICATE_PLAN, details.subscriptionIds, nothing is written). A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT).",
+            "description": "The plan is a K2 or K4 plan and another live subscription (a draft, or active and not continued by a later period, not ended) already exists in the same workspace: add seats to that one, renew it, or choose a different workspace instead (SUBSCRIPTION.DUPLICATE_PLAN, details.subscriptionIds, nothing is written). A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT). Its open lines must share a tier (SUBSCRIPTION.TIER_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -28624,6 +28635,17 @@
                         "code": "SUBSCRIPTION.LINES_LIMIT",
                         "message": "A subscription period can have at most 20 lines.",
                         "details": { "limit": 20 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.TIER_MISMATCH": {
+                    "summary": "The active lines of a subscription period must have the same tier.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.TIER_MISMATCH",
+                        "message": "The active lines of a subscription period must have the same tier.",
                         "requestId": "req_example"
                       }
                     }
@@ -30318,7 +30340,7 @@
             }
           },
           "409": {
-            "description": "Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), or period already has 20 lines (SUBSCRIPTION.LINES_LIMIT).",
+            "description": "Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), period already has 20 lines (SUBSCRIPTION.LINES_LIMIT), or the open lines would have different tiers (SUBSCRIPTION.TIER_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -30354,6 +30376,17 @@
                         "code": "SUBSCRIPTION.LINES_LIMIT",
                         "message": "A subscription period can have at most 20 lines.",
                         "details": { "limit": 20 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.TIER_MISMATCH": {
+                    "summary": "The active lines of a subscription period must have the same tier.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.TIER_MISMATCH",
+                        "message": "The active lines of a subscription period must have the same tier.",
                         "requestId": "req_example"
                       }
                     }
@@ -133651,6 +133684,7 @@
             "properties": {
               "name": { "type": "string", "maxLength": 1000 },
               "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+              "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -133760,6 +133794,7 @@
                     "enum": ["K1", "K2", "K3", "K4", "K5"],
                     "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                   },
+                  "tier": { "type": "string", "nullable": true },
                   "keyBinding": {
                     "type": "string",
                     "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -133805,6 +133840,7 @@
                   "applicationLogoUrl",
                   "name",
                   "provisioningType",
+                  "tier",
                   "keyBinding",
                   "pricingModel",
                   "controlLevel",
@@ -133973,6 +134009,7 @@
                       "enum": ["K1", "K2", "K3", "K4", "K5"],
                       "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                     },
+                    "tier": { "type": "string", "nullable": true },
                     "keyBinding": {
                       "type": "string",
                       "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134017,6 +134054,7 @@
                     "applicationLogoUrl",
                     "name",
                     "provisioningType",
+                    "tier",
                     "keyBinding",
                     "pricingModel",
                     "controlLevel",
@@ -134062,6 +134100,7 @@
           "applicationId": { "type": "string", "format": "uuid" },
           "name": { "type": "string", "maxLength": 1000 },
           "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+          "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -134119,6 +134158,7 @@
                 "enum": ["K1", "K2", "K3", "K4", "K5"],
                 "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
               },
+              "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134164,6 +134204,7 @@
               "applicationLogoUrl",
               "name",
               "provisioningType",
+              "tier",
               "keyBinding",
               "pricingModel",
               "controlLevel",
@@ -134206,6 +134247,7 @@
                 "enum": ["K1", "K2", "K3", "K4", "K5"],
                 "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
               },
+              "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134330,6 +134372,7 @@
               "applicationLogoUrl",
               "name",
               "provisioningType",
+              "tier",
               "keyBinding",
               "pricingModel",
               "controlLevel",
@@ -134355,6 +134398,7 @@
         "properties": {
           "name": { "type": "string", "maxLength": 1000 },
           "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+          "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],

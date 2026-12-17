@@ -44,8 +44,8 @@ describe('plan terms and opinions (integration, PostgreSQL constraints)', () => 
     );
     const planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel", $8::"PlanKeyBinding")`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel", $8::"PlanKeyBinding", CASE WHEN ($5::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
       [
         planId,
         organizationId,

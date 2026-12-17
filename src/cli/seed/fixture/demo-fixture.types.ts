@@ -86,6 +86,7 @@ export interface DemoPlan {
   provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** K4 only: how the plan is bound once bought (default: to an account). `DEVICE_BUNDLED` has no purchase, no price and no key. */
   keyBinding?: 'ACCOUNT' | 'DEVICE_KEY' | 'DEVICE_BUNDLED';
+  tier?: string;
   controlLevel?: 'FULL' | 'PARTIAL' | 'UNCONTROLLABLE';
   revocationNote?: string;
   sharingPolicy?: 'NOT_ALLOWED' | 'ALLOWED';

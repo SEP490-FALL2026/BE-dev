@@ -318,3 +318,10 @@ export class SubscriptionWorkspaceNotFoundError extends Error {
     this.name = 'SubscriptionWorkspaceNotFoundError';
   }
 }
+
+export class SubscriptionTierMismatchError extends Error {
+  constructor() {
+    super('The active lines of a subscription period must have the same tier.');
+    this.name = 'SubscriptionTierMismatchError';
+  }
+}

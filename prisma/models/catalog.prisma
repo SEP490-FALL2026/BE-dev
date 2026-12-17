@@ -223,6 +223,7 @@ model Plan {
   pricingModel      PricingModel?    @map("pricing_model")
   controlLevel      ControlLevel?    @map("control_level")
   revocationNote    String?          @map("revocation_note")
+  tier              String?          @db.VarChar(100)
   sharingPolicy     SharingPolicy?   @map("sharing_policy")
   // R-53: a K4 plan the company administers through a console of the vendor needs two admins there (QĐ-110k). Only K4 may be true (a CHECK).
   hasAdminConsole   Boolean          @default(false) @map("has_admin_console")

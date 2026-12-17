@@ -172,6 +172,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
         'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS',
         'PLAN.NAME_TAKEN',
         'PLAN.TERMS_BLOCK_TYPE_CHANGE',
+        'PLAN.TIER_IN_USE',
         'PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE',
       ],
       '422': [
@@ -236,7 +237,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
       ],
     },
     subscriptionCreate: {
-      '409': ['SUBSCRIPTION.DUPLICATE_PLAN', 'SUBSCRIPTION.LINES_LIMIT'],
+      '409': ['SUBSCRIPTION.DUPLICATE_PLAN', 'SUBSCRIPTION.LINES_LIMIT', 'SUBSCRIPTION.TIER_MISMATCH'],
       '422': [
         'CURRENCY_NOT_SUPPORTED',
         'MONEY_OUT_OF_RANGE',

@@ -4,6 +4,7 @@ export const k2 = (key: string, name: string, extra: Partial<DemoPlan> = {}): De
   key,
   name,
   provisioningType: 'K2',
+  tier: 'Team',
   controlLevel: 'FULL',
   sharingPolicy: 'NOT_ALLOWED',
   ...extra,

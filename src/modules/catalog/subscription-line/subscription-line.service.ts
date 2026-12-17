@@ -1,3 +1,5 @@
+import { samePlanTier } from '../plan/plan-tier.policy';
+import { SubscriptionTierMismatchError } from '../subscription/subscription.errors';
 import { Injectable } from '@nestjs/common';
 import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { DONG, parseDecimalAmount } from '../../../core/money/money';
@@ -149,7 +151,13 @@ export class SubscriptionLineService {
     if (existingLines.length >= SUBSCRIPTION_LINES_MAX) {
       throw new SubscriptionLinesLimitError(SUBSCRIPTION_LINES_MAX);
     }
-    const plan = await this.assertAddablePlanAndBaseline(tx, period.organizationId, workspaceId, input);
+    const plan = await this.assertAddablePlanAndBaseline(
+      tx,
+      period.organizationId,
+      workspaceId,
+      input,
+      existingLines.filter((line) => line.closedReason === null).map((line) => line.planId),
+    );
 
     const line = await this.lines.insert(tx, {
       organizationId: period.organizationId,
@@ -241,12 +249,16 @@ export class SubscriptionLineService {
     organizationId: string,
     workspaceId: string,
     input: AddSubscriptionLineInput,
+    existingPlanIds: readonly string[],
   ) {
-    const plan = await this.plans.lockShared(tx, input.planId);
+    const locked = await this.plans.lockSharedMany(tx, [...new Set([...existingPlanIds, input.planId])]);
+    const plan = locked.find((candidate) => candidate.id === input.planId);
     if (!plan) throw new PlanNotFoundError();
     if (plan.provisioningType !== 'K2') throw new SubscriptionLinePlanNotK2Error();
     if (plan.applicationStatus === 'RETIRED') throw new PlanApplicationRetiredError();
     if (await this.lines.findLive(workspaceId, input.planId, tx)) throw new SubscriptionLineLiveTakenError();
+
+    if (locked.some((candidate) => !samePlanTier(candidate.tier, plan.tier))) throw new SubscriptionTierMismatchError();
 
     const baselineClosed = await this.baselinePhase.get().isClosed(tx, organizationId);
     if (input.quantity !== undefined && baselineClosed) throw new SubscriptionLineQuantityViaPurchaseError();
