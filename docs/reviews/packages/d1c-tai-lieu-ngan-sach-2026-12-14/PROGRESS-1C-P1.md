@@ -49,3 +49,37 @@ Ba đột biến kiểm trên máy và 12 đột biến CI đều đỏ đúng c
 | GAP-1 | §4.4, C-15 | `budget-forms.http-errors.ts`, `budget-version-form.http-spec.ts` | Body thiếu trường dùng path chuỗi theo Zod pipe hiện có. Tệp sai đích, sai loại hoặc đã gỡ dùng path mảng theo §3. Cả hai dùng mã `VALIDATION_ERROR`. | Giữ wire của Zod pipe và hình chi tiết lỗi miền đã quy định. |
 
 Nhánh đã qua các mốc của PLAN 1.6 và sẵn sàng review. Nhật ký phiên dùng `NOTE MD/logs.txt` trong workspace vì đường dẫn tuyệt đối ghi trong prompt vắng trên máy.
+
+## Sửa sau review
+
+Rebase từ `db065c51c` lên `origin/dev` tại `787e8af0f`. `git range-diff` xác nhận cả 13 bản vá trước review vẫn khớp.
+
+| Mục | Commit      | Test và hành vi                                                                                    |
+| --- | ----------- | -------------------------------------------------------------------------------------------------- |
+| R1  | `cd451e54d` | C-R1 unit: tráo cột H và I trả `MISSING_COLUMN` tại hàng 8, với nhãn mong đợi ở cột H.             |
+| R2  | `7fa48e8e3` | C-R2 unit: workbook đọc lại từ `.xlsx` có sheet BM-12 không bật bảo vệ.                            |
+| R3  | `f070430b4` | C-R3 unit và integration: gửi với mã CP đã thành CS; dùng nhóm hiện tại và nhận ra dòng trùng.     |
+| R4  | `c93f788d1` | C-R4 integration: workbook thiếu sheet BM-13 được lưu là `unreadable` và hiện cảnh báo khi đọc kỳ. |
+| R5  | `4d0e21ef6` | C-R5 unit: bỏ sheet lỗi, ghi `warn`, giữ sheet hợp lệ và giữ lỗi cũ nếu mọi ứng viên đều lỗi.      |
+
+### Kiểm chứng sau review
+
+- `pnpm typecheck`, `pnpm exec eslint` trên 10 tệp TypeScript của R1–R5, `pnpm arch:check` và `pnpm rules:check` đều qua.
+- `pnpm lint` toàn repo chạm giới hạn heap mặc định trên Node 24.0.2. Chạy lại cùng lệnh ESLint bằng Node 22.15.0 và heap 6144 MiB như CI (`node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js "{src,test,scripts}/**/*.ts"`) qua.
+- `pnpm test:gates` qua 375 test trong 19 suite.
+- `pnpm openapi:export` trên Node 24.0.2 báo `MODULE_NOT_FOUND` cho `./provisioning/provisioning-failure.service` trong `licensing.module.ts`. Chạy lại cùng trình xuất bằng Node 22.15.0 (`node -r ts-node/register scripts/dev/export-openapi.ts`), sau đó `git diff --exit-code -- openapi.json` qua, không có drift.
+- `pnpm exec jest --runInBand src/modules/budgets/budget-forms` qua 33 test trong 8 suite.
+- `gh workflow run ci.yml --ref feat/d1c-tai-lieu` xanh trên SHA triển khai `4d0e21ef60233e006b4abfe6fe5dbf6de76b5303`. Quality, HTTP contract, ba shard integration, integration tuần tự và E2E smoke đều qua. [CI](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947174311).
+- `gh workflow run nightly.yml --ref feat/d1c-tai-lieu -f ref=4d0e21ef60233e006b4abfe6fe5dbf6de76b5303` xanh. Cả suite gửi BM-12 (C-R3) và kiểm BM-13 (C-R4) qua ở shard 1. [Nightly](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947179437) · [Integration](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947179437/job/153949708159).
+- `gh workflow run ci.yml --ref mut/d1c-R1` bỏ kiểm vị trí tiêu đề. Job `quality` đỏ đúng C-R1 do bộ đọc không trả `MISSING_COLUMN` khi cột H và I bị tráo. [MUT-R1](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947181400/job/153949870607).
+- `gh workflow run ci.yml --ref mut/d1c-R3` khớp cả tiền tố khi kiểm dòng chạy sang. Job `quality` đỏ ở hai ca C-R3. Bản đột biến báo mã lạ khi trạng thái đổi và đánh dấu sai hàng khi tệp có hai tiền tố cho cùng yêu cầu. Integration C-R3 nhận 422 thay vì 200. [Unit MUT-R3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947187389/job/153950044002) · [Integration MUT-R3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49947187389/job/153950044257).
+
+### GAP sau review
+
+| GAP-n | Mục            | Tệp                                                         | Việc thấy                                                                                                                                                           | Cách xử lý                                                                                                                                            |
+| ----- | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-2 | §4.3, R1, C-R1 | `version-form-reader.policy.ts`, `.policy.spec.ts`          | SPEC nói nhãn thiếu, reader cũ dò nhãn theo sự hiện diện nhưng đọc dữ liệu theo vị trí cột. SPEC không định nghĩa trường hợp đủ nhãn nhưng sai vị trí.              | Dùng vị trí A–J theo quyết định R1. Ca mới kiểm nhãn vị trí lệch đầu tiên và số hàng tiêu đề.                                                         |
+| GAP-3 | §4.1–4.2, R2   | `version-form-template.policy.ts`, `.policy.spec.ts`        | §4.1 bảo vệ cột A, §4.2 cho Finance xóa hàng. Test mẫu cũ kiểm khóa A và mở khóa I.                                                                                 | Bỏ bảo vệ theo R2 để Finance xóa hàng. C-R2 kiểm workbook sau khi lưu và mở lại.                                                                      |
+| GAP-4 | §4.3–4.5, R3   | `version-form-check.policy.ts`, `.policy.spec.ts`, test gửi | SPEC 1.5 nói trùng mã và suy `source` theo tiền tố. Mã trong tệp có thể là CP khi hệ thống đã thành CS. Bảng cũ thiếu ca hai tiền tố cùng ID và ca request rời tập. | Dùng `requestId` để khớp và dò trùng theo R3. Giữ mã trong tệp để truy lại hàng, lấy `source` và số hệ thống lúc kiểm. Request rời tập vẫn lỗi.       |
+| GAP-5 | §4.8, R4, C-R4 | `budget-cycle-ceiling-document.integration-spec.ts`         | §4.8 có quy định cho tệp thiếu sheet BM-13 nhưng bảng ví dụ chưa có ca integration kiểm cả kết quả lưu và cảnh báo đọc lại.                                         | C-R4 gửi `.xlsx` hợp lệ có sheet khác, kiểm 200, `unreadable: true` và cảnh báo có hai trường so sánh `null`.                                         |
+| GAP-6 | §4.1, R5, C-R5 | `version-form-template.service.ts`, `.service.spec.ts`      | SPEC định nghĩa kỳ không có phiên bản trả sheet `Kho`. SPEC chưa nói cách tải khi có phiên bản nhưng Cost Center hoặc phòng không đọc được.                         | Bỏ sheet lỗi và ghi `warn` theo R5. Nếu mọi ứng viên lỗi, giữ lỗi lookup phát sinh hoặc 404 Cost Center như trước. Kỳ không có ứng viên vẫn có `Kho`. |
