@@ -8,7 +8,7 @@ import { OperatingParametersApi } from '../../operating-parameters/public/operat
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import { AiServiceDocumentUnreadableError, AiServiceUnavailableError } from '../ai-service/ai-service.errors';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
-import { AiProviderUnavailableError } from '../invocation/invocation.errors';
+import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
 import { ProviderModeService } from '../invocation/provider-mode.service';
 import { CeilingDocumentReadingService } from './ceiling-document-reading.service';
@@ -25,7 +25,11 @@ const ATTACHMENT_ID = '10000000-0000-4000-8000-000000000001';
 const ORG_ID = '20000000-0000-4000-8000-000000000001';
 
 describe('CeilingDocumentReadingService', () => {
-  async function setup(overrides?: { lookup?: CeilingDocumentPdfLookup; readCeilingDecision?: jest.Mock }) {
+  async function setup(overrides?: {
+    lookup?: CeilingDocumentPdfLookup;
+    readCeilingDecision?: jest.Mock;
+    aiEnabled?: 'ON' | 'OFF';
+  }) {
     const readCeilingDecision = overrides?.readCeilingDecision ?? jest.fn();
     const recordCeilingDocumentPdf = jest.fn((_y: number, _id: string, part: CeilingDocumentPdf) =>
       Promise.resolve({ status: 'OK' as const, part }),
@@ -49,7 +53,10 @@ describe('CeilingDocumentReadingService', () => {
       providers: [
         CeilingDocumentReadingService,
         { provide: BudgetsApi, useValue: budgets },
-        { provide: OperatingParametersApi, useValue: { getValue: jest.fn().mockResolvedValue('ON') } },
+        {
+          provide: OperatingParametersApi,
+          useValue: { getValue: jest.fn().mockResolvedValue(overrides?.aiEnabled ?? 'ON') },
+        },
         { provide: ProviderModeService, useValue: { current: jest.fn().mockResolvedValue('SIMULATED') } },
         {
           provide: AiServiceClients,
@@ -120,5 +127,13 @@ describe('CeilingDocumentReadingService', () => {
     const { service, recordCeilingDocumentPdf } = await setup({ readCeilingDecision });
     await expect(service.check(actor, 2027)).rejects.toThrow(AiProviderUnavailableError);
     expect(recordCeilingDocumentPdf).not.toHaveBeenCalled();
+  });
+
+  it('C-X4 throws AiDisabledError when AI_ENABLED is OFF without calling ceilingDocumentOf or client', async () => {
+    const readCeilingDecision = jest.fn();
+    const { service, budgets } = await setup({ aiEnabled: 'OFF', readCeilingDecision });
+    await expect(service.check(actor, 2027)).rejects.toThrow(AiDisabledError);
+    expect(budgets.ceilingDocumentOf).not.toHaveBeenCalled();
+    expect(readCeilingDecision).not.toHaveBeenCalled();
   });
 });
