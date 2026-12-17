@@ -27,6 +27,7 @@ import {
   canAdoptQuotePrice,
   referenceCommitmentOnKindChange,
   referencePriceOnKindChange,
+  samePlanTier,
   cleanPlanName,
   derivedPricingModel,
   cleanRevocationNote,
@@ -395,4 +396,4 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(() => assertK1MonthlyOnly('K1', 12)).toThrow(PlanK1AnnualNotOfferedError);
   });
 });
-import { checkedTier, samePlanTier } from './tier/plan-tier.policy';
+import { checkedTier } from './tier/plan-tier.policy';

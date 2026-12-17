@@ -1,4 +1,4 @@
-import { samePlanTier } from '../../plan/tier/plan-tier.policy';
+import { samePlanTier } from '../../plan/plan.policy';
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';

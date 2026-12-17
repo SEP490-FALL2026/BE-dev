@@ -1,4 +1,4 @@
-import { checkedTier, samePlanTier } from './tier/plan-tier.policy';
+import { checkedTier } from './tier/plan-tier.policy';
 import { DONG } from '../../../core/money/money';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
@@ -40,6 +40,7 @@ import {
   derivedPricingModel,
   referenceCommitmentOnKindChange,
   referencePriceOnKindChange,
+  samePlanTier,
 } from './plan.policy';
 import { planAuditSnapshot as snapshot } from './plan.mapper';
 import { PlanRepo } from './plan.repo';

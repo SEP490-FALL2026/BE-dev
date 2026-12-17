@@ -1,10 +1,9 @@
-import { lockTierPlansShared, readTierLines } from './tier/plan-tier.repo';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
 import type { PlanRevocationInfo, PlanSummary, PlanSummaryWithLogo, WorkspaceDuty } from '../public/catalog.types';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { readSimilarPlanIds } from './plan-cross-check.repo';
+import { readSimilarPlanIds, readTierLines } from './plan-cross-check.repo';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { escapeLikePattern } from '../../../core/search-key';
 import { searchKey } from '../vendor-dictionary/vendor-matcher.policy';
@@ -133,7 +132,8 @@ export class PlanRepo {
   }
 
   async lockSharedMany(tx: DbTx, ids: readonly string[]): Promise<PlanLookup[]> {
-    await lockTierPlansShared(tx, ids);
+    if (ids.length === 0) return [];
+    await tx.$queryRaw`SELECT id FROM plans WHERE id = ANY(${[...ids]}::uuid[]) ORDER BY id FOR SHARE`;
     return this.findLookups(ids, tx);
   }
 

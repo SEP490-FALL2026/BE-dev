@@ -1,4 +1,4 @@
-import { samePlanTier } from '../plan/tier/plan-tier.policy';
+import { samePlanTier } from '../plan/plan.policy';
 import { Injectable } from '@nestjs/common';
 import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { DONG, parseDecimalAmount } from '../../../core/money/money';

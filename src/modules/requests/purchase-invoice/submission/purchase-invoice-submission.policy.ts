@@ -17,7 +17,7 @@ const BY_CONSTRAINT = new Map<string, PurchaseInvoiceRefusal>([
   ['purchase_invoices_resubmission_key', 'ALREADY_RESUBMITTED'],
 ]);
 
-/** Gives the violated constraint precedence over any column hints from the adapter. */
+/** Uses the violated constraint before applying any column hints from the adapter. */
 export function uniqueRefusalOf(error: unknown): PurchaseInvoiceRefusal | null {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return null;
   const name = constraintOf(error);
