@@ -1,6 +1,6 @@
 # SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.8 — 17/12/2026
 
-> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 chờ Owner (D4-20) (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§18 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`) (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§18 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -669,14 +669,14 @@ VD-1 bổ sung: email công việc của E (`e.work@`) **khác** tài khoản c�
 
 ## 18. Sửa 0.8 sau readiness 0.7 (`egm/18`; thắng §17 và mọi mục trên)
 
-### 18.1. Tài khoản của `L` không còn thuộc miền công ty (Blocker) — **chờ Owner (D4-20)**
+### 18.1. Tài khoản của `L` không còn thuộc miền công ty (Blocker) — **Owner chọn A (D4-20, `D16-BA`)**
 
 Đổi tại chỗ dùng tài khoản của `L` (§17.1). Nếu miền tài khoản đó không còn trong danh sách miền công ty hiện tại, `chooseAccount` (`provisioning.policy.ts:134`) sẽ từ chối `PROVISIONING.PERSONAL_ACCOUNT`.
 
 - **Đề xuất A:** không kiểm lại miền cho đổi tại chỗ — dùng nguyên tài khoản đã cấp của `L` (cùng tài khoản trên hãng, chỉ đổi gói); vẫn chạy các kiểm người hưởng của `ProvisioningHolderService.personal` (đã nghỉ, chưa bắt đầu, hết hợp đồng, IT tự cấp `selfExecuted`).
 - **B:** kiểm lại miền như cấp mới ⟹ 409 `PROVISIONING.PERSONAL_ACCOUNT`; người dùng phải đổi tài khoản trên hãng trước.
 
-Cả hai: `provisioning.dto.ts` (allowlist S2) sửa mô tả `accountIdentifier`: "Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ." VD-29 (I) ghim theo lựa chọn của Owner.
+Cả hai: `provisioning.dto.ts` (allowlist S2) sửa mô tả `accountIdentifier`: "Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ." VD-29 (I): `L` có tài khoản `e@old-domain.vn` (miền không còn trong danh sách miền công ty); X mở tác vụ đổi tại chỗ ⟹ 201, `N` ghi `e@old-domain.vn`; cùng fixture nhưng E đã nghỉ việc ⟹ lỗi người hưởng hiện có (`PROVISIONING.BENEFICIARY_DEPARTED`). Holder đổi tại chỗ không gọi `chooseAccount` (bỏ kiểm miền), giữ các kiểm người hưởng còn lại của `personal`.
 
 ### 18.2. VD-14 (b) — fixture gia hạn (Major 1; thay §17.4 phần ngày và route)
 

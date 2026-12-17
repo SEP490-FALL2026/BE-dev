@@ -1,6 +1,6 @@
 # PLAN Đợt 4 — bản 0.8 (đi cùng SPEC 0.8; SPEC mục số lớn thắng: §18 > §17 > §16 > §15 > §0–§14) — 17/12/2026
 
-> - SPEC thắng PLAN. **Chưa giao code:** chờ Owner D4-20 (SPEC §18.1), rồi readiness Codex lượt kế cho 0.8, rồi prompt.
+> - SPEC thắng PLAN. **Chưa giao code:** D4-20 đã chốt A (`D16-BA`); chờ readiness Codex lượt kế cho 0.8, rồi prompt.
 > - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI. Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`.
 > - Luật cứng: chép khối `../../templates/PROMPT-CODER-LUAT-CUNG.md` vào prompt. Thêm luật **của PLAN này**: cần sửa tệp ngoài cột "Tệp được sửa" của task ⟹ dừng task, ghi GAP, báo.
 > - Mỗi làn ghi `PROGRESS-D4-<làn>.md` trong gói này: mỗi task một dòng (commit, lệnh, kết quả), link CI / nightly / MUT, bảng `GAP-n`.
