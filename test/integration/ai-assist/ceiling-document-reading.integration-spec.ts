@@ -112,6 +112,11 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
     });
   });
 
+  it('C-X2 returns 404 BUDGET.CYCLE_NOT_FOUND when the year has no budget cycle', async () => {
+    const missingYear = h.year + 25;
+    expect(errorCodeOf(await aiCheck(missingYear).expect(404))).toBe('BUDGET.CYCLE_NOT_FOUND');
+  });
+
   it('C-34 & C-64 (BE) returns 409 when no PDF is attached and 503 without saving when AI is unavailable/BUSY', async () => {
     const year = h.year + 22;
     await h.openedCycle(year);

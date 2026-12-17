@@ -19,8 +19,8 @@ import { CeilingCycleYearParamDto, CeilingDocumentAiCheckResponseDto } from './c
 import { CeilingDocumentReadingService, type CeilingCheckOutcome } from './ceiling-document-reading.service';
 
 const NOT_FOUND_ERROR = new ApiException(HttpStatus.NOT_FOUND, {
-  code: 'BUDGET_CYCLE.NOT_FOUND',
-  message: 'Budget cycle not found.',
+  code: 'BUDGET.CYCLE_NOT_FOUND',
+  message: 'The budget cycle of that year does not exist.',
 });
 const MISSING_ERROR = new ApiException(HttpStatus.CONFLICT, {
   code: 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING',

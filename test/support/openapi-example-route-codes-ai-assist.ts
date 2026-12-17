@@ -31,7 +31,7 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   },
   budgetCycleCeilingDocumentAiCheck: {
     '403': ['AI.DISABLED'],
-    '404': ['BUDGET_CYCLE.NOT_FOUND'],
+    '404': ['BUDGET.CYCLE_NOT_FOUND'],
     '409': ['BUDGET_CYCLE.CEILING_DOCUMENT_MISSING'],
     '422': ['BUDGET.CYCLE_YEAR_PAST'],
     '429': ['AI.RATE_LIMITED'],
