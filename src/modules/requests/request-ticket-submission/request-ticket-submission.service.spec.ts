@@ -52,7 +52,7 @@ const itemFacts = (planId: string): ItemFacts =>
 
 function build() {
   const events: string[] = [];
-  const submitSettings = jest.fn().mockResolvedValue({ request: { slaWorkingDays: 2 }, limit: { weeklyLimit: 10 } });
+  const submitSettings = jest.fn().mockResolvedValue({ slaWorkingDays: 2 });
   const checkPartyWithin = jest.fn().mockResolvedValue(party);
   const writeWithin = jest.fn(
     (

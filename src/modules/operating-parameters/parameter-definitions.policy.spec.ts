@@ -66,6 +66,7 @@ describe('operating parameter definitions (US-01-04)', () => {
       'FORECAST_ERROR_THRESHOLD_PERCENT',
       'INVITATION_REMINDER_DAYS',
       'INVITATION_WITHDRAW_DAYS',
+      'REQUEST_OPEN_NEW_LIMIT',
     ]) {
       expect(defaultValues()).not.toHaveProperty(key);
       expect(definitionOf(key)).toBeUndefined();
@@ -96,12 +97,6 @@ describe('operating parameter definitions (US-01-04)', () => {
     for (const value of [0, 51, 1.5, -1]) {
       expect(validateParameterValue('DOCUMENT_MAX_SIZE_MB', value).ok).toBe(false);
     }
-  });
-
-  it('QĐ-111h: the limit of requests for new access is one of the calendar week, ten to begin with', () => {
-    expect(defaultValues().REQUEST_OPEN_NEW_LIMIT).toBe(10);
-    expect(definitionOf('REQUEST_OPEN_NEW_LIMIT')?.description).toMatch(/calendar week/);
-    expect(validateParameterValue('REQUEST_OPEN_NEW_LIMIT', 15)).toEqual({ ok: true });
   });
 
   it('QĐ-111h: there is no GH-3, so no threshold of paid applications is known, set or read', () => {
@@ -152,7 +147,6 @@ const EXPECTED_KEYS = [
   'GRANT_SLA_WORKING_DAYS',
   'BACKLOG_ALERT_THRESHOLD',
   'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
-  'REQUEST_OPEN_NEW_LIMIT',
   'RENEWAL_WINDOW_DAYS',
   'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
   'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
@@ -238,7 +232,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'GRANT_SLA_WORKING_DAYS | Hạn cấp quyền sau khi phê duyệt | WORKFLOW | working days | ngày làm việc',
       'BACKLOG_ALERT_THRESHOLD | Ngưỡng tồn đọng bước phê duyệt | WORKFLOW | steps | bước',
       'SPEND_SUBMISSION_WAIT_WORKING_DAYS | Hạn chờ trình duyệt chi | WORKFLOW | working days | ngày làm việc',
-      'REQUEST_OPEN_NEW_LIMIT | Số Request cấp mới tối đa mỗi tuần của một người | WORKFLOW | requests | Request',
       'RENEWAL_WINDOW_DAYS | Cửa sổ gửi Request tiếp tục trước ngày kết thúc | WORKFLOW | days | ngày',
       'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT | Ngưỡng lệch hóa đơn kho | BUDGET | percent | %',
       'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS | Hạn Finance ký hóa đơn mua hàng | BUDGET | working days | ngày làm việc',

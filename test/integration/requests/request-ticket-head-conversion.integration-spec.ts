@@ -61,8 +61,8 @@ describe('ticket items keep ticket position order on one-step conversion (integr
     const items = [h.form(world.plans.miro, { termMonths: 4 }), h.form(world.plans.notion, { termMonths: 5 })];
 
     return runner.run(async (tx) => {
-      const party = await accessRequests.checkPartyWithin(tx, actor, settings.request, {});
-      const { accepted, refusals } = await precheck.precheck(tx, actor, party, items, settings.limit);
+      const party = await accessRequests.checkPartyWithin(tx, actor, settings, {});
+      const { accepted, refusals } = await precheck.precheck(tx, actor, party, items);
       if (refusals.length > 0 || accepted.length !== items.length) {
         throw new Error('Reverse-order ticket fixture rejected: ' + JSON.stringify(refusals));
       }

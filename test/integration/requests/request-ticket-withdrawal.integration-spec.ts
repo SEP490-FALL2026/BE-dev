@@ -191,22 +191,4 @@ describe('withdraw a whole request ticket (integration, real PostgreSQL)', () =>
       }
     }
   }, 120000);
-
-  it('§7.8 E: GH-2 still counts withdrawn ticket items toward weekly open-request limit', async () => {
-    const eGh2 = await h.staff(world.pDes, 'GH2-W1');
-    await h.enforceRequestLimits();
-    await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 2).expect(200);
-
-    const { id: ticketId, items } = await submitTicket(h, eGh2, [
-      h.form(world.plans.notion, { termMonths: 1 }),
-      h.form(world.plans.slack, { termMonths: 1 }),
-    ]);
-    const requestIds = items.map((item) => item.requestId);
-
-    await withdrawTicket(ticketId, eGh2.account).expect(200);
-    for (const id of requestIds) expect(await h.state(id)).toBe('WITHDRAWN');
-
-    const third = await h.submit(h.form(world.plans.miro, { termMonths: 1 }), eGh2.account).expect(422);
-    expect(bodyOf(third).error.code).toBe('ACCESS_REQUEST.OPEN_LIMIT_REACHED');
-  });
 });

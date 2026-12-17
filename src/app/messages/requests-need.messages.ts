@@ -131,11 +131,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Người gửi yêu cầu hiện chưa thuộc phòng ban nào.',
     en: 'The person sending the request belongs to no department.',
   },
-  'ACCESS_REQUEST.OPEN_LIMIT_REACHED': {
-    vi: 'Nhân sự đã đạt giới hạn số yêu cầu cấp quyền mới được phép mở trong tuần này.',
-    en: 'The person was already named in as many requests for new access this week as allowed.',
-    rawEnDefaults: ['The person was already named in as many requests for new access this week as they may.'],
-  },
   'ACCESS_REQUEST.OPEN_REQUEST_EXISTS': {
     vi: 'Nhân sự hiện đã có một yêu cầu đang mở cho gói phần mềm này.',
     en: 'The person already has an open request for this plan.',

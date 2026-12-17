@@ -82,7 +82,6 @@ describe('GroupSubmissionFactsService.judge', () => {
       lines: [{ employeeId: 'emp-1' }],
       now: new Date('2026-11-23T00:00:00Z'),
       settings: { slaWorkingDays: 2 },
-      limitSettings: {} as never,
       lockPeople: false,
     });
 
@@ -130,7 +129,6 @@ describe('GroupSubmissionFactsService.judge', () => {
         lines: [{ employeeId: 'emp-future' }],
         now: new Date('2026-11-23T00:00:00Z'),
         settings: { slaWorkingDays: 2 },
-        limitSettings: {} as never,
         lockPeople: false,
       }),
     ).rejects.toBeInstanceOf(EmployeeNotStartedError);

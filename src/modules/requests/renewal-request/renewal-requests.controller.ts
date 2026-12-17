@@ -51,13 +51,12 @@ const SUBMIT_ERRORS = [
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a new request judged by GH-2 (ACCESS_REQUEST.OPEN_LIMIT_REACHED). Nothing is written.',
+      'The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). Nothing is written.',
     examples: [
       VALIDATION_EXAMPLE,
       RENEWAL_ERROR_EXAMPLES.WINDOW_NOT_OPEN,
       ...TERM_ERROR_EXAMPLES,
       RENEWAL_ERROR_EXAMPLES.REQUEST_PARTY_INELIGIBLE,
-      RENEWAL_ERROR_EXAMPLES.OPEN_LIMIT_REACHED,
     ],
   },
 ] as const;

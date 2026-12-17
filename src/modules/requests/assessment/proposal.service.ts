@@ -58,7 +58,6 @@ export class ProposalService {
   async submit(actor: AuthenticatedPrincipal, body: ProposalBodyDto): Promise<AccessRequestRecord> {
     if (!mayRequest(actor.roles)) throw new AccessRequestSuperAdminCannotRequestError();
     const settings = await this.assessment.settings();
-    const limitSettings = await this.limits.settings();
 
     return this.runner.run(async (tx) => {
       const employee = await this.sender.lockEligible(tx, actor);
@@ -75,8 +74,6 @@ export class ProposalService {
       assertTermAllowed(assessed);
       // Software the catalog has already is asked for as case A (`QĐ-111b`); a plan it lacks of software it has is a short proposal (`QĐ-111a`).
       const basis = await this.declaration.judge(tx, body);
-      // A proposal names no plan: GH-1 has nothing to match, and GH-2 counts it (`BR-MF1-01`).
-      await this.limits.requireForOne(tx, { employeeId: actor.employeeId, planId: null, now, settings: limitSettings });
       const { unit, policy, pricing, routing } = assessed;
       const { decision, departmentHeadEmployeeId } = routing;
       const assigned = decision.outcome === 'ASSIGNED';

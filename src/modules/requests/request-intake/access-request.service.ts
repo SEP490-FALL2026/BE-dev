@@ -28,7 +28,7 @@ import {
   type PartyFacts,
   type RequestSettings,
 } from '../access-request/request-facts.service';
-import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
+import { RequestLimitsService } from '../request-limits/request-limits.service';
 import { RequestSenderService } from './request-sender.service';
 import { RequestDraftRepo } from '../request-draft/request-draft.repo';
 import type { SubmitBodyDto } from '../access-request/access-request.dto';
@@ -56,8 +56,6 @@ export interface SubmitOptions {
   toleratedSeatId?: string;
   /** The draft this request is sent from: it is locked first, judged again under the lock, and becomes the request. */
   draftId?: string;
-  /** GH-2 as read before the transaction opened; read here when the caller did not. */
-  limitSettings?: LimitSettings;
 }
 
 export interface SenderLock {
@@ -127,15 +125,13 @@ export class AccessRequestService {
   ): Promise<AccessRequestRecord> {
     if (!mayRequest(actor.roles)) throw new AccessRequestSuperAdminCannotRequestError();
     const settings = await this.assessment.settings();
-    const limitSettings = options.limitSettings ?? (await this.limits.settings());
 
-    return this.runner.run((tx) => this.submitWithin(tx, actor, body, settings, { ...options, limitSettings }));
+    return this.runner.run((tx) => this.submitWithin(tx, actor, body, settings, options));
   }
 
-  /** Reads request and limit settings once before opening a ticket-submission transaction. */
-  async submitSettings(): Promise<{ request: RequestSettings; limit: LimitSettings }> {
-    const [request, limit] = await Promise.all([this.assessment.settings(), this.limits.settings()]);
-    return { request, limit };
+  /** Reads request settings once before opening a ticket-submission transaction. */
+  submitSettings(): Promise<RequestSettings> {
+    return this.assessment.settings();
   }
 
   /**
@@ -209,8 +205,6 @@ export class AccessRequestService {
       await this.limits.requireForOne(tx, {
         employeeId: actor.employeeId,
         planId: body.planId,
-        now: party.now,
-        settings: options.limitSettings ?? (await this.limits.settings()),
       });
     }
 

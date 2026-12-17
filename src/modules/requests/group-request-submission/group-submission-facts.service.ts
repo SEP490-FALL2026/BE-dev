@@ -17,7 +17,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { PricingRecord } from '../access-request/access-request.types';
 import { RequestFactsService, type Assessment, type RequestSettings } from '../access-request/request-facts.service';
 import type { LimitVerdict } from '../request-limits/request-limits.policy';
-import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
+import { RequestLimitsService } from '../request-limits/request-limits.service';
 import { PlanSwitchFactsService } from '../plan-switch/plan-switch-facts.service';
 import {
   checkGroupPlan,
@@ -50,8 +50,6 @@ export interface GroupSubmissionInput {
   lines: readonly GroupLineInput[];
   now: Date;
   settings: RequestSettings;
-  /** GH-2 as read before the transaction opened. */
-  limitSettings: LimitSettings;
   /** Sending locks the department of the sender and the people named against change until commit; checking locks nothing. */
   lockPeople: boolean;
 }
@@ -78,7 +76,7 @@ export interface GroupJudgement {
   termUntilYearEnd: boolean;
   /** The run the time of use has for each person named, from today (R-38, R-39). */
   runs: Map<string, TermRun>;
-  /** GH-1/GH-2 of each person named (`BR-MF1-01`, `QĐ-106g`). */
+  /** GH-1 of each person named (`BR-MF1-01`, `QĐ-106g`). */
   limits: Map<string, LimitVerdict>;
 }
 
@@ -172,8 +170,6 @@ export class GroupSubmissionFactsService {
     const limits = await this.limits.judge(tx, {
       employeeIds: ids,
       planId: input.planId,
-      now: input.now,
-      settings: input.limitSettings,
     });
     const facts: LineFacts[] = [];
     for (const line of lines) {
@@ -190,7 +186,6 @@ export class GroupSubmissionFactsService {
         holdsAccess: person ? await this.holds(tx, line.employeeId, input.planId) : false,
         hasOpenRequest: open.has(line.employeeId) || verdict?.refusal === 'HAS_OPEN_REQUEST',
         holdsOtherPlan: person ? await this.holdsOtherPlan(tx, line.employeeId, input.planId, today) : false,
-        openLimitReached: verdict?.refusal === 'OPEN_LIMIT_REACHED',
         isDepartmentHead: headEmployeeId !== null && line.employeeId === headEmployeeId,
         termRefusal: personTermRefusal(
           termRefusal === null

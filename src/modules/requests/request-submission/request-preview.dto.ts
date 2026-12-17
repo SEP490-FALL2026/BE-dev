@@ -95,24 +95,14 @@ const previewSchema = z.strictObject({
       employeeIds: z.array(z.uuid()),
     })
     .nullable(),
-  /**
-   * GH-1/GH-2 of the person on the day (`BR-MF1-01`): the requests for new access they were named in this calendar week (Monday to Sunday of
-   * the organization; withdrawn and refused ones count) and the most they may, the Monday the count starts again, and why sending would be
-   * refused (`openRequestId` is the request of the same plan already open). Read without a lock: sending judges again.
-   */
+  /** Active request conflicts; sending reevaluates them under lock. */
   limits: z.strictObject({
-    openNewCount: z.number().int().nonnegative(),
-    openNewMax: z.number().int().positive(),
-    /** The Monday, as YYYY-MM-DD, the count of GH-2 starts again. */
-    resetsOn: z.string(),
-    refusal: z
-      .enum(['HAS_OPEN_REQUEST', 'OPEN_LIMIT_REACHED', 'HOLDS_OTHER_PLAN', 'OTHER_PLAN_REQUEST_OPEN'])
-      .nullable(),
+    refusal: z.enum(['HAS_OPEN_REQUEST', 'HOLDS_OTHER_PLAN', 'OTHER_PLAN_REQUEST_OPEN']).nullable(),
     openRequestId: z.uuid().nullable(),
   }),
   /**
    * Set when the person holds the software asked for from before a transfer whose grace still lasts: the request is then let through the check of the seat
-   * held and left out of the count of GH-2 (`QĐ-110q`, P10; an open request of the same plan, an exempt one included, still refuses it as GH-1), and the grant
+   * held (`QĐ-110q`, P10; an open request of the same plan, an exempt one included, still refuses it as GH-1), and the grant
    * ends the old right if it is given on the same subscription (R-49). Null otherwise.
    */
   limitExemption: limitExemptionSchema.nullable(),
