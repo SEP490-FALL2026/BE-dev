@@ -1,4 +1,4 @@
-# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.8 — 16/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15, §12.16 thắng §12.15; §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
+# SPEC Đợt 3 (Đ3) — Luật Request, danh mục, gói, rà soát quý, quỹ dự phòng, quyền theo vai — bản 1.12 — 17/12/2026 (R8 tách sang Đợt 3b — §12.14; R13 hóa đơn lần mua — §12.15 → §12.20 (§12.20 thắng §12.19, §12.19 thắng §12.18, §12.18 thắng §12.17, §12.17 thắng §12.16, §12.16 thắng §12.15); §12.13 thắng §12.1–§12.12, §12.12 thắng §12.1–§12.11, §12.11 thắng §12.1–§12.10, §12.10 thắng §12.1–§12.9, §12.9 thắng §12.1–§12.8, §12 thắng §11, §11 thắng §1–§10; nội dung = bản 0.5 sau EGM 7 vòng + 3 lượt readiness)
 
 > Bản 0.3 sửa sau EGM 7 vòng của bản 0.2. Báo cáo EGM: `egm/01-egm-7-vong-ban-0.2.md`. Mọi quyết định của Owner đã chốt (§10), không còn mục "chờ duyệt".
 >
@@ -1212,3 +1212,167 @@ MUT chạy bằng `gh workflow run ci.yml --ref mut/d3-<MUT>` (`workflow_dispatc
 #### 12.16.8. Cách hiểu của điều phối cần Owner xác nhận
 
 - `QĐ-137d` "IT phòng chỉ thấy tiền của lần mua": hiểu là **không thêm** trường số tiền cấp thuê bao nào cho D; `matchResult`/`flags` (kết quả so khớp, không có số) giữ như IT phụ trách thấy. Nếu Owner muốn D không thấy cả kết quả so khớp với giá thuê bao ⟹ sửa §12.16.4 trước khi giao code.
+
+### 12.17. R13 — sửa sau readiness 1.8 (`egm/14-readiness-r13-1.8-codex.md`; bản 1.9, thắng §12.15 và §12.16)
+
+Owner 17/12: giữ cách hiểu §12.16.8 (`D16-AM` — người ghi lần mua thấy cả `matchResult` và `flags`, gồm `OVER_APPROVED`). Các mục dưới **thay** đúng phần nêu tên; phần còn lại của §12.16 giữ.
+
+#### 12.17.1. Mã `LINK_NOT_FOUND` (Major M2; thay §12.16.1 bước 1)
+
+- Thuê bao không tồn tại (UUID hợp lệ) ⟹ **404** `PURCHASE_INVOICE.LINK_NOT_FOUND` (ánh xạ hiện có, `purchase-invoice.http-errors.ts:13`). Không có nhánh 422 cho mã này.
+- Hóa đơn thuê bao **không** có `seatPurchaseId`: giữ nguyên thứ tự hiện có của `factsOf` — `lockPeriod` (khi có giao dịch) ⟹ tra thuê bao (`LINK_NOT_FOUND`) ⟹ `requireResponsible` ⟹ `NO_VENDOR` ⟹ kiểm dòng. Mã và ưu tiên lỗi của hóa đơn kỳ, gia hạn, chọn dòng không đổi.
+- Hóa đơn có `seatPurchaseId`: thứ tự §12.16.1 (tra thuê bao ⟹ tra lần mua và dòng **không ném lỗi** ⟹ quyền ⟹ `NO_VENDOR` ⟹ `validateSeatPurchaseLink`). Phép tra không ném lỗi tách khỏi `validateSeatPurchaseLink` (dùng lại `pool.findSeatPurchase`, `pool.linesOfIds`); `validateSeatPurchaseLink` giữ nguyên mã của nó.
+
+#### 12.17.2. Nộp lại: thứ tự và đối chiếu grant (Major M1; thay §12.16.2 phần thứ tự)
+
+Trong `PurchaseInvoiceSubmissionService.resubmit`, theo đúng thứ tự:
+
+1. `invoices.lock(tx, id)`; không có ⟹ 404 `NOT_FOUND` (như hiện có).
+2. **Quyền** (`requireToResubmit`):
+   - người gọi = IT phụ trách thuê bao **hiện tại** ⟹ tư cách `SUBSCRIPTION_RESPONSIBLE`;
+   - khác, và hàng là `SUBSCRIPTION` có `seatPurchaseId`, **`state = 'RETURNED'`** và `submittedByEmployeeId` = người gọi ⟹ tư cách `RETURNED_INVOICE_SUBMITTER`;
+   - còn lại ⟹ 403 `NOT_RESPONSIBLE` (gồm người nộp cũ khi hàng **chưa** `RETURNED`: người ngoài nhận 403 trước 409 `NOT_RETURNED`, như hiện có). Loại hóa đơn khác giữ nguyên luật hiện có.
+3. `state ≠ 'RETURNED'` ⟹ 409 `NOT_RETURNED`.
+4. Đã nộp lại ⟹ 409 `ALREADY_RESUBMITTED`.
+5. Dựng `link` từ hàng cũ (như hiện có) và tạo `ResubmissionGrant { returnedInvoiceId: old.id, seatPurchaseId: old.seatPurchaseId, capacity }` (chỉ khi hàng có `seatPurchaseId`).
+6. `keep(tx, actor, { ...body, link }, old.id, grant)`. Trong `keep`, trước `plan`: grant có mặt thì `grant.returnedInvoiceId` phải = `resubmissionOfId` **và** `grant.seatPurchaseId` = `link.seatPurchaseId`; lệch ⟹ lỗi lập trình (`Error`, 500 — không phải lối của client). `keep` truyền grant qua `plans.plan(actor, input, tx, grant)` ⟹ `factsOf(…, grant)`; `factsOf` coi grant khớp `seatPurchaseId` đang xét là qua bước quyền §12.16.1.
+7. Audit `PURCHASE_INVOICE.SUBMITTED` của lần nộp lại dùng đúng `grant.capacity` làm `after.submitterCapacity`. Nộp mới (không grant): `SUBSCRIPTION_RESPONSIBLE` khi người gọi là IT phụ trách, ngược lại `PURCHASE_RECORDER`.
+
+Preview và nộp mới gọi bộ lập kế hoạch **không** có grant. Grant không có trong DTO (`strictObject`), client không gửi được.
+
+#### 12.17.3. Ánh xạ vi phạm duy nhất (Major M3; thay §12.16.3 phần tên)
+
+`PurchaseInvoiceSubmissionService.insert` bắt `P2002` bằng `isUniqueViolation` (`infrastructure/database/unique-violation.ts`, tìm trong toàn bộ `meta`), theo thứ tự:
+
+| Kim tìm (`needles`)                                                  | Mã                             |
+| -------------------------------------------------------------------- | ------------------------------ |
+| `purchase_invoices_seat_purchase_open_key`, `seat_purchase_id`       | `SEAT_PURCHASE_INVOICED` (409) |
+| `purchase_invoices_license_lot_open_key`, `license_lot_id`           | `LOT_ALREADY_INVOICED` (409)   |
+| `purchase_invoices_resubmission_key`, `resubmission_of_id`           | `ALREADY_RESUBMITTED` (409)    |
+| `P2002` còn lại (gồm `purchase_invoices_number_open_normalized_key`) | `NUMBER_TAKEN` (409)           |
+
+Tên chỉ mục theo migration: `20261203000100_w3_subscription_lines_seat_ledger:186`, `20261203000200_w3_license_lots:106`, `20261113004500_pi1_purchase_invoices:98`, `20261123100000_purchase_invoice_number_normalized:37` (chỉ mục cũ `purchase_invoices_number_open_key` đã bị xóa ở dòng 41).
+
+**Unit** (`purchase-invoice-submission.service.spec.ts`): đi qua `submit` và `resubmit`, cho `repo.insert` ném `P2002` ở hai dạng — (i) `meta.target` là mảng cột (`['seat_purchase_id']`, `['license_lot_id']`, `['resubmission_of_id']`); (ii) chỉ `meta.driverAdapterError.cause.originalMessage` chứa tên chỉ mục thật — và kiểm `reason` service ném ra. Thêm ca số hóa đơn trùng ⟹ `NUMBER_TAKEN` ở cả hai dạng.
+
+#### 12.17.4. VD-62 — barrier tại `insert` (Blocker B1; thay §12.16.5 hàng VD-62 phần cách dựng)
+
+- Trong test integration A6: `const repo = app.get(PurchaseInvoiceRepo)`; `jest.spyOn(repo, 'insert')` bọc hàm gốc. Với lời gọi có `seatPurchaseId` = lần mua của VD-62: tăng bộ đếm, chờ tới khi bộ đếm = 2 (hạn chờ 5 000 ms, quá ⟹ test **đỏ** với thông báo rõ), rồi gọi hàm gốc trên giao dịch của chính lời gọi. Lời gọi khác đi thẳng hàm gốc. `spy.mockRestore()` trong `finally`.
+- Như vậy cả hai request đã qua `seatPurchaseHasOpenInvoice` và `numberIsOpen` trước khi ghi (đường lần mua không có khóa nào trước `insert`, đã kiểm `factsOf` ở `30852d362`); PostgreSQL quyết định bên thua qua chỉ mục duy nhất.
+- Kiểm: mã trả `[201, 409]` (thứ tự bất kỳ); bên 409 có `error.code = 'PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED'`; `spy` được gọi **đúng 2 lần** cho lần mua này; đúng 1 hóa đơn chưa `RETURNED` của lần mua.
+
+#### 12.17.5. Fixture vai VD-63, VD-66 và quyền đọc VD-58/59 (Minor m1, điểm 9 của `egm/14`; bổ sung §12.16.5)
+
+- **VD-63 (d)(e)(f):** cả ba dùng cùng khuôn: **D** ghi lần mua; **T** (IT phụ trách, **không** ghi lần mua) nộp hóa đơn; Super Admin chuyển phụ trách S sang **T2** bằng `POST /api/v1/subscriptions/{id}/responsible-it-admin` body `{ employeeId: T2.employeeId, reason }` (chờ 200); Finance trả hóa đơn bằng route thật. Rồi (d) T nộp lại ⟹ 201 `RETURNED_INVOICE_SUBMITTER`; (e) T2 nộp lại ⟹ 201 `SUBSCRIPTION_RESPONSIBLE`; (f) D nộp lại ⟹ 403 `NOT_RESPONSIBLE`.
+- **VD-66 (b):** D ghi lần mua; T vừa phụ trách vừa nộp; Finance ký bằng `signPurchaseInvoice` (`test/support/purchase-invoice-signing.ts:68`), assert `CONFIRMED`; tập người nhận `PURCHASE_INVOICE_CONFIRMED:<invoiceId>` đúng `{T}` (D **không** nhận). VD-66 (a): D nộp ⟹ tập người nhận đúng `{D, T}`.
+- **VD-58 thêm:** D đọc được hóa đơn D vừa nộp (có trong `GET /api/v1/purchase-invoices` của D; `GET /{id}` 200).
+- **VD-59 (a) thêm:** hóa đơn T nộp **vắng** trong danh sách của D; D gọi `GET /{id}` của hóa đơn đó ⟹ 404.
+
+#### 12.17.6. Đột biến (Major M4; thay §12.16.6)
+
+| MUT    | Đột biến (một thay đổi)                                                           | Assertion phải đỏ                                                                                    |
+| ------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| MUT-30 | Bỏ riêng phép so `recordedByEmployeeId` = người gọi; giữ kiểm dòng thuộc thuê bao | VD-60 (a): Z nhận preview 200 / nộp 201 thay 403 (VD-60 (c) vẫn 403)                                 |
+| MUT-31 | Bỏ riêng `requireResponsible` ở nhánh **không** `seatPurchaseId`                  | VD-61 (a) — fixture kỳ, form và chứng từ đủ để nộp thành công nếu có quyền: nhận 201 thay 403        |
+| MUT-32 | Chỉ bỏ người nộp khỏi tập người nhận của hóa đơn lần mua                          | VD-63 (a): số thông báo của D từ 1 xuống 0 (T vẫn 1)                                                 |
+| MUT-33 | Chỉ bỏ điều kiện `recorderUsable` khi chọn người nhận nhắc quá hạn                | VD-64 (b): số thông báo của D từ 0 lên 1 (T vẫn 1)                                                   |
+| MUT-34 | `insert` quay lại phân loại bằng `meta.target`                                    | Unit §12.17.3 dạng (ii) của lần mua, lô và nộp lại nhận nhầm `NUMBER_TAKEN` (ca số hóa đơn vẫn xanh) |
+
+Chạy như §12.16.6 (`gh workflow run ci.yml --ref mut/d3-<MUT>`).
+
+#### 12.17.7. Allowlist A6 hợp nhất (Major M5; thay §12.15.5 và §12.16.7 phần tệp)
+
+Mọi đường dẫn dưới `src/modules/` trừ khi ghi khác:
+
+- **Sản phẩm:** `requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts`, `requests/purchase-invoice/purchase-invoice-plan.service.ts`, `requests/purchase-invoice/purchase-invoice-submission.service.ts`, `requests/purchase-invoice/purchase-invoice.types.ts`, `requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts`, `requests/purchase-invoice/purchase-invoices.controller.ts` (mô tả 403 dùng chung của preview / submit / resubmit và 201 của submit + resubmit), `requests/README.md` (mục "Ai nộp, nộp lại, thấy"), `catalog/subscription-line/purchase/seat-purchase.policy.ts`, `catalog/public/seat-ledger.api.ts` (chỉ khi chữ ký export đổi), `licensing/shared-pool/seat-purchase-invoice-due.service.ts`; `openapi.json` (gốc repo, sinh bằng `pnpm openapi:export`).
+- **Unit:** spec cùng tên của các tệp trên (`purchase-invoice-subscription-link.service.spec.ts`, `purchase-invoice-plan.service.spec.ts`, `purchase-invoice-submission.service.spec.ts`, `seat-purchase.policy.spec.ts`, `seat-purchase-invoice-due.service.spec.ts`), ba spec confirmation đang mock `recipientOf`: `purchase-invoice-confirmation.service.spec.ts`, `purchase-invoice-confirmation-w3.service.spec.ts`, `purchase-invoice-confirmation-b9.service.spec.ts`; `src/infrastructure/database/unique-violation.spec.ts` (chỉ khi thêm ca).
+- **Integration:** `test/integration/requests/purchase-invoice-seat-purchase-recorder.integration-spec.ts` (**VD-58 → VD-66**). Được import helper có sẵn (`InvoiceHarness`, helper của `purchase-invoice-responsible.integration-spec.ts`, `test/support/purchase-invoice-signing.ts`) mà không mở rộng allowlist.
+- Kỳ vọng cũ trong spec có sẵn chỉ đổi ở ca liên quan R13 (chữ ký `recipientsOf`, người ghi dùng được trong nhắc quá hạn). Không sửa manifest, ví dụ lỗi, số route, đồ thị module. Cần tệp khác ⟹ `GAP`, dừng.
+- **Mốc CI 1** của A-cat chạy trên SHA **đã có A6** (thay dòng "Sau A3" của `PROMPT-BAO.md`).
+
+### 12.18. R13 — sửa sau readiness 1.9 (`egm/15-readiness-r13-1.9-codex.md`; bản 1.10, thắng §12.17)
+
+Điều phối đã kiểm từng điểm trên `787e8af0f`. **B2 không nhận:** điều kiện bắt đầu của `PROMPT-BAO.md` cố ý chặn tới khi Đợt 1c merge (P1 của Bảo còn chờ review ngày 17/12); đây là cổng chờ, không phải lỗi SPEC. Điều phối báo khi điều kiện đủ (handoff 8 §3 việc 5). Các điểm còn lại nhận như dưới.
+
+#### 12.18.1. Phân loại vi phạm duy nhất chính xác (M6; thay §12.17.3 phần "Kim tìm")
+
+- Không dùng `isUniqueViolation` cho phân loại này và **không** sửa `src/infrastructure/database/unique-violation.ts`. Viết hàm riêng trong `purchase-invoice-submission.service.ts` (hoặc tệp policy mới cùng thư mục, thêm vào allowlist A6: `requests/purchase-invoice/purchase-invoice-unique.policy.ts` + spec): `uniqueRefusalOf(error): PurchaseInvoiceRefusal | null`.
+- Chỉ xét `Prisma.PrismaClientKnownRequestError` có `code = 'P2002'`; khác ⟹ `null` (ném lại lỗi gốc).
+- **Bước 1 — tên constraint chính xác:** lấy chuỗi `meta.driverAdapterError.cause.originalMessage` (nếu vắng thì `cause.message`), tìm `constraint "<tên>"` (PostgreSQL ghi `unique constraint "<tên>"`; pool thêm `[constraint "<tên>"]` — `infrastructure/database/constraint-name.ts`). Tên **bằng đúng**: `purchase_invoices_seat_purchase_open_key` ⟹ `SEAT_PURCHASE_INVOICED`; `purchase_invoices_license_lot_open_key` ⟹ `LOT_ALREADY_INVOICED`; `purchase_invoices_resubmission_key` ⟹ `ALREADY_RESUBMITTED`; tên khác ⟹ `NUMBER_TAKEN`.
+- **Bước 2 — chỉ khi không tìm được tên:** `meta.target` là mảng và có **phần tử bằng đúng** `seat_purchase_id` / `license_lot_id` / `resubmission_of_id` ⟹ mã tương ứng (cùng thứ tự). Không tìm chuỗi con trong toàn `meta`.
+- **Còn lại** ⟹ `NUMBER_TAKEN`.
+- **Unit (thay phần unit §12.17.3):** qua `submit` và `resubmit`: (i) chỉ có tên constraint trong `originalMessage` cho cả bốn chỉ mục; (ii) chỉ có `meta.target` mảng cột cho ba chỉ mục chuyên biệt; (iii) **ca nhiễu**: `originalMessage` nêu `purchase_invoices_number_open_normalized_key` và một trường khác của `meta` chứa chuỗi `seat_purchase_id` ⟹ vẫn `NUMBER_TAKEN`. MUT-34 (§12.17.6) đổi thành "phân loại bằng chuỗi con trong `JSON.stringify(meta)`" ⟹ ca (iii) đỏ.
+
+#### 12.18.2. Hợp đồng quyền và tư cách audit (M7; thay §12.17.2 bước 2 và 7)
+
+- `InvoiceLink` (`purchase-invoice-subscription-link.service.ts`) thêm `state: string` và `seatPurchaseId: string | null` (hàng `invoices.lock` đã có hai cột này).
+- Kiểu `ResubmissionCapacity = 'SUBSCRIPTION_RESPONSIBLE' | 'RETURNED_INVOICE_SUBMITTER'` và `SubmitterCapacity = 'SUBSCRIPTION_RESPONSIBLE' | 'PURCHASE_RECORDER' | 'RETURNED_INVOICE_SUBMITTER'` khai ở `purchase-invoice.types.ts`.
+- `requireToResubmit(row, actorEmployeeId, tx): Promise<ResubmissionCapacity | null>`:
+  - **Chỉ** hàng `linkKind = 'SUBSCRIPTION'` có `seatPurchaseId`: luật §12.17.2 bước 2 (IT phụ trách hiện tại ⟹ `SUBSCRIPTION_RESPONSIBLE`; khác mà `state = 'RETURNED'` và người nộp cũ = người gọi ⟹ `RETURNED_INVOICE_SUBMITTER`; còn lại ⟹ 403 `NOT_RESPONSIBLE`).
+  - Mọi loại khác (thuê bao không lần mua, lô, Request, lô cho Request): **giữ nguyên** luật, mã (gồm 404 `NOT_FOUND` của Request / lô cho Request) và thứ tự hiện có; trả `null`.
+- **Nộp mới:** `factsOf` (nhánh có `seatPurchaseId`) trả thêm `submitterCapacity` của chính lần kiểm quyền (`SUBSCRIPTION_RESPONSIBLE` khi người gọi là IT phụ trách, kể cả khi cũng là người ghi; ngược lại `PURCHASE_RECORDER`); đi `LinkFacts.submitterCapacity` ⟹ `PurchaseInvoicePlan.submitterCapacity` (`null` cho mọi hóa đơn khác; không xuất ra `toPreview`). **Nộp lại** có grant: `plan.submitterCapacity = grant.capacity`.
+- `record` (audit `PURCHASE_INVOICE.SUBMITTED`): chỉ khi `row.seatPurchaseId` khác null mới thêm `after.seatPurchaseId` và `after.submitterCapacity = plan.submitterCapacity`; hóa đơn khác **không** có hai khóa này.
+- Test: VD-58, VD-59, VD-63 (c)(d)(e) đọc bản ghi audit theo **id hóa đơn mới**; VD-61 (a) không áp (bị 403); thêm assertion ở một hóa đơn kỳ hợp lệ có sẵn trong suite (do T nộp) rằng `after` **không** có `submitterCapacity`.
+
+#### 12.18.3. VD-62 — cách chờ và thoát (M8; bổ sung §12.17.4)
+
+- Hai request HTTP chạy bằng `Promise.allSettled` (không `Promise.all`), mỗi request có hạn 15 000 ms của supertest (`.timeout(15_000)`).
+- Gate trong spy: một promise "đủ hai" có hạn 5 000 ms tính từ **lúc test gửi request đầu**; quá hạn ⟹ gate từ chối cả hai lời gọi đang chờ bằng lỗi có thông báo `VD-62 barrier timeout` và test đỏ với thông báo đó.
+- Spy ghi kết quả của **hàm gốc**: assert đúng 2 lời gọi gốc, với hai đối tượng `tx` khác nhau; đúng 1 lời gọi resolve, 1 lời gọi reject bằng `P2002` có tên `purchase_invoices_seat_purchase_open_key`.
+- `spy.mockRestore()` chỉ sau khi `allSettled` xong.
+- Không đổi timeout DB của suite. Bên thua chờ chỉ mục tới khi bên thắng commit; `DB_LOCK_TIMEOUT_MS` mặc định 3 000 ms (`infrastructure/config/database-environment.ts:45`). Bên thua nhận 503 do quá hạn khóa ⟹ test đỏ là tín hiệu thật (giao dịch nộp hóa đơn chậm hơn 3 giây), ghi `GAP`, không tăng timeout để test xanh.
+
+#### 12.18.4. Bắt điều kiện `RETURNED` (M9; bổ sung §12.17.5)
+
+- **VD-63 (d0)** (cùng fixture (d), **sau** bàn giao S sang T2, **trước** khi Finance trả): T gọi nộp lại ⟹ 403 `NOT_RESPONSIBLE`; T2 gọi nộp lại ⟹ 409 `NOT_RETURNED`. Sau đó Finance trả rồi chạy (d)/(e) như cũ.
+- **MUT-35** (CI): bỏ điều kiện `state = 'RETURNED'` khỏi tư cách `RETURNED_INVOICE_SUBMITTER` ⟹ VD-63 (d0) T nhận 409 thay 403.
+- **Unit thứ tự lỗi** ở `purchase-invoice-subscription-link.service.spec.ts` (nhánh có `seatPurchaseId`, dữ liệu sai nhiều điều kiện cùng lúc): thuê bao không có ⟹ `LINK_NOT_FOUND`; thuê bao có, người ngoài, lần mua không tồn tại ⟹ `NOT_RESPONSIBLE`; người có quyền, plan không nhà cung cấp, lần mua sai thuê bao ⟹ `NO_VENDOR`.
+
+#### 12.18.5. Đọc trước và fixture (m2)
+
+- `PROMPT-BAO.md` mục "Đọc trước" thêm §12.17, §12.18.
+- §12.17.7 dòng Integration sửa thành: helper đã export ở `test/support/` (`InvoiceHarness`, `purchase-invoice-signing.ts`, …) được import; helper nằm **trong** `describe` của `purchase-invoice-responsible.integration-spec.ts` (dựng form / chứng từ, bàn giao, trả hóa đơn) thì **chép mẫu** vào tệp A6, không import, không sửa tệp đó.
+
+### 12.19. R13 — sửa sau readiness 1.10 (`egm/16-readiness-r13-1.10-codex.md`; bản 1.11, thắng §12.18)
+
+#### 12.19.1. Kiểu tư cách — build được trong allowlist (Blocker; thay §12.18.2 phần kiểu)
+
+- `LinkFacts.submitterCapacity?: SubmitterCapacity` (**tùy chọn**). Chỉ `factsOf` của thuê bao đặt trường này, và chỉ ở nhánh có `seatPurchaseId`. `assembleRequestLinkFacts` (`purchase-invoice-lot.policy.ts`) và `buildLicenseLotLinkFacts` (`pool-expectation/purchase-invoice-pool-expectation.service.ts`) **không** sửa.
+- `PurchaseInvoicePlan.submitterCapacity: SubmitterCapacity | null`; bộ lập kế hoạch dựng bằng `grant?.capacity ?? facts.submitterCapacity ?? null`.
+- `ResubmissionGrant = { returnedInvoiceId: string; seatPurchaseId: string; capacity: ResubmissionCapacity }` (mọi trường bắt buộc).
+
+#### 12.19.2. `requireToResubmit` giữ `undefined` cho loại khác (Major 1; thay §12.18.2 dòng chữ ký)
+
+- Chữ ký: `requireToResubmit(row, actorEmployeeId, tx): Promise<ResubmissionCapacity | undefined>`. Mọi loại ngoài `SUBSCRIPTION` có `seatPurchaseId` trả **`undefined`** như hiện nay — bốn assertion `resolves.toBeUndefined()` ở `purchase-invoice-subscription-link.service.spec.ts:158,174,182,184` **giữ nguyên**.
+- `resubmit`: hàng `SUBSCRIPTION` có `seatPurchaseId` mà nhận `undefined` ⟹ `throw new Error('resubmission capacity missing')` trước `keep` (lỗi lập trình). Nhánh khác gọi `keep` không grant.
+- Fixture/mock của `requireToResubmit` trong `purchase-invoice-submission.service.spec.ts` được đổi giá trị trả về (vẫn trong allowlist §12.17.7); kỳ vọng 403/404 hiện có giữ.
+
+#### 12.19.3. VD-62 — chờ phía server trước khi tháo spy (Major 2; thay §12.18.3 phần chờ)
+
+Trong test:
+
+1. Tạo `gate` (promise "đủ hai lượt vào `insert`") và **ngay khi** phát request đầu, đặt timer 5 000 ms từ chối `gate` với lỗi `VD-62 barrier timeout`. Test `await` cuộc đua giữa `gate` và kết quả hai request, nên gate hết hạn báo đỏ cả khi có 0 hoặc 1 lượt vào spy.
+2. `jest.spyOn(submissionService, 'submit')` (instance thật `app.get(PurchaseInvoiceSubmissionService)`) gọi hàm gốc và lưu **promise phía server** của từng lượt vào mảng `serverCalls`.
+3. Spy `insert` như §12.17.4, lưu promise hàm gốc vào `insertCalls`.
+4. `finally`: dọn timer; nếu `gate` chưa xong thì từ chối nó (thả lượt đang chờ); `await Promise.allSettled(httpCalls)`; `await Promise.allSettled(serverCalls)`; `await Promise.allSettled(insertCalls)`; rồi mới `mockRestore()` cả hai spy.
+5. Kiểm như §12.18.3 (2 lượt gốc, hai `tx` khác nhau, 1 resolve, 1 reject `P2002` tên `purchase_invoices_seat_purchase_open_key`; HTTP `[201, 409]`).
+6. Bên thua nhận 503: test đỏ. Chỉ ghi là "chờ khóa ở `insert`" (GAP) khi lỗi gốc của lượt `insert` đó có SQLSTATE `55P03` (`readSqlState`); lỗi khác là lỗi thật. Không đổi timeout DB.
+
+#### 12.19.4. Phân loại P2002 — regex và ca nhiễu (Major 3; bổ sung §12.18.1)
+
+- Bước 1 lấy tên bằng regex trên chuỗi thông báo (`cause.originalMessage`, rồi `cause.message`): `/(?:unique constraint|\[constraint) "([^"]+)"/` — lấy **trọn** nhóm 1, so **bằng**.
+- Unit thêm: (iv) chỉ có `cause.message` mang hậu tố `[constraint "purchase_invoices_seat_purchase_open_key"]` ⟹ `SEAT_PURCHASE_INVOICED`; (v) `originalMessage` nêu `purchase_invoices_number_open_normalized_key` **và** `meta.target: ['seat_purchase_id']` ⟹ `NUMBER_TAKEN` (bắt ưu tiên sai bước 2 trước bước 1).
+- **MUT-34 (thay):** thay **cả hai bước** bằng dò chuỗi con trong `JSON.stringify(meta)` theo thứ tự cũ ⟹ ca (iii) và (v) đỏ.
+
+#### 12.19.5. Audit ngoài phạm vi (Minor; thay §12.18.2 dòng test cuối)
+
+- Trong suite A6, thêm **VD-67**: T nộp thành công một hóa đơn **kỳ** của S (không `seatPurchaseId`, fixture kỳ đủ như VD-61 (a)); lấy đúng một audit `PURCHASE_INVOICE.SUBMITTED` có `resourceId` = id hóa đơn mới; `after` **không có** khóa `seatPurchaseId` **và** không có khóa `submitterCapacity` (`expect(after).not.toHaveProperty(...)`).
+
+### 12.20. R13 — VD-62 vòng đời request (`egm/17-readiness-r13-1.11-codex.md`; bản 1.12, thắng §12.19.3 và §12.18.3 phần hạn HTTP)
+
+- **Không** đặt hạn phía client cho hai request VD-62 (bỏ `.timeout(15_000)` của §12.18.3): hai promise HTTP luôn chạy tới phản hồi thật của server, nên khi chúng xong thì controller đã trả lời và không còn lượt nào có thể vào `submit` / `insert` sau đó.
+- Mốc báo lỗi 15 000 ms: một timer **chỉ** dùng để ghi thông báo `VD-62 requests did not finish within 15 s` và đánh dấu test thất bại sau khi dọn dẹp; timer **không** hủy request.
+- `finally` theo thứ tự: dọn hai timer (gate 5 000 ms, báo 15 000 ms) ⟹ từ chối gate nếu còn mở (thả lượt đang chờ trong spy `insert`) ⟹ `await Promise.allSettled(httpCalls)` ⟹ `await Promise.allSettled(serverCalls)` ⟹ `await Promise.allSettled(insertCalls)` ⟹ `mockRestore()` hai spy.
+- Hạn Jest riêng cho VD-62: `it('VD-62 …', fn, 90_000)` (mặc định suite 30 000 ms ở `test/config/jest.integration.cjs:13` không đủ cho xác thực + chờ mở giao dịch tới 15 000 ms + truy vấn tới 30 000 ms ở `test/config/integration-setup.cjs:9-11`).
+- Phần còn lại của §12.19.3 (gate tính từ lúc gửi request đầu, spy `submit` và `insert`, các assertion, 503 / `55P03`) giữ nguyên.
+- **Điểm còn lại của `egm/18` (điều phối ghi nhận, chờ Owner chốt):** hạn Jest 90 000 ms tính theo cấu hình CI thật — CI không đặt `DB_QUERY_TIMEOUT_MS` / `DB_TRANSACTION_MAX_WAIT_MS` (`.github/workflows/*.yml`), nên dùng giá trị của `test/config/integration-setup.cjs:9-11` (15 000 ms chờ mở giao dịch, 30 000 ms truy vấn) và `DB_TRANSACTION_TIMEOUT_MS` mặc định 10 000 ms. Nếu ai đó tự đặt timeout lớn hơn mà VD-62 chạm hạn Jest, test **đỏ** (không xanh giả); spy có thể chưa tháo cho các ca sau trong cùng tệp, nên VD-62 đặt **cuối** tệp A6 (`describe` riêng, chạy sau cùng).

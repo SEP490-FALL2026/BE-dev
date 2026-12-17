@@ -1,6 +1,6 @@
-# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.4 — 16/12/2026
+# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.8 — 17/12/2026
 
-> **Trạng thái:** bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). **Chưa giao code** cho tới khi readiness trên 0.3 đạt.
+> **Trạng thái:** bản 0.8 = 0.7 + §15 (`egm/13`). Bản 0.7 = 0.6 + §14 (`egm/12`; §14 thắng §13). Bản 0.6 = 0.5 + §13 (`egm/11`; §13 thắng §12). Bản 0.5 = 0.4 + §12 (sửa theo readiness 0.4, `egm/10`; §12 thắng mọi mục trên). Bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). Readiness 0.8 đạt (`egm/14`): **giao code được** khi Đợt 3 đã merge hết.
 >
 > - **Nền code:** `origin/dev` `30852d362`. Số dòng trong tài liệu chỉ để tra nhanh; coder tìm lại theo **tên hàm** trên SHA bắt đầu làm.
 > - **Điều kiện bắt đầu code:** Đợt 3 (`../d3-luat-request-2026-12-16/`, làn A-cat, A-req, B) đã merge hết vào `dev`. Điều phối ghi SHA bắt đầu và tên migration chính thức vào mục "Bắt đầu" của PLAN trước khi giao.
@@ -322,9 +322,94 @@ Mặc định: ngày test cố định; A giữ `SPENDING_APPROVER`; dòng M365 
 - Insert bước 9: `isMachineAccount: false`, `machineAccountNote: null`, `reason: null`, `predecessorId: null`, `baselineImportId: null`, `createdByAppUserId` = actor.
 - VD-21: tạo carry qua luồng gia hạn thật (chép IT phụ trách P1 sang P2), rồi đặt IT phụ trách của P2 thành V bằng fixture, giữ X ở P1; danh sách, `GET /evidence-files` và `POST …/links` dùng id hàng gốc và cùng ngày tổ chức ở mỗi mốc. **Không** dùng `liveSuccessorOf` cho listener (chọn hàng `valid_until IS NULL` quá sớm).
 
+## 12. Sửa 0.5 sau readiness 0.4 (`egm/10`; thắng mọi mục trên)
+
+Điều phối đã kiểm từng điểm trên `787e8af0f` (`assignment.mapper.ts:4-15` trải mọi trường của `AssignmentView`; `assignment.dto.ts:14,27` và `department-tools.controller.ts:48` có enum nguồn đóng; `test/support/super-admin-recovery-harness.ts:19` có `waitUntilBlockedBy` một PID; `BudgetsReadApi.runningUncommittedOfYear` ở `budgets/public/budgets-read.api.ts:59`).
+
+### 12.1. Ba cột M2 không ra API Assignment hiện có (Blocker; thay §11.1 phần allowlist và §3.6 dòng cuối)
+
+- `AssignmentRecord` mang `roleRight`, `roleRightOriginId`, `roleRightLotId` (nội bộ). **Không** thêm vào hợp đồng wire của Assignment: commit M2 sửa `licensing/assignment/assignment.mapper.ts` (`toAssignmentWire`) xóa ba trường như đang xóa `personalCommitmentMonths`, `billingAnchorOn`. `AssignmentView` giữ nguyên các trường wire; ba trường không xuất hiện ở `GET /license-assignments`, route tài khoản máy, công cụ phòng.
+- Fixture kiểm khóa wire (`assignment.policy.spec.ts`, spec của `assignment.mapper.ts` nếu có, test http Assignment hiện có kiểm strict) thêm ba trường vào **đầu vào** và assert chúng **vắng** ở đầu ra. Tệp: `licensing/assignment/assignment.mapper.ts` (+ spec) vào allowlist M2.
+- Enum nguồn mở `ROLE_RIGHT` ở `licensing/assignment/assignment.dto.ts` (query và response) và `licensing/department-tools/department-tools.controller.ts` chuyển từ T5 lên **T2** (cùng commit route ghi — từ lúc đó mới có hàng `ROLE_RIGHT`); sinh lại `openapi.json` ở T2. T5 không còn việc enum này.
+
+### 12.2. Lịch chờ khóa: PID và cạnh chờ, một deadline (Major 1; thay §11.4 dòng helper và VD-13)
+
+- Helper mới ở `test/support/lock-wait.ts`: `readLockWaits(observer, pids: number[]): Promise<{ pid: number; blockedBy: number[] }[]>` — một câu `SELECT pid, pg_blocking_pids(pid) FROM pg_stat_activity WHERE pid = ANY($1)`; và `waitForLockShape(observer, pids, accept: (waits) => boolean, deadline: number, step: string)` lặp tới khi `accept` đúng hoặc quá `deadline` (ném `Error` ghi `step` và ảnh chụp cạnh chờ cuối). PID của request HTTP lấy bằng `SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND pid <> ALL($known) AND wait_event_type = 'Lock'` sau khi gửi (phiên mới xuất hiện).
+- **Một deadline 2.500 ms** tính từ lúc gửi request đầu tới lúc bắt đầu nhả `holder` (thấp hơn `DB_LOCK_TIMEOUT_MS` 3.000 ms của test); không cộng dồn từng bước.
+- **VD-13:** bước 1: request 1 có `blockedBy` chứa PID `holder` (advisory). Bước 2 chấp nhận **một trong hai** hình của request 2: `blockedBy` chứa PID request 1 (chờ `employees`) **hoặc** chứa PID `holder` (chờ cùng advisory — PostgreSQL có thể xếp như vậy). Nhả `holder`; `await Promise.allSettled` cả hai request; kiểm **số Assignment của A cho gói = 1 trước**, rồi mã HTTP (201 + 409 `ALREADY_HELD`). MUT-4 vẫn đỏ ở assertion đếm (2).
+- **VD-14:** bước 2 yêu cầu đúng chuỗi: request 2 bị request 1 chặn (ở thuê bao). VD-15, VD-16 dùng cùng helper (request 2 bị `holder` hoặc request 1 chặn).
+- `DROP TRIGGER`/`DROP FUNCTION` chỉ sau khi cả hai request đã xong.
+
+### 12.3. VD-24 (b) assert trên giá trị code trả (Major 2; thay §11.3 VD-24 (b) và MUT-11)
+
+- Dữ liệu riêng: ngày tổ chức **15/12/2026** (`pretendBusinessToday`), chưa chốt tháng 12; A (quyền theo vai) và F (ghế thường) **đều** có placement FIN hiệu lực ngày 15/12; thuê bao K2 `ACTIVE`, `TERM`, bắt đầu 01/12/2026, giá **3.100.000** VND/ghế/tháng, hai ghế; A và F giữ từ 01/12; không commitment, không run tháng 12, không khoản FIN khác.
+- Gọi `BudgetsReadApi.runningUncommittedOfYear([finCostCenterId], 2026)`; assert phần của FIN = **`3_100_000n`**.
+- **MUT-11:** bỏ bộ lọc `roleRight` ở `running-uncommitted-facts.service.ts` ⟹ cùng assertion nhận `6_200_000n` (đỏ).
+
+### 12.4. VD-25 (b) đi đúng nhánh `DEPARTURE` (Major 3; thay §11.5 (b))
+
+- A đã thôi vai ở cả (a) và (b); quyền K2 của A vẫn mở.
+- (b): hồ sơ nghỉ việc của A loại `WITH_LAST_DAY`, đang **bị chặn** (blocked), chưa đóng. IT phụ trách mở thu hồi đúng `assignmentId` của A theo luồng nghỉ việc hiện có, gửi kèm `accountLock` (và tệp `ACCOUNT_LOCK_EVIDENCE` nếu hồ sơ chưa ghi khóa); assert `created = 1`, giữ id tác vụ mới. (Luồng nghỉ việc không truyền `noReopenAfterFailure` nên tạo được tác vụ mới sau `CLOSED_FAILED` của (a).)
+- Sau `sweep`: tác vụ có id đã giữ được thêm lý do `ROLE_ENDED` (`reference_id` = hàng A); số tác vụ `REVOKE` sống của hàng = 1.
+
+### 12.5. T2 — bảng dependency (Major 4; thay §11.6 dòng service)
+
+| Service                  | Việc                                                                                                            | Dependency (≤ 8)                                                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoleRightGrantService`  | Giao dịch §3.1: bước 2, 3, 4, 5, 8, 9, 11; gọi source cho 1, 6–7, 10; gọi query cho "hôm nay" và phần tử trả về | `TransactionRunner`, `OrganizationApi`, `IdentityAccessApi`, `CatalogApi`, `RoleRightSourceService`, `RoleRightQueryService`, `AssignmentRepo`, `AuditApi` (8)          |
+| `RoleRightSourceService` | Bước 1 (đọc nguồn), 6 (K2), 7 (K4), 10 (gắn key)                                                                | `CatalogApi`, `SeatLedgerApi`, `SubscriptionPeriodApi`, `SharedPoolService`, `LicenseLotApi`, `LicenseLotStockApi`, `LicenseKeyRepo`, `LicenseKeyAssignmentService` (8) |
+| `RoleRightQueryService`  | Danh sách §3.2; `today(tx)`; `itemOf(tx, assignmentId)` dựng `RoleRightItem` trong cùng giao dịch               | `AssignmentRepo`, `CatalogApi`, `OrganizationReadApi`, `SubscriptionPeriodApi`, `LicenseLotApi` (5)                                                                     |
+
+Cạnh qua `public/` và listener qua `EvidenceReadAccess` theo ADR-0019. Cần dependency thứ 9 ⟹ `GAP`, dừng.
+
+### 12.6. Allowlist T2 / T5 (Major 5; thay §11.6 dòng manifest và bổ sung §11.2)
+
+- **T2:** `test/support/api-coverage-manifest.ts`, `test/support/openapi-example-route-codes-licensing.ts`, `test/support/openapi-example-manifest.ts` (đúng ba tệp, không "hoặc") cho `roleRightGrant`, `roleRightList`, `ROLE_RIGHT.GRANTED`, `ROLE_RIGHT.LISTED`.
+- **T5:** thêm `budgets/shared-pool-line/shared-pool-line-facts.service.spec.ts` — bổ sung `roleRightMinor` vào mock `linesOfMonth` và vào object kỳ vọng của `yearFigures`.
+
+### 12.7. Minor — VD-24 (a)
+
+- Gọi `linesOfMonth('2026-12-01', subscriptionId)` (ngày đầy đủ, không `2026-12`).
+- Tổng quan ngân sách HTTP trả `MoneyView`: assert `sharedPoolLines.roleRight = { amount: '2500000', currency: 'VND' }`, `idleCost = { amount: '600000', currency: 'VND' }`, `sharedPoolUnallocated = { amount: '3100000', currency: 'VND' }`.
+- Dùng `pretendBusinessToday('2027-01-01')` cho cả bước chốt tháng và bước đọc năm.
+
+## 13. Sửa 0.6 sau readiness 0.5 (`egm/11`; thắng §12)
+
+### 13.1. Định danh PID trong lịch chờ khóa (Major 1; thay §12.2 dòng lấy PID)
+
+- Không loại theo danh sách "PID đã thấy" (pool Prisma tái dùng backend). Mỗi lượt poll đọc **một** câu `SELECT pid, pg_blocking_pids(pid) AS blocked_by, wait_event_type FROM pg_stat_activity WHERE datname = current_database() AND pid NOT IN ($observer, $holder, …PID request đã chốt)`.
+- Bước k chốt PID của request k là backend **đầu tiên** thỏa cạnh của bước đó (bước 1: `blocked_by` chứa `holder`; bước 2: hình chấp nhận ở §12.2) trong cùng lượt đọc; mọi bước dùng chung deadline 2.500 ms của §12.2.
+- VD-13 bước 1 phải thấy request 1 chờ **advisory** của `holder` (`wait_event_type = 'Lock'` và `pg_locks.locktype = 'advisory'` của PID đó) — tức đã tới trigger insert.
+- Barrier lỗi: vẫn nhả `holder`, `await Promise.allSettled` các request đã gửi, rồi `DROP TRIGGER`/`DROP FUNCTION` trong `finally`.
+
+### 13.2. VD-13 hai workspace (Major 2; bổ sung §12.2)
+
+- S1 và S2 thuộc **hai workspace khác nhau**, mỗi workspace một dòng đang phục vụ cùng `planId` (chỉ mục `subscription_lines_workspace_plan_live` cấm hai dòng sống cùng plan trong một workspace). Assertion đếm Assignment vẫn đứng trước assertion HTTP.
+
+### 13.3. `accountIdentifier` rỗng sau chuẩn hóa (Major 3; bổ sung §3.1 Body)
+
+- DTO (`role-right.dto.ts`) thêm `refine`: `normalizeAccountIdentifier(accountIdentifier) === ''` ⟹ 422 `VALIDATION_ERROR`, `details.issues[0].path = ['accountIdentifier']`, trước giao dịch.
+- `test/http/licensing/role-right.http-spec.ts` thêm ca chuỗi toàn khoảng trắng (`"   "`).
+
+## 14. Sửa 0.7 sau readiness 0.6 (`egm/12`; thắng §13)
+
+- **Câu poll (thay §13.1 câu SQL và dòng VD-13 bước 1):** mỗi lượt đọc
+  `SELECT a.pid, pg_blocking_pids(a.pid) AS blocked_by, EXISTS (SELECT 1 FROM pg_locks l WHERE l.pid = a.pid AND NOT l.granted AND l.locktype = 'advisory' AND l.objid = $testKey) AS waits_test_advisory FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid NOT IN (…)`
+  với `$testKey` = khóa advisory một tham số `bigint` mà trigger test dùng (`pg_advisory_xact_lock(<khóa>)`, khóa nhỏ hơn 2^31 để nằm trọn trong `objid`). VD-13 bước 1 chốt request 1 khi `waits_test_advisory` đúng **và** `blocked_by` chứa `holder`.
+- **Đường dẫn lỗi (thay §13.3 dòng 1):** pipe Zod trả `path` là chuỗi nối bằng `.` (`zod-validation.pipe.ts:12`). Ca HTTP kiểm `details.issues` chứa `{ code: 'custom', path: 'accountIdentifier' }`. Trong DTO, `refine` khai `path: ['accountIdentifier']` (cú pháp Zod).
+
+## 15. Sửa 0.8 sau readiness 0.7 (`egm/13`; thắng §14 phần câu poll)
+
+- **Điều kiện khóa test chính xác:** khóa test `testKey` cố định trong khoảng `0 ≤ testKey < 2^31`; `waits_test_advisory` = tồn tại hàng `pg_locks` của PID với `NOT granted AND locktype = 'advisory' AND classid = 0 AND objid = $testKey AND objsubid = 1` (khóa một tham số `bigint`).
+- **Hợp đồng helper (thay chữ ký §12.2):** `readLockWaits(observer, excludePids: number[], testKey: number | null): Promise<{ pid: number; blockedBy: number[]; waitsTestAdvisory: boolean }[]>` — `testKey = null` ⟹ `waitsTestAdvisory = false` (SQL dùng `$testKey::bigint IS NOT NULL AND …`); `waitForLockShape(observer, excludePids, testKey, accept, deadline, step)`. VD-13 truyền khóa fixture; VD-14, VD-15, VD-16 truyền `null`.
+
 ## 10. Lịch sử
 
 - 0.1 (16/12/2026): bản nháp từ SPEC Đợt 3 R8.
 - 0.2 (16/12/2026): sau EGM 7 vòng (`egm/01…07`): mở CHECK nguồn; thêm `role_right_origin_id`; bằng chứng gắn sớm với id sinh trước; K4 kiểm `keyBinding`, IT phụ trách trên bản đã khóa; K2 chặn thuê bao đang hủy; chặn `expectedEndDate` quá khứ; carry giữ `granted_on`; seat-tháng một đoạn không dựa placement; bảng mã lỗi; bảng tầng khóa và lịch 2 connection; E1–E6 (`D16-AJ`).
 - 0.3 (16/12/2026): sau readiness `egm/08` và `D16-AL`: bắt `EvidenceFileInvalidError` (`reason` = `problem`), VD-9 dùng tệp của Y; `REVOCATION_SOURCES` + OpenAPI về M1; chi phí chuyển sang khoản _Quyền theo vai_ của dòng kho (bỏ seat-tháng cho ghế này, không đổi schema seat-tháng, bỏ khỏi dự báo phòng); carry **không** chép `granted_on`, `grantedOn` đọc từ hàng gốc; điều kiện loại ứng viên của job theo bảng lý do (VD-25); "hàng hiện tại của chuỗi" dùng chung cho danh sách và listener, VD-21 hai IT; lịch 2 connection bằng `holder` + trigger chỉ cho test (VD-13); FK `ON DELETE RESTRICT ON UPDATE CASCADE` hai phía; envelope `VALIDATION_ERROR`, mã đầy đủ bước 7; 25 VD / 10 MUT.
+- 0.8 (17/12/2026): §15 sau readiness `egm/13`: so khóa advisory đủ `classid/objid/objsubid`; chữ ký helper nhận `testKey` và trả `waitsTestAdvisory`.
+- 0.7 (17/12/2026): §14 sau readiness `egm/12`: câu poll xác nhận chờ đúng khóa advisory test; `path` lỗi là chuỗi.
+- 0.6 (17/12/2026): §13 sau readiness `egm/11`: PID theo cạnh chờ trong cùng lượt poll, VD-13 advisory + hai workspace, `accountIdentifier` rỗng sau chuẩn hóa ⟹ 422.
+- 0.5 (17/12/2026): §12 sau readiness `egm/10`: ba cột M2 giữ nội bộ, enum nguồn lên T2; helper cạnh chờ + một deadline; VD-24 (b) assert `3_100_000n`; VD-25 (b) nhánh `DEPARTURE` thật; bảng dependency T2; allowlist T2/T5 đúng tệp; Minor VD-24 (a).
 - 0.4 (16/12/2026): §11 sau readiness `egm/09`: fixture `AssignmentRecord`; điểm lọc / cộng chi phí và hai nhánh tổng năm; VD-24 mốc 01/01/2027 + đối chứng dự báo, MUT-10 rõ, MUT-11 mới; helper chờ đúng khóa và lịch VD-13–16; VD-25 fixture `DEPARTURE`; T2 tách ba service; các Minor. 25 VD / 11 MUT.

@@ -745,3 +745,20 @@ Theo SPEC §11.4.
 
 - Task A6 làm theo SPEC §12.16 (thứ tự kiểm, grant nộp lại, `isUniqueViolation`, VD-58 → VD-66, MUT-30 → MUT-34, allowlist §12.16.7).
 - Thứ tự làn A-cat: A1 ⟹ A2 ⟹ A3 ⟹ A6 ⟹ A4 ⟹ A5; Mốc CI 1 trên SHA đã có A6.
+
+## Sửa 1.9 (đi cùng SPEC 1.9 §12.17 — thắng "Sửa 1.8")
+
+- Task A6 làm theo SPEC §12.17 (thắng §12.16): `LINK_NOT_FOUND` = 404; thứ tự nộp lại lock ⟹ quyền ⟹ `NOT_RETURNED` ⟹ `ALREADY_RESUBMITTED` ⟹ grant ⟹ `keep` (đối chiếu grant); `isUniqueViolation` theo tên chỉ mục **và** tên cột; VD-62 dùng barrier `jest.spyOn` trên `PurchaseInvoiceRepo.insert`; fixture vai D/T/T2 cho VD-63 (d)(e)(f), VD-66; assertion quyền đọc ở VD-58/59; MUT-30 → MUT-34 theo §12.17.6; allowlist hợp nhất §12.17.7.
+- Mốc CI 1 trên SHA đã có A6.
+
+## Sửa 1.10 (đi cùng SPEC 1.10 §12.18 — thắng "Sửa 1.9")
+
+- Task A6 thêm theo SPEC §12.18: `uniqueRefusalOf` theo tên constraint chính xác rồi phần tử `meta.target` (không sửa `unique-violation.ts`); `InvoiceLink` thêm `state`, `seatPurchaseId`; `requireToResubmit` trả tư cách; `submitterCapacity` đi `LinkFacts → PurchaseInvoicePlan → record`, chỉ ghi audit khi có `seatPurchaseId`; VD-62 `allSettled` + gate 5 000 ms + assert hàm gốc; VD-63 (d0); MUT-35; unit thứ tự lỗi `factsOf`; helper trong `describe` thì chép mẫu.
+
+## Sửa 1.11 (đi cùng SPEC 1.11 §12.19 — thắng "Sửa 1.10")
+
+- Task A6: `LinkFacts.submitterCapacity` tùy chọn (không sửa hai hàm dựng `LinkFacts` của Request / lô); `requireToResubmit` trả `undefined` cho loại khác (giữ 4 assertion cũ); VD-62 chờ cả promise phía server trước khi tháo spy; regex tên constraint + unit (iv)(v); MUT-34 thay cả hai bước; VD-67 audit hóa đơn kỳ không có hai khóa mới.
+
+## Sửa 1.12 (đi cùng SPEC 1.12 §12.20 — thắng "Sửa 1.11")
+
+- Task A6, VD-62: không hạn phía client cho hai request; timer 15 000 ms chỉ báo lỗi; `finally` chờ HTTP ⟹ `submit` ⟹ `insert` rồi mới tháo spy; hạn Jest riêng 90 000 ms.
