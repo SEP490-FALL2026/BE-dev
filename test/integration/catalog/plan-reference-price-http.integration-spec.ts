@@ -163,7 +163,7 @@ describe('the reference price of a plan (integration, real PostgreSQL)', () => {
 
     const again = h.dataOf<PlanWire>(await patch(moved.id, { referencePrice: dong('450000') }).expect(200));
     expect(again.referencePrice).toEqual(dong('450000'));
-    const keptAsK2 = h.dataOf<PlanWire>(await patch(moved.id, { provisioningType: 'K2' }).expect(200));
+    const keptAsK2 = h.dataOf<PlanWire>(await patch(moved.id, { provisioningType: 'K2', tier: 'Team' }).expect(200));
     expect(keptAsK2.referencePrice).toEqual(dong('450000'));
   });
 
