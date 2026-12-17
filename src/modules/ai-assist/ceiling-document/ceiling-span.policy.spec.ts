@@ -120,4 +120,13 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
       expect(result.ceilingAmountMinor).toEqual({ value: expectedValue, status: expectedStatus });
     },
   );
+
+  it.each<[string, string, string | null]>([
+    ['Y2-a', '1.234,567 triệu', null],
+    ['Y2-b', '1.200 triệu', '1200000000'],
+    ['Y2-c', '1,200 triệu', null],
+    ['Y2-d', '1,200,000 triệu', '1200000000000'],
+  ])('%s rejects mixed separators and ambiguous 1-group comma triệu: %s -> %s', (_code, raw, expected) => {
+    expect(parseCeilingAmount(raw)).toBe(expected);
+  });
 });
