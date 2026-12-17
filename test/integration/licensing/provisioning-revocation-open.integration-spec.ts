@@ -223,7 +223,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       const subscriptionId = await h.subscription(5, 'K2');
       const planId = await h.planOf(subscriptionId);
       await h.ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
         [planId],
       );
       const assignmentId = randomUUID();

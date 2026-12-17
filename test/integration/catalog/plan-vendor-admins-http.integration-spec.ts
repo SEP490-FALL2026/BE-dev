@@ -227,12 +227,12 @@ describe('the vendor admins of a plan: the workspace profile (integration, real 
     await request(h.server())
       .patch(`/api/v1/plans/${planId}`)
       .set(h.as(h.it1))
-      .send({ provisioningType: 'K2' })
+      .send({ provisioningType: 'K2', tier: 'Team' })
       .expect(200);
     const blocked = await request(h.server())
       .patch(`/api/v1/plans/${planId}`)
       .set(h.as(h.it1))
-      .send({ provisioningType: 'K1' })
+      .send({ provisioningType: 'K1', tier: null })
       .expect(409);
 
     expect(h.codeOf(blocked)).toBe('PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE');

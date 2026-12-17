@@ -146,8 +146,8 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
     it('takes the binding away from a plan that stops being K4, and binds one that becomes K4 to an account', async () => {
       const plan = await k4Plan();
 
-      const toK2 = dataOf<PlanWire>(await patchPlan(plan.id, { provisioningType: 'K2' }).expect(200));
-      const backToK4 = dataOf<PlanWire>(await patchPlan(plan.id, { provisioningType: 'K4' }).expect(200));
+      const toK2 = dataOf<PlanWire>(await patchPlan(plan.id, { provisioningType: 'K2', tier: 'Team' }).expect(200));
+      const backToK4 = dataOf<PlanWire>(await patchPlan(plan.id, { provisioningType: 'K4', tier: null }).expect(200));
 
       // A licensed application cannot hold a K2 plan the kind allows, so the change above may be refused by the shape rules; what counts
       // is that the binding follows the kind whichever way the plan went.
@@ -160,9 +160,11 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
       expect(dataOf<PlanWire>(await patchPlan(plan.id, { keyBinding: 'DEVICE_KEY' }).expect(200)).keyBinding).toBe(
         'DEVICE_KEY',
       );
-      expect(codeOf(await patchPlan(plan.id, { provisioningType: 'K2', keyBinding: 'DEVICE_KEY' }).expect(422))).toBe(
-        'PLAN.KEY_BINDING_NOT_APPLICABLE',
-      );
+      expect(
+        codeOf(
+          await patchPlan(plan.id, { provisioningType: 'K2', tier: 'Team', keyBinding: 'DEVICE_KEY' }).expect(422),
+        ),
+      ).toBe('PLAN.KEY_BINDING_NOT_APPLICABLE');
     });
 
     it('refuses to bundle a plan that still has a price or a console, and lets the change clear them', async () => {
@@ -253,7 +255,9 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
         [k2.id, it1.employeeId, randomUUID()],
       );
 
-      const refused = await patchPlan(k2.id, { provisioningType: 'K4', keyBinding: 'DEVICE_KEY' }).expect(409);
+      const refused = await patchPlan(k2.id, { provisioningType: 'K4', tier: null, keyBinding: 'DEVICE_KEY' }).expect(
+        409,
+      );
 
       expect(codeOf(refused)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
       expect(reasonOf(refused)).toBe('KEY_BINDING_ASSIGNMENTS');
@@ -263,9 +267,9 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
       });
 
       const allowed = dataOf<PlanWire>(
-        await patchPlan(k2.id, { provisioningType: 'K4', keyBinding: 'ACCOUNT' }).expect(200),
+        await patchPlan(k2.id, { provisioningType: 'K4', tier: null, keyBinding: 'ACCOUNT' }).expect(200),
       );
-      expect(allowed).toMatchObject({ provisioningType: 'K4', keyBinding: 'ACCOUNT' });
+      expect(allowed).toMatchObject({ provisioningType: 'K4', tier: null, keyBinding: 'ACCOUNT' });
     });
   });
 

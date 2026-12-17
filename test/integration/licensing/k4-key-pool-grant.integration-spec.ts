@@ -210,7 +210,10 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
 
   it('BR-MF1-09: K3 stays refused', async () => {
     const planId = await h.plan('K2');
-    await h.ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [planId]);
+    await h.ctx.sql.query(
+      `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
+      [planId],
+    );
 
     const refused = await h.grant({ requestId: h.gate.grantable(await person(), planId) }).expect(409);
 

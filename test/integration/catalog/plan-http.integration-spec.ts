@@ -192,6 +192,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
             applicationId: app,
             name: unique('No model'),
             provisioningType,
+            ...(provisioningType === 'K2' ? { tier: 'Team' } : {}),
             controlLevel: 'FULL',
           }).expect(201),
         );
@@ -258,7 +259,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       };
 
       await refused({ provisioningType: 'K1', pricingModel: 'FLAT_RATE' }, 'PER_SEAT');
-      await refused({ provisioningType: 'K2', pricingModel: 'PER_HOST' }, 'PER_SEAT');
+      await refused({ provisioningType: 'K2', tier: 'Team', pricingModel: 'PER_HOST' }, 'PER_SEAT');
       await refused({ provisioningType: 'K4', pricingModel: 'PER_SEAT' }, null);
       expect(await n('plans')).toBe(before);
       // The one the kind implies is accepted, and so is leaving it out.
@@ -769,7 +770,10 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
     it('reads a legacy K3 plan via GET (G) and keeps planUpdate 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED for a legacy K3 row', async () => {
       const app = await application();
       const legacy = await plan(app);
-      await ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [legacy.id]);
+      await ctx.sql.query(
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
+        [legacy.id],
+      );
 
       const fetched = dataOf<PlanWire>(await getPlan(legacy.id, finance).expect(200));
       expect(fetched.provisioningType).toBe('K3');

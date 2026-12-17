@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
@@ -109,24 +110,40 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
     await h.claim(task.id).expect(200);
     await h.complete(task.id, { evidence: 'Assigned an available pool seat' }).expect(200);
 
-    const response = await request(h.server())
-      .post('/api/v1/purchase-invoices/preview')
-      .set(h.as(h.it1))
-      .send({
-        link: { requestId },
-        vendorInvoiceNumber: 'PL-VD30',
-        issuedOn: h.today(),
-        servicePeriodMonth: `${h.year}-09`,
-        quantity: 1,
-        unitPriceOriginal: { amount: '15', currency: 'USD' },
-        netAmount: { amount: '1500000' },
-        paymentSource: 'COMPANY_CARD',
-      })
-      .expect(422);
-    expect((response.body as { error: unknown }).error).toMatchObject({
+    const documentId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+         object_key, final_object_key, uploaded_by_app_user_id)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'PENDING_ATTACH', 'invoice.pdf', 'application/pdf', 1000, $3, $4, $5)`,
+      [
+        documentId,
+        h.seed.organizationId,
+        `documents/pl/${documentId}`,
+        `documents/pl/kept-${documentId}`,
+        h.it1.appUserId,
+      ],
+    );
+    const body = {
+      link: { requestId },
+      vendorInvoiceNumber: 'PL-VD30',
+      issuedOn: h.today(),
+      servicePeriodMonth: `${h.year}-09`,
+      quantity: 1,
+      unitPriceOriginal: { amount: '15', currency: 'USD' },
+      netAmount: { amount: '1500000' },
+      paymentSource: 'COMPANY_CARD',
+    };
+    const refusal = {
       code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
       details: { seatPurchaseIds: [] },
-    });
+    };
+    const api = (suffix = '') => request(h.server()).post(`/api/v1/purchase-invoices${suffix}`).set(h.as(h.it1));
+    const preview = await api('/preview').send(body).expect(422);
+    expect((preview.body as { error: unknown }).error).toMatchObject(refusal);
+    const submission = await api()
+      .send({ ...body, documentIds: [documentId] })
+      .expect(422);
+    expect((submission.body as { error: unknown }).error).toMatchObject(refusal);
   });
 
   it('marks the invoice of the whole period with two plans by the sum of its lines: (10 x 500.000 + 5 x 800.000) x three months is 27.000.000', async () => {

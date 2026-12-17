@@ -63,7 +63,7 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       await h.linkSubscription(contract, sub.subscriptionId).expect(201);
       await withoutProfile(sub.planId);
 
-      const refused = await patchPlan(sub.planId, { provisioningType: 'K1' });
+      const refused = await patchPlan(sub.planId, { provisioningType: 'K1', tier: null });
 
       expect([refused.status, h.codeOf(refused), h.detailsOf(refused)]).toEqual([
         409,
@@ -71,7 +71,9 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
         { reason: 'CONTRACT_LINKS' },
       ]);
       expect(await typeOf(sub.planId)).toBe('K2');
-      expect(await refusalOf(`UPDATE plans SET provisioning_type = 'K1' WHERE id = $1`, [sub.planId])).toEqual({
+      expect(
+        await refusalOf(`UPDATE plans SET provisioning_type = 'K1', tier = NULL WHERE id = $1`, [sub.planId]),
+      ).toEqual({
         code: '23514',
         constraint: 'plans_change_keeps_contract_links',
       });
@@ -88,7 +90,9 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       // W6A-20: K3 is rejected at the DTO input layer (422 VALIDATION_ERROR); legacy K3 rows still hit PLAN.PROVISIONING_TYPE_NOT_SUPPORTED.
       expect(h.codeOf(await patchPlan(k2.planId, { provisioningType: 'K3' }).expect(422))).toBe('VALIDATION_ERROR');
       expect(
-        await refusalOf(`UPDATE plans SET provisioning_type = 'K3'::"ProvisioningType" WHERE id = $1`, [k2.planId]),
+        await refusalOf(`UPDATE plans SET provisioning_type = 'K3'::"ProvisioningType", tier = NULL WHERE id = $1`, [
+          k2.planId,
+        ]),
       ).toEqual({
         code: '23514',
         constraint: 'plans_change_keeps_contract_links',
@@ -107,7 +111,7 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       expect((await patchPlan(sub.planId, { name: h.unique('Đổi tên') })).status).toBe(200);
       await h.unlinkSubscription(contract, sub.subscriptionId).expect(200);
 
-      expect((await patchPlan(sub.planId, { provisioningType: 'K1' })).status).toBe(200);
+      expect((await patchPlan(sub.planId, { provisioningType: 'K1', tier: null })).status).toBe(200);
       expect(await typeOf(sub.planId)).toBe('K1');
     }, 120000);
 
@@ -115,7 +119,7 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       const sub = await h.subscriptionOfVendor(NAME, 'K2');
       await withoutProfile(sub.planId);
 
-      expect((await patchPlan(sub.planId, { provisioningType: 'K1' })).status).toBe(200);
+      expect((await patchPlan(sub.planId, { provisioningType: 'K1', tier: null })).status).toBe(200);
     }, 120000);
   });
 
@@ -190,7 +194,9 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
     const contract = await h.contractWith({ name: 'Sau khi áp hai lần', vendorId: vendor });
     const sub = await h.subscriptionOfVendor(NAME, 'K2');
     await h.linkSubscription(contract, sub.subscriptionId).expect(201);
-    expect(await refusalOf(`UPDATE plans SET provisioning_type = 'K1' WHERE id = $1`, [sub.planId])).toEqual({
+    expect(
+      await refusalOf(`UPDATE plans SET provisioning_type = 'K1', tier = NULL WHERE id = $1`, [sub.planId]),
+    ).toEqual({
       code: '23514',
       constraint: 'plans_change_keeps_contract_links',
     });

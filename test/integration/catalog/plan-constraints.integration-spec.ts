@@ -156,7 +156,11 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
       const id = await planWithType('K1');
 
       expect(
-        await sqlState(sql, `UPDATE plans SET provisioning_type = 'K5', pricing_model = NULL WHERE id = $1`, [id]),
+        await sqlState(
+          sql,
+          `UPDATE plans SET provisioning_type = 'K5', pricing_model = NULL, tier = NULL WHERE id = $1`,
+          [id],
+        ),
       ).toBe('23514');
       expect(await sqlState(sql, `UPDATE plans SET application_id = $2 WHERE id = $1`, [id, internalId])).toBe('23514');
     });

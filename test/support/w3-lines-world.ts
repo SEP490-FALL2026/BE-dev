@@ -25,6 +25,12 @@ export interface PeriodOptions {
  * the migration of the lines (the migration spec) and after it (every other spec); nothing here asserts.
  */
 export async function lineWorld(sql: Client) {
+  const {
+    rows: [schema],
+  } = await sql.query<{ has_tier: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM pg_attribute
+                     WHERE attrelid = 'plans'::regclass AND attname = 'tier' AND NOT attisdropped) AS has_tier`,
+  );
   await sql.query(
     `INSERT INTO currencies (code, name, minor_unit) VALUES ('VND', 'Vietnamese Dong', 0) ON CONFLICT (code) DO NOTHING`,
   );
@@ -86,10 +92,21 @@ export async function lineWorld(sql: Client) {
       [applicationId, organizationId, vendorId, functionalGroupId, `${name} app ${unique}`, khoa],
     );
     const planId = randomUUID();
+    const values = [
+      planId,
+      organizationId,
+      applicationId,
+      name,
+      type,
+      type === 'K1' || type === 'K2' ? 'PER_SEAT' : null,
+      binding,
+    ];
+    if (schema.has_tier) values.push(type === 'K2' ? 'Team' : null);
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
-       VALUES ($1, $2, $3, $4, lower($4), $5::"ProvisioningType", $6::"PricingModel", 'FULL'::"ControlLevel", $7::"PlanKeyBinding", CASE WHEN ($5::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
-      [planId, organizationId, applicationId, name, type, type === 'K1' || type === 'K2' ? 'PER_SEAT' : null, binding],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
+         control_level, key_binding${schema.has_tier ? ', tier' : ''})
+       VALUES ($1, $2, $3, $4, lower($4), $5::"ProvisioningType", $6::"PricingModel", 'FULL', $7::"PlanKeyBinding"${schema.has_tier ? ', $8' : ''})`,
+      values,
     );
 
     return planId;
