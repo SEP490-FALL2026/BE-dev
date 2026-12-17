@@ -69,6 +69,19 @@ describe('send a budget version with BM-12', () => {
     expect(stored.form_lines).toHaveLength(4);
   });
 
+  it('C-R3 sends BM-12 after a carried request is approved following template download', async () => {
+    const { version, carried: rows } = await setup();
+    const form = await buildVersionForm(h, version.id, { fit: false });
+    jest.spyOn(carried, 'rowsOf').mockResolvedValue(rows.map((row) => ({ ...row, group: 'APPROVED' })));
+
+    expect((await send(version.id, form)).status).toBe(200);
+    const stored = await snapshot(version.id);
+    expect(stored).toMatchObject({ state: 'SENT', form_warnings: { items: [] } });
+    expect(stored.form_lines).toContainEqual(
+      expect.objectContaining({ lineCode: 'CP-Notion', source: 'CARRIED_OVER', requestedMinor: '3000000' }),
+    );
+  });
+
   it('C-4 stores the reason and the original and final amounts when Finance reduces Figma', async () => {
     const { version } = await setup(51_000_000);
     const form = await buildVersionForm(h, version.id, { fit: false, cells: { I11: 30_000_000, J11: 'cắt 2 seat' } });

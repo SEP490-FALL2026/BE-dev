@@ -14,6 +14,11 @@ import {
 } from './version-form.types';
 
 type ReadForm = Extract<VersionFormRead, { kind: 'READ' }>;
+type CurrentLine = { lineCode: string; amountMinor: bigint | null };
+
+function lineKey(code: string): string {
+  return code.startsWith('CP-') ? `CS-${code.slice(3)}` : code;
+}
 
 function sourceOf(code: string): VersionFormLine['source'] {
   if (code.startsWith('CS-')) return 'CARRIED_OVER';
@@ -95,11 +100,12 @@ function checkLineCode(
   problems: VersionFormProblem[],
 ): boolean {
   if (!line.lineCode) return false;
-  const duplicate = seen.has(line.lineCode);
+  const key = lineKey(line.lineCode);
+  const duplicate = seen.has(key);
   if (requested === null || duplicate) {
     problems.push(problem('UNKNOWN_LINE_CODE', { row: line.row, column: layout.columns[0], actual: line.lineCode }));
   }
-  seen.add(line.lineCode);
+  seen.add(key);
   return duplicate;
 }
 
@@ -120,13 +126,14 @@ function lineWarning(line: VersionFormLine, final: bigint, requested: bigint | n
 
 function checkLine(
   line: VersionFormRow,
-  requested: bigint | null,
+  current: CurrentLine,
   seen: Set<string>,
   problems: VersionFormProblem[],
   warnings: VersionFormWarning[],
 ): VersionFormLine | null {
   const { lineCode, software, plan } = line;
-  const source = sourceOf(lineCode);
+  const requested = current.amountMinor;
+  const source = sourceOf(current.lineCode);
   const final = finalOf(line, problems);
   const duplicate = checkLineCode(line, requested, seen, problems);
   const changed = requested !== null && final !== null && final !== requested;
@@ -153,25 +160,32 @@ function checkLines(
   problems: VersionFormProblem[],
   warnings: VersionFormWarning[],
 ) {
-  const current = new Map<string, bigint>(
-    facts.carriedOver.map(({ lineCode, amountMinor }) => [lineCode, amountMinor]),
-  );
-  for (const line of facts.proposalLines) current.set(`BM10-${line.row}`, BigInt(line.amountMinor));
+  const current = new Map<string, CurrentLine>(facts.carriedOver.map((line) => [lineKey(line.lineCode), line]));
+  for (const line of facts.proposalLines) {
+    const lineCode = `BM10-${line.row}`;
+    current.set(lineCode, { lineCode, amountMinor: BigInt(line.amountMinor) });
+  }
   const seen = new Set<string>();
   const lines: VersionFormLine[] = [];
   let total = 0n;
 
   for (const line of read.rows) {
-    const checked = checkLine(line, current.get(line.lineCode) ?? null, seen, problems, warnings);
+    const systemLine = current.get(lineKey(line.lineCode)) ?? { lineCode: line.lineCode, amountMinor: null };
+    const checked = checkLine(line, systemLine, seen, problems, warnings);
     if (!checked) continue;
     lines.push(checked);
     total += BigInt(checked.finalMinor);
   }
 
-  for (const [code, amount] of current) {
-    if (!seen.has(code)) {
+  for (const [key, { lineCode, amountMinor }] of current) {
+    if (!seen.has(key)) {
       warnings.push(
-        warning(sourceOf(code) === 'PROPOSAL' ? 'PROPOSAL_LINE_CUT' : 'CARRIED_OVER_MISSING', code, amount, null),
+        warning(
+          sourceOf(lineCode) === 'PROPOSAL' ? 'PROPOSAL_LINE_CUT' : 'CARRIED_OVER_MISSING',
+          lineCode,
+          amountMinor,
+          null,
+        ),
       );
     }
   }

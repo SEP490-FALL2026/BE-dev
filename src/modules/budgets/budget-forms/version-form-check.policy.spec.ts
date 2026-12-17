@@ -49,6 +49,7 @@ const facts: VersionFormFacts = {
   proposalLines,
   poolReserveMinor: null,
 };
+const approvedNotion = [facts.carriedOver[0], { lineCode: 'CS-Notion', amountMinor: 3_000_000n }];
 
 async function check(
   edit: (sheet: ExcelJS.Worksheet) => void = () => undefined,
@@ -62,6 +63,30 @@ async function check(
 describe('checkVersionForm (BM-12)', () => {
   it('C-2 reads the generated workbook without problems or warnings', async () => {
     expect(await check()).toMatchObject({ problems: [], warnings: [], suggestedBaseMinor: '57000000' });
+  });
+
+  it('C-R3 matches a pending workbook code to the currently approved request', async () => {
+    const result = await check(undefined, { carriedOver: approvedNotion });
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.lines).toContainEqual(
+      expect.objectContaining({ lineCode: 'CP-Notion', source: 'CARRIED_OVER', requestedMinor: '3000000' }),
+    );
+  });
+
+  it('C-R3 reports the second row when both prefixes identify the same request', async () => {
+    const result = await check(
+      (sheet) => sheet.insertRow(13, ['CS-Notion', null, 'Notion', null, null, null, null, null, 3_000_000]),
+      { carriedOver: approvedNotion, baseMinor: 60_000_000n },
+    );
+    expect(result.problems).toEqual([expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 13 })]);
+  });
+
+  it('C-R3 reports an unknown row when the request has left the carried set', async () => {
+    const result = await check(undefined, { carriedOver: [facts.carriedOver[0]] });
+    expect(result.problems).toEqual([
+      expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 10, actual: 'CP-Notion' }),
+    ]);
   });
 
   it('C-7 compares the form reserve with the version reserve', async () => {
