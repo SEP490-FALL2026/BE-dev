@@ -32,6 +32,16 @@ describe('readVersionForm (BM-12)', () => {
     });
   });
 
+  it('C-R1 reports the expected header when the system and final amount columns are swapped', () => {
+    const { workbook, sheet } = workbookWithLines();
+    sheet.getCell('H8').value = layout.columns[8];
+    sheet.getCell('I8').value = layout.columns[7];
+    expect(readVersionForm(workbook, 'ENG')).toMatchObject({
+      kind: 'UNREADABLE',
+      problem: { kind: 'MISSING_COLUMN', row: 8, column: 'Số hệ thống (VND)' },
+    });
+  });
+
   it('C-14 refuses a sheet without the base row', () => {
     const { workbook, sheet } = workbookWithLines();
     sheet.getCell('C10').value = 'Total';

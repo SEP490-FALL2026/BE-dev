@@ -75,7 +75,7 @@ export function readVersionForm(workbook: ExcelJS.Workbook, costCenterCode: stri
   if (!sheet) return unreadableVersionForm('NOT_A_FORM');
   const header = headerOf(sheet);
   if (!header) return unreadableVersionForm('NOT_A_FORM');
-  const missing = layout.columns.find((label) => !header.values.includes(normalizeLabel(label)));
+  const missing = layout.columns.find((label, index) => header.values[index] !== normalizeLabel(label));
   if (missing) return unreadableVersionForm('MISSING_COLUMN', header.row, missing);
   const read = readRows(sheet, header.row, fieldsOf(sheet));
   if (read.kind === 'UNREADABLE') return read;
