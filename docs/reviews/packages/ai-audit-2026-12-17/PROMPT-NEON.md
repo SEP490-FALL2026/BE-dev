@@ -4,7 +4,7 @@
 
 ## Điều kiện bắt đầu
 
-AI-module `main` = `587aa12417fc07989886751ca9ebf461986af69b` (có `/v2/extractions/ceiling-decision`); BE `dev` = `c4546856a0f7ce59d56818fd0c6cab5e312bc93f`. `git fetch` cả hai repo, tạo nhánh từ **đúng** hai SHA này. Làm ở **thư mục riêng** (`git worktree add`), không dùng chung thư mục với chat Đợt 3 / Y1–Y2.
+AI-module `main` = `587aa12417fc07989886751ca9ebf461986af69b` (có `/v2/extractions/ceiling-decision`); BE `dev` = `bddfa0aa18fca9bec7df075fe323917b5c3dfa51` (có Y1–Y2, #257). `git fetch` cả hai repo, tạo nhánh từ **đúng** hai SHA này. Làm ở **thư mục riêng** (`git worktree add`), không dùng chung thư mục với chat Đợt 3 / Y1–Y2.
 
 ## Nhánh và tệp được sửa
 
