@@ -71,4 +71,62 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
       signedOn: { value: null, status: 'NOT_FOUND' },
     });
   });
+
+  it.each<[string, string, string, string | null, 'VERIFIED' | 'NEEDS_CHECK']>([
+    ['Y1-a', 'Trần ngân sách: 1.200 tỷ', '200 tỷ', null, 'NEEDS_CHECK'],
+    ['Y1-b', 'Trần ngân sách: 1.200 tỷ', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-c', 'Trần ngân sách: 1 tỷ 200 triệu đồng', '1 tỷ', null, 'NEEDS_CHECK'],
+    ['Y1-d', 'Trần ngân sách: 1 tỷ 200 triệu đồng', '200 triệu', null, 'NEEDS_CHECK'],
+    ['Y1-e', 'Trần ngân sách: 1 tỷ 200 triệu đồng', '1 tỷ 200 triệu', '1200000000', 'VERIFIED'],
+    ['Y1-f', 'Trần ngân sách: 1,2 tỷ.', '1,2 tỷ', '1200000000', 'VERIFIED'],
+    ['Y1-g', 'Mức 200 tỷ cho năm, tổng 1.200 tỷ', '200 tỷ', '200000000000', 'VERIFIED'],
+    ['Y1-h', 'Trần ngân sách: 1.200.000.000 đồng', '1.200.000.000', '1200000000', 'VERIFIED'],
+    ['Y1-i', 'Trần ngân sách: 1.200 tỷ', '1.200 tỷ', null, 'NEEDS_CHECK'],
+    ['Y1-j', 'Tổng 1.200 tỷ, mức 200 tỷ', '200 tỷ', '200000000000', 'VERIFIED'],
+    ['Y1-k', 'Trần: 1.200.\n000.000 đồng', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-l', 'Trần: 1.200.\u202F000.000 đồng', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-m', 'Trần: 1 tỷ + 200 triệu đồng', '200 triệu', null, 'NEEDS_CHECK'],
+    ['Y1-n', 'Trần: 1 triệu 200.000 đồng', '200.000 đồng', null, 'NEEDS_CHECK'],
+    ['Y1-o', 'Trần: 1.200 (triệu VNĐ)', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-p', 'Trần ngân sách (1,2 tỷ đồng).', '1,2 tỷ', '1200000000', 'VERIFIED'],
+    ['Y1-q', 'Trần: 1,2 tỷ\n2. Ký duyệt', '1,2 tỷ', null, 'NEEDS_CHECK'],
+    ['Y1-r', 'Trần: 1.200.\u200B000.000 đồng', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-s', 'Trần: 1 tỷ \uFF0B 200 triệu đồng', '200 triệu', null, 'NEEDS_CHECK'],
+    ['Y1-t', 'Trần: 1.200 trie\u0323\u0302u', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-u', 'Trần: 1.200 triệuVND', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-v', `Trần:${'\uFEFF'.repeat(9)} 1.200.000 đồng`, '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-w', 'Trần: 1.200 tỉ đồng', '1.200', null, 'NEEDS_CHECK'],
+    ['Y1-x', 'Trần: 10 tỷ \u2212 200 triệu đồng', '200 triệu', null, 'NEEDS_CHECK'],
+    ['Y1-y', 'Trần: 999.999 đồng', '999.999', null, 'NEEDS_CHECK'],
+    ['Y1-z', 'Trần: 1.000.000 đồng', '1.000.000', '1000000', 'VERIFIED'],
+  ])('%s verifies ceilingAmount span %s -> (%s, %s)', (_code, sourceText, spanText, expectedValue, expectedStatus) => {
+    const result = verifyCeilingSpans({ ceilingAmount: { text: spanText }, year: null, signedOn: null }, sourceText);
+    expect(result.ceilingAmountMinor).toEqual({ value: expectedValue, status: expectedStatus });
+  });
+
+  // Bổ sung các ca >= 1.000.000 đồng để sàn D17-F không che các đột biến bước 0–4 (GAP-1).
+  it.each<[string, string, string, string | null, 'VERIFIED' | 'NEEDS_CHECK']>([
+    ['Y1-b-floor', 'Trần ngân sách: 1.200.000 tỷ', '1.200.000', null, 'NEEDS_CHECK'],
+    ['Y1-k-floor', 'Trần: 1.200.000.\n000 đồng', '1.200.000', null, 'NEEDS_CHECK'],
+    ['Y1-n-floor', 'Trần: 1 triệu 2.000.000 đồng', '2.000.000 đồng', null, 'NEEDS_CHECK'],
+    ['Y1-r-floor', 'Trần: 1.200.000.\u200B000 đồng', '1.200.000', null, 'NEEDS_CHECK'],
+    ['Y1-t-floor', 'Trần: 1.200.000 trie\u0323\u0302u', '1.200.000', null, 'NEEDS_CHECK'],
+    ['Y1-u-floor', 'Trần: 1.200.000 triệuVND', '1.200.000', null, 'NEEDS_CHECK'],
+    ['Y1-v-floor', `Trần:${'\uFEFF'.repeat(9)} 1.200.000 đồng`, '1.200.000', '1200000', 'VERIFIED'],
+  ])(
+    '%s verifies ceilingAmount >= 1_000_000 against window mutations (%s)',
+    (_code, sourceText, spanText, expectedValue, expectedStatus) => {
+      const result = verifyCeilingSpans({ ceilingAmount: { text: spanText }, year: null, signedOn: null }, sourceText);
+      expect(result.ceilingAmountMinor).toEqual({ value: expectedValue, status: expectedStatus });
+    },
+  );
+
+  it.each<[string, string, string | null]>([
+    ['Y2-a', '1.234,567 triệu', null],
+    ['Y2-b', '1.200 triệu', '1200000000'],
+    ['Y2-c', '1,200 triệu', null],
+    ['Y2-d', '1,200,000 triệu', '1200000000000'],
+  ])('%s rejects mixed separators and ambiguous 1-group comma triệu: %s -> %s', (_code, raw, expected) => {
+    expect(parseCeilingAmount(raw)).toBe(expected);
+  });
 });
