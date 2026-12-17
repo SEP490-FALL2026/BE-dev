@@ -43,8 +43,8 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
   };
 
   /**
-   * A request of the plan approved for the amount, a purchase invoice the IT Admin submits for it and Finance signs, all by HTTP: the ids the
-   * checks read. The price of the plan is 15 USD and the invoice is one seat at that price, so the count and the price match.
+   * A request approved over HTTP and a purchase invoice Finance signs over HTTP. Legacy K2 invoices are already stored.
+   * The price of the plan is 15 USD and the invoice is one seat at that price, so the count and price match.
    */
   const signed = async (
     plan: string,
@@ -59,25 +59,12 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
     ).items[0].id;
     let purchaseId: string;
     if (stored) {
-      purchaseId = randomUUID();
-      const vendorId = (await h.vendorOf(plan)).id;
-      await h.ctx.sql.query(
-        `INSERT INTO purchase_invoices (id, organization_id, link_kind, request_id, vendor_id, number, issued_on, service_month,
-           label, quantity, unit_price_original_minor, unit_price_original_currency, net_minor, non_deductible_tax_minor,
-           match_result, payment_source, submitted_by_employee_id, submitted_at)
-         VALUES ($1, $2, 'REQUEST', $3, $4, $5, $6::date, $7::date, 'NEW_PURCHASE',
-           1, 1500, 'USD', 3840000, 192000, 'MATCHED', 'COMPANY_CARD', $8, now())`,
-        [
-          purchaseId,
-          h.seed.organizationId,
-          requestId,
-          vendorId,
-          number,
-          h.today(),
-          `${h.year}-11-01`,
-          h.it1.employeeId,
-        ],
-      );
+      purchaseId = await h.storeLegacyRequestInvoice({
+        requestId,
+        planId: plan,
+        number,
+        nonDeductibleTaxMinor: 192_000,
+      });
     } else {
       const submitted = await request(h.server())
         .post('/api/v1/purchase-invoices')

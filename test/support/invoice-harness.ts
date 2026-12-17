@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
 import type {
@@ -16,6 +17,43 @@ export class InvoiceHarness extends SpendHarness {
     vendorId: string,
     over: Partial<PurchaseInvoiceRecordInput> = {},
   ): Promise<PurchaseInvoiceRecorded> => bookPurchaseInvoice(this, vendorId, over);
+
+  /** A K2 request invoice stored before submission moved to individual seat purchases. */
+  async storeLegacyRequestInvoice(input: {
+    requestId: string;
+    planId: string;
+    number: string;
+    quantity?: number;
+    netMinor?: number;
+    nonDeductibleTaxMinor?: number;
+  }): Promise<string> {
+    const id = randomUUID();
+    const vendor = await this.vendorOf(input.planId);
+    const quantity = input.quantity ?? 1;
+    await this.ctx.sql.query(
+      `INSERT INTO purchase_invoices (id, organization_id, link_kind, request_id, vendor_id, number, issued_on, service_month,
+         label, quantity, unit_price_original_minor, unit_price_original_currency, expected_quantity,
+         expected_unit_price_original_minor, expected_unit_price_original_currency, net_minor, non_deductible_tax_minor,
+         match_result, payment_source, submitted_by_employee_id, submitted_at)
+       VALUES ($1, $2, 'REQUEST', $3, $4, $5, $6::date, $7::date, 'NEW_PURCHASE',
+         $8, 1500, 'USD', 1, 1500, 'USD', $9, $10, $11, 'COMPANY_CARD', $12, now())`,
+      [
+        id,
+        this.seed.organizationId,
+        input.requestId,
+        vendor.id,
+        input.number,
+        this.today(),
+        `${this.year}-11-01`,
+        quantity,
+        input.netMinor ?? 3_840_000,
+        input.nonDeductibleTaxMinor ?? 0,
+        quantity === 1 ? 'MATCHED' : 'PRICE_QUANTITY_EXCEPTION',
+        this.it1.employeeId,
+      ],
+    );
+    return id;
+  }
   /**
    * A commitment of a request that is not in the table of requests, held and waiting for a budget (attached to no version), as the pass of 01/01 holds one for a Cost Center
    * that has no approved budget of the year (R-48): a version approved afterwards takes it. `requestId` names the request it is held for (a request of its own

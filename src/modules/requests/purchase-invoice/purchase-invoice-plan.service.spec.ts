@@ -65,25 +65,37 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
       const service = planOf(
         {
           requestFacts: jest.fn().mockResolvedValue({
+            id: 'req-1',
             organizationId: 'org-1',
             departmentId: 'dept-1',
             state: 'AWAITING_EXECUTION',
             planId: 'plan-1',
             type: 'GRANT',
+            grantCompletedAt: null,
+            beneficiaryCount: 1,
+            termMonths: 1,
+            costCenterId: null,
           }),
+          earlierOf: jest.fn().mockResolvedValue({ count: 0, earliestServiceMonth: null }),
         } as never,
         {
           getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
           findPlanSeatTargets: jest.fn().mockResolvedValue([{ planId: 'plan-1', provisioningType: 'K2' }]),
+          getPlanOriginalPrice: jest.fn().mockResolvedValue({ amountMinor: 500_000n, currency: 'VND' }),
         } as never,
         {
           topUpPurchaseIdsOfRequest: jest.fn().mockResolvedValue(seatPurchaseIds),
+          findLotOfRequest: jest.fn().mockResolvedValue(null),
+          isPoolExpectedMissing: jest.fn().mockResolvedValue(false),
         } as never,
+        { commitmentsOfRequest: jest.fn().mockResolvedValue([]) } as never,
         {} as never,
-        {} as never,
-        { getItAdminActingScope: jest.fn().mockResolvedValue(['dept-1']) } as never,
+        {
+          getItAdminActingScope: jest.fn().mockResolvedValue(['dept-1']),
+          businessToday: jest.fn().mockResolvedValue('2026-11-01'),
+        } as never,
         { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(['it-1'])) } as never,
-        {} as never,
+        { parseMoney: jest.fn().mockResolvedValue({ amountMinor: 500_000n, currency: 'VND' }) } as never,
       );
 
       let caught: unknown;
@@ -92,6 +104,7 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
           actor,
           {
             link: { requestId: 'req-1' },
+            issuedOn: '2026-11-01',
             servicePeriodMonth: '2026-11',
             netAmount: { amount: '500000' },
             unitPriceOriginal: { amount: '500000', currency: 'VND' },

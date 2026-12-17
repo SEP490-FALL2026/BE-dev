@@ -251,7 +251,9 @@ describe('cases of invoices that differ over PostgreSQL (integration; RC-1.1, T-
 
     it('opens one for the invoice of a request that is for more seats than were approved, and for a subscription of the shared pool', async () => {
       const { requestId } = await approved();
-      const ofRequest = await signed(await submitted({ requestId }, { quantity: 2 }));
+      const ofRequest = await signed(
+        await h.storeLegacyRequestInvoice({ requestId, planId: plan, number: `RC-${++numbers}`, quantity: 2 }),
+      );
       const ofPool = await signed(await submitted({ subscriptionId: await subscription(true) }, { quantity: 11 }));
 
       expect((await wireOf(ofRequest)).quantity).toEqual({ invoice: 2, expected: 1 });

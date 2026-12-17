@@ -277,9 +277,14 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
 
   it('books the invoice of a K2 request as a line of the pool, not into the commitment or the spend of the department: a commitment of 800.000 đ and an invoice of 4.800.000 đ leave both as they were (B3B-01, QĐ-104c(3), MG-03)', async () => {
     const { unit, requestId } = await approved(poolPlan, 800_000);
-    const purchase = await submitted(requestId, { netAmount: { amount: '4800000' } });
+    const purchaseId = await h.storeLegacyRequestInvoice({
+      requestId,
+      planId: poolPlan,
+      number: `PD-${++numbers}`,
+      netMinor: 4_800_000,
+    });
 
-    await confirm(purchase.id).expect(201);
+    await confirm(purchaseId).expect(201);
 
     const rows = await h.ctx.sql.query<{
       commitment_id: string | null;
@@ -290,7 +295,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     }>(
       `SELECT commitment_id, cost_center_id, subscription_id, applied_minor::text, actual_cost_minor::text
          FROM invoices WHERE purchase_invoice_id = $1`,
-      [purchase.id],
+      [purchaseId],
     );
     expect(rows.rows).toEqual([
       {
@@ -306,7 +311,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
       (await h.ctx.app.get(BudgetsApi, { strict: false }).yearFacts(unit.department.unitId, [h.year])).get(h.year),
     ).toMatchObject({ spentMinor: 0n, heldMinor: 800_000n });
     expect(
-      (await h.ctx.sql.query(`SELECT charged_cost_center_id FROM purchase_invoices WHERE id = $1`, [purchase.id]))
+      (await h.ctx.sql.query(`SELECT charged_cost_center_id FROM purchase_invoices WHERE id = $1`, [purchaseId]))
         .rows[0],
     ).toEqual({ charged_cost_center_id: null });
   });
