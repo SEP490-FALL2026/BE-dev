@@ -13,10 +13,6 @@ import {
 import { DocumentService } from '../contract/document.service';
 import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
 import { EvidenceDocumentService } from '../contract/contract-evidence.service';
-import {
-  InternalSoftwareRegistrationService,
-  type InternalRegistration,
-} from '../internal-software-registration/internal-software-registration.service';
 import { PlanFactsService } from '../plan/plan-facts.service';
 import { SeatTargetService } from '../subscription/seat-target.service';
 import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
@@ -59,7 +55,6 @@ export class CatalogApi {
     private readonly plans: PlanFactsService,
     private readonly subscriptions: SubscriptionFactsService,
     private readonly vendors: VendorFactsService,
-    private readonly internalRegistration: InternalSoftwareRegistrationService,
     private readonly applicationLookup: ApplicationFactsService,
     private readonly documents: DocumentService,
   ) {}
@@ -176,20 +171,6 @@ export class CatalogApi {
    */
   getSubscriptionPlanPrice(planId: string, tx?: DbTx, on?: BusinessDate) {
     return this.subscriptions.subscriptionPriceOfPlan(planId, tx, on);
-  }
-
-  /**
-   * A plan the IT Admin linked to a case B request takes the monthly price of the approved quote as its reference price when it has none (`QĐ-113a`):
-   * only a K1 or K2 plan, never over a price already entered, in dong only. In the transaction of the caller, audited as a change of the plan by `actor`.
-   * Returns whether the price was set.
-   */
-  adoptPlanQuotePrice(
-    actor: AuthenticatedPrincipal,
-    planId: string,
-    price: { amountMinor: bigint; currency: string },
-    tx: DbTx,
-  ): Promise<boolean> {
-    return this.plans.adoptQuotePrice(actor, planId, price, tx);
   }
 
   /** The subscriptions of the plan a seat can be taken from today: the shared pool of the plan (`QĐ-103d`); a next period recorded ahead of its start is not one while the period it continues is (its seats are carried from it). */
@@ -334,18 +315,6 @@ export class CatalogApi {
   /** The IT Admin responsible for the application of the plan now (`QĐ-111g`), or null when there is none or the plan does not exist. */
   getPlanResponsibleItAdminId(planId: string, tx?: DbTx): Promise<string | null> {
     return this.plans.responsibleItAdminIdOf(planId, tx);
-  }
-
-  /**
-   * Registers software the company built itself, with the calling IT Admin responsible for it and one plan granted by hand, in the
-   * transaction of the caller (`US-05-20`). A name already taken is a `REFUSED` answer.
-   */
-  registerInternalSoftware(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    input: { name: string; dataSensitivity: 'LOW' | 'MEDIUM' | 'HIGH' | null },
-  ): Promise<InternalRegistration> {
-    return this.internalRegistration.register(tx, actor, input);
   }
 
   /** The name of the vendor, or null when there is none: for the assessment of software that is not in the catalog. */

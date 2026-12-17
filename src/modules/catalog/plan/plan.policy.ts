@@ -194,11 +194,6 @@ export function referencePriceOnKindChange(from: ProvisioningType, to: Provision
   return (from === 'K4') !== (to === 'K4') ? 'CLEAR' : 'KEEP';
 }
 
-/** Whether the quote of an assessment may become the reference price of the plan the request is linked to (`QĐ-113a`): a K1 or K2 plan that has none; a K4 plan is priced by the IT Admin. */
-export function canAdoptQuotePrice(type: ProvisioningType, current: ReferencePrice | null): boolean {
-  return (type === 'K1' || type === 'K2') && current === null;
-}
-
 /** Only a K1 or K2 plan carries a reference commitment term (1 or 12 months). */
 export function assertReferenceCommitmentMonths(
   type: ProvisioningType,

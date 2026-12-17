@@ -53,7 +53,6 @@ import { VendorAdminMinimumService } from './plan/vendor-admin/vendor-admin-mini
 import { VendorAdminRolesService } from './plan/vendor-admin/vendor-admin-roles.service';
 import { PlanRepo } from './plan/plan.repo';
 import { PlanService } from './plan/plan.service';
-import { PlanQuotePriceService } from './plan/plan-quote-price.service';
 import { PlansController } from './plan/plans.controller';
 import { PlanTermsController } from './plan-terms/plan-terms.controller';
 import { PlanTermsRepo } from './plan-terms/plan-terms.repo';
@@ -94,7 +93,6 @@ import { VendorProposalRepo } from './vendor-dictionary/vendor-proposal.repo';
 import { VendorProposalService } from './vendor-dictionary/vendor-proposal.service';
 import { VendorRecognitionService } from './vendor-dictionary/vendor-recognition.service';
 import { VendorRecordService } from './vendor/vendor-record.service';
-import { InternalSoftwareRegistrationService } from './internal-software-registration/internal-software-registration.service';
 import { VendorFactsService } from './vendor/vendor-facts.service';
 import { VendorQueryService } from './vendor/vendor-query.service';
 import { VendorTaxService } from './vendor/vendor-tax.service';
@@ -198,7 +196,6 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     ApplicationRepo,
     ApplicationFactsService,
     PlanService,
-    PlanQuotePriceService,
     PlanWorkspaceService,
     WorkspaceService,
     WorkspaceAdminsService,
@@ -233,7 +230,6 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     VendorAdminMinimumService,
     PlanRepo,
     PlanUsageRepo,
-    InternalSoftwareRegistrationService,
     VendorFactsService,
     VendorQueryService,
     VendorTaxService,

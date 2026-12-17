@@ -60,12 +60,12 @@ flowchart BT
   budgets -->|6| operating_parameters
   budgets -->|30| organization
   budgets -->|8| policies
-  catalog -->|38| audit
+  catalog -->|37| audit
   catalog -->|12| finance
   catalog -->|10| identity_access
   catalog -->|5| notifications
   catalog -->|4| operating_parameters
-  catalog -->|46| organization
+  catalog -->|45| organization
   dashboards -->|2| catalog
   dashboards -->|2| devices
   dashboards -->|4| identity_access
