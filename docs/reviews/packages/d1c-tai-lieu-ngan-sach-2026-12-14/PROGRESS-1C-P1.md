@@ -83,3 +83,35 @@ Rebase từ `db065c51c` lên `origin/dev` tại `787e8af0f`. `git range-diff` x�
 | GAP-4 | §4.3–4.5, R3   | `version-form-check.policy.ts`, `.policy.spec.ts`, test gửi | SPEC 1.5 nói trùng mã và suy `source` theo tiền tố. Mã trong tệp có thể là CP khi hệ thống đã thành CS. Bảng cũ thiếu ca hai tiền tố cùng ID và ca request rời tập. | Dùng `requestId` để khớp và dò trùng theo R3. Giữ mã trong tệp để truy lại hàng, lấy `source` và số hệ thống lúc kiểm. Request rời tập vẫn lỗi.       |
 | GAP-5 | §4.8, R4, C-R4 | `budget-cycle-ceiling-document.integration-spec.ts`         | §4.8 có quy định cho tệp thiếu sheet BM-13 nhưng bảng ví dụ chưa có ca integration kiểm cả kết quả lưu và cảnh báo đọc lại.                                         | C-R4 gửi `.xlsx` hợp lệ có sheet khác, kiểm 200, `unreadable: true` và cảnh báo có hai trường so sánh `null`.                                         |
 | GAP-6 | §4.1, R5, C-R5 | `version-form-template.service.ts`, `.service.spec.ts`      | SPEC định nghĩa kỳ không có phiên bản trả sheet `Kho`. SPEC chưa nói cách tải khi có phiên bản nhưng Cost Center hoặc phòng không đọc được.                         | Bỏ sheet lỗi và ghi `warn` theo R5. Nếu mọi ứng viên lỗi, giữ lỗi lookup phát sinh hoặc 404 Cost Center như trước. Kỳ không có ứng viên vẫn có `Kho`. |
+
+## Sửa sau review chéo
+
+Rebase `feat/d1c-tai-lieu` từ `fe0b95313` lên `origin/dev` tại `0b56ceeba`.
+`git range-diff 787e8af0f..fe0b95313 origin/dev..7bf67f962` xác nhận cả 19 bản vá trước review chéo khớp.
+
+| Mục | Commit      | Test và hành vi                                                                                                 |
+| --- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| X1  | `4190e14fb` | C-X1 dời `Mã dòng` từ A8 sang K8; nhận `MISSING_COLUMN` tại hàng 8, cột `Mã dòng`.                              |
+| X2  | `2f87e8698` | C-R4 tạo workbook đầy đủ bằng `buildCeilingForm`, đổi tên sheet trước khi upload, kiểm kết quả lưu và cảnh báo. |
+| X3  | `120ff1baf` | C-X3 kiểm lỗi Cost Center khi một lượt tra trả `null` và lượt kia thất bại; kiểm cả hai nguyên nhân trong log.  |
+
+### Kiểm chứng
+
+- Node 22.15.0. Qua `pnpm typecheck`, `pnpm exec eslint <5 tệp TypeScript đã sửa>`, `pnpm arch:check` và `pnpm rules:check`.
+- `pnpm test:gates` qua 375 test trong 19 suite. Jest có cảnh báo phải dừng một worker sau khi các suite đã chạy xong.
+- `pnpm openapi:export` và `git diff --exit-code -- openapi.json` qua. `pnpm exec jest --runInBand src/modules/budgets/budget-forms` qua 35 test trong 8 suite.
+- SHA triển khai `120ff1bafabf6c12ce186efb39724bb7034a32c8`. `gh workflow run ci.yml --ref feat/d1c-tai-lieu` xanh 8/8 job kiểm tra. `gh workflow run nightly.yml --ref feat/d1c-tai-lieu -f ref=120ff1bafabf6c12ce186efb39724bb7034a32c8` xanh 6/6 job. Suite BM-13 gồm C-R4 qua ở shard 1. [CI](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964857825) · [Nightly](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964862275) · [Shard BM-13](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964862275/job/154008684477)
+
+| MUT CI                                    | Thay đổi                          | Ca đích | Kết quả                                                                                                                                                             |
+| ----------------------------------------- | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gh workflow run ci.yml --ref mut/d1c-X1` | Dò hàng chỉ theo nhãn `Mã dòng`.  | C-X1    | C-X1 đỏ vì nhận `NOT_A_FORM` thay vì `MISSING_COLUMN`. [Job quality](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964872018/job/154008888584)           |
+| `gh workflow run ci.yml --ref mut/d1c-X2` | Đọc sheet đầu của workbook BM-13. | C-R4    | C-R4 đỏ vì nhận `unreadable: false` khi đọc sheet `Other`. [Job integration](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964876314/job/154008899599)   |
+| `gh workflow run ci.yml --ref mut/d1c-X3` | Ưu tiên lỗi tra cứu bị reject.    | C-X3    | C-X3 đỏ vì nhận `Error` thay vì `BudgetCostCenterNotFoundError`. [Job quality](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/49964880565/job/154008854877) |
+
+### GAP sau review chéo
+
+| GAP-n | Mục            | Tệp                                                    | Việc thấy                                                                                                                                      | Đề xuất                                                                                                                                               |
+| ----- | -------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-7 | §4.3, X1, C-X1 | `version-form-reader.policy.ts`, `.policy.spec.ts`     | SPEC 1.5 nhận diện hàng theo nhãn `Mã dòng`. Bảng ví dụ chưa có ca nhãn này bị dời ngoài A–J trong khi các nhãn còn lại đúng vị trí.           | Theo X1, dò ít nhất hai nhãn khác nhau của mẫu sau chuẩn hóa trong A–J rồi kiểm vị trí. C-X1 kiểm nhãn thiếu và hàng 8.                               |
+| GAP-8 | §4.8, X2, C-R4 | `budget-cycle-ceiling-document.integration-spec.ts`    | Fixture C-R4 cũ thiếu cả tên sheet lẫn các ô bắt buộc. MUT đọc sheet đầu vẫn có thể trả lỗi vì thiếu ô.                                        | Dùng dữ liệu mẫu hợp lệ, chỉ đổi tên sheet, giữ kỳ vọng 200, `unreadable: true` và `CEILING_FILE_UNREADABLE`.                                         |
+| GAP-9 | §4.1, X3, C-X3 | `version-form-template.service.ts`, `.service.spec.ts` | SPEC 1.5 chưa quy định thứ tự lỗi khi trộn kết quả tra `null` và rejected, hoặc nội dung log. Ca trộn và kỳ vọng log chưa có trong bảng ví dụ. | Theo X3, có `null` thì trả lỗi Cost Center nếu không tạo được sheet. Chỉ ném lại lỗi đầu tiên nếu mọi tra cứu thất bại. Ghi nguyên nhân bỏ mỗi sheet. |
