@@ -1,6 +1,6 @@
-# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.7 — 17/12/2026
+# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.8 — 17/12/2026
 
-> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§17 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 chờ Owner (D4-20) (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§18 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -498,6 +498,7 @@ MUT-4, MUT-7, MUT-9 của 0.3 bỏ (E5: VD-2, VD-5 (b), VD-14 (a) đã bắt). G
 | 0.5 | 17/12 | §15 sửa theo readiness `egm/15`: E3 tách hai phép kiểm; một mốc CI cho mọi hành vi R9; helper hoàn tất thay `OrganizationReadApi`, dùng `RevocationViewService`; ca dòng đích không phục vụ (`TARGET_NOT_SERVING`); VD-17 thứ tự waiter + lượt lô có `REVOKE(L)`; E4 kiểu và allowlist; hoàn cam kết nguồn không Request; fixture VD-5 (e), VD-14, VD-15, VD-16 (b), VD-24; thêm VD-26 → VD-28, MUT-14, MUT-15 |
 | 0.6 | 17/12 | §16 sửa theo readiness `egm/16`: luồng ghi lúc mở (holder một lần, E3 trước `reserveSeat`), dữ kiện tác vụ có `switchSourceAssignmentId`, chữ ký `prepare`, lịch VD-17 (c) ba lượt bắt khóa 3b, VD-26 gọi thẳng cổng, thứ tự `lockSeatTarget`, VD-14/15/16/27/28 ghim fixture                                                                                                                                  |
 | 0.7 | 17/12 | §17 theo readiness `egm/17`: thứ tự phân loại → kiểm §4.2 → holder bằng tài khoản `L`; helper dùng `AssignmentRepo`; barrier VD-17 loại `PID₁`; VD-14 (b) gia hạn hợp lệ; `completedOn` giữ mọi chỗ dùng ngày nghiệp vụ; PLAN S2–S4                                                                                                                                                                            |
+| 0.8 | 17/12 | §18 theo readiness `egm/18`: D4-20 (miền tài khoản `L`, chờ Owner), fixture gia hạn VD-14 (b), fixture unit `MEMBERS`, hai mốc thời gian VD-17                                                                                                                                                                                                                                                                 |
 
 ## 15. Sửa 0.5 sau readiness 0.4 (`egm/15`; mục này thắng mọi mục trên)
 
@@ -665,3 +666,26 @@ VD-1 bổ sung: email công việc của E (`e.work@`) **khác** tài khoản c�
 - S3 được bổ sung VD-26 vào `test/integration/licensing/plan-switch-in-place.integration-spec.ts` (tệp do S2 tạo).
 - S4 cột tệp: `test/support/lock-wait.ts`.
 - S2: `ProvisioningTaskRecord`, `ASSIGNMENT_SELECT`, `toRecord` đều ở `provisioning/provisioning-task.types.ts`; `findLiveRevocationId` ở `provisioning/provisioning-task.repo.ts`.
+
+## 18. Sửa 0.8 sau readiness 0.7 (`egm/18`; thắng §17 và mọi mục trên)
+
+### 18.1. Tài khoản của `L` không còn thuộc miền công ty (Blocker) — **chờ Owner (D4-20)**
+
+Đổi tại chỗ dùng tài khoản của `L` (§17.1). Nếu miền tài khoản đó không còn trong danh sách miền công ty hiện tại, `chooseAccount` (`provisioning.policy.ts:134`) sẽ từ chối `PROVISIONING.PERSONAL_ACCOUNT`.
+
+- **Đề xuất A:** không kiểm lại miền cho đổi tại chỗ — dùng nguyên tài khoản đã cấp của `L` (cùng tài khoản trên hãng, chỉ đổi gói); vẫn chạy các kiểm người hưởng của `ProvisioningHolderService.personal` (đã nghỉ, chưa bắt đầu, hết hợp đồng, IT tự cấp `selfExecuted`).
+- **B:** kiểm lại miền như cấp mới ⟹ 409 `PROVISIONING.PERSONAL_ACCOUNT`; người dùng phải đổi tài khoản trên hãng trước.
+
+Cả hai: `provisioning.dto.ts` (allowlist S2) sửa mô tả `accountIdentifier`: "Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ." VD-29 (I) ghim theo lựa chọn của Owner.
+
+### 18.2. VD-14 (b) — fixture gia hạn (Major 1; thay §17.4 phần ngày và route)
+
+Route một bước `POST /api/v1/subscription-renewals` với `outcome: 'AS_DECIDED'`. Kỳ `S` gói năm có `adjustment.point ≤ 19/12/2026 ≤ deadline`; kỳ sau `S′` bắt đầu 01/01/2027. Mỗi dòng cũ (`D-Collab`, `D-Full`) có 2 seat (đủ dựng `P`, `Q` và mở `N`). `L.expected_end_date = N.expected_end_date = 31/12/2026`. Gửi `lines` / `nextPeriod.lines` = 1 + 1; chỉ chép `P′`, `Q′`.
+
+### 18.3. Fixture unit `MEMBERS` (Major 2)
+
+PLAN S2 thêm `provisioning/tasks/provisioning-grant-members.service.spec.ts`: thêm mock hai phép đọc E3 trả không xung đột; giữ assertion `recordMember` chạy trước `createFromRequest`.
+
+### 18.4. VD-17 mốc thời gian (Minor)
+
+Hai mốc riêng: barrier (thấy đủ cạnh chờ) ≤ 2 500 ms tính tới lúc bắt đầu nhả `holder`; sau `ROLLBACK`, chờ hai HTTP xong ≤ 10 000 ms. Giữ assertion 2xx/409 (MUT-14 đỏ nếu một request lỗi `40P01` hoặc quá mốc).
