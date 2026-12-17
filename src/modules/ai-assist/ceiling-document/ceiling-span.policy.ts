@@ -5,7 +5,7 @@ const YEAR_RE = /^20[0-9]{2}$/u;
 const DMY_RE = /^([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})$/u;
 const VN_DATE_RE = /^ngày\s+([0-9]{1,2})\s+tháng\s+([0-9]{1,2})\s+năm\s+([0-9]{4})$/iu;
 const TY_TRIEU_RE = /^([0-9]+)\s*tỷ\s+([0-9]+)\s*triệu$/iu;
-const TY_DEC_RE = /^([0-9]+)(?:[.,]([0-9]+))?\s*tỷ$/iu;
+const TY_DEC_RE = /^([0-9]+)(?:[.,]([0-9]{1,2}))?\s*tỷ$/iu;
 const TRIEU_RE = /^([0-9]{1,3}(?:[.,][0-9]{3})*|[0-9]+)\s*triệu$/iu;
 const FULL_DOT_RE = /^([0-9]{1,3}(?:\.[0-9]{3})+)(?:\s*đồng)?$/iu;
 const FULL_COMMA_RE = /^([0-9]{1,3}(?:,[0-9]{3})+)(?:\s*đồng)?$/iu;
@@ -27,7 +27,6 @@ export function parseCeilingAmount(text: string): string | null {
   const tyDec = TY_DEC_RE.exec(s);
   if (tyDec) {
     const frac = tyDec[2] ?? '';
-    if (frac.length > 9) return null;
     const minor = BigInt(tyDec[1]) * 1_000_000_000n + BigInt(frac.padEnd(9, '0'));
     return minor.toString();
   }

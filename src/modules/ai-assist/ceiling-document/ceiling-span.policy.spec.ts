@@ -15,6 +15,14 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
   });
 
   it.each([
+    ['1.200 tỷ', null],
+    ['2,500 tỷ', null],
+    ['1,25 tỷ', '1250000000'],
+  ])('C-X1 rejects 3+ digit decimal tỷ and accepts 1-2 digit decimal %s -> %s', (raw, expected) => {
+    expect(parseCeilingAmount(raw)).toBe(expected);
+  });
+
+  it.each([
     ['2027', 2027],
     ['năm 2027', null],
     ['1999', null],
