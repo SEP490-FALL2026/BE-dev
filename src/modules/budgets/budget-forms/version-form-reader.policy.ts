@@ -30,10 +30,10 @@ function fieldsOf(sheet: ExcelJS.Worksheet): VersionFormField[] {
 }
 
 function headerOf(sheet: ExcelJS.Worksheet): { row: number; values: string[] } | null {
-  const firstColumn = normalizeLabel(layout.columns[0]);
+  const labels = layout.columns.map(normalizeLabel);
   for (let row = 1; row <= Math.min(sheet.rowCount, 20); row++) {
     const values = layout.columns.map((_, index) => normalizeLabel(cellText(sheet.getCell(row, index + 1).value)));
-    if (values.includes(firstColumn)) return { row, values };
+    if (labels.filter((label) => values.includes(label)).length >= 2) return { row, values };
   }
   return null;
 }

@@ -42,6 +42,16 @@ describe('readVersionForm (BM-12)', () => {
     });
   });
 
+  it('C-X1 reports the missing line code header when it is moved outside A:J', () => {
+    const { workbook, sheet } = workbookWithLines();
+    sheet.getCell('K8').value = sheet.getCell('A8').value;
+    sheet.getCell('A8').value = null;
+    expect(readVersionForm(workbook, 'ENG')).toMatchObject({
+      kind: 'UNREADABLE',
+      problem: { kind: 'MISSING_COLUMN', row: 8, column: 'Mã dòng' },
+    });
+  });
+
   it('C-14 refuses a sheet without the base row', () => {
     const { workbook, sheet } = workbookWithLines();
     sheet.getCell('C10').value = 'Total';
