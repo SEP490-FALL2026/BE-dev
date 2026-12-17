@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
   FORBIDDEN_EXAMPLE,
@@ -14,14 +14,14 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { DepartmentSoftwareProposalService } from './department-software-proposal.service';
 import { DepartmentSoftwareQueryService } from './department-software-query.service';
 import {
-  DepartmentSoftwareAcceptanceBodyDto,
-  DepartmentSoftwareAcceptanceResponseDto,
-  DepartmentSoftwareIdParamDto,
   DepartmentSoftwareProposalBodyDto,
   DepartmentSoftwareProposalListResponseDto,
   DepartmentSoftwareProposalQueryDto,
   DepartmentSoftwareProposalResponseDto,
+  DepartmentSoftwareAcceptanceResponseDto,
+  DepartmentSoftwareIdParamDto,
   DepartmentSoftwareRejectionBodyDto,
+  newApplicationAcceptanceOpenApiSchema,
 } from './department-software.dto';
 import {
   DEPARTMENT_SOFTWARE_ERROR_EXAMPLES as EXAMPLES,
@@ -33,6 +33,14 @@ import {
  * the catalog with a reason, the IT Admin in charge accepts it into the list or rejects it with a reason. Software the catalog does not have
  * is asked for as new software (case B), not proposed here.
  */
+const ACCEPTANCE_UNPROCESSABLE_EXAMPLES = [
+  VALIDATION_EXAMPLE,
+  EXAMPLES.NOT_IN_CATALOG,
+  EXAMPLES.SECURITY_OPINION_REQUIRED,
+  EXAMPLES.APPLICATION_MISMATCH,
+  EXAMPLES.KIND_MISMATCH,
+] as const;
+
 @ApiTags('department-software-proposals')
 @Controller({ path: 'department-software-proposals', version: '1' })
 export class DepartmentSoftwareProposalsController {
@@ -125,6 +133,14 @@ export class DepartmentSoftwareProposalsController {
     operationId: 'departmentSoftwareProposalAccept',
     summary: 'Accept a proposal: the place goes in the list of the department',
   })
+  @ApiBody({
+    required: false,
+    description:
+      'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
+    schema: newApplicationAcceptanceOpenApiSchema as NonNullable<
+      Extract<Parameters<typeof ApiBody>[0], { schema?: unknown }>
+    >['schema'],
+  })
   @ApiSuccessResponse(DepartmentSoftwareAcceptanceResponseDto, {
     message: 'DEPARTMENT_SOFTWARE.PROPOSAL_ACCEPTED',
     description:
@@ -154,22 +170,16 @@ export class DepartmentSoftwareProposalsController {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
         'The id or NEW_APPLICATION review body is invalid (VALIDATION_ERROR), the catalog no longer offers the place (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG), SENSITIVE dataClass lacks securityOpinion (DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED), the selected application does not match the intake (DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH), or internalSoftware does not match K5 (DEPARTMENT_SOFTWARE.KIND_MISMATCH).',
-      examples: [
-        VALIDATION_EXAMPLE,
-        EXAMPLES.NOT_IN_CATALOG,
-        EXAMPLES.SECURITY_OPINION_REQUIRED,
-        EXAMPLES.APPLICATION_MISMATCH,
-        EXAMPLES.KIND_MISMATCH,
-      ],
+      examples: ACCEPTANCE_UNPROCESSABLE_EXAMPLES,
     },
   )
   async accept(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: DepartmentSoftwareIdParamDto,
-    @Body() body?: DepartmentSoftwareAcceptanceBodyDto,
+    @Req() req: { body?: unknown },
   ) {
     try {
-      return await this.proposals.accept(actor, params.id, body);
+      return await this.proposals.accept(actor, params.id, req.body);
     } catch (error) {
       throw toDepartmentSoftwareApiException(error);
     }

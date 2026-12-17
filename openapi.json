@@ -40458,9 +40458,41 @@
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
+          "description": "Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.",
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/DepartmentSoftwareAcceptanceBodyDto" } }
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "planId": { "type": "string", "format": "uuid" },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "adminConsole": { "type": "boolean" },
+                      "sso": { "type": "boolean" },
+                      "memberExport": { "type": "boolean" },
+                      "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
+                      "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
+                      "dataLocation": { "type": "string", "minLength": 1, "maxLength": 200 },
+                      "securityOpinion": { "nullable": true, "type": "string", "maxLength": 2000 }
+                    },
+                    "required": [
+                      "adminConsole",
+                      "sso",
+                      "memberExport",
+                      "controlLevel",
+                      "securityEvidence",
+                      "dataLocation"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["applicationId", "planId", "review"],
+                "additionalProperties": false
+              }
+            }
           }
         },
         "responses": {
@@ -139518,34 +139550,6 @@
         },
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
-      },
-      "DepartmentSoftwareAcceptanceBodyDto": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "applicationId": { "type": "string", "format": "uuid" },
-              "planId": { "type": "string", "format": "uuid" },
-              "review": {
-                "type": "object",
-                "properties": {
-                  "adminConsole": { "type": "boolean" },
-                  "sso": { "type": "boolean" },
-                  "memberExport": { "type": "boolean" },
-                  "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
-                  "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
-                  "dataLocation": { "type": "string", "minLength": 1, "maxLength": 200 },
-                  "securityOpinion": { "type": "string", "maxLength": 2000, "nullable": true }
-                },
-                "required": ["adminConsole", "sso", "memberExport", "controlLevel", "securityEvidence", "dataLocation"],
-                "additionalProperties": false
-              }
-            },
-            "required": ["applicationId", "planId", "review"],
-            "additionalProperties": false
-          },
-          { "type": "object", "additionalProperties": {} }
-        ]
       },
       "DepartmentSoftwareAcceptanceResponseDto": {
         "type": "object",

@@ -126,10 +126,15 @@ export const newApplicationAcceptanceBodySchema = z.strictObject({
   }),
 });
 
-/** Acceptance takes no body for CATALOG (any payload ignored) and newApplicationAcceptanceBodySchema for NEW_APPLICATION. */
-export const softwareProposalAcceptanceBodySchema = z
-  .union([newApplicationAcceptanceBodySchema, z.record(z.string(), z.unknown())])
-  .optional();
+export const newApplicationAcceptanceOpenApiSchema = (() => {
+  const schema = z.toJSONSchema(newApplicationAcceptanceBodySchema, {
+    target: 'openapi-3.0',
+    io: 'input',
+  }) as Record<string, unknown>;
+  delete schema.$schema;
+
+  return schema;
+})();
 
 /** The rejection of a proposal: the reason is required (`QĐ-110t`). */
 export const softwareProposalRejectionBodySchema = z.strictObject({ reason: reasonSchema });
@@ -231,11 +236,6 @@ export const DepartmentSoftwareProposalBodyDto = namedZodDto(
   softwareProposalBodySchema,
 );
 export type DepartmentSoftwareProposalBodyDto = z.infer<typeof softwareProposalBodySchema>;
-export const DepartmentSoftwareAcceptanceBodyDto = namedZodDto(
-  'DepartmentSoftwareAcceptanceBodyDto',
-  softwareProposalAcceptanceBodySchema,
-);
-export type DepartmentSoftwareAcceptanceBodyDto = z.infer<typeof softwareProposalAcceptanceBodySchema>;
 export class DepartmentSoftwareRejectionBodyDto extends createZodDto(softwareProposalRejectionBodySchema) {}
 export class DepartmentSoftwareProposalQueryDto extends createZodDto(softwareProposalListQuerySchema) {}
 
