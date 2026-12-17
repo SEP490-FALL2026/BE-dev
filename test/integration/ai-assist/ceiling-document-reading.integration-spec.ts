@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
+import { simulatedCeilingAnswer } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated.policy';
 import { BudgetAttachmentHarness } from '../../support/budget-attachment-harness';
 import { buildCeilingForm } from '../../support/budget-form';
 
@@ -176,19 +177,18 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       }),
     );
 
-    const spy = jest.spyOn(SimulatedAiServiceClient.prototype, 'readCeilingDecision');
-    const original =
-      spy.getMockImplementation() ?? ((req, signal) => new SimulatedAiServiceClient().readCeilingDecision(req, signal));
-    spy.mockImplementationOnce(async (req, signal) => {
-      const res = await original(req, signal);
-      await request(h.server())
+    let removeStatus = 0;
+    jest.spyOn(SimulatedAiServiceClient.prototype, 'readCeilingDecision').mockImplementationOnce(async (req) => {
+      const res = simulatedCeilingAnswer(req, 0);
+      const rm = await request(h.server())
         .post(`${cyclePath(year)}/attachments/${pdfId}/removal`)
-        .set(h.as(h.finance))
-        .expect(200);
+        .set(h.as(h.finance));
+      removeStatus = rm.status;
       return res;
     });
 
     expect(errorCodeOf(await aiCheck(year).expect(409))).toBe('BUDGET_CYCLE.CEILING_DOCUMENT_MISSING');
+    expect(removeStatus).toBe(200);
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({ ceilingDocument: null });
   });
 });
