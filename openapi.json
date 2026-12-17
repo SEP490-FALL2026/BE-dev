@@ -93993,12 +93993,12 @@
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING": {
-                    "summary": "The budget cycle has no attached BM-13 workbook.",
+                    "summary": "The budget cycle has no attached PDF ceiling document.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING",
-                        "message": "The budget cycle has no attached BM-13 workbook.",
+                        "message": "The budget cycle has no attached PDF ceiling document.",
                         "requestId": "req_example"
                       }
                     }
@@ -94026,12 +94026,12 @@
                     }
                   },
                   "BUDGET.CYCLE_YEAR_PAST": {
-                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "summary": "Budget cycle year 2025 has already ended.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET.CYCLE_YEAR_PAST",
-                        "message": "The year 2025 has passed: its budget cycle can only be read.",
+                        "message": "Budget cycle year 2025 has already ended.",
                         "requestId": "req_example"
                       }
                     }
@@ -94041,7 +94041,7 @@
             }
           },
           "429": {
-            "description": "The account hourly reading limit was reached.",
+            "description": "The account hourly reading limit or HTTP_TOO_MANY_REQUESTS.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },

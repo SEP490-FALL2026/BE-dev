@@ -90,7 +90,7 @@ export class CeilingDocumentController {
     },
     {
       status: HttpStatus.TOO_MANY_REQUESTS,
-      description: 'The account hourly reading limit was reached.',
+      description: 'The account hourly reading limit or HTTP_TOO_MANY_REQUESTS.',
       examples: [errorExampleOf(RATE_LIMIT_ERROR(60))],
     },
     {
