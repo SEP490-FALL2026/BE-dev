@@ -26,6 +26,12 @@ export interface CeilingDocumentPdfHandle {
   readBytes(maxBytes: number): Promise<Uint8Array>;
 }
 
+export type CeilingDocumentPdfLookup =
+  { status: 'OK'; handle: CeilingDocumentPdfHandle } | { status: 'MISSING' | 'CYCLE_NOT_FOUND' | 'YEAR_PAST' };
+
+export type CeilingDocumentPdfRecordResult =
+  { status: 'OK'; part: CeilingDocumentPdf } | { status: 'MISSING' | 'CYCLE_NOT_FOUND' | 'YEAR_PAST' };
+
 @Injectable()
 export class CeilingFormService {
   constructor(
@@ -68,32 +74,40 @@ export class CeilingFormService {
     return { cycleId: cycle.id, file, values: await this.read(file) };
   }
 
-  async pdfDocumentOf(year: number): Promise<CeilingDocumentPdfHandle | null> {
-    const cycle = await this.requireCycle(year);
-    if (yearHasEnded(year, await this.facts.today(new Date()))) throw new BudgetCycleYearPastError(year);
+  async pdfDocumentOf(year: number): Promise<CeilingDocumentPdfLookup> {
+    const cycle = await this.cycles.findByYear(await this.facts.organizationId(), year);
+    if (!cycle) return { status: 'CYCLE_NOT_FOUND' };
+    if (yearHasEnded(year, await this.facts.today(new Date()))) return { status: 'YEAR_PAST' };
     const file = await this.forms.ceilingFileOf(cycle.id, 'pdf');
-    if (!file || !file.finalObjectKey) return null;
+    if (!file || !file.finalObjectKey) return { status: 'MISSING' };
     const key = file.finalObjectKey;
     return {
-      cycleId: cycle.id,
-      attachmentId: file.id,
-      organizationId: file.organizationId,
-      mediaType: 'application/pdf',
-      sizeBytes: file.sizeBytes,
-      readBytes: (maxBytes: number) => this.storage.readPrefix(key, Math.min(file.sizeBytes, maxBytes)),
+      status: 'OK',
+      handle: {
+        cycleId: cycle.id,
+        attachmentId: file.id,
+        organizationId: file.organizationId,
+        mediaType: 'application/pdf',
+        sizeBytes: file.sizeBytes,
+        readBytes: (maxBytes: number) => this.storage.readPrefix(key, Math.min(file.sizeBytes, maxBytes)),
+      },
     };
   }
 
-  async recordPdfCheck(year: number, attachmentId: string, part: CeilingDocumentPdf): Promise<CeilingDocumentPdf> {
+  async recordPdfCheck(
+    year: number,
+    attachmentId: string,
+    part: CeilingDocumentPdf,
+  ): Promise<CeilingDocumentPdfRecordResult> {
     return this.runner.run(async (tx) => {
       const organizationId = await this.facts.organizationId(tx);
       const cycle = await this.cycles.lockByYear(tx, organizationId, year, 'UPDATE');
-      if (!cycle) throw new BudgetCycleNotFoundError();
-      if (yearHasEnded(cycle.year, await this.facts.today(new Date(), tx))) throw new BudgetCycleYearPastError(year);
+      if (!cycle) return { status: 'CYCLE_NOT_FOUND' };
+      if (yearHasEnded(cycle.year, await this.facts.today(new Date(), tx))) return { status: 'YEAR_PAST' };
       const current = await this.forms.ceilingFileOf(cycle.id, 'pdf', tx);
-      if (current?.id !== attachmentId) throw new BudgetCycleCeilingDocumentMissingError();
+      if (current?.id !== attachmentId) return { status: 'MISSING' };
       await this.cycles.setCeilingDocumentPart(tx, cycle.id, 'pdf', part);
-      return part;
+      return { status: 'OK', part };
     });
   }
 

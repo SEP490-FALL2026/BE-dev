@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { planYearRelease as planCommitmentYearRelease } from '../budget/commitment-release.policy';
-import { CeilingFormService, type CeilingDocumentPdfHandle } from '../budget-forms/ceiling-form.service';
+import {
+  CeilingFormService,
+  type CeilingDocumentPdfHandle,
+  type CeilingDocumentPdfLookup,
+  type CeilingDocumentPdfRecordResult,
+} from '../budget-forms/ceiling-form.service';
 import type { CeilingDocumentPdf } from '../cycle/ceiling-document-check.json';
 import { CommitmentService } from '../commitment/commitment.service';
 import { OutOfProcessSpendRecorderService } from '../invoice/out-of-process-spend-recorder.service';
@@ -35,12 +40,7 @@ import type {
 } from './budgets.types';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 
-export {
-  BudgetCycleCeilingDocumentMissingError,
-  BudgetCycleNotFoundError,
-  BudgetCycleYearPastError,
-} from '../budget/budget.errors';
-export type { CeilingDocumentPdf, CeilingDocumentPdfHandle };
+export type { CeilingDocumentPdf, CeilingDocumentPdfHandle, CeilingDocumentPdfLookup, CeilingDocumentPdfRecordResult };
 
 /**
  * What other contexts use of the budgets (ADR-0016): the figures the check of a request reads and the commitments a request
@@ -225,13 +225,17 @@ export class BudgetsApi {
     return this.purchaseInvoices.recordLotWithdrawalAfterInvoice(tx, input);
   }
 
-  /** Attached ceiling PDF handle for `year`, or null when none is attached (SPEC 1.5 §5.2). */
-  ceilingDocumentOf(year: number): Promise<CeilingDocumentPdfHandle | null> {
+  /** Attached ceiling PDF handle for `year`, or a status when missing/past/not found (SPEC 1.5 §5.2). */
+  ceilingDocumentOf(year: number): Promise<CeilingDocumentPdfLookup> {
     return this.ceilingForms.pdfDocumentOf(year);
   }
 
   /** Locks the cycle, verifies the PDF attachment is still attached, and writes the `pdf` check part while keeping `xlsx`. */
-  recordCeilingDocumentPdf(year: number, attachmentId: string, part: CeilingDocumentPdf): Promise<CeilingDocumentPdf> {
+  recordCeilingDocumentPdf(
+    year: number,
+    attachmentId: string,
+    part: CeilingDocumentPdf,
+  ): Promise<CeilingDocumentPdfRecordResult> {
     return this.ceilingForms.recordPdfCheck(year, attachmentId, part);
   }
 }

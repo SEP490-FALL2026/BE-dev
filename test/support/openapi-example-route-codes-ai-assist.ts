@@ -29,4 +29,12 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   aiInvocationContentGet: {
     '404': ['AI.NOT_FOUND'],
   },
+  budgetCycleCeilingDocumentAiCheck: {
+    '403': ['AI.DISABLED'],
+    '404': ['BUDGET_CYCLE.NOT_FOUND'],
+    '409': ['BUDGET_CYCLE.CEILING_DOCUMENT_MISSING'],
+    '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    '429': ['AI.RATE_LIMITED'],
+    '503': ['AI.PROVIDER_UNAVAILABLE'],
+  },
 };

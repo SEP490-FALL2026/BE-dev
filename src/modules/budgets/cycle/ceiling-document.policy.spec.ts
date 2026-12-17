@@ -23,4 +23,26 @@ describe('budget cycle ceiling document', () => {
       { code: 'CEILING_FILE_UNREADABLE', expected: null, actual: null },
     ]);
   });
+
+  it('C-30/C-31/C-32/C-33 computes PDF warnings based on current cycle figures and aiTrusted flag', () => {
+    const pdf = {
+      ...checked,
+      unreadable: false as const,
+      year: { value: 2027, status: 'VERIFIED' as const },
+      ceilingAmountMinor: { value: '1000000000', status: 'VERIFIED' as const },
+      signedOn: { value: '2027-01-15', status: 'VERIFIED' as const },
+    };
+    expect(ceilingDocumentWarnings({ xlsx: null, pdf }, cycle, true)).toEqual([
+      { code: 'CEILING_AMOUNT_MISMATCH', expected: '1200000000', actual: '1000000000' },
+    ]);
+    expect(
+      ceilingDocumentWarnings({ xlsx: null, pdf }, { ...cycle, annualCeilingMinor: 1_000_000_000n }, true),
+    ).toEqual([]);
+    expect(ceilingDocumentWarnings({ xlsx: null, pdf }, cycle, false)).toEqual([
+      { code: 'CEILING_NEEDS_CHECK', expected: null, actual: null },
+    ]);
+    expect(ceilingDocumentWarnings({ xlsx: null, pdf: { ...checked, unreadable: true } }, cycle, false)).toEqual([
+      { code: 'CEILING_UNREADABLE', expected: null, actual: null },
+    ]);
+  });
 });

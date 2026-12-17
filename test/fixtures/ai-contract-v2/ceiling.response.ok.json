@@ -1,0 +1,29 @@
+{
+  "contractVersion": "2",
+  "invocationId": "00000000-0000-4000-8000-000000000099",
+  "modelId": "synthetic-model",
+  "modelRevision": "fixture-v1",
+  "promptVersion": "ceiling-prompt-v1",
+  "schemaVersion": "ceil-schema-v1",
+  "textSource": "PDF_TEXT",
+  "sourceText": "QUYẾT ĐỊNH GIAO TRẦN NGÂN SÁCH NĂM 2027\nTrần năm: 1.200.000.000 đồng\nNgày ký: 15/01/2027",
+  "promptText": "Synthetic contract fixture only.",
+  "rawResponse": "{\"year\":{\"text\":\"2027\"},\"ceilingAmount\":{\"text\":\"1.200.000.000 đồng\"},\"signedOn\":{\"text\":\"15/01/2027\"}}",
+  "parseStatus": "OK",
+  "parsed": {
+    "year": {
+      "text": "2027"
+    },
+    "ceilingAmount": {
+      "text": "1.200.000.000 đồng"
+    },
+    "signedOn": {
+      "text": "15/01/2027"
+    }
+  },
+  "usage": {
+    "promptTokens": 100,
+    "completionTokens": 30
+  },
+  "latencyMs": 10
+}

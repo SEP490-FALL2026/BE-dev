@@ -208,3 +208,27 @@ export const invoiceExtractionResponseV2Schema = z
   ])
   .refine(parsedMatchesStatus, { message: 'parsed is present exactly when parseStatus is OK' });
 export type InvoiceExtractionResponseV2 = z.output<typeof invoiceExtractionResponseV2Schema>;
+
+export const ceilingDecisionRequestV2Schema = z.strictObject({
+  ...baseRequest,
+  document: z.strictObject({ mediaType: z.literal('application/pdf'), contentBase64 }),
+});
+export type CeilingDecisionRequestV2 = z.output<typeof ceilingDecisionRequestV2Schema>;
+
+export const ceilingDecisionParsedV2Schema = z.strictObject({
+  year: span,
+  ceilingAmount: span,
+  signedOn: span,
+});
+export type CeilingDecisionParsedV2 = z.output<typeof ceilingDecisionParsedV2Schema>;
+
+export const ceilingDecisionResponseV2Schema = z
+  .strictObject({
+    ...responseFields,
+    schemaVersion: z.literal('ceil-schema-v1'),
+    textSource: z.literal('PDF_TEXT'),
+    sourceText: text(12000),
+    parsed: ceilingDecisionParsedV2Schema.nullable(),
+  })
+  .refine(parsedMatchesStatus, { message: 'parsed is present exactly when parseStatus is OK' });
+export type CeilingDecisionResponseV2 = z.output<typeof ceilingDecisionResponseV2Schema>;

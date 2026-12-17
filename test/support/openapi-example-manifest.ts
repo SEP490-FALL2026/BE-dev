@@ -120,6 +120,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetCycleAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
   budgetCycleAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
   budgetCycleCeilingDocumentCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_CHECKED',
+  budgetCycleCeilingDocumentAiCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_AI_CHECKED',
   budgetReviewPeriodClose: 'BUDGET_REVIEW.CLOSED',
   budgetReviewPeriodGet: 'BUDGET_REVIEW.RETRIEVED',
   budgetReviewPeriodList: 'BUDGET_REVIEW.LISTED',

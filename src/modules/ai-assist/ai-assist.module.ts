@@ -7,6 +7,7 @@ import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { BudgetsModule } from '../budgets/budgets.module';
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
@@ -17,6 +18,7 @@ import { AiServiceClients } from './ai-service/ai-service-clients.service';
 import { aiServiceSettingsFrom } from './ai-service/ai-service-environment.policy';
 import { SimulatedAiServiceClient } from './ai-service/ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service/ai-service.types';
+import { CeilingDocumentReadingService } from './ceiling-document/ceiling-document-reading.service';
 import { AnalysisInvocationService } from './decision-analysis-model/analysis-invocation.service';
 import { AnalysisModelViewService } from './decision-analysis-model/analysis-model-view.service';
 import { AnalysisClock } from './decision-analysis-model/analysis-clock.service';
@@ -55,6 +57,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     OrganizationModule,
     RequestsModule,
     FinanceModule,
+    BudgetsModule,
     BudgetsReadFacadeModule,
     LicensingModule,
     OptimizationDecisionFactsFacadeModule,
@@ -68,6 +71,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     InvoiceReadingRunService,
     InvoicePrefillService,
     InvoiceReadingService,
+    CeilingDocumentReadingService,
     { provide: InvoiceWorkConsumer, useExisting: InvoiceReadingRunService },
     AiInvocationContentRepo,
     { provide: AiInvocationHistoryStore, useExisting: AiInvocationContentRepo },
@@ -96,6 +100,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
   ],
   exports: [
     InvoiceReadingService,
+    CeilingDocumentReadingService,
     InvocationContentQueryService,
     InvoiceReconciliationService,
     DecisionAnalysisService,

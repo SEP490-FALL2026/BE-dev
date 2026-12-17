@@ -93876,6 +93876,252 @@
         "tags": ["purchase-invoice-readings"]
       }
     },
+    "/api/v1/budget-cycles/{year}/ceiling-document-ai-check": {
+      "post": {
+        "operationId": "budgetCycleCeilingDocumentAiCheck",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "path",
+            "schema": { "minimum": 2000, "maximum": 2100, "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The verified PDF extraction result saved to the budget cycle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/CeilingDocumentAiCheckResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_CYCLE.CEILING_DOCUMENT_AI_CHECKED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance checks ceiling documents and AI must be enabled.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.DISABLED": {
+                    "summary": "AI ceiling document reading is switched off.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.DISABLED",
+                        "message": "AI ceiling document reading is switched off.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget cycle does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.NOT_FOUND": {
+                    "summary": "Budget cycle not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.NOT_FOUND",
+                        "message": "Budget cycle not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The budget cycle has no attached PDF ceiling document.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING": {
+                    "summary": "The budget cycle has no attached BM-13 workbook.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.CEILING_DOCUMENT_MISSING",
+                        "message": "The budget cycle has no attached BM-13 workbook.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is invalid or has already ended.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.CYCLE_YEAR_PAST": {
+                    "summary": "The year 2025 has passed: its budget cycle can only be read.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.CYCLE_YEAR_PAST",
+                        "message": "The year 2025 has passed: its budget cycle can only be read.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account hourly reading limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AI.RATE_LIMITED": {
+                    "summary": "Ceiling document reading rate limit exceeded.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.RATE_LIMITED",
+                        "message": "Ceiling document reading rate limit exceeded.",
+                        "details": { "retryAfterSeconds": 60 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.PROVIDER_UNAVAILABLE": {
+                    "summary": "No AI service is available.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.PROVIDER_UNAVAILABLE",
+                        "message": "No AI service is available.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read and verify the attached ceiling decision PDF via AI",
+        "tags": ["budget-cycles"]
+      }
+    },
     "/api/v1/access-requests/drafts": {
       "post": {
         "operationId": "accessRequestDraftSave",
@@ -158102,6 +158348,73 @@
             },
             "required": ["reading"],
             "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "CeilingDocumentAiCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "attachmentId": { "type": "string", "format": "uuid" },
+                  "checkedAt": { "type": "string", "format": "date-time" },
+                  "unreadable": { "type": "boolean", "enum": [true] }
+                },
+                "required": ["attachmentId", "checkedAt", "unreadable"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "attachmentId": { "type": "string", "format": "uuid" },
+                  "checkedAt": { "type": "string", "format": "date-time" },
+                  "unreadable": { "type": "boolean", "enum": [false] },
+                  "year": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      },
+                      "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                    },
+                    "required": ["value", "status"],
+                    "additionalProperties": false
+                  },
+                  "ceilingAmountMinor": {
+                    "type": "object",
+                    "properties": {
+                      "value": { "type": "string", "nullable": true },
+                      "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                    },
+                    "required": ["value", "status"],
+                    "additionalProperties": false
+                  },
+                  "signedOn": {
+                    "type": "object",
+                    "properties": {
+                      "value": { "type": "string", "nullable": true },
+                      "status": { "type": "string", "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND"] }
+                    },
+                    "required": ["value", "status"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["attachmentId", "checkedAt", "unreadable", "year", "ceilingAmountMinor", "signedOn"],
+                "additionalProperties": false
+              }
+            ],
             "nullable": true
           }
         },

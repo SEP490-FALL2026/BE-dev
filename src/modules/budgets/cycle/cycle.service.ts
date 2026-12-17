@@ -194,7 +194,7 @@ export class CycleService {
 
     return {
       ...(await this.wire(cycle, await this.facts.today(new Date()))),
-      ceilingDocument: ceilingDocumentOf(cycle, false),
+      ceilingDocument: ceilingDocumentOf(cycle, await this.facts.ceilingAiTrusted()),
     };
   }
 

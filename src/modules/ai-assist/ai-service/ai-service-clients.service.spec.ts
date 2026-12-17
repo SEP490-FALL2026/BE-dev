@@ -13,6 +13,10 @@ class UnconfiguredModel extends AiServiceClient {
     throw new Error('the model is never called here');
   }
 
+  readCeilingDecision(): never {
+    throw new Error('the model is never called here');
+  }
+
   configured(): boolean {
     return false;
   }

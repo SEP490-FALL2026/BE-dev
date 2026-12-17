@@ -76,6 +76,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/budget-cycles/{year}/attachments/{id}/removal',
   'GET /api/v1/budget-cycles/{year}/ceiling-template',
   'POST /api/v1/budget-cycles/{year}/ceiling-document-check',
+  'POST /api/v1/budget-cycles/{year}/ceiling-document-ai-check',
   'GET /api/v1/budget-cycles/{year}/form-template',
   'GET /api/v1/controlled-waits',
   'GET /api/v1/step-congestion',

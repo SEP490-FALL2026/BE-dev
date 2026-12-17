@@ -41,13 +41,13 @@ flowchart BT
     dashboards["dashboards"]
     ai_assist["ai-assist"]
   end
-  ai_assist -->|8| audit
-  ai_assist -->|2| budgets
+  ai_assist -->|9| audit
+  ai_assist -->|6| budgets
   ai_assist -->|4| catalog
   ai_assist -->|2| finance
   ai_assist -->|2| identity_access
   ai_assist -->|2| licensing
-  ai_assist -->|7| operating_parameters
+  ai_assist -->|8| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
   ai_assist -->|13| requests

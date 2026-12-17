@@ -310,7 +310,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 509 with the BM-12 template for a budget version.
       // 510 with BM-12 precheck.
       // 516 with the three cycle attachment routes, the two cycle templates and the BM-13 check.
-      expect(operations).toHaveLength(516);
+      // 517 with D1c P2: added budgetCycleCeilingDocumentAiCheck.
+      expect(operations).toHaveLength(517);
       expect(missing).toEqual([]);
     });
 

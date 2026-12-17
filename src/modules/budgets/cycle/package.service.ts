@@ -143,7 +143,7 @@ export class PackageService {
 
     return {
       year,
-      ceilingDocument: ceilingDocumentOf(cycle, false),
+      ceilingDocument: ceilingDocumentOf(cycle, await this.facts.ceilingAiTrusted()),
       annualCeiling: format(cycle.annualCeilingMinor),
       sharedPoolReserve: reserve === null ? null : format(reserve),
       available: format(available),
