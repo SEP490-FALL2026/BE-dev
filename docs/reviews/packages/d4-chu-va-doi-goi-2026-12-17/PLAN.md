@@ -1,6 +1,6 @@
 # PLAN Đợt 4 — bản 0.3 (đi cùng SPEC 0.3) — 17/12/2026
 
-> - SPEC thắng PLAN. **Chưa giao code:** chờ Owner duyệt thiết kế R9 (SPEC §12 D4-11 → D4-19), rồi EGM 7 vòng, readiness, prompt.
+> - SPEC thắng PLAN. **Chưa giao code:** Owner đã duyệt thiết kế R9 (`D16-AY`); chờ EGM 7 vòng, readiness, prompt.
 > - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI. Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`.
 > - Luật cứng: chép khối `../../templates/PROMPT-CODER-LUAT-CUNG.md` vào prompt. Mỗi làn ghi `PROGRESS-D4-<làn>.md` trong gói này: mỗi task một dòng (commit, lệnh, kết quả), link CI / nightly / MUT, bảng `GAP-n`.
 
