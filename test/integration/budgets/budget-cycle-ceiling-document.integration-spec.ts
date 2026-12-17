@@ -1,7 +1,8 @@
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { CeilingFormService } from '../../../src/modules/budgets/budget-forms/ceiling-form.service';
 import { BudgetAttachmentHarness } from '../../support/budget-attachment-harness';
-import { buildCeilingForm } from '../../support/budget-form';
+import { buildCeilingForm, declareCycleFile } from '../../support/budget-form';
 
 const h = new BudgetAttachmentHarness();
 
@@ -60,6 +61,24 @@ describe('BM-13 ceiling document', () => {
           { code: 'CEILING_FILE_AMOUNT_MISMATCH', expected: '1200000000', actual: '1000000000' },
           { code: 'CEILING_FILE_RESERVE_MISMATCH', expected: '50000000', actual: '60000000' },
         ],
+      },
+    });
+  });
+
+  it('C-R4 saves an unreadable check and warns when the workbook has no BM-13 sheet', async () => {
+    const year = h.year + 15;
+    await h.openedCycle(year);
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('Other').getCell('A1').value = 'Trần ngân sách';
+    const attachmentId = await declareCycleFile(h, year, 'CEILING', new Uint8Array(await workbook.xlsx.writeBuffer()));
+    await h.completeAttachment(attachmentId).expect(200);
+
+    const xlsx = { attachmentId, unreadable: true };
+    expect(h.dataOf(await check(year).expect(200))).toMatchObject(xlsx);
+    expect(h.dataOf(await read(year).expect(200))).toMatchObject({
+      ceilingDocument: {
+        xlsx,
+        warnings: [{ code: 'CEILING_FILE_UNREADABLE', expected: null, actual: null }],
       },
     });
   });
