@@ -364,3 +364,4 @@
 20261231005400_personnel_system_marks_left
 20261231005500_budgets_attachment_target_values
 20261231005600_budgets_form_documents
+20261231005700_ai_assist_ceiling_feature
