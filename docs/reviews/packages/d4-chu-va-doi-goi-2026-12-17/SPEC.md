@@ -1,6 +1,6 @@
-# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.8 — 17/12/2026
+# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.9 — 17/12/2026
 
-> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`) (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§18 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`); 0.9 thêm §19 theo `egm/19` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§19 thắng §0–§14**). Chờ readiness Codex lượt kế. **Chưa giao code.**
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -499,6 +499,7 @@ MUT-4, MUT-7, MUT-9 của 0.3 bỏ (E5: VD-2, VD-5 (b), VD-14 (a) đã bắt). G
 | 0.6 | 17/12 | §16 sửa theo readiness `egm/16`: luồng ghi lúc mở (holder một lần, E3 trước `reserveSeat`), dữ kiện tác vụ có `switchSourceAssignmentId`, chữ ký `prepare`, lịch VD-17 (c) ba lượt bắt khóa 3b, VD-26 gọi thẳng cổng, thứ tự `lockSeatTarget`, VD-14/15/16/27/28 ghim fixture                                                                                                                                  |
 | 0.7 | 17/12 | §17 theo readiness `egm/17`: thứ tự phân loại → kiểm §4.2 → holder bằng tài khoản `L`; helper dùng `AssignmentRepo`; barrier VD-17 loại `PID₁`; VD-14 (b) gia hạn hợp lệ; `completedOn` giữ mọi chỗ dùng ngày nghiệp vụ; PLAN S2–S4                                                                                                                                                                            |
 | 0.8 | 17/12 | §18 theo readiness `egm/18`: D4-20 (miền tài khoản `L`, chờ Owner), fixture gia hạn VD-14 (b), fixture unit `MEMBERS`, hai mốc thời gian VD-17                                                                                                                                                                                                                                                                 |
+| 0.9 | 17/12 | §19 theo readiness `egm/19` (không Blocker): fixture VD-29, fixture unit cấp có mua seat, `accountIdentifier` rỗng khi đổi tại chỗ                                                                                                                                                                                                                                                                             |
 
 ## 15. Sửa 0.5 sau readiness 0.4 (`egm/15`; mục này thắng mọi mục trên)
 
@@ -689,3 +690,20 @@ PLAN S2 thêm `provisioning/tasks/provisioning-grant-members.service.spec.ts`: t
 ### 18.4. VD-17 mốc thời gian (Minor)
 
 Hai mốc riêng: barrier (thấy đủ cạnh chờ) ≤ 2 500 ms tính tới lúc bắt đầu nhả `holder`; sau `ROLLBACK`, chờ hai HTTP xong ≤ 10 000 ms. Giữ assertion 2xx/409 (MUT-14 đỏ nếu một request lỗi `40P01` hoặc quá mốc).
+
+## 19. Sửa 0.9 sau readiness 0.8 (`egm/19`; thắng §18 và mọi mục trên)
+
+### 19.1. VD-29 — fixture (Major 1; thay §18.1 câu VD-29)
+
+Trong `test/integration/licensing/plan-switch-in-place.integration-spec.ts`:
+
+- (a) Thành công: `L` có tài khoản `e@old-domain.vn`; miền `old-domain.vn` **không** có trong danh sách miền công ty (assert trước); body mở tác vụ **bỏ hẳn** `accountIdentifier` ⟹ 201, `N.account_identifier = e@old-domain.vn`.
+- (b) Từ chối: fixture riêng; dựng `RQ-B` ở `AWAITING_EXECUTION` (chưa mở tác vụ), rồi đặt E `TERMINATED` theo mẫu AC-17 (`provisioning-grant-http.integration-spec.ts:342`); X mở tác vụ ⟹ 409 `PROVISIONING.BENEFICIARY_DEPARTED`; không có `N`. Không dùng lại `RQ-B` đã cấp.
+
+### 19.2. Fixture unit cấp có mua seat (Major 2)
+
+PLAN S2 thêm `provisioning/tasks/provisioning-grant-take-seat.service.spec.ts`: bổ sung dữ kiện kỳ `FIXED`, tài khoản holder, mock hai phép đọc E3 trả không xung đột; giữ assertion `buyForItems`, `notifySeatsBought`, lỗi thiếu dòng thuê bao.
+
+### 19.3. `accountIdentifier` rỗng (Minor; bổ sung §4.2 #8, §18.1 mô tả)
+
+Đổi tại chỗ: "vắng" = **không có trường** trong body. Gửi `""` hoặc toàn khoảng trắng ⟹ so sau chuẩn hóa với tài khoản `L` ⟹ khác ⟹ 409 `SWITCH_SAME_SUBSCRIPTION` `reason = ACCOUNT_DIFFERS`. Cấp thường giữ hành vi hiện có (`chooseAccount` coi rỗng như vắng). Mô tả OpenAPI `accountIdentifier` (`provisioning.dto.ts`) ghi cả hai hành vi. VD-5 (d) thêm biến thể body `accountIdentifier: ""` ⟹ 409 `ACCOUNT_DIFFERS`.
