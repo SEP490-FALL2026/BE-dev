@@ -80,6 +80,12 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       expect(mismatches).toEqual([]);
     });
 
+    it('VD-32 names the vendor seat reconciliation operation', () => {
+      expect(operations.find((operation) => operation.operationId === 'subscriptionLineSeatCorrection')?.summary).toBe(
+        'Reconcile the seat count of a subscription line with the vendor',
+      );
+    });
+
     it('every operation has a short summary of its own, not its operationId split into words', () => {
       const words = (id: string) => id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
       const problems = operations.flatMap((operation) => {

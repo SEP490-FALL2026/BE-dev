@@ -498,7 +498,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     expect(kept.status).toBe(201);
   });
 
-  it('marks over an invoice of the shared pool, linked to the pool or to a K2 request, and the invoice of a renewal, by the seats bought times the price of a month times the months to the renewal day, and never refuses it (B3B-06, QĐ-103w(3), QĐ-104c(3), QĐ-104d)', async () => {
+  it('marks over an invoice of the shared pool, linked to the pool or renewal, and refuses a K2 request link (B3B-06, QĐ-103w(3), QĐ-104c(3), QĐ-104d)', async () => {
     const pool = await takeOwnerOff(h, await h.subscription(10, 'K2'));
     // 10 seats at 1.000.000 đ a month (the harness price); the renewal day is 05/12, so September has three months to it.
     await h.ctx.sql.query(
@@ -526,54 +526,19 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     expect(await flagsOf(onPool, '12', '10000001')).toMatchObject({ flags: ['OVER_APPROVED'] });
     expect(await flagsOf(onPool, '12', '10000000')).toMatchObject({ flags: [] });
 
-    // A request of a K2 plan: one seat, three months to the renewal day is 3.000.000 đ.
     const unit = await h.departmentWithHead(`P-PIK2${counter++}`);
     await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(unit, { total: 100 * M });
     const k2Request = await h.waitingForApprover(unit, await h.planOf(pool), { amount: 3 * M });
     await h.decideSpend(k2Request, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
-    // Before a K2 top-up grant records its purchase date, `W3-05` flags NO_EXPECTED_AMOUNT on the request invoice.
-    expect(await flagsOf({ requestId: k2Request }, '09', '3000000', 1)).toMatchObject({
-      flags: ['NO_EXPECTED_AMOUNT'],
+    const refused = await api('post', '/preview', h.it1)
+      .send(form(k2Request, { quantity: 1, servicePeriodMonth: `${h.year}-09`, netAmount: { amount: '3000000' } }))
+      .expect(422);
+    expect(refused.body.error).toMatchObject({
+      code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
+      details: { seatPurchaseIds: [] },
     });
-    // Record the completed K2 pool top-up task for `01/09`: expected amount is known and `NO_EXPECTED_AMOUNT` clears.
-    const k2AssignmentId = randomUUID();
-    await h.ctx.sql.query(
-      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, granted_on, created_by_app_user_id)
-       VALUES ($1, $2, 'PERSONAL'::"AssignmentKind", 'REQUEST'::"AssignmentSource", $3, $4, $5,
-         $6, $6, $7::date, 'ACTUAL'::"AssignmentDateBasis", $7::date, $8)`,
-      [
-        k2AssignmentId,
-        h.seed.organizationId,
-        await h.planOf(pool),
-        pool,
-        unit.member.employeeId,
-        `pi-k2-${counter}@acme.vn`,
-        `${h.year}-09-01`,
-        h.it1.appUserId,
-      ],
-    );
-    await h.ctx.sql.query(
-      `INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, status, request_id,
-         max_attempts, purchase_kind, purchased_at, claimed_by_app_user_id, claimed_at,
-         completed_by_app_user_id, completed_at, evidence, created_by_system)
-       VALUES ($1, $2, $3, 'GRANT'::"ProvisioningTaskKind", 'MANUAL'::"ProvisioningChannel",
-         'COMPLETED'::"ProvisioningTaskStatus", $4, 3, 'POOL_TOP_UP'::"ProvisioningPurchaseKind",
-         $5::timestamptz, $6, $5::timestamptz, $6, $5::timestamptz, 'Granted K2 top-up', true)`,
-      [
-        randomUUID(),
-        h.seed.organizationId,
-        k2AssignmentId,
-        k2Request,
-        `${h.year}-09-01T02:00:00.000Z`,
-        h.it1.appUserId,
-      ],
-    );
-
-    expect(await flagsOf({ requestId: k2Request }, '09', '4800000', 1)).toMatchObject({ flags: ['OVER_APPROVED'] });
-    expect(await flagsOf({ requestId: k2Request }, '09', '3000000', 1)).toMatchObject({ flags: [] });
   });
 
   it('submits a returned invoice again, once, with the number it had, and not one that was not returned', async () => {

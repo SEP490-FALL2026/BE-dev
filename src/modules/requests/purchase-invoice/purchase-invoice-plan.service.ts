@@ -16,7 +16,6 @@ import {
   labelOfPurchaseInvoice,
   expenseYearOf,
 } from './labels/purchase-invoice-labels.policy';
-import type { PoolInvoiceExpectationSource } from './pool-expectation/purchase-invoice-pool-expectation.policy';
 import { PurchaseInvoicePoolService } from './pool-expectation/purchase-invoice-pool-expectation.service';
 import {
   chargedCostCenterOf,
@@ -35,7 +34,6 @@ import type {
   PoolExpectationFacts,
   PurchaseInvoiceMoney,
   PurchaseInvoicePlan,
-  SeatPricing,
 } from './purchase-invoice.types';
 import {
   collectSegmentDepartments,
@@ -241,9 +239,8 @@ export class PurchaseInvoicePlanService {
     const vendorId = await this.catalog.getPlanVendorId(request.planId, tx);
     if (vendorId === null) throw new PurchaseInvoiceRefusedError('NO_VENDOR');
     const [target] = await this.catalog.findPlanSeatTargets([request.planId], tx);
-    await this.ensureNoK2SeatPurchase(requestId, target?.provisioningType, tx);
+    await this.refuseK2ByRequest(requestId, target?.provisioningType, tx);
     const requestLot = await this.loadUninvoicedRequestLot(requestId, tx);
-    const pool = await this.poolOf(target?.provisioningType, request.planId, tx);
     const expectedUnitPrice = await this.catalog.getPlanOriginalPrice(request.planId, tx, serviceMonth);
 
     return assembleRequestLinkFacts({
@@ -253,7 +250,6 @@ export class PurchaseInvoicePlanService {
       requestLot,
       vendorId,
       expectedUnitPrice,
-      pool,
       startMonth: await this.startMonthOf(request, tx),
     });
   }
@@ -267,32 +263,10 @@ export class PurchaseInvoicePlanService {
     return requestLot;
   }
 
-  private async ensureNoK2SeatPurchase(
-    requestId: string,
-    provisioningType: string | undefined,
-    tx?: DbTx,
-  ): Promise<void> {
+  private async refuseK2ByRequest(requestId: string, provisioningType: string | undefined, tx?: DbTx): Promise<void> {
     if (provisioningType !== 'K2') return;
     const seatPurchaseIds = await this.pool.topUpPurchaseIdsOfRequest(requestId, tx);
-    if (seatPurchaseIds.length > 0) {
-      throw new PurchaseInvoiceRefusedError('SEAT_PURCHASE_REQUIRED', undefined, { seatPurchaseIds });
-    }
-  }
-
-  private async poolOf(
-    provisioningType: string | undefined,
-    planId: string,
-    tx?: DbTx,
-  ): Promise<{ id: string | null; pricing: SeatPricing | null; poolSource: PoolInvoiceExpectationSource | null }> {
-    if (provisioningType !== 'K2') return { id: null, pricing: null, poolSource: null };
-    const id = await this.poolSubscriptionOfPlan(planId, tx);
-    const [facts] = await this.pool.getPurchaseFacts([id], tx);
-
-    return {
-      id,
-      pricing: facts ? await this.pool.seatPricingOf(facts, planId, tx) : null,
-      poolSource: await this.pool.topUpSource(facts, planId, null, tx),
-    };
+    throw new PurchaseInvoiceRefusedError('SEAT_PURCHASE_REQUIRED', undefined, { seatPurchaseIds });
   }
 
   /**

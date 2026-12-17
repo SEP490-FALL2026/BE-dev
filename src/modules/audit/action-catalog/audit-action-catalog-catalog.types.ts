@@ -147,7 +147,7 @@ export const CATALOG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'SEAT_LEDGER.VENDOR_RECORDED',
-    label: 'Ghi nhận biến động seat phía nhà cung cấp trên sổ',
+    label: 'Đối chiếu số seat với nhà cung cấp',
     module: 'catalog',
     resourceTypes: ['SeatChange'],
   },

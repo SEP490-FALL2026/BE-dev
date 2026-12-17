@@ -59,52 +59,55 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
     expect(findUsableItAdminEmployeeIds).toHaveBeenCalledWith(['it-1'], tx);
   });
 
-  it('rejects REQUEST link for K2 when request has seat purchases with SEAT_PURCHASE_REQUIRED', async () => {
-    const service = planOf(
-      {
-        requestFacts: jest.fn().mockResolvedValue({
-          organizationId: 'org-1',
-          departmentId: 'dept-1',
-          state: 'AWAITING_EXECUTION',
-          planId: 'plan-1',
-          type: 'GRANT',
-        }),
-      } as never,
-      {
-        getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
-        findPlanSeatTargets: jest.fn().mockResolvedValue([{ planId: 'plan-1', provisioningType: 'K2' }]),
-      } as never,
-      {
-        topUpPurchaseIdsOfRequest: jest.fn().mockResolvedValue(['purchase-1']),
-      } as never,
-      {} as never,
-      {} as never,
-      { getItAdminActingScope: jest.fn().mockResolvedValue(['dept-1']) } as never,
-      { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(['it-1'])) } as never,
-      {} as never,
-    );
-
-    let caught: unknown;
-    try {
-      await service.plan(
-        actor,
+  it.each([{ seatPurchaseIds: [] }, { seatPurchaseIds: ['purchase-1'] }])(
+    'VD-30 rejects a K2 REQUEST link with seat purchases $seatPurchaseIds',
+    async ({ seatPurchaseIds }) => {
+      const service = planOf(
         {
-          link: { requestId: 'req-1' },
-          servicePeriodMonth: '2026-11',
-          netAmount: { amount: '500000' },
-          unitPriceOriginal: { amount: '500000', currency: 'VND' },
-          quantity: 1,
+          requestFacts: jest.fn().mockResolvedValue({
+            organizationId: 'org-1',
+            departmentId: 'dept-1',
+            state: 'AWAITING_EXECUTION',
+            planId: 'plan-1',
+            type: 'GRANT',
+          }),
         } as never,
-        tx,
+        {
+          getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
+          findPlanSeatTargets: jest.fn().mockResolvedValue([{ planId: 'plan-1', provisioningType: 'K2' }]),
+        } as never,
+        {
+          topUpPurchaseIdsOfRequest: jest.fn().mockResolvedValue(seatPurchaseIds),
+        } as never,
+        {} as never,
+        {} as never,
+        { getItAdminActingScope: jest.fn().mockResolvedValue(['dept-1']) } as never,
+        { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(['it-1'])) } as never,
+        {} as never,
       );
-    } catch (e) {
-      caught = e;
-    }
 
-    expect(caught).toBeInstanceOf(PurchaseInvoiceRefusedError);
-    expect((caught as PurchaseInvoiceRefusedError).reason).toBe('SEAT_PURCHASE_REQUIRED');
-    expect((caught as PurchaseInvoiceRefusedError).seatPurchaseIds).toEqual(['purchase-1']);
-  });
+      let caught: unknown;
+      try {
+        await service.plan(
+          actor,
+          {
+            link: { requestId: 'req-1' },
+            servicePeriodMonth: '2026-11',
+            netAmount: { amount: '500000' },
+            unitPriceOriginal: { amount: '500000', currency: 'VND' },
+            quantity: 1,
+          } as never,
+          tx,
+        );
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(caught).toBeInstanceOf(PurchaseInvoiceRefusedError);
+      expect((caught as PurchaseInvoiceRefusedError).reason).toBe('SEAT_PURCHASE_REQUIRED');
+      expect((caught as PurchaseInvoiceRefusedError).seatPurchaseIds).toEqual(seatPurchaseIds);
+    },
+  );
 
   it('F-9: locks subscription period before checking invoicedLinesForMonth in tx and rejects whole-period invoice when any line is already invoiced (details.lineIds)', async () => {
     const order: string[] = [];
