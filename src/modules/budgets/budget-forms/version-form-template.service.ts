@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { assertZipUncompressedSize } from '../../../infrastructure/spreadsheet/zip-guard';
 import { BudgetFactsService } from '../budget/budget-facts.service';
@@ -23,11 +23,14 @@ import {
 } from './version-form.types';
 
 export const VERSION_FORM_DEPARTMENT = Symbol('VERSION_FORM_DEPARTMENT');
-export type VersionFormDepartment = (costCenterId: string) => Promise<{ code: string; name: string } | null>;
+type FormDepartment = { code: string; name: string };
+export type VersionFormDepartment = (costCenterId: string) => Promise<FormDepartment | null>;
 type TemplateVersion = Pick<VersionRecord, 'id' | 'costCenterId' | 'year' | 'proposalId' | 'reserveMinor'>;
 
 @Injectable()
 export class VersionFormTemplateService {
+  private readonly logger = new Logger(VersionFormTemplateService.name);
+
   constructor(
     private readonly versions: VersionViewService,
     private readonly proposals: ProposalRepo,
@@ -42,7 +45,10 @@ export class VersionFormTemplateService {
     const version = await this.versions.require(id);
     if (!isEditable(version.state)) throw new BudgetVersionNotEditableError(version.state);
 
-    const input = await this.inputOf(version, await this.carriedOver.rowsOf(version.year));
+    const carried = await this.carriedOver.rowsOf(version.year);
+    const department = await this.departmentOf(version.costCenterId);
+    if (!department) throw new BudgetCostCenterNotFoundError();
+    const input = await this.inputOf(version, carried, department);
     const workbook = new ExcelJS.Workbook();
     await addVersionFormSheet(workbook, input);
     return {
@@ -58,7 +64,20 @@ export class VersionFormTemplateService {
       this.forms.draftsForCycle(cycle.organizationId, year),
       this.carriedOver.rowsOf(year),
     ]);
-    const inputs = await Promise.all(versions.map((version) => this.inputOf(version, carried)));
+    const departments = await Promise.allSettled(versions.map((version) => this.departmentOf(version.costCenterId)));
+    const inputs = await Promise.all(
+      departments.flatMap((result, index) => {
+        const version = versions[index];
+        if (result.status === 'fulfilled' && result.value) return [this.inputOf(version, carried, result.value)];
+        this.logger.warn(`Skipping BM-12 sheet for version ${version.id}: no department for ${version.costCenterId}`);
+        return [];
+      }),
+    );
+    if (versions.length && !inputs.length) {
+      const failed = departments.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
+      throw new BudgetCostCenterNotFoundError();
+    }
     inputs.sort((left, right) => left.costCenterCode.toLowerCase().localeCompare(right.costCenterCode.toLowerCase()));
 
     const workbook = new ExcelJS.Workbook();
@@ -82,12 +101,12 @@ export class VersionFormTemplateService {
     return { fileName: `BM-12_${year}_ca-ky.xlsx`, bytes };
   }
 
-  private async inputOf(version: TemplateVersion, carried: CarriedOverRow[]): Promise<VersionFormTemplateInput> {
-    const [department, proposal] = await Promise.all([
-      this.departmentOf(version.costCenterId),
-      version.proposalId ? this.proposals.findById(version.proposalId) : null,
-    ]);
-    if (!department) throw new BudgetCostCenterNotFoundError();
+  private async inputOf(
+    version: TemplateVersion,
+    carried: CarriedOverRow[],
+    department: FormDepartment,
+  ): Promise<VersionFormTemplateInput> {
+    const proposal = version.proposalId ? await this.proposals.findById(version.proposalId) : null;
     return {
       year: version.year,
       versionId: version.id,
