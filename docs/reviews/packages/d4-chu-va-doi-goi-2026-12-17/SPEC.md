@@ -1,6 +1,6 @@
-# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.4 — 17/12/2026
+# SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 0.5 — 17/12/2026
 
-> - **Trạng thái:** bản 0.4 — sửa theo EGM 7 vòng của bản 0.3 (`egm/08` → `egm/14`) và quyết định Owner `D16-AY`, `D16-AZ`. Chờ readiness Codex hẹp cho phần sửa. **Chưa giao code.**
+> - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 sửa theo readiness `egm/15` (**§15 thắng mọi mục trên**). Chờ readiness Codex lượt kế. **Chưa giao code.**
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
 > - **Luật cứng của coder:** khối `../../templates/PROMPT-CODER-LUAT-CUNG.md`. Làn S thuộc **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi): SPEC đọc được hai nghĩa ⟹ ghi GAP và dừng task đó.
@@ -489,9 +489,86 @@ MUT-4, MUT-7, MUT-9 của 0.3 bỏ (E5: VD-2, VD-5 (b), VD-14 (a) đã bắt). G
 
 ## 14. Lịch sử
 
-| Bản | Ngày  | Thay đổi                                                                                                                                                                                                                       |
-| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0.1 | 17/12 | Bản đầu (R1–R5, R9 đóng `L` lúc mở, không migration)                                                                                                                                                                           |
-| 0.2 | 17/12 | Owner chốt D4-1 → D4-10 (`D16-AU`, `D16-AV`); EGM 7 vòng ⟹ chưa giao code; Owner chọn hướng C (`D16-AW`)                                                                                                                       |
-| 0.3 | 17/12 | R9 theo hướng C: giữ seat bằng hàng chờ, đổi lúc hoàn tất, migration cột `switch_source_assignment_id`; R1–R5 sửa theo EGM; Owner chọn A cho D4-11 → D4-19 (`D16-AY`); EGM 7 vòng (`egm/08` → `egm/14`) ⟹ chưa giao code       |
-| 0.4 | 17/12 | Sửa theo EGM 0.3 và `D16-AZ` (E1–E5): `N` chờ không tính là quyền đang giữ, kiểm kỳ sau lúc hoàn tất, chặn cấp chen, ngày cấp hiển thị; hoàn tất không khóa 3b; chữ ký hàm; migration đủ chỉ dẫn; VD/MUT viết lại; ký hiệu mới |
+| Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1 | 17/12 | Bản đầu (R1–R5, R9 đóng `L` lúc mở, không migration)                                                                                                                                                                                                                                                                                                                                                           |
+| 0.2 | 17/12 | Owner chốt D4-1 → D4-10 (`D16-AU`, `D16-AV`); EGM 7 vòng ⟹ chưa giao code; Owner chọn hướng C (`D16-AW`)                                                                                                                                                                                                                                                                                                       |
+| 0.3 | 17/12 | R9 theo hướng C: giữ seat bằng hàng chờ, đổi lúc hoàn tất, migration cột `switch_source_assignment_id`; R1–R5 sửa theo EGM; Owner chọn A cho D4-11 → D4-19 (`D16-AY`); EGM 7 vòng (`egm/08` → `egm/14`) ⟹ chưa giao code                                                                                                                                                                                       |
+| 0.4 | 17/12 | Sửa theo EGM 0.3 và `D16-AZ` (E1–E5): `N` chờ không tính là quyền đang giữ, kiểm kỳ sau lúc hoàn tất, chặn cấp chen, ngày cấp hiển thị; hoàn tất không khóa 3b; chữ ký hàm; migration đủ chỉ dẫn; VD/MUT viết lại; ký hiệu mới                                                                                                                                                                                 |
+| 0.5 | 17/12 | §15 sửa theo readiness `egm/15`: E3 tách hai phép kiểm; một mốc CI cho mọi hành vi R9; helper hoàn tất thay `OrganizationReadApi`, dùng `RevocationViewService`; ca dòng đích không phục vụ (`TARGET_NOT_SERVING`); VD-17 thứ tự waiter + lượt lô có `REVOKE(L)`; E4 kiểu và allowlist; hoàn cam kết nguồn không Request; fixture VD-5 (e), VD-14, VD-15, VD-16 (b), VD-24; thêm VD-26 → VD-28, MUT-14, MUT-15 |
+
+## 15. Sửa 0.5 sau readiness 0.4 (`egm/15`; mục này thắng mọi mục trên)
+
+### 15.1. E3 — hai phép kiểm tách biệt (Blocker 1; thay §4.3 điểm 3 và lỗi trùng chỉ mục)
+
+Cả hai chạy **dưới khóa kỳ `S` đã giữ, trước `reserveSeat`** (lỗi sức chứa / mua seat không che mã):
+
+1. **Mở đổi tại chỗ** (sau 9 kiểm §4.2): tìm `N` đang chờ có `switch_source_assignment_id = L.id` ⟹ có ⟹ 409 `SWITCH_SOURCE_BUSY` `reason = SWITCH_PENDING`, `revocationTaskId: null`. Rồi tìm hàng sống khác `L` trên `S` cùng `employee_id` (`PERSONAL`, không cờ máy) hoặc cùng tài khoản chuẩn hóa của `L` ⟹ có ⟹ như điểm 2. Chỉ mục duy nhất giữ làm lưới an toàn: `P2002` nhận bằng `isUniqueViolation` khi `meta.target` chứa tên `license_assignments_one_pending_switch` **hoặc** cột `switch_source_assignment_id` ⟹ cùng 409 `SWITCH_PENDING`.
+2. **Mở cấp cá nhân K2 thường** (không phải đổi tại chỗ): tìm `N` đang chờ trên `S` cùng `employee_id` của holder sẽ ghi ⟹ `AssignmentConflictError('OVERLAP', …, conflictingAssignmentId = N.id)`; không có thì tìm `N` đang chờ trên `S` cùng tài khoản chuẩn hóa của holder sẽ ghi ⟹ `IDENTIFIER_IN_USE`. Kiểm `OVERLAP` trước `IDENTIFIER_IN_USE`; nhiều hàng khớp ⟹ lấy `id` nhỏ nhất. Hàng sống thường khác đã do EXCLUDE chặn như hiện có.
+
+MUT-13 = bỏ phép kiểm điểm 2 (đường cấp thường) ⟹ VD-22 đỏ.
+
+### 15.2. Một mốc CI cho mọi hành vi R9 (Blocker 2; thay PLAN S2/S3)
+
+- E1 (§4.7) và cổng mở thu hồi trực tiếp trên `N` vào **cùng mốc CI** với mở / hoàn tất. Không chạy CI giữa S2 và S3; mốc xanh chung sau S3 (PLAN 0.5).
+- Bảng §4.7 thêm dòng: `assignment.repo.ts` `personalHoldingsIn` (`:442-458`, dữ kiện quyền đang giữ cho `PolicyCrossCheckService`, `policy-cross-check.service.ts:132`) ⟹ **Loại**.
+- VD-26 (I): sau VD-1, IT gọi mở thu hồi trực tiếp trên `N` (`LicensingApi.openRevocation` qua route trả lại / đường thu hồi bất kỳ có sẵn tới `RevocationService.open`) ⟹ từ chối như hàng không mở (`LICENSE_ASSIGNMENT.NOT_OPEN` hoặc mã route tương ứng `RETURN_REQUEST.ASSIGNMENT_NOT_RETURNABLE` `NOT_OPEN` nếu đi route trả lại); `N` không có tác vụ `REVOKE`.
+
+### 15.3. Đường gọi helper hoàn tất (Blocker 3; thay §4.4 bước 2 phần gọi và khối chữ ký `source`)
+
+- `InPlaceSwitchCompletion` (`licensing/provisioning/tasks/in-place-switch-completion.service.ts`) **thay `OrganizationReadApi`** trong constructor `ProvisioningGrantCompletion` (giữ 8 dependency). Helper tự nhận `OrganizationReadApi`.
+- Chữ ký: `prepare(tx, actor, { task, now }): Promise<{ completedOn: BusinessDate; inPlaceSwitch: InPlaceSwitchFacts | null }>`. Mọi tác vụ cấp đều gọi `prepare`; tác vụ không có `switchSourceAssignmentId` chỉ nhận `{ completedOn, inPlaceSwitch: null }` (thay lời gọi `businessToday` hiện có, `provisioning-grant-completion.service.ts:94`).
+- Helper dùng `RevocationViewService.liveSuccessorOf(tx, L.id, N.employeeId)` và `RevocationViewService.rightChainsOf(tx, [L.id])` (nội bộ Licensing; **không** gọi facade `LicensingApi`).
+- Đọc dưới khóa: giá trị trả về của `AssignmentRepo.lock(tx, id)` cho `L` và `N` là bản dùng để kiểm; `null` (không tìm thấy) ⟹ `AssignmentNotFoundError`. `task.requestId` khác `null` (tác vụ cấp đổi gói luôn có Request; `null` ⟹ lỗi nội bộ) và được thu hẹp thành `string` trước khi ghi `cause`.
+- `markCompleted(tx, id, appUserId, evidence, now)` giữ timestamp `now` như hiện có; `completedOn` chỉ dùng cho `until` của `L` và `recordGranted(N, completedOn)`.
+
+### 15.4. Dòng đích không còn phục vụ lúc hoàn tất (Major 1; bổ sung §4.4 bước 2)
+
+- Khóa: sau `SeatLedgerApi.lockPeriodsAndLines(tx, [S], [lineL, lineN])` (kỳ rồi hai dòng theo id), gọi `CatalogApi.lockSeatTarget(tx, { subscriptionId: S, planId: N.planId, servingOn: completedOn })` rồi `lockSeatTarget(tx, { subscriptionId: S, planId: L.planId, servingOn: completedOn })` theo thứ tự `planId` tăng (khóa lại kỳ / dòng trong cùng giao dịch là an toàn).
+- Ca mới (vi), kiểm **sau** (iii) và **trước** (iv): `lockSeatTarget` cho plan của `N` trả `subscriptionLineId = null` (dòng không phục vụ ngày `completedOn` theo `isLineServingOn`: kỳ không `ACTIVE`, ngoài khoảng kỳ, sổ chưa mở, dòng đã đóng) ⟹ 409 `SWITCH_SOURCE_CHANGED` `reason = TARGET_NOT_SERVING` (cùng cách xử lý D4-14: IT đóng tác vụ, người dùng gửi Request mới). Thêm `TARGET_NOT_SERVING` vào §5.
+- VD-27 (I): sau VD-1, đặt `D-Full.closed_on = 18/12` bằng SQL (kỳ chưa có kỳ sau); 20/12 X hoàn tất ⟹ 409 `SWITCH_SOURCE_CHANGED` `TARGET_NOT_SERVING`; `L`, `N` không đổi.
+
+### 15.5. VD-17 — thứ tự waiter và lượt lô (Major 2; thay §8.2)
+
+Quy trình chung mỗi lượt: `holder` giữ khóa; gửi request thứ nhất; chờ tới khi thấy **cạnh** `PID₁ → holder` (`readLockWaits`/`waitForLockShape`); rồi mới gửi request thứ hai; chờ cạnh `PID₂ → holder` **hoặc** `PID₂ → PID₁` (cả hai đều xác nhận thứ hai xếp sau thứ nhất trên cùng khóa); nhả `holder`; deadline chung 2 500 ms; `finally` rollback và đợi hai HTTP. Nếu helper Đợt 3b chưa đo được cạnh `PID₂ → PID₁`, được mở rộng `test/support/lock-wait.ts` (thêm vào allowlist S4).
+
+- (a), (b): như §8.2 (khóa kỳ `S` / khóa tác vụ cấp), kết quả như §8.2.
+- (c) lượt 1 — **lô thắng, dựng tình huống deadlock cũ:** fixture: `L` có khuyến nghị seat ít dùng đã quyết thu hồi nhưng **chưa** mở tác vụ; lô gồm seat `A` (đứng trước `L` theo `compareSeatLockOrder`) và `L`. `holder` khóa kỳ `S`. Gửi lô (cạnh lô → holder), rồi gửi hoàn tất (cạnh hoàn tất → holder hoặc → lô). Nhả ⟹ lô 200 (tạo `REVOKE(A)`, `REVOKE(L)`), hoàn tất 409 `SWITCH_SOURCE_BUSY` `REVOCATION_OPEN`. Không `40P01`. (Với hoàn tất **cũ** khóa 3b trước, lượt này không tạo được deadlock vì `REVOKE(L)` chưa có trước barrier; lượt 2 dưới đây là lượt bắt lỗi khóa 3b.)
+- (c) lượt 2 — **có `REVOKE(L)` sống trước barrier:** fixture: `L` có tác vụ `REVOKE` nguồn `RETURN` `QUEUED` (mở sau khi mở `N`); lô gồm `A` và `L` (lô thêm lý do vào tác vụ có sẵn của `L`, phải khóa lại tác vụ đó sau khi giữ kỳ). `holder` khóa kỳ `S`. Gửi hoàn tất trước (với code mới: chờ ở `S`; nếu code còn khóa `REVOKE(L)` trước ⟹ đang giữ tác vụ đó khi chờ `S`), rồi gửi lô. Nhả ⟹ không `40P01`; hoàn tất 409 `SWITCH_SOURCE_BUSY` `REVOCATION_OPEN`; lô theo luật hiện có (thêm lý do vào `REVOKE(L)`). Đây là ca bắt việc khóa 3b (MUT-14).
+- (c) lượt 3 — **hoàn tất thắng:** fixture không có `REVOKE(L)`; gửi hoàn tất trước, rồi lô. Nhả ⟹ hoàn tất 200; lô 409 `GHOST_SEAT.SEAT_NOT_REVOCABLE` (cổng thấy `L` đã kết thúc) và **rollback cả lô** (không có `REVOKE(A)`).
+- MUT-14 (2C): giữ khóa `REVOKE(L)` trong `beforeLock` cho tác vụ tại chỗ (hành vi cũ) ⟹ VD-17 (c) lượt 2 đỏ (`40P01` hoặc quá deadline).
+
+### 15.6. E4 — kiểu và allowlist (Major 3; bổ sung §4.8, PLAN S2)
+
+- `AssignmentRecord.grantedOn: BusinessDate | null` đọc từ cột `granted_on` (mapper); `AssignmentView = Omit<AssignmentRecord, 'switchSourceAssignmentId'> & { … }` (`licensing.types.ts:12-46`); `toAssignmentView` bỏ trường một lần.
+- My Software: `my-software.repo.ts` select thêm `grantedOn`, `switchSourceAssignmentId`; `my-software.service.ts` áp E4. Allowlist S2 thêm `my-software.repo.ts`, `my-software.service.spec.ts`, `assignment.policy.spec.ts`.
+- VD-1 và VD-2 assert thêm My Software của E theo `N.id`: `grantedOn = null` (VD-1), `= 20/12` (VD-2).
+
+### 15.7. Hoàn cam kết (Major 4; thay §4.5 bước 2 phần đầu vào, VD-11)
+
+- `coverageOf(tx, { requestIds: source.grantRequestId === null ? [] : [source.grantRequestId], assignmentIds: source.chainAssignmentIds, grant: { requestId: source.grantRequestId, startDate: source.grantedStartDate, endDate: source.grantedEndDate } })` — như `afterRevocation`.
+- VD-11 viết lại: cam kết 2026 của `RQ-A` (gói Collab, 310 000/tháng) và của `RQ-B` (gói Full, 620 000/tháng), id khác nhau. Sau VD-2: cam kết `RQ-A` có đúng một khoản `REVOKED`, `planSwitchInPlace:<id tác vụ cấp>`, `120000`; cam kết `RQ-B` không có khoản `REVOKED` (chỉ khoản trả của cấp muộn theo luật hiện có). Gọi lại `afterInPlaceSwitch` cùng dữ kiện không thêm khoản.
+- VD-28 (I): như VD-11 nhưng trước khi mở `N`, E đã điều chuyển phòng và cam kết `RQ-A` đã được trả lúc điều chuyển (`TRANSFER_EFFECTIVE` cho `L`) ⟹ sau hoàn tất **không** có khoản `planSwitchInPlace:*` cho `RQ-A` (`givenAtTransfer`). MUT-15: bỏ `givenAtTransfer` trong `afterInPlaceSwitch` ⟹ VD-28 đỏ.
+
+### 15.8. Fixture VD (Major 5)
+
+- **VD-5 (e)** chuyển thành unit (U): `ProvisioningReplacementService` với `SeatTarget` tổng hợp `provisioningType = 'K4'` ⟹ `NOT_K2`. Không dựng HTTP (Catalog không cho dòng K4 trong kỳ K2).
+- **VD-14 (b):** dựng trước khi mở `N`: kỳ `S` (01/01–31/12/2026), kỳ sau `S′` bắt đầu 01/01/2027 với hai dòng Collab, Full đủ seat; `L.expected_end_date = 31/12/2026`, `RQ-B` có hạn tới 31/12/2026 ⟹ `N.expected_end_date = 31/12/2026`; sau VD-1, ghi kết quả gia hạn `S` (không chép `L`, `N`) ⟹ thành công; 20/12 hoàn tất ⟹ 409 `NEXT_PERIOD_RECORDED`.
+- **`CARRIED`** (VD-14 (d), I, SQL): sau VD-1, chèn hàng `L′` `RENEWAL_CARRY` `predecessor_id = L.id` trên kỳ khác, `valid_until` rỗng, và giữ `renewedById` của `S` rỗng ⟹ hoàn tất 409 `SWITCH_SOURCE_CHANGED` `CARRIED`.
+- **VD-24:** E là IT Admin (vai IT, đủ điều kiện bật cờ máy theo `machine-account.policy.ts:29-40`); X là IT Admin khác phụ trách thuê bao. Bật cờ cho `L` bằng route của `MachineAccountService` (assert 2xx) rồi mới hoàn tất.
+
+### 15.9. VD-15, MUT-12 (Major 6; thay VD-15)
+
+- Đường thao tác: ghi nghỉ việc E (chặn từ 18/12); `GET` chi tiết hồ sơ nghỉ việc ⟹ danh sách quyền cần thu hồi có `L`, **không** có `N`; `POST /offboarding-cases/{id}/revocations` với tập chọn = `[L]` và `ACCOUNT_LOCK_EVIDENCE` (AC-17) ⟹ 200, đúng một `REVOKE` trên `L`; rồi IT hủy tác vụ cấp có bằng chứng (`POST /access-requests/{id}/cancellation`) ⟹ `N.cancelled_at` có.
+- MUT-12 (bỏ lọc `N` ở `personalSeatsOf`) đỏ ở assertion danh sách chi tiết (có `N`).
+
+### 15.10. VD-16 (b) (Major 7; thay VD-16 (b) và MUT-8)
+
+- Fixture riêng: `L` (người E, tài khoản `a@`) kết thúc 10/12; `N` chờ (`switch_source = L.id`, tài khoản `a@`, `valid_from = 05/12`); `K` cùng E, cùng kỳ, tài khoản `b@`, `valid_from = 11/12`, đang mở. SQL: `UPDATE N SET granted_on = 12/12` ⟹ `23P01`, constraint `license_assignments_personal_no_overlap`.
+- MUT-8: thay cụm `(switch_source_assignment_id IS NULL OR granted_on IS NOT NULL)` của `personal_no_overlap` bằng `switch_source_assignment_id IS NULL` ⟹ VD-16 (b) cập nhật thành công (assert cả SQLSTATE và tên constraint ⟹ đỏ).
+
+### 15.11. Chỉnh chữ (Minor)
+
+- §2.2: mở cấp ghi Assignment **trước** `insertAndClaim` (tác vụ chèn sau, `provisioning-grant-writer.service.ts:57-95`); `markCompleted(tx, id, appUserId, evidence, now)` (`provisioning-task.repo.ts:221`); `SeatReleaseRepo.coverageOf(tx, …)`.
+- §5 bảng: `SWITCH_SOURCE_CHANGED` thêm `reason = TARGET_NOT_SERVING`.
+- §9: thêm MUT-14, MUT-15 (trên).
