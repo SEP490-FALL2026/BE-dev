@@ -384,6 +384,22 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
       'Giả lập: hệ thống tự dựng câu mẫu từ dữ liệu nguồn, không gọi model, kết quả mang nhãn "giả lập — không phải AI". Model AI: gọi dịch vụ AI của nhóm. Chỉ có hiệu lực khi công tắc AI đang bật.',
     source: 'QĐ-102f, US-15-05 AC-16',
   },
+  {
+    key: 'CEILING_AI_TRUSTED',
+    label: 'Tin cậy kết quả AI đọc văn bản Trần ngân sách',
+    group: 'AI',
+    shape: {
+      kind: 'enum',
+      options: ['OFF', 'ON'],
+      optionLabels: { ON: 'Bật', OFF: 'Tắt' },
+    },
+    default: 'OFF',
+    unit: 'switch',
+    unitLabel: 'công tắc',
+    description:
+      'Khi tắt (mặc định), kết quả đọc PDF văn bản giao Trần ngân sách bằng AI luôn hiển thị cảnh báo cần kiểm thủ công. Super Admin chỉ bật sau khi đánh giá báo cáo eval.',
+    source: 'D14-49, D14-56',
+  },
 ];
 
 const BY_KEY = new Map(PARAMETER_DEFINITIONS.map((definition) => [definition.key, definition]));

@@ -71,6 +71,16 @@ describe('the codecs of ai_invocation_contents (context, parsed, result)', () =>
     };
     expect(aiInvocationResultJson.encode(aiInvocationResultJson.decode(result))).toEqual(result);
   });
+
+  it('round-trips CEILING_DOCUMENT_READING parsed spans and checked result', () => {
+    const parsed = { year: { text: '2027' }, ceilingAmount: { text: '1,2 tỷ' }, signedOn: null };
+    expect(aiInvocationParsedJson.encode(aiInvocationParsedJson.decode(parsed))).toEqual(parsed);
+    const result = {
+      feature: 'CEILING_DOCUMENT_READING' as const,
+      data: { attachmentId: '00000000-0000-4000-8000-000000000001', unreadable: false },
+    };
+    expect(aiInvocationResultJson.encode(aiInvocationResultJson.decode(result))).toEqual(result);
+  });
   it('reads and writes each column in the shape it has always been written in', () => {
     expect(aiInvocationContextJson.decode(CONTEXT)).toEqual(CONTEXT);
     expect(aiInvocationContextJson.encode(aiInvocationContextJson.decode(CONTEXT))).toEqual(CONTEXT);

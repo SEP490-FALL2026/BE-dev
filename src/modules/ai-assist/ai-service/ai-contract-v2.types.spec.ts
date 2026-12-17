@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import {
   accessRequestAnalysisRequestV2Schema,
   accessRequestAnalysisResponseV2Schema,
+  ceilingDecisionRequestV2Schema,
+  ceilingDecisionResponseV2Schema,
   invoiceExtractionRequestV2Schema,
   invoiceExtractionResponseV2Schema,
 } from './ai-contract-v2.types';
@@ -21,6 +23,8 @@ describe('AI contract v2', () => {
     ['invoice.request.json', invoiceExtractionRequestV2Schema],
     ['invoice.response.ok.json', invoiceExtractionResponseV2Schema],
     ['invoice.response.ok.v2.json', invoiceExtractionResponseV2Schema],
+    ['ceiling.request.json', ceilingDecisionRequestV2Schema],
+    ['ceiling.response.ok.json', ceilingDecisionResponseV2Schema],
   ])('reads the golden %s without discarding fields', (name, schema) => {
     expect(schema.parse(read(name))).toEqual(read(name));
   });

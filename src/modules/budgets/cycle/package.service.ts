@@ -143,7 +143,7 @@ export class PackageService {
 
     return {
       year,
-      ceilingDocument: ceilingDocumentOf(cycle, false),
+      ceilingDocument: await this.ceilingDocumentFor(cycle),
       annualCeiling: format(cycle.annualCeilingMinor),
       sharedPoolReserve: reserve === null ? null : format(reserve),
       available: format(available),
@@ -158,6 +158,10 @@ export class PackageService {
       departmentsTotal: departmentIds.length,
       departments: listed,
     };
+  }
+
+  private async ceilingDocumentFor(cycle: CycleRecord) {
+    return cycle.ceilingDocumentCheck ? ceilingDocumentOf(cycle, await this.facts.ceilingAiTrusted()) : null;
   }
 
   private async reserveFiguresOf(cycle: CycleRecord) {

@@ -8,5 +8,17 @@ it('round trips both document check formats and reads a legacy null value', () =
     pdf: { ...meta, unreadable: true },
   };
   expect(ceilingDocumentCheckJson.decode(ceilingDocumentCheckJson.encode(value))).toEqual(value);
+
+  const readablePdf: CeilingDocumentCheck = {
+    xlsx: null,
+    pdf: {
+      ...meta,
+      unreadable: false,
+      year: { value: 2027, status: 'VERIFIED' },
+      ceilingAmountMinor: { value: '1200000000', status: 'VERIFIED' },
+      signedOn: { value: '2027-01-15', status: 'VERIFIED' },
+    },
+  };
+  expect(ceilingDocumentCheckJson.decode(ceilingDocumentCheckJson.encode(readablePdf))).toEqual(readablePdf);
   expect(ceilingDocumentCheckJson.decode(null)).toBeNull();
 });

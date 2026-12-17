@@ -1,8 +1,14 @@
 import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
-import { invoiceParsedV1Schema, invoiceParsedV2BodySchema } from './ai-contract-v2.types';
+import {
+  ceilingDecisionParsedV2Schema,
+  invoiceParsedV1Schema,
+  invoiceParsedV2BodySchema,
+} from './ai-contract-v2.types';
 import type {
   AccessRequestAnalysisRequestV2,
   AccessRequestAnalysisResponseV2,
+  CeilingDecisionRequestV2,
+  CeilingDecisionResponseV2,
   InvoiceExtractionRequestV2,
   InvoiceExtractionResponseV2,
   AnalysisParsedV2,
@@ -121,6 +127,38 @@ export function simulatedInvoiceAnswer(
   return resolved.schemaVersion === 'inv-schema-v1'
     ? { ...base, schemaVersion: 'inv-schema-v1', parsed: resolved.parsed }
     : { ...base, schemaVersion: 'inv-schema-v2', parsed: resolved.parsed };
+}
+
+const SIM_CEILING_MARKER = /%SIM_CEILING:(\{[^\r\n]+\})/u;
+
+export function simulatedCeilingAnswer(
+  request: CeilingDecisionRequestV2,
+  elapsedMs: number,
+): CeilingDecisionResponseV2 {
+  const raw = Buffer.from(request.document.contentBase64, 'base64').toString('utf8');
+  const match = SIM_CEILING_MARKER.exec(raw);
+  let sourceText = '';
+  let parsed: CeilingDecisionResponseV2['parsed'] = { year: null, ceilingAmount: null, signedOn: null };
+  if (match) {
+    const marker = JSON.parse(match[1]) as {
+      outcome?: string;
+      sourceText?: string;
+      parsed?: unknown;
+    };
+    if (marker.outcome === 'UNAVAILABLE') throw new AiServiceUnavailableError(503, 'BUSY');
+    if (marker.outcome === 'UNREADABLE') throw new AiServiceDocumentUnreadableError();
+    if (typeof marker.sourceText === 'string') sourceText = marker.sourceText;
+    const checked = ceilingDecisionParsedV2Schema.safeParse(marker.parsed);
+    if (checked.success) parsed = checked.data;
+  }
+  return {
+    ...simulatedV2Envelope(request.invocationId, elapsedMs),
+    schemaVersion: 'ceil-schema-v1',
+    textSource: 'PDF_TEXT',
+    sourceText,
+    parsed,
+    rawResponse: JSON.stringify(parsed),
+  };
 }
 
 function simulatedV2Envelope(invocationId: string, elapsedMs: number) {

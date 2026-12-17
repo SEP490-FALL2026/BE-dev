@@ -37,6 +37,7 @@ describe('operating parameter definitions (US-01-04)', () => {
     expect(defaults.RULE_SCHEDULE_G1_G2).toBe('DAILY');
     expect(defaults.RULE_SCHEDULE_G3_G4).toBe('WEEKLY');
     expect(defaults.AI_PROVIDER_MODE).toBe('SIMULATED');
+    expect(defaults.CEILING_AI_TRUSTED).toBe('OFF');
     expect(defaults.SHARED_POOL_RESERVE_CAP_PERCENT).toBe(30);
   });
 
@@ -143,6 +144,7 @@ const OPTION_LABELS: Record<string, Record<string, string>> = {
   AI_INVOICE_READING_ENABLED: SWITCH_LABELS,
   AI_FINANCE_RECONCILIATION_ENABLED: SWITCH_LABELS,
   AI_PROVIDER_MODE: { SIMULATED: 'Giả lập (không gọi model)', MODEL: 'Model AI' },
+  CEILING_AI_TRUSTED: SWITCH_LABELS,
 };
 
 const EXPECTED_KEYS = [
@@ -179,6 +181,7 @@ const EXPECTED_KEYS = [
   'AI_INVOICE_READING_ENABLED',
   'AI_FINANCE_RECONCILIATION_ENABLED',
   'AI_PROVIDER_MODE',
+  'CEILING_AI_TRUSTED',
 ];
 
 describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
@@ -264,6 +267,7 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'AI_INVOICE_READING_ENABLED | Đọc hóa đơn bằng AI | AI | switch | công tắc',
       'AI_FINANCE_RECONCILIATION_ENABLED | Hiển thị số đọc từ tệp cho Finance | AI | switch | công tắc',
       'AI_PROVIDER_MODE | Nguồn trả lời của AI | AI | mode | chế độ',
+      'CEILING_AI_TRUSTED | Tin cậy kết quả AI đọc văn bản Trần ngân sách | AI | switch | công tắc',
     ]);
   });
 
@@ -278,6 +282,7 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'AI_INVOICE_READING_ENABLED',
       'AI_FINANCE_RECONCILIATION_ENABLED',
       'AI_PROVIDER_MODE',
+      'CEILING_AI_TRUSTED',
     ]);
     expect(ENUM_OPTIONS_MAX).toBe(10);
     for (const definition of enums) {

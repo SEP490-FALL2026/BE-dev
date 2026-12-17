@@ -22,9 +22,22 @@ const contextSchema = z.union([
     sizeBytes: z.int().nonnegative(),
   }),
 ]);
-const parsedSchema = z.union([legacyQueueParsedSchema, analysisParsedV2Schema, invoiceParsedV2Schema]);
+const ceilingSpanSchema = z
+  .strictObject({ text: z.string().refine((value) => [...value].length >= 1 && [...value].length <= 200) })
+  .nullable();
+const ceilingParsedSchema = z.strictObject({
+  year: ceilingSpanSchema,
+  ceilingAmount: ceilingSpanSchema,
+  signedOn: ceilingSpanSchema,
+});
+const parsedSchema = z.union([
+  legacyQueueParsedSchema,
+  analysisParsedV2Schema,
+  invoiceParsedV2Schema,
+  ceilingParsedSchema,
+]);
 const checkedResultSchema = z.strictObject({
-  feature: z.enum(['ACCESS_REQUEST_ANALYSIS', 'PURCHASE_INVOICE_READING']),
+  feature: z.enum(['ACCESS_REQUEST_ANALYSIS', 'PURCHASE_INVOICE_READING', 'CEILING_DOCUMENT_READING']),
   data: z.record(z.string(), z.json()),
 });
 const resultSchema = z.union([legacyInvocationResultSchema, checkedResultSchema]);

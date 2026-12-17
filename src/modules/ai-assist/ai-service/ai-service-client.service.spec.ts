@@ -295,4 +295,22 @@ describe('HttpAiServiceClient', () => {
     await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceNotConfiguredError);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('maps 422 DOCUMENT_UNREADABLE and 503 BUSY for /v2/extractions/ceiling-decision', async () => {
+    const ceilingReq = {
+      contractVersion: '2' as const,
+      invocationId: '00000000-0000-4000-8000-000000000099',
+      locale: 'vi' as const,
+      document: { mediaType: 'application/pdf' as const, contentBase64: Buffer.from('%PDF-1.4').toString('base64') },
+    };
+    const { client: unreadableClient } = clientWith(refusal(422, 'DOCUMENT_UNREADABLE'));
+    await expect(unreadableClient.readCeilingDecision(ceilingReq, never)).rejects.toThrow(
+      'The document has no readable PDF text.',
+    );
+
+    const { client: busyClient } = clientWith(refusal(503, 'BUSY'), refusal(503, 'BUSY'));
+    const busyErr = await failureOf(busyClient.readCeilingDecision(ceilingReq, never));
+    expect(busyErr).toBeInstanceOf(AiServiceUnavailableError);
+    expect(busyErr).toMatchObject({ status: 503, serviceCode: 'BUSY' });
+  });
 });

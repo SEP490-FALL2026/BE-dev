@@ -36,6 +36,7 @@ export const ceilingDocumentCheckSchema = z.strictObject({
 });
 export type CeilingDocumentCheck = z.infer<typeof ceilingDocumentCheckSchema>;
 export type CeilingDocumentXlsx = z.infer<typeof ceilingDocumentXlsxSchema>;
+export type CeilingDocumentPdf = z.infer<typeof ceilingDocumentPdfSchema>;
 
 export const ceilingDocumentCheckJson = nullableJsonColumn({
   table: 'budget_cycles',

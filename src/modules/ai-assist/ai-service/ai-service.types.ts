@@ -1,6 +1,8 @@
 import type {
   AccessRequestAnalysisRequestV2,
   AccessRequestAnalysisResponseV2,
+  CeilingDecisionRequestV2,
+  CeilingDecisionResponseV2,
   InvoiceExtractionRequestV2,
   InvoiceExtractionResponseV2,
 } from './ai-contract-v2.types';
@@ -41,4 +43,9 @@ export abstract class AiServiceClient {
   ): Promise<AccessRequestAnalysisResponseV2>;
 
   abstract readInvoice(request: InvoiceExtractionRequestV2, signal: AbortSignal): Promise<InvoiceExtractionResponseV2>;
+
+  abstract readCeilingDecision(
+    request: CeilingDecisionRequestV2,
+    signal: AbortSignal,
+  ): Promise<CeilingDecisionResponseV2>;
 }
