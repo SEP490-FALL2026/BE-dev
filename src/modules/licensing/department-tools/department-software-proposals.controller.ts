@@ -14,6 +14,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { DepartmentSoftwareProposalService } from './department-software-proposal.service';
 import { DepartmentSoftwareQueryService } from './department-software-query.service';
 import {
+  DepartmentSoftwareAcceptanceBodyDto,
   DepartmentSoftwareAcceptanceResponseDto,
   DepartmentSoftwareIdParamDto,
   DepartmentSoftwareProposalBodyDto,
@@ -63,24 +64,20 @@ export class DepartmentSoftwareProposalsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The place is already in the list of the department (DEPARTMENT_SOFTWARE.ALREADY_LISTED), or one proposal for it is open (DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN).',
-      examples: [EXAMPLES.ALREADY_LISTED, EXAMPLES.PROPOSAL_ALREADY_OPEN],
+        'The place is already in the list of the department (DEPARTMENT_SOFTWARE.ALREADY_LISTED), the proposed NEW_APPLICATION already exists in the catalog (DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG), or one proposal for it is open (DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN).',
+      examples: [EXAMPLES.ALREADY_LISTED, EXAMPLES.ALREADY_IN_CATALOG, EXAMPLES.PROPOSAL_ALREADY_OPEN],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR: a reason is required), or the place is not in the catalog (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG): ask for it as new software instead.',
+        'The body is invalid (VALIDATION_ERROR), or the place is not in the catalog (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG).',
       examples: [VALIDATION_EXAMPLE, EXAMPLES.NOT_IN_CATALOG],
     },
   )
   async propose(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: DepartmentSoftwareProposalBodyDto) {
     try {
       return {
-        proposal: await this.proposals.propose(actor, {
-          applicationId: body.applicationId,
-          planId: body.planId ?? null,
-          reason: body.reason,
-        }),
+        proposal: await this.proposals.propose(actor, body),
       };
     } catch (error) {
       throw toDepartmentSoftwareApiException(error);
@@ -156,13 +153,23 @@ export class DepartmentSoftwareProposalsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The id is invalid (VALIDATION_ERROR), or the catalog no longer offers the place, say its application was retired (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG): reject the proposal instead.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.NOT_IN_CATALOG],
+        'The id or NEW_APPLICATION review body is invalid (VALIDATION_ERROR), the catalog no longer offers the place (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG), SENSITIVE dataClass lacks securityOpinion (DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED), the selected application does not match the intake (DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH), or internalSoftware does not match K5 (DEPARTMENT_SOFTWARE.KIND_MISMATCH).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.NOT_IN_CATALOG,
+        EXAMPLES.SECURITY_OPINION_REQUIRED,
+        EXAMPLES.APPLICATION_MISMATCH,
+        EXAMPLES.KIND_MISMATCH,
+      ],
     },
   )
-  async accept(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: DepartmentSoftwareIdParamDto) {
+  async accept(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: DepartmentSoftwareIdParamDto,
+    @Body() body?: DepartmentSoftwareAcceptanceBodyDto,
+  ) {
     try {
-      return await this.proposals.accept(actor, params.id);
+      return await this.proposals.accept(actor, params.id, body);
     } catch (error) {
       throw toDepartmentSoftwareApiException(error);
     }

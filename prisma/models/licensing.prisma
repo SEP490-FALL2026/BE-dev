@@ -762,27 +762,48 @@ model DepartmentSoftwareEntry {
   @@map("department_software_entries")
 }
 
-// The proposal of the head of a department to add a place of the catalog to its list (QĐ-110t): decided once by the IT Admin in charge, accepted
-// (the place goes in the list) or rejected with a reason, and kept. At most one is PENDING for a place: a partial unique index of the migration
-// (NULLS NOT DISTINCT, state = 'PENDING') that the model cannot say, so two proposals sent together leave one and a conflict for the other.
+// The proposal of the head of a department to add a place of the catalog or propose a new application for its list (QĐ-110t, R2): decided once
+// by the IT Admin in charge, accepted or rejected with a reason, and kept. At most one is PENDING per (department, application, plan) for CATALOG
+// or per (department, normalized_software_name) for NEW_APPLICATION via partial unique indexes in the migration.
 model DepartmentSoftwareProposal {
-  id                   String                          @id @default(uuid(7)) @db.Uuid
-  organizationId       String                          @map("organization_id") @db.Uuid
-  departmentId         String                          @map("department_id") @db.Uuid
-  applicationId        String                          @map("application_id") @db.Uuid
-  planId               String?                         @map("plan_id") @db.Uuid
-  reason               String
-  state                DepartmentSoftwareProposalState @default(PENDING)
-  proposedByEmployeeId String                          @map("proposed_by_employee_id") @db.Uuid
-  proposedAt           DateTime                        @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  id                       String                          @id @default(uuid(7)) @db.Uuid
+  organizationId           String                          @map("organization_id") @db.Uuid
+  departmentId             String                          @map("department_id") @db.Uuid
+  kind                     String                          @default("CATALOG")
+  applicationId            String?                         @map("application_id") @db.Uuid
+  planId                   String?                         @map("plan_id") @db.Uuid
+  reason                   String
+  softwareName             String?                         @map("software_name") @db.VarChar(200)
+  normalizedSoftwareName   String?                         @map("normalized_software_name") @db.VarChar(200)
+  homepageUrl              String?                         @map("homepage_url") @db.VarChar(500)
+  vendorName               String?                         @map("vendor_name") @db.VarChar(200)
+  purpose                  String?
+  expectedUsers            Int?                            @map("expected_users")
+  dataClass                String?                         @map("data_class")
+  needsSso                 Boolean?                        @map("needs_sso")
+  integrationNote          String?                         @map("integration_note")
+  alternativesConsidered   String?                         @map("alternatives_considered")
+  internalSoftware         Boolean?                        @map("internal_software")
+  expectedPlanNote         String?                         @map("expected_plan_note")
+  referenceUrl             String?                         @map("reference_url") @db.VarChar(500)
+  reviewAdminConsole       Boolean?                        @map("review_admin_console")
+  reviewSso                Boolean?                        @map("review_sso")
+  reviewMemberExport       Boolean?                        @map("review_member_export")
+  reviewControlLevel       String?                         @map("review_control_level")
+  reviewSecurityEvidence   String?                         @map("review_security_evidence")
+  reviewDataLocation       String?                         @map("review_data_location") @db.VarChar(200)
+  reviewSecurityOpinion    String?                         @map("review_security_opinion")
+  state                    DepartmentSoftwareProposalState @default(PENDING)
+  proposedByEmployeeId     String                          @map("proposed_by_employee_id") @db.Uuid
+  proposedAt               DateTime                        @default(now()) @map("proposed_at") @db.Timestamptz(3)
   // Set together when the IT Admin decides: who (a value, not a foreign key), when and, for a rejection, why.
-  decidedByAppUserId   String?                         @map("decided_by_app_user_id") @db.Uuid
-  decidedAt            DateTime?                       @map("decided_at") @db.Timestamptz(3)
-  decisionReason       String?                         @map("decision_reason")
+  decidedByAppUserId       String?                         @map("decided_by_app_user_id") @db.Uuid
+  decidedAt                DateTime?                       @map("decided_at") @db.Timestamptz(3)
+  decisionReason           String?                         @map("decision_reason")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  application  Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  application  Application? @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   plan         Plan?        @relation(fields: [planId], references: [id], onDelete: Restrict)
   proposedBy   Employee     @relation("DepartmentSoftwareProposer", fields: [proposedByEmployeeId], references: [id], onDelete: Restrict)
 

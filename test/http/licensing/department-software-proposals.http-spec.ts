@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { DepartmentSoftwareProposalBodyDto } from '../../../src/modules/licensing/department-tools/department-software.dto';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -137,6 +138,59 @@ describe('the proposals to add to the list of software of a department (e2e, no 
       .set(as(['IT_ADMIN']))
       .expect(422);
 
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('VD-16: legacy CATALOG payload without kind passes DTO validation', async () => {
+    const legacyBody = { applicationId: APP, reason: 'The team needs it' };
+    expect(DepartmentSoftwareProposalBodyDto.schema.safeParse(legacyBody).success).toBe(true);
+
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(legacyBody);
+    expect([401, 403, 422]).not.toContain(response.status);
+  });
+
+  it.each([
+    [
+      'non-https homepageUrl',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: 'Miro',
+        homepageUrl: 'http://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
+    [
+      'expectedUsers out of range (10001)',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: 'Miro',
+        homepageUrl: 'https://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10001,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
+  ])('turns away NEW_APPLICATION proposal with %s, 422', async (_name, body) => {
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(body)
+      .expect(422);
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 });

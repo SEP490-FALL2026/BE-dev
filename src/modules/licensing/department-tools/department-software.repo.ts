@@ -5,7 +5,13 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { DepartmentSoftwareItem } from './department-software.policy';
 import type {
+  NewApplicationIntake,
+  NewApplicationReview,
+  ProposalControlLevel,
+  ProposalDataClass,
   ProposalFilter,
+  ProposalKind,
+  ProposalSecurityEvidence,
   ProposalState,
   SoftwareEntry,
   SoftwareEntryDraft,
@@ -26,9 +32,30 @@ type ProposalRow = {
   id: string;
   organizationId: string;
   departmentId: string;
-  applicationId: string;
+  kind: string;
+  applicationId: string | null;
   planId: string | null;
   reason: string;
+  softwareName: string | null;
+  normalizedSoftwareName: string | null;
+  homepageUrl: string | null;
+  vendorName: string | null;
+  purpose: string | null;
+  expectedUsers: number | null;
+  dataClass: string | null;
+  needsSso: boolean | null;
+  integrationNote: string | null;
+  alternativesConsidered: string | null;
+  internalSoftware: boolean | null;
+  expectedPlanNote: string | null;
+  referenceUrl: string | null;
+  reviewAdminConsole: boolean | null;
+  reviewSso: boolean | null;
+  reviewMemberExport: boolean | null;
+  reviewControlLevel: string | null;
+  reviewSecurityEvidence: string | null;
+  reviewDataLocation: string | null;
+  reviewSecurityOpinion: string | null;
   state: ProposalState;
   proposedByEmployeeId: string;
   proposedAt: Date;
@@ -46,13 +73,59 @@ const toEntry = (row: EntryRow): SoftwareEntry => ({
   addedAt: row.addedAt,
 });
 
+const toIntake = (row: ProposalRow): NewApplicationIntake | null => {
+  if (row.kind !== 'NEW_APPLICATION' || row.softwareName === null || row.normalizedSoftwareName === null) return null;
+
+  return {
+    softwareName: row.softwareName,
+    normalizedSoftwareName: row.normalizedSoftwareName,
+    homepageUrl: row.homepageUrl ?? '',
+    vendorName: row.vendorName ?? '',
+    purpose: row.purpose ?? '',
+    expectedUsers: row.expectedUsers ?? 1,
+    dataClass: row.dataClass as ProposalDataClass,
+    needsSso: row.needsSso ?? false,
+    integrationNote: row.integrationNote,
+    alternativesConsidered: row.alternativesConsidered ?? '',
+    internalSoftware: row.internalSoftware ?? false,
+    expectedPlanNote: row.expectedPlanNote,
+    referenceUrl: row.referenceUrl,
+  };
+};
+
+const toReview = (row: ProposalRow): NewApplicationReview | null => {
+  if (
+    row.reviewAdminConsole === null ||
+    row.reviewSso === null ||
+    row.reviewMemberExport === null ||
+    row.reviewControlLevel === null ||
+    row.reviewSecurityEvidence === null ||
+    row.reviewDataLocation === null
+  ) {
+    return null;
+  }
+
+  return {
+    adminConsole: row.reviewAdminConsole,
+    sso: row.reviewSso,
+    memberExport: row.reviewMemberExport,
+    controlLevel: row.reviewControlLevel as ProposalControlLevel,
+    securityEvidence: row.reviewSecurityEvidence as ProposalSecurityEvidence,
+    dataLocation: row.reviewDataLocation,
+    securityOpinion: row.reviewSecurityOpinion,
+  };
+};
+
 const toProposal = (row: ProposalRow): SoftwareProposal => ({
   id: row.id,
   organizationId: row.organizationId,
   departmentId: row.departmentId,
+  kind: row.kind as ProposalKind,
   applicationId: row.applicationId,
   planId: row.planId,
   reason: row.reason,
+  intake: toIntake(row),
+  review: toReview(row),
   state: row.state,
   proposedByEmployeeId: row.proposedByEmployeeId,
   proposedAt: row.proposedAt,
@@ -166,9 +239,55 @@ export class DepartmentSoftwareRepo {
           id: randomUUID(),
           organizationId: input.organizationId,
           departmentId: input.departmentId,
+          kind: 'CATALOG',
           applicationId: input.item.applicationId,
           planId: input.item.planId,
           reason: input.reason,
+          proposedByEmployeeId: input.proposedByEmployeeId,
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    return row ? toProposal(row) : null;
+  }
+
+  /**
+   * Opens a NEW_APPLICATION proposal; null when one is already open (`PENDING`) for the same department + normalized software name.
+   */
+  async insertNewApplicationProposal(
+    tx: DbTx,
+    input: {
+      organizationId: string;
+      departmentId: string;
+      intake: NewApplicationIntake;
+      reason: string;
+      proposedByEmployeeId: string;
+    },
+  ): Promise<SoftwareProposal | null> {
+    const [row] = await tx.departmentSoftwareProposal.createManyAndReturn({
+      data: [
+        {
+          id: randomUUID(),
+          organizationId: input.organizationId,
+          departmentId: input.departmentId,
+          kind: 'NEW_APPLICATION',
+          applicationId: null,
+          planId: null,
+          reason: input.reason,
+          softwareName: input.intake.softwareName,
+          normalizedSoftwareName: input.intake.normalizedSoftwareName,
+          homepageUrl: input.intake.homepageUrl,
+          vendorName: input.intake.vendorName,
+          purpose: input.intake.purpose,
+          expectedUsers: input.intake.expectedUsers,
+          dataClass: input.intake.dataClass,
+          needsSso: input.intake.needsSso,
+          integrationNote: input.intake.integrationNote,
+          alternativesConsidered: input.intake.alternativesConsidered,
+          internalSoftware: input.intake.internalSoftware,
+          expectedPlanNote: input.intake.expectedPlanNote,
+          referenceUrl: input.intake.referenceUrl,
           proposedByEmployeeId: input.proposedByEmployeeId,
         },
       ],
@@ -185,7 +304,15 @@ export class DepartmentSoftwareRepo {
   async decide(
     tx: DbTx,
     id: string,
-    decision: { state: 'ACCEPTED' | 'REJECTED'; byAppUserId: string; at: Date; reason: string | null },
+    decision: {
+      state: 'ACCEPTED' | 'REJECTED';
+      byAppUserId: string;
+      at: Date;
+      reason: string | null;
+      applicationId?: string;
+      planId?: string;
+      review?: NewApplicationReview;
+    },
   ): Promise<boolean> {
     const { count } = await tx.departmentSoftwareProposal.updateMany({
       where: { id, state: 'PENDING' },
@@ -194,6 +321,19 @@ export class DepartmentSoftwareRepo {
         decidedByAppUserId: decision.byAppUserId,
         decidedAt: decision.at,
         decisionReason: decision.reason,
+        ...(decision.applicationId !== undefined ? { applicationId: decision.applicationId } : {}),
+        ...(decision.planId !== undefined ? { planId: decision.planId } : {}),
+        ...(decision.review
+          ? {
+              reviewAdminConsole: decision.review.adminConsole,
+              reviewSso: decision.review.sso,
+              reviewMemberExport: decision.review.memberExport,
+              reviewControlLevel: decision.review.controlLevel,
+              reviewSecurityEvidence: decision.review.securityEvidence,
+              reviewDataLocation: decision.review.dataLocation,
+              reviewSecurityOpinion: decision.review.securityOpinion,
+            }
+          : {}),
       },
     });
 

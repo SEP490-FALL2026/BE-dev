@@ -40091,7 +40091,7 @@
             }
           },
           "409": {
-            "description": "The place is already in the list of the department (DEPARTMENT_SOFTWARE.ALREADY_LISTED), or one proposal for it is open (DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN).",
+            "description": "The place is already in the list of the department (DEPARTMENT_SOFTWARE.ALREADY_LISTED), the proposed NEW_APPLICATION already exists in the catalog (DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG), or one proposal for it is open (DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -40104,6 +40104,18 @@
                         "code": "DEPARTMENT_SOFTWARE.ALREADY_LISTED",
                         "message": "The software is already in the list of the department.",
                         "details": { "places": [{ "applicationId": "application-id", "planId": null }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG": {
+                    "summary": "The proposed software already exists in the catalog.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG",
+                        "message": "The proposed software already exists in the catalog.",
+                        "details": { "applicationId": "application-id" },
                         "requestId": "req_example"
                       }
                     }
@@ -40166,7 +40178,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a reason is required), or the place is not in the catalog (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG): ask for it as new software instead.",
+            "description": "The body is invalid (VALIDATION_ERROR), or the place is not in the catalog (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -40445,6 +40457,12 @@
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DepartmentSoftwareAcceptanceBodyDto" } }
+          }
+        },
         "responses": {
           "200": {
             "description": "Only an acting IT Admin (in charge or appointed substitute) of the proposal’s department accepts. The place is added to the list at once and the head who proposed is told; entryId is the entry in the list (the one that was already there when an IT Admin had added the place meanwhile). The person who made the proposal does not accept it. A proposal is decided once.",
@@ -40455,6 +40473,27 @@
                     { "$ref": "#/components/schemas/DepartmentSoftwareAcceptanceResponseDto" },
                     { "properties": { "message": { "example": "DEPARTMENT_SOFTWARE.PROPOSAL_ACCEPTED" } } }
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -40576,8 +40615,50 @@
               }
             }
           },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The id is invalid (VALIDATION_ERROR), or the catalog no longer offers the place, say its application was retired (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG): reject the proposal instead.",
+            "description": "The id or NEW_APPLICATION review body is invalid (VALIDATION_ERROR), the catalog no longer offers the place (DEPARTMENT_SOFTWARE.NOT_IN_CATALOG), SENSITIVE dataClass lacks securityOpinion (DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED), the selected application does not match the intake (DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH), or internalSoftware does not match K5 (DEPARTMENT_SOFTWARE.KIND_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -40602,6 +40683,40 @@
                         "code": "DEPARTMENT_SOFTWARE.NOT_IN_CATALOG",
                         "message": "The software is not in the catalog: ask for it as new software.",
                         "details": { "places": [{ "applicationId": "application-id", "planId": null }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED": {
+                    "summary": "A security opinion is required when dataClass is SENSITIVE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED",
+                        "message": "A security opinion is required when dataClass is SENSITIVE.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH": {
+                    "summary": "The selected application does not match the proposed software.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH",
+                        "message": "The selected application does not match the proposed software.",
+                        "details": { "expectedName": "Miro", "expectedHost": "miro.com" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEPARTMENT_SOFTWARE.KIND_MISMATCH": {
+                    "summary": "Internal software proposals must use a K5 plan, and external software must use a non-K5 plan.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEPARTMENT_SOFTWARE.KIND_MISMATCH",
+                        "message": "Internal software proposals must use a K5 plan, and external software must use a non-K5 plan.",
                         "requestId": "req_example"
                       }
                     }
@@ -139066,14 +139181,52 @@
         "additionalProperties": false
       },
       "DepartmentSoftwareProposalBodyDto": {
-        "type": "object",
-        "properties": {
-          "applicationId": { "type": "string", "format": "uuid" },
-          "planId": { "type": "string", "format": "uuid", "nullable": true },
-          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
-        },
-        "required": ["applicationId", "reason"],
-        "additionalProperties": false
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string", "enum": ["CATALOG"] },
+              "applicationId": { "type": "string", "format": "uuid" },
+              "planId": { "type": "string", "format": "uuid", "nullable": true },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+            },
+            "required": ["applicationId", "reason"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string", "enum": ["NEW_APPLICATION"] },
+              "softwareName": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "homepageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "vendorName": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "purpose": { "type": "string", "minLength": 1, "maxLength": 2000 },
+              "expectedUsers": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "dataClass": { "type": "string", "enum": ["NONE", "INTERNAL", "PERSONAL", "SENSITIVE"] },
+              "needsSso": { "type": "boolean" },
+              "integrationNote": { "type": "string", "maxLength": 1000, "nullable": true },
+              "alternativesConsidered": { "type": "string", "minLength": 1, "maxLength": 2000 },
+              "internalSoftware": { "type": "boolean" },
+              "expectedPlanNote": { "type": "string", "maxLength": 500, "nullable": true },
+              "referenceUrl": { "type": "string", "minLength": 1, "maxLength": 500, "nullable": true },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+            },
+            "required": [
+              "kind",
+              "softwareName",
+              "homepageUrl",
+              "vendorName",
+              "purpose",
+              "expectedUsers",
+              "dataClass",
+              "needsSso",
+              "alternativesConsidered",
+              "internalSoftware",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "DepartmentSoftwareProposalResponseDto": {
         "type": "object",
@@ -139088,6 +139241,7 @@
                 "type": "object",
                 "properties": {
                   "proposalId": { "type": "string", "format": "uuid" },
+                  "kind": { "type": "string", "enum": ["CATALOG", "NEW_APPLICATION"] },
                   "department": {
                     "type": "object",
                     "properties": {
@@ -139098,8 +139252,8 @@
                     "required": ["id", "code", "name"],
                     "additionalProperties": false
                   },
-                  "applicationId": { "type": "string", "format": "uuid" },
-                  "applicationName": { "type": "string" },
+                  "applicationId": { "type": "string", "format": "uuid", "nullable": true },
+                  "applicationName": { "type": "string", "nullable": true },
                   "applicationLogoUrl": {
                     "description": "The https link to the logo image that the IT Admin pasted, or null. The server never checks it: it may be broken, so show the first letter of the name when the image does not load.",
                     "type": "string",
@@ -139108,6 +139262,62 @@
                   "planId": { "type": "string", "format": "uuid", "nullable": true },
                   "planName": { "type": "string", "nullable": true },
                   "reason": { "type": "string" },
+                  "intake": {
+                    "type": "object",
+                    "properties": {
+                      "softwareName": { "type": "string" },
+                      "homepageUrl": { "type": "string" },
+                      "vendorName": { "type": "string" },
+                      "purpose": { "type": "string" },
+                      "expectedUsers": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "dataClass": { "type": "string", "enum": ["NONE", "INTERNAL", "PERSONAL", "SENSITIVE"] },
+                      "needsSso": { "type": "boolean" },
+                      "integrationNote": { "type": "string", "nullable": true },
+                      "alternativesConsidered": { "type": "string" },
+                      "internalSoftware": { "type": "boolean" },
+                      "expectedPlanNote": { "type": "string", "nullable": true },
+                      "referenceUrl": { "type": "string", "nullable": true }
+                    },
+                    "required": [
+                      "softwareName",
+                      "homepageUrl",
+                      "vendorName",
+                      "purpose",
+                      "expectedUsers",
+                      "dataClass",
+                      "needsSso",
+                      "integrationNote",
+                      "alternativesConsidered",
+                      "internalSoftware",
+                      "expectedPlanNote",
+                      "referenceUrl"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "adminConsole": { "type": "boolean" },
+                      "sso": { "type": "boolean" },
+                      "memberExport": { "type": "boolean" },
+                      "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
+                      "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
+                      "dataLocation": { "type": "string" },
+                      "securityOpinion": { "type": "string", "nullable": true }
+                    },
+                    "required": [
+                      "adminConsole",
+                      "sso",
+                      "memberExport",
+                      "controlLevel",
+                      "securityEvidence",
+                      "dataLocation",
+                      "securityOpinion"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "state": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
                   "proposedBy": {
                     "type": "object",
@@ -139125,6 +139335,7 @@
                 },
                 "required": [
                   "proposalId",
+                  "kind",
                   "department",
                   "applicationId",
                   "applicationName",
@@ -139132,6 +139343,8 @@
                   "planId",
                   "planName",
                   "reason",
+                  "intake",
+                  "review",
                   "state",
                   "proposedBy",
                   "proposedAt",
@@ -139164,6 +139377,7 @@
                   "type": "object",
                   "properties": {
                     "proposalId": { "type": "string", "format": "uuid" },
+                    "kind": { "type": "string", "enum": ["CATALOG", "NEW_APPLICATION"] },
                     "department": {
                       "type": "object",
                       "properties": {
@@ -139174,8 +139388,8 @@
                       "required": ["id", "code", "name"],
                       "additionalProperties": false
                     },
-                    "applicationId": { "type": "string", "format": "uuid" },
-                    "applicationName": { "type": "string" },
+                    "applicationId": { "type": "string", "format": "uuid", "nullable": true },
+                    "applicationName": { "type": "string", "nullable": true },
                     "applicationLogoUrl": {
                       "description": "The https link to the logo image that the IT Admin pasted, or null. The server never checks it: it may be broken, so show the first letter of the name when the image does not load.",
                       "type": "string",
@@ -139184,6 +139398,66 @@
                     "planId": { "type": "string", "format": "uuid", "nullable": true },
                     "planName": { "type": "string", "nullable": true },
                     "reason": { "type": "string" },
+                    "intake": {
+                      "type": "object",
+                      "properties": {
+                        "softwareName": { "type": "string" },
+                        "homepageUrl": { "type": "string" },
+                        "vendorName": { "type": "string" },
+                        "purpose": { "type": "string" },
+                        "expectedUsers": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "dataClass": { "type": "string", "enum": ["NONE", "INTERNAL", "PERSONAL", "SENSITIVE"] },
+                        "needsSso": { "type": "boolean" },
+                        "integrationNote": { "type": "string", "nullable": true },
+                        "alternativesConsidered": { "type": "string" },
+                        "internalSoftware": { "type": "boolean" },
+                        "expectedPlanNote": { "type": "string", "nullable": true },
+                        "referenceUrl": { "type": "string", "nullable": true }
+                      },
+                      "required": [
+                        "softwareName",
+                        "homepageUrl",
+                        "vendorName",
+                        "purpose",
+                        "expectedUsers",
+                        "dataClass",
+                        "needsSso",
+                        "integrationNote",
+                        "alternativesConsidered",
+                        "internalSoftware",
+                        "expectedPlanNote",
+                        "referenceUrl"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "review": {
+                      "type": "object",
+                      "properties": {
+                        "adminConsole": { "type": "boolean" },
+                        "sso": { "type": "boolean" },
+                        "memberExport": { "type": "boolean" },
+                        "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
+                        "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
+                        "dataLocation": { "type": "string" },
+                        "securityOpinion": { "type": "string", "nullable": true }
+                      },
+                      "required": [
+                        "adminConsole",
+                        "sso",
+                        "memberExport",
+                        "controlLevel",
+                        "securityEvidence",
+                        "dataLocation",
+                        "securityOpinion"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "state": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
                     "proposedBy": {
                       "type": "object",
@@ -139201,6 +139475,7 @@
                   },
                   "required": [
                     "proposalId",
+                    "kind",
                     "department",
                     "applicationId",
                     "applicationName",
@@ -139208,6 +139483,8 @@
                     "planId",
                     "planName",
                     "reason",
+                    "intake",
+                    "review",
                     "state",
                     "proposedBy",
                     "proposedAt",
@@ -139242,6 +139519,34 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "DepartmentSoftwareAcceptanceBodyDto": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "planId": { "type": "string", "format": "uuid" },
+              "review": {
+                "type": "object",
+                "properties": {
+                  "adminConsole": { "type": "boolean" },
+                  "sso": { "type": "boolean" },
+                  "memberExport": { "type": "boolean" },
+                  "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
+                  "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
+                  "dataLocation": { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "securityOpinion": { "type": "string", "maxLength": 2000, "nullable": true }
+                },
+                "required": ["adminConsole", "sso", "memberExport", "controlLevel", "securityEvidence", "dataLocation"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["applicationId", "planId", "review"],
+            "additionalProperties": false
+          },
+          { "type": "object", "additionalProperties": {} }
+        ]
+      },
       "DepartmentSoftwareAcceptanceResponseDto": {
         "type": "object",
         "properties": {
@@ -139255,6 +139560,7 @@
                 "type": "object",
                 "properties": {
                   "proposalId": { "type": "string", "format": "uuid" },
+                  "kind": { "type": "string", "enum": ["CATALOG", "NEW_APPLICATION"] },
                   "department": {
                     "type": "object",
                     "properties": {
@@ -139265,8 +139571,8 @@
                     "required": ["id", "code", "name"],
                     "additionalProperties": false
                   },
-                  "applicationId": { "type": "string", "format": "uuid" },
-                  "applicationName": { "type": "string" },
+                  "applicationId": { "type": "string", "format": "uuid", "nullable": true },
+                  "applicationName": { "type": "string", "nullable": true },
                   "applicationLogoUrl": {
                     "description": "The https link to the logo image that the IT Admin pasted, or null. The server never checks it: it may be broken, so show the first letter of the name when the image does not load.",
                     "type": "string",
@@ -139275,6 +139581,62 @@
                   "planId": { "type": "string", "format": "uuid", "nullable": true },
                   "planName": { "type": "string", "nullable": true },
                   "reason": { "type": "string" },
+                  "intake": {
+                    "type": "object",
+                    "properties": {
+                      "softwareName": { "type": "string" },
+                      "homepageUrl": { "type": "string" },
+                      "vendorName": { "type": "string" },
+                      "purpose": { "type": "string" },
+                      "expectedUsers": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "dataClass": { "type": "string", "enum": ["NONE", "INTERNAL", "PERSONAL", "SENSITIVE"] },
+                      "needsSso": { "type": "boolean" },
+                      "integrationNote": { "type": "string", "nullable": true },
+                      "alternativesConsidered": { "type": "string" },
+                      "internalSoftware": { "type": "boolean" },
+                      "expectedPlanNote": { "type": "string", "nullable": true },
+                      "referenceUrl": { "type": "string", "nullable": true }
+                    },
+                    "required": [
+                      "softwareName",
+                      "homepageUrl",
+                      "vendorName",
+                      "purpose",
+                      "expectedUsers",
+                      "dataClass",
+                      "needsSso",
+                      "integrationNote",
+                      "alternativesConsidered",
+                      "internalSoftware",
+                      "expectedPlanNote",
+                      "referenceUrl"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "adminConsole": { "type": "boolean" },
+                      "sso": { "type": "boolean" },
+                      "memberExport": { "type": "boolean" },
+                      "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
+                      "securityEvidence": { "type": "string", "enum": ["SOC2", "ISO27001", "OTHER", "NONE"] },
+                      "dataLocation": { "type": "string" },
+                      "securityOpinion": { "type": "string", "nullable": true }
+                    },
+                    "required": [
+                      "adminConsole",
+                      "sso",
+                      "memberExport",
+                      "controlLevel",
+                      "securityEvidence",
+                      "dataLocation",
+                      "securityOpinion"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "state": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
                   "proposedBy": {
                     "type": "object",
@@ -139292,6 +139654,7 @@
                 },
                 "required": [
                   "proposalId",
+                  "kind",
                   "department",
                   "applicationId",
                   "applicationName",
@@ -139299,6 +139662,8 @@
                   "planId",
                   "planName",
                   "reason",
+                  "intake",
+                  "review",
                   "state",
                   "proposedBy",
                   "proposedAt",

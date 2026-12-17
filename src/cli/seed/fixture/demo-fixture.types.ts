@@ -582,16 +582,52 @@ export interface DemoDepartmentSoftware {
   items: { application: string; plan?: string; note?: string }[];
 }
 
-/** A proposal the head of a department makes to add a place of the catalog to its list, left waiting or rejected by its IT Admin with a reason. */
-export interface DemoSoftwareProposal {
-  key: string;
-  department: string;
-  application: string;
-  plan?: string;
-  reason: string;
-  outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED';
-  rejectionReason?: string;
-}
+/** A proposal the head of a department makes to add a place of the catalog or propose a NEW_APPLICATION (R2). */
+export type DemoSoftwareProposal =
+  | {
+      kind?: 'CATALOG';
+      key: string;
+      department: string;
+      application: string;
+      plan?: string;
+      reason: string;
+      outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+      rejectionReason?: string;
+    }
+  | {
+      kind: 'NEW_APPLICATION';
+      key: string;
+      department: string;
+      softwareName: string;
+      homepageUrl: string;
+      vendorName: string;
+      purpose: string;
+      expectedUsers: number;
+      dataClass: 'NONE' | 'INTERNAL' | 'PERSONAL' | 'SENSITIVE';
+      needsSso: boolean;
+      integrationNote?: string;
+      alternativesConsidered: string;
+      internalSoftware: boolean;
+      expectedPlanNote?: string;
+      referenceUrl?: string;
+      reason: string;
+      outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+      rejectionReason?: string;
+      acceptApplication?: {
+        functionalGroup: string;
+        dataSensitivity: 'LOW' | 'MEDIUM' | 'HIGH';
+        planName: string;
+        review: {
+          adminConsole: boolean;
+          sso: boolean;
+          memberExport: boolean;
+          controlLevel: 'FULL' | 'PARTIAL' | 'UNCONTROLLABLE';
+          securityEvidence: 'SOC2' | 'ISO27001' | 'OTHER' | 'NONE';
+          dataLocation: string;
+          securityOpinion?: string;
+        };
+      };
+    };
 
 export interface DemoRenewal {
   subscription: string;
