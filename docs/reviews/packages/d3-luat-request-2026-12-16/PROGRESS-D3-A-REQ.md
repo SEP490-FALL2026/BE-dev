@@ -86,8 +86,28 @@ Nhánh: `feat/d3-a-req` (từ `origin/dev`).
 
 ---
 
+## Sửa sau review (18/12)
+
+- **SHA code cuối:** `e853b3ec578e4457b2c2a6c9cbb11f5f473eb4e9`
+- **Commits:**
+  - `dc9679921` (**X1**): chỉnh `POST /api/v1/department-software-proposals/{id}/acceptance` có `requestBody.required = false` trong OpenAPI với schema `newApplicationAcceptanceBodySchema` (`applicationId`, `planId`, `review` bắt buộc; bỏ nhánh `z.record`) và mô tả `"Chỉ dùng cho đề xuất \`NEW_APPLICATION\`; đề xuất \`CATALOG\` không cần body, mọi body gửi kèm bị bỏ qua."`; runtime `CATALOG` bỏ qua mọi JSON body, `NEW_APPLICATION` vẫn validate trả `422 VALIDATION_ERROR`; thêm test `X1-a..d`; xuất lại `openapi.json` (`pnpm openapi:export`).
+  - `e853b3ec5` (**X2**): gỡ các cửa case B còn sót trong `catalog` (`CatalogApi.adoptPlanQuotePrice`, `PlanFactsService.adoptQuotePrice`, `PlanQuotePriceService`, `canAdoptQuotePrice`, `CatalogApi.registerInternalSoftware`, `src/modules/catalog/internal-software-registration/`, test riêng và ghi chú ở `src/modules/catalog/README.md`), giữ `CatalogApi.findCatalogEntryOfSoftware` và `getVendorName`; cập nhật `docs/generated/module-graph.md` (`pnpm arch:graph`).
+- **Bằng chứng `git grep` trước khi xóa (X2, trên `897c90ad2`):** `0` caller ngoài định nghĩa, module wiring, test riêng và tài liệu lịch sử `docs/workspace/items/*` cho toàn bộ 7 ký hiệu (`adoptPlanQuotePrice`, `adoptQuotePrice`, `registerInternalSoftware`, `internal-software-registration`, `InternalSoftwareRegistration`, `PlanQuotePriceService`, `canAdoptQuotePrice`).
+- **Kiểm tra trên máy:**
+  - Sau X1 (`dc9679921`): `prettier`, `eslint`, `tsc --noEmit`, 8 suite OpenAPI/HTTP (`department-software-proposals`, `openapi-presentation`, `openapi-request-rules`, `openapi-response-examples`, `openapi-dialect`, `openapi-input-enums`, `openapi-runtime-responses`, `api-inventory`) — **8/8 suites, 106/106 tests**.
+  - Sau X2 (`e853b3ec5`): `pnpm rules:check` (`0 errors`), `pnpm rules:format`, `pnpm format:check`, `eslint` trên các tệp sửa, `pnpm typecheck`, `pnpm arch:check` (`3834 modules, 20578 dependencies`, `0 violations`), `pnpm arch:docs:check`, `pnpm jest src/modules/catalog src/modules/licensing/department-tools` (**122/122 suites, 1267/1267 tests**), `pnpm test:gates` (**19/19 suites, 375/375 tests**), `node --test scripts/verify/capability-graph.test.mjs` (**28/28 tests**).
+- **Đột biến trên máy (trên `e853b3ec5`, đã hoàn tác sạch bằng `git checkout --`, không dùng `git stash`):**
+  - `MUT-X1a` (đổi `required: false` → `required: true` tại `src/modules/licensing/department-tools/department-software-proposals.controller.ts`): `test/http/licensing/department-software-proposals.http-spec.ts` fail 1/44 (`X1-d`: `Expected: false, Received: true`).
+  - `MUT-X1b` (parse `parseAcceptanceBody(rawBody)` trước nhánh `NEW_APPLICATION` tại `src/modules/licensing/department-tools/department-software-proposal.service.ts`): `test/http/licensing/department-software-proposals.http-spec.ts` fail 2/44 (`X1-a` & `X1-b`: `expected 200 "OK", got 422 "Unprocessable Entity"`).
+- **CI & Nightly trên SHA `e853b3ec578e4457b2c2a6c9cbb11f5f473eb4e9`:**
+  - Backend CI: [50183904347](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50183904347) — xanh **8/8 jobs** (`select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration (1..3)`).
+  - Backend nightly: [50183911232](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50183911232) — xanh **6/6 jobs** (`integration (1..3)`, `integration-inband`, `mutation`, `flows`).
+
+---
+
 ## Bảng GAP
 
 | Mã | Task | Tệp | Việc thấy | Đề xuất |
 | --- | --- | --- | --- | --- |
 | GAP-1 | R2 | `department-software.http-errors.ts` | SPEC §3 R2.3 & §5 VD-7 ghi mã lỗi `DEPARTMENT_SOFTWARE.PROPOSAL_OPEN (mã có sẵn)`, trong khi mã thật có sẵn trong repo là `DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN` | Giữ nguyên mã có sẵn `DEPARTMENT_SOFTWARE.PROPOSAL_ALREADY_OPEN` để giữ tương thích test/OpenAPI `CATALOG` hiện có |
+| GAP-2 | R12 | `prisma/migrations/20261231010100_requests_drop_new_software/migration.sql` | Migration M4 không ghi `BEGIN;`/`COMMIT;` tường minh để chạy trọn trong giao dịch mặc định của `prisma migrate deploy` và báo nguyên vẹn lỗi `P0001` | Đã chốt `D18-B` — giữ nguyên M4, không chỉnh sửa lại migration |
