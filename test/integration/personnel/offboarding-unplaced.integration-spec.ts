@@ -20,7 +20,7 @@ describe('unplaced employee offboarding and first placement (integration, real P
     await h.start();
     des = await h.departmentWithUnit('P-DES');
     tool = await h.subscription(60, 'K2');
-    await h.describePlan(tool, true, 'Xuất dữ liệu trước khi gỡ');
+    await h.describePlan(tool, 'Xuất dữ liệu trước khi gỡ');
   }, 300000);
 
   afterAll(async () => {
@@ -431,7 +431,8 @@ describe('unplaced employee offboarding and first placement (integration, real P
 
       // Still no duty, and no wait on the claim.
       const [right] = await rightsOf(wire.id);
-      expect(right).toMatchObject({ dataLossOnRemoval: true, handover: null });
+      expect(right).toMatchObject({ handover: null });
+      expect(right).not.toHaveProperty('dataLossOnRemoval');
       const taskId = right.revocation?.taskId ?? '';
       await designateIt(person.employeeId, [{ workKind: 'PROVISIONING_TASK', workId: taskId }]);
       await h.claim(taskId).expect(200);

@@ -6,6 +6,8 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { WorkspaceNotResponsibleError, WorkspaceStaleError } from '../workspace/workspace.errors';
 import {
   PlanNameInvalidError,
+  PlanTierInvalidError,
+  PlanTierInUseError,
   PlanK1AnnualHasRunningGrantsError,
   PlanK1AnnualNotOfferedError,
   PlanNoteInvalidError,
@@ -23,7 +25,6 @@ import {
   PlanPricingModelNotApplicableError,
   PlanPricingModelNotDerivedError,
   PlanControlLevelRequiredError,
-  PlanDataLossNoteRequiredError,
   PlanInUseBlocksChangeError,
   PlanKeyBindingNotApplicableError,
   PlanTermsBlockTypeChangeError,
@@ -47,6 +48,9 @@ const refuse = (status: HttpStatus, code: string, message: string, details?: Rec
 /** Maps the errors of the plan routes to their HTTP answers; anything unknown goes on unchanged. */
 export function toPlanApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  if (error instanceof PlanTierInvalidError)
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'VALIDATION_ERROR', error.message);
+  if (error instanceof PlanTierInUseError) return refuse(HttpStatus.CONFLICT, 'PLAN.TIER_IN_USE', error.message);
   if (error instanceof PlanNameInvalidError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.NAME_INVALID', error.message);
   if (error instanceof PlanNoteInvalidError)
@@ -87,8 +91,6 @@ export function toPlanApiException(error: unknown): unknown {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.REFERENCE_PRICE_NOT_APPLICABLE', error.message);
   if (error instanceof PlanControlLevelRequiredError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.CONTROL_LEVEL_REQUIRED', error.message);
-  if (error instanceof PlanDataLossNoteRequiredError)
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.DATA_LOSS_NOTE_REQUIRED', error.message);
   if (error instanceof PlanUpdateEmptyError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.UPDATE_EMPTY', error.message);
   if (error instanceof PlanAdminConsoleNotApplicableError)
@@ -160,6 +162,7 @@ const example = (error: Error) => errorExampleOf(toPlanApiException(error));
 export const PLAN_ERROR_EXAMPLES = {
   NOT_FOUND: example(new PlanNotFoundError()),
   NAME_TAKEN: example(new PlanNameTakenError({ id: '<plan-id>', name: 'Team', provisioningType: 'K2' })),
+  TIER_IN_USE: example(new PlanTierInUseError()),
   NAME_INVALID: example(new PlanNameInvalidError()),
   NOTE_INVALID: example(new PlanNoteInvalidError()),
   APPLICATION_NOT_FOUND: example(new PlanApplicationNotFoundError()),
@@ -174,7 +177,6 @@ export const PLAN_ERROR_EXAMPLES = {
   REFERENCE_PRICE_NOT_APPLICABLE: example(new PlanReferencePriceNotApplicableError()),
   REFERENCE_COMMITMENT_NOT_APPLICABLE: example(new PlanReferenceCommitmentNotApplicableError()),
   CONTROL_LEVEL_REQUIRED: example(new PlanControlLevelRequiredError()),
-  DATA_LOSS_NOTE_REQUIRED: example(new PlanDataLossNoteRequiredError()),
   UPDATE_EMPTY: example(new PlanUpdateEmptyError()),
   ADMIN_CONSOLE_NOT_APPLICABLE: example(new PlanAdminConsoleNotApplicableError()),
   KEY_BINDING_NOT_APPLICABLE: example(new PlanKeyBindingNotApplicableError()),

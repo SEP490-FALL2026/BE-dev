@@ -16,7 +16,6 @@ import {
   AccessRequestOtherPlanRequestOpenError,
   AccessRequestSwitchSourceBusyError,
   AccessRequestSwitchSourceInvalidError,
-  AccessRequestOpenLimitReachedError,
   AccessRequestOpenRequestExistsError,
   AccessRequestEmployeeRequiredError,
   AccessRequestNotDraftError,
@@ -156,13 +155,6 @@ export function toAccessRequestApiException(error: unknown): unknown {
       details: { requestId: error.requestId },
     });
   }
-  if (error instanceof AccessRequestOpenLimitReachedError) {
-    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
-      code: 'ACCESS_REQUEST.OPEN_LIMIT_REACHED',
-      message: error.message,
-      details: { limit: error.limit, resetsOn: error.resetsOn },
-    });
-  }
   if (error instanceof AccessRequestNotAssigneeError) {
     return refuse(HttpStatus.FORBIDDEN, 'ACCESS_REQUEST.NOT_THE_ASSIGNEE', error.message);
   }
@@ -263,7 +255,6 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
   SWITCH_SOURCE_INVALID: example(new AccessRequestSwitchSourceInvalidError('NOT_HELD')),
   SWITCH_SOURCE_BUSY: example(new AccessRequestSwitchSourceBusyError('RENEWAL_OPEN', '<request-id>')),
   OPEN_REQUEST_EXISTS: example(new AccessRequestOpenRequestExistsError('<request-id>')),
-  OPEN_LIMIT_REACHED: example(new AccessRequestOpenLimitReachedError(10, '2026-11-16')),
   NOT_ASSIGNEE: example(new AccessRequestNotAssigneeError()),
   EMPLOYEE_REQUIRED: example(new AccessRequestEmployeeRequiredError()),
   GROUP_USES_LINES: example(new AccessRequestGroupUsesLinesError()),

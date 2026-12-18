@@ -25311,7 +25311,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25424,17 +25424,6 @@
                       "error": {
                         "code": "PLAN.CONTROL_LEVEL_REQUIRED",
                         "message": "A plan of kind K1, K2 or K4 names its default control level.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.DATA_LOSS_NOTE_REQUIRED": {
-                    "summary": "A plan marked as losing data on removal says in the note what is lost.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.DATA_LOSS_NOTE_REQUIRED",
-                        "message": "A plan marked as losing data on removal says in the note what is lost.",
                         "requestId": "req_example"
                       }
                     }
@@ -25873,7 +25862,7 @@
             }
           },
           "409": {
-            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
+            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A tier change cannot leave open lines of the same period with different tiers (PLAN.TIER_IN_USE). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25886,6 +25875,17 @@
                         "code": "PLAN.NAME_TAKEN",
                         "message": "The application already has a plan with this name.",
                         "details": { "existing": { "id": "<plan-id>", "name": "Team", "provisioningType": "K2" } },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.TIER_IN_USE": {
+                    "summary": "The tier conflicts with another open line of a subscription period.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.TIER_IN_USE",
+                        "message": "The tier conflicts with another open line of a subscription period.",
                         "requestId": "req_example"
                       }
                     }
@@ -25982,7 +25982,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -26073,17 +26073,6 @@
                       "error": {
                         "code": "PLAN.CONTROL_LEVEL_REQUIRED",
                         "message": "A plan of kind K1, K2 or K4 names its default control level.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.DATA_LOSS_NOTE_REQUIRED": {
-                    "summary": "A plan marked as losing data on removal says in the note what is lost.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.DATA_LOSS_NOTE_REQUIRED",
-                        "message": "A plan marked as losing data on removal says in the note what is lost.",
                         "requestId": "req_example"
                       }
                     }
@@ -28621,7 +28610,7 @@
             }
           },
           "409": {
-            "description": "The plan is a K2 or K4 plan and another live subscription (a draft, or active and not continued by a later period, not ended) already exists in the same workspace: add seats to that one, renew it, or choose a different workspace instead (SUBSCRIPTION.DUPLICATE_PLAN, details.subscriptionIds, nothing is written). A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT).",
+            "description": "The plan is a K2 or K4 plan and another live subscription (a draft, or active and not continued by a later period, not ended) already exists in the same workspace: add seats to that one, renew it, or choose a different workspace instead (SUBSCRIPTION.DUPLICATE_PLAN, details.subscriptionIds, nothing is written). A period cannot hold more than 20 lines (SUBSCRIPTION.LINES_LIMIT). Its open lines must share a tier (SUBSCRIPTION.TIER_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -28646,6 +28635,17 @@
                         "code": "SUBSCRIPTION.LINES_LIMIT",
                         "message": "A subscription period can have at most 20 lines.",
                         "details": { "limit": 20 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.TIER_MISMATCH": {
+                    "summary": "The active lines of a subscription period must have the same tier.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.TIER_MISMATCH",
+                        "message": "The active lines of a subscription period must have the same tier.",
                         "requestId": "req_example"
                       }
                     }
@@ -30340,7 +30340,7 @@
             }
           },
           "409": {
-            "description": "Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), or period already has 20 lines (SUBSCRIPTION.LINES_LIMIT).",
+            "description": "Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), period already has 20 lines (SUBSCRIPTION.LINES_LIMIT), or the open lines would have different tiers (SUBSCRIPTION.TIER_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -30376,6 +30376,17 @@
                         "code": "SUBSCRIPTION.LINES_LIMIT",
                         "message": "A subscription period can have at most 20 lines.",
                         "details": { "limit": 20 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.TIER_MISMATCH": {
+                    "summary": "The active lines of a subscription period must have the same tier.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.TIER_MISMATCH",
+                        "message": "The active lines of a subscription period must have the same tier.",
                         "requestId": "req_example"
                       }
                     }
@@ -31161,7 +31172,7 @@
         },
         "responses": {
           "201": {
-            "description": "Records a VENDOR_RECORD seat change (out-of-process or reconciliation) on the subscription line ledger.",
+            "description": "Reconcile the seat count with the vendor by recording a VENDOR_RECORD seat change on the subscription line ledger.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31478,7 +31489,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Record a vendor-side seat correction on a subscription line",
+        "summary": "Reconcile the seat count of a subscription line with the vendor",
         "tags": ["subscription-lines"]
       }
     },
@@ -94893,7 +94904,7 @@
             }
           },
           "422": {
-            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 12 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
+            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 12 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. Nothing changes: the draft stays, to be saved again with another time of use.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -95025,18 +95036,6 @@
                         "code": "ACCESS_REQUEST.K1_ANNUAL_CONTRACT_TOO_SHORT",
                         "message": "The person’s contract ends before the 12-month K1 annual commitment completes.",
                         "details": { "contractEndDate": "2027-03-31" },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "ACCESS_REQUEST.OPEN_LIMIT_REACHED": {
-                    "summary": "The person was already named in as many requests for new access this week as they may.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "ACCESS_REQUEST.OPEN_LIMIT_REACHED",
-                        "message": "The person was already named in as many requests for new access this week as they may.",
-                        "details": { "limit": 10, "resetsOn": "2026-11-16" },
                         "requestId": "req_example"
                       }
                     }
@@ -95597,7 +95596,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 12 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). The time of use follows the kind of the plan: 1 to 12 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -95637,18 +95636,6 @@
                           "party": "REQUESTER",
                           "employeeIds": ["<employee-id>"]
                         },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "ACCESS_REQUEST.OPEN_LIMIT_REACHED": {
-                    "summary": "The person was already named in as many requests for new access this week as they may.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "ACCESS_REQUEST.OPEN_LIMIT_REACHED",
-                        "message": "The person was already named in as many requests for new access this week as they may.",
-                        "details": { "limit": 10, "resetsOn": "2026-11-16" },
                         "requestId": "req_example"
                       }
                     }
@@ -99514,7 +99501,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the name, the homepage, the purpose, the company data that will go through the software and the term are required; existingApplicationId and plannedPlanName go together. The application named does not exist (ASSESSMENT.REFERENCE_NOT_FOUND, details.field existingApplicationId). The sender is the spending approver (REQUEST_PARTY.INELIGIBLE). A proposal counts as a request for new access: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The kind of plan is not known yet, so the term takes 1 to 12 months or none (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); a contractor, a freelancer or an intern gives the months (ACCESS_REQUEST.TERM_REQUIRED, and TERM_LONG_TERM_NOT_ALLOWED for a right with no end), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the name, the homepage, the purpose, the company data that will go through the software and the term are required; existingApplicationId and plannedPlanName go together. The application named does not exist (ASSESSMENT.REFERENCE_NOT_FOUND, details.field existingApplicationId). The sender is the spending approver (REQUEST_PARTY.INELIGIBLE). The kind of plan is not known yet, so the term takes 1 to 12 months or none (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); a contractor, a freelancer or an intern gives the months (ACCESS_REQUEST.TERM_REQUIRED, and TERM_LONG_TERM_NOT_ALLOWED for a right with no end), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99555,18 +99542,6 @@
                           "party": "REQUESTER",
                           "employeeIds": ["<employee-id>"]
                         },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "ACCESS_REQUEST.OPEN_LIMIT_REACHED": {
-                    "summary": "The person was already named in as many requests for new access this week as they may.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "ACCESS_REQUEST.OPEN_LIMIT_REACHED",
-                        "message": "The person was already named in as many requests for new access this week as they may.",
-                        "details": { "limit": 10, "resetsOn": "2026-11-16" },
                         "requestId": "req_example"
                       }
                     }
@@ -106832,7 +106807,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a new request judged by GH-2 (ACCESS_REQUEST.OPEN_LIMIT_REACHED). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and at most one of extensionMonths and deprecated longTerm are accepted (an end date is not given: the system works it out). Omitting extensionMonths renews until 31 December of the start year (12 months for K1 annual). Sending longTerm: true returns 422 ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED. The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, details.opensOn and details.windowDays, BR-MF1-08a). Months follow the plan kind: 1 to 12 for a plan bought by the month and 1 to 12 for the others (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE); K4 is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a fixed-term person whose contract ends before the new period begins is refused (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Sender or holder cannot be spending approver (REQUEST_PARTY.INELIGIBLE). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -106953,18 +106928,6 @@
                           "party": "BENEFICIARY",
                           "employeeIds": ["<employee-id>"]
                         },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "ACCESS_REQUEST.OPEN_LIMIT_REACHED": {
-                    "summary": "The person was already named in as many requests for new access this week as they may.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "ACCESS_REQUEST.OPEN_LIMIT_REACHED",
-                        "message": "The person was already named in as many requests for new access this week as they may.",
-                        "details": { "limit": 10, "resetsOn": "2026-11-16" },
                         "requestId": "req_example"
                       }
                     }
@@ -107110,7 +107073,7 @@
             }
           },
           "403": {
-            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). The Super Admin does not submit.",
+            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). For a seat purchase invoice, the IT Admin who recorded the purchase can preview and submit it. After it is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -107260,7 +107223,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -107494,7 +107457,7 @@
         },
         "responses": {
           "201": {
-            "description": "The invoice is kept as it was read against its request or subscription (the invoice of a subscription, a period, a renewal or a seat purchase, and that of a license lot not bought for a request, is submitted only by the IT Admin who answers for it; one for a request is submitted by the IT Admin of the department of the request), with its files, and Finance is told. Nothing is spent until Finance signs. The amounts are what was taken out in dong; the count and the price of one are what the invoice says in the currency it states.",
+            "description": "The invoice is kept as it was read against its request or subscription (the invoice of a subscription, a period or a renewal, and that of a license lot not bought for a request, is submitted only by the IT Admin who answers for it; a seat purchase invoice can also be submitted by the IT Admin who recorded the purchase; one for a request is submitted by the IT Admin of the department of the request), with its files, and Finance is told. Nothing is spent until Finance signs. The amounts are what was taken out in dong; the count and the price of one are what the invoice says in the currency it states.",
             "content": {
               "application/json": {
                 "schema": {
@@ -107560,7 +107523,7 @@
             }
           },
           "403": {
-            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). The Super Admin does not submit.",
+            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). For a seat purchase invoice, the IT Admin who recorded the purchase can preview and submit it. After it is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -107721,7 +107684,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -108171,7 +108134,7 @@
         },
         "responses": {
           "201": {
-            "description": "A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.",
+            "description": "A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now; a returned seat purchase invoice can also be submitted again by the IT Admin who submitted that returned invoice) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.",
             "content": {
               "application/json": {
                 "schema": {
@@ -108237,7 +108200,7 @@
             }
           },
           "403": {
-            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). The Super Admin does not submit.",
+            "description": "The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). For a seat purchase invoice, the IT Admin who recorded the purchase can preview and submit it. After it is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -108431,7 +108394,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -130715,7 +130678,6 @@
                       "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                     },
                     "revocationNote": { "type": "string", "nullable": true },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "grantReason": { "type": "string", "nullable": true },
                     "effectiveFrom": { "type": "string" },
                     "validUntil": { "type": "string", "nullable": true },
@@ -130807,7 +130769,6 @@
                     "plan",
                     "provisioningType",
                     "revocationNote",
-                    "dataLossOnRemoval",
                     "grantReason",
                     "effectiveFrom",
                     "validUntil",
@@ -131002,7 +130963,6 @@
                       "type": "boolean",
                       "description": "A task can take the seat away; false for the kinds with no revocation yet."
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "revocationNote": {
                       "description": "The note of the plan on how the seat is taken away.",
                       "type": "string",
@@ -131019,7 +130979,6 @@
                     "plan",
                     "provisioningType",
                     "revocable",
-                    "dataLossOnRemoval",
                     "revocationNote",
                     "revocationUnderWay"
                   ],
@@ -131158,7 +131117,6 @@
                       "type": "boolean",
                       "description": "A task can take the seat away; false for the kinds with no revocation yet."
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "revocationNote": {
                       "description": "The note of the plan on how the seat is taken away.",
                       "type": "string",
@@ -131175,7 +131133,6 @@
                     "plan",
                     "provisioningType",
                     "revocable",
-                    "dataLossOnRemoval",
                     "revocationNote",
                     "revocationUnderWay"
                   ],
@@ -133727,6 +133684,7 @@
             "properties": {
               "name": { "type": "string", "maxLength": 1000 },
               "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+              "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -133734,7 +133692,6 @@
               },
               "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
               "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED"] },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -133837,6 +133794,7 @@
                     "enum": ["K1", "K2", "K3", "K4", "K5"],
                     "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                   },
+                  "tier": { "type": "string", "nullable": true },
                   "keyBinding": {
                     "type": "string",
                     "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -133853,7 +133811,6 @@
                     "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                     "nullable": true
                   },
-                  "dataLossOnRemoval": { "type": "boolean" },
                   "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
                   "hasAdminConsole": { "type": "boolean" },
                   "referencePrice": {
@@ -133883,10 +133840,10 @@
                   "applicationLogoUrl",
                   "name",
                   "provisioningType",
+                  "tier",
                   "keyBinding",
                   "pricingModel",
                   "controlLevel",
-                  "dataLossOnRemoval",
                   "sharingPolicy",
                   "hasAdminConsole",
                   "referencePrice",
@@ -134052,6 +134009,7 @@
                       "enum": ["K1", "K2", "K3", "K4", "K5"],
                       "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
                     },
+                    "tier": { "type": "string", "nullable": true },
                     "keyBinding": {
                       "type": "string",
                       "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134068,7 +134026,6 @@
                       "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                       "nullable": true
                     },
-                    "dataLossOnRemoval": { "type": "boolean" },
                     "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
                     "hasAdminConsole": { "type": "boolean" },
                     "referencePrice": {
@@ -134097,10 +134054,10 @@
                     "applicationLogoUrl",
                     "name",
                     "provisioningType",
+                    "tier",
                     "keyBinding",
                     "pricingModel",
                     "controlLevel",
-                    "dataLossOnRemoval",
                     "sharingPolicy",
                     "hasAdminConsole",
                     "referencePrice",
@@ -134143,6 +134100,7 @@
           "applicationId": { "type": "string", "format": "uuid" },
           "name": { "type": "string", "maxLength": 1000 },
           "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+          "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -134154,7 +134112,6 @@
           },
           "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE"] },
           "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-          "dataLossOnRemoval": { "type": "boolean" },
           "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED"] },
           "hasAdminConsole": { "type": "boolean" },
           "referencePrice": {
@@ -134201,6 +134158,7 @@
                 "enum": ["K1", "K2", "K3", "K4", "K5"],
                 "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
               },
+              "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134217,7 +134175,6 @@
                 "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                 "nullable": true
               },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -134247,10 +134204,10 @@
               "applicationLogoUrl",
               "name",
               "provisioningType",
+              "tier",
               "keyBinding",
               "pricingModel",
               "controlLevel",
-              "dataLossOnRemoval",
               "sharingPolicy",
               "hasAdminConsole",
               "referencePrice",
@@ -134290,6 +134247,7 @@
                 "enum": ["K1", "K2", "K3", "K4", "K5"],
                 "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
               },
+              "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -134306,7 +134264,6 @@
                 "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null],
                 "nullable": true
               },
-              "dataLossOnRemoval": { "type": "boolean" },
               "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
               "hasAdminConsole": { "type": "boolean" },
               "referencePrice": {
@@ -134415,10 +134372,10 @@
               "applicationLogoUrl",
               "name",
               "provisioningType",
+              "tier",
               "keyBinding",
               "pricingModel",
               "controlLevel",
-              "dataLossOnRemoval",
               "sharingPolicy",
               "hasAdminConsole",
               "referencePrice",
@@ -134441,6 +134398,7 @@
         "properties": {
           "name": { "type": "string", "maxLength": 1000 },
           "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
+          "tier": { "type": "string", "minLength": 1, "maxLength": 100, "nullable": true },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -134453,7 +134411,6 @@
           },
           "controlLevel": { "type": "string", "enum": ["FULL", "PARTIAL", "UNCONTROLLABLE", null], "nullable": true },
           "revocationNote": { "type": "string", "maxLength": 5000, "nullable": true },
-          "dataLossOnRemoval": { "type": "boolean" },
           "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
           "hasAdminConsole": { "type": "boolean" },
           "referencePrice": {
@@ -138467,8 +138424,7 @@
                 "nullable": true
               },
               "vendorName": { "type": "string", "nullable": true },
-              "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true },
-              "dataLossOnRemoval": { "type": "boolean" }
+              "sharingPolicy": { "type": "string", "enum": ["ALLOWED", "NOT_ALLOWED", null], "nullable": true }
             },
             "required": [
               "id",
@@ -138480,8 +138436,7 @@
               "canSubmit",
               "submitBlockedReason",
               "vendorName",
-              "sharingPolicy",
-              "dataLossOnRemoval"
+              "sharingPolicy"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -141131,17 +141086,9 @@
                           "type": "string",
                           "enum": ["K1", "K2", "K3", "K4", "K5"],
                           "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                        },
-                        "dataLossOnRemoval": { "type": "boolean" }
+                        }
                       },
-                      "required": [
-                        "planId",
-                        "planName",
-                        "applicationId",
-                        "applicationName",
-                        "provisioningType",
-                        "dataLossOnRemoval"
-                      ],
+                      "required": ["planId", "planName", "applicationId", "applicationName", "provisioningType"],
                       "additionalProperties": false
                     },
                     "expectedEndDate": { "type": "string" },
@@ -160102,28 +160049,14 @@
                   "limits": {
                     "type": "object",
                     "properties": {
-                      "openNewCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                      "openNewMax": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      },
-                      "resetsOn": { "type": "string" },
                       "refusal": {
                         "type": "string",
-                        "enum": [
-                          "HAS_OPEN_REQUEST",
-                          "OPEN_LIMIT_REACHED",
-                          "HOLDS_OTHER_PLAN",
-                          "OTHER_PLAN_REQUEST_OPEN",
-                          null
-                        ],
+                        "enum": ["HAS_OPEN_REQUEST", "HOLDS_OTHER_PLAN", "OTHER_PLAN_REQUEST_OPEN", null],
                         "nullable": true
                       },
                       "openRequestId": { "type": "string", "format": "uuid", "nullable": true }
                     },
-                    "required": ["openNewCount", "openNewMax", "resetsOn", "refusal", "openRequestId"],
+                    "required": ["refusal", "openRequestId"],
                     "additionalProperties": false
                   },
                   "limitExemption": { "type": "string", "enum": ["ROLE_ENDED", null], "nullable": true },
@@ -164323,6 +164256,21 @@
                       "minimum": 0
                     },
                     "dueOn": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "plan": {
                       "type": "object",
                       "properties": {
@@ -164477,6 +164425,7 @@
                     "openedAt",
                     "slaWorkingDays",
                     "dueOn",
+                    "planSwitch",
                     "plan",
                     "softwareName",
                     "requester",
@@ -165330,6 +165279,21 @@
                       "minimum": 0
                     },
                     "dueOn": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "plan": {
                       "type": "object",
                       "properties": {
@@ -165420,6 +165384,7 @@
                     "assignedAt",
                     "slaWorkingDays",
                     "dueOn",
+                    "planSwitch",
                     "plan",
                     "softwareName",
                     "requester",
@@ -165489,6 +165454,21 @@
                     "boundaryState": {
                       "type": "string",
                       "enum": ["PENDING", "ACCEPTED", "REJECTED", null],
+                      "nullable": true
+                    },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
                       "nullable": true
                     },
                     "plan": {
@@ -165602,6 +165582,7 @@
                     "type",
                     "lineCount",
                     "boundaryState",
+                    "planSwitch",
                     "plan",
                     "department",
                     "beneficiary",
@@ -168792,7 +168773,6 @@
                         "TERM_REQUIRED",
                         "TERM_LONG_TERM_NOT_ALLOWED",
                         "TERM_CONTRACT_ENDED",
-                        "OPEN_LIMIT_REACHED",
                         "DUPLICATE_LINE",
                         null
                       ],
@@ -170158,6 +170138,21 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "planSwitch": {
+                      "type": "object",
+                      "properties": {
+                        "fromAssignmentId": { "type": "string", "format": "uuid" },
+                        "fromPlan": {
+                          "type": "object",
+                          "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                          "required": ["id", "name"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["fromAssignmentId", "fromPlan"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "ticketRef": {
                       "type": "object",
                       "properties": {
@@ -170191,6 +170186,7 @@
                     "canWithdraw",
                     "involvement",
                     "myLine",
+                    "planSwitch",
                     "ticketRef"
                   ],
                   "additionalProperties": false

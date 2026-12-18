@@ -1,9 +1,9 @@
 import { DONG } from '../../../core/money/money';
 import { normalizeDisplayName } from '../../../core/display-name';
+import { searchKey } from '../../../core/search-key';
 import {
   PlanControlLevelRequiredError,
   PlanK1AnnualNotOfferedError,
-  PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
   PlanPricingModelNotApplicableError,
@@ -67,8 +67,6 @@ export interface PlanShape {
   provisioningType: ProvisioningType;
   pricingModel: PricingModel | null;
   controlLevel: string | null;
-  dataLossOnRemoval: boolean;
-  revocationNote: string | null;
 }
 
 /**
@@ -87,7 +85,6 @@ export function assertPlanShape(plan: PlanShape): void {
     if (plan.pricingModel === null && plan.provisioningType !== 'K4') throw new PlanPricingModelRequiredError();
     if (plan.controlLevel === null) throw new PlanControlLevelRequiredError();
   }
-  if (plan.dataLossOnRemoval && plan.revocationNote === null) throw new PlanDataLossNoteRequiredError();
 }
 
 /**
@@ -220,4 +217,8 @@ export function referenceCommitmentOnKindChange(from: ProvisioningType, to: Prov
   if (from === to) return 'KEEP';
 
   return to === 'K1' || to === 'K2' ? 'KEEP' : 'CLEAR';
+}
+
+export function samePlanTier(first: string | null, second: string | null): boolean {
+  return first === null || second === null ? first === second : searchKey(first) === searchKey(second);
 }

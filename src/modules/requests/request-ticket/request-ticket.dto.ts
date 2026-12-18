@@ -41,7 +41,6 @@ export const TICKET_ITEM_REASONS = [
   'HAS_OPEN_REQUEST',
   'DUPLICATE_IN_TICKET',
   'DUPLICATE_APPLICATION_IN_TICKET',
-  'OPEN_LIMIT_REACHED',
 ] as const;
 
 export const ticketItemReasonSchema = z.enum(TICKET_ITEM_REASONS);
@@ -52,7 +51,6 @@ export const ticketItemRefusalSchema = z.strictObject({
   reason: ticketItemReasonSchema,
   duplicateOfPosition: z.number().int().positive().optional(),
   openRequestId: z.uuid().optional(),
-  resetsOn: z.string().optional(),
   contractEndDate: z.string().nullable().optional(),
   maxMonths: z.number().int().positive().optional(),
   provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).optional().meta({

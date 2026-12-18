@@ -34,7 +34,6 @@ function serviceWith(rows: MyRightRow[]) {
       applicationName: 'Office',
       provisioningType: 'K4',
       revocationNote: 'Uninstall from the device',
-      dataLossOnRemoval: true,
     },
     {
       planId: PLAN_K1,
@@ -43,7 +42,6 @@ function serviceWith(rows: MyRightRow[]) {
       applicationName: 'Notion',
       provisioningType: 'K1',
       revocationNote: null,
-      dataLossOnRemoval: false,
     },
   ]);
   const service = new MySoftwareService(

@@ -23,13 +23,13 @@ export interface PlanRecord {
   applicationLogoUrl: string | null;
   applicationKind: ApplicationKind;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   /** How a K4 plan is bound once bought; null for every other kind. */
   keyBinding: KeyBinding | null;
   pricingModel: PricingModel | null;
   controlLevel: ControlLevel | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: SharingPolicy | null;
   /** A `K4` plan the company administers through a console of the vendor (`R-53`); false for every other kind. */
   hasAdminConsole: boolean;
@@ -109,12 +109,12 @@ export interface NewPlan {
   organizationId: string;
   applicationId: string;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   keyBinding: KeyBinding | null;
   pricingModel: PricingModel | null;
   controlLevel: ControlLevel | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: SharingPolicy | null;
   hasAdminConsole: boolean;
   referencePrice: ReferencePrice | null;
@@ -122,13 +122,13 @@ export interface NewPlan {
 }
 
 export interface PlanChanges {
+  tier?: string | null;
   name?: string;
   provisioningType?: ProvisioningType;
   keyBinding?: KeyBinding | null;
   pricingModel?: PricingModel | null;
   controlLevel?: ControlLevel | null;
   revocationNote?: string | null;
-  dataLossOnRemoval?: boolean;
   sharingPolicy?: SharingPolicy | null;
   hasAdminConsole?: boolean;
   referencePrice?: ReferencePrice | null;
@@ -139,6 +139,7 @@ export interface PlanChanges {
 export interface PlanLookup {
   id: string;
   name: string;
+  tier: string | null;
   provisioningType: ProvisioningType;
   keyBinding: KeyBinding | null;
   pricingModel: PricingModel | null;

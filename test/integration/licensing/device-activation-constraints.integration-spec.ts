@@ -47,9 +47,9 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
     const id = randomUUID();
     const failure = await refusal(
       sql,
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, $4, $5, 'PER_SEAT', 'FULL', $6)`,
-      [id, org, application, `plan-${id}`, type, binding],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
+       VALUES ($1, $2, $3, $4, $4, $5, 'PER_SEAT', 'FULL', $6, $7)`,
+      [id, org, application, `plan-${id}`, type, binding, type === 'K2' ? 'Team' : null],
     );
     if (failure) throw new Error(`plan fixture refused: ${failure.constraint} ${failure.message}`);
 
@@ -225,7 +225,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
 
       const blocked = await refusal(
         sql,
-        `UPDATE plans SET provisioning_type = 'K1', key_binding = NULL WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K1', key_binding = NULL, tier = NULL WHERE id = $1`,
         [planId],
       );
 
@@ -250,7 +250,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
 
       const blockedByAssignment = await refusal(
         sql,
-        `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'DEVICE_KEY' WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'DEVICE_KEY', tier = NULL WHERE id = $1`,
         [assignedK2],
       );
       expect(blockedByAssignment).toMatchObject({
@@ -262,7 +262,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
       expect(
         await refusal(
           sql,
-          `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'ACCOUNT' WHERE id = $1`,
+          `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'ACCOUNT', tier = NULL WHERE id = $1`,
           [assignedK2],
         ),
       ).toBeNull();
@@ -272,7 +272,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
 
       const blockedByPurchase = await refusal(
         sql,
-        `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'DEVICE_BUNDLED' WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'DEVICE_BUNDLED', tier = NULL WHERE id = $1`,
         [perpetualK2],
       );
       expect(blockedByPurchase).toMatchObject({

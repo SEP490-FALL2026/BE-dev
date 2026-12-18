@@ -256,7 +256,10 @@ describe('the system opens the revocation of a right that ended (integration, re
       { grantedOn: '2026-08-05', expectedEndDate: '2026-11-04' },
     );
     // K3 is specified and not built: nothing could complete its revocation, so the gate refuses it (`TYPE_NOT_SUPPORTED`).
-    await h.ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [planId]);
+    await h.ctx.sql.query(
+      `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
+      [planId],
+    );
     const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     on('2026-11-05');

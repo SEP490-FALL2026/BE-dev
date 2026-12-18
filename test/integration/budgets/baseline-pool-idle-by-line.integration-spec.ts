@@ -96,9 +96,9 @@ describe('the baseline of a period with two plans: a row for each plan, the idle
              FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1
            RETURNING id
          )
-         INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+         INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
          SELECT gen_random_uuid(), organization_id, (SELECT id FROM app), 'Premium idle', 'premium idle', provisioning_type,
-                pricing_model, control_level, key_binding
+                pricing_model, control_level, key_binding, tier
            FROM plans WHERE id = $1
          RETURNING id`,
         [standardPlanId],

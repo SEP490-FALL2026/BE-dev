@@ -379,12 +379,14 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
         .send({ subscriptionId: subscription, keys: ['KEY-WI-0001-ABCDE-12345'] })
         .expect(201);
 
-      const response = await patchPlan(plan, { provisioningType: 'K1' });
+      const response = await patchPlan(plan, { provisioningType: 'K1', tier: null });
 
       expect(response.status).toBe(409);
       expect(h.codeOf(response)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
       expect(h.detailsOf(response)).toEqual({ reason: 'LICENSE_KEYS' });
-      expect(await sqlState(sql(), `UPDATE plans SET provisioning_type = 'K1' WHERE id = $1`, [plan])).toBe('23514');
+      expect(
+        await sqlState(sql(), `UPDATE plans SET provisioning_type = 'K1', tier = NULL WHERE id = $1`, [plan]),
+      ).toBe('23514');
     }, 60_000);
 
     it('B-5: a K4 plan is bought once, so a term cannot be declared for it (422 SUBSCRIPTION.K4_PERPETUAL_ONLY) and what is bought once is a lot of the lots route, not a subscription', async () => {
@@ -446,7 +448,7 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       });
       await perpetual(bought);
 
-      const response = await patchPlan(bought, { provisioningType: 'K2' });
+      const response = await patchPlan(bought, { provisioningType: 'K2', tier: 'Team' });
 
       expect(response.status).toBe(409);
       expect(h.codeOf(response)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
@@ -455,7 +457,9 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
         (await sql().query<{ type: string }>(`SELECT provisioning_type AS type FROM plans WHERE id = $1`, [bought]))
           .rows[0].type,
       ).toBe('K4');
-      expect(await sqlState(sql(), `UPDATE plans SET provisioning_type = 'K2' WHERE id = $1`, [bought])).toBe('23514');
+      expect(
+        await sqlState(sql(), `UPDATE plans SET provisioning_type = 'K2', tier = 'Team' WHERE id = $1`, [bought]),
+      ).toBe('23514');
       // A licensed application was always allowed the purchase on any plan: its plan may leave K4.
       const licensed = await h.plan('K4');
       await sql().query(
@@ -463,7 +467,7 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
         [licensed],
       );
       await perpetual(licensed);
-      expect((await patchPlan(licensed, { provisioningType: 'K1' })).status).toBe(200);
+      expect((await patchPlan(licensed, { provisioningType: 'K1', tier: null })).status).toBe(200);
     }, 60_000);
   });
 
@@ -481,13 +485,15 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       const plan = await planOfSubscription(subscription);
       const before = await kindOf(plan);
 
-      const response = await patchPlan(plan, { provisioningType: 'K4' });
+      const response = await patchPlan(plan, { provisioningType: 'K4', tier: null });
 
       expect(response.status).toBe(409);
       expect(h.codeOf(response)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
       expect(h.detailsOf(response)).toEqual({ reason: 'TERM_SUBSCRIPTIONS' });
       expect(await kindOf(plan)).toEqual(before);
-      expect(await refusalOf(sql(), `UPDATE plans SET provisioning_type = 'K4' WHERE id = $1`, [plan])).toEqual({
+      expect(
+        await refusalOf(sql(), `UPDATE plans SET provisioning_type = 'K4', tier = NULL WHERE id = $1`, [plan]),
+      ).toEqual({
         code: '23514',
         constraint: 'plans_change_keeps_terms',
       });
@@ -510,14 +516,16 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
         ).rows[0];
       expect(await profileOf()).toEqual({ profiles: '1', admins: '2' });
 
-      const response = await patchPlan(plan, { provisioningType: 'K4' });
+      const response = await patchPlan(plan, { provisioningType: 'K4', tier: null });
 
       expect(response.status).toBe(409);
       expect(h.codeOf(response)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
       expect(h.detailsOf(response)).toEqual({ reason: 'TERM_SUBSCRIPTIONS' });
       expect(await kindOf(plan)).toEqual(before);
       expect(await profileOf()).toEqual({ profiles: '1', admins: '2' });
-      expect(await refusalOf(sql(), `UPDATE plans SET provisioning_type = 'K4' WHERE id = $1`, [plan])).toEqual({
+      expect(
+        await refusalOf(sql(), `UPDATE plans SET provisioning_type = 'K4', tier = NULL WHERE id = $1`, [plan]),
+      ).toEqual({
         code: '23514',
         constraint: 'plans_change_keeps_terms',
       });
@@ -525,7 +533,7 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
 
     it('lets a plan with no subscription enter K4, and a plan that is K4 already stays K4 (the trigger looks at the change of kind only)', async () => {
       const empty = await h.plan('K1');
-      expect((await patchPlan(empty, { provisioningType: 'K4' })).status).toBe(200);
+      expect((await patchPlan(empty, { provisioningType: 'K4', tier: null })).status).toBe(200);
       expect((await kindOf(empty)).provisioning_type).toBe('K4');
 
       const bought = await h.subscription(5, 'K4');

@@ -350,9 +350,9 @@ describe('the body of a plan the dataset declares', () => {
       referenceCommitmentMonths: 12,
     });
     // A plan the dataset never declares with a price (the kind that has none) sends no field.
-    expect(
-      planBody('app-1', { key: 'free', name: 'Free', provisioningType: 'K5', dataLossOnRemoval: false }),
-    ).not.toHaveProperty('referencePrice');
+    expect(planBody('app-1', { key: 'free', name: 'Free', provisioningType: 'K5' })).not.toHaveProperty(
+      'referencePrice',
+    );
   });
 
   it('writes the key binding of a K4 plan the fixture binds to the machine, a plan bundled with a machine with no price, and none for the others (W2-17)', () => {
@@ -366,7 +366,6 @@ describe('the body of a plan the dataset declares', () => {
       name: 'Windows 11 Pro OEM',
       provisioningType: 'K4',
       keyBinding: 'DEVICE_BUNDLED',
-      dataLossOnRemoval: false,
     });
     expect(bundled).toMatchObject({ provisioningType: 'K4', keyBinding: 'DEVICE_BUNDLED' });
     expect(bundled).not.toHaveProperty('referencePrice');

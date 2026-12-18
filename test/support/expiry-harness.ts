@@ -10,7 +10,7 @@ export interface ExpiredRightWire {
   assignmentId: string;
   employee: { id: string; employeeCode: string; fullName: string };
   department: { id: string; code: string; name: string } | null;
-  plan: { planId: string; provisioningType: string; dataLossOnRemoval: boolean };
+  plan: { planId: string; provisioningType: string };
   expectedEndDate: string;
   daysOverdue: number;
   status: 'WAITING_RENEWAL_DECISION' | 'READY_TO_REVOKE' | 'REVOCATION_OPEN';

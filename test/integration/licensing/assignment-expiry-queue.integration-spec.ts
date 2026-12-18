@@ -33,15 +33,15 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
     });
     counter = QueryCounter.on(relay);
     await h.withApprover();
-    const subscriptionOf = async (note: string | null, dataLoss: boolean) => {
+    const subscriptionOf = async (note: string | null) => {
       const subscriptionId = await h.subscription(60, 'K2');
       const planId = await h.planOf(subscriptionId);
-      await h.describeRemoval(planId, note, dataLoss);
+      await h.describeRemoval(planId, note);
 
       return { subscriptionId, planId };
     };
-    lossy = await subscriptionOf('Export the boards before the seat is taken away', true);
-    plain = await subscriptionOf(null, false);
+    lossy = await subscriptionOf('Export the boards before the seat is taken away');
+    plain = await subscriptionOf(null);
     internalPlan = await h.plan('K5');
   }, 300000);
 
@@ -80,7 +80,7 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
         assignmentId,
         employee: { id: unit.member.employeeId },
         department: { id: unit.department.id, code: unit.department.code },
-        plan: { planId: plain.planId, provisioningType: 'K2', dataLossOnRemoval: false },
+        plan: { planId: plain.planId, provisioningType: 'K2' },
         expectedEndDate: h.inDays(-1),
         daysOverdue: 1,
         status: 'READY_TO_REVOKE',
@@ -304,7 +304,7 @@ describe('the rights that ended and the IT Admin queue (integration, real Postgr
       const { taskId } = await started(assignmentId);
 
       expect((await h.queueRowOf(assignmentId))?.handover).toBeNull();
-      expect((await h.queueRowOf(assignmentId))?.plan.dataLossOnRemoval).toBe(true);
+      expect((await h.queueRowOf(assignmentId))?.plan).not.toHaveProperty('dataLossOnRemoval');
 
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }).expect(200);

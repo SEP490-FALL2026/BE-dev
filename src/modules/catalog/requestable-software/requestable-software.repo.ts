@@ -159,7 +159,6 @@ export class RequestableSoftwareRepo {
       select: {
         ...PLAN_ROW,
         sharingPolicy: true,
-        dataLossOnRemoval: true,
         application: {
           select: { id: true, name: true, kind: true, logoUrl: true, vendor: { select: { name: true } } },
         },
@@ -172,7 +171,6 @@ export class RequestableSoftwareRepo {
       ...toPlan({ ...row, application }),
       vendorName: vendor?.name ?? null,
       sharingPolicy: row.sharingPolicy,
-      dataLossOnRemoval: row.dataLossOnRemoval,
     };
   }
 }

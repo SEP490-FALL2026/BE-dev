@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '../../../generated/prisma/client';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
@@ -8,10 +7,11 @@ import { DocumentAttachRefusedError } from '../../catalog/public/catalog.errors'
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
+import { uniqueRefusalOf } from './submission/purchase-invoice-submission.policy';
 import type { PurchaseInvoiceFormInput, PurchaseInvoiceSubmitInput } from './purchase-invoice.dto';
 import { PurchaseInvoicePlanService } from './purchase-invoice-plan.service';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from './purchase-invoice.repo';
-import type { PurchaseInvoicePlan } from './purchase-invoice.types';
+import type { PurchaseInvoicePlan, ResubmissionGrant } from './purchase-invoice.types';
 import { PurchaseInvoiceSubscriptionLinkService } from './subscription-link/purchase-invoice-subscription-link.service';
 import { InvoiceTaskReconcileService } from '../invoice-task/invoice-task-reconcile.service';
 
@@ -67,7 +67,7 @@ export class PurchaseInvoiceSubmissionService {
     return this.runner.run(async (tx) => {
       const old = await this.invoices.lock(tx, id);
       if (!old) throw new PurchaseInvoiceRefusedError('NOT_FOUND');
-      await this.subscriptionLink.requireToResubmit(old, actor.employeeId, tx);
+      const capacity = await this.subscriptionLink.requireToResubmit(old, actor.employeeId, tx);
       if (old.state !== 'RETURNED') throw new PurchaseInvoiceRefusedError('NOT_RETURNED');
       if ((await this.invoices.resubmittedAs([old.id], tx)).has(old.id)) {
         throw new PurchaseInvoiceRefusedError('ALREADY_RESUBMITTED');
@@ -86,6 +86,14 @@ export class PurchaseInvoiceSubmissionService {
                 ...(old.subscriptionLineIds.length > 0 ? { subscriptionLineIds: old.subscriptionLineIds } : {}),
               };
 
+      if (old.linkKind === 'SUBSCRIPTION' && old.seatPurchaseId !== null) {
+        if (capacity === undefined) throw new Error('resubmission capacity missing');
+        return this.keep(tx, actor, { ...body, link }, old.id, {
+          returnedInvoiceId: old.id,
+          seatPurchaseId: old.seatPurchaseId,
+          capacity,
+        });
+      }
       return this.keep(tx, actor, { ...body, link }, old.id);
     });
   }
@@ -95,11 +103,13 @@ export class PurchaseInvoiceSubmissionService {
     actor: AuthenticatedPrincipal,
     input: PurchaseInvoiceSubmitInput,
     resubmissionOfId: string | null,
+    grant?: ResubmissionGrant,
   ): Promise<PurchaseInvoiceRow> {
     if (new Set(input.documentIds).size !== input.documentIds.length) {
       throw new PurchaseInvoiceRefusedError('DOCUMENT_INVALID', 'DUPLICATE');
     }
-    const plan = await this.plans.plan(actor, input, tx);
+    this.assertResubmissionGrant(input.link.seatPurchaseId, resubmissionOfId, grant);
+    const plan = await this.plans.plan(actor, input, tx, grant);
     const exchange = await this.plans.validateExchange(input, tx);
     const money = await this.plans.moneyOf(input, tx);
     if (await this.invoices.numberIsOpen(tx, plan.organizationId, plan.vendorId, input.vendorInvoiceNumber)) {
@@ -150,21 +160,23 @@ export class PurchaseInvoiceSubmissionService {
     return row;
   }
 
+  private assertResubmissionGrant(
+    seatPurchaseId: string | undefined,
+    invoiceId: string | null,
+    grant?: ResubmissionGrant,
+  ): void {
+    if (grant && (grant.returnedInvoiceId !== invoiceId || grant.seatPurchaseId !== seatPurchaseId)) {
+      throw new Error('resubmission grant does not match the invoice link');
+    }
+  }
+
   /** A second invoice with the same number from the same vendor loses the race at the partial unique index and is told so. */
   private async insert(tx: DbTx, input: Parameters<PurchaseInvoiceRepo['insert']>[1]): Promise<PurchaseInvoiceRow> {
     try {
       return await this.invoices.insert(tx, input);
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const target = JSON.stringify(error.meta?.target ?? '');
-        if (target.includes('seat_purchase')) {
-          throw new PurchaseInvoiceRefusedError('SEAT_PURCHASE_INVOICED');
-        }
-        if (target.includes('license_lot')) {
-          throw new PurchaseInvoiceRefusedError('LOT_ALREADY_INVOICED');
-        }
-        throw new PurchaseInvoiceRefusedError(target.includes('resubmission') ? 'ALREADY_RESUBMITTED' : 'NUMBER_TAKEN');
-      }
+      const refusal = uniqueRefusalOf(error);
+      if (refusal !== null) throw new PurchaseInvoiceRefusedError(refusal);
       throw error;
     }
   }
@@ -201,6 +213,12 @@ export class PurchaseInvoiceSubmissionService {
         chargedCostCenterId: plan.chargedCostCenterId,
         unallocatedReason: plan.unallocated?.reason ?? null,
         resubmissionOfId: row.resubmissionOfId,
+        ...(row.seatPurchaseId === null
+          ? {}
+          : {
+              seatPurchaseId: row.seatPurchaseId,
+              submitterCapacity: plan.submitterCapacity,
+            }),
       },
       correlationId: actor.sessionId,
     });

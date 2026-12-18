@@ -10,6 +10,7 @@ const row = (id = 'req-1'): MyRequestRow => ({
   requesterEmployeeId: 'emp-1',
   departmentId: 'dep-1',
   planId: 'plan-1',
+  switchFromAssignmentId: null,
   termMonths: 6,
   expectedEndDate: null,
   submittedAt: new Date('2026-10-30T02:00:00.000Z'),

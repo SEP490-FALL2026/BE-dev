@@ -52,7 +52,6 @@ export interface RequestablePlanRecord {
 export interface RequestablePlanDetailRecord extends RequestablePlanRecord {
   vendorName: string | null;
   sharingPolicy: SharingPolicy | null;
-  dataLossOnRemoval: boolean;
 }
 
 export interface RequestableApplicationFilter {

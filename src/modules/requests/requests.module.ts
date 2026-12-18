@@ -16,6 +16,7 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestFactsService } from './access-request/request-facts.service';
+import { PlanSwitchBriefsService } from './plan-switch/plan-switch-briefs.service';
 import { PlanSwitchFactsService } from './plan-switch/plan-switch-facts.service';
 import { PlanSwitchRevocationService } from './plan-switch/plan-switch-revocation.service';
 import { PendingSpendListener } from './spend/pending-spend.listener';
@@ -341,6 +342,7 @@ const HTTP_FACING_SERVICES = [
     DecisionFactsRepo,
     RequestFactsService,
     PlanSwitchFactsService,
+    PlanSwitchBriefsService,
     PlanSwitchRevocationService,
     PendingSpendListener,
     AssessmentRepo,

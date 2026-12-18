@@ -75,6 +75,10 @@ export class PlanFactsService implements ApplicationPlans {
     return this.plans.lockSharedLookup(tx, id);
   }
 
+  lockSharedMany(tx: DbTx, ids: readonly string[]): Promise<LockedPlan[]> {
+    return this.plans.lockSharedMany(tx, ids);
+  }
+
   /** Locks the application `FOR SHARE` before locking the plan `FOR SHARE` so retirement cannot commit in between. */
   lockSharedWithApplication(tx: DbTx, id: string): Promise<LockedPlan | null> {
     return this.plans.lockSharedWithApplicationLookup(tx, id);

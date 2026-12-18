@@ -48,9 +48,9 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
     const standardPlanId = await h.planOf(twoPlans);
     const premiumPlanId = (
       await h.ctx.sql.query<{ id: string }>(
-        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+        `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding, tier)
          SELECT gen_random_uuid(), organization_id, application_id, 'Premium ceiling', 'premium ceiling', provisioning_type,
-                pricing_model, control_level, key_binding
+                pricing_model, control_level, key_binding, tier
            FROM plans WHERE id = $1
          RETURNING id`,
         [standardPlanId],
@@ -99,41 +99,51 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
     expect(await flagsOf({ subscriptionId: pool }, '15000000', 10)).toMatchObject({ flags: [] });
   });
 
-  it('marks the invoice of a K2 request by the line of its plan: one seat x 500.000 x three months is 1.500.000', async () => {
+  it('VD-30 refuses a K2 REQUEST invoice after granting a free seat without a purchase', async () => {
     const unit = await h.departmentWithHead('P-PLP1');
     await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(unit, { total: 100 * M });
     const requestId = await h.waitingForApprover(unit, await h.planOf(pool), { amount: 3 * M });
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
-    const assignmentId = randomUUID();
+    const grant = await h.grant({ requestId, subscriptionId: pool }).expect(201);
+    const { task } = h.dataOf<{ task: { id: string } }>(grant);
+    await h.claim(task.id).expect(200);
+    await h.complete(task.id, { evidence: 'Assigned an available pool seat' }).expect(200);
+
+    const documentId = randomUUID();
     await h.ctx.sql.query(
-      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, granted_on, created_by_app_user_id)
-       VALUES ($1, $2, 'PERSONAL'::"AssignmentKind", 'REQUEST'::"AssignmentSource", $3, $4, $5,
-         $6, $6, $7::date, 'ACTUAL'::"AssignmentDateBasis", $7::date, $8)`,
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+         object_key, final_object_key, uploaded_by_app_user_id)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'PENDING_ATTACH', 'invoice.pdf', 'application/pdf', 1000, $3, $4, $5)`,
       [
-        assignmentId,
+        documentId,
         h.seed.organizationId,
-        await h.planOf(pool),
-        pool,
-        unit.member.employeeId,
-        'pl-k2@acme.vn',
-        `${h.year}-09-01`,
+        `documents/pl/${documentId}`,
+        `documents/pl/kept-${documentId}`,
         h.it1.appUserId,
       ],
     );
-    await h.ctx.sql.query(
-      `INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, status, request_id,
-         max_attempts, purchase_kind, purchased_at, claimed_by_app_user_id, claimed_at,
-         completed_by_app_user_id, completed_at, evidence, created_by_system)
-       VALUES ($1, $2, $3, 'GRANT'::"ProvisioningTaskKind", 'MANUAL'::"ProvisioningChannel",
-         'COMPLETED'::"ProvisioningTaskStatus", $4, 3, 'POOL_TOP_UP'::"ProvisioningPurchaseKind",
-         $5::timestamptz, $6, $5::timestamptz, $6, $5::timestamptz, 'Granted K2 top-up', true)`,
-      [randomUUID(), h.seed.organizationId, assignmentId, requestId, `${h.year}-09-01T02:00:00.000Z`, h.it1.appUserId],
-    );
-
-    expect(await flagsOf({ requestId }, '1500001', 1)).toMatchObject({ flags: ['OVER_APPROVED'] });
-    expect(await flagsOf({ requestId }, '1500000', 1)).toMatchObject({ flags: [] });
+    const body = {
+      link: { requestId },
+      vendorInvoiceNumber: 'PL-VD30',
+      issuedOn: h.today(),
+      servicePeriodMonth: `${h.year}-09`,
+      quantity: 1,
+      unitPriceOriginal: { amount: '15', currency: 'USD' },
+      netAmount: { amount: '1500000' },
+      paymentSource: 'COMPANY_CARD',
+    };
+    const refusal = {
+      code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
+      details: { seatPurchaseIds: [] },
+    };
+    const api = (suffix = '') => request(h.server()).post(`/api/v1/purchase-invoices${suffix}`).set(h.as(h.it1));
+    const preview = await api('/preview').send(body).expect(422);
+    expect((preview.body as { error: unknown }).error).toMatchObject(refusal);
+    const submission = await api()
+      .send({ ...body, documentIds: [documentId] })
+      .expect(422);
+    expect((submission.body as { error: unknown }).error).toMatchObject(refusal);
   });
 
   it('marks the invoice of the whole period with two plans by the sum of its lines: (10 x 500.000 + 5 x 800.000) x three months is 27.000.000', async () => {

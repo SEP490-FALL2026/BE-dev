@@ -185,6 +185,7 @@ export class SpendStepRepo {
           request: {
             select: {
               planId: true,
+              switchFromAssignmentId: true,
               costCenterId: true,
               requesterEmployeeId: true,
               routingMode: true,

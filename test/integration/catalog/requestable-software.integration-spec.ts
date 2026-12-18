@@ -238,7 +238,6 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
         submitBlockedReason: null,
         vendorName: 'Sel Autodesk Vendor',
         sharingPolicy: null,
-        dataLossOnRemoval: false,
       });
     });
   });

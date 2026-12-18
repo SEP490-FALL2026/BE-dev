@@ -110,9 +110,9 @@ describe('request-ticket.dto', () => {
   });
 
   describe('ticketItemReasonSchema (§8.3)', () => {
-    it('contains exactly 21 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
-      expect(ticketItemReasonSchema.options).toHaveLength(21);
-      expect(new Set(ticketItemReasonSchema.options).size).toBe(21);
+    it('contains exactly 20 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
+      expect(ticketItemReasonSchema.options).toHaveLength(20);
+      expect(new Set(ticketItemReasonSchema.options).size).toBe(20);
       for (const refusal of ALL_TERM_REFUSALS) {
         expect(ticketItemReasonSchema.options).toContain(refusal);
       }
@@ -131,7 +131,6 @@ describe('request-ticket.dto', () => {
         'HAS_OPEN_REQUEST',
         'DUPLICATE_IN_TICKET',
         'DUPLICATE_APPLICATION_IN_TICKET',
-        'OPEN_LIMIT_REACHED',
       ]);
     });
   });

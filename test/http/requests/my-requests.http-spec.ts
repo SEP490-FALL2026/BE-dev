@@ -37,6 +37,7 @@ const ROW = {
   involvement: 'SENT',
   myLine: null,
   ticketRef: null,
+  planSwitch: null,
 };
 const PAGE = { items: [ROW], pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 } };
 

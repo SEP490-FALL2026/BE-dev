@@ -1,3 +1,4 @@
+import { PlanSwitchBriefsService } from '../plan-switch/plan-switch-briefs.service';
 import { Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -54,6 +55,7 @@ export class MyRequestsService {
     private readonly catalog: CatalogApi,
     private readonly tickets: RequestTicketRepo,
     private readonly spendDecisions: SpendDecisionRepo,
+    private readonly switches: PlanSwitchBriefsService,
   ) {}
 
   async list(actor: AuthenticatedPrincipal, query: MyRequestsQuery): Promise<Page<MyRequestSummaryWire>> {
@@ -70,17 +72,25 @@ export class MyRequestsService {
       query,
     );
     // The caller's own line, only in a request for a group that somebody else sent for them (the sender reads every line).
-    const [lines, ticketRefs] = await Promise.all([
+    const [lines, ticketRefs, planSwitches] = await Promise.all([
       this.facts.linesOf(
         idsOf(rows, (row) => (row.type === 'GROUP_GRANT' && row.requesterEmployeeId !== me ? row.id : null)),
         me,
       ),
       this.tickets.refsOf(rows.map((row) => row.id)),
+      this.switches.briefsOf(rows.map((row) => ({ requestId: row.id, fromAssignmentId: row.switchFromAssignmentId }))),
     ]);
 
     return pageOf(
       rows.map((row) =>
-        toMyRequestSummary(row, me, lookups, lines.get(row.id) ?? null, ticketRefs.get(row.id) ?? null),
+        toMyRequestSummary(
+          row,
+          me,
+          lookups,
+          lines.get(row.id) ?? null,
+          ticketRefs.get(row.id) ?? null,
+          planSwitches.get(row.id) ?? null,
+        ),
       ),
       total,
       query.page,

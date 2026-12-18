@@ -2,7 +2,6 @@ import { ENDED_STATES, type AccessRequestState } from '../access-request/access-
 import {
   MAX_TICKET_ITEMS,
   findDuplicates,
-  openLimitRefusals,
   orderByPosition,
   ticketSelection,
   ticketStatusOf,
@@ -60,83 +59,6 @@ describe('request-ticket.policy', () => {
         { position: 2, duplicateOfPosition: 1 },
         { position: 3, duplicateOfPosition: 1 },
       ]);
-    });
-  });
-
-  describe('openLimitRefusals (§7.2 step 3, GH-2)', () => {
-    const weeklyLimit = 10;
-
-    it('refuses item 2 when sentThisWeek is 9 and two valid items are submitted (§7.2 H)', () => {
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 9,
-          weeklyLimit,
-          items: [
-            { position: 1, refused: false, exempt: false },
-            { position: 2, refused: false, exempt: false },
-          ],
-        }),
-      ).toEqual([2]);
-    });
-
-    it('does not count or refuse an item already refused earlier when sentThisWeek is 8 (§7.2 G)', () => {
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 8,
-          weeklyLimit,
-          items: [
-            { position: 1, refused: false, exempt: false },
-            { position: 2, refused: false, exempt: false },
-            { position: 3, refused: true, exempt: false },
-          ],
-        }),
-      ).toEqual([]);
-
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 8,
-          weeklyLimit,
-          items: [
-            { position: 1, refused: true, exempt: false },
-            { position: 2, refused: false, exempt: false },
-            { position: 3, refused: false, exempt: false },
-          ],
-        }),
-      ).toEqual([]);
-    });
-
-    it('refuses item 1 when sentThisWeek has already reached weeklyLimit', () => {
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 10,
-          weeklyLimit,
-          items: [{ position: 1, refused: false, exempt: false }],
-        }),
-      ).toEqual([1]);
-    });
-
-    it('does not refuse an exempt item even when sentThisWeek is at weeklyLimit', () => {
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 10,
-          weeklyLimit,
-          items: [{ position: 1, refused: false, exempt: true }],
-        }),
-      ).toEqual([]);
-    });
-
-    it('skips exempt item in count and refuses only item 3 when sentThisWeek is 9 with [exempt, ok, ok]', () => {
-      expect(
-        openLimitRefusals({
-          sentThisWeek: 9,
-          weeklyLimit,
-          items: [
-            { position: 1, refused: false, exempt: true },
-            { position: 2, refused: false, exempt: false },
-            { position: 3, refused: false, exempt: false },
-          ],
-        }),
-      ).toEqual([3]);
     });
   });
 

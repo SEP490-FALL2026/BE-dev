@@ -26,7 +26,14 @@ describe('the reference price of a plan (integration, real PostgreSQL)', () => {
     controlLevel: 'FULL',
     ...extra,
   });
-  const declare = (payload: object) => request(h.server()).post('/api/v1/plans').set(h.as(h.it1)).send(payload);
+  const declare = (payload: object) =>
+    request(h.server())
+      .post('/api/v1/plans')
+      .set(h.as(h.it1))
+      .send({
+        ...('provisioningType' in payload && payload.provisioningType === 'K2' ? { tier: 'Team' } : {}),
+        ...payload,
+      });
   const patch = (id: string, payload: object) =>
     request(h.server()).patch(`/api/v1/plans/${id}`).set(h.as(h.it1)).send(payload);
   const read = async (id: string) =>
@@ -156,7 +163,7 @@ describe('the reference price of a plan (integration, real PostgreSQL)', () => {
 
     const again = h.dataOf<PlanWire>(await patch(moved.id, { referencePrice: dong('450000') }).expect(200));
     expect(again.referencePrice).toEqual(dong('450000'));
-    const keptAsK2 = h.dataOf<PlanWire>(await patch(moved.id, { provisioningType: 'K2' }).expect(200));
+    const keptAsK2 = h.dataOf<PlanWire>(await patch(moved.id, { provisioningType: 'K2', tier: 'Team' }).expect(200));
     expect(keptAsK2.referencePrice).toEqual(dong('450000'));
   });
 

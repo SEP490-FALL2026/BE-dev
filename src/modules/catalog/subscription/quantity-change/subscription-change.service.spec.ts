@@ -82,6 +82,7 @@ const lockedPlan: LockedPlan = {
   applicationStatus: 'APPROVED',
   pricingModel: 'PER_SEAT',
   provisioningType: 'K2',
+  tier: 'Team',
   keyBinding: null,
   sharingPolicy: null,
   hasAdminConsole: true,

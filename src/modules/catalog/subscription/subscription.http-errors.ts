@@ -16,6 +16,7 @@ import {
   WorkspaceVendorMismatchError,
 } from '../workspace/workspace.errors';
 import {
+  SubscriptionTierMismatchError,
   SubscriptionLineLiveTakenError,
   SubscriptionLinePeriodStillDraftError,
   SubscriptionLinePlanNotK2Error,
@@ -180,6 +181,9 @@ export function toSubscriptionApiException(error: unknown): unknown {
   }
 
   // The pool of a K2 or K4 plan is one: a second live subscription is refused once the seat baseline is closed (`QĐ-104k`(3)).
+  if (error instanceof SubscriptionTierMismatchError) {
+    return new ApiException(HttpStatus.CONFLICT, { code: 'SUBSCRIPTION.TIER_MISMATCH', message: error.message });
+  }
   if (error instanceof SubscriptionDuplicatePlanError) {
     return refuse(HttpStatus.CONFLICT, 'SUBSCRIPTION.DUPLICATE_PLAN', error.message, {
       subscriptionIds: [...error.subscriptionIds],
@@ -280,6 +284,7 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   VERSION_REQUIRED: example(new SubscriptionVersionRequiredError()),
   MID_TERM_REDUCTION_NOT_ALLOWED: example(new SubscriptionMidTermReductionNotAllowedError()),
   QUANTITY_REASON_REQUIRED: example(new SubscriptionQuantityReasonRequiredError()),
+  TIER_MISMATCH: example(new SubscriptionTierMismatchError()),
   DUPLICATE_PLAN: example(new SubscriptionDuplicatePlanError(['<subscription-id>'])),
   WORKSPACE_REQUIRED: example(new WorkspaceRequiredError(['<workspace-id>', '<other-workspace-id>'])),
   WORKSPACE_VENDOR_MISMATCH: example(new WorkspaceVendorMismatchError()),

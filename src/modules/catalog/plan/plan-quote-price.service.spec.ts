@@ -19,7 +19,6 @@ const plan = (provisioningType: string, referencePrice: ReferencePrice | null = 
   pricingModel: 'PER_SEAT',
   controlLevel: 'FULL',
   revocationNote: null,
-  dataLossOnRemoval: false,
   sharingPolicy: null,
   hasAdminConsole: false,
   referencePrice,

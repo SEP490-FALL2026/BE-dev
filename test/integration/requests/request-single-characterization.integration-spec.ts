@@ -87,28 +87,20 @@ describe('single requests on the Wave 3 baseline', () => {
     expect(await h.requestRows()).toBe(before);
   });
 
-  it('uses the live monthly line price and enforces both open-request limits', async () => {
+  it('uses the live monthly line price and refuses a duplicate open request', async () => {
     await h.enforceRequestLimits();
-    await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 3).expect(200);
-    try {
-      const employee = await h.staff(w.pDes, 'REQ-LIMITS');
-      const sent = await h.sent(employee, w.plans.miro, { termMonths: 2 });
-      const price = await h.ctx.sql.query<{ monthly_price_minor: string }>(
-        'SELECT monthly_price_minor FROM access_requests WHERE id = $1',
-        [sent.id],
-      );
-      expect(price.rows).toEqual([{ monthly_price_minor: '500000' }]);
-      expect(h.codeOf(await h.submit(h.form(w.plans.miro, { termMonths: 2 }), employee.account).expect(409))).toBe(
-        'ACCESS_REQUEST.OPEN_REQUEST_EXISTS',
-      );
-      await h.sent(employee, w.plans.notion, { termMonths: 1 });
-      await h.sent(employee, w.plans.slack, { termMonths: 1 });
-      expect(h.codeOf(await h.submit(h.form(w.plans.figmaFull, { termMonths: 1 }), employee.account).expect(422))).toBe(
-        'ACCESS_REQUEST.OPEN_LIMIT_REACHED',
-      );
-    } finally {
-      await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 20).expect(200);
-    }
+    const employee = await h.staff(w.pDes, 'REQ-LIMITS');
+    const sent = await h.sent(employee, w.plans.miro, { termMonths: 2 });
+    const price = await h.ctx.sql.query<{ monthly_price_minor: string }>(
+      'SELECT monthly_price_minor FROM access_requests WHERE id = $1',
+      [sent.id],
+    );
+    expect(price.rows).toEqual([{ monthly_price_minor: '500000' }]);
+    expect(h.codeOf(await h.submit(h.form(w.plans.miro, { termMonths: 2 }), employee.account).expect(409))).toBe(
+      'ACCESS_REQUEST.OPEN_REQUEST_EXISTS',
+    );
+    await h.sent(employee, w.plans.notion, { termMonths: 1 });
+    await h.sent(employee, w.plans.slack, { termMonths: 1 });
   });
 
   it('opens one-step spend within base and reserve, and accepts resubmission after an automatic budget block', async () => {

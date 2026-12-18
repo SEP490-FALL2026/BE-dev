@@ -4,7 +4,6 @@ import {
   PlanPricingModelNotDerivedError,
   PlanReferencePriceNotApplicableError,
   PlanReferencePriceNotVndError,
-  PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
   PlanPricingModelNotApplicableError,
@@ -28,6 +27,7 @@ import {
   canAdoptQuotePrice,
   referenceCommitmentOnKindChange,
   referencePriceOnKindChange,
+  samePlanTier,
   cleanPlanName,
   derivedPricingModel,
   cleanRevocationNote,
@@ -37,7 +37,25 @@ import {
   seatTrackingOf,
 } from './plan.policy';
 
-const saas = { applicationKind: 'SAAS' as const, dataLossOnRemoval: false, revocationNote: null };
+const saas = { applicationKind: 'SAAS' as const, revocationNote: null };
+
+describe('plan tier', () => {
+  it('VD-21 distinguishes Team and Enterprise', () => {
+    expect(samePlanTier('Team', 'Enterprise')).toBe(false);
+  });
+
+  it('VD-22 compares trimmed and normalized display tiers', () => {
+    expect(samePlanTier(' Team  Plus ', 'team plus')).toBe(true);
+    expect(samePlanTier('Team', ' team ')).toBe(true);
+  });
+
+  it('VD-26 requires a nonempty K2 tier and refuses tiers on other plans', () => {
+    expect(() => checkedTier('K2', undefined)).toThrow();
+    expect(() => checkedTier('K1', 'Team')).toThrow();
+    expect(() => checkedTier('K2', 'x'.repeat(101))).toThrow();
+    expect(checkedTier('K2', ' Team ')).toBe('Team');
+  });
+});
 
 describe('assertPlanShape', () => {
   it.each([
@@ -137,23 +155,6 @@ describe('assertPlanShape', () => {
         pricingModel: null,
         controlLevel: 'FULL',
       }),
-    ).not.toThrow();
-  });
-
-  it('lets the data-loss flag stand only with a note', () => {
-    const base = {
-      ...saas,
-      provisioningType: 'K2' as const,
-      pricingModel: 'PER_SEAT' as const,
-      controlLevel: 'FULL' as const,
-    };
-
-    expect(() => assertPlanShape({ ...base, dataLossOnRemoval: true, revocationNote: null })).toThrow(
-      PlanDataLossNoteRequiredError,
-    );
-    expect(() => assertPlanShape({ ...base, dataLossOnRemoval: true, revocationNote: 'Chats are lost' })).not.toThrow();
-    expect(() =>
-      assertPlanShape({ ...base, dataLossOnRemoval: false, revocationNote: 'Chats are lost' }),
     ).not.toThrow();
   });
 });
@@ -395,3 +396,4 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(() => assertK1MonthlyOnly('K1', 12)).toThrow(PlanK1AnnualNotOfferedError);
   });
 });
+import { checkedTier } from './tier/plan-tier.policy';

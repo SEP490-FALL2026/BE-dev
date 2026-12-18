@@ -249,7 +249,6 @@ const rightSchema = z.strictObject({
   }),
   /** What to do before the right is taken away, from the plan. */
   revocationNote: z.string().nullable(),
-  dataLossOnRemoval: z.boolean(),
   grantReason: z.string().nullable(),
   effectiveFrom: z.string(),
   validUntil: z.string().nullable(),

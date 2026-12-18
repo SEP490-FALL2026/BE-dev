@@ -43,7 +43,7 @@ function pricingOf(request: NeedQueueRow['request'], units: ReadonlyMap<string, 
 }
 
 /** One row of the queue of the need steps: what the request is, how long the step may wait, and what the caller decides. */
-export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): NeedQueueItemWire {
+export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): Omit<NeedQueueItemWire, 'planSwitch'> {
   const { request } = row;
   const deciderRole = deciderRoleOf(row.routingRow);
   const isGroup = request.type === 'GROUP_GRANT';

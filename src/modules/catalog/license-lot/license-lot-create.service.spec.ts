@@ -27,6 +27,7 @@ const makePlan = (hasAdminConsole: boolean, applicationStatus: 'APPROVED' | 'RET
   id: 'plan-k4',
   name: 'JetBrains All Products',
   provisioningType: 'K4',
+  tier: null,
   keyBinding: 'ACCOUNT',
   pricingModel: 'PER_SEAT',
   sharingPolicy: null,

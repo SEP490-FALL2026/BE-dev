@@ -141,7 +141,6 @@ export interface PlanRevocationInfo {
   applicationLogoUrl: string | null;
   provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
 }
 
 /** An active subscription not taken over by a later period that runs, which grants seats on a day, as the rules of wasted seats read it (`FR-4.9` gate 1). */

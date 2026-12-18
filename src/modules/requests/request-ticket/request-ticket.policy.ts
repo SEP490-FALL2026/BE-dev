@@ -28,27 +28,6 @@ export function findDuplicates(
   return duplicates;
 }
 
-/** Determine which positions exceed the weekly open-request limit (GH-2), skipping exempt or already-refused items. */
-export function openLimitRefusals(input: {
-  sentThisWeek: number;
-  weeklyLimit: number;
-  items: readonly { position: number; refused: boolean; exempt: boolean }[];
-}): number[] {
-  const refusedPositions: number[] = [];
-  let acceptedCount = 0;
-
-  for (const item of orderByPosition(input.items)) {
-    if (item.refused || item.exempt) continue;
-    if (input.sentThisWeek + acceptedCount >= input.weeklyLimit) {
-      refusedPositions.push(item.position);
-      continue;
-    }
-    acceptedCount += 1;
-  }
-
-  return refusedPositions;
-}
-
 /** Derive ticket lifecycle status from all member request states. */
 export function ticketStatusOf(states: readonly AccessRequestState[]): 'IN_PROGRESS' | 'DONE' {
   return states.every((state) => ENDED_STATE_SET.has(state)) ? 'DONE' : 'IN_PROGRESS';

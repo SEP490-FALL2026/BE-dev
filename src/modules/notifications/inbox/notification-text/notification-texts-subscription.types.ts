@@ -235,7 +235,7 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SEAT_LEDGER_VENDOR_RECORDED: {
     vi: {
-      title: 'Đã ghi nhận điều chỉnh seat theo nhà cung cấp',
+      title: 'Đối chiếu số seat với nhà cung cấp',
       message:
         '{recordedByEmployeeId:name} đã ghi nhận điều chỉnh {delta} seat theo nhà cung cấp cho thuê bao {subscriptionId:name} (hiệu lực {effectiveOn:date}).',
     },

@@ -66,7 +66,6 @@ export interface RightWire {
   plan: { id: string; name: string };
   provisioningType: string;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   revocable: boolean;
   revocation: { taskId: string; status: string; source: string } | null;
   accessRunsOnUntil: string | null;

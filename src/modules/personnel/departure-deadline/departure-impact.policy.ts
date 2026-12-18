@@ -28,7 +28,6 @@ export interface SeatFacts {
   applicationName: string;
   provisioningType: string;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   /** The revocation under way for the seat, if a task already works on it. */
   revocation: { taskId: string; status: string; source: string } | null;
 }
@@ -50,7 +49,6 @@ export function rightToRevokeOf(seat: SeatFacts): RightToRevoke {
     plan: { id: seat.planId, name: seat.planName },
     provisioningType: seat.provisioningType,
     revocable: isRevocableType(seat.provisioningType),
-    dataLossOnRemoval: seat.dataLossOnRemoval,
     revocationNote: seat.revocationNote,
     revocationUnderWay: seat.revocation !== null,
   };

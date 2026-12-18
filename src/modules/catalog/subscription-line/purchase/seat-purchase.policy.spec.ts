@@ -277,6 +277,8 @@ describe('seat-purchase.policy (W3-18)', () => {
             responsible,
             responsibleUsable,
             superAdmin,
+            recorder: 'recorder',
+            recorderUsable: false,
           }),
         ).toEqual(expected);
       },

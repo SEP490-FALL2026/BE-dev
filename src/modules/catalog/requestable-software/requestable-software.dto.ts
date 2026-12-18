@@ -102,7 +102,6 @@ const requestablePlanSummarySchema = z.strictObject({
 const requestablePlanDetailSchema = requestablePlanSummarySchema.extend({
   vendorName: z.string().nullable(),
   sharingPolicy: z.enum(['ALLOWED', 'NOT_ALLOWED']).nullable(),
-  dataLossOnRemoval: z.boolean(),
 });
 
 export class ListRequestableApplicationsQueryDto extends createZodDto(listRequestableApplicationsQuerySchema) {}

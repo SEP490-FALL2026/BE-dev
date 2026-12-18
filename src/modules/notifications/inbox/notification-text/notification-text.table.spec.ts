@@ -185,6 +185,10 @@ function expectClean(text: string, context: string): void {
 // ---------------------------------------------------------------------------------------------------------------
 
 describe('NOTIFICATION_TEXTS: the whole table', () => {
+  it('VD-32 names the vendor seat reconciliation notification', () => {
+    expect(SUBSCRIPTION_TEXTS.SEAT_LEDGER_VENDOR_RECORDED.vi.title).toBe('Đối chiếu số seat với nhà cung cấp');
+  });
+
   const codes = [...IN_APP_NOTIFICATION_CODES];
 
   it('has an entry for every code and no entry for a code that does not exist', () => {

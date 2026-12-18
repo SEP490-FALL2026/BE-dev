@@ -92,10 +92,9 @@ describe('the reads and the hook of a revocation (integration, real PostgreSQL)'
       const employeeId = await h.person(person);
       const [k1, k2, k5] = await seatsOf(person, 3);
       const planOfK2 = (await h.assignmentsOf({ employeeId })).find((assignment) => assignment.id === k2)?.planId;
-      await h.ctx.sql.query(
-        `UPDATE plans SET revocation_note = 'Chats are lost with the account', data_loss_on_removal = true WHERE id = $1`,
-        [planOfK2],
-      );
+      await h.ctx.sql.query(`UPDATE plans SET revocation_note = 'Chats are lost with the account' WHERE id = $1`, [
+        planOfK2,
+      ]);
       const { taskId } = await h.open(k2, 'ABRUPT_DEPARTURE');
       const ended = await h.open(k5, 'ABRUPT_DEPARTURE');
       await h.claim(ended.taskId).expect(200);
@@ -104,17 +103,16 @@ describe('the reads and the hook of a revocation (integration, real PostgreSQL)'
       const list = await facade().listPersonalSeatsOf(employeeId, today());
 
       expect(list.map((seat) => seat.assignmentId).sort()).toEqual([k1, k2].sort());
+      for (const seat of list) expect(seat).not.toHaveProperty('dataLossOnRemoval');
       expect(list.find((seat) => seat.assignmentId === k1)).toMatchObject({
         provisioningType: 'K1',
         revocationNote: null,
-        dataLossOnRemoval: false,
         revocation: null,
         employeeId,
       });
       expect(list.find((seat) => seat.assignmentId === k2)).toMatchObject({
         provisioningType: 'K2',
         revocationNote: 'Chats are lost with the account',
-        dataLossOnRemoval: true,
         validUntil: null,
         revocation: { taskId, status: 'QUEUED', source: 'ABRUPT_DEPARTURE' },
       });

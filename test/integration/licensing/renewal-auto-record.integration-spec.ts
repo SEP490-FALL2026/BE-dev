@@ -62,9 +62,9 @@ describe('automatic renewal concurrency across two instances (integration, W3-21
       [appId, h.seed.organizationId, vendorId, functionalGroupId, `AutoApp-${tag}`, h.it1.employeeId],
     );
     await h.ctx.sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, $4, lower($4), 'K2'::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel"),
-              ($5, $2, $3, $6, lower($6), 'K2'::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel")`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, tier)
+       VALUES ($1, $2, $3, $4, lower($4), 'K2'::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", 'Team'),
+              ($5, $2, $3, $6, lower($6), 'K2'::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", 'Team')`,
       [planStdId, h.seed.organizationId, appId, `Std-${tag}`, planPrmId, `Prm-${tag}`],
     );
     await h.ctx.sql.query(

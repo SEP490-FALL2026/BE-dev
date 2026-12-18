@@ -122,9 +122,6 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     return req.send({ items });
   };
 
-  const withdrawSingle = (id: string, account: ApiAccount) =>
-    request(h.server()).post(`/api/v1/access-requests/${id}/withdraw`).set(h.as(account)).send({});
-
   const countRequestsFor = async (employeeId: string): Promise<number> => {
     const { rows } = await h.ctx.sql.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM access_requests WHERE requester_employee_id = $1`,
@@ -140,15 +137,6 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     );
     return Number(rows[0].count);
   };
-
-  const nextMonday = async (): Promise<string> =>
-    (
-      await h.ctx.sql.query<{ monday: string }>(
-        `SELECT (date_trunc('week', now() AT TIME ZONE o.time_zone) + interval '7 days')::date::text AS monday
-           FROM organizations o WHERE o.id = $1`,
-        [h.seed.organizationId],
-      )
-    ).rows[0].monday;
 
   it('§7.2 A: submits 3 paid items with positions 1..3, monthly_price_minor saved, and audit REQUEST_TICKET.SUBMITTED', async () => {
     const emp = await h.staff(world.pDes, 'W4-SUB-A');
@@ -337,75 +325,58 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     expect(h.dataOf<{ ticket: TicketWire }>(resNOk).ticket.items).toHaveLength(2);
   });
 
-  it('§7.2 G, H, I: enforces HAS_ACCESS, HAS_OPEN_REQUEST, and cumulative GH-2 weekly limit', async () => {
+  it('§7.2 G and I: enforces HAS_ACCESS and HAS_OPEN_REQUEST', async () => {
     await h.enforceRequestLimits();
-    await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 10).expect(200);
-    try {
-      // Case G: sent 8 + holds Figma -> #3 HAS_ACCESS; dropping Figma reaches 10; next 1-item ticket hits OPEN_LIMIT_REACHED.
-      const empG = await h.staff(world.pDes, 'W4-SUB-G');
-      const { rows: figmaSubs } = await h.ctx.sql.query<{ id: string }>(
-        `SELECT id FROM subscriptions WHERE plan_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1`,
-        [world.plans.figmaFull],
-      );
-      await h.written({ subscriptionId: figmaSubs[0].id }, [
-        { employee_code: 'W4-SUB-G', account_identifier: 'w4-sub-g@acme.vn' },
-      ]);
-      for (let i = 0; i < 8; i += 1) {
-        const single = await h.sent(empG, world.plans.slack, { termMonths: 1 });
-        await withdrawSingle(single.id, empG.account).expect(200);
-      }
+    // Case G: held Figma is refused; the two other items may be sent.
+    const empG = await h.staff(world.pDes, 'W4-SUB-G');
+    const { rows: figmaSubs } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM subscriptions WHERE plan_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1`,
+      [world.plans.figmaFull],
+    );
+    await h.written({ subscriptionId: figmaSubs[0].id }, [
+      { employee_code: 'W4-SUB-G', account_identifier: 'w4-sub-g@acme.vn' },
+    ]);
 
-      const resGRefused = await postTicket(empG.account, [
-        { planId: world.plans.miro, businessReason: 'Miro', termMonths: 2 },
-        { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
-        { planId: world.plans.figmaFull, businessReason: 'Held Figma', termMonths: 2 },
-      ]).expect(422);
-      expect(h.codeOf(resGRefused)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
-      expect(h.detailsOf(resGRefused)).toEqual({
-        items: [{ position: 3, planId: world.plans.figmaFull, reason: 'HAS_ACCESS' }],
-      });
+    const resGRefused = await postTicket(empG.account, [
+      { planId: world.plans.miro, businessReason: 'Miro', termMonths: 2 },
+      { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
+      { planId: world.plans.figmaFull, businessReason: 'Held Figma', termMonths: 2 },
+    ]).expect(422);
+    expect(h.codeOf(resGRefused)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
+    expect(h.detailsOf(resGRefused)).toEqual({
+      items: [{ position: 3, planId: world.plans.figmaFull, reason: 'HAS_ACCESS' }],
+    });
 
-      await postTicket(empG.account, [
-        { planId: world.plans.miro, businessReason: 'Miro', termMonths: 2 },
-        { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
-      ]).expect(201);
+    await postTicket(empG.account, [
+      { planId: world.plans.miro, businessReason: 'Miro', termMonths: 2 },
+      { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
+    ]).expect(201);
 
-      const resGOver = await postTicket(empG.account, [
-        { planId: world.plans.slack, businessReason: '11th', termMonths: 2 },
-      ]).expect(422);
-      const expectedReset = await nextMonday();
-      expect(h.detailsOf(resGOver)).toEqual({
-        items: [{ position: 1, planId: world.plans.slack, reason: 'OPEN_LIMIT_REACHED', resetsOn: expectedReset }],
-      });
-
-      // Case H: sent 9 + 2 items -> #2 OPEN_LIMIT_REACHED with resetsOn.
-      const empH = await h.staff(world.pDes, 'W4-SUB-H');
-      for (let i = 0; i < 9; i += 1) {
-        const single = await h.sent(empH, world.plans.slack, { termMonths: 1 });
-        await withdrawSingle(single.id, empH.account).expect(200);
-      }
-      const resH = await postTicket(empH.account, [
-        { planId: world.plans.miro, businessReason: 'Miro 10th', termMonths: 2 },
-        { planId: world.plans.notion, businessReason: 'Notion 11th', termMonths: 2 },
-      ]).expect(422);
-      expect(h.detailsOf(resH)).toEqual({
-        items: [{ position: 2, planId: world.plans.notion, reason: 'OPEN_LIMIT_REACHED', resetsOn: expectedReset }],
-      });
-
-      // Case I: existing open Miro request -> #1 HAS_OPEN_REQUEST with openRequestId.
-      const empI = await h.staff(world.pDes, 'W4-SUB-I');
-      const openMiro = await h.sent(empI, world.plans.miro, { termMonths: 2 });
-      const resI = await postTicket(empI.account, [
-        { planId: world.plans.miro, businessReason: 'Dup open', termMonths: 2 },
-        { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
-      ]).expect(422);
-      expect(h.detailsOf(resI)).toEqual({
-        items: [{ position: 1, planId: world.plans.miro, reason: 'HAS_OPEN_REQUEST', openRequestId: openMiro.id }],
-      });
-    } finally {
-      await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 20).expect(200);
-    }
+    // Case I: existing open Miro request -> #1 HAS_OPEN_REQUEST with openRequestId.
+    const empI = await h.staff(world.pDes, 'W4-SUB-I');
+    const openMiro = await h.sent(empI, world.plans.miro, { termMonths: 2 });
+    const resI = await postTicket(empI.account, [
+      { planId: world.plans.miro, businessReason: 'Dup open', termMonths: 2 },
+      { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
+    ]).expect(422);
+    expect(h.detailsOf(resI)).toEqual({
+      items: [{ position: 1, planId: world.plans.miro, reason: 'HAS_OPEN_REQUEST', openRequestId: openMiro.id }],
+    });
   });
+
+  it('VD-4 accepts all three ticket items after fifteen requests for distinct plans', async () => {
+    const employee = await h.staff(world.pDes, 'D3-VD4');
+    for (let index = 0; index < 15; index += 1) {
+      const planId = await h.planOf(await h.subscription(20));
+      await h.sent(employee, planId, { termMonths: 2 });
+    }
+    const response = await postTicket(employee.account, [
+      { planId: world.plans.miro, businessReason: 'Miro', termMonths: 2 },
+      { planId: world.plans.notion, businessReason: 'Notion', termMonths: 2 },
+      { planId: world.plans.slack, businessReason: 'Slack', termMonths: 2 },
+    ]).expect(201);
+    expect(h.dataOf<{ ticket: TicketWire }>(response).ticket.items.map((item) => item.position)).toEqual([1, 2, 3]);
+  }, 120000);
 
   it('§7.2 J, K, K2, L: enforces ticket-level error precedence and headless waiting_controlled routing', async () => {
     // Case J: Super Admin -> 403 for 2 items, 422 TOO_MANY_ITEMS for 7 items (M-3, T-W4-17).
@@ -468,82 +439,45 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     ]);
   });
 
-  it('§11.3 #1 Barrier(2) x20 concurrency: same-requester parallel tickets keep GH-1/GH-2 invariants with zero 40P01', async () => {
+  it('§11.3 #1 Barrier(2) x20 concurrency: same-requester parallel tickets keep GH-1 invariants with zero 40P01', async () => {
     await h.enforceRequestLimits();
-    await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 3).expect(200);
-    try {
-      for (let round = 0; round < 20; round += 1) {
-        const emp = await h.staff(world.pDes, `W4-C1-${round}`);
-        const barrier = new Barrier(2);
-        const first = (async () => {
-          await barrier.wait();
-          return postTicket(emp.account, [
-            { planId: world.plans.figmaFull, businessReason: `Race A1 ${round}`, termMonths: 2 },
-            { planId: world.plans.miro, businessReason: `Race A2 ${round}`, termMonths: 2 },
-          ]);
-        })();
-        const second = (async () => {
-          await barrier.wait();
-          return postTicket(emp.account, [
-            { planId: world.plans.miro, businessReason: `Race B1 ${round}`, termMonths: 2 },
-            { planId: world.plans.notion, businessReason: `Race B2 ${round}`, termMonths: 2 },
-          ]);
-        })();
+    for (let round = 0; round < 20; round += 1) {
+      const emp = await h.staff(world.pDes, `W4-C1-${round}`);
+      const barrier = new Barrier(2);
+      const first = (async () => {
+        await barrier.wait();
+        return postTicket(emp.account, [
+          { planId: world.plans.figmaFull, businessReason: `Race A1 ${round}`, termMonths: 2 },
+          { planId: world.plans.miro, businessReason: `Race A2 ${round}`, termMonths: 2 },
+        ]);
+      })();
+      const second = (async () => {
+        await barrier.wait();
+        return postTicket(emp.account, [
+          { planId: world.plans.miro, businessReason: `Race B1 ${round}`, termMonths: 2 },
+          { planId: world.plans.notion, businessReason: `Race B2 ${round}`, termMonths: 2 },
+        ]);
+      })();
 
-        const [resA, resB] = await Promise.all([first, second]);
-        const statuses = [resA.status, resB.status].sort((a, b) => a - b);
-        expect(statuses).toEqual([201, 422]);
+      const [resA, resB] = await Promise.all([first, second]);
+      const statuses = [resA.status, resB.status].sort((a, b) => a - b);
+      expect(statuses).toEqual([201, 422]);
 
-        const [winner, loser, expectedPosition, winnerMiroItemIndex] =
-          resA.status === 422 ? [resB, resA, 2, 0] : [resA, resB, 1, 1];
-        const winnerMiroId = h.dataOf<{ ticket: TicketWire }>(winner).ticket.items[winnerMiroItemIndex].requestId;
-        expect(h.codeOf(loser)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
-        expect(h.detailsOf(loser)).toEqual({
-          items: [
-            {
-              position: expectedPosition,
-              planId: world.plans.miro,
-              reason: 'HAS_OPEN_REQUEST',
-              openRequestId: winnerMiroId,
-            },
-          ],
-        });
-        expect(await countRequestsFor(emp.employeeId)).toBe(2);
-      }
-
-      // Separate GH-2 boundary race with disjoint plans and weeklyLimit = 3 (2 items vs 2 items).
-      for (let round = 0; round < 20; round += 1) {
-        const emp = await h.staff(world.pDes, `W4-C1L-${round}`);
-        const barrier = new Barrier(2);
-        const first = (async () => {
-          await barrier.wait();
-          return postTicket(emp.account, [
-            { planId: world.plans.figmaFull, businessReason: `Lim A1 ${round}`, termMonths: 2 },
-            { planId: world.plans.figmaDev, businessReason: `Lim A2 ${round}`, termMonths: 2 },
-          ]);
-        })();
-        const second = (async () => {
-          await barrier.wait();
-          return postTicket(emp.account, [
-            { planId: world.plans.miro, businessReason: `Lim B1 ${round}`, termMonths: 2 },
-            { planId: world.plans.notion, businessReason: `Lim B2 ${round}`, termMonths: 2 },
-          ]);
-        })();
-
-        const [resA, resB] = await Promise.all([first, second]);
-        expect([resA.status, resB.status].sort((a, b) => a - b)).toEqual([201, 422]);
-        const loser = resA.status === 422 ? resA : resB;
-        expect(h.codeOf(loser)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
-        expect(
-          (h.detailsOf(loser) as { items: Array<{ position: number; reason: string }> }).items.map((item) => [
-            item.position,
-            item.reason,
-          ]),
-        ).toEqual([[2, 'OPEN_LIMIT_REACHED']]);
-        expect(await countRequestsFor(emp.employeeId)).toBe(2);
-      }
-    } finally {
-      await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 20).expect(200);
+      const [winner, loser, expectedPosition, winnerMiroItemIndex] =
+        resA.status === 422 ? [resB, resA, 2, 0] : [resA, resB, 1, 1];
+      const winnerMiroId = h.dataOf<{ ticket: TicketWire }>(winner).ticket.items[winnerMiroItemIndex].requestId;
+      expect(h.codeOf(loser)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
+      expect(h.detailsOf(loser)).toEqual({
+        items: [
+          {
+            position: expectedPosition,
+            planId: world.plans.miro,
+            reason: 'HAS_OPEN_REQUEST',
+            openRequestId: winnerMiroId,
+          },
+        ],
+      });
+      expect(await countRequestsFor(emp.employeeId)).toBe(2);
     }
   }, 180000);
 

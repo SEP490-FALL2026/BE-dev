@@ -1,8 +1,6 @@
 import type { TermKind } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
-import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
   AccessRequestHoldsOtherPlanError,
   AccessRequestOtherPlanRequestOpenError,
@@ -62,16 +60,9 @@ function build(checkMap: Record<string, ItemCheck>) {
     (_tx: DbTx, _a: AuthenticatedPrincipal, _p: TicketPartyCheck, item: { planId: string }) =>
       Promise.resolve(checkMap[item.planId] ?? okCheck(item.planId, `app-${item.planId}`)),
   );
-  const limits = new RequestLimitsService(
-    {
-      openNewRequestsOf: jest.fn().mockResolvedValue(new Map([[EMP, []]])),
-      sentNewRequestsOf: jest.fn().mockResolvedValue(new Map([[EMP, 0]])),
-    } as unknown as RequestLimitsRepo,
-    {} as unknown as OperatingParametersApi,
-    {
-      getOrganization: jest.fn().mockResolvedValue({ id: ORG, timeZone: 'Asia/Ho_Chi_Minh' }),
-    } as unknown as OrganizationReadApi,
-  );
+  const limits = new RequestLimitsService({
+    openNewRequestsOf: jest.fn().mockResolvedValue(new Map([[EMP, []]])),
+  } as unknown as RequestLimitsRepo);
   return new RequestTicketPrecheckService({ checkItemWithin } as unknown as AccessRequestService, limits);
 }
 
@@ -82,16 +73,10 @@ describe('RequestTicketPrecheckService — plan-switch (T4)', () => {
       [PLUS]: okCheck(PLUS, 'app-chatgpt'),
     });
 
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: TEAM, businessReason: 'Team' },
-        { planId: PLUS, businessReason: 'Plus' },
-      ],
-      { weeklyLimit: 10 },
-    );
+    const result = await service.precheck(tx, actor, party, [
+      { planId: TEAM, businessReason: 'Team' },
+      { planId: PLUS, businessReason: 'Plus' },
+    ]);
 
     expect(result.refusals).toEqual([
       { position: 2, planId: PLUS, reason: 'DUPLICATE_APPLICATION_IN_TICKET', duplicateOfPosition: 1 },
@@ -106,18 +91,12 @@ describe('RequestTicketPrecheckService — plan-switch (T4)', () => {
       [P4]: { ok: false, error: new AccessRequestSwitchSourceBusyError('RENEWAL_OPEN', OPEN_REQ) },
     });
 
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: TEAM, businessReason: 'A' },
-        { planId: PLUS, businessReason: 'B' },
-        { planId: P3, businessReason: 'C' },
-        { planId: P4, businessReason: 'D' },
-      ],
-      { weeklyLimit: 10 },
-    );
+    const result = await service.precheck(tx, actor, party, [
+      { planId: TEAM, businessReason: 'A' },
+      { planId: PLUS, businessReason: 'B' },
+      { planId: P3, businessReason: 'C' },
+      { planId: P4, businessReason: 'D' },
+    ]);
 
     expect(result.refusals).toEqual([
       { position: 1, planId: TEAM, reason: 'HOLDS_OTHER_PLAN' },

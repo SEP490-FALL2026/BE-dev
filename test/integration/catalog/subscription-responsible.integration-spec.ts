@@ -64,7 +64,13 @@ describe('the IT Admin who answers for a subscription over HTTP (integration, re
       await request(server())
         .post('/api/v1/plans')
         .set(as(it1))
-        .send({ applicationId: application, name: unique('Plan'), provisioningType: 'K2', controlLevel: 'FULL' })
+        .send({
+          applicationId: application,
+          name: unique('Plan'),
+          provisioningType: 'K2',
+          tier: 'Team',
+          controlLevel: 'FULL',
+        })
         .expect(201),
     );
 

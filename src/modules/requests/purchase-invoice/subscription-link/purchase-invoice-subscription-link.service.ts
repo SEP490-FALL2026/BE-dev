@@ -8,7 +8,7 @@ import { subscriptionMonthOutsideTerm } from '../labels/purchase-invoice-labels.
 import { PurchaseInvoicePoolService } from '../pool-expectation/purchase-invoice-pool-expectation.service';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
-import type { LinkFacts } from '../purchase-invoice.types';
+import type { LinkFacts, ResubmissionCapacity, ResubmissionGrant, SubmitterCapacity } from '../purchase-invoice.types';
 
 const outsideTermOf = (
   period: {
@@ -34,6 +34,8 @@ const outsideTermOf = (
 /** What decides who answers for an invoice already kept. */
 interface InvoiceLink {
   linkKind: string;
+  state: string;
+  seatPurchaseId: string | null;
   submittedByEmployeeId: string;
   subscriptionId: string | null;
   licenseLotId: string | null;
@@ -72,13 +74,20 @@ export class PurchaseInvoiceSubscriptionLinkService {
     seatPurchaseId: string | null,
     subscriptionLineIds: readonly string[],
     tx?: DbTx,
+    grant?: ResubmissionGrant,
   ): Promise<LinkFacts> {
     if (tx !== undefined && seatPurchaseId === null) {
       await this.pool.lockPeriod(tx, subscriptionId);
     }
     const [period] = await this.pool.getPurchaseFacts([subscriptionId], tx);
     if (!period) throw new PurchaseInvoiceRefusedError('LINK_NOT_FOUND');
-    await this.requireResponsible(subscriptionId, actorEmployeeId, tx);
+    const submitterCapacity = await this.requireSubmissionCapacity({
+      subscriptionId,
+      actorEmployeeId,
+      seatPurchaseId,
+      grant,
+      tx,
+    });
 
     const vendorId = await this.catalog.getPlanVendorId(period.planId, tx);
     if (vendorId === null) throw new PurchaseInvoiceRefusedError('NO_VENDOR');
@@ -92,6 +101,7 @@ export class PurchaseInvoiceSubscriptionLinkService {
     const expectedQuantity = purchase ? purchase.quantity : period.purchasedQuantity;
 
     return {
+      ...(submitterCapacity === undefined ? {} : { submitterCapacity }),
       organizationId: (organization as { id: string }).id,
       link: { kind: 'SUBSCRIPTION', subscriptionId, seatPurchaseId, subscriptionLineIds },
       vendorId,
@@ -118,8 +128,18 @@ export class PurchaseInvoiceSubscriptionLinkService {
    * request: the IT Admin who answers for it now, whoever submitted it (NOT_RESPONSIBLE otherwise). An invoice of a request: the one who submitted it
    * (NOT_FOUND otherwise, as it always was).
    */
-  async requireToResubmit(row: InvoiceLink, actorEmployeeId: string, tx: DbTx): Promise<void> {
+  async requireToResubmit(
+    row: InvoiceLink,
+    actorEmployeeId: string,
+    tx: DbTx,
+  ): Promise<ResubmissionCapacity | undefined> {
     const responsible = await this.responsibleOf(row, tx);
+    if (row.linkKind === 'SUBSCRIPTION' && row.seatPurchaseId !== null) {
+      if (responsible === actorEmployeeId) return 'SUBSCRIPTION_RESPONSIBLE';
+      if (row.state === 'RETURNED' && row.submittedByEmployeeId === actorEmployeeId)
+        return 'RETURNED_INVOICE_SUBMITTER';
+      throw new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE');
+    }
     if (responsible === undefined) {
       if (row.submittedByEmployeeId !== actorEmployeeId) throw new PurchaseInvoiceRefusedError('NOT_FOUND');
     } else if (responsible !== actorEmployeeId) {
@@ -128,8 +148,12 @@ export class PurchaseInvoiceSubscriptionLinkService {
   }
 
   /** Who is told what became of the invoice: the IT Admin who answers for it now, the one who submitted it for an invoice of a request or when none is named. */
-  async recipientOf(row: InvoiceLink, tx: DbTx): Promise<string> {
-    return (await this.responsibleOf(row, tx)) ?? row.submittedByEmployeeId;
+  async recipientsOf(row: InvoiceLink, tx: DbTx): Promise<string[]> {
+    const responsible = await this.responsibleOf(row, tx);
+    if (row.linkKind === 'SUBSCRIPTION' && row.seatPurchaseId !== null && responsible) {
+      return [...new Set([responsible, row.submittedByEmployeeId])];
+    }
+    return [responsible ?? row.submittedByEmployeeId];
   }
 
   /** The IT Admin who answers for the subscription or lot of the invoice (null when it names none); undefined for an invoice of a request. */
@@ -143,9 +167,28 @@ export class PurchaseInvoiceSubscriptionLinkService {
     return lot === null || lot.purpose === 'REQUEST' ? undefined : lot.responsibleItAdminEmployeeId;
   }
 
-  private async requireResponsible(subscriptionId: string, actorEmployeeId: string, tx?: DbTx): Promise<void> {
+  private async requireSubmissionCapacity(input: {
+    subscriptionId: string;
+    actorEmployeeId: string;
+    seatPurchaseId: string | null;
+    grant?: ResubmissionGrant;
+    tx?: DbTx;
+  }): Promise<SubmitterCapacity | undefined> {
+    const { subscriptionId, actorEmployeeId, seatPurchaseId, grant, tx } = input;
+    const purchase = seatPurchaseId === null ? null : await this.pool.findSeatPurchase(seatPurchaseId, tx);
+    const [line] = purchase ? await this.pool.linesOfIds([purchase.subscriptionLineId], tx) : [];
     const responsible = await this.catalog.getSubscriptionResponsibleItAdmin(subscriptionId, tx);
-    if (responsible !== actorEmployeeId) throw new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE');
+    if (seatPurchaseId === null) {
+      if (responsible === actorEmployeeId) return undefined;
+      throw new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE');
+    }
+
+    if (grant?.seatPurchaseId === seatPurchaseId) return grant.capacity;
+    if (responsible === actorEmployeeId) return 'SUBSCRIPTION_RESPONSIBLE';
+    if (purchase?.recordedByEmployeeId === actorEmployeeId && line?.subscriptionId === subscriptionId) {
+      return 'PURCHASE_RECORDER';
+    }
+    throw new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE');
   }
 
   private async validateSeatPurchaseLink(subscriptionId: string, seatPurchaseId: string | null, tx?: DbTx) {

@@ -40,13 +40,13 @@ export class SubscriptionLineSeatsController {
   @RequireRoles('IT_ADMIN')
   @ApiOperation({
     operationId: 'subscriptionLineSeatCorrection',
-    summary: 'Record a vendor-side seat correction on a subscription line',
+    summary: 'Reconcile the seat count of a subscription line with the vendor',
   })
   @ApiSuccessResponse(SeatCorrectionResponseDto, {
     status: HttpStatus.CREATED,
     message: 'SEAT_CORRECTION.RECORDED',
     description:
-      'Records a VENDOR_RECORD seat change (out-of-process or reconciliation) on the subscription line ledger.',
+      'Reconcile the seat count with the vendor by recording a VENDOR_RECORD seat change on the subscription line ledger.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

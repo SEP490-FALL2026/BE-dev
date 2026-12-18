@@ -117,7 +117,7 @@ export function planBody(
     applicationId,
     name: plan.name,
     provisioningType: plan.provisioningType,
-    dataLossOnRemoval: plan.dataLossOnRemoval,
+    ...(plan.tier ? { tier: plan.tier } : {}),
     ...(plan.controlLevel ? { controlLevel: plan.controlLevel } : {}),
     ...(plan.revocationNote ? { revocationNote: plan.revocationNote } : {}),
     ...(plan.sharingPolicy ? { sharingPolicy: plan.sharingPolicy } : {}),
@@ -134,14 +134,7 @@ type PlanRow = { id: string; name: string } & Partial<Record<keyof DemoPlan, unk
 /** The fields of the fixture's plan that the existing one does not have (only those the fixture sets). */
 function planDifferences(plan: DemoPlan, row: PlanRow): string[] {
   // The pricing model is not compared: the system works it out from the kind of provisioning (B-5), whatever the fixture still says.
-  const keys = [
-    'provisioningType',
-    'controlLevel',
-    'dataLossOnRemoval',
-    'sharingPolicy',
-    'hasAdminConsole',
-    'keyBinding',
-  ] as const;
+  const keys = ['provisioningType', 'controlLevel', 'sharingPolicy', 'hasAdminConsole', 'keyBinding'] as const;
 
   return keys.filter((key) => plan[key] !== undefined && row[key] !== plan[key]);
 }

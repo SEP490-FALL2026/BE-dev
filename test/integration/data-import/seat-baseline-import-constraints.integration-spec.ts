@@ -79,8 +79,8 @@ describe('seat baseline imports (integration, PostgreSQL constraints)', () => {
     );
     planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, 'Org', 'org', 'K2', 'PER_SEAT', 'FULL')`,
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, tier)
+       VALUES ($1, $2, $3, 'Org', 'org', 'K2', 'PER_SEAT', 'FULL', 'Team')`,
       [planId, organizationId, applicationId],
     );
     subscriptionId = randomUUID();

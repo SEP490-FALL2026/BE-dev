@@ -27,6 +27,7 @@ const planA: LockedPlan = {
   applicationStatus: 'APPROVED',
   pricingModel: 'PER_SEAT',
   provisioningType: 'K2',
+  tier: 'Team',
   keyBinding: null,
   sharingPolicy: null,
   hasAdminConsole: true,
@@ -60,7 +61,7 @@ describe('SubscriptionMultiLineService (F-3)', () => {
             ['plan-b', 'ven-1'],
           ]),
         ),
-        lockExclusive: jest.fn((_tx: DbTx, id: string) => Promise.resolve(id === 'plan-a' ? planA : planB)),
+        lockSharedMany: jest.fn().mockResolvedValue([planA, planB]),
       } as unknown as PlanFactsService,
       {
         read: jest.fn((m: { amount: string }) => Promise.resolve({ amountMinor: BigInt(m.amount), currency: 'VND' })),
@@ -126,9 +127,7 @@ describe('SubscriptionMultiLineService (F-3)', () => {
             ['plan-b', 'ven-1'],
           ]),
         ),
-        lockExclusive: jest.fn((_tx: DbTx, id: string) =>
-          Promise.resolve(id === 'plan-a' ? planA : { ...planB, applicationStatus: 'RETIRED' as const }),
-        ),
+        lockSharedMany: jest.fn().mockResolvedValue([planA, { ...planB, applicationStatus: 'RETIRED' as const }]),
       } as unknown as PlanFactsService,
       {
         read: jest.fn((m: { amount: string }) => Promise.resolve({ amountMinor: BigInt(m.amount), currency: 'VND' })),
@@ -272,7 +271,7 @@ describe('SubscriptionMultiLineService (F-3)', () => {
             ['plan-b', 'ven-1'],
           ]),
         ),
-        lockExclusive: jest.fn((_tx: DbTx, id: string) => Promise.resolve(id === 'plan-a' ? planA : planB)),
+        lockSharedMany: jest.fn().mockResolvedValue([planA, planB]),
       } as unknown as PlanFactsService,
       {
         read: jest.fn((m: { amount: string }) => Promise.resolve({ amountMinor: BigInt(m.amount), currency: 'VND' })),

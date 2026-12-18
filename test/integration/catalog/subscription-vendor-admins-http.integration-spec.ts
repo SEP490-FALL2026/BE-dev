@@ -35,6 +35,7 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
           applicationId: application,
           name: h.unique('Plan'),
           provisioningType: type,
+          ...(type === 'K2' ? { tier: 'Team' } : {}),
           ...(type === 'K4' ? {} : { pricingModel: 'PER_SEAT' }),
           controlLevel: 'FULL',
           ...extra,

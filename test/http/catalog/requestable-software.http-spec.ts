@@ -86,9 +86,7 @@ describe('the software a person may request (HTTP contract, no database)', () =>
       listPlans: () => Promise.resolve({ items: [...plans], total: 2 }),
       findPlan: (id: string) => {
         const found = plans.find((plan) => plan.id === id);
-        return Promise.resolve(
-          found ? { ...found, vendorName: null, sharingPolicy: 'NOT_ALLOWED', dataLossOnRemoval: false } : null,
-        );
+        return Promise.resolve(found ? { ...found, vendorName: null, sharingPolicy: 'NOT_ALLOWED' } : null);
       },
     };
     const organization = {
@@ -215,7 +213,6 @@ describe('the software a person may request (HTTP contract, no database)', () =>
       submitBlockedReason: null,
       vendorName: null,
       sharingPolicy: 'NOT_ALLOWED',
-      dataLossOnRemoval: false,
     });
     expect(leaked(body.data)).toEqual([]);
   });

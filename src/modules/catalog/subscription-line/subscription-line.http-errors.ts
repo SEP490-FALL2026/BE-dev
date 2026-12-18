@@ -7,6 +7,7 @@ import { MoneyOutOfRangeError, MoneyScaleExceededError } from '../../../core/mon
 import { PlanApplicationRetiredError, PlanNotFoundError } from '../plan/plan.errors';
 import { WorkspaceNotFoundError, WorkspaceVendorMismatchError } from '../workspace/workspace.errors';
 import {
+  SubscriptionTierMismatchError,
   SubscriptionLineClosedError,
   SubscriptionLinesLimitError,
   SubscriptionLineLiveTakenError,
@@ -32,6 +33,8 @@ const refuse = (status: HttpStatus, code: string, message: string, details?: Rec
 /** Maps subscription-line domain errors to their HTTP exceptions; connectivity issues map to 503. */
 export function toSubscriptionLineApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  if (error instanceof SubscriptionTierMismatchError)
+    return refuse(HttpStatus.CONFLICT, 'SUBSCRIPTION.TIER_MISMATCH', error.message);
   if (error instanceof SubscriptionLineNotResponsibleError) {
     return refuse(HttpStatus.FORBIDDEN, 'SUBSCRIPTION_LINE.NOT_RESPONSIBLE', error.message);
   }
@@ -111,6 +114,7 @@ export const SUBSCRIPTION_LINE_ERROR_EXAMPLES = {
   STALE: example(new SubscriptionLineStaleError(new Date('2026-01-01T00:00:00.000Z'))),
   PERIOD_STALE: example(new SubscriptionLinePeriodStaleError(new Date('2026-01-01T00:00:00.000Z'))),
   CLOSED: example(new SubscriptionLineClosedError()),
+  TIER_MISMATCH: example(new SubscriptionTierMismatchError()),
   DUPLICATE_PLAN: example(new SubscriptionLineLiveTakenError()),
   LINES_LIMIT: example(new SubscriptionLinesLimitError()),
   QUANTITY_VIA_PURCHASE: example(new SubscriptionLineQuantityViaPurchaseError()),

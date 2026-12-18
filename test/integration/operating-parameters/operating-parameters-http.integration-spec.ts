@@ -154,7 +154,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'GRANT_SLA_WORKING_DAYS',
         'BACKLOG_ALERT_THRESHOLD',
         'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
-        'REQUEST_OPEN_NEW_LIMIT',
         'RENEWAL_WINDOW_DAYS',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
@@ -652,7 +651,12 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
       // D2 (D14-8) removes 3 fixed-deadline parameters (DEPARTURE_REVOCATION_WORKING_DAYS, TRANSFER_GRACE_WORKING_DAYS, TRANSFER_GRACE_REMINDER_WORKING_DAYS).
       // D1c P2 (SPEC 1c §5.2) adds CEILING_AI_TRUSTED.
-      expect(parameters.size).toBe(34);
+      expect(parameters.size).toBe(33);
+    });
+
+    it('VD-3 omits the retired weekly request parameter and refuses updates to it', async () => {
+      expect((await list()).has('REQUEST_OPEN_NEW_LIMIT')).toBe(false);
+      expect(errorOf(await setParameter('REQUEST_OPEN_NEW_LIMIT', 10).expect(404)).code).toBe('PARAMETER.NOT_FOUND');
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

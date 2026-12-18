@@ -11,7 +11,7 @@ const VALID_APPLICATION = {
   vendorName: 'Figma Inc',
   homepageUrl: 'https://www.figma.com',
   dataSensitivity: 'MEDIUM',
-  plan: { name: 'Organization', provisioningType: 'K2', controlLevel: 'FULL' },
+  plan: { name: 'Organization', provisioningType: 'K2', controlLevel: 'FULL', tier: 'Team' },
 };
 
 type Call = (server: App) => request.Test;

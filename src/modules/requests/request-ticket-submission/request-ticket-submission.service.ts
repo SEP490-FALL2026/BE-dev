@@ -48,8 +48,8 @@ export class RequestTicketSubmissionService {
 
     const settings = await this.accessRequests.submitSettings();
     const rawView = await this.runner.run(async (tx) => {
-      const party = await this.accessRequests.checkPartyWithin(tx, actor, settings.request, {});
-      const { refusals, accepted } = await this.precheck.precheck(tx, actor, party, body.items, settings.limit);
+      const party = await this.accessRequests.checkPartyWithin(tx, actor, settings, {});
+      const { refusals, accepted } = await this.precheck.precheck(tx, actor, party, body.items);
       if (refusals.length > 0) throw new RequestTicketItemsRefusedError(refusals);
 
       const ticket = await this.tickets.insert(tx, {

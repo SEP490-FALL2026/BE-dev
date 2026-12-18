@@ -54,7 +54,7 @@ describe('POST /applications: the application and its first plan in one command 
   const errorOf = (response: request.Response) =>
     (response.body as { error: { code: string; details?: Record<string, unknown> } }).error;
   const create = (body: object) => request(server()).post('/api/v1/applications').set(as(it1)).send(body);
-  const k2 = (name = unique('Team')) => ({ name, provisioningType: 'K2', controlLevel: 'FULL' });
+  const k2 = (name = unique('Team')) => ({ name, provisioningType: 'K2', controlLevel: 'FULL', tier: 'Team' });
   const n = async (table: string): Promise<number> =>
     (await ctx.sql.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
   const groupId = async (systemKey: string): Promise<string> =>
@@ -292,7 +292,7 @@ describe('POST /applications: the application and its first plan in one command 
     const response = await request(server())
       .post('/api/v1/plans')
       .set(as(it1))
-      .send({ applicationId: created.id, name: ' team ', provisioningType: 'K2', controlLevel: 'FULL' })
+      .send({ applicationId: created.id, name: ' team ', provisioningType: 'K2', tier: 'Team', controlLevel: 'FULL' })
       .expect(409);
 
     expect(errorOf(response)).toMatchObject({

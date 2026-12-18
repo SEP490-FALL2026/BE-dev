@@ -286,7 +286,7 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
     expect(it2Notices).toHaveLength(0);
   });
 
-  it('computes POOL_TOP_UP expected figures for REQUEST invoices and leaves K1/K4 poolFigures as null', async () => {
+  it('VD-31 confirms a stored K2 REQUEST invoice and accepts K1/K4 REQUEST invoices', async () => {
     const day = `${h.year}-11-22`;
     const businessToday = pretendBusinessToday(h.ctx.app, day);
     const harnessToday = jest.spyOn(h, 'today').mockReturnValue(day);
@@ -307,22 +307,27 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
         purchasedAt: `${h.year}-11-21T03:00:00.000Z`,
       });
       // 1 seat bought 21/11 -> renewal 01/12 -> 10/30 of 1,000,000 = 333,333 VND
-      const reqPurchase = h.dataOf<PurchaseWire>(
-        await api('post', '', h.it1)
-          .send({
-            link: { requestId },
-            vendorInvoiceNumber: `W305-TOPUP-${++numbers}`,
-            issuedOn: `${h.year}-11-22`,
-            servicePeriodMonth: `${h.year}-11`,
-            quantity: 1,
-            unitPriceOriginal: { amount: '333333', currency: 'VND' },
-            netAmount: { amount: '333333' },
-            paymentSource: 'COMPANY_CARD',
-            documentIds: [await document()],
-          })
-          .expect(201),
+      const storedInvoiceId = randomUUID();
+      const vendorId = (await h.vendorOf(k2PlanId)).id;
+      await h.ctx.sql.query(
+        `INSERT INTO purchase_invoices
+          (id, organization_id, link_kind, request_id, vendor_id, number, issued_on, service_month, label,
+           quantity, unit_price_original_minor, unit_price_original_currency, net_minor, match_result,
+           payment_source, state, submitted_by_employee_id, submitted_at)
+         VALUES ($1, $2, 'REQUEST', $3, $4, $5, $6::date, $7::date, 'NEW_PURCHASE',
+           1, 333333, 'VND', 333333, 'MATCHED', 'COMPANY_CARD', 'SUBMITTED', $8, now())`,
+        [
+          storedInvoiceId,
+          h.seed.organizationId,
+          requestId,
+          vendorId,
+          `W305-TOPUP-${++numbers}`,
+          `${h.year}-11-22`,
+          `${h.year}-11-01`,
+          h.it1.employeeId,
+        ],
       );
-      const confirmedK2Res = await signPurchaseInvoice(h, reqPurchase.id, h.finance);
+      const confirmedK2Res = await signPurchaseInvoice(h, storedInvoiceId, h.finance);
       expect(confirmedK2Res.status).toBe(201);
       const confirmedK2 = h.dataOf<PurchaseWire>(confirmedK2Res);
       expect(confirmedK2.poolExpected).toEqual({ amount: '333333', currency: 'VND' });

@@ -43,36 +43,47 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
   };
 
   /**
-   * A request of the plan approved for the amount, a purchase invoice the IT Admin submits for it and Finance signs, all by HTTP: the ids the
-   * checks read. The price of the plan is 15 USD and the invoice is one seat at that price, so the count and the price match.
+   * A request approved over HTTP and a purchase invoice Finance signs over HTTP. Legacy K2 invoices are already stored.
+   * The price of the plan is 15 USD and the invoice is one seat at that price, so the count and price match.
    */
   const signed = async (
     plan: string,
     unit: Awaited<ReturnType<InvoiceHarness['departmentWithHead']>>,
     number: string,
+    stored = false,
   ): Promise<{ requestId: string; purchaseId: string; commitmentId: string; state: string }> => {
     const requestId = await h.waitingForApprover(unit, plan, { amount: 20_000_000 });
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
     const commitmentId = h.dataOf<{ items: Array<{ id: string }> }>(
       await h.commitmentList(h.finance, { requestId }).expect(200),
     ).items[0].id;
-    const submitted = await request(h.server())
-      .post('/api/v1/purchase-invoices')
-      .set(h.as(h.it1))
-      .send({
-        link: { requestId },
-        vendorInvoiceNumber: number,
-        issuedOn: h.today(),
-        servicePeriodMonth: `${h.year}-11`,
-        quantity: 1,
-        unitPriceOriginal: { amount: '15', currency: 'USD' },
-        netAmount: { amount: '3840000' },
-        nonDeductibleTax: { amount: '192000' },
-        paymentSource: 'COMPANY_CARD',
-        documentIds: [await document()],
-      })
-      .expect(201);
-    const purchaseId = h.dataOf<{ id: string }>(submitted).id;
+    let purchaseId: string;
+    if (stored) {
+      purchaseId = await h.storeLegacyRequestInvoice({
+        requestId,
+        planId: plan,
+        number,
+        nonDeductibleTaxMinor: 192_000,
+      });
+    } else {
+      const submitted = await request(h.server())
+        .post('/api/v1/purchase-invoices')
+        .set(h.as(h.it1))
+        .send({
+          link: { requestId },
+          vendorInvoiceNumber: number,
+          issuedOn: h.today(),
+          servicePeriodMonth: `${h.year}-11`,
+          quantity: 1,
+          unitPriceOriginal: { amount: '15', currency: 'USD' },
+          netAmount: { amount: '3840000' },
+          nonDeductibleTax: { amount: '192000' },
+          paymentSource: 'COMPANY_CARD',
+          documentIds: [await document()],
+        })
+        .expect(201);
+      purchaseId = h.dataOf<{ id: string }>(submitted).id;
+    }
     const confirmed = await signPurchaseInvoice(h, purchaseId, h.finance);
     expect(confirmed.status).toBe(201);
 
@@ -120,7 +131,7 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
 
   it('signs the purchase invoice of a K2 request as the runtime role too: the invoice is a line of the pool, and the commitment of the request is left as it was (B3B-01, MG-03)', async () => {
     const { plan, subscriptionId, unit } = await world('K2', 'P-RR-POOL');
-    const { purchaseId, commitmentId, state } = await signed(plan, unit, 'RR-2');
+    const { purchaseId, commitmentId, state } = await signed(plan, unit, 'RR-2', true);
 
     expect(state).toBe('CONFIRMED');
     expect(await sessionRoleOf(h.ctx.app)).toBe(database.runtime.role);

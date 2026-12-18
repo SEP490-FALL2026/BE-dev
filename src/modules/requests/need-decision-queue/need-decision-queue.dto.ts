@@ -1,3 +1,4 @@
+import { planSwitchBriefSchema } from '../plan-switch/plan-switch-brief.dto';
 import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
@@ -48,6 +49,7 @@ const needQueueItemSchema = z.strictObject({
   slaWorkingDays: z.number().int().positive(),
   /** The business day the step is due, counted on the calendar of the organization. */
   dueOn: responseBusinessDate,
+  planSwitch: planSwitchBriefSchema.nullable(),
   plan: z.strictObject({ planId: z.uuid(), planName: z.string(), applicationName: z.string() }).nullable(),
   /** The name of software that is not in the catalog yet. */
   softwareName: z.string().nullable(),

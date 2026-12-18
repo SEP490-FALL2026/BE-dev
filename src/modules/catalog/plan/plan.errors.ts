@@ -84,13 +84,6 @@ export class PlanControlLevelRequiredError extends Error {
   }
 }
 
-export class PlanDataLossNoteRequiredError extends Error {
-  constructor() {
-    super('A plan marked as losing data on removal says in the note what is lost.');
-    this.name = 'PlanDataLossNoteRequiredError';
-  }
-}
-
 export class PlanUpdateEmptyError extends Error {
   constructor() {
     super('The update names no field to change.');
@@ -263,3 +256,20 @@ export class PlanK1AnnualHasRunningGrantsError extends Error {
     this.name = 'PlanK1AnnualHasRunningGrantsError';
   }
 }
+
+export class PlanTierInvalidError extends Error {
+  constructor() {
+    super('A K2 plan requires a tier of 1 to 100 characters. Other plans have no tier.');
+    this.name = 'PlanTierInvalidError';
+  }
+}
+
+export class PlanTierInUseError extends Error {
+  constructor() {
+    super('The tier conflicts with another open line of a subscription period.');
+    this.name = 'PlanTierInUseError';
+  }
+}
+
+/** The set of open lines changed before acquiring the plan locks. Retry outside the transaction. */
+export class TierSetChanged extends Error {}

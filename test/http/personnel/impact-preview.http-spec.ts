@@ -21,7 +21,6 @@ const RIGHT = {
   plan: { id: '9e1b3f0c-7d54-4f6a-8d2c-5b7a1e9c0d11', name: 'Team' },
   provisioningType: 'K2',
   revocable: true,
-  dataLossOnRemoval: false,
   revocationNote: null,
   revocationUnderWay: false,
 };

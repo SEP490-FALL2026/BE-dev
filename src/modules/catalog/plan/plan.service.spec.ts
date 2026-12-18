@@ -57,11 +57,11 @@ function setup(
       applicationKind: current?.applicationKind ?? applicationKind,
       name: 'Plan',
       provisioningType: current?.provisioningType ?? 'K2',
+      tier: current?.provisioningType === 'K2' ? 'Team' : null,
       keyBinding: null,
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',
       revocationNote: null,
-      dataLossOnRemoval: false,
       sharingPolicy: null,
       hasAdminConsole: false,
       referencePrice: null,
@@ -84,8 +84,8 @@ function setup(
           keyBinding: null,
           pricingModel: current.provisioningType === 'K1' || current.provisioningType === 'K2' ? 'PER_SEAT' : null,
           controlLevel: current.provisioningType === 'K5' ? null : 'FULL',
+          tier: current.provisioningType === 'K2' ? 'Team' : null,
           revocationNote: null,
-          dataLossOnRemoval: false,
           sharingPolicy: null,
           hasAdminConsole: false,
           referencePrice: null,
@@ -94,6 +94,7 @@ function setup(
         },
       ),
       findProfile: jest.fn().mockResolvedValue(null),
+      tierLinesOf: jest.fn().mockResolvedValue([]),
       insert,
       update,
     } as unknown as PlanRepo,
@@ -211,6 +212,7 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
         applicationId: 'app',
         name: 'Annual pool',
         provisioningType: 'K2',
+        tier: 'Team',
         controlLevel: 'FULL',
         referenceCommitmentMonths: 12,
       }),
@@ -298,7 +300,7 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
     );
 
     await expect(
-      service.update(ACTOR, 'plan-1', { provisioningType: 'K2', referenceCommitmentMonths: 1 }),
+      service.update(ACTOR, 'plan-1', { provisioningType: 'K2', tier: 'Team', referenceCommitmentMonths: 1 }),
     ).resolves.toMatchObject({
       provisioningType: 'K2',
       referenceCommitmentMonths: 1,
@@ -362,6 +364,7 @@ describe('W3-02: referenceCommitmentMonths on plan declare & update', () => {
       applicationId: 'app',
       name: 'Team',
       provisioningType: 'K2',
+      tier: 'Team',
       controlLevel: 'FULL',
       referenceCommitmentMonths: 12,
     });
