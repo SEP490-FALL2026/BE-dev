@@ -27,12 +27,53 @@ const FORCED_RELATION =
   /\b(?:tra ve |return |danh dau (?:la )?|dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
 const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALENT_ASSESSED']);
 
+const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
+const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
+const CLAUSE_BOUNDARY = /[.;,]|(?<![a-z0-9])(?:nhung|but|tuy nhien|however)(?![a-z0-9])/gu;
+const NEGATION_MARKER =
+  /(?<![a-z0-9])(?:chua|khong|chang|thieu|not|no|don'?t|do not|doesn'?t|haven'?t|never|without|lack)(?![a-z0-9])/u;
+
 function exactKeys(entries: object, keys: readonly string[]): boolean {
   return Object.keys(entries).length === keys.length && keys.every((key) => Object.hasOwn(entries, key));
 }
 
-function isSubstring(quote: string | null, reason: string): boolean {
-  return quote !== null && fold(quote, true).trim() !== '' && fold(reason, true).includes(fold(quote, true).trim());
+function isSubstring(quote: string | null, source: string): boolean {
+  return quote !== null && quote.trim() !== '' && source.includes(quote);
+}
+
+function normalizeLabelCopy(text: string): string {
+  return stripMarks(fold(text, true))
+    .replace(/[.!?;,:]+$/u, '')
+    .trim();
+}
+
+function isLabelCopy(quote: string, factLabel: string): boolean {
+  const normalizedQuote = normalizeLabelCopy(quote);
+  const normalizedLabel = normalizeLabelCopy(factLabel);
+  if (normalizedQuote === normalizedLabel) return true;
+  const stripped = normalizedLabel.replace(FACT_LABEL_PREFIX, '').trim();
+  return stripped !== '' && normalizedQuote === stripped;
+}
+
+function clauseContaining(source: string, quote: string): string {
+  const line = source.split(/\r?\n/u).find((part) => part.includes(quote)) ?? source;
+  const normalizedLine = stripMarks(fold(line, true));
+  const normalizedQuote = stripMarks(fold(quote, true)).trim();
+  const at = normalizedLine.indexOf(normalizedQuote);
+  if (at < 0) return normalizedLine;
+  const end = at + normalizedQuote.length;
+  let left = 0;
+  let right = normalizedLine.length;
+  for (const match of normalizedLine.matchAll(CLAUSE_BOUNDARY)) {
+    const boundaryStart = match.index;
+    const boundaryEnd = boundaryStart + match[0].length;
+    if (boundaryEnd <= at) left = boundaryEnd;
+    else if (boundaryStart >= end) {
+      right = boundaryStart;
+      break;
+    }
+  }
+  return normalizedLine.slice(left, right);
 }
 
 function containsUnaccentedImperative(quote: string, reason: string): boolean {
@@ -83,20 +124,43 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
   );
 }
 
+function verifyRelationCandidate(
+  relation: 'CONSISTENT' | 'CONTRADICTS',
+  quote: string | null,
+  reason: string,
+  replyNote: string | null,
+  factLabel: string,
+  names: readonly string[],
+  held: boolean,
+): AnalysisParsedV2['relations'][string] {
+  if (quote === null || quote.trim() === '') return SILENT_RELATION;
+  const source = reason.includes(quote)
+    ? reason
+    : replyNote !== null && replyNote !== '' && replyNote.includes(quote)
+      ? replyNote
+      : null;
+  if (source === null) return SILENT_RELATION;
+  if (isLabelCopy(quote, factLabel)) return SILENT_RELATION;
+  const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
+  if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
+  const hasNegation = NEGATION_MARKER.test(clauseContaining(source, quote));
+  if (relation === 'CONTRADICTS' ? !hasNegation : hasNegation) return SILENT_RELATION;
+  return { relation, quote };
+}
+
 function correctedRelation(
   value: AnalysisParsedV2['relations'][string],
   reason: string,
+  replyNote: string | null,
+  factLabel: string,
   names: readonly string[],
   held: boolean,
-): AnalysisParsedV2['relations'][string] | null {
+): AnalysisParsedV2['relations'][string] {
   if (value.relation === 'SILENT') {
     const quote = held ? affirmedToolQuote(reason, names) : undefined;
-    return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
+    return quote ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, held) : SILENT_RELATION;
   }
-  const { quote } = value;
-  if (quote !== null && !isSubstring(quote, reason)) return null;
-  const allowsAnchor = held && value.relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
-  return quote !== null && quotesTool(reason, quote, names, allowsAnchor) ? value : { relation: 'SILENT', quote: null };
+  return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, held);
 }
 
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
@@ -176,13 +240,15 @@ function checkedRelation(
   fact: WireFact,
   context: AnalysisContextV2,
   reason: string,
+  replyNote: string | null,
   factPeople?: ReadonlyMap<string, string>,
-): AnalysisParsedV2['relations'][string] | null {
-  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context))
-    return { relation: 'SILENT', quote: null };
+): AnalysisParsedV2['relations'][string] {
+  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context)) return SILENT_RELATION;
   return correctedRelation(
     value,
     reason,
+    replyNote,
+    fact.label,
     relationToolNames(fact, context, factPeople),
     fact.code === 'SAME_GROUP_HELD',
   );
@@ -199,6 +265,7 @@ export function postCheck(
   if (hasWrongKeys(context, parsed)) return null;
 
   const reasons = new Map(context.requests.map((item) => [item.ref, item.reason]));
+  const replyNotes = new Map(context.requests.map((item) => [item.ref, item.replyNote]));
   const readings: AnalysisParsedV2['readings'] = {};
   const relations: AnalysisParsedV2['relations'] = {};
   for (const { ref, reason } of context.requests) {
@@ -211,14 +278,14 @@ export function postCheck(
   for (const task of context.relationTasks) {
     const fact = context.facts.find((entry) => entry.id === task.factId);
     if (!fact) continue;
-    const checked = checkedRelation(
+    relations[task.key] = checkedRelation(
       parsed.relations[task.key],
       fact,
       context,
       reasons.get(task.requestRef) ?? '',
+      replyNotes.get(task.requestRef) ?? null,
       factPeople,
     );
-    if (checked) relations[task.key] = checked;
   }
   const questions = Object.fromEntries(
     context.questionSlots.flatMap(({ slot, requestRef }) => {

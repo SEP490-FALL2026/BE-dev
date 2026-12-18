@@ -192,4 +192,67 @@ describe('DecisionAnalysisService', () => {
     expect(collect).toHaveBeenLastCalledWith(caller, [first.requestId, requested.requestId]);
     expect(current).toHaveBeenCalledWith('TICKET', 'ticket', [first.stepId, requested.stepId], 'SIMULATED');
   });
+
+  it('VD-31 uses D18-S template question with byModel false even when model returned a suggestion', async () => {
+    const collect = jest.fn().mockResolvedValue([
+      {
+        ...fixture,
+        facts: [
+          {
+            code: 'SAME_GROUP_HELD',
+            planId: 'plan-held',
+            label: 'Figma',
+            source: 'licensing',
+            observedAt: '2026-12-18T00:00:00Z',
+          },
+          {
+            code: 'EXISTING_UNUSED',
+            planId: 'plan-held',
+            label: 'Unused seat',
+            source: 'optimization',
+            observedAt: '2026-12-18T00:00:00Z',
+          },
+        ],
+      },
+    ]);
+    const modelPort = {
+      resolve: jest.fn().mockResolvedValue({
+        analysisId: 'a-1',
+        invocationId: 'i-1',
+        modelStatus: 'DONE' as const,
+        simulated: false,
+        readings: new Map(),
+        pairs: [],
+        questions: [
+          {
+            requestId: 'request',
+            findingCode: 'DUP_HELD_UNUSED',
+            lineEmployeeId: null,
+            text: 'Vì sao phòng đã hủy gói đang dùng?',
+          },
+        ],
+      }),
+      resolveRequests: jest.fn(),
+    };
+    const service = new DecisionAnalysisService(
+      { collect } as unknown as AnalysisFactsService,
+      { requestExists: jest.fn(), ticketRequestIds: jest.fn(), openStepsPage: jest.fn() } as unknown as RequestsDecisionFactsApi,
+      { getValue: jest.fn() } as unknown as OperatingParametersApi,
+      { current: jest.fn() } as unknown as DecisionAnalysisReadRepo,
+      modelPort,
+    );
+
+    const vi = await service.forRequest(caller, 'request', undefined, 'vi');
+    expect(vi.analysis.questions).toContainEqual({
+      findingCode: 'DUP_HELD_UNUSED',
+      text: 'Quyền đang giữ đáp ứng được phần nào của công việc này?',
+      byModel: false,
+    });
+    const en = await service.forRequest(caller, 'request', undefined, 'en');
+    expect(en.analysis.questions).toContainEqual({
+      findingCode: 'DUP_HELD_UNUSED',
+      text: 'Which parts of this work can the current entitlement cover?',
+      byModel: false,
+    });
+  });
 });

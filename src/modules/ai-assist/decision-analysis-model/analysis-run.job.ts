@@ -49,6 +49,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
   private active: Promise<boolean> | undefined;
   private lastScanAt = Number.NEGATIVE_INFINITY;
   private lastCallAt = Number.NEGATIVE_INFINITY;
+  private preferAnalysisNext = false;
 
   constructor(
     private readonly config: ConfigService,
@@ -125,11 +126,24 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       return (await this.invoices?.runWithOpenCircuit(this.stop.signal)) ?? false;
     }
     try {
-      if (await this.invoices?.runOnce(this.stop.signal, this.breaker, permit)) return true;
-      const row = await this.work.claimNext();
-      if (!row) return false;
-      await this.run(row, permit);
-      return true;
+      const tryInvoice = async () => {
+        const handled = (await this.invoices?.runOnce(this.stop.signal, this.breaker, permit)) ?? false;
+        if (handled) this.preferAnalysisNext = true;
+        return handled;
+      };
+      const tryAnalysis = async () => {
+        const row = await this.work.claimNext();
+        if (!row) return false;
+        this.preferAnalysisNext = false;
+        await this.run(row, permit);
+        return true;
+      };
+      if (this.preferAnalysisNext) {
+        if (await tryAnalysis()) return true;
+        return await tryInvoice();
+      }
+      if (await tryInvoice()) return true;
+      return await tryAnalysis();
     } finally {
       if (permit === 'TRIAL') this.breaker.cancelTrial();
     }

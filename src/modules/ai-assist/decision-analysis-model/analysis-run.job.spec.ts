@@ -140,4 +140,28 @@ describe('decision analysis worker', () => {
       error.mockRestore();
     }
   });
+
+  it('VD-23 alternates invoice then analysis when both queues have work', async () => {
+    const invoices = { runOnce: jest.fn().mockResolvedValue(true), runWithOpenCircuit: jest.fn() };
+    const { service, claimNext } = setup(new AiServiceUnavailableError(503, 'BUSY'), invoices);
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(1);
+    expect(claimNext).not.toHaveBeenCalled();
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(claimNext).toHaveBeenCalledTimes(1);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it('VD-23b handles invoice on both turns when analysis queue is empty', async () => {
+    const invoices = { runOnce: jest.fn().mockResolvedValue(true), runWithOpenCircuit: jest.fn() };
+    const { service, claimNext } = setup(new Error('unexpected'), invoices);
+    claimNext.mockResolvedValue(null);
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(2);
+    expect(claimNext).toHaveBeenCalledTimes(1);
+  });
 });
