@@ -37,10 +37,11 @@
 
 1. Theo dõi CI `dev` sau #261; merge/nhắc Owner merge #262, #263.
 2. **Đợt 3 B:** khi Bảo báo Z1–Z7 xong ⟹ review phần sửa (checklist 16 dòng; đột biến Z1/Z3/Z3b; kiểm lại M3, M8 nay chết) ⟹ squash merge `feat/d3-b` ⟹ PR `merged-migrations.txt` M5 `20261231010200`, M6 `20261231010300`. Đợt 3 xong.
-3. **Đợt 3b P1:** gửi Bảo tin giao việc theo `PROMPT-BAO.md` (SHA `origin/dev` sau merge B + M5/M6, số operation `N` của `openapi.json`). Review P1 (migration so DB thật, Opus đối kháng) ⟹ merge ⟹ PR M1, M2 ⟹ gửi P2 cho Bảo và Neon.
-4. **Gói sửa AI:** review Gói 1 khi Neon báo (chuẩn đầy đủ + Opus đối kháng — chạm tiền, hợp đồng API); merge AI-module `main` (không deploy) + BE `dev`. Gói 2: kiểm C1 (`tune/` khác họ mẫu với `holdout/`), C2 runner/scorer; **điều phối chạy C5** trên `holdout/` (deploy `saas-sentry-ai-dev` ⟹ `/healthz` ⟹ warmup ⟹ chạy ⟹ chấm ⟹ stop), báo Owner kết quả cổng; Owner deploy app chính 27/12.
-5. **Đợt 4** sau khi 3b và gói sửa AI xong.
-6. Còn mở: kiểm VPS 22/12; tài liệu API cho FE; Docs còn thiếu (giao Sonnet); backlog 101–110 + mục mới dưới; runbook deploy Đợt 3 (xóa DB rồi migrate + seed, Owner chạy).
+3. **Trước khi gửi bất kỳ prompt 3b nào:** chạy **1 vòng readiness Codex** (`gpt-6.2-sol` high, chỉ đọc) trên PLAN "Sửa 0.9" + `PROMPT-BAO.md` + `PROMPT-NEON-T5.md` (chia làn là nội dung mới, chưa ai review). Điểm đã thấy cần chốt: **VD-24 (a) của T5** có A "thôi vai 20/12, thu hồi hoàn tất 26/12" — nếu fixture phải đi qua job thôi vai `ROLE_ENDED` (T4 của Bảo) thì T5 phụ thuộc T4, không song song được ⟹ hoặc T5 dựng fixture trực tiếp (ghi rõ trong prompt, không dùng job T4), hoặc T5 bắt đầu sau khi P2-Bảo merge T4. Kiểm cả tệp chung (`licensing.module.ts`, `openapi.json`, `licensing-seat-month.types.ts`). Sửa xong mới gửi.
+4. **Đợt 3b P1:** gửi Bảo tin giao việc theo `PROMPT-BAO.md` (SHA `origin/dev` sau merge B + M5/M6, số operation `N` của `openapi.json`). Review P1 (migration so DB thật, Opus đối kháng) ⟹ merge ⟹ PR M1, M2 ⟹ gửi P2 cho Bảo và Neon.
+5. **Gói sửa AI:** review Gói 1 khi Neon báo (chuẩn đầy đủ + Opus đối kháng — chạm tiền, hợp đồng API); merge AI-module `main` (không deploy) + BE `dev`. Gói 2: kiểm C1 (`tune/` khác họ mẫu với `holdout/`), C2 runner/scorer; **điều phối chạy C5** trên `holdout/` (deploy `saas-sentry-ai-dev` ⟹ `/healthz` ⟹ warmup ⟹ chạy ⟹ chấm ⟹ stop), báo Owner kết quả cổng; Owner deploy app chính 27/12.
+6. **Đợt 4** sau khi 3b và gói sửa AI xong.
+7. Còn mở: kiểm VPS 22/12; tài liệu API cho FE; Docs còn thiếu (giao Sonnet); backlog 101–110 + mục mới dưới; runbook deploy Đợt 3 (xóa DB rồi migrate + seed, Owner chạy).
 
 **Backlog mới (ghi vào `docs/reviews/backlog/BACKLOG.md` khi tiện):** URL endpoint Modal trong AI-module `eval/reports/2026-12-17-ceiling-v1.md`; M5 làn B thiếu `lock_timeout`; quyền tải tệp của trưởng phòng **sắp** nhận chức (`headedCostCenters`); ràng buộc DB cho `explanation_needs_form_attachment_id`; A-cat M5 (gửi lại đúng tier cũ trên kỳ trộn chưa có test).
 
