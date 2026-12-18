@@ -38,9 +38,9 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
   let engineering: Unit;
   let design: Unit;
   let period: string;
-  const explain = (amount: number, extra: Record<string, unknown> = {}) =>
+  const explain = (amount: number, extra: Record<string, unknown> = {}, reviewPeriodId = period) =>
     request(h.server())
-      .put(`/api/v1/budget-review-periods/${period}/lines/${engineering.department.unitId}/explanation`)
+      .put(`/api/v1/budget-review-periods/${reviewPeriodId}/lines/${engineering.department.unitId}/explanation`)
       .set(h.as(engineering.head.account))
       .send({
         cause: 'Higher licence prices',
@@ -67,21 +67,17 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
       .send(await reviewSigningFields(h, period))
       .expect(200);
 
-  beforeAll(async () => {
-    await h.start();
-    await h.withApprover();
-    engineering = await h.departmentWithHead('B-R10-ENG');
-    design = await h.departmentWithHead('B-R10-DES');
+  const createReview = async (month: number) => {
     const runner = h.ctx.app.get(TransactionRunner);
     const reviews = h.ctx.app.get(BudgetReviewRepo);
-    period = (
+    return (
       await runner.run((tx) =>
         reviews.insert(
           tx,
           {
             organizationId: h.seed.organizationId,
             year: h.year,
-            month: 3,
+            month,
             kind: 'QUARTER',
             currency: h.reporting,
             snapshotByEmployeeId: h.finance.employeeId,
@@ -113,6 +109,14 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
         ),
       )
     ).id;
+  };
+
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+    engineering = await h.departmentWithHead('B-R10-ENG');
+    design = await h.departmentWithHead('B-R10-DES');
+    period = await createReview(3);
   }, 300000);
 
   afterAll(async () => {
@@ -191,6 +195,27 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
       ...[first, second].sort().map((id) => ({ action: 'BUDGET_ATTACHMENT.ATTACHED', resource_id: id })),
       { action: 'BUDGET_ATTACHMENT.REMOVED', resource_id: first },
     ]);
+  });
+
+  it('Z3-a rejects uploaded evidence from a different department head', async () => {
+    const proof = await evidence(design.head.account);
+    const response = await explain(0, { evidenceAttachmentIds: [proof] }).expect(422);
+    expect(h.codeOf(response)).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
+  });
+
+  it('Z3-b rejects a BM-10 attached to a different line before reading it', async () => {
+    const otherPeriod = await createReview(6);
+    const attachmentId = await form(engineering.head.account, 5 * M);
+    await explain(5 * M, { needsFormAttachmentId: attachmentId }, otherPeriod).expect(200);
+
+    const read = jest.spyOn(h.storage, 'readPrefix');
+    try {
+      const response = await explain(5 * M, { needsFormAttachmentId: attachmentId }).expect(422);
+      expect(h.codeOf(response)).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('rejects cross-target attachment binding in the database', async () => {
