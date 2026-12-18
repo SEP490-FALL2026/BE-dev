@@ -174,6 +174,25 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
     expect(h.codeOf(await link(first, h.finance).expect(404))).toBe('BUDGET_ATTACHMENT.NOT_FOUND');
   });
 
+  it('Z2-a audits each attachment added or removed when the explanation is replaced', async () => {
+    const first = await form(engineering.head.account, 5 * M);
+    const second = await form(engineering.head.account, 6 * M);
+    await explain(5 * M, { needsFormAttachmentId: first }).expect(200);
+    await explain(6 * M, { needsFormAttachmentId: second }).expect(200);
+
+    const { rows } = await h.ctx.sql.query<{ action: string; resource_id: string }>(
+      `SELECT action, resource_id FROM audit_events
+       WHERE resource_type = 'BUDGET_ATTACHMENT' AND resource_id = ANY($1::text[])
+         AND action IN ('BUDGET_ATTACHMENT.ATTACHED', 'BUDGET_ATTACHMENT.REMOVED')
+       ORDER BY action, resource_id`,
+      [[first, second]],
+    );
+    expect(rows).toEqual([
+      ...[first, second].sort().map((id) => ({ action: 'BUDGET_ATTACHMENT.ATTACHED', resource_id: id })),
+      { action: 'BUDGET_ATTACHMENT.REMOVED', resource_id: first },
+    ]);
+  });
+
   it('rejects cross-target attachment binding in the database', async () => {
     const foreign = await uploadAskAttachment(h, engineering.head.account, {
       fileName: 'other.pdf',

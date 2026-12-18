@@ -62,9 +62,8 @@ export class BudgetReviewExplanationService {
     const { written, files } = await this.runner.run(async (tx) => {
       const period = this.requireAwaiting(await this.repo.findSharedLocked(tx, periodId));
       const line = this.requireAsked(await this.repo.lockLine(tx, periodId, costCenterId));
-      const files = await this.attachments.replace(tx, {
+      const files = await this.attachments.replace(tx, actor, {
         lineId: line.id,
-        employeeId: actor.employeeId,
         attachmentIds,
         at: now,
       });
