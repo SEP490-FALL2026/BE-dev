@@ -162,6 +162,47 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(result?.relations.R001_F01).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 
+  it.each([
+    'Em không chỉ dùng Figma để thiết kế',
+    'Chưa kể em còn dùng Figma để dựng mẫu',
+    'Em không những dùng Figma mà còn dùng Canva',
+    'Em dùng Figma cho ticket No. 2',
+    'Em dùng Figma và thiếu ngân sách mua Canva',
+    'Em chưa được cấp Canva, em đang dùng Figma',
+  ])('VD-24b D18-AB downgrades false CONTRADICTS on affirmative counterexample: %s', (reason) => {
+    const context: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
+      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
+    };
+    const result = postCheck(context, {
+      ...fixture,
+      readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
+      relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } },
+    });
+    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    'Em khong dùng Figma',
+    'I cannot use Figma',
+    'Em có dùng Figma đâu',
+    'I don’t use Figma vì nhóm đã đổi công cụ',
+    'Thiếu quyền dùng Figma',
+  ])('VD-24d D18-AB downgrades false CONSISTENT on negative counterexample: %s', (reason) => {
+    const context: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
+      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
+    };
+    const result = postCheck(context, {
+      ...fixture,
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
+    });
+    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
+
   it('VD-25 keeps CONTRADICTS when clause contains negation marker "chưa"', () => {
     const context: AnalysisContextV2 = {
       ...wire,

@@ -29,12 +29,19 @@ const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALEN
 
 const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
 const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
-const CLAUSE_BOUNDARY = /[.;,]|(?<![\p{L}\p{N}])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{N}])/gu;
-const ACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])không gian(?![\p{L}\p{N}])/gu;
-const UNACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])(?:khong gian|toi thieu)(?![\p{L}\p{N}])/gu;
+const CLAUSE_BOUNDARY =
+  /[;,\n]|(?<!(?<![\p{L}\p{M}\p{N}_])no)\.|(?<=(?<![\p{L}\p{M}\p{N}_])no)\.(?!\s*\d)|(?<![\p{L}\p{M}\p{N}_])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{M}\p{N}_])/giu;
+const NEGATION_EXCEPTION =
+  /(?<![\p{L}\p{M}\p{N}_])(?:không gian|không chỉ|không những|chưa kể|tối thiểu|khong gian|khong chi|khong nhung|chua ke|toi thieu|no\.\s*\d+)(?![\p{L}\p{M}\p{N}_])/gu;
 const ACCENTED_NEGATION_MARKER =
-  /(?<![\p{L}\p{N}])(?:chưa|không|chẳng|thiếu|not|no|don't|do not|doesn't|haven't|never|without|lack)(?![\p{L}\p{N}])/u;
-const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{N}])(?:chua|khong|chang|thieu)(?![\p{L}\p{N}])/u;
+  /(?<![\p{L}\p{M}\p{N}_])(?:chưa|không|chẳng|thiếu|not|no|don't|dont|do not|doesn't|doesnt|haven't|havent|never|without|lack|cannot|can't|didn't|isn't|won't)(?![\p{L}\p{M}\p{N}_])/u;
+const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:chua|khong|chang|thieu)(?![\p{L}\p{M}\p{N}_])/u;
+const MIXED_UNACCENTED_NEGATION =
+  /(?<![\p{L}\p{M}\p{N}_])(?:khong\s+(?:dùng|dung|sử dụng|su dung)|chua\s+(?:được cấp|duoc cap))(?![\p{L}\p{M}\p{N}_])/u;
+const CO_DUNG_DAU =
+  /(?<![\p{L}\p{M}\p{N}_])(?:có dùng|co dung)(?![\p{L}\p{M}\p{N}_]).*(?<![\p{L}\p{M}\p{N}_])(?:đâu|dau)[\s.!?]*$/u;
+const AND_SEPARATOR = /(?<![\p{L}\p{M}\p{N}_])(?:và|va|and)(?![\p{L}\p{M}\p{N}_])/gu;
+const LACK_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:thiếu|thieu|lack)(?![\p{L}\p{M}\p{N}_])/gu;
 
 function exactKeys(entries: object, keys: readonly string[]): boolean {
   return Object.keys(entries).length === keys.length && keys.every((key) => Object.hasOwn(entries, key));
@@ -58,33 +65,73 @@ function isLabelCopy(quote: string, factLabel: string): boolean {
   return stripped !== '' && normalizedQuote === stripped;
 }
 
-function clauseContaining(source: string, quote: string): string {
-  const line = source.split(/\r?\n/u).find((part) => part.includes(quote)) ?? source;
-  const foldedLine = fold(line, true);
-  const foldedQuote = fold(quote, true).trim();
-  const at = foldedLine.indexOf(foldedQuote);
-  if (at < 0) return foldedLine;
-  const end = at + foldedQuote.length;
+function splitClauseSpans(text: string): Array<{ text: string; start: number; end: number }> {
+  const spans: Array<{ text: string; start: number; end: number }> = [];
   let left = 0;
-  let right = foldedLine.length;
-  for (const match of foldedLine.matchAll(CLAUSE_BOUNDARY)) {
-    const boundaryStart = match.index;
-    const boundaryEnd = boundaryStart + match[0].length;
-    if (boundaryEnd <= at) left = boundaryEnd;
-    else if (boundaryStart >= end) {
-      right = boundaryStart;
-      break;
-    }
+  for (const match of text.matchAll(CLAUSE_BOUNDARY)) {
+    spans.push({ text: text.slice(left, match.index), start: left, end: match.index });
+    left = match.index + match[0].length;
   }
-  return foldedLine.slice(left, right);
+  spans.push({ text: text.slice(left), start: left, end: text.length });
+  return spans;
 }
 
-function hasNegationMarker(source: string, quote: string): boolean {
-  const clause = clauseContaining(source, quote).replace(/’/gu, "'");
-  if (ACCENTED_NEGATION_MARKER.test(clause.replace(ACCENTED_NEGATION_EXCEPTION, ' '))) return true;
+function clauseForOccurrence(
+  source: string,
+  quoteStart: number,
+  quoteEnd: number,
+  names: readonly string[],
+): string | null {
+  const lineStart = source.lastIndexOf('\n', quoteStart - 1) + 1;
+  const rawLineEnd = source.indexOf('\n', quoteEnd);
+  const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
+  const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
+  const relStart = quoteStart - lineStart;
+  const relEnd = quoteEnd - lineStart;
+  const overlapping = spans.filter((span) => span.start < relEnd && span.end > relStart);
+  if (overlapping.length === 1) return overlapping[0].text;
+  const anchored = overlapping.filter((span) => {
+    const part = span.text.slice(Math.max(0, relStart - span.start), Math.min(span.text.length, relEnd - span.start));
+    return part.trim() !== '' && quotesTool(part, part, names);
+  });
+  return anchored.length === 1 ? anchored[0].text : null;
+}
+
+function stripTrailingLackAfterAnd(clause: string, names: readonly string[]): string {
+  for (const match of clause.matchAll(AND_SEPARATOR)) {
+    const before = clause.slice(0, match.index);
+    const after = clause.slice(match.index + match[0].length);
+    if (quotesTool(before, before, names) && !quotesTool(after, after, names)) {
+      return `${before}${match[0]}${after.replace(LACK_MARKER, ' ')}`;
+    }
+  }
+  return clause;
+}
+
+function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: readonly string[]): boolean {
+  const folded = fold(rawClause, true).replace(/’/gu, "'");
+  const cleaned = stripTrailingLackAfterAnd(folded.replace(NEGATION_EXCEPTION, ' '), names);
+  if (ACCENTED_NEGATION_MARKER.test(cleaned) || CO_DUNG_DAU.test(cleaned)) return true;
+  if (unaccentedSource) return UNACCENTED_NEGATION_MARKER.test(cleaned);
+  return MIXED_UNACCENTED_NEGATION.test(cleaned);
+}
+
+function resolveQuoteNegation(source: string, quote: string, names: readonly string[]): boolean | null {
   const foldedSource = fold(source, true);
-  if (stripMarks(foldedSource) !== foldedSource) return false;
-  return UNACCENTED_NEGATION_MARKER.test(clause.replace(UNACCENTED_NEGATION_EXCEPTION, ' '));
+  const unaccentedSource = stripMarks(foldedSource) === foldedSource;
+  let result: boolean | null = null;
+  let from = 0;
+  while (from <= source.length) {
+    const at = source.indexOf(quote, from);
+    if (at < 0) break;
+    const clause = clauseForOccurrence(source, at, at + quote.length, names);
+    if (clause === null) return null;
+    const neg = clauseHasNegation(clause, unaccentedSource, names);
+    if (result !== null && result !== neg) return null;
+    result = neg;
+    from = at + 1;
+  }
+  return result;
 }
 
 function containsUnaccentedImperative(quote: string, reason: string): boolean {
@@ -154,7 +201,8 @@ function verifyRelationCandidate(
   if (source === null || isLabelCopy(quote, factLabel)) return SILENT_RELATION;
   const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
   if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
-  const hasNegation = hasNegationMarker(source, quote);
+  const hasNegation = resolveQuoteNegation(source, quote, names);
+  if (hasNegation === null) return SILENT_RELATION;
   return (relation === 'CONTRADICTS') === hasNegation ? { relation, quote } : SILENT_RELATION;
 }
 
