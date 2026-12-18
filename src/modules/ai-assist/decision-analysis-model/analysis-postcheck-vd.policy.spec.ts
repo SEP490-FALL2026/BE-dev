@@ -168,11 +168,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       'Em dùng Figma, nhóm em vẫn dùng Figma',
       'Em dùng Figma, nhóm em vẫn dùng Figma',
     ],
-    [
-      'quote occurrences have conflicting negation polarity',
-      'Em dùng Figma. Em không dùng Figma.',
-      'dùng Figma',
-    ],
+    ['quote occurrences have conflicting negation polarity', 'Em dùng Figma. Em không dùng Figma.', 'dùng Figma'],
   ])('VD-24f downgrades CONSISTENT to SILENT when negation is ambiguous (%s)', (_label, reason, quote) => {
     const context: AnalysisContextV2 = {
       ...wire,
