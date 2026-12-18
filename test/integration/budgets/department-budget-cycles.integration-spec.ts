@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
 import type { ApiAccount } from '../../support/api-accounts';
+import { createDepartment } from '../../support/builders/organization.builder';
 
 const h = new SpendHarness();
 let eng: Unit;
@@ -68,6 +69,13 @@ it('VD-45c distinguishes a missing department for both company-wide readers', as
   }
 });
 
+it('VD-45c returns an empty page to Finance for a department that never had a Cost Center', async () => {
+  const department = await createDepartment(h.ctx, h.admin, { code: 'D3-BC-NO-CC', name: 'No Cost Center' });
+  const page = h.dataOf<CyclePage>(await list(department.id, h.finance).expect(200));
+  expect(page.items).toEqual([]);
+  expect(page.pagination.totalItems).toBe(0);
+});
+
 it('VD-45d includes default pairs for an open year without a proposal or version', async () => {
   const page = h.dataOf<CyclePage>(await list(des.department.id, h.finance).expect(200));
   expect(page.items.find(({ year }) => year === h.next)).toMatchObject({
@@ -96,7 +104,7 @@ const defaultDraft = async (costCenterId: string, year: number, number = 1) => {
   );
 };
 
-async function replaceCostCenter(unit: Unit): Promise<string> {
+async function replaceCostCenter(unit: Unit, code?: string): Promise<string> {
   const id = randomUUID();
   await h.ctx.sql.query("UPDATE cost_centers SET status = 'INACTIVE', deactivated_at = now() WHERE id = $1", [
     unit.department.unitId,
@@ -104,10 +112,28 @@ async function replaceCostCenter(unit: Unit): Promise<string> {
   await h.ctx.sql.query(
     `INSERT INTO cost_centers (id, organization_id, code, name, kind, department_id, linked_at)
       VALUES ($1, $2, $3, 'Replacement Cost Center', 'UNIT', $4, now())`,
-    [id, h.seed.organizationId, `CC-${id.slice(0, 8)}`, unit.department.id],
+    [id, h.seed.organizationId, code ?? `CC-${id.slice(0, 8)}`, unit.department.id],
   );
   return id;
 }
+
+it('Z4-a pages two Cost Centers in the same year by ascending code', async () => {
+  const unit = await h.departmentWithHead('D3-BC-PAGES');
+  const oldId = unit.department.unitId;
+  const replacementId = await replaceCostCenter(unit, 'AA-D3-BC-PAGES');
+  await h.ctx.sql.query("UPDATE cost_centers SET status = 'INACTIVE', deactivated_at = now() WHERE id = $1", [
+    replacementId,
+  ]);
+  await defaultDraft(oldId, h.year);
+  await defaultDraft(replacementId, h.year);
+
+  for (const [page, id] of [[1, replacementId], [2, oldId]] as const) {
+    const result = h.dataOf<CyclePage>(await list(unit.department.id, h.finance, { page, pageSize: 1 }).expect(200));
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ year: h.year, costCenter: { id } });
+    expect(result.pagination.totalItems).toBe(2);
+  }
+});
 
 it('VD-44b filters versions before selecting the latest version a head may see', async () => {
   const unit = await h.departmentWithHead('D3-BC-VERSIONS');
