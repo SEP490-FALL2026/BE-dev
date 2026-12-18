@@ -4,7 +4,11 @@ import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
-import { hasExtraDescriptionTokens, isInvoiceContentToken } from './invoice-description-evidence.policy';
+import {
+  hasExtraDescriptionTokens,
+  hasMergedDescriptionColumns,
+  isInvoiceContentToken,
+} from './invoice-description-evidence.policy';
 import { applyMoneyRoleEvidence, numberPattern } from './invoice-money-role.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 
@@ -425,6 +429,19 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string,
   });
 }
 
+const INVOICE_NUMBER_EXCLUDED = /^(?:mau so|ky hieu|ma tra cuu|serial|ma so thue|mst)(?=$|[\s:./#-])/u;
+const INVOICE_NUMBER_PREFIX =
+  /^(?:(?:s[ốồổỗộớờởỡợóòỏõọo]\s+h[óòỏõọo]a\s+[đd][ơờớởỡợo]n|h[óòỏõọo]a\s+[đd][ơờớởỡợo]n\s+s[ốồổỗộớờởỡợóòỏõọo]|s[ốồổỗộớờởỡợóòỏõọo]|invoice\s+number|invoice\s+no)(?:[\s:.]+|$)|invoice\s*#[\s:.]*)/iu;
+
+function verifyVendorInvoiceNumber(field: Field): Field {
+  if (field.status !== 'VERIFIED' || field.value === null) return field;
+  const raw = field.value.trim().normalize('NFC');
+  if (INVOICE_NUMBER_EXCLUDED.test(stripMarks(fold(raw, true)))) return checkOf('AMBIGUOUS');
+  const stripped = raw.replace(INVOICE_NUMBER_PREFIX, '').trim();
+  if (!/\d/u.test(stripped)) return checkOf('AMBIGUOUS');
+  return { status: 'VERIFIED', value: stripped };
+}
+
 function applyLineEvidence(lines: Line[], parsed: Parsed): void {
   const { header } = parsed;
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
@@ -436,6 +453,9 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
   for (const [index, line] of lines.entries()) {
+    if (line.description.value !== null && hasMergedDescriptionColumns(parsed.lines[index], parsed.sourceText)) {
+      line.description = checkOf(line.description.reason === 'OCR' ? 'OCR' : 'AMBIGUOUS', line.description.value);
+    }
     if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
       line.description = checkOf('AMBIGUOUS', line.description.value);
     }
@@ -505,7 +525,7 @@ export function mapInvoice(
   return {
     fields: {
       ...emptyInvoice().fields,
-      vendorInvoiceNumber: read(header.vendorInvoiceNumber, 'text'),
+      vendorInvoiceNumber: review(verifyVendorInvoiceNumber(spanToValue(header.vendorInvoiceNumber, 'text', locale, parsed.sourceText))),
       issuedOn: checks.includes('FUTURE_ISSUE_DATE') ? checkOf('FUTURE_DATE', date.value) : date,
       servicePeriodMonth: lines.length === 1 ? lines[0].period : missing,
       quantity: singleLineField(lines, (line) => line.quantity),
