@@ -246,7 +246,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(negated?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
-  it.each(['Em đang dùng Canva à?', 'Em đang dùng Canva à? Em cần thêm Figma.'])(
+  it.each(['Em đang dùng Canva à?', 'Em đang dùng Canva à? Em cần thêm Figma.', 'Em đang dùng Canva à?!'])(
     'VD-30b does not promote question sentences to CONSISTENT: %s',
     (reason) => {
       const context: AnalysisContextV2 = {
@@ -258,4 +258,24 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
     },
   );
+
+  it('VD-30b promotes affirmative sentence and downgrades model CONSISTENT on question sentence', () => {
+    const baseContext = (reason: string): AnalysisContextV2 => ({
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Figma', planName: 'Pro', reason }],
+      facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
+    });
+    const promoted = postCheck(baseContext('Em đang dùng Canva.'), {
+      ...fixture,
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+    });
+    expect(promoted?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Em đang dùng Canva' });
+
+    const modelQuestion = postCheck(baseContext('Em đang dùng Canva à?'), {
+      ...fixture,
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote: 'Em đang dùng Canva à?' } },
+    });
+    expect(modelQuestion?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
 });

@@ -5,7 +5,7 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
-import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
+import { affirmedToolQuote, allowsHeldConsistency, isQuestionOnlyQuote } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
   normalizedToolName,
@@ -169,6 +169,10 @@ function correctedRelation(
   if (value.relation === 'SILENT') {
     const quote = held ? affirmedToolQuote(reason, names) : undefined;
     return quote ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, held) : SILENT_RELATION;
+  }
+  if (value.quote !== null && value.quote.trim() !== '') {
+    const source = quoteSourceOf(value.quote, reason, replyNote);
+    if (source !== null && isQuestionOnlyQuote(source, value.quote)) return SILENT_RELATION;
   }
   return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, held);
 }
