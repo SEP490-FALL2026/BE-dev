@@ -14,7 +14,7 @@ import {
  */
 
 /** The kinds of step that have a deadline: a closed list, so a new kind of step is an addition made here on purpose. */
-export const SLA_STEP_KINDS = ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL'] as const;
+export const SLA_STEP_KINDS = ['NEED', 'SPEND_APPROVAL'] as const;
 export type SlaStepKind = (typeof SLA_STEP_KINDS)[number];
 
 export type SlaSubjectKind = 'STEP' | 'SPEND_QUEUE' | 'GRANT';

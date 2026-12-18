@@ -41,13 +41,11 @@ describe('BR-MF1-02: requester resubmission', () => {
     findById: jest.fn(),
     addNeedStep: jest.fn(),
     setState: jest.fn(),
-    assessmentSentBack: jest.fn(),
-    reopenAssessmentStep: jest.fn(),
   };
   const spend = { route: jest.fn() };
   const lines = { lock: jest.fn(), repointNeed: jest.fn() };
   const audit = { record: jest.fn() };
-  const targets = { assessmentTarget: jest.fn() };
+  const targets = { isRequesterHead: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
   const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
@@ -99,14 +97,12 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
     findById: jest.fn(),
     addNeedStep: jest.fn(),
     setState: jest.fn(),
-    assessmentSentBack: jest.fn(),
-    reopenAssessmentStep: jest.fn(),
     markOneStep: jest.fn(),
   };
   const spend = { route: jest.fn(), start: jest.fn() };
   const lines = { lock: jest.fn(), repointNeed: jest.fn() };
   const audit = { record: jest.fn() };
-  const targets = { assessmentTarget: jest.fn(), isRequesterHead: jest.fn() };
+  const targets = { isRequesterHead: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
   const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
@@ -222,7 +218,7 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
       audit.record.mock.calls
         .map((c) => (c as unknown as [unknown, { action: string; after: Record<string, unknown> }])[1])
         .find((e) => e.action === 'ACCESS_REQUEST.RESUBMITTED')?.after;
-    const factsFor = (kind: 'NEED' | 'IT_ASSESSMENT' | 'SPEND', stepId: string, replied: string[] = []) => {
+    const factsFor = (kind: 'NEED' | 'SPEND', stepId: string, replied: string[] = []) => {
       const step = {
         id: stepId,
         kind: kind === 'SPEND' ? 'SPEND_APPROVAL' : kind,
@@ -230,7 +226,7 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
         state: 'CLOSED',
         createdAt: new Date(dt.getTime() - 60_000),
         decidedAt: dt,
-        approvalRecord: kind === 'IT_ASSESSMENT' ? null : { decision: 'RETURNED', decidedAt: dt },
+        approvalRecord: { decision: 'RETURNED', decidedAt: dt },
         spendDecision: null,
       };
       return new Map([['request', { steps: [step], repliedStepIds: new Set(replied) }]]);
@@ -239,14 +235,11 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
     beforeEach(() => {
       repo.lockById.mockResolvedValue(base);
       repo.findById.mockResolvedValue(base);
-      repo.assessmentSentBack.mockResolvedValue(false);
-      targets.assessmentTarget.mockResolvedValue('it-admin');
       replies.insert.mockResolvedValue({ id: 'reply-1' });
     });
 
     it.each([
       ['NEED', 'step-need-1'],
-      ['IT_ASSESSMENT', 'step-it-1'],
       ['SPEND', 'step-spend-1'],
     ] as const)('throws AccessRequestReplyNoteRequiredError for unreplied %s return', async (kind, stepId) => {
       replies.returnFactsOf.mockResolvedValue(factsFor(kind, stepId));
@@ -255,30 +248,16 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
       expect((error as AccessRequestReplyNoteRequiredError).returnedStepId).toBe(stepId);
       expect(replies.insert).not.toHaveBeenCalled();
       expect(repo.addNeedStep).not.toHaveBeenCalled();
-      expect(repo.reopenAssessmentStep).not.toHaveBeenCalled();
       expect(spend.route).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ['NEED', 'step-need-1', false, 'dùng cho dự án X, 3 tháng', { replyId: 'reply-1' }],
-      [
-        'IT_ASSESSMENT',
-        'step-it-1',
-        true,
-        'Đã bổ sung tài liệu vendor',
-        { reopenedStepKind: 'IT_ASSESSMENT', replyId: 'reply-1' },
-      ],
-    ] as const)(
-      'inserts reply linked to %s returnedStepId and includes replyId in audit',
-      async (kind, stepId, sentBack, note, expectedAudit) => {
-        repo.assessmentSentBack.mockResolvedValue(sentBack);
-        replies.returnFactsOf.mockResolvedValue(factsFor(kind, stepId));
-        await service.resubmit(actor, 'request', { replyNote: note });
-        expect(replies.insert).toHaveBeenCalledWith(tx, replyPayload(stepId, note));
-        expect(resubmittedAfter()).toMatchObject(expectedAudit);
-      },
-    );
+    it('inserts reply linked to NEED returnedStepId and includes replyId in audit', async () => {
+      replies.returnFactsOf.mockResolvedValue(factsFor('NEED', 'step-need-1'));
+      await service.resubmit(actor, 'request', { replyNote: 'dùng cho dự án X, 3 tháng' });
+      expect(replies.insert).toHaveBeenCalledWith(tx, replyPayload('step-need-1', 'dùng cho dự án X, 3 tháng'));
+      expect(resubmittedAfter()).toMatchObject({ replyId: 'reply-1' });
+    });
 
     it('proceeds without inserting a reply when no pending human return and no replyNote (§7.9 D/E)', async () => {
       repo.lockById.mockResolvedValue(oneStep);
@@ -312,88 +291,5 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
       });
       expect(audit.record).not.toHaveBeenCalled();
     });
-  });
-});
-
-describe('PL-2.4 (QĐ-111ap, R-24): the sender sends on again a proposal the IT Admin sent back at the assessment', () => {
-  const tx = {};
-  const proposal = {
-    id: 'request',
-    organizationId: 'org',
-    type: 'GRANT',
-    departmentId: 'dept-1',
-    requesterEmployeeId: 'requester',
-    state: 'AWAITING_REQUESTER_REVISION',
-    routing: { mode: 'VIA_HEAD' },
-    policy: { slaWorkingDays: 2 },
-    needSteps: [{ id: 'need', state: 'APPROVED', decision: { decision: 'APPROVED' } }],
-  };
-  const repo = {
-    lockById: jest.fn(),
-    findById: jest.fn(),
-    addNeedStep: jest.fn(),
-    setState: jest.fn(),
-    assessmentSentBack: jest.fn(),
-    reopenAssessmentStep: jest.fn(),
-  };
-  const spend = { route: jest.fn() };
-  const lines = { lock: jest.fn(), repointNeed: jest.fn() };
-  const audit = { record: jest.fn() };
-  const targets = { assessmentTarget: jest.fn() };
-  const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
-  const planSwitch = { assertResubmissionGh4: jest.fn() };
-  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
-  const actor = { employeeId: 'requester' } as never;
-  beforeEach(() => {
-    jest.resetAllMocks();
-    repo.lockById.mockResolvedValue(proposal);
-    repo.findById.mockResolvedValue(proposal);
-    repo.assessmentSentBack.mockResolvedValue(true);
-    targets.assessmentTarget.mockResolvedValue('it-admin');
-    replies.returnFactsOf.mockResolvedValue(new Map());
-    planSwitch.assertResubmissionGh4.mockResolvedValue(undefined);
-  });
-
-  it('opens a new step for the IT Admin in charge of today and waits for the assessment, not for the head or the spend step', async () => {
-    await service.resubmit(actor, 'request');
-
-    expect(targets.assessmentTarget).toHaveBeenCalledWith(tx, 'dept-1');
-    expect(repo.reopenAssessmentStep).toHaveBeenCalledWith(tx, {
-      requestId: 'request',
-      assignee: 'it-admin',
-      slaWorkingDays: 2,
-      now: expect.any(Date) as unknown,
-    });
-    expect(repo.setState).toHaveBeenCalledWith(tx, 'request', 'AWAITING_IT_ASSESSMENT');
-    expect(repo.addNeedStep).not.toHaveBeenCalled();
-    expect(spend.route).not.toHaveBeenCalled();
-    expect(audit.record).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the step waiting for any IT Admin when none is in charge who still works', async () => {
-    targets.assessmentTarget.mockResolvedValue(null);
-
-    await service.resubmit(actor, 'request');
-
-    expect(repo.reopenAssessmentStep).toHaveBeenCalledWith(tx, expect.objectContaining({ assignee: null }));
-  });
-
-  it('goes to the assessment and not to the spending approver for a request of one step whose proposal was sent back', async () => {
-    repo.lockById.mockResolvedValue({ ...proposal, routing: { mode: 'ONE_STEP' }, needSteps: [] });
-
-    await service.resubmit(actor, 'request');
-
-    expect(repo.reopenAssessmentStep).toHaveBeenCalledTimes(1);
-    expect(spend.route).not.toHaveBeenCalled();
-  });
-
-  it('does not open the assessment of a request whose last step of the assessment was decided', async () => {
-    repo.assessmentSentBack.mockResolvedValue(false);
-    repo.lockById.mockResolvedValue({ ...proposal, routing: { mode: 'ONE_STEP' } });
-
-    await service.resubmit(actor, 'request');
-
-    expect(repo.reopenAssessmentStep).not.toHaveBeenCalled();
-    expect(spend.route).toHaveBeenCalledTimes(1);
   });
 });

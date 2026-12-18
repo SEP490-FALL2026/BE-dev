@@ -7,7 +7,7 @@ import {
   AccessRequestNotFoundError,
   AccessRequestWithdrawalRefusedError,
 } from '../access-request/access-request.errors';
-import { canViewRequest, hasAssessmentStep, hasSpendStep, viewFactsOf } from '../access-request/access-request.policy';
+import { canViewRequest, hasSpendStep, viewFactsOf } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { checkWithdrawal } from '../access-request/withdrawal.policy';
@@ -81,7 +81,6 @@ export class WithdrawalPreconditions {
       state: request.state,
       needStep: request.needStep.state,
       hasSpendStep: hasSpendStep(request.policy),
-      hasAssessmentStep: hasAssessmentStep(request.policy),
       spendStage: (await this.spendStatus.of(request))?.stage ?? null,
       reason,
     });

@@ -16,14 +16,14 @@
 
 ## 2. Trạng thái (13/12/2026 cuối ngày)
 
-| Gói | Thư mục `docs/reviews/packages/` | Bản | Review | Giao Neon khi |
-| --- | --- | --- | --- | --- |
-| Dọn code **A1** (code, `@ignore` 30 cột) | `don-code-2026-12-12/` `PROMPT-NEON-A1.md` | SPEC 3.1 | EGM full 5 stage (2.0) + sửa | **Neon đang code** (nhánh `chore/don-code-a1`) |
-| Dọn code **A2** (14 bảng, giá trị enum, 8 migration) | cùng thư mục `PROMPT-NEON-A2.md`, `DDL-APPENDIX.md` | 3.1 | EGM full (2.0) + EGM gọn (3.0) + sửa | Owner ghi "A1 đã merge dev" |
-| Dọn code **pha B** (xóa 30 cột) | `PROMPT-NEON-PHA-B.md` | 3.1 | như A2 | "A1 đã deploy VPS và A2 đã merge dev" (D13-28) |
-| **Đợt 1** số liệu khớp (A, B, C, E, F) | `d1-so-lieu-2026-12-12/` | SPEC/PLAN/PROMPT 1.4 | EGM full (1.2, Neon chạy) + EGM gọn (1.3) + sửa | "A1 đã merge dev" + lệnh kiểm SPEC §8 |
-| **Đợt 1b** BM-10 + sàn đệm FB-07 | `d1b-bm10-fb07-2026-12-13/` | 1.1 | EGM gọn (1.0) + sửa | "Đợt 1 đã merge dev" + `git grep carriedOverRowsOf` |
-| **Đợt 2** thu hồi | `d2-thu-hoi-2026-12-13/` | SPEC/PLAN 0.1 | **chưa** review; còn O-1 → O-9 (§8 SPEC) | sau Đợt 1 |
+| Gói                                                  | Thư mục `docs/reviews/packages/`                    | Bản                  | Review                                          | Giao Neon khi                                       |
+| ---------------------------------------------------- | --------------------------------------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------- |
+| Dọn code **A1** (code, `@ignore` 30 cột)             | `don-code-2026-12-12/` `PROMPT-NEON-A1.md`          | SPEC 3.1             | EGM full 5 stage (2.0) + sửa                    | **Neon đang code** (nhánh `chore/don-code-a1`)      |
+| Dọn code **A2** (14 bảng, giá trị enum, 8 migration) | cùng thư mục `PROMPT-NEON-A2.md`, `DDL-APPENDIX.md` | 3.1                  | EGM full (2.0) + EGM gọn (3.0) + sửa            | Owner ghi "A1 đã merge dev"                         |
+| Dọn code **pha B** (xóa 30 cột)                      | `PROMPT-NEON-PHA-B.md`                              | 3.1                  | như A2                                          | "A1 đã deploy VPS và A2 đã merge dev" (D13-28)      |
+| **Đợt 1** số liệu khớp (A, B, C, E, F)               | `d1-so-lieu-2026-12-12/`                            | SPEC/PLAN/PROMPT 1.4 | EGM full (1.2, Neon chạy) + EGM gọn (1.3) + sửa | "A1 đã merge dev" + lệnh kiểm SPEC §8               |
+| **Đợt 1b** BM-10 + sàn đệm FB-07                     | `d1b-bm10-fb07-2026-12-13/`                         | 1.1                  | EGM gọn (1.0) + sửa                             | "Đợt 1 đã merge dev" + `git grep carriedOverRowsOf` |
+| **Đợt 2** thu hồi                                    | `d2-thu-hoi-2026-12-13/`                            | SPEC/PLAN 0.1        | **chưa** review; còn O-1 → O-9 (§8 SPEC)        | sau Đợt 1                                           |
 
 Nhánh `docs/coordinator-2026-12-13` có 10 commit tài liệu (PR #201). `origin/dev` = `24416dd7f` lúc viết. Docs repo không có commit điều phối mới.
 
@@ -44,11 +44,11 @@ Nhánh `docs/coordinator-2026-12-13` có 10 commit tài liệu (PR #201). `origi
 
 ## 4. Câu hỏi Owner còn treo
 
-| Mã | Câu |
-| --- | --- |
+| Mã              | Câu                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Đợt 2 O-1 → O-9 | Mã thông báo nhắc quá hạn, migration hạn cho 6 tác vụ cũ, gắn việc thu máy với điều chuyển, route kế nhiệm, lý do thu hồi ở kho, đơn vị SLA, audit job tự nghỉ việc, QĐ, hạn 1 ngày thu máy |
-| FB-10 | Quá hạn nộp đề xuất: Finance nộp thay rồi gửi Người duyệt chi, hay khóa |
-| D12-26 | `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`: luật còn không |
+| FB-10           | Quá hạn nộp đề xuất: Finance nộp thay rồi gửi Người duyệt chi, hay khóa                                                                                                                     |
+| D12-26          | `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`: luật còn không                                                                                                                  |
 
 ## 5. Prompt mở chat điều phối mới (Owner dán)
 

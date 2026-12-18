@@ -1,32 +1,70 @@
 import { Injectable } from '@nestjs/common';
+import { searchKey } from '../../../core/search-key';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
-import { ToolsDepartmentNotFoundError, ToolsDepartmentOutOfScopeError } from '../public/licensing.errors';
+import {
+  DepartmentSoftwareNotInCatalogError,
+  ToolsDepartmentNotFoundError,
+  ToolsDepartmentOutOfScopeError,
+} from '../public/licensing.errors';
 import { DepartmentSoftwareAccessService } from './department-software-access.service';
 import { DepartmentSoftwareChangesService } from './department-software-changes.service';
 import { DepartmentSoftwareNotice } from './department-software-notice.service';
 import { DepartmentSoftwareViewService } from './department-software-view.service';
-import type { SoftwareProposalWire } from './department-software.dto';
 import {
+  newApplicationAcceptanceBodySchema,
+  type SoftwareProposalBodyInput,
+  type SoftwareProposalWire,
+} from './department-software.dto';
+import {
+  DepartmentSoftwareAcceptanceInvalidError,
+  DepartmentSoftwareAlreadyInCatalogError,
   DepartmentSoftwareAlreadyListedError,
+  DepartmentSoftwareApplicationMismatchError,
+  DepartmentSoftwareKindMismatchError,
   DepartmentSoftwareOwnProposalError,
   DepartmentSoftwareProposalDecidedError,
   DepartmentSoftwareProposalNotFoundError,
   DepartmentSoftwareProposalOpenError,
+  DepartmentSoftwareSecurityOpinionRequiredError,
 } from './department-software.errors';
 import {
+  applicationMatchRefusal,
   decidedByRefusal,
   decisionRefusal,
+  internalKindMismatchRefusal,
+  newApplicationCatalogConflictRefusal,
   proposerDepartment,
+  sensitiveOpinionRefusal,
   type DepartmentSoftwareItem,
 } from './department-software.policy';
 import { DepartmentSoftwareRepo } from './department-software.repo';
-import type { SoftwareProposal } from './department-software.types';
+import type { NewApplicationIntake, SoftwareProposal } from './department-software.types';
 
-const place = (item: DepartmentSoftwareItem) => ({ applicationId: item.applicationId, planId: item.planId });
+const place = (item: { applicationId: string | null; planId: string | null }) => ({
+  applicationId: item.applicationId,
+  planId: item.planId,
+});
+
+function nonEmptyOrNull(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+
+  return trimmed === '' ? null : trimmed;
+}
+
+function parseAcceptanceBody(rawBody: unknown) {
+  const parsed = newApplicationAcceptanceBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => ({ code: issue.code, path: issue.path.join('.') }));
+    throw new DepartmentSoftwareAcceptanceInvalidError(issues);
+  }
+
+  return parsed.data;
+}
 
 /**
  * The proposals of the head of a department to add software to its list (`QĐ-110t`, `QĐ-111c`, SPEC P18). Only the head proposes, for the
@@ -50,18 +88,37 @@ export class DepartmentSoftwareProposalService {
 
   /**
    * Throws ToolsDepartmentOutOfScopeError (the caller heads no department), DepartmentSoftwareNotInCatalogError,
-   * DepartmentSoftwareAlreadyListedError and DepartmentSoftwareProposalOpenError.
+   * DepartmentSoftwareAlreadyListedError, DepartmentSoftwareAlreadyInCatalogError and DepartmentSoftwareProposalOpenError.
    */
   async propose(
     actor: AuthenticatedPrincipal,
-    input: { applicationId: string; planId: string | null; reason: string },
+    input: SoftwareProposalBodyInput | { applicationId: string; planId: string | null; reason: string },
   ): Promise<SoftwareProposalWire> {
     const departmentId = proposerDepartment({ headedDepartmentId: await this.access.headedDepartment(actor) });
     if (departmentId === null) throw new ToolsDepartmentOutOfScopeError();
-    const item = { applicationId: input.applicationId, planId: input.planId };
     const organization = await this.requireOrganization();
 
-    const made = await this.runner.run(async (tx) => {
+    const made =
+      'kind' in input && input.kind === 'NEW_APPLICATION'
+        ? await this.proposeNewApplication(actor, organization, departmentId, input)
+        : await this.proposeCatalog(actor, organization, departmentId, {
+            applicationId: input.applicationId,
+            planId: input.planId ?? null,
+            reason: input.reason,
+          });
+
+    return (await this.view.proposals([made]))[0];
+  }
+
+  private async proposeCatalog(
+    actor: AuthenticatedPrincipal,
+    organization: string,
+    departmentId: string,
+    input: { applicationId: string; planId: string | null; reason: string },
+  ): Promise<SoftwareProposal> {
+    const item: DepartmentSoftwareItem = { applicationId: input.applicationId, planId: input.planId };
+
+    return this.runner.run(async (tx) => {
       if (!(await this.organizationReads.lockDepartmentShared(tx, departmentId)))
         throw new ToolsDepartmentNotFoundError();
       // What the catalog offers is read in the transaction that writes, once the department is held (DS-R3).
@@ -85,33 +142,93 @@ export class DepartmentSoftwareProposalService {
           'DepartmentSoftwareProposal',
           proposal.id,
           null,
-          {
-            departmentId,
-            ...place(item),
-          },
+          { departmentId, ...place(item) },
         ),
       );
       await this.notice.proposed(tx, proposal);
 
       return proposal;
     });
+  }
 
-    return (await this.view.proposals([made]))[0];
+  private async proposeNewApplication(
+    actor: AuthenticatedPrincipal,
+    organization: string,
+    departmentId: string,
+    input: Extract<SoftwareProposalBodyInput, { kind: 'NEW_APPLICATION' }>,
+  ): Promise<SoftwareProposal> {
+    const intake: NewApplicationIntake = {
+      softwareName: input.softwareName,
+      normalizedSoftwareName: searchKey(input.softwareName),
+      homepageUrl: input.homepageUrl,
+      vendorName: input.vendorName,
+      purpose: input.purpose,
+      expectedUsers: input.expectedUsers,
+      dataClass: input.dataClass,
+      needsSso: input.needsSso,
+      integrationNote: nonEmptyOrNull(input.integrationNote),
+      alternativesConsidered: input.alternativesConsidered,
+      internalSoftware: input.internalSoftware,
+      expectedPlanNote: nonEmptyOrNull(input.expectedPlanNote),
+      referenceUrl: nonEmptyOrNull(input.referenceUrl),
+    };
+
+    return this.runner.run(async (tx) => {
+      if (!(await this.organizationReads.lockDepartmentShared(tx, departmentId)))
+        throw new ToolsDepartmentNotFoundError();
+      const match = await this.view.findCatalogEntryOfSoftware(tx, {
+        name: intake.softwareName,
+        homepageUrl: intake.homepageUrl,
+      });
+      if (newApplicationCatalogConflictRefusal(match?.entry.applicationId ?? null) !== null) {
+        throw new DepartmentSoftwareAlreadyInCatalogError(match!.entry.applicationId);
+      }
+      const proposal = await this.repo.insertNewApplicationProposal(tx, {
+        organizationId: organization,
+        departmentId,
+        intake,
+        reason: input.reason,
+        proposedByEmployeeId: actor.employeeId,
+      });
+      if (!proposal) throw new DepartmentSoftwareProposalOpenError();
+      await this.audit.record(
+        tx,
+        licensingAuditEvent(
+          actor,
+          organization,
+          'DEPARTMENT_SOFTWARE.PROPOSED',
+          'DepartmentSoftwareProposal',
+          proposal.id,
+          null,
+          { departmentId, kind: 'NEW_APPLICATION', softwareName: intake.softwareName },
+        ),
+      );
+      await this.notice.proposed(tx, proposal);
+
+      return proposal;
+    });
   }
 
   /**
-   * Accepts the proposal: the place goes in the list (nothing to write when an IT Admin put it there meanwhile) and the head is told. A place
-   * the catalog no longer offers is refused: the IT Admin rejects it. Throws DepartmentSoftwareProposalNotFoundError,
-   * DepartmentSoftwareNotInChargeError, DepartmentSoftwareOwnProposalError, DepartmentSoftwareNotInCatalogError and
-   * DepartmentSoftwareProposalDecidedError.
+   * Accepts the proposal: the place goes in the list (nothing to write when an IT Admin put it there meanwhile) and the head is told.
+   * For NEW_APPLICATION, validates the IT review payload, catalog match, and internal/K5 rule before recording the decision.
    */
   async accept(
     actor: AuthenticatedPrincipal,
     proposalId: string,
+    rawBody?: unknown,
   ): Promise<{ proposal: SoftwareProposalWire; entryId: string }> {
     const proposal = await this.inCharge(actor, proposalId);
-    const item = { applicationId: proposal.applicationId, planId: proposal.planId };
     const organization = await this.requireOrganization();
+
+    if (proposal.kind === 'NEW_APPLICATION') {
+      return this.acceptNewApplication(actor, organization, proposal, rawBody);
+    }
+
+    if (proposal.applicationId === null) {
+      throw new Error(`Catalog proposal ${proposal.id} has no applicationId`);
+    }
+    const item: DepartmentSoftwareItem = { applicationId: proposal.applicationId, planId: proposal.planId };
 
     const done = await this.runner.run(async (tx) => {
       await this.lockDepartment(tx, proposal.departmentId);
@@ -122,7 +239,60 @@ export class DepartmentSoftwareProposalService {
       const { entry } = await this.changes.ensureEntry(tx, actor, organization, proposal.departmentId, item, null, {
         bySubstitute,
       });
-      await this.recordDecision(tx, actor, organization, proposal, 'ACCEPTED', bySubstitute);
+      await this.recordDecision(tx, actor, organization, decided, 'ACCEPTED', bySubstitute);
+      await this.notice.decided(tx, decided, { state: 'ACCEPTED', reason: null });
+
+      return { decided, entryId: entry.id };
+    });
+
+    return { proposal: (await this.view.proposals([done.decided]))[0], entryId: done.entryId };
+  }
+
+  private async acceptNewApplication(
+    actor: AuthenticatedPrincipal,
+    organization: string,
+    proposal: SoftwareProposal,
+    rawBody: unknown,
+  ): Promise<{ proposal: SoftwareProposalWire; entryId: string }> {
+    const body = parseAcceptanceBody(rawBody);
+    const intake = proposal.intake;
+    if (!intake) throw new Error(`NEW_APPLICATION proposal ${proposal.id} has no intake`);
+
+    const done = await this.runner.run(async (tx) => {
+      await this.lockDepartment(tx, proposal.departmentId);
+      const { bySubstitute } = await this.access.assertMayDecideProposal(actor, proposal.departmentId, tx);
+      if (sensitiveOpinionRefusal(intake.dataClass, body.review.securityOpinion) !== null) {
+        throw new DepartmentSoftwareSecurityOpinionRequiredError();
+      }
+      const item: DepartmentSoftwareItem = { applicationId: body.applicationId, planId: body.planId };
+      await this.view.assertInCatalog([item], tx);
+      const match = await this.view.findCatalogEntryOfSoftware(tx, {
+        name: intake.softwareName,
+        homepageUrl: intake.homepageUrl,
+      });
+      if (applicationMatchRefusal(match?.entry.applicationId ?? null, body.applicationId) !== null) {
+        throw new DepartmentSoftwareApplicationMismatchError(intake.softwareName, new URL(intake.homepageUrl).hostname);
+      }
+      const plans = await this.view.getPlansOfApplication(body.applicationId, tx);
+      const chosenPlan = plans.find((plan) => plan.id === body.planId);
+      if (!chosenPlan) throw new DepartmentSoftwareNotInCatalogError([item]);
+      if (internalKindMismatchRefusal(intake.internalSoftware, chosenPlan.provisioningType) !== null) {
+        throw new DepartmentSoftwareKindMismatchError();
+      }
+      const decided = await this.decide(tx, actor, proposal, {
+        state: 'ACCEPTED',
+        reason: null,
+        applicationId: body.applicationId,
+        planId: body.planId,
+        review: {
+          ...body.review,
+          securityOpinion: nonEmptyOrNull(body.review.securityOpinion),
+        },
+      });
+      const { entry } = await this.changes.ensureEntry(tx, actor, organization, proposal.departmentId, item, null, {
+        bySubstitute,
+      });
+      await this.recordDecision(tx, actor, organization, decided, 'ACCEPTED', bySubstitute);
       await this.notice.decided(tx, decided, { state: 'ACCEPTED', reason: null });
 
       return { decided, entryId: entry.id };
@@ -172,7 +342,13 @@ export class DepartmentSoftwareProposalService {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     proposal: SoftwareProposal,
-    decision: { state: 'ACCEPTED' | 'REJECTED'; reason: string | null },
+    decision: {
+      state: 'ACCEPTED' | 'REJECTED';
+      reason: string | null;
+      applicationId?: string;
+      planId?: string;
+      review?: SoftwareProposal['review'] extends infer R ? Exclude<R, null> : never;
+    },
   ): Promise<SoftwareProposal> {
     if (decisionRefusal(proposal.state) !== null) throw new DepartmentSoftwareProposalDecidedError();
     const won = await this.repo.decide(tx, proposal.id, { ...decision, byAppUserId: actor.appUserId, at: new Date() });

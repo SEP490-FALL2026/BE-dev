@@ -1,11 +1,10 @@
-import type { AssessmentWire } from '../../src/modules/requests/assessment/assessment.dto';
 import type { PreviewWire } from '../../src/modules/requests/request-submission/request-preview.dto';
 import request from 'supertest';
 import { ApiAccount } from './api-accounts';
 import { clearSpendingApprover, insertEmployeeWithoutPlacement, setSpendingApprover } from './builders/account.builder';
 import type { DecisionStepCode } from '../../src/modules/policies/public/policy-checklist.types';
 import { assignHead } from './builders/organization.builder';
-import { DecisionChecklists, postAssessment, postDecision } from './decision-checklist';
+import { DecisionChecklists, postDecision } from './decision-checklist';
 import { ProvisioningHarness } from './provisioning-harness';
 import { SeatHarness } from './seat-baseline-harness';
 
@@ -20,28 +19,19 @@ export interface AccessRequestWire {
   routing: { mode: 'VIA_HEAD' | 'ONE_STEP'; oneStepReason: string | null };
   spend: { stage: string; blockedReasons: string[]; overBy: { amount: string; currency: string } | null } | null;
   type: string;
-  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG' | 'NEW_SOFTWARE';
+  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG';
   state:
     | 'PENDING'
     | 'WAITING_CONTROLLED'
     | 'AWAITING_EXECUTION'
-    | 'AWAITING_IT_ASSESSMENT'
     | 'AWAITING_SPEND_SUBMISSION'
     | 'AWAITING_SPEND_DECISION'
     | 'AWAITING_REQUESTER_REVISION'
     | 'REJECTED'
-    | 'IT_REJECTED'
     | 'EXECUTING'
     | 'COMPLETED'
     | 'FAILED';
   plan: { planId: string; planName: string; applicationId: string; applicationName: string } | null;
-  proposal: {
-    softwareName: string;
-    homepageUrl: string;
-    purpose: string;
-    dataDescription: string;
-    expectedUsers: number;
-  } | null;
   department: { id: string; code: string; name: string };
   costCenter: { id: string; code: string };
   requester: EmployeeRefWire;
@@ -231,66 +221,6 @@ export class RequestHarness extends ProvisioningHarness {
 
     return this.dataOf<{ preview: PreviewWire }>(response).preview;
   }
-
-  /** The software is not in the catalog: the proposal of a person, with what they declare and the term. */
-  proposeBody = (extra: Record<string, unknown> = {}) => ({
-    softwareName: 'Miro',
-    homepageUrl: 'https://miro.com',
-    purpose: 'Whiteboards for design reviews',
-    dataDescription: 'Product design boards',
-    expectedUsers: 5,
-    ...this.endDated(extra),
-  });
-  propose = (body: object, account: ApiAccount) =>
-    request(this.server()).post('/api/v1/access-requests/proposals').set(this.as(account)).send(this.endDated(body));
-
-  /** Sends the proposal and returns the request, failing on anything but 201. */
-  async proposed(person: Person, extra: Record<string, unknown> = {}): Promise<AccessRequestWire> {
-    const response = await this.propose(this.proposeBody(extra), person.account);
-    if (response.status !== 201) throw new Error(`propose: ${response.status} ${JSON.stringify(response.body)}`);
-
-    return this.dataOf<{ request: AccessRequestWire }>(response).request;
-  }
-
-  assessmentOf = (id: string, account: ApiAccount) =>
-    request(this.server()).get(`/api/v1/access-requests/${id}/assessment`).set(this.as(account));
-  saveAssessment = (id: string, body: object, account: ApiAccount) =>
-    request(this.server()).put(`/api/v1/access-requests/${id}/assessment`).set(this.as(account)).send(body);
-  completeAssessment = (id: string, account: ApiAccount) => postAssessment(this, id, 'completion', account);
-  rejectAssessment = (id: string, body: object, account: ApiAccount) =>
-    postAssessment(this, id, 'rejection', account, body);
-  registerInternal = (id: string, body: object, account: ApiAccount) =>
-    request(this.server()).post(`/api/v1/access-requests/${id}/internal-registration`).set(this.as(account)).send(body);
-  linkPlan = (id: string, planId: string, account: ApiAccount) =>
-    request(this.server()).post(`/api/v1/access-requests/${id}/catalog-link`).set(this.as(account)).send({ planId });
-
-  async assessmentWire(id: string, account: ApiAccount): Promise<AssessmentWire> {
-    return this.dataOf<{ assessment: AssessmentWire }>(await this.assessmentOf(id, account).expect(200)).assessment;
-  }
-
-  /** The minimum of the assessment of paid software, with a quote, as the IT Admin gives it; `extra` overrides a field. */
-  assessmentBody = (extra: Record<string, unknown> = {}) => ({
-    classification: 'PAID_LICENSED',
-    vendorName: 'Miro Inc.',
-    plannedPlanName: 'Business',
-    provisioningType: 'K2',
-    adminConsole: true,
-    memberExport: true,
-    sso: false,
-    termsSummary: 'Annual terms, sharing not allowed',
-    memberUsageMethod: 'Export of members from the admin console',
-    grantRevokeMethod: 'Invite and remove by work email',
-    dataSensitivity: 'MEDIUM',
-    controlLevel: 'PARTIAL',
-    controlRiskNote: 'No export of usage',
-    quote: {
-      unitPrice: { amount: '200000', currency: 'VND' },
-      billingCycle: 'MONTHLY',
-      validFrom: '2026-01-01',
-      validUntil: null,
-    },
-    ...extra,
-  });
 
   /** The IT Admin in charge of the department, as the organization names them (`US-01-11`). */
   async setItAdminInCharge(department: Department, person: Person): Promise<void> {

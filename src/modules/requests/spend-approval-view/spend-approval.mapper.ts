@@ -2,9 +2,7 @@ import type { PlanSwitchBrief } from '../plan-switch/plan-switch-brief.dto';
 import { formatAmount } from '../../../core/money/money';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import type { AccessRequestRecord } from '../access-request/access-request.types';
-import type { AssessmentRecord } from '../access-request/assessment-record.types';
-import type { TicketRef } from '../access-request/access-request.types';
+import type { AccessRequestRecord, TicketRef } from '../access-request/access-request.types';
 import type { BudgetCheckRepo, SubmissionDraw } from '../spend/budget-check.repo';
 import { codesOf, type BlockReason, type BudgetOutcome, type YearResult } from '../spend/budget-check.policy';
 import type { SpendDecisionRepo } from '../spend/spend-decision.repo';
@@ -126,7 +124,7 @@ export function approvalSummaryOf(
     slaWorkingDays: row.slaWorkingDays,
     dueOn: dueOf(row, lookups),
     plan: planOf(lookups.plans, request.planId),
-    softwareName: request.proposal?.softwareName ?? null,
+    softwareName: null,
     requester,
     beneficiary,
     lineCount: request._count.beneficiaries,
@@ -144,14 +142,12 @@ type Person = (id: string) => ApprovalSummaryWire['requester'];
 type DetailStep = NonNullable<Awaited<ReturnType<SpendStepRepo['findLatest']>>>;
 type LatestDecision = Awaited<ReturnType<SpendDecisionRepo['latest']>>;
 
-/** What the detail of one request is read against: the step, the request, what was decided, the assessment, and the names. */
+/** What the detail of one request is read against: the step, the request, what was decided, and the names. */
 export interface DetailFacts {
   requestId: string;
   step: DetailStep;
   request: AccessRequestRecord;
   decision: LatestDecision;
-  assessment: AssessmentRecord | null;
-  softwareName: string | null;
   plans: readonly PlanSummary[];
   person: Person;
   center: { id: string; code: string };
@@ -211,12 +207,9 @@ export function budgetSnapshotOf(facts: SnapshotFacts): NonNullable<ApprovalDeta
   };
 }
 
-/** The plans the detail names: the plan of the request, and the equivalent tool of the assessment of a proposal. */
-export function detailPlanIds(
-  request: { planId: string | null },
-  assessment: { equivalentPlanId: string | null } | null,
-): string[] {
-  return [request.planId, assessment?.equivalentPlanId ?? null].filter((id): id is string => id !== null);
+/** The plans the detail names: the plan of the request. */
+export function detailPlanIds(request: { planId: string | null }): string[] {
+  return request.planId === null ? [] : [request.planId];
 }
 
 /** The people the detail names, in the order the step reads them; a request for a group has no one person it is for. */
@@ -257,7 +250,7 @@ function requestView(facts: DetailFacts): ApprovalDetailWire['request'] {
   return {
     state: request.state,
     plan: planOf(facts.plans, request.planId),
-    softwareName: facts.softwareName,
+    softwareName: null,
     requester: person(request.requesterEmployeeId),
     beneficiary: request.type === 'GROUP_GRANT' ? null : person(request.beneficiaryEmployeeIds[0]),
     lineCount: request.beneficiaryEmployeeIds.length,
@@ -269,21 +262,7 @@ function requestView(facts: DetailFacts): ApprovalDetailWire['request'] {
   };
 }
 
-function assessmentView(facts: DetailFacts): ApprovalDetailWire['assessment'] {
-  const { assessment } = facts;
-  if (!assessment) return null;
-  const equivalent = facts.plans.find((candidate) => candidate.planId === assessment.equivalentPlanId);
-
-  return {
-    classification: assessment.classification,
-    controlLevel: assessment.controlLevel,
-    controlRiskNote: assessment.controlRiskNote,
-    dataSensitivity: assessment.dataSensitivity,
-    equivalentTool: equivalent ? { planId: equivalent.planId, planName: equivalent.planName } : null,
-  };
-}
-
-/** The spend step of one request and what surrounds it (`US-06-01` AC-3, AC-9, AC-10, AC-14): the need, the cost, the assessment, what was decided. */
+/** The spend step of one request and what surrounds it (`US-06-01` AC-3, AC-9, AC-10, AC-14): the need, the cost, what was decided. */
 export function approvalDetailOf(facts: DetailFacts): ApprovalDetailWire {
   const { request, decision, person } = facts;
 
@@ -301,7 +280,7 @@ export function approvalDetailOf(facts: DetailFacts): ApprovalDetailWire {
       : null,
     cost: facts.cost,
     termCost: facts.termCost,
-    assessment: assessmentView(facts),
+    assessment: null,
     decision: decision
       ? {
           decision: decision.decision,

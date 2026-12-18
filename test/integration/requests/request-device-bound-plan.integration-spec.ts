@@ -134,20 +134,6 @@ describe('MF-1 blocking device-bound K4 plans and S-4 provisioning guard (integr
     expect(await h.requestRows()).toBe(beforeCount);
   });
 
-  it('(c) refuses linking a case B proposal to a DEVICE_BUNDLED plan with 422 ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE', async () => {
-    const proposal = await h.proposed(designer, {
-      softwareName: 'Custom OS Proposal',
-      homepageUrl: 'https://custom-os.example.com',
-    });
-    await h.decide(proposal.id, { decision: 'APPROVE' }, head.account).expect(200);
-    await h.saveAssessment(proposal.id, h.assessmentBody({ provisioningType: 'K4' }), h.it1).expect(200);
-    await h.completeAssessment(proposal.id, h.it1).expect(200);
-    await h.ctx.sql.query(`UPDATE access_requests SET state = 'AWAITING_EXECUTION' WHERE id = $1`, [proposal.id]);
-
-    const linked = await h.linkPlan(proposal.id, deviceBundledPlanId, h.it1).expect(422);
-    expect(bodyOf(linked).error.code).toBe('ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE');
-  });
-
   it('(d) allows requesting a K4 ACCOUNT plan as before', async () => {
     const sent = await h.sent(designer, accountPlanId);
 

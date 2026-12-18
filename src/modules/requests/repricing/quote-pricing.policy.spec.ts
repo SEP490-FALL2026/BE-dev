@@ -1,5 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
-import type { Quote } from '../access-request/assessment-record.types';
+import type { Quote } from '../access-request/quote.types';
 import { priceFromQuote, pricingRecordOfQuote, type QuotePricingInput } from './quote-pricing.policy';
 
 const day = (value: string): BusinessDate => value;

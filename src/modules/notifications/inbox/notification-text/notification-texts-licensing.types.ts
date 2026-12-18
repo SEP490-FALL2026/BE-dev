@@ -283,12 +283,12 @@ export const LICENSING_TEXTS = {
     vi: {
       title: 'Có đề xuất thêm phần mềm cho phòng',
       message:
-        'Phòng {departmentId:name} đề xuất thêm {applicationId:name}[ (gói {planId:name})] vào danh sách phần mềm. Vui lòng xem xét.',
+        'Phòng {departmentId:name} đề xuất thêm [{applicationId:name}][{softwareName}][ (gói {planId:name})] vào danh sách phần mềm. Vui lòng xem xét.',
     },
     en: {
       title: 'Software proposed for a department',
       message:
-        '{departmentId:name} proposes adding {applicationId:name}[ (plan {planId:name})] to its software list. Please review it.',
+        '{departmentId:name} proposes adding [{applicationId:name}][{softwareName}][ (plan {planId:name})] to its software list. Please review it.',
     },
   },
   DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: {
@@ -298,12 +298,12 @@ export const LICENSING_TEXTS = {
         by: 'decision',
         cases: {
           ACCEPTED:
-            'Đề xuất thêm {applicationId:name} vào danh sách phần mềm của phòng {departmentId:name} đã {decision:enum}.',
+            'Đề xuất thêm [{applicationId:name}][{softwareName}] vào danh sách phần mềm của phòng {departmentId:name} đã {decision:enum}.',
           REJECTED:
-            'Đề xuất thêm {applicationId:name} vào danh sách phần mềm của phòng {departmentId:name} đã {decision:enum}.[ Lý do: {reason}.]',
+            'Đề xuất thêm [{applicationId:name}][{softwareName}] vào danh sách phần mềm của phòng {departmentId:name} đã {decision:enum}.[ Lý do: {reason}.]',
         },
         otherwise:
-          'Đề xuất thêm {applicationId:name} vào danh sách phần mềm của phòng {departmentId:name} đã có kết quả.',
+          'Đề xuất thêm [{applicationId:name}][{softwareName}] vào danh sách phần mềm của phòng {departmentId:name} đã có kết quả.',
       },
     },
     en: {
@@ -312,12 +312,12 @@ export const LICENSING_TEXTS = {
         by: 'decision',
         cases: {
           ACCEPTED:
-            'Your proposal to add {applicationId:name} to the software list of {departmentId:name} was {decision:enum}.',
+            'Your proposal to add [{applicationId:name}][{softwareName}] to the software list of {departmentId:name} was {decision:enum}.',
           REJECTED:
-            'Your proposal to add {applicationId:name} to the software list of {departmentId:name} was {decision:enum}.[ Reason: {reason}.]',
+            'Your proposal to add [{applicationId:name}][{softwareName}] to the software list of {departmentId:name} was {decision:enum}.[ Reason: {reason}.]',
         },
         otherwise:
-          'Your proposal to add {applicationId:name} to the software list of {departmentId:name} has been decided.',
+          'Your proposal to add [{applicationId:name}][{softwareName}] to the software list of {departmentId:name} has been decided.',
       },
     },
   },

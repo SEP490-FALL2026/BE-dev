@@ -24,7 +24,6 @@ import {
   assertReferenceCommitmentMonths,
   assertReferencePrice,
   assertWorkspaceShape,
-  canAdoptQuotePrice,
   referenceCommitmentOnKindChange,
   referencePriceOnKindChange,
   samePlanTier,
@@ -361,14 +360,6 @@ describe('QĐ-113a: the reference price of a plan', () => {
     expect(referencePriceOnKindChange('K2', 'K1')).toBe('KEEP');
     expect(referencePriceOnKindChange('K2', 'K2')).toBe('KEEP');
     expect(referencePriceOnKindChange('K4', 'K4')).toBe('KEEP');
-  });
-
-  it('takes a price from a quote only for a K1 or K2 plan that has none', () => {
-    expect(canAdoptQuotePrice('K1', null)).toBe(true);
-    expect(canAdoptQuotePrice('K2', null)).toBe(true);
-    expect(canAdoptQuotePrice('K4', null)).toBe(false);
-    expect(canAdoptQuotePrice('K5', null)).toBe(false);
-    expect(canAdoptQuotePrice('K2', price)).toBe(false);
   });
 });
 

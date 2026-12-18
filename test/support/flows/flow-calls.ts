@@ -12,7 +12,6 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 export function decisionStepOf(path: string, body: object): string | null {
   const route = path.split('?')[0];
   if (/\/(need-decision|line-need-decisions)$/.test(route)) return '1.2';
-  if (/\/assessment\/(completion|rejection)$/.test(route)) return '1.3';
   if (/\/reserve-confirmation$/.test(route)) return '1.6';
   if (route === '/spend-batches') {
     const confirmations = (body as { reserveConfirmations?: unknown[] }).reserveConfirmations;

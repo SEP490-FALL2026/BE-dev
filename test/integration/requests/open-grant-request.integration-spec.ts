@@ -71,14 +71,12 @@ describe('the Request of a person for the software of a case outside the process
     expect(await found(asker, paid)).toBeNull();
   });
 
-  it('says a Request that waits for the head, or for the IT Admin to assess it, has not reached the step of the spending approver', async () => {
+  it('says a Request that waits for the head has not reached the step of the spending approver', async () => {
     const who = await person();
     const id = await sentBy(who);
 
     expect(await found(who)).toEqual({ requestId: id, stage: 'BEFORE_SPEND', reachedSpendOn: null });
 
-    await stateOf(id, 'AWAITING_IT_ASSESSMENT');
-    expect(await found(who)).toMatchObject({ requestId: id, stage: 'BEFORE_SPEND' });
     await stateOf(id, 'WAITING_CONTROLLED');
     expect(await found(who)).toMatchObject({ requestId: id, stage: 'BEFORE_SPEND' });
   });
@@ -130,7 +128,7 @@ describe('the Request of a person for the software of a case outside the process
     expect(await found(who, paid, '2026-08-21')).toBeNull();
   });
 
-  it.each(['REJECTED', 'IT_REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'AWAITING_IT_CLOSE'])(
+  it.each(['REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'AWAITING_IT_CLOSE'])(
     'says nothing of a Request that ended unsuccessfully (%s): the case is as if the person sent none',
     async (state) => {
       const who = await person();

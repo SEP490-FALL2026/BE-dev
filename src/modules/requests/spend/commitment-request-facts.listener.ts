@@ -44,9 +44,7 @@ export class RequestCommitmentFacts implements CommitmentRequestFacts, OnModuleI
     for (const row of rows) {
       const plan = row.planId === null ? undefined : summaries.get(row.planId);
       const requester = people.get(row.requesterEmployeeId);
-      // The software is the plan's application, or, before the IT Admin links a plan to a proposal (which comes after the spend
-      // decision), the software proposed; a request with neither cannot be shown.
-      const software = plan?.applicationName ?? row.proposedSoftwareName;
+      const software = plan?.applicationName ?? null;
       if (software === null || !requester) continue;
       facts.set(row.id, {
         id: row.id,
@@ -56,7 +54,7 @@ export class RequestCommitmentFacts implements CommitmentRequestFacts, OnModuleI
         requester: { employeeCode: requester.employeeCode, fullName: requester.fullName },
         beneficiaryCount: row.beneficiaryCount,
         spendApprovedAt: row.spendApprovedAt,
-        vendorId: plan ? (vendors.get(plan.planId) ?? null) : row.assessedVendorId,
+        vendorId: plan ? (vendors.get(plan.planId) ?? null) : null,
       });
     }
 

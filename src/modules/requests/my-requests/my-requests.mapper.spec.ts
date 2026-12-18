@@ -16,7 +16,6 @@ const row = (id = 'req-1'): MyRequestRow => ({
   submittedAt: new Date('2026-10-30T02:00:00.000Z'),
   updatedAt: new Date('2026-10-30T02:00:00.000Z'),
   hasSpendStep: true,
-  hasAssessmentStep: false,
   withdrawalNeedStep: 'PENDING',
   beneficiaryEmployeeId: 'emp-1',
   lineCount: 1,
@@ -33,14 +32,12 @@ const lookups = (): MyRequestLookups => ({
   plans: new Map([
     ['plan-1', { planId: 'plan-1', planName: 'Business', applicationId: 'app-1', applicationName: 'Figma' }],
   ]),
-  softwareNames: new Map(),
   facts: {
     checks: new Map(),
     latestSpendReturns: new Map(),
     openSpendApproval: new Set(),
     spendRefusals: new Map(),
     needRefusals: new Map(),
-    assessmentRefusals: new Map(),
   },
 });
 

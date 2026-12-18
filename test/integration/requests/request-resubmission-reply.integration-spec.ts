@@ -1,9 +1,5 @@
 import request from 'supertest';
-import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import {
-  pendingHumanReturn,
-  pendingSpendReturn,
-} from '../../../src/modules/requests/request-reply/request-reply.policy';
+import { pendingSpendReturn } from '../../../src/modules/requests/request-reply/request-reply.policy';
 import { RequestReplyRepo } from '../../../src/modules/requests/request-reply/request-reply.repo';
 import { bodyOf } from '../../support/api-body';
 import { Barrier } from '../../support/concurrency-harness';
@@ -169,34 +165,6 @@ describe('reply note on requester resubmission (integration, real PostgreSQL)', 
     expect((await repliesOf(sent.id))[0].returned_step_id).toBe(spendStep.id);
   });
 
-  it('§7.9 F: proposal returned at IT assessment (1.3) requires replyNote and links reply to assessment step', async () => {
-    const u = await unit({ total: 100 * M });
-    const proposed = await h.proposed(u.member);
-    await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-    await h.saveAssessment(proposed.id, h.assessmentBody(), h.it1).expect(200);
-    await h.rejectAssessment(proposed.id, { decision: 'RETURN', reason: 'Bổ sung số ghế dự kiến' }, h.it1).expect(200);
-
-    const assessmentStep = (await stepsOf(proposed.id)).find((s) => s.kind === 'IT_ASSESSMENT');
-    expect(assessmentStep?.state).toBe('CLOSED');
-
-    const missing = await resubmit(proposed.id, u.member.account, {}).expect(422);
-    expect(bodyOf(missing).error).toMatchObject({
-      code: 'ACCESS_REQUEST.REPLY_NOTE_REQUIRED',
-      details: { returnedStepId: assessmentStep?.id },
-    });
-
-    await resubmit(proposed.id, u.member.account, { replyNote: 'Dự kiến 5 ghế cho team thiết kế' }).expect(200);
-    expect(await h.state(proposed.id)).toBe('AWAITING_IT_ASSESSMENT');
-    expect(await repliesOf(proposed.id)).toMatchObject([
-      {
-        kind: 'REQUESTER_RESUBMISSION',
-        returned_step_id: assessmentStep?.id,
-        note: 'Dự kiến 5 ghế cho team thiết kế',
-        author_employee_id: u.member.employeeId,
-      },
-    ]);
-  });
-
   it('§7.9 G: 2 concurrent resubmissions via Barrier(2) x20 yield one 200 and one 409 NOT_AWAITING_REVISION with exactly one reply', async () => {
     const u = await unit({ total: 100 * M });
 
@@ -255,23 +223,6 @@ describe('reply note on requester resubmission (integration, real PostgreSQL)', 
       note: 'Answered spend info',
       authorEmployeeId: u.head.employeeId,
     });
-  });
-
-  it('COMPLETED IT_ASSESSMENT step is not treated as pending human return when proposal blocks on budget', async () => {
-    const u = await unit(); // 0 budget -> blocks after completed IT assessment
-    const oneStepProposal = await h.proposed(u.head);
-    await h.saveAssessment(oneStepProposal.id, h.assessmentBody(), h.it1).expect(200);
-    await h.completeAssessment(oneStepProposal.id, h.it1).expect(200);
-    expect(await h.state(oneStepProposal.id)).toBe('AWAITING_REQUESTER_REVISION');
-
-    const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-    const repo = h.ctx.app.get(RequestReplyRepo, { strict: false });
-    const facts = await runner.run((tx) => repo.returnFactsOf([oneStepProposal.id], tx));
-    const pending = facts.get(oneStepProposal.id);
-    expect(pending ? pendingHumanReturn(pending) : null).toBeNull();
-
-    await resubmit(oneStepProposal.id, u.head.account).expect(200);
-    expect(await repliesOf(oneStepProposal.id)).toEqual([]);
   });
 
   it('group request returned at NEED requires replyNote on resubmission (422 -> 200)', async () => {

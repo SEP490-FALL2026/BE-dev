@@ -18,7 +18,6 @@ afterEach(() => jest.restoreAllMocks());
 
 describe('the status of a request told to the people it concerns, over PostgreSQL (US-05-15)', () => {
   let plan: string;
-  let figma: string;
   let subscriptionId: string;
   let counter = 0;
   let superAdminEmployeeId: string;
@@ -28,7 +27,6 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
     await h.withApprover();
     subscriptionId = await h.subscription(10);
     plan = await h.planOf(subscriptionId);
-    figma = await h.planOf(await h.subscription(10));
     await h
       .declareTaxProfile((await h.vendorOf(plan)).id, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }])
       .expect(200);
@@ -160,117 +158,6 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         suggestedPlanId: null,
       });
       expect(await h.codesFor(u.head.employeeId, sent.id)).toEqual(['STEP_ASSIGNED']);
-    });
-
-    it('tells the requester that the spending approver refused with the reason and the tool the IT Admin recorded as doing the same work', async () => {
-      const u = await example();
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      await h.saveAssessment(proposed.id, h.assessmentBody({ equivalentPlanId: figma }), h.it1).expect(200);
-      await h.completeAssessment(proposed.id, h.it1).expect(200);
-      await h.setPayments(proposed.id, { amount: 5 * M });
-      await h.sendOn([proposed.id], u.head.account).expect(201);
-
-      await h
-        .decideSpend(proposed.id, { decision: 'REJECT', reason: 'Figma already does it' }, h.boss.account)
-        .expect(200);
-      await h.project();
-
-      const refused = (await h.noticesOf(u.member.employeeId, 'REQUEST_REJECTED'))[0];
-      expect(refused.params).toEqual({
-        requestId: proposed.id,
-        by: 'SPEND',
-        reason: 'Figma already does it',
-        suggestedPlanId: figma,
-      });
-      expect(await h.codesFor(h.boss.employeeId, proposed.id)).toEqual([]);
-    });
-
-    it('has no suggestion when the IT Admin recorded no tool that does the same work', async () => {
-      const u = await example();
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      await h.saveAssessment(proposed.id, h.assessmentBody(), h.it1).expect(200);
-      await h.completeAssessment(proposed.id, h.it1).expect(200);
-      await h.setPayments(proposed.id, { amount: 5 * M });
-      await h.sendOn([proposed.id], u.head.account).expect(201);
-
-      await h.decideSpend(proposed.id, { decision: 'REJECT', reason: 'No budget for it' }, h.boss.account).expect(200);
-      await h.project();
-
-      expect((await h.noticesOf(u.member.employeeId, 'REQUEST_REJECTED'))[0].params).toMatchObject({
-        by: 'SPEND',
-        suggestedPlanId: null,
-      });
-    });
-  });
-
-  describe('the refusal of the IT Admin at the gate of the assessment (US-05-15 AC-4; US-05-18 AC-3, AC-10, AC-11)', () => {
-    const proposedAndApproved = async (u: Unit): Promise<string> => {
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-
-      return proposed.id;
-    };
-
-    it('tells the requester, the person it is for and the head the kind, the reason and the alternative, and never the spending approver', async () => {
-      const u = await example();
-      const colleague = await h.staff(u.department, `N-C${counter}`);
-      const id = await proposedAndApproved(u);
-      // The request is also for a colleague: they are told the way it ended and not how it went.
-      await h.ctx.sql.query(
-        `INSERT INTO access_request_beneficiaries (request_id, employee_id, position) VALUES ($1, $2, 2)`,
-        [id, colleague.employeeId],
-      );
-
-      await h
-        .rejectAssessment(
-          id,
-          {
-            kind: 'UNCONTROLLABLE',
-            reason: 'No admin console',
-            alternativePlanId: figma,
-            alternativeNote: 'Use Figma',
-          },
-          h.it1,
-        )
-        .expect(200);
-      await h.project();
-
-      const expected = {
-        requestId: id,
-        kind: 'UNCONTROLLABLE',
-        reason: 'No admin console',
-        alternativePlanId: figma,
-        alternativeNote: 'Use Figma',
-        noAlternative: false,
-      };
-      for (const person of [u.member, colleague, u.head]) {
-        const rows = (await h.noticesOf(person.employeeId, 'REQUEST_IT_REJECTED')).filter(
-          (row) => row.subject_id === id,
-        );
-        expect(rows.map((row) => row.params)).toEqual([expected]);
-      }
-      expect(await h.codesFor(colleague.employeeId, id)).toEqual(['REQUEST_IT_REJECTED']);
-      expect(await h.codesFor(h.boss.employeeId, id)).toEqual([]);
-      expect(await h.codesFor(h.it1.employeeId, id)).toEqual([]);
-    });
-
-    it('says there is no alternative when the IT Admin gave only the reason (AC-10)', async () => {
-      const u = await example();
-      const id = await proposedAndApproved(u);
-
-      await h.rejectAssessment(id, { kind: 'NOT_ELIGIBLE', reason: 'Duplicates a tool we own' }, h.it1).expect(200);
-      await h.project();
-
-      expect((await h.noticesOf(u.member.employeeId, 'REQUEST_IT_REJECTED'))[0].params).toEqual({
-        requestId: id,
-        kind: 'NOT_ELIGIBLE',
-        reason: 'Duplicates a tool we own',
-        alternativePlanId: null,
-        alternativeNote: null,
-        noAlternative: true,
-      });
     });
   });
 
@@ -413,74 +300,6 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       ]);
       expect(await assigned(u.member.employeeId, sent.id, 'RESUBMITTED')).toEqual([]);
     });
-
-    it('tells the IT Admin who holds the assessment that it is theirs again when the sender sends the proposal again', async () => {
-      const u = await example();
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      // The holder of the step is read when the event is projected, so the approval is told before the step is closed by the return.
-      await h.project();
-      await h.saveAssessment(proposed.id, h.assessmentBody(), h.it1).expect(200);
-      await request(h.server())
-        .post(`/api/v1/access-requests/${proposed.id}/assessment/rejection`)
-        .set(h.as(h.it1))
-        .send({ decision: 'RETURN', reason: 'Name the vendor', checklist: h.checklists.yes('1.3') })
-        .expect(200);
-      await h.project();
-      expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
-
-      await resubmit(proposed.id, u.member.account, { replyNote: 'Vendor is Miro Inc.' }).expect(200);
-      await h.project();
-
-      expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([
-        {
-          requestId: proposed.id,
-          stepKind: 'IT_ASSESSMENT',
-          cause: 'RESUBMITTED',
-          requesterEmployeeId: u.member.employeeId,
-          beneficiaryEmployeeId: null,
-          moreBeneficiaries: 0,
-          departmentId: u.department.id,
-        },
-      ]);
-      expect(await assigned(h.it1.employeeId, proposed.id, 'ASSESSMENT')).toHaveLength(1);
-      expect(await assigned(u.head.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
-    });
-
-    it('tells the IT Admin once that a head proposed new software for themselves, and the head nothing', async () => {
-      const u = await example();
-
-      const proposed = await h.proposed(u.head);
-      await h.project();
-      await h.project();
-
-      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
-      expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([
-        {
-          requestId: proposed.id,
-          stepKind: 'IT_ASSESSMENT',
-          cause: 'SUBMITTED',
-          requesterEmployeeId: u.head.employeeId,
-          beneficiaryEmployeeId: null,
-          moreBeneficiaries: 0,
-          departmentId: u.department.id,
-        },
-      ]);
-      expect(await h.codesFor(u.head.employeeId, proposed.id)).not.toContain('STEP_ASSIGNED');
-    });
-
-    it('tells the IT Admin once, by the approval of the need and not by the proposal, when a member proposed it', async () => {
-      const u = await example();
-      const proposed = await h.proposed(u.member);
-      await h.project();
-      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual([]);
-
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      await h.project();
-
-      expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([]);
-      expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
-    });
   });
 
   describe('the withdrawal and what follows from it (US-05-08; rows 9 to 12)', () => {
@@ -587,7 +406,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
 
     it('tells the requester, with the reason, that the head withdrew a request the data had stopped, and not the head', async () => {
       const u = await example();
-      const id = await h.staleRequest(u);
+      const id = await h.paidRequest(u, plan, { amount: 200 * M });
       await h.sendOn([id], u.head.account).expect(201);
 
       await h.withdrawRequest(id, { reason: 'Moved to next year' }, u.head.account).expect(200);

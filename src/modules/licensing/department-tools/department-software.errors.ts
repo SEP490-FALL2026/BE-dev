@@ -55,3 +55,46 @@ export class DepartmentSoftwareProposalDecidedError extends Error {
     this.name = 'DepartmentSoftwareProposalDecidedError';
   }
 }
+
+/** The software proposed as NEW_APPLICATION already exists in the catalog (VD-6). */
+export class DepartmentSoftwareAlreadyInCatalogError extends Error {
+  constructor(readonly applicationId: string) {
+    super('The proposed software already exists in the catalog.');
+    this.name = 'DepartmentSoftwareAlreadyInCatalogError';
+  }
+}
+
+/** Accepting a SENSITIVE NEW_APPLICATION proposal requires a security opinion (VD-9). */
+export class DepartmentSoftwareSecurityOpinionRequiredError extends Error {
+  constructor() {
+    super('A security opinion is required when dataClass is SENSITIVE.');
+    this.name = 'DepartmentSoftwareSecurityOpinionRequiredError';
+  }
+}
+
+/** Accepting a NEW_APPLICATION proposal named an application that does not match the proposed software (SPEC §11.2.1). */
+export class DepartmentSoftwareApplicationMismatchError extends Error {
+  constructor(
+    readonly expectedName: string,
+    readonly expectedHost: string,
+  ) {
+    super('The selected application does not match the proposed software.');
+    this.name = 'DepartmentSoftwareApplicationMismatchError';
+  }
+}
+
+/** Accepting a NEW_APPLICATION proposal failed body schema validation (mapped to 422 VALIDATION_ERROR). */
+export class DepartmentSoftwareAcceptanceInvalidError extends Error {
+  constructor(readonly issues: readonly { code: string; path: string }[]) {
+    super('Request validation failed.');
+    this.name = 'DepartmentSoftwareAcceptanceInvalidError';
+  }
+}
+
+/** Accepting a NEW_APPLICATION proposal mismatched internalSoftware and plan provisioningType K5 (VD-12). */
+export class DepartmentSoftwareKindMismatchError extends Error {
+  constructor() {
+    super('Internal software proposals must use a K5 plan, and external software must use a non-K5 plan.');
+    this.name = 'DepartmentSoftwareKindMismatchError';
+  }
+}

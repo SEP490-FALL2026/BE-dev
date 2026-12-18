@@ -1,54 +1,12 @@
 import { GroupHarness } from '../../support/group-harness';
 import type { AccessRequestWire } from '../../support/request-harness';
 const h = new GroupHarness();
-describe('BR-MF1-02: one-step proposals and group requests', () => {
+describe('BR-MF1-02: group requests', () => {
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
   }, 240000);
   afterAll(async () => h.stop());
-  it('BR-MF1-02: head proposal has no need decision and assessment completion checks the budget immediately', async () => {
-    const u = await h.departmentWithHead('P-PROPONE');
-    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    const sent = await h.proposed(u.head);
-    expect(sent.state).toBe('AWAITING_IT_ASSESSMENT');
-    expect(sent.needStep.state).toBe('NOT_REQUIRED');
-    expect((await h.assessmentWire(sent.id, h.it1)).step?.state).toBe('PENDING');
-    await h
-      .saveAssessment(
-        sent.id,
-        h.assessmentBody({
-          quote: {
-            unitPrice: { amount: '8000', currency: 'VND' },
-            billingCycle: 'MONTHLY',
-            validFrom: '2026-01-01',
-            validUntil: null,
-          },
-        }),
-        h.it1,
-      )
-      .expect(200);
-    const response = await h.completeAssessment(sent.id, h.it1).expect(200);
-    const final = h.dataOf<{ request: AccessRequestWire }>(response).request;
-    expect(final.state).toBe('AWAITING_REQUESTER_REVISION');
-    expect(final.spend?.blockedReasons).toEqual(['NO_APPROVED_BUDGET']);
-    expect((await h.ctx.sql.query(`SELECT 1 FROM approval_records WHERE request_id=$1`, [sent.id])).rows).toHaveLength(
-      0,
-    );
-  });
-  it('BR-MF1-02 P2-05: internal registration needs no owner input and retains the one-step audit flag', async () => {
-    const u = await h.departmentWithHead('P-REGONE');
-    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    const sent = await h.proposed(u.head, { softwareName: 'InternalOneStepPortal' });
-    await h.saveAssessment(sent.id, { classification: 'INTERNAL', dataSensitivity: 'LOW' }, h.it1).expect(200);
-    const response = await h.registerInternal(sent.id, {}, h.it1).expect(200);
-    const final = h.dataOf<{ request: AccessRequestWire }>(response).request;
-    expect(final.state).toBe('AWAITING_EXECUTION');
-    expect(final.branch).toBe('INTERNAL_FREE');
-    expect((await h.auditEvents('ACCESS_REQUEST', sent.id)).map((event) => event.action)).toContain(
-      'ACCESS_REQUEST.NO_NEED_APPROVER',
-    );
-  });
   it('QĐ-110i: a paid member group without a head waits at the need step with unconfirmed lines, and goes to the head who is named', async () => {
     const u = await h.departmentWithHead('P-GRPONE');
     await h.budgetFor(u, { total: 1_000_000_000 });

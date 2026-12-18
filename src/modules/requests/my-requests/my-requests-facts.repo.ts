@@ -117,15 +117,4 @@ export class MyRequestsFactsRepo {
 
     return new Set(rows.map((row) => row.requestId));
   }
-
-  /** What the IT Admin wrote when they refused the software at the gate, by request. */
-  async assessmentRefusals(requestIds: readonly string[]): Promise<OutcomeFacts['assessmentRefusals']> {
-    if (requestIds.length === 0) return new Map();
-    const rows = await this.prisma.accessRequestAssessment.findMany({
-      where: { requestId: { in: unique(requestIds) }, rejectionReason: { not: null } },
-      select: { requestId: true, rejectionReason: true },
-    });
-
-    return new Map(rows.flatMap((row) => (row.rejectionReason === null ? [] : [[row.requestId, row.rejectionReason]])));
-  }
 }

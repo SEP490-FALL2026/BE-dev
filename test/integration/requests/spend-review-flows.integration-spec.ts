@@ -121,17 +121,6 @@ describe('what follows the check of the budget over PostgreSQL (BR-MF1-06g, BR-M
         overBy: { amount: String(5 * M) },
       });
     });
-
-    it('BR-MF1-06g(3): keeps every reason when there are several: no approved budget and a quote that is no longer valid', async () => {
-      const u = await unit(); // no budget at all
-      const id = await h.staleRequest(u);
-
-      await h.route(id, u.head.account);
-
-      const [check] = await checks(id);
-      expect([...check.block_reasons].sort()).toEqual(['NO_APPROVED_BUDGET', 'PRICE_EXPIRED']);
-      expect(check.outcome).toBe('BLOCKED');
-    });
   });
 
   describe('L1-23: a blocked request is not checked again by itself', () => {

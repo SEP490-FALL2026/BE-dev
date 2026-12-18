@@ -33,8 +33,6 @@ export interface WithdrawalFacts {
   needStep: NeedStepState;
   /** The chain of the request has a spend step: a request that costs money. */
   hasSpendStep: boolean;
-  /** The chain has an IT assessment (new software): once the IT Admin has decided it, a decision was taken. */
-  hasAssessmentStep: boolean;
   /** Where the request stands on its way to the spending approver; null for a request that costs nothing. */
   spendStage: SpendStage | null;
   reason: string | null;
@@ -50,9 +48,7 @@ export function headMayWithdraw(spendStage: SpendStage | null): boolean {
  * stands waiting for a head), or it was sent back to add what is missing; a request with no need step is withdrawn until the first
  * one who decides (the spending approver, the IT Admin) has decided, a direct grant until its task is begun.
  */
-export function undecidedForRequester(
-  facts: Pick<WithdrawalFacts, 'state' | 'needStep' | 'hasSpendStep' | 'hasAssessmentStep'>,
-): boolean {
+export function undecidedForRequester(facts: Pick<WithdrawalFacts, 'state' | 'needStep' | 'hasSpendStep'>): boolean {
   if (facts.state === 'AWAITING_REQUESTER_REVISION') return true;
   if (isOpenStepState(facts.needStep)) {
     return facts.state === 'PENDING' || facts.state === 'WAITING_CONTROLLED';
@@ -60,27 +56,22 @@ export function undecidedForRequester(
   return facts.needStep === 'NOT_REQUIRED' && undecidedWithoutNeedStep(facts);
 }
 
-/** The requester of a request with no need step withdraws until the first decider (the IT Admin, the spending approver) has decided. */
-function undecidedWithoutNeedStep(
-  facts: Pick<WithdrawalFacts, 'state' | 'hasSpendStep' | 'hasAssessmentStep'>,
-): boolean {
+/** The requester of a request with no need step withdraws until the spending approver has decided. */
+function undecidedWithoutNeedStep(facts: Pick<WithdrawalFacts, 'state' | 'hasSpendStep'>): boolean {
   switch (facts.state) {
     case 'PENDING':
     case 'WAITING_CONTROLLED':
-    case 'AWAITING_IT_ASSESSMENT':
-      return true;
-    // Past the assessment the IT Admin has decided it: the first decider is no longer the spending approver.
     case 'AWAITING_SPEND_SUBMISSION':
     case 'AWAITING_SPEND_DECISION':
-      return !facts.hasAssessmentStep;
+      return true;
     case 'AWAITING_EXECUTION':
-      return !facts.hasSpendStep && !facts.hasAssessmentStep;
+      return !facts.hasSpendStep;
     default:
       return false;
   }
 }
 
-const ENDED: readonly AccessRequestState[] = ['REJECTED', 'IT_REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED'];
+const ENDED: readonly AccessRequestState[] = ['REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED'];
 
 /** The refusal of a request that no longer has anything to withdraw, or null. */
 function endedRefusal(state: AccessRequestState): WithdrawalRefusal | null {

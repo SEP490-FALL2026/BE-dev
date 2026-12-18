@@ -38,7 +38,7 @@ describe('the notices of the operations round', () => {
   });
 
   it('has a label in both languages for every cause the writers of a step send', () => {
-    const sent = ['SUBMITTED', 'ASSESSMENT', 'RESUBMITTED', 'WAIT_ENDED', 'REASSIGNED', 'SPEND_SENT'];
+    const sent = ['SUBMITTED', 'RESUBMITTED', 'WAIT_ENDED', 'REASSIGNED', 'SPEND_SENT'];
     expect(Object.keys(CODE_LABELS.STEP_ASSIGNED.cause).sort()).toEqual([...sent].sort());
   });
 });

@@ -46,7 +46,7 @@ export const GROUP_RULES: Readonly<Record<string, StatusRule>> = {
   // The IT Admin completed the grant of this person: the way in is the work account.
   'ACCESS_REQUEST.LINE_GRANT_COMPLETED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'HOMEPAGE'],
+    needs: ['REQUEST'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
 
@@ -54,7 +54,7 @@ export const GROUP_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: outcomeRecipients(event, request),
           code: 'REQUEST_GRANTED',
-          params: { requestId: request.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: facts.homepageUrl },
+          params: { requestId: request.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
         },
       ];
     },

@@ -191,7 +191,7 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
            WHERE id = $1`,
           [sent.id, state],
         );
-      for (const state of ['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED']) {
+      for (const state of ['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED']) {
         await moveTo(state);
         expect({ state, open: await requests.countOpenOfPlan(planId) }).toEqual({ state, open: 0 });
       }

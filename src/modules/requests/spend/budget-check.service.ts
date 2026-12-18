@@ -11,7 +11,6 @@ import { AccessRequestNotPriceableError } from '../access-request/access-request
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord, PricingRecord } from '../access-request/access-request.types';
 import { RepricingService } from '../repricing/repricing.service';
-import { AssessmentReadRepo } from '../access-request/assessment-read.repo';
 import { scaleAmount } from './line-allocation.policy';
 import { checkBudget, costInDong, type CheckResult, type YearBudget } from './budget-check.policy';
 import { BudgetCheckRepo, type CheckRecord, type CheckTrigger } from './budget-check.repo';
@@ -79,7 +78,6 @@ export class BudgetCheckService {
     private readonly checks: BudgetCheckRepo,
     private readonly budgets: BudgetsReadApi,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly assessments: AssessmentReadRepo,
     private readonly repricing: RepricingService,
     private readonly requests: AccessRequestRepo,
     private readonly audit: AuditApi,
@@ -292,11 +290,9 @@ export class BudgetCheckService {
       costCenter.id === null
         ? 0n
         : await this.checks.pendingForItem(costCenter.id, year, request, fiscalYearOf(today), tx);
-    const assessment = request.branch === 'NEW_SOFTWARE' ? await this.assessments.findAssessment(request.id, tx) : null;
-    const quoteValidUntil = assessment?.quote?.validUntil ?? null;
     const result = checkBudget({
       slice: { year, costMinor, budget, pendingMinor },
-      priceExpired: quoteValidUntil !== null && quoteValidUntil < today,
+      priceExpired: false,
       ...(await this.reserveCapOf(tx, request, trigger, costCenter.id, year, today)),
     });
 

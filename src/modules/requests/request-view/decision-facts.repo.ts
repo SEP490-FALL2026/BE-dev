@@ -40,7 +40,6 @@ const factsSelect = {
         orderBy: { beneficiary: { position: 'asc' } },
         select: { employeeId: true, state: true, needStepId: true },
       },
-      assessment: { select: { equivalentPlanId: true } },
       replies: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: { note: true } },
       budgetChecks: {
         orderBy: { number: 'desc' },

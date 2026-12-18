@@ -2,10 +2,10 @@
 
 ## Kết luận
 
-| Gói | Nhánh @ SHA | CI | Kết luận |
-| --- | --- | --- | --- |
-| Neon R1 | `fix/pre-demo-audit-r1` @ `ce73613bd` | `47620833451` xanh; nightly `flows` xanh (`47620836385`) | **Đạt, merge được**; 1 Important để gói R1b, 1 Minor ghi nợ #95 |
-| Codex invoice-number-style | `fix/invoice-number-style` @ `d1a50cca1` | `47620922001` xanh trừ `integration (2)` = lỗi có sẵn `group-request-spend` (R1 sửa) | **Đạt**; merge sau #181 rồi chạy lại CI |
+| Gói                        | Nhánh @ SHA                              | CI                                                                                   | Kết luận                                                        |
+| -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Neon R1                    | `fix/pre-demo-audit-r1` @ `ce73613bd`    | `47620833451` xanh; nightly `flows` xanh (`47620836385`)                             | **Đạt, merge được**; 1 Important để gói R1b, 1 Minor ghi nợ #95 |
+| Codex invoice-number-style | `fix/invoice-number-style` @ `d1a50cca1` | `47620922001` xanh trừ `integration (2)` = lỗi có sẵn `group-request-spend` (R1 sửa) | **Đạt**; merge sau #181 rồi chạy lại CI                         |
 
 ## Phát hiện
 
@@ -20,17 +20,17 @@
 
 ## Mutation điều phối tự chạy (worktree tách `mut-coord-r1`, đã gỡ)
 
-| Mutant | Probe | Kết quả |
-| --- | --- | --- |
-| Hàng đợi trả `{ ...record.evidence }` | `decision.service.spec.ts` | bị bắt |
-| `validUntil < today` thay `<=` | `saas-issue.repo.spec.ts` | bị bắt |
-| Bỏ sổ seat (luôn `purchasedQuantity` của thuê bao) | `subscription-granting.repo.spec.ts` | bị bắt |
-| Khóa chiếm chỗ chỉ theo thuê bao | `stock-summary/*` | bị bắt |
-| Bỏ kiểm `NOT_IN_CHARGE` | `vendor-account-decision.service.spec.ts` | bị bắt |
-| Bỏ kiểm IT làm phòng ở `visible()` | `saas-issue/*` | bị bắt |
-| Bỏ ưu tiên `REPORTER_LEFT` | `saas-issue.repo.spec.ts` | bị bắt |
-| Invoice: bỏ điều kiện "không có nhóm kiểu Việt" | `invoice-reading/*` | bị bắt |
-| Invoice: số âm không nhận ký hiệu tiền | `invoice-reading/*` | bị bắt |
+| Mutant                                             | Probe                                     | Kết quả |
+| -------------------------------------------------- | ----------------------------------------- | ------- |
+| Hàng đợi trả `{ ...record.evidence }`              | `decision.service.spec.ts`                | bị bắt  |
+| `validUntil < today` thay `<=`                     | `saas-issue.repo.spec.ts`                 | bị bắt  |
+| Bỏ sổ seat (luôn `purchasedQuantity` của thuê bao) | `subscription-granting.repo.spec.ts`      | bị bắt  |
+| Khóa chiếm chỗ chỉ theo thuê bao                   | `stock-summary/*`                         | bị bắt  |
+| Bỏ kiểm `NOT_IN_CHARGE`                            | `vendor-account-decision.service.spec.ts` | bị bắt  |
+| Bỏ kiểm IT làm phòng ở `visible()`                 | `saas-issue/*`                            | bị bắt  |
+| Bỏ ưu tiên `REPORTER_LEFT`                         | `saas-issue.repo.spec.ts`                 | bị bắt  |
+| Invoice: bỏ điều kiện "không có nhóm kiểu Việt"    | `invoice-reading/*`                       | bị bắt  |
+| Invoice: số âm không nhận ký hiệu tiền             | `invoice-reading/*`                       | bị bắt  |
 
 ## CI cũ
 

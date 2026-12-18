@@ -127,35 +127,28 @@ export class MyRequestsService {
       idsOf(rows, (row) => (row.needStep.state === 'PENDING' ? row.needStep.assigneeEmployeeId : null)),
     );
     const planIds = idsOf(rows, (row) => row.planId);
-    const [people, plans, softwareNames, checks, latestSpendReturns, openSpendApproval, spendRefusals] =
-      await Promise.all([
-        personIds.length === 0 ? Promise.resolve([]) : this.organizationReads.getEmployees([...new Set(personIds)]),
-        planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
-        this.requests.proposalNames(idsOf(rows, (row) => (row.branch === 'NEW_SOFTWARE' ? row.id : null))),
-        this.facts.latestChecks(queued),
-        this.spendDecisions.latestSpendReturnAtOf(queued),
-        this.facts.withOpenSpendStep(controlled),
-        this.facts.spendRefusals(rejected),
-      ]);
-    const needRefused = rows.filter((row) => row.state === 'REJECTED' && row.type !== 'GROUP_GRANT');
-    const [needRefusals, assessmentRefusals] = await Promise.all([
-      this.facts.needRefusals(needRefused.map((row) => row.needStepId)),
-      this.facts.assessmentRefusals(idsOf(rows, (row) => (row.state === 'IT_REJECTED' ? row.id : null))),
+    const [people, plans, checks, latestSpendReturns, openSpendApproval, spendRefusals] = await Promise.all([
+      personIds.length === 0 ? Promise.resolve([]) : this.organizationReads.getEmployees([...new Set(personIds)]),
+      planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
+      this.facts.latestChecks(queued),
+      this.spendDecisions.latestSpendReturnAtOf(queued),
+      this.facts.withOpenSpendStep(controlled),
+      this.facts.spendRefusals(rejected),
     ]);
+    const needRefused = rows.filter((row) => row.state === 'REJECTED' && row.type !== 'GROUP_GRANT');
+    const needRefusals = await this.facts.needRefusals(needRefused.map((row) => row.needStepId));
 
     return {
       people: new Map(
         people.map((p) => [p.id, { employeeId: p.id, employeeCode: p.employeeCode, fullName: p.fullName }]),
       ),
       plans: new Map(plans.map((plan) => [plan.planId, plan])),
-      softwareNames,
       facts: {
         checks,
         latestSpendReturns,
         openSpendApproval,
         spendRefusals,
         needRefusals,
-        assessmentRefusals,
       },
     };
   }

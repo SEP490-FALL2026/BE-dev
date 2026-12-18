@@ -92,27 +92,6 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
     expect(granted.expectedEndDate).toBe('2027-02-04');
   });
 
-  it('VD-19e: NEW_SOFTWARE submitted without termMonths clears termUntilYearEnd and termMonths when IT concludes K4', async () => {
-    setDay('2026-06-15');
-    const unit = await makeUnit('TUY-19E');
-    const proposed = h.dataOf<{ request: { id: string; termMonths: number | null; termUntilYearEnd: boolean } }>(
-      await h.propose(h.proposeBody(), unit.member.account).expect(201),
-    ).request;
-    expect(proposed).toMatchObject({ termMonths: 7, termUntilYearEnd: true });
-
-    await h.decide(proposed.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
-    await h.saveAssessment(proposed.id, h.assessmentBody({ provisioningType: 'K4' }), h.it1).expect(200);
-    await h.completeAssessment(proposed.id, h.it1).expect(200);
-
-    const row = (
-      await h.ctx.sql.query<{ term_months: number | null; term_until_year_end: boolean }>(
-        `SELECT term_months, term_until_year_end FROM access_requests WHERE id = $1`,
-        [proposed.id],
-      )
-    ).rows[0];
-    expect(row).toEqual({ term_months: null, term_until_year_end: false });
-  });
-
   it('VD-19f: supplement with termMonths: 5 clears termUntilYearEnd and updates term_months to 5', async () => {
     setDay('2026-06-15');
     const unit = await makeUnit('TUY-19F');

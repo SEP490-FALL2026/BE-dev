@@ -15,24 +15,24 @@
 
 ## 2. Trạng thái (04/12 khuya)
 
-| Việc | Trạng thái |
-| --- | --- |
-| Deploy `main` `86d075778` (#165: #164 AI hóa đơn r2–r3) | **Đã deploy**, CI/CD `47274399039` xanh |
-| AI Modal app demo `saas-sentry-ai` | **v9** (AI `main` `ea2ad51`, `inv-prompt-v4`, `ara-prompt-v2`) |
-| E2E AI ↔ BE dữ liệu thật | Xong: mọi nhóm chính ≥ 90 % (B, C, C-OCR, D, E 100 %; OT 98,6 %), 0 `VERIFIED` sai — `NOTE MD/e2e-w5/w8/RESULTS-2026-12-04.md` |
-| Tài liệu API (Docs) | Đã push tới `3d26bd1` (gồm #157/#158/#160/#164 + mobile mở rộng). Gói mới sẽ cần lượt mô tả sau merge |
-| **Gói hóa đơn từng kỳ** | SPEC/PLAN **1.3a** sau 3 lượt review (SPEC r1, r2, prompt) ⟹ 3 prompt **sẵn sàng giao** — §3 |
-| **Gói tool-vendor/MF-5** | SPEC/PLAN **2.2** + 5 prompt đã viết; **review lượt 2 chưa có** (agent bị safeguards dừng) ⟹ chưa giao — §4 |
-| Mobile mở rộng | Quyết xong; mô tả API mobile đã push (`948faa2`, `3d26bd1`); cần QĐ mới (§6) |
-| Nhánh điều phối | Commit local sau `04c5f3e79` (đã push) — **chưa push**: các commit DECISIONS + SPEC/PLAN/prompt. Hỏi Owner rồi push + PR vào `dev` |
+| Việc                                                    | Trạng thái                                                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy `main` `86d075778` (#165: #164 AI hóa đơn r2–r3) | **Đã deploy**, CI/CD `47274399039` xanh                                                                                            |
+| AI Modal app demo `saas-sentry-ai`                      | **v9** (AI `main` `ea2ad51`, `inv-prompt-v4`, `ara-prompt-v2`)                                                                     |
+| E2E AI ↔ BE dữ liệu thật                                | Xong: mọi nhóm chính ≥ 90 % (B, C, C-OCR, D, E 100 %; OT 98,6 %), 0 `VERIFIED` sai — `NOTE MD/e2e-w5/w8/RESULTS-2026-12-04.md`     |
+| Tài liệu API (Docs)                                     | Đã push tới `3d26bd1` (gồm #157/#158/#160/#164 + mobile mở rộng). Gói mới sẽ cần lượt mô tả sau merge                              |
+| **Gói hóa đơn từng kỳ**                                 | SPEC/PLAN **1.3a** sau 3 lượt review (SPEC r1, r2, prompt) ⟹ 3 prompt **sẵn sàng giao** — §3                                       |
+| **Gói tool-vendor/MF-5**                                | SPEC/PLAN **2.2** + 5 prompt đã viết; **review lượt 2 chưa có** (agent bị safeguards dừng) ⟹ chưa giao — §4                        |
+| Mobile mở rộng                                          | Quyết xong; mô tả API mobile đã push (`948faa2`, `3d26bd1`); cần QĐ mới (§6)                                                       |
+| Nhánh điều phối                                         | Commit local sau `04c5f3e79` (đã push) — **chưa push**: các commit DECISIONS + SPEC/PLAN/prompt. Hỏi Owner rồi push + PR vào `dev` |
 
 ## 3. Gói hóa đơn từng kỳ — giao 3 chat (Owner điền "Người làm")
 
-| Chat | Prompt | Lane (tuần tự, mỗi lane một nhánh) |
-| --- | --- | --- |
-| CHAT-A Neon 1 | `docs/reviews/packages/invoice-period-2026-12-04/PROMPT-CHAT-A-neon1.md` | L2 → L5A → L5B |
-| CHAT-B Neon 2 | `.../PROMPT-CHAT-B-neon2.md` | L1a → L1b (HĐ-8 push ~4 giờ) |
-| CHAT-C Codex | `.../PROMPT-CHAT-C-codex.md` | L3 → L4 |
+| Chat          | Prompt                                                                   | Lane (tuần tự, mỗi lane một nhánh) |
+| ------------- | ------------------------------------------------------------------------ | ---------------------------------- |
+| CHAT-A Neon 1 | `docs/reviews/packages/invoice-period-2026-12-04/PROMPT-CHAT-A-neon1.md` | L2 → L5A → L5B                     |
+| CHAT-B Neon 2 | `.../PROMPT-CHAT-B-neon2.md`                                             | L1a → L1b (HĐ-8 push ~4 giờ)       |
+| CHAT-C Codex  | `.../PROMPT-CHAT-C-codex.md`                                             | L3 → L4                            |
 
 Migration: L3 `20261227000100`, L1a `20261227000200` (tạo `--create-only` ⟹ đổi tên ⟹ áp). Báo cáo coder: `NOTE MD/logs-invoice-chat-<A|B|C>.txt` (mốc `HD1-READY`, `HD8 sha=`,
 `LANE … DONE`, `WAITING …`). Phạm vi: tác vụ nộp hóa đơn K2/K1/K4, bỏ K1 năm + K1 1–12 tháng, hóa đơn lần mua seat chỉ IT phụ trách thuê bao, sửa cờ/hóa đơn (F-2/F-3/F-4/F-7,

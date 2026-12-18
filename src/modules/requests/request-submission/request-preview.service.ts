@@ -85,8 +85,6 @@ export class RequestPreviewService {
   async preview(actor: AuthenticatedPrincipal, body: PreviewBodyDto): Promise<PreviewWire> {
     const { assessed, vendorId, blockedBy, limits, gh4, otherPlanPrices } = await this.read(actor, body);
     const { unit, target, policy, pricing, routing } = assessed;
-    // A plan of the catalog is always one of the first two branches; only a proposal takes the third.
-    if (policy.branch === 'NEW_SOFTWARE') throw new Error('A plan of the catalog cannot be a proposal.');
     const chain = buildChain(policy, routing.decision, routing.facts);
     const peopleIds = [...new Set(chain.flatMap((step) => (step.assigneeEmployeeId ? [step.assigneeEmployeeId] : [])))];
 

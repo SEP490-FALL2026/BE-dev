@@ -7,7 +7,7 @@ const h = new RequestHarness();
 
 /**
  * Rejects employees who only have future department placements with 409 `EMPLOYEE.NOT_STARTED`
- * across request intake (individual submit, preview, proposal, draft, group check/submit),
+ * across request intake (individual submit, preview, draft, group check/submit),
  * licensing provisioning grants, and device handover registration.
  */
 describe('BF-5 rejecting future-placed employees (integration, real PostgreSQL)', () => {
@@ -50,7 +50,7 @@ describe('BF-5 rejecting future-placed employees (integration, real PostgreSQL)'
     await h.stop();
   });
 
-  it('rejects requests, previews, proposals, drafts, and group checks for a future-placed employee with 409 EMPLOYEE.NOT_STARTED', async () => {
+  it('rejects requests, previews, drafts, and group checks for a future-placed employee with 409 EMPLOYEE.NOT_STARTED', async () => {
     const beforeRequests = await h.requestRows();
 
     const submitRes = await h.submit(h.form(internalPlanId), futureStaff.account).expect(409);
@@ -58,9 +58,6 @@ describe('BF-5 rejecting future-placed employees (integration, real PostgreSQL)'
 
     const previewRes = await h.previewRequest({ planId: internalPlanId }, futureStaff.account).expect(409);
     expect(h.codeOf(previewRes)).toBe('EMPLOYEE.NOT_STARTED');
-
-    const proposeRes = await h.propose(h.proposeBody(), futureStaff.account).expect(409);
-    expect(h.codeOf(proposeRes)).toBe('EMPLOYEE.NOT_STARTED');
 
     const draftSelfRes = await request(server())
       .post('/api/v1/access-requests/drafts')

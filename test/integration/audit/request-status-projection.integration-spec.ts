@@ -506,26 +506,6 @@ describe('the projection of the audit events into the inbox over PostgreSQL (US-
       }
     });
 
-    it('BR-MF1-06i(iv): tells the IT Admin in charge too when the price is no longer valid', async () => {
-      const u = await example();
-      const id = await h.staleRequest(u);
-      await h.sendOn([id], u.head.account).expect(201);
-      await h.project();
-
-      const requester = (
-        await h.ctx.sql.query<{ requester_employee_id: string }>(
-          `SELECT requester_employee_id FROM access_requests WHERE id = $1`,
-          [id],
-        )
-      ).rows[0].requester_employee_id;
-
-      expect((await told(requester, 'REQUEST_BUDGET_BLOCKED', id)).map((row) => row.params)).toEqual([
-        { requestId: id, reasons: 'PRICE_EXPIRED' },
-      ]);
-      expect(await told(h.it1.employeeId, 'REQUEST_BUDGET_BLOCKED', id)).toHaveLength(1);
-      expect(await told(h.finance.employeeId, 'REQUEST_BUDGET_BLOCKED', id)).toEqual([]);
-    });
-
     it('US-06-16 AC-6: tells the one who asked and the head, not Finance, when the check at the decision sent the request back', async () => {
       const u = await example();
       const id = await h.waitingForApprover(u, plan, { amount: 20 * M });

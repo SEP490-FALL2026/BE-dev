@@ -187,12 +187,10 @@ export const requestStateSchema = z.enum([
   'PENDING',
   'WAITING_CONTROLLED',
   'AWAITING_EXECUTION',
-  'AWAITING_IT_ASSESSMENT',
   'AWAITING_SPEND_SUBMISSION',
   'AWAITING_SPEND_DECISION',
   'AWAITING_REQUESTER_REVISION',
   'REJECTED',
-  'IT_REJECTED',
   'EXECUTING',
   'COMPLETED',
   'FAILED',
@@ -224,31 +222,19 @@ export const requestSchema = z.strictObject({
     .describe(
       'SERVICE_ACCOUNT is on records of the earlier releases only: no request for a service account is made any more.',
     ),
-  branch: z.enum(['INTERNAL_FREE', 'PAID_IN_CATALOG', 'NEW_SOFTWARE']),
+  branch: z.enum(['INTERNAL_FREE', 'PAID_IN_CATALOG']),
   state: requestStateSchema,
   routing: z.strictObject({
     mode: z.enum(['VIA_HEAD', 'ONE_STEP']),
     oneStepReason: z.enum(['REQUESTER_IS_HEAD', 'NO_DEPARTMENT_HEAD', 'HEAD_LEFT']).nullable(),
   }),
-  /** The plan asked for; null for software that is not in the catalog until the IT Admin registers and links it. */
+  /** The plan asked for; null only on legacy records created before case-B removal. */
   plan: z
     .strictObject({
       planId: z.uuid(),
       planName: z.string(),
       applicationId: z.uuid(),
       applicationName: z.string(),
-    })
-    .nullable(),
-  /** What the Employee declared of software that is not in the catalog; null for any other request. */
-  proposal: z
-    .strictObject({
-      softwareName: z.string(),
-      homepageUrl: z.string(),
-      purpose: z.string(),
-      dataDescription: z.string(),
-      expectedUsers: z.number().int().positive(),
-      /** The application of the catalog the software is already in, when only the plan asked for is missing (case B, short); null for software that is new. */
-      existingApplicationId: z.uuid().nullable(),
     })
     .nullable(),
   department: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),

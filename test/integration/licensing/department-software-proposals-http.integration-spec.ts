@@ -120,9 +120,12 @@ describe('the proposals for the list of software of a department over HTTP (inte
       const proposal = await proposedBy(designHead, here);
 
       expect(proposal).toMatchObject({
+        kind: 'CATALOG',
         applicationId: here.applicationId,
         planId: here.planId,
         reason: 'The team needs it',
+        intake: null,
+        review: null,
         state: 'PENDING',
         decidedAt: null,
         decisionReason: null,

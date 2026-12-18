@@ -14,7 +14,6 @@ type LabelsByKey = Readonly<Record<string, LabelTable>>;
 export const SHARED_LABELS = {
   stepKind: {
     NEED: { vi: 'duyệt nhu cầu', en: 'need approval' },
-    IT_ASSESSMENT: { vi: 'đánh giá của IT Admin', en: 'IT assessment' },
     SPEND_APPROVAL: { vi: 'duyệt chi', en: 'spend approval' },
     FINANCE_REVIEW: { vi: 'rà soát của Finance', en: 'Finance review' },
   },
@@ -107,7 +106,6 @@ const SAAS_ISSUE_CATEGORY_AND_IMPACT: LabelsByKey = {
 export const CODE_LABELS = {
   REQUEST_NEED_APPROVED: {
     next: {
-      IT_ASSESSMENT: { vi: 'IT Admin đánh giá phần mềm', en: 'the IT Admin assesses the software' },
       SPEND_SUBMISSION: {
         vi: 'chờ trưởng phòng trình duyệt chi',
         en: 'waiting for the head of department to send it for spend approval',
@@ -126,7 +124,6 @@ export const CODE_LABELS = {
     by: {
       NEED: { vi: 'duyệt nhu cầu', en: 'need approval' },
       SPEND: { vi: 'duyệt chi', en: 'spend approval' },
-      IT_ASSESSMENT: { vi: 'đánh giá của IT Admin', en: 'IT assessment' },
     },
   },
   REQUEST_IT_REJECTED: {
@@ -168,7 +165,6 @@ export const CODE_LABELS = {
   STEP_ASSIGNED: {
     cause: {
       SUBMITTED: { vi: 'yêu cầu mới gửi', en: 'newly sent' },
-      ASSESSMENT: { vi: 'nhu cầu đã duyệt, cần đánh giá', en: 'need approved, assessment needed' },
       WAIT_ENDED: {
         vi: 'bước vừa có người phụ trách sau thời gian chờ',
         en: 'step was waiting for an assignee',

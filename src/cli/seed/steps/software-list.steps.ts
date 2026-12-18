@@ -1,3 +1,4 @@
+import { searchKey } from '../../../core/search-key';
 import { as, listAll, summarize, tag } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDepartment, DemoDepartmentSoftware, DemoSoftwareProposal } from '../fixture/demo-fixture.types';
@@ -6,7 +7,9 @@ type Result = { status: StepOutcome['status']; label: string };
 
 interface ProposalRow {
   proposalId: string;
+  kind: 'CATALOG' | 'NEW_APPLICATION';
   reason: string;
+  intake: { softwareName: string } | null;
   state: 'PENDING' | 'ACCEPTED' | 'REJECTED';
 }
 
@@ -55,9 +58,96 @@ async function lists(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize(results);
 }
 
+async function ensureAcceptedApplication(
+  ctx: DemoRunContext,
+  admin: string,
+  proposal: Extract<DemoSoftwareProposal, { kind: 'NEW_APPLICATION' }>,
+): Promise<{ applicationId: string; planId: string }> {
+  const spec = proposal.acceptApplication!;
+  const targetKey = searchKey(proposal.softwareName);
+  const existingApps = await listAll<{ id: string; name: string }>(
+    ctx,
+    admin,
+    `/applications?search=${encodeURIComponent(proposal.softwareName)}`,
+  );
+  let applicationId = existingApps.find((app) => searchKey(app.name) === targetKey)?.id;
+  if (!applicationId) {
+    const groups = await listAll<{ id: string; name: string }>(ctx, admin, '/functional-groups');
+    const functionalGroupId = groups.find((group) => group.name === spec.functionalGroup)?.id;
+    if (!functionalGroupId) {
+      throw new Error(
+        `Missing functional group ${spec.functionalGroup} for seeded NEW_APPLICATION ${proposal.softwareName}`,
+      );
+    }
+    const created = await ctx.api.call<{ id: string }>(admin, 'POST', '/applications', {
+      name: proposal.softwareName,
+      functionalGroupId,
+      dataSensitivity: spec.dataSensitivity,
+      plan: {
+        name: spec.planName,
+        provisioningType: proposal.internalSoftware ? 'K5' : 'K2',
+        controlLevel: spec.review.controlLevel,
+      },
+    });
+    applicationId = created.id;
+  }
+  const plans = await listAll<{ id: string; name: string }>(ctx, admin, `/plans?applicationId=${applicationId}`);
+  const planId = plans.find((plan) => plan.name === spec.planName)?.id ?? plans[0]?.id;
+  if (!planId) throw new Error(`Missing plan for seeded NEW_APPLICATION ${proposal.softwareName}`);
+
+  return { applicationId, planId };
+}
+
+function findMatchingProposal(rows: ProposalRow[], proposal: DemoSoftwareProposal, marker: string) {
+  if (proposal.kind === 'NEW_APPLICATION') {
+    const key = searchKey(proposal.softwareName);
+
+    return rows.find((row) => row.kind === 'NEW_APPLICATION' && searchKey(row.intake?.softwareName ?? '') === key);
+  }
+
+  return rows.find((row) => row.reason.startsWith(marker));
+}
+
+function buildProposalBody(ctx: DemoRunContext, proposal: DemoSoftwareProposal, marker: string): object {
+  if (proposal.kind !== 'NEW_APPLICATION') {
+    return {
+      applicationId: ctx.ids.applications.get(proposal.application),
+      ...(proposal.plan ? { planId: ctx.ids.plans.get(proposal.plan) } : {}),
+      reason: `${marker} ${proposal.reason}`,
+    };
+  }
+
+  return {
+    kind: 'NEW_APPLICATION',
+    softwareName: proposal.softwareName,
+    homepageUrl: proposal.homepageUrl,
+    vendorName: proposal.vendorName,
+    purpose: proposal.purpose,
+    expectedUsers: proposal.expectedUsers,
+    dataClass: proposal.dataClass,
+    needsSso: proposal.needsSso,
+    ...(proposal.integrationNote !== undefined ? { integrationNote: proposal.integrationNote } : {}),
+    alternativesConsidered: proposal.alternativesConsidered,
+    internalSoftware: proposal.internalSoftware,
+    ...(proposal.expectedPlanNote !== undefined ? { expectedPlanNote: proposal.expectedPlanNote } : {}),
+    ...(proposal.referenceUrl !== undefined ? { referenceUrl: proposal.referenceUrl } : {}),
+    reason: `${marker} ${proposal.reason}`,
+  };
+}
+
+async function catalogHasSoftware(ctx: DemoRunContext, admin: string, softwareName: string): Promise<boolean> {
+  const existingApps = await listAll<{ id: string; name: string }>(
+    ctx,
+    admin,
+    `/applications?search=${encodeURIComponent(softwareName)}`,
+  );
+
+  return existingApps.some((app) => searchKey(app.name) === searchKey(softwareName));
+}
+
 /**
- * A proposal of the head, found by the dataset's tag at the start of its reason, then brought to the fixture's outcome: left waiting, or
- * rejected by the IT Admin in charge with a reason (`QĐ-110t`). One the IT Admin accepted since is theirs and reported, never changed.
+ * A proposal of the head, identified by tag (CATALOG) or `(department, normalized_software_name)` (NEW_APPLICATION, SPEC §11.2.6),
+ * then brought to the fixture's outcome.
  */
 async function oneProposal(ctx: DemoRunContext, proposal: DemoSoftwareProposal): Promise<Result> {
   const label = `${proposal.key} ${proposal.department} → ${proposal.outcome}`;
@@ -67,18 +157,17 @@ async function oneProposal(ctx: DemoRunContext, proposal: DemoSoftwareProposal):
   const admin = await as(ctx, itAdminOf(ctx, proposal.department));
   const marker = tag(ctx, proposal.key);
   const rows = await listAll<ProposalRow>(ctx, admin, `/department-software-proposals?departmentId=${departmentId}`);
-  let found = rows.find((row) => row.reason.startsWith(marker));
+  let found = findMatchingProposal(rows, proposal, marker);
   let moved = false;
   if (!found) {
     if (ctx.mode === 'plan') return { status: 'planned', label };
+    if (proposal.kind === 'NEW_APPLICATION' && (await catalogHasSoftware(ctx, admin, proposal.softwareName))) {
+      return { status: 'present', label };
+    }
     const head = await as(ctx, department.head);
-    found = (
-      await ctx.api.call<{ proposal: ProposalRow }>(head, 'POST', '/department-software-proposals', {
-        applicationId: ctx.ids.applications.get(proposal.application),
-        ...(proposal.plan ? { planId: ctx.ids.plans.get(proposal.plan) } : {}),
-        reason: `${marker} ${proposal.reason}`,
-      })
-    ).proposal;
+    const body = buildProposalBody(ctx, proposal, marker);
+    found = (await ctx.api.call<{ proposal: ProposalRow }>(head, 'POST', '/department-software-proposals', body))
+      .proposal;
     moved = true;
   }
   if (found.state === proposal.outcome) return { status: moved ? 'done' : 'present', label };
@@ -96,12 +185,14 @@ async function decide(
   if (found.state !== 'PENDING' || route === null || (route === 'rejection' && !proposal.rejectionReason))
     return { status: 'conflict', label: `${label}: đang ${found.state}` };
   if (ctx.mode === 'plan') return { status: 'planned', label };
-  await ctx.api.call(
-    admin,
-    'POST',
-    `/department-software-proposals/${found.proposalId}/${route}`,
-    route === 'rejection' ? { reason: `${marker} ${proposal.rejectionReason}` } : undefined,
-  );
+  let body: object | undefined;
+  if (route === 'rejection') {
+    body = { reason: `${marker} ${proposal.rejectionReason}` };
+  } else if (proposal.kind === 'NEW_APPLICATION' && proposal.acceptApplication) {
+    const { applicationId, planId } = await ensureAcceptedApplication(ctx, admin, proposal);
+    body = { applicationId, planId, review: proposal.acceptApplication.review };
+  }
+  await ctx.api.call(admin, 'POST', `/department-software-proposals/${found.proposalId}/${route}`, body);
 
   return { status: 'done', label };
 }

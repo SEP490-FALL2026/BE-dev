@@ -31,24 +31,12 @@ function toHumanReturn(step: ReturnStepFact): IndexedHumanReturn | null {
 
 function extractHumanReturns(steps: readonly ReturnStepFact[]): IndexedHumanReturn[] {
   const returns: IndexedHumanReturn[] = [];
-  let lastAssessment: ReturnStepFact | undefined;
 
   for (const step of steps) {
-    if (step.kind === 'IT_ASSESSMENT') lastAssessment = step;
     const mapped = toHumanReturn(step);
     if (mapped) returns.push(mapped);
   }
 
-  // Only a CLOSED IT_ASSESSMENT step sent the proposal back; COMPLETED does not require a reply note.
-  if (lastAssessment?.state === 'CLOSED' && lastAssessment.decidedAt !== null) {
-    returns.push({
-      kind: 'IT_ASSESSMENT',
-      stepId: lastAssessment.id,
-      closedAt: lastAssessment.decidedAt,
-      stepKind: 'IT_ASSESSMENT',
-      sequence: lastAssessment.sequence,
-    });
-  }
   return returns;
 }
 

@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { createOpenApiDocument } from '../../../src/app/configure-application';
+import type { DbTx } from '../../../src/infrastructure/database/transaction-runner';
+import { DepartmentSoftwareProposalService } from '../../../src/modules/licensing/department-tools/department-software-proposal.service';
+import type { SoftwareProposal } from '../../../src/modules/licensing/department-tools/department-software.types';
+import {
+  DepartmentSoftwareProposalBodyDto,
+  type SoftwareProposalWire,
+} from '../../../src/modules/licensing/department-tools/department-software.dto';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -138,5 +148,233 @@ describe('the proposals to add to the list of software of a department (e2e, no 
       .expect(422);
 
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('VD-16: legacy CATALOG payload without kind passes DTO validation', async () => {
+    const legacyBody = { applicationId: APP, reason: 'The team needs it' };
+    expect(DepartmentSoftwareProposalBodyDto.schema.safeParse(legacyBody).success).toBe(true);
+
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(legacyBody);
+    expect([401, 403, 422]).not.toContain(response.status);
+  });
+
+  it.each([
+    [
+      'non-https homepageUrl',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: 'Miro',
+        homepageUrl: 'http://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
+    [
+      'expectedUsers out of range (10001)',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: 'Miro',
+        homepageUrl: 'https://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10001,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
+  ])('turns away NEW_APPLICATION proposal with %s, 422', async (_name, body) => {
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(body)
+      .expect(422);
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('proposal acceptance body contract (X1)', () => {
+  const ORG_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d33';
+  const DEPT_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d44';
+  const PLAN_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d55';
+  const ENTRY_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d66';
+  const EMP_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d77';
+  const asItAdmin = { Authorization: bearer(principal(['IT_ADMIN'])) };
+
+  let app: INestApplication<App>;
+  let currentProposal: SoftwareProposal;
+
+  const catalogProposal = (): SoftwareProposal => ({
+    id: ID,
+    organizationId: ORG_ID,
+    kind: 'CATALOG',
+    departmentId: DEPT_ID,
+    applicationId: APP,
+    planId: PLAN_ID,
+    reason: 'The team needs it',
+    intake: null,
+    review: null,
+    state: 'PENDING',
+    proposedByEmployeeId: EMP_ID,
+    proposedAt: new Date('2026-12-18T00:00:00.000Z'),
+    decidedAt: null,
+    decisionReason: null,
+  });
+
+  const newApplicationProposal = (): SoftwareProposal => ({
+    ...catalogProposal(),
+    kind: 'NEW_APPLICATION',
+    applicationId: null,
+    planId: null,
+    intake: {
+      softwareName: 'Miro',
+      normalizedSoftwareName: 'miro',
+      homepageUrl: 'https://miro.com',
+      vendorName: 'Miro',
+      purpose: 'Whiteboarding',
+      expectedUsers: 10,
+      dataClass: 'INTERNAL',
+      needsSso: true,
+      integrationNote: null,
+      alternativesConsidered: 'None',
+      internalSoftware: false,
+      expectedPlanNote: null,
+      referenceUrl: null,
+    },
+  });
+
+  const wireOf = (proposal: SoftwareProposal): SoftwareProposalWire => ({
+    proposalId: proposal.id,
+    kind: proposal.kind,
+    department: { id: DEPT_ID, code: 'ENG', name: 'Engineering' },
+    applicationId: proposal.applicationId,
+    applicationName: 'Figma',
+    applicationLogoUrl: null,
+    planId: proposal.planId,
+    planName: 'Org',
+    reason: proposal.reason,
+    intake: proposal.intake
+      ? {
+          softwareName: proposal.intake.softwareName,
+          homepageUrl: proposal.intake.homepageUrl,
+          vendorName: proposal.intake.vendorName,
+          purpose: proposal.intake.purpose,
+          expectedUsers: proposal.intake.expectedUsers,
+          dataClass: proposal.intake.dataClass,
+          needsSso: proposal.intake.needsSso,
+          integrationNote: proposal.intake.integrationNote,
+          alternativesConsidered: proposal.intake.alternativesConsidered,
+          internalSoftware: proposal.intake.internalSoftware,
+          expectedPlanNote: proposal.intake.expectedPlanNote,
+          referenceUrl: proposal.intake.referenceUrl,
+        }
+      : null,
+    review: null,
+    state: proposal.state,
+    proposedBy: { employeeId: EMP_ID, employeeCode: 'E001', fullName: 'Ada Lovelace' },
+    proposedAt: proposal.proposedAt.toISOString(),
+    decidedAt: proposal.decidedAt?.toISOString() ?? null,
+    decisionReason: proposal.decisionReason,
+  });
+
+  beforeAll(async () => {
+    currentProposal = catalogProposal();
+    const realServiceWithFakeDeps = new DepartmentSoftwareProposalService(
+      { run: async <T>(fn: (tx: DbTx) => Promise<T>) => fn({} as DbTx) } as never,
+      {
+        findProposal: () => Promise.resolve(currentProposal),
+        decide: () => Promise.resolve(true),
+      } as never,
+      { assertMayDecideProposal: () => Promise.resolve({ bySubstitute: false }) } as never,
+      { ensureEntry: () => Promise.resolve({ entry: { id: ENTRY_ID } }) } as never,
+      {
+        assertInCatalog: () => Promise.resolve(undefined),
+        proposals: (items: SoftwareProposal[]) => Promise.resolve(items.map(wireOf)),
+      } as never,
+      { decided: () => Promise.resolve(undefined) } as never,
+      {
+        getOrganization: () => Promise.resolve({ id: ORG_ID }),
+        lockDepartmentShared: () => Promise.resolve(true),
+      } as never,
+      { record: () => Promise.resolve(undefined) } as never,
+    );
+
+    app = await createHttpContractApp({
+      overrides: [{ token: DepartmentSoftwareProposalService, useValue: realServiceWithFakeDeps }],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('X1-a: accepts CATALOG proposal with no body', async () => {
+    currentProposal = catalogProposal();
+    const response = await request(app.getHttpServer())
+      .post(`${PROPOSALS}/${ID}/acceptance`)
+      .set(asItAdmin)
+      .expect(200);
+
+    expect(response.body).toMatchObject({ success: true, data: { entryId: ENTRY_ID } });
+  });
+
+  it('X1-b: accepts CATALOG proposal when given an arbitrary JSON array body []', async () => {
+    currentProposal = catalogProposal();
+    const response = await request(app.getHttpServer())
+      .post(`${PROPOSALS}/${ID}/acceptance`)
+      .set(asItAdmin)
+      .send([])
+      .expect(200);
+
+    expect(response.body).toMatchObject({ success: true, data: { entryId: ENTRY_ID } });
+  });
+
+  it('X1-c: rejects NEW_APPLICATION acceptance with no body as 422 VALIDATION_ERROR', async () => {
+    currentProposal = newApplicationProposal();
+    const response = await request(app.getHttpServer())
+      .post(`${PROPOSALS}/${ID}/acceptance`)
+      .set(asItAdmin)
+      .expect(422);
+
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('X1-d: publishes optional NEW_APPLICATION requestBody schema on acceptance in OpenAPI and openapi.json', () => {
+    const assertOperationBody = (doc: {
+      paths?: Record<string, { post?: { requestBody?: Record<string, unknown> } }>;
+      components?: { schemas?: Record<string, Record<string, unknown>> };
+    }) => {
+      const requestBody = doc.paths?.['/api/v1/department-software-proposals/{id}/acceptance']?.post?.requestBody;
+      expect(requestBody?.required).toBe(false);
+      expect(requestBody?.description).toBe(
+        'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
+      );
+      const rawSchema = (
+        requestBody?.content as Record<string, { schema?: { $ref?: string } & Record<string, unknown> }> | undefined
+      )?.['application/json']?.schema;
+      const schema = rawSchema?.$ref
+        ? doc.components?.schemas?.[rawSchema.$ref.replace('#/components/schemas/', '')]
+        : rawSchema;
+      expect(schema?.anyOf).toBeUndefined();
+      expect(schema?.oneOf).toBeUndefined();
+      expect(schema?.required).toEqual(expect.arrayContaining(['applicationId', 'planId', 'review']));
+    };
+
+    assertOperationBody(createOpenApiDocument(app) as unknown as Parameters<typeof assertOperationBody>[0]);
+    const onDisk = JSON.parse(readFileSync(join(process.cwd(), 'openapi.json'), 'utf8')) as Parameters<
+      typeof assertOperationBody
+    >[0];
+    assertOperationBody(onDisk);
   });
 });

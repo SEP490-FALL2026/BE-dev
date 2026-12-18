@@ -202,14 +202,7 @@ describe('plan routes (e2e, no database)', () => {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('turns away retired kind K3 on assessment update (D) and application creation (E) with 422 VALIDATION_ERROR', async () => {
-      const assess = await request(app.getHttpServer())
-        .put(`/api/v1/access-requests/${ID}/assessment`)
-        .set(asIt())
-        .send({ provisioningType: 'K3' })
-        .expect(422);
-      expect(bodyOf(assess).error.code).toBe('VALIDATION_ERROR');
-
+    it('turns away retired kind K3 on application creation (E) with 422 VALIDATION_ERROR', async () => {
       const intake = await request(app.getHttpServer())
         .post('/api/v1/applications')
         .set(asIt())

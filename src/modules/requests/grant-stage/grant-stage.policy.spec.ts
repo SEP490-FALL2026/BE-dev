@@ -25,14 +25,13 @@ describe('grantStageOf & GRANT_STAGE_RULES (SPEC 1.7 §4.5, VD-45u, MUT-20, MUT-
         'PENDING',
         'AWAITING_REQUESTER_REVISION',
         'WAITING_CONTROLLED',
-        'AWAITING_IT_ASSESSMENT',
         'AWAITING_SPEND_SUBMISSION',
         'AWAITING_SPEND_DECISION',
       ]) {
         expect(grantStageOf({ type, requestState: preApproval })).toBe('NOT_APPROVED');
       }
 
-      for (const ended of ['REJECTED', 'IT_REJECTED', 'WITHDRAWN', 'CANCELLED']) {
+      for (const ended of ['REJECTED', 'WITHDRAWN', 'CANCELLED']) {
         expect(grantStageOf({ type, requestState: ended })).toBeNull();
       }
     },
