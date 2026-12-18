@@ -29,8 +29,7 @@ const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALEN
 
 const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
 const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
-const CLAUSE_BOUNDARY =
-  /[.;,]|(?<![\p{L}\p{N}])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{N}])/gu;
+const CLAUSE_BOUNDARY = /[.;,]|(?<![\p{L}\p{N}])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{N}])/gu;
 const ACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])không gian(?![\p{L}\p{N}])/gu;
 const UNACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])(?:khong gian|toi thieu)(?![\p{L}\p{N}])/gu;
 const ACCENTED_NEGATION_MARKER =

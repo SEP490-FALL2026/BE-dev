@@ -82,7 +82,11 @@ const INVOICE_NUMBER_PREFIX =
   /^(?:(?:so hoa don|hoa don so|so hd|so \(no\.\)|so \(no\)|so|invoice number|invoice no|no\.)(?:[\s:.]+|$)|invoice\s*#[\s:.]*)/u;
 
 export function verifyVendorInvoiceNumberText(rawValue: string): string | null {
-  const raw = rawValue.trim().normalize('NFKC').replace(/\p{Cf}/gu, ' ').replace(/\s+/gu, ' ');
+  const raw = rawValue
+    .trim()
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, ' ')
+    .replace(/\s+/gu, ' ');
   const folded = stripMarks(fold(raw, true));
   if (INVOICE_NUMBER_EXCLUDED.test(folded)) return null;
   const prefix = INVOICE_NUMBER_PREFIX.exec(folded);

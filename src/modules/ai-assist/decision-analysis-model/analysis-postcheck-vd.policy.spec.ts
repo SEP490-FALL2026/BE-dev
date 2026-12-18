@@ -115,22 +115,22 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
-  it.each([
-    'Em làm nốt báo cáo bằng Figma của phòng',
-    'Em thiết kế không gian trưng bày bằng Figma',
-  ])('VD-24c keeps CONSISTENT when accented text has "nốt" or "không gian": %s', (reason) => {
-    const context: AnalysisContextV2 = {
-      ...wire,
-      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
-      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-    };
-    const result = postCheck(context, {
-      ...fixture,
-      readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
-      relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
-    });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
-  });
+  it.each(['Em làm nốt báo cáo bằng Figma của phòng', 'Em thiết kế không gian trưng bày bằng Figma'])(
+    'VD-24c keeps CONSISTENT when accented text has "nốt" or "không gian": %s',
+    (reason) => {
+      const context: AnalysisContextV2 = {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
+        facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
+      };
+      const result = postCheck(context, {
+        ...fixture,
+        readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
+        relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
+      });
+      expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
+    },
+  );
 
   it('VD-24d treats curly apostrophe in "don’t" as negation and downgrades CONSISTENT', () => {
     const reason = 'I don’t use Figma';
