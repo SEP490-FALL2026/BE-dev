@@ -8,7 +8,7 @@ import { BudgetsApi, type CeilingDocumentPdf, type CeilingDocumentPdfHandle } fr
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import { AiServiceDocumentUnreadableError, AiServiceTimeoutError } from '../ai-service/ai-service.errors';
-import { ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import { ProviderBreaker, type BreakerGrantedPermit } from '../ai-service/provider-breaker.policy';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
@@ -48,36 +48,47 @@ export class CeilingDocumentReadingService {
   ) {}
 
   async check(actor: AuthenticatedPrincipal, year: number): Promise<CeilingCheckOutcome> {
+    const checkedAt = new Date();
+    const checkedAtIso = checkedAt.toISOString();
     if ((await this.parameters.getValue('AI_ENABLED')) !== 'ON') throw new AiDisabledError();
 
     const providerMode = await this.providers.current(FEATURE);
     const client = this.clients.forMode(providerMode);
     if (!client.configured()) throw new AiProviderUnavailableError();
-    if (providerMode === 'MODEL' && !this.breaker.allows(Date.now())) throw new AiProviderUnavailableError();
-
-    const quota = await this.rateLimiter.consume({
-      bucket: 'ai-ceiling-reading',
-      appUserId: actor.appUserId,
-      limit: CEILING_HOURLY_LIMIT,
-      windowMs: CEILING_RATE_WINDOW_MS,
-    });
-    if (!quota.allowed) {
-      return { status: 'RATE_LIMITED', retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)) };
+    let permit: BreakerGrantedPermit = 'CLOSED';
+    if (providerMode === 'MODEL') {
+      const granted = this.breaker.allows(Date.now());
+      if (granted === 'DENIED') throw new AiProviderUnavailableError();
+      permit = granted;
     }
 
-    const lookup = await this.budgets.ceilingDocumentOf(year);
-    if (lookup.status !== 'OK') return lookup;
-    const { handle } = lookup;
-    if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
-      return this.recordUnreadable(year, handle.attachmentId);
-    }
+    try {
+      const quota = await this.rateLimiter.consume({
+        bucket: 'ai-ceiling-reading',
+        appUserId: actor.appUserId,
+        limit: CEILING_HOURLY_LIMIT,
+        windowMs: CEILING_RATE_WINDOW_MS,
+      });
+      if (!quota.allowed) {
+        return { status: 'RATE_LIMITED', retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)) };
+      }
 
-    const bytes = Buffer.from(await handle.readBytes(CEILING_PDF_MAX_BYTES + 1));
-    if (bytes.length === 0 || bytes.length > CEILING_PDF_MAX_BYTES) {
-      return this.recordUnreadable(year, handle.attachmentId);
-    }
+      const lookup = await this.budgets.ceilingDocumentOf(year);
+      if (lookup.status !== 'OK') return lookup;
+      const { handle } = lookup;
+      if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
+        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+      }
 
-    return this.runReading({ actor, year, handle, bytes, providerMode, client });
+      const bytes = Buffer.from(await handle.readBytes(CEILING_PDF_MAX_BYTES + 1));
+      if (bytes.length === 0 || bytes.length > CEILING_PDF_MAX_BYTES) {
+        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+      }
+
+      return await this.runReading({ actor, year, handle, bytes, providerMode, client, permit, checkedAt, checkedAtIso });
+    } finally {
+      if (providerMode === 'MODEL' && permit === 'TRIAL') this.breaker.cancelTrial();
+    }
   }
 
   private async runReading(ctx: {
@@ -87,10 +98,14 @@ export class CeilingDocumentReadingService {
     bytes: Buffer;
     providerMode: 'MODEL' | 'SIMULATED';
     client: ReturnType<AiServiceClients['forMode']>;
+    permit: BreakerGrantedPermit;
+    checkedAt: Date;
+    checkedAtIso: string;
   }): Promise<CeilingCheckOutcome> {
-    const { actor, year, handle, bytes, providerMode, client } = ctx;
+    const { actor, year, handle, bytes, providerMode, client, permit, checkedAt, checkedAtIso } = ctx;
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const invocationId = await this.admit(actor, handle, sha256, bytes.length, providerMode);
+    const admitContext = { documentId: handle.attachmentId, sha256, sizeBytes: bytes.length };
+    const invocationId = await this.admit(actor, handle, admitContext, providerMode, checkedAt);
 
     try {
       const response = await client.readCeilingDecision(
@@ -102,17 +117,22 @@ export class CeilingDocumentReadingService {
         },
         AbortSignal.timeout(CEILING_AI_TIMEOUT_MS),
       );
-      if (providerMode === 'MODEL') this.breaker.recordSuccess();
+      if (providerMode === 'MODEL') this.breaker.recordSuccess(permit);
+
+      // Small window between isRunning check and PDF write is accepted (SPEC 0.4 §6.4); finish() still guards history/audit.
+      if (!(await this.invocations.isRunning(invocationId))) {
+        throw new AiProviderUnavailableError();
+      }
 
       const part: CeilingDocumentPdf = {
         attachmentId: handle.attachmentId,
-        checkedAt: new Date().toISOString(),
+        checkedAt: checkedAtIso,
         unreadable: false,
         ...verifyCeilingSpans(response.parsed, response.sourceText),
       };
       const saved = await this.budgets.recordCeilingDocumentPdf(year, handle.attachmentId, part);
       if (saved.status !== 'OK') {
-        await this.finish(actor, handle.organizationId, invocationId, providerMode, {
+        await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
           status: 'FAILED',
           errorCode: 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING',
           metadata: null,
@@ -125,11 +145,13 @@ export class CeilingDocumentReadingService {
         handle.organizationId,
         invocationId,
         providerMode,
+        admitContext,
         this.buildOutcome(response, sha256, part),
       );
       return saved;
     } catch (error) {
-      return this.handleFailure(error, { actor, year, handle, invocationId, providerMode });
+      if (error instanceof AiProviderUnavailableError) throw error;
+      return this.handleFailure(error, { actor, year, handle, invocationId, providerMode, permit, admitContext, checkedAtIso });
     }
   }
 
@@ -168,22 +190,30 @@ export class CeilingDocumentReadingService {
       handle: CeilingDocumentPdfHandle;
       invocationId: string;
       providerMode: 'MODEL' | 'SIMULATED';
+      permit: BreakerGrantedPermit;
+      admitContext: { documentId: string; sha256: string; sizeBytes: number };
+      checkedAtIso: string;
     },
   ): Promise<CeilingCheckOutcome> {
-    const { actor, year, handle, invocationId, providerMode } = ctx;
+    const { actor, year, handle, invocationId, providerMode, permit, admitContext, checkedAtIso } = ctx;
     if (error instanceof AiServiceDocumentUnreadableError) {
-      if (providerMode === 'MODEL') this.breaker.recordSuccess();
-      await this.finish(actor, handle.organizationId, invocationId, providerMode, {
+      if (providerMode === 'MODEL') this.breaker.recordSuccess(permit);
+      // Small window between isRunning check and PDF write is accepted (SPEC 0.4 §6.4).
+      if (!(await this.invocations.isRunning(invocationId))) {
+        throw new AiProviderUnavailableError();
+      }
+      const saved = await this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+      await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
         status: 'FAILED',
         errorCode: 'AI.SOURCE_UNREADABLE',
         metadata: null,
         content: null,
       });
-      return this.recordUnreadable(year, handle.attachmentId);
+      return saved;
     }
-    if (providerMode === 'MODEL') this.breaker.recordCallError(error, Date.now());
+    if (providerMode === 'MODEL') this.breaker.recordCallError(error, Date.now(), permit);
     const code = error instanceof AiServiceTimeoutError ? 'AI.PROVIDER_TIMEOUT' : 'AI.PROVIDER_UNAVAILABLE';
-    await this.finish(actor, handle.organizationId, invocationId, providerMode, {
+    await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
       status: 'FAILED',
       errorCode: code,
       metadata: null,
@@ -192,10 +222,10 @@ export class CeilingDocumentReadingService {
     throw new AiProviderUnavailableError();
   }
 
-  private recordUnreadable(year: number, attachmentId: string): Promise<CeilingCheckOutcome> {
+  private recordUnreadable(year: number, attachmentId: string, checkedAt: string): Promise<CeilingCheckOutcome> {
     return this.budgets.recordCeilingDocumentPdf(year, attachmentId, {
       attachmentId,
-      checkedAt: new Date().toISOString(),
+      checkedAt,
       unreadable: true,
     });
   }
@@ -203,11 +233,10 @@ export class CeilingDocumentReadingService {
   private admit(
     actor: AuthenticatedPrincipal,
     handle: { organizationId: string; attachmentId: string },
-    sha256: string,
-    sizeBytes: number,
+    context: { documentId: string; sha256: string; sizeBytes: number },
     providerMode: 'MODEL' | 'SIMULATED',
+    at: Date,
   ): Promise<string> {
-    const at = new Date();
     const { organizationId, attachmentId } = handle;
     return this.transactions.run(async (tx) => {
       const { id } = await this.invocations.insertRunning(tx, {
@@ -224,7 +253,7 @@ export class CeilingDocumentReadingService {
         invocationId: id,
         organizationId,
         at,
-        context: { documentId: attachmentId, sha256, sizeBytes },
+        context,
       });
       await this.audit.record(tx, aiInvocationEvent('REQUESTED', actor, organizationId, id, FEATURE, { providerMode }));
       return id;
@@ -236,11 +265,22 @@ export class CeilingDocumentReadingService {
     organizationId: string,
     invocationId: string,
     providerMode: 'MODEL' | 'SIMULATED',
+    context: { documentId: string; sha256: string; sizeBytes: number },
     outcome: Parameters<AiInvocationRepo['finish']>[2],
-  ): Promise<void> {
+  ): Promise<boolean> {
     const at = new Date();
     return this.transactions.run(async (tx) => {
-      await this.invocations.finish(tx, invocationId, outcome, at);
+      const finished = await this.invocations.finish(tx, invocationId, outcome, at);
+      if (!finished) return false;
+      if (outcome.content !== null) {
+        await this.history.recordAnswered(tx, {
+          invocationId,
+          organizationId,
+          context,
+          answer: outcome.content,
+          at,
+        });
+      }
       await this.audit.record(
         tx,
         aiInvocationEvent(
@@ -252,6 +292,7 @@ export class CeilingDocumentReadingService {
           { providerMode, status: outcome.status, errorCode: outcome.errorCode },
         ),
       );
+      return true;
     });
   }
 }

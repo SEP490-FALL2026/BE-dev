@@ -10,7 +10,7 @@ import {
   AiServiceUnavailableError,
   isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
-import { BREAKER_PAUSE_MS, ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import { BREAKER_PAUSE_MS, ProviderBreaker, type BreakerGrantedPermit } from '../ai-service/provider-breaker.policy';
 import type { AiServiceClient } from '../ai-service/ai-service.types';
 import {
   RequestAnalysisRepo,
@@ -32,7 +32,7 @@ const COLD_AFTER_MS = 60_000;
 
 /** F4 registers a consumer in B11. Each loop tries it before claiming an analysis. */
 export abstract class InvoiceWorkConsumer {
-  abstract runOnce(signal: AbortSignal, breaker?: ProviderBreaker): Promise<boolean>;
+  abstract runOnce(signal: AbortSignal, breaker?: ProviderBreaker, permit?: BreakerGrantedPermit): Promise<boolean>;
   abstract runWithOpenCircuit(signal: AbortSignal): Promise<boolean>;
 }
 
@@ -120,17 +120,18 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async consume(): Promise<boolean> {
-    if (!this.breaker.allows(this.clock.now().getTime())) {
+    const permit = this.breaker.allows(this.clock.now().getTime());
+    if (permit === 'DENIED') {
       return (await this.invoices?.runWithOpenCircuit(this.stop.signal)) ?? false;
     }
     try {
-      if (await this.invoices?.runOnce(this.stop.signal, this.breaker)) return true;
+      if (await this.invoices?.runOnce(this.stop.signal, this.breaker, permit)) return true;
       const row = await this.work.claimNext();
       if (!row) return false;
-      await this.run(row);
+      await this.run(row, permit);
       return true;
     } finally {
-      this.breaker.cancelTrial();
+      if (permit === 'TRIAL') this.breaker.cancelTrial();
     }
   }
 
@@ -159,7 +160,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     return id ? { id, source } : null;
   }
 
-  private async run(row: RequestAnalysisRecord) {
+  private async run(row: RequestAnalysisRecord, permit: BreakerGrantedPermit) {
     const prepared = await this.prepareCall(row).catch(async (error: unknown) => {
       if (!isTransientJobDatabaseError(error)) throw error;
       this.callFailure(error);
@@ -170,7 +171,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     const { id, source } = prepared;
     const client = this.clients.forMode(row.providerMode);
     this.warmup(client, row.providerMode);
-    const result = await this.call(client, id, source);
+    const result = await this.call(client, id, source, permit);
     this.lastCallAt = this.clock.now().getTime();
     const stopped = this.stop.signal.aborted;
     const outcome = stopped ? failure('AI.PROVIDER_UNAVAILABLE') : result.outcome;
@@ -204,14 +205,14 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     this.lastCallAt = now;
   }
 
-  private async call(client: AiServiceClient, invocationId: string, source: Prepared) {
+  private async call(client: AiServiceClient, invocationId: string, source: Prepared, permit: BreakerGrantedPermit) {
     try {
       const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(this.clients.timeoutMs())]);
       const response = await client.analyzeAccessRequest(
         { contractVersion: '2', invocationId, locale: 'vi', context: source.context.wire },
         signal,
       );
-      if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess();
+      if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess(permit);
       const checked = postCheck(source.context.wire, response.parsed, source.context.factPeople);
       const usable = checked !== null && Object.values(checked).some((entries) => Object.keys(entries).length > 0);
       const readings = usable
@@ -239,13 +240,13 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       };
       return { outcome, readings };
     } catch (error) {
-      return this.failedCall(source, error);
+      return this.failedCall(source, error, permit);
     }
   }
 
-  private failedCall(source: Prepared, error: unknown) {
+  private failedCall(source: Prepared, error: unknown, permit: BreakerGrantedPermit) {
     if (!this.stop.signal.aborted && source.work.providerMode === 'MODEL') {
-      this.breaker.recordCallError(error, this.clock.now().getTime());
+      this.breaker.recordCallError(error, this.clock.now().getTime(), permit);
     }
     const deferSeconds = isProviderConfigurationFailure(error)
       ? BREAKER_PAUSE_MS / 1000

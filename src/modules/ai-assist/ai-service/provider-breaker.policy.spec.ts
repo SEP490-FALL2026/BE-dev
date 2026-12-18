@@ -5,26 +5,26 @@ describe('AI provider breaker', () => {
     const notify = jest.fn();
     const breaker = new ProviderBreaker(notify);
     for (let now = 0; now < 5; now += 1) {
-      expect(breaker.allows(now)).toBe(true);
-      breaker.recordFailure(now);
+      expect(breaker.allows(now)).toBe('CLOSED');
+      breaker.recordFailure(now, 'CLOSED');
     }
-    expect(breaker.allows(BREAKER_PAUSE_MS + 3)).toBe(false);
-    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe(true);
-    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe(false);
-    breaker.recordSuccess();
-    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe(true);
+    expect(breaker.allows(BREAKER_PAUSE_MS + 3)).toBe('DENIED');
+    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe('TRIAL');
+    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe('DENIED');
+    breaker.recordSuccess('TRIAL');
+    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe('CLOSED');
     expect(notify.mock.calls).toEqual([['open'], ['closed']]);
   });
 
   it('does not count failures outside the window or before a successful call', () => {
     const breaker = new ProviderBreaker();
-    for (let now = 0; now < 4; now += 1) breaker.recordFailure(now);
+    for (let now = 0; now < 4; now += 1) breaker.recordFailure(now, 'CLOSED');
     const later = 600_010;
-    breaker.recordFailure(later);
-    expect(breaker.allows(later + 1)).toBe(true);
-    breaker.recordSuccess();
-    for (let now = later + 1; now < later + 5; now += 1) breaker.recordFailure(now);
-    expect(breaker.allows(later + 5)).toBe(true);
+    breaker.recordFailure(later, 'CLOSED');
+    expect(breaker.allows(later + 1)).toBe('CLOSED');
+    breaker.recordSuccess('CLOSED');
+    for (let now = later + 1; now < later + 5; now += 1) breaker.recordFailure(now, 'CLOSED');
+    expect(breaker.allows(later + 5)).toBe('CLOSED');
   });
 
   it('makes five calls and one failed trial across ten minutes of continued failures', () => {
@@ -32,13 +32,14 @@ describe('AI provider breaker', () => {
     const calls: number[] = [];
     for (let tick = 0; tick < 100; tick += 1) {
       const now = tick * 6000;
-      if (!breaker.allows(now)) continue;
+      const permit = breaker.allows(now);
+      if (permit === 'DENIED') continue;
       calls.push(now);
-      breaker.recordFailure(now);
+      breaker.recordFailure(now, permit);
     }
     expect(calls).toEqual([0, 6000, 12_000, 18_000, 24_000, 324_000]);
-    expect(breaker.allows(623_999)).toBe(false);
-    expect(breaker.allows(624_000)).toBe(true);
-    expect(breaker.allows(624_000)).toBe(false);
+    expect(breaker.allows(623_999)).toBe('DENIED');
+    expect(breaker.allows(624_000)).toBe('TRIAL');
+    expect(breaker.allows(624_000)).toBe('DENIED');
   });
 });

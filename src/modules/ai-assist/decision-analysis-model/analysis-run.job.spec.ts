@@ -86,7 +86,7 @@ describe('decision analysis worker', () => {
   it('fails pending F4 readings on an open circuit without claiming analysis or calling the provider', async () => {
     const invoices = { runOnce: jest.fn(), runWithOpenCircuit: jest.fn().mockResolvedValue(false) };
     const { service, claimNext } = setup(new Error('unexpected provider call'), invoices);
-    const allows = jest.spyOn(ProviderBreaker.prototype, 'allows').mockReturnValue(false);
+    const allows = jest.spyOn(ProviderBreaker.prototype, 'allows').mockReturnValue('DENIED');
     try {
       await expect(service.runOnce()).resolves.toBe(false);
       expect(invoices.runWithOpenCircuit).toHaveBeenCalledTimes(1);

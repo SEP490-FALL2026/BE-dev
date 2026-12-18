@@ -28,7 +28,7 @@ import {
   isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
 import type { AiServiceClient } from '../ai-service/ai-service.types';
-import { BREAKER_PAUSE_MS, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import { BREAKER_PAUSE_MS, type BreakerGrantedPermit, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
 import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
 import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
@@ -172,19 +172,24 @@ export class InvoiceReadingRunService {
     return master === 'ON' && feature === 'ON' ? this.providers.current(INVOICE_READING_FEATURE) : null;
   }
 
-  async runOnce(signal: AbortSignal, breaker?: ProviderBreaker, providerMode?: 'SIMULATED'): Promise<boolean> {
+  async runOnce(
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+    providerMode?: 'SIMULATED',
+  ): Promise<boolean> {
     if (signal.aborted) return false;
     await this.sweep();
     const row = await this.readings.claimNext(providerMode);
     if (!row) return false;
-    await this.run(row, signal, breaker);
+    await this.run(row, signal, breaker, permit);
     return true;
   }
 
   async runWithOpenCircuit(signal: AbortSignal): Promise<boolean> {
     if (signal.aborted) return false;
     await this.readings.failPendingModelReadings();
-    return this.runOnce(signal, undefined, 'SIMULATED');
+    return this.runOnce(signal, undefined, 'CLOSED', 'SIMULATED');
   }
 
   private async sweep(): Promise<void> {
@@ -195,13 +200,18 @@ export class InvoiceReadingRunService {
     }
   }
 
-  private async run(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
+  private async run(
+    row: InvoiceReadingRecord,
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ) {
     if (signal.aborted) {
       await this.readings.releaseToPending(row.id);
       return;
     }
     try {
-      await this.readSourceAndRun(row, signal, breaker);
+      await this.readSourceAndRun(row, signal, breaker, permit);
     } catch (error) {
       if (isTransientJobDatabaseError(error)) {
         this.classified(error);
@@ -213,7 +223,12 @@ export class InvoiceReadingRunService {
     }
   }
 
-  private async readSourceAndRun(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
+  private async readSourceAndRun(
+    row: InvoiceReadingRecord,
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ) {
     const mode = await this.mode();
     if (!mode || mode !== row.providerMode) {
       await this.invocation.failBeforeCalling(row, 'AI.SOURCE_STALE');
@@ -226,7 +241,7 @@ export class InvoiceReadingRunService {
     }
     const invocationId = await this.invocation.admit(row, source);
     if (invocationId === null) return;
-    const result = await this.call(row, invocationId, source.document, signal, breaker);
+    const result = await this.call(row, invocationId, source.document, signal, breaker, permit);
     const stopped = signal.aborted;
     const suggest = (latest: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>, tx: DbTx) =>
       this.addSubscriptionSuggestions(latest.organizationId, subscriptionOf(latest), fields, tx);
@@ -271,6 +286,7 @@ export class InvoiceReadingRunService {
     document: InvoiceCallSource['document'],
     stop: AbortSignal,
     breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
   ): Promise<InvoiceCallResult> {
     const signal = AbortSignal.any([stop, AbortSignal.timeout(this.clients.timeoutMs())]);
     const client = this.clients.forMode(row.providerMode);
@@ -289,7 +305,7 @@ export class InvoiceReadingRunService {
         if (currentMode && currentMode === row.providerMode) {
           try {
             const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
-            if (row.providerMode === 'MODEL') breaker?.recordSuccess();
+            if (row.providerMode === 'MODEL') breaker?.recordSuccess(permit);
             if (second.parseStatus === 'OK' && second.parsed !== null && firstResult.fields) {
               const secondResult = completedReading(second, 'en', businessDate, document);
               if (secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)) {
@@ -298,20 +314,25 @@ export class InvoiceReadingRunService {
             }
             return firstResult;
           } catch (error) {
-            if (!stop.aborted && row.providerMode === 'MODEL') breaker?.recordCallError(error, Date.now());
+            if (!stop.aborted && row.providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
             return firstResult;
           }
         }
       }
-      if (row.providerMode === 'MODEL') breaker?.recordSuccess();
+      if (row.providerMode === 'MODEL') breaker?.recordSuccess(permit);
       return firstResult;
     } catch (error) {
-      return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
+      return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined, permit);
     }
   }
 
-  private failedCall(error: unknown, stop: AbortSignal, breaker?: ProviderBreaker): InvoiceCallResult {
-    if (!stop.aborted) breaker?.recordCallError(error, Date.now());
+  private failedCall(
+    error: unknown,
+    stop: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ): InvoiceCallResult {
+    if (!stop.aborted) breaker?.recordCallError(error, Date.now(), permit);
     const result = this.classified(error);
     if (isProviderConfigurationFailure(error)) return { ...result, deferSeconds: BREAKER_PAUSE_MS / 1000 };
     if (isTransientJobDatabaseError(error)) return { ...result, deferSeconds: AI_JOB_TIMING.retryDelaySeconds };

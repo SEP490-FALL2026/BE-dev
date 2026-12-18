@@ -142,6 +142,25 @@ export class AiInvocationRepo {
     return count === 1;
   }
 
+  /** Expires all stuck RUNNING ceiling-document invocations across all callers. */
+  async expireStuckCeiling(tx: DbTx, startedBefore: Date, at: Date): Promise<number> {
+    const { count } = await tx.aiInvocation.updateMany({
+      where: { feature: 'CEILING_DOCUMENT_READING', status: 'RUNNING', startedAt: { lt: startedBefore } },
+      data: { status: 'FAILED', errorCode: STUCK_CODE, finishedAt: at },
+    });
+
+    return count;
+  }
+
+  /** True when the invocation is still RUNNING (has not been expired by sweep). */
+  async isRunning(id: string): Promise<boolean> {
+    const row = await this.prisma.aiInvocation.findFirst({
+      where: { id, status: 'RUNNING' },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   /** PENDING → RUNNING; false when the call is no longer pending. */
   async markRunning(id: string, at: Date): Promise<boolean> {
     const { count } = await this.prisma.aiInvocation.updateMany({
