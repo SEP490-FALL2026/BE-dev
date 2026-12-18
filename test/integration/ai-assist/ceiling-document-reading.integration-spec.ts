@@ -246,12 +246,12 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       })
       .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
-    const reqA = aiCheck(year);
+    const reqA = aiCheck(year).then((r) => r);
     await aStarted;
     await new Promise((r) => setTimeout(r, 25));
     await aiCheck(year).expect(200);
     releaseA();
-    await reqA.expect(200);
+    expect((await reqA).status).toBe(200);
 
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
       ceilingDocument: {
@@ -295,12 +295,12 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       })
       .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
-    const reqA = aiCheck(year);
+    const reqA = aiCheck(year).then((r) => r);
     await aStarted;
     await new Promise((r) => setTimeout(r, 25));
     await aiCheck(year).expect(200);
     releaseA();
-    await reqA.expect(200);
+    expect((await reqA).status).toBe(200);
 
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
       ceilingDocument: {
