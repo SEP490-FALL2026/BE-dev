@@ -46,23 +46,39 @@ describe('AI provider breaker', () => {
   it('VD-17c ignores late CLOSED failure and success while breaker is open or in trial', () => {
     const notify = jest.fn();
     const breaker = new ProviderBreaker(notify);
+    const snapshot = () => {
+      const state = breaker as unknown as { pausedUntil: number | null; trial: boolean; failures: number[] };
+      return {
+        pausedUntil: state.pausedUntil,
+        trial: state.trial,
+        failures: [...state.failures],
+        transitions: notify.mock.calls.length,
+      };
+    };
+
+    const latePermit = breaker.allows(0);
+    expect(latePermit).toBe('CLOSED');
     for (let now = 0; now < 5; now += 1) {
       expect(breaker.allows(now)).toBe('CLOSED');
       breaker.recordFailure(now, 'CLOSED');
     }
-    breaker.recordFailure(100_000, 'CLOSED');
-    breaker.recordSuccess('CLOSED');
-    expect(notify.mock.calls).toEqual([['open']]);
-    expect(breaker.allows(BREAKER_PAUSE_MS + 3)).toBe('DENIED');
-    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe('TRIAL');
 
-    breaker.recordFailure(BREAKER_PAUSE_MS + 10, 'CLOSED');
-    breaker.recordSuccess('CLOSED');
-    expect(notify.mock.calls).toEqual([['open']]);
-    expect(breaker.allows(BREAKER_PAUSE_MS + 10)).toBe('DENIED');
+    const openSnap = snapshot();
+    breaker.recordFailure(5, latePermit);
+    expect(snapshot()).toEqual(openSnap);
+    breaker.recordSuccess(latePermit);
+    expect(snapshot()).toEqual(openSnap);
+
+    const trialAt = 4 + BREAKER_PAUSE_MS;
+    expect(breaker.allows(trialAt)).toBe('TRIAL');
+    const trialSnap = snapshot();
+    breaker.recordFailure(trialAt + 10, latePermit);
+    expect(snapshot()).toEqual(trialSnap);
+    breaker.recordSuccess(latePermit);
+    expect(snapshot()).toEqual(trialSnap);
 
     breaker.recordSuccess('TRIAL');
     expect(notify.mock.calls).toEqual([['open'], ['closed']]);
-    expect(breaker.allows(BREAKER_PAUSE_MS + 11)).toBe('CLOSED');
+    expect(breaker.allows(trialAt + 11)).toBe('CLOSED');
   });
 });

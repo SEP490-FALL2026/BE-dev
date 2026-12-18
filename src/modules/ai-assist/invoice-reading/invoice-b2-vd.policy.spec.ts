@@ -46,7 +46,7 @@ describe('invoice B2 VD-5..VD-7 (SPEC 0.4 §4.2, §4.3)', () => {
       textSource: 'PDF_TEXT',
       target: { kind: 'REQUEST', requestId: 'req-1' },
       cardFeeBp: 0,
-      signConflict: reading.signConflict,
+      signConflict: reading.signConflict === true,
     });
     expect(prefill.body.netAmount).toBeUndefined();
     expect(prefill.body.deductibleTax).toBeUndefined();
@@ -104,7 +104,7 @@ describe('invoice B2 VD-5..VD-7 (SPEC 0.4 §4.2, §4.3)', () => {
       textSource: 'PDF_TEXT',
       target: { kind: 'REQUEST', requestId: 'req-1' },
       cardFeeBp: 0,
-      signConflict: reading.signConflict,
+      signConflict: reading.signConflict === true,
     });
     expect(prefill.body.netAmount).toBeUndefined();
     expect(prefill.body.deductibleTax).toBeUndefined();

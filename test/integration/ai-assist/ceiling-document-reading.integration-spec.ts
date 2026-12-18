@@ -247,10 +247,13 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
     const reqA = aiCheck(year).then((r) => r);
-    await aStarted;
-    await new Promise((r) => setTimeout(r, 25));
-    await aiCheck(year).expect(200);
-    releaseA();
+    try {
+      await aStarted;
+      await new Promise((r) => setTimeout(r, 25));
+      await aiCheck(year).expect(200);
+    } finally {
+      releaseA();
+    }
     expect((await reqA).status).toBe(200);
 
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
@@ -296,10 +299,13 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
     const reqA = aiCheck(year).then((r) => r);
-    await aStarted;
-    await new Promise((r) => setTimeout(r, 25));
-    await aiCheck(year).expect(200);
-    releaseA();
+    try {
+      await aStarted;
+      await new Promise((r) => setTimeout(r, 25));
+      await aiCheck(year).expect(200);
+    } finally {
+      releaseA();
+    }
     expect((await reqA).status).toBe(200);
 
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
@@ -460,6 +466,14 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       [capturedInvocationId],
     );
     expect(inv.rows[0]).toEqual({ status: 'FAILED', error_code: 'AI.PROVIDER_TIMEOUT' });
+
+    const content = await h.ctx.sql.query<{ context: unknown; prompt_text: string | null; result: unknown }>(
+      `SELECT context, prompt_text, result FROM ai_invocation_contents WHERE invocation_id = $1`,
+      [capturedInvocationId],
+    );
+    expect(content.rows[0].context).not.toBeNull();
+    expect(content.rows[0].prompt_text).toBeNull();
+    expect(content.rows[0].result).toBeNull();
 
     const completedAudit = await h.ctx.sql.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM audit_events WHERE resource_id = $1 AND action = 'AI_INVOCATION.COMPLETED'`,

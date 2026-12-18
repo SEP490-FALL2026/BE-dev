@@ -218,7 +218,8 @@ describe('invoice reading admission', () => {
       fields: {
         ...base.fields,
         currency: { status: 'VERIFIED' as const, value: 'VND' },
-        subtotal: { status: 'VERIFIED' as const, value: '100000' },
+        netAmount: { status: 'NEEDS_CHECK' as const, value: null, reason: 'AMBIGUOUS' as const },
+        subtotal: { status: 'NEEDS_CHECK' as const, value: null, reason: 'AMBIGUOUS' as const },
         taxTotal: { status: 'VERIFIED' as const, value: '10000' },
         total: { status: 'VERIFIED' as const, value: '110000' },
       },
@@ -229,6 +230,7 @@ describe('invoice reading admission', () => {
           amount: { status: 'VERIFIED' as const, value: '10000' },
         },
       ],
+      textSource: 'PDF_TEXT' as const,
       requestId: 'req-1',
     };
     const row = {
@@ -244,6 +246,8 @@ describe('invoice reading admission', () => {
 
     findOwned.mockResolvedValueOnce({ ...row, fields: { ...fields, signConflict: true } });
     const blocked = await service.get(actor, row.id);
+    expect(blocked.reading.prefill).not.toBeNull();
+    expect(blocked.reading.result).not.toHaveProperty('signConflict');
     expect(blocked.reading.prefill?.body.netAmount).toBeUndefined();
     expect(blocked.reading.prefill?.body.deductibleTax).toBeUndefined();
     expect(blocked.reading.prefill?.body.nonDeductibleTax).toBeUndefined();
