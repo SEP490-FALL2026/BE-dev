@@ -122,7 +122,7 @@ it('VD-44b filters versions before selecting the latest version a head may see',
   }
 });
 
-it('VD-44c a hidden draft of the former Cost Center cannot affect the head?s pages or total', async () => {
+it('VD-44c a hidden draft of the former Cost Center cannot affect pages or totals for the head', async () => {
   const unit = await h.departmentWithHead('D3-BC-HIDDEN');
   const currentId = await replaceCostCenter(unit);
   const pages = async () =>
