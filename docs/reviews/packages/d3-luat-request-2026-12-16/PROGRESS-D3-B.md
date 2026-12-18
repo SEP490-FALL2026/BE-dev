@@ -37,3 +37,50 @@ Kiểm trên máy gồm 51 unit test trong 8 suite, Prisma validate/generate, li
 | MUT-19 | GitHub CI | Đỏ VD-51b khi bỏ kiểm lại kỳ sau lúc đọc tệp. [Shard 3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50243331832/job/154961041378). [50243331832](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50243331832)                                           |
 
 Bốn nhánh mutation tạm đã được dọn sau khi các lượt CI hoàn tất. Commit báo cáo chỉ ghi bằng chứng của lượt kiểm trên commit 672f9e50e.
+
+## Sửa sau review (18/12)
+
+Nhánh `feat/d3-b` bắt đầu ở `79c0df8d1`. Sau `git fetch origin`, `origin/feat/d3-b` vẫn cùng SHA và `git status --short --branch` chỉ có dòng tên nhánh.
+
+| Mục | Commit | Kết quả |
+| --- | --- | --- |
+| Z1 | `436f9405c` | Kiểm VND trước khi tìm BM-10 giải trình. Z1-a xác nhận cùng `BudgetCurrencyError` và HTTP 422 `BUDGET.CURRENCY_NOT_REPORTING` như ASK. |
+| Z2 | `e97e39785` | Audit theo từng tệp trong giao dịch giải trình. Tên sự kiện là `BUDGET_ATTACHMENT.ATTACHED` và `BUDGET_ATTACHMENT.REMOVED`. Z2-a kiểm cả id gắn lẫn id gỡ. |
+| Z3 | `93918f4cb` | Z3-a và Z3-b trả 422 `BUDGET_ATTACHMENT.NOT_ATTACHABLE`. Z3-b còn kiểm dừng trước khi đọc BM-10 của dòng khác. |
+| Z4 | `71bc0008a` | VD-45c kiểm phòng chưa từng có Cost Center. Z4-a kiểm hai trang của cùng năm theo thứ tự mã, tổng 2. |
+| Z5 | `328222da1` | Giữ ca FK và thêm Z5-a để `TRUNCATE budget_review_lines CASCADE` chạm trigger, trả `keeps its picture` rồi rollback. |
+| Z6 | `e615d80fa` | Ca chuyển quỹ dùng kỳ riêng. VD-54b giảm dự phòng qua API, dùng bàn giao vai Finance để giữ mã đầu. VD-53, VD-54, VD-54b và VD-57 đều xanh khi chạy riêng. |
+| Z7 | `e4eab9e69` | Chuyển JSDoc, cập nhật README và thứ tự khóa, kiểm cả hai cột BM-10 của dòng đã ký. Guard số tiền 0 ở service chờ duyệt phạm vi mapper (GAP-13). |
+
+### Kiểm tra cục bộ
+
+- Kiểm nhanh theo `docs/guides/quy-trinh-code-ai.md`: `pnpm typecheck`, `pnpm exec eslint <tệp TS đã sửa>`, `pnpm exec prettier --check <tệp TS đã sửa>`, `pnpm arch:check`, `pnpm rules:check`, `pnpm rules:format` đều xanh. `pnpm test:gates --maxWorkers=2` xanh 19 suite, 376/376 test.
+- `pnpm openapi:export` trên Node 24 gặp lỗi phân giải module. Chạy lại cùng script bằng Node 22.15.0 với `--no-experimental-strip-types -r ts-node/register/transpile-only` rồi đối chiếu `git diff --no-index` cho kết quả khớp `openapi.json`.
+- `pnpm test --runInBand src/modules/budgets/proposal/ask-form.service.spec.ts src/modules/budgets/review/explanation/review-explanation-form.service.spec.ts`: 6/6.
+- `pnpm test:integration --maxWorkers=2` với `pool-transfer-answers-ask`, `review-explanation-needs-form`, `budget-review-table` và `department-budget-cycles`: 34/34 trên cụm PostgreSQL 18 cục bộ dành riêng cho test. Chạy riêng `pool-transfer-answers-ask.integration-spec.ts` với `--runInBand -t` lần lượt cho VD-53, VD-54, VD-54b và VD-57: mỗi lượt qua đúng một test.
+
+### Kiểm thử đột biến
+
+| Mã | Lệnh (qua pnpm) | Kết quả |
+| --- | --- | --- |
+| MUT-Z1 | `test --runInBand src/modules/budgets/proposal/ask-form.service.spec.ts -t Z1-a` | Bỏ `requireVnd` làm test đỏ vì BM-10 được chấp nhận. |
+| MUT-Z3 | `test:integration --runInBand test/integration/budgets/review-explanation-needs-form.integration-spec.ts -t Z3-a` | Bỏ kiểm người tải làm test đỏ vì API trả 200. |
+| MUT-Z3b | `test:integration --runInBand test/integration/budgets/review-explanation-needs-form.integration-spec.ts -t Z3-b` | Bỏ so `reviewLineId` làm test đỏ vì ứng dụng đọc tệp một lần. |
+
+Hoàn tác từng đột biến ngay sau khi chạy. `git status --short --branch` sau khi hoàn tác chỉ có `## feat/d3-b...origin/feat/d3-b [ahead 7]`. Chạy lại 6 unit test và 34 integration test đều xanh. Các lượt đột biến chạy cục bộ nên không có link GitHub Actions.
+
+### GAP
+
+| Mã | Mục | Tệp | Việc thấy và hướng xử lý |
+| --- | --- | --- | --- |
+| GAP-9 | Z2 | `review-explanation-attachment.service.ts` | SPEC §11.7.3 mô tả gắn/gỡ tệp. Prompt sau review yêu cầu audit từng tệp. Dùng `BUDGET_ATTACHMENT.ATTACHED` và `BUDGET_ATTACHMENT.REMOVED` đã có trong module. |
+| GAP-10 | Z3-b | `review-explanation-needs-form.integration-spec.ts` | Bổ sung kỳ vọng không đọc bytes của BM-10 ở dòng khác. SPEC §12.7 yêu cầu nhận diện đúng dòng trước khi đọc. Chỉ kiểm 422 sẽ bỏ lọt MUT-Z3b vì lớp gắn tệp cũng trả cùng mã. |
+| GAP-11 | Z6 / VD-54b | `pool-transfer-answers-ask.integration-spec.ts` | §11.6 không nêu cách giữ mã đầu. Mỗi tổ chức có một Finance và mã mới cùng mục đích hủy mã trước của cùng nhân viên. Fixture bàn giao rồi khôi phục vai Finance qua API, nhờ đó lần chuyển thứ hai không hủy mã đầu. |
+| GAP-12 | Z6 / VD-57 | `budget-adjustment-request.controller.ts`, `pool-transfer-answers-ask.integration-spec.ts` | VD-57 viết ENG rút đề nghị. API hiện có Finance từ chối qua `/decline`. Ca chạy riêng giữ fixture đóng đề nghị bằng đường hiện có và kỳ vọng 409 `NOT_OPEN`. Cần điều phối chốt cách dựng đúng hành động ENG rút. |
+| GAP-13 | Z7 | `review-explanation-form.service.ts`, `budget-review.http-errors.ts` | Gate `module-layout` yêu cầu ánh xạ HTTP ngoài service. Muốn trả 422 `VALIDATION_ERROR` sau kiểm ở service cần cập nhật mapper ngoài danh sách tệp cho phép. Tạm dừng phần guard ở service, giữ kiểm tra 422 ở DTO và chờ duyệt phạm vi tệp. |
+
+### Bàn giao và GitHub Actions
+
+- Đã push bảy commit code lên `origin/feat/d3-b`. SHA cuối của code là `e4eab9e69eddfc19f6bf27c58a7cc93931019cca`. `git status --short --branch` ngay sau push chỉ có `## feat/d3-b...origin/feat/d3-b`.
+- `gh workflow run ci.yml --ref feat/d3-b` và `gh workflow run nightly.yml --ref feat/d3-b -f ref=e4eab9e69eddfc19f6bf27c58a7cc93931019cca` đều trả exit 4 do GitHub CLI chưa đăng nhập. Chưa có run ID để chạy `gh run watch` hoặc dẫn link.
+- `D:/FPT/FALL2026/NOTE MD/logs.txt` không tồn tại trên máy này. Nhật ký bàn giao dùng bản đang có trong workspace tại `D:/Đồ án/NOTE MD/logs.txt`.
