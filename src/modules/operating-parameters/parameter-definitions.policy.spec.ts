@@ -60,7 +60,7 @@ describe('operating parameter definitions (US-01-04)', () => {
     }
   });
 
-  it('excludes the 4 retired unused parameters (X-14)', () => {
+  it('excludes the 5 retired unused parameters (X-14, R1)', () => {
     for (const key of [
       'ACTIVITY_WINDOW_MINUTES',
       'FORECAST_ERROR_THRESHOLD_PERCENT',
