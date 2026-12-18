@@ -123,4 +123,8 @@ GAP-12 và GAP-13 đã được Owner chấp nhận theo D18-AC và D18-AD ghi t
 
 Merge commit đã được push lên `origin/feat/d3-b`. Ngay sau push, `git status --short --branch` chỉ có `## feat/d3-b...origin/feat/d3-b`.
 
-`gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key` đang chờ xác nhận trên GitHub. `gh auth status` trả exit 1. Chưa có run ID hay link cho CI và nightly.
+GitHub CLI đã xác thực bằng mã thiết bị. Hai lệnh dispatch trả exit 0.
+
+- `gh workflow run ci.yml --ref feat/d3-b` chạy trên `fb90563d5a195529a34348e5cda89e17123faeb8`, commit chỉ bổ sung báo cáo sau merge. **8/8 job thực thi qua** trong 33 phút 40 giây. Job deploy được bỏ qua theo điều kiện workflow. [CI 50301580842](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50301580842).
+- `gh workflow run nightly.yml --ref feat/d3-b -f ref=70254117c27fc5d83608d3da4ce99add4930caa5` ghim checkout của các job vào merge commit. **6/6 job qua** trong 30 phút 55 giây, gồm ba shard integration, integration tuần tự, flows và mutation. [Nightly 50301586209](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50301586209).
+- `gh run watch 50301580842 --exit-status -i 30` và `gh run watch 50301586209 --exit-status -i 30` đều trả exit 0 khi theo dõi lần lượt. `gh run view` xác nhận cả hai kết thúc với `success`.
