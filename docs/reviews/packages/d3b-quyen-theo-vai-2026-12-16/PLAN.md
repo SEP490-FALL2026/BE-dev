@@ -125,3 +125,18 @@
 ## Sửa 0.8 (đi cùng SPEC 0.8 §15 — thắng "Sửa 0.7")
 
 - **T2:** helper `readLockWaits(observer, excludePids, testKey)` / `waitForLockShape(…, testKey, …)` theo SPEC §15; VD-13 truyền khóa fixture, VD-14–16 truyền `null`.
+
+## Sửa 0.9 — chia hai làn (Owner 18/12, `D18-AA`; thắng mọi mục "Một làn" / "Nhánh và thứ tự" ở trên)
+
+SPEC 0.8 không đổi. Chỉ đổi người làm, nhánh, thứ tự:
+
+| Pha     | Người | Nhánh                                                | Task                                                      | Bắt đầu                                              | Kết thúc                                                                                                 |
+| ------- | ----- | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| P1      | Bảo   | `feat/d3b-role-right` từ `origin/dev`                | T1 (M1, M2) ⟹ T2 ⟹ **mốc CI 1** + nightly + MUT-1 → MUT-5 | Đợt 3 merge hết (làn B + `merged-migrations` M5, M6) | Điều phối review chuẩn đầy đủ + Opus đối kháng ⟹ **squash merge P1** ⟹ PR `merged-migrations.txt` M1, M2 |
+| P2-Bảo  | Bảo   | `feat/d3b-role-right-2` từ `origin/dev` sau merge P1 | T3 ⟹ T4 ⟹ T6; MUT-6, MUT-7, MUT-9                         | Merge P1                                             | Review + merge                                                                                           |
+| P2-Neon | Neon  | `feat/d3b-cost` từ `origin/dev` sau merge P1         | T5; MUT-8, MUT-10, MUT-11                                 | Merge P1 (chèn vào lúc chờ review Gói 1 sửa AI)      | Review + merge                                                                                           |
+
+- P2-Bảo và P2-Neon không sửa chung tệp: T5 chỉ ở `budgets/seat-month/`, `budgets/shared-pool-line/`, `budgets/budget-view/`, `budgets/budget/budget.dto.ts`, `budgets/running-uncommitted/`, `licensing/seat-history/assignment-seat-month.repo.ts`, `licensing/public/licensing-seat-month.types.ts`, test `role-right-cost.integration-spec.ts`; T3/T4/T6 ở `licensing/role-right/`, `licensing/assignment/assignment-carry.repo.ts`, `licensing/provisioning/revocation-open.policy.ts`, `AssignmentRepo.openRoleRights`, `docs/rules/database-business.md`. Cần tệp của làn kia ⟹ GAP, dừng.
+- Hai nhánh P2 cùng sửa `openapi.json` / tệp sinh ⟹ nhánh merge sau rebase và sinh lại (điều phối review phần giải xung đột).
+- Migration: M1 `20261231010400_licensing_role_right_values`, M2 `20261231010500_licensing_role_right_flag` (sau M6 `20261231010300` của Đợt 3 B).
+- Báo cáo: P1 `PROGRESS-D3B.md`; P2-Bảo `PROGRESS-D3B-P2-BAO.md`; P2-Neon `PROGRESS-D3B-P2-NEON.md` (cùng thư mục).

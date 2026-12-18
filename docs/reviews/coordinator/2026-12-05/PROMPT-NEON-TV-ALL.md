@@ -8,19 +8,20 @@ Bạn là coder backend SaaS-Sentry (NestJS + Prisma + PostgreSQL), repo BE `D:/
 Bốn lane tool-vendor đã code trên 4 nhánh và đã review. **Song song** có chat Neon 1 làm nốt gói _hóa đơn từng kỳ_ trên `feat/invoice-period-all`; gói đó sẽ vào `dev` (Owner merge) **trước** khi bạn làm S6.
 
 Đọc trước (đường dẫn tuyệt đối, không sửa gì trong `coord-1204`; gọi `R = D:/FPT/FALL2026/Code/coord-1204/docs/reviews`):
+
 - `R/tool-vendor-2026-12-02/v2/REVIEW-CODE-opus.md` — review code: I-B1, I-C1, I-S1, I-X1 (sửa ở §3).
 - `R/coordinator-2026-12-05/REVIEW-PROMPT-MERGE-ALL-opus.md` — review prompt (đã áp vào bản này; đọc để biết lý do).
 - Đặc tả: `R/tool-vendor-2026-12-02/v2/SPEC-2.2.md` (§10.7), `PLAN-2.2.md`, **`ERRATA-2.3.md` (thắng SPEC; E-3, E-7, E-8)**, `PROMPT-TV-B.md` (B7: dòng 88 việc, dòng 98 AC), `PROMPT-TV-S.md` (S5, S6: dòng 83, AC dòng 92), `PROMPT-TV-OWNER.md` §3–§4.
 - `R/coordinator-2026-12-04b/DECISIONS.md` (mục sau thắng; các mục từ "Tool-vendor lượt 2"). Bảng "Nợ sau demo" — **không** làm.
 
-| Thứ tự | Nguồn (chỉ đọc, **không** push/force-push) | Sha lúc review | Việc trong nhánh tích hợp |
-| --- | --- | --- | --- |
-| 0 | `origin/dev` | `a7ee43747` | **gốc** |
-| 1 | `origin/feat/tv-chatgpt-window` (TV-A) | `c844214df` | đưa vào, không sửa |
-| 2 | `origin/feat/tv-control-retention` (TV-B) | `282fd44ab` | đưa vào + **B7** (I-B1) |
-| 3 | `origin/feat/tv-mf5-rules` (TV-C, đã chứa TV-A + C6) | `303628dea` | đưa vào (I-C1 ⟹ CI-2) |
-| 4 | `origin/dev` **sau khi** gói hóa đơn đã merge | — | `git merge origin/dev` |
-| 5 | `origin/feat/tv-seed` (TV-S) | `756bc6422` | đưa vào + I-S1 + **S5 + S6 + E-3** |
+| Thứ tự | Nguồn (chỉ đọc, **không** push/force-push)           | Sha lúc review | Việc trong nhánh tích hợp          |
+| ------ | ---------------------------------------------------- | -------------- | ---------------------------------- |
+| 0      | `origin/dev`                                         | `a7ee43747`    | **gốc**                            |
+| 1      | `origin/feat/tv-chatgpt-window` (TV-A)               | `c844214df`    | đưa vào, không sửa                 |
+| 2      | `origin/feat/tv-control-retention` (TV-B)            | `282fd44ab`    | đưa vào + **B7** (I-B1)            |
+| 3      | `origin/feat/tv-mf5-rules` (TV-C, đã chứa TV-A + C6) | `303628dea`    | đưa vào (I-C1 ⟹ CI-2)              |
+| 4      | `origin/dev` **sau khi** gói hóa đơn đã merge        | —              | `git merge origin/dev`             |
+| 5      | `origin/feat/tv-seed` (TV-S)                         | `756bc6422`    | đưa vào + I-S1 + **S5 + S6 + E-3** |
 
 Nếu `git rev-parse --short=9 <nguồn>` (dòng 1, 2, 3, 5) khác sha trên ⟹ dừng, ghi `WAITING <lane> branch moved`.
 
@@ -53,9 +54,10 @@ git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/F
 
 **Bước 2 — TV-B + B7.** `git merge --no-ff origin/feat/tv-control-retention`. Xung đột chắc chắn: `src/modules/usage/usage.module.ts` ⟹ **giữ cả hai khối provider**.
 **B7** đúng `PROMPT-TV-B.md` dòng 88 (việc) và dòng 98 (AC), review I-B1: trong `src/modules/usage/vendor-account-review/vendor-account-intake.service.ts` (~`:45-56`, hiện `evidenceOn = lastActivityDate` cho mọi hồ sơ `NO_ASSIGNMENT`):
+
 - **chỉ khi `activitySeen = false`** ⟹ `vendorValue 'Member on <memberOn>'` (định dạng `YYYY-MM-DD`), `evidenceOn = memberOn`;
 - `activitySeen = true` ⟹ giữ `'Active on'` / `'Active from … to …'` và `evidenceOn = lastActivityDate` như cũ.
-`openFindingsOf` (`vendor-account-review.repo.ts` ~`:295-300`) đã trả nguyên hàng Prisma ⟹ chỉ cần truyền 2 trường `memberOn`, `activitySeen` (tên lấy từ model Prisma TV-A). Unit 3 ca: Member on / Active on / Active from–to. LUẬT 8 ⟹ quick check ⟹ log `LANE TV-B IN`.
+  `openFindingsOf` (`vendor-account-review.repo.ts` ~`:295-300`) đã trả nguyên hàng Prisma ⟹ chỉ cần truyền 2 trường `memberOn`, `activitySeen` (tên lấy từ model Prisma TV-A). Unit 3 ca: Member on / Active on / Active from–to. LUẬT 8 ⟹ quick check ⟹ log `LANE TV-B IN`.
 
 **Mốc CI-1** (I-X1: tổ hợp A + B chưa từng chạy CI chung). LUẬT 5, LUẬT 10.
 
@@ -71,9 +73,10 @@ Ghi `D-n` "TV-S nới gate `module-layout` cho tên `<lệnh>-graph.module.ts` +
 **S5** theo `PROMPT-TV-S.md` + `PROMPT-TV-OWNER.md` §3 dòng 5 (M-12, M-16): chạy thật 8 import ChatGPT trên DB local (LUẬT 6).
 
 **Bước 6 — S6 + E-3.**
+
 - **S6 = đủ AC ở `PROMPT-TV-S.md` dòng 92** (G3 +1 DES1, G4 +1 FIN1, bẫy 0, `COLLECTOR_UNLISTED` 0, 6 máy, bản chụp, số mua không đổi, AC-G4 `COLLECTION_BACKDATED` ×6, `ALLOWLIST_PUBLISHED_AS_OF` ×1, `LAST_ACCEPTED_SET` ×1, thông báo mới của B2/B4, đúng 2 `NO_ASSIGNMENT` ENG1/ITA2).
 - **Đo trước/sau trên cùng container** (SPEC §10.7, R-7): "trước" = seed tại `origin/dev` (đã có gói hóa đơn, chưa có TV) trong worktree tạm thứ hai; "sau" = đầu `feat/tv-all`. Lệnh: `pnpm seed:reset` (hoặc `pnpm seed:local -- --confirm-reset <db>`), rồi `pnpm seed:local -- --continue` **phải exit 2**. So cả dòng "Gói hóa đơn kỳ" (tác vụ AC-7.1, cờ W8/W9, đèn mọi phòng). Ghi lệnh + output vào `SEED-RUN.md`.
-- **E-3 đủ (a)–(c)** (`ERRATA-2.3.md`): (a) `seed-rerun.integration-spec.ts` dựng `demo` từ **`SeedGraphModule`** (hiện ~`:387-388` dùng `SeedCliModule`) và thêm `allowlistSeed: demo.get(LocalDemoAllowlistApi), collectorSeed: demo.get(LocalDemoCollectorApi)` vào `runSeed({… invoiceTasks …})` (~`:147-152`), giữ giới hạn `MAX_STATEMENTS_PER_TRANSACTION` (≤ 40 câu lệnh/giao dịch cho facade) — thiếu (a) thì CI đo một seed khác seed S6; (b) khối MF-5 theo số đo S6 (dự kiến `applications` 10 ⟹ 12, `plans` 13 ⟹ 15 — lấy số đo thật); (c) các số khác đổi **vì TV-S** (ví dụ `spendQueue`, `blockedByTheReserveCap`) sửa kèm `D-n` có truy nguyên. **Khối L5B giữ nguyên.** Lệch ngoài (c) ⟹ `WAITING`.
+- **E-3 đủ (a)–(c)** (`ERRATA-2.3.md`): (a) `seed-rerun.integration-spec.ts` dựng `demo` từ **`SeedGraphModule`** (hiện ~~`:387-388` dùng `SeedCliModule`) và thêm `allowlistSeed: demo.get(LocalDemoAllowlistApi), collectorSeed: demo.get(LocalDemoCollectorApi)` vào `runSeed({… invoiceTasks …})` (~~`:147-152`), giữ giới hạn `MAX_STATEMENTS_PER_TRANSACTION` (≤ 40 câu lệnh/giao dịch cho facade) — thiếu (a) thì CI đo một seed khác seed S6; (b) khối MF-5 theo số đo S6 (dự kiến `applications` 10 ⟹ 12, `plans` 13 ⟹ 15 — lấy số đo thật); (c) các số khác đổi **vì TV-S** (ví dụ `spendQueue`, `blockedByTheReserveCap`) sửa kèm `D-n` có truy nguyên. **Khối L5B giữ nguyên.** Lệch ngoài (c) ⟹ `WAITING`.
 - Tài liệu **trong repo BE** của S6 vẫn làm: `SEED-RUN.md`, `src/cli/seed/fixture/shared-demo-v5/README.md` (mục MF-5), `docs/reviews/redesign/w8-2026-12-01/SEED-TABLE.md` §3.10/§3.11.
 - LUẬT 8 ⟹ quick check.
 

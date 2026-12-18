@@ -7,19 +7,19 @@ Tiếp theo `../2026-12-03d/DECISIONS.md`. Quyết định của **Owner**, chư
 Bối cảnh: Owner đã chọn Q-T1 = B có điều kiện (làm đủ SPEC 2.0 trước demo 07/12, hỏi đáp từng phần trước) — `coordinator/2026-12-03d/DECISIONS.md`.
 Câu hỏi gốc: `packages/tool-vendor-2026-12-02/v2/REVIEW-READINESS-opus.md` §2, `coordinator/2026-12-03/SBF-REMAINING.md` §2.
 
-| Mã | Việc | Owner chọn | Khuyến nghị điều phối | Ước code |
-| --- | --- | --- | --- | --- |
-| #6 | `SBF-08` quyết định _Cấp lại_ / _Thu hồi lại_ ⟹ mở tác vụ `SBF-17`/`SBF-18` nguồn `RE_EXECUTION` | **Làm trước demo** | Sau demo | ~5 giờ |
-| #10 | `SBF-02` khuyến nghị chưa quyết **tạm dừng** khi người giữ nghỉ dài (thay vì đóng `OUT_OF_SCOPE`), tự mở lại khi quay lại (`US-03-03`) | **Làm trước demo** | Sau demo | ~5 giờ |
-| #11a | `SBF-01` bước 5 checklist đọc trạng thái import usage thật (bỏ `NOT_BUILT_YET`) | **Làm trước demo** | Như Owner | ~1,5 giờ |
-| #7 (MF-5) | `QĐ-116q` hạn thu hồi thường 5 ngày làm việc + nhắc quá hạn cho tác vụ thu hồi nguồn MF-5; phần hết hạn/hoàn trả/điều chuyển của #7 vẫn sau demo (gói flow phụ) | **Làm phần MF-5 trước demo** | Sau demo | ~3 giờ |
-| Q-3 | Thêm ứng dụng **Claude Team** vào danh mục + allowlist | **Thêm** | Không thêm | xem dưới |
-| Q-3a | Giữ câu chuyện Shadow IT của collector | **Kể theo dòng thời gian:** allowlist v1 (D0−31) chưa có Claude ⟹ collector ghi ENG2 dùng Claude Code ngoài allowlist (`COLLECTOR_UNLISTED`) ⟹ công ty mua Claude Team ⟹ allowlist v2 (~D0−10) thêm Claude; hồ sơ cũ đã xử lý | Như Owner | ~+2 giờ seed |
-| Q-3b | Ghế Claude Team | **2 ghế: ENG2 (dùng đều, `ACTIVE` từ collector) + ENG1 (có ghế, không dùng)** — không ghế dư G1; seed cân lại ngân sách ENG để các ca ngân sách demo không đổi | Như Owner | trong seed |
-| Q-4 | Ứng dụng agy | **"Google Antigravity" `K1`, không thuê bao, không ghế** | Như Owner | trong seed |
-| Phần E | Tool (`Tool-SEP` `feat/be-send-v2`, Phú review) | **Đủ T-1 + T-2 + T-3 như SPEC** (kèm Q-5, Q-9 = A đã chọn: phát hành thông báo cờ `includesAccountIdentity` cùng đợt deploy ⟹ mọi máy thật dừng gửi tới khi xác nhận lại) | T-1 + T-2 trước, T-3 sau demo | ~11 giờ Tool + ~6 giờ BE |
-| Phần F | Seed MF-5 | **Đủ:** (1) 3 bẫy TC-2, (2) ChatGPT Business 4 cửa sổ, (3) lịch sử collector 6 máy ~31 ngày; dữ liệu MF-5 mới giữ nguyên khi làm lại seed gọn | Như Owner | ~15 giờ |
-| Q-T3 | Đường nạp facade allowlist cho seed (`REVIEW-READINESS` B-4) | Điều phối chọn mặc định **A**: nạp ở module gốc dưới `src/cli/seed`, **không** đổi luật tầng kiến trúc (không cần Owner vì không đổi luật). Nếu dependency-cruiser chặn ⟹ hỏi Owner trước khi đổi `SAME_TIER` | — | — |
+| Mã        | Việc                                                                                                                                                            | Owner chọn                                                                                                                                                                                                                    | Khuyến nghị điều phối         | Ước code                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------ |
+| #6        | `SBF-08` quyết định _Cấp lại_ / _Thu hồi lại_ ⟹ mở tác vụ `SBF-17`/`SBF-18` nguồn `RE_EXECUTION`                                                                | **Làm trước demo**                                                                                                                                                                                                            | Sau demo                      | ~5 giờ                   |
+| #10       | `SBF-02` khuyến nghị chưa quyết **tạm dừng** khi người giữ nghỉ dài (thay vì đóng `OUT_OF_SCOPE`), tự mở lại khi quay lại (`US-03-03`)                          | **Làm trước demo**                                                                                                                                                                                                            | Sau demo                      | ~5 giờ                   |
+| #11a      | `SBF-01` bước 5 checklist đọc trạng thái import usage thật (bỏ `NOT_BUILT_YET`)                                                                                 | **Làm trước demo**                                                                                                                                                                                                            | Như Owner                     | ~1,5 giờ                 |
+| #7 (MF-5) | `QĐ-116q` hạn thu hồi thường 5 ngày làm việc + nhắc quá hạn cho tác vụ thu hồi nguồn MF-5; phần hết hạn/hoàn trả/điều chuyển của #7 vẫn sau demo (gói flow phụ) | **Làm phần MF-5 trước demo**                                                                                                                                                                                                  | Sau demo                      | ~3 giờ                   |
+| Q-3       | Thêm ứng dụng **Claude Team** vào danh mục + allowlist                                                                                                          | **Thêm**                                                                                                                                                                                                                      | Không thêm                    | xem dưới                 |
+| Q-3a      | Giữ câu chuyện Shadow IT của collector                                                                                                                          | **Kể theo dòng thời gian:** allowlist v1 (D0−31) chưa có Claude ⟹ collector ghi ENG2 dùng Claude Code ngoài allowlist (`COLLECTOR_UNLISTED`) ⟹ công ty mua Claude Team ⟹ allowlist v2 (~D0−10) thêm Claude; hồ sơ cũ đã xử lý | Như Owner                     | ~+2 giờ seed             |
+| Q-3b      | Ghế Claude Team                                                                                                                                                 | **2 ghế: ENG2 (dùng đều, `ACTIVE` từ collector) + ENG1 (có ghế, không dùng)** — không ghế dư G1; seed cân lại ngân sách ENG để các ca ngân sách demo không đổi                                                                | Như Owner                     | trong seed               |
+| Q-4       | Ứng dụng agy                                                                                                                                                    | **"Google Antigravity" `K1`, không thuê bao, không ghế**                                                                                                                                                                      | Như Owner                     | trong seed               |
+| Phần E    | Tool (`Tool-SEP` `feat/be-send-v2`, Phú review)                                                                                                                 | **Đủ T-1 + T-2 + T-3 như SPEC** (kèm Q-5, Q-9 = A đã chọn: phát hành thông báo cờ `includesAccountIdentity` cùng đợt deploy ⟹ mọi máy thật dừng gửi tới khi xác nhận lại)                                                     | T-1 + T-2 trước, T-3 sau demo | ~11 giờ Tool + ~6 giờ BE |
+| Phần F    | Seed MF-5                                                                                                                                                       | **Đủ:** (1) 3 bẫy TC-2, (2) ChatGPT Business 4 cửa sổ, (3) lịch sử collector 6 máy ~31 ngày; dữ liệu MF-5 mới giữ nguyên khi làm lại seed gọn                                                                                 | Như Owner                     | ~15 giờ                  |
+| Q-T3      | Đường nạp facade allowlist cho seed (`REVIEW-READINESS` B-4)                                                                                                    | Điều phối chọn mặc định **A**: nạp ở module gốc dưới `src/cli/seed`, **không** đổi luật tầng kiến trúc (không cần Owner vì không đổi luật). Nếu dependency-cruiser chặn ⟹ hỏi Owner trước khi đổi `SAME_TIER`                 | —                             | —                        |
 
 Ghi chú cần kiểm khi viết SPEC 2.1:
 
@@ -89,25 +89,25 @@ Hướng giảm rủi ro: 3–4 lane song song không chồng file; contract BE 
 Điều phối tự kiểm 3 phát hiện I nặng nhất: F-1 (`subscription-link.service.ts:166-171` — hóa đơn cả kỳ thứ hai qua được), F-2 (`purchase-invoice.repo.ts:326-352`
 không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `recordedAt = createdAt`) — đúng. Lưu ý: "thông báo hiện có" cho kỳ **không tồn tại** (F-8).
 
-| Mã | Owner chọn |
-| --- | --- |
-| P-1 | Tác vụ **chỉ thuê bao K2** (chu kỳ tháng/quý/năm); K1 giữ cờ; K4 ⟹ P-15 |
-| P-2 | Sinh **đúng ngày thanh toán**, hạn = **ngày làm việc thứ 5** (cùng mốc cờ), không tham số mới |
-| P-3 | Đóng khi có hóa đơn **đã nộp** gắn đúng thuê bao + tháng thuộc kỳ; **bị trả lại ⟹ mở lại**; hóa đơn mua thêm seat **không** đóng (sửa F-2 cho cờ); nhiều dòng ⟹ đóng khi **mọi dòng còn sống** có hóa đơn (sửa F-3 cho cờ) |
-| P-4 | Người nhận = **IT phụ trách thuê bao hiện tại** (đổi người ⟹ tác vụ đi theo, QĐ-118f); không có người dùng được ⟹ tác vụ chờ + báo Super Admin |
-| P-5 | **Sửa F-4 trước demo** (hủy ở điểm điều chỉnh ⟹ không sinh kỳ sau; kỳ đã tới ngày thanh toán giữ tác vụ); **F-5 (gói năm) sau demo** |
-| P-6 | Khi bật: tạo tác vụ (đã quá hạn) cho **mọi kỳ đang bị cờ** + kỳ mới |
-| P-7 | Thông báo **khi mở + khi quá hạn** cho IT phụ trách (lấp `SBF-19` "nhắc IT nộp") |
-| P-8 | Thuê bao _hãng xuất hóa đơn sau_ (Figma): hạn tác vụ **và cờ** = ngày thanh toán **kỳ kế** + 5 ngày LV (gói năm 95 ngày như QĐ-115p) |
-| P-9 | IT **không** đóng tay (chỉ hóa đơn hoặc thuê bao kết thúc đóng) |
-| P-10 | Seed **lùi ngày tạo** 3–4 thuê bao (tiền lệ lùi ngày xếp phòng), đủ tác vụ mở trong hạn / quá hạn / đã đóng / mở lại do bị trả, 2–3 mỗi trạng thái; file seed riêng |
-| P-11 | QĐ mới "tác vụ nộp hóa đơn mỗi kỳ" (sửa câu `QĐ-111x`) + sửa `SBF-19`/`SBF-20`/BRD cùng gói |
-| P-12 | **Chặn** hóa đơn cả kỳ thứ hai cùng thuê bao cùng tháng (`LINE_ALREADY_INVOICED`, đúng `SPEC-B3` N7) |
-| P-14 | **Cờ "ngoài thời hạn"** (không chặn) khi tháng không thuộc kỳ của bản ghi được chọn; so tên hãng sau demo |
-| P-15 | Lô K4 chưa có hóa đơn vào danh sách cờ — **sau demo** |
-| P-16 | 5 ngày LV giữ **hằng số**; QĐ mới ghi rõ (hết mâu thuẫn QĐ-111x / QĐ-115an) |
-| P-17, P-18 | Gói quý / hóa đơn nhiều tháng sau demo; hóa đơn gói năm trên dòng kho giữ theo R-51 |
-| SBF-11a | **Giữ**, chuyển sang PP-3 (cờ lệch số lượng/đơn giá khi nộp hóa đơn); bỏ nhánh chuyển sang hồ sơ ngoài quy trình `SBF-07a` |
+| Mã         | Owner chọn                                                                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-1        | Tác vụ **chỉ thuê bao K2** (chu kỳ tháng/quý/năm); K1 giữ cờ; K4 ⟹ P-15                                                                                                                                                    |
+| P-2        | Sinh **đúng ngày thanh toán**, hạn = **ngày làm việc thứ 5** (cùng mốc cờ), không tham số mới                                                                                                                              |
+| P-3        | Đóng khi có hóa đơn **đã nộp** gắn đúng thuê bao + tháng thuộc kỳ; **bị trả lại ⟹ mở lại**; hóa đơn mua thêm seat **không** đóng (sửa F-2 cho cờ); nhiều dòng ⟹ đóng khi **mọi dòng còn sống** có hóa đơn (sửa F-3 cho cờ) |
+| P-4        | Người nhận = **IT phụ trách thuê bao hiện tại** (đổi người ⟹ tác vụ đi theo, QĐ-118f); không có người dùng được ⟹ tác vụ chờ + báo Super Admin                                                                             |
+| P-5        | **Sửa F-4 trước demo** (hủy ở điểm điều chỉnh ⟹ không sinh kỳ sau; kỳ đã tới ngày thanh toán giữ tác vụ); **F-5 (gói năm) sau demo**                                                                                       |
+| P-6        | Khi bật: tạo tác vụ (đã quá hạn) cho **mọi kỳ đang bị cờ** + kỳ mới                                                                                                                                                        |
+| P-7        | Thông báo **khi mở + khi quá hạn** cho IT phụ trách (lấp `SBF-19` "nhắc IT nộp")                                                                                                                                           |
+| P-8        | Thuê bao _hãng xuất hóa đơn sau_ (Figma): hạn tác vụ **và cờ** = ngày thanh toán **kỳ kế** + 5 ngày LV (gói năm 95 ngày như QĐ-115p)                                                                                       |
+| P-9        | IT **không** đóng tay (chỉ hóa đơn hoặc thuê bao kết thúc đóng)                                                                                                                                                            |
+| P-10       | Seed **lùi ngày tạo** 3–4 thuê bao (tiền lệ lùi ngày xếp phòng), đủ tác vụ mở trong hạn / quá hạn / đã đóng / mở lại do bị trả, 2–3 mỗi trạng thái; file seed riêng                                                        |
+| P-11       | QĐ mới "tác vụ nộp hóa đơn mỗi kỳ" (sửa câu `QĐ-111x`) + sửa `SBF-19`/`SBF-20`/BRD cùng gói                                                                                                                                |
+| P-12       | **Chặn** hóa đơn cả kỳ thứ hai cùng thuê bao cùng tháng (`LINE_ALREADY_INVOICED`, đúng `SPEC-B3` N7)                                                                                                                       |
+| P-14       | **Cờ "ngoài thời hạn"** (không chặn) khi tháng không thuộc kỳ của bản ghi được chọn; so tên hãng sau demo                                                                                                                  |
+| P-15       | Lô K4 chưa có hóa đơn vào danh sách cờ — **sau demo**                                                                                                                                                                      |
+| P-16       | 5 ngày LV giữ **hằng số**; QĐ mới ghi rõ (hết mâu thuẫn QĐ-111x / QĐ-115an)                                                                                                                                                |
+| P-17, P-18 | Gói quý / hóa đơn nhiều tháng sau demo; hóa đơn gói năm trên dòng kho giữ theo R-51                                                                                                                                        |
+| SBF-11a    | **Giữ**, chuyển sang PP-3 (cờ lệch số lượng/đơn giá khi nộp hóa đơn); bỏ nhánh chuyển sang hồ sơ ngoài quy trình `SBF-07a`                                                                                                 |
 
 ⟹ Hai gói đủ điều kiện viết SPEC: tool-vendor **SPEC 2.1 / PLAN 2.1**, hóa đơn kỳ **SPEC 1.0 / PLAN 1.0** (chung một bảng chia lane, không chồng file).
 
@@ -170,7 +170,7 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
 - **Q-7 = A:** tác vụ hóa đơn của lô K4 mua cho Request giao IT đang làm cho phòng của Request (người nộp được hóa đơn).
 - **Q-3 = sau demo (ghi chú kỹ):** trước demo seat-tháng tính lại tháng cũ khi đóng quý vẫn dùng giá hiện tại như code hôm nay (chỉ lệch khi vừa sửa giá dòng vừa
   đóng quý — kịch bản demo không có); sau demo tính theo giá của từng tháng (bảng giá theo tháng của I-1). Ghi vào backlog sau demo + tài liệu bảo vệ.
-- **Q-4 = A:** 95 ngày của gói năm *hãng xuất hóa đơn sau* lấy từ tham số có sẵn `SEAT_PURCHASE_LATE_INVOICE_DAYS`.
+- **Q-4 = A:** 95 ngày của gói năm _hãng xuất hóa đơn sau_ lấy từ tham số có sẵn `SEAT_PURCHASE_LATE_INVOICE_DAYS`.
 - **Q-5 = A:** quyền/Request K1 năm cũ chạy tiếp như lịch sử; chỉ chặn khai gói K1 năm mới.
 - **Q-6 = A:** I-2 áp mọi chu kỳ tháng/quý/năm.
 - **Q-8 = A:** Request K1 nhóm: một tác vụ mỗi Request mỗi tháng.
@@ -212,6 +212,7 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 ## Audit dữ liệu Tool (Owner 04/12 tối, `packages/tool-vendor-2026-12-02/v2/AUDIT-TOOL-DATA.md` — 2 C · 7 I · 7 M)
 
 Điều phối tự kiểm C-2: BE không có lệnh xóa nào cho `ai_usage_days`/trạng thái công cụ (chỉ có job xóa bằng chứng vendor 24 tháng) — đúng.
+
 - **C-2 trước demo (gói tool-vendor BE):** job xóa dữ liệu collector quá 6 tháng (mẫu `VendorAccountEvidenceSweeper`) + sửa câu `retention` của thông báo seed. ~3,5 giờ. Nhánh xóa khi nghỉ việc (FR-10.6) sau demo.
 - **Tool vẫn được trình bày/chạy thử cho thầy cô (không demo phần gửi lên BE) ⟹ sửa Tool phần nhẹ trước demo** (~4,3 giờ, repo `Tool-SEP`, Phú review): che email trong báo cáo HTML
   mặc định, dọn dữ liệu của công cụ đã bỏ chọn, gỡ Claude Enterprise Analytics khỏi bản desktop, sửa tài liệu Tool sai (USER_GUIDE/README). Phần nặng (DPAPI + quyền thư mục, dừng ledger khi
@@ -235,6 +236,7 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 ## Mở rộng mobile (Owner 04/12 khuya, `coordinator/2026-12-04b/MOBILE-SCOPE-ANALYSIS.md`)
 
 Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm nghiệp vụ web, 0 sửa BE (trừ một câu mô tả SaaS issue sau demo):
+
 - **Trước demo (ghi mô tả API ngay):** M-1 trưởng phòng quyết khuyến nghị MF-5 đủ (xem + bằng chứng + checklist 5.4 + Giữ/Miễn trừ/Thu hồi); M-2 nút "Trình duyệt chi" cho một
   Request vừa duyệt nhu cầu (lô 1 Request, kèm xác nhận dự phòng); M-3 tổng quan phòng + M-4 ngân sách phòng (xem); E-1 tổng quan của tôi, E-2 xin dùng tiếp, E-3 trả lại phần mềm + trạng thái;
   A-1 tổng quan ngân sách công ty (xem); rà soát quý (M-5 phần xem, A-2) + phiên bản ngân sách năm A-3 **chỉ bản xem** (giải trình/duyệt trên web); đổi gói #160 **giữ trên mobile**.
@@ -288,22 +290,22 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../2026-12-03/SBF-REMA
 
 ## Nợ sau demo — gói hóa đơn (gom một chỗ, 05/12; đầu vào SPEC/PLAN gói hóa đơn sau demo)
 
-| Mã | Việc | Nguồn |
-| --- | --- | --- |
-| F-5 | Gói năm gia hạn trễ (kỳ năm sinh tác vụ/cờ khi gia hạn muộn) | DECISIONS P-5 |
-| P-15 | Lô K4 chưa có hóa đơn vào danh sách cờ | P-15 |
-| P-17, P-18 | Gói quý / hóa đơn nhiều tháng | P-17 |
-| — | So tên hãng trên hóa đơn với nhà cung cấp | lượt 5 |
-| Q-3 | Seat-tháng tháng cũ tính theo giá từng tháng khi đóng quý | Q-3 |
-| I-4 + M-1 | Thuế/phí ước tính của kho; credit memo trừ vào hóa đơn sau | I-4, M-1 |
-| K4 ×3 | Key theo người có kỳ (⟹ K2), key theo máy có kỳ, bảo trì theo năm | dòng 128 |
-| K1 năm | Chặn Request mới cho gói `K1` năm có sẵn (`QĐ-129f`) | OWNER-ANSWERS giai đoạn 3c |
-| M-7 | Nhãn `decider_role` của phiên bản do Finance *Chuyển* tạo | OWNER-ANSWERS M-7 |
-| AI hóa đơn | Mẫu trống, `incl. GST`, `pcs.`/cột thuế suất | HANDOFF §6 |
-| F-8, F-13 (R2) | Các điểm Minor của review code R2 không thuộc lượt ghép (xem `packages/invoice-period-2026-12-04/REVIEW-CODE-R2-opus.md`) | review R2 |
-| M-L3-1 | Đọc lịch sử giá dòng theo tháng gọn hơn (`DISTINCT ON`) khi lịch sử lớn | review R1 |
-| M-L2-5 | Test HĐ-7 theo hằng số `K1_TERM_LIMIT_MONTHS` (nếu lượt ghép chưa làm) | review R1 |
-| K1 12 ⟹ 1 | Gói `K1` năm cũ đang có quyền mà đổi kỳ gói 12 ⟹ 1 tháng: quyền cũ xử lý sao | review prompt ghép |
+| Mã             | Việc                                                                                                                      | Nguồn                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| F-5            | Gói năm gia hạn trễ (kỳ năm sinh tác vụ/cờ khi gia hạn muộn)                                                              | DECISIONS P-5              |
+| P-15           | Lô K4 chưa có hóa đơn vào danh sách cờ                                                                                    | P-15                       |
+| P-17, P-18     | Gói quý / hóa đơn nhiều tháng                                                                                             | P-17                       |
+| —              | So tên hãng trên hóa đơn với nhà cung cấp                                                                                 | lượt 5                     |
+| Q-3            | Seat-tháng tháng cũ tính theo giá từng tháng khi đóng quý                                                                 | Q-3                        |
+| I-4 + M-1      | Thuế/phí ước tính của kho; credit memo trừ vào hóa đơn sau                                                                | I-4, M-1                   |
+| K4 ×3          | Key theo người có kỳ (⟹ K2), key theo máy có kỳ, bảo trì theo năm                                                         | dòng 128                   |
+| K1 năm         | Chặn Request mới cho gói `K1` năm có sẵn (`QĐ-129f`)                                                                      | OWNER-ANSWERS giai đoạn 3c |
+| M-7            | Nhãn `decider_role` của phiên bản do Finance _Chuyển_ tạo                                                                 | OWNER-ANSWERS M-7          |
+| AI hóa đơn     | Mẫu trống, `incl. GST`, `pcs.`/cột thuế suất                                                                              | HANDOFF §6                 |
+| F-8, F-13 (R2) | Các điểm Minor của review code R2 không thuộc lượt ghép (xem `packages/invoice-period-2026-12-04/REVIEW-CODE-R2-opus.md`) | review R2                  |
+| M-L3-1         | Đọc lịch sử giá dòng theo tháng gọn hơn (`DISTINCT ON`) khi lịch sử lớn                                                   | review R1                  |
+| M-L2-5         | Test HĐ-7 theo hằng số `K1_TERM_LIMIT_MONTHS` (nếu lượt ghép chưa làm)                                                    | review R1                  |
+| K1 12 ⟹ 1      | Gói `K1` năm cũ đang có quyền mà đổi kỳ gói 12 ⟹ 1 tháng: quyền cũ xử lý sao                                              | review prompt ghép         |
 
 - **Lượt ghép (05/12):** chấp nhận thêm `pnpm arch:docs:check` + `pnpm test:scripts` vào quick check của chat ghép (nhẹ, chính hai bước này từng làm CI L1a đỏ).
 
@@ -319,11 +321,11 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../2026-12-03/SBF-REMA
 
 ## Nợ sau demo — cùng một gói chạy ở nhiều workspace (điều phối kiểm code 05/12, Owner: lỗi thì ghi nợ)
 
-| Mã | Phát hiện (code `origin/dev` / `feat/tv-all`) | Hệ quả | Hướng |
-| --- | --- | --- | --- |
+| Mã   | Phát hiện (code `origin/dev` / `feat/tv-all`)                                                                                                                                                                                   | Hệ quả                                                                                                                        | Hướng                                                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | WS-1 | Cấp seat K2 không chỉ định thuê bao ⟹ `choosePoolLine` (`licensing/shared-pool/shared-pool.policy.ts`) gom ứng viên **mọi workspace** của gói, chọn dòng còn seat trống tạo sớm nhất; `PoolSubscription` không có `workspaceId` | Người được cấp có thể vào workspace khác workspace phòng mình dùng; IT đang cấp có thể không là admin tại workspace được chọn | Chọn theo workspace (của phòng/của IT phụ trách) hoặc bắt IT chọn khi gói có ≥ 2 workspace; hiện workspace trong tác vụ cấp |
-| WS-2 | Hết seat trống ⟹ mua thêm vào dòng tạo sớm nhất (`chooseLine` `allowPurchase`) | Mua seat vào workspace không mong muốn | Như WS-1 |
-| WS-3 | `UsageSource` gắn **ứng dụng**, không gắn workspace (`prisma/models/usage.prisma`) | File thành viên của workspace A làm người giữ seat ở workspace B bị coi là vắng mặt ⟹ hồ sơ/khuyến nghị giả (chạm TC-2) | Nguồn gắn workspace/thuê bao, hoặc so roster chỉ với quyền thuộc workspace của file |
+| WS-2 | Hết seat trống ⟹ mua thêm vào dòng tạo sớm nhất (`chooseLine` `allowPurchase`)                                                                                                                                                  | Mua seat vào workspace không mong muốn                                                                                        | Như WS-1                                                                                                                    |
+| WS-3 | `UsageSource` gắn **ứng dụng**, không gắn workspace (`prisma/models/usage.prisma`)                                                                                                                                              | File thành viên của workspace A làm người giữ seat ở workspace B bị coi là vắng mặt ⟹ hồ sơ/khuyến nghị giả (chạm TC-2)       | Nguồn gắn workspace/thuê bao, hoặc so roster chỉ với quyền thuộc workspace của file                                         |
 
 Seed demo mỗi hãng một workspace ⟹ không chạm khi demo. Đối chiếu hãng thực tế: `../2026-12-05/RESEARCH-VENDOR-WORKSPACES.md`.
 | WS-4 | Phí ngoài seat (usage/credits/API): Claude Enterprise, ChatGPT, GitHub Copilot | Hệ thống chỉ tính seat-tháng; phần usage chỉ có ở hóa đơn thực tế | Dòng chi phí usage theo hóa đơn |

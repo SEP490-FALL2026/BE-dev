@@ -16,13 +16,13 @@
 
 ## 2. Trạng thái (06/12 ~22:30)
 
-| Việc | Trạng thái |
-| --- | --- |
-| BE `origin/main` | `41e7196fe` (merge #193) = #181 R1, #182 invoice-style, #185 R1b, #188/#190/#192 seed. Kiểm CD deploy xanh của `41e7196fe` |
-| CI | #192: CI `47665489296` xanh. `main` trước #192 đỏ đúng 1 test `seed-rerun` (đếm cố định) — #192 sửa. Nightly đã xanh 6/6 sau R1b |
-| VPS | Owner **seed lần cuối 23:30 ngày 06/12** (D0 = 06/12). Trước đó đã seed nhiều lần cho FE test |
-| Docs | Tài liệu API mô tả `main` `090732a33` + R1b/#188/#190/#192 (không đổi contract). `demo/*` đo trên VPS 06/12; có `demo/mf3-guide.md`, `demo/mf5-guide.md`, `demo/requests-by-account.md`. Kiểm `git status` Docs: Owner push các commit `7dffc76c`, `5f4505ce` chưa |
-| Worktree | `D:/FPT/FALL2026/Code/seed-monitor` (nhánh `fix/seed-demo-proof`, đã merge) — gỡ sau demo: `cmd /c rmdir …\seed-monitor\node_modules` (junction) rồi `git worktree remove` |
+| Việc             | Trạng thái                                                                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BE `origin/main` | `41e7196fe` (merge #193) = #181 R1, #182 invoice-style, #185 R1b, #188/#190/#192 seed. Kiểm CD deploy xanh của `41e7196fe`                                                                                                                                         |
+| CI               | #192: CI `47665489296` xanh. `main` trước #192 đỏ đúng 1 test `seed-rerun` (đếm cố định) — #192 sửa. Nightly đã xanh 6/6 sau R1b                                                                                                                                   |
+| VPS              | Owner **seed lần cuối 23:30 ngày 06/12** (D0 = 06/12). Trước đó đã seed nhiều lần cho FE test                                                                                                                                                                      |
+| Docs             | Tài liệu API mô tả `main` `090732a33` + R1b/#188/#190/#192 (không đổi contract). `demo/*` đo trên VPS 06/12; có `demo/mf3-guide.md`, `demo/mf5-guide.md`, `demo/requests-by-account.md`. Kiểm `git status` Docs: Owner push các commit `7dffc76c`, `5f4505ce` chưa |
+| Worktree         | `D:/FPT/FALL2026/Code/seed-monitor` (nhánh `fix/seed-demo-proof`, đã merge) — gỡ sau demo: `cmd /c rmdir …\seed-monitor\node_modules` (junction) rồi `git worktree remove`                                                                                         |
 
 ## 3. Việc của chat sau (thứ tự)
 
@@ -31,9 +31,9 @@
    - placement: ENG1, ENG2, DES1, ITO1, ITO2 bắt đầu D0 − 1; điều chuyển ITO1/ITO2 `EFFECTIVE`, ENG3/DES4 `PENDING` 13/12;
    - Owner đã đổi email NV-FIN1 sang hộp thư thật (không đặt `SEED_DEMO_FINANCE_EMAIL` lúc seed — nợ #97), tạo lại tài khoản FE, đặt
      `GHOST_SEAT_REVOCATION_GRACE_DAYS` = 0 (Super Admin, tham số vận hành nhóm Usage), `SEED_ALLOW_RESET=false`.
-   Rồi cập nhật số đo trong `demo/README.md` (mục Số đo), `demo/requests-by-account.md`, `demo/scenarios.md` (bảng theo ghế MF-5) ⟹ commit Docs, Owner push.
-   Truy vấn mẫu: scratchpad cũ đã mất — viết lại theo bảng `ghost_seat_recommendations`, `ghost_seat_seat_states`, `employee_placements`,
-   `department_transfers`, `offboarding_cases`, `access_requests` + `access_request_beneficiaries`, `license_assignments`, `provisioning_tasks`.
+     Rồi cập nhật số đo trong `demo/README.md` (mục Số đo), `demo/requests-by-account.md`, `demo/scenarios.md` (bảng theo ghế MF-5) ⟹ commit Docs, Owner push.
+     Truy vấn mẫu: scratchpad cũ đã mất — viết lại theo bảng `ghost_seat_recommendations`, `ghost_seat_seat_states`, `employee_placements`,
+     `department_transfers`, `offboarding_cases`, `access_requests` + `access_request_beneficiaries`, `license_assignments`, `provisioning_tasks`.
 2. **Sáng 07/12 ~08:00:** kiểm lại DB sau job qua đêm (hồ sơ ENG7/DES5 `CLOSED`, R52 hủy ở mốc chặn, nhắc quá hạn) và báo Owner trạng thái thật để khớp lời kể.
    Nếu Owner lỡ seed lại sáng 07/12: MF-3 vẫn chạy (ENG1/ENG2/DES1 ghi hiệu lực ngay được nhờ #192), MF-5 vẫn đủ; làm lại các bước tay ở mục 1.
 3. **Trong buổi demo:** FE nhắn lỗi ⟹ tra DB/log (chỉ đọc), trả lời ngắn; không sửa code trừ khi Owner bảo.

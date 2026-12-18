@@ -38,13 +38,13 @@ Không đổi code sweep trừ khi test chứng minh cần (ghi `D-n`). Integrat
 (dùng harness sẵn có: `reporter(null)` tạo người báo ở phòng chưa có IT, `h.reported(...)`, `h.sweepIssues()`, `h.pretendToday(...)`); kết thúc quyền bằng
 SQL đặt `license_assignments.valid_until` ≤ hôm nay giả lập (hoặc đường thu hồi sẵn có nếu harness có).
 
-| # | Bối cảnh (PostgreSQL thật) | Kết quả đúng |
-| --- | --- | --- |
-| VD-1 | Phiếu `NEW` **chưa giao IT**; quyền của phiếu có `valid_until` = hôm nay; chạy `sweepIssues()` | Không lỗi; phiếu `CLOSED`, `closed_at` và `resolved_at` khác null, `resolution = 'Quyền đã kết thúc'`; một dòng lịch sử `TRANSITION` `NEW ⟹ CLOSED` tác giả `SYSTEM`; **không** có thông báo `SAAS_ISSUE_STATE_CHANGED` nào cho phiếu; kết quả lượt quét `closed ≥ 1` |
-| VD-2 | Phiếu `IN_PROGRESS` **đã giao** ITA; người báo bị đặt `TERMINATED` | `CLOSED`, `resolution = 'Người báo đã nghỉ việc'`; ITA nhận đúng 1 `SAAS_ISSUE_STATE_CHANGED` với `trigger = REPORTER_LEFT`; người báo không nhận |
-| VD-3 | Hai phiếu ứng viên trong cùng lượt, phiếu tạo trước là phiếu chưa giao (như VD-1), phiếu sau đã giao (quyền kết thúc) | Cả hai `CLOSED` trong **một** lượt (lượt không dừng giữa chừng) |
-| VD-4 | Chạy `sweepIssues()` lần 2 ngay sau VD-1/VD-3 | Không đổi gì, không thêm dòng lịch sử/thông báo |
-| VD-5 | Phiếu chưa giao, `UPDATE ... SET state = 'IN_PROGRESS'` bằng SQL | Vẫn `23514` (assert có sẵn ở `saas-issue-awaiting-assignee` giữ nguyên, không sửa) |
+| #    | Bối cảnh (PostgreSQL thật)                                                                                            | Kết quả đúng                                                                                                                                                                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-1 | Phiếu `NEW` **chưa giao IT**; quyền của phiếu có `valid_until` = hôm nay; chạy `sweepIssues()`                        | Không lỗi; phiếu `CLOSED`, `closed_at` và `resolved_at` khác null, `resolution = 'Quyền đã kết thúc'`; một dòng lịch sử `TRANSITION` `NEW ⟹ CLOSED` tác giả `SYSTEM`; **không** có thông báo `SAAS_ISSUE_STATE_CHANGED` nào cho phiếu; kết quả lượt quét `closed ≥ 1` |
+| VD-2 | Phiếu `IN_PROGRESS` **đã giao** ITA; người báo bị đặt `TERMINATED`                                                    | `CLOSED`, `resolution = 'Người báo đã nghỉ việc'`; ITA nhận đúng 1 `SAAS_ISSUE_STATE_CHANGED` với `trigger = REPORTER_LEFT`; người báo không nhận                                                                                                                     |
+| VD-3 | Hai phiếu ứng viên trong cùng lượt, phiếu tạo trước là phiếu chưa giao (như VD-1), phiếu sau đã giao (quyền kết thúc) | Cả hai `CLOSED` trong **một** lượt (lượt không dừng giữa chừng)                                                                                                                                                                                                       |
+| VD-4 | Chạy `sweepIssues()` lần 2 ngay sau VD-1/VD-3                                                                         | Không đổi gì, không thêm dòng lịch sử/thông báo                                                                                                                                                                                                                       |
+| VD-5 | Phiếu chưa giao, `UPDATE ... SET state = 'IN_PROGRESS'` bằng SQL                                                      | Vẫn `23514` (assert có sẵn ở `saas-issue-awaiting-assignee` giữ nguyên, không sửa)                                                                                                                                                                                    |
 
 Đột biến (chạy trên worktree tách, DB test dựng lại từ migration): MUT-1 migration giữ `state = 'NEW'` (không thêm `'CLOSED'`) ⟹ VD-1, VD-3 đỏ;
 MUT-2 bỏ `resolvedAt: issue.resolvedAt ?? now` trong `closeObsolete` ⟹ VD-1 đỏ (`saas_issues_closed_has_moment`).
@@ -69,11 +69,11 @@ một lần trong `MUTANTS[i].file`; và thêm một bước vào job `quality` 
 `node --test scripts/verify/targeted-mutation.test.mjs` (chỉ file này; nếu file test hiện có đỏ/chậm > 1 phút trên CI ⟹ chỉ chạy test mới bằng
 `--test-name-pattern`, ghi `D-n`).
 
-| # | Bối cảnh | Kết quả đúng |
-| --- | --- | --- |
+| #    | Bối cảnh                                                             | Kết quả đúng                                                                                                     |
+| ---- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | VD-6 | `pnpm test:mutation` local (Docker PostgreSQL theo `test/README.md`) | JSON `status` toàn cục khác `UNAPPLIED`; cả 3 mutant `KILLED`; `controls` đều `SURVIVED`; `ownerUnchanged: true` |
-| VD-7 | `node --test scripts/verify/targeted-mutation.test.mjs` | xanh; test mới có tên chứa `VD-7` |
-| VD-8 | Nightly job `mutation` trên SHA cuối | `success` |
+| VD-7 | `node --test scripts/verify/targeted-mutation.test.mjs`              | xanh; test mới có tên chứa `VD-7`                                                                                |
+| VD-8 | Nightly job `mutation` trên SHA cuối                                 | `success`                                                                                                        |
 
 Đột biến: MUT-3 sửa một ký tự trong `before` của `authorization` ⟹ VD-7 đỏ.
 
@@ -84,16 +84,17 @@ một lần trong `MUTANTS[i].file`; và thêm một bước vào job `quality` 
 cùng bộ test thành 3 shard (mỗi shard 26–30 phút, `timeout-minutes: 70`) + job `integration-inband`.
 
 **Hành vi đúng:** sửa **chỉ** `nightly.yml`, theo mẫu `ci.yml` (`integration` dòng ~226–276, `integration-inband` ~278–330):
+
 - job `integration`: `strategy.fail-fast: false`, `matrix.shard: [1, 2, 3]`, `timeout-minutes: 70`, chạy
   `pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests`; artifact timing đặt tên theo shard.
 - job mới `integration-inband` (`timeout-minutes: 50`, cùng services postgres + redis, cùng bước setup/provision/build): ba bước giữ nguyên lệnh hiện có
   `test:integration:timing`, `test:integration:serial` (với `TEST_DATABASE_BOOTSTRAP_URL`), `test:e2e`.
 - Giữ `on.schedule`, input `ref`, `checkout` với `ref: ${{ inputs.ref || 'dev' }}`, `permissions`, job `flows` và `mutation` nguyên trạng.
 
-| # | Bối cảnh | Kết quả đúng |
-| --- | --- | --- |
-| VD-9 | Nightly trên SHA cuối của nhánh | job `integration (1)`, `(2)`, `(3)`, `integration-inband`, `flows`, `mutation` đều `success`; không job nào `cancelled` |
-| VD-10 | `git diff origin/dev -- .github/workflows/nightly.yml` | chỉ đổi job `integration` + thêm `integration-inband`; `flows`/`mutation`/trigger không đổi |
+| #     | Bối cảnh                                               | Kết quả đúng                                                                                                            |
+| ----- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| VD-9  | Nightly trên SHA cuối của nhánh                        | job `integration (1)`, `(2)`, `(3)`, `integration-inband`, `flows`, `mutation` đều `success`; không job nào `cancelled` |
+| VD-10 | `git diff origin/dev -- .github/workflows/nightly.yml` | chỉ đổi job `integration` + thêm `integration-inband`; `flows`/`mutation`/trigger không đổi                             |
 
 Nếu một shard đỏ vì test thật (không phải hết giờ): **không** sửa test trong gói này — ghi `D-n` (tên file, lỗi, có đỏ trên `ci.yml` cùng SHA không) để
 điều phối quyết.

@@ -24,17 +24,17 @@
 
 ## 2. Trạng thái (12/12/2026 cuối ngày)
 
-| Việc | Trạng thái |
-| --- | --- |
-| Deploy OTP → Redis (`main` `2fd0c5cd9`) | Xong, đã kiểm VPS (2 bảng OTP cũ đã xóa, `confirmation_uses` 18 dòng, API chạy) |
-| PR #198 (tổng hợp việc, D12-1 → D12-7, sắp `docs/reviews`) | **Đã merge** `dev` |
-| PR #199 (Đợt 1 SPEC 1.2, gói dọn code 2.0, đối chiếu review 3, kiểm kê 0.4, D12-8 → D12-41) | **Mở** — Owner merge |
-| Docs | Đã push tới `76618817` (link theo cấu trúc mới). Thư mục `Requiments/REVIEW 3/` có xlsx/NoteGhiAm của Owner chưa commit — của Owner |
-| **Thứ tự (D12-39)** | **Dọn code pha A trước ⟹ Đợt 1 sau ⟹ dọn code pha B** (pha B chỉ sau khi pha A đã deploy) |
-| **Gói dọn code** `packages/don-code-2026-12-12/` | SPEC/PLAN/PROMPT **2.0**: pha A `PROMPT-NEON.md` (nhánh `chore/don-code`, 13 task: code chết X-1 → X-14, 65 export, 5 migration xóa 14 bảng, migration giá trị enum, `@ignore` ~30 cột chết); pha B `PROMPT-NEON-PHA-B.md` (nhánh `chore/don-code-drop-columns`, `DROP COLUMN`, chỉ sau khi pha A deploy). 16 `VD-n` |
-| **Gói Đợt 1** `packages/d1-so-lieu-2026-12-12/` | SPEC/PLAN/PROMPT **1.2**, 55 `VD-n`, 22 `MUT-n`; nhánh `feat/d1-so-lieu` tách từ `dev` **sau** khi pha A merge. Phủ FB-04, FB-05, FB-06, FB-07, FB-11, FB-19, FB-20 + bugsBE BUG-03, BUG-10 |
-| Kiểm kê code thừa `audits/dead-code-2026-12-12/INVENTORY.md` | Bản 0.4 xong ở mức: danh mục thông báo/audit/câu lỗi, route/job, export, lớp lỗi, tệp mồ côi, tham số, tầng DB. **Không** gồm đọc từng dòng (nhánh không tới được trong hàm còn dùng) — thuộc review Prompt 4 ở chat khác |
-| Giữ, chỉ ẩn khỏi tài liệu (D12-9, D12-10) | SBF-07a hồ sơ ngoài quy trình, nguồn `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp của Finance; seed không sinh dữ liệu; FE ẩn lựa chọn `OUT_OF_PROCESS` và khối `taxEstimate` (D12-31, D12-32) |
+| Việc                                                                                        | Trạng thái                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy OTP → Redis (`main` `2fd0c5cd9`)                                                     | Xong, đã kiểm VPS (2 bảng OTP cũ đã xóa, `confirmation_uses` 18 dòng, API chạy)                                                                                                                                                                                                                                      |
+| PR #198 (tổng hợp việc, D12-1 → D12-7, sắp `docs/reviews`)                                  | **Đã merge** `dev`                                                                                                                                                                                                                                                                                                   |
+| PR #199 (Đợt 1 SPEC 1.2, gói dọn code 2.0, đối chiếu review 3, kiểm kê 0.4, D12-8 → D12-41) | **Mở** — Owner merge                                                                                                                                                                                                                                                                                                 |
+| Docs                                                                                        | Đã push tới `76618817` (link theo cấu trúc mới). Thư mục `Requiments/REVIEW 3/` có xlsx/NoteGhiAm của Owner chưa commit — của Owner                                                                                                                                                                                  |
+| **Thứ tự (D12-39)**                                                                         | **Dọn code pha A trước ⟹ Đợt 1 sau ⟹ dọn code pha B** (pha B chỉ sau khi pha A đã deploy)                                                                                                                                                                                                                            |
+| **Gói dọn code** `packages/don-code-2026-12-12/`                                            | SPEC/PLAN/PROMPT **2.0**: pha A `PROMPT-NEON.md` (nhánh `chore/don-code`, 13 task: code chết X-1 → X-14, 65 export, 5 migration xóa 14 bảng, migration giá trị enum, `@ignore` ~30 cột chết); pha B `PROMPT-NEON-PHA-B.md` (nhánh `chore/don-code-drop-columns`, `DROP COLUMN`, chỉ sau khi pha A deploy). 16 `VD-n` |
+| **Gói Đợt 1** `packages/d1-so-lieu-2026-12-12/`                                             | SPEC/PLAN/PROMPT **1.2**, 55 `VD-n`, 22 `MUT-n`; nhánh `feat/d1-so-lieu` tách từ `dev` **sau** khi pha A merge. Phủ FB-04, FB-05, FB-06, FB-07, FB-11, FB-19, FB-20 + bugsBE BUG-03, BUG-10                                                                                                                          |
+| Kiểm kê code thừa `audits/dead-code-2026-12-12/INVENTORY.md`                                | Bản 0.4 xong ở mức: danh mục thông báo/audit/câu lỗi, route/job, export, lớp lỗi, tệp mồ côi, tham số, tầng DB. **Không** gồm đọc từng dòng (nhánh không tới được trong hàm còn dùng) — thuộc review Prompt 4 ở chat khác                                                                                            |
+| Giữ, chỉ ẩn khỏi tài liệu (D12-9, D12-10)                                                   | SBF-07a hồ sơ ngoài quy trình, nguồn `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp của Finance; seed không sinh dữ liệu; FE ẩn lựa chọn `OUT_OF_PROCESS` và khối `taxEstimate` (D12-31, D12-32)                                                                                                                      |
 
 ## 3. Việc của chat sau (thứ tự)
 
@@ -51,12 +51,12 @@
 
 ## 4. Câu hỏi Owner còn treo
 
-| Mã | Câu hỏi |
-| --- | --- |
-| FB-10 | Quá hạn nộp đề xuất mà phòng chưa nộp: Finance nộp thay rồi vẫn gửi Người duyệt chi, hay khóa? (biên bản ghi "tự duyệt luôn" khác lời nhóm trong ghi âm) |
-| xlsx cũ | Mục "nút Lịch sử điều chuyển dễ thấy" không còn trong xlsx mới — giữ hay bỏ |
-| D12-26 | 4 loại thông báo giữ để kiểm luật: `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`, `HANDOVER_CONFIRMATION_DUE/OVERDUE` — luật còn không, làm hay xóa |
-| Q-6 → Q-23 | Các câu còn lại ở `TONG-HOP-VIEC.md` §5 (Đợt 2–9), hỏi khi tới đợt |
+| Mã         | Câu hỏi                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FB-10      | Quá hạn nộp đề xuất mà phòng chưa nộp: Finance nộp thay rồi vẫn gửi Người duyệt chi, hay khóa? (biên bản ghi "tự duyệt luôn" khác lời nhóm trong ghi âm)         |
+| xlsx cũ    | Mục "nút Lịch sử điều chuyển dễ thấy" không còn trong xlsx mới — giữ hay bỏ                                                                                      |
+| D12-26     | 4 loại thông báo giữ để kiểm luật: `VENDOR_ADMINS_BELOW_MINIMUM`, `SUBSCRIPTION_RENEWAL_LATE`, `HANDOVER_CONFIRMATION_DUE/OVERDUE` — luật còn không, làm hay xóa |
+| Q-6 → Q-23 | Các câu còn lại ở `TONG-HOP-VIEC.md` §5 (Đợt 2–9), hỏi khi tới đợt                                                                                               |
 
 ## 5. Chưa push / chưa merge
 
