@@ -114,18 +114,16 @@ describe('notification name sources over PostgreSQL (N5b)', () => {
     });
   });
 
-  it('names a Request by its application and plan, or by the software proposed, and leaves out one that does not exist', async () => {
+  it('names a Request by its application and plan, and leaves out one that does not exist', async () => {
     const sent = await h.sent(unit.member, planId, { termMonths: 1 });
-    const proposed = await h.proposed(unit.member);
     const row = await one(
       `SELECT a.name AS application, p.name AS plan
          FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1`,
       [planId],
     );
 
-    expect(await namesOf('REQUEST', [sent.id, proposed.id, randomUUID(), 'not-a-uuid'])).toEqual({
+    expect(await namesOf('REQUEST', [sent.id, randomUUID(), 'not-a-uuid'])).toEqual({
       [sent.id]: `${row.application} – ${row.plan}`,
-      [proposed.id]: 'Miro',
     });
   });
 });

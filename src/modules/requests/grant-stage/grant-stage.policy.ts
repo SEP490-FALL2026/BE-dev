@@ -5,7 +5,7 @@ const SINGLE_REQUEST_TYPES = new Set(['GRANT', 'SERVICE_ACCOUNT', 'RENEWAL']);
 
 /**
  * Single source of truth for mapping request and group-line states to `GrantStage` (SPEC 1.7 §4.5.1, D13-39).
- * Ended/refused states (`REJECTED`, `IT_REJECTED`, `WITHDRAWN`, `CANCELLED`, etc.) are intentionally absent and resolve to `null`.
+ * Ended/refused states (`REJECTED`, `WITHDRAWN`, `CANCELLED`, etc.) are intentionally absent and resolve to `null`.
  */
 export const GRANT_STAGE_RULES: {
   readonly request: Readonly<Record<string, GrantStage>>;
@@ -16,7 +16,6 @@ export const GRANT_STAGE_RULES: {
     PENDING: 'NOT_APPROVED',
     AWAITING_REQUESTER_REVISION: 'NOT_APPROVED',
     WAITING_CONTROLLED: 'NOT_APPROVED',
-    AWAITING_IT_ASSESSMENT: 'NOT_APPROVED',
     AWAITING_SPEND_SUBMISSION: 'NOT_APPROVED',
     AWAITING_SPEND_DECISION: 'NOT_APPROVED',
     AWAITING_EXECUTION: 'WAITING_GRANT',

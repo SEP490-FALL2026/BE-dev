@@ -32,6 +32,8 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
   const SUBJECT = randomUUID();
   let alice: { employeeId: string; account: Parameters<typeof h.inbox>[0] };
   let bob: { employeeId: string; account: Parameters<typeof h.inbox>[0] };
+  let freePlanId: string;
+  let freeAppName: string;
 
   const notice = (
     recipientEmployeeId: string,
@@ -65,6 +67,13 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
     const department = await h.departmentWithUnit('P-INBOX');
     alice = await h.staff(department, 'INB-A1');
     bob = await h.staff(department, 'INB-B1');
+    freePlanId = await h.plan('K5');
+    freeAppName = (
+      await h.ctx.sql.query<{ name: string }>(
+        `SELECT a.name FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1`,
+        [freePlanId],
+      )
+    ).rows[0].name;
   }, 240000);
 
   afterAll(async () => {
@@ -341,11 +350,11 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
 
     it('says the real name of the request and of the employee in the language asked, vi without a header', async () => {
       const grace = await h.staff(await h.departmentWithUnit('P-WORDS1'), 'INB-W1');
-      const proposal = await h.proposed(grace);
+      const sent = await h.sent(grace, freePlanId);
       await give(
         notice(grace.employeeId, {
-          subject: { type: 'ACCESS_REQUEST', id: proposal.id },
-          params: { requestId: proposal.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
+          subject: { type: 'ACCESS_REQUEST', id: sent.id },
+          params: { requestId: sent.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
         }),
       );
       await give(
@@ -362,15 +371,15 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
       const granted = vi.find((item) => item.code === 'REQUEST_GRANTED');
       const profile = vi.find((item) => item.code === 'EMPLOYEE_PROFILE_UPDATED');
       expect(granted).toMatchObject({ title: 'Đã cấp quyền' });
-      expect(granted?.message).toContain('Miro');
-      expect(granted?.target).toEqual({ operationId: 'accessRequestGet', pathParams: { id: proposal.id } });
+      expect(granted?.message).toContain(freeAppName);
+      expect(granted?.target).toEqual({ operationId: 'accessRequestGet', pathParams: { id: sent.id } });
       // The employee reads the sentence written for them, not their own name (R-3).
       expect(profile?.message).toBe('Hồ sơ của bạn vừa được cập nhật thông tin chính thức.');
       // The employee does not read the directory (the Super Admin does): they are sent to their own profile.
       expect(profile?.target).toEqual({ operationId: 'meGet', pathParams: {} });
       const grantedEn = en.find((item) => item.code === 'REQUEST_GRANTED');
       expect(grantedEn).toMatchObject({ title: 'Access granted' });
-      expect(grantedEn?.message).toContain('Miro');
+      expect(grantedEn?.message).toContain(freeAppName);
       expect(en.find((item) => item.code === 'EMPLOYEE_PROFILE_UPDATED')?.message).toBe(
         "Your profile's official details were just updated.",
       );
@@ -492,11 +501,11 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
 
     it('answers the three new fields when one notice is marked as read, in the language asked', async () => {
       const jane = await h.staff(await h.departmentWithUnit('P-WORDS4'), 'INB-W4');
-      const proposal = await h.proposed(jane);
+      const sent = await h.sent(jane, freePlanId);
       await give(
         notice(jane.employeeId, {
-          subject: { type: 'ACCESS_REQUEST', id: proposal.id },
-          params: { requestId: proposal.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
+          subject: { type: 'ACCESS_REQUEST', id: sent.id },
+          params: { requestId: sent.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
         }),
       );
       const [one] = (await list(jane.account)).items;
@@ -511,9 +520,9 @@ describe('the inbox of the application over PostgreSQL (FR-3.11, US-05-15 AC-7, 
         subject: one.subject,
         params: one.params,
         title: 'Access granted',
-        target: { operationId: 'accessRequestGet', pathParams: { id: proposal.id } },
+        target: { operationId: 'accessRequestGet', pathParams: { id: sent.id } },
       });
-      expect(marked.message).toContain('Miro');
+      expect(marked.message).toContain(freeAppName);
       expect(marked.readAt).not.toBeNull();
     });
   });

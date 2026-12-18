@@ -98,7 +98,6 @@ model Vendor {
   dictionaryGroup VendorGroup?              @relation(fields: [dictionaryGroupId], references: [id], onDelete: Restrict)
   applications    Application[]
   taxProfile      VendorTaxProfile?
-  assessments     AccessRequestAssessment[]
   invoices        Invoice[]
   contracts       Contract[]
   workspaces      Workspace[]
@@ -163,7 +162,6 @@ model Application {
   plans                     Plan[]
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
-  shortProposals              AccessRequestProposal[]     @relation("ProposalExistingApplication")
 
   @@unique([organizationId, dictionaryLineId])
   @@index([functionalGroupId])
@@ -251,8 +249,6 @@ model Plan {
   poolGrantAvoidedCosts  PoolGrantAvoidedCost[]
   accessRequests         AccessRequest[]
   returnRequests         ReturnRequest[]
-  assessmentsEquivalent  AccessRequestAssessment[] @relation("AssessmentEquivalentPlan")
-  assessmentsAlternative AccessRequestAssessment[] @relation("AssessmentAlternativePlan")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
 

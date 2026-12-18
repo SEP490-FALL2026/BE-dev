@@ -104,33 +104,6 @@ describe('the requester withdraws only before the first decision (integration, r
     });
   });
 
-  describe('new software that the IT Admin assesses first', () => {
-    it('is withdrawn before the assessment is decided, and refused after; the list agrees', async () => {
-      const u = await unit();
-      await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-      const before = await h.proposed(u.head);
-      const after = await h.proposed(u.head);
-      expect(before.state).toBe('AWAITING_IT_ASSESSMENT');
-      expect(await canWithdrawIn(u.head.account, before.id)).toBe(true);
-      await h.withdrawRequest(before.id, {}, u.head.account).expect(200);
-
-      const quote = {
-        unitPrice: { amount: '8000', currency: 'VND' },
-        billingCycle: 'MONTHLY',
-        validFrom: '2026-01-01',
-        validUntil: null,
-      };
-      await h.saveAssessment(after.id, h.assessmentBody({ quote }), h.it1).expect(200);
-      await h.completeAssessment(after.id, h.it1).expect(200);
-      const refused = await h.withdrawRequest(after.id, {}, u.head.account).expect(409);
-
-      expect(await h.state(before.id)).toBe('WITHDRAWN');
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.WITHDRAWAL_AFTER_DECISION');
-      expect(h.detailsOf(refused)).toMatchObject({ scope: 'REQUEST' });
-      expect(await canWithdrawIn(u.head.account, after.id)).toBe(false);
-    });
-  });
-
   describe('free software in a department with no head, which goes straight to the IT Admin', () => {
     it('is withdrawn before its task is begun, and refused after; the list agrees', async () => {
       counter += 1;

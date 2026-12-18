@@ -34,7 +34,6 @@ const baseRequestView = (over: Record<string, unknown> = {}) => ({
   state: 'AWAITING_SPEND_DECISION',
   routing: { mode: 'VIA_HEAD', oneStepReason: null },
   plan: { planId: PLAN_ID, planName: 'Standard', applicationId: DEPT_ID, applicationName: 'Lan' },
-  proposal: null,
   department: { id: DEPT_ID, code: 'ENG', name: 'Engineering' },
   costCenter: { id: CC_ID, code: 'CC-ENG' },
   requester: empRef,

@@ -28,7 +28,7 @@ export interface NewRenewalDetail {
 }
 
 /** The states in which a request has no decision left to wait for: any other and its renewal still waits. */
-const ENDED_STATES = ['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const;
+const ENDED_STATES = ['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const;
 
 /**
  * The one writer of `access_request_renewals`: the detail a request for a renewal adds to its request, and the record that was

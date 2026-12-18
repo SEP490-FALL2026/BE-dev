@@ -210,32 +210,6 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
     });
   });
 
-  describe('software that was not in the catalog (AC-10)', () => {
-    it('shows the level of control, the risk and the conclusion of the IT Admin, which the approver cannot change', async () => {
-      const { u } = await example();
-      const id = await h.staleRequest(u);
-      await h.ctx.sql.query(
-        `UPDATE access_request_assessments SET quote_valid_until = current_date + 1 WHERE request_id = $1`,
-        [id],
-      );
-      await h.sendOn([id], u.head.account).expect(201);
-
-      const view = h.dataOf<{
-        spendApproval: { assessment: Record<string, unknown>; request: { softwareName: string } };
-      }>(await h.approvalOf(id, h.boss.account).expect(200)).spendApproval;
-
-      expect(view.assessment).toMatchObject({
-        classification: 'PAID_LICENSED',
-        controlLevel: 'PARTIAL',
-        controlRiskNote: 'No export of usage',
-        equivalentTool: null,
-      });
-      expect(view.request.softwareName).toBe('Miro');
-      await h.saveAssessment(id, { controlLevel: 'FULL' }, h.boss.account).expect(403);
-      await h.completeAssessment(id, h.boss.account).expect(403);
-    });
-  });
-
   describe('approving and refusing (AC-2, AC-4, AC-12)', () => {
     it('approves, keeps the electronic record of the approver and the snapshot, and sends the request to the IT Admin (AC-2, AC-12)', async () => {
       const { u, version } = await example();
@@ -601,29 +575,6 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
 
       expect(audit.rows).toHaveLength(1);
       expect(audit.rows[0].after).toMatchObject({ blockReasons: 'OVER_RESERVE' });
-    });
-
-    it('BR-MF1-06i(iv): goes back to its head, with nothing decided, when its quote is no longer valid now', async () => {
-      const { u } = await example();
-      const id = await h.staleRequest(u);
-      // The quote was in force when it was sent on; the day it expires is a day later (made by hand to follow that).
-      await h.ctx.sql.query(
-        `UPDATE access_request_assessments SET quote_valid_until = current_date + 1 WHERE request_id = $1`,
-        [id],
-      );
-      await h.sendOn([id], u.head.account).expect(201);
-      await h.ctx.sql.query(
-        `UPDATE access_request_assessments SET quote_valid_until = current_date - 1 WHERE request_id = $1`,
-        [id],
-      );
-
-      const response = await approve(id).expect(409);
-
-      expect(h.codeOf(response)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
-      expect(h.detailsOf(response)).toMatchObject({ reasons: ['PRICE_EXPIRED'] });
-      expect(await records(id)).toEqual([]);
-      expect(await h.steps(id, 'SPEND_APPROVAL')).toEqual([expect.objectContaining({ state: 'CLOSED' })]);
-      expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
     });
   });
 });

@@ -132,22 +132,22 @@ describe('what the database refuses for the lines of a group request (g5-group-r
       expect(await insertLine(made, people[0])).toBe(CHECK);
     });
 
-    it.each([
-      ['internal software, which has no spend step', { branch: 'INTERNAL_FREE', planId: freePlanId }],
-      ['a plan not in the catalog yet', { branch: 'NEW_SOFTWARE', planId: null }],
-    ])('refuses a request for a group for %s', async (_name, over) => {
-      await h.ctx.sql.query('ROLLBACK').catch(() => undefined);
-      await h.ctx.sql.query('BEGIN');
-      let state: string | null = null;
-      try {
-        await makeRequest({ ...over, people: people.slice(0, 1) });
-      } catch (error) {
-        state = (error as { code?: string }).code ?? 'unknown';
-      }
-      await h.ctx.sql.query('ROLLBACK');
+    it.each([['internal software, which has no spend step', { branch: 'INTERNAL_FREE', planId: freePlanId }]])(
+      'refuses a request for a group for %s',
+      async (_name, over) => {
+        await h.ctx.sql.query('ROLLBACK').catch(() => undefined);
+        await h.ctx.sql.query('BEGIN');
+        let state: string | null = null;
+        try {
+          await makeRequest({ ...over, people: people.slice(0, 1) });
+        } catch (error) {
+          state = (error as { code?: string }).code ?? 'unknown';
+        }
+        await h.ctx.sql.query('ROLLBACK');
 
-      expect(state).toBe(CHECK);
-    });
+        expect(state).toBe(CHECK);
+      },
+    );
 
     it('refuses a person of a request for a group who has no line when the transaction commits', async () => {
       await h.ctx.sql.query('ROLLBACK').catch(() => undefined);

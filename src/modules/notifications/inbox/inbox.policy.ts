@@ -295,9 +295,17 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   PURCHASE_INVOICE_CONFIRMED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_RETURNED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_CONFIRM_OVERDUE: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth', 'dueOn'],
-  // The list of software of a department (`QĐ-110s`, `QĐ-110t`).
-  DEPARTMENT_SOFTWARE_PROPOSED: ['proposalId', 'departmentId', 'applicationId', 'planId'],
-  DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: ['proposalId', 'departmentId', 'applicationId', 'planId', 'decision', 'reason'],
+  // The list of software of a department (`QĐ-110s`, `QĐ-110t`, R2).
+  DEPARTMENT_SOFTWARE_PROPOSED: ['proposalId', 'departmentId', 'applicationId', 'planId', 'softwareName'],
+  DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: [
+    'proposalId',
+    'departmentId',
+    'applicationId',
+    'planId',
+    'softwareName',
+    'decision',
+    'reason',
+  ],
   // The admins a plan keeps at the vendor (`QĐ-110k`): how many are left; and a subscription that gained seats (`QĐ-110v`).
   VENDOR_ADMINS_BELOW_MINIMUM: ['planId', 'applicationId', 'adminCount'],
   WORKSPACE_ADMIN_NOT_WORKING: ['workspaceId', 'employeeId', 'workingAdminCount'],

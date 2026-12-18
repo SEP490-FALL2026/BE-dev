@@ -1,13 +1,17 @@
 import {
+  applicationMatchRefusal,
   catalogRefusal,
   decidedByRefusal,
   decisionRefusal,
   entryKey,
+  internalKindMismatchRefusal,
   mayChangeList,
   mayReadList,
+  newApplicationCatalogConflictRefusal,
   normalizedNote,
   proposerDepartment,
   repeatedItem,
+  sensitiveOpinionRefusal,
   type CatalogFacts,
 } from './department-software.policy';
 
@@ -163,5 +167,35 @@ describe('normalizedNote (what the database accepts, said before the insert so a
 
   it('refuses a character no text column keeps (NUL)', () => {
     expect(normalizedNote('a\u0000b')).toEqual({ refusal: 'ILLEGAL_CHARACTER' });
+  });
+});
+
+describe('NEW_APPLICATION proposal and acceptance rules (R2)', () => {
+  it('VD-6: refuses NEW_APPLICATION when the catalog already has a matching application', () => {
+    expect(newApplicationCatalogConflictRefusal(APP)).toBe('ALREADY_IN_CATALOG');
+    expect(newApplicationCatalogConflictRefusal(null)).toBeNull();
+  });
+
+  it('VD-9: requires non-empty securityOpinion when dataClass is SENSITIVE (MUT-1)', () => {
+    expect(sensitiveOpinionRefusal('SENSITIVE', null)).toBe('SECURITY_OPINION_REQUIRED');
+    expect(sensitiveOpinionRefusal('SENSITIVE', undefined)).toBe('SECURITY_OPINION_REQUIRED');
+    expect(sensitiveOpinionRefusal('SENSITIVE', '   ')).toBe('SECURITY_OPINION_REQUIRED');
+    expect(sensitiveOpinionRefusal('SENSITIVE', 'Approved with DPA')).toBeNull();
+    expect(sensitiveOpinionRefusal('INTERNAL', null)).toBeNull();
+    expect(sensitiveOpinionRefusal('PERSONAL', '')).toBeNull();
+  });
+
+  it('VD-12: requires K5 if and only if internalSoftware is true (MUT-3)', () => {
+    expect(internalKindMismatchRefusal(true, 'K5')).toBeNull();
+    expect(internalKindMismatchRefusal(true, 'K2')).toBe('KIND_MISMATCH');
+    expect(internalKindMismatchRefusal(false, 'K2')).toBeNull();
+    expect(internalKindMismatchRefusal(false, 'K1')).toBeNull();
+    expect(internalKindMismatchRefusal(false, 'K5')).toBe('KIND_MISMATCH');
+  });
+
+  it('requires the accepted applicationId to match the catalog lookup for the intake software', () => {
+    expect(applicationMatchRefusal(APP, APP)).toBeNull();
+    expect(applicationMatchRefusal(APP_2, APP)).toBe('APPLICATION_MISMATCH');
+    expect(applicationMatchRefusal(null, APP)).toBe('APPLICATION_MISMATCH');
   });
 });

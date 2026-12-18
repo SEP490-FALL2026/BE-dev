@@ -186,23 +186,6 @@ describe('sending requests on in a batch over PostgreSQL (US-06-14)', () => {
   });
 
   describe('a request that stops does not hold the others back (AC-9, AC-12)', () => {
-    it('BR-MF1-06i(iv): stays with the reason and without a step, and the head reads no figure of what is left (AC-9)', async () => {
-      const ok = await waiting();
-      const stale = await h.staleRequest(design);
-
-      const batch = await send([ok, stale]);
-
-      expect((await items(batch.id)).map((item) => [item.outcome, item.stopReason])).toEqual([
-        ['SENT_TO_APPROVER', null],
-        ['STOPPED', 'PRICE_EXPIRED'],
-      ]);
-      expect(await h.steps(stale, 'SPEND_APPROVAL')).toEqual([]);
-      const row = (await queue()).find((item) => item.requestId === stale);
-      expect(row).toMatchObject({ stage: 'BLOCKED', blockedReasons: ['PRICE_EXPIRED'], readyToSubmit: true });
-      const text = JSON.stringify((await h.spendQueue(design.head.account, { pageSize: 100 })).body);
-      expect(text).not.toMatch(/remaining|INSUFFICIENT|HIGH_VALUE|NO_ACTIVE_BUDGET|budget":\{/);
-    });
-
     it('QĐ-111an, R-4: an item an older release stored as stopped for want of a rate is read as the missing price it comes to, and the wire never carries RATE_MISSING', async () => {
       const legacy = await waiting();
       const batchId = (

@@ -4,7 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { pricingColumns } from './access-request-pricing.mapper';
 import { SELECT_REQUEST, toRecord } from './access-request-record.mapper';
-import type { AccessRequestBranchCode, RequestPolicy } from './access-request.policy';
+import type { RequestPolicy } from './access-request.policy';
 import { requestPolicyJson } from './access-request.json';
 import {
   ENDED_STATES,
@@ -162,65 +162,6 @@ export class AccessRequestRepo {
     return markRequestOneStep(tx, id, oneStepReason);
   }
 
-  async addAssessmentStep(
-    tx: DbTx,
-    requestId: string,
-    assignee: string | null,
-    slaWorkingDays: number,
-    now: Date,
-  ): Promise<void> {
-    const existing = await tx.accessRequestStep.findFirst({
-      where: { requestId, kind: 'IT_ASSESSMENT' },
-      select: { id: true },
-    });
-    if (existing) return;
-    await this.createAssessmentStep(tx, { requestId, sequence: 2, assignee, slaWorkingDays, now });
-  }
-
-  /** Whether the IT Admin sent the proposal back to its sender at the assessment: the last step of the assessment is closed (`QĐ-111ap`, R-24). */
-  async assessmentSentBack(tx: DbTx, requestId: string): Promise<boolean> {
-    const last = await tx.accessRequestStep.findFirst({
-      where: { requestId, kind: 'IT_ASSESSMENT' },
-      orderBy: { sequence: 'desc' },
-      select: { state: true },
-    });
-
-    return last?.state === 'CLOSED';
-  }
-
-  /** A new step of the assessment after the one that was sent back, given to the IT Admin in charge or left waiting for one; the closed step stays as the record. */
-  async reopenAssessmentStep(
-    tx: DbTx,
-    input: { requestId: string; assignee: string | null; slaWorkingDays: number; now: Date },
-  ): Promise<void> {
-    const last = await tx.accessRequestStep.aggregate({
-      where: { requestId: input.requestId },
-      _max: { sequence: true },
-    });
-    await this.createAssessmentStep(tx, { ...input, sequence: (last._max.sequence ?? 1) + 1 });
-  }
-
-  private async createAssessmentStep(
-    tx: DbTx,
-    input: { requestId: string; sequence: number; assignee: string | null; slaWorkingDays: number; now: Date },
-  ): Promise<void> {
-    const { assignee, now } = input;
-    await tx.accessRequestStep.create({
-      data: {
-        requestId: input.requestId,
-        kind: 'IT_ASSESSMENT',
-        sequence: input.sequence,
-        state: assignee === null ? 'WAITING' : 'PENDING',
-        assigneeEmployeeId: assignee,
-        routingRow: 9,
-        waitingReason: assignee === null ? 'NO_IT_ADMIN_IN_CHARGE' : null,
-        slaWorkingDays: input.slaWorkingDays,
-        createdAt: now,
-        assignedAt: assignee === null ? null : now,
-      },
-    });
-  }
-
   /**
    * Adds a need step after the ones the request has: a request for a group has one for the people the head decides on and one for
    * the head themselves, which a different person decides (`US-05-03` AC-8). Returns its id.
@@ -337,54 +278,16 @@ export class AccessRequestRepo {
     });
   }
 
-  /** Writes what the request costs and moves it on, together: the IT Admin completing the assessment prices it (`US-05-06`). */
-  async setPriced(tx: DbTx, id: string, pricing: PricingRecord, state: AccessRequestState): Promise<void> {
-    await tx.accessRequest.update({ where: { id }, data: { ...pricingColumns(pricing), state } });
-  }
-
-  /**
-   * The software of a proposal is registered (`US-05-20`): the request takes the plan, and the branch, chain, price and state
-   * that go with what was decided, together.
-   */
-  async setRegistered(
-    tx: DbTx,
-    id: string,
-    registration: {
-      planId: string;
-      branch: AccessRequestBranchCode;
-      policy: RequestPolicy;
-      pricing: PricingRecord;
-      state: AccessRequestState;
-    },
-  ): Promise<void> {
-    await tx.accessRequest.update({
-      where: { id },
-      data: {
-        planId: registration.planId,
-        branch: registration.branch,
-        policy: requestPolicyJson.encode(registration.policy),
-        state: registration.state,
-        ...pricingColumns(registration.pricing),
-      },
-    });
-  }
-
   /** Writes a new price over the old one: the day the money goes out changed (`QĐ-82n`, `US-05-04` AC-16). */
   async setPricing(tx: DbTx, id: string, pricing: PricingRecord): Promise<void> {
     await tx.accessRequest.update({ where: { id }, data: pricingColumns(pricing) });
   }
 
   /**
-   * The time of use of the request, in months, after a supplementary file shortened it (`QĐ-111i`) or null when the plan concluded for a proposal
-   * is bought once and takes none; the price is written by `setPricing`.
+   * The time of use of the request, in months, after a supplementary file shortened it (`QĐ-111i`); the price is written by `setPricing`.
    */
   async setTermMonths(tx: DbTx, id: string, termMonths: number | null, termUntilYearEnd = false): Promise<void> {
     await tx.accessRequest.update({ where: { id }, data: { termMonths, termUntilYearEnd } });
-  }
-
-  /** Links the plan registered in the catalog to a proposal that waits for its grant (`US-05-06` AC-8). */
-  async setPlan(tx: DbTx, id: string, planId: string): Promise<void> {
-    await tx.accessRequest.update({ where: { id }, data: { planId } });
   }
 
   /**
@@ -401,7 +304,7 @@ export class AccessRequestRepo {
        WHERE r.plan_id = ${planId}::uuid AND b.employee_id = ANY(${[...employeeIds]}::uuid[])
          AND r.type IN ('GRANT', 'GROUP_GRANT') AND r.state <> 'DRAFT'
          AND (
-           (r.type = 'GRANT' AND r.state NOT IN ('REJECTED', 'IT_REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'COMPLETED'))
+           (r.type = 'GRANT' AND r.state NOT IN ('REJECTED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'COMPLETED'))
            OR (r.type = 'GROUP_GRANT'
                AND l.state NOT IN ('NEED_REJECTED', 'SPEND_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'DROPPED', 'CANCELLED'))
          )`;

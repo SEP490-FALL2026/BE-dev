@@ -11,8 +11,6 @@ const paid = (state: AccessRequestState, departmentId = OLD) =>
   ({ type: 'GRANT', branch: 'PAID_IN_CATALOG', departmentId, state }) as const;
 const free = (state: AccessRequestState, departmentId = OLD) =>
   ({ type: 'GRANT', branch: 'INTERNAL_FREE', departmentId, state }) as const;
-const proposal = (state: AccessRequestState) =>
-  ({ type: 'GRANT', branch: 'NEW_SOFTWARE', departmentId: OLD, state }) as const;
 const group = (departmentId = OLD) =>
   ({ type: 'GROUP_GRANT', branch: 'PAID_IN_CATALOG', departmentId, state: 'AWAITING_EXECUTION' }) as const;
 
@@ -22,7 +20,6 @@ describe('what the system does to the request of a person who is gone', () => {
     it.each<AccessRequestState>([
       'PENDING',
       'WAITING_CONTROLLED',
-      'AWAITING_IT_ASSESSMENT',
       'AWAITING_SPEND_SUBMISSION',
       'AWAITING_SPEND_DECISION',
       'AWAITING_REQUESTER_REVISION',
@@ -43,14 +40,13 @@ describe('what the system does to the request of a person who is gone', () => {
       expect(verdictOf(ALL, { ...renewal, branch: 'INTERNAL_FREE' }, null)).toBe('NEEDS_IT_CHECK');
     });
 
-    it('cancels what is free (K5), a proposal of new software (case B) and a request to go on using, whatever the department', () => {
+    it('cancels what is free (K5) and a request to go on using, whatever the department', () => {
       expect(verdictOf(ALL, free('AWAITING_EXECUTION'), null)).toBe('CANCEL');
       expect(verdictOf(ALL, free('PENDING', NEW), null)).toBe('CANCEL');
-      expect(verdictOf(ALL, proposal('AWAITING_IT_ASSESSMENT'), null)).toBe('CANCEL');
       expect(verdictOf(ALL, { ...paid('AWAITING_SPEND_DECISION'), type: 'RENEWAL' }, null)).toBe('CANCEL');
     });
 
-    it.each<AccessRequestState>(['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'DRAFT'])(
+    it.each<AccessRequestState>(['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED', 'DRAFT'])(
       'leaves a request that is over or is a draft (%s)',
       (state) => {
         expect(verdictOf(ALL, paid(state), null)).toBe('SKIP');
@@ -77,23 +73,9 @@ describe('what the system does to the request of a person who is gone', () => {
       );
     });
 
-    it('leaves a request of the new department, a free one (K5) and a proposal of new software not priced yet', () => {
+    it('leaves a request of the new department and a free one (K5)', () => {
       expect(verdictOf(OLD_DEPARTMENT, paid('PENDING', NEW), null)).toBe('SKIP');
       expect(verdictOf(OLD_DEPARTMENT, free('AWAITING_EXECUTION'), null)).toBe('SKIP');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('PENDING'), null)).toBe('SKIP');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('WAITING_CONTROLLED'), null)).toBe('SKIP');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('AWAITING_IT_ASSESSMENT'), null)).toBe('SKIP');
-    });
-
-    it('cancels a proposal of new software (case B) the IT Admin priced with a payment: it is a paid request of the old department (QĐ-110o, BR-MF3-03)', () => {
-      expect(verdictOf(OLD_DEPARTMENT, proposal('AWAITING_SPEND_SUBMISSION'), null)).toBe('CANCEL');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('AWAITING_SPEND_DECISION'), null)).toBe('CANCEL');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('AWAITING_EXECUTION'), null)).toBe('CANCEL');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('EXECUTING'), null)).toBe('NEEDS_IT_CHECK');
-      expect(verdictOf(OLD_DEPARTMENT, proposal('AWAITING_IT_CLOSE'), null)).toBe('NEEDS_IT_CHECK');
-      expect(verdictOf(OLD_DEPARTMENT, { ...proposal('AWAITING_SPEND_DECISION'), departmentId: NEW }, null)).toBe(
-        'SKIP',
-      );
     });
 
     it('leaves the request of a service account: it follows the department that owns it, not the person', () => {

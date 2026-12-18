@@ -5,7 +5,7 @@ const request: RequestFacts = {
   id: 'req-1',
   organizationId: 'org-1',
   type: 'GRANT',
-  branch: 'NEW_SOFTWARE',
+  branch: 'PAID_IN_CATALOG',
   requesterEmployeeId: 'emp-1',
   beneficiaryEmployeeIds: ['emp-1'],
   departmentId: 'dept-1',

@@ -7,7 +7,7 @@ import { ACCESS_REQUEST_BRANCHES, CHAIN_STEPS, type RequestPolicy } from './acce
  * column stays, the model has one amount for one year).
  */
 
-/** The shape of the `policy` of a request that has been sent, as `policyFor` and `proposalPolicy` write it. A draft keeps its content there instead and is never read through this. */
+/** The shape of the `policy` of a request that has been sent, as `policyFor` writes it. A draft keeps its content there instead and is never read through this. */
 const policySchema = z.object({
   version: z.number().int(),
   branch: z.enum(ACCESS_REQUEST_BRANCHES),

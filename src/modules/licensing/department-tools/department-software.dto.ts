@@ -57,12 +57,84 @@ export const softwareListChangesBodySchema = z
 
 const reasonSchema = plainText;
 
-/** The proposal of the head: a place of the catalog and why. The department is the one the head leads (SPEC P18). */
-export const softwareProposalBodySchema = z.strictObject({
+const boundedText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => !value.includes('\u0000'), 'The text holds a character no text keeps.');
+
+const optionalBoundedText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((value) => !value.includes('\u0000'), 'The text holds a character no text keeps.')
+    .nullish();
+
+const httpsUrlSchema = boundedText(500).refine((value) => {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, 'Must be an https URL.');
+
+const dataClassSchema = z.enum(['NONE', 'INTERNAL', 'PERSONAL', 'SENSITIVE']);
+const controlLevelSchema = z.enum(['FULL', 'PARTIAL', 'UNCONTROLLABLE']);
+const securityEvidenceSchema = z.enum(['SOC2', 'ISO27001', 'OTHER', 'NONE']);
+
+export const catalogProposalBodySchema = z.strictObject({
+  kind: z.literal('CATALOG').optional(),
   applicationId: z.uuid(),
   planId: z.uuid().nullish(),
   reason: reasonSchema,
 });
+
+export const newApplicationProposalBodySchema = z.strictObject({
+  kind: z.literal('NEW_APPLICATION'),
+  softwareName: boundedText(200),
+  homepageUrl: httpsUrlSchema,
+  vendorName: boundedText(200),
+  purpose: boundedText(2000),
+  expectedUsers: z.number().int().min(1).max(10000),
+  dataClass: dataClassSchema,
+  needsSso: z.boolean(),
+  integrationNote: optionalBoundedText(1000),
+  alternativesConsidered: boundedText(2000),
+  internalSoftware: z.boolean(),
+  expectedPlanNote: optionalBoundedText(500),
+  referenceUrl: httpsUrlSchema.nullish(),
+  reason: reasonSchema,
+});
+
+/** The proposal of the head: a place of the catalog (default CATALOG) or a NEW_APPLICATION for IT review (SPEC P18, R2). */
+export const softwareProposalBodySchema = z.union([catalogProposalBodySchema, newApplicationProposalBodySchema]);
+
+export const newApplicationAcceptanceBodySchema = z.strictObject({
+  applicationId: z.uuid(),
+  planId: z.uuid(),
+  review: z.strictObject({
+    adminConsole: z.boolean(),
+    sso: z.boolean(),
+    memberExport: z.boolean(),
+    controlLevel: controlLevelSchema,
+    securityEvidence: securityEvidenceSchema,
+    dataLocation: boundedText(200),
+    securityOpinion: optionalBoundedText(2000),
+  }),
+});
+
+export const newApplicationAcceptanceOpenApiSchema = (() => {
+  const schema = z.toJSONSchema(newApplicationAcceptanceBodySchema, {
+    target: 'openapi-3.0',
+    io: 'input',
+  }) as Record<string, unknown>;
+  delete schema.$schema;
+
+  return schema;
+})();
 
 /** The rejection of a proposal: the reason is required (`QĐ-110t`). */
 export const softwareProposalRejectionBodySchema = z.strictObject({ reason: reasonSchema });
@@ -89,11 +161,37 @@ export const softwareEntrySchema = z.strictObject({
 
 const personSchema = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
 
+const newApplicationIntakeWireSchema = z.strictObject({
+  softwareName: z.string(),
+  homepageUrl: z.string(),
+  vendorName: z.string(),
+  purpose: z.string(),
+  expectedUsers: z.number().int(),
+  dataClass: dataClassSchema,
+  needsSso: z.boolean(),
+  integrationNote: z.string().nullable(),
+  alternativesConsidered: z.string(),
+  internalSoftware: z.boolean(),
+  expectedPlanNote: z.string().nullable(),
+  referenceUrl: z.string().nullable(),
+});
+
+const newApplicationReviewWireSchema = z.strictObject({
+  adminConsole: z.boolean(),
+  sso: z.boolean(),
+  memberExport: z.boolean(),
+  controlLevel: controlLevelSchema,
+  securityEvidence: securityEvidenceSchema,
+  dataLocation: z.string(),
+  securityOpinion: z.string().nullable(),
+});
+
 export const softwareProposalSchema = z.strictObject({
   proposalId: z.uuid(),
+  kind: z.enum(['CATALOG', 'NEW_APPLICATION']),
   department: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),
-  applicationId: z.uuid(),
-  applicationName: z.string(),
+  applicationId: z.uuid().nullable(),
+  applicationName: z.string().nullable(),
   applicationLogoUrl: z.string().nullable().meta({
     description:
       'The https link to the logo image that the IT Admin pasted, or null. The server never checks it: it may be broken, so show the first letter of the name when the image does not load.',
@@ -101,6 +199,8 @@ export const softwareProposalSchema = z.strictObject({
   planId: z.uuid().nullable(),
   planName: z.string().nullable(),
   reason: z.string(),
+  intake: newApplicationIntakeWireSchema.nullable(),
+  review: newApplicationReviewWireSchema.nullable(),
   state: z.enum(['PENDING', 'ACCEPTED', 'REJECTED']),
   proposedBy: personSchema,
   proposedAt: z.string(),
@@ -118,10 +218,24 @@ const paginationSchema = z.strictObject({
 export type SoftwareEntryWire = z.output<typeof softwareEntrySchema>;
 export type SoftwareProposalWire = z.output<typeof softwareProposalSchema>;
 
+export type SoftwareProposalBodyInput = z.output<typeof softwareProposalBodySchema>;
+export type NewApplicationAcceptanceBodyInput = z.output<typeof newApplicationAcceptanceBodySchema>;
+
+function namedZodDto<T extends z.ZodType>(name: string, schema: T) {
+  const dto = createZodDto(schema);
+  Object.defineProperty(dto, 'name', { value: name });
+
+  return dto;
+}
+
 export class DepartmentSoftwareIdParamDto extends createZodDto(idParamSchema) {}
 export class DepartmentSoftwareQueryDto extends createZodDto(pageQuerySchema) {}
 export class DepartmentSoftwareChangesBodyDto extends createZodDto(softwareListChangesBodySchema) {}
-export class DepartmentSoftwareProposalBodyDto extends createZodDto(softwareProposalBodySchema) {}
+export const DepartmentSoftwareProposalBodyDto = namedZodDto(
+  'DepartmentSoftwareProposalBodyDto',
+  softwareProposalBodySchema,
+);
+export type DepartmentSoftwareProposalBodyDto = z.infer<typeof softwareProposalBodySchema>;
 export class DepartmentSoftwareRejectionBodyDto extends createZodDto(softwareProposalRejectionBodySchema) {}
 export class DepartmentSoftwareProposalQueryDto extends createZodDto(softwareProposalListQuerySchema) {}
 

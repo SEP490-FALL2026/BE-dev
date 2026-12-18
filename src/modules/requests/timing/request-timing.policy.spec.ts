@@ -66,12 +66,11 @@ describe('the time a request took (US-05-15 AC-1, AC-6, AC-11)', () => {
     });
   });
 
-  it('has no time of Finance (its review is retired) and at most one segment of each of the five kinds, a step of before ignored', () => {
+  it('has no time of Finance (its review is retired) and at most one segment of each of the four kinds, a step of before ignored', () => {
     const { segments } = timingsOf(
       paid({
         steps: [
           step('NEED', 'APPROVED', at(1), at(2)),
-          step('IT_ASSESSMENT', 'COMPLETED', at(2), at(3)),
           step('FINANCE_REVIEW', 'COMPLETED', at(5), at(5, 12)),
           step('FINANCE_REVIEW', 'COMPLETED', at(5, 13), at(5, 15)),
           step('SPEND_APPROVAL', 'APPROVED', at(5, 16), at(6, 10)),
@@ -79,31 +78,7 @@ describe('the time a request took (US-05-15 AC-1, AC-6, AC-11)', () => {
       }),
     );
 
-    expect(segments.map((segment) => segment.kind)).toEqual([
-      'NEED',
-      'IT_ASSESSMENT',
-      'QUEUE_WAIT',
-      'SPEND_DECISION',
-      'GRANT',
-    ]);
-  });
-
-  it('takes the assessment of the IT Admin into the approval of new software', () => {
-    const timings = timingsOf(
-      paid({
-        steps: [
-          step('NEED', 'APPROVED', at(1), at(2)),
-          step('IT_ASSESSMENT', 'COMPLETED', at(2), at(4)),
-          step('SPEND_APPROVAL', 'APPROVED', at(5), at(6)),
-        ],
-      }),
-    );
-
-    expect(timings.approvedAt).toEqual(at(6));
-    expect(timings.segments.find((segment) => segment.kind === 'IT_ASSESSMENT')).toMatchObject({
-      startedAt: at(2),
-      endedAt: at(4),
-    });
+    expect(segments.map((segment) => segment.kind)).toEqual(['NEED', 'QUEUE_WAIT', 'SPEND_DECISION', 'GRANT']);
   });
 
   it('counts a request in the indicator only when the task of the grant was completed', () => {
@@ -129,7 +104,6 @@ describe('the time a request took (US-05-15 AC-1, AC-6, AC-11)', () => {
       'AWAITING_SPEND_SUBMISSION',
       'AWAITING_SPEND_DECISION',
       'REJECTED',
-      'IT_REJECTED',
       'WITHDRAWN',
     ]) {
       const timings = timingsOf({

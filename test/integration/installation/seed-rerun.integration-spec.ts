@@ -51,15 +51,13 @@ const EXPECTED_COUNTS = {
   superAdminPlacements: 0,
   // D-v6-1 + D2 §14.4: +2 staff (NV-ENG8 REVOKING transfer, NV-ENG9 CLOSED transfer) -> 26 total.
   employees: 26,
-  // D-v6-2 + FIX-1 C: Slack/Zoom/Adobe removed, Claude Team 2 lines + Figma Professional 2 lines -> 9 active apps, 15 active plans, 8 subscriptions, 4 lots.
-  catalog: { applications: 9, plans: 15, subscriptions: 8, lots: 4 },
+  // D-v6-2 + FIX-1 C + R2: +1 internal app HR Portal (K5) from accepted NEW_APPLICATION proposal -> 10 active apps, 16 active plans.
+  catalog: { applications: 10, plans: 16, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
-    AWAITING_REQUESTER_REVISION: 3,
+    AWAITING_REQUESTER_REVISION: 2,
     PENDING: 3,
     WAITING_CONTROLLED: 3,
-    AWAITING_IT_ASSESSMENT: 2,
-    IT_REJECTED: 2,
     AWAITING_SPEND_SUBMISSION: 9,
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
@@ -90,8 +88,8 @@ const EXPECTED_COUNTS = {
   nextYearBudget: { versions: 4, proposals: { REVIEWED: 2, SUBMITTED: 1 } },
   // D-v6-6: +1 RECORDED, +1 REJECTED notice for >= 2 each state.
   personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 2, REJECTED: 2 },
-  // D-v6-7: +1 REJECTED software proposal (P06) for >= 2 each state.
-  softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 2 },
+  // D-v6-7 + R2: +1 PENDING (Miro), +1 ACCEPTED (HR Portal) NEW_APPLICATION proposals.
+  softwareProposals: { PENDING: 3, ACCEPTED: 3, REJECTED: 2 },
   // D-v6-8: +1 WAITING_PROVIDER SaaS issue (S10) for >= 2 each state.
   saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 2, RESOLVED: 2, DUPLICATE: 2 },
   // D-v6-9: +1 COMPLETED return (T04) for >= 2 each state.

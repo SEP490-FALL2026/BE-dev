@@ -2,36 +2,6 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 
 export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
-    action: 'ACCESS_REQUEST.ASSESSMENT_COMPLETED',
-    label: 'Hoàn tất thẩm định kỹ thuật yêu cầu phần mềm',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.ASSESSMENT_REJECTED',
-    label: 'Từ chối yêu cầu tại bước thẩm định kỹ thuật',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.ASSESSMENT_REQUESTED',
-    label: 'Chuyển yêu cầu sang bước thẩm định kỹ thuật',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.ASSESSMENT_RETURNED',
-    label: 'Trả lại yêu cầu tại bước thẩm định kỹ thuật',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.ASSESSMENT_SAVED',
-    label: 'Lưu nháp kết quả thẩm định kỹ thuật',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
     action: 'ACCESS_REQUEST.BUDGET_CHECKED',
     label: 'Kiểm tra khả năng đáp ứng ngân sách cho yêu cầu',
     module: 'requests',
@@ -40,12 +10,6 @@ export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
     action: 'ACCESS_REQUEST.CANCELLED',
     label: 'Hủy yêu cầu cấp hoặc gia hạn phần mềm',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.CATALOG_LINKED',
-    label: 'Liên kết phần mềm hoặc gói từ yêu cầu vào danh mục',
     module: 'requests',
     resourceTypes: ['ACCESS_REQUEST'],
   },
@@ -94,12 +58,6 @@ export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
     action: 'ACCESS_REQUEST.GROUP_RESOLVED',
     label: 'Chốt kết quả tổng hợp yêu cầu nhóm phần mềm',
-    module: 'requests',
-    resourceTypes: ['ACCESS_REQUEST'],
-  },
-  {
-    action: 'ACCESS_REQUEST.INTERNAL_SOFTWARE_REGISTERED',
-    label: 'Ghi nhận phần mềm nội bộ hoàn tất bước nhập kho',
     module: 'requests',
     resourceTypes: ['ACCESS_REQUEST'],
   },

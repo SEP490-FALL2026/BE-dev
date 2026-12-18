@@ -26,7 +26,6 @@ const row = (request: Record<string, unknown> = {}): Row =>
       requesterEmployeeId: 'emp-1',
       beneficiaries: [{ employeeId: 'emp-2' }],
       costCenterId: 'cc-1',
-      proposal: null,
       _count: { beneficiaries: 1 },
       amountMinor: 123456n,
       amountCurrency: 'VND',
@@ -99,19 +98,18 @@ describe('a row of the queue of the spending approver (US-06-01 AC-1)', () => {
     expect(wire).not.toHaveProperty('samePersonAsSpend');
   });
 
-  it('has no one person it is for when it is a group, no amount when it is not priced yet, and no plan for a proposal', () => {
+  it('has no one person it is for when it is a group and no amount when it is not priced yet', () => {
     const summary = approvalSummaryOf(
       row({
         type: 'GROUP_GRANT',
         amountMinor: null,
         amountCurrency: null,
         planId: null,
-        proposal: { softwareName: 'Lạ' },
       }),
       lookups({ batches: new Map() }),
     );
 
-    expect(summary).toMatchObject({ beneficiary: null, amount: null, plan: null, softwareName: 'Lạ', batchId: null });
+    expect(summary).toMatchObject({ beneficiary: null, amount: null, plan: null, softwareName: null, batchId: null });
   });
 
   it.each([
@@ -156,9 +154,7 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
         needDecision: { decidedByEmployeeId: 'emp-4', decidedAt: new Date('2026-10-02T00:00:00Z'), reason: null },
       },
       decision: null,
-      assessment: null,
       termCost: null,
-      softwareName: null,
       plans: [
         { planId: 'plan-1', planName: 'Team', applicationName: 'Tool' },
         { planId: 'plan-2', planName: 'Free', applicationName: 'Other' },
@@ -236,16 +232,9 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
     expect(wire.step).not.toHaveProperty('noIndependentReview');
   });
 
-  it('shows the assessment with the equivalent tool, and what was decided with who decided it', () => {
+  it('shows what was decided with who decided it', () => {
     const wire = approvalDetailOf(
       facts({
-        assessment: {
-          classification: 'EXTERNAL',
-          controlLevel: 'FULL',
-          controlRiskNote: null,
-          dataSensitivity: 'LOW',
-          equivalentPlanId: 'plan-2',
-        },
         decision: {
           decision: 'APPROVED',
           reason: null,
@@ -255,7 +244,7 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
       }),
     );
 
-    expect(wire.assessment).toMatchObject({ equivalentTool: { planId: 'plan-2', planName: 'Free' } });
+    expect(wire.assessment).toBeNull();
     expect(wire.decision).toMatchObject({ decision: 'APPROVED', decidedBy: person('emp-3') });
   });
 
@@ -273,11 +262,9 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
 });
 
 describe('what is looked up for the detail of one request (US-06-01 AC-3, AC-9)', () => {
-  it('reads the plan of the request and the equivalent tool of its assessment, and nothing for a proposal without either', () => {
-    expect(detailPlanIds({ planId: 'plan-1' }, { equivalentPlanId: 'plan-2' })).toEqual(['plan-1', 'plan-2']);
-    expect(detailPlanIds({ planId: null }, { equivalentPlanId: 'plan-2' })).toEqual(['plan-2']);
-    expect(detailPlanIds({ planId: 'plan-1' }, null)).toEqual(['plan-1']);
-    expect(detailPlanIds({ planId: null }, { equivalentPlanId: null })).toEqual([]);
+  it('reads the plan of the request, and nothing when it has none', () => {
+    expect(detailPlanIds({ planId: 'plan-1' })).toEqual(['plan-1']);
+    expect(detailPlanIds({ planId: null })).toEqual([]);
   });
 
   it('names the people of the step: who holds it, who sent it, who it is for, who confirmed the need and who decided the spend', () => {

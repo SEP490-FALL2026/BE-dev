@@ -10,7 +10,7 @@ interface RequestMetaRow {
   state: string;
 }
 
-describe('W1-17 edge cases: (d) blocked re-check, (e) Case B IT assessment, (i) group exit path (integration, real PostgreSQL)', () => {
+describe('W1-17 edge cases: (d) blocked re-check, (i) group exit path (integration, real PostgreSQL)', () => {
   let paid: string;
   let counter = 0;
 
@@ -89,43 +89,6 @@ describe('W1-17 edge cases: (d) blocked re-check, (e) Case B IT assessment, (i) 
       });
       expect(await h.stepOf(sent.id, 'NEED')).toMatchObject({ id: needStep.id, state: 'NOT_REQUIRED' });
       expect(await h.steps(sent.id, 'SPEND_APPROVAL')).toEqual([]);
-    });
-  });
-
-  describe('(e) Case B (NEW_SOFTWARE) in AWAITING_IT_ASSESSMENT', () => {
-    it('(e) stays in AWAITING_IT_ASSESSMENT when requester becomes head, then converts to ONE_STEP -> AWAITING_SPEND_DECISION when IT completes assessment', async () => {
-      const u = await unit();
-      await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-      const proposal = await h.proposed(u.member, { termMonths: 1 });
-      await h.decide(proposal.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      expect(await h.state(proposal.id)).toBe('AWAITING_IT_ASSESSMENT');
-
-      await h.makeHead(u.department, u.member);
-
-      expect(await requestMeta(proposal.id)).toEqual({
-        routing_mode: 'VIA_HEAD',
-        one_step_reason: null,
-        state: 'AWAITING_IT_ASSESSMENT',
-      });
-      expect(await h.steps(proposal.id, 'SPEND_APPROVAL')).toEqual([]);
-
-      await h.saveAssessment(proposal.id, h.assessmentBody(), h.it1).expect(200);
-      await h.completeAssessment(proposal.id, h.it1).expect(200);
-
-      expect(await requestMeta(proposal.id)).toEqual({
-        routing_mode: 'ONE_STEP',
-        one_step_reason: 'REQUESTER_IS_HEAD',
-        state: 'AWAITING_SPEND_DECISION',
-      });
-      expect(await h.steps(proposal.id, 'SPEND_APPROVAL')).toHaveLength(1);
-      const audits = await h.audit('ACCESS_REQUEST.STEP_NOT_REQUIRED', proposal.id);
-      expect(audits).toHaveLength(1);
-      expect(audits[0].after).toMatchObject({
-        requestId: proposal.id,
-        trigger: 'ASSESSMENT_COMPLETED',
-        oneStepReason: 'REQUESTER_IS_HEAD',
-        requesterBecameHead: true,
-      });
     });
   });
 

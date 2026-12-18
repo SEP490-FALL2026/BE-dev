@@ -1,16 +1,22 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
+import { VALIDATION_ERROR_BODY } from '../../../infrastructure/http/pipes/zod-validation.pipe';
 import { toLicensingApiException } from '../licensing.http-errors';
 import { DepartmentSoftwareNoteInvalidError, DepartmentSoftwareNotInCatalogError } from '../public/licensing.errors';
 import {
+  DepartmentSoftwareAcceptanceInvalidError,
+  DepartmentSoftwareAlreadyInCatalogError,
   DepartmentSoftwareAlreadyListedError,
+  DepartmentSoftwareApplicationMismatchError,
   DepartmentSoftwareEntryNotFoundError,
+  DepartmentSoftwareKindMismatchError,
   DepartmentSoftwareNotInChargeError,
   DepartmentSoftwareOwnProposalError,
   DepartmentSoftwareProposalDecidedError,
   DepartmentSoftwareProposalNotFoundError,
   DepartmentSoftwareProposalOpenError,
+  DepartmentSoftwareSecurityOpinionRequiredError,
 } from './department-software.errors';
 
 /**
@@ -78,6 +84,38 @@ export function toDepartmentSoftwareApiException(error: unknown): unknown {
       message: error.message,
     });
   }
+  if (error instanceof DepartmentSoftwareAlreadyInCatalogError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'DEPARTMENT_SOFTWARE.ALREADY_IN_CATALOG',
+      message: error.message,
+      details: { applicationId: error.applicationId },
+    });
+  }
+  if (error instanceof DepartmentSoftwareSecurityOpinionRequiredError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'DEPARTMENT_SOFTWARE.SECURITY_OPINION_REQUIRED',
+      message: error.message,
+    });
+  }
+  if (error instanceof DepartmentSoftwareApplicationMismatchError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'DEPARTMENT_SOFTWARE.APPLICATION_MISMATCH',
+      message: error.message,
+      details: { expectedName: error.expectedName, expectedHost: error.expectedHost },
+    });
+  }
+  if (error instanceof DepartmentSoftwareKindMismatchError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'DEPARTMENT_SOFTWARE.KIND_MISMATCH',
+      message: error.message,
+    });
+  }
+  if (error instanceof DepartmentSoftwareAcceptanceInvalidError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      ...VALIDATION_ERROR_BODY,
+      details: { issues: [...error.issues] },
+    });
+  }
 
   return toLicensingApiException(error);
 }
@@ -96,4 +134,8 @@ export const DEPARTMENT_SOFTWARE_ERROR_EXAMPLES = {
   OWN_PROPOSAL: example(new DepartmentSoftwareOwnProposalError()),
   PROPOSAL_ALREADY_OPEN: example(new DepartmentSoftwareProposalOpenError()),
   PROPOSAL_NOT_PENDING: example(new DepartmentSoftwareProposalDecidedError()),
+  ALREADY_IN_CATALOG: example(new DepartmentSoftwareAlreadyInCatalogError('application-id')),
+  SECURITY_OPINION_REQUIRED: example(new DepartmentSoftwareSecurityOpinionRequiredError()),
+  APPLICATION_MISMATCH: example(new DepartmentSoftwareApplicationMismatchError('Miro', 'miro.com')),
+  KIND_MISMATCH: example(new DepartmentSoftwareKindMismatchError()),
 } as const;

@@ -10,18 +10,6 @@ const group = { ...base, lines: [{ employeeId: ID }] };
 const cases: Array<[string, string, string, object]> = [
   ['preview', '/api/v1/access-requests/preview', 'EMPLOYEE', { planId: ID }],
   ['submit', '/api/v1/access-requests', 'EMPLOYEE', base],
-  [
-    'propose',
-    '/api/v1/access-requests/proposals',
-    'EMPLOYEE',
-    {
-      softwareName: 'Tool',
-      homepageUrl: 'https://example.test',
-      purpose: 'Work',
-      dataDescription: 'None',
-      expectedUsers: 1,
-    },
-  ],
   ['draft', '/api/v1/access-requests/drafts', 'EMPLOYEE', { kind: 'INDIVIDUAL', ...base }],
   [
     'renewal',

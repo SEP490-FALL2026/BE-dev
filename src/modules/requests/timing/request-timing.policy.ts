@@ -14,7 +14,7 @@ export interface TimingFacts {
   queueSentAt: Date | null;
 }
 
-export type SegmentKind = 'NEED' | 'IT_ASSESSMENT' | 'QUEUE_WAIT' | 'SPEND_DECISION' | 'GRANT';
+export type SegmentKind = 'NEED' | 'QUEUE_WAIT' | 'SPEND_DECISION' | 'GRANT';
 
 export interface TimingSegment {
   kind: SegmentKind;
@@ -40,7 +40,7 @@ export interface RequestTimings {
 }
 
 /** The kinds of step that end a stretch of waiting in the queue of the head: what the request waited for before it could be sent on. */
-const QUEUE_MARKER_KINDS: ReadonlySet<TimingStepKind> = new Set(['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL']);
+const QUEUE_MARKER_KINDS: ReadonlySet<TimingStepKind> = new Set(['NEED', 'SPEND_APPROVAL']);
 
 const seconds = (from: Date, to: Date): number => Math.round((to.getTime() - from.getTime()) / 1000);
 
@@ -88,13 +88,8 @@ export function timingsOf(facts: TimingFacts): RequestTimings {
   const approvedAt = approvedAtOf(facts);
   const completedAt = facts.grantCompletedAt;
   const segments: TimingSegment[] = [];
-  for (const [kind, stepKind] of [
-    ['NEED', 'NEED'],
-    ['IT_ASSESSMENT', 'IT_ASSESSMENT'],
-  ] as const) {
-    const step = latest(facts.steps, stepKind);
-    if (step) segments.push(segment(kind, step.createdAt, step.decidedAt));
-  }
+  const needStep = latest(facts.steps, 'NEED');
+  if (needStep) segments.push(segment('NEED', needStep.createdAt, needStep.decidedAt));
   const queue = queueWait(facts);
   if (queue) segments.push(queue);
   const spend = latest(facts.steps, 'SPEND_APPROVAL');

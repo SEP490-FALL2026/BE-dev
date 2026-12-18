@@ -1,7 +1,6 @@
 import type { HeldAccess } from './access-request.types';
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
-import { fiscalYearOf } from '../../../core/fiscal-year';
 import {
   checkTermMonths,
   monthsUntilYearEnd,
@@ -23,7 +22,7 @@ import {
   AccessRequestPlanNotFoundError,
   isDeviceBoundKeyBinding,
 } from './access-request.errors';
-import { hasSpendStep, policyFor, proposalPolicy, type RequestPolicy } from './access-request.policy';
+import { hasSpendStep, policyFor, type RequestPolicy } from './access-request.policy';
 import type { PricingRecord } from './access-request.types';
 import { pricingRecordFor, type RequestPriceInput } from './pricing.policy';
 import { RoutingFactsService, type GatheredRouting } from './routing-facts.service';
@@ -67,22 +66,6 @@ export interface Assessment {
   term: TermRun;
   termUntilYearEnd: boolean;
   /** The last day of the contract of the person with a term; null for anybody else or a contract not known (`TERM_CONTRACT_ENDED` says it). */
-  contractEndDate: BusinessDate | null;
-}
-
-/** What a proposal of software that is not in the catalog is judged by: there is no plan, so no price or seat. */
-export interface ProposalAssessment {
-  today: BusinessDate;
-  /** A proposal is of paid software, so its department has a Cost Center in use. */
-  unit: CostedUnit;
-  policy: RequestPolicy;
-  /** Missing until the IT Admin records a quote (`US-05-06` AC-11): the request is not yet priced. */
-  pricing: PricingRecord;
-  routing: GatheredRouting & { decision: RoutingDecision };
-  /** What is wrong with the time of use asked for, or null; and the run it has for the person from today (`QĐ-111i`). */
-  termRefusal: TermRefusal | null;
-  term: TermRun;
-  termUntilYearEnd: boolean;
   contractEndDate: BusinessDate | null;
 }
 
@@ -268,51 +251,6 @@ export class RequestFactsService {
       termMonths === undefined;
 
     return isK1AnnualDefault ? 12 : termMonths;
-  }
-
-  /**
-   * The same read for a proposal of software that is not in the catalog (`US-05-06` AC-1, `US-05-02` AC-8): the
-   * department and Unit of the day, the chain of the third branch, a price that is missing until the quote comes, and who
-   * the routing table gives the need step to. Throws AccessRequestNoDepartmentError.
-   */
-  async assessProposal(
-    tx: DbTx,
-    input: Pick<AssessmentInput, 'employeeId' | 'termMonths' | 'now' | 'settings' | 'lockDepartment'>,
-  ): Promise<ProposalAssessment> {
-    const today = await this.organizationReads.businessToday(input.now, tx);
-    const found = await this.requireStartedOwningUnit(tx, input.employeeId, today);
-    const unit = this.organizationReads.requireUnitCostCenter(found);
-    if (input.lockDepartment) await this.organizationReads.lockDepartmentShared(tx, unit.departmentId);
-
-    const policy = proposalPolicy(input.settings.slaWorkingDays);
-    const employee = await this.organizationReads.getEmployee(input.employeeId, tx);
-    const gathered = await this.routing.gather(tx, {
-      requesterEmployeeId: input.employeeId,
-      departmentId: unit.departmentId,
-      today,
-      chainHasSpendStep: hasSpendStep(policy),
-    });
-
-    return {
-      today,
-      unit,
-      policy: proposalPolicy(input.settings.slaWorkingDays, requestRoutingOf(routeNeedStep(gathered.facts))),
-      pricing: {
-        status: 'MISSING',
-        missingReason: 'AWAITING_QUOTE',
-        kind: null,
-        expectedEndDate: null,
-        amountMonths: null,
-        budgetYear: fiscalYearOf(today),
-        amount: null,
-        unitPrice: null,
-        billingCycle: null,
-        nextYearAmount: null,
-      },
-      routing: { ...gathered, decision: routeNeedStep(gathered.facts) },
-      // The kind of plan of a proposal is not known until the IT Admin registers it: the rule that takes the most (1 to 12 months, or none) judges it.
-      ...this.termOf({ today, kind: 'K2', termMonths: input.termMonths, employee }),
-    };
   }
 
   /**

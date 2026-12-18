@@ -300,7 +300,7 @@ describe('the requester withdraws a request that is still waiting over PostgreSQ
 
     it('lets the head withdraw, with a reason, a request the data stopped (US-06-14 AC-14)', async () => {
       const u = await example();
-      const id = await h.staleRequest(u);
+      const id = await h.paidRequest(u, plan, { amount: 200 * M });
       await h.sendOn([id], u.head.account).expect(201);
       expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
 

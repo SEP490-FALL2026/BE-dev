@@ -24,7 +24,7 @@ export interface RequestFacts {
   id: string;
   organizationId: string;
   type: 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
-  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG' | 'NEW_SOFTWARE';
+  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG';
   requesterEmployeeId: string;
   /** The people it is for, the requester among them when the request is for themselves. */
   beneficiaryEmployeeIds: readonly string[];
@@ -47,21 +47,8 @@ export interface StatusFacts {
   superAdminEmployeeId: string | null;
   /** Who decided the step the event is about, and the reason they gave. */
   decision: { deciderEmployeeId: string; reason: string | null } | null;
-  /** The refusal of the IT Admin at the gate of the assessment. */
-  itRejection: {
-    kind: string;
-    reason: string;
-    alternativePlanId: string | null;
-    alternativeNote: string | null;
-  } | null;
-  /** The plan of the catalog the IT Admin recorded as doing the same work: a suggestion when the spend is refused. */
-  equivalentPlanId: string | null;
-  /** The homepage the person declared for software that was not in the catalog. */
-  homepageUrl: string | null;
   /** The people who held a step that was closed when the request was withdrawn, one for each step. */
   closedStepHolders: readonly { kind: string; employeeId: string }[];
-  /** Who holds the assessment step of the request now. */
-  assessmentHolderEmployeeId: string | null;
   serviceAccount: { boundaryReason: string | null } | null;
   /** Who decided the spend step of the request. */
   spendDeciderEmployeeId: string | null;
@@ -77,11 +64,7 @@ export type FactNeed =
   | 'FINANCE'
   | 'SUPER_ADMIN'
   | 'DECISION'
-  | 'IT_REJECTION'
-  | 'EQUIVALENT_PLAN'
-  | 'HOMEPAGE'
   | 'CLOSED_STEP_HOLDERS'
-  | 'ASSESSMENT_HOLDER'
   | 'SERVICE_ACCOUNT'
   | 'SPEND_DECIDER'
   | 'RETURN';
@@ -95,11 +78,7 @@ export const NO_FACTS: StatusFacts = {
   financeEmployeeId: null,
   superAdminEmployeeId: null,
   decision: null,
-  itRejection: null,
-  equivalentPlanId: null,
-  homepageUrl: null,
   closedStepHolders: [],
-  assessmentHolderEmployeeId: null,
   serviceAccount: null,
   spendDeciderEmployeeId: null,
   returnRequest: null,

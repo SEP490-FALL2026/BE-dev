@@ -14,7 +14,6 @@ export interface EmployeeRef {
 export interface MyRequestLookups {
   people: ReadonlyMap<string, EmployeeRef>;
   plans: ReadonlyMap<string, { planId: string; planName: string; applicationId: string; applicationName: string }>;
-  softwareNames: ReadonlyMap<string, string>;
   facts: SpendStageFacts & OutcomeFacts;
 }
 
@@ -42,7 +41,7 @@ export function toSummary(
     state: row.state,
     routing: row.routing ?? { mode: 'VIA_HEAD', oneStepReason: null },
     plan: planId === null ? null : (lookups.plans.get(planId) ?? failMissing('plan', planId, row.id)),
-    softwareName: lookups.softwareNames.get(row.id) ?? null,
+    softwareName: null,
     beneficiary: person(row.beneficiaryEmployeeId),
     lineCount: row.lineCount,
     termMonths: row.termMonths,
@@ -62,7 +61,6 @@ export function toSummary(
         state: row.state,
         withdrawalNeedStep: row.withdrawalNeedStep,
         hasSpendStep: row.hasSpendStep,
-        hasAssessmentStep: row.hasAssessmentStep,
         requesterEmployeeId,
       },
       stage,

@@ -47,6 +47,7 @@ export class DepartmentSoftwareNotice {
           departmentId: proposal.departmentId,
           applicationId: proposal.applicationId,
           planId: proposal.planId,
+          ...(proposal.applicationId === null ? { softwareName: proposal.intake?.softwareName ?? null } : {}),
         },
         eventKey: `DEPARTMENT_SOFTWARE_PROPOSED:${proposal.id}`,
       });
@@ -69,6 +70,7 @@ export class DepartmentSoftwareNotice {
         departmentId: proposal.departmentId,
         applicationId: proposal.applicationId,
         planId: proposal.planId,
+        ...(proposal.applicationId === null ? { softwareName: proposal.intake?.softwareName ?? null } : {}),
         decision: decision.state,
         reason: decision.reason,
       },

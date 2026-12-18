@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AccessRequestRepo } from './access-request/access-request.repo';
-import { AssessmentReadRepo } from './access-request/assessment-read.repo';
 import { RoutingFactsService } from './access-request/routing-facts.service';
 import { RequesterHeadConversionService } from './step-routing/requester-head-conversion.service';
 import { StepTargetService } from './step-routing/step-target.service';
@@ -37,7 +36,6 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
   ],
   providers: [
     AccessRequestRepo,
-    AssessmentReadRepo,
     RoutingFactsService,
     StepTargetService,
     RequesterHeadConversionService,
@@ -52,7 +50,6 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
   ],
   exports: [
     AccessRequestRepo,
-    AssessmentReadRepo,
     RoutingFactsService,
     StepTargetService,
     RequesterHeadConversionService,

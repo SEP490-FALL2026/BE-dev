@@ -58,49 +58,6 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
       ];
     },
   },
-  // The IT Admin sent the proposal back with the reason of the checklist (`QĐ-111ap`, R-24): only the sender is told, who adds what is missing and
-  // sends it again. The reason is the one the IT Admin typed or the questions answered No gave, on the event, as the assessment keeps no record of approval.
-  'ACCESS_REQUEST.ASSESSMENT_RETURNED': {
-    subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST'],
-    build: (event, facts): NotificationIntent[] => {
-      const request = requestOf(facts);
-
-      return [
-        {
-          recipients: [request.requesterEmployeeId],
-          code: 'REQUEST_RETURNED',
-          params: { requestId: request.id, by: 'IT_ASSESSMENT', reason: text(event.after, 'reason') },
-        },
-      ];
-    },
-  },
-  // 4: the IT Admin refused it at the gate of the assessment; the head of the department is told, the spending approver is not.
-  'ACCESS_REQUEST.ASSESSMENT_REJECTED': {
-    subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'IT_REJECTION', 'DEPARTMENT_HEAD'],
-    build: (event, facts): NotificationIntent[] => {
-      const request = requestOf(facts);
-      const refusal = facts.itRejection;
-      const alternativePlanId = refusal?.alternativePlanId ?? null;
-      const alternativeNote = refusal?.alternativeNote ?? null;
-
-      return [
-        {
-          recipients: [...outcomeRecipients(event, request), facts.departmentHeadEmployeeId],
-          code: 'REQUEST_IT_REJECTED',
-          params: {
-            requestId: request.id,
-            kind: refusal?.kind ?? text(event.after, 'kind'),
-            reason: refusal?.reason ?? null,
-            alternativePlanId,
-            alternativeNote,
-            noAlternative: alternativePlanId === null && alternativeNote === null,
-          },
-        },
-      ];
-    },
-  },
   // 5: the spending approver approved the spend.
   'ACCESS_REQUEST.SPEND_APPROVED': {
     subject: 'ACCESS_REQUEST',
@@ -119,11 +76,10 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
       ];
     },
   },
-  // 6: the spending approver refused the spend; a tool of the catalog that does the same work, when the IT Admin recorded one, is
-  // shown as a suggestion (`US-05-06` AC-5).
+  // 6: the spending approver refused the spend.
   'ACCESS_REQUEST.SPEND_REJECTED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'DECISION', 'EQUIVALENT_PLAN'],
+    needs: ['REQUEST', 'DECISION'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
 
@@ -135,16 +91,16 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
             requestId: request.id,
             by: 'SPEND',
             reason: facts.decision?.reason ?? null,
-            suggestedPlanId: facts.equivalentPlanId,
+            suggestedPlanId: null,
           },
         },
       ];
     },
   },
-  // 7: the IT Admin completed the grant. The way in is the work account; the homepage is the one the person declared, if any.
+  // 7: the IT Admin completed the grant.
   'ACCESS_REQUEST.GRANT_COMPLETED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'HOMEPAGE'],
+    needs: ['REQUEST'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
 
@@ -152,7 +108,7 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: outcomeRecipients(event, request),
           code: 'REQUEST_GRANTED',
-          params: { requestId: request.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: facts.homepageUrl },
+          params: { requestId: request.id, accessGuide: 'LOGIN_WITH_WORK_ACCOUNT', homepageUrl: null },
         },
       ];
     },

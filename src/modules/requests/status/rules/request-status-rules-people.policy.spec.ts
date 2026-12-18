@@ -113,20 +113,6 @@ describe('STEP_ASSIGNED (8 emitters) and STEP_CLOSED_BY_WITHDRAWAL (notify-clari
       'SUBMITTED',
     ],
     [
-      'NEED_APPROVED -> IT_ASSESSMENT',
-      event('ACCESS_REQUEST.NEED_APPROVED', { requestState: 'AWAITING_IT_ASSESSMENT' }),
-      facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }), assessmentHolderEmployeeId: PEOPLE.itAdmin }),
-      'IT_ASSESSMENT',
-      'ASSESSMENT',
-    ],
-    [
-      'ASSESSMENT_REQUESTED ONE_STEP',
-      event('ACCESS_REQUEST.ASSESSMENT_REQUESTED', { routingMode: 'ONE_STEP', itAdminEmployeeId: PEOPLE.itAdmin }),
-      facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }) }),
-      'IT_ASSESSMENT',
-      'SUBMITTED',
-    ],
-    [
       'RESUBMITTED',
       event('ACCESS_REQUEST.RESUBMITTED', { reopenedStepKind: 'NEED', assigneeEmployeeIds: PEOPLE.head }),
       facts(),

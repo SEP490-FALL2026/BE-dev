@@ -16,7 +16,6 @@ const SAMPLE_SUMMARY = {
   medianGrantSeconds: 100,
   segments: {
     NEED: { count: 3, medianSeconds: 50 },
-    IT_ASSESSMENT: { count: 0, medianSeconds: null },
     QUEUE_WAIT: { count: 2, medianSeconds: 25 },
     SPEND_DECISION: { count: 3, medianSeconds: 40 },
     GRANT: { count: 3, medianSeconds: 100 },

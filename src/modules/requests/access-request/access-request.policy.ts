@@ -17,10 +17,10 @@ import type { RequestRouting } from './routing.policy';
 export type ApplicationKind = 'SAAS' | 'LICENSED' | 'INTERNAL';
 
 /** The lists the types come from, so the codec of the `policy` column (`access-request.json.ts`) reads the same values. */
-export const ACCESS_REQUEST_BRANCHES = ['INTERNAL_FREE', 'PAID_IN_CATALOG', 'NEW_SOFTWARE'] as const;
+export const ACCESS_REQUEST_BRANCHES = ['INTERNAL_FREE', 'PAID_IN_CATALOG'] as const;
 export type AccessRequestBranchCode = (typeof ACCESS_REQUEST_BRANCHES)[number];
 
-export const CHAIN_STEPS = ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION'] as const;
+export const CHAIN_STEPS = ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'] as const;
 
 /**
  * The reason a request or a batch item is read as when a stored one says a price is missing. An older release also wrote `RATE_MISSING` (no
@@ -67,30 +67,9 @@ export function policyFor(kind: ApplicationKind, slaWorkingDays: number, routing
 }
 
 /**
- * The policy of a proposal of software that is not in the catalog (`US-05-02` AC-8): the need, the assessment of the IT
- * Admin, the spend decision, then the grant. It has a spend step always: the only way out of it that skips the spend is
- * the rejection of the assessment or the registration of internal software, which end or change the request.
- */
-export function proposalPolicy(slaWorkingDays: number, routing?: RequestRouting): RequestPolicy {
-  return {
-    version: CURRENT_POLICY_VERSION,
-    branch: 'NEW_SOFTWARE',
-    chain:
-      routing?.mode === 'ONE_STEP'
-        ? ['IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION']
-        : ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-    slaWorkingDays,
-  };
-}
-
-/**
  * Whether a person who holds these roles may send a request. The Super Admin files and decides no business record (`QĐ-87a`, `SoD-1`): whatever else they hold, they send none, on any route that sends one, and every service that sends judges it itself.
  */
 export const mayRequest = (roles: readonly string[]): boolean => !roles.includes('SUPER_ADMIN');
-
-/** Whether the chain has an IT assessment: a proposal of software that is not in the catalog (`QĐ-113d`: the IT Admin decides first). */
-export const hasAssessmentStep = (policy: Pick<RequestPolicy, 'chain'>): boolean =>
-  policy.chain.includes('IT_ASSESSMENT');
 
 /** Whether the chain has a spend step: only then can one person hold both the need step and the spend step. */
 export const hasSpendStep = (policy: Pick<RequestPolicy, 'chain'>): boolean => policy.chain.includes('SPEND_APPROVAL');
@@ -237,7 +216,7 @@ export function replayOutcome(
   return { outcome: recorded, reason: 'ALREADY_DECIDED' };
 }
 
-export type TimingStepKind = 'NEED' | 'IT_ASSESSMENT' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
+export type TimingStepKind = 'NEED' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
 
 export interface TimingStep {
   kind: TimingStepKind;
@@ -260,15 +239,11 @@ const APPROVED_STATES: ReadonlySet<string> = new Set([
   'AWAITING_IT_CLOSE',
 ]);
 
-/** The last approval: the latest decision of a step that approved, or of the assessment that was completed. */
+/** The last approval: the latest decision of a step that approved. */
 export function approvedAtOf(facts: ApprovalMomentFacts): Date | null {
   if (!APPROVED_STATES.has(facts.requestState)) return null;
   const decided = facts.steps
-    .filter(
-      (step) =>
-        step.decidedAt !== null &&
-        (step.state === 'APPROVED' || (step.kind === 'IT_ASSESSMENT' && step.state === 'COMPLETED')),
-    )
+    .filter((step) => step.decidedAt !== null && step.state === 'APPROVED')
     .map((step) => step.decidedAt as Date);
 
   return decided.length === 0 ? null : new Date(Math.max(...decided.map((moment) => moment.getTime())));

@@ -99,22 +99,19 @@ export class CarriedOverRowsService {
 
   private async attachDisplayNames(tx: DbTx, rows: readonly RawCarriedRow[]): Promise<CarriedOverRow[]> {
     const planIds = [...new Set(rows.flatMap((row) => (row.planId ? [row.planId] : [])))];
-    const withoutPlanIds = [...new Set(rows.filter((row) => row.planId === null).map((row) => row.requestId))];
     const plans = planIds.length > 0 ? await this.catalog.getPlanSummaries(planIds, tx) : [];
-    const proposals = await this.repo.proposalNamesOf(tx, withoutPlanIds);
     const planById = new Map(plans.map((plan) => [plan.planId, plan]));
 
     return rows.map((row) => {
       const plan = row.planId ? planById.get(row.planId) : undefined;
-      const proposal = row.planId === null ? proposals.get(row.requestId) : undefined;
 
       return {
         requestId: row.requestId,
         costCenterId: row.costCenterId,
         group: row.group,
         amountMinor: row.amountMinor,
-        applicationName: plan?.applicationName ?? proposal?.applicationName ?? '',
-        planName: plan?.planName ?? proposal?.planName ?? null,
+        applicationName: plan?.applicationName ?? '',
+        planName: plan?.planName ?? null,
         departmentId: row.departmentId,
         state: row.state,
       };

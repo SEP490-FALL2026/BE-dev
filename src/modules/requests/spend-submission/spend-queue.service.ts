@@ -70,7 +70,7 @@ export class SpendQueueService {
       return {
         requestId: row.id,
         plan: plan ? { planId: plan.planId, planName: plan.planName, applicationName: plan.applicationName } : null,
-        softwareName: row.proposal?.softwareName ?? null,
+        softwareName: null,
         requester,
         beneficiary,
         lineCount: row._count.beneficiaries,

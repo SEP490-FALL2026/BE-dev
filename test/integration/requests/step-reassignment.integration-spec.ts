@@ -439,32 +439,6 @@ describe('who holds a step when the organization or a role changes, over Postgre
 
     // Removed: "makes the review of Finance wait when its holder leaves" (US-06-13 AC-6). Finance has no review any more (QĐ-97c), so no step
     // waits for the role of Finance; the same movement of a held step is proved by the spend step above and the need step here.
-
-    it('makes the assessment of the IT Admin wait when the IT Admin in charge leaves, and gives it to the one named after', async () => {
-      const unit = await scene();
-      const inCharge = await h.staff(unit.department, `IT-A${(counter += 1)}`, 'IT_ADMIN');
-      const successor = await h.staff(unit.department, `IT-B${counter}`, 'IT_ADMIN');
-      await h.setItAdminInCharge(unit.department, inCharge);
-      const proposed = await h.proposed(unit.member);
-      await h.decide(proposed.id, APPROVE, unit.head.account).expect(200);
-      const created = (await h.stepOf(proposed.id, 'IT_ASSESSMENT')).created_at;
-      expect(await h.stepOf(proposed.id, 'IT_ASSESSMENT')).toMatchObject({ assignee_employee_id: inCharge.employeeId });
-      const stateBefore = (await h.requestRow(proposed.id)).state;
-
-      await h.leave(inCharge.employeeId);
-      expect(await h.stepOf(proposed.id, 'IT_ASSESSMENT')).toMatchObject({
-        state: 'WAITING',
-        waiting_reason: 'NO_IT_ADMIN_IN_CHARGE',
-      });
-      // The request is not moved by an assessment that waits (the state is that of the step before it).
-      expect((await h.requestRow(proposed.id)).state).toBe(stateBefore);
-
-      await h.setItAdminInCharge(unit.department, successor);
-      await h.sweep();
-      const step = await h.stepOf(proposed.id, 'IT_ASSESSMENT');
-      expect(step).toMatchObject({ state: 'PENDING', assignee_employee_id: successor.employeeId, waiting_since: null });
-      expect(step.created_at).toEqual(created);
-    });
   });
 
   describe('an approval role changes hands (AC-4)', () => {

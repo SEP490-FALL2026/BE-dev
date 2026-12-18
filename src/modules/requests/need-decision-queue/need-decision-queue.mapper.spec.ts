@@ -30,7 +30,6 @@ const row = (over: { routingRow?: number; lines?: number; request?: Record<strin
       amountMinor: 123456n,
       amountCurrency: 'VND',
       policy: PAID,
-      proposal: null,
       renewal: null,
       beneficiaries: [{ employeeId: 'emp-2' }],
       _count: { beneficiaries: 1 },
@@ -107,23 +106,6 @@ describe('a row of the queue of the need steps', () => {
       beneficiary: null,
       lineCount: 3,
     });
-  });
-
-  it('has no amount when the price is missing, and no plan for software that is not in the catalog yet', () => {
-    const item = needQueueItemOf(
-      row({
-        request: {
-          pricingStatus: 'MISSING',
-          amountMinor: null,
-          amountCurrency: null,
-          planId: null,
-          proposal: { softwareName: 'Lạ' },
-        },
-      }),
-      lookups(),
-    );
-
-    expect(item).toMatchObject({ pricing: { status: 'MISSING', amount: null }, plan: null, softwareName: 'Lạ' });
   });
 
   it('reads a renewal by the months the right runs on in all', () => {

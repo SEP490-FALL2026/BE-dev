@@ -39,9 +39,9 @@ export class RequestNotificationNamesListener implements NotificationNameSource,
     const plans = planIds.length === 0 ? [] : await this.catalog.getPlanSummaries(planIds);
     const planNames = new Map(plans.map((plan) => [plan.planId, `${plan.applicationName} – ${plan.planName}`]));
     const names = new Map<string, string>();
-    for (const [id, { planId, proposedName }] of software) {
-      const name = (planId === null ? undefined : planNames.get(planId)) ?? proposedName;
-      if (name !== null && name !== undefined) names.set(id, name);
+    for (const [id, { planId }] of software) {
+      const name = planId === null ? undefined : planNames.get(planId);
+      if (name !== undefined) names.set(id, name);
     }
 
     return names;

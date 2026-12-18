@@ -2,11 +2,11 @@ import type { RequestStepState } from '../access-request/access-request.policy';
 
 export type ReplyKind = 'REQUESTER_RESUBMISSION' | 'HEAD_RESUBMISSION';
 
-export type HumanReturn = { kind: 'NEED' | 'IT_ASSESSMENT' | 'SPEND'; stepId: string; closedAt: Date };
+export type HumanReturn = { kind: 'NEED' | 'SPEND'; stepId: string; closedAt: Date };
 
 export type ReturnStepFact = {
   id: string;
-  kind: 'NEED' | 'IT_ASSESSMENT' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
+  kind: 'NEED' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
   sequence: number;
   state: RequestStepState;
   createdAt: Date;

@@ -95,7 +95,7 @@ describe('what the database refuses about waiting steps and their alerts (US-05-
       const { id } = await held();
       const { rows } = await h.ctx.sql.query<{ waiting_since: Date; created_at: Date }>(
         `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, routing_row, waiting_reason, sla_working_days, created_at)
-         VALUES (gen_random_uuid(), $1, 'IT_ASSESSMENT', 7, 'WAITING', 9, 'NO_IT_ADMIN_IN_CHARGE', 3, now() - interval '2 days')
+         VALUES (gen_random_uuid(), $1, 'SPEND_APPROVAL', 2, 'WAITING', 8, 'NO_SPENDING_APPROVER', 3, now() - interval '2 days')
          RETURNING waiting_since, created_at`,
         [id],
       );

@@ -39,7 +39,6 @@ const makeRow = (requestId: string, stepId: string): NeedQueueRow =>
       amountMinor: 100000n,
       amountCurrency: 'VND',
       policy: {},
-      proposal: null,
       renewal: null,
       beneficiaries: [{ employeeId: 'emp-1' }],
       _count: { beneficiaries: 1 },
