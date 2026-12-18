@@ -42,4 +42,27 @@ describe('AI provider breaker', () => {
     expect(breaker.allows(624_000)).toBe('TRIAL');
     expect(breaker.allows(624_000)).toBe('DENIED');
   });
+
+  it('VD-17c ignores late CLOSED failure and success while breaker is open or in trial', () => {
+    const notify = jest.fn();
+    const breaker = new ProviderBreaker(notify);
+    for (let now = 0; now < 5; now += 1) {
+      expect(breaker.allows(now)).toBe('CLOSED');
+      breaker.recordFailure(now, 'CLOSED');
+    }
+    breaker.recordFailure(100_000, 'CLOSED');
+    breaker.recordSuccess('CLOSED');
+    expect(notify.mock.calls).toEqual([['open']]);
+    expect(breaker.allows(BREAKER_PAUSE_MS + 3)).toBe('DENIED');
+    expect(breaker.allows(BREAKER_PAUSE_MS + 4)).toBe('TRIAL');
+
+    breaker.recordFailure(BREAKER_PAUSE_MS + 10, 'CLOSED');
+    breaker.recordSuccess('CLOSED');
+    expect(notify.mock.calls).toEqual([['open']]);
+    expect(breaker.allows(BREAKER_PAUSE_MS + 10)).toBe('DENIED');
+
+    breaker.recordSuccess('TRIAL');
+    expect(notify.mock.calls).toEqual([['open'], ['closed']]);
+    expect(breaker.allows(BREAKER_PAUSE_MS + 11)).toBe('CLOSED');
+  });
 });

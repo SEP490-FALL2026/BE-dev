@@ -430,6 +430,44 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
     expect(Number(completedAudit.rows[0].count)).toBe(0);
   });
 
+  it('VD-19c returns 503 without saving PDF or completion audit when unreadable arrives after sweep failed invocation', async () => {
+    const year = h.year + 31;
+    await h.openedCycle(year);
+    await attachCeilingPdf(
+      year,
+      pdfWithMarker({
+        outcome: 'OK',
+        sourceText: `Trần ngân sách năm ${year}: 1.000.000.000 đồng.`,
+        parsed: { year: { text: String(year) }, ceilingAmount: { text: '1.000.000.000' }, signedOn: null },
+      }),
+    );
+
+    let capturedInvocationId = '';
+    jest.spyOn(SimulatedAiServiceClient.prototype, 'readCeilingDecision').mockImplementationOnce(async (req) => {
+      capturedInvocationId = req.invocationId;
+      await h.ctx.sql.query(
+        `UPDATE ai_invocations SET status = 'FAILED', error_code = 'AI.PROVIDER_TIMEOUT', finished_at = NOW() WHERE id = $1`,
+        [req.invocationId],
+      );
+      throw new AiServiceDocumentUnreadableError();
+    });
+
+    expect(errorCodeOf(await aiCheck(year).expect(503))).toBe('AI.PROVIDER_UNAVAILABLE');
+    expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({ ceilingDocument: null });
+
+    const inv = await h.ctx.sql.query<{ status: string; error_code: string | null }>(
+      `SELECT status, error_code FROM ai_invocations WHERE id = $1`,
+      [capturedInvocationId],
+    );
+    expect(inv.rows[0]).toEqual({ status: 'FAILED', error_code: 'AI.PROVIDER_TIMEOUT' });
+
+    const completedAudit = await h.ctx.sql.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM audit_events WHERE resource_id = $1 AND action = 'AI_INVOCATION.COMPLETED'`,
+      [capturedInvocationId],
+    );
+    expect(Number(completedAudit.rows[0].count)).toBe(0);
+  });
+
   it('VD-27 returns 200 with providerMode null and CEILING_NEEDS_CHECK (no CEILING_YEAR_MISMATCH) for legacy PDF JSON', async () => {
     const year = h.year + 30;
     await h.openedCycle(year);

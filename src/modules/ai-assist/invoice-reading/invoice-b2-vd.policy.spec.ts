@@ -127,6 +127,30 @@ describe('invoice B2 VD-5..VD-7 (SPEC 0.4 §4.2, §4.3)', () => {
     expect(reading.signConflict).toBeUndefined();
   });
 
+  it('VD-5f rejects line amount and sets signConflict when source has parenthesized negative', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'VND\nGiảm trừ: (100.000)\nThành tiền: 100.000',
+        header: { ...parsed.header, currency: span('VND'), subtotal: null, taxTotal: null, total: null },
+        lines: [
+          {
+            ...parsed.lines[0],
+            description: span('Thành tiền'),
+            quantity: null,
+            unitPrice: null,
+            amount: span('100.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      today,
+    );
+    expect(reading.lines[0].amount).toEqual({ status: 'NEEDS_CHECK', value: null, reason: 'AMBIGUOUS' });
+    expect(reading.signConflict).toBe(true);
+  });
+
   it('VD-6 keeps all three real tax lines when none has a total-tax label', () => {
     const reading = mapInvoice(
       {
