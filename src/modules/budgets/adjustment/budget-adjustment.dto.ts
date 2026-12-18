@@ -41,14 +41,14 @@ const transferFieldsSchema = z.strictObject({
   }),
   adjustmentRequestId: z.uuid().optional().meta({
     description:
-      "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+      "TRANSFER may answer GIVE or ASK. FROM_SHARED_POOL may answer ASK for its receiving Cost Center. TO_SHARED_POOL rejects this field with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
   }),
 });
 
 const requestAllowed = (body: { kind: string; adjustmentRequestId?: string }): boolean =>
-  (body.kind !== 'TO_SHARED_POOL' && body.kind !== 'FROM_SHARED_POOL') || body.adjustmentRequestId === undefined;
+  body.kind !== 'TO_SHARED_POOL' || body.adjustmentRequestId === undefined;
 const requestRefusal = {
-  message: 'Pool transfers cannot answer a department adjustment request.',
+  message: 'A transfer into the shared pool cannot answer a department adjustment request.',
   path: ['adjustmentRequestId'],
 };
 export const transferBodySchema = transferFieldsSchema.refine(requestAllowed, requestRefusal);
