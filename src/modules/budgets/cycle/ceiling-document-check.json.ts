@@ -3,6 +3,8 @@ import { nullableJsonColumn } from '../../../infrastructure/database/json-column
 
 const checkIdentity = { attachmentId: z.uuid(), checkedAt: z.iso.datetime() };
 const unreadable = z.strictObject({ ...checkIdentity, unreadable: z.literal(true) });
+const providerMode = z.enum(['MODEL', 'SIMULATED']).nullable().default(null);
+const pdfUnreadable = z.strictObject({ ...checkIdentity, unreadable: z.literal(true), providerMode });
 
 export const ceilingDocumentXlsxSchema = z.discriminatedUnion('unreadable', [
   unreadable,
@@ -20,10 +22,11 @@ function verifiedSpan<T extends z.ZodType>(value: T) {
 }
 
 export const ceilingDocumentPdfSchema = z.discriminatedUnion('unreadable', [
-  unreadable,
+  pdfUnreadable,
   z.strictObject({
     ...checkIdentity,
     unreadable: z.literal(false),
+    providerMode,
     year: verifiedSpan(z.number().int()),
     ceilingAmountMinor: verifiedSpan(z.string()),
     signedOn: verifiedSpan(z.string()),

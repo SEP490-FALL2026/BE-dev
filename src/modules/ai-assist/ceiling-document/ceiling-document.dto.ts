@@ -9,7 +9,12 @@ const yearParamSchema = z.strictObject({
 export class CeilingCycleYearParamDto extends createZodDto(yearParamSchema) {}
 
 const checkIdentity = { attachmentId: z.uuid(), checkedAt: z.iso.datetime() };
-const unreadableSchema = z.strictObject({ ...checkIdentity, unreadable: z.literal(true) });
+const providerModeSchema = z.enum(['MODEL', 'SIMULATED']).nullable();
+const unreadableSchema = z.strictObject({
+  ...checkIdentity,
+  unreadable: z.literal(true),
+  providerMode: providerModeSchema,
+});
 const spanStatus = z.enum(['VERIFIED', 'NEEDS_CHECK', 'NOT_FOUND']);
 
 const ceilingDocumentPdfDtoSchema = z.discriminatedUnion('unreadable', [
@@ -17,6 +22,7 @@ const ceilingDocumentPdfDtoSchema = z.discriminatedUnion('unreadable', [
   z.strictObject({
     ...checkIdentity,
     unreadable: z.literal(false),
+    providerMode: providerModeSchema,
     year: z.strictObject({ value: z.number().int().nullable(), status: spanStatus }),
     ceilingAmountMinor: z.strictObject({ value: z.string().nullable(), status: spanStatus }),
     signedOn: z.strictObject({ value: z.string().nullable(), status: spanStatus }),

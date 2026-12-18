@@ -73,10 +73,22 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
     expect(checked).toMatchObject({
       attachmentId,
       unreadable: false,
+      providerMode: 'SIMULATED',
       year: { value: year, status: 'VERIFIED' },
       ceilingAmountMinor: { value: '1000000000', status: 'VERIFIED' },
       signedOn: { value: `${year}-01-15`, status: 'VERIFIED' },
     });
+    // SPEC 0.4 §6.5: SIMULATED always produces CEILING_NEEDS_CHECK even when CEILING_AI_TRUSTED is ON.
+    expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
+      ceilingDocument: {
+        warnings: [{ code: 'CEILING_NEEDS_CHECK', expected: null, actual: null }],
+      },
+    });
+    // Upgrade stored pdf part to MODEL to verify mismatch/trusted warning comparison.
+    await h.ctx.sql.query(
+      `UPDATE budget_cycles SET ceiling_document_check = jsonb_set(ceiling_document_check, '{pdf,providerMode}', '"MODEL"'::jsonb) WHERE year = $1`,
+      [year],
+    );
     expect(h.dataOf(await readCycle(year).expect(200))).toMatchObject({
       ceilingDocument: {
         warnings: [{ code: 'CEILING_AMOUNT_MISMATCH', expected: '1200000000', actual: '1000000000' }],
@@ -414,5 +426,32 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
       [capturedInvocationId],
     );
     expect(Number(completedAudit.rows[0].count)).toBe(0);
+  });
+
+  it('VD-27 returns 200 with providerMode null and CEILING_NEEDS_CHECK (no CEILING_YEAR_MISMATCH) for legacy PDF JSON', async () => {
+    const year = h.year + 30;
+    await h.openedCycle(year);
+    await setParam('CEILING_AI_TRUSTED', 'ON');
+    const legacyJson = {
+      xlsx: null,
+      pdf: {
+        attachmentId: '10000000-0000-4000-8000-000000000099',
+        checkedAt: '2026-12-16T10:00:00.000Z',
+        unreadable: false,
+        year: { value: year - 1, status: 'VERIFIED' },
+        ceilingAmountMinor: { value: '1000000000', status: 'VERIFIED' },
+        signedOn: { value: `${year - 1}-01-15`, status: 'VERIFIED' },
+      },
+    };
+    await h.ctx.sql.query(`UPDATE budget_cycles SET ceiling_document_check = $1::jsonb WHERE year = $2`, [
+      JSON.stringify(legacyJson),
+      year,
+    ]);
+
+    const res = h.dataOf<{
+      ceilingDocument: { pdf: { providerMode: string | null }; warnings: Array<{ code: string }> };
+    }>(await readCycle(year).expect(200));
+    expect(res.ceilingDocument.pdf.providerMode).toBeNull();
+    expect(res.ceilingDocument.warnings).toEqual([{ code: 'CEILING_NEEDS_CHECK', expected: null, actual: null }]);
   });
 });

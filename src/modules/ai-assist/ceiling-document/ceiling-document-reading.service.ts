@@ -77,12 +77,12 @@ export class CeilingDocumentReadingService {
       if (lookup.status !== 'OK') return lookup;
       const { handle } = lookup;
       if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
-        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
       }
 
       const bytes = Buffer.from(await handle.readBytes(CEILING_PDF_MAX_BYTES + 1));
       if (bytes.length === 0 || bytes.length > CEILING_PDF_MAX_BYTES) {
-        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
       }
 
       return await this.runReading({ actor, year, handle, bytes, providerMode, client, permit, checkedAt, checkedAtIso });
@@ -128,6 +128,7 @@ export class CeilingDocumentReadingService {
         attachmentId: handle.attachmentId,
         checkedAt: checkedAtIso,
         unreadable: false,
+        providerMode,
         ...verifyCeilingSpans(response.parsed, response.sourceText),
       };
       const saved = await this.budgets.recordCeilingDocumentPdf(year, handle.attachmentId, part);
@@ -202,7 +203,7 @@ export class CeilingDocumentReadingService {
       if (!(await this.invocations.isRunning(invocationId))) {
         throw new AiProviderUnavailableError();
       }
-      const saved = await this.recordUnreadable(year, handle.attachmentId, checkedAtIso);
+      const saved = await this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
       await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
         status: 'FAILED',
         errorCode: 'AI.SOURCE_UNREADABLE',
@@ -222,11 +223,17 @@ export class CeilingDocumentReadingService {
     throw new AiProviderUnavailableError();
   }
 
-  private recordUnreadable(year: number, attachmentId: string, checkedAt: string): Promise<CeilingCheckOutcome> {
+  private recordUnreadable(
+    year: number,
+    attachmentId: string,
+    checkedAt: string,
+    providerMode: 'MODEL' | 'SIMULATED',
+  ): Promise<CeilingCheckOutcome> {
     return this.budgets.recordCeilingDocumentPdf(year, attachmentId, {
       attachmentId,
       checkedAt,
       unreadable: true,
+      providerMode,
     });
   }
 
