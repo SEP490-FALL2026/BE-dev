@@ -424,7 +424,7 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
     expect(content.rows[0].result).toBeNull();
 
     const completedAudit = await h.ctx.sql.query<{ count: string }>(
-      `SELECT count(*)::text AS count FROM audit_events WHERE target_id = $1 AND action = 'AI_INVOCATION_COMPLETED'`,
+      `SELECT count(*)::text AS count FROM audit_events WHERE resource_id = $1 AND action = 'AI_INVOCATION.COMPLETED'`,
       [capturedInvocationId],
     );
     expect(Number(completedAudit.rows[0].count)).toBe(0);

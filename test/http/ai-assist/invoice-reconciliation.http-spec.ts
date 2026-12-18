@@ -101,7 +101,7 @@ describe('purchase invoice reconciliation HTTP contract', () => {
     reconciliationSource.mockResolvedValueOnce({ snapshot: { rows, flags: ['OVER_APPROVED'] } });
     const response = await get(['FINANCE']).expect(200);
     expect(bodyOf(response).data).toEqual({
-      reconciliation: { rows, flags: ['OVER_APPROVED'], basis: 'AT_CONFIRMATION' },
+      reconciliation: { rows, flags: ['OVER_APPROVED'], fileSource: null, basis: 'AT_CONFIRMATION' },
     });
   });
 });
