@@ -156,7 +156,11 @@ describe('invoice reading worker', () => {
   );
 
   it('fails closed when the provider omits OCR provenance for an image', async () => {
-    const { service, finish } = setup({ ...fixture, textSource: undefined }, 120_000, 'image/png');
+    const { service, finish } = setup(
+      { ...fixture, schemaVersion: 'inv-schema-v1', textSource: undefined },
+      120_000,
+      'image/png',
+    );
     await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
     expect(finish.mock.calls[0][3]).toMatchObject({
       outcome: { errorCode: 'AI.OUTPUT_INVALID' },

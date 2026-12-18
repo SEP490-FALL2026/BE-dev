@@ -108,18 +108,7 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView, l
     policyPassed: { passed: policy.passed, total: policy.total },
     findings: found,
     facts,
-    questions: questions.map((entry) => {
-      const suggestion =
-        'questions' in model
-          ? model.questions.find(
-              (item) =>
-                item.requestId === row.requestId &&
-                item.findingCode === entry.findingCode &&
-                (item.lineEmployeeId ?? null) === (row.subjectKind === 'GROUP' ? row.employeeId : null),
-            )
-          : undefined;
-      return { findingCode: entry.findingCode, text: suggestion?.text ?? entry.text, byModel: Boolean(suggestion) };
-    }),
+    questions: questions.map((entry) => ({ findingCode: entry.findingCode, text: entry.text, byModel: false })),
   };
 }
 

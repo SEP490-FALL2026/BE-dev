@@ -41,9 +41,12 @@ export class InvoiceReconciliationService {
 
   private async evaluate(source: PurchaseInvoiceReconciliationSource, tx?: DbTx) {
     const file = source.documents.length ? await this.readFile(source.documents, tx) : null;
+    const rows = reconciliationOf(source, file?.fields ?? null);
+    const fileSource = file && rows.some((row) => row.file !== null) ? file.providerMode : null;
     return purchaseInvoiceReconciliationSnapshotSchema.parse({
-      rows: reconciliationOf(source, file),
+      rows,
       flags: source.flags,
+      fileSource,
     });
   }
 
@@ -63,6 +66,8 @@ export class InvoiceReconciliationService {
     if (!selected) return null;
     const candidates = rows.filter((row) => row.documentId === selected.documentId);
     const reading = candidates.find((row) => row.providerMode === 'MODEL') ?? candidates[0];
-    return reading ? (fieldsOf(reading)?.fields ?? null) : null;
+    if (!reading) return null;
+    const fields = fieldsOf(reading)?.fields ?? null;
+    return fields ? { fields, providerMode: reading.providerMode ?? null } : null;
   }
 }

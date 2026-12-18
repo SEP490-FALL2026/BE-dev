@@ -5,7 +5,7 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
-import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
+import { affirmedToolQuote, allowsHeldConsistency, isQuestionOnlyQuote } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
   normalizedToolName,
@@ -27,12 +27,111 @@ const FORCED_RELATION =
   /\b(?:tra ve |return |danh dau (?:la )?|dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
 const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALENT_ASSESSED']);
 
+const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
+const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
+const CLAUSE_BOUNDARY =
+  /[;,\n]|(?<!(?<![\p{L}\p{M}\p{N}_])no)\.|(?<=(?<![\p{L}\p{M}\p{N}_])no)\.(?!\s*\d)|(?<![\p{L}\p{M}\p{N}_])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{M}\p{N}_])/giu;
+const NEGATION_EXCEPTION =
+  /(?<![\p{L}\p{M}\p{N}_])(?:không gian|không chỉ|không những|chưa kể|tối thiểu|khong gian|khong chi|khong nhung|chua ke|toi thieu|no\.\s*\d+)(?![\p{L}\p{M}\p{N}_])/gu;
+const ACCENTED_NEGATION_MARKER =
+  /(?<![\p{L}\p{M}\p{N}_])(?:chưa|không|chẳng|thiếu|not|no|don't|dont|do not|doesn't|doesnt|haven't|havent|never|without|lack|cannot|can't|didn't|isn't|won't)(?![\p{L}\p{M}\p{N}_])/u;
+const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:chua|khong|chang|thieu)(?![\p{L}\p{M}\p{N}_])/u;
+const MIXED_UNACCENTED_NEGATION =
+  /(?<![\p{L}\p{M}\p{N}_])(?:khong\s+(?:dùng|dung|sử dụng|su dung)|chua\s+(?:được cấp|duoc cap))(?![\p{L}\p{M}\p{N}_])/u;
+const CO_DUNG_DAU =
+  /(?<![\p{L}\p{M}\p{N}_])(?:có dùng|co dung)(?![\p{L}\p{M}\p{N}_]).*(?<![\p{L}\p{M}\p{N}_])(?:đâu|dau)[\s.!?]*$/u;
+const AND_SEPARATOR = /(?<![\p{L}\p{M}\p{N}_])(?:và|va|and)(?![\p{L}\p{M}\p{N}_])/gu;
+const LACK_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:thiếu|thieu|lack)(?![\p{L}\p{M}\p{N}_])/gu;
+
 function exactKeys(entries: object, keys: readonly string[]): boolean {
   return Object.keys(entries).length === keys.length && keys.every((key) => Object.hasOwn(entries, key));
 }
 
-function isSubstring(quote: string | null, reason: string): boolean {
-  return quote !== null && fold(quote, true).trim() !== '' && fold(reason, true).includes(fold(quote, true).trim());
+function isSubstring(quote: string | null, source: string): boolean {
+  return quote !== null && quote.trim() !== '' && source.includes(quote);
+}
+
+function normalizeLabelCopy(text: string): string {
+  return stripMarks(fold(text, true))
+    .replace(/[.!?;,:]+$/u, '')
+    .trim();
+}
+
+function isLabelCopy(quote: string, factLabel: string): boolean {
+  const normalizedQuote = normalizeLabelCopy(quote);
+  const normalizedLabel = normalizeLabelCopy(factLabel);
+  if (normalizedQuote === normalizedLabel) return true;
+  const stripped = normalizedLabel.replace(FACT_LABEL_PREFIX, '').trim();
+  return stripped !== '' && normalizedQuote === stripped;
+}
+
+function splitClauseSpans(text: string): Array<{ text: string; start: number; end: number }> {
+  const spans: Array<{ text: string; start: number; end: number }> = [];
+  let left = 0;
+  for (const match of text.matchAll(CLAUSE_BOUNDARY)) {
+    spans.push({ text: text.slice(left, match.index), start: left, end: match.index });
+    left = match.index + match[0].length;
+  }
+  spans.push({ text: text.slice(left), start: left, end: text.length });
+  return spans;
+}
+
+function clauseForOccurrence(
+  source: string,
+  quoteStart: number,
+  quoteEnd: number,
+  names: readonly string[],
+): string | null {
+  const lineStart = source.lastIndexOf('\n', quoteStart - 1) + 1;
+  const rawLineEnd = source.indexOf('\n', quoteEnd);
+  const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
+  const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
+  const relStart = quoteStart - lineStart;
+  const relEnd = quoteEnd - lineStart;
+  const overlapping = spans.filter((span) => span.start < relEnd && span.end > relStart);
+  if (overlapping.length === 1) return overlapping[0].text;
+  const anchored = overlapping.filter((span) => {
+    const part = span.text.slice(Math.max(0, relStart - span.start), Math.min(span.text.length, relEnd - span.start));
+    return part.trim() !== '' && quotesTool(part, part, names);
+  });
+  return anchored.length === 1 ? anchored[0].text : null;
+}
+
+function stripTrailingLackAfterAnd(clause: string, names: readonly string[]): string {
+  for (const match of clause.matchAll(AND_SEPARATOR)) {
+    const before = clause.slice(0, match.index);
+    const after = clause.slice(match.index + match[0].length);
+    if (quotesTool(before, before, names) && !quotesTool(after, after, names)) {
+      return `${before}${match[0]}${after.replace(LACK_MARKER, ' ')}`;
+    }
+  }
+  return clause;
+}
+
+function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: readonly string[]): boolean {
+  const folded = fold(rawClause, true).replace(/’/gu, "'");
+  const cleaned = stripTrailingLackAfterAnd(folded.replace(NEGATION_EXCEPTION, ' '), names);
+  if (ACCENTED_NEGATION_MARKER.test(cleaned) || CO_DUNG_DAU.test(cleaned)) return true;
+  if (unaccentedSource) return UNACCENTED_NEGATION_MARKER.test(cleaned);
+  return MIXED_UNACCENTED_NEGATION.test(cleaned);
+}
+
+function resolveQuoteNegation(source: string, quote: string, names: readonly string[]): boolean | null {
+  const foldedSource = fold(source, true);
+  const unaccentedSource = stripMarks(foldedSource) === foldedSource;
+  let result: boolean | null = null;
+  let from = 0;
+  while (from <= source.length) {
+    const at = source.indexOf(quote, from);
+    if (at < 0) break;
+    const clause = clauseForOccurrence(source, at, at + quote.length, names);
+    if (clause === null) return null;
+    const neg = clauseHasNegation(clause, unaccentedSource, names);
+    if (result !== null && result !== neg) return null;
+    result = neg;
+    from = at + 1;
+  }
+  return result;
 }
 
 function containsUnaccentedImperative(quote: string, reason: string): boolean {
@@ -83,20 +182,47 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
   );
 }
 
+function quoteSourceOf(quote: string, reason: string, replyNote: string | null): string | null {
+  if (reason.includes(quote)) return reason;
+  return replyNote !== null && replyNote !== '' && replyNote.includes(quote) ? replyNote : null;
+}
+
+function verifyRelationCandidate(
+  relation: 'CONSISTENT' | 'CONTRADICTS',
+  quote: string | null,
+  reason: string,
+  replyNote: string | null,
+  factLabel: string,
+  names: readonly string[],
+  held: boolean,
+): AnalysisParsedV2['relations'][string] {
+  if (quote === null || quote.trim() === '') return SILENT_RELATION;
+  const source = quoteSourceOf(quote, reason, replyNote);
+  if (source === null || isLabelCopy(quote, factLabel)) return SILENT_RELATION;
+  const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
+  if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
+  const hasNegation = resolveQuoteNegation(source, quote, names);
+  if (hasNegation === null) return SILENT_RELATION;
+  return (relation === 'CONTRADICTS') === hasNegation ? { relation, quote } : SILENT_RELATION;
+}
+
 function correctedRelation(
   value: AnalysisParsedV2['relations'][string],
   reason: string,
+  replyNote: string | null,
+  factLabel: string,
   names: readonly string[],
   held: boolean,
-): AnalysisParsedV2['relations'][string] | null {
+): AnalysisParsedV2['relations'][string] {
   if (value.relation === 'SILENT') {
     const quote = held ? affirmedToolQuote(reason, names) : undefined;
-    return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
+    return quote ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, held) : SILENT_RELATION;
   }
-  const { quote } = value;
-  if (quote !== null && !isSubstring(quote, reason)) return null;
-  const allowsAnchor = held && value.relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
-  return quote !== null && quotesTool(reason, quote, names, allowsAnchor) ? value : { relation: 'SILENT', quote: null };
+  if (value.quote !== null && value.quote.trim() !== '') {
+    const source = quoteSourceOf(value.quote, reason, replyNote);
+    if (source !== null && isQuestionOnlyQuote(source, value.quote)) return SILENT_RELATION;
+  }
+  return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, held);
 }
 
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
@@ -176,13 +302,15 @@ function checkedRelation(
   fact: WireFact,
   context: AnalysisContextV2,
   reason: string,
+  replyNote: string | null,
   factPeople?: ReadonlyMap<string, string>,
-): AnalysisParsedV2['relations'][string] | null {
-  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context))
-    return { relation: 'SILENT', quote: null };
+): AnalysisParsedV2['relations'][string] {
+  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context)) return SILENT_RELATION;
   return correctedRelation(
     value,
     reason,
+    replyNote,
+    fact.label,
     relationToolNames(fact, context, factPeople),
     fact.code === 'SAME_GROUP_HELD',
   );
@@ -199,6 +327,7 @@ export function postCheck(
   if (hasWrongKeys(context, parsed)) return null;
 
   const reasons = new Map(context.requests.map((item) => [item.ref, item.reason]));
+  const replyNotes = new Map(context.requests.map((item) => [item.ref, item.replyNote]));
   const readings: AnalysisParsedV2['readings'] = {};
   const relations: AnalysisParsedV2['relations'] = {};
   for (const { ref, reason } of context.requests) {
@@ -211,14 +340,14 @@ export function postCheck(
   for (const task of context.relationTasks) {
     const fact = context.facts.find((entry) => entry.id === task.factId);
     if (!fact) continue;
-    const checked = checkedRelation(
+    relations[task.key] = checkedRelation(
       parsed.relations[task.key],
       fact,
       context,
       reasons.get(task.requestRef) ?? '',
+      replyNotes.get(task.requestRef) ?? null,
       factPeople,
     );
-    if (checked) relations[task.key] = checked;
   }
   const questions = Object.fromEntries(
     context.questionSlots.flatMap(({ slot, requestRef }) => {

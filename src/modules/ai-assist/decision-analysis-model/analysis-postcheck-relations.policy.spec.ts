@@ -68,9 +68,9 @@ describe('analysis postcheck relations', () => {
     it('keeps CONSISTENT when the reason names a different application of the same group (N02)', () => {
       const reason = 'Em đã có Google Workspace để làm việc nhóm.';
       const context = deptContext('Microsoft 365', 'Business Standard', reason, 'Google Workspace');
-      expect(relationOf(context, 'CONSISTENT', 'Google Workspace')).toEqual({
+      expect(relationOf(context, 'CONSISTENT', 'Em đã có Google Workspace')).toEqual({
         relation: 'CONSISTENT',
-        quote: 'Google Workspace',
+        quote: 'Em đã có Google Workspace',
       });
     });
 
@@ -116,12 +116,12 @@ describe('analysis postcheck relations', () => {
         ],
       };
       const relations = {
-        R001_F01: { relation: 'CONSISTENT', quote: 'ChatGPT' },
+        R001_F01: { relation: 'CONSISTENT', quote: 'Em dùng ChatGPT' },
         R002_F02: { relation: 'CONSISTENT', quote: 'ChatGPT Plus' },
       };
       const readings = { ...fixture.readings, R002: { purpose: 'NO_TASK', quote: null } };
       expect(postCheck(context, { ...fixture, readings, relations })?.relations).toEqual({
-        R001_F01: { relation: 'CONSISTENT', quote: 'ChatGPT' },
+        R001_F01: { relation: 'CONSISTENT', quote: 'Em dùng ChatGPT' },
         R002_F02: silent,
       });
     });

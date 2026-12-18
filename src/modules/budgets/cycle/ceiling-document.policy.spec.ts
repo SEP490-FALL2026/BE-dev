@@ -28,6 +28,7 @@ describe('budget cycle ceiling document', () => {
     const pdf = {
       ...checked,
       unreadable: false as const,
+      providerMode: 'MODEL' as const,
       year: { value: 2027, status: 'VERIFIED' as const },
       ceilingAmountMinor: { value: '1000000000', status: 'VERIFIED' as const },
       signedOn: { value: '2027-01-15', status: 'VERIFIED' as const },
@@ -41,8 +42,40 @@ describe('budget cycle ceiling document', () => {
     expect(ceilingDocumentWarnings({ xlsx: null, pdf }, cycle, false)).toEqual([
       { code: 'CEILING_NEEDS_CHECK', expected: null, actual: null },
     ]);
-    expect(ceilingDocumentWarnings({ xlsx: null, pdf: { ...checked, unreadable: true } }, cycle, false)).toEqual([
-      { code: 'CEILING_UNREADABLE', expected: null, actual: null },
+    expect(
+      ceilingDocumentWarnings(
+        { xlsx: null, pdf: { ...checked, unreadable: true, providerMode: 'MODEL' } },
+        cycle,
+        false,
+      ),
+    ).toEqual([{ code: 'CEILING_UNREADABLE', expected: null, actual: null }]);
+  });
+
+  it('VD-26 warns CEILING_NEEDS_CHECK without year/amount comparison when providerMode is SIMULATED even with CEILING_AI_TRUSTED ON', () => {
+    const pdf = {
+      ...checked,
+      unreadable: false as const,
+      providerMode: 'SIMULATED' as const,
+      year: { value: 2026, status: 'VERIFIED' as const },
+      ceilingAmountMinor: { value: '1000000000', status: 'VERIFIED' as const },
+      signedOn: { value: '2026-01-15', status: 'VERIFIED' as const },
+    };
+    expect(ceilingDocumentWarnings({ xlsx: null, pdf }, cycle, true)).toEqual([
+      { code: 'CEILING_NEEDS_CHECK', expected: null, actual: null },
+    ]);
+  });
+
+  it('VD-27 warns CEILING_NEEDS_CHECK without CEILING_YEAR_MISMATCH when legacy providerMode is null', () => {
+    const pdf = {
+      ...checked,
+      unreadable: false as const,
+      providerMode: null,
+      year: { value: 2026, status: 'VERIFIED' as const },
+      ceilingAmountMinor: { value: '1200000000', status: 'VERIFIED' as const },
+      signedOn: { value: '2026-01-15', status: 'VERIFIED' as const },
+    };
+    expect(ceilingDocumentWarnings({ xlsx: null, pdf }, cycle, true)).toEqual([
+      { code: 'CEILING_NEEDS_CHECK', expected: null, actual: null },
     ]);
   });
 });

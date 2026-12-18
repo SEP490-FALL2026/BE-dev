@@ -126,8 +126,8 @@ describe('reconciliationOf', () => {
       return result;
     };
     const completedByDocumentIds = jest.fn().mockResolvedValue([
-      { documentId: 'second-read', fields: fileWith('7') },
-      { documentId: 'first-read', fields: fileWith('5') },
+      { documentId: 'second-read', providerMode: 'MODEL', fields: fileWith('7') },
+      { documentId: 'first-read', providerMode: 'MODEL', fields: fileWith('5') },
     ]);
     const getValue = jest.fn().mockResolvedValue('ON');
     const current = jest.fn().mockResolvedValue('MODEL');
@@ -152,5 +152,38 @@ describe('reconciliationOf', () => {
       fileMismatch: false,
     });
     expect(completedByDocumentIds).toHaveBeenCalledTimes(1);
+  });
+
+  it('VD-28 sets fileSource from selected reading only when any rows[].file is non-null, and null for legacy snapshots', async () => {
+    const documents = [{ documentId: 'doc-1', position: 1 }];
+    const withVerifiedQty = emptyInvoice();
+    withVerifiedQty.fields.quantity = { status: 'VERIFIED', value: '5' };
+    const noVerifiedFields = emptyInvoice();
+
+    const completedByDocumentIds = jest
+      .fn()
+      .mockResolvedValueOnce([{ documentId: 'doc-1', providerMode: 'MODEL', fields: withVerifiedQty }])
+      .mockResolvedValueOnce([{ documentId: 'doc-1', providerMode: 'MODEL', fields: noVerifiedFields }]);
+    const reconciliationSource = jest
+      .fn()
+      .mockResolvedValueOnce({ ...source, documents })
+      .mockResolvedValueOnce({ ...source, documents })
+      .mockResolvedValueOnce({
+        snapshot: {
+          rows: reconciliationOf(source, null),
+          flags: [],
+          fileSource: null,
+        },
+      });
+    const service = new InvoiceReconciliationService(
+      { reconciliationSource } as unknown as RequestsPurchaseInvoiceReadApi,
+      { completedByDocumentIds } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+
+    expect((await service.get('inv-1')).reconciliation).toMatchObject({ basis: 'CURRENT', fileSource: 'MODEL' });
+    expect((await service.get('inv-2')).reconciliation).toMatchObject({ basis: 'CURRENT', fileSource: null });
+    expect((await service.get('inv-3')).reconciliation).toMatchObject({ basis: 'AT_CONFIRMATION', fileSource: null });
   });
 });

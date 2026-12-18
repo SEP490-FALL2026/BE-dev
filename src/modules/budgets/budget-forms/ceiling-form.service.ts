@@ -106,6 +106,14 @@ export class CeilingFormService {
       if (yearHasEnded(cycle.year, await this.facts.today(new Date(), tx))) return { status: 'YEAR_PAST' };
       const current = await this.forms.ceilingFileOf(cycle.id, 'pdf', tx);
       if (current?.id !== attachmentId) return { status: 'MISSING' };
+      const existing = cycle.ceilingDocumentCheck?.pdf;
+      if (
+        existing &&
+        existing.attachmentId === attachmentId &&
+        Date.parse(existing.checkedAt) >= Date.parse(part.checkedAt)
+      ) {
+        return { status: 'OK', part: existing };
+      }
       await this.cycles.setCeilingDocumentPart(tx, cycle.id, 'pdf', part);
       return { status: 'OK', part };
     });

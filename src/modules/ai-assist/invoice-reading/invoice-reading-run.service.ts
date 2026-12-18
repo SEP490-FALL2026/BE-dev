@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { createHash } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
+import { Prisma } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
@@ -27,7 +28,11 @@ import {
   isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
 import type { AiServiceClient } from '../ai-service/ai-service.types';
-import { BREAKER_PAUSE_MS, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import {
+  BREAKER_PAUSE_MS,
+  type BreakerGrantedPermit,
+  type ProviderBreaker,
+} from '../ai-service/provider-breaker.policy';
 import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
 import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
@@ -36,16 +41,38 @@ import { ProviderModeService } from '../invocation/provider-mode.service';
 import { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
-import { emptyInvoice, mapInvoice, spanToValue } from './invoice-span.policy';
+import { emptyInvoice, mapInvoice, spanToValue, type MappedInvoice } from './invoice-span.policy';
 
-const EN_THOUSANDS = /(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
-const VI_THOUSANDS = /(?<![\d.,])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
+const EN_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
+const VI_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
 
 export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
   if (!parsed) return 'vi';
-  if (EN_THOUSANDS.test(parsed.sourceText) && !VI_THOUSANDS.test(parsed.sourceText)) return 'en';
+  if (VI_THOUSANDS.test(parsed.sourceText)) return 'vi';
+  if (EN_THOUSANDS.test(parsed.sourceText)) return 'en';
   const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
   return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
+}
+
+type MoneyCell = { status: string; value: string | null } | undefined;
+
+function verifiedMoneyMatches(first: MoneyCell, second: MoneyCell): boolean {
+  if (first?.status !== 'VERIFIED' || first.value === null) return true;
+  return second?.status === 'VERIFIED' && second.value !== null && new Prisma.Decimal(first.value).equals(second.value);
+}
+
+export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
+  const pairs: Array<[MoneyCell, MoneyCell]> = [
+    [first.fields.subtotal, second.fields.subtotal],
+    [first.fields.taxTotal, second.fields.taxTotal],
+    [first.fields.total, second.fields.total],
+    ...first.lines.flatMap((line, i): Array<[MoneyCell, MoneyCell]> => [
+      [line.unitPrice, second.lines[i]?.unitPrice],
+      [line.amount, second.lines[i]?.amount],
+    ]),
+    ...(first.taxLines ?? []).map((tax, i): [MoneyCell, MoneyCell] => [tax.amount, second.taxLines?.[i]?.amount]),
+  ];
+  return pairs.every(([a, b]) => verifiedMoneyMatches(a, b));
 }
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
@@ -72,22 +99,14 @@ async function readInvoiceForDocument(
   return response;
 }
 
-function textSourceOf(
-  response: InvoiceExtractionResponseV2,
-  earlier: InvoiceExtractionResponseV2 | null,
-): InvoiceTextSource {
-  return response.textSource === 'OCR' || earlier?.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
-}
-
 function completedReading(
   response: InvoiceExtractionResponseV2,
-  earlier: InvoiceExtractionResponseV2 | null,
   locale: InvoiceExtractionRequestV2['locale'],
   businessDate: BusinessDate,
   document: InvoiceCallSource['document'],
 ): InvoiceCallResult {
-  const textSource = textSourceOf(response, earlier);
-  const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
+  const textSource: InvoiceTextSource = response.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
+  const parsed = response.parseStatus === 'OK' ? response.parsed : null;
   return {
     state: 'COMPLETED',
     textSource,
@@ -101,9 +120,9 @@ function completedReading(
         promptVersion: response.promptVersion,
         schemaVersion: response.schemaVersion,
         configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
-        latencyMs: response.latencyMs + (earlier?.latencyMs ?? 0),
-        promptTokens: response.usage.promptTokens + (earlier?.usage.promptTokens ?? 0),
-        completionTokens: response.usage.completionTokens + (earlier?.usage.completionTokens ?? 0),
+        latencyMs: response.latencyMs,
+        promptTokens: response.usage.promptTokens,
+        completionTokens: response.usage.completionTokens,
       },
       content: null,
     },
@@ -147,19 +166,24 @@ export class InvoiceReadingRunService {
     return master === 'ON' && feature === 'ON' ? this.providers.current(INVOICE_READING_FEATURE) : null;
   }
 
-  async runOnce(signal: AbortSignal, breaker?: ProviderBreaker, providerMode?: 'SIMULATED'): Promise<boolean> {
+  async runOnce(
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+    providerMode?: 'SIMULATED',
+  ): Promise<boolean> {
     if (signal.aborted) return false;
     await this.sweep();
     const row = await this.readings.claimNext(providerMode);
     if (!row) return false;
-    await this.run(row, signal, breaker);
+    await this.run(row, signal, breaker, permit);
     return true;
   }
 
   async runWithOpenCircuit(signal: AbortSignal): Promise<boolean> {
     if (signal.aborted) return false;
     await this.readings.failPendingModelReadings();
-    return this.runOnce(signal, undefined, 'SIMULATED');
+    return this.runOnce(signal, undefined, 'CLOSED', 'SIMULATED');
   }
 
   private async sweep(): Promise<void> {
@@ -170,13 +194,18 @@ export class InvoiceReadingRunService {
     }
   }
 
-  private async run(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
+  private async run(
+    row: InvoiceReadingRecord,
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ) {
     if (signal.aborted) {
       await this.readings.releaseToPending(row.id);
       return;
     }
     try {
-      await this.readSourceAndRun(row, signal, breaker);
+      await this.readSourceAndRun(row, signal, breaker, permit);
     } catch (error) {
       if (isTransientJobDatabaseError(error)) {
         this.classified(error);
@@ -188,7 +217,12 @@ export class InvoiceReadingRunService {
     }
   }
 
-  private async readSourceAndRun(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
+  private async readSourceAndRun(
+    row: InvoiceReadingRecord,
+    signal: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ) {
     const mode = await this.mode();
     if (!mode || mode !== row.providerMode) {
       await this.invocation.failBeforeCalling(row, 'AI.SOURCE_STALE');
@@ -201,7 +235,7 @@ export class InvoiceReadingRunService {
     }
     const invocationId = await this.invocation.admit(row, source);
     if (invocationId === null) return;
-    const result = await this.call(row, invocationId, source.document, signal, breaker);
+    const result = await this.call(row, invocationId, source.document, signal, breaker, permit);
     const stopped = signal.aborted;
     const suggest = (latest: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>, tx: DbTx) =>
       this.addSubscriptionSuggestions(latest.organizationId, subscriptionOf(latest), fields, tx);
@@ -246,6 +280,7 @@ export class InvoiceReadingRunService {
     document: InvoiceCallSource['document'],
     stop: AbortSignal,
     breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
   ): Promise<InvoiceCallResult> {
     const signal = AbortSignal.any([stop, AbortSignal.timeout(this.clients.timeoutMs())]);
     const client = this.clients.forMode(row.providerMode);
@@ -257,18 +292,64 @@ export class InvoiceReadingRunService {
       this.lastCallAt = now;
       const input = { contractVersion: '2', invocationId: id, document } as const;
       const first = await readInvoiceForDocument(client, { ...input, locale: 'vi' }, signal);
-      const locale = invoiceLocale(first.parsed);
-      // Invoice currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
-      const confirmed = locale === 'en' ? await readInvoiceForDocument(client, { ...input, locale }, signal) : null;
-      if (row.providerMode === 'MODEL') breaker?.recordSuccess();
-      return completedReading(confirmed ?? first, confirmed ? first : null, locale, businessDate, document);
+      const firstResult = completedReading(first, 'vi', businessDate, document);
+      if (invoiceLocale(first.parsed) === 'en' && (await this.mode()) === row.providerMode) {
+        return await this.trySecondPass({
+          client,
+          input,
+          signal,
+          stop,
+          providerMode: row.providerMode,
+          businessDate,
+          firstResult,
+          breaker,
+          permit,
+        });
+      }
+      if (row.providerMode === 'MODEL') breaker?.recordSuccess(permit);
+      return firstResult;
     } catch (error) {
-      return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
+      return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined, permit);
     }
   }
 
-  private failedCall(error: unknown, stop: AbortSignal, breaker?: ProviderBreaker): InvoiceCallResult {
-    if (!stop.aborted) breaker?.recordCallError(error, Date.now());
+  private async trySecondPass(ctx: {
+    client: AiServiceClient;
+    input: {
+      readonly contractVersion: '2';
+      readonly invocationId: string;
+      readonly document: InvoiceCallSource['document'];
+    };
+    signal: AbortSignal;
+    stop: AbortSignal;
+    providerMode: InvoiceReadingRecord['providerMode'];
+    businessDate: BusinessDate;
+    firstResult: InvoiceCallResult;
+    breaker: ProviderBreaker | undefined;
+    permit: BreakerGrantedPermit;
+  }): Promise<InvoiceCallResult> {
+    const { client, input, signal, stop, providerMode, businessDate, firstResult, breaker, permit } = ctx;
+    try {
+      const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
+      if (providerMode === 'MODEL') breaker?.recordSuccess(permit);
+      if (second.parseStatus !== 'OK' || second.parsed === null || !firstResult.fields) return firstResult;
+      const secondResult = completedReading(second, 'en', businessDate, input.document);
+      return secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)
+        ? secondResult
+        : firstResult;
+    } catch (error) {
+      if (!stop.aborted && providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
+      return firstResult;
+    }
+  }
+
+  private failedCall(
+    error: unknown,
+    stop: AbortSignal,
+    breaker?: ProviderBreaker,
+    permit: BreakerGrantedPermit = 'CLOSED',
+  ): InvoiceCallResult {
+    if (!stop.aborted) breaker?.recordCallError(error, Date.now(), permit);
     const result = this.classified(error);
     if (isProviderConfigurationFailure(error)) return { ...result, deferSeconds: BREAKER_PAUSE_MS / 1000 };
     if (isTransientJobDatabaseError(error)) return { ...result, deferSeconds: AI_JOB_TIMING.retryDelaySeconds };

@@ -6,13 +6,14 @@ import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import type { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingBodyDto } from './invoice-reading.dto';
 import { InvoiceReadingService } from './invoice-reading.service';
+import { InvoicePrefillService } from './prefill/invoice-prefill.service';
 import { emptyInvoice } from './invoice-span.policy';
 import { fieldsOf, targetOf } from './invoice-reading.types';
 
 const actor = { appUserId: 'it' } as AuthenticatedPrincipal;
 const input = { documentId: 'document', kind: 'REQUEST' as const };
 
-function setup() {
+function setup(prefill?: InvoicePrefillService) {
   const readPurchaseDocument = jest.fn().mockResolvedValue({ sizeBytes: 8096, organizationId: 'org' });
   const findLive = jest.fn().mockResolvedValue(null);
   const findOwned = jest.fn().mockResolvedValue(null);
@@ -53,6 +54,7 @@ function setup() {
         }
       },
     } as TransactionRunner,
+    prefill,
   );
   return {
     service,
@@ -193,5 +195,71 @@ describe('invoice reading admission', () => {
       reading: { id: original.id, status: 'FAILED', errorCode: 'AI.INTERNAL_ERROR' },
     });
     expect(findRetry).toHaveBeenCalledWith(original);
+  });
+
+  it('VD-5e blocks money and tax prefill through InvoiceReadingService when persisted fields carry signConflict', async () => {
+    const prefillService = new InvoicePrefillService(
+      {
+        prefillContext: jest.fn().mockResolvedValue({
+          targetPlanName: null,
+          liveSubscriptionLineIds: [],
+          earliestDuePeriod: null,
+          numberTaken: false,
+        }),
+        targetExists: jest.fn().mockResolvedValue(true),
+      } as never,
+      { rateOn: jest.fn().mockResolvedValue(null) } as never,
+      { getValue: jest.fn().mockResolvedValue(0) } as never,
+    );
+    const { service, findOwned } = setup(prefillService);
+    const base = emptyInvoice();
+    const fields = {
+      ...base,
+      fields: {
+        ...base.fields,
+        currency: { status: 'VERIFIED' as const, value: 'VND' },
+        netAmount: { status: 'NEEDS_CHECK' as const, value: null, reason: 'AMBIGUOUS' as const },
+        subtotal: { status: 'NEEDS_CHECK' as const, value: null, reason: 'AMBIGUOUS' as const },
+        taxTotal: { status: 'VERIFIED' as const, value: '10000' },
+        total: { status: 'VERIFIED' as const, value: '110000' },
+      },
+      taxLines: [
+        {
+          label: { status: 'VERIFIED' as const, value: 'Thuế GTGT 10%' },
+          rate: { status: 'VERIFIED' as const, value: '10' },
+          amount: { status: 'VERIFIED' as const, value: '10000' },
+        },
+      ],
+      textSource: 'PDF_TEXT' as const,
+      requestId: 'req-1',
+    };
+    const row = {
+      id: 'reading-1',
+      documentId: 'document',
+      organizationId: 'org',
+      kind: 'REQUEST',
+      status: 'COMPLETED',
+      providerMode: 'MODEL',
+      attempt: 1,
+      errorCode: null,
+    };
+
+    findOwned.mockResolvedValueOnce({ ...row, fields: { ...fields, signConflict: true } });
+    const blocked = await service.get(actor, row.id);
+    expect(blocked.reading.prefill).not.toBeNull();
+    expect(blocked.reading.result).not.toHaveProperty('signConflict');
+    expect(blocked.reading.prefill?.body.netAmount).toBeUndefined();
+    expect(blocked.reading.prefill?.body.deductibleTax).toBeUndefined();
+    expect(blocked.reading.prefill?.body.nonDeductibleTax).toBeUndefined();
+    expect(blocked.reading.prefill?.taxes).toEqual([]);
+    expect(blocked.reading.prefill?.cells.netAmount.review).toBe('CHECK');
+    expect(blocked.reading.prefill?.cells.deductibleTax.review).toBe('CHECK');
+    expect(blocked.reading.prefill?.cells.nonDeductibleTax.review).toBe('CHECK');
+
+    findOwned.mockResolvedValueOnce({ ...row, fields });
+    const normal = await service.get(actor, row.id);
+    expect(normal.reading.prefill?.body.netAmount).toEqual({ amount: '100000' });
+    expect(normal.reading.prefill?.body.nonDeductibleTax).toEqual({ amount: '10000' });
+    expect(normal.reading.prefill?.taxes).toHaveLength(1);
   });
 });

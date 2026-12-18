@@ -10,7 +10,7 @@ describe('stored invoice reconciliation', () => {
     expect(() => reconciliationSnapshotJson.decode({ rows: [], flags: [] })).toThrow();
   });
 
-  it('round-trips all rows, file evidence and flags', () => {
+  it('round-trips all rows, file evidence, flags and fileSource, defaulting legacy missing fileSource to null', () => {
     const snapshot = {
       rows: RECONCILIATION_FIELDS.map((field) => ({
         field,
@@ -21,7 +21,11 @@ describe('stored invoice reconciliation', () => {
         fileMismatch: true,
       })),
       flags: ['OVER_APPROVED' as const],
+      fileSource: 'MODEL' as const,
     };
     expect(reconciliationSnapshotJson.decode(reconciliationSnapshotJson.encode(snapshot))).toEqual(snapshot);
+
+    const legacy = { rows: snapshot.rows, flags: snapshot.flags };
+    expect(reconciliationSnapshotJson.decode(legacy)?.fileSource).toBeNull();
   });
 });

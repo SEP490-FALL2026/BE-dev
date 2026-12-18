@@ -76,6 +76,10 @@ export function textSourceOf(row: Pick<InvoiceReadingRecord, 'fields'>): Invoice
   return invoiceTextSourceSchema.safeParse(row.fields?.textSource).data;
 }
 
+export function signConflictOf(row: Pick<InvoiceReadingRecord, 'fields'>): boolean {
+  return row.fields?.signConflict === true;
+}
+
 export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<typeof emptyInvoice> | null {
   if (!row.fields) return null;
   const fields = { ...row.fields };
@@ -83,6 +87,7 @@ export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<
   delete fields.requestId;
   delete fields.licenseLotId;
   delete fields.textSource;
+  delete fields.signConflict;
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;
 }

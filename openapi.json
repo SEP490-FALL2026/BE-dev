@@ -144519,7 +144519,13 @@
                         "properties": {
                           "attachmentId": { "type": "string", "format": "uuid" },
                           "checkedAt": { "type": "string", "format": "date-time" },
-                          "unreadable": { "type": "boolean", "enum": [true] }
+                          "unreadable": { "type": "boolean", "enum": [true] },
+                          "providerMode": {
+                            "type": "string",
+                            "enum": ["MODEL", "SIMULATED", null],
+                            "default": null,
+                            "nullable": true
+                          }
                         },
                         "required": ["attachmentId", "checkedAt", "unreadable"],
                         "additionalProperties": false
@@ -144530,6 +144536,12 @@
                           "attachmentId": { "type": "string", "format": "uuid" },
                           "checkedAt": { "type": "string", "format": "date-time" },
                           "unreadable": { "type": "boolean", "enum": [false] },
+                          "providerMode": {
+                            "type": "string",
+                            "enum": ["MODEL", "SIMULATED", null],
+                            "default": null,
+                            "nullable": true
+                          },
                           "year": {
                             "type": "object",
                             "properties": {
@@ -145016,7 +145028,13 @@
                         "properties": {
                           "attachmentId": { "type": "string", "format": "uuid" },
                           "checkedAt": { "type": "string", "format": "date-time" },
-                          "unreadable": { "type": "boolean", "enum": [true] }
+                          "unreadable": { "type": "boolean", "enum": [true] },
+                          "providerMode": {
+                            "type": "string",
+                            "enum": ["MODEL", "SIMULATED", null],
+                            "default": null,
+                            "nullable": true
+                          }
                         },
                         "required": ["attachmentId", "checkedAt", "unreadable"],
                         "additionalProperties": false
@@ -145027,6 +145045,12 @@
                           "attachmentId": { "type": "string", "format": "uuid" },
                           "checkedAt": { "type": "string", "format": "date-time" },
                           "unreadable": { "type": "boolean", "enum": [false] },
+                          "providerMode": {
+                            "type": "string",
+                            "enum": ["MODEL", "SIMULATED", null],
+                            "default": null,
+                            "nullable": true
+                          },
                           "year": {
                             "type": "object",
                             "properties": {
@@ -155186,6 +155210,12 @@
                     "type": "array",
                     "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
                   },
+                  "fileSource": {
+                    "type": "string",
+                    "enum": ["MODEL", "SIMULATED", null],
+                    "default": null,
+                    "nullable": true
+                  },
                   "basis": { "type": "string", "enum": ["AT_CONFIRMATION", "CURRENT"] }
                 },
                 "required": ["rows", "flags"],
@@ -156524,9 +156554,10 @@
                 "properties": {
                   "attachmentId": { "type": "string", "format": "uuid" },
                   "checkedAt": { "type": "string", "format": "date-time" },
-                  "unreadable": { "type": "boolean", "enum": [true] }
+                  "unreadable": { "type": "boolean", "enum": [true] },
+                  "providerMode": { "type": "string", "enum": ["MODEL", "SIMULATED", null], "nullable": true }
                 },
-                "required": ["attachmentId", "checkedAt", "unreadable"],
+                "required": ["attachmentId", "checkedAt", "unreadable", "providerMode"],
                 "additionalProperties": false
               },
               {
@@ -156535,6 +156566,7 @@
                   "attachmentId": { "type": "string", "format": "uuid" },
                   "checkedAt": { "type": "string", "format": "date-time" },
                   "unreadable": { "type": "boolean", "enum": [false] },
+                  "providerMode": { "type": "string", "enum": ["MODEL", "SIMULATED", null], "nullable": true },
                   "year": {
                     "type": "object",
                     "properties": {
@@ -156568,7 +156600,15 @@
                     "additionalProperties": false
                   }
                 },
-                "required": ["attachmentId", "checkedAt", "unreadable", "year", "ceilingAmountMinor", "signedOn"],
+                "required": [
+                  "attachmentId",
+                  "checkedAt",
+                  "unreadable",
+                  "providerMode",
+                  "year",
+                  "ceilingAmountMinor",
+                  "signedOn"
+                ],
                 "additionalProperties": false
               }
             ],

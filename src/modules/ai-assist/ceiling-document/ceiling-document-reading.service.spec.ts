@@ -6,7 +6,12 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi, type CeilingDocumentPdf, type CeilingDocumentPdfLookup } from '../../budgets/public/budgets.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
-import { AiServiceDocumentUnreadableError, AiServiceUnavailableError } from '../ai-service/ai-service.errors';
+import {
+  AiServiceContextRejectedError,
+  AiServiceDocumentUnreadableError,
+  AiServiceUnavailableError,
+} from '../ai-service/ai-service.errors';
+import { BREAKER_PAUSE_MS } from '../ai-service/provider-breaker.policy';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
@@ -29,6 +34,8 @@ describe('CeilingDocumentReadingService', () => {
     lookup?: CeilingDocumentPdfLookup;
     readCeilingDecision?: jest.Mock;
     aiEnabled?: 'ON' | 'OFF';
+    providerMode?: 'MODEL' | 'SIMULATED';
+    isRunning?: boolean;
   }) {
     const readCeilingDecision = overrides?.readCeilingDecision ?? jest.fn();
     const recordCeilingDocumentPdf = jest.fn((_y: number, _id: string, part: CeilingDocumentPdf) =>
@@ -57,7 +64,10 @@ describe('CeilingDocumentReadingService', () => {
           provide: OperatingParametersApi,
           useValue: { getValue: jest.fn().mockResolvedValue(overrides?.aiEnabled ?? 'ON') },
         },
-        { provide: ProviderModeService, useValue: { current: jest.fn().mockResolvedValue('SIMULATED') } },
+        {
+          provide: ProviderModeService,
+          useValue: { current: jest.fn().mockResolvedValue(overrides?.providerMode ?? 'SIMULATED') },
+        },
         {
           provide: AiServiceClients,
           useValue: { forMode: () => ({ configured: () => true, readCeilingDecision }) },
@@ -66,10 +76,17 @@ describe('CeilingDocumentReadingService', () => {
           provide: AiInvocationRepo,
           useValue: {
             insertRunning: jest.fn().mockResolvedValue({ id: '40000000-0000-4000-8000-000000000001' }),
-            finish: jest.fn().mockResolvedValue(undefined),
+            finish: jest.fn().mockResolvedValue(true),
+            isRunning: jest.fn().mockResolvedValue(overrides?.isRunning ?? true),
           },
         },
-        { provide: AiInvocationHistoryStore, useValue: { recordAdmitted: jest.fn().mockResolvedValue(undefined) } },
+        {
+          provide: AiInvocationHistoryStore,
+          useValue: {
+            recordAdmitted: jest.fn().mockResolvedValue(undefined),
+            recordAnswered: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         { provide: TransactionRunner, useValue: { run: (fn: (tx: unknown) => Promise<unknown>) => fn({}) } },
         {
           provide: AccountRateLimiter,
@@ -135,5 +152,82 @@ describe('CeilingDocumentReadingService', () => {
     await expect(service.check(actor, 2027)).rejects.toThrow(AiDisabledError);
     expect(budgets.ceilingDocumentOf).not.toHaveBeenCalled();
     expect(readCeilingDecision).not.toHaveBeenCalled();
+  });
+
+  it('VD-17 releases trial permit when early return happens on cycle missing PDF', async () => {
+    const okResponse = {
+      contractVersion: '2',
+      invocationId: '40000000-0000-4000-8000-000000000001',
+      modelId: 'm',
+      modelRevision: 'r',
+      promptVersion: 'p',
+      schemaVersion: 'ceil-schema-v1',
+      promptText: 'prompt',
+      rawResponse: '{}',
+      parseStatus: 'OK',
+      usage: { promptTokens: 1, completionTokens: 1 },
+      latencyMs: 10,
+      textSource: 'PDF_TEXT',
+      sourceText: 'Trần ngân sách năm 2027 là 1,2 tỷ đồng',
+      parsed: { year: { text: '2027' }, ceilingAmount: { text: '1,2 tỷ' }, signedOn: null },
+    };
+    const readCeilingDecision = jest.fn().mockRejectedValue(new AiServiceUnavailableError(503, 'BUSY'));
+    const { service, budgets } = await setup({ providerMode: 'MODEL', readCeilingDecision });
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        await expect(service.check(actor, 2027)).rejects.toThrow(AiProviderUnavailableError);
+      }
+      nowSpy.mockReturnValue(1_000 + BREAKER_PAUSE_MS + 1);
+      readCeilingDecision.mockReset().mockResolvedValue(okResponse);
+      const validLookup = (await budgets.ceilingDocumentOf(2027)) as CeilingDocumentPdfLookup;
+      budgets.ceilingDocumentOf.mockResolvedValueOnce({ status: 'MISSING' }).mockResolvedValueOnce(validLookup);
+
+      await expect(service.check(actor, 2027)).resolves.toEqual({ status: 'MISSING' });
+      const next = await service.check(actor, 2027);
+      expect(next.status).toBe('OK');
+      expect(readCeilingDecision).toHaveBeenCalledTimes(1);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('VD-17b releases trial permit when provider rejects with 413', async () => {
+    const okResponse = {
+      contractVersion: '2',
+      invocationId: '40000000-0000-4000-8000-000000000001',
+      modelId: 'm',
+      modelRevision: 'r',
+      promptVersion: 'p',
+      schemaVersion: 'ceil-schema-v1',
+      promptText: 'prompt',
+      rawResponse: '{}',
+      parseStatus: 'OK',
+      usage: { promptTokens: 1, completionTokens: 1 },
+      latencyMs: 10,
+      textSource: 'PDF_TEXT',
+      sourceText: 'Trần ngân sách năm 2027 là 1,2 tỷ đồng',
+      parsed: { year: { text: '2027' }, ceilingAmount: { text: '1,2 tỷ' }, signedOn: null },
+    };
+    const readCeilingDecision = jest.fn().mockRejectedValue(new AiServiceUnavailableError(503, 'BUSY'));
+    const { service } = await setup({ providerMode: 'MODEL', readCeilingDecision });
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        await expect(service.check(actor, 2027)).rejects.toThrow(AiProviderUnavailableError);
+      }
+      nowSpy.mockReturnValue(1_000 + BREAKER_PAUSE_MS + 1);
+      readCeilingDecision
+        .mockReset()
+        .mockRejectedValueOnce(new AiServiceContextRejectedError(413, 'CONTEXT_TOO_LARGE'))
+        .mockResolvedValueOnce(okResponse);
+
+      await expect(service.check(actor, 2027)).rejects.toThrow(AiProviderUnavailableError);
+      const next = await service.check(actor, 2027);
+      expect(next.status).toBe('OK');
+      expect(readCeilingDecision).toHaveBeenCalledTimes(2);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

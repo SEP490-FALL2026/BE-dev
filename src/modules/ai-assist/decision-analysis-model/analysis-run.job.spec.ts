@@ -86,7 +86,7 @@ describe('decision analysis worker', () => {
   it('fails pending F4 readings on an open circuit without claiming analysis or calling the provider', async () => {
     const invoices = { runOnce: jest.fn(), runWithOpenCircuit: jest.fn().mockResolvedValue(false) };
     const { service, claimNext } = setup(new Error('unexpected provider call'), invoices);
-    const allows = jest.spyOn(ProviderBreaker.prototype, 'allows').mockReturnValue(false);
+    const allows = jest.spyOn(ProviderBreaker.prototype, 'allows').mockReturnValue('DENIED');
     try {
       await expect(service.runOnce()).resolves.toBe(false);
       expect(invoices.runWithOpenCircuit).toHaveBeenCalledTimes(1);
@@ -139,5 +139,29 @@ describe('decision analysis worker', () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it('VD-23 alternates invoice then analysis when both queues have work', async () => {
+    const invoices = { runOnce: jest.fn().mockResolvedValue(true), runWithOpenCircuit: jest.fn() };
+    const { service, claimNext } = setup(new AiServiceUnavailableError(503, 'BUSY'), invoices);
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(1);
+    expect(claimNext).not.toHaveBeenCalled();
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(claimNext).toHaveBeenCalledTimes(1);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it('VD-23b handles invoice on both turns when analysis queue is empty', async () => {
+    const invoices = { runOnce: jest.fn().mockResolvedValue(true), runWithOpenCircuit: jest.fn() };
+    const { service, claimNext } = setup(new Error('unexpected'), invoices);
+    claimNext.mockResolvedValue(null);
+
+    await expect(service.runOnce()).resolves.toBe(true);
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(invoices.runOnce).toHaveBeenCalledTimes(2);
+    expect(claimNext).toHaveBeenCalledTimes(1);
   });
 });

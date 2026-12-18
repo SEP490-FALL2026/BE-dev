@@ -129,4 +129,45 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
   ])('%s rejects mixed separators and ambiguous 1-group comma triệu: %s -> %s', (_code, raw, expected) => {
     expect(parseCeilingAmount(raw)).toBe(expected);
   });
+
+  it('VD-14 downgrades referenced year and referenced signedOn to NEEDS_CHECK while keeping parsed values', () => {
+    const sourceText =
+      'Quyết định ngày 15/01/2026 căn cứ công văn ngày 21/12/2025 giao Trần ngân sách năm 2027 là 12.000.000.000 đồng';
+    const result = verifyCeilingSpans(
+      { year: { text: '2026' }, ceilingAmount: { text: '12.000.000.000 đồng' }, signedOn: { text: '21/12/2025' } },
+      sourceText,
+    );
+    expect(result.year).toEqual({ value: 2026, status: 'NEEDS_CHECK' });
+    expect(result.signedOn).toEqual({ value: '2025-12-21', status: 'NEEDS_CHECK' });
+  });
+
+  it('VD-15 verifies anchored year and signing-line date while ignoring referenced dates', () => {
+    const sourceText = [
+      'Hà Nội, ngày 15 tháng 01 năm 2026',
+      'Giao Trần ngân sách năm 2027 cho toàn công ty.',
+      'Căn cứ công văn ngày 21/12/2025.',
+    ].join('\n');
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: { text: 'ngày 15 tháng 01 năm 2026' } },
+      sourceText,
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+    expect(result.signedOn).toEqual({ value: '2026-01-15', status: 'VERIFIED' });
+  });
+
+  it('VD-15b downgrades year when it only appears inside a date phrase', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Văn bản ngày 15/01/2027 về kế hoạch chi tiêu',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'NEEDS_CHECK' });
+  });
+
+  it('VD-15c downgrades unanchored year when unique anchored year differs', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2026' }, ceilingAmount: null, signedOn: null },
+      'Căn cứ kế hoạch năm 2026. Giao Trần ngân sách năm 2027.',
+    );
+    expect(result.year).toEqual({ value: 2026, status: 'NEEDS_CHECK' });
+  });
 });

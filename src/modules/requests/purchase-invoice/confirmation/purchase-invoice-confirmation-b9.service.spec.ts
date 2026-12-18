@@ -159,7 +159,7 @@ async function build(
   const row = opts.row === undefined ? makeRow() : opts.row;
   const confirmedRow = row ? { ...row, state: 'CONFIRMED' as const, invoiceId: 'inv-1' } : null;
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
-  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [] }) });
+  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null }) });
 
   const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, Record<string, unknown>]>().mockResolvedValue({
     id: 'outbox-receipt',

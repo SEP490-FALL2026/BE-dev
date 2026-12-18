@@ -152,7 +152,7 @@ describe('invoice number style (English-formatted VND and currency-prefixed nega
     const result = finish.mock.calls[0][3];
     expect(result.fields?.fields.currency).toEqual({ status: 'VERIFIED', value: 'VND' });
     expect(result.fields?.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '649000' });
-    expect(result.fields?.lines[0].amount).toEqual({ status: 'VERIFIED', value: '3245000' });
+    expect(result.fields?.lines[0].amount).toEqual({ status: 'NEEDS_CHECK', value: null, reason: 'AMBIGUOUS' });
   });
 
   it('VD-2: verifies negative VND with currency symbol and classifies the credit line as CREDIT', () => {

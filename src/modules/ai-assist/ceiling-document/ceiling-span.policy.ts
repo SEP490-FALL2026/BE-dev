@@ -1,5 +1,6 @@
 import type { CeilingDocumentPdf } from '../../budgets/public/budgets.api';
 import type { CeilingDecisionParsedV2 } from '../ai-service/ai-contract-v2.types';
+import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const YEAR_RE = /^20[0-9]{2}$/u;
 const DMY_RE = /^([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})$/u;
@@ -70,15 +71,79 @@ export function parseCeilingSignedOn(text: string): string | null {
 
 type VerifiedField<T> = { value: T | null; status: 'VERIFIED' | 'NEEDS_CHECK' | 'NOT_FOUND' };
 
-function verifyField<T>(
-  span: { text: string } | null | undefined,
-  sourceText: string,
-  parser: (text: string) => T | null,
-): VerifiedField<T> {
+const DATE_PHRASE_RE =
+  /(?<![0-9])(?:[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|ngày\s+[0-9]{1,2}\s+tháng\s+[0-9]{1,2}\s+năm\s+[0-9]{4})(?![0-9])/giu;
+const STANDALONE_YEAR_RE = /(?<![0-9])20[0-9]{2}(?![0-9])/gu;
+const YEAR_ANCHOR_RE = /\b(?:tran|ngan sach|nam tai chinh|cho nam|ceiling|budget|fiscal year)\b/u;
+const SIGN_HEAD_RE = /^\s*(?:[a-z]+\s+){0,4}[a-z]+,\s*ngay\b/u;
+const SIGN_LABEL_RE = /\b(?:ngay ky|signed on|date signed)\b/u;
+const REF_DATE_RE = /\b(?:can cu|theo|cong van|so\b.*\bngay)\b/u;
+
+function findDatePhrases(text: string): Array<{ start: number; end: number; raw: string; iso: string }> {
+  const result: Array<{ start: number; end: number; raw: string; iso: string }> = [];
+  for (const match of text.matchAll(DATE_PHRASE_RE)) {
+    const iso = parseCeilingSignedOn(match[0]);
+    if (iso !== null) {
+      result.push({ start: match.index, end: match.index + match[0].length, raw: match[0], iso });
+    }
+  }
+  return result;
+}
+
+function verifyCeilingYear(span: { text: string } | null | undefined, sourceText: string): VerifiedField<number> {
   if (!span) return { value: null, status: 'NOT_FOUND' };
   if (!sourceText.includes(span.text)) return { value: null, status: 'NEEDS_CHECK' };
-  const parsed = parser(span.text);
-  return parsed === null ? { value: null, status: 'NEEDS_CHECK' } : { value: parsed, status: 'VERIFIED' };
+  const parsed = parseCeilingYear(span.text);
+  if (parsed === null) return { value: null, status: 'NEEDS_CHECK' };
+
+  const anchored = new Set<number>();
+  const outsideDate = new Set<number>();
+  for (const sentence of sourceText.split(/(?<!\d)\.(?!\d)|[\r\n]+/u)) {
+    const dates = findDatePhrases(sentence);
+    const hasAnchor = YEAR_ANCHOR_RE.test(stripMarks(fold(sentence, true)));
+    for (const match of sentence.matchAll(STANDALONE_YEAR_RE)) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (dates.some((d) => start < d.end && d.start < end)) continue;
+      const year = Number(match[0]);
+      outsideDate.add(year);
+      if (hasAnchor) anchored.add(year);
+    }
+  }
+
+  const verified =
+    anchored.size > 0 ? anchored.size === 1 && anchored.has(parsed) : outsideDate.size === 1 && outsideDate.has(parsed);
+  return { value: parsed, status: verified ? 'VERIFIED' : 'NEEDS_CHECK' };
+}
+
+function collectSignedOnDates(sourceText: string) {
+  const signingDates = new Set<string>();
+  const allDates = new Set<string>();
+  const refDates = new Set<string>();
+  for (const line of sourceText.split(/\r?\n/u)) {
+    for (const date of findDatePhrases(line)) {
+      allDates.add(date.iso);
+      const before = stripMarks(fold(line.slice(0, date.start), true));
+      const upTo = stripMarks(fold(line.slice(0, date.start) + date.raw, true));
+      if (SIGN_HEAD_RE.test(upTo) || SIGN_LABEL_RE.test(before)) signingDates.add(date.iso);
+      const refPrefix = stripMarks(fold(line.slice(0, date.start) + (/^ngày\b/iu.test(date.raw) ? 'ngày' : ''), true));
+      if (REF_DATE_RE.test(refPrefix)) refDates.add(date.iso);
+    }
+  }
+  return { signingDates, allDates, refDates };
+}
+
+function verifyCeilingSignedOn(span: { text: string } | null | undefined, sourceText: string): VerifiedField<string> {
+  if (!span) return { value: null, status: 'NOT_FOUND' };
+  if (!sourceText.includes(span.text)) return { value: null, status: 'NEEDS_CHECK' };
+  const parsed = parseCeilingSignedOn(span.text);
+  if (parsed === null) return { value: null, status: 'NEEDS_CHECK' };
+  const { signingDates, allDates, refDates } = collectSignedOnDates(sourceText);
+  const verified =
+    signingDates.size > 0
+      ? signingDates.size === 1 && signingDates.has(parsed)
+      : allDates.size === 1 && allDates.has(parsed) && !refDates.has(parsed);
+  return { value: parsed, status: verified ? 'VERIFIED' : 'NEEDS_CHECK' };
 }
 
 function canonicalizeForMatch(text: string): string {
@@ -167,8 +232,8 @@ export type VerifiedCeilingFields = Pick<
  */
 export function verifyCeilingSpans(parsed: CeilingDecisionParsedV2 | null, sourceText: string): VerifiedCeilingFields {
   return {
-    year: verifyField(parsed?.year, sourceText, parseCeilingYear),
+    year: verifyCeilingYear(parsed?.year, sourceText),
     ceilingAmountMinor: verifyCeilingAmount(parsed?.ceilingAmount, sourceText),
-    signedOn: verifyField(parsed?.signedOn, sourceText, parseCeilingSignedOn),
+    signedOn: verifyCeilingSignedOn(parsed?.signedOn, sourceText),
   };
 }

@@ -30,6 +30,7 @@ export interface BuildInvoicePrefillInput {
   numberTaken?: boolean;
   exchangeRate?: { currency: string; rate: string; rateDate: string } | null;
   cardFeeBp: number;
+  signConflict?: boolean;
 }
 
 const ALL_FIELDS: readonly PrefillField[] = [
@@ -327,6 +328,14 @@ function resolveAmountsAndTaxes(
   cells: Record<PrefillField, PrefillCell>,
   missing: PrefillField[],
 ): { taxes: PrefillTax[]; exchange: PrefillExchange | null } {
+  if (input.signConflict) {
+    missing.push('netAmount');
+    cells.netAmount = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.exchange = makeCell('NONE', 'OK');
+    cells.deductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    return { taxes: [], exchange: null };
+  }
   const currency = input.result.fields.currency.value;
   if (!currency) {
     missing.push('netAmount');

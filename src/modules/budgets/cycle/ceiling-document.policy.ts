@@ -40,7 +40,7 @@ function xlsxWarnings(part: CeilingDocumentCheck['xlsx'], cycle: CeilingCycle) {
 function pdfWarnings(part: CeilingDocumentCheck['pdf'], cycle: CeilingCycle, aiTrusted: boolean) {
   if (!part) return [];
   if (part.unreadable) return [warning('CEILING_UNREADABLE')];
-  if (!aiTrusted) return [warning('CEILING_NEEDS_CHECK')];
+  if (!aiTrusted || part.providerMode !== 'MODEL') return [warning('CEILING_NEEDS_CHECK')];
 
   const values = [
     ['CEILING_AMOUNT_MISMATCH', String(cycle.annualCeilingMinor), part.ceilingAmountMinor],
