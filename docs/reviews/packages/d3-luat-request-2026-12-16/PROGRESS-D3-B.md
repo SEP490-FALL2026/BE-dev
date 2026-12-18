@@ -84,3 +84,43 @@ Hoàn tác từng đột biến ngay sau khi chạy. `git status --short --branc
 - Đã push bảy commit code lên `origin/feat/d3-b`. SHA cuối của code là `e4eab9e69eddfc19f6bf27c58a7cc93931019cca`. `git status --short --branch` ngay sau push chỉ có `## feat/d3-b...origin/feat/d3-b`.
 - `gh workflow run ci.yml --ref feat/d3-b` và `gh workflow run nightly.yml --ref feat/d3-b -f ref=e4eab9e69eddfc19f6bf27c58a7cc93931019cca` đều trả exit 4 do GitHub CLI chưa đăng nhập. Chưa có run ID để chạy `gh run watch` hoặc dẫn link.
 - `D:/FPT/FALL2026/NOTE MD/logs.txt` không tồn tại trên máy này. Nhật ký bàn giao dùng bản đang có trong workspace tại `D:/Đồ án/NOTE MD/logs.txt`.
+
+## Merge dev (18/12)
+
+Sau `git fetch origin`, cả `HEAD` và `origin/feat/d3-b` ở `5eed8bc0b828e5890e648c3000d4dbf7dee22a43`. `git status --short --branch` chỉ có `## feat/d3-b...origin/feat/d3-b`. `origin/dev` ở `bf65821725505f24d37f5e242b74175a2403fb86`, chứa `1dd6bc908`. Merge commit là `70254117c27fc5d83608d3da4ce99add4930caa5`, có hai parent theo thứ tự là SHA trước merge và SHA của `origin/dev`.
+
+| Tệp xung đột | Cách giải |
+| --- | --- |
+| `test/http/platform/openapi-presentation.http-spec.ts` | Giữ hai chú thích. A-req bỏ 10 operation, còn 507. B thêm hai operation. Đặt kỳ vọng 509 theo OpenAPI đã sinh lại. |
+| `docs/generated/routes.md` | Chạy `pnpm arch:routes`, cho ra 509 operation. |
+
+`pnpm prisma generate`, `pnpm arch:graph` và `pnpm arch:routes` đều thành công. `pnpm openapi:export` trên Node 24 gặp lỗi phân giải module. Chạy lại script bằng `node --no-experimental-strip-types -r ts-node/register/transpile-only scripts/dev/export-openapi.ts` trên Node 22.15.0 thành công. Xuất lần nữa vào tệp tạm cho cùng SHA-256. So với `origin/dev`, đúng bốn path có thay đổi như ở làn B trước merge.
+
+- `/api/v1/budget-adjustments`
+- `/api/v1/budget-review-explanations/attachments`
+- `/api/v1/budget-review-periods/{id}/lines/{costCenterId}/explanation`
+- `/api/v1/departments/{id}/budget-cycles`
+
+M1–M6 có đủ và đúng thứ tự (`20261231005800`, `20261231005900`, `20261231010000`, `20261231010100`, `20261231010200`, `20261231010300`). Nội dung M1–M4 khớp `origin/dev`, M5–M6 khớp làn B trước merge.
+
+| Lệnh | Kết quả |
+| --- | --- |
+| Kiểm nhanh theo repo với `pnpm typecheck`, `pnpm exec eslint test/http/platform/openapi-presentation.http-spec.ts`, `pnpm exec prettier --check test/http/platform/openapi-presentation.http-spec.ts`, `pnpm arch:check`, `pnpm rules:check`, `pnpm rules:format` | Tất cả qua. |
+| `pnpm test:gates --maxWorkers=2` | 376/376 qua trong 19 suite. Jest cảnh báo phải dừng một worker sau khi test kết thúc, exit 0. |
+| `pnpm test:http --maxWorkers=2` với `openapi-response-examples`, `openapi-presentation`, `new-software-retired` | 35/35 qua trong 3 suite. |
+| `pnpm test:integration --maxWorkers=2` với `budget-review-table`, `department-budget-cycles`, `pool-transfer-answers-ask`, `review-explanation-needs-form` | 34/34 qua trong 4 suite trên PostgreSQL 18 cục bộ dành riêng cho test. |
+| `pnpm arch:docs:check`, `pnpm prisma validate` | Tệp sinh kiến trúc khớp và schema Prisma hợp lệ. |
+
+`git diff --check` sạch trên bốn tệp xử lý khi merge. Diff toàn nhánh so với `origin/dev` còn báo hai dấu cách ngắt dòng Markdown ở `src/modules/budgets/README.md:76` có sẵn từ làn B.
+
+### GAP và GitHub Actions
+
+GAP-12 và GAP-13 đã được Owner chấp nhận theo D18-AC và D18-AD ghi trong tài liệu giao việc. Lượt merge không phát sinh GAP nghiệp vụ mới.
+
+| Mã | Mục | Tệp | Việc thấy và hướng xử lý |
+| --- | --- | --- | --- |
+| GAP-14 | Tài liệu giao việc | `review/REVIEW-B-FIX-2026-12-18.md` | Không tìm thấy tệp review được dẫn trong các ref đã fetch của repo. Dùng SHA đã review và quyết định GAP-12/GAP-13 được nêu trực tiếp trong tài liệu giao việc. Đề nghị điều phối bổ sung đường dẫn đến bản review. |
+
+Merge commit đã được push lên `origin/feat/d3-b`. Ngay sau push, `git status --short --branch` chỉ có `## feat/d3-b...origin/feat/d3-b`.
+
+`gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key` đang chờ xác nhận trên GitHub. `gh auth status` trả exit 1. Chưa có run ID hay link cho CI và nightly.
