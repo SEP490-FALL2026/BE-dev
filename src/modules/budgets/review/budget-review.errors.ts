@@ -1,4 +1,21 @@
 /** The month asked for closes no quarter: only March, June and September are reviewed (budget-review-v2 R1). */
+export class BudgetReviewNeedsFormInvalidError extends Error {
+  constructor(
+    readonly details: {
+      problems: readonly {
+        kind: string;
+        row?: number | null;
+        column?: string | null;
+        expected?: string | null;
+        actual?: string | null;
+      }[];
+      truncated: boolean;
+    },
+  ) {
+    super('A valid BM-10 workbook with a matching total is required for the stated need.');
+  }
+}
+
 export class BudgetReviewNotQuarterError extends Error {
   constructor(readonly month: number) {
     super(`The month ${month} does not close a quarter: only March, June and September are reviewed.`);

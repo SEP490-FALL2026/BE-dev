@@ -140,7 +140,9 @@ import {
 import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
-import { BudgetReviewRepo } from './review/budget-review.repo';
+import { ReviewExplanationAttachmentService } from './review/review-explanation-attachment.service';
+import { ReviewExplanationFormService } from './review/review-explanation-form.service';
+import { BudgetReviewRepo, REVIEW_NEEDS_FORM_LINES_CODEC } from './review/budget-review.repo';
 import { BudgetReviewController } from './review/budget-review.controller';
 import { BudgetReviewFiguresService } from './review/budget-review-figures.service';
 import { BudgetReviewExplanationController } from './review/budget-review-explanation.controller';
@@ -239,6 +241,10 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
     { provide: ADJUSTMENT_REQUEST_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    {
+      provide: REVIEW_NEEDS_FORM_LINES_CODEC,
+      useFactory: () => loadProposalFormLinesCodec('budget_review_lines', 'explanation_needs_form_lines'),
+    },
     ProposalFormService,
     AskFormService,
     VersionRepo,
@@ -311,6 +317,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTransferConfirmationService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
+    ReviewExplanationAttachmentService,
+    ReviewExplanationFormService,
     BudgetReviewPriceService,
     BudgetReviewFiguresService,
     BudgetReviewPoolWatchService,

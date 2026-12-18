@@ -134,11 +134,21 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetReviewPeriodGet: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
     },
+    departmentBudgetCycleList: {
+      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+      '404': ['DEPARTMENT.NOT_FOUND'],
+    },
     budgetReviewLineExplain: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET_REVIEW.LINE_NOT_FOUND', 'BUDGET_REVIEW.NOT_FOUND'],
       '409': ['BUDGET_REVIEW.NOT_AWAITING_EXPLANATIONS'],
-      '422': ['BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED', 'MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
+      '422': [
+        'BUDGET_ATTACHMENT.NOT_ATTACHABLE',
+        'BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED',
+        'BUDGET_REVIEW.NEEDS_FORM_INVALID',
+        'MONEY_OUT_OF_RANGE',
+        'MONEY_SCALE_EXCEEDED',
+      ],
     },
     budgetReviewPeriodSign: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],

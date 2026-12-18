@@ -4,15 +4,18 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetNotYourCostCenterError } from '../budget/budget.errors';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
+import type { BudgetAttachmentRecord } from '../attachment/budget-attachment.types';
 import type { ExplainLineBodyDto, ExplainedLineWire } from './budget-review-explanation.dto';
-import { explanationViewOf } from './budget-review-explanation.mapper';
+import { explanationFilesOf, explanationViewOf } from './budget-review-explanation.mapper';
 import {
   BudgetReviewLineNotFoundError,
   BudgetReviewNotAskedError,
   BudgetReviewNotAwaitingError,
   BudgetReviewNotFoundError,
 } from './budget-review.errors';
-import { BudgetReviewRepo, type ReviewLineRecord } from './budget-review.repo';
+import { BudgetReviewRepo, type ReviewLineRecord, type ReviewPeriodRecord } from './budget-review.repo';
+import { ReviewExplanationAttachmentService } from './review-explanation-attachment.service';
+import { ReviewExplanationFormService } from './review-explanation-form.service';
 
 /**
  * The head of a department explains a Cost Center of a quarterly review that is yellow, red or under what it should have used (`RV-3`, `QĐ-111ah`): the cause,
@@ -27,6 +30,8 @@ export class BudgetReviewExplanationService {
     private readonly facts: BudgetFactsService,
     private readonly repo: BudgetReviewRepo,
     private readonly audit: AuditApi,
+    private readonly forms: ReviewExplanationFormService,
+    private readonly attachments: ReviewExplanationAttachmentService,
   ) {}
 
   /** Throws BudgetNotYourCostCenterError (403), BudgetReviewNotFoundError, BudgetReviewNotAwaitingError, BudgetReviewLineNotFoundError, BudgetReviewNotAskedError. */
@@ -42,26 +47,33 @@ export class BudgetReviewExplanationService {
       throw new BudgetNotYourCostCenterError();
     }
     const currency = await this.facts.reportingCurrency();
-    // The need to the end of the year is one of the four things the head says (US-12-21 AC-5): an amount, and nothing (0) is an answer.
-    const needsAmountMinor = await this.facts.money(
-      body.knownNeedsToYearEnd.amount,
-      currency,
-      'knownNeedsToYearEnd.amount',
-    );
-    const written = await this.runner.run(async (tx) => {
-      const period = await this.repo.findSharedLocked(tx, periodId);
-      if (!period) throw new BudgetReviewNotFoundError();
-      if (period.state !== 'AWAITING_EXPLANATIONS') throw new BudgetReviewNotAwaitingError(period.state);
-      const line = await this.repo.findLine(tx, periodId, costCenterId);
-      if (!line) throw new BudgetReviewLineNotFoundError();
-      if (line.explanationStatus !== 'PENDING' && line.explanationStatus !== 'EXPLAINED') {
-        throw new BudgetReviewNotAskedError(line.explanationStatus);
-      }
+    const amount = body.knownNeedsToYearEnd.amount;
+    const needsAmountMinor = await this.facts.money(amount, currency, 'knownNeedsToYearEnd.amount');
+    this.requireAwaiting(await this.repo.findById(periodId));
+    const existing = this.requireAsked(await this.repo.findLine(periodId, costCenterId));
+    const needsForm = await this.forms.check(actor, {
+      lineId: existing.id,
+      attachmentId: body.needsFormAttachmentId,
+      amountMinor: needsAmountMinor,
+    });
+    const attachmentIds = [...(body.evidenceAttachmentIds ?? [])];
+    if (needsForm) attachmentIds.push(needsForm.attachmentId);
+
+    const { written, files } = await this.runner.run(async (tx) => {
+      const period = this.requireAwaiting(await this.repo.findSharedLocked(tx, periodId));
+      const line = this.requireAsked(await this.repo.lockLine(tx, periodId, costCenterId));
+      const files = await this.attachments.replace(tx, {
+        lineId: line.id,
+        employeeId: actor.employeeId,
+        attachmentIds,
+        at: now,
+      });
       await this.repo.explain(tx, line.id, {
         cause: body.cause,
         persistence: body.persistence,
         action: body.action,
         needsAmountMinor,
+        needsForm,
         needsNote: body.knownNeedsToYearEnd.note,
         explainedByEmployeeId: actor.employeeId,
         at: now,
@@ -79,16 +91,31 @@ export class BudgetReviewExplanationService {
         ),
       );
 
-      return (await this.repo.findLine(tx, periodId, costCenterId)) ?? line;
+      return { written: this.requireAsked(await this.repo.findLine(periodId, costCenterId, tx)), files };
     });
 
-    return this.wireOf(periodId, costCenterId, written, currency);
+    return this.wireOf(periodId, costCenterId, written, files, currency);
+  }
+
+  private requireAwaiting(period: ReviewPeriodRecord | null): ReviewPeriodRecord {
+    if (!period) throw new BudgetReviewNotFoundError();
+    if (period.state !== 'AWAITING_EXPLANATIONS') throw new BudgetReviewNotAwaitingError(period.state);
+    return period;
+  }
+
+  private requireAsked(line: ReviewLineRecord | null): ReviewLineRecord {
+    if (!line) throw new BudgetReviewLineNotFoundError();
+    if (line.explanationStatus !== 'PENDING' && line.explanationStatus !== 'EXPLAINED') {
+      throw new BudgetReviewNotAskedError(line.explanationStatus);
+    }
+    return line;
   }
 
   private async wireOf(
     periodId: string,
     costCenterId: string,
     line: ReviewLineRecord,
+    files: readonly BudgetAttachmentRecord[],
     currency: string,
   ): Promise<ExplainedLineWire> {
     const [money, people] = await Promise.all([
@@ -101,6 +128,7 @@ export class BudgetReviewExplanationService {
       costCenterId,
       explanationStatus: line.explanationStatus,
       explanation: explanationViewOf(line.explanation, money, people),
+      ...explanationFilesOf(line.explanation, files),
     };
   }
 }

@@ -9,6 +9,11 @@ type RouteCodes = Readonly<Record<string, Partial<Record<RouteErrorStatus, reado
 
 // L2 review
 const L2_REVIEW: RouteCodes = {
+  budgetReviewExplanationAttachmentDeclare: {
+    '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+    '409': ['BUDGET_ATTACHMENT.LIMIT_REACHED', 'FINANCE.SETUP_INCOMPLETE'],
+    '422': ['BUDGET_ATTACHMENT.FILE_INVALID', 'BUDGET_ATTACHMENT.TOO_LARGE', 'BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED'],
+  },
   budgetReviewPeriodSignChallengeCreate: {
     '404': ['BUDGET_REVIEW.NOT_FOUND'],
     '409': ['BUDGET_REVIEW.ALREADY_SIGNED', 'CONFIRMATION.NO_LOGIN_EMAIL'],

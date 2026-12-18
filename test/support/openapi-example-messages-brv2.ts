@@ -5,6 +5,7 @@
 
 // L2 review
 const L2_REVIEW: Readonly<Record<string, string>> = {
+  budgetReviewExplanationAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
   budgetReviewFiguresGet: 'BUDGET_REVIEW.FIGURES_RETRIEVED',
   budgetReviewPeriodSignChallengeCreate: 'BUDGET_REVIEW.SIGNING_CODE_SENT',
 };

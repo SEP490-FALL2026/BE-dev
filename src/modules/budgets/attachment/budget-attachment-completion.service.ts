@@ -118,7 +118,7 @@ export class BudgetAttachmentCompletionService {
     if (record.target === 'PROPOSAL') {
       await this.facts.requireHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date()));
     }
-    if (record.target === 'ADJUSTMENT_REQUEST') {
+    if (record.target === 'ADJUSTMENT_REQUEST' || record.target === 'REVIEW_EXPLANATION') {
       if (!actor.roles.includes('MANAGER')) {
         throw new BudgetAttachmentForbiddenRoleError();
       }
@@ -199,7 +199,9 @@ export class BudgetAttachmentCompletionService {
   ): Promise<void> {
     if (isCycleAttachmentTarget(record.target))
       return this.completeCycleFile(actor, record, finalObjectKey, record.target);
-    return record.target === 'PROPOSAL' || record.target === 'ADJUSTMENT_REQUEST'
+    return record.target === 'PROPOSAL' ||
+      record.target === 'ADJUSTMENT_REQUEST' ||
+      record.target === 'REVIEW_EXPLANATION'
       ? this.completeProposal(actor, record, finalObjectKey)
       : this.completeVersion(actor, record, finalObjectKey);
   }

@@ -5,7 +5,8 @@ import { monthBoundsOf } from '../../../core/business-date';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
 import { heldKey } from '../budget/commitment.repo';
 import { InvoiceRepo } from '../budget/invoice.repo';
-import { explanationViewOf } from './budget-review-explanation.mapper';
+import type { BudgetAttachmentRecord } from '../attachment/budget-attachment.types';
+import { explanationFilesOf, explanationViewOf } from './budget-review-explanation.mapper';
 import { BudgetReviewNotFoundError } from './budget-review.errors';
 import type { ReviewLineWire, ReviewPeriodWire } from './budget-review.dto';
 import {
@@ -86,13 +87,13 @@ export class BudgetReviewQueryService {
     if (!period) throw new BudgetReviewNotFoundError();
     const scope = await this.scopeOf(actor, period.year);
     if (scope !== null && scope.length === 0) throw new BudgetReviewNotFoundError();
-    const { rows, total } = await this.repo.linesPage({
+    const { rows, total, files } = await this.repo.linesPage({
       periodId: id,
       costCenterIds: scope ?? undefined,
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     });
-    const [[wire], lines] = await Promise.all([this.periodWires([period], scope), this.lineWires(period, rows)]);
+    const [[wire], lines] = await Promise.all([this.periodWires([period], scope), this.lineWires(period, rows, files)]);
 
     return { ...pageOf(lines, total, query.page, query.pageSize), period: wire };
   }
@@ -149,7 +150,11 @@ export class BudgetReviewQueryService {
     return wires;
   }
 
-  private async lineWires(period: ReviewPeriodRecord, rows: readonly ReviewLineRecord[]): Promise<ReviewLineWire[]> {
+  private async lineWires(
+    period: ReviewPeriodRecord,
+    rows: readonly ReviewLineRecord[],
+    files: readonly BudgetAttachmentRecord[],
+  ): Promise<ReviewLineWire[]> {
     const [costCenters, money] = await Promise.all([
       this.facts.costCenters(rows.map((row) => row.costCenterId)),
       this.facts.formatter(period.currency),
@@ -158,6 +163,14 @@ export class BudgetReviewQueryService {
     const people = await this.facts.people(
       rows.flatMap((row) => (row.explanation ? [row.explanation.explainedByEmployeeId] : [])),
     );
+
+    const byLine = new Map<string, BudgetAttachmentRecord[]>();
+    for (const file of files) {
+      if (!file.reviewLineId) continue;
+      const lineFiles = byLine.get(file.reviewLineId) ?? [];
+      lineFiles.push(file);
+      byLine.set(file.reviewLineId, lineFiles);
+    }
 
     return rows.map((row) => ({
       id: row.id,
@@ -178,6 +191,7 @@ export class BudgetReviewQueryService {
       light: row.light,
       explanationStatus: row.explanationStatus,
       explanation: explanationViewOf(row.explanation, money, people),
+      ...explanationFilesOf(row.explanation, byLine.get(row.id) ?? []),
     }));
   }
 

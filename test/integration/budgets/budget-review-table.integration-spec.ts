@@ -107,6 +107,7 @@ describe('the tables of the review periods keep a picture that is never changed 
     expect(await repo.linesPage({ periodId: created.id, costCenterIds: [], skip: 0, take: 10 })).toEqual({
       rows: [],
       total: 0,
+      files: [],
     });
   });
 

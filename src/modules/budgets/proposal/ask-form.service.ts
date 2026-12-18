@@ -3,7 +3,7 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetAttachmentNotAttachableError } from '../attachment/budget-attachment.errors';
 import type { ProposalFormLines } from '../budget/budget.dto';
-import { ProposalFormService } from './form/proposal-form.service';
+import { ProposalFormService, type UploadedForm } from './form/proposal-form.service';
 
 export interface AskFormProblem {
   kind: string;
@@ -36,6 +36,26 @@ export class AskFormService {
       return found;
     });
 
+    return this.checkWorkbook(form, amountMinor);
+  }
+
+  async checkReviewExplanation(
+    actor: AuthenticatedPrincipal,
+    formAttachmentId: string,
+    amountMinor: bigint,
+    lineId: string,
+  ): Promise<AskFormCheckResult> {
+    const form = await this.runner.run(async (tx) => {
+      const found =
+        (await this.forms.uploadedFormOf(actor.employeeId, formAttachmentId, 'REVIEW_EXPLANATION', tx)) ??
+        (await this.forms.attachedFormOf(tx, formAttachmentId, 'REVIEW_EXPLANATION', lineId));
+      if (!found) throw new BudgetAttachmentNotAttachableError([formAttachmentId]);
+      return found;
+    });
+    return this.checkWorkbook(form, amountMinor);
+  }
+
+  private async checkWorkbook(form: UploadedForm, amountMinor: bigint): Promise<AskFormCheckResult> {
     const checked = await this.forms.read(form, amountMinor);
     if (checked.problems.length > 0 || checked.formTotalMinor === null) {
       return { ok: false, problems: checked.problems, truncated: checked.truncated };

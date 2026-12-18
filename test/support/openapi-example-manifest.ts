@@ -162,6 +162,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   currencyList: 'CURRENCY.LISTED',
   departmentHeadAssign: 'DEPARTMENT.HEAD_ASSIGNED',
   departmentHeadVacate: 'DEPARTMENT.HEAD_VACATED',
+  departmentBudgetCycleList: 'BUDGET_CYCLE.LISTED',
   departmentList: 'DEPARTMENT.LISTED',
   departmentMemberGet: 'DEPARTMENT_MEMBER.READ',
   departmentMemberList: 'DEPARTMENT.MEMBERS_LISTED',

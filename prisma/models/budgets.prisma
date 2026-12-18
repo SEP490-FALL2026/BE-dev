@@ -450,6 +450,7 @@ enum BudgetAttachmentTarget {
   ADJUSTMENT_REQUEST
   CYCLE
   CYCLE_FORM
+  REVIEW_EXPLANATION
 }
 
 enum BudgetAttachmentStatus {
@@ -477,6 +478,7 @@ model BudgetAttachment {
   versionId            String?                @map("version_id") @db.Uuid
   adjustmentRequestId  String?                @map("adjustment_request_id") @db.Uuid
   cycleId              String?                @map("cycle_id") @db.Uuid
+  reviewLineId         String?                @map("review_line_id") @db.Uuid
   attachedAt           DateTime?              @map("attached_at") @db.Timestamptz(3)
   removedAt            DateTime?              @map("removed_at") @db.Timestamptz(3)
   removedByEmployeeId  String?                @map("removed_by_employee_id") @db.Uuid
@@ -487,11 +489,14 @@ model BudgetAttachment {
   version           BudgetVersion?           @relation(fields: [versionId], references: [id], onDelete: Restrict)
   adjustmentRequest BudgetAdjustmentRequest? @relation(fields: [adjustmentRequestId], references: [id], onDelete: Restrict)
   cycle             BudgetCycle?             @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  reviewLine        BudgetReviewLine?        @relation("ReviewLineAttachments", fields: [reviewLineId], references: [id], onDelete: Restrict)
+  formForReviewLines BudgetReviewLine[]       @relation("ReviewLineNeedsForm")
   formForVersions   BudgetVersion[]          @relation("BudgetVersionForm")
 
   @@index([proposalId, attachedAt, id])
   @@index([versionId, status, attachedAt, id])
   @@index([adjustmentRequestId])
+  @@index([reviewLineId])
   @@index([cycleId])
   @@index([status, createdAt])
   @@index([uploadedByEmployeeId, status, createdAt], map: "budget_attachments_uploaded_by_status_created_at_idx")
@@ -641,10 +646,14 @@ model BudgetReviewLine {
   explanationPersistence      String?   @map("explanation_persistence")
   explanationAction           String?   @map("explanation_action")
   explanationNeedsAmountMinor BigInt?   @map("explanation_needs_amount_minor")
+  explanationNeedsFormLines Json? @map("explanation_needs_form_lines")
+  explanationNeedsFormAttachmentId String? @map("explanation_needs_form_attachment_id") @db.Uuid
   explanationNeedsNote        String?   @map("explanation_needs_note")
   explainedByEmployeeId       String?   @map("explained_by_employee_id") @db.Uuid
   explainedAt                 DateTime? @map("explained_at") @db.Timestamptz(3)
 
+  explanationNeedsFormAttachment BudgetAttachment? @relation("ReviewLineNeedsForm", fields: [explanationNeedsFormAttachmentId], references: [id], onDelete: Restrict)
+  attachments BudgetAttachment[] @relation("ReviewLineAttachments")
   period BudgetReviewPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
 
   @@unique([periodId, costCenterId])

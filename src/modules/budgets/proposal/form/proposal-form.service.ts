@@ -99,7 +99,7 @@ export class ProposalFormService {
   async uploadedFormOf(
     employeeId: string,
     id: string,
-    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST',
+    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST' | 'REVIEW_EXPLANATION',
     tx?: DbTx,
   ): Promise<UploadedForm | null> {
     const record = await this.attachments.find(id, tx);
@@ -112,6 +112,23 @@ export class ProposalFormService {
     ) {
       return null;
     }
+    return { id: record.id, finalObjectKey: record.finalObjectKey, sizeBytes: record.sizeBytes };
+  }
+
+  async attachedFormOf(
+    tx: DbTx,
+    id: string,
+    target: 'REVIEW_EXPLANATION',
+    reviewLineId: string,
+  ): Promise<UploadedForm | null> {
+    const record = await this.attachments.find(id, tx);
+    if (
+      record?.target !== target ||
+      record.status !== 'ATTACHED' ||
+      record.reviewLineId !== reviewLineId ||
+      !record.finalObjectKey
+    )
+      return null;
     return { id: record.id, finalObjectKey: record.finalObjectKey, sizeBytes: record.sizeBytes };
   }
 

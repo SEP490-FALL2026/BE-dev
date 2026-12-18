@@ -5,9 +5,9 @@ export const PROPOSAL_FORM_LINES_MAX = formLinesMax;
 export const PROPOSAL_FORM_PROBLEMS_MAX = 50;
 
 /** The Nest composition root supplies this codec to the budget repository. */
-export async function loadProposalFormLinesCodec() {
-  const { proposalFormLinesJson } = await import('./proposal-form-lines.json');
-  return proposalFormLinesJson;
+export async function loadProposalFormLinesCodec(table = 'budget_proposals', column = 'form_lines') {
+  const { createProposalFormLinesCodec } = await import('./proposal-form-lines.json');
+  return createProposalFormLinesCodec(table, column);
 }
 
 export type FormFileProblem = 'FILE_UNREADABLE' | 'NOT_A_FORM' | 'MISSING_COLUMN' | 'NO_TOTAL_ROW' | 'NO_LINES';
