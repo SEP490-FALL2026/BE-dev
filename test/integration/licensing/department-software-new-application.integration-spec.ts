@@ -129,6 +129,7 @@ describe('department software NEW_APPLICATION proposals (R2, integration, real P
           applicationId: app.id,
           name: `${opts.name} ${prov}`,
           provisioningType: prov,
+          ...(prov === 'K2' ? { tier: 'Team' } : {}),
           ...(prov === 'K5'
             ? {}
             : {
