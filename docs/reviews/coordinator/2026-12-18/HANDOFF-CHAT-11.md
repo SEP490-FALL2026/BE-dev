@@ -3,7 +3,7 @@
 > **Đọc theo thứ tự:**
 >
 > 1. File này.
-> 2. `../2026-12-13/DECISIONS.md`, các dòng `D17-A` → `D17-G`, `D18-A` → `D18-E` (mới).
+> 2. `../2026-12-13/DECISIONS.md`, các dòng `D17-A` → `D17-G`, `D18-A` → `D18-F` (mới).
 > 3. Đợt 3: `../../packages/d3-luat-request-2026-12-16/review/REVIEW-A-REQ-2026-12-18.md`, `REVIEW-A-REQ-FIX-2026-12-18.md`, `REVIEW-A-CAT-2026-12-18.md`, hai báo cáo Opus `REVIEW-A-*-ADVERSARIAL-OPUS-2026-12-18.md`, `PROMPT-A-CAT-FIX-BAO.md` (giao Neon).
 > 4. Kiểm định AI: `../../packages/ai-audit-2026-12-17/PROMPT-NEON.md` (bản 4), `egm/01`–`03` (readiness), `egm/10-static-review-codex.md` (16 Required); báo cáo Neon ở `D:/FPT/FALL2026/NOTE MD/TestAI.txt` (nháp của Owner) và nhánh AI `test/ai-audit-1217`, BE `tests/ai-audit-1217`.
 > 5. Đợt 4: `../../packages/d4-chu-va-doi-goi-2026-12-17/` SPEC/PLAN **1.2**, `PROMPT-BAO.md` (làn T), `PROMPT-NEON.md` (làn S), `egm/20`–`25`.
@@ -14,7 +14,7 @@
 
 ## 1. Luật làm việc / bài học
 
-Không có luật mới. Bài học:
+**Luật mới `D18-F`** (đã ghi `AGENTS.md` §4 bước 6a, 6a2, `CLAUDE.md`, checklist dòng 7 và 12): làn code lớn hoặc chạm tiền / quyền / thu hồi / khóa / migration / hợp đồng API ⟹ **bắt buộc 1 subagent Opus đối kháng trước merge**; migration so ràng buộc trước–sau trên Postgres cục bộ. Bài học:
 
 - **Review migration bằng DB thật:** dựng Postgres 17 cục bộ (`D:/Tool/pgsql/bin`, `initdb` trong scratchpad, cổng 55432, role `tester` CREATEDB), `prisma migrate deploy` bản `dev` từ một worktree tạm, chụp `pg_get_constraintdef` / index / trigger trước và sau khi áp migration mới, `diff`. Integration test chạy được trên máy bằng `TEST_DATABASE_ADMIN_URL=postgresql://tester:tester@localhost:55432/postgres npx jest -c test/config/jest.integration.cjs <spec>` ⟹ đột biến integration không cần nhánh `mut/` CI.
 - **Worktree tạm:** junction `node_modules` (PowerShell `New-Item -ItemType Junction`), `npx prisma generate` trong worktree. Gỡ junction bằng `cmd /c rmdir` trước khi xóa thư mục; `rm -rf` với biến bị chặn — dùng đường dẫn chữ.
