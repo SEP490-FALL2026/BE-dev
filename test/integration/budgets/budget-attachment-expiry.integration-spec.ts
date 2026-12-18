@@ -30,6 +30,7 @@ const RECORD_FIELDS = [
   'proposalId',
   'removedAt',
   'removedByEmployeeId',
+  'reviewLineId',
   'sizeBytes',
   'status',
   'target',

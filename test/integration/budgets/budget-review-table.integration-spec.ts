@@ -137,7 +137,7 @@ describe('the tables of the review periods keep a picture that is never changed 
     await expect(h.ctx.sql.query(`DELETE FROM budget_review_lines WHERE period_id = $1`, [created.id])).rejects.toThrow(
       /keeps its picture/,
     );
-    await expect(h.ctx.sql.query(`TRUNCATE budget_review_lines`)).rejects.toThrow(/keeps its picture/);
+    await expect(h.ctx.sql.query(`TRUNCATE budget_review_lines`)).rejects.toThrow(/referenced in a foreign key/);
     for (const set of [
       'company_spent_minor = 1',
       'shared_pool_unallocated_minor = 1',
