@@ -27,6 +27,7 @@ async function formChecker() {
   });
   const forms = Object.assign(Object.create(ProposalFormService.prototype) as ProposalFormService, {
     storage: { readPrefix },
+    facts: { reportingCurrency: jest.fn().mockResolvedValue('VND') },
     uploadedFormOf: jest.fn().mockResolvedValue({ id: 'bm10', finalObjectKey: 'bm10.xlsx', sizeBytes: bytes.length }),
   });
   return { readPrefix, service: new ReviewExplanationFormService(new AskFormService(runner, forms)) };

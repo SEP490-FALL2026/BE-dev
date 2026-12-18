@@ -46,6 +46,7 @@ export class AskFormService {
     lineId: string,
   ): Promise<AskFormCheckResult> {
     const form = await this.runner.run(async (tx) => {
+      await this.forms.requireVnd(tx);
       const found =
         (await this.forms.uploadedFormOf(actor.employeeId, formAttachmentId, 'REVIEW_EXPLANATION', tx)) ??
         (await this.forms.attachedFormOf(tx, formAttachmentId, 'REVIEW_EXPLANATION', lineId));
