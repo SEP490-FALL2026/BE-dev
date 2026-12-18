@@ -183,4 +183,17 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     );
     expect(negated?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  it.each(['Em đang dùng Canva à?', 'Em đang dùng Canva à? Em cần thêm Figma.'])(
+    'VD-30b does not promote question sentences to CONSISTENT: %s',
+    (reason) => {
+      const context: AnalysisContextV2 = {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: 'Figma', planName: 'Pro', reason }],
+        facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
+      };
+      const result = postCheck(context, { ...fixture, readings: { R001: { purpose: 'NO_TASK', quote: null } } });
+      expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    },
+  );
 });
