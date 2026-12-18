@@ -246,6 +246,8 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
   });
 
   it('VD-51b/51d rechecks the period after reading the workbook and guards signed rows', async () => {
+    const original = await form(engineering.head.account, 5 * M);
+    await explain(5 * M, { needsFormAttachmentId: original }).expect(200);
     const attachmentId = await form(engineering.head.account, 5 * M);
     const before = await files();
     const read = h.storage.readPrefix.bind(h.storage);
@@ -291,6 +293,12 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
       h.ctx.sql.query(
         `
       UPDATE budget_review_lines SET explanation_needs_form_lines = NULL WHERE period_id = $1`,
+        [period],
+      ),
+    ).rejects.toThrow(/waits for explanations/);
+    await expect(
+      h.ctx.sql.query(
+        `UPDATE budget_review_lines SET explanation_needs_form_attachment_id = NULL WHERE period_id = $1`,
         [period],
       ),
     ).rejects.toThrow(/waits for explanations/);

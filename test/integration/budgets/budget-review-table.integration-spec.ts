@@ -157,9 +157,9 @@ describe('the tables of the review periods keep a picture that is never changed 
   });
 
   it('Z5-a refuses even a cascading truncate of the review lines', async () => {
-    await expect(
-      runner.run((tx) => tx.$executeRaw`TRUNCATE budget_review_lines CASCADE`),
-    ).rejects.toThrow(/keeps its picture/);
+    await expect(runner.run((tx) => tx.$executeRaw`TRUNCATE budget_review_lines CASCADE`)).rejects.toThrow(
+      /keeps its picture/,
+    );
   });
 
   it('RV1-07: a line is never added to a period made before, signed or not: the lines of a picture are written with the period, in its own transaction', async () => {

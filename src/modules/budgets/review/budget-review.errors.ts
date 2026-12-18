@@ -1,4 +1,3 @@
-/** The month asked for closes no quarter: only March, June and September are reviewed (budget-review-v2 R1). */
 export class BudgetReviewNeedsFormInvalidError extends Error {
   constructor(
     readonly details: {
@@ -16,6 +15,7 @@ export class BudgetReviewNeedsFormInvalidError extends Error {
   }
 }
 
+/** The month asked for closes no quarter: only March, June and September are reviewed (budget-review-v2 R1). */
 export class BudgetReviewNotQuarterError extends Error {
   constructor(readonly month: number) {
     super(`The month ${month} does not close a quarter: only March, June and September are reviewed.`);

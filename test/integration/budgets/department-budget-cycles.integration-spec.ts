@@ -127,7 +127,10 @@ it('Z4-a pages two Cost Centers in the same year by ascending code', async () =>
   await defaultDraft(oldId, h.year);
   await defaultDraft(replacementId, h.year);
 
-  for (const [page, id] of [[1, replacementId], [2, oldId]] as const) {
+  for (const [page, id] of [
+    [1, replacementId],
+    [2, oldId],
+  ] as const) {
     const result = h.dataOf<CyclePage>(await list(unit.department.id, h.finance, { page, pageSize: 1 }).expect(200));
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ year: h.year, costCenter: { id } });

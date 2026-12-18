@@ -18,15 +18,13 @@ describe('AskFormService (SPEC §4.6)', () => {
     const forms = {
       requireVnd: jest.fn().mockRejectedValue(error),
       uploadedFormOf: jest.fn().mockResolvedValue(uploaded),
-      read: jest
-        .fn()
-        .mockResolvedValue({
-          problems: [],
-          truncated: false,
-          lines: [],
-          linesTotalMinor: '5000000',
-          formTotalMinor: '5000000',
-        }),
+      read: jest.fn().mockResolvedValue({
+        problems: [],
+        truncated: false,
+        lines: [],
+        linesTotalMinor: '5000000',
+        formTotalMinor: '5000000',
+      }),
     };
     const service = new AskFormService(runner, forms as unknown as ProposalFormService);
 
