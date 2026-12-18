@@ -201,6 +201,30 @@ export class BudgetAttachmentRepo {
     return row?.adjustmentRequest?.costCenterId ?? null;
   }
 
+  async attachToReviewLine(tx: DbTx, id: string, reviewLineId: string, attachedAt: Date): Promise<void> {
+    await tx.budgetAttachment.update({
+      where: { id },
+      data: { status: 'ATTACHED', reviewLineId, attachedAt },
+    });
+  }
+
+  async activeOfReviewLines(lineIds: readonly string[], tx?: DbTx): Promise<BudgetAttachmentRecord[]> {
+    if (lineIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).budgetAttachment.findMany({
+      where: { reviewLineId: { in: [...lineIds] }, target: 'REVIEW_EXPLANATION', status: 'ATTACHED' },
+      orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toRecord);
+  }
+
+  async findReviewLineCostCenterId(attachmentId: string): Promise<string | null> {
+    const row = await this.prisma.budgetAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { reviewLine: { select: { costCenterId: true } } },
+    });
+    return row?.reviewLine?.costCenterId ?? null;
+  }
+
   async markRemoved(tx: DbTx, id: string, removedByEmployeeId: string, removedAt: Date): Promise<void> {
     await tx.budgetAttachment.update({
       where: { id },
@@ -359,6 +383,7 @@ function toRecord(row: Prisma.BudgetAttachmentGetPayload<object>): BudgetAttachm
     versionId: row.versionId,
     adjustmentRequestId: row.adjustmentRequestId,
     cycleId: row.cycleId,
+    reviewLineId: row.reviewLineId,
     attachedAt: row.attachedAt,
     removedAt: row.removedAt,
     removedByEmployeeId: row.removedByEmployeeId,

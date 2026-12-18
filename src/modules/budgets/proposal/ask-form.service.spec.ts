@@ -1,6 +1,9 @@
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetAttachmentNotAttachableError } from '../attachment/budget-attachment.errors';
+import { BudgetCurrencyError } from '../budget/budget.errors';
+import { toBudgetApiException } from '../budget/budget.http-errors';
 import { AskFormService } from './ask-form.service';
 import type { ProposalFormService } from './form/proposal-form.service';
 
@@ -8,6 +11,33 @@ const actor = { employeeId: 'emp-1', roles: ['MANAGER'] } as unknown as Authenti
 const uploaded = { id: 'att-form', finalObjectKey: 'budget-documents/bm10.xlsx', sizeBytes: 2048 };
 
 describe('AskFormService (SPEC §4.6)', () => {
+  it('Z1-a rejects a positive review need with BM-10 in a non-VND organization just as ASK does', async () => {
+    const tx = {} as DbTx;
+    const runner = { run: (work: (tx: DbTx) => Promise<unknown>) => work(tx) } as TransactionRunner;
+    const error = new BudgetCurrencyError('USD', 'VND');
+    const forms = {
+      requireVnd: jest.fn().mockRejectedValue(error),
+      uploadedFormOf: jest.fn().mockResolvedValue(uploaded),
+      read: jest.fn().mockResolvedValue({
+        problems: [],
+        truncated: false,
+        lines: [],
+        linesTotalMinor: '5000000',
+        formTotalMinor: '5000000',
+      }),
+    };
+    const service = new AskFormService(runner, forms as unknown as ProposalFormService);
+
+    await expect(service.check(actor, uploaded.id, 5_000_000n)).rejects.toBe(error);
+    await expect(service.checkReviewExplanation(actor, uploaded.id, 5_000_000n, 'line-1')).rejects.toBe(error);
+    const httpError = toBudgetApiException(error) as ApiException;
+    expect(httpError.getStatus()).toBe(422);
+    expect(httpError.getResponse()).toMatchObject({ code: 'BUDGET.CURRENCY_NOT_REPORTING' });
+    expect(forms.requireVnd).toHaveBeenNthCalledWith(2, tx);
+    expect(forms.uploadedFormOf).not.toHaveBeenCalled();
+    expect(forms.read).not.toHaveBeenCalled();
+  });
+
   it('checks the uploaded ADJUSTMENT_REQUEST form in tx, then reads BM-10 bytes OUTSIDE the transaction', async () => {
     const order: string[] = [];
     const runner = {

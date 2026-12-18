@@ -1,0 +1,1 @@
+ALTER TYPE "BudgetAttachmentTarget" ADD VALUE 'REVIEW_EXPLANATION';

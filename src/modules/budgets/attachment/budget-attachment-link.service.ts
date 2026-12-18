@@ -83,6 +83,8 @@ export class BudgetAttachmentLinkService {
       await this.assertProposalAccess(actor, record);
     } else if (record.target === 'ADJUSTMENT_REQUEST') {
       await this.assertAdjustmentRequestAccess(actor, record);
+    } else if (record.target === 'REVIEW_EXPLANATION') {
+      await this.assertReviewExplanationAccess(actor, record);
     } else {
       await this.assertVersionAccess(actor, record);
     }
@@ -106,6 +108,17 @@ export class BudgetAttachmentLinkService {
     if (!canReadAdjustmentRequestAttachment({ isFinance, headedCostCenterIds, requestCostCenterId })) {
       throw new BudgetAttachmentNotFoundError();
     }
+  }
+
+  private async assertReviewExplanationAccess(
+    actor: AuthenticatedPrincipal,
+    record: BudgetAttachmentRecord,
+  ): Promise<void> {
+    if (record.status !== 'ATTACHED' || !record.reviewLineId) throw new BudgetAttachmentNotFoundError();
+    if (actor.roles.includes('FINANCE') || (await this.facts.isSpendingApprover(actor.employeeId))) return;
+    const owner = await this.attachments.findReviewLineCostCenterId(record.id);
+    const headed = await this.facts.headedCostCenters(actor.employeeId, await this.facts.today(new Date()));
+    if (!owner || !headed.includes(owner)) throw new BudgetAttachmentNotFoundError();
   }
 
   private async assertProposalAccess(actor: AuthenticatedPrincipal, record: BudgetAttachmentRecord): Promise<void> {

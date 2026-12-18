@@ -302,6 +302,59 @@ export class BudgetAttachmentUploadsController {
     }
   }
 
+  @Post('budget-review-explanations/attachments')
+  @RequireRoles('MANAGER')
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'budgetReviewExplanationAttachmentDeclare',
+    summary: 'Declare a document to attach to a quarterly review explanation',
+  })
+  @ApiSuccessResponse(BudgetAttachmentResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'BUDGET_ATTACHMENT.DECLARED',
+    description: 'Upload instructions for the document of a quarterly review explanation.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'Only the head of a department declares files for a quarterly review explanation (BUDGET.NOT_YOUR_COST_CENTER).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_YOUR_COST_CENTER],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description:
+        'Finance setup is incomplete (FINANCE.SETUP_INCOMPLETE), or the limit has been reached (BUDGET_ATTACHMENT.LIMIT_REACHED).',
+      examples: [EXAMPLES.FINANCE_SETUP_INCOMPLETE, ATTACHMENT_EXAMPLES.LIMIT_REACHED],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The file name or type is invalid, or the file is too large.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        ATTACHMENT_EXAMPLES.FILE_INVALID_NAME,
+        ATTACHMENT_EXAMPLES.TYPE_NOT_ALLOWED,
+        ATTACHMENT_EXAMPLES.TOO_LARGE,
+      ],
+    },
+  )
+  async declareReviewExplanationAttachment(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Body() body: CreateBudgetAttachmentDto,
+  ) {
+    try {
+      const result = await this.declaration.declareReviewExplanation(actor, body);
+      return {
+        attachment: result.attachment,
+        upload: result.upload,
+      };
+    } catch (error) {
+      throw toBudgetAttachmentApiException(error);
+    }
+  }
+
   @Post('budget-attachments/:id/complete')
   @RequireRolesOrGrants(['MANAGER', 'FINANCE'], ['MANAGER'])
   @HttpCode(HttpStatus.OK)

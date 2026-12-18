@@ -23,6 +23,7 @@ const record = (overrides: Partial<BudgetAttachmentRecord> = {}): BudgetAttachme
   versionId: null,
   adjustmentRequestId: null,
   cycleId: null,
+  reviewLineId: null,
   attachedAt: null,
   removedAt: null,
   removedByEmployeeId: null,

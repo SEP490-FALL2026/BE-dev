@@ -65,6 +65,9 @@ import { InvoiceYearApplicationRepo } from './invoice/invoice-year-application.r
 import { K1YearStartApplicationService } from './invoice/k1-year-start-application.service';
 import { BudgetInvoicesController } from './invoice/budget-invoices.controller';
 import { BudgetCyclesController } from './cycle/budget-cycles.controller';
+import { DepartmentCyclesController } from './department-cycles/department-cycles.controller';
+import { DepartmentCyclesRepo } from './department-cycles/department-cycles.repo';
+import { DepartmentCyclesService } from './department-cycles/department-cycles.service';
 import { BaselineService } from './cycle/baseline.service';
 import { CycleDeadlineSweeper } from './cycle/cycle-deadline.job';
 import { CycleDeadlineService } from './cycle/cycle-deadline.service';
@@ -137,12 +140,14 @@ import {
 import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
-import { BudgetReviewRepo } from './review/budget-review.repo';
+import { ReviewExplanationAttachmentService } from './review/explanation/review-explanation-attachment.service';
+import { ReviewExplanationFormService } from './review/explanation/review-explanation-form.service';
+import { BudgetReviewRepo, REVIEW_NEEDS_FORM_LINES_CODEC } from './review/budget-review.repo';
 import { BudgetReviewController } from './review/budget-review.controller';
 import { BudgetReviewFiguresService } from './review/budget-review-figures.service';
 import { BudgetReviewExplanationController } from './review/budget-review-explanation.controller';
 import { BudgetReviewExplanationReminderService } from './review/budget-review-explanation-reminder.service';
-import { BudgetReviewExplanationService } from './review/budget-review-explanation.service';
+import { BudgetReviewExplanationService } from './review/explanation/budget-review-explanation.service';
 import { BudgetReviewPeriodWriterService } from './review/budget-review-period-writer.service';
 import { BudgetReviewPoolWatchService } from './review/budget-review-pool-watch.service';
 import { BudgetReviewPriceService } from './review/budget-review-price.service';
@@ -204,6 +209,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
+    DepartmentCyclesController,
     CarriedOverController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
@@ -235,6 +241,10 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
     { provide: ADJUSTMENT_REQUEST_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    {
+      provide: REVIEW_NEEDS_FORM_LINES_CODEC,
+      useFactory: () => loadProposalFormLinesCodec('budget_review_lines', 'explanation_needs_form_lines'),
+    },
     ProposalFormService,
     AskFormService,
     VersionRepo,
@@ -279,6 +289,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTableViewService,
     BudgetViewService,
     CycleRepo,
+    DepartmentCyclesRepo,
+    DepartmentCyclesService,
     CycleService,
     CycleReserveService,
     BaselineService,
@@ -305,6 +317,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTransferConfirmationService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
+    ReviewExplanationAttachmentService,
+    ReviewExplanationFormService,
     BudgetReviewPriceService,
     BudgetReviewFiguresService,
     BudgetReviewPoolWatchService,

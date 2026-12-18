@@ -11,8 +11,12 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import {
+  BUDGET_ATTACHMENT_ERROR_EXAMPLES,
+  toBudgetAttachmentApiException,
+} from '../attachment/budget-attachment.http-errors';
 import { ExplainLineBodyDto, ExplainLineParamDto, ExplainedLineResponseDto } from './budget-review-explanation.dto';
-import { BudgetReviewExplanationService } from './budget-review-explanation.service';
+import { BudgetReviewExplanationService } from './explanation/budget-review-explanation.service';
 import { BUDGET_REVIEW_ERROR_EXAMPLES as EXAMPLES, toBudgetReviewApiException } from './budget-review.http-errors';
 
 /**
@@ -33,7 +37,7 @@ export class BudgetReviewExplanationController {
   @ApiSuccessResponse(ExplainedLineResponseDto, {
     message: 'BUDGET_REVIEW.LINE_EXPLAINED',
     description:
-      'The head of the department of the Cost Center explains a line of a quarter that waits for explanations and was asked (yellow, red or under): the cause, once or ongoing, the action and what is already known of the need to the end of the year. It can be written again until Finance signs. The deadline is five working days from the close and only reminds: an explanation is never refused for being late.',
+      'The head of the department of the Cost Center explains a line of a quarter that waits for explanations and was asked (yellow, red or under): the cause, once or ongoing, the action and what is already known of the need to the end of the year. A positive amount requires the BM-10 workbook with the same total. Each submission replaces the current evidence files. It can be written again until Finance signs. The deadline is five working days from the close and only reminds: an explanation is never refused for being late.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -62,6 +66,8 @@ export class BudgetReviewExplanationController {
         'The body is invalid (VALIDATION_ERROR; also the amount known to be needed that is not a plain number), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), or the line was not asked for an explanation because it is green (BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED).',
       examples: [
         VALIDATION_EXAMPLE,
+        EXAMPLES.NEEDS_FORM_INVALID,
+        BUDGET_ATTACHMENT_ERROR_EXAMPLES.NOT_ATTACHABLE,
         EXAMPLES.MONEY_SCALE_EXCEEDED,
         EXAMPLES.MONEY_OUT_OF_RANGE,
         EXAMPLES.EXPLANATION_NOT_REQUIRED,
@@ -76,7 +82,7 @@ export class BudgetReviewExplanationController {
     try {
       return await this.explanations.explain(actor, params.id, params.costCenterId, body);
     } catch (error) {
-      throw toBudgetReviewApiException(error);
+      throw toBudgetReviewApiException(toBudgetAttachmentApiException(error));
     }
   }
 }

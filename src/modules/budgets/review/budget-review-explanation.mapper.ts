@@ -1,3 +1,5 @@
+import { extensionOf } from '../attachment/budget-attachment.policy';
+import type { BudgetAttachmentRecord } from '../attachment/budget-attachment.types';
 import type { ExplanationView } from './budget-review-explanation.dto';
 import type { LineExplanation } from './budget-review.repo';
 
@@ -19,5 +21,32 @@ export function explanationViewOf(
     },
     explainedBy: people.get(explanation.explainedByEmployeeId) ?? null,
     explainedAt: explanation.explainedAt.toISOString(),
+  };
+}
+
+export function explanationFilesOf(
+  explanation: LineExplanation | null,
+  attachments: readonly BudgetAttachmentRecord[],
+) {
+  const form = explanation?.needsForm;
+  const formFile = attachments.find((file) => file.id === form?.attachmentId);
+  return {
+    needsForm:
+      form && formFile
+        ? {
+            attachmentId: formFile.id,
+            fileName: formFile.fileName,
+            lines: form.lines,
+            total: form.linesTotalMinor,
+          }
+        : null,
+    evidence: attachments
+      .filter((file) => file.id !== form?.attachmentId)
+      .map((file) => ({
+        attachmentId: file.id,
+        fileName: file.fileName,
+        extension: extensionOf(file.fileName),
+        sizeBytes: file.sizeBytes,
+      })),
   };
 }

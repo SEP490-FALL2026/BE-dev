@@ -318,7 +318,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 516 with the three cycle attachment routes, the two cycle templates and the BM-13 check.
       // 517 with D1c P2: added budgetCycleCeilingDocumentAiCheck.
       // 507 with D3 A-req (R12): removed the 10 case-B proposal / assessment / catalog-link routes.
-      expect(operations).toHaveLength(507);
+      // D3-B adds the department cycle list and the review explanation attachment declaration.
+      expect(operations).toHaveLength(509);
       expect(missing).toEqual([]);
     });
 

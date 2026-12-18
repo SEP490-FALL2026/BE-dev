@@ -76,6 +76,7 @@ describe('BudgetAttachmentLinkService', () => {
     versionId: null,
     adjustmentRequestId: null,
     cycleId: null,
+    reviewLineId: null,
     attachedAt: new Date('2026-11-01T01:00:00Z'),
     removedAt: null,
     removedByEmployeeId: null,

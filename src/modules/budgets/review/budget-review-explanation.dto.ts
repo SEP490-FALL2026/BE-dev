@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
+import { proposalFormLinesSchema } from '../budget/budget.dto';
+
+const MAX_REVIEW_EVIDENCE_ATTACHMENTS = 5;
+
 const moneyView = z.strictObject({ amount: z.string(), currency: z.string() });
 /** An amount the head types: in the reporting currency of the organization, which the client never names. */
 const amountInput = z.strictObject({ amount: z.string().max(40) });
@@ -35,36 +39,81 @@ export const explainLineParamSchema = z.strictObject({
   costCenterId: z.uuid().meta({ description: 'The Cost Center the head explains.' }),
 });
 
-export const explainLineBodySchema = z.strictObject({
-  cause: z
-    .string()
-    .trim()
-    .min(1)
-    .max(2000)
-    .meta({ description: 'Why the Cost Center is yellow, red or under what it should have used.' }),
-  persistence: z.enum(['ONE_OFF', 'ONGOING']).meta({ description: 'Whether the cause happened once or goes on.' }),
-  action: z.string().trim().min(1).max(2000).meta({ description: 'What the department does about it.' }),
-  knownNeedsToYearEnd: z
+export const explanationFilesShape = {
+  needsForm: z
     .strictObject({
-      amount: amountInput.meta({
-        description:
-          'What the department already knows it will need to the end of the year, in the reporting currency: required, and 0 when it knows of no need.',
-      }),
-      note: z
-        .string()
-        .trim()
-        .min(1)
-        .max(1000)
-        .meta({ description: 'What is known of the need to the end of the year, in words.' }),
+      attachmentId: z.uuid(),
+      fileName: z.string(),
+      lines: proposalFormLinesSchema.shape.lines,
+      total: proposalFormLinesSchema.shape.linesTotalMinor,
     })
-    .meta({ description: 'What the department already knows it will need to the end of the year.' }),
-});
+    .nullable(),
+  evidence: z
+    .array(
+      z.strictObject({
+        attachmentId: z.uuid(),
+        fileName: z.string(),
+        extension: z.string(),
+        sizeBytes: z.number().int().positive(),
+      }),
+    )
+    .max(MAX_REVIEW_EVIDENCE_ATTACHMENTS),
+};
+
+export const explainLineBodySchema = z
+  .strictObject({
+    cause: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .meta({ description: 'Why the Cost Center is yellow, red or under what it should have used.' }),
+    persistence: z.enum(['ONE_OFF', 'ONGOING']).meta({ description: 'Whether the cause happened once or goes on.' }),
+    action: z.string().trim().min(1).max(2000).meta({ description: 'What the department does about it.' }),
+    knownNeedsToYearEnd: z
+      .strictObject({
+        amount: amountInput.meta({
+          description:
+            'What the department already knows it will need to the end of the year, in the reporting currency: required, and 0 when it knows of no need.',
+        }),
+        note: z
+          .string()
+          .trim()
+          .min(1)
+          .max(1000)
+          .meta({ description: 'What is known of the need to the end of the year, in words.' }),
+      })
+      .meta({ description: 'What the department already knows it will need to the end of the year.' }),
+    needsFormAttachmentId: z
+      .uuid()
+      .optional()
+      .meta({ description: 'The BM-10 workbook required for a positive amount.' }),
+    evidenceAttachmentIds: z.array(z.uuid()).max(MAX_REVIEW_EVIDENCE_ATTACHMENTS).optional(),
+  })
+  .superRefine((body, ctx) => {
+    const evidence = body.evidenceAttachmentIds ?? [];
+    if (new Set(evidence).size !== evidence.length || evidence.some((id) => id === body.needsFormAttachmentId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['evidenceAttachmentIds'],
+        message: 'Use distinct evidence files separate from the BM-10 form.',
+      });
+    }
+    if (body.needsFormAttachmentId && /^-?0{1,16}(?:\.0+)?$/u.test(body.knownNeedsToYearEnd.amount.amount)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['needsFormAttachmentId'],
+        message: 'A zero amount cannot have a BM-10 form.',
+      });
+    }
+  });
 
 const explainedLineSchema = z.strictObject({
   periodId: z.uuid(),
   costCenterId: z.uuid(),
   explanationStatus: explanationStatusSchema,
   explanation: explanationViewSchema.nullable(),
+  ...explanationFilesShape,
 });
 
 export class ExplainLineParamDto extends createZodDto(explainLineParamSchema) {}

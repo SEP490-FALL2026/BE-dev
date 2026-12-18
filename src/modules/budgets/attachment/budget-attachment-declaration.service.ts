@@ -126,10 +126,17 @@ export class BudgetAttachmentDeclarationService {
     return this.declareUnattached(actor, input, 'ADJUSTMENT_REQUEST');
   }
 
+  declareReviewExplanation(
+    actor: AuthenticatedPrincipal,
+    input: CreateBudgetAttachmentDto,
+  ): Promise<DeclareAttachmentResult> {
+    return this.declareUnattached(actor, input, 'REVIEW_EXPLANATION');
+  }
+
   private async declareUnattached(
     actor: AuthenticatedPrincipal,
     input: CreateBudgetAttachmentDto,
-    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST',
+    target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST' | 'REVIEW_EXPLANATION',
   ): Promise<DeclareAttachmentResult> {
     const today = await this.facts.today(new Date());
     await this.facts.requireHeadOfAnyUnit(actor.employeeId, today);

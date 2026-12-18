@@ -6,6 +6,8 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import { BudgetReviewExplanationReminderService } from '../../../src/modules/budgets/review/budget-review-explanation-reminder.service';
 import { BudgetReviewRepo } from '../../../src/modules/budgets/review/budget-review.repo';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
+import { BM10_CONTENT_TYPE, matchingBm10 } from '../../support/bm10-file';
+import { uploadAskAttachment } from '../../support/budget-ask-form';
 import { reviewSigningFields } from '../../support/budget-review-signing';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -243,8 +245,18 @@ describe('the heads of departments explain a quarterly review and Finance signs 
   }, 120000);
 
   it('the head explains a line that was asked, and may write it again until Finance signs; a green line takes none', async () => {
+    const needsFormAttachmentId = await uploadAskAttachment(
+      h,
+      answering.head.account,
+      {
+        fileName: 'BM-10.xlsx',
+        contentType: BM10_CONTENT_TYPE,
+        content: await matchingBm10(BigInt(5 * M)),
+      },
+      'budget-review-explanations',
+    );
     const done = h.dataOf<{ explanationStatus: string; explanation: LineWire['explanation'] }>(
-      await explaining(answering).expect(200),
+      await explaining(answering, answering, { needsFormAttachmentId }).expect(200),
     );
     expect(done.explanationStatus).toBe('EXPLAINED');
     expect(done.explanation).toMatchObject({

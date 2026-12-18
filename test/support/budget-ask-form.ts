@@ -13,9 +13,10 @@ export async function uploadAskAttachment(
   h: BudgetHarness,
   account: ApiAccount,
   file: { fileName: string; contentType: string; content: Uint8Array },
+  target: 'budget-adjustment-requests' | 'budget-review-explanations' = 'budget-adjustment-requests',
 ): Promise<string> {
   const declared = await request(h.server())
-    .post('/api/v1/budget-adjustment-requests/attachments')
+    .post(`/api/v1/${target}/attachments`)
     .set(h.as(account))
     .send({ fileName: file.fileName, contentType: file.contentType, sizeBytes: file.content.byteLength })
     .expect(201);
