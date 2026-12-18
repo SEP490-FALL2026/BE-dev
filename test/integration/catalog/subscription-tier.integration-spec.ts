@@ -128,3 +128,22 @@ it('VD-25c retries in a new transaction when a lower-ID plan joins the period du
     spy.mockRestore();
   }
 });
+
+it('Y2-a lets the type-change trigger report PLAN.IN_USE_BLOCKS_CHANGE when a K2 plan changes kind to K4', async () => {
+  const [p, q] = await plansAtOneVendor(['Team', 'Team']);
+  await create([p, q]).expect(201);
+  // Historical mixed period: Q has another tier while P also has a TERM subscription blocking kind change.
+  await h.ctx.sql.query("UPDATE plans SET tier = 'Enterprise' WHERE id = $1", [q]);
+  const response = await request(h.server())
+    .patch(`/api/v1/plans/${p}`)
+    .set(h.as(h.it1))
+    .send({ provisioningType: 'K4', tier: null })
+    .expect(409);
+  expect(codeOf(response)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
+});
+
+it('Y2-b keeps PLAN.TIER_IN_USE when changing the tier of a K2 plan that shares a period with another plan', async () => {
+  const [p, q] = await plansAtOneVendor(['Team', 'Team']);
+  await create([p, q]).expect(201);
+  expect(codeOf(await patchTier(p, 'Enterprise').expect(409))).toBe('PLAN.TIER_IN_USE');
+});

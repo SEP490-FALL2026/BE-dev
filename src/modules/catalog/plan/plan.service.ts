@@ -238,7 +238,11 @@ export class PlanService {
     },
   ): Promise<PlanRecord> {
     const { input, name, revocationNote, organizationId } = context;
-    const { current, lines } = await this.lockTierUpdate(tx, id, input.tier !== undefined);
+    const { current, lines } = await this.lockTierUpdate(
+      tx,
+      id,
+      input.tier !== undefined && (input.provisioningType === undefined || input.provisioningType === 'K2'),
+    );
     if (!current) throw new PlanNotFoundError();
     const sentPrice = input.referencePrice
       ? await this.readReferencePrice(input.provisioningType ?? current.provisioningType, input.referencePrice)
@@ -266,7 +270,12 @@ export class PlanService {
     };
     await this.assertUpdateAllowed(tx, id, current, next, input);
     next.tier = checkedTier(next.provisioningType, next.tier);
-    if (next.tier !== current.tier && lines.some((line) => line.planId !== id && !samePlanTier(line.tier, next.tier))) {
+    if (
+      current.provisioningType === 'K2' &&
+      next.provisioningType === 'K2' &&
+      next.tier !== current.tier &&
+      lines.some((line) => line.planId !== id && !samePlanTier(line.tier, next.tier))
+    ) {
       throw new PlanTierInUseError();
     }
     const changes = changesOf(current, next);
