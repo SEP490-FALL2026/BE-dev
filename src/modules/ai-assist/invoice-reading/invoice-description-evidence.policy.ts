@@ -102,7 +102,10 @@ function stripInvoiceNumberPrefix(raw: string, folded: string): string {
   if (!matched) return raw;
   for (let cut = 1; cut <= raw.length; cut += 1) {
     if (stripMarks(fold(raw.slice(0, cut), true)) === matched) {
-      return raw.slice(cut).replace(/^[\s:.]+/u, '').trim();
+      return raw
+        .slice(cut)
+        .replace(/^[\s:.]+/u, '')
+        .trim();
     }
   }
   return raw;
