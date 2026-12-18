@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -228,5 +230,17 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
       .expect(422);
 
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('Y1-a describes in openapi.json that the submitter of a returned seat purchase invoice may resubmit it', () => {
+    const openapi = JSON.parse(readFileSync(join(__dirname, '../../../openapi.json'), 'utf8')) as {
+      paths: Record<
+        string,
+        Record<string, { operationId?: string; responses?: Record<string, { description?: string }> }>
+      >;
+    };
+    const resubmit = openapi.paths['/api/v1/purchase-invoices/{id}/resubmission']?.post;
+    expect(resubmit?.operationId).toBe('purchaseInvoiceResubmit');
+    expect(resubmit?.responses?.['201']?.description).toMatch(/returned seat purchase invoice.*submitted/i);
   });
 });

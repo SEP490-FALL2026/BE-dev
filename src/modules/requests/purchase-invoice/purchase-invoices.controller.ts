@@ -223,7 +223,7 @@ export class PurchaseInvoicesController {
     status: HttpStatus.CREATED,
     message: 'PURCHASE_INVOICE.RESUBMITTED',
     description:
-      'A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.',
+      'A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now; a returned seat purchase invoice can also be submitted again by the IT Admin who submitted that returned invoice) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.',
   })
   @ApiErrorResponses(...RESUBMIT_ERRORS)
   async resubmit(
