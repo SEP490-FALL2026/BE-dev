@@ -28,7 +28,11 @@ import {
   isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
 import type { AiServiceClient } from '../ai-service/ai-service.types';
-import { BREAKER_PAUSE_MS, type BreakerGrantedPermit, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import {
+  BREAKER_PAUSE_MS,
+  type BreakerGrantedPermit,
+  type ProviderBreaker,
+} from '../ai-service/provider-breaker.policy';
 import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
 import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
@@ -54,31 +58,21 @@ type MoneyCell = { status: string; value: string | null } | undefined;
 
 function verifiedMoneyMatches(first: MoneyCell, second: MoneyCell): boolean {
   if (first?.status !== 'VERIFIED' || first.value === null) return true;
-  return (
-    second?.status === 'VERIFIED' &&
-    second.value !== null &&
-    new Prisma.Decimal(first.value).equals(second.value)
-  );
+  return second?.status === 'VERIFIED' && second.value !== null && new Prisma.Decimal(first.value).equals(second.value);
 }
 
 export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
-  if (
-    !verifiedMoneyMatches(first.fields.subtotal, second.fields.subtotal) ||
-    !verifiedMoneyMatches(first.fields.taxTotal, second.fields.taxTotal) ||
-    !verifiedMoneyMatches(first.fields.total, second.fields.total)
-  ) {
-    return false;
-  }
-  for (const [index, line] of first.lines.entries()) {
-    const other = second.lines[index];
-    if (!verifiedMoneyMatches(line.unitPrice, other?.unitPrice) || !verifiedMoneyMatches(line.amount, other?.amount)) {
-      return false;
-    }
-  }
-  for (const [index, taxLine] of (first.taxLines ?? []).entries()) {
-    if (!verifiedMoneyMatches(taxLine.amount, second.taxLines?.[index]?.amount)) return false;
-  }
-  return true;
+  const pairs: Array<[MoneyCell, MoneyCell]> = [
+    [first.fields.subtotal, second.fields.subtotal],
+    [first.fields.taxTotal, second.fields.taxTotal],
+    [first.fields.total, second.fields.total],
+    ...first.lines.flatMap((line, i): Array<[MoneyCell, MoneyCell]> => [
+      [line.unitPrice, second.lines[i]?.unitPrice],
+      [line.amount, second.lines[i]?.amount],
+    ]),
+    ...(first.taxLines ?? []).map((tax, i): [MoneyCell, MoneyCell] => [tax.amount, second.taxLines?.[i]?.amount]),
+  ];
+  return pairs.every(([a, b]) => verifiedMoneyMatches(a, b));
 }
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
@@ -299,30 +293,53 @@ export class InvoiceReadingRunService {
       const input = { contractVersion: '2', invocationId: id, document } as const;
       const first = await readInvoiceForDocument(client, { ...input, locale: 'vi' }, signal);
       const firstResult = completedReading(first, 'vi', businessDate, document);
-      const nextLocale = invoiceLocale(first.parsed);
-      if (nextLocale === 'en') {
-        const currentMode = await this.mode();
-        if (currentMode && currentMode === row.providerMode) {
-          try {
-            const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
-            if (row.providerMode === 'MODEL') breaker?.recordSuccess(permit);
-            if (second.parseStatus === 'OK' && second.parsed !== null && firstResult.fields) {
-              const secondResult = completedReading(second, 'en', businessDate, document);
-              if (secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)) {
-                return secondResult;
-              }
-            }
-            return firstResult;
-          } catch (error) {
-            if (!stop.aborted && row.providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
-            return firstResult;
-          }
-        }
+      if (invoiceLocale(first.parsed) === 'en' && (await this.mode()) === row.providerMode) {
+        return await this.trySecondPass({
+          client,
+          input,
+          signal,
+          stop,
+          providerMode: row.providerMode,
+          businessDate,
+          firstResult,
+          breaker,
+          permit,
+        });
       }
       if (row.providerMode === 'MODEL') breaker?.recordSuccess(permit);
       return firstResult;
     } catch (error) {
       return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined, permit);
+    }
+  }
+
+  private async trySecondPass(ctx: {
+    client: AiServiceClient;
+    input: {
+      readonly contractVersion: '2';
+      readonly invocationId: string;
+      readonly document: InvoiceCallSource['document'];
+    };
+    signal: AbortSignal;
+    stop: AbortSignal;
+    providerMode: InvoiceReadingRecord['providerMode'];
+    businessDate: BusinessDate;
+    firstResult: InvoiceCallResult;
+    breaker: ProviderBreaker | undefined;
+    permit: BreakerGrantedPermit;
+  }): Promise<InvoiceCallResult> {
+    const { client, input, signal, stop, providerMode, businessDate, firstResult, breaker, permit } = ctx;
+    try {
+      const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
+      if (providerMode === 'MODEL') breaker?.recordSuccess(permit);
+      if (second.parseStatus !== 'OK' || second.parsed === null || !firstResult.fields) return firstResult;
+      const secondResult = completedReading(second, 'en', businessDate, input.document);
+      return secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)
+        ? secondResult
+        : firstResult;
+    } catch (error) {
+      if (!stop.aborted && providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
+      return firstResult;
     }
   }
 

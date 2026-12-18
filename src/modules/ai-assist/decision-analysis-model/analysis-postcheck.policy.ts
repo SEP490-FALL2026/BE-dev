@@ -124,6 +124,11 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
   );
 }
 
+function quoteSourceOf(quote: string, reason: string, replyNote: string | null): string | null {
+  if (reason.includes(quote)) return reason;
+  return replyNote !== null && replyNote !== '' && replyNote.includes(quote) ? replyNote : null;
+}
+
 function verifyRelationCandidate(
   relation: 'CONSISTENT' | 'CONTRADICTS',
   quote: string | null,
@@ -134,18 +139,12 @@ function verifyRelationCandidate(
   held: boolean,
 ): AnalysisParsedV2['relations'][string] {
   if (quote === null || quote.trim() === '') return SILENT_RELATION;
-  const source = reason.includes(quote)
-    ? reason
-    : replyNote !== null && replyNote !== '' && replyNote.includes(quote)
-      ? replyNote
-      : null;
-  if (source === null) return SILENT_RELATION;
-  if (isLabelCopy(quote, factLabel)) return SILENT_RELATION;
+  const source = quoteSourceOf(quote, reason, replyNote);
+  if (source === null || isLabelCopy(quote, factLabel)) return SILENT_RELATION;
   const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
   if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
   const hasNegation = NEGATION_MARKER.test(clauseContaining(source, quote));
-  if (relation === 'CONTRADICTS' ? !hasNegation : hasNegation) return SILENT_RELATION;
-  return { relation, quote };
+  return (relation === 'CONTRADICTS') === hasNegation ? { relation, quote } : SILENT_RELATION;
 }
 
 function correctedRelation(

@@ -5,11 +5,16 @@ import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import {
-  hasExtraDescriptionTokens,
   hasMergedDescriptionColumns,
-  isInvoiceContentToken,
+  truncatedDescription,
+  verifyVendorInvoiceNumberText,
 } from './invoice-description-evidence.policy';
-import { applyMoneyRoleEvidence, hasNegativeOccurrence, numberPattern } from './invoice-money-role.policy';
+import {
+  applyMoneyRoleEvidence,
+  hasNegativeOccurrence,
+  numberPattern,
+  removeAggregateTaxLine,
+} from './invoice-money-role.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
@@ -383,67 +388,31 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
-const contentTokens = (text: string, sourceLine: string): string[] =>
-  text
-    .trim()
-    .split(/\s+/u)
-    .filter((token) => isInvoiceContentToken(token, currencyOf(token, ''), sourceLine));
-
-function firstLineMoney(line: Parsed['lines'][number], sourceLine: string, after: number): number | undefined {
-  const source = fold(sourceLine, true);
-  const matches = (span: { text: string } | null) =>
-    span?.text.trim()
-      ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
-      : [];
-  const amounts = matches(line.amount);
-  const prices = matches(line.unitPrice);
-  for (const amount of [...amounts].reverse()) {
-    const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
-    if (
-      price &&
-      contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine).every(
-        (token) => currencyOf(token, '') !== null,
-      )
-    )
-      return price.index;
+function applySingleLineEvidence(
+  line: Line,
+  rawLine: Parsed['lines'][number],
+  sourceText: string,
+  moneySpans: Array<{ text: string } | null>,
+): void {
+  if (line.description.value !== null && hasMergedDescriptionColumns(rawLine, sourceText)) {
+    line.description = checkOf(line.description.reason === 'OCR' ? 'OCR' : 'AMBIGUOUS', line.description.value);
   }
-  // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
-  return amounts[0]?.index ?? prices[0]?.index;
+  if (line.description.value !== null && truncatedDescription(rawLine, sourceText, line.period, currencyOf)) {
+    line.description = checkOf('AMBIGUOUS', line.description.value);
+  }
+  applyMoneyRoleEvidence(rawLine, line, sourceText);
+  const text = rawLine.unitPrice?.text.trim();
+  if (line.unitPrice.status !== 'VERIFIED' || !text || text !== rawLine.amount?.text.trim()) return;
+  const printed = [...fold(sourceText, true).matchAll(numberPattern(text))].length;
+  const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
+  if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
 }
 
-function truncatedDescription(line: Parsed['lines'][number], sourceText: string, period: Field): boolean {
-  if (!line.description) return false;
-  const description = fold(line.description.text.trim(), true);
-  if (!description) return false;
-  const quantityText = line.quantity?.text ?? null;
-  const periodText = period.status === 'VERIFIED' ? (line.period?.text ?? null) : null;
-  return sourceText.split(/\r?\n/u).some((sourceLine) => {
-    const source = fold(sourceLine, true);
-    const start = source.indexOf(description);
-    if (start < 0) return false;
-    const end = start + description.length;
-    const firstMoney = firstLineMoney(line, sourceLine, end);
-    if (firstMoney === undefined) return false;
-    if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
-    const gap = source.slice(end, firstMoney);
-    return hasExtraDescriptionTokens(contentTokens(gap, sourceLine), quantityText, periodText, gap);
-  });
-}
-
-const INVOICE_NUMBER_EXCLUDED = /^(?:mau so|ky hieu|ma tra cuu|serial|ma so thue|mst)(?=$|[\s:./#-])/u;
-const INVOICE_NUMBER_PREFIX =
-  /^(?:(?:s[ốồổỗộớờởỡợóòỏõọo]\s+h[óòỏõọo]a\s+[đd][ơờớởỡợo]n|h[óòỏõọo]a\s+[đd][ơờớởỡợo]n\s+s[ốồổỗộớờởỡợóòỏõọo]|s[ốồổỗộớờởỡợóòỏõọo]|invoice\s+number|invoice\s+no)(?:[\s:.]+|$)|invoice\s*#[\s:.]*)/iu;
-
-function verifyVendorInvoiceNumber(field: Field): Field {
-  if (field.status !== 'VERIFIED' || field.value === null) return field;
-  const raw = field.value.trim().normalize('NFC');
-  if (INVOICE_NUMBER_EXCLUDED.test(stripMarks(fold(raw, true)))) return checkOf('AMBIGUOUS');
-  const stripped = raw.replace(INVOICE_NUMBER_PREFIX, '').trim();
-  if (!/\d/u.test(stripped)) return checkOf('AMBIGUOUS');
-  return { status: 'VERIFIED', value: stripped };
-}
-
-function applyLineEvidence(lines: Line[], parsed: Parsed): void {
+function mapLines(
+  parsed: Parsed,
+  read: (span: { text: string } | null, kind: Kind) => Field,
+  money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+): Line[] {
   const { header } = parsed;
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
   const moneySpans = [
@@ -453,37 +422,40 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     ...rawTaxLines.map((line) => line.amount),
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
-  for (const [index, line] of lines.entries()) {
-    if (line.description.value !== null && hasMergedDescriptionColumns(parsed.lines[index], parsed.sourceText)) {
-      line.description = checkOf(line.description.reason === 'OCR' ? 'OCR' : 'AMBIGUOUS', line.description.value);
-    }
-    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
-      line.description = checkOf('AMBIGUOUS', line.description.value);
-    }
-    applyMoneyRoleEvidence(parsed.lines[index], line, parsed.sourceText);
-    const text = parsed.lines[index].unitPrice?.text.trim();
-    if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
-    const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
-    const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
-    if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
-  }
+  const lines = parsed.lines.map((l) => ({
+    description: read(l.description, 'text'),
+    quantity: read(l.quantity, 'number'),
+    unitPrice: money(l.unitPrice, true),
+    amount: money(l.amount, true),
+    period: read(l.period, 'period'),
+  }));
+  for (const [i, line] of lines.entries())
+    applySingleLineEvidence(line, parsed.lines[i], parsed.sourceText, moneySpans);
+  return lines;
 }
 
-const AGGREGATE_TAX_LABEL = /(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total)/u;
+function verifyInvoiceNumber(span: { text: string } | null, locale: InvoiceLocale, sourceText: string): Field {
+  const raw = spanToValue(span, 'text', locale, sourceText);
+  if (raw.status !== 'VERIFIED' || raw.value === null) return raw;
+  const v = verifyVendorInvoiceNumberText(raw.value);
+  return v === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value: v };
+}
 
-function removeAggregateTaxLine(taxLines: TaxLine[], taxTotal: string | null): void {
-  if (taxLines.length < 3) return;
-  const sum = taxSumOf(taxLines);
-  if (sum === null) return;
-  const matches = taxLines
-    .map((line, index) => ({ line, index }))
-    .filter(({ line }) => {
-      const label = line.label.value ? stripMarks(fold(line.label.value, true)) : '';
-      if (!AGGREGATE_TAX_LABEL.test(label)) return false;
-      const amount = new Prisma.Decimal(line.amount.value!);
-      return amount.greaterThan(0) && (taxTotal === null || amount.equals(taxTotal)) && amount.times(2).equals(sum);
-    });
-  if (matches.length === 1) taxLines.splice(matches[0].index, 1);
+function mapTaxLines(
+  header: Parsed['header'],
+  locale: InvoiceLocale,
+  taxTotal: string | null,
+  read: (span: { text: string } | null, kind: Kind) => Field,
+  money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+): TaxLine[] {
+  const taxLines = ('taxLines' in header ? header.taxLines : []).map((t) => ({
+    label: read(t.label, 'text'),
+    rate: read(t.rate, 'number'),
+    amount: money(t.amount, false),
+  }));
+  removeAggregateTaxLine(taxLines, taxTotal);
+  for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, (v) => numberOf(v, locale, false));
+  return taxLines;
 }
 
 export function mapInvoice(
@@ -492,58 +464,43 @@ export function mapInvoice(
   businessDate: BusinessDate,
   textSource: InvoiceTextSource = 'PDF_TEXT',
 ): MappedInvoice {
-  const review = (field: Field): Field =>
-    textSource === 'OCR' && field.status === 'VERIFIED' ? { ...field, status: 'NEEDS_CHECK', reason: 'OCR' } : field;
+  const review = (f: Field): Field =>
+    textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
   const currency = read(header.currency, 'currency');
   let signConflict = false;
   const money = (span: { text: string } | null, allowNegative = false) => {
-    const field = spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND', allowNegative);
+    const f = spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND', allowNegative);
     if (
       span &&
-      field.value !== null &&
-      new Prisma.Decimal(field.value).greaterThan(0) &&
+      f.value !== null &&
+      new Prisma.Decimal(f.value).greaterThan(0) &&
       hasNegativeOccurrence(span.text, parsed.sourceText)
     ) {
       signConflict = true;
       return checkOf('AMBIGUOUS');
     }
-    return review(field);
+    return review(f);
   };
   const amounts = {
     subtotal: money(header.subtotal, true),
     tax: money(header.taxTotal, false),
     total: money(header.total, true),
   };
-  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
-  const lines = parsed.lines.map((line) => ({
-    description: read(line.description, 'text'),
-    quantity: read(line.quantity, 'number'),
-    unitPrice: money(line.unitPrice, true),
-    amount: money(line.amount, true),
-    period: read(line.period, 'period'),
-  }));
-  applyLineEvidence(lines, parsed);
-  const taxLines = rawTaxLines.map((t) => ({
-    label: read(t.label, 'text'),
-    rate: read(t.rate, 'number'),
-    amount: money(t.amount, false),
-  }));
-  removeAggregateTaxLine(taxLines, amounts.tax.value);
-  for (const line of taxLines)
-    line.label = taxLabelOf(line.label, line.rate, (value) => numberOf(value, locale, false));
+  const lines = mapLines(parsed, read, money);
+  const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money);
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   return {
     fields: {
       ...emptyInvoice().fields,
-      vendorInvoiceNumber: review(verifyVendorInvoiceNumber(spanToValue(header.vendorInvoiceNumber, 'text', locale, parsed.sourceText))),
+      vendorInvoiceNumber: review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText)),
       issuedOn: checks.includes('FUTURE_ISSUE_DATE') ? checkOf('FUTURE_DATE', date.value) : date,
       servicePeriodMonth: lines.length === 1 ? lines[0].period : missing,
-      quantity: singleLineField(lines, (line) => line.quantity),
-      unitPriceOriginal: singleLineField(lines, (line) => line.unitPrice),
+      quantity: singleLineField(lines, (l) => l.quantity),
+      unitPriceOriginal: singleLineField(lines, (l) => l.unitPrice),
       currency,
       subtotal: amounts.subtotal,
       total: amounts.total,

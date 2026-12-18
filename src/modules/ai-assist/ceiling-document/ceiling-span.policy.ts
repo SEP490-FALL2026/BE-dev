@@ -112,10 +112,25 @@ function verifyCeilingYear(span: { text: string } | null | undefined, sourceText
   }
 
   const verified =
-    anchored.size > 0
-      ? anchored.size === 1 && anchored.has(parsed)
-      : outsideDate.size === 1 && outsideDate.has(parsed);
+    anchored.size > 0 ? anchored.size === 1 && anchored.has(parsed) : outsideDate.size === 1 && outsideDate.has(parsed);
   return { value: parsed, status: verified ? 'VERIFIED' : 'NEEDS_CHECK' };
+}
+
+function collectSignedOnDates(sourceText: string) {
+  const signingDates = new Set<string>();
+  const allDates = new Set<string>();
+  const refDates = new Set<string>();
+  for (const line of sourceText.split(/\r?\n/u)) {
+    for (const date of findDatePhrases(line)) {
+      allDates.add(date.iso);
+      const before = stripMarks(fold(line.slice(0, date.start), true));
+      const upTo = stripMarks(fold(line.slice(0, date.start) + date.raw, true));
+      if (SIGN_HEAD_RE.test(upTo) || SIGN_LABEL_RE.test(before)) signingDates.add(date.iso);
+      const refPrefix = stripMarks(fold(line.slice(0, date.start) + (/^ngày\b/iu.test(date.raw) ? 'ngày' : ''), true));
+      if (REF_DATE_RE.test(refPrefix)) refDates.add(date.iso);
+    }
+  }
+  return { signingDates, allDates, refDates };
 }
 
 function verifyCeilingSignedOn(span: { text: string } | null | undefined, sourceText: string): VerifiedField<string> {
@@ -123,28 +138,7 @@ function verifyCeilingSignedOn(span: { text: string } | null | undefined, source
   if (!sourceText.includes(span.text)) return { value: null, status: 'NEEDS_CHECK' };
   const parsed = parseCeilingSignedOn(span.text);
   if (parsed === null) return { value: null, status: 'NEEDS_CHECK' };
-
-  const signingDates = new Set<string>();
-  const allDates = new Set<string>();
-  const refDates = new Set<string>();
-
-  for (const line of sourceText.split(/\r?\n/u)) {
-    for (const date of findDatePhrases(line)) {
-      allDates.add(date.iso);
-      const before = stripMarks(fold(line.slice(0, date.start), true));
-      const upTo = stripMarks(fold(line.slice(0, date.start) + date.raw, true));
-      if (SIGN_HEAD_RE.test(upTo) || SIGN_LABEL_RE.test(before)) {
-        signingDates.add(date.iso);
-      }
-      const refPrefix = stripMarks(
-        fold(line.slice(0, date.start) + (/^ngày\b/iu.test(date.raw) ? 'ngày' : ''), true),
-      );
-      if (REF_DATE_RE.test(refPrefix)) {
-        refDates.add(date.iso);
-      }
-    }
-  }
-
+  const { signingDates, allDates, refDates } = collectSignedOnDates(sourceText);
   const verified =
     signingDates.size > 0
       ? signingDates.size === 1 && signingDates.has(parsed)

@@ -123,7 +123,9 @@ const genericSuffixes = /(?: (?:software|workplace|business|teams|pro|profession
 export function toolNamesOf(label: string): readonly string[] {
   const [nameAndPlan] = label.split(aliasMarker);
   const [application, plan] = nameAndPlan.split(planMarker);
-  const name = application.replace(/^(?:Đang giữ|Currently holds|Phòng có|Phong co|Department has)\s+/iu, '').replace(/\.$/u, '');
+  const name = application
+    .replace(/^(?:Đang giữ|Currently holds|Phòng có|Phong co|Department has)\s+/iu, '')
+    .replace(/\.$/u, '');
   const normalized = normalizedToolName(name);
   const shortName = normalized.replace(genericSuffixes, '');
   const canonical = normalizedToolName(legacyPlanNames.get(normalized) ?? shortName);

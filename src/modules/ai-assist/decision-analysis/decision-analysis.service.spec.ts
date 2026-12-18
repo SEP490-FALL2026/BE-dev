@@ -236,7 +236,11 @@ describe('DecisionAnalysisService', () => {
     };
     const service = new DecisionAnalysisService(
       { collect } as unknown as AnalysisFactsService,
-      { requestExists: jest.fn(), ticketRequestIds: jest.fn(), openStepsPage: jest.fn() } as unknown as RequestsDecisionFactsApi,
+      {
+        requestExists: jest.fn(),
+        ticketRequestIds: jest.fn(),
+        openStepsPage: jest.fn(),
+      } as unknown as RequestsDecisionFactsApi,
       { getValue: jest.fn() } as unknown as OperatingParametersApi,
       { current: jest.fn() } as unknown as DecisionAnalysisReadRepo,
       modelPort,

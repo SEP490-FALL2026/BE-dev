@@ -321,7 +321,11 @@ describe('HttpAiServiceClient', () => {
     const v2Ok = JSON.parse(
       readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.response.ok.json'), 'utf8'),
     ) as Record<string, unknown>;
-    const v2WithParsedNoSource = { ...v2Ok, schemaVersion: 'inv-schema-v2', parsed: { ...(v2Ok.parsed as object), header: { ...((v2Ok.parsed as { header: object }).header), taxLines: [] } } };
+    const v2WithParsedNoSource = {
+      ...v2Ok,
+      schemaVersion: 'inv-schema-v2',
+      parsed: { ...(v2Ok.parsed as object), header: { ...(v2Ok.parsed as { header: object }).header, taxLines: [] } },
+    };
     delete (v2WithParsedNoSource as { textSource?: unknown }).textSource;
     const v2NullNoSource = { ...v2WithParsedNoSource, parseStatus: 'INVALID_JSON', parsed: null };
     const v1NoSource = { ...v2Ok, schemaVersion: 'inv-schema-v1' };

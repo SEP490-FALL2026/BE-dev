@@ -43,7 +43,11 @@ describe('budget cycle ceiling document', () => {
       { code: 'CEILING_NEEDS_CHECK', expected: null, actual: null },
     ]);
     expect(
-      ceilingDocumentWarnings({ xlsx: null, pdf: { ...checked, unreadable: true, providerMode: 'MODEL' } }, cycle, false),
+      ceilingDocumentWarnings(
+        { xlsx: null, pdf: { ...checked, unreadable: true, providerMode: 'MODEL' } },
+        cycle,
+        false,
+      ),
     ).toEqual([{ code: 'CEILING_UNREADABLE', expected: null, actual: null }]);
   });
 

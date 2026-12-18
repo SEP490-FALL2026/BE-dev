@@ -77,10 +77,98 @@ const lastBefore = (source: string, text: string | undefined, limit: number, min
     .at(-1);
 };
 
-export function hasMergedDescriptionColumns(
-  raw: InvoiceParsedV2['lines'][number],
+const INVOICE_NUMBER_EXCLUDED = /^(?:mau so|ky hieu|ma tra cuu|serial|ma so thue|mst)(?=$|[\s:./#-])/u;
+const INVOICE_NUMBER_PREFIX =
+  /^(?:(?:s[ốồổỗộớờởỡợóòỏõọo]\s+h[óòỏõọo]a\s+[đd][ơờớởỡợo]n|h[óòỏõọo]a\s+[đd][ơờớởỡợo]n\s+s[ốồổỗộớờởỡợóòỏõọo]|s[ốồổỗộớờởỡợóòỏõọo]|invoice\s+number|invoice\s+no)(?:[\s:.]+|$)|invoice\s*#[\s:.]*)/iu;
+
+export function verifyVendorInvoiceNumberText(rawValue: string): string | null {
+  const raw = rawValue.trim().normalize('NFC');
+  if (INVOICE_NUMBER_EXCLUDED.test(stripMarks(fold(raw, true)))) return null;
+  const stripped = raw.replace(INVOICE_NUMBER_PREFIX, '').trim();
+  return /\d/u.test(stripped) ? stripped : null;
+}
+
+const contentTokens = (
+  text: string,
+  sourceLine: string,
+  currencyOf: (v: string, s: string) => string | null,
+): string[] =>
+  text
+    .trim()
+    .split(/\s+/u)
+    .filter((token) => isInvoiceContentToken(token, currencyOf(token, ''), sourceLine));
+
+function firstLineMoney(
+  line: InvoiceParsedV2['lines'][number],
+  sourceLine: string,
+  after: number,
+  currencyOf: (v: string, s: string) => string | null,
+): number | undefined {
+  const source = fold(sourceLine, true);
+  const matches = (span: { text: string } | null) =>
+    span?.text.trim()
+      ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
+      : [];
+  const amounts = matches(line.amount);
+  const prices = matches(line.unitPrice);
+  for (const amount of [...amounts].reverse()) {
+    const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
+    if (
+      price &&
+      contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine, currencyOf).every(
+        (token) => currencyOf(token, '') !== null,
+      )
+    )
+      return price.index;
+  }
+  // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
+  return amounts[0]?.index ?? prices[0]?.index;
+}
+
+export function truncatedDescription(
+  line: InvoiceParsedV2['lines'][number],
   sourceText: string,
+  period: { status: string },
+  currencyOf: (v: string, s: string) => string | null,
 ): boolean {
+  if (!line.description) return false;
+  const description = fold(line.description.text.trim(), true);
+  if (!description) return false;
+  const quantityText = line.quantity?.text ?? null;
+  const periodText = period.status === 'VERIFIED' ? (line.period?.text ?? null) : null;
+  return sourceText.split(/\r?\n/u).some((sourceLine) => {
+    const source = fold(sourceLine, true);
+    const start = source.indexOf(description);
+    if (start < 0) return false;
+    const end = start + description.length;
+    const firstMoney = firstLineMoney(line, sourceLine, end, currencyOf);
+    if (firstMoney === undefined) return false;
+    if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
+    const gap = source.slice(end, firstMoney);
+    return hasExtraDescriptionTokens(contentTokens(gap, sourceLine, currencyOf), quantityText, periodText, gap);
+  });
+}
+
+function lineOverlapsNumericColumn(
+  sourceLine: string,
+  desc: string,
+  amountText: string,
+  raw: InvoiceParsedV2['lines'][number],
+): boolean | null {
+  const source = fold(sourceLine, true);
+  const descStart = source.indexOf(desc);
+  if (descStart < 0) return null;
+  const amount = lastBefore(source, amountText, source.length, descStart);
+  if (!amount) return null;
+  const unitPrice = lastBefore(source, raw.unitPrice?.text.trim(), amount.index);
+  const quantity = lastBefore(source, raw.quantity?.text.trim(), unitPrice?.index ?? amount.index);
+  const descEnd = descStart + desc.length;
+  return [amount, unitPrice, quantity].some(
+    (match) => match !== undefined && descStart < match.index + match[0].length && match.index < descEnd,
+  );
+}
+
+export function hasMergedDescriptionColumns(raw: InvoiceParsedV2['lines'][number], sourceText: string): boolean {
   const rawDesc = raw.description?.text;
   if (!rawDesc) return false;
   if (/[|\t]/u.test(rawDesc)) return true;
@@ -88,17 +176,8 @@ export function hasMergedDescriptionColumns(
   const amountText = raw.amount?.text.trim();
   if (!desc || !amountText) return false;
   for (const sourceLine of sourceText.split(/\r?\n/u)) {
-    const source = fold(sourceLine, true);
-    const descStart = source.indexOf(desc);
-    if (descStart < 0) continue;
-    const amount = lastBefore(source, amountText, source.length, descStart);
-    if (!amount) continue;
-    const unitPrice = lastBefore(source, raw.unitPrice?.text.trim(), amount.index);
-    const quantity = lastBefore(source, raw.quantity?.text.trim(), unitPrice?.index ?? amount.index);
-    const descEnd = descStart + desc.length;
-    return [amount, unitPrice, quantity].some(
-      (match) => match !== undefined && descStart < match.index + match[0].length && match.index < descEnd,
-    );
+    const overlap = lineOverlapsNumericColumn(sourceLine, desc, amountText, raw);
+    if (overlap !== null) return overlap;
   }
   return false;
 }

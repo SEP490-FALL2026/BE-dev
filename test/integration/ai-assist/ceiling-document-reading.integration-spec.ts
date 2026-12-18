@@ -244,7 +244,7 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
         const base = simulatedCeilingAnswer(req, 0);
         return { ...base, parseStatus: 'INVALID_JSON', parsed: null };
       })
-      .mockImplementationOnce(async (req) => simulatedCeilingAnswer(req, 0));
+      .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
     const reqA = aiCheck(year);
     await aStarted;
@@ -293,7 +293,7 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
         await gateA;
         throw new AiServiceDocumentUnreadableError();
       })
-      .mockImplementationOnce(async (req) => simulatedCeilingAnswer(req, 0));
+      .mockImplementationOnce((req) => Promise.resolve(simulatedCeilingAnswer(req, 0)));
 
     const reqA = aiCheck(year);
     await aStarted;
@@ -368,12 +368,14 @@ describe('Ceiling decision PDF AI check (SPEC 1.5 P2-4)', () => {
     const s2 = (await insert(u2, 'CEILING_PDF:vd19:2', stuckAt)).rows[0].id;
     const s3 = (await insert(u1, 'CEILING_PDF:vd19:3', freshAt)).rows[0].id;
 
-    await h.app.get(AnalysisInvocationService).expire(now);
+    await h.ctx.app.get(AnalysisInvocationService).expire(now);
 
-    const after = await h.ctx.sql.query<{ id: string; status: string; error_code: string | null; finished_at: Date | null }>(
-      `SELECT id, status, error_code, finished_at FROM ai_invocations WHERE id = ANY($1::uuid[])`,
-      [[s1, s2, s3]],
-    );
+    const after = await h.ctx.sql.query<{
+      id: string;
+      status: string;
+      error_code: string | null;
+      finished_at: Date | null;
+    }>(`SELECT id, status, error_code, finished_at FROM ai_invocations WHERE id = ANY($1::uuid[])`, [[s1, s2, s3]]);
     const byId = new Map(after.rows.map((r) => [r.id, r]));
     expect(byId.get(s1)).toMatchObject({ status: 'FAILED', error_code: 'AI.PROVIDER_TIMEOUT' });
     expect(byId.get(s1)?.finished_at).not.toBeNull();

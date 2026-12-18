@@ -64,7 +64,10 @@ describe('CeilingDocumentReadingService', () => {
           provide: OperatingParametersApi,
           useValue: { getValue: jest.fn().mockResolvedValue(overrides?.aiEnabled ?? 'ON') },
         },
-        { provide: ProviderModeService, useValue: { current: jest.fn().mockResolvedValue(overrides?.providerMode ?? 'SIMULATED') } },
+        {
+          provide: ProviderModeService,
+          useValue: { current: jest.fn().mockResolvedValue(overrides?.providerMode ?? 'SIMULATED') },
+        },
         {
           provide: AiServiceClients,
           useValue: { forMode: () => ({ configured: () => true, readCeilingDecision }) },
@@ -177,7 +180,7 @@ describe('CeilingDocumentReadingService', () => {
       }
       nowSpy.mockReturnValue(1_000 + BREAKER_PAUSE_MS + 1);
       readCeilingDecision.mockReset().mockResolvedValue(okResponse);
-      const validLookup = await budgets.ceilingDocumentOf(2027);
+      const validLookup = (await budgets.ceilingDocumentOf(2027)) as CeilingDocumentPdfLookup;
       budgets.ceilingDocumentOf.mockResolvedValueOnce({ status: 'MISSING' }).mockResolvedValueOnce(validLookup);
 
       await expect(service.check(actor, 2027)).resolves.toEqual({ status: 'MISSING' });

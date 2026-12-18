@@ -63,32 +63,41 @@ export class CeilingDocumentReadingService {
     }
 
     try {
-      const quota = await this.rateLimiter.consume({
-        bucket: 'ai-ceiling-reading',
-        appUserId: actor.appUserId,
-        limit: CEILING_HOURLY_LIMIT,
-        windowMs: CEILING_RATE_WINDOW_MS,
-      });
-      if (!quota.allowed) {
-        return { status: 'RATE_LIMITED', retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)) };
-      }
-
-      const lookup = await this.budgets.ceilingDocumentOf(year);
-      if (lookup.status !== 'OK') return lookup;
-      const { handle } = lookup;
-      if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
-        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
-      }
-
-      const bytes = Buffer.from(await handle.readBytes(CEILING_PDF_MAX_BYTES + 1));
-      if (bytes.length === 0 || bytes.length > CEILING_PDF_MAX_BYTES) {
-        return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
-      }
-
-      return await this.runReading({ actor, year, handle, bytes, providerMode, client, permit, checkedAt, checkedAtIso });
+      return await this.checkPermitted(actor, year, providerMode, client, permit, checkedAt, checkedAtIso);
     } finally {
       if (providerMode === 'MODEL' && permit === 'TRIAL') this.breaker.cancelTrial();
     }
+  }
+
+  private async checkPermitted(
+    actor: AuthenticatedPrincipal,
+    year: number,
+    providerMode: 'MODEL' | 'SIMULATED',
+    client: ReturnType<AiServiceClients['forMode']>,
+    permit: BreakerGrantedPermit,
+    checkedAt: Date,
+    checkedAtIso: string,
+  ): Promise<CeilingCheckOutcome> {
+    const quota = await this.rateLimiter.consume({
+      bucket: 'ai-ceiling-reading',
+      appUserId: actor.appUserId,
+      limit: CEILING_HOURLY_LIMIT,
+      windowMs: CEILING_RATE_WINDOW_MS,
+    });
+    if (!quota.allowed) {
+      return { status: 'RATE_LIMITED', retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)) };
+    }
+    const lookup = await this.budgets.ceilingDocumentOf(year);
+    if (lookup.status !== 'OK') return lookup;
+    const { handle } = lookup;
+    if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
+      return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
+    }
+    const bytes = Buffer.from(await handle.readBytes(CEILING_PDF_MAX_BYTES + 1));
+    if (bytes.length === 0 || bytes.length > CEILING_PDF_MAX_BYTES) {
+      return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
+    }
+    return this.runReading({ actor, year, handle, bytes, providerMode, client, permit, checkedAt, checkedAtIso });
   }
 
   private async runReading(ctx: {
@@ -118,42 +127,65 @@ export class CeilingDocumentReadingService {
         AbortSignal.timeout(CEILING_AI_TIMEOUT_MS),
       );
       if (providerMode === 'MODEL') this.breaker.recordSuccess(permit);
-
-      // Small window between isRunning check and PDF write is accepted (SPEC 0.4 §6.4); finish() still guards history/audit.
-      if (!(await this.invocations.isRunning(invocationId))) {
-        throw new AiProviderUnavailableError();
-      }
-
-      const part: CeilingDocumentPdf = {
-        attachmentId: handle.attachmentId,
-        checkedAt: checkedAtIso,
-        unreadable: false,
-        providerMode,
-        ...verifyCeilingSpans(response.parsed, response.sourceText),
-      };
-      const saved = await this.budgets.recordCeilingDocumentPdf(year, handle.attachmentId, part);
-      if (saved.status !== 'OK') {
-        await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
-          status: 'FAILED',
-          errorCode: 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING',
-          metadata: null,
-          content: null,
-        });
-        return saved;
-      }
-      await this.finish(
+      return await this.saveCeilingResponse({
         actor,
-        handle.organizationId,
+        year,
+        handle,
         invocationId,
         providerMode,
         admitContext,
-        this.buildOutcome(response, sha256, part),
-      );
-      return saved;
+        checkedAtIso,
+        sha256,
+        response,
+      });
     } catch (error) {
       if (error instanceof AiProviderUnavailableError) throw error;
-      return this.handleFailure(error, { actor, year, handle, invocationId, providerMode, permit, admitContext, checkedAtIso });
+      return this.handleFailure(error, {
+        actor,
+        year,
+        handle,
+        invocationId,
+        providerMode,
+        permit,
+        admitContext,
+        checkedAtIso,
+      });
     }
+  }
+
+  private async saveCeilingResponse(ctx: {
+    actor: AuthenticatedPrincipal;
+    year: number;
+    handle: CeilingDocumentPdfHandle;
+    invocationId: string;
+    providerMode: 'MODEL' | 'SIMULATED';
+    admitContext: { documentId: string; sha256: string; sizeBytes: number };
+    checkedAtIso: string;
+    sha256: string;
+    response: Awaited<ReturnType<ReturnType<AiServiceClients['forMode']>['readCeilingDecision']>>;
+  }): Promise<CeilingCheckOutcome> {
+    const { actor, year, handle, invocationId, providerMode, admitContext, checkedAtIso, sha256, response } = ctx;
+    // Small window between isRunning check and PDF write is accepted (SPEC 0.4 §6.4); finish() still guards history/audit.
+    if (!(await this.invocations.isRunning(invocationId))) throw new AiProviderUnavailableError();
+    const part: CeilingDocumentPdf = {
+      attachmentId: handle.attachmentId,
+      checkedAt: checkedAtIso,
+      unreadable: false,
+      providerMode,
+      ...verifyCeilingSpans(response.parsed, response.sourceText),
+    };
+    const saved = await this.budgets.recordCeilingDocumentPdf(year, handle.attachmentId, part);
+    const outcome =
+      saved.status !== 'OK'
+        ? {
+            status: 'FAILED' as const,
+            errorCode: 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING',
+            metadata: null,
+            content: null,
+          }
+        : this.buildOutcome(response, sha256, part);
+    await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, outcome);
+    return saved;
   }
 
   private buildOutcome(
