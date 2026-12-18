@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { Prisma } from '../../../../generated/prisma/client';
-import type { invoiceFieldsSchema } from '../invoice-span.policy';
+import type { invoiceFieldsSchema, MappedInvoice } from '../invoice-span.policy';
 import type { InvoiceReadingTarget } from '../invoice-reading.types';
 import { convertToVnd } from './invoice-fx.policy';
 import { layoutOf, type LayoutResult } from './invoice-layout.policy';
@@ -17,7 +17,7 @@ import type {
 } from './invoice-prefill.types';
 import { classifyTaxes, type RawTaxLineInput } from './invoice-tax-classification.policy';
 
-type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
+type InvoiceFields = z.output<typeof invoiceFieldsSchema> & Pick<MappedInvoice, 'signConflict'>;
 type ReadingField = InvoiceFields['fields']['vendorInvoiceNumber'];
 
 export interface BuildInvoicePrefillInput {
@@ -30,6 +30,7 @@ export interface BuildInvoicePrefillInput {
   numberTaken?: boolean;
   exchangeRate?: { currency: string; rate: string; rateDate: string } | null;
   cardFeeBp: number;
+  signConflict?: boolean;
 }
 
 const ALL_FIELDS: readonly PrefillField[] = [
@@ -327,6 +328,14 @@ function resolveAmountsAndTaxes(
   cells: Record<PrefillField, PrefillCell>,
   missing: PrefillField[],
 ): { taxes: PrefillTax[]; exchange: PrefillExchange | null } {
+  if (input.signConflict || input.result.signConflict) {
+    missing.push('netAmount');
+    cells.netAmount = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.exchange = makeCell('NONE', 'OK');
+    cells.deductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    return { taxes: [], exchange: null };
+  }
   const currency = input.result.fields.currency.value;
   if (!currency) {
     missing.push('netAmount');

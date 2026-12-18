@@ -9,6 +9,25 @@ export function numberPattern(text: string): RegExp {
   return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
 }
 
+const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
+const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
+const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
+
+export function hasNegativeOccurrence(spanText: string, sourceText: string): boolean {
+  const text = spanText.trim();
+  if (!text) return false;
+  const source = fold(sourceText, true);
+  for (const match of source.matchAll(numberPattern(text))) {
+    const before = source.slice(0, match.index);
+    const after = source.slice(match.index + match[0].length);
+    const stripped = before.replace(SIGN_STRIP_TAIL, '');
+    const last = stripped.at(-1);
+    if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
+    if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
+  }
+  return false;
+}
+
 type Reading = { status: string; value: string | null; reason?: string };
 type MoneyLine = { quantity: Reading; unitPrice: Reading; amount: Reading };
 const ambiguous = (reading: Reading): Reading => ({ ...reading, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });

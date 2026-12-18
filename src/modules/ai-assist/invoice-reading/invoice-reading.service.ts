@@ -21,6 +21,7 @@ import {
   INVOICE_READING_RATE_WINDOW_MS,
   isTransientInvoiceReadingError,
   sameTarget,
+  signConflictOf,
   targetFieldsOf,
   targetOf,
   textSourceOf,
@@ -112,9 +113,11 @@ export class InvoiceReadingService {
     const subscriptionId = nextTarget.kind === 'SUBSCRIPTION' ? nextTarget.subscriptionId : undefined;
     await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
     const textSource = textSourceOf(row);
+    const signConflict = signConflictOf(row);
     return this.readings.retarget(tx, row.id, input.kind, {
       ...fields,
       ...(textSource ? { textSource } : {}),
+      ...(signConflict ? { signConflict: true } : {}),
       ...targetFields,
     });
   }
@@ -127,7 +130,7 @@ export class InvoiceReadingService {
     const textSource = textSourceOf(row) ?? (result && row.errorCode === null ? 'PDF_TEXT' : null);
     const prefill =
       row.status === 'COMPLETED' && result !== null && this.prefill
-        ? await this.prefill.compute(row.organizationId, result, textSource, targetOf(row))
+        ? await this.prefill.compute(row.organizationId, result, textSource, targetOf(row), signConflictOf(row))
         : null;
     return {
       reading: {

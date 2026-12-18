@@ -9,7 +9,7 @@ import {
   hasMergedDescriptionColumns,
   isInvoiceContentToken,
 } from './invoice-description-evidence.policy';
-import { applyMoneyRoleEvidence, numberPattern } from './invoice-money-role.policy';
+import { applyMoneyRoleEvidence, hasNegativeOccurrence, numberPattern } from './invoice-money-role.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
@@ -263,6 +263,7 @@ export const invoiceFieldsSchema = z.strictObject({
 type Line = z.output<typeof lineSchema>;
 type TaxLine = z.output<typeof taxLineSchema>;
 type Fields = z.output<typeof invoiceFieldsSchema>;
+export type MappedInvoice = Fields & { signConflict?: true };
 type Check = z.output<typeof checkSchema>;
 type Money = { subtotal: Field; tax: Field; total: Field };
 
@@ -468,20 +469,21 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
   }
 }
 
+const AGGREGATE_TAX_LABEL = /(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total)/u;
+
 function removeAggregateTaxLine(taxLines: TaxLine[], taxTotal: string | null): void {
-  if (taxLines.length >= 3) {
-    const sum = taxSumOf(taxLines);
-    const aggregate =
-      sum === null
-        ? -1
-        : taxLines.findIndex((line) => {
-            const amount = new Prisma.Decimal(line.amount.value!);
-            return (
-              amount.greaterThan(0) && (taxTotal === null || amount.equals(taxTotal)) && amount.times(2).equals(sum)
-            );
-          });
-    if (aggregate >= 0) taxLines.splice(aggregate, 1);
-  }
+  if (taxLines.length < 3) return;
+  const sum = taxSumOf(taxLines);
+  if (sum === null) return;
+  const matches = taxLines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => {
+      const label = line.label.value ? stripMarks(fold(line.label.value, true)) : '';
+      if (!AGGREGATE_TAX_LABEL.test(label)) return false;
+      const amount = new Prisma.Decimal(line.amount.value!);
+      return amount.greaterThan(0) && (taxTotal === null || amount.equals(taxTotal)) && amount.times(2).equals(sum);
+    });
+  if (matches.length === 1) taxLines.splice(matches[0].index, 1);
 }
 
 export function mapInvoice(
@@ -489,15 +491,27 @@ export function mapInvoice(
   locale: InvoiceLocale,
   businessDate: BusinessDate,
   textSource: InvoiceTextSource = 'PDF_TEXT',
-): Fields {
+): MappedInvoice {
   const review = (field: Field): Field =>
     textSource === 'OCR' && field.status === 'VERIFIED' ? { ...field, status: 'NEEDS_CHECK', reason: 'OCR' } : field;
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
   const currency = read(header.currency, 'currency');
-  const money = (span: { text: string } | null, allowNegative = false) =>
-    review(spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND', allowNegative));
+  let signConflict = false;
+  const money = (span: { text: string } | null, allowNegative = false) => {
+    const field = spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND', allowNegative);
+    if (
+      span &&
+      field.value !== null &&
+      new Prisma.Decimal(field.value).greaterThan(0) &&
+      hasNegativeOccurrence(span.text, parsed.sourceText)
+    ) {
+      signConflict = true;
+      return checkOf('AMBIGUOUS');
+    }
+    return review(field);
+  };
   const amounts = {
     subtotal: money(header.subtotal, true),
     tax: money(header.taxTotal, false),
@@ -540,5 +554,6 @@ export function mapInvoice(
     lines,
     taxLines,
     textTruncated: parsed.textTruncated,
+    ...(signConflict ? { signConflict: true as const } : {}),
   };
 }
