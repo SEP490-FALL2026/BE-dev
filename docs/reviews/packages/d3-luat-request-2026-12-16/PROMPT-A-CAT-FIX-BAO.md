@@ -1,10 +1,14 @@
-# PROMPT sửa sau review — làn A-cat (Đợt 3) — Bảo — 18/12/2026
+# PROMPT sửa sau review — làn A-cat (Đợt 3) — giao **Neon** (Bảo đang làm làn B) — 18/12/2026
 
 **Thứ tự ưu tiên:** prompt này > SPEC 1.12 > PLAN > skill > tài liệu repo. Review: `review/REVIEW-A-CAT-2026-12-18.md`, phản biện Opus `review/REVIEW-A-CAT-ADVERSARIAL-OPUS-2026-12-18.md` (Required 1, 2). Quyết định Owner: `D18-D`.
 
 ## Nhánh
 
-Tiếp trên `feat/d3-a-cat` (SHA đã review `627b1b88e`). Không rebase.
+Tiếp trên nhánh của Bảo `feat/d3-a-cat` (SHA đã review `627b1b88e`). Không rebase. Owner giao Neon vì Bảo đang làm làn B (`D18-E`).
+
+- Làm ở **thư mục riêng** (`git worktree add ../be-d3-a-cat-fix origin/feat/d3-a-cat` rồi `git switch feat/d3-a-cat` trong đó), không dùng chung thư mục với chat A-req / kiểm định AI của Neon hay thư mục của Bảo.
+- Trước khi bắt đầu: `git fetch` và kiểm `origin/feat/d3-a-cat` vẫn là `627b1b88e`; khác ⟹ dừng, báo (Bảo có thể đã push thêm).
+- Không đụng làn B của Bảo.
 
 ## Việc (mỗi mục một commit; tên test bắt đầu bằng mã)
 
