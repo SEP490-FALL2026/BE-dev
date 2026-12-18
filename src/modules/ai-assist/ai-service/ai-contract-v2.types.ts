@@ -202,7 +202,7 @@ export const invoiceExtractionResponseV2Schema = z
     z.strictObject({
       ...responseFields,
       schemaVersion: z.literal('inv-schema-v2'),
-      textSource: invoiceTextSourceSchema.optional(),
+      textSource: invoiceTextSourceSchema,
       parsed: invoiceParsedV2BodySchema.nullable(),
     }),
   ])

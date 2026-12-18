@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { createHash } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
+import { Prisma } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
@@ -36,16 +37,48 @@ import { ProviderModeService } from '../invocation/provider-mode.service';
 import { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
-import { emptyInvoice, mapInvoice, spanToValue } from './invoice-span.policy';
+import { emptyInvoice, mapInvoice, spanToValue, type MappedInvoice } from './invoice-span.policy';
 
 const EN_THOUSANDS = /(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
 const VI_THOUSANDS = /(?<![\d.,])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
 
 export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
   if (!parsed) return 'vi';
-  if (EN_THOUSANDS.test(parsed.sourceText) && !VI_THOUSANDS.test(parsed.sourceText)) return 'en';
+  if (VI_THOUSANDS.test(parsed.sourceText)) return 'vi';
+  if (EN_THOUSANDS.test(parsed.sourceText)) return 'en';
   const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
   return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
+}
+
+type MoneyCell = { status: string; value: string | null } | undefined;
+
+function verifiedMoneyMatches(first: MoneyCell, second: MoneyCell): boolean {
+  if (first?.status !== 'VERIFIED' || first.value === null) return true;
+  return (
+    second?.status === 'VERIFIED' &&
+    second.value !== null &&
+    new Prisma.Decimal(first.value).equals(second.value)
+  );
+}
+
+export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
+  if (
+    !verifiedMoneyMatches(first.fields.subtotal, second.fields.subtotal) ||
+    !verifiedMoneyMatches(first.fields.taxTotal, second.fields.taxTotal) ||
+    !verifiedMoneyMatches(first.fields.total, second.fields.total)
+  ) {
+    return false;
+  }
+  for (const [index, line] of first.lines.entries()) {
+    const other = second.lines[index];
+    if (!verifiedMoneyMatches(line.unitPrice, other?.unitPrice) || !verifiedMoneyMatches(line.amount, other?.amount)) {
+      return false;
+    }
+  }
+  for (const [index, taxLine] of (first.taxLines ?? []).entries()) {
+    if (!verifiedMoneyMatches(taxLine.amount, second.taxLines?.[index]?.amount)) return false;
+  }
+  return true;
 }
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
@@ -72,22 +105,14 @@ async function readInvoiceForDocument(
   return response;
 }
 
-function textSourceOf(
-  response: InvoiceExtractionResponseV2,
-  earlier: InvoiceExtractionResponseV2 | null,
-): InvoiceTextSource {
-  return response.textSource === 'OCR' || earlier?.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
-}
-
 function completedReading(
   response: InvoiceExtractionResponseV2,
-  earlier: InvoiceExtractionResponseV2 | null,
   locale: InvoiceExtractionRequestV2['locale'],
   businessDate: BusinessDate,
   document: InvoiceCallSource['document'],
 ): InvoiceCallResult {
-  const textSource = textSourceOf(response, earlier);
-  const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
+  const textSource: InvoiceTextSource = response.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
+  const parsed = response.parseStatus === 'OK' ? response.parsed : null;
   return {
     state: 'COMPLETED',
     textSource,
@@ -101,9 +126,9 @@ function completedReading(
         promptVersion: response.promptVersion,
         schemaVersion: response.schemaVersion,
         configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
-        latencyMs: response.latencyMs + (earlier?.latencyMs ?? 0),
-        promptTokens: response.usage.promptTokens + (earlier?.usage.promptTokens ?? 0),
-        completionTokens: response.usage.completionTokens + (earlier?.usage.completionTokens ?? 0),
+        latencyMs: response.latencyMs,
+        promptTokens: response.usage.promptTokens,
+        completionTokens: response.usage.completionTokens,
       },
       content: null,
     },
@@ -257,11 +282,29 @@ export class InvoiceReadingRunService {
       this.lastCallAt = now;
       const input = { contractVersion: '2', invocationId: id, document } as const;
       const first = await readInvoiceForDocument(client, { ...input, locale: 'vi' }, signal);
-      const locale = invoiceLocale(first.parsed);
-      // Invoice currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
-      const confirmed = locale === 'en' ? await readInvoiceForDocument(client, { ...input, locale }, signal) : null;
+      const firstResult = completedReading(first, 'vi', businessDate, document);
+      const nextLocale = invoiceLocale(first.parsed);
+      if (nextLocale === 'en') {
+        const currentMode = await this.mode();
+        if (currentMode && currentMode === row.providerMode) {
+          try {
+            const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
+            if (row.providerMode === 'MODEL') breaker?.recordSuccess();
+            if (second.parseStatus === 'OK' && second.parsed !== null && firstResult.fields) {
+              const secondResult = completedReading(second, 'en', businessDate, document);
+              if (secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)) {
+                return secondResult;
+              }
+            }
+            return firstResult;
+          } catch (error) {
+            if (!stop.aborted && row.providerMode === 'MODEL') breaker?.recordCallError(error, Date.now());
+            return firstResult;
+          }
+        }
+      }
       if (row.providerMode === 'MODEL') breaker?.recordSuccess();
-      return completedReading(confirmed ?? first, confirmed ? first : null, locale, businessDate, document);
+      return firstResult;
     } catch (error) {
       return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
     }

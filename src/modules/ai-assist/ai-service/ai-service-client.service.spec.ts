@@ -313,4 +313,44 @@ describe('HttpAiServiceClient', () => {
     expect(busyErr).toBeInstanceOf(AiServiceUnavailableError);
     expect(busyErr).toMatchObject({ status: 503, serviceCode: 'BUSY' });
   });
+
+  it('VD-11 rejects inv-schema-v2 missing textSource (with parsed or parsed null) as SHAPE, accepts inv-schema-v1', async () => {
+    const req = invoiceExtractionRequestV2Schema.parse(
+      JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.request.json'), 'utf8')),
+    );
+    const v2Ok = JSON.parse(
+      readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.response.ok.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    const v2WithParsedNoSource = { ...v2Ok, schemaVersion: 'inv-schema-v2', parsed: { ...(v2Ok.parsed as object), header: { ...((v2Ok.parsed as { header: object }).header), taxLines: [] } } };
+    delete (v2WithParsedNoSource as { textSource?: unknown }).textSource;
+    const v2NullNoSource = { ...v2WithParsedNoSource, parseStatus: 'INVALID_JSON', parsed: null };
+    const v1NoSource = { ...v2Ok, schemaVersion: 'inv-schema-v1' };
+    delete (v1NoSource as { textSource?: unknown }).textSource;
+
+    const { client: c1 } = clientWith(json(200, v2WithParsedNoSource));
+    await expect(c1.readInvoice(req, never)).rejects.toMatchObject({
+      name: 'AiServiceAnswerInvalidError',
+      reason: 'SHAPE',
+    });
+
+    const { client: c2 } = clientWith(json(200, v2NullNoSource));
+    await expect(c2.readInvoice(req, never)).rejects.toMatchObject({
+      name: 'AiServiceAnswerInvalidError',
+      reason: 'SHAPE',
+    });
+
+    const { client: c3 } = clientWith(json(200, v1NoSource));
+    await expect(c3.readInvoice(req, never)).resolves.toMatchObject({ schemaVersion: 'inv-schema-v1' });
+  });
+
+  it('VD-12 retries invoice 503 BUSY once (two HTTP attempts) and throws AiServiceUnavailableError', async () => {
+    const req = invoiceExtractionRequestV2Schema.parse(
+      JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.request.json'), 'utf8')),
+    );
+    const { client, calls } = clientWith(refusal(503, 'BUSY'), refusal(503, 'BUSY'));
+    const err = await failureOf(client.readInvoice(req, never));
+    expect(calls).toHaveLength(2);
+    expect(err).toBeInstanceOf(AiServiceUnavailableError);
+    expect(err).toMatchObject({ status: 503, serviceCode: 'BUSY' });
+  });
 });
