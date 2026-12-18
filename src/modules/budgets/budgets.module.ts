@@ -65,6 +65,9 @@ import { InvoiceYearApplicationRepo } from './invoice/invoice-year-application.r
 import { K1YearStartApplicationService } from './invoice/k1-year-start-application.service';
 import { BudgetInvoicesController } from './invoice/budget-invoices.controller';
 import { BudgetCyclesController } from './cycle/budget-cycles.controller';
+import { DepartmentCyclesController } from './department-cycles/department-cycles.controller';
+import { DepartmentCyclesRepo } from './department-cycles/department-cycles.repo';
+import { DepartmentCyclesService } from './department-cycles/department-cycles.service';
 import { BaselineService } from './cycle/baseline.service';
 import { CycleDeadlineSweeper } from './cycle/cycle-deadline.job';
 import { CycleDeadlineService } from './cycle/cycle-deadline.service';
@@ -204,6 +207,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
+    DepartmentCyclesController,
     CarriedOverController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
@@ -279,6 +283,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTableViewService,
     BudgetViewService,
     CycleRepo,
+    DepartmentCyclesRepo,
+    DepartmentCyclesService,
     CycleService,
     CycleReserveService,
     BaselineService,

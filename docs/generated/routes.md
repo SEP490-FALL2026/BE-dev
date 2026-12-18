@@ -250,6 +250,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | POST | `/budget-cycles/{year}/opening` | [budgets/cycle/budget-cycles.controller.ts](../../src/modules/budgets/cycle/budget-cycles.controller.ts) → `open` | [CycleService](../../src/modules/budgets/cycle/cycle.service.ts) |
 | GET | `/budget-cycles/{year}/baseline` | [budgets/cycle/budget-cycles.controller.ts](../../src/modules/budgets/cycle/budget-cycles.controller.ts) → `baseline` | [BaselineService](../../src/modules/budgets/cycle/baseline.service.ts) |
 | GET | `/budget-cycles/{year}/package` | [budgets/cycle/budget-cycles.controller.ts](../../src/modules/budgets/cycle/budget-cycles.controller.ts) → `package` | [PackageService](../../src/modules/budgets/cycle/package.service.ts) |
+| GET | `/departments/{id}/budget-cycles` | [budgets/department-cycles/department-cycles.controller.ts](../../src/modules/budgets/department-cycles/department-cycles.controller.ts) → `list` | [DepartmentCyclesService](../../src/modules/budgets/department-cycles/department-cycles.service.ts) |
 | GET | `/budget-cycles/{year}/carried-over` | [budgets/carried-over/carried-over.controller.ts](../../src/modules/budgets/carried-over/carried-over.controller.ts) → `list` | [CarriedOverService](../../src/modules/budgets/carried-over/carried-over.service.ts) |
 | POST | `/budget-cycles/{year}/attachments` | [budgets/attachment/budget-attachment-uploads.controller.ts](../../src/modules/budgets/attachment/budget-attachment-uploads.controller.ts) → `declareCycleAttachment` | [BudgetAttachmentDeclarationService](../../src/modules/budgets/attachment/budget-attachment-declaration.service.ts) |
 | GET | `/budget-cycles/{year}/attachments` | [budgets/attachment/budget-attachment-reads.controller.ts](../../src/modules/budgets/attachment/budget-attachment-reads.controller.ts) → `listCycleAttachments` | [BudgetAttachmentQueryService](../../src/modules/budgets/attachment/budget-attachment-query.service.ts) |
@@ -523,4 +524,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-517 operations.
+518 operations.
