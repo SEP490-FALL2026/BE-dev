@@ -140,14 +140,14 @@ import {
 import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
-import { ReviewExplanationAttachmentService } from './review/review-explanation-attachment.service';
-import { ReviewExplanationFormService } from './review/review-explanation-form.service';
+import { ReviewExplanationAttachmentService } from './review/explanation/review-explanation-attachment.service';
+import { ReviewExplanationFormService } from './review/explanation/review-explanation-form.service';
 import { BudgetReviewRepo, REVIEW_NEEDS_FORM_LINES_CODEC } from './review/budget-review.repo';
 import { BudgetReviewController } from './review/budget-review.controller';
 import { BudgetReviewFiguresService } from './review/budget-review-figures.service';
 import { BudgetReviewExplanationController } from './review/budget-review-explanation.controller';
 import { BudgetReviewExplanationReminderService } from './review/budget-review-explanation-reminder.service';
-import { BudgetReviewExplanationService } from './review/budget-review-explanation.service';
+import { BudgetReviewExplanationService } from './review/explanation/budget-review-explanation.service';
 import { BudgetReviewPeriodWriterService } from './review/budget-review-period-writer.service';
 import { BudgetReviewPoolWatchService } from './review/budget-review-pool-watch.service';
 import { BudgetReviewPriceService } from './review/budget-review-price.service';

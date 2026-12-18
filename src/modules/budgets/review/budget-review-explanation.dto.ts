@@ -4,6 +4,8 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 import { proposalFormLinesSchema } from '../budget/budget.dto';
 
+const MAX_REVIEW_EVIDENCE_ATTACHMENTS = 5;
+
 const moneyView = z.strictObject({ amount: z.string(), currency: z.string() });
 /** An amount the head types: in the reporting currency of the organization, which the client never names. */
 const amountInput = z.strictObject({ amount: z.string().max(40) });
@@ -46,14 +48,16 @@ export const explanationFilesShape = {
       total: proposalFormLinesSchema.shape.linesTotalMinor,
     })
     .nullable(),
-  evidence: z.array(
-    z.strictObject({
-      attachmentId: z.uuid(),
-      fileName: z.string(),
-      extension: z.string(),
-      sizeBytes: z.number().int().positive(),
-    }),
-  ),
+  evidence: z
+    .array(
+      z.strictObject({
+        attachmentId: z.uuid(),
+        fileName: z.string(),
+        extension: z.string(),
+        sizeBytes: z.number().int().positive(),
+      }),
+    )
+    .max(MAX_REVIEW_EVIDENCE_ATTACHMENTS),
 };
 
 export const explainLineBodySchema = z
@@ -84,7 +88,7 @@ export const explainLineBodySchema = z
       .uuid()
       .optional()
       .meta({ description: 'The BM-10 workbook required for a positive amount.' }),
-    evidenceAttachmentIds: z.array(z.uuid()).max(5).optional(),
+    evidenceAttachmentIds: z.array(z.uuid()).max(MAX_REVIEW_EVIDENCE_ATTACHMENTS).optional(),
   })
   .superRefine((body, ctx) => {
     const evidence = body.evidenceAttachmentIds ?? [];

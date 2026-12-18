@@ -16,7 +16,7 @@ import {
   toBudgetAttachmentApiException,
 } from '../attachment/budget-attachment.http-errors';
 import { ExplainLineBodyDto, ExplainLineParamDto, ExplainedLineResponseDto } from './budget-review-explanation.dto';
-import { BudgetReviewExplanationService } from './budget-review-explanation.service';
+import { BudgetReviewExplanationService } from './explanation/budget-review-explanation.service';
 import { BUDGET_REVIEW_ERROR_EXAMPLES as EXAMPLES, toBudgetReviewApiException } from './budget-review.http-errors';
 
 /**

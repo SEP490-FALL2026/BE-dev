@@ -183,8 +183,8 @@ describe('quarterly explanations backed by BM-10 (R10)', () => {
     await expect(
       h.ctx.sql.query(
         `
-      UPDATE budget_attachments SET status = 'ATTACHED', attached_at = now(),
-        review_line_id = (SELECT id FROM budget_review_lines WHERE period_id = $2)
+      UPDATE budget_attachments
+      SET review_line_id = (SELECT id FROM budget_review_lines WHERE period_id = $2)
       WHERE id = $1`,
         [foreign, period],
       ),
