@@ -29,9 +29,13 @@ const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALEN
 
 const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
 const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
-const CLAUSE_BOUNDARY = /[.;,]|(?<![a-z0-9])(?:nhung|but|tuy nhien|however)(?![a-z0-9])/gu;
-const NEGATION_MARKER =
-  /(?<![a-z0-9])(?:chua|khong|chang|thieu|not|no|don'?t|do not|doesn'?t|haven'?t|never|without|lack)(?![a-z0-9])/u;
+const CLAUSE_BOUNDARY =
+  /[.;,]|(?<![\p{L}\p{N}])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{N}])/gu;
+const ACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])không gian(?![\p{L}\p{N}])/gu;
+const UNACCENTED_NEGATION_EXCEPTION = /(?<![\p{L}\p{N}])(?:khong gian|toi thieu)(?![\p{L}\p{N}])/gu;
+const ACCENTED_NEGATION_MARKER =
+  /(?<![\p{L}\p{N}])(?:chưa|không|chẳng|thiếu|not|no|don't|do not|doesn't|haven't|never|without|lack)(?![\p{L}\p{N}])/u;
+const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{N}])(?:chua|khong|chang|thieu)(?![\p{L}\p{N}])/u;
 
 function exactKeys(entries: object, keys: readonly string[]): boolean {
   return Object.keys(entries).length === keys.length && keys.every((key) => Object.hasOwn(entries, key));
@@ -57,14 +61,14 @@ function isLabelCopy(quote: string, factLabel: string): boolean {
 
 function clauseContaining(source: string, quote: string): string {
   const line = source.split(/\r?\n/u).find((part) => part.includes(quote)) ?? source;
-  const normalizedLine = stripMarks(fold(line, true));
-  const normalizedQuote = stripMarks(fold(quote, true)).trim();
-  const at = normalizedLine.indexOf(normalizedQuote);
-  if (at < 0) return normalizedLine;
-  const end = at + normalizedQuote.length;
+  const foldedLine = fold(line, true);
+  const foldedQuote = fold(quote, true).trim();
+  const at = foldedLine.indexOf(foldedQuote);
+  if (at < 0) return foldedLine;
+  const end = at + foldedQuote.length;
   let left = 0;
-  let right = normalizedLine.length;
-  for (const match of normalizedLine.matchAll(CLAUSE_BOUNDARY)) {
+  let right = foldedLine.length;
+  for (const match of foldedLine.matchAll(CLAUSE_BOUNDARY)) {
     const boundaryStart = match.index;
     const boundaryEnd = boundaryStart + match[0].length;
     if (boundaryEnd <= at) left = boundaryEnd;
@@ -73,7 +77,15 @@ function clauseContaining(source: string, quote: string): string {
       break;
     }
   }
-  return normalizedLine.slice(left, right);
+  return foldedLine.slice(left, right);
+}
+
+function hasNegationMarker(source: string, quote: string): boolean {
+  const clause = clauseContaining(source, quote).replace(/’/gu, "'");
+  if (ACCENTED_NEGATION_MARKER.test(clause.replace(ACCENTED_NEGATION_EXCEPTION, ' '))) return true;
+  const foldedSource = fold(source, true);
+  if (stripMarks(foldedSource) !== foldedSource) return false;
+  return UNACCENTED_NEGATION_MARKER.test(clause.replace(UNACCENTED_NEGATION_EXCEPTION, ' '));
 }
 
 function containsUnaccentedImperative(quote: string, reason: string): boolean {
@@ -143,7 +155,7 @@ function verifyRelationCandidate(
   if (source === null || isLabelCopy(quote, factLabel)) return SILENT_RELATION;
   const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
   if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
-  const hasNegation = NEGATION_MARKER.test(clauseContaining(source, quote));
+  const hasNegation = hasNegationMarker(source, quote);
   return (relation === 'CONTRADICTS') === hasNegation ? { relation, quote } : SILENT_RELATION;
 }
 
