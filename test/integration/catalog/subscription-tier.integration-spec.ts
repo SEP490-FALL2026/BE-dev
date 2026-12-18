@@ -147,3 +147,14 @@ it('Y2-b keeps PLAN.TIER_IN_USE when changing the tier of a K2 plan that shares 
   await create([p, q]).expect(201);
   expect(codeOf(await patchTier(p, 'Enterprise').expect(409))).toBe('PLAN.TIER_IN_USE');
 });
+
+it('Y2-c keeps PLAN.TIER_IN_USE when PATCH explicitly passes provisioningType K2 alongside a new tier', async () => {
+  const [p, q] = await plansAtOneVendor(['Team', 'Team']);
+  await create([p, q]).expect(201);
+  const response = await request(h.server())
+    .patch(`/api/v1/plans/${p}`)
+    .set(h.as(h.it1))
+    .send({ provisioningType: 'K2', tier: 'Enterprise' })
+    .expect(409);
+  expect(codeOf(response)).toBe('PLAN.TIER_IN_USE');
+});
