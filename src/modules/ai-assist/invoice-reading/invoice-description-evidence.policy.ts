@@ -78,19 +78,41 @@ const lastBefore = (source: string, text: string | undefined, limit: number, min
 };
 
 const INVOICE_NUMBER_EXCLUDED = /^(?:mau so|ky hieu|ma tra cuu|serial|ma so thue|mst)(?=$|[\s:./#-])/u;
-const INVOICE_NUMBER_PREFIX =
-  /^(?:(?:so hoa don|hoa don so|so hd|so \(no\.\)|so \(no\)|so|invoice number|invoice no|no\.)(?:[\s:.]+|$)|invoice\s*#[\s:.]*)/u;
+const INVOICE_NUMBER_LABELS = [
+  'invoice number',
+  'so hoa don',
+  'hoa don so',
+  'invoice no',
+  'invoice #',
+  'invoice#',
+  'so (no.)',
+  'so (no)',
+  'so hd',
+  'no.',
+  'so',
+] as const;
+
+function stripInvoiceNumberPrefix(raw: string, folded: string): string {
+  const matched = INVOICE_NUMBER_LABELS.find((label) => {
+    if (!folded.startsWith(label)) return false;
+    if (label.endsWith('#')) return true;
+    const next = folded[label.length];
+    return next === undefined || /[\s:.]/u.test(next);
+  });
+  if (!matched) return raw;
+  for (let cut = 1; cut <= raw.length; cut += 1) {
+    if (stripMarks(fold(raw.slice(0, cut), true)) === matched) {
+      return raw.slice(cut).replace(/^[\s:.]+/u, '').trim();
+    }
+  }
+  return raw;
+}
 
 export function verifyVendorInvoiceNumberText(rawValue: string): string | null {
-  const raw = rawValue
-    .trim()
-    .normalize('NFKC')
-    .replace(/\p{Cf}/gu, ' ')
-    .replace(/\s+/gu, ' ');
+  const raw = rawValue.trim().normalize('NFC');
   const folded = stripMarks(fold(raw, true));
   if (INVOICE_NUMBER_EXCLUDED.test(folded)) return null;
-  const prefix = INVOICE_NUMBER_PREFIX.exec(folded);
-  const stripped = (prefix ? raw.slice(prefix[0].length) : raw).trim();
+  const stripped = stripInvoiceNumberPrefix(raw, folded);
   if (!/\d/u.test(stripped) || /[\s():]/u.test(stripped)) return null;
   return stripped;
 }

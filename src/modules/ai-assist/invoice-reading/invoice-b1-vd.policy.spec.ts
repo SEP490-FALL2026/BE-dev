@@ -82,23 +82,29 @@ describe('invoice B1 VD-1..VD-4b (SPEC 0.4 §4.1)', () => {
     expect(reading.fields.vendorInvoiceNumber).toEqual({ status: 'VERIFIED', value: '0000123' });
   });
 
-  it.each(['Số hoá đơn: 0000123', 'Hoá đơn số: 0000123', 'Số HĐ: 0000123', 'Số (No.): 0000123'])(
-    'VD-2c strips folded label variants and keeps leading zeros: %s',
-    (rawNumber) => {
-      const reading = mapInvoice(
-        {
-          ...parsed,
-          sourceText: `${rawNumber}\nVND`,
-          header: { ...parsed.header, vendorInvoiceNumber: span(rawNumber) },
-        },
-        'vi',
-        today,
-      );
-      expect(reading.fields.vendorInvoiceNumber).toEqual({ status: 'VERIFIED', value: '0000123' });
-    },
-  );
+  it.each([
+    ['Số hoá đơn: 0000123', '0000123'],
+    ['Hoá đơn số: 0000123', '0000123'],
+    ['Số HĐ: 0000123', '0000123'],
+    ['Số (No.): 0000123', '0000123'],
+    ['Số   hoá đơn: 0000123', '0000123'],
+    ['Số HĐ: 0000123'.normalize('NFD'), '0000123'],
+    ['NO-123', 'NO-123'],
+  ])('VD-2c strips folded label variants and preserves verbatim value: %s', (rawNumber, expected) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `${rawNumber}\nVND`,
+        header: { ...parsed.header, vendorInvoiceNumber: span(rawNumber) },
+      },
+      'vi',
+      today,
+      'PDF_TEXT',
+    );
+    expect(reading.fields.vendorInvoiceNumber).toEqual({ status: 'VERIFIED', value: expected });
+  });
 
-  it.each(['Ký hiệu hoá đơn 1C26TAA', 'ABC 123'])(
+  it.each(['Ký hiệu hoá đơn 1C26TAA', 'ABC 123', 'ABC(123)', 'ABC:123'])(
     'VD-2c rejects excluded labels and multi-token invoice number spans: %s',
     (rawNumber) => {
       const reading = mapInvoice(
@@ -109,6 +115,7 @@ describe('invoice B1 VD-1..VD-4b (SPEC 0.4 §4.1)', () => {
         },
         'vi',
         today,
+        'PDF_TEXT',
       );
       expect(reading.fields.vendorInvoiceNumber).toEqual({ status: 'NEEDS_CHECK', value: null, reason: 'AMBIGUOUS' });
     },
