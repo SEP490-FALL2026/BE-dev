@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "seed": 2002,
+  "businessDate": "2026-12-18",
+  "cases": [
+    {
+      "id": "DB-INV-01",
+      "textSource": "PDF_TEXT",
+      "header": {
+        "vendorInvoiceNumber": "INV-B01",
+        "issuedOn": "2026-10-01",
+        "currency": "USD",
+        "subtotal": "100.00",
+        "taxTotal": "10.00",
+        "total": "110.00"
+      },
+      "lines": [
+        {
+          "description": "Team Seat",
+          "quantity": "1",
+          "unitPrice": "100",
+          "amount": "100",
+          "period": "2026-10"
+        }
+      ],
+      "taxLines": [
+        { "label": "VAT 10%", "rate": "10", "amount": "10" }
+      ]
+    }
+  ]
+}

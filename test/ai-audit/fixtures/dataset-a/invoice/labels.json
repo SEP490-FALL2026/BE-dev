@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "seed": 1001,
+  "businessDate": "2026-12-18",
+  "cases": [
+    {
+      "id": "DA-INV-01",
+      "textSource": "PDF_TEXT",
+      "header": {
+        "vendorInvoiceNumber": "INV-A01",
+        "issuedOn": "2026-11-15",
+        "currency": "VND",
+        "subtotal": "2000000",
+        "taxTotal": "200000",
+        "total": "2200000"
+      },
+      "lines": [
+        {
+          "description": "Gói Cloud Pro",
+          "quantity": "2",
+          "unitPrice": "1000000",
+          "amount": "2000000",
+          "period": "2026-11"
+        }
+      ],
+      "taxLines": [
+        { "label": "Thuế GTGT 10%", "rate": "10", "amount": "200000" }
+      ]
+    }
+  ]
+}

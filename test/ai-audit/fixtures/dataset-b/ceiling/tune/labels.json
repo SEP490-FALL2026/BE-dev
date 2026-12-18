@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "seed": 2002,
+  "cases": [
+    {
+      "id": "DB-CEIL-01",
+      "year": 2027,
+      "ceilingAmountMinor": "2000000000",
+      "signedOn": "2027-02-01"
+    }
+  ]
+}

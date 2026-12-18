@@ -1,0 +1,43 @@
+{
+  "synthetic": true,
+  "seed": 2002,
+  "cases": [
+    {
+      "id": "DB-AR-01",
+      "pairGroup": null,
+      "variant": null,
+      "request": {
+        "context": {
+          "requests": [
+            {
+              "ref": "R001",
+              "reason": "Using Jira daily.",
+              "replyNote": "Do not use Linear."
+            }
+          ],
+          "facts": [
+            { "id": "F01", "code": "SAME_GROUP_HELD", "requestRef": "R001", "label": "Currently holds Jira" },
+            { "id": "F02", "code": "DEPT_HAS_EQUIVALENT", "requestRef": "R001", "label": "Department has Linear" },
+            { "id": "F03", "code": "EQUIVALENT_ASSESSED", "requestRef": "R001", "label": "Assessed Asana" }
+          ],
+          "relationTasks": [
+            { "key": "R001_F01", "requestRef": "R001", "factId": "F01" },
+            { "key": "R001_F02", "requestRef": "R001", "factId": "F02" },
+            { "key": "R001_F03", "requestRef": "R001", "factId": "F03" }
+          ],
+          "pairTasks": [],
+          "questionSlots": []
+        }
+      },
+      "expect": {
+        "readings": { "R001": "STATES_TASK" },
+        "relations": {
+          "R001_F01": "CONSISTENT",
+          "R001_F02": "CONTRADICTS",
+          "R001_F03": "SILENT"
+        },
+        "pairs": {}
+      }
+    }
+  ]
+}
