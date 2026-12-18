@@ -43,6 +43,22 @@ describe('invoice B3 VD-8..VD-12 (SPEC 0.4 §4.4)', () => {
     expect(mapped.fields.total).toEqual({ status: 'VERIFIED', value: '1234.56' });
   });
 
+  it('keeps en locale for USD invoice with small decimal unit price 0.008', () => {
+    const parsedSmallDecimal = {
+      ...fixture.parsed!,
+      sourceText: 'USD\nActions minutes usage 12.5 0.008 0.10\nTotal 60.10',
+      header: {
+        ...fixture.parsed!.header,
+        currency: { text: 'USD' },
+        subtotal: null,
+        taxTotal: null,
+        total: { text: '60.10' },
+      },
+      lines: [],
+    };
+    expect(invoiceLocale(parsedSmallDecimal)).toBe('en');
+  });
+
   it('VD-9 selects en second pass when source only has English thousands separator', () => {
     const parsedEn = {
       ...fixture.parsed!,

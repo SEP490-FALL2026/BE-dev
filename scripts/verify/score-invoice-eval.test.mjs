@@ -53,7 +53,7 @@ test('invoice scorer accepts all 17 oracle responses and self-score without drop
 test('invoice scorer reports wrong, extra, missing, downgraded cells, locale drops and latency from seconds', () => {
   const rows = oracleRows();
   const byId = (id) => rows.find((row) => row.case === id);
-  byId('EV-01').answer.parsed.header.vendorInvoiceNumber = { text: 'VND' };
+  byId('EV-01').answer.parsed.header.vendorInvoiceNumber = { text: '300.000' };
   byId('EV-01').answer.parsed.lines.push({
     description: { text: 'VND' },
     quantity: null,
@@ -78,7 +78,7 @@ test('invoice scorer reports wrong, extra, missing, downgraded cells, locale dro
   const wrong = report.differences.verifiedWrong;
   assert.ok(
     wrong.some(
-      (cell) => cell.case === 'EV-01' && cell.cell === 'header.vendorInvoiceNumber' && cell.answer.value === 'VND',
+      (cell) => cell.case === 'EV-01' && cell.cell === 'header.vendorInvoiceNumber' && cell.answer.value === '300.000',
     ),
   );
   assert.ok(

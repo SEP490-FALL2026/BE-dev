@@ -145,11 +145,11 @@ test('removed aggregate tax row never assigns its raw span to a remaining mapped
   response.answer.parsed.sourceText += '\nVAT 10 5\nTax total 10\nTotal 3.000.010';
   response.answer.parsed.header.taxTotal = { text: '10' };
   response.answer.parsed.header.total = { text: '3.000.010' };
-  response.answer.parsed.header.taxLines = [10, 5, 5].map((amount) => ({
-    label: { text: 'VAT' },
-    rate: { text: '10' },
-    amount: { text: String(amount) },
-  }));
+  response.answer.parsed.header.taxLines = [
+    { label: { text: 'Tax total' }, rate: { text: '10' }, amount: { text: '10' } },
+    { label: { text: 'VAT' }, rate: { text: '10' }, amount: { text: '5' } },
+    { label: { text: 'VAT' }, rate: { text: '10' }, amount: { text: '5' } },
+  ];
   const expected = truth('EV-01', { 'taxLines[0].amount': { value: '6', uncertain: false } });
   const { report } = score([response], expected);
   const difference = report.verifiedWrong.find((cell) => cell.cell === 'taxLines[0].amount');
