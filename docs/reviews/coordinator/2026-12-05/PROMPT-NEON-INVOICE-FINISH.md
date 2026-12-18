@@ -10,6 +10,7 @@ Owner chốt thêm D-7 và nhận thêm vài nợ nhỏ trước demo 07/12. M�
 Worktree có sẵn: `D:/FPT/FALL2026/Code/invoice-all` (nhánh `feat/invoice-period-all`, sạch). Nếu `git rev-parse --short=9 origin/feat/invoice-period-all` khác `e82c3406e` ⟹ dừng, ghi `WAITING branch moved`.
 
 Đọc trước (đường dẫn tuyệt đối, không sửa gì trong `coord-1204`):
+
 - `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/invoice-period-2026-12-04/REVIEW-MERGE-opus.md` (N-1, N-2, FYI-2 = D-7).
 - `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/invoice-period-2026-12-04/REVIEW-CODE-R2-opus.md` dòng F-13.
 - `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/coordinator/2026-12-04b/DECISIONS.md` mục cuối "Chat điều phối 05/12 — hóa đơn D-7". Bảng "Nợ sau demo" khác — **không** làm (riêng F-8 và M-L3-1 vẫn để sau demo).
@@ -32,14 +33,16 @@ Worktree có sẵn: `D:/FPT/FALL2026/Code/invoice-all` (nhánh `feat/invoice-per
 ## 3. Các bước
 
 **Bước 1 — D-7 (Owner 05/12).** File `src/modules/catalog/plan/plan.service.ts` (quanh `:244-245`, chỗ gọi `assertK1MonthlyOnly`).
+
 - **Điều kiện chặn (viết đúng như sau):** `current.provisioningType === 'K1' && current.referenceCommitmentMonths === 12 && next.provisioningType === 'K1' && next.referenceCommitmentMonths !== 12` (gồm `1` và `null`) **và** gói còn quyền đang chạy ⟹ ném lỗi.
 - **Quyền đang chạy** = gói còn assignment chưa kết thúc, chưa thất bại hôm nay. **Không** dùng `runningGrants` của `requests` (catalog không được import `requests`/`licensing` — sẽ đỏ `arch:check`). Dùng hook đúng tầng có sẵn: tiêm `SeatOccupancyHook` (`src/modules/catalog/public/catalog.extension-points.ts`, `openAssignmentsOfPlans(planIds, day, limit, tx) → { total, … }`) vào `PlanService` (constructor `:98-106`), theo đúng mẫu `src/modules/catalog/application-retirement/application-retirement.service.ts:120`: `(await this.occupancy.get().openAssignmentsOfPlans([id], today, 1, tx)).total > 0`. Chỉ gọi hook khi điều kiện kiểu gói ở trên đúng (không thêm truy vấn cho mọi lần sửa gói).
 - Đổi **loại** K1 + 12 ⟹ K2/khác **không** thuộc D-7: giữ hành vi hiện tại, ghi `D-n "K1 năm ⟹ loại khác: nợ sau demo"`. Sửa tên/ghi chú/giá gói K1 + 12 vẫn được.
-- **Lỗi:** **409** `PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS`. Lớp lỗi mới ở `catalog/plan/plan.errors.ts`; map ở `plan.http-errors.ts` (cạnh `PLAN.IN_USE_BLOCKS_CHANGE` ~`:144`) + bảng ví dụ (~`:190`); ví dụ trong `UPDATE_CONFLICT` của `plans.controller.ts` (~`:81-84,184`); mã vào `planUpdate` ở `test/support/openapi-example-route-codes-catalog.ts`. Chạy LUẬT 5.
+- **Lỗi:** **409** `PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS`. Lớp lỗi mới ở `catalog/plan/plan.errors.ts`; map ở `plan.http-errors.ts` (cạnh `PLAN.IN_USE_BLOCKS_CHANGE` ~~`:144`) + bảng ví dụ (~~`:190`); ví dụ trong `UPDATE_CONFLICT` của `plans.controller.ts` (~`:81-84,184`); mã vào `planUpdate` ở `test/support/openapi-example-route-codes-catalog.ts`. Chạy LUẬT 5.
 - **Test:** `plan.service.spec.ts` 3 ca (K1+12 có quyền đổi sang 1 ⟹ assert lớp lỗi; không quyền ⟹ đổi được; sửa tên K1+12 có quyền ⟹ được) + 1 ca ở spec http-errors (nếu có) assert mã + 409.
 - Commit `fix(catalog): block K1 annual to monthly while grants are running (D-7)`.
 
 **Bước 2 — F-13: thông báo tác vụ hóa đơn nêu tên gói.** Hiện `INVOICE_TASK_OPENED/OVERDUE/UNASSIGNED` (`src/modules/notifications/inbox/notification-text/notification-texts-subscription.types.ts:353,381,410`) chỉ có `taskId/subjectKind/subjectId/paymentDate/dueOn` ⟹ IT không biết là thuê bao/lô nào.
+
 - Thêm param **tùy chọn** `planId`. Bảng `invoice_tasks` không có `planId` — **không thêm cột/migration**. Đọc gói **một lần cho cả lượt** trong `notifyOpenTasks`, truyền vào `notifyOne` bằng `Map<taskId, planId | null>`, đọc theo lô (không N+1):
   - `SUBSCRIPTION` ⟹ `SubscriptionPeriodApi.getPurchaseFacts(ids).planId`, **chỉ khi** mọi dòng của thuê bao (`CatalogPricingApi.linesOfSubscriptions`) cùng gói đó; thuê bao nhiều dòng khác gói ⟹ `null`.
   - `LICENSE_LOT` ⟹ `LicenseLotApi.findLotsByIds(ids).planId`.

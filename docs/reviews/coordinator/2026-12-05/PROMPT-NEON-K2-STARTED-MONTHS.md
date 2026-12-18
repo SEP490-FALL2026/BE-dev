@@ -32,22 +32,22 @@ const cut = startedMonths !== null && startedMonths < request.termMonths;
 
 Giá `K2` 625.000 đ/seat-tháng, `termMonths = 12` trừ khi ghi khác.
 
-| Mã | Đầu vào | Kết quả mong đợi |
-| --- | --- | --- |
+| Mã   | Đầu vào                                                                   | Kết quả mong đợi                                                          |
+| ---- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | VD-1 | `K2`, mở 02/12/2026, 12 tháng, không cắt (current 1 + next 12 tháng lịch) | `startedMonths = 12`, `cutAt = null`; tiền 625.000 / 7.500.000 giữ nguyên |
-| VD-2 | `K2`, mở 01/12/2026 (ngày 1), 12 tháng (current 1 + next 11) | `startedMonths = 12`, `cutAt = null` |
-| VD-3 | `K1`, current 1 + next 11, 12 tháng | `startedMonths = 12` (như cũ) |
-| VD-4 | `K1`, hợp đồng cắt: current 1 + next 4, xin 12 tháng | `startedMonths = 5`, `cutAt` = ngày hết hợp đồng (như cũ) |
-| VD-5 | `K2`, hợp đồng cắt rõ: current 1 + next 4 tháng lịch, xin 12 | `startedMonths = 5`, `cutAt` = ngày hết hợp đồng |
-| VD-6 | Quyền không thời hạn (`termMonths = null`) | như cũ: `startedMonths = null` |
+| VD-2 | `K2`, mở 01/12/2026 (ngày 1), 12 tháng (current 1 + next 11)              | `startedMonths = 12`, `cutAt = null`                                      |
+| VD-3 | `K1`, current 1 + next 11, 12 tháng                                       | `startedMonths = 12` (như cũ)                                             |
+| VD-4 | `K1`, hợp đồng cắt: current 1 + next 4, xin 12 tháng                      | `startedMonths = 5`, `cutAt` = ngày hết hợp đồng (như cũ)                 |
+| VD-5 | `K2`, hợp đồng cắt rõ: current 1 + next 4 tháng lịch, xin 12              | `startedMonths = 5`, `cutAt` = ngày hết hợp đồng                          |
+| VD-6 | Quyền không thời hạn (`termMonths = null`)                                | như cũ: `startedMonths = null`                                            |
 
 ## 3. Đột biến bắt buộc (bạn chạy, ghi bảng vào log)
 
-| Mã | Đổi gì | Phải có test đỏ |
-| --- | --- | --- |
-| MUT-1 | bỏ `min(…, termMonths)` (trả lại cộng thẳng) | VD-1 |
-| MUT-2 | `min` thành `Math.min(…, termMonths - 1)` | VD-2 hoặc VD-3 |
-| MUT-3 | `cut` dùng `<=` thay `<` | VD-1/VD-3 (`cutAt` phải null) |
+| Mã    | Đổi gì                                               | Phải có test đỏ                  |
+| ----- | ---------------------------------------------------- | -------------------------------- |
+| MUT-1 | bỏ `min(…, termMonths)` (trả lại cộng thẳng)         | VD-1                             |
+| MUT-2 | `min` thành `Math.min(…, termMonths - 1)`            | VD-2 hoặc VD-3                   |
+| MUT-3 | `cut` dùng `<=` thay `<`                             | VD-1/VD-3 (`cutAt` phải null)    |
 | MUT-4 | `cut` so trên giá trị đã chặn thay vì tổng chưa chặn | VD-5 vẫn đúng; VD-1 `cutAt` null |
 
 Mỗi đột biến: sửa tạm ⟹ chạy spec cạnh file ⟹ `git checkout -- <file>`. Sống ⟹ thêm test tới khi chết; **không** sửa code sản phẩm cho

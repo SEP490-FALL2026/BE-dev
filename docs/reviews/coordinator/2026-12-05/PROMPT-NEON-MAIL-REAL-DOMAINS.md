@@ -42,7 +42,7 @@ nhật `src/cli/seed/fixture/shared-demo-v5/README.md` (mục biến môi trư�
 Lý do: VPS có thể bị chặn cổng SMTP (25/465/587); API Resend đi qua HTTPS 443.
 
 - `src/infrastructure/mail/mail-transport.ts` hiện chỉ có `SmtpMailTransport` (nodemailer). Thêm `ResendMailTransport extends
-  MailTransport` gọi **`POST https://api.resend.com/emails`** bằng `fetch` có sẵn của Node (header `Authorization: Bearer <RESEND_API_KEY>`,
+MailTransport` gọi **`POST https://api.resend.com/emails`** bằng `fetch` có sẵn của Node (header `Authorization: Bearer <RESEND_API_KEY>`,
   body JSON `{ from, to: [to], subject, text }`), **không thêm dependency** (không cài SDK `resend`). Timeout 20 giây bằng
   `AbortController`.
 - Chọn transport bằng biến **`MAIL_PROVIDER`** = `smtp` | `resend` (mặc định `smtp` để máy dev giữ Mailpit/nodemailer như cũ). `resend` ⟹
@@ -60,42 +60,42 @@ Lý do: VPS có thể bị chặn cổng SMTP (25/465/587); API Resend đi qua H
 
 ## 3. Ví dụ nghiệp vụ (mỗi dòng ≥ 1 test, không sửa kỳ vọng)
 
-| Mã | Đầu vào | Kết quả |
-| --- | --- | --- |
-| VD-1 | `thay.a@fpt.edu.vn`, resolver trả có MX, không đặt allowlist | gửi |
-| VD-2 | `ai.do@gmail.com`, có MX | gửi |
-| VD-3 | `nv.des1@saoviet.example` | `CANCELLED RECIPIENT_DOMAIN_INVALID`, không gọi DNS |
-| VD-4 | `x@abc.test`, `x@abc.invalid`, `x@pc.local` | `CANCELLED RECIPIENT_DOMAIN_INVALID` |
-| VD-5 | `x@khong-ton-tai-123.vn`, resolver `ENOTFOUND`/`NXDOMAIN` | `CANCELLED RECIPIENT_DOMAIN_INVALID` |
-| VD-6 | `x@co-web-khong-mail.vn`, resolver trả mảng MX rỗng / `ENODATA` | `CANCELLED RECIPIENT_DOMAIN_INVALID` |
-| VD-7 | `x@gmail.com`, resolver timeout / `ESERVFAIL` | không hủy; lỗi tạm thời, thử lại theo outbox |
-| VD-8 | `MAIL_ALLOWED_RECIPIENTS=fin@gmail.com` đặt; gửi `ai.do@gmail.com` (có MX) | `CANCELLED RECIPIENT_NOT_ALLOWED` (lớp hạn chế thêm vẫn chạy) |
-| VD-9 | production, SMTP ngoài, **không** đặt `MAIL_ALLOWED_RECIPIENTS` | API/worker **khởi động được** (env schema không báo lỗi) |
-| VD-10 | hai thư tới cùng miền trong 1 giờ | resolver chỉ được gọi 1 lần (đệm) |
-| VD-11 | seed: `SEED_DEMO_SPENDING_APPROVER_EMAIL` trùng `SEED_DEMO_FINANCE_EMAIL` | seed báo lỗi rõ, không chạy |
-| VD-12 | seed: đặt cả 4 biến khác nhau | 4 tài khoản FIN, IT, SP, Super Admin có đúng email đó; tài khoản khác giữ email seed |
-| VD-13 | `MAIL_PROVIDER=resend`, Resend trả 200 `{ id }` | gửi xong; request đúng URL, header Bearer, body `from/to/subject/text` |
-| VD-14 | Resend trả 422 | `MailSendError('RESEND_422', permanent: true)` |
-| VD-15 | Resend trả 429 hoặc 503 | `MailSendError('RESEND_429'/'RESEND_503', permanent: false)` |
-| VD-16 | `fetch` hết 20 giây / lỗi mạng | `MailSendError('RESEND_NETWORK', permanent: false)` |
-| VD-17 | `MAIL_PROVIDER=resend`, thiếu `RESEND_API_KEY` | env-schema báo lỗi, không khởi động |
-| VD-18 | không đặt `MAIL_PROVIDER` | dùng `SmtpMailTransport` như cũ |
+| Mã    | Đầu vào                                                                    | Kết quả                                                                              |
+| ----- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| VD-1  | `thay.a@fpt.edu.vn`, resolver trả có MX, không đặt allowlist               | gửi                                                                                  |
+| VD-2  | `ai.do@gmail.com`, có MX                                                   | gửi                                                                                  |
+| VD-3  | `nv.des1@saoviet.example`                                                  | `CANCELLED RECIPIENT_DOMAIN_INVALID`, không gọi DNS                                  |
+| VD-4  | `x@abc.test`, `x@abc.invalid`, `x@pc.local`                                | `CANCELLED RECIPIENT_DOMAIN_INVALID`                                                 |
+| VD-5  | `x@khong-ton-tai-123.vn`, resolver `ENOTFOUND`/`NXDOMAIN`                  | `CANCELLED RECIPIENT_DOMAIN_INVALID`                                                 |
+| VD-6  | `x@co-web-khong-mail.vn`, resolver trả mảng MX rỗng / `ENODATA`            | `CANCELLED RECIPIENT_DOMAIN_INVALID`                                                 |
+| VD-7  | `x@gmail.com`, resolver timeout / `ESERVFAIL`                              | không hủy; lỗi tạm thời, thử lại theo outbox                                         |
+| VD-8  | `MAIL_ALLOWED_RECIPIENTS=fin@gmail.com` đặt; gửi `ai.do@gmail.com` (có MX) | `CANCELLED RECIPIENT_NOT_ALLOWED` (lớp hạn chế thêm vẫn chạy)                        |
+| VD-9  | production, SMTP ngoài, **không** đặt `MAIL_ALLOWED_RECIPIENTS`            | API/worker **khởi động được** (env schema không báo lỗi)                             |
+| VD-10 | hai thư tới cùng miền trong 1 giờ                                          | resolver chỉ được gọi 1 lần (đệm)                                                    |
+| VD-11 | seed: `SEED_DEMO_SPENDING_APPROVER_EMAIL` trùng `SEED_DEMO_FINANCE_EMAIL`  | seed báo lỗi rõ, không chạy                                                          |
+| VD-12 | seed: đặt cả 4 biến khác nhau                                              | 4 tài khoản FIN, IT, SP, Super Admin có đúng email đó; tài khoản khác giữ email seed |
+| VD-13 | `MAIL_PROVIDER=resend`, Resend trả 200 `{ id }`                            | gửi xong; request đúng URL, header Bearer, body `from/to/subject/text`               |
+| VD-14 | Resend trả 422                                                             | `MailSendError('RESEND_422', permanent: true)`                                       |
+| VD-15 | Resend trả 429 hoặc 503                                                    | `MailSendError('RESEND_429'/'RESEND_503', permanent: false)`                         |
+| VD-16 | `fetch` hết 20 giây / lỗi mạng                                             | `MailSendError('RESEND_NETWORK', permanent: false)`                                  |
+| VD-17 | `MAIL_PROVIDER=resend`, thiếu `RESEND_API_KEY`                             | env-schema báo lỗi, không khởi động                                                  |
+| VD-18 | không đặt `MAIL_PROVIDER`                                                  | dùng `SmtpMailTransport` như cũ                                                      |
 
 ## 4. Đột biến bắt buộc (bạn chạy, ghi bảng vào log)
 
-| Mã | Đổi gì | Test phải đỏ |
-| --- | --- | --- |
-| MUT-1 | bỏ kiểm đuôi `.example` | VD-3 |
-| MUT-2 | coi MX rỗng là hợp lệ | VD-6 |
-| MUT-3 | lỗi DNS tạm thời ⟹ hủy thay vì thử lại | VD-7 |
-| MUT-4 | bỏ lớp allowlist khi biến được đặt | VD-8 |
-| MUT-5 | giữ `required()` của `MAIL_ALLOWED_RECIPIENTS` ở production | VD-9 |
-| MUT-6 | bỏ đệm theo tên miền | VD-10 |
-| MUT-7 | bỏ kiểm trùng 4 email seed | VD-11 |
-| MUT-8 | 4xx của Resend ⟹ `permanent: false` | VD-14 |
-| MUT-9 | 429 ⟹ `permanent: true` | VD-15 |
-| MUT-10 | bỏ header `Authorization` | VD-13 |
-| MUT-11 | bỏ kiểm bắt buộc `RESEND_API_KEY` khi `resend` | VD-17 |
+| Mã     | Đổi gì                                                      | Test phải đỏ |
+| ------ | ----------------------------------------------------------- | ------------ |
+| MUT-1  | bỏ kiểm đuôi `.example`                                     | VD-3         |
+| MUT-2  | coi MX rỗng là hợp lệ                                       | VD-6         |
+| MUT-3  | lỗi DNS tạm thời ⟹ hủy thay vì thử lại                      | VD-7         |
+| MUT-4  | bỏ lớp allowlist khi biến được đặt                          | VD-8         |
+| MUT-5  | giữ `required()` của `MAIL_ALLOWED_RECIPIENTS` ở production | VD-9         |
+| MUT-6  | bỏ đệm theo tên miền                                        | VD-10        |
+| MUT-7  | bỏ kiểm trùng 4 email seed                                  | VD-11        |
+| MUT-8  | 4xx của Resend ⟹ `permanent: false`                         | VD-14        |
+| MUT-9  | 429 ⟹ `permanent: true`                                     | VD-15        |
+| MUT-10 | bỏ header `Authorization`                                   | VD-13        |
+| MUT-11 | bỏ kiểm bắt buộc `RESEND_API_KEY` khi `resend`              | VD-17        |
 
 ## 5. Cách làm
 

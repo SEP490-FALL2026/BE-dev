@@ -52,7 +52,7 @@ Tiếp theo `../2026-12-03b/DECISIONS.md`. Nghiên cứu: Docs `Research-AI/devi
   80/100 % vẫn tính liên tục. Thông báo rà soát cho Finance + trưởng phòng theo **quý**.
 - **R2 Đề nghị của trưởng phòng chỉ là đề nghị**, Finance quyết; đề nghị **chuyển** theo hai chiều: chuyển phần dư của phòng mình sang phòng khác, hoặc xin nhận phần dư
   (Finance chọn phòng nguồn).
-- **R3 Điều chỉnh chỉ còn *Chuyển*** (kể cả chuyển do đổi Cost Center); bỏ *Bổ sung*, *Trả lại*, *Giảm Trần năm* (giữ giá trị enum cho dữ liệu cũ). Tổng ngân sách không đổi.
+- **R3 Điều chỉnh chỉ còn _Chuyển_** (kể cả chuyển do đổi Cost Center); bỏ _Bổ sung_, _Trả lại_, _Giảm Trần năm_ (giữ giá trị enum cho dữ liệu cũ). Tổng ngân sách không đổi.
 - **R4 Finance ký bằng OTP** cho **cả** ký biên bản quý **và** mỗi lần thực hiện chuyển. **Người duyệt chi bỏ hẳn quyền duyệt điều chỉnh**, chỉ xem và nhận thông báo.
 - **R5 MF-4:** sau khi Người duyệt chi duyệt phiên bản ngân sách phòng, **Finance ký ban hành bằng OTP** thì phiên bản mới thành hiện hành (đề xuất điều phối: ký được nhiều phiên
   bản một lần OTP).
