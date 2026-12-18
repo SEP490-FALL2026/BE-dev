@@ -22,5 +22,6 @@ const row = z.strictObject({
 export const purchaseInvoiceReconciliationSnapshotSchema = z.strictObject({
   rows: z.array(row).length(RECONCILIATION_FIELDS.length),
   flags: z.array(z.enum(['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT'])).max(3),
+  fileSource: z.enum(['MODEL', 'SIMULATED']).nullable().default(null),
 });
 export type PurchaseInvoiceReconciliationSnapshot = z.output<typeof purchaseInvoiceReconciliationSnapshotSchema>;
