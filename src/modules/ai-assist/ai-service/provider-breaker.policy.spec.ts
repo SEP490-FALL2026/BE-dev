@@ -58,6 +58,7 @@ describe('AI provider breaker', () => {
 
     const latePermit = breaker.allows(0);
     expect(latePermit).toBe('CLOSED');
+    if (latePermit !== 'CLOSED') throw new Error('expected CLOSED permit');
     for (let now = 0; now < 5; now += 1) {
       expect(breaker.allows(now)).toBe('CLOSED');
       breaker.recordFailure(now, 'CLOSED');
