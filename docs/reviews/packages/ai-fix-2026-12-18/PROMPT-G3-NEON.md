@@ -1,6 +1,6 @@
 # PROMPT Gói 3 — Sửa AI sau chẩn đoán (Neon) — SPEC 0.5 §13 — 19/12/2026
 
-**Thứ tự ưu tiên:** SPEC 0.5 (§13 thắng mọi mục trên ở các điểm nó nêu; **§13.11 thắng §13.1–§13.10**, kể cả allowlist bổ sung và quy trình cổng `tune/` ở §13.11 mục 4 — thay bước 5 dưới) > prompt này > PLAN 0.4 > `PROMPT-G2-NEON.md` (hợp đồng runner/scorer, quét rò rỉ, quy trình Modal dev) > skill. Đọc trên nhánh tài liệu `docs/coordinator-2026-12-19` (SHA điều phối gửi khi giao). Mục tiêu (`D19-4`, Owner 19/12): **cả ba tính năng đạt cổng SPEC §1**; Modal dev dùng thoải mái, luôn `modal app stop -y saas-sentry-ai-dev` cuối mỗi lượt; không deploy `saas-sentry-ai`, không đụng `holdout/`.
+**Thứ tự ưu tiên:** SPEC 0.5 (§13 thắng mọi mục trên ở các điểm nó nêu; **§13.11 thắng §13.1–§13.10, §13.12 thắng §13.11**, kể cả allowlist bổ sung và quy trình cổng `tune/` ở §13.11 mục 4 — thay bước 5 dưới) > prompt này > PLAN 0.4 > `PROMPT-G2-NEON.md` (hợp đồng runner/scorer, quét rò rỉ, quy trình Modal dev) > skill. Đọc trên nhánh tài liệu `docs/coordinator-2026-12-19` (SHA điều phối gửi khi giao). Mục tiêu (`D19-4`, Owner 19/12): **cả ba tính năng đạt cổng SPEC §1**; Modal dev dùng thoải mái, luôn `modal app stop -y saas-sentry-ai-dev` cuối mỗi lượt; không deploy `saas-sentry-ai`, không đụng `holdout/`.
 
 ## Đọc trước
 
