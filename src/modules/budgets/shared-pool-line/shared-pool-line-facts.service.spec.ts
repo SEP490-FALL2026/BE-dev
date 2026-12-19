@@ -250,12 +250,13 @@ describe('SharedPoolLineFactsService', () => {
                 allocatedMinor: 0n,
                 withoutCostCenterMinor: 0n,
                 idleCostMinor: 8_100_000n,
+                roleRightMinor: 500_000n,
                 idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
                 invoiceVarianceMinor: 0n,
                 invoiceVarianceInReviewMinor: 0n,
                 deviceLotPurchasesMinor: 0n,
                 replacementKeysMinor: 0n,
-                unallocatedMinor: 8_100_000n,
+                unallocatedMinor: 8_600_000n,
                 flags: [],
                 ratioPercent: '0.00',
                 exceedsIdleRatioThreshold: false,
@@ -271,11 +272,51 @@ describe('SharedPoolLineFactsService', () => {
 
     expect(figures).toEqual({
       idleCostMinor: 8_100_000n,
+      roleRightMinor: 500_000n,
       invoiceVarianceMinor: 3_500_000n,
       invoiceVarianceInReviewMinor: 500_000n,
       deviceLotPurchasesMinor: 0n,
       replacementKeysMinor: 0n,
-      unallocatedMinor: 12_100_000n,
+      unallocatedMinor: 12_600_000n,
+    });
+  });
+
+  it('includes roleRightMinor in both company-wide and subscription-filtered yearFigures', async () => {
+    const { service, periods, licensing, organizationReads } = build();
+    organizationReads.businessToday.mockResolvedValue('2027-01-01');
+    licensing.getSeatsOfMonth.mockImplementation((month: string) =>
+      Promise.resolve(
+        month === '2026-12-01'
+          ? [
+              seat('sub-k2', '2026-12-01', null),
+              { ...seat('sub-k2', '2026-12-01', '2026-12-26'), assignmentId: 'a-rr', roleRight: true as const },
+            ]
+          : [],
+      ),
+    );
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({
+        subscriptionId: 'sub-k2',
+        purchasedQuantity: 2,
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-01',
+        endDate: '2027-11-30',
+        endExclusive: '2027-12-01',
+      }),
+    ]);
+
+    const company = await service.yearFigures(2026, 12);
+    const filtered = await service.yearFigures(2026, 12, 'sub-k2');
+
+    expect(company).toMatchObject({
+      idleCostMinor: 600_000n,
+      roleRightMinor: 2_500_000n,
+      unallocatedMinor: 3_100_000n,
+    });
+    expect(filtered).toMatchObject({
+      idleCostMinor: 600_000n,
+      roleRightMinor: 2_500_000n,
+      unallocatedMinor: 3_100_000n,
     });
   });
 });

@@ -144251,6 +144251,12 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false
                   },
+                  "roleRight": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
                   "invoiceVariance": {
                     "type": "object",
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -144292,6 +144298,7 @@
                 },
                 "required": [
                   "idleCost",
+                  "roleRight",
                   "invoiceVariance",
                   "invoiceVarianceInReview",
                   "deviceLotPurchases",

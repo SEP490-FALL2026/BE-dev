@@ -16,13 +16,16 @@ export interface PoolPeriodSpec {
 export interface HeldSeatInterval {
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  roleRight?: true;
 }
 
 export interface PoolPeriodMonthCost {
   paidMinor: bigint | null;
   idleCostMinor: bigint | null;
+  roleRightMinor: bigint | null;
   paidSeatDays: bigint;
   heldSeatDays: bigint;
+  roleRightSeatDays: bigint;
   idleSeatDays: bigint;
   daysInMonth: number;
   daysPaid: number;
@@ -176,6 +179,11 @@ export function poolPeriodMonthCost(
   const activeDates = activeMonthDates(month, period.startDate, period.endExclusive);
   const daysPaid = activeDates.length;
   const heldSeatDays = heldSeatDaysOf(seats, month, period);
+  const roleRightSeatDays = heldSeatDaysOf(
+    seats.filter((seat) => seat.roleRight),
+    month,
+    period,
+  );
   const { paidSeatDays, missingQuantity } = resolvePaidSeatDays(period, activeDates);
   const flags: PoolLineFlag[] = [];
   if (period.monthlyPriceMinor === null) flags.push('NO_PRICE');
@@ -185,8 +193,10 @@ export function poolPeriodMonthCost(
     return {
       paidMinor: null,
       idleCostMinor: null,
+      roleRightMinor: null,
       paidSeatDays: 0n,
       heldSeatDays,
+      roleRightSeatDays,
       idleSeatDays: 0n,
       daysInMonth,
       daysPaid,
@@ -200,8 +210,10 @@ export function poolPeriodMonthCost(
   return {
     paidMinor: roundHalfAway(paidSeatDays * monthly, BigInt(daysInMonth)),
     idleCostMinor: roundHalfAway(idleSeatDays * monthly, BigInt(daysInMonth)),
+    roleRightMinor: roundHalfAway(roleRightSeatDays * monthly, BigInt(daysInMonth)),
     paidSeatDays,
     heldSeatDays,
+    roleRightSeatDays,
     idleSeatDays,
     daysInMonth,
     daysPaid,
@@ -227,6 +239,7 @@ export function isEligiblePoolPeriod(record: {
  */
 export function unallocatedMinorOf(input: {
   idleCostMinor: bigint | null;
+  roleRightMinor?: bigint | null;
   invoicedMinor?: bigint;
   allocatedMinor?: bigint;
   invoiceVarianceMinor?: bigint;
@@ -236,6 +249,7 @@ export function unallocatedMinorOf(input: {
 }): bigint {
   return (
     (input.idleCostMinor ?? 0n) +
+    (input.roleRightMinor ?? 0n) +
     (input.invoiceVarianceMinor ?? 0n) +
     (input.invoiceVarianceInReviewMinor ?? 0n) +
     (input.deviceLotPurchasesMinor ?? 0n) +
