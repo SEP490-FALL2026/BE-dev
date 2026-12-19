@@ -77,8 +77,10 @@ describe('role-right HTTP contract', () => {
 
   it.each([
     { ...body, source: { ...body.source, licenseLotId: randomUUID() } },
+    { ...body, source: undefined },
     { ...body, expectedEndDate: '2026-02-30' },
     { ...body, evidenceDocumentIds: [] },
+    { ...body, evidenceDocumentIds: Array.from({ length: 4 }, () => randomUUID()) },
   ])('validates the grant body before opening a transaction', async (input) => {
     const response = await request(app.getHttpServer())
       .post(PATH)

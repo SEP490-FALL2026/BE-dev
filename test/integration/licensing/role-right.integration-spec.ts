@@ -27,7 +27,7 @@ describe('role rights (integration, PostgreSQL)', () => {
   const post = (
     source: { kind: 'SUBSCRIPTION_LINE'; subscriptionLineId: string } | { kind: 'LICENSE_LOT'; licenseLotId: string },
     fileId: string,
-    options: { account?: ApiAccount; beneficiary?: string; expectedEndDate?: string } = {},
+    options: { account?: ApiAccount; beneficiary?: string; expectedEndDate?: string; accountIdentifier?: string } = {},
   ) =>
     request(h.server())
       .post(PATH)
@@ -35,7 +35,7 @@ describe('role rights (integration, PostgreSQL)', () => {
       .send({
         beneficiaryEmployeeId: options.beneficiary ?? approver.employeeId,
         source,
-        accountIdentifier: `${randomUUID()}@example.test`,
+        accountIdentifier: options.accountIdentifier ?? `${randomUUID()}@acme.vn`,
         evidenceDocumentIds: [fileId],
         expectedEndDate: options.expectedEndDate,
       });
@@ -114,6 +114,13 @@ describe('role rights (integration, PostgreSQL)', () => {
       )
     ).rows[0];
 
+  const expectNoAssignment = async (subscriptionId: string) => {
+    const { rowCount } = await h.ctx.sql.query('SELECT id FROM license_assignments WHERE subscription_id = $1', [
+      subscriptionId,
+    ]);
+    expect(rowCount).toBe(0);
+  };
+
   const refuse = (response: request.Response, code: string, details?: object) => {
     expect(h.codeOf(response)).toBe(code);
     if (details) expect(h.detailsOf(response)).toEqual(details);
@@ -129,6 +136,66 @@ describe('role rights (integration, PostgreSQL)', () => {
   afterAll(async () => {
     await h.stop();
   });
+
+  // Use the suite's sole spending approver before they have any open assignments.
+  it.each([
+    { example: 'a', reason: 'LEFT', change: "status = 'TERMINATED'" },
+    { example: 'b', reason: 'ACCESS_BLOCKED', change: null },
+    { example: 'c', reason: 'NOT_STARTED', change: "hire_date = '2026-12-21'" },
+    {
+      example: 'd',
+      reason: 'CONTRACT_ENDED',
+      change: "employment_type = 'CONTRACTOR', contract_end_date = '2026-12-19'",
+      expectedEndDate: '2026-12-21',
+    },
+  ])(
+    'VD-26 ($example) refuses an ineligible spending approver ($reason)',
+    async ({ reason, change, expectedEndDate }) => {
+      const sub = await subscription(1);
+      const file = await evidence();
+      const employeeId = approver.employeeId;
+      const {
+        rows: [original],
+      } = await h.ctx.sql.query<{
+        status: string;
+        hire_date: string;
+        employment_type: string;
+        contract_end_date: string | null;
+      }>('SELECT status, hire_date::text, employment_type, contract_end_date::text FROM employees WHERE id = $1', [
+        employeeId,
+      ]);
+
+      try {
+        if (change) {
+          await h.ctx.sql.query(`UPDATE employees SET ${change} WHERE id = $1`, [employeeId]);
+        } else {
+          await h.ctx.sql.query(
+            `INSERT INTO employee_access_blocks (employee_id, organization_id, blocked_from, cause)
+           VALUES ($1, $2, $3, 'DEPARTURE_BLOCK_NOW')`,
+            [employeeId, h.seed.organizationId, TODAY],
+          );
+        }
+        refuse(
+          await post(await line(sub), file, { expectedEndDate }).expect(422),
+          'ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE',
+          {
+            reason,
+          },
+        );
+        await expectNoAssignment(sub);
+        expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
+      } finally {
+        if (change) {
+          await h.ctx.sql.query(
+            `UPDATE employees SET status = $2, hire_date = $3, employment_type = $4, contract_end_date = $5 WHERE id = $1`,
+            [employeeId, original.status, original.hire_date, original.employment_type, original.contract_end_date],
+          );
+        } else {
+          await h.ctx.sql.query('DELETE FROM employee_access_blocks WHERE employee_id = $1', [employeeId]);
+        }
+      }
+    },
+  );
 
   it('VD-12 refuses a contractor without an expected end date or with a past date', async () => {
     // Change the kind before the shared approver has any seats, as the database requires an end date on open contractor seats.
@@ -148,8 +215,9 @@ describe('role rights (integration, PostgreSQL)', () => {
 
   it('VD-1 allocates the last K2 seat, attaches evidence, and records the audit event', async () => {
     const sub = await subscription(1);
+    const source = await line(sub);
     const file = await evidence();
-    const response = await post(await line(sub), file).expect(201);
+    const response = await post(source, file).expect(201);
     const { assignmentId } = h.dataOf<RoleRightItem>(response);
     expect(bodyOf(response).message).toBe('ROLE_RIGHT.GRANTED');
     const {
@@ -186,6 +254,7 @@ describe('role rights (integration, PostgreSQL)', () => {
       expect.objectContaining({
         action: 'ROLE_RIGHT.GRANTED',
         actor_app_user_id: h.it1.appUserId,
+        after: { assignmentId, source, planId: await h.planOf(sub), beneficiaryEmployeeId: approver.employeeId },
       }),
     );
   });
@@ -293,6 +362,14 @@ describe('role rights (integration, PostgreSQL)', () => {
     expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
   });
 
+  it('VD-9b refuses an IT Admin outside the lot scope and leaves the key and attachment untouched', async () => {
+    const { source, lotId } = await k4(1, 1);
+    const file = await evidence(otherIt);
+    refuse(await post(source, file, { account: otherIt }).expect(403), 'AUTHORIZATION.FORBIDDEN');
+    expect(await keysOf(lotId)).toEqual([expect.objectContaining({ status: 'IN_STORE', assignment_id: null })]);
+    expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
+  });
+
   it('VD-10 refuses evidence uploaded by a different account', async () => {
     const sub = await subscription(1);
     const file = await evidence(otherIt);
@@ -335,5 +412,43 @@ describe('role rights (integration, PostgreSQL)', () => {
     }
     const answer = await request(h.server()).get(PATH).set(h.as(otherIt)).expect(200);
     expect(h.dataOf<{ items: RoleRightItem[] }>(answer).items).toEqual([]);
+  });
+
+  it('VD-27 (a) refuses a personal email address', async () => {
+    const sub = await subscription(1);
+    const answer = await post(await line(sub), await evidence(), { accountIdentifier: 'a@gmail.com' }).expect(422);
+    refuse(answer, 'ROLE_RIGHT.PERSONAL_ACCOUNT');
+    await expectNoAssignment(sub);
+  });
+
+  it('VD-27 (b) stores the trimmed company email address', async () => {
+    const answer = await post(await k2(1), await evidence(), { accountIdentifier: '  a.ceo@acme.vn ' }).expect(201);
+    const { assignmentId } = h.dataOf<RoleRightItem>(answer);
+    const { rows } = await h.ctx.sql.query<{ account_identifier: string }>(
+      'SELECT account_identifier FROM license_assignments WHERE id = $1',
+      [assignmentId],
+    );
+    expect(rows).toEqual([{ account_identifier: 'a.ceo@acme.vn' }]);
+  });
+
+  it.each([
+    {
+      example: 'a',
+      createSource: async () => {
+        const sub = await subscription(1);
+        return { source: await line(sub), planId: await h.planOf(sub) };
+      },
+    },
+    { example: 'b', createSource: () => k4(1, 1) },
+  ])('VD-28 ($example) refuses a source for a retired application', async ({ createSource }) => {
+    const { source, planId } = await createSource();
+    await h.ctx.sql.query(
+      `UPDATE applications SET catalog_status = 'RETIRED', retired_at = now()
+       WHERE id = (SELECT application_id FROM plans WHERE id = $1)`,
+      [planId],
+    );
+    refuse(await post(source, await evidence()).expect(409), 'ROLE_RIGHT.SOURCE_NOT_POOL', {
+      reason: 'APPLICATION_RETIRED',
+    });
   });
 });

@@ -90,6 +90,29 @@ describe('role-right migrations', () => {
         });
 
         const shape = { code: '23514', constraint: 'license_assignments_role_right_shape' };
+        const departmentId = randomUUID();
+        const costCenterId = randomUUID();
+        await sql.query(
+          `INSERT INTO departments (id, organization_id, code, name, status, updated_at)
+           VALUES ($1, $2, 'ROLE-OPS', 'Role Operations', 'ACTIVE', now())`,
+          [departmentId, world.organizationId],
+        );
+        await sql.query(
+          `INSERT INTO cost_centers (id, organization_id, code, name, kind, department_id, linked_at)
+           VALUES ($1, $2, 'CC-ROLE-OPS', 'Role Operations', 'UNIT', $3, now())`,
+          [costCenterId, world.organizationId, departmentId],
+        );
+        await expect(
+          sql.query(
+            `INSERT INTO license_assignments
+               (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+                normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from,
+                valid_from_basis, created_by_app_user_id, role_right, role_right_origin_id)
+             VALUES ($1, $2, 'SERVICE', 'ROLE_RIGHT', $3, $4, $5, 'role-bot', 'role-bot', 'Testing',
+                     $6, $7, '2026-12-01', 'ACTUAL', $8, true, $1)`,
+            [randomUUID(), world.organizationId, k2, period, holder, costCenterId, departmentId, actor],
+          ),
+        ).rejects.toMatchObject(shape);
         await expect(insert({ source: 'REQUEST', roleRight: false })).rejects.toMatchObject(shape);
         await expect(insert({ roleRight: false, originId: null })).rejects.toMatchObject(shape);
         await expect(insert({ source: 'REQUEST' })).rejects.toMatchObject(shape);
