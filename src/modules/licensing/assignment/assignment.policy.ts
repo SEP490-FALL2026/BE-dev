@@ -128,3 +128,17 @@ export function nextPeriodStart(
 
   return next.startDate > today ? next.startDate : null;
 }
+
+/**
+ * Why the grant of a seat cannot begin for the beneficiary (`QĐ-77f`, `QĐ-110d`): they have left, or a departure blocks their access
+ * today although they are not marked left yet. A task already being worked is not judged here: it is the IT Admin's to check with the
+ * vendor and close. Null when the grant may begin.
+ */
+export function beneficiaryGrantRefusal(facts: {
+  status: string;
+  accessBlocked: boolean;
+}): 'LEFT' | 'ACCESS_BLOCKED' | null {
+  if (facts.status !== 'ACTIVE') return 'LEFT';
+
+  return facts.accessBlocked ? 'ACCESS_BLOCKED' : null;
+}

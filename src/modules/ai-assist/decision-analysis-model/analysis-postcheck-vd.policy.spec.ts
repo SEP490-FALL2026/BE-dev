@@ -163,6 +163,27 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
   });
 
   it.each([
+    [
+      'quote spans two anchored clauses',
+      'Em dùng Figma, nhóm em vẫn dùng Figma',
+      'Em dùng Figma, nhóm em vẫn dùng Figma',
+    ],
+    ['quote occurrences have conflicting negation polarity', 'Em dùng Figma. Em không dùng Figma.', 'dùng Figma'],
+  ])('VD-24f downgrades CONSISTENT to SILENT when negation is ambiguous (%s)', (_label, reason, quote) => {
+    const context: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
+      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
+    };
+    const result = postCheck(context, {
+      ...fixture,
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote } },
+    });
+    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
     'Em không chỉ dùng Figma để thiết kế',
     'Chưa kể em còn dùng Figma để dựng mẫu',
     'Em không những dùng Figma mà còn dùng Canva',

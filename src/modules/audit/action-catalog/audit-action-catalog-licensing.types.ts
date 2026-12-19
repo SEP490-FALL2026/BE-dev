@@ -2,6 +2,12 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 
 export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
+    action: 'ROLE_RIGHT.GRANTED',
+    label: 'Ghi quyền theo vai',
+    module: 'licensing',
+    resourceTypes: ['LicenseAssignment'],
+  },
+  {
     action: 'DEPARTMENT_SOFTWARE.ENTRY_ADDED',
     label: 'Thêm phần mềm vào danh mục phòng ban',
     module: 'licensing',

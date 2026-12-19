@@ -439,6 +439,7 @@ enum DocumentPurpose {
   SAAS_ISSUE_EVIDENCE
   LICENSE_KEY_EVIDENCE
   SEAT_CHANGE_EVIDENCE
+  ROLE_RIGHT_EVIDENCE
 }
 
 enum EvidenceOwnerKind {
@@ -449,6 +450,7 @@ enum EvidenceOwnerKind {
   SAAS_ISSUE
   LICENSE_KEY
   SUBSCRIPTION_LINE
+  LICENSE_ASSIGNMENT
 }
 
 enum DocumentStatus {
@@ -737,6 +739,7 @@ model LicenseLot {
   keys               LicenseKey[]
   charges            LicenseLotCharge[]
   purchaseInvoices   PurchaseInvoice[]
+  roleRightAssignments LicenseAssignment[]
 
   @@index([planId])
   @@index([workspaceId])

@@ -103,13 +103,13 @@ flowchart BT
   installation -->|10| organization
   installation -->|2| policies
   installation -->|2| requests
-  licensing -->|40| audit
-  licensing -->|130| catalog
+  licensing -->|41| audit
+  licensing -->|139| catalog
   licensing -->|2| finance
-  licensing -->|22| identity_access
+  licensing -->|23| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|77| organization
+  licensing -->|82| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
