@@ -332,6 +332,17 @@ export class LicenseKeyRepo {
     return rows[0] ? held(rows[0]) : null;
   }
 
+  async lockFreeOfLot(tx: DbTx, lotId: string): Promise<LicenseKeyHeld | null> {
+    const [row] = await tx.$queryRaw<LicenseKeyHeldRow[]>`
+      SELECT "id", "license_lot_id" AS "subscription_id", "license_lot_id", "cost_borne",
+             "status"::text AS "status", "assignment_id", "withdrawn_at", "max_activations", "updated_at"
+        FROM "license_keys"
+       WHERE "license_lot_id" = ${lotId}::uuid AND "status" = 'IN_STORE' AND "withdrawn_at" IS NULL
+       ORDER BY "id" LIMIT 1 FOR UPDATE`;
+
+    return row ? held(row) : null;
+  }
+
   /** The key given to the assignment, locked for the transaction; null when the seat holds none (one granted before the key pool). */
   async lockOfAssignment(tx: DbTx, assignmentId: string): Promise<LicenseKeyHeld | null> {
     const rows = await tx.$queryRaw<LicenseKeyHeldRow[]>`

@@ -38492,7 +38492,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY", "MACHINE_ACCOUNT_CONVERSION"]
+              "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY", "MACHINE_ACCOUNT_CONVERSION", "ROLE_RIGHT"]
             }
           },
           {
@@ -38673,6 +38673,529 @@
         "security": [{ "bearer": [] }],
         "summary": "List license assignments",
         "tags": ["license-assignments"]
+      }
+    },
+    "/api/v1/role-rights": {
+      "post": {
+        "operationId": "roleRightGrant",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RoleRightGrantDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The recorded role right and its evidence owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/RoleRightGrantedResponseDto" },
+                    { "properties": { "message": { "example": "ROLE_RIGHT.GRANTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is outside the IT responsibility of the selected source (AUTHORIZATION.FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The source or beneficiary does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "ROLE_RIGHT.SOURCE_NOT_FOUND": {
+                    "summary": "The source of the role right was not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.SOURCE_NOT_FOUND",
+                        "message": "The source of the role right was not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.BENEFICIARY_NOT_FOUND": {
+                    "summary": "The beneficiary was not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.BENEFICIARY_NOT_FOUND",
+                        "message": "The beneficiary was not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The source cannot supply the right, or the beneficiary already holds the plan or identifier.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "ROLE_RIGHT.SOURCE_NOT_POOL": {
+                    "summary": "The source cannot supply a role right.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.SOURCE_NOT_POOL",
+                        "message": "The source cannot supply a role right.",
+                        "details": { "reason": "LINE_NOT_SERVING" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.NEXT_PERIOD_RECORDED": {
+                    "summary": "The next period of the subscription has been recorded.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.NEXT_PERIOD_RECORDED",
+                        "message": "The next period of the subscription has been recorded.",
+                        "details": { "nextPeriodStart": "2027-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.NO_FREE_SEAT": {
+                    "summary": "There is no free seat or key in this source.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.NO_FREE_SEAT",
+                        "message": "There is no free seat or key in this source.",
+                        "details": { "reason": "NO_FREE_SEAT" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.ALREADY_HELD": {
+                    "summary": "The beneficiary already holds this plan.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.ALREADY_HELD",
+                        "message": "The beneficiary already holds this plan.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.IDENTIFIER_IN_USE": {
+                    "summary": "This account identifier is already in use.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.IDENTIFIER_IN_USE",
+                        "message": "This account identifier is already in use.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input (VALIDATION_ERROR), beneficiary role, evidence, or missing expected end date.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "custom", "path": "expectedEndDate" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.NOT_SPENDING_APPROVER": {
+                    "summary": "The beneficiary must be a spending approver.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.NOT_SPENDING_APPROVER",
+                        "message": "The beneficiary must be a spending approver.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.EVIDENCE_INVALID": {
+                    "summary": "The evidence could not be attached to this role right.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.EVIDENCE_INVALID",
+                        "message": "The evidence could not be attached to this role right.",
+                        "details": { "reason": "NOT_FOUND" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.EXPECTED_END_REQUIRED": {
+                    "summary": "An expected end date is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.EXPECTED_END_REQUIRED",
+                        "message": "An expected end date is required.",
+                        "details": { "path": "expectedEndDate" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Grant a role right to a spending approver",
+        "tags": ["role-rights"]
+      },
+      "get": {
+        "operationId": "roleRightList",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of open role-right chains in the caller’s scope, newest grants first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/RoleRightListedResponseDto" },
+                    { "properties": { "message": { "example": "ROLE_RIGHT.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is neither an IT Admin nor the Super Admin (AUTHORIZATION.FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid pagination parameters (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List open role rights",
+        "tags": ["role-rights"]
       }
     },
     "/api/v1/license-assignments/{id}/machine-account": {
@@ -136275,7 +136798,14 @@
                     "id": { "type": "string", "format": "uuid" },
                     "source": {
                       "type": "string",
-                      "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY", "MACHINE_ACCOUNT_CONVERSION"]
+                      "enum": [
+                        "BASELINE",
+                        "HANDOVER",
+                        "REQUEST",
+                        "RENEWAL_CARRY",
+                        "MACHINE_ACCOUNT_CONVERSION",
+                        "ROLE_RIGHT"
+                      ]
                     },
                     "kind": { "type": "string", "enum": ["PERSONAL", "SERVICE"] },
                     "planId": { "type": "string", "format": "uuid" },
@@ -136416,6 +136946,258 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "RoleRightGrantDto": {
+        "type": "object",
+        "properties": {
+          "beneficiaryEmployeeId": { "type": "string", "format": "uuid" },
+          "source": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["SUBSCRIPTION_LINE"] },
+                  "subscriptionLineId": { "type": "string", "format": "uuid" }
+                },
+                "required": ["kind", "subscriptionLineId"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["LICENSE_LOT"] },
+                  "licenseLotId": { "type": "string", "format": "uuid" }
+                },
+                "required": ["kind", "licenseLotId"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "accountIdentifier": { "type": "string", "minLength": 1, "maxLength": 320 },
+          "expectedEndDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "evidenceDocumentIds": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
+        },
+        "required": ["beneficiaryEmployeeId", "source", "accountIdentifier", "evidenceDocumentIds"],
+        "additionalProperties": false
+      },
+      "RoleRightGrantedResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "assignmentId": { "type": "string", "format": "uuid" },
+              "evidenceOwnerAssignmentId": { "type": "string", "format": "uuid" },
+              "holder": {
+                "type": "object",
+                "properties": {
+                  "employeeId": { "type": "string", "format": "uuid" },
+                  "employeeCode": { "type": "string" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["employeeId", "employeeCode", "fullName"],
+                "additionalProperties": false
+              },
+              "application": {
+                "type": "object",
+                "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              "plan": {
+                "type": "object",
+                "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              "source": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": { "type": "string", "enum": ["SUBSCRIPTION_LINE"] },
+                      "subscriptionId": { "type": "string", "format": "uuid" }
+                    },
+                    "required": ["kind", "subscriptionId"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": { "type": "string", "enum": ["LICENSE_LOT"] },
+                      "licenseLotId": { "type": "string", "format": "uuid" }
+                    },
+                    "required": ["kind", "licenseLotId"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "accountIdentifier": { "type": "string" },
+              "grantedOn": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "validFrom": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "validUntil": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "nullable": true
+              }
+            },
+            "required": [
+              "assignmentId",
+              "evidenceOwnerAssignmentId",
+              "holder",
+              "application",
+              "plan",
+              "source",
+              "accountIdentifier",
+              "grantedOn",
+              "validFrom",
+              "validUntil"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "RoleRightListedResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "assignmentId": { "type": "string", "format": "uuid" },
+                    "evidenceOwnerAssignmentId": { "type": "string", "format": "uuid" },
+                    "holder": {
+                      "type": "object",
+                      "properties": {
+                        "employeeId": { "type": "string", "format": "uuid" },
+                        "employeeCode": { "type": "string" },
+                        "fullName": { "type": "string" }
+                      },
+                      "required": ["employeeId", "employeeCode", "fullName"],
+                      "additionalProperties": false
+                    },
+                    "application": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "source": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": { "type": "string", "enum": ["SUBSCRIPTION_LINE"] },
+                            "subscriptionId": { "type": "string", "format": "uuid" }
+                          },
+                          "required": ["kind", "subscriptionId"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": { "type": "string", "enum": ["LICENSE_LOT"] },
+                            "licenseLotId": { "type": "string", "format": "uuid" }
+                          },
+                          "required": ["kind", "licenseLotId"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "accountIdentifier": { "type": "string" },
+                    "grantedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "validFrom": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "assignmentId",
+                    "evidenceOwnerAssignmentId",
+                    "holder",
+                    "application",
+                    "plan",
+                    "source",
+                    "accountIdentifier",
+                    "grantedOn",
+                    "validFrom",
+                    "validUntil"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "MachineAccountBodyDto": {
         "type": "object",
         "properties": {
@@ -136440,7 +137222,14 @@
                   "id": { "type": "string", "format": "uuid" },
                   "source": {
                     "type": "string",
-                    "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY", "MACHINE_ACCOUNT_CONVERSION"]
+                    "enum": [
+                      "BASELINE",
+                      "HANDOVER",
+                      "REQUEST",
+                      "RENEWAL_CARRY",
+                      "MACHINE_ACCOUNT_CONVERSION",
+                      "ROLE_RIGHT"
+                    ]
                   },
                   "kind": { "type": "string", "enum": ["PERSONAL", "SERVICE"] },
                   "planId": { "type": "string", "format": "uuid" },
@@ -136557,7 +137346,10 @@
                     "fullName": { "type": "string" },
                     "holderStatus": { "type": "string" },
                     "kind": { "type": "string", "enum": ["PERSONAL", "SERVICE"] },
-                    "source": { "type": "string", "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY"] },
+                    "source": {
+                      "type": "string",
+                      "enum": ["BASELINE", "HANDOVER", "REQUEST", "RENEWAL_CARRY", "ROLE_RIGHT"]
+                    },
                     "application": {
                       "type": "object",
                       "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },

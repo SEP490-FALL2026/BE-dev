@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { AuditApi } from '../../audit/public/audit.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
+import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { OrganizationApi } from '../../organization/public/organization.api';
+import { EmployeeNotFoundError } from '../../organization/public/organization.errors';
+import { toAssignmentFailure } from '../assignment/assignment-conflicts.repo';
+import { AssignmentRepo, type NewAssignment } from '../assignment/assignment.repo';
+import { licensingAuditEvent } from '../licensing-audit-event.mapper';
+import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
+import { AssignmentConflictError } from '../public/licensing.errors';
+import type { RoleRightGrantDto, RoleRightItem } from './role-right.dto';
+import { RoleRightError, RoleRightEvidenceInvalidError } from './role-right.errors';
+import { RoleRightQueryService } from './role-right-query.service';
+import { RoleRightSourceService } from './role-right-source.service';
+
+@Injectable()
+export class RoleRightGrantService {
+  constructor(
+    private readonly transactions: TransactionRunner,
+    private readonly organization: OrganizationApi,
+    private readonly identity: IdentityAccessApi,
+    private readonly catalog: CatalogApi,
+    private readonly sources: RoleRightSourceService,
+    private readonly queries: RoleRightQueryService,
+    private readonly assignments: AssignmentRepo,
+    private readonly audit: AuditApi,
+  ) {}
+
+  grant(actor: AuthenticatedPrincipal, input: RoleRightGrantDto): Promise<RoleRightItem> {
+    return this.transactions.run(async (tx) => {
+      const source = await this.sources.read(tx, input.source);
+      const { beneficiaryEmployeeId, expectedEndDate } = input;
+      await this.lockBeneficiary(tx, beneficiaryEmployeeId);
+      const today = await this.queries.today(tx);
+      if (expectedEndDate && expectedEndDate < today) throw new RoleRightError({ code: 'PAST_EXPECTED_END' });
+
+      const assignmentId = randomUUID();
+      await this.attachEvidence(tx, actor, assignmentId, input.evidenceDocumentIds);
+      const keyId = await this.sources.lock(tx, actor, source, today);
+      if (await this.assignments.personalOfPlan(tx, beneficiaryEmployeeId, source.planId, today)) {
+        throw new RoleRightError({ code: 'ALREADY_HELD' });
+      }
+      await this.insert(tx, {
+        id: assignmentId,
+        organizationId: source.organizationId,
+        kind: 'PERSONAL',
+        source: 'ROLE_RIGHT',
+        planId: source.planId,
+        subscriptionId: source.subscriptionId,
+        employeeId: beneficiaryEmployeeId,
+        accountIdentifier: input.accountIdentifier,
+        normalizedAccountIdentifier: normalizeAccountIdentifier(input.accountIdentifier),
+        reason: null,
+        costCenterId: null,
+        owningDepartmentId: null,
+        effectiveFrom: today,
+        effectiveFromBasis: 'ACTUAL',
+        expectedEndDate: expectedEndDate ?? null,
+        grantedOn: today,
+        predecessorId: null,
+        baselineImportId: null,
+        isMachineAccount: false,
+        machineAccountNote: null,
+        roleRight: true,
+        roleRightOriginId: assignmentId,
+        roleRightLotId: source.kind === 'LICENSE_LOT' ? source.id : null,
+        createdByAppUserId: actor.appUserId,
+      });
+      if (source.kind === 'LICENSE_LOT' && keyId) await this.sources.assignKey(tx, actor, source, assignmentId, keyId);
+      await this.audit.record(
+        tx,
+        licensingAuditEvent(
+          actor,
+          source.organizationId,
+          'ROLE_RIGHT.GRANTED',
+          'LicenseAssignment',
+          assignmentId,
+          null,
+          {
+            assignmentId,
+            source: input.source,
+            planId: source.planId,
+            beneficiaryEmployeeId,
+          },
+        ),
+      );
+
+      return this.queries.itemOf(tx, assignmentId);
+    });
+  }
+
+  private async lockBeneficiary(tx: DbTx, employeeId: string): Promise<void> {
+    try {
+      await this.organization.lockEmployeeForUpdate(tx, employeeId);
+    } catch (error) {
+      if (error instanceof EmployeeNotFoundError) throw new RoleRightError({ code: 'BENEFICIARY_NOT_FOUND' });
+      throw error;
+    }
+    const approver = await this.identity.lockSpendingApproverAmong(tx, [employeeId]);
+    if (approver !== employeeId) throw new RoleRightError({ code: 'NOT_SPENDING_APPROVER' });
+  }
+
+  private async attachEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    assignmentId: string,
+    documentIds: string[],
+  ): Promise<void> {
+    try {
+      await this.catalog.attachRequiredEvidence(tx, actor, {
+        owner: { kind: 'LICENSE_ASSIGNMENT', id: assignmentId },
+        purpose: 'ROLE_RIGHT_EVIDENCE',
+        documentIds,
+      });
+    } catch (error) {
+      if (error instanceof EvidenceFileInvalidError) {
+        const reason: unknown = error.problem;
+        if (typeof reason === 'string') throw new RoleRightEvidenceInvalidError(reason);
+      }
+      throw error;
+    }
+  }
+
+  private async insert(tx: DbTx, input: NewAssignment): Promise<void> {
+    try {
+      await this.assignments.insert(tx, input);
+    } catch (error) {
+      const conflict = toAssignmentFailure(error, 0);
+      if (!(conflict instanceof AssignmentConflictError)) throw error;
+      switch (conflict.conflict) {
+        case 'SEAT_CAPACITY':
+          throw new RoleRightError({ code: 'NO_FREE_SEAT', reason: 'NO_FREE_SEAT' });
+        case 'EXPECTED_END_REQUIRED':
+          throw new RoleRightError({ code: 'EXPECTED_END_REQUIRED' });
+        case 'IDENTIFIER_IN_USE':
+          throw new RoleRightError({ code: 'IDENTIFIER_IN_USE' });
+        case 'OVERLAP':
+          throw new RoleRightError({ code: 'ALREADY_HELD' });
+        default:
+          throw error;
+      }
+    }
+  }
+}

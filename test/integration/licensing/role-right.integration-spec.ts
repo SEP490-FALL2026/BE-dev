@@ -1,0 +1,339 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import type { RoleRightItem } from '../../../src/modules/licensing/role-right/role-right.dto';
+import type { ApiAccount } from '../../support/api-accounts';
+import { bodyOf } from '../../support/api-body';
+import { declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { ProvisioningHarness } from '../../support/provisioning-harness';
+import { lineWorld } from '../../support/w3-lines-world';
+
+const TODAY = '2026-12-20';
+const PATH = '/api/v1/role-rights';
+
+describe('role rights (integration, PostgreSQL)', () => {
+  const h = new ProvisioningHarness();
+  let approver: ApiAccount;
+  let otherIt: ApiAccount;
+
+  const evidence = (account: ApiAccount = h.it1) =>
+    insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: account.appUserId,
+      purpose: 'ROLE_RIGHT_EVIDENCE',
+    });
+
+  const post = (
+    source: { kind: 'SUBSCRIPTION_LINE'; subscriptionLineId: string } | { kind: 'LICENSE_LOT'; licenseLotId: string },
+    fileId: string,
+    options: { account?: ApiAccount; beneficiary?: string; expectedEndDate?: string } = {},
+  ) =>
+    request(h.server())
+      .post(PATH)
+      .set(h.as(options.account ?? h.it1))
+      .send({
+        beneficiaryEmployeeId: options.beneficiary ?? approver.employeeId,
+        source,
+        accountIdentifier: `${randomUUID()}@example.test`,
+        evidenceDocumentIds: [fileId],
+        expectedEndDate: options.expectedEndDate,
+      });
+
+  const line = async (subscriptionId: string) => {
+    const { rows } = await h.ctx.sql.query<{ id: string }>(
+      'SELECT id FROM subscription_lines WHERE subscription_id = $1 AND closed_on IS NULL',
+      [subscriptionId],
+    );
+
+    return { kind: 'SUBSCRIPTION_LINE' as const, subscriptionLineId: rows[0].id };
+  };
+  const subscription = (quantity: number) =>
+    h.subscription(quantity, 'K2', { startDate: '2026-12-01', endDate: '2027-01-01' });
+  const k2 = async (quantity: number) => line(await subscription(quantity));
+
+  async function k4(count: number, keys: number, options: { requestId?: string; deviceKey?: boolean } = {}) {
+    let planId: string;
+    if (options.deviceKey) {
+      const base = await h.plan('K4');
+      const {
+        rows: [plan],
+      } = await h.ctx.sql.query<{ application_id: string }>('SELECT application_id FROM plans WHERE id = $1', [base]);
+      planId = await declarePlan(h.ctx, h.it1.accessToken, {
+        applicationId: plan.application_id,
+        name: h.unique('Device key'),
+        provisioningType: 'K4',
+        keyBinding: 'DEVICE_KEY',
+        controlLevel: 'FULL',
+      });
+    } else {
+      planId = await h.plan('K4');
+    }
+    const lotId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+                                  request_id, responsible_it_admin_employee_id, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 1000000, $6, $7, $8, now())`,
+      [
+        lotId,
+        h.seed.organizationId,
+        planId,
+        TODAY,
+        count,
+        options.requestId ? 'REQUEST' : 'STOCK',
+        options.requestId ?? null,
+        h.it1.employeeId,
+      ],
+    );
+    if (keys > 0) {
+      await request(h.server())
+        .post(`/api/v1/license-lots/${lotId}/keys`)
+        .set(h.as(h.it1))
+        .send({
+          keys: Array.from({ length: keys }, () => `ROLE-TEST-${randomUUID()}`),
+        })
+        .expect(201);
+    }
+
+    return { source: { kind: 'LICENSE_LOT' as const, licenseLotId: lotId }, planId, lotId };
+  }
+
+  const keysOf = async (lotId: string) =>
+    (
+      await h.ctx.sql.query<{ id: string; status: string; assignment_id: string | null }>(
+        'SELECT id, status, assignment_id FROM license_keys WHERE license_lot_id = $1 ORDER BY id',
+        [lotId],
+      )
+    ).rows;
+
+  const fileOf = async (id: string) =>
+    (
+      await h.ctx.sql.query<{ status: string; evidence_owner_kind: string | null; evidence_owner_id: string | null }>(
+        'SELECT status, evidence_owner_kind, evidence_owner_id FROM document_attachments WHERE id = $1',
+        [id],
+      )
+    ).rows[0];
+
+  const refuse = (response: request.Response, code: string, details?: object) => {
+    expect(h.codeOf(response)).toBe(code);
+    if (details) expect(h.detailsOf(response)).toEqual(details);
+  };
+
+  beforeAll(async () => {
+    await h.start();
+    pretendBusinessToday(h.ctx.app, TODAY);
+    approver = await h.account('P1-APPROVER', await h.person('P1-APPROVER'), 'SPENDING_APPROVER');
+    otherIt = await h.account('P1-OTHER-IT', await h.person('P1-OTHER-IT'), 'IT_ADMIN');
+  }, 240000);
+
+  afterAll(async () => {
+    await h.stop();
+  });
+
+  it('VD-12 refuses a contractor without an expected end date or with a past date', async () => {
+    // Change the kind before the shared approver has any seats, as the database requires an end date on open contractor seats.
+    const source = await k2(1);
+    await h.ctx.sql.query(`UPDATE employees SET employment_type = 'CONTRACTOR' WHERE id = $1`, [approver.employeeId]);
+    try {
+      refuse(await post(source, await evidence()).expect(422), 'ROLE_RIGHT.EXPECTED_END_REQUIRED', {
+        path: 'expectedEndDate',
+      });
+      refuse(await post(source, await evidence(), { expectedEndDate: '2026-12-19' }).expect(422), 'VALIDATION_ERROR', {
+        issues: [{ code: 'custom', path: 'expectedEndDate' }],
+      });
+    } finally {
+      await h.ctx.sql.query(`UPDATE employees SET employment_type = 'STAFF' WHERE id = $1`, [approver.employeeId]);
+    }
+  });
+
+  it('VD-1 allocates the last K2 seat, attaches evidence, and records the audit event', async () => {
+    const sub = await subscription(1);
+    const file = await evidence();
+    const response = await post(await line(sub), file).expect(201);
+    const { assignmentId } = h.dataOf<RoleRightItem>(response);
+    expect(bodyOf(response).message).toBe('ROLE_RIGHT.GRANTED');
+    const {
+      rows: [assignment],
+    } = await h.ctx.sql.query<{
+      source: string;
+      role_right: boolean;
+      role_right_origin_id: string;
+      cost_center_id: string | null;
+    }>(`SELECT source, role_right, role_right_origin_id, cost_center_id FROM license_assignments WHERE id = $1`, [
+      assignmentId,
+    ]);
+    expect(assignment).toEqual({
+      source: 'ROLE_RIGHT',
+      role_right: true,
+      role_right_origin_id: assignmentId,
+      cost_center_id: null,
+    });
+    const {
+      rows: [vacancy],
+    } = await h.ctx.sql.query<{ free: number }>(
+      `SELECT s.purchased_quantity - count(a.id)::int AS free
+         FROM subscriptions s LEFT JOIN license_assignments a ON a.subscription_id = s.id
+        WHERE s.id = $1 GROUP BY s.id`,
+      [sub],
+    );
+    expect(vacancy.free).toBe(0);
+    expect(await fileOf(file)).toEqual({
+      status: 'READY',
+      evidence_owner_kind: 'LICENSE_ASSIGNMENT',
+      evidence_owner_id: assignmentId,
+    });
+    expect(await h.auditEvents('LicenseAssignment', assignmentId)).toContainEqual(
+      expect.objectContaining({
+        action: 'ROLE_RIGHT.GRANTED',
+        actor_app_user_id: h.it1.appUserId,
+      }),
+    );
+  });
+
+  it('VD-2 refuses a full K2 line and rolls back the evidence attachment', async () => {
+    const sub = await subscription(1);
+    await h.granted(h.employee.employeeId, await h.planOf(sub), { subscriptionId: sub });
+    const file = await evidence();
+    refuse(await post(await line(sub), file).expect(409), 'ROLE_RIGHT.NO_FREE_SEAT', { reason: 'NO_FREE_SEAT' });
+    expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
+  });
+
+  it('VD-3 refuses a member-counted subscription and one that is ending', async () => {
+    const members = await subscription(1);
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET seat_counting = 'MEMBERS', renewal_date = '2027-01-01' WHERE id = $1`,
+      [members],
+    );
+    refuse(await post(await line(members), await evidence()).expect(409), 'ROLE_RIGHT.SOURCE_NOT_POOL', {
+      reason: 'MEMBER_COUNTED',
+    });
+    const ending = await subscription(1);
+    await h.ctx.sql.query(
+      `INSERT INTO subscription_renewals (id, organization_id, subscription_id, state, notice_basis, notice_base_date,
+         proposed_choice, proposed_by_employee_id, proposed_by_app_user_id, decided_choice, decision_reason,
+         decided_by_employee_id, decided_by_app_user_id, decider_role, decided_at, decided_on, decided_after_deadline,
+         execution_point, active_seats_at_decision, decision_snapshot, updated_at)
+       VALUES (gen_random_uuid(), $1, $2, 'DECIDED', 'DECLARED', $3, 'CANCEL', $4, $5,
+               'CANCEL', 'No longer needed', $4, $5, 'OWNER_DEPARTMENT_HEAD', now(), $3, false,
+               'AS_PLANNED', 0, '{}'::jsonb, now())`,
+      [h.seed.organizationId, ending, TODAY, h.it1.employeeId, h.it1.appUserId],
+    );
+    refuse(await post(await line(ending), await evidence()).expect(409), 'ROLE_RIGHT.SOURCE_NOT_POOL', {
+      reason: 'SUBSCRIPTION_ENDING',
+    });
+  });
+
+  it('VD-4 refuses a subscription with an active successor before its first day', async () => {
+    const sub = await subscription(1);
+    const {
+      rows: [period],
+    } = await h.ctx.sql.query<{ workspace_id: string }>('SELECT workspace_id FROM subscriptions WHERE id = $1', [sub]);
+    const world = await lineWorld(h.ctx.sql);
+    await world.period(await h.planOf(sub), period.workspace_id, {
+      startDate: '2027-01-01',
+      endDate: '2027-02-01',
+      renewedFromId: sub,
+    });
+    refuse(await post(await line(sub), await evidence()).expect(409), 'ROLE_RIGHT.NEXT_PERIOD_RECORDED', {
+      nextPeriodStart: '2027-01-01',
+    });
+  });
+
+  it('VD-5 takes the available K4 key and leaves the withdrawn key in the store', async () => {
+    const { source, lotId } = await k4(2, 2);
+    const [withdrawn, eligible] = await keysOf(lotId);
+    await request(h.server())
+      .post(`/api/v1/license-keys/${withdrawn.id}/withdrawal`)
+      .set(h.as(h.it1))
+      .send({ reason: 'No longer valid' })
+      .expect(200);
+    const { assignmentId } = h.dataOf<RoleRightItem>(await post(source, await evidence()).expect(201));
+    expect(await keysOf(lotId)).toEqual([
+      { id: withdrawn.id, status: 'IN_STORE', assignment_id: null },
+      { id: eligible.id, status: 'ASSIGNED', assignment_id: assignmentId },
+    ]);
+    const { rows } = await h.ctx.sql.query('SELECT role_right_lot_id FROM license_assignments WHERE id = $1', [
+      assignmentId,
+    ]);
+    expect(rows).toEqual([{ role_right_lot_id: lotId }]);
+  });
+
+  it('VD-6 leaves the available key in a lot bought for a request', async () => {
+    const { source, lotId } = await k4(1, 1, { requestId: await h.realRequestId() });
+    refuse(await post(source, await evidence()).expect(409), 'ROLE_RIGHT.NO_FREE_SEAT', {
+      reason: 'LOT_RESERVED_FOR_REQUEST',
+    });
+    expect(await keysOf(lotId)).toEqual([expect.objectContaining({ status: 'IN_STORE', assignment_id: null })]);
+  });
+
+  it('VD-7 refuses a lot with its only key promised to an open grant and a device lot', async () => {
+    const { source, lotId, planId } = await k4(1, 1);
+    await h.granted(h.employee.employeeId, planId, { subscriptionId: lotId });
+    refuse(await post(source, await evidence()).expect(409), 'ROLE_RIGHT.NO_FREE_SEAT', { reason: 'NO_FREE_KEY' });
+
+    const device = await k4(1, 0, { deviceKey: true });
+    refuse(await post(device.source, await evidence()).expect(409), 'ROLE_RIGHT.SOURCE_NOT_POOL', {
+      reason: 'NOT_ACCOUNT_KEY',
+    });
+  });
+
+  it('VD-8 refuses a beneficiary without the spending role, including the Super Admin', async () => {
+    const source = await k2(1);
+    for (const beneficiary of [h.employee.employeeId, h.seed.superAdmin.employeeId]) {
+      refuse(await post(source, await evidence(), { beneficiary }).expect(422), 'ROLE_RIGHT.NOT_SPENDING_APPROVER');
+    }
+  });
+
+  it('VD-9 refuses an IT Admin outside the source scope and rolls back their attachment', async () => {
+    const sub = await subscription(1);
+    const file = await evidence(otherIt);
+    refuse(await post(await line(sub), file, { account: otherIt }).expect(403), 'AUTHORIZATION.FORBIDDEN');
+    const { rowCount } = await h.ctx.sql.query('SELECT id FROM license_assignments WHERE subscription_id = $1', [sub]);
+    expect(rowCount).toBe(0);
+    expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
+  });
+
+  it('VD-10 refuses evidence uploaded by a different account', async () => {
+    const sub = await subscription(1);
+    const file = await evidence(otherIt);
+    refuse(await post(await line(sub), file).expect(422), 'ROLE_RIGHT.EVIDENCE_INVALID', { reason: 'NOT_FOUND' });
+    const { rowCount } = await h.ctx.sql.query('SELECT id FROM license_assignments WHERE subscription_id = $1', [sub]);
+    expect(rowCount).toBe(0);
+    expect(await fileOf(file)).toMatchObject({ status: 'PENDING_ATTACH', evidence_owner_id: null });
+  });
+
+  it('VD-11 refuses a plan the approver already holds from a request on another subscription', async () => {
+    const first = await subscription(1);
+    const planId = await h.planOf(first);
+    const second = await declareSubscription(h.ctx, h.it1.accessToken, {
+      planId,
+      workspaceId: await h.secondWorkspaceFor(planId),
+      kind: 'TERM',
+      billingCycle: 'MONTHLY',
+      startDate: '2026-12-01',
+      endDate: '2027-01-01',
+      purchasedQuantity: 1,
+      unitPrice: { amount: '1000000', currency: 'VND' },
+    });
+    await h.granted(approver.employeeId, planId, { subscriptionId: first });
+    refuse(await post(await line(second), await evidence()).expect(409), 'ROLE_RIGHT.ALREADY_HELD');
+  });
+
+  it('VD-17 lists the K2 and K4 grants for the responsible IT Admin and the Super Admin', async () => {
+    const sub = await k2(1);
+    const lot = await k4(1, 1);
+    const granted = [
+      await post(sub, await evidence()).expect(201),
+      await post(lot.source, await evidence()).expect(201),
+    ];
+    const wanted = granted.map((answer) => h.dataOf<RoleRightItem>(answer).assignmentId);
+
+    for (const token of [h.it1.accessToken, h.admin]) {
+      const answer = await request(h.server()).get(PATH).set('Authorization', `Bearer ${token}`).expect(200);
+      const ids = h.dataOf<{ items: RoleRightItem[] }>(answer).items.map(({ assignmentId }) => assignmentId);
+      expect(ids).toEqual(expect.arrayContaining(wanted));
+    }
+    const answer = await request(h.server()).get(PATH).set(h.as(otherIt)).expect(200);
+    expect(h.dataOf<{ items: RoleRightItem[] }>(answer).items).toEqual([]);
+  });
+});
