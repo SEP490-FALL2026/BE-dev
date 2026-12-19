@@ -40,12 +40,7 @@ export class RoleRightGrantService {
       const { beneficiaryEmployeeId, expectedEndDate } = input;
       await this.lockBeneficiary(tx, beneficiaryEmployeeId);
       const today = await this.queries.today(tx);
-      const { employee, companyDomains } = await this.queries.beneficiaryOf(tx, beneficiaryEmployeeId);
-      if (!employee) throw new RoleRightError({ code: 'BENEFICIARY_NOT_FOUND' });
-      await this.requireEligibleBeneficiary(tx, employee, today);
-      if (expectedEndDate && expectedEndDate < today) throw new RoleRightError({ code: 'PAST_EXPECTED_END' });
-      const account = input.accountIdentifier.trim();
-      if (!isCompanyAccount(account, companyDomains)) throw new RoleRightError({ code: 'PERSONAL_ACCOUNT' });
+      const account = await this.validateGrantDetails(tx, input, today);
 
       const assignmentId = randomUUID();
       await this.attachEvidence(tx, actor, assignmentId, input.evidenceDocumentIds);
@@ -111,6 +106,21 @@ export class RoleRightGrantService {
     }
     const approver = await this.identity.lockSpendingApproverAmong(tx, [employeeId]);
     if (approver !== employeeId) throw new RoleRightError({ code: 'NOT_SPENDING_APPROVER' });
+  }
+
+  private async validateGrantDetails(
+    tx: DbTx,
+    { beneficiaryEmployeeId, expectedEndDate, accountIdentifier }: RoleRightGrantDto,
+    today: BusinessDate,
+  ): Promise<string> {
+    const { employee, companyDomains } = await this.queries.beneficiaryOf(tx, beneficiaryEmployeeId);
+    if (!employee) throw new RoleRightError({ code: 'BENEFICIARY_NOT_FOUND' });
+    await this.requireEligibleBeneficiary(tx, employee, today);
+    if (expectedEndDate && expectedEndDate < today) throw new RoleRightError({ code: 'PAST_EXPECTED_END' });
+    const account = accountIdentifier.trim();
+    if (!isCompanyAccount(account, companyDomains)) throw new RoleRightError({ code: 'PERSONAL_ACCOUNT' });
+
+    return account;
   }
 
   private async requireEligibleBeneficiary(tx: DbTx, employee: EmployeeRecord, today: BusinessDate): Promise<void> {
