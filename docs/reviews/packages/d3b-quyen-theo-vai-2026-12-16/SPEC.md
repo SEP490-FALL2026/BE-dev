@@ -478,6 +478,8 @@ Ghi chú fixture: VD-26 (b) dựng bằng luồng nghỉ việc có sẵn hoặc
 - **Thứ tự ưu tiên (Minor):** DTO/guard trước giao dịch; nguồn không thấy ⟹ người không thấy ⟹ sai vai ⟹ 3b ⟹ ngày quá khứ ⟹ 4b ⟹ bằng chứng ⟹ kiểm nguồn dưới khóa. K2: `LINE_NOT_SERVING` ⟹ `FORBIDDEN` ⟹ `APPLICATION_RETIRED` ⟹ `MEMBER_COUNTED` …; K4: `FORBIDDEN` ⟹ `APPLICATION_RETIRED` ⟹ `NOT_ACCOUNT_KEY` ⟹ … . VD-7 (b) (plan `DEVICE_KEY`, ứng dụng `APPROVED`) giữ kỳ vọng `NOT_ACCOUNT_KEY`. VD-28 dựng nguồn xong rồi mới đặt `catalog_status = 'RETIRED'` + `retired_at`.
 - **Kiểu (Minor):** `EmployeeRecord` import từ `organization/public/organization.types.ts`.
 - **CHECK `SERVICE` (Minor):** fixture thỏa các CHECK cũ của hàng `SERVICE` (`reason`, `cost_center_id`…) rồi assert SQLSTATE `23514` với `constraint = 'license_assignments_role_right_shape'`.
+- **VD-26 / MUT-12 — người giữ vai duy nhất (readiness lượt 2, `egm/18`):** mỗi tổ chức chỉ có **một** grant `SPENDING_APPROVER` (unique index). Bốn ca VD-26 dùng **chính người giữ vai của suite** (`P1-APPROVER`), mỗi ca một nguồn riêng; trước ca đặt trạng thái cần thử (`status = 'TERMINATED'` / dòng `employee_access_blocks` / `hire_date` ngày mai / `employment_type = 'CONTRACTOR'` + `contract_end_date` hôm qua) và **khôi phục trong `finally`** (xóa dòng block, trả `status`, `hire_date`, `employment_type`, `contract_end_date` cũ). Không tạo người giữ vai thứ hai.
+- **Ví dụ 409 duy nhất của `SOURCE_NOT_POOL`** trong `role-right.http-errors.ts` đổi sang `reason = 'APPLICATION_RETIRED'` (thay `LINE_NOT_SERVING`).
 
 ## 10. Lịch sử
 
