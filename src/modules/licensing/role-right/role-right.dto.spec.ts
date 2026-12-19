@@ -28,4 +28,9 @@ describe('role-right grant body', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('requires a real calendar date when an expected end date is supplied', () => {
+    expect(roleRightGrantSchema.safeParse({ ...body, expectedEndDate: '2026-02-28' }).success).toBe(true);
+    expect(roleRightGrantSchema.safeParse({ ...body, expectedEndDate: '2026-02-30' }).success).toBe(false);
+  });
 });

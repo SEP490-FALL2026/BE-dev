@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
@@ -16,7 +17,7 @@ export const roleRightGrantSchema = z.strictObject({
     .min(1)
     .max(320)
     .refine((value) => normalizeAccountIdentifier(value).length > 0),
-  expectedEndDate: z.iso.date().optional(),
+  expectedEndDate: businessDate.optional(),
   evidenceDocumentIds: z
     .array(z.uuid().toLowerCase())
     .min(1)
@@ -43,9 +44,9 @@ const roleRightItem = z.strictObject({
     lotSource,
   ]),
   accountIdentifier: z.string(),
-  grantedOn: z.iso.date(),
-  validFrom: z.iso.date(),
-  validUntil: z.iso.date().nullable(),
+  grantedOn: responseBusinessDate,
+  validFrom: responseBusinessDate,
+  validUntil: responseBusinessDate.nullable(),
 });
 export type RoleRightItem = z.infer<typeof roleRightItem>;
 
