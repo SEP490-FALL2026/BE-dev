@@ -165,8 +165,7 @@ export class AssignmentRepo {
          AND seat.failed_at IS NULL AND seat.cancelled_at IS NULL AND seat.valid_until IS NULL
          ${cursor}
          AND NOT EXISTS (
-           SELECT 1
-             FROM provisioning_tasks task
+           SELECT 1 FROM provisioning_tasks task
              JOIN provisioning_task_reasons reason ON reason.task_id = task.id
             WHERE task.assignment_id = seat.id AND task.kind = 'REVOKE'
               AND reason.source = 'ROLE_ENDED' AND reason.reference_id = seat.id AND reason.withdrawn_at IS NULL
