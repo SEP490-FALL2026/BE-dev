@@ -4,7 +4,7 @@
 
 ## Đọc trước
 
-- `SPEC.md` §16 (toàn bộ), §3.1, §4; `PLAN.md` "Sửa 1.1"; báo cáo review `review/REVIEW-D3B-P1-2026-12-19.md` và `review/REVIEW-D3B-P1-ADVERSARIAL-OPUS-2026-12-19.md` (cùng gói).
+- `SPEC.md` §16 (toàn bộ; **§16.9 thắng §16.1–§16.8**), §3.1, §4; `PLAN.md` "Sửa 1.1"; báo cáo review `review/REVIEW-D3B-P1-2026-12-19.md` và `review/REVIEW-D3B-P1-ADVERSARIAL-OPUS-2026-12-19.md` (cùng gói).
 - Code mẫu: `licensing/provisioning/tasks/provisioning-holder.service.ts` (`requireCanBegin`, `personal`), `licensing/provisioning/tasks/provisioning-grant.policy.ts` (`beneficiaryGrantRefusal`), `licensing/public/account-identifier.policy.ts` (`isCompanyAccount`), `licensing/provisioning/provisioning.policy.ts` (`chooseAccount` — chỉ để tham khảo cách trim).
 
 ## Điều kiện bắt đầu
@@ -13,7 +13,7 @@
 
 ## Việc
 
-1. **Bước 3b** (SPEC §16.1): `RoleRightQueryService.beneficiaryOf(tx, employeeId)`; `RoleRightGrantService` kiểm `LEFT` / `ACCESS_BLOCKED` (qua `beneficiaryGrantRefusal` + `IdentityAccessApi.isAccessBlocked`) / `NOT_STARTED` / `CONTRACT_ENDED` sau kiểm vai, trước kiểm ngày. Không thêm dependency thứ 9 cho `RoleRightGrantService`.
+1. **Bước 3b** (SPEC §16.1): `RoleRightQueryService.beneficiaryOf(tx, employeeId)`; `RoleRightGrantService` kiểm `LEFT` / `ACCESS_BLOCKED` (qua `beneficiaryGrantRefusal` đã chuyển sang `assignment.policy.ts` + `IdentityAccessApi.findDepartureBlock` so `blockedFrom <= hôm nay` — **SPEC §16.9 thắng**) / `NOT_STARTED` / `CONTRACT_ENDED` sau kiểm vai, trước kiểm ngày. Không thêm dependency thứ 9 cho `RoleRightGrantService`.
 2. **Bước 4b** (§16.2): trim + `isCompanyAccount` ⟹ `ROLE_RIGHT.PERSONAL_ACCOUNT`; insert ghi chuỗi đã trim.
 3. **`APPLICATION_RETIRED`** (§16.3) cho K2 và K4; cập nhật kiểu lỗi, `role-right.http-errors.ts` (ví dụ OpenAPI cho hai mã mới), `openapi.json` (`pnpm openapi:export`), operation vẫn 511.
 4. **Test** (§16.5, §16.7): VD-26 (a–d), VD-27 (a, b), VD-28 (a, b), VD-9b trong `role-right.integration-spec.ts`; assertion `after` audit ở VD-1; ca CHECK `kind = 'SERVICE'` trong `role-right-migration.integration-spec.ts`; hai ca HTTP. Tên test bắt đầu bằng mã VD.
