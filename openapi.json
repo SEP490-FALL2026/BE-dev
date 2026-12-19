@@ -36993,7 +36993,8 @@
                 "MANAGED_DEVICE",
                 "SAAS_ISSUE",
                 "LICENSE_KEY",
-                "SUBSCRIPTION_LINE"
+                "SUBSCRIPTION_LINE",
+                "LICENSE_ASSIGNMENT"
               ]
             }
           },
@@ -37203,7 +37204,8 @@
                 "MANAGED_DEVICE",
                 "SAAS_ISSUE",
                 "LICENSE_KEY",
-                "SUBSCRIPTION_LINE"
+                "SUBSCRIPTION_LINE",
+                "LICENSE_ASSIGNMENT"
               ]
             }
           },
@@ -128461,7 +128463,8 @@
                             "NOT_LEGALIZED",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
-                            "PLAN_SWITCH"
+                            "PLAN_SWITCH",
+                            "ROLE_ENDED"
                           ]
                         }
                       },
@@ -129668,7 +129671,8 @@
                             "NOT_LEGALIZED",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
-                            "PLAN_SWITCH"
+                            "PLAN_SWITCH",
+                            "ROLE_ENDED"
                           ],
                           "description": "Source of the standing reason with the earliest deadline."
                         },
@@ -135402,6 +135406,7 @@
                             "SAAS_ISSUE_EVIDENCE",
                             "LICENSE_KEY_EVIDENCE",
                             "SEAT_CHANGE_EVIDENCE",
+                            "ROLE_RIGHT_EVIDENCE",
                             "COST_STATEMENT"
                           ]
                         },
@@ -135600,7 +135605,8 @@
               "DEVICE_EVIDENCE",
               "SAAS_ISSUE_EVIDENCE",
               "LICENSE_KEY_EVIDENCE",
-              "SEAT_CHANGE_EVIDENCE"
+              "SEAT_CHANGE_EVIDENCE",
+              "ROLE_RIGHT_EVIDENCE"
             ]
           }
         },
@@ -135638,6 +135644,7 @@
                       "SAAS_ISSUE_EVIDENCE",
                       "LICENSE_KEY_EVIDENCE",
                       "SEAT_CHANGE_EVIDENCE",
+                      "ROLE_RIGHT_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },
@@ -135723,6 +135730,7 @@
                       "SAAS_ISSUE_EVIDENCE",
                       "LICENSE_KEY_EVIDENCE",
                       "SEAT_CHANGE_EVIDENCE",
+                      "ROLE_RIGHT_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },
@@ -135815,7 +135823,8 @@
                         "DEVICE_EVIDENCE",
                         "SAAS_ISSUE_EVIDENCE",
                         "LICENSE_KEY_EVIDENCE",
-                        "SEAT_CHANGE_EVIDENCE"
+                        "SEAT_CHANGE_EVIDENCE",
+                        "ROLE_RIGHT_EVIDENCE"
                       ]
                     },
                     "fileName": { "type": "string" },
@@ -137501,7 +137510,8 @@
                           "NOT_LEGALIZED",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
-                          "PLAN_SWITCH"
+                          "PLAN_SWITCH",
+                          "ROLE_ENDED"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -137901,7 +137911,8 @@
                             "NOT_LEGALIZED",
                             "POST_SETUP_REVIEW",
                             "TRANSFER",
-                            "PLAN_SWITCH"
+                            "PLAN_SWITCH",
+                            "ROLE_ENDED"
                           ]
                         },
                         "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -138171,7 +138182,8 @@
                           "NOT_LEGALIZED",
                           "POST_SETUP_REVIEW",
                           "TRANSFER",
-                          "PLAN_SWITCH"
+                          "PLAN_SWITCH",
+                          "ROLE_ENDED"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },

@@ -36,6 +36,7 @@ const itEvidencePurposes = [
   'SAAS_ISSUE_EVIDENCE',
   'LICENSE_KEY_EVIDENCE',
   'SEAT_CHANGE_EVIDENCE',
+  'ROLE_RIGHT_EVIDENCE',
 ] as const;
 const pdf = { fileName: 'hop-dong-k1.pdf', contentType: 'application/pdf', sizeBytes: 2 * MB, maxBytes: 10 * MB };
 

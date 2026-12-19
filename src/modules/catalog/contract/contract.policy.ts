@@ -58,6 +58,7 @@ const PURPOSE_ROLES: Record<DocumentPurpose, readonly string[]> = {
   SAAS_ISSUE_EVIDENCE: ['IT_ADMIN'],
   LICENSE_KEY_EVIDENCE: ['IT_ADMIN'],
   SEAT_CHANGE_EVIDENCE: ['IT_ADMIN'],
+  ROLE_RIGHT_EVIDENCE: ['IT_ADMIN'],
 };
 
 /** The purposes whose file is attached to a contract. */
@@ -83,6 +84,7 @@ const EVIDENCE_OWNER: Record<EvidencePurpose, EvidenceOwnerKind> = {
   SAAS_ISSUE_EVIDENCE: 'SAAS_ISSUE',
   LICENSE_KEY_EVIDENCE: 'LICENSE_KEY',
   SEAT_CHANGE_EVIDENCE: 'SUBSCRIPTION_LINE',
+  ROLE_RIGHT_EVIDENCE: 'LICENSE_ASSIGNMENT',
 };
 
 export function assertEvidenceOwnerPurpose(kind: EvidenceOwnerKind, purpose: EvidencePurpose): void {

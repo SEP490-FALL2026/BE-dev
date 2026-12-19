@@ -11,6 +11,7 @@ enum AssignmentSource {
   RENEWAL_CARRY
   // A service-account seat ended and written again as the personal seat of an IT Admin flagged as a machine account (QĐ-110m).
   MACHINE_ACCOUNT_CONVERSION
+  ROLE_RIGHT
 }
 
 enum AssignmentDateBasis {
@@ -235,6 +236,7 @@ enum RevocationSource {
   TRANSFER
   // The holder was granted another K1/K2 plan of the same application with "switch from" (GH-4, plan-switch).
   PLAN_SWITCH
+  ROLE_ENDED
 }
 
 enum RevocationCompletion {

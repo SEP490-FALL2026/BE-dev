@@ -24,7 +24,13 @@ export interface SeatOfMonth {
   renewedEnd: BusinessDate | null;
 }
 
-export type SeatInForceSource = 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
+export type SeatInForceSource =
+  | 'BASELINE'
+  | 'HANDOVER'
+  | 'REQUEST'
+  | 'RENEWAL_CARRY'
+  | 'MACHINE_ACCOUNT_CONVERSION'
+  | 'ROLE_RIGHT';
 
 /**
  * A seat of a pool of K2 seats on a subscription that is in force on a given business day, with its assignment source
