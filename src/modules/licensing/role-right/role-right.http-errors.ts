@@ -23,6 +23,10 @@ function roleRightException(error: RoleRightError | RoleRightEvidenceInvalidErro
       return new ApiException(HttpStatus.FORBIDDEN, FORBIDDEN_ERROR);
     case 'NOT_SPENDING_APPROVER':
       return refuse(HttpStatus.UNPROCESSABLE_ENTITY, failure.code, 'The beneficiary must be a spending approver.');
+    case 'BENEFICIARY_NOT_ELIGIBLE':
+      return refuse(HttpStatus.UNPROCESSABLE_ENTITY, failure.code, 'The beneficiary cannot receive a role right.', {
+        reason: failure.reason,
+      });
     case 'PAST_EXPECTED_END':
       return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
         ...VALIDATION_ERROR_BODY,
@@ -66,6 +70,7 @@ export const ROLE_RIGHT_ERROR_EXAMPLES = {
   SOURCE_NOT_FOUND: example({ code: 'SOURCE_NOT_FOUND' }),
   BENEFICIARY_NOT_FOUND: example({ code: 'BENEFICIARY_NOT_FOUND' }),
   NOT_SPENDING_APPROVER: example({ code: 'NOT_SPENDING_APPROVER' }),
+  BENEFICIARY_NOT_ELIGIBLE: example({ code: 'BENEFICIARY_NOT_ELIGIBLE', reason: 'ACCESS_BLOCKED' }),
   EXPECTED_END_REQUIRED: example({ code: 'EXPECTED_END_REQUIRED' }),
   EVIDENCE_INVALID: errorExampleOf(roleRightException(new RoleRightEvidenceInvalidError('NOT_FOUND'))),
   SOURCE_NOT_POOL: example({ code: 'SOURCE_NOT_POOL', reason: 'LINE_NOT_SERVING' }),

@@ -5,6 +5,7 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type { EmployeeRecord } from '../../organization/public/organization.types';
 import { AssignmentRepo, type RoleRightFacts } from '../assignment/assignment.repo';
 import type { RoleRightItem, RoleRightListQueryDto } from './role-right.dto';
 
@@ -20,6 +21,19 @@ export class RoleRightQueryService {
 
   today(tx?: DbTx) {
     return this.organization.businessToday(new Date(), tx);
+  }
+
+  async beneficiaryOf(
+    tx: DbTx,
+    employeeId: string,
+  ): Promise<{
+    employee: EmployeeRecord | null;
+    companyDomains: string[];
+  }> {
+    const employee = await this.organization.getEmployee(employeeId, tx);
+    const companyDomains = await this.organization.getCompanyEmailDomains(tx);
+
+    return { employee, companyDomains };
   }
 
   async itemOf(tx: DbTx, assignmentId: string): Promise<RoleRightItem> {

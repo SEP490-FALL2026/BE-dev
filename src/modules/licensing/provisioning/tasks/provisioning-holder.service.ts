@@ -6,6 +6,7 @@ import { IdentityAccessApi } from '../../../identity-access/public/identity-acce
 import { RequestPartyEligibilityApi } from '../../../identity-access/public/request-party-eligibility.api';
 import { EmployeeNotFoundError } from '../../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { beneficiaryGrantRefusal } from '../../assignment/assignment.policy';
 import {
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
@@ -17,7 +18,6 @@ import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensi
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
-import { beneficiaryGrantRefusal } from './provisioning-grant.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';

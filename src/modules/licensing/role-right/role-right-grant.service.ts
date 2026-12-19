@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -8,7 +9,9 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { EmployeeNotFoundError } from '../../organization/public/organization.errors';
+import type { EmployeeRecord } from '../../organization/public/organization.types';
 import { toAssignmentFailure } from '../assignment/assignment-conflicts.repo';
+import { beneficiaryGrantRefusal } from '../assignment/assignment.policy';
 import { AssignmentRepo, type NewAssignment } from '../assignment/assignment.repo';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
 import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
@@ -37,6 +40,9 @@ export class RoleRightGrantService {
       const { beneficiaryEmployeeId, expectedEndDate } = input;
       await this.lockBeneficiary(tx, beneficiaryEmployeeId);
       const today = await this.queries.today(tx);
+      const { employee } = await this.queries.beneficiaryOf(tx, beneficiaryEmployeeId);
+      if (!employee) throw new RoleRightError({ code: 'BENEFICIARY_NOT_FOUND' });
+      await this.requireEligibleBeneficiary(tx, employee, today);
       if (expectedEndDate && expectedEndDate < today) throw new RoleRightError({ code: 'PAST_EXPECTED_END' });
 
       const assignmentId = randomUUID();
@@ -103,6 +109,21 @@ export class RoleRightGrantService {
     }
     const approver = await this.identity.lockSpendingApproverAmong(tx, [employeeId]);
     if (approver !== employeeId) throw new RoleRightError({ code: 'NOT_SPENDING_APPROVER' });
+  }
+
+  private async requireEligibleBeneficiary(tx: DbTx, employee: EmployeeRecord, today: BusinessDate): Promise<void> {
+    const block = employee.status === 'ACTIVE' ? await this.identity.findDepartureBlock(employee.id, tx) : null;
+    const reason = beneficiaryGrantRefusal({
+      status: employee.status,
+      accessBlocked: block !== null && block.blockedFrom <= today,
+    });
+    if (reason) throw new RoleRightError({ code: 'BENEFICIARY_NOT_ELIGIBLE', reason });
+    if (employee.hireDate > today) {
+      throw new RoleRightError({ code: 'BENEFICIARY_NOT_ELIGIBLE', reason: 'NOT_STARTED' });
+    }
+    if (employee.employmentType !== 'STAFF' && employee.contractEndDate && employee.contractEndDate < today) {
+      throw new RoleRightError({ code: 'BENEFICIARY_NOT_ELIGIBLE', reason: 'CONTRACT_ENDED' });
+    }
   }
 
   private async attachEvidence(

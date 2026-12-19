@@ -5,6 +5,7 @@ type RoleRightFailure =
   | { code: 'BENEFICIARY_NOT_FOUND' }
   | { code: 'FORBIDDEN' }
   | { code: 'NOT_SPENDING_APPROVER' }
+  | { code: 'BENEFICIARY_NOT_ELIGIBLE'; reason: 'LEFT' | 'ACCESS_BLOCKED' | 'NOT_STARTED' | 'CONTRACT_ENDED' }
   | { code: 'PAST_EXPECTED_END' }
   | { code: 'EXPECTED_END_REQUIRED' }
   | {
