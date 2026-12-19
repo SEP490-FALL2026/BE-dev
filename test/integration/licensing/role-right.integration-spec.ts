@@ -6,14 +6,14 @@ import { bodyOf } from '../../support/api-body';
 import { declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { ProvisioningHarness } from '../../support/provisioning-harness';
+import { RevocationHarness } from '../../support/revocation-harness';
 import { lineWorld } from '../../support/w3-lines-world';
 
 const TODAY = '2026-12-20';
 const PATH = '/api/v1/role-rights';
 
 describe('role rights (integration, PostgreSQL)', () => {
-  const h = new ProvisioningHarness();
+  const h = new RevocationHarness();
   let approver: ApiAccount;
   let otherIt: ApiAccount;
 
@@ -124,6 +124,23 @@ describe('role rights (integration, PostgreSQL)', () => {
   const refuse = (response: request.Response, code: string, details?: object) => {
     expect(h.codeOf(response)).toBe(code);
     if (details) expect(h.detailsOf(response)).toEqual(details);
+  };
+
+  const evidenceAccess = async (originId: string, fileId: string, token: string, status: 200 | 404) => {
+    const query = { ownerKind: 'LICENSE_ASSIGNMENT', ownerId: originId };
+    const auth = { Authorization: `Bearer ${token}` };
+    const listed = await request(h.server()).get('/api/v1/evidence-files').query(query).set(auth);
+    const linked = await request(h.server()).post(`/api/v1/evidence-files/${fileId}/links`).query(query).set(auth);
+    expect(listed.status).toBe(status);
+    expect(linked.status).toBe(status);
+    if (status === 404) {
+      expect(h.codeOf(listed)).toBe('EVIDENCE_FILE.NOT_FOUND');
+      expect(h.codeOf(linked)).toBe('EVIDENCE_FILE.NOT_FOUND');
+      return;
+    }
+
+    expect(h.dataOf<{ items: Array<{ id: string }> }>(listed).items).toMatchObject([{ id: fileId }]);
+    expect(h.dataOf<{ url: string }>(linked).url).toEqual(expect.any(String));
   };
 
   beforeAll(async () => {
@@ -412,6 +429,30 @@ describe('role rights (integration, PostgreSQL)', () => {
     }
     const answer = await request(h.server()).get(PATH).set(h.as(otherIt)).expect(200);
     expect(h.dataOf<{ items: RoleRightItem[] }>(answer).items).toEqual([]);
+  });
+
+  it('VD-18 restricts the revoked K4 grant evidence to the current lot owner and Super Admin', async () => {
+    const lot = await k4(1, 1);
+    const fileId = await evidence();
+    const grant = h.dataOf<RoleRightItem>(await post(lot.source, fileId).expect(201));
+    const { taskId } = await h.open(grant.assignmentId, 'RETURN');
+    await h.claim(taskId).expect(200);
+    await h
+      .revoked(taskId, {
+        completion: 'KEY_DEACTIVATED',
+        evidence: 'Deactivated on the laptop',
+        keyDisposition: 'RETURN_TO_STORE',
+      })
+      .expect(200);
+    expect(await keysOf(lot.lotId)).toMatchObject([{ status: 'IN_STORE', assignment_id: null }]);
+    await h.ctx.sql.query('UPDATE license_lots SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      lot.lotId,
+      otherIt.employeeId,
+    ]);
+
+    await evidenceAccess(grant.assignmentId, fileId, otherIt.accessToken, 200);
+    await evidenceAccess(grant.assignmentId, fileId, h.it1.accessToken, 404);
+    await evidenceAccess(grant.assignmentId, fileId, h.admin, 200);
   });
 
   it('VD-27 (a) refuses a personal email address', async () => {
