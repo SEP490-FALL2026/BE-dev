@@ -1,14 +1,16 @@
-# PROMPT làn Neon — Đợt 4: làn S (đổi gói tại chỗ trong cùng thuê bao, R9) — SPEC 1.2, PLAN 1.2
+# PROMPT làn Neon — Đợt 4: làn S (đổi gói tại chỗ trong cùng thuê bao, R9) — SPEC 1.4, PLAN 1.4
 
-**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.2 > PLAN 1.2 > prompt này > skill > tài liệu repo. Trong SPEC: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng mục số nhỏ; một câu ở §15–§19 thay câu tương ứng ở §0–§14). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
+**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.4 > PLAN 1.4 > prompt này > skill > tài liệu repo. Trong SPEC: §23 > §22 > §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng mục số nhỏ; một câu ở §15–§19 thay câu tương ứng ở §0–§14). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
 
 Bạn code **làn S** (task S1 → S4): đổi gói K2 sang một dòng khác của **cùng kỳ thuê bao** — quyền mới `N` ghi lúc mở tác vụ cấp, giữ seat đích qua cột `switch_source_assignment_id`, đổi xảy ra **lúc hoàn tất** (kết thúc `L` ở `completedOn`, hoàn cam kết gói cũ). Đây là **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi). Làn T (Bảo) merge trước; làn S rebase lên `dev` sau khi T merge và sinh lại `openapi.json`.
 
 ## Điều kiện bắt đầu
 
-Sau `git fetch origin`: **Đợt 3b đã merge vào `dev`** — điều phối ghi SHA bắt đầu và **tên migration** ở PLAN "Bắt đầu" và trong tin nhắn giao việc. Thiếu một trong hai ⟹ không tạo nhánh; ghi `<dd/mm hh:mm> feat/d4-doi-goi CHƯA-BẮT-ĐẦU <lý do>` vào dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`, rồi dừng.
+Điều phối giao `<SHA_S>` (40 ký tự), `<N_OPENAPI>`, `<MIGRATION_D4>` **sau khi Đợt 3b tích hợp đủ và làn T đã merge**, khi bạn xong phần code Gói 2 sửa AI (`D18-AI`; Gói 2 vẫn ưu tiên). Sau `git fetch origin` kiểm trên `<SHA_S>` (SPEC §22.9, §23.7, §23.8): M1/M2 của 3b trong cây và sổ; `AssignmentRecord.roleRight` được map; `hasStandardDeadline` nhận `ROLE_ENDED`; DTO có `sharedPoolLines.roleRight`; `<MIGRATION_D4>` xếp sau migration cuối của sổ; số operation = `<N_OPENAPI>`. Thiếu / lệch ⟹ không tạo nhánh, ghi `<dd/mm hh:mm> feat/d4-doi-goi CHƯA-BẮT-ĐẦU <lý do>` vào dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`, dừng. Bước "rebase sau khi T merge" trong prompt này bỏ (bắt đầu sau T).
 
 ## Đọc trước
+
+- **SPEC §23 (Sửa 1.4) rồi §22 (Sửa 1.3) trước tiên**; PLAN "Sửa 1.4", "Sửa 1.3". Hai báo cáo `egm/25`, `egm/26`, `egm/27` chỉ là bằng chứng đối chiếu: làm đúng chỉ dẫn nêu đích danh trong §22–§23 (SPEC §23.10).
 
 Trong `docs/reviews/packages/d4-chu-va-doi-goi-2026-12-17/`:
 
@@ -26,9 +28,9 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 4. **S4** (test race 2 connection): commit, push, CI — mốc cuối; xanh ⟹ nightly trên SHA cuối (`gh workflow run nightly.yml --ref feat/d4-doi-goi -f ref=<SHA 40 ký tự>`).
 5. MUT-1, 2, 3, 5, 6, 8, 12, 13 (bảng SPEC §9) và **MUT-14, MUT-15, MUT-16** (MUT-16 ở §21.5; MUT-14, 15 thêm ở §15.11 / §16.3 / §16.7 / §18.4 — MUT-14 bắt VD-17 (c) lượt 2, MUT-15 bắt VD-28) — đúng danh sách PLAN "Làn S"; MUT-10, 11 thuộc làn T — trên `mut/d4-<n>` từ SHA xanh cuối; sau push mỗi nhánh chạy `gh workflow run ci.yml --ref mut/d4-<n>` (push không tự chạy CI — SPEC §20.3); chỉ ghi nhận khi đỏ đúng assertion VD đích; ghi link job đỏ và **tên test đỏ** (phải là VD đích ở cột "VD phải đỏ"), rồi xóa nhánh.
 6. Ghi `PROGRESS-D4-S.md` trong gói (mỗi task một dòng: commit, lệnh, kết quả; link CI / nightly / MUT; bảng `GAP-n`) và một dòng cuối `logs.txt`, rồi **dừng chờ điều phối review và merge**. Không mở PR, không merge.
-7. Khi điều phối báo làn T đã merge: `git fetch origin`, `git rebase origin/dev`, `pnpm openapi:export` (commit nếu đổi), `git push --force-with-lease origin feat/d4-doi-goi`, chạy CI lại; ghi SHA mới và run CI vào PROGRESS.
+7. (Bỏ theo SPEC §22.9: làn S bắt đầu sau khi T đã merge nên không rebase theo T. `dev` đổi trong lúc làm ⟹ hỏi điều phối trước khi rebase.)
 
-Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`. Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI.
+Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`. Trên máy `be-quick-check` + `pnpm test:integration -- <spec của task>` trên PostgreSQL 17 cô lập theo `test/README.md` (`D18-AL`).
 
 ### Migration (S1)
 
@@ -42,6 +44,10 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 - `ProvisioningGrantCompletion` giữ 8 dependency (`eslint.config.mjs`): `InPlaceSwitchCompletion` thay `OrganizationReadApi` (SPEC §15.3, §17.2).
 - **S3 — bảng đường đọc đầy đủ = §4.7 + §20.4 + §21** (Loại / Giữ / không áp dụng). SPEC §4.7: thấy **bất kỳ** đường đọc nào khác ngoài ba bảng đó lọc `license_assignments` theo người–kỳ hoặc tài khoản trên SHA bắt đầu ⟹ GAP vùng nhạy cảm, dừng task đó (không cần chứng minh nó thấy `N`).
 
+## Kiểm CI và MUT (SPEC §22.9, §23.7, §23.8)
+
+Ghi T0 trước dispatch; lấy run ID mới theo workflow, nhánh, `workflow_dispatch`; đối chiếu `headSha` với SHA vừa push; `gh run watch <ID> --exit-status -i 30`, **một run mỗi lần**. Nightly `-f ref=<SHA 40 ký tự>`. MUT chỉ đạt khi đỏ đúng assertion đích (bảng tiền tố `egm/26` #13) sau khi fixture / barrier hợp lệ; integration ưu tiên chạy máy, hoàn tác ngay. Ghi SHA, run ID, link job, tên test vào `PROGRESS-D4-S.md` trước khi xóa nhánh MUT.
+
 ## Skill
 
 - Mỗi task: `superpowers:executing-plans` + `superpowers:test-driven-development`.
@@ -50,7 +56,7 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 
 ## Luật cứng
 
-1. Làm đúng SPEC 1.2 (Đợt 4, làn S). Ghi `GAP-n` vào bảng GAP của `PROGRESS-D4-S.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC 1.4 (Đợt 4, làn S). Ghi `GAP-n` vào bảng GAP của `PROGRESS-D4-S.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
