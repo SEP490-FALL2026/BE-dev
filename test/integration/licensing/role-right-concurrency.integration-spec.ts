@@ -21,10 +21,10 @@ describe('role-right transaction ordering (integration, PostgreSQL)', () => {
         [period],
       )
     ).rows[0].id;
-  const grantBody = async (subscriptionLineId: string) => ({
+  const grantBody = async (subscriptionLineId: string, accountIdentifier = `${randomUUID()}@acme.vn`) => ({
     beneficiaryEmployeeId: approver.employeeId,
     source: { kind: 'SUBSCRIPTION_LINE', subscriptionLineId },
-    accountIdentifier: `${randomUUID()}@example.test`,
+    accountIdentifier,
     evidenceDocumentIds: [
       await insertPendingEvidence(h.ctx.sql, {
         organizationId: h.seed.organizationId,

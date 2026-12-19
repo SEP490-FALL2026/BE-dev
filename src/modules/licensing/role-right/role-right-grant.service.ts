@@ -14,7 +14,7 @@ import { toAssignmentFailure } from '../assignment/assignment-conflicts.repo';
 import { beneficiaryGrantRefusal } from '../assignment/assignment.policy';
 import { AssignmentRepo, type NewAssignment } from '../assignment/assignment.repo';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
-import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
+import { isCompanyAccount, normalizeAccountIdentifier } from '../public/account-identifier.policy';
 import { AssignmentConflictError } from '../public/licensing.errors';
 import type { RoleRightGrantDto, RoleRightItem } from './role-right.dto';
 import { RoleRightError, RoleRightEvidenceInvalidError } from './role-right.errors';
@@ -40,10 +40,12 @@ export class RoleRightGrantService {
       const { beneficiaryEmployeeId, expectedEndDate } = input;
       await this.lockBeneficiary(tx, beneficiaryEmployeeId);
       const today = await this.queries.today(tx);
-      const { employee } = await this.queries.beneficiaryOf(tx, beneficiaryEmployeeId);
+      const { employee, companyDomains } = await this.queries.beneficiaryOf(tx, beneficiaryEmployeeId);
       if (!employee) throw new RoleRightError({ code: 'BENEFICIARY_NOT_FOUND' });
       await this.requireEligibleBeneficiary(tx, employee, today);
       if (expectedEndDate && expectedEndDate < today) throw new RoleRightError({ code: 'PAST_EXPECTED_END' });
+      const account = input.accountIdentifier.trim();
+      if (!isCompanyAccount(account, companyDomains)) throw new RoleRightError({ code: 'PERSONAL_ACCOUNT' });
 
       const assignmentId = randomUUID();
       await this.attachEvidence(tx, actor, assignmentId, input.evidenceDocumentIds);
@@ -59,8 +61,8 @@ export class RoleRightGrantService {
         planId: source.planId,
         subscriptionId: source.subscriptionId,
         employeeId: beneficiaryEmployeeId,
-        accountIdentifier: input.accountIdentifier,
-        normalizedAccountIdentifier: normalizeAccountIdentifier(input.accountIdentifier),
+        accountIdentifier: account,
+        normalizedAccountIdentifier: normalizeAccountIdentifier(account),
         reason: null,
         costCenterId: null,
         owningDepartmentId: null,

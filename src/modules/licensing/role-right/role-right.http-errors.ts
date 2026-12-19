@@ -32,6 +32,12 @@ function roleRightException(error: RoleRightError | RoleRightEvidenceInvalidErro
         ...VALIDATION_ERROR_BODY,
         details: { issues: [{ code: 'custom', path: 'expectedEndDate' }] },
       });
+    case 'PERSONAL_ACCOUNT':
+      return refuse(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        failure.code,
+        'The account must belong to a company email domain.',
+      );
     case 'EXPECTED_END_REQUIRED':
       return refuse(HttpStatus.UNPROCESSABLE_ENTITY, failure.code, 'An expected end date is required.', {
         path: 'expectedEndDate',
@@ -71,6 +77,7 @@ export const ROLE_RIGHT_ERROR_EXAMPLES = {
   BENEFICIARY_NOT_FOUND: example({ code: 'BENEFICIARY_NOT_FOUND' }),
   NOT_SPENDING_APPROVER: example({ code: 'NOT_SPENDING_APPROVER' }),
   BENEFICIARY_NOT_ELIGIBLE: example({ code: 'BENEFICIARY_NOT_ELIGIBLE', reason: 'ACCESS_BLOCKED' }),
+  PERSONAL_ACCOUNT: example({ code: 'PERSONAL_ACCOUNT' }),
   EXPECTED_END_REQUIRED: example({ code: 'EXPECTED_END_REQUIRED' }),
   EVIDENCE_INVALID: errorExampleOf(roleRightException(new RoleRightEvidenceInvalidError('NOT_FOUND'))),
   SOURCE_NOT_POOL: example({ code: 'SOURCE_NOT_POOL', reason: 'LINE_NOT_SERVING' }),

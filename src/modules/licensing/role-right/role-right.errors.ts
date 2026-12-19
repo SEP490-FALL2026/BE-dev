@@ -7,6 +7,7 @@ type RoleRightFailure =
   | { code: 'NOT_SPENDING_APPROVER' }
   | { code: 'BENEFICIARY_NOT_ELIGIBLE'; reason: 'LEFT' | 'ACCESS_BLOCKED' | 'NOT_STARTED' | 'CONTRACT_ENDED' }
   | { code: 'PAST_EXPECTED_END' }
+  | { code: 'PERSONAL_ACCOUNT' }
   | { code: 'EXPECTED_END_REQUIRED' }
   | {
       code: 'SOURCE_NOT_POOL';
