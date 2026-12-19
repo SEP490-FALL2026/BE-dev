@@ -739,6 +739,7 @@ model LicenseLot {
   keys               LicenseKey[]
   charges            LicenseLotCharge[]
   purchaseInvoices   PurchaseInvoice[]
+  roleRightAssignments LicenseAssignment[]
 
   @@index([planId])
   @@index([workspaceId])

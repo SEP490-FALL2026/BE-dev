@@ -6,12 +6,7 @@ import type { SeatTarget } from '../../catalog/public/catalog.types';
 export type AssignmentKind = 'PERSONAL' | 'SERVICE';
 /** Where a seat came from; `RENEWAL_CARRY` is a seat carried to the period that renews its subscription (`QĐ-35c`). */
 export type AssignmentSource =
-  | 'BASELINE'
-  | 'HANDOVER'
-  | 'REQUEST'
-  | 'RENEWAL_CARRY'
-  | 'MACHINE_ACCOUNT_CONVERSION'
-  | 'ROLE_RIGHT';
+  'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION' | 'ROLE_RIGHT';
 export type AssignmentDateBasis = 'ACTUAL' | 'RECORDED';
 
 /** One seat held by one person on one subscription (or one internal plan) over `[effectiveFrom, validUntil)`. */
@@ -35,6 +30,9 @@ export interface AssignmentRecord {
   /** A personal seat of an IT Admin used for a machine account (`QĐ-110m`, `R-9`): INV-02 leaves it out; `machineAccountNote` says why. */
   isMachineAccount: boolean;
   machineAccountNote: string | null;
+  roleRight: boolean;
+  roleRightOriginId: string | null;
+  roleRightLotId: string | null;
   /** A personal right of a K1 plan: the months it commits to (1 or 12) and the day its billing counts from; null for every other right. */
   personalCommitmentMonths?: 1 | 12 | null;
   billingAnchorOn?: BusinessDate | null;
