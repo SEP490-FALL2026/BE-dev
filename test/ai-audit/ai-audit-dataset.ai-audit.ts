@@ -51,6 +51,7 @@ interface RunnerConfig {
   datasetRoot: string;
   layout: AuditLayout;
   outDir: string;
+  rawDir: string | null;
   run: string;
   features: AuditFeature[];
 }
@@ -61,6 +62,7 @@ interface RawLabelsFile {
 }
 
 interface CapturedCall {
+  locale?: string;
   httpStatus: number | null;
   parseStatus: string | null;
   textSource: 'PDF_TEXT' | 'OCR' | null;
@@ -68,6 +70,7 @@ interface CapturedCall {
   promptTokens: number | null;
   completionTokens: number | null;
   errorCode: string | null;
+  parsed?: unknown;
 }
 
 function readConfig(): RunnerConfig {
@@ -76,6 +79,7 @@ function readConfig(): RunnerConfig {
   const datasetRoot = process.env.AI_AUDIT_DATASET_ROOT?.trim();
   const layout = process.env.AI_AUDIT_LAYOUT?.trim();
   const outDir = process.env.AI_AUDIT_OUT_DIR?.trim();
+  const rawDirEnv = process.env.AI_AUDIT_RAW_DIR?.trim();
   const run = process.env.AI_AUDIT_RUN?.trim();
   if (!baseUrl || !token) throw new Error('AI_SERVICE_BASE_URL and AI_SERVICE_TOKEN must be set');
   if (!datasetRoot) throw new Error('AI_AUDIT_DATASET_ROOT must be set');
@@ -90,7 +94,16 @@ function readConfig(): RunnerConfig {
   for (const f of features) {
     if (!ALL_FEATURES.includes(f)) throw new Error(`Unsupported feature in AI_AUDIT_FEATURES: ${f}`);
   }
-  return { baseUrl, token, datasetRoot: resolve(datasetRoot), layout, outDir: resolve(outDir), run, features };
+  return {
+    baseUrl,
+    token,
+    datasetRoot: resolve(datasetRoot),
+    layout,
+    outDir: resolve(outDir),
+    rawDir: rawDirEnv ? resolve(rawDirEnv) : null,
+    run,
+    features,
+  };
 }
 
 function featureDirOf(cfg: RunnerConfig, feature: AuditFeature): string {
@@ -261,6 +274,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       preflight.set(feature, verifyManifestAndDataset(cfg, feature));
     }
     mkdirSync(cfg.outDir, { recursive: true });
+    if (cfg.rawDir) mkdirSync(cfg.rawDir, { recursive: true });
 
     jest
       .spyOn(OrganizationContextService.prototype, 'businessToday')
@@ -309,6 +323,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
     const invoiceRunner = h.ctx.app.get(InvoiceReadingRunService);
     const rows: Array<AuditCaseRow<InvoiceFinalOutput>> = [];
+    const rawRows: Array<Record<string, unknown>> = [];
 
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadInvoice = HttpAiServiceClient.prototype.readInvoice;
@@ -321,6 +336,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       try {
         const res = await origReadInvoice.call(this, req, sig);
         activeCalls.push({
+          locale: req.locale,
           httpStatus: 200,
           parseStatus: res.parseStatus,
           textSource: res.textSource ?? null,
@@ -328,11 +344,13 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           promptTokens: res.usage.promptTokens,
           completionTokens: res.usage.completionTokens,
           errorCode: null,
+          parsed: cfg.rawDir ? (res.parsed ?? null) : undefined,
         });
         return res;
       } catch (error) {
         const c = classifyClientError(error);
         activeCalls.push({
+          locale: req.locale,
           httpStatus: c.httpStatus,
           parseStatus: null,
           textSource: null,
@@ -340,6 +358,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           promptTokens: null,
           completionTokens: null,
           errorCode: c.errorCode,
+          parsed: null,
         });
         throw error;
       }
@@ -477,6 +496,22 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: fin,
             errorCode: reading.errorCode ?? selected?.errorCode ?? null,
           });
+          if (cfg.rawDir) {
+            rawRows.push({
+              feature: 'invoice',
+              id: rawLabel.id,
+              businessDate: data.businessDate,
+              selectedLocale: selected?.locale ?? null,
+              passes: activeCalls.map((call) => ({
+                locale: call.locale ?? null,
+                httpStatus: call.httpStatus,
+                parseStatus: call.parseStatus,
+                textSource: call.textSource,
+                errorCode: call.errorCode,
+                parsed: call.parsed ?? null,
+              })),
+            });
+          }
         } catch (error) {
           const c = classifyClientError(error);
           rows.push({
@@ -491,6 +526,15 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: null,
             errorCode: c.errorCode,
           });
+          if (cfg.rawDir) {
+            rawRows.push({
+              feature: 'invoice',
+              id: rawLabel.id,
+              businessDate: data.businessDate,
+              passes: activeCalls,
+              errorCode: c.errorCode,
+            });
+          }
         }
       }
     } finally {
@@ -499,6 +543,13 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
     const outPath = join(cfg.outDir, `invoice-run${cfg.run}.cases.jsonl`);
     writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    if (cfg.rawDir) {
+      writeFileSync(
+        join(cfg.rawDir, `invoice-run${cfg.run}.raw.jsonl`),
+        rawRows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+        'utf8',
+      );
+    }
     expect(rows).toHaveLength(data.labels.length);
   }, 1_800_000);
 
@@ -511,6 +562,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     await h.openedCycle(CEILING_SEED_YEAR);
 
     const rows: Array<AuditCaseRow<CeilingFinalOutput>> = [];
+    const rawRows: Array<Record<string, unknown>> = [];
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadCeiling = HttpAiServiceClient.prototype.readCeilingDecision;
     let lastCall: CapturedCall | null = null;
@@ -529,6 +581,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           promptTokens: res.usage.promptTokens,
           completionTokens: res.usage.completionTokens,
           errorCode: null,
+          parsed: cfg.rawDir ? (res.parsed ?? null) : undefined,
         };
         return res;
       } catch (error) {
@@ -541,6 +594,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           promptTokens: null,
           completionTokens: null,
           errorCode: c.errorCode,
+          parsed: null,
         };
         throw error;
       }
@@ -634,6 +688,17 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: fin,
             errorCode: errCode,
           });
+          if (cfg.rawDir) {
+            rawRows.push({
+              feature: 'ceiling',
+              id: rawLabel.id,
+              businessDate: FIXED_BUSINESS_DATE,
+              httpStatus: callSnap?.httpStatus ?? checkRes.status,
+              parseStatus: callSnap?.parseStatus ?? null,
+              errorCode: errCode,
+              parsed: callSnap?.parsed ?? null,
+            });
+          }
         } catch (error) {
           const c = classifyClientError(error);
           rows.push({
@@ -648,6 +713,15 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: null,
             errorCode: c.errorCode,
           });
+          if (cfg.rawDir) {
+            rawRows.push({
+              feature: 'ceiling',
+              id: rawLabel.id,
+              businessDate: FIXED_BUSINESS_DATE,
+              errorCode: c.errorCode,
+              parsed: null,
+            });
+          }
         }
       }
     } finally {
@@ -656,6 +730,13 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
     const outPath = join(cfg.outDir, `ceiling-run${cfg.run}.cases.jsonl`);
     writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    if (cfg.rawDir) {
+      writeFileSync(
+        join(cfg.rawDir, `ceiling-run${cfg.run}.raw.jsonl`),
+        rawRows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+        'utf8',
+      );
+    }
     expect(rows).toHaveLength(data.labels.length);
   }, 1_800_000);
 
@@ -669,6 +750,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const clients = h.ctx.app.get(AiServiceClients);
     const modelClient = clients.forMode('MODEL');
     const rows: Array<AuditCaseRow<AccessRequestFinalOutput>> = [];
+    const rawRows: Array<Record<string, unknown>> = [];
 
     for (const rawLabel of data.labels as Array<
       AccessRequestLabel & { request: { locale: 'vi' | 'en'; context: AnalysisContextV2 } }
@@ -683,6 +765,16 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       try {
         const signal = AbortSignal.timeout(clients.timeoutMs());
         const response = await modelClient.analyzeAccessRequest(reqPayload, signal);
+        if (cfg.rawDir) {
+          rawRows.push({
+            feature: 'access_request',
+            id: rawLabel.id,
+            businessDate: FIXED_BUSINESS_DATE,
+            httpStatus: 200,
+            parseStatus: response.parseStatus,
+            parsed: response.parsed ?? null,
+          });
+        }
         const checked =
           response.parseStatus === 'OK' && response.parsed ? postCheck(context, response.parsed, new Map()) : null;
 
@@ -774,11 +866,28 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           final: null,
           errorCode: c.errorCode,
         });
+        if (cfg.rawDir) {
+          rawRows.push({
+            feature: 'access_request',
+            id: rawLabel.id,
+            businessDate: FIXED_BUSINESS_DATE,
+            httpStatus: c.httpStatus,
+            errorCode: c.errorCode,
+            parsed: null,
+          });
+        }
       }
     }
 
     const outPath = join(cfg.outDir, `access_request-run${cfg.run}.cases.jsonl`);
     writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    if (cfg.rawDir) {
+      writeFileSync(
+        join(cfg.rawDir, `access_request-run${cfg.run}.raw.jsonl`),
+        rawRows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+        'utf8',
+      );
+    }
     expect(rows).toHaveLength(data.labels.length);
   }, 1_800_000);
 });
