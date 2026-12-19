@@ -111,6 +111,10 @@ export class SharedPoolService {
     private readonly gate: GrantRequestGateHook,
   ) {}
 
+  async isEnding(tx: DbTx, subscriptionId: string): Promise<boolean> {
+    return (await this.capacityRepo.endingAmong([subscriptionId], tx)).has(subscriptionId);
+  }
+
   /**
    * The subscriptions of the plan a seat can be taken from today: the grantable ones of the catalog (`getGrantableSubscriptions`) less those
    * the company recorded as cancelled, which the catalog still shows until the closing of the subscription is written (`A1C-02`, `QĐ-99i`).

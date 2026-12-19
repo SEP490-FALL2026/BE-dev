@@ -9,6 +9,8 @@ import { API_COVERAGE_BUDGET_LITE_STOCK } from './api-coverage-manifest-budget-l
 import { API_COVERAGE_BRV2 } from './api-coverage-manifest-brv2';
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
+  'GET /api/v1/role-rights',
+  'POST /api/v1/role-rights',
   ...API_COVERAGE_REDESIGN,
   ...API_COVERAGE_PROVISIONING_EVIDENCE,
   'GET /api/v1/cost-centers',

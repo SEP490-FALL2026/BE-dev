@@ -327,8 +327,8 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     });
 
     it('VD A-8 (SLA): transfer effective on a Saturday with due_on = that Saturday completed on Monday is late', async () => {
-      // Find a Saturday at least 14 days ago (disjoint from beforeAll transfers) so Monday = sat + 2 <= today.
-      let sat = addDays(today(), -15);
+      // The other recent transfer fixtures use dates up to 25 days ago, so pick an earlier Saturday.
+      let sat = addDays(today(), -26);
       while (new Date(`${sat}T00:00:00.000Z`).getUTCDay() !== 6) sat = addDays(sat, -1);
       const mon = addDays(sat, 2);
       const tr = await transfer(des.department, eng.department, desPool, 0);
