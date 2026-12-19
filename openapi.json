@@ -38816,7 +38816,7 @@
                       "error": {
                         "code": "ROLE_RIGHT.SOURCE_NOT_POOL",
                         "message": "The source cannot supply a role right.",
-                        "details": { "reason": "LINE_NOT_SERVING" },
+                        "details": { "reason": "APPLICATION_RETIRED" },
                         "requestId": "req_example"
                       }
                     }
@@ -38914,7 +38914,7 @@
             }
           },
           "422": {
-            "description": "Invalid input (VALIDATION_ERROR), beneficiary role, evidence, or missing expected end date.",
+            "description": "Invalid input (VALIDATION_ERROR), beneficiary, account, evidence, or missing expected end date.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -38938,6 +38938,29 @@
                       "error": {
                         "code": "ROLE_RIGHT.NOT_SPENDING_APPROVER",
                         "message": "The beneficiary must be a spending approver.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE": {
+                    "summary": "The beneficiary cannot receive a role right.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE",
+                        "message": "The beneficiary cannot receive a role right.",
+                        "details": { "reason": "ACCESS_BLOCKED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ROLE_RIGHT.PERSONAL_ACCOUNT": {
+                    "summary": "The account must belong to a company email domain.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ROLE_RIGHT.PERSONAL_ACCOUNT",
+                        "message": "The account must belong to a company email domain.",
                         "requestId": "req_example"
                       }
                     }

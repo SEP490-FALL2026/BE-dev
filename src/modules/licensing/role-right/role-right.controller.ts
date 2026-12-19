@@ -63,10 +63,12 @@ export class RoleRightController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'Invalid input (VALIDATION_ERROR), beneficiary role, evidence, or missing expected end date.',
+      description: 'Invalid input (VALIDATION_ERROR), beneficiary, account, evidence, or missing expected end date.',
       examples: [
         EXAMPLES.PAST_EXPECTED_END,
         EXAMPLES.NOT_SPENDING_APPROVER,
+        EXAMPLES.BENEFICIARY_NOT_ELIGIBLE,
+        EXAMPLES.PERSONAL_ACCOUNT,
         EXAMPLES.EVIDENCE_INVALID,
         EXAMPLES.EXPECTED_END_REQUIRED,
       ],

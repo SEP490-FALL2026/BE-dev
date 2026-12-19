@@ -73,6 +73,9 @@ export class RoleRightSourceService {
       throw new RoleRightError({ code: 'SOURCE_NOT_POOL', reason: 'LINE_NOT_SERVING' });
     }
     if (target.responsibleItAdminEmployeeId !== actor.employeeId) throw new RoleRightError({ code: 'FORBIDDEN' });
+    if (target.applicationStatus === 'RETIRED') {
+      throw new RoleRightError({ code: 'SOURCE_NOT_POOL', reason: 'APPLICATION_RETIRED' });
+    }
     if (target.seatCounting !== 'FIXED')
       throw new RoleRightError({ code: 'SOURCE_NOT_POOL', reason: 'MEMBER_COUNTED' });
     if (await this.pool.isEnding(tx, source.subscriptionId)) {
@@ -108,7 +111,10 @@ export class RoleRightSourceService {
     const lot = await this.lots.lockLot(tx, lotId);
     if (!lot) throw new RoleRightError({ code: 'SOURCE_NOT_FOUND' });
     if (lot.responsibleItAdminEmployeeId !== actor.employeeId) throw new RoleRightError({ code: 'FORBIDDEN' });
-    if (lot.planProvisioningType !== 'K4' || lot.keyBinding !== 'ACCOUNT' || lot.applicationStatus !== 'APPROVED') {
+    if (lot.applicationStatus !== 'APPROVED') {
+      throw new RoleRightError({ code: 'SOURCE_NOT_POOL', reason: 'APPLICATION_RETIRED' });
+    }
+    if (lot.planProvisioningType !== 'K4' || lot.keyBinding !== 'ACCOUNT') {
       throw new RoleRightError({ code: 'SOURCE_NOT_POOL', reason: 'NOT_ACCOUNT_KEY' });
     }
     if (lot.purpose === 'REQUEST')

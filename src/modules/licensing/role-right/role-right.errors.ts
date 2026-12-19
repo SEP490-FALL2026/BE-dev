@@ -11,7 +11,7 @@ type RoleRightFailure =
   | { code: 'EXPECTED_END_REQUIRED' }
   | {
       code: 'SOURCE_NOT_POOL';
-      reason: 'LINE_NOT_SERVING' | 'MEMBER_COUNTED' | 'SUBSCRIPTION_ENDING' | 'NOT_ACCOUNT_KEY';
+      reason: 'LINE_NOT_SERVING' | 'MEMBER_COUNTED' | 'SUBSCRIPTION_ENDING' | 'NOT_ACCOUNT_KEY' | 'APPLICATION_RETIRED';
     }
   | { code: 'NO_FREE_SEAT'; reason: 'NO_FREE_SEAT' | 'NO_FREE_KEY' | 'LOT_RESERVED_FOR_REQUEST' }
   | { code: 'NEXT_PERIOD_RECORDED'; nextPeriodStart: BusinessDate }

@@ -80,7 +80,7 @@ export const ROLE_RIGHT_ERROR_EXAMPLES = {
   PERSONAL_ACCOUNT: example({ code: 'PERSONAL_ACCOUNT' }),
   EXPECTED_END_REQUIRED: example({ code: 'EXPECTED_END_REQUIRED' }),
   EVIDENCE_INVALID: errorExampleOf(roleRightException(new RoleRightEvidenceInvalidError('NOT_FOUND'))),
-  SOURCE_NOT_POOL: example({ code: 'SOURCE_NOT_POOL', reason: 'LINE_NOT_SERVING' }),
+  SOURCE_NOT_POOL: example({ code: 'SOURCE_NOT_POOL', reason: 'APPLICATION_RETIRED' }),
   NO_FREE_SEAT: example({ code: 'NO_FREE_SEAT', reason: 'NO_FREE_SEAT' }),
   NEXT_PERIOD_RECORDED: example({ code: 'NEXT_PERIOD_RECORDED', nextPeriodStart: '2027-01-01' }),
   ALREADY_HELD: example({ code: 'ALREADY_HELD' }),
