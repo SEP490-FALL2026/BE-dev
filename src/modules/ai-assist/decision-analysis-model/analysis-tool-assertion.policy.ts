@@ -1,4 +1,5 @@
 import { keepsPlanPrefix, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
+import { stripNegationExceptions } from './analysis-negation.policy';
 
 const applicantUse =
   /^(?:(?:em|toi|minh) (?:(?:da|dang) )?(?:co|dung|su dung|giu)|i (?:have|use|hold|already (?:have|use|hold)))$/u;
@@ -15,7 +16,9 @@ export function allowsHeldConsistency(source: string, start: number, end: number
     /^(?:(?:khach hang|doi tac|ho) (?:(?:da|dang) )?(?:co|dung|su dung|giu)|(?:the )?(?:customer|partner|they) (?:has|have|uses?|holds?))\b/u;
   const denialBefore = /\b(?:chua|khong|chang|never|not|no)(?: [\p{L}\p{N}]+){0,2}$/u;
   const denialAfter = /^\s+(?:dau|chua|khong|not|never)\b/u;
-  return !otherSpeaker.test(before) && !denialBefore.test(before) && !denialAfter.test(after);
+  const beforeClean = stripNegationExceptions(before).replace(/\s+/gu, ' ').trim();
+  const afterClean = stripNegationExceptions(after);
+  return !otherSpeaker.test(before) && !denialBefore.test(beforeClean) && !denialAfter.test(afterClean);
 }
 
 const SENTENCE_SPAN = /[^.!?\n;]+(?:[.!?]+[)\]"'”’]*|;)?/gu;

@@ -295,4 +295,101 @@ describe('invoice PDF spans', () => {
       'FUTURE_ISSUE_DATE',
     ]);
   });
+
+  it('VD-43 downgrades quantity, unitPrice, amount and single-line fields on LINE_AMOUNT_MISMATCH', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'USD\nCloud Security Pro  12/2026  6  200.00  1,200.00\nSubtotal 1,200.00\nTotal 1,200.00',
+        header: {
+          ...parsed.header,
+          currency: span('USD'),
+          subtotal: span('1,200.00'),
+          taxTotal: null,
+          total: span('1,200.00'),
+        },
+        lines: [
+          {
+            description: span('Cloud Security Pro'),
+            quantity: span('12'),
+            unitPrice: span('200.00'),
+            amount: span('1,200.00'),
+            period: span('12/2026'),
+          },
+        ],
+      },
+      'en',
+      today,
+      'PDF_TEXT',
+    );
+    expect(reading.checks).toContain('LINE_AMOUNT_MISMATCH');
+    expect(reading.lines[0].quantity).toEqual({ status: 'NEEDS_CHECK', value: '12', reason: 'SUM_MISMATCH' });
+    expect(reading.lines[0].unitPrice).toEqual({ status: 'NEEDS_CHECK', value: '200', reason: 'SUM_MISMATCH' });
+    expect(reading.lines[0].amount).toEqual({ status: 'NEEDS_CHECK', value: '1200', reason: 'SUM_MISMATCH' });
+    expect(reading.fields.quantity).toEqual({ status: 'NEEDS_CHECK', value: '12', reason: 'SUM_MISMATCH' });
+    expect(reading.fields.unitPriceOriginal).toEqual({ status: 'NEEDS_CHECK', value: '200', reason: 'SUM_MISMATCH' });
+  });
+
+  it('VD-43b keeps quantity, unitPrice, and amount VERIFIED when line math matches', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'VND\nPlan Pro  2  750.000  1.500.000\nSubtotal 1.500.000\nTotal 1.500.000',
+        header: {
+          ...parsed.header,
+          currency: span('VND'),
+          subtotal: span('1.500.000'),
+          taxTotal: null,
+          total: span('1.500.000'),
+        },
+        lines: [
+          {
+            description: span('Plan Pro'),
+            quantity: span('2'),
+            unitPrice: span('750.000'),
+            amount: span('1.500.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      today,
+    );
+    expect(reading.checks).not.toContain('LINE_AMOUNT_MISMATCH');
+    expect(reading.lines[0].quantity).toEqual({ status: 'VERIFIED', value: '2' });
+    expect(reading.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '750000' });
+    expect(reading.lines[0].amount).toEqual({ status: 'VERIFIED', value: '1500000' });
+  });
+
+  it('VD-44 accepts negative taxTotal and taxLines amount on credit notes without signConflict', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText:
+          'VND\nCredit Plan  1  -1.500.000  -1.500.000\nSubtotal -1.500.000\nVAT 10% (150.000)\nTax -150.000\nTotal -1.650.000',
+        header: {
+          ...parsed.header,
+          currency: span('VND'),
+          subtotal: span('-1.500.000'),
+          taxTotal: span('-150.000'),
+          total: span('-1.650.000'),
+          taxLines: [{ label: span('VAT'), rate: span('10'), amount: span('(150.000)') }],
+        },
+        lines: [
+          {
+            description: span('Credit Plan'),
+            quantity: span('1'),
+            unitPrice: span('-1.500.000'),
+            amount: span('-1.500.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      today,
+    );
+    expect(reading.fields.taxTotal).toEqual({ status: 'VERIFIED', value: '-150000' });
+    expect(reading.taxLines?.[0].amount).toEqual({ status: 'VERIFIED', value: '-150000' });
+    expect(reading.signConflict).toBeUndefined();
+  });
 });
