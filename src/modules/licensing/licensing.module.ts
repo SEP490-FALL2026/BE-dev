@@ -30,6 +30,8 @@ import { AssignmentService } from './assignment/assignment.service';
 import { SubscriptionSeatUsageService } from './assignment/occupancy/seat-usage-occupancy.service';
 import { AssignmentsController } from './assignment/assignments.controller';
 import { RoleRightController } from './role-right/role-right.controller';
+import { RoleRightEndService } from './role-right/role-right-end.service';
+import { RoleRightEndSweeper } from './role-right/role-right-end.job';
 import { RoleRightEvidenceReadListener } from './role-right/role-right-evidence-read.listener';
 import { RoleRightGrantService } from './role-right/role-right-grant.service';
 import { RoleRightQueryService } from './role-right/role-right-query.service';
@@ -318,6 +320,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ExpiryRevocationRepo,
     ExpiryRevocationService,
     ExpiryRevocationSweeper,
+    RoleRightEndService,
+    RoleRightEndSweeper,
     ProvisioningExtensionService,
     ExpiryQueueRepo,
     ExpiryQueueService,

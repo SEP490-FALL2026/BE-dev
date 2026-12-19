@@ -155,6 +155,34 @@ export class AssignmentRepo {
     return row ?? null;
   }
 
+  /** Candidates mirror the gate's preference for a live task before a previous failure. */
+  openRoleRights(afterId: string | null, take: number): Promise<Array<{ id: string; employeeId: string }>> {
+    const cursor = afterId === null ? Prisma.empty : Prisma.sql`AND seat.id > ${afterId}::uuid`;
+    return this.prisma.$queryRaw<Array<{ id: string; employeeId: string }>>`
+      SELECT seat.id, seat.employee_id AS "employeeId"
+        FROM license_assignments seat
+       WHERE seat.role_right AND seat.kind = 'PERSONAL'
+         AND seat.failed_at IS NULL AND seat.cancelled_at IS NULL AND seat.valid_until IS NULL
+         ${cursor}
+         AND NOT EXISTS (
+           SELECT 1
+             FROM provisioning_tasks task
+             JOIN provisioning_task_reasons reason ON reason.task_id = task.id
+            WHERE task.assignment_id = seat.id AND task.kind = 'REVOKE'
+              AND reason.source = 'ROLE_ENDED' AND reason.reference_id = seat.id AND reason.withdrawn_at IS NULL
+              AND (
+                task.status NOT IN ('CLOSED_FAILED', 'CANCELLED')
+                OR (task.status = 'CLOSED_FAILED' AND NOT EXISTS (
+                  SELECT 1 FROM provisioning_tasks live
+                   WHERE live.assignment_id = seat.id AND live.kind = 'REVOKE'
+                     AND live.status NOT IN ('CLOSED_FAILED', 'CANCELLED')
+                ))
+              )
+         )
+       ORDER BY seat.id
+       LIMIT ${take}`;
+  }
+
   async listRoleRights(input: { scope: RoleRightScope; today: BusinessDate; page: number; pageSize: number }) {
     const { scope, today, page, pageSize } = input;
     const scopeFilter =
