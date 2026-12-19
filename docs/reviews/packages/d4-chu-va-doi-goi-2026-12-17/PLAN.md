@@ -1,4 +1,4 @@
-# PLAN Đợt 4 — bản 1.2 (đi cùng SPEC 1.2; SPEC mục số lớn thắng: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14) — 17/12/2026
+# PLAN Đợt 4 — bản 1.4 (đi cùng SPEC 1.4; SPEC mục số lớn thắng: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14) — 17/12/2026
 
 > - SPEC thắng PLAN. **Chưa giao code:** D4-20 đã chốt A (`D16-BA`); readiness 0.8 (`egm/19`) không còn Blocker — 0.9 sửa 2 Major + 1 Minor; chờ một lượt readiness xác nhận 0.9 rồi soạn prompt, rồi prompt.
 > - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI. Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`.
@@ -50,3 +50,21 @@ Thứ tự S1 → S2 → S3 → S4. Mốc CI: sau S1; **một mốc chung sau S3
 | Hoàn tất khóa Request sau tầng 8                                           | SPEC §8.1 các caller đã kiểm; VD-17 (b)                                                 |
 | Đụng Đợt 3b (`provisioning-grant-writer`, guard bất biến, helper chờ khóa) | Làn S bắt đầu sau Đợt 3b; guard và EXCLUDE chép bản mới nhất trên SHA bắt đầu           |
 | Làn T đổi chuỗi hàng loạt làm vỡ spec thông báo                            | T2 liệt kê đủ 5 spec; thân commit ghi từng `SPEC §3.2 #n`                               |
+
+## Sửa 1.3 (đi cùng SPEC §22; thắng mọi mục trên về điều kiện bắt đầu, tệp, kiểm)
+
+- **Bắt đầu** (`D18-AI`): T — sau Đợt 3b tích hợp đủ (P1, hai nhánh P2, PR sổ M1/M2), song song gói sửa AI; S — sau Đợt 3b **và** làn T merge, khi Neon xong phần code Gói 2. Điều phối điền `<SHA_T>`, `<SHA_S>`, `<N_OPENAPI>`, `<MIGRATION_D4>` (bảng "Bắt đầu" trên thay bằng điều kiện này). Bỏ bước "làn S rebase sau T".
+- **Integration trên máy** (`D18-AL`, thay câu "trên máy chỉ `be-quick-check`" ở đầu tệp): `be-quick-check` + `pnpm test:integration -- <spec của task>` trên PostgreSQL 17 cô lập (`test/README.md`); HTTP, nightly trên CI; MUT integration ưu tiên chạy máy.
+- **Tệp thêm cho task** (ngoài cột "Tệp được sửa" cũ):
+  - T2: `src/modules/audit/action-catalog/audit-action-catalog.policy.spec.ts`, `src/app/messages/requests-spend.messages.spec.ts` (tạo mới).
+  - S1: `prisma/migrations/<MIGRATION_D4>/migration.sql` (viết trực tiếp), `Dockerfile`, `src/modules/installation/public/recovery-target.policy.ts`, `src/modules/installation/migration-preflight/migration-preflight.repo.ts`, hai spec recovery, mục runbook recovery (SPEC §22.7).
+  - S2: `licensing/role-right/role-right-grant.service.ts`, `role-right.http-errors.ts` + spec (SPEC §22.3); `provisioning-grant-writer.service.spec.ts`, `provisioning-complete-lock.service.spec.ts`; cổng khóa Requests của SPEC §22.6 (tên thật trên `<SHA_S>` ghi PROGRESS); test HTTP `IN_PLACE` (VD-21 S).
+  - S3: `src/modules/licensing/machine-account/machine-account.policy.ts`, `machine-account.service.ts` + spec + mô tả OpenAPI route (SPEC §22.4).
+- **VD / MUT mới**: VD-32 (S2), VD-33 (S3), VD-34 (S3), VD-30(c) (S4), VD-35 (S2); MUT-17 → MUT-19. Bảng tiền tố test MUT theo SPEC §22.9.
+- **Bàn giao**: CI + nightly + MUT trên SHA cuối; coder dừng ở bàn giao, điều phối PR và merge.
+
+## Sửa 1.4 (đi cùng SPEC §23; thắng "Sửa 1.3")
+
+- **Điều kiện bắt đầu**: SPEC §23.7 (một quy tắc chung cho SPEC, PLAN, hai prompt; ghi tập `(method, path, operationId)`).
+- **Tệp thêm**: S1 theo §23.6 (`Dockerfile`, `recovery-target.policy.ts` + `.spec.ts`, `migration-preflight.repo.ts`, `test/integration/installation/recovery-target-facts.integration-spec.ts`, mục recovery `docs/guides/containers.md`); S2 theo §23.1 (`role-right-grant.service.ts`, `assignment.repo.ts`, tệp integration VD-32), §23.2 (`licensing.extension-points.ts`, `provisioning-grant-completion.service.ts`, `in-place-switch-completion.service.ts`, `access-request-grant.listener.ts`, `seat-release.repo.ts`, `access-request.repo.ts` + spec completion / listener), §23.9 (`test/http/requests/access-request-get.http-spec.ts`); S3 theo §23.4 (`pending-in-place-switch.ts`, `machine-account.policy.ts` + `.spec.ts`, `machine-account.controller.ts`, `openapi.json`); S4 `test/integration/licensing/plan-switch-in-place-race.integration-spec.ts` (§23.2); T4 `test/http/platform/openapi-descriptions-d4.http-spec.ts`, T5 `usage-overview.policy.spec.ts` (§23.9).
+- **Roster MUT**: SPEC §23.8 (T: MUT-10, 11; S: MUT-1, 2, 3, 5, 6, 8, 12–19).

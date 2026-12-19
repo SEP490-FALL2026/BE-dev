@@ -1,14 +1,16 @@
-# PROMPT làn Bảo — Đợt 4: làn T (chữ phía BE, R1–R5) — SPEC 1.2, PLAN 1.2
+# PROMPT làn Bảo — Đợt 4: làn T (chữ phía BE, R1–R5) — SPEC 1.4, PLAN 1.4
 
-**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.2 > PLAN 1.2 > prompt này > skill > tài liệu repo. Trong SPEC: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
+**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.4 > PLAN 1.4 > prompt này > skill > tài liệu repo. Trong SPEC: §23 > §22 > §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
 
 Bạn code **làn T** (task T1 → T5): đổi chữ hiển thị phía BE — nhãn audit (R1), chữ dịch máy và "seat" (R2), nhãn và mô tả tham số vận hành (R3), mô tả OpenAPI (R4), khoảng ngày tối đa 1 năm theo lịch (R5). Neon làm làn S (đổi gói tại chỗ) sau; **làn T merge trước làn S**.
 
 ## Điều kiện bắt đầu
 
-Sau `git fetch origin`: **Đợt 3 làn B đã merge vào `dev`** — điều phối ghi SHA bắt đầu ở PLAN "Bắt đầu" và trong tin nhắn giao việc. Chưa có SHA đó ⟹ không tạo nhánh; ghi `<dd/mm hh:mm> feat/d4-chu CHƯA-BẮT-ĐẦU <lý do>` vào dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`, rồi dừng.
+Điều phối giao `<SHA_T>` (40 ký tự) và `<N_OPENAPI>` **sau khi Đợt 3b tích hợp đủ** (P1, hai nhánh P2, PR sổ M1/M2) — `D18-AI`, chạy song song gói sửa AI. Sau `git fetch origin` kiểm: `<SHA_T>` là tổ tiên của `origin/dev`; `prisma/migrations/20261231010400_licensing_role_right_values/` và `…010500_licensing_role_right_flag/` có trong cây và hai dòng trong `scripts/verify/merged-migrations.txt`; số operation dưới `paths` của `openapi.json` = `<N_OPENAPI>`; tham số có đúng 33 khóa (SPEC §22.1). Thiếu / lệch ⟹ không tạo nhánh, ghi `<dd/mm hh:mm> feat/d4-chu CHƯA-BẮT-ĐẦU <lý do>` vào dòng cuối `"D:/FPT/FALL2026/NOTE MD/logs.txt"`, dừng.
 
 ## Đọc trước
+
+- **SPEC §23 (Sửa 1.4) rồi §22 (Sửa 1.3) trước tiên**; PLAN "Sửa 1.4", "Sửa 1.3". Hai báo cáo `egm/25`, `egm/26`, `egm/27` chỉ là bằng chứng đối chiếu: làm đúng chỉ dẫn nêu đích danh trong §22–§23 (SPEC §23.10).
 
 Trong `docs/reviews/packages/d4-chu-va-doi-goi-2026-12-17/`:
 
@@ -21,7 +23,7 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 
 1. `git switch -c feat/d4-chu <SHA bắt đầu>`.
 2. Mỗi task một commit (T1 → T5), chỉ sửa tệp ở cột "Tệp được sửa" / "Test được sửa / thêm" của task đó (PLAN "Làn T").
-3. Đổi DTO / mô tả ⟹ cùng commit `pnpm openapi:export`. Trên máy chỉ `be-quick-check`.
+3. Đổi DTO / mô tả ⟹ cùng commit `pnpm openapi:export`. Trên máy `be-quick-check` + `pnpm test:integration -- <spec của task>` trên PostgreSQL 17 cô lập theo `test/README.md` (`D18-AL`).
 4. Sau T5: push, `gh workflow run ci.yml --ref feat/d4-chu`; xanh ⟹ nightly trên SHA cuối (`gh workflow run nightly.yml --ref feat/d4-chu -f ref=<SHA 40 ký tự>`).
 5. MUT-10, MUT-11 (SPEC §9) trên `mut/d4-10`, `mut/d4-11` từ SHA xanh cuối; sau push mỗi nhánh chạy `gh workflow run ci.yml --ref mut/d4-<n>` (push không tự chạy CI — SPEC §20.3). Chỉ ghi nhận khi đỏ đúng assertion VD đích: MUT-10 ⟹ VD-18 (b), (g) (`ok: true`); MUT-11 ⟹ VD-18 (d) (`RANGE_TOO_LONG`). Ghi link job đỏ và tên test đỏ, rồi xóa nhánh.
 6. Ghi `PROGRESS-D4-T.md` trong gói (mỗi task một dòng: commit, lệnh, kết quả; link CI / nightly / MUT; bảng `GAP-n`) và một dòng cuối `logs.txt`, rồi **dừng chờ điều phối review và merge**. Không mở PR, không merge.
@@ -33,6 +35,10 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 - **T3 — `REVOCATION_DUE_WORKING_DAYS`:** áp câu điều kiện ở §3.3 theo `hasStandardDeadline` trên SHA bắt đầu.
 - Số dòng trong SPEC chỉ để tra trên `ff441d1aa`; khớp theo tệp + chuỗi / tên hàm bằng `git grep` trên SHA bắt đầu. Lệch ⟹ GAP (d).
 
+## Kiểm CI và MUT (SPEC §22.9, §23.7, §23.8)
+
+Ghi T0 trước dispatch; lấy run ID mới theo workflow, nhánh, `workflow_dispatch`; đối chiếu `headSha` với SHA vừa push; `gh run watch <ID> --exit-status -i 30`, **một run mỗi lần**. Nightly `-f ref=<SHA 40 ký tự>`. MUT chỉ đạt khi đỏ đúng assertion đích (bảng tiền tố `egm/26` #13) sau khi fixture / barrier hợp lệ; integration ưu tiên chạy máy, hoàn tác ngay. Ghi SHA, run ID, link job, tên test vào `PROGRESS-D4-T.md` trước khi xóa nhánh MUT.
+
 ## Skill
 
 - Mỗi task: `superpowers:executing-plans` + `superpowers:test-driven-development`.
@@ -40,7 +46,7 @@ Trong repo BE: `AGENTS.md`, `CONTRIBUTING.md`, `ARCHITECTURE.md`, `docs/rules/mo
 
 ## Luật cứng
 
-1. Làm đúng SPEC 1.2 (Đợt 4, làn T). Ghi `GAP-n` vào bảng GAP của `PROGRESS-D4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC 1.4 (Đợt 4, làn T). Ghi `GAP-n` vào bảng GAP của `PROGRESS-D4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
