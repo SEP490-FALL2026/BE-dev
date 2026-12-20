@@ -45,3 +45,9 @@ Từ checkout **đúng SHA release**: `scp scripts/ops/seed.sh .env.seed.example
 - Lỗi ở bước 3 sau DROP: giữ dịch vụ dừng, giữ dump, làm theo `seed.md` › "Phục hồi khi có dump"; không migrate deploy lên DB rỗng trước khi restore.
 - Deploy đỏ ở migrate: release cũ vẫn chạy; gửi log cho điều phối, **không** sửa tay schema.
 - Seed exit khác 0/2: giữ nguyên, gửi báo cáo; không reset lần nữa trước khi xem nguyên nhân.
+
+## Bổ sung 20/12 — Đợt 3b T5 (`D19-12`)
+
+- Deploy bản có T5 **trước 01/01/2027**. Job chốt seat-tháng chạy bằng mã cũ sau mốc này sẽ ghi ghế quyền theo vai vào phòng, rồi mã mới cộng thêm vào dòng kho: tính hai lần.
+- Kiểm sau deploy (chỉ đọc), kết quả phải là 0: `SELECT count(*) FROM seat_month_charges c JOIN license_assignments a ON a.id = c.assignment_id WHERE a.role_right;`
+- Khác 0 ⟹ dừng, báo điều phối để chốt lại các tháng đó.
