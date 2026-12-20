@@ -1,19 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { nthWorkingDayFrom } from '../../../src/core/working-days';
+import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
+import { RoleRightEndService } from '../../../src/modules/licensing/role-right/role-right-end.service';
+import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import type { RoleRightItem } from '../../../src/modules/licensing/role-right/role-right.dto';
 import type { ApiAccount } from '../../support/api-accounts';
 import { bodyOf } from '../../support/api-body';
+import { changeRoleTo } from '../../support/builders/account.builder';
 import { declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { ProvisioningHarness } from '../../support/provisioning-harness';
+import { RevocationHarness } from '../../support/revocation-harness';
 import { lineWorld } from '../../support/w3-lines-world';
 
 const TODAY = '2026-12-20';
 const PATH = '/api/v1/role-rights';
 
 describe('role rights (integration, PostgreSQL)', () => {
-  const h = new ProvisioningHarness();
+  const h = new RevocationHarness();
   let approver: ApiAccount;
   let otherIt: ApiAccount;
 
@@ -124,6 +129,23 @@ describe('role rights (integration, PostgreSQL)', () => {
   const refuse = (response: request.Response, code: string, details?: object) => {
     expect(h.codeOf(response)).toBe(code);
     if (details) expect(h.detailsOf(response)).toEqual(details);
+  };
+
+  const evidenceAccess = async (originId: string, fileId: string, token: string, status: 200 | 404) => {
+    const query = { ownerKind: 'LICENSE_ASSIGNMENT', ownerId: originId };
+    const auth = { Authorization: `Bearer ${token}` };
+    const listed = await request(h.server()).get('/api/v1/evidence-files').query(query).set(auth);
+    const linked = await request(h.server()).post(`/api/v1/evidence-files/${fileId}/links`).query(query).set(auth);
+    expect(listed.status).toBe(status);
+    expect(linked.status).toBe(status);
+    if (status === 404) {
+      expect(h.codeOf(listed)).toBe('EVIDENCE_FILE.NOT_FOUND');
+      expect(h.codeOf(linked)).toBe('EVIDENCE_FILE.NOT_FOUND');
+      return;
+    }
+
+    expect(h.dataOf<{ items: Array<{ id: string }> }>(listed).items).toMatchObject([{ id: fileId }]);
+    expect(h.dataOf<{ url: string }>(linked).url).toEqual(expect.any(String));
   };
 
   beforeAll(async () => {
@@ -414,6 +436,30 @@ describe('role rights (integration, PostgreSQL)', () => {
     expect(h.dataOf<{ items: RoleRightItem[] }>(answer).items).toEqual([]);
   });
 
+  it('VD-18 restricts the revoked K4 grant evidence to the current lot owner and Super Admin', async () => {
+    const lot = await k4(1, 1);
+    const fileId = await evidence();
+    const grant = h.dataOf<RoleRightItem>(await post(lot.source, fileId).expect(201));
+    const { taskId } = await h.open(grant.assignmentId, 'RETURN');
+    await h.claim(taskId).expect(200);
+    await h
+      .revoked(taskId, {
+        completion: 'KEY_DEACTIVATED',
+        evidence: 'Deactivated on the laptop',
+        keyDisposition: 'RETURN_TO_STORE',
+      })
+      .expect(200);
+    expect(await keysOf(lot.lotId)).toMatchObject([{ status: 'IN_STORE', assignment_id: null }]);
+    await h.ctx.sql.query('UPDATE license_lots SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      lot.lotId,
+      otherIt.employeeId,
+    ]);
+
+    await evidenceAccess(grant.assignmentId, fileId, otherIt.accessToken, 200);
+    await evidenceAccess(grant.assignmentId, fileId, h.it1.accessToken, 404);
+    await evidenceAccess(grant.assignmentId, fileId, h.admin, 200);
+  });
+
   it('VD-27 (a) refuses a personal email address', async () => {
     const sub = await subscription(1);
     const answer = await post(await line(sub), await evidence(), { accountIdentifier: 'a@gmail.com' }).expect(422);
@@ -449,6 +495,304 @@ describe('role rights (integration, PostgreSQL)', () => {
     );
     refuse(await post(source, await evidence()).expect(409), 'ROLE_RIGHT.SOURCE_NOT_POOL', {
       reason: 'APPLICATION_RETIRED',
+    });
+  });
+
+  describe('role end and renewal carry', () => {
+    const NEXT_PERIOD = '2027-01-01';
+    const adminAuth = () => ({ Authorization: `Bearer ${h.admin}` });
+    const roleOf = (account: ApiAccount, role: 'EMPLOYEE' | 'SPENDING_APPROVER') =>
+      changeRoleTo(h.ctx, h.admin, account.employeeId, role);
+    const sweep = (day = TODAY) => h.ctx.app.get(RoleRightEndService).sweep(new Date(`${day}T05:00:00.000Z`));
+    const tasksOf = async (id: string) =>
+      (
+        await h.ctx.sql.query<{ id: string; status: string; source: string; due_on: string | null }>(
+          `SELECT id, status::text, revocation_source::text AS source, to_char(due_on, 'YYYY-MM-DD') AS due_on
+             FROM provisioning_tasks WHERE assignment_id = $1 AND kind = 'REVOKE' ORDER BY created_at, id`,
+          [id],
+        )
+      ).rows;
+    const reasonsOf = async (taskId: string) =>
+      (
+        await h.ctx.sql.query<{ source: string; reference_kind: string; reference_id: string; withdrawn: boolean }>(
+          `SELECT source::text, reference_kind, reference_id, withdrawn_at IS NOT NULL AS withdrawn
+             FROM provisioning_task_reasons WHERE task_id = $1 ORDER BY source::text`,
+          [taskId],
+        )
+      ).rows;
+    const roleEndedReason = (id: string) => ({
+      source: 'ROLE_ENDED',
+      reference_kind: 'ROLE_RIGHT',
+      reference_id: id,
+      withdrawn: false,
+    });
+    const grantK2 = async (beneficiary = approver, subscriptionId?: string) => {
+      const source = subscriptionId ? await line(subscriptionId) : await k2(1);
+      const fileId = await evidence();
+      const granted = await post(source, fileId, { beneficiary: beneficiary.employeeId }).expect(201);
+
+      return { ...h.dataOf<RoleRightItem>(granted), fileId };
+    };
+    const renewableSubscription = async () =>
+      declareSubscription(h.ctx, h.it1.accessToken, {
+        planId: await h.plan('K2', 'PER_SEAT'),
+        kind: 'TERM',
+        billingCycle: 'ANNUAL',
+        purchasedQuantity: 1,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        noticeDeadline: '2026-12-25',
+        unitPrice: { amount: '1000000', currency: 'VND' },
+      });
+    const renew = (subscriptionId: string) =>
+      request(h.server())
+        .post('/api/v1/subscription-renewals')
+        .set(h.as(h.it1))
+        .send({
+          subscriptionId,
+          choice: 'RENEW',
+          proposedQuantity: 1,
+          outcome: 'AS_DECIDED',
+          nextPeriod: {
+            purchasedQuantity: 1,
+            unitPrice: { amount: '1000000', currency: 'VND' },
+            billingCycle: 'ANNUAL',
+            startDate: NEXT_PERIOD,
+            endDate: '2027-12-31',
+            autoRenew: false,
+            allowsMidTermReduction: false,
+          },
+        });
+    const successorOf = async (originId: string) =>
+      (
+        await h.ctx.sql.query<{
+          id: string;
+          subscription_id: string;
+          role_right: boolean;
+          role_right_origin_id: string | null;
+          role_right_lot_id: string | null;
+          granted_on: string | null;
+        }>(
+          `SELECT id, subscription_id, role_right, role_right_origin_id, role_right_lot_id,
+                  to_char(granted_on, 'YYYY-MM-DD') AS granted_on
+             FROM license_assignments WHERE predecessor_id = $1`,
+          [originId],
+        )
+      ).rows;
+    const listChain = async (account: ApiAccount, originId: string) => {
+      const answer = await request(h.server()).get(PATH).set(h.as(account)).query({ pageSize: 100 }).expect(200);
+
+      return h
+        .dataOf<{ items: RoleRightItem[] }>(answer)
+        .items.filter((item) => item.evidenceOwnerAssignmentId === originId);
+    };
+    const grantForDeparture = async (code: string, carry = false) => {
+      await roleOf(approver, 'EMPLOYEE');
+      const account = await h.account(code, await h.person(code), 'EMPLOYEE');
+      await roleOf(account, 'SPENDING_APPROVER');
+      try {
+        const subscriptionId = carry ? await renewableSubscription() : undefined;
+        const origin = await grantK2(account, subscriptionId);
+        if (subscriptionId) await renew(subscriptionId).expect(201);
+
+        return { account, origin };
+      } finally {
+        await roleOf(account, 'EMPLOYEE');
+      }
+    };
+    const departure = async (account: ApiAccount, assignmentId: string) => {
+      const record = await request(h.server())
+        .post('/api/v1/offboarding-cases')
+        .set(adminAuth())
+        .send({
+          employeeId: account.employeeId,
+          lastWorkingDay: TODAY,
+          accessBlockMode: 'WITH_LAST_DAY',
+          groundsNote: 'Approved departure decision',
+        })
+        .expect(201);
+      const id = h.dataOf<{ id: string }>(record).id;
+      pretendBusinessToday(h.ctx.app, '2026-12-21');
+      const evidenceDocumentId = await insertPendingEvidence(h.ctx.sql, {
+        organizationId: h.seed.organizationId,
+        appUserId: h.it1.appUserId,
+        purpose: 'ACCOUNT_LOCK_EVIDENCE',
+      });
+      const opened = await request(h.server())
+        .post(`/api/v1/offboarding-cases/${id}/revocations`)
+        .set(h.as(h.it1))
+        .send({
+          assignmentIds: [assignmentId],
+          accountLock: { note: 'Company account locked', evidenceDocumentIds: [evidenceDocumentId] },
+        })
+        .expect(200);
+      expect(h.dataOf(opened)).toMatchObject({ revocations: { created: 1, reasonAdded: 0 } });
+      const taskId = await h.liveTaskOf(assignmentId);
+      expect(taskId).not.toBeNull();
+
+      return { id, taskId: taskId as string };
+    };
+
+    it('VD-19 opens one ROLE_ENDED task with its reason and deadline across two sweeps', async () => {
+      const { assignmentId } = await grantK2();
+      await roleOf(approver, 'EMPLOYEE');
+      try {
+        await sweep();
+        const tasks = await tasksOf(assignmentId);
+        const parameters = h.ctx.app.get(OperatingParametersApi);
+        const days = Number(await parameters.getValue('REVOCATION_DUE_WORKING_DAYS'));
+        const daysOff = await parameters.getNonWorkingDates(TODAY, '2027-01-31');
+        expect(tasks).toMatchObject([
+          { status: 'QUEUED', source: 'ROLE_ENDED', due_on: nthWorkingDayFrom(TODAY, days, daysOff) },
+        ]);
+        expect(await reasonsOf(tasks[0].id)).toEqual([roleEndedReason(assignmentId)]);
+        await sweep();
+        expect(await tasksOf(assignmentId)).toEqual(tasks);
+        expect(await reasonsOf(tasks[0].id)).toEqual([roleEndedReason(assignmentId)]);
+      } finally {
+        await roleOf(approver, 'SPENDING_APPROVER');
+      }
+    });
+
+    it('VD-20 leaves the role right and the Slack baseline alone after reappointment', async () => {
+      const { assignmentId } = await grantK2();
+      const slack = await h.subscription(1, 'K2', { startDate: '2026-01-01', endDate: '2027-02-01' });
+      await h.ctx.sql.query(
+        `UPDATE applications SET name = 'Slack' WHERE id = (SELECT application_id FROM plans WHERE id = $1)`,
+        [await h.planOf(slack)],
+      );
+      const baseline = await h.seat({ subscriptionId: slack }, 'P1-APPROVER', '2026-12-01');
+      await roleOf(approver, 'EMPLOYEE');
+      await roleOf(approver, 'SPENDING_APPROVER');
+
+      await sweep();
+
+      expect(await tasksOf(assignmentId)).toEqual([]);
+      expect(await tasksOf(baseline)).toEqual([]);
+    });
+
+    it('VD-21 carries the role right, reads evidence at the correct period, and sweeps only the successor', async () => {
+      const subscriptionId = await renewableSubscription();
+      const origin = await grantK2(approver, subscriptionId);
+      await renew(subscriptionId).expect(201);
+      const successors = await successorOf(origin.assignmentId);
+      expect(successors).toMatchObject([
+        { role_right: true, role_right_origin_id: origin.assignmentId, role_right_lot_id: null, granted_on: null },
+      ]);
+      const [next] = successors;
+      expect(await h.assignmentRow(origin.assignmentId)).toMatchObject({ valid_until: NEXT_PERIOD });
+      await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+        next.subscription_id,
+        otherIt.employeeId,
+      ]);
+      await roleOf(approver, 'EMPLOYEE');
+      try {
+        expect(await listChain(h.it1, origin.assignmentId)).toMatchObject([
+          { assignmentId: origin.assignmentId, grantedOn: origin.grantedOn },
+        ]);
+        expect(await listChain(otherIt, origin.assignmentId)).toEqual([]);
+        await evidenceAccess(origin.assignmentId, origin.fileId, h.it1.accessToken, 200);
+        await evidenceAccess(origin.assignmentId, origin.fileId, otherIt.accessToken, 404);
+
+        await sweep();
+        expect(await tasksOf(origin.assignmentId)).toEqual([]);
+        expect(await tasksOf(next.id)).toMatchObject([{ source: 'ROLE_ENDED' }]);
+
+        pretendBusinessToday(h.ctx.app, NEXT_PERIOD);
+        expect(await listChain(otherIt, origin.assignmentId)).toMatchObject([
+          { assignmentId: next.id, grantedOn: origin.grantedOn },
+        ]);
+        expect(await listChain(h.it1, origin.assignmentId)).toEqual([]);
+        await evidenceAccess(origin.assignmentId, origin.fileId, otherIt.accessToken, 200);
+        await evidenceAccess(origin.assignmentId, origin.fileId, h.it1.accessToken, 404);
+      } finally {
+        pretendBusinessToday(h.ctx.app, TODAY);
+        await roleOf(approver, 'SPENDING_APPROVER');
+      }
+    });
+
+    it('VD-22 adds ROLE_ENDED to a carried seat departure task and preserves it on departure cancellation', async () => {
+      try {
+        const { account: person, origin } = await grantForDeparture('P2-APPROVER-22', true);
+        const [next] = await successorOf(origin.assignmentId);
+        const { id, taskId } = await departure(person, next.id);
+        await sweep('2026-12-21');
+        expect(await tasksOf(next.id)).toMatchObject([{ id: taskId, source: 'DEPARTURE' }]);
+        expect(await reasonsOf(taskId)).toEqual([
+          { source: 'DEPARTURE', reference_kind: 'OFFBOARDING_CASE', reference_id: id, withdrawn: false },
+          roleEndedReason(next.id),
+        ]);
+
+        await request(h.server())
+          .post(`/api/v1/offboarding-cases/${id}/cancellation`)
+          .set(adminAuth())
+          .send({
+            reason: 'Departure cancelled',
+            groundsNote: 'Decision cancelling the departure',
+          })
+          .expect(200);
+        expect(await reasonsOf(taskId)).toMatchObject([
+          { source: 'DEPARTURE', withdrawn: true },
+          roleEndedReason(next.id),
+        ]);
+        expect(await h.liveTaskOf(next.id)).toBe(taskId);
+      } finally {
+        pretendBusinessToday(h.ctx.app, TODAY);
+        await roleOf(approver, 'SPENDING_APPROVER');
+      }
+    });
+
+    it('VD-23 refuses to carry a seat with an open ROLE_ENDED task despite available capacity', async () => {
+      const subscriptionId = await renewableSubscription();
+      const { assignmentId } = await grantK2(approver, subscriptionId);
+      await roleOf(approver, 'EMPLOYEE');
+      try {
+        await sweep();
+        expect(await tasksOf(assignmentId)).toMatchObject([{ source: 'ROLE_ENDED' }]);
+        pretendBusinessToday(h.ctx.app, '2026-12-26');
+        const answer = await renew(subscriptionId).expect(409);
+        refuse(answer, 'SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS', { seats: 1 });
+        expect(await successorOf(assignmentId)).toEqual([]);
+      } finally {
+        pretendBusinessToday(h.ctx.app, TODAY);
+        await roleOf(approver, 'SPENDING_APPROVER');
+      }
+    });
+
+    it('VD-25 excludes a failed task by standing reason, then adds the reason to a live departure task', async () => {
+      try {
+        const { account: person, origin } = await grantForDeparture('P2-APPROVER-25');
+        const { assignmentId } = origin;
+        const { taskId: failed } = await h.open(assignmentId, 'DEPARTURE');
+        await h.claim(failed).expect(200);
+        await h.fail(failed, { reason: 'Provider error' }).expect(200);
+        await h.closeFailed(failed, { reason: 'Will resolve out of band' }).expect(200);
+        await h.ctx.sql.query(
+          `INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role, reference_kind, reference_id)
+           VALUES (gen_random_uuid(), $1, 'ROLE_ENDED', 'SYSTEM', 'ROLE_RIGHT', $2)`,
+          [failed, assignmentId],
+        );
+
+        const candidates = () => h.ctx.app.get(AssignmentRepo).openRoleRights(null, 200);
+        expect(await candidates()).not.toContainEqual({ id: assignmentId, employeeId: person.employeeId });
+        const failedReasons = await reasonsOf(failed);
+        await sweep();
+        expect(await tasksOf(assignmentId)).toMatchObject([
+          { id: failed, source: 'DEPARTURE', status: 'CLOSED_FAILED' },
+        ]);
+        expect(await reasonsOf(failed)).toEqual(failedReasons);
+
+        const { taskId } = await departure(person, assignmentId);
+        expect(await candidates()).toContainEqual({ id: assignmentId, employeeId: person.employeeId });
+        await sweep('2026-12-21');
+        expect(await reasonsOf(taskId)).toContainEqual(roleEndedReason(assignmentId));
+        expect(
+          (await tasksOf(assignmentId)).filter((task) => !['CLOSED_FAILED', 'CANCELLED'].includes(task.status)),
+        ).toMatchObject([{ id: taskId, source: 'DEPARTURE' }]);
+      } finally {
+        pretendBusinessToday(h.ctx.app, TODAY);
+        await roleOf(approver, 'SPENDING_APPROVER');
+      }
     });
   });
 });
