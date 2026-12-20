@@ -11,7 +11,7 @@
 | Neon chat 2 | `fix/d3b-cost-tests` `435aea788`, CI run `50650517902` đang chạy; chưa báo xong |
 | Neon chat 1 | `fix/ai-fix-g3` `585308ac8`, CI run `50650849168` đang chạy; sau đó một bộ `tune/` 3 lượt; AI khóa `c4c93804c` |
 | Đợt 4 | Làn T giao được ngay, chưa giao. Làn S chờ T và `fix/d3b-role-right-end` merge |
-| Đợt 5 | Astra đang nghiên cứu (chưa có kết quả) |
+| Đợt 5 | Có đề bài nghiên cứu, **chưa chạy xong lượt nào** |
 | Docs | `main` hơn `origin/main` 3 commit: `b1de0825`, `778c144b`, `ec21388d`. **Owner chưa push**, chờ đợt 7 |
 
 **Không đưa `dev` lên `main`** tới khi hai nhánh sửa 3b merge (`D20-3`). Bản có T5 deploy trước 01/01/2027 (`D19-12`, runbook `../2026-12-18/RUNBOOK-DEPLOY-DOT3.md`).
@@ -27,10 +27,14 @@
 
 ## 3. Việc của chat sau (theo thứ tự)
 
-1. **Lấy kết quả Codex chạy nền.** Hai lượt nối tiếp, có thể đã dừng cùng chat cũ. Thư mục `C:/Users/Asus/AppData/Local/Temp/claude/s/689286203306/scratchpad/`:
-   - Đợt 5: `d5.md`. Rỗng và không còn tiến trình `codex` ⟹ chạy lại bằng `D5-RESEARCH-BRIEF.md` (astra, `high`, chỉ đọc, `-C D:/FPT/FALL2026`).
-   - Docs đợt 7: `7.md`, worktree `docs7`. Rỗng ⟹ chạy lại bằng `docs-sync/PROMPT-DOCS-WAVE7-FIX-codex.md` (sol, `high`, `workspace-write`, trong worktree từ Docs `ec21388d`).
-2. **Docs đợt 7:** đọc diff, chạy đủ bộ kiểm, xuất PNG cần thiết, commit `Docs` ⟹ báo Owner push. Nguồn lỗi: `docs-sync/12-wave6-cross-review-astra.md`.
+1. **Chạy hai lượt Codex** (chat cũ đã dừng cả hai theo yêu cầu Owner, **chưa có kết quả nào**). Chạy nền, lượt sau nối tiếp lượt trước, chỉ đọc tệp báo cáo, không đọc log. `<BE>` = `D:/FPT/FALL2026/Code/BE-dev-software-license-management`, `<SP>` = scratchpad của chat mới; `git show origin/docs/coordinator-2026-12-20:<tệp>` để lấy đề bài nếu PR #276 chưa merge.
+   - Docs đợt 7 trước (Owner đang chờ push):
+     `git -C D:/FPT/FALL2026/Docs worktree add --detach <SP>/docs7 main`, rồi
+     `codex exec --sandbox workspace-write -m gpt-6.2-sol -c model_reasoning_effort="high" -C <SP>/docs7 -o <SP>/7.md - < PROMPT-DOCS-WAVE7-FIX-codex.md`
+     (đề bài ở `docs-sync/`; báo cáo lỗi nó đọc có sẵn ở `D:/FPT/FALL2026/.dev/docs/docs-sync-2026-12-20/`).
+   - Nghiên cứu Đợt 5:
+     `codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.3-astra -c model_reasoning_effort="high" -C D:/FPT/FALL2026 -o <SP>/d5.md - < D5-RESEARCH-BRIEF.md`
+2. **Docs đợt 7:** đọc diff, chạy đủ bộ kiểm, xuất PNG cần thiết, commit `Docs`, xóa worktree ⟹ báo Owner push. Nguồn lỗi: `docs-sync/12-wave6-cross-review-astra.md`.
 3. **Giao làn T** (nếu Owner chưa giao): `../../packages/d4-chu-va-doi-goi-2026-12-17/GIAO-LAN-T-2026-12-20.md`.
 4. **Review khi coder báo xong** (checklist 16 dòng, ≥ 5 đột biến, CI + nightly đúng SHA):
    - Neon T5: chỉ các mục trong `PROMPT-NEON-T5-FIX.md`; tự chạy MUT-15, MUT-16 ⟹ merge.
