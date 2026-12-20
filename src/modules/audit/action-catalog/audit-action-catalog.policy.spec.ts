@@ -61,6 +61,25 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
     expect(byAction.get('GHOST_SEAT.RECLAIM_OPENED')).toBe('Tạo luồng thu hồi ghế phần mềm nhàn rỗi');
   });
 
+  it('VD-20: uses updated R2 audit action labels while keeping action codes and SEAT_LEDGER.VENDOR_RECORDED unchanged', () => {
+    const byAction = new Map(AUDIT_ACTION_CATALOG.map((item) => [item.action, item.label]));
+
+    expect(byAction.get('DEVICE_ACTIVATION.OPENED')).toBe('Tạo việc kích hoạt trên thiết bị');
+    expect(byAction.get('LICENSE_ASSIGNMENT.RENEWAL_WINDOW_OPENED')).toBe(
+      'Bắt đầu thời gian được gửi yêu cầu gia hạn',
+    );
+    expect(byAction.get('INVOICE_DISCREPANCY.OPENED')).toBe('Ghi nhận sai lệch đối soát hóa đơn mua bản quyền');
+    expect(byAction.get('GHOST_SEAT.SUPERSEDED')).toBe('Đề xuất ghế nhàn rỗi được thay bằng hồ sơ mới hơn');
+    expect(byAction.get('GHOST_SEAT.ESCALATED')).toBe('Chuyển cấp trên xử lý đề xuất ghế nhàn rỗi quá hạn phản hồi');
+    expect(byAction.get('GHOST_SEAT.TIER_RAISED')).toBe('Nâng mức cảnh báo đề xuất ghế nhàn rỗi');
+    expect(byAction.get('DEVICE_CREDENTIAL.ROTATED')).toBe('Đổi khóa truy cập định kỳ của collector trên thiết bị');
+    expect(byAction.get('ACCESS_REQUEST.LINES_ROUTED')).toBe('Phân luồng duyệt các dòng của yêu cầu nhóm');
+    expect(byAction.get('DEPARTMENT_TRANSFER.GRACE_OPENED')).toBe(
+      'Mở thời gian ân hạn sử dụng phần mềm sau chuyển phòng ban (dữ liệu cũ)',
+    );
+    expect(byAction.get('SEAT_LEDGER.VENDOR_RECORDED')).toBe('Đối chiếu số seat với nhà cung cấp');
+  });
+
   it('sorts items by (module, action), filters by module, maps primary resourceType, and paginates cleanly', () => {
     const firstPage = auditActionPage({ page: 1, pageSize: 5 });
 

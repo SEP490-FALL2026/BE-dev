@@ -21,7 +21,7 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEPARTMENT_TRANSFER.GRACE_OPENED',
-    label: 'Mở thời gian ân hạn sử dụng phần mềm sau chuyển phòng ban',
+    label: 'Mở thời gian ân hạn sử dụng phần mềm sau chuyển phòng ban (dữ liệu cũ)',
     module: 'personnel',
     resourceTypes: ['DepartmentTransfer'],
     exemptFromWriterCheck: true,

@@ -27,7 +27,7 @@ export const OPTIMIZATION_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'GHOST_SEAT.ESCALATED',
-    label: 'Leo thang đề xuất ghế nhàn rỗi quá hạn phản hồi',
+    label: 'Chuyển cấp trên xử lý đề xuất ghế nhàn rỗi quá hạn phản hồi',
     module: 'optimization',
     resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
   },
@@ -111,13 +111,13 @@ export const OPTIMIZATION_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'GHOST_SEAT.SUPERSEDED',
-    label: 'Thay thế đề xuất ghế nhàn rỗi bởi hồ sơ mới hơn',
+    label: 'Đề xuất ghế nhàn rỗi được thay bằng hồ sơ mới hơn',
     module: 'optimization',
     resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
   },
   {
     action: 'GHOST_SEAT.TIER_RAISED',
-    label: 'Nâng cấp mức cảnh báo đề xuất ghế nhàn rỗi',
+    label: 'Nâng mức cảnh báo đề xuất ghế nhàn rỗi',
     module: 'optimization',
     resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
   },

@@ -75,7 +75,7 @@ export const DEVICES_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEVICE_CREDENTIAL.ROTATED',
-    label: 'Xoay vòng credential collector trên thiết bị',
+    label: 'Đổi khóa truy cập định kỳ của collector trên thiết bị',
     module: 'devices',
     resourceTypes: ['DeviceCredential'],
   },
