@@ -65,9 +65,7 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
     const byAction = new Map(AUDIT_ACTION_CATALOG.map((item) => [item.action, item.label]));
 
     expect(byAction.get('DEVICE_ACTIVATION.OPENED')).toBe('Tạo việc kích hoạt trên thiết bị');
-    expect(byAction.get('LICENSE_ASSIGNMENT.RENEWAL_WINDOW_OPENED')).toBe(
-      'Bắt đầu thời gian được gửi yêu cầu gia hạn',
-    );
+    expect(byAction.get('LICENSE_ASSIGNMENT.RENEWAL_WINDOW_OPENED')).toBe('Bắt đầu thời gian được gửi yêu cầu gia hạn');
     expect(byAction.get('INVOICE_DISCREPANCY.OPENED')).toBe('Ghi nhận sai lệch đối soát hóa đơn mua bản quyền');
     expect(byAction.get('GHOST_SEAT.SUPERSEDED')).toBe('Đề xuất ghế nhàn rỗi được thay bằng hồ sơ mới hơn');
     expect(byAction.get('GHOST_SEAT.ESCALATED')).toBe('Chuyển cấp trên xử lý đề xuất ghế nhàn rỗi quá hạn phản hồi');

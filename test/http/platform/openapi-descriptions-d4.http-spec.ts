@@ -55,7 +55,7 @@ function resolveSchema(document: OpenAPIObject, schema: SchemaLike | undefined):
   if (!schema) return undefined;
   if (schema.$ref) {
     const name = schema.$ref.split('/').pop();
-    const target = name ? (document.components?.schemas?.[name] as SchemaLike | undefined) : undefined;
+    const target = name ? document.components?.schemas?.[name] : undefined;
 
     return resolveSchema(document, target);
   }
