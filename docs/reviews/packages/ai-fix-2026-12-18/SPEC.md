@@ -1,4 +1,4 @@
-# SPEC 0.5 — Sửa AI gộp sau kiểm định (Trần, Hóa đơn, Phân tích Request) — 18/12/2026
+# SPEC 0.6 — Sửa AI gộp sau kiểm định (Trần, Hóa đơn, Phân tích Request) — 18/12/2026
 
 |                                |                                                                                                                                                                                                                        |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -458,8 +458,37 @@ Nền code đối chiếu: BE `origin/dev` `066f4d6a2`, AI `b0ec823c`.
 3. **Test BE R6:** bỏ chỉ dẫn "đổi R6" ở §13.11 mục 2 — `invoice-span-guards.policy.spec.ts` R6 không kiểm ô thuế nên **không đổi**. VD-44 assert trực tiếp `fields.taxTotal` và `taxLines[0].amount`.
 4. **Test AI prompt:** `tests/test_prompts.py` đổi hai import trực tiếp từ module v3/v5 sang v4/v6 (`access_request_analysis_v4`, `invoice_extraction_v6`) và chuỗi version; giữ các kỳ vọng nội dung còn đúng (kỳ vọng bị đổi ⟹ ghi GAP).
 
+### 13.13. Sửa 0.6 sau bộ chấm `tune/` đầu (20/12/2026, `D19-9`, `D19-10`; thắng §13.1–§13.12 ở các điểm dưới)
+
+Nguồn: `PROGRESS-AI-FIX-G3.md` (`439405fb4`) GAP-1 → GAP-3. Điều phối đã chạy thử cả hai luật trên `b7218cac8`: toàn bộ unit `ai-assist` xanh, trừ đúng VD-40 (mục 1 dưới đổi fixture).
+
+1. **Trần — ngày ký không có chủ đề (GAP-2, `D19-9`).** Trong `verifyCeilingSpans`: khi `year` **và** `ceilingAmountMinor` đều có trạng thái `NOT_FOUND` mà `signedOn` đang `VERIFIED` ⟹ `signedOn` thành `NEEDS_CHECK`, **giữ giá trị**. Một trong hai ô kia là `VERIFIED` hoặc `NEEDS_CHECK` ⟹ không đổi. Không sửa `ceiling_prompt.py`.
+   - **VD-40 đổi fixture:** span `year` = "2027" thay cho `null` (nguồn giữ nguyên "… Giao trần ngân sách năm 2027."); kỳ vọng `signedOn = 2027-01-12`, `VERIFIED` **không đổi**. Ghi `SPEC 0.6 §13.13.1` trong thân commit.
+2. **Phân tích — "có dùng … đâu mà …" (GAP-3, `D19-10`).** `CO_DUNG_DAU` nhận thêm ca chữ `đâu` **có dấu**, theo ngay sau là khoảng trắng và chữ `mà` trọn từ; phần sau `mà` tùy ý. Ca hiện có (`đâu`/`dau` ở cuối mệnh đề) giữ nguyên. **Không** mở cho chữ không dấu `dau ma` (trùng "lần đầu mà"). Không sửa gì khác ở phần phủ định.
+3. **CI (GAP-1).** Test `VD A-8 (SLA)` đỏ do ngày của fixture trùng nhau vào một số ngày; `dev` đã sửa ở #271. Merge `origin/dev` vào `fix/ai-fix-g3` (không rebase), không sửa test đó.
+4. **GAP-4** (quét mọi lần xuất hiện sau khi chuẩn hóa nháy), **GAP-5 → GAP-7**: duyệt.
+5. **Cổng `tune/`.** Prompt AI khóa ở `c4c93804c` (không chỉnh prompt nữa). Chạy **một bộ đủ 3 lượt** theo §13.11 mục 4. Đạt ⟹ nightly BE ⟹ khóa bốn SHA, bàn giao. Đỏ vì chất lượng ⟹ dừng, báo; không tự thêm vòng.
+
+| VD | Cho | Khi | Thì |
+| --- | --- | --- | --- |
+| VD-49 | Nguồn "Hà Nội, ngày 12 tháng 01 năm 2027" + thông báo lịch trực Tết; `year`, `ceilingAmount` = `null`, `signedOn` = "ngày 12 tháng 01 năm 2027" | `verifyCeilingSpans` | `signedOn = { value: '2027-01-12', status: 'NEEDS_CHECK' }`; hai ô kia `NOT_FOUND` |
+| VD-49b | Như VD-40 nhưng chỉ `ceilingAmount` = `null`, `year` = "2027" | như trên | `signedOn` vẫn `VERIFIED` |
+| VD-49c | Như VD-49 nhưng `year` là span không có trong nguồn (ra `NEEDS_CHECK`) | như trên | `signedOn` vẫn `VERIFIED` |
+| VD-50 | Fact `SAME_GROUP_HELD` (`TaskHive`); lý do "Tôi có dùng TaskHive đâu mà bảo trùng lặp"; model `CONTRADICTS`, quote = cả câu | `postCheck` | `CONTRADICTS`, quote giữ |
+| VD-50b | Như VD-50, model `CONSISTENT`, quote "Tôi có dùng TaskHive" | như trên | `SILENT` |
+| VD-50c | Lý do "Tôi có dùng TaskHive lần đầu mà thấy rất hợp"; model `CONSISTENT`, quote "Tôi có dùng TaskHive lần đầu" | như trên | `CONSISTENT` |
+| VD-50d | Lý do không dấu "Toi co dung TaskHive lan dau ma thay rat hop"; model `CONSISTENT`, quote "Toi co dung TaskHive lan dau" | như trên | `CONSISTENT` |
+
+| MUT | Đột biến | VD phải đỏ |
+| --- | --- | --- |
+| MUT-47 | Bỏ luật mục 1 | VD-49 |
+| MUT-48 | Mục 1 đổi "và" thành "hoặc" | VD-49b |
+| MUT-49 | Bỏ nhánh `đâu mà` | VD-50 |
+| MUT-50 | Nhánh mới nhận cả `dau ma` không dấu | VD-50d |
+
 ## 12. Lịch sử
 
+- 0.6 (20/12/2026): §13.13 — Trần hạ `signedOn` khi không có năm và số tiền; Phân tích nhận "có dùng … đâu mà"; VD-40 đổi fixture; VD-49 → VD-50d, MUT-47 → MUT-50; một bộ `tune/` 3 lượt.
 - 0.5 (19/12/2026): §13 Gói 3 sau chẩn đoán `DIAG-G3.md` (`D19-4`): Trần nhận ngày NĐ 30 không chữ "ngày" và hậu tố đơn vị tiền; Hóa đơn hạ ô dòng lệch tiền, thuế âm, `inv-prompt-v6`; Phân tích dùng chung ngoại lệ phủ định, chuẩn hóa nháy, `ara-prompt-v4`; `temperature 0` + `seed 42`; sửa nhãn `TN-ARA-15`; VD-40 → VD-48, MUT-40 → MUT-46; §13.11 sau readiness Gói 3 (cửa sổ tiền không vượt dòng, call site thuế âm, nháy chuẩn hóa 1–1, quy trình cổng `tune/`, fixture VD-43, allowlist, payload, fact code); §13.12 sau readiness lượt 2 (cắt `(` đầu dòng kế trong `normalizeAmountWindow`, khớp nháy hai bước, R6 không đổi, import test prompt).
 
 | Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
