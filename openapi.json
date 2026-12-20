@@ -91228,14 +91228,14 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           },
           {
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           },
           {
@@ -91351,7 +91351,7 @@
             }
           },
           "422": {
-            "description": "The query is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).",
+            "description": "The query is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91452,14 +91452,14 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           },
           {
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           },
           {
@@ -91564,7 +91564,7 @@
             }
           },
           "422": {
-            "description": "The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).",
+            "description": "The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91666,14 +91666,14 @@
             "name": "from",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           },
           {
             "name": "to",
             "required": false,
             "in": "query",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "description": "Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "schema": { "format": "date", "type": "string" }
           }
         ],
@@ -91777,7 +91777,7 @@
             }
           },
           "422": {
-            "description": "The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).",
+            "description": "The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
