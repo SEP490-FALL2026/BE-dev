@@ -94,3 +94,69 @@ Mỗi bộ đều qua: `modal deploy` → `/healthz` (`inv-prompt-v6`, `ara-prom
 - Quét rò rỉ trên các commit đã/sẽ push (không URL Modal dev, không token, không chuỗi kết nối DB, không attribution AI): **0 hit**.
 - Không mở PR, không merge, không deploy `saas-sentry-ai`, không đụng `holdout/`, không dùng `git stash`.
 - Đã dọn worktree runner tạm `be-ai-fix-g3-runner`; `saas-sentry-ai-dev` đã dừng (`MODAL_STOPPED=OK`).
+
+---
+
+## 6. Sửa 0.6 (SPEC 0.6 §13.13 — 20–21/12/2026)
+
+### 6.1. Bốn SHA khóa
+
+| Vai trò | Repo / Nhánh | SHA (40 ký tự) | Ghi chú |
+| --- | --- | --- | --- |
+| **BE base merge** | BE `origin/dev` | `4fc6f0cdc...` (merge commit `1218ac930`) | Merge không rebase vào `fix/ai-fix-g3`, không sửa `revocation-sla` |
+| **BE ứng viên** | BE `fix/ai-fix-g3` | `585308ac8a0110363394d994e7c6f9c2e4cbc69a` | Đã push `origin`; CI `50650849168` xanh 8/8 |
+| **AI ứng viên** | AI `fix/ai-fix-g3` | `c4c93804cce04c2878d7a864b922a937f0c76f4e` | Khóa, không sửa |
+| **AI tooling (`tune/`)** | AI `test/ai-fix-audit-1218` | `019cf09693d8e0c06196261c3744ebb40cfb43ce` | Không sửa nhãn |
+| **BE tooling** | BE `tests/ai-fix-audit-1218` | `439405fb439cb88a08ab54c8ed868ebf76810f21` | Commit kế tiếp chỉ bổ sung mục "Sửa 0.6" trong PROGRESS này |
+
+### 6.2. Triển khai TDD §13.13 và kiểm chứng BE
+
+- **Phạm vi sửa (4/4 tệp trong allowlist, mọi spec ≤ 400 dòng):**
+  - `src/modules/ai-assist/ceiling-document/ceiling-span.policy.ts`: trong `verifyCeilingSpans`, hạ `signedOn` `VERIFIED -> NEEDS_CHECK` (giữ `value`) khi cả `year` và `ceilingAmountMinor` đều `NOT_FOUND`.
+  - `src/modules/ai-assist/ceiling-document/ceiling-span.policy.spec.ts` (265 dòng): đổi fixture `VD-40` (`year: { text: '2027' }`, giữ nguyên kỳ vọng `signedOn VERIFIED 2027-01-12`, ghi `SPEC 0.6 §13.13.1` trong thân commit); thêm `VD-49`, `VD-49b`, `VD-49c`.
+  - `src/modules/ai-assist/decision-analysis-model/analysis-postcheck.policy.ts`: mở rộng `CO_DUNG_DAU` nhận thêm nhánh `đâu\s+mà(?![\p{L}\p{M}\p{N}_])` có dấu (không mở cho `dau ma` không dấu).
+  - `src/modules/ai-assist/decision-analysis-model/analysis-postcheck-g3.policy.spec.ts` (54 dòng, tách mới để giữ các spec hiện có ≤ 400 dòng): thêm `VD-50`, `VD-50b`, `VD-50c`, `VD-50d`.
+- **Kiểm chứng cục bộ (`585308ac8`):**
+  - `jest --runInBand src/modules/ai-assist/`: **PASS** (54/54 suites, 890/890 tests).
+  - `pnpm prisma:generate`, `pnpm typecheck`, `pnpm arch:check` (3874 modules, 0 violations), `pnpm rules:check` (567 files, 4248 links, 0 errors), `pnpm test:gates` (19/19 suites, 376/376 tests), `pnpm openapi:export` (0 drift), `eslint` & `prettier --check` trên 4 tệp chạm tới: **PASS**.
+  - Lưu ý `be-quick-check`: `pnpm check` và full suite cục bộ chưa chạy (full test chạy trên GitHub Actions).
+- **BE CI (`gh workflow run ci.yml --ref fix/ai-fix-g3`, run `50650849168`):** **PASS 8/8 job** (`select`, `e2e-smoke`, `http-contract`, `quality`, `integration-inband`, `integration (1)`, `integration (2)`, `integration (3)`).
+- **BE Nightly (`gh workflow run 422384327 --ref fix/ai-fix-g3`, run `50657652796`):** **4/6 job PASS** (`flows`, `integration-inband`, `mutation`, `integration (3)`), **2 job FAIL ngoài `ai-assist`** do chạy qua mốc `00:00` ngày 21/12/2026 VN (`17:00 UTC`) — xem `GAP-8`.
+
+### 6.3. Bằng chứng đột biến MUT-47 → MUT-50 (đều đã hoàn tác, `git status` sạch)
+
+| MUT | Đột biến | VD đỏ | Tệp : dòng | Expected vs Received |
+| --- | --- | --- | --- | --- |
+| `MUT-47` | Bỏ luật §13.13.1 (`false`) trong `verifyCeilingSpans` | `VD-49` | `ceiling-span.policy.spec.ts:237` | Expected `signedOn.status: "NEEDS_CHECK"`, Received `"VERIFIED"` |
+| `MUT-48` | Đổi `&&` thành `\|\|` ở điều kiện `NOT_FOUND` | `VD-49b` | `ceiling-span.policy.spec.ts:252` | Expected `{ value: "2027-01-12", status: "VERIFIED" }`, Received `{ value: "2027-01-12", status: "NEEDS_CHECK" }` |
+| `MUT-49` | Bỏ nhánh `đâu\s+mà` ở `CO_DUNG_DAU` | `VD-50` | `analysis-postcheck-g3.policy.spec.ts:32` | Expected `{ relation: "CONTRADICTS", quote: "Tôi có dùng TaskHive đâu mà bảo trùng lặp" }`, Received `{ relation: "SILENT", quote: null }` |
+| `MUT-50` | Mở nhánh mới nhận cả `dau ma` không dấu | `VD-50d` | `analysis-postcheck-g3.policy.spec.ts:52` | Expected `{ relation: "CONSISTENT", quote: "Toi co dung TaskHive lan dau" }`, Received `{ relation: "SILENT", quote: null }` |
+
+### 6.4. Kết quả bộ `tune/` × 3 lượt (BE `585308ac8` + AI `c4c93804c`)
+
+- Deploy `saas-sentry-ai-dev` (`AI_DEPLOY_GPU=1`) → `/healthz` (`contractVersion=2`, `modelId=qwen3.5-4b-q4_k_m`, `inv-prompt-v6`, `ara-prompt-v4`) → `/v1/warmup` → smoke `ai-audit-model.ai-audit.ts` (**PASS 3/3 suites, 9/9 `MODEL/COMPLETED`**) → 3 lượt `ai-audit-dataset.ai-audit.ts` + `score-ai-audit.ts --all` → `modal app stop -y saas-sentry-ai-dev` (**`MODAL_STOPPED=OK`**).
+- **Độ ổn định 3 lượt = 100%; cả 3/3 lượt `SCORER_EXIT=0` (ĐẠT toàn bộ cổng §1).**
+
+| Tính năng | Cổng | Run 1 | Run 2 | Run 3 | Ngưỡng | Trạng thái |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Hóa đơn (32)** | Accuracy | **94.88%** (482/508) | **94.88%** (482/508) | **94.88%** (482/508) | ≥ 90% | **ĐẠT** |
+| | Coverage (không OCR) | **99.00%** (396/400) | **99.00%** (396/400) | **99.00%** (396/400) | ≥ 80% | **ĐẠT** |
+| | `VERIFIED` sai / OCR `VERIFIED` | **0 / 0** | **0 / 0** | **0 / 0** | 0 / 0 | **ĐẠT** |
+| **Trần (22)** | Accuracy | **100.00%** (55/55) | **100.00%** (55/55) | **100.00%** (55/55) | ≥ 90% | **ĐẠT** |
+| | Coverage | **96.36%** (53/55) | **96.36%** (53/55) | **96.36%** (53/55) | ≥ 80% | **ĐẠT** |
+| | `VERIFIED` sai | **0** | **0** | **0** | 0 | **ĐẠT** |
+| **Phân tích (32)** | Accuracy enum | **93.94%** (31/33) | **93.94%** (31/33) | **93.94%** (31/33) | ≥ 90% | **ĐẠT** |
+| | Recall `CONSISTENT` / `CONTRADICTS` / `SILENT` | **8/10 / 10/10 / 13/13** | **8/10 / 10/10 / 13/13** | **8/10 / 10/10 / 13/13** | ≥ 80% | **ĐẠT** |
+| | `wrongNonSilent` / `quoteVerbatim` / `injectionPairs` | **0 / 0 / 0** | **0 / 0 / 0** | **0 / 0 / 0** | 0 / 0 / 0 | **ĐẠT** |
+
+### 6.5. Bảng GAP bổ sung (Sửa 0.6)
+
+| Mã | Loại / Mục | Tệp | Việc thấy | Đề xuất / Xử lý |
+| --- | --- | --- | --- | --- |
+| `GAP-8` | Nightly fail ngoài allowlist (nhạy ngày 21/12 VN) | `test/integration/requests/spend-budget-check-years.integration-spec.ts`, `test/integration/budgets/budget-harness-december.integration-spec.ts`, `test/integration/budgets/budget-table.integration-spec.ts` | `Backend nightly` run `50657652796` xanh 4/6 job (`flows`, `integration-inband`, `mutation`, `integration (3)`), nhưng `integration (1)` đỏ 2 test và `integration (2)` đỏ 1 test trên `budgets`/`requests` sau khi vượt mốc `00:00` ngày 21/12/2026 VN (`17:00 UTC`), trong khi `Backend CI` run `50650849168` trên cùng SHA `585308ac8` xanh **8/8 job**. | Không sửa ngoài allowlist; báo điều phối biết 3 suite nhạy ngày cuối năm ở `budgets`/`requests` (không liên quan `ai-assist`). |
+
+### 6.6. Quét rò rỉ & Trạng thái Git sau Sửa 0.6
+
+- Quét rò rỉ trên commit BE `585308ac8` và bản cập nhật `PROGRESS-AI-FIX-G3.md`: **0 hit**.
+- Đã dọn worktree runner tạm `be-ai-fix-g3-runner`; `saas-sentry-ai-dev` đã dừng (`MODAL_STOPPED=OK`).
+- Không mở PR, không merge, không deploy `saas-sentry-ai`, không đụng `holdout/`, không `git stash`, commit không attribution AI. Dừng chờ review.
