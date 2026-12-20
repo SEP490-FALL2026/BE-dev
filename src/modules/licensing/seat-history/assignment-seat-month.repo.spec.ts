@@ -10,6 +10,7 @@ describe('AssignmentSeatMonthRepo', () => {
       employeeId: 'employee',
       kind: 'PERSONAL',
       source: 'REQUEST',
+      roleRight: false,
       owningDepartmentId: null,
       validFrom: new Date('2027-03-15'),
       grantedOn: null,
@@ -42,5 +43,38 @@ describe('AssignmentSeatMonthRepo', () => {
 
     await expect(repo.seatsInForceOfPlans(['plan'], '2027-03-15')).resolves.toMatchObject([renewal]);
     await expect(repo.seatsOfPlans(['plan'], '2027-03-01', '2027-04-01')).resolves.toMatchObject([renewal]);
+  });
+
+  it('sets roleRight: true on both seat readers for a RENEWAL_CARRY row with role_right = true', async () => {
+    const base = {
+      subscriptionId: 'subscription',
+      planId: 'plan',
+      employeeId: 'employee',
+      kind: 'PERSONAL',
+      owningDepartmentId: null,
+      predecessorId: null,
+      validFrom: new Date('2027-03-01'),
+      grantedOn: null,
+      validUntil: null,
+      expectedEndDate: null,
+    };
+    const prisma = {
+      licenseAssignment: {
+        findMany: jest.fn().mockResolvedValue([
+          { ...base, id: 'rr-carry', source: 'RENEWAL_CARRY', roleRight: true },
+          { ...base, id: 'normal', source: 'BASELINE', roleRight: false },
+        ]),
+      },
+    } as unknown as PrismaService;
+    const chains = { grantsOfChains: jest.fn().mockResolvedValue(new Map()) } as unknown as AssignmentChainRepo;
+    const repo = new AssignmentSeatMonthRepo(prisma, chains);
+
+    const ofMonth = await repo.seatsOfPlans(['plan'], '2027-03-01', '2027-04-01');
+    const inForce = await repo.seatsInForceOfPlans(['plan'], '2027-03-15');
+
+    expect(ofMonth.find((s) => s.assignmentId === 'rr-carry')?.roleRight).toBe(true);
+    expect(ofMonth.find((s) => s.assignmentId === 'normal')?.roleRight).toBeUndefined();
+    expect(inForce.find((s) => s.assignmentId === 'rr-carry')?.roleRight).toBe(true);
+    expect(inForce.find((s) => s.assignmentId === 'normal')?.roleRight).toBeUndefined();
   });
 });
