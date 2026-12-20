@@ -1,6 +1,6 @@
 # PROMPT Neon — sửa T5 sau review (Đợt 3b P2-Neon) — 20/12/2026
 
-Review: `review/REVIEW-D3B-P2-NEON-T5-2026-12-19.md`. Mã T5 đúng SPEC; hai đột biến hợp lý chưa có test nào bắt. Tiếp trên `feat/d3b-cost` (từ `61a2c2fab`, worktree `be-d3b-cost`), không rebase.
+Review: `review/REVIEW-D3B-P2-NEON-T5-2026-12-19.md`. Mã T5 đúng SPEC; hai đột biến hợp lý chưa có test nào bắt. T5 đã merge vào `dev`. **Pull `origin/dev` mới nhất**, tạo nhánh `fix/d3b-cost-tests` từ đó (dùng lại worktree `be-d3b-cost` được), ghi SHA vào PROGRESS. Không làm tiếp trên `feat/d3b-cost`.
 
 ## Việc (chỉ các mục này)
 
@@ -20,7 +20,7 @@ Không sửa gì khác (không baseline, không màn review: đã ghi backlog 12
 
 ## Kiểm
 
-`be-quick-check`, `pnpm test:gates`, `pnpm arch:check`, integration `role-right-cost` trên Postgres 17 cô lập; push; CI rồi nightly trên SHA cuối. Ghi mục "Sửa sau review" vào `PROGRESS-D3B-P2-NEON.md` và một dòng `logs.txt` (`<dd/mm hh:mm> feat/d3b-cost sửa review <SHA7> CI <xanh|đỏ> <số GAP>`). Không mở PR, không merge. Dừng chờ review.
+`be-quick-check`, `pnpm test:gates`, `pnpm arch:check`, integration `role-right-cost` trên Postgres 17 cô lập; push; CI rồi nightly trên SHA cuối. Ghi mục "Sửa sau review" vào `PROGRESS-D3B-P2-NEON.md` và một dòng `logs.txt` (`<dd/mm hh:mm> fix/d3b-cost-tests <SHA7> CI <xanh|đỏ> <số GAP>`). Không mở PR, không merge. Dừng chờ review.
 
 ## Luật cứng
 

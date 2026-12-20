@@ -1,6 +1,6 @@
 # PROMPT Gói 3 — sửa sau bộ chấm `tune/` đầu (Neon) — SPEC 0.6 §13.13 — 20/12/2026
 
-**Thứ tự ưu tiên:** SPEC 0.6 (§13.13 thắng mọi mục trên) > prompt này > `PROMPT-G3-NEON.md` (nhánh, worktree, quy trình Modal dev, quét rò rỉ) > skill. Đọc SPEC §13.13 trên nhánh tài liệu `docs/coordinator-2026-12-19`.
+**Thứ tự ưu tiên:** SPEC 0.6 (§13.13 thắng mọi mục trên) > prompt này > `PROMPT-G3-NEON.md` (nhánh, worktree, quy trình Modal dev, quét rò rỉ) > skill. Đọc SPEC §13.13 trên `origin/dev` mới nhất (tài liệu đã merge). Code Gói 3 **chưa** vào `dev`: làm tiếp trên nhánh `fix/ai-fix-g3`.
 
 ## Việc
 

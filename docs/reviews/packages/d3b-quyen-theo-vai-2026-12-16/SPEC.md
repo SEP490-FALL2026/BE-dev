@@ -1,6 +1,6 @@
-# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.9 — 19/12/2026
+# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 1.0 — 20/12/2026
 
-> **Trạng thái:** bản 0.9 = 0.8 + §16 (sau review P1, `D19-1`…`D19-3`; §16 thắng mọi mục trên). Bản 0.8 = 0.7 + §15 (`egm/13`). Bản 0.7 = 0.6 + §14 (`egm/12`; §14 thắng §13). Bản 0.6 = 0.5 + §13 (`egm/11`; §13 thắng §12). Bản 0.5 = 0.4 + §12 (sửa theo readiness 0.4, `egm/10`; §12 thắng mọi mục trên). Bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). Readiness 0.8 đạt (`egm/14`): **giao code được** khi Đợt 3 đã merge hết.
+> **Trạng thái:** bản 1.0 = 0.9 + §17 (thôi vai lần nữa, `D20-2`; §17 thắng §3.5, §11.5 ở điểm nó nêu). Bản 0.9 = 0.8 + §16 (sau review P1, `D19-1`…`D19-3`; §16 thắng mọi mục trên). Bản 0.8 = 0.7 + §15 (`egm/13`). Bản 0.7 = 0.6 + §14 (`egm/12`; §14 thắng §13). Bản 0.6 = 0.5 + §13 (`egm/11`; §13 thắng §12). Bản 0.5 = 0.4 + §12 (sửa theo readiness 0.4, `egm/10`; §12 thắng mọi mục trên). Bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). Readiness 0.8 đạt (`egm/14`): **giao code được** khi Đợt 3 đã merge hết.
 >
 > - **Nền code:** `origin/dev` `30852d362`. Số dòng trong tài liệu chỉ để tra nhanh; coder tìm lại theo **tên hàm** trên SHA bắt đầu làm.
 > - **Điều kiện bắt đầu code:** Đợt 3 (`../d3-luat-request-2026-12-16/`, làn A-cat, A-req, B) đã merge hết vào `dev`. Điều phối ghi SHA bắt đầu và tên migration chính thức vào mục "Bắt đầu" của PLAN trước khi giao.
@@ -480,6 +480,44 @@ Ghi chú fixture: VD-26 (b) dựng bằng luồng nghỉ việc có sẵn hoặc
 - **CHECK `SERVICE` (Minor):** fixture thỏa các CHECK cũ của hàng `SERVICE` (`reason`, `cost_center_id`…) rồi assert SQLSTATE `23514` với `constraint = 'license_assignments_role_right_shape'`.
 - **VD-26 / MUT-12 — người giữ vai duy nhất (readiness lượt 2, `egm/18`):** mỗi tổ chức chỉ có **một** grant `SPENDING_APPROVER` (unique index). Bốn ca VD-26 dùng **chính người giữ vai của suite** (`P1-APPROVER`), mỗi ca một nguồn riêng; trước ca đặt trạng thái cần thử (`status = 'TERMINATED'` / dòng `employee_access_blocks` / `hire_date` ngày mai / `employment_type = 'CONTRACTOR'` + `contract_end_date` hôm qua) và **khôi phục trong `finally`** (xóa dòng block, trả `status`, `hire_date`, `employment_type`, `contract_end_date` cũ). Không tạo người giữ vai thứ hai.
 - **Ví dụ 409 duy nhất của `SOURCE_NOT_POOL`** trong `role-right.http-errors.ts` đổi sang `reason = 'APPLICATION_RETIRED'` (thay `LINE_NOT_SERVING`).
+
+## 17. Sửa 1.0 sau review P2 — thôi vai lần nữa (20/12/2026, `D20-2`; thắng §3.5, §11.5 ở các điểm dưới)
+
+**Vấn đề.** Người duyệt chi thôi vai, job mở `ROLE_ENDED`; người đó được cấp lại vai, IT đóng lỗi tác vụ; sau này thôi vai lần nữa thì job không mở thu hồi, vì tác vụ `CLOSED_FAILED` cũ vẫn chặn. Ghế giữ mãi, kho vẫn chịu tiền.
+
+**Luật.** Một lần IT đóng lỗi chỉ có giá trị cho lần thôi vai **trước đó**. Lần thôi vai xảy ra từ lúc đóng trở đi ⟹ mở tác vụ mới. Thứ tự tính theo **mốc thời gian đã lưu** (`role_grants.revoked_at` so với `provisioning_tasks.closed_at`), không theo thứ tự ghi xuống DB; hai mốc **bằng nhau** ⟹ mở (thừa một tác vụ tốt hơn giữ ghế mãi).
+
+1. **`IdentityAccessApi.lastSpendingApproverEndedAt(tx, employeeId): Promise<Date | null>`** (mới; đi theo đường `AccountRecordService` → `RoleGrantService` → `RoleGrantRepo`): `revoked_at` lớn nhất trong `role_grants` vai `SPENDING_APPROVER` của tài khoản thuộc nhân viên đó; không có ⟹ `null`. Đọc trong `tx`, sau `lockSpendingApproverAmong`. Không khóa thêm.
+2. **`OpenRevocationInput.reopenFailedClosedUntil?: Date | null`** (mới, tùy chọn): chỉ có nghĩa khi `noReopenAfterFailure: true`. Vắng hoặc `null` ⟹ như hiện có.
+3. **`RevocationReadRepo.findClosedFailedRevocationFor`** trả thêm `closedAt` (giữ sắp `closedAt` giảm dần: lần đóng lỗi **mới nhất**).
+4. **Cổng `RevocationOpeningQuery.lock`**: sau khi đã khóa và không có tác vụ sống, tìm được tác vụ đóng lỗi thì trả `existing` như cũ, **trừ khi** `reopenFailedClosedUntil` có giá trị và `failed.closedAt <= reopenFailedClosedUntil` ⟹ đi tiếp nhánh `pending` (mở tác vụ mới). So sánh nằm **sau khóa**, nên hai lượt quét cùng lúc chỉ mở một tác vụ, kể cả khi IT đóng lỗi xen giữa. Tác vụ sống luôn được ưu tiên như cũ. Nguồn khác không truyền trường này, hành vi không đổi.
+5. **`AssignmentRepo.openRoleRights`**: bỏ vế loại theo `CLOSED_FAILED`; chỉ loại hàng có tác vụ sống `L` mang lý do `ROLE_ENDED` còn đứng (`reference_id` = id hàng). Hàng chỉ có tác vụ đóng lỗi **là** ứng viên; cổng quyết.
+6. **`RoleRightEndService`**: sau khi xác nhận không còn giữ vai, đọc `lastSpendingApproverEndedAt` rồi gọi `RevocationService.open` như §3.5, vẫn `noReopenAfterFailure: true`, thêm `reopenFailedClosedUntil`.
+7. **Phạm vi theo hàng** (như §3.5 đang có): lần đóng lỗi gắn với **hàng**, không với chuỗi. Gia hạn tạo hàng kỳ mới ⟹ hàng đó được mở thu hồi riêng.
+8. Không đổi: `referenceKind`/`referenceId`, thứ tự khóa, hạn, migration, hợp đồng API. E4 (`D16-AJ`) giữ: cấp lại vai không tự rút tác vụ đang mở.
+
+**Đổi kỳ vọng VD-25 (a)** (`SPEC §17`): `openRoleRights` ở ca (a) nay **trả** hàng của A. Kỳ vọng còn lại giữ nguyên: `sweep` không thêm tác vụ, không thêm lý do. Fixture: `revoked_at` của A phải **trước** `closed_at` của tác vụ đóng lỗi.
+
+| VD | Cho | Khi | Thì |
+| --- | --- | --- | --- |
+| VD-29 | A giữ quyền theo vai K2; thôi vai ⟹ `sweep` mở T1; A được cấp lại vai; IT đóng lỗi T1; A thôi vai lần nữa | `sweep` hai lần | Lần 1: tác vụ `REVOKE` mới T2 nguồn `ROLE_ENDED`, hạn `REVOCATION_DUE_WORKING_DAYS`; T1 giữ `CLOSED_FAILED`, lý do không đổi. Lần 2: không thêm gì |
+| VD-29b | A thôi vai ⟹ T1; IT đóng lỗi T1; A vẫn không giữ vai | `sweep` | Không tác vụ / lý do mới |
+| VD-29c | Tiếp VD-29 (T2 đã có): IT đóng lỗi T2, A vẫn không giữ vai | `sweep` | Không tác vụ / lý do mới |
+| VD-29d | Như VD-29 nhưng dừng sau khi đóng lỗi T1, A **đang giữ** vai | `sweep` | Không tác vụ mới |
+| VD-29e (unit, cổng) | Không tác vụ sống, có tác vụ đóng lỗi `closedAt = t` | `lock` với `noReopenAfterFailure: true` và `reopenFailedClosedUntil` lần lượt vắng, `null`, `t − 1 ms`, `t`, `t + 1 ms` | `existing`, `existing`, `existing`, `pending`, `pending` |
+| VD-29f (unit, cổng) | Có tác vụ sống nguồn khác và tác vụ đóng lỗi `closedAt = t` | `lock` với `noReopenAfterFailure: true`, `reopenFailedClosedUntil = t − 1 ms` | `pending` kèm tác vụ sống đó (thêm lý do, không mở tác vụ mới) — tác vụ sống xét trước lần đóng lỗi |
+| VD-29g | Như VD-29, sau khi A thôi vai lần nữa | Hai `sweep` chạy song song (`Promise.all`) | Đúng một tác vụ `REVOKE` sống (T2) với một lý do `ROLE_ENDED` |
+| VD-29h | T1 trên hàng kỳ P1 đã `CLOSED_FAILED`, A vẫn không giữ vai; ghi gia hạn sang kỳ P2 (ngày như VD-23) | `sweep` | Hàng P2 có tác vụ `ROLE_ENDED` riêng; hàng P1 không có tác vụ / lý do mới (§17 mục 7) |
+
+VD-29 đỏ trên mã cũ ở assertion "có T2". VD-29b, VD-29d xanh sẵn trên mã cũ: chúng giữ hành vi, không phải bước đỏ.
+
+| MUT | Đột biến | VD phải đỏ |
+| --- | --- | --- |
+| MUT-18 | Service không truyền `reopenFailedClosedUntil` | VD-29 |
+| MUT-19 | Cổng bỏ so thời gian (có trường là mở) | VD-29b, VD-29e |
+| MUT-20 | `<=` thành `<` | VD-29e (ca `t`) |
+
+**Dựng VD-29 → VD-29d, VD-29g, VD-29h** ở tệp mới `test/integration/licensing/role-right-end-again.integration-spec.ts`: đổi vai bằng `PUT /api/v1/app-users/{id}/role`; đóng lỗi bằng chuỗi HTTP nhận việc → báo lỗi → đóng lỗi (`h.claim`, `h.fail`, `h.closeFailed`); không sửa bằng SQL. Trước mỗi `sweep` quyết định, assert thứ tự `revoked_at` và `closed_at` đã lưu. Đồng hồ ứng dụng là đồng hồ thật, các bước là các request nối tiếp.
 
 ## 10. Lịch sử
 

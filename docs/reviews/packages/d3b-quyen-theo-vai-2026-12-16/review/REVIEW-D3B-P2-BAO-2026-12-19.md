@@ -1,6 +1,6 @@
 # Review Đợt 3b P2-Bảo (T3, T4, T6) — `feat/d3b-role-right-2` @ `f5da6d1d1` (+ `a5727efc3` PROGRESS) — 19/12/2026
 
-Người review: chat điều phối 15. Kết luận: **cần sửa nhỏ trước merge** (R-2, không đụng mã sản phẩm; prompt `PROMPT-BAO-P2-FIX.md`). R-1 chờ Owner.
+Người review: chat điều phối 15. Kết luận: mã đúng SPEC 0.9; merge #274 theo quyết định Owner (`D20-3`) khi R-2 (đăng ký sweeper) chưa sửa. R-1 và R-2 sửa trên `fix/d3b-role-right-end` (`PROMPT-BAO-P2-FIX.md`); không release `main` trước đó.
 
 | #   | Bước | Trạng thái | Bằng chứng |
 | --- | ---- | ---------- | ---------- |
@@ -19,7 +19,7 @@ Người review: chat điều phối 15. Kết luận: **cần sửa nhỏ trư�
 | 13  | git show/grep đúng SHA | [x] | `lockSpendingApproverAmong` trả `string | null`; `contract-evidence-query.service.ts:16` chọn reader theo `kind` |
 | 14  | Lưu nguyên văn reviewer phụ | [x] | tệp ADVERSARIAL cùng thư mục |
 | 15  | Báo cáo trung thực | [x] | MUT-9 của Bảo làm trên biến thể fixture — điều phối tự chạy lại trên mã sản phẩm (dòng 10), bắt được |
-| 16  | Sau merge | [-] | Chưa merge |
+| 16  | Sau merge | [x] | #274 squash `8dae2b7a2`; cây `dev` sau #275 trùng bản gộp đã test cục bộ: typecheck, unit licensing + budgets 2129/2129, gate 376/376, integration role-right 39/39, tài liệu sinh không lệch; không migration |
 
 ## Ghi chú
 

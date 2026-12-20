@@ -1,31 +1,42 @@
-# PROMPT Bảo — sửa P2 sau review (Đợt 3b T3, T4, T6) — 20/12/2026
+# PROMPT Bảo — sửa sau review P2 + thôi vai lần nữa (Đợt 3b) — SPEC 1.0 §17 — 20/12/2026
 
-Review: `review/REVIEW-D3B-P2-BAO-2026-12-19.md`. Mã T3, T4, T6 đúng SPEC, đột biến bị bắt đủ. Còn thiếu các chỗ đăng ký mà repo đòi với mọi job mới. Tiếp trên `feat/d3b-role-right-2` (từ `a5727efc3`), không rebase.
+Review: `review/REVIEW-D3B-P2-BAO-2026-12-19.md`. P2 của bạn đã merge vào `dev`. **Pull `origin/dev` mới nhất**, tạo nhánh `fix/d3b-role-right-end` từ đó (ghi SHA vào PROGRESS). Không làm tiếp trên `feat/d3b-role-right-2`.
 
-## Việc (chỉ các mục này)
+**Ưu tiên:** SPEC 1.0 (§17 thắng §3.5, §11.5) > prompt này > skill.
 
-1. **`test/support/flows/flow-template.ts`**: thêm `RoleRightEndSweeper` (import từ `licensing/role-right/role-right-end.job`) vào `SWEEPER_OVERRIDES`, cạnh `ExpiryRevocationSweeper`. Thiếu dòng này thì job chạy thật trong test luồng có đồng hồ giả.
-2. **`docs/rules/security-jobs.md`**: sau đoạn `ExpiryRevocationSweeper` thêm một đoạn tiếng Anh cùng kiểu cho `RoleRightEndSweeper`: mỗi giờ một lượt, lượt đầu 5 phút sau khi khởi động, timer `unref`, chạy ở API; quét quyền theo vai còn mở của người không còn giữ `SPENDING_APPROVER` và hỏi cổng `RevocationService.open` với nguồn `ROLE_ENDED`; không mở lại khi IT đã đóng lỗi; chạy tay bằng `RoleRightEndService.sweep(now)`.
-3. **`src/modules/licensing/README.md`**: thêm mục ngắn về job thôi vai và listener đọc bằng chứng `LICENSE_ASSIGNMENT`.
-4. **VD-25 (a)**: thêm một assertion — lý do `ROLE_ENDED` có `reference_id` khác id của hàng thì `openRoleRights` **vẫn trả** hàng đó. Không đổi kỳ vọng hiện có. Tệp test không vượt giới hạn dòng của gate.
+## A. Thôi vai lần nữa (SPEC §17) — vùng thu hồi
 
-Không sửa mã sản phẩm, không migration, không `openapi.json`. Cần tệp khác ⟹ GAP, dừng.
+TDD theo §17: VD-29, VD-29e, VD-29f trước, rồi sửa mã theo mục 1–6, thêm VD-29b, VD-29c, VD-29d, VD-29g, VD-29h, đổi VD-25 (a) đúng như §17.
 
-## Đột biến (chạy máy, hoàn tác ngay)
+Được sửa:
+- `identity-access/accounts/role-grant.repo.ts`, `identity-access/accounts/role-grant.service.ts`, `identity-access/accounts/account-record.service.ts`, `identity-access/public/identity-access.api.ts`;
+- `licensing/public/licensing.types.ts` (chỉ trường mới), `licensing/provisioning/revocation-read.repo.ts`, `licensing/provisioning/revocation-opening-query/provisioning-revocation-opening-query.service.ts`;
+- `licensing/assignment/assignment.repo.ts` (chỉ `openRoleRights`), `licensing/role-right/role-right-end.service.ts`;
+- spec unit của các tệp trên; `role-right.integration-spec.ts` (chỉ VD-25; tệp chạm trần 800 dòng thì chuyển nguyên VD-25 sang tệp mới); tệp mới `role-right-end-again.integration-spec.ts`; `docs/generated/*` nếu gate đòi (commit riêng).
+
+Không migration, không `openapi.json`. Cần tệp khác ⟹ GAP, dừng.
+
+## B. Chỗ đăng ký còn thiếu
+
+1. `test/support/flows/flow-template.ts`: thêm `RoleRightEndSweeper` vào `SWEEPER_OVERRIDES`, cạnh `ExpiryRevocationSweeper`. Thiếu dòng này thì job chạy thật trong test luồng có đồng hồ giả.
+2. `docs/rules/security-jobs.md`: sau đoạn `ExpiryRevocationSweeper` thêm đoạn tiếng Anh cùng kiểu cho `RoleRightEndSweeper` (mỗi giờ, lượt đầu 5 phút sau khởi động, timer `unref`, chạy ở API; hỏi cổng `RevocationService.open` nguồn `ROLE_ENDED` cho quyền theo vai còn mở của người không còn giữ vai; luật mở lại §17; chạy tay bằng `RoleRightEndService.sweep(now)`).
+3. `src/modules/licensing/README.md`: mục ngắn về job thôi vai và listener đọc bằng chứng `LICENSE_ASSIGNMENT`.
+4. VD-25 (b): chèn vào tác vụ `DEPARTURE` **đang sống** một lý do `ROLE_ENDED` còn đứng mang `reference_id` khác id hàng, rồi assert `openRoleRights` **vẫn trả** hàng đó, trước khi `sweep`. Các kỳ vọng khác của (b) giữ nguyên.
+
+## Đột biến (trên mã sản phẩm thật, chạy máy, hoàn tác ngay)
 
 | MUT | Đột biến | Test phải đỏ |
 | --- | --- | --- |
-| MUT-17 | `openRoleRights` bỏ `reason.reference_id = seat.id` | VD-25 (a), assertion mới |
-
-Sửa trên **mã sản phẩm thật** trong worktree rồi hoàn tác, không dựng bản giả trong fixture.
+| MUT-17 | `openRoleRights` bỏ `reason.reference_id = seat.id` | assertion B.4 |
+| MUT-18, MUT-19, MUT-20 | SPEC §17 | SPEC §17 |
 
 ## Kiểm
 
-`be-quick-check`, `pnpm test:gates`, `pnpm arch:check`, `pnpm arch:docs:check`, integration 2 spec role-right trên Postgres 17 cô lập; push; CI rồi nightly trên SHA cuối. Ghi mục "Sửa sau review" vào `PROGRESS-D3B-P2-BAO.md` và một dòng log. Không mở PR, không merge. Dừng chờ review.
+`be-quick-check`, `pnpm test:gates`, `pnpm arch:check`, `pnpm arch:docs:check`, mọi spec integration `role-right*` trên Postgres 17 cô lập; push; CI rồi nightly trên SHA cuối. Ghi `PROGRESS-D3B-P2-BAO.md` mục "Sửa sau review" và một dòng log. Không mở PR, không merge. Dừng chờ review.
 
 ## Luật cứng
 
-1. Làm đúng SPEC 0.9. Ghi `GAP-n` vào bảng GAP của `PROGRESS-D3B-P2-BAO.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC 1.0. Ghi `GAP-n` vào bảng GAP của `PROGRESS-D3B-P2-BAO.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

@@ -1,6 +1,6 @@
 # Review Đợt 3b P2-Neon T5 — `feat/d3b-cost` @ `727cd8afd` (+ `61a2c2fab` PROGRESS) — 19/12/2026
 
-Người review: chat điều phối 15 (Opus). Kết luận: **CHƯA ĐẠT — cần sửa nhỏ (test) + Owner chốt F1/F2**. Không merge.
+Người review: chat điều phối 15. Kết luận: mã đúng SPEC 0.9; merge #275 theo quyết định Owner (`D20-3`) khi hai unit test bắt buộc chưa thêm. Thêm trên `fix/d3b-cost-tests` (`PROMPT-NEON-T5-FIX.md`); không release `main` trước đó.
 
 | #   | Bước | Trạng thái | Bằng chứng |
 | --- | ---- | ---------- | ---------- |
@@ -19,7 +19,7 @@ Người review: chat điều phối 15 (Opus). Kết luận: **CHƯA ĐẠT —
 | 13  | git show/grep đúng SHA | [x] | `countHoldingByHolder` (assignment.repo.ts:369-381) không lọc `role_right`; `baseline.service.ts:349`; `budget-review-query.service.ts:34-46` không có `roleRight` |
 | 14  | Lưu nguyên văn reviewer phụ | [x] | tệp ADVERSARIAL cùng thư mục |
 | 15  | Báo cáo trung thực | [x] | Chưa làm: chạy lại toàn bộ integration cục bộ (dựa CI); F3/F4/F6/F7 chỉ đọc code |
-| 16  | Sau merge | [-] | Chưa merge |
+| 16  | Sau merge | [x] | #275 squash `efe5e9587`; cây `dev` sau #275 trùng bản gộp đã test cục bộ: typecheck, unit licensing + budgets 2129/2129, gate 376/376, integration role-right 39/39, tài liệu sinh không lệch; không migration |
 
 ## Kiểm từng điểm Opus
 
