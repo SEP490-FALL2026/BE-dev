@@ -32,3 +32,7 @@ Người review: chat điều phối 15. Kết luận: mã đúng SPEC 0.9; merg
 | F5.1, F5.2 đột biến sống | **Đã xác nhận bằng chạy** | **Required — Neon thêm 2 unit test** |
 | F5.3 null→0 | Chưa chạy | Optional |
 | F6 làm tròn, F7 ghế dư, F8 README, F9 tham số tùy chọn | Đọc code đúng | Nit; F8 + F9 gộp vào lượt sửa |
+
+## Đính chính 20/12
+
+Dòng 4: lúc đánh `[x]` mới đọc một phần. Đã đọc hết diff test ngày 20/12. Một fixture cũ của `yearFigures` (`shared-pool-line-facts.service.spec.ts`) đổi số vì thêm `roleRightMinor: 500_000n` ⟹ tổng tăng đúng 500.000, đúng SPEC §11.2.

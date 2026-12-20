@@ -10,7 +10,7 @@
 
 | Làn | Điều kiện                   | SHA bắt đầu | Nhánh             | Tên migration |
 | --- | --------------------------- | ----------- | ----------------- | ------------- |
-| T   | Đợt 3 làn B merge vào `dev` | _(điền)_    | `feat/d4-chu`     | —             |
+| T   | Đợt 3 làn B merge vào `dev` | `4fc6f0cdc`    | `feat/d4-chu`     | —             |
 | S   | Đợt 3b merge vào `dev`      | _(điền)_    | `feat/d4-doi-goi` | _(điền)_      |
 
 ## Làn T (Bảo) — chữ BE

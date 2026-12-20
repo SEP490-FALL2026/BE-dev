@@ -10,6 +10,8 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
+> **Trạng thái 20/12/2026 (chat 15; thắng bảng 19/12 dưới ở các dòng nêu):** Đ3 + Đ3b đã merge `dev` (#274, #275), còn hai nhánh sửa; Đ4 làn T sẵn sàng giao (`GIAO-LAN-T-2026-12-20.md`); Đ5 đang nghiên cứu (astra); Gói 3 AI chờ kết quả `tune/` theo SPEC 0.6; Đ8 đợt 6 đã commit, đợt 7 sửa theo astra. Chi tiết `../coordinator/2026-12-20/HANDOFF-CHAT-15.md`.
+
 > **Trạng thái 19/12/2026 (chat điều phối 14 — thay dòng 16/12 dưới):**
 >
 > | Đợt                                             | Trạng thái                                                                                                                                                           | Còn lại                                                                                                                                  |

@@ -158,6 +158,7 @@ Theo gói gợi ý (18/12): hóa đơn 15 (+1 hóa đơn / seed), ngân sách 9,
 | 126 | `D3B-F3-FORECAST (20/12)` | Dự báo không có chi phí tương lai của ghế quyền theo vai. | `code` | `thấp` | `../packages/d3b-quyen-theo-vai-2026-12-16/review/REVIEW-D3B-P2-NEON-T5-2026-12-19.md` | sau Đợt 3b | mở |
 | 127 | `D3B-R1-SECOND-END (20/12)` | Thôi vai lần hai sau khi IT đóng lỗi tác vụ `ROLE_ENDED` lần một ⟹ job không mở thu hồi nữa. Làm ngay: SPEC 3b 1.0 §17 (`D20-2`), nhánh `fix/d3b-role-right-end`. | `code` | `vừa` | `../packages/d3b-quyen-theo-vai-2026-12-16/review/REVIEW-D3B-P2-BAO-2026-12-19.md` | sau Đợt 3b | mở |
 | 128 | `D3B-O-SWEEP (20/12)` | Job thôi vai: lỗi cổng lặp log mỗi giờ; tác vụ `ROLE_ENDED` chặn gia hạn tự động cả thuê bao; gia hạn qua Request không chép cờ (khó xảy ra). | `code` | `thấp` | `../packages/d3b-quyen-theo-vai-2026-12-16/review/REVIEW-D3B-P2-BAO-2026-12-19.md` | sau Đợt 3b | mở |
+| 129 | `SBF08-DECLARED-ADMIN (20/12)` | **IT Admin đã khai trong `workspace_admins` vẫn bị mở hồ sơ `NO_ASSIGNMENT`**; `QĐ-77d`, US-13-08, SBF-08 nói không mở. Code chỉ loại tài khoản khẩn cấp (`vendor-import-people.service.ts` `queueUnmatched`; `openMemberFindings` không xét admin). Chờ Owner chốt giải pháp seat quản trị (HANDOFF-CHAT-15 §4). | `code` | `vừa` | `../coordinator/2026-12-20/HANDOFF-CHAT-15.md` | chờ Owner | mở |
 
 ## Đã đóng, không đưa vào
 

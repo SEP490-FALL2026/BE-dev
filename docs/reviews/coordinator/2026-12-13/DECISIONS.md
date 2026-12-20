@@ -415,5 +415,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D20-1 | Dùng subagent Opus khi review code (thay `D18-F`) | Điều phối tự review và tự phản biện; chỉ dùng Opus khi quá nhiều việc / code, tối đa 1 cho cả đợt review; ghi vào `AGENTS.md` §4 bước 6a (Owner 20/12) |
 | D20-2 | 3b: thôi vai lần nữa sau khi IT đóng lỗi tác vụ lần trước | Sửa ngay, SPEC 3b 1.0 §17: lần thôi vai xảy ra sau lúc đóng lỗi thì mở tác vụ mới; Bảo làm trên `fix/d3b-role-right-end` (Owner 20/12) |
 | D20-3 | Merge 3b P2 và T5 trước khi xong phần sửa nhỏ | Merge tài liệu + hai làn vào `dev` để coder pull về làm tiếp; Gói 3 AI giữ ngoài `dev` vì chưa đạt cổng; không release `main` tới khi hai nhánh sửa merge (Owner 20/12) |
+| D20-4 | Effort khi review | Subagent Opus review code chạy `high`; điều phối review code ở `high` (Owner đặt); phản biện tài liệu / sơ đồ chạy `medium` (`AGENTS.md` §4 bước 6a; Owner 20/12) |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
