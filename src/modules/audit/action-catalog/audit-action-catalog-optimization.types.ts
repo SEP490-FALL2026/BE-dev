@@ -75,7 +75,7 @@ export const OPTIMIZATION_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'GHOST_SEAT.RECLAIM_OPENED',
-    label: 'Mở luồng thu hồi ghế phần mềm nhàn rỗi',
+    label: 'Tạo luồng thu hồi ghế phần mềm nhàn rỗi',
     module: 'optimization',
     resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
   },

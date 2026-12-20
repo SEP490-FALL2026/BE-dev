@@ -232,7 +232,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'PROVISIONING_TASK.REVOCATION_OPENED',
-    label: 'Mở tác vụ thu hồi bản quyền',
+    label: 'Tạo tác vụ thu hồi bản quyền',
     module: 'licensing',
     resourceTypes: ['ProvisioningTask'],
   },

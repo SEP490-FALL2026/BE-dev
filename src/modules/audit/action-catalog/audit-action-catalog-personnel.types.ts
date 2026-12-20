@@ -53,7 +53,7 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEPARTMENT_TRANSFER.REVOCATION_OPENED',
-    label: 'Mở tác vụ thu hồi bản quyền khi nhân sự chuyển phòng ban',
+    label: 'Tạo tác vụ thu hồi bản quyền khi nhân sự chuyển phòng ban',
     module: 'personnel',
     resourceTypes: ['DepartmentTransfer'],
   },
@@ -174,7 +174,7 @@ export const PERSONNEL_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'OFFBOARDING_CASE.REVOCATIONS_OPENED',
-    label: 'Mở loạt tác vụ thu hồi bản quyền khi nhân sự nghỉ việc',
+    label: 'Tạo loạt tác vụ thu hồi bản quyền khi nhân sự nghỉ việc',
     module: 'personnel',
     resourceTypes: ['OffboardingCase'],
   },

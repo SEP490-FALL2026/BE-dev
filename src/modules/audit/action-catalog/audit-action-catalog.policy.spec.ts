@@ -46,6 +46,21 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
     expect(actions.has('APP_USER.PASSWORD_CHANGED')).toBe(true);
   });
 
+  it('VD-20: uses updated R1 labels while keeping audit action codes unchanged', () => {
+    const byAction = new Map(AUDIT_ACTION_CATALOG.map((item) => [item.action, item.label]));
+
+    expect(byAction.get('PROVISIONING_TASK.REVOCATION_OPENED')).toBe('Tạo tác vụ thu hồi bản quyền');
+    expect(byAction.get('DEPARTMENT_TRANSFER.REVOCATION_OPENED')).toBe(
+      'Tạo tác vụ thu hồi bản quyền khi nhân sự chuyển phòng ban',
+    );
+    expect(byAction.get('OFFBOARDING_CASE.REVOCATIONS_OPENED')).toBe(
+      'Tạo loạt tác vụ thu hồi bản quyền khi nhân sự nghỉ việc',
+    );
+    expect(byAction.get('DEVICE_RETURN_TASK.OPENED')).toBe('Tạo tác vụ thu hồi thiết bị');
+    expect(byAction.get('DEVICE_STOP_REQUEST.CREATED')).toBe('Tạo yêu cầu ngừng sử dụng phần mềm trên thiết bị');
+    expect(byAction.get('GHOST_SEAT.RECLAIM_OPENED')).toBe('Tạo luồng thu hồi ghế phần mềm nhàn rỗi');
+  });
+
   it('sorts items by (module, action), filters by module, maps primary resourceType, and paginates cleanly', () => {
     const firstPage = auditActionPage({ page: 1, pageSize: 5 });
 
