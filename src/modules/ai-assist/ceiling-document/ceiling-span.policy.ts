@@ -234,9 +234,12 @@ export type VerifiedCeilingFields = Pick<
  * Ca nghi ngờ được phép ra `NEEDS_CHECK` thừa (an toàn), không được ra `VERIFIED` sai.
  */
 export function verifyCeilingSpans(parsed: CeilingDecisionParsedV2 | null, sourceText: string): VerifiedCeilingFields {
-  return {
-    year: verifyCeilingYear(parsed?.year, sourceText),
-    ceilingAmountMinor: verifyCeilingAmount(parsed?.ceilingAmount, sourceText),
-    signedOn: verifyCeilingSignedOn(parsed?.signedOn, sourceText),
-  };
+  const year = verifyCeilingYear(parsed?.year, sourceText);
+  const ceilingAmountMinor = verifyCeilingAmount(parsed?.ceilingAmount, sourceText);
+  const rawSignedOn = verifyCeilingSignedOn(parsed?.signedOn, sourceText);
+  const signedOn =
+    year.status === 'NOT_FOUND' && ceilingAmountMinor.status === 'NOT_FOUND' && rawSignedOn.status === 'VERIFIED'
+      ? { ...rawSignedOn, status: 'NEEDS_CHECK' as const }
+      : rawSignedOn;
+  return { year, ceilingAmountMinor, signedOn };
 }

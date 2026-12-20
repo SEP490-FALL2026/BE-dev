@@ -174,7 +174,7 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
   it('VD-40 verifies Vietnamese signedOn span without leading "ngày"', () => {
     const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nĐiều 1. Giao trần ngân sách năm 2027.';
     const result = verifyCeilingSpans(
-      { year: null, ceilingAmount: null, signedOn: { text: '12 tháng 01 năm 2027' } },
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: { text: '12 tháng 01 năm 2027' } },
       sourceText,
     );
     expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
@@ -226,5 +226,40 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
       'Trần: 1.200.000 (USD)',
     );
     expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NEEDS_CHECK' });
+  });
+
+  it('VD-49 downgrades VERIFIED signedOn to NEEDS_CHECK when both year and ceilingAmount are NOT_FOUND', () => {
+    const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nTHÔNG BÁO lịch trực Tết nguyên đán.';
+    const result = verifyCeilingSpans(
+      { year: null, ceilingAmount: null, signedOn: { text: 'ngày 12 tháng 01 năm 2027' } },
+      sourceText,
+    );
+    expect(result).toEqual({
+      year: { value: null, status: 'NOT_FOUND' },
+      ceilingAmountMinor: { value: null, status: 'NOT_FOUND' },
+      signedOn: { value: '2027-01-12', status: 'NEEDS_CHECK' },
+    });
+  });
+
+  it('VD-49b keeps signedOn VERIFIED when year is VERIFIED and only ceilingAmount is NOT_FOUND', () => {
+    const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nĐiều 1. Giao trần ngân sách năm 2027.';
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: { text: '12 tháng 01 năm 2027' } },
+      sourceText,
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+    expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NOT_FOUND' });
+    expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
+  });
+
+  it('VD-49c keeps signedOn VERIFIED when year is NEEDS_CHECK and ceilingAmount is NOT_FOUND', () => {
+    const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nTHÔNG BÁO lịch trực Tết nguyên đán.';
+    const result = verifyCeilingSpans(
+      { year: { text: '2099' }, ceilingAmount: null, signedOn: { text: 'ngày 12 tháng 01 năm 2027' } },
+      sourceText,
+    );
+    expect(result.year).toEqual({ value: null, status: 'NEEDS_CHECK' });
+    expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NOT_FOUND' });
+    expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
   });
 });
