@@ -104,12 +104,12 @@ flowchart BT
   installation -->|2| policies
   installation -->|2| requests
   licensing -->|41| audit
-  licensing -->|139| catalog
+  licensing -->|142| catalog
   licensing -->|2| finance
-  licensing -->|23| identity_access
+  licensing -->|24| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|82| organization
+  licensing -->|83| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import

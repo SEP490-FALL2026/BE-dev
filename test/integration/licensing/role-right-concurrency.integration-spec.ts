@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
+import { RoleRightEndService } from '../../../src/modules/licensing/role-right/role-right-end.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
@@ -189,6 +190,53 @@ describe('role-right transaction ordering (integration, PostgreSQL)', () => {
         second: rightFirst ? email : grant,
       });
       expect([one.status, two.status]).toEqual(rightFirst ? [201, 200] : [200, 201]);
+    },
+  );
+
+  it.each([false, true])(
+    'VD-16 serializes a grant and spending-approver role removal (grant first: %s)',
+    async (grantFirst) => {
+      const subscriptionId = await newPeriod();
+      const body = await grantBody(await lineIdOf(subscriptionId));
+      const grant = () => send(body);
+      const changeRole = (role: 'EMPLOYEE' | 'SPENDING_APPROVER') =>
+        request(h.server())
+          .put(`/api/v1/app-users/${approver.appUserId}/role`)
+          .set('Authorization', `Bearer ${h.admin}`)
+          .send({ role });
+      const remove = () => changeRole('EMPLOYEE');
+
+      await changeRole('SPENDING_APPROVER').expect(200);
+      try {
+        const [first, second] = await queuePair({
+          lock: (holder) => holder.query('SELECT id FROM employees WHERE id = $1 FOR UPDATE', [approver.employeeId]),
+          first: grantFirst ? grant : remove,
+          second: grantFirst ? remove : grant,
+        });
+        const [grantAnswer, roleAnswer] = grantFirst ? [first, second] : [second, first];
+        expect(roleAnswer.status).toBe(200);
+        const { rows } = await h.ctx.sql.query<{ id: string }>(
+          'SELECT id FROM license_assignments WHERE subscription_id = $1 AND role_right',
+          [subscriptionId],
+        );
+        if (!grantFirst) {
+          expect(grantAnswer.status).toBe(422);
+          expect(h.codeOf(grantAnswer)).toBe('ROLE_RIGHT.NOT_SPENDING_APPROVER');
+          expect(rows).toEqual([]);
+          return;
+        }
+
+        expect(grantAnswer.status).toBe(201);
+        expect(rows).toHaveLength(1);
+        await h.ctx.app.get(RoleRightEndService).sweep(new Date('2026-12-20T05:00:00Z'));
+        const { rowCount } = await h.ctx.sql.query(
+          `SELECT id FROM provisioning_tasks WHERE assignment_id = $1 AND kind = 'REVOKE' AND revocation_source = 'ROLE_ENDED'`,
+          [rows[0].id],
+        );
+        expect(rowCount).toBe(1);
+      } finally {
+        await changeRole('SPENDING_APPROVER').expect(200);
+      }
     },
   );
 });

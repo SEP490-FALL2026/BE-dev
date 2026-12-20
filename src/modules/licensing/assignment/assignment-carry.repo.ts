@@ -30,12 +30,12 @@ export class AssignmentCarryRepo {
       INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
              account_identifier, normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from,
              valid_from_basis, valid_until, expected_end_date, predecessor_id, created_by_app_user_id, is_machine_account,
-             machine_account_note)
+             machine_account_note, role_right, role_right_origin_id, role_right_lot_id)
       SELECT gen_random_uuid(), a.organization_id, a.kind, 'RENEWAL_CARRY', a.plan_id, ${input.nextSubscriptionId}::uuid,
              a.employee_id, a.account_identifier, a.normalized_account_identifier, a.reason, a.cost_center_id,
              a.owning_department_id, ${input.startDate}::date, 'RECORDED',
              CASE WHEN a.valid_until > ${input.startDate}::date THEN a.valid_until END, a.expected_end_date, a.id,
-             ${input.actorAppUserId}::uuid, a.is_machine_account, a.machine_account_note
+             ${input.actorAppUserId}::uuid, a.is_machine_account, a.machine_account_note, a.role_right, a.role_right_origin_id, a.role_right_lot_id
         FROM license_assignments a
        WHERE a.id = ANY(${ids}::uuid[])
        ORDER BY a.valid_from, a.id`;
