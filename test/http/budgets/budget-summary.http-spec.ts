@@ -109,6 +109,7 @@ describe('GET /budgets/summary (HTTP contract, no database)', () => {
       sharedPoolOverReserve: true,
       sharedPoolLines: {
         idleCost: { amount: '8100000', currency: 'VND' },
+        roleRight: { amount: '0', currency: 'VND' },
         invoiceVariance: { amount: '3500000', currency: 'VND' },
         invoiceVarianceInReview: { amount: '500000', currency: 'VND' },
         deviceLotPurchases: { amount: '0', currency: 'VND' },

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { pageOf } from '../../../core/application/pagination';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
@@ -21,6 +22,7 @@ const HOLDING = (day: BusinessDate): Prisma.LicenseAssignmentWhereInput => ({
 });
 
 export interface NewAssignment {
+  id?: string;
   organizationId: string;
   source: AssignmentSource;
   kind: AssignmentKind;
@@ -44,6 +46,41 @@ export interface NewAssignment {
   isMachineAccount: boolean;
   machineAccountNote: string | null;
   createdByAppUserId: string;
+  grantedOn?: BusinessDate;
+  roleRight?: boolean;
+  roleRightOriginId?: string;
+  roleRightLotId?: string | null;
+}
+
+export interface RoleRightFacts {
+  assignmentId: string;
+  evidenceOwnerAssignmentId: string;
+  employeeId: string;
+  planId: string;
+  subscriptionId: string | null;
+  licenseLotId: string | null;
+  accountIdentifier: string;
+  grantedOn: BusinessDate;
+  validFrom: BusinessDate;
+  validUntil: BusinessDate | null;
+}
+
+type RoleRightScope = { subscriptionIds: readonly string[]; lotIds: readonly string[] } | null;
+
+const roleRightFields = Prisma.sql`
+  seat.id AS "assignmentId", seat.role_right_origin_id AS "evidenceOwnerAssignmentId",
+  seat.employee_id AS "employeeId", seat.plan_id AS "planId", seat.subscription_id AS "subscriptionId",
+  seat.role_right_lot_id AS "licenseLotId", seat.account_identifier AS "accountIdentifier",
+  to_char(origin.granted_on, 'YYYY-MM-DD') AS "grantedOn",
+  to_char(seat.valid_from, 'YYYY-MM-DD') AS "validFrom", to_char(seat.valid_until, 'YYYY-MM-DD') AS "validUntil"`;
+
+/** Latest started row, or earliest future row when none has started. */
+function currentRoleRightOrder(today: BusinessDate): Prisma.Sql {
+  return Prisma.sql`
+    CASE WHEN seat.valid_from <= ${today}::date THEN 0 ELSE 1 END,
+    CASE WHEN seat.valid_from <= ${today}::date THEN seat.valid_from END DESC,
+    CASE WHEN seat.valid_from <= ${today}::date THEN seat.id END DESC,
+    seat.valid_from ASC, seat.id ASC`;
 }
 
 /**
@@ -57,6 +94,7 @@ export class AssignmentRepo {
   async insert(tx: DbTx, input: NewAssignment): Promise<AssignmentRecord> {
     const row = await tx.licenseAssignment.create({
       data: {
+        id: input.id,
         organizationId: input.organizationId,
         source: input.source,
         kind: input.kind,
@@ -71,6 +109,10 @@ export class AssignmentRepo {
         validFrom: toDateColumn(input.effectiveFrom),
         validFromBasis: input.effectiveFromBasis,
         expectedEndDate: input.expectedEndDate ? toDateColumn(input.expectedEndDate) : null,
+        grantedOn: input.grantedOn ? toDateColumn(input.grantedOn) : undefined,
+        roleRight: input.roleRight,
+        roleRightOriginId: input.roleRightOriginId,
+        roleRightLotId: input.roleRightLotId,
         predecessorId: input.predecessorId,
         baselineImportId: input.baselineImportId,
         personalCommitmentMonths: input.personalCommitmentMonths ?? null,
@@ -82,6 +124,101 @@ export class AssignmentRepo {
     });
 
     return toRecord(row);
+  }
+
+  personalOfPlan(tx: DbTx, employeeId: string, planId: string, today: BusinessDate): Promise<boolean> {
+    return tx.licenseAssignment
+      .findFirst({ where: { employeeId, planId, kind: 'PERSONAL', ...HOLDING(today) }, select: { id: true } })
+      .then((row) => row !== null);
+  }
+
+  async roleRightById(id: string, tx: DbTx): Promise<RoleRightFacts | null> {
+    const [row] = await tx.$queryRaw<RoleRightFacts[]>`
+      SELECT ${roleRightFields}
+        FROM license_assignments seat
+        JOIN license_assignments origin ON origin.id = seat.role_right_origin_id
+       WHERE seat.id = ${id}::uuid AND seat.role_right`;
+
+    return row ?? null;
+  }
+
+  async currentOfRoleRightChain(originId: string, today: BusinessDate, tx?: DbTx): Promise<RoleRightFacts | null> {
+    const [row] = await (tx ?? this.prisma).$queryRaw<RoleRightFacts[]>`
+      SELECT ${roleRightFields}
+        FROM license_assignments seat
+        JOIN license_assignments origin ON origin.id = seat.role_right_origin_id
+       WHERE seat.role_right_origin_id = ${originId}::uuid AND seat.role_right
+         AND seat.failed_at IS NULL AND seat.cancelled_at IS NULL
+       ORDER BY ${currentRoleRightOrder(today)}
+       LIMIT 1`;
+
+    return row ?? null;
+  }
+
+  /** Candidates mirror the gate's preference for a live task before a previous failure. */
+  openRoleRights(afterId: string | null, take: number): Promise<Array<{ id: string; employeeId: string }>> {
+    const cursor = afterId === null ? Prisma.empty : Prisma.sql`AND seat.id > ${afterId}::uuid`;
+    return this.prisma.$queryRaw<Array<{ id: string; employeeId: string }>>`
+      SELECT seat.id, seat.employee_id AS "employeeId"
+        FROM license_assignments seat
+       WHERE seat.role_right AND seat.kind = 'PERSONAL'
+         AND seat.failed_at IS NULL AND seat.cancelled_at IS NULL AND seat.valid_until IS NULL
+         ${cursor}
+         AND NOT EXISTS (
+           SELECT 1 FROM provisioning_tasks task
+             JOIN provisioning_task_reasons reason ON reason.task_id = task.id
+            WHERE task.assignment_id = seat.id AND task.kind = 'REVOKE'
+              AND reason.source = 'ROLE_ENDED' AND reason.reference_id = seat.id AND reason.withdrawn_at IS NULL
+              AND (
+                task.status NOT IN ('CLOSED_FAILED', 'CANCELLED')
+                OR (task.status = 'CLOSED_FAILED' AND NOT EXISTS (
+                  SELECT 1 FROM provisioning_tasks live
+                   WHERE live.assignment_id = seat.id AND live.kind = 'REVOKE'
+                     AND live.status NOT IN ('CLOSED_FAILED', 'CANCELLED')
+                ))
+              )
+         )
+       ORDER BY seat.id
+       LIMIT ${take}`;
+  }
+
+  async listRoleRights(input: { scope: RoleRightScope; today: BusinessDate; page: number; pageSize: number }) {
+    const { scope, today, page, pageSize } = input;
+    const scopeFilter =
+      scope === null
+        ? Prisma.empty
+        : Prisma.sql`AND (seat.subscription_id = ANY(${scope.subscriptionIds}::uuid[])
+                         OR seat.role_right_lot_id = ANY(${scope.lotIds}::uuid[]))`;
+    const rows = await this.prisma.$queryRaw<Array<{ total: bigint; item: RoleRightFacts | null }>>`
+      WITH current_rights AS (
+        SELECT DISTINCT ON (seat.role_right_origin_id) seat.*,
+               bool_or(seat.valid_until IS NULL OR seat.valid_until > ${today}::date)
+                 OVER (PARTITION BY seat.role_right_origin_id) AS chain_open
+          FROM license_assignments seat
+         WHERE seat.role_right AND seat.failed_at IS NULL AND seat.cancelled_at IS NULL
+         ORDER BY seat.role_right_origin_id, ${currentRoleRightOrder(today)}
+      ), visible AS (
+        SELECT ${roleRightFields}
+          FROM current_rights seat
+          JOIN license_assignments origin ON origin.id = seat.role_right_origin_id
+         WHERE seat.chain_open ${scopeFilter}
+      ), paged AS (
+        SELECT *
+          FROM visible
+         ORDER BY "grantedOn" DESC, "assignmentId"
+         LIMIT ${pageSize} OFFSET ${BigInt(page - 1) * BigInt(pageSize)}
+      )
+      SELECT totals.total, CASE WHEN paged."assignmentId" IS NULL THEN NULL ELSE to_jsonb(paged) END AS item
+        FROM (SELECT count(*) AS total FROM visible) totals
+        LEFT JOIN paged ON true
+       ORDER BY paged."grantedOn" DESC, paged."assignmentId"`;
+
+    return pageOf(
+      rows.flatMap(({ item }) => (item ? [item] : [])),
+      Number(rows[0]?.total ?? 0n),
+      page,
+      pageSize,
+    );
   }
 
   async find(id: string, tx?: DbTx): Promise<AssignmentRecord | null> {

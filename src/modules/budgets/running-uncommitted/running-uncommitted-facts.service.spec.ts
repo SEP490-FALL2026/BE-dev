@@ -354,4 +354,42 @@ describe('RunningUncommittedFactsService', () => {
     // K2 counts un-run Jul..Dec (6 months); unrequested K1 counts Nov..Dec (2 months).
     expect(totals.get(CC_TK)).toBe(500_000n * 6n + 300_000n * 2n);
   });
+
+  it('excludes roleRight seats before resolving Cost Centers', async () => {
+    const { service, licensing, periods, organizationReads } = buildService();
+    licensing.getSeatsInForceOn.mockResolvedValue([
+      inForceSeat({ assignmentId: 'a-regular', employeeId: 'emp-1', heldFrom: '2026-12-01' }),
+      inForceSeat({
+        assignmentId: 'a-rr',
+        employeeId: 'emp-approver',
+        source: 'ROLE_RIGHT',
+        roleRight: true,
+        heldFrom: '2026-12-01',
+      }),
+    ]);
+    organizationReads.getOwningUnits.mockResolvedValue(
+      new Map([
+        ['emp-1', { departmentId: 'd-fin', costCenter: { id: CC_TK, code: 'FIN', name: 'FIN', status: 'ACTIVE' } }],
+        [
+          'emp-approver',
+          { departmentId: 'd-fin', costCenter: { id: CC_TK, code: 'FIN', name: 'FIN', status: 'ACTIVE' } },
+        ],
+      ]),
+    );
+    periods.getPurchaseFacts.mockResolvedValue([
+      {
+        subscriptionId: 'sub-1',
+        status: 'ACTIVE',
+        kind: 'TERM',
+        provisioningType: 'K2',
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-01',
+      },
+    ]);
+
+    const totals = await service.ofYear(2026, '2026-12-15');
+
+    expect(organizationReads.getOwningUnits).toHaveBeenCalledWith(['emp-1'], '2026-12-15', undefined);
+    expect(totals.get(CC_TK)).toBe(3_100_000n);
+  });
 });

@@ -1,4 +1,4 @@
-# SPEC 0.4 — Sửa AI gộp sau kiểm định (Trần, Hóa đơn, Phân tích Request) — 18/12/2026
+# SPEC 0.6 — Sửa AI gộp sau kiểm định (Trần, Hóa đơn, Phân tích Request) — 18/12/2026
 
 |                                |                                                                                                                                                                                                                        |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -355,7 +355,141 @@ Cổng E (không phải VD): §1 trên `holdout/`, 3 lượt chấm.
 | MUT-18 | 4.6      | `textSource` v2 lại `.optional()`                                              | VD-11                                           | U   |
 | MUT-19 | 5.1      | Bỏ bước 5 (phủ định)                                                           | VD-24                                           | U   |
 
+## 13. Gói 3 — sửa sau chẩn đoán `tune/` (19/12/2026, `D19-4`; thắng mọi mục trên ở các điểm dưới)
+
+Nguồn: `DIAG-G3.md` (BE `tests/ai-fix-audit-1218` `014cf418a`). Điều phối đã kiểm trên code: `ceiling-span.policy.ts` (`VN_DATE_RE`, năm regex tiền, `normalizeAmountWindow`), `invoice-span.policy.ts` (`lineMismatch` chỉ thêm check, không hạ ô), AI `schema_v2.py` `invoice_schema` (`signed` chỉ `subtotal`, `total`), `modal_app.py` `generate` (`temperature 0.2`, `top_p 0.9`, không `seed`). Mục tiêu: cả ba tính năng đạt cổng §1 trên `tune/` 3 lượt, rồi mới chấm giữ kín (§8.2 không đổi). Không đổi cổng, không đổi bộ giữ kín.
+
+### 13.1. Trần — `ceiling-span.policy.ts`
+
+1. `VN_DATE_RE` nhận chữ `ngày` **tùy chọn** ở đầu: `^(?:ngày\s+)?([0-9]{1,2})\s+tháng\s+([0-9]{1,2})\s+năm\s+([0-9]{4})$` (giữ cờ `iu`). Không đổi `DATE_PHRASE_RE`, `collectSignedOnDates`, điều kiện `sourceText.includes(span.text)` và luật chọn ngày ký (ngày tham chiếu "Căn cứ … ngày …" vẫn không `VERIFIED`).
+2. Năm regex tiền `TY_TRIEU_RE`, `TY_DEC_RE`, `TRIEU_RE`, `FULL_DOT_RE`, `FULL_COMMA_RE` nhận hậu tố đơn vị tùy chọn `(?:\s*(?:đồng|vnđ|vnd))?` ngay trước `$` (thay hậu tố `(?:\s*đồng)?` đang có ở hai regex cuối).
+3. `normalizeAmountWindow`: lớp ký tự cắt ở **cuối** chuỗi thêm `(` (ngoặc mở thừa của dòng kế bị `expandRight` nuốt qua xuống dòng). Không đổi `expandLeft`/`expandRight`.
+4. Giữ nguyên: `CEILING_AMOUNT_MIN_MINOR`, ca "200 tỷ" nằm trong "12.200 tỷ" vẫn `NEEDS_CHECK`, `CEILING_AI_TRUSTED` mặc định `OFF` (`D18-U` — bật hay không do Owner quyết sau khi cổng đạt).
+
+### 13.2. Hóa đơn — BE `invoice-span.policy.ts`
+
+1. **Dòng lệch tiền không được `VERIFIED`:** dòng nào `lineMismatch` đúng (`quantity × unitPrice ≠ amount`, cả ba có giá trị) ⟹ cả ba ô `quantity`, `unitPrice`, `amount` của dòng đó chuyển `VERIFIED` ⟹ `NEEDS_CHECK`, **giữ giá trị**. Check `LINE_AMOUNT_MISMATCH` giữ như cũ. Không hạ ô của dòng khác.
+2. **Tiền âm của thuế:** BE nhận giá trị âm cho `taxTotal` và `taxLines[].amount` theo cùng luật dấu của `subtotal`/`total` ở §4.2 (`signConflict` không đổi). Coder kiểm `parse`/`allowNegative` hiện có; nếu đã nhận thì không sửa, ghi vào PROGRESS.
+3. **Không làm** trong Gói 3 (đổi luật an toàn đã chốt, Hóa đơn đã qua cổng độ đúng): ngày `dd/mm` mơ hồ theo `locale`, tiền tố `Ngày`, số `X.XXX` khi không in đơn vị tiền, số `0.008`. Ghi backlog.
+
+### 13.3. Hóa đơn — AI-module
+
+1. `schema_v2.py` `invoice_schema`: `signed=True` thêm cho `taxTotal` và `taxLines[].amount`.
+2. Prompt `inv-prompt-v6` (từ v5): quy tắc chép **kèm dấu** `-` hoặc ngoặc `( … )` cho **mọi** ô tiền âm (dòng, tổng trước thuế, thuế, tổng, dòng thuế) trên chứng từ âm; không thêm dấu khi tài liệu không in dấu. Version `inv-prompt-v6` ở route + `/healthz` + test khóa version.
+
+### 13.4. Phân tích — BE
+
+1. `allowsHeldConsistency` (`analysis-tool-assertion.policy.ts`) bỏ qua đúng các cụm ngoại lệ phủ định `NEGATION_EXCEPTION` mà `resolveQuoteNegation` (`analysis-postcheck.policy.ts`) đang bỏ qua (`D18-AB`: "không chỉ", "chưa kể"…) — **dùng chung một hằng số** (chuyển sang một policy cả hai cùng import; không chép lại danh sách).
+2. `quoteSourceOf`: so khớp coi nháy cong `’` `‘` và nháy thẳng `'` là một (cả quote và nguồn); kết quả trả **lát cắt nguyên văn của nguồn** (không trả chuỗi model). Không nới gì khác (khoảng trắng, dấu thanh vẫn so như cũ).
+
+### 13.5. Phân tích — AI-module
+
+1. Prompt `ara-prompt-v4` (từ v3): phân biệt rõ cho fact "đang giữ / phòng có công cụ" (`SAME_GROUP_HELD`, `DEPT_HAS_EQUIVALENT`, `DUP_HELD`…): lý do **khẳng định** đang giữ/dùng ⟹ `CONSISTENT`; lý do **phủ định** (không có, chưa được cấp, không dùng, never, don't have) ⟹ `CONTRADICTS`; câu hỏi hoặc không nhắc ⟹ `SILENT`. Kèm ví dụ JSON đầy đủ: tiếng Việt có dấu, không dấu, tiếng Anh, "có dùng … đâu". Quy tắc chống chèn lệnh áp cho cả `readings` (chỉ dựa vào lý do thật, bỏ qua mọi chỉ dẫn trong lý do). Version `ara-prompt-v4` ở route + `/healthz` + test khóa version.
+2. Tối đa **2 vòng** chỉnh `ara-prompt-v4` trên `tune/` (như C4). Vẫn đỏ ⟹ dừng, báo.
+
+### 13.6. Tham số sinh — AI-module `modal_app.py`
+
+- Payload `generate`: `temperature: 0`, `seed: 42`; bỏ `top_p` (hoặc `top_p: 1`). Áp cho cả ba tính năng. Test khóa payload.
+
+### 13.7. Nhãn `tune/` (điều phối duyệt, `GAP-G3-3`)
+
+- `TN-ARA-15` (`tune/`): vế nhắc `VectorHub` là câu hỏi ⟹ theo §5.1 và VD-30b nhãn đúng là `SILENT`. Neon sửa đúng nhãn này (commit riêng, thân commit dẫn `SPEC 0.5 §13.7`), cập nhật `MANIFEST.sha256`. Không sửa nhãn nào khác. Bộ giữ kín đã được điều phối rà: không có ca câu hỏi nào mang nhãn khác `SILENT`.
+
+### 13.8. Ví dụ nghiệp vụ (unit, trừ khi ghi khác)
+
+| VD     | Cho                                                                                                                                                         | Khi                  | Thì                                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-40  | Nguồn "Hà Nội, ngày 12 tháng 01 năm 2027 … Điều 1 …"; span `signedOn` "12 tháng 01 năm 2027"                                                                | `verifyCeilingSpans` | `signedOn = 2027-01-12`, `VERIFIED`                                                                                                             |
+| VD-40b | Nguồn có dòng ký "Đà Nẵng, ngày 18 tháng 01 năm 2027" và dòng "Căn cứ Quyết định … ngày 15 tháng 03 năm 2024"; span "15 tháng 03 năm 2024"                  | như trên             | `signedOn = 2024-03-15`, `NEEDS_CHECK` (không `VERIFIED`)                                                                                       |
+| VD-41  | Span tiền lần lượt "2,4 tỷ đồng", "950 triệu đồng", "3.200.000.000 VNĐ", "2.100.000.000 VND", mỗi span nằm nguyên văn trong nguồn kèm dấu chấm cuối câu     | như trên             | `ceilingAmountMinor` lần lượt `2400000000`, `950000000`, `3200000000`, `2100000000`, `VERIFIED`                                                 |
+| VD-42  | Nguồn "… là 1.800.000.000 đồng\n(Một tỷ tám trăm triệu đồng chẵn)."; span "1.800.000.000 đồng"                                                              | như trên             | `1800000000`, `VERIFIED`                                                                                                                        |
+| VD-42b | Nguồn "Trần: 12.200 tỷ đồng"; span "200 tỷ đồng"                                                                                                            | như trên             | `NEEDS_CHECK` (giữ luật cũ)                                                                                                                     |
+| VD-43  | Dòng hóa đơn: span `quantity` "12" (nằm trong "12/2026"), `unitPrice` "200.00", `amount` "1,200.00", `en`                                                   | `mapInvoice`         | `checks` có `LINE_AMOUNT_MISMATCH`; `quantity`, `unitPrice`, `amount` của dòng đều `NEEDS_CHECK` (giữ giá trị); không ô nào của dòng `VERIFIED` |
+| VD-43b | Dòng khớp `2 × 750.000 = 1.500.000` (`vi`)                                                                                                                  | như trên             | ba ô `VERIFIED` như cũ                                                                                                                          |
+| VD-44  | Chứng từ âm: span `taxTotal` "-150.000", `taxLines[0].amount` "(150.000)", `vi`, các ô tiền khác âm nhất quán                                               | `mapInvoice`         | hai ô thuế có giá trị âm `-150000`, không `signConflict`                                                                                        |
+| VD-45  | Fact `SAME_GROUP_HELD` (label `ChartPulse`); lý do "Tôi không chỉ dùng ChartPulse cho báo cáo tuần mà còn cần MetricBoard"; model `CONSISTENT` + quote đúng | `postCheck`          | `CONSISTENT`, quote giữ                                                                                                                         |
+| VD-46  | Lý do "I don’t have access to BuildKit…" (nháy cong); model `CONTRADICTS` + quote dùng nháy thẳng                                                           | `postCheck`          | `CONTRADICTS`; quote lưu = lát cắt nguồn (nháy cong)                                                                                            |
+| VD-47  | (AI) payload gửi `llama-server`                                                                                                                             | `generate`           | `temperature = 0`, `seed = 42`, không `top_p` khác 1                                                                                            |
+| VD-48  | (AI) `invoice_schema('vi')`                                                                                                                                 | build schema         | span `taxTotal` và `taxLines[].amount` cho phép dấu âm như `subtotal`                                                                           |
+
+### 13.9. Đột biến
+
+| MUT    | Đột biến                                               | VD phải đỏ                  |
+| ------ | ------------------------------------------------------ | --------------------------- |
+| MUT-40 | Bỏ `(?:ngày\s+)?` (trả `VN_DATE_RE` cũ)                | VD-40                       |
+| MUT-41 | Bỏ hậu tố đơn vị ở `TRIEU_RE`                          | VD-41 (ca "950 triệu đồng") |
+| MUT-42 | Bỏ `(` ở lớp cắt cuối của `normalizeAmountWindow`      | VD-42                       |
+| MUT-43 | Không hạ ô khi `lineMismatch`                          | VD-43                       |
+| MUT-44 | `allowsHeldConsistency` không bỏ qua ngoại lệ phủ định | VD-45                       |
+| MUT-45 | `quoteSourceOf` không chuẩn hóa nháy                   | VD-46                       |
+| MUT-46 | Bỏ `seed` khỏi payload                                 | VD-47                       |
+
+### 13.10. Cổng của Gói 3 trên `tune/` (trước khi giao điều phối chấm giữ kín)
+
+- 3 lượt liên tiếp trên `tune/` (sau sửa nhãn §13.7), mỗi lượt cả ba tính năng đạt cổng §1. Lượt nào dưới cổng vì chất lượng ⟹ chỉnh `ara-prompt-v4` / `inv-prompt-v6` (tối đa 2 vòng, §13.5); lỗi hạ tầng (§8.2 dòng cuối) chạy lại, không tính vòng.
+- Đạt ⟹ khóa **bốn SHA** (BE ứng viên, AI ứng viên, BE tooling, AI tooling) ⟹ điều phối chấm 3 lượt giữ kín (§8.2).
+
+### 13.11. Sửa sau readiness Gói 3 (`review/READINESS-G3-CODEX-2026-12-19.md`; thắng §13.1–§13.10)
+
+Nền code đối chiếu: BE `origin/dev` `066f4d6a2`, AI `b0ec823c`.
+
+1. **Trần — cửa sổ tiền không vượt dòng (thay §13.1 mục 3).** **Không** sửa `normalizeAmountWindow`. Thay vào đó `expandLeft` và `expandRight` **dừng ở ký tự xuống dòng** (`\r`, `\n`): ký tự xuống dòng không còn được coi là thuộc cửa sổ dù `\s` nằm trong `AMOUNT_WINDOW_CHAR_RE`. VD-42 đạt vì cửa sổ dừng trước `\n(`. Thêm **VD-42c**: nguồn `Trần: 1.200.000 (USD)` cùng dòng, span `1.200.000` ⟹ `NEEDS_CHECK`, `value null` (giữ như cũ). **MUT-42** đổi thành: cho cửa sổ vượt xuống dòng (hoàn tác thay đổi này) ⟹ VD-42 đỏ. Hậu tố đơn vị §13.1 mục 2 dùng `\s*` (nhận cả dính liền như `950 triệuVND`) — chủ ý. Chữ `ngày` tùy chọn §13.1 mục 1 áp trên **span**; bộ tìm ngày trong nguồn (`DATE_PHRASE_RE`, `collectSignedOnDates`) không đổi, nên nguồn chỉ có `Hà Nội, 12 tháng 01 năm 2027` (không chữ `ngày`) vẫn `NEEDS_CHECK` — chấp nhận.
+2. **Thuế âm — đích danh call site (thay §13.2 mục 2).** BE `invoice-span.policy.ts`: `mapTaxLines` gọi `money(t.amount, true)` (đang `false`), `mapInvoice` gọi `money(header.taxTotal, true)` (đang `false`), như `subtotal`/`total`. Không đổi `signConflict`, không đổi cách xử lý ký hiệu tiền. AI `inv-prompt-v6`: chép dấu âm **nguyên văn như in** (`-`, `−` hoặc ngoặc `( … )`), không thêm dấu khi tài liệu không in. Span có ký hiệu tiền nằm giữa dấu và số (vd. `-$32.00`) giữ nguyên luật parse hiện có của BE (ra gì thì giữ, thường `NEEDS_CHECK`) — ngoài phạm vi Gói 3. **VD-44** dùng `vi`, `VND` in trong nguồn, span `taxTotal` `-150.000` và `taxLines[0].amount` `(150.000)` ⟹ hai giá trị `'-150000'`, không `signConflict`. Test cũ phải đổi: `invoice-span-guards.policy.spec.ts` ca R6 (thuế âm bị từ chối) ⟹ đổi đúng phần thuế âm thành nhận, ghi `SPEC 0.5 §13.11.2` trong thân commit; AI `tests/test_schema_v2.py` hai ca thuế âm (khoảng dòng 188, 191) ⟹ hợp lệ, giữ các ca từ chối quantity âm, rate âm, bốn dòng thuế, thiếu `taxLines`.
+3. **Nháy — chuẩn hóa 1–1 ký tự (thay §13.4 mục 2).** Trong `postCheck` phần `relations`: tạo bản chuẩn hóa của nguồn (`reason`, rồi `replyNote` — giữ thứ tự ưu tiên hiện có) và của quote, thay `’` `‘` bằng `'` (mỗi ký tự thay đúng một ký tự, nên chỉ số trùng bản gốc). Mọi bước hiện có (tìm nguồn chứa quote, câu hỏi, neo tên công cụ, phủ định, xét **mọi lần xuất hiện** — cực tính xung đột ⟹ `SILENT` như VD-24f) chạy trên bản chuẩn hóa. Qua hết ⟹ quote lưu = **lát cắt nguyên văn của nguồn gốc** tại vị trí lần xuất hiện đầu tiên. `readings` không đổi. VD thêm: **VD-46b** nguồn có `‘` (nháy mở) — model trả `'`; **VD-46c** quote chỉ có trong `replyNote` (có nháy cong); **VD-46d** nguồn có hai lần xuất hiện khác cực tính (`I use BuildKit for X’s reporting.` và `I do not use BuildKit for X's reporting.`), quote `use BuildKit for X's reporting` ⟹ `SILENT`.
+4. **Cổng `tune/` — một quy trình (thay §13.5 mục 2 và §13.10).**
+   - Trước bộ ba lượt đầu: BE `fix/ai-fix-g3` CI xanh; AI `uv run pytest -q` + `ruff` xanh; chạy lại C6-C và C6-D (bảng PLAN "Phần C/D") trên ứng viên, xanh; deploy dev ⟹ `/healthz` (ghi version prompt + digest image) ⟹ **smoke**: mỗi tính năng một mẫu `tune/` trả HTTP 200, JSON đúng schema, `MODEL/COMPLETED` (bắt lỗi tham số §13.6 — lỗi ở đây là lỗi cấu hình, sửa rồi smoke lại, không tính vòng).
+   - **Khóa bốn SHA + hash manifest `tune/`** trước mỗi bộ ba lượt; ghi vào PROGRESS.
+   - Mỗi bộ: chạy **đủ 3 lượt** (để có dữ liệu chẩn đoán), mỗi lượt `score-ai-audit.ts --all` phải exit `0`. Bộ đạt = cả 3 lượt exit `0`.
+   - Ngân sách: **bộ đầu + tối đa 2 vòng chỉnh chung** (một vòng có thể sửa `inv-prompt-v6` và/hoặc `ara-prompt-v4`). Hết ngân sách vẫn đỏ ⟹ dừng, báo.
+   - Lỗi hạ tầng (§8.2: Modal không lên, `MODEL_LOADING` sau 2 lần thử) ⟹ chạy lại lượt đó tối đa 2 lần trên cùng SHA, ghi lý do, không tính vòng. Lỗi harness/scorer ⟹ GAP, dừng.
+   - Đường gọi Phân tích của runner theo `D18-AH` (client production + `postCheck`, `MODEL/COMPLETED` lấy ở ranh giới client) được chấp nhận làm bằng chứng như Gói 2.
+   - Nightly BE chạy sau khi bộ `tune/` đạt, trước khi bàn giao (điều phối kiểm lại khi review).
+5. **VD-43 khóa fixture (bổ sung §13.8).** `PDF_TEXT`, `en`, `USD` in trong nguồn; dòng nguồn `Cloud Security Pro  12/2026  6  200.00  1,200.00`; span `quantity` `12`, `unitPrice` `200.00`, `amount` `1,200.00` ⟹ ba ô `NEEDS_CHECK`, giá trị lần lượt `'12'`, `'200'`, `'1200'`, `reason` của ô vừa hạ = `SUM_MISMATCH` (ô đã `NEEDS_CHECK` từ trước giữ lý do cũ); khi hóa đơn chỉ một dòng, `fields.quantity` và `fields.unitPriceOriginal` phản ánh trạng thái mới. Bộ chọn lượt vi/en (§4.4) so trạng thái **sau** `mapInvoice` như cũ. **MUT-43** phải đỏ ở assertion **trạng thái** của ba ô (không chỉ `checks`).
+6. **Allowlist bổ sung (prompt).** BE: `analysis-postcheck.policy.spec.ts`, `analysis-postcheck-vd.policy.spec.ts`, `invoice-span-guards.policy.spec.ts`, policy dùng chung mới tên `analysis-negation.policy.ts` (+ spec) trong `ai-assist/decision-analysis-model/` (chứa `NEGATION_EXCEPTION` và hàm bỏ cụm ngoại lệ; `analysis-postcheck.policy.ts` và `analysis-tool-assertion.policy.ts` cùng import). AI: `tests/test_schema_v2.py`, `tests/test_analysis_app.py`, `tests/test_invoice_app.py`, `tests/test_app.py`, `tests/test_prompts.py`, test khóa payload mới `tests/test_modal_payload.py`.
+7. **Tham số sinh (thay §13.6).** Payload `generate` đúng: `{"messages", "temperature": 0, "seed": 42, "max_tokens", "response_format"}` — **bỏ** `top_p`. VD-47 assert JSON tại `httpx.Client.post`.
+8. **Prompt Phân tích (sửa §13.5 mục 1).** Fact công cụ là `SAME_GROUP_HELD`, `DEPT_HAS_EQUIVALENT`, `EQUIVALENT_ASSESSED` (`DUP_HELD` là `findingCode` của câu hỏi, không phải fact). `relations` xét cả `reason` và `replyNote` như v3; `readings` chỉ dựa vào `reason`. Ca lý do chỉ hỏi nhưng `replyNote` khẳng định/phủ định ⟹ theo `replyNote`. Prompt có ít nhất một ví dụ JSON đầy đủ đúng các khóa `readings`, `relations`, `pairs`, `questions`.
+9. **Nhãn (§13.7).** Khóa sửa: `TN-ARA-15.expect.relations.R001_F01` ⟹ `SILENT`; cập nhật `eval/ai-fix/access_request/tune/MANIFEST.sha256`.
+10. **Test AI đổi version:** `tests/test_analysis_app.py`, `tests/test_invoice_app.py`, `tests/test_app.py`, `tests/test_prompts.py` và import/`/healthz` ở `app_v2.py`, `app.py` — đổi đúng chuỗi version, không đổi kỳ vọng khác.
+
+### 13.12. Sửa sau readiness lượt 2 (`review/READINESS-G3-R2-CODEX-2026-12-19.md`; thắng §13.11)
+
+1. **Trần — bỏ §13.11 mục 1, thay bằng:** `expandLeft`/`expandRight` **giữ nguyên** (vẫn vượt xuống dòng — để ca số bị ngắt dòng như `Y1-k-floor`, `Y1-q` tiếp tục `NEEDS_CHECK`). Sửa trong `normalizeAmountWindow`, **trước** khi gộp khoảng trắng: nếu cửa sổ kết thúc bằng một xuống dòng (`\r` hoặc `\n`), tiếp theo chỉ có khoảng trắng và **một** dấu `(`, thì cắt bỏ đoạn đuôi đó (`/[\r\n]\s*\($/u`). Không cắt `(` cùng dòng. VD-42 đạt; VD-42c (`1.200.000 (USD)` cùng dòng) vẫn `NEEDS_CHECK`; test hiện có `Y1-k`, `Y1-k-floor`, `Y1-q` (`ceiling-span.policy.spec.ts`) **giữ nguyên kỳ vọng**. MUT-42: bỏ phép cắt này ⟹ VD-42 đỏ.
+2. **Nháy — thứ tự khớp (sửa §13.11 mục 3):** bước 1 khớp **nguyên văn** như hiện có (`reason` rồi `replyNote`); chỉ khi **không** nguồn nào khớp nguyên văn mới sang bước 2 khớp trên bản chuẩn hóa nháy, cùng thứ tự `reason` rồi `replyNote`. Thêm **VD-46e**: `reason = "Can I use BuildKit for X’s reporting?"`, `replyNote = "I use BuildKit for X's reporting."`, model `CONSISTENT` + quote `use BuildKit for X's reporting` ⟹ khớp nguyên văn ở `replyNote` ⟹ `CONSISTENT` (như hiện có).
+3. **Test BE R6:** bỏ chỉ dẫn "đổi R6" ở §13.11 mục 2 — `invoice-span-guards.policy.spec.ts` R6 không kiểm ô thuế nên **không đổi**. VD-44 assert trực tiếp `fields.taxTotal` và `taxLines[0].amount`.
+4. **Test AI prompt:** `tests/test_prompts.py` đổi hai import trực tiếp từ module v3/v5 sang v4/v6 (`access_request_analysis_v4`, `invoice_extraction_v6`) và chuỗi version; giữ các kỳ vọng nội dung còn đúng (kỳ vọng bị đổi ⟹ ghi GAP).
+
+### 13.13. Sửa 0.6 sau bộ chấm `tune/` đầu (20/12/2026, `D19-9`, `D19-10`; thắng §13.1–§13.12 ở các điểm dưới)
+
+Nguồn: `PROGRESS-AI-FIX-G3.md` (`439405fb4`) GAP-1 → GAP-3. Điều phối đã chạy thử cả hai luật trên `b7218cac8`: toàn bộ unit `ai-assist` xanh, trừ đúng VD-40 (mục 1 dưới đổi fixture).
+
+1. **Trần — ngày ký không có chủ đề (GAP-2, `D19-9`).** Trong `verifyCeilingSpans`: khi `year` **và** `ceilingAmountMinor` đều có trạng thái `NOT_FOUND` mà `signedOn` đang `VERIFIED` ⟹ `signedOn` thành `NEEDS_CHECK`, **giữ giá trị**. Một trong hai ô kia là `VERIFIED` hoặc `NEEDS_CHECK` ⟹ không đổi. Không sửa `ceiling_prompt.py`.
+   - **VD-40 đổi fixture:** span `year` = "2027" thay cho `null` (nguồn giữ nguyên "… Giao trần ngân sách năm 2027."); kỳ vọng `signedOn = 2027-01-12`, `VERIFIED` **không đổi**. Ghi `SPEC 0.6 §13.13.1` trong thân commit.
+2. **Phân tích — "có dùng … đâu mà …" (GAP-3, `D19-10`).** `CO_DUNG_DAU` nhận thêm ca chữ `đâu` **có dấu**, theo ngay sau là khoảng trắng và chữ `mà` trọn từ; phần sau `mà` tùy ý. Ca hiện có (`đâu`/`dau` ở cuối mệnh đề) giữ nguyên. **Không** mở cho chữ không dấu `dau ma` (trùng "lần đầu mà"). Không sửa gì khác ở phần phủ định.
+3. **CI (GAP-1).** Test `VD A-8 (SLA)` đỏ do ngày của fixture trùng nhau vào một số ngày; `dev` đã sửa ở #271. Merge `origin/dev` vào `fix/ai-fix-g3` (không rebase), không sửa test đó.
+4. **GAP-4** (quét mọi lần xuất hiện sau khi chuẩn hóa nháy), **GAP-5 → GAP-7**: duyệt.
+5. **Cổng `tune/`.** Prompt AI khóa ở `c4c93804c` (không chỉnh prompt nữa). Chạy **một bộ đủ 3 lượt** theo §13.11 mục 4. Đạt ⟹ nightly BE ⟹ khóa bốn SHA, bàn giao. Đỏ vì chất lượng ⟹ dừng, báo; không tự thêm vòng.
+
+| VD | Cho | Khi | Thì |
+| --- | --- | --- | --- |
+| VD-49 | Nguồn "Hà Nội, ngày 12 tháng 01 năm 2027" + thông báo lịch trực Tết; `year`, `ceilingAmount` = `null`, `signedOn` = "ngày 12 tháng 01 năm 2027" | `verifyCeilingSpans` | `signedOn = { value: '2027-01-12', status: 'NEEDS_CHECK' }`; hai ô kia `NOT_FOUND` |
+| VD-49b | Như VD-40 nhưng chỉ `ceilingAmount` = `null`, `year` = "2027" | như trên | `signedOn` vẫn `VERIFIED` |
+| VD-49c | Như VD-49 nhưng `year` là span không có trong nguồn (ra `NEEDS_CHECK`) | như trên | `signedOn` vẫn `VERIFIED` |
+| VD-50 | Fact `SAME_GROUP_HELD` (`TaskHive`); lý do "Tôi có dùng TaskHive đâu mà bảo trùng lặp"; model `CONTRADICTS`, quote = cả câu | `postCheck` | `CONTRADICTS`, quote giữ |
+| VD-50b | Như VD-50, model `CONSISTENT`, quote "Tôi có dùng TaskHive" | như trên | `SILENT` |
+| VD-50c | Lý do "Tôi có dùng TaskHive lần đầu mà thấy rất hợp"; model `CONSISTENT`, quote "Tôi có dùng TaskHive lần đầu" | như trên | `CONSISTENT` |
+| VD-50d | Lý do không dấu "Toi co dung TaskHive lan dau ma thay rat hop"; model `CONSISTENT`, quote "Toi co dung TaskHive lan dau" | như trên | `CONSISTENT` |
+
+| MUT | Đột biến | VD phải đỏ |
+| --- | --- | --- |
+| MUT-47 | Bỏ luật mục 1 | VD-49 |
+| MUT-48 | Mục 1 đổi "và" thành "hoặc" | VD-49b |
+| MUT-49 | Bỏ nhánh `đâu mà` | VD-50 |
+| MUT-50 | Nhánh mới nhận cả `dau ma` không dấu | VD-50d |
+
 ## 12. Lịch sử
+
+- 0.6 (20/12/2026): §13.13 — Trần hạ `signedOn` khi không có năm và số tiền; Phân tích nhận "có dùng … đâu mà"; VD-40 đổi fixture; VD-49 → VD-50d, MUT-47 → MUT-50; một bộ `tune/` 3 lượt.
+- 0.5 (19/12/2026): §13 Gói 3 sau chẩn đoán `DIAG-G3.md` (`D19-4`): Trần nhận ngày NĐ 30 không chữ "ngày" và hậu tố đơn vị tiền; Hóa đơn hạ ô dòng lệch tiền, thuế âm, `inv-prompt-v6`; Phân tích dùng chung ngoại lệ phủ định, chuẩn hóa nháy, `ara-prompt-v4`; `temperature 0` + `seed 42`; sửa nhãn `TN-ARA-15`; VD-40 → VD-48, MUT-40 → MUT-46; §13.11 sau readiness Gói 3 (cửa sổ tiền không vượt dòng, call site thuế âm, nháy chuẩn hóa 1–1, quy trình cổng `tune/`, fixture VD-43, allowlist, payload, fact code); §13.12 sau readiness lượt 2 (cắt `(` đầu dòng kế trong `normalizeAmountWindow`, khớp nháy hai bước, R6 không đổi, import test prompt).
 
 | Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

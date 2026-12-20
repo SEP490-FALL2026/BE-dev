@@ -254,6 +254,7 @@ export const EVIDENCE_OWNER_KINDS = [
   'SAAS_ISSUE',
   'LICENSE_KEY',
   'SUBSCRIPTION_LINE',
+  'LICENSE_ASSIGNMENT',
 ] as const;
 export type EvidenceOwnerKind = (typeof EVIDENCE_OWNER_KINDS)[number];
 export interface EvidenceOwner {
@@ -269,6 +270,7 @@ export const IT_EVIDENCE_PURPOSES = [
   'SAAS_ISSUE_EVIDENCE',
   'LICENSE_KEY_EVIDENCE',
   'SEAT_CHANGE_EVIDENCE',
+  'ROLE_RIGHT_EVIDENCE',
 ] as const;
 export type EvidencePurpose = (typeof IT_EVIDENCE_PURPOSES)[number];
 export interface EvidenceFile extends Omit<ProvisioningEvidenceFile, 'purpose'> {

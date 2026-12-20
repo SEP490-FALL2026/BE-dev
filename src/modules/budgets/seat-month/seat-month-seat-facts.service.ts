@@ -33,9 +33,12 @@ export class SeatMonthSeatFactsService {
     monthlySliceByCommitment: ReadonlyMap<string, bigint | null>,
     linePriceByPlan?: ReadonlyMap<string, bigint | null>,
   ): Promise<SeatToCharge[]> {
+    // Role-right seats are borne by the shared-pool line, never charged as department seat-months (`D16-AL`).
+    const chargeable = seats.filter((seat) => !seat.roleRight);
+    if (chargeable.length === 0) return [];
     const { start, nextStart } = monthBoundsOf(month);
     const spans = await this.history.getPlacementsBetween(
-      [...new Set(seats.map((seat) => seat.employeeId))],
+      [...new Set(chargeable.map((seat) => seat.employeeId))],
       start,
       nextStart,
       tx,
@@ -48,7 +51,7 @@ export class SeatMonthSeatFactsService {
       ]);
     }
 
-    return seats.map((seat) => {
+    return chargeable.map((seat) => {
       const current = seat.requestId === null ? undefined : commitmentOf.get(seat.requestId);
       const previous = seat.previousRequestId === null ? undefined : commitmentOf.get(seat.previousRequestId);
       const currentSlice = current ? monthlySliceByCommitment.get(current.id) : null;

@@ -11,6 +11,7 @@ enum AssignmentSource {
   RENEWAL_CARRY
   // A service-account seat ended and written again as the personal seat of an IT Admin flagged as a machine account (QĐ-110m).
   MACHINE_ACCOUNT_CONVERSION
+  ROLE_RIGHT
 }
 
 enum AssignmentDateBasis {
@@ -58,6 +59,9 @@ model LicenseAssignment {
   // personal seat of the same subscription as well. `machineAccountNote` is the reason and is present exactly when the flag is on.
   isMachineAccount            Boolean             @default(false) @map("is_machine_account")
   machineAccountNote          String?             @map("machine_account_note")
+  roleRight                   Boolean             @default(false) @map("role_right")
+  roleRightOriginId           String?             @map("role_right_origin_id") @db.Uuid
+  roleRightLotId              String?             @map("role_right_lot_id") @db.Uuid
   // A value, not a foreign key: the history outlives the account (as the audit trail does).
   createdByAppUserId          String              @map("created_by_app_user_id") @db.Uuid
   createdAt                   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -70,6 +74,9 @@ model LicenseAssignment {
   owningDepartment    Department?                       @relation("AssignmentOwningDepartment", fields: [owningDepartmentId], references: [id], onDelete: Restrict)
   predecessor         LicenseAssignment?                @relation("AssignmentChain", fields: [predecessorId], references: [id], onDelete: Restrict)
   successors          LicenseAssignment[]               @relation("AssignmentChain")
+  roleRightOrigin     LicenseAssignment?                @relation("RoleRightChain", fields: [roleRightOriginId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  roleRightChain      LicenseAssignment[]               @relation("RoleRightChain")
+  roleRightLot        LicenseLot?                        @relation(fields: [roleRightLotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   baselineImport      SeatBaselineImport?               @relation(fields: [baselineImportId], references: [id], onDelete: Restrict)
   provisioningTasks   ProvisioningTask[]
   poolGrantAvoidedCosts PoolGrantAvoidedCost[]
@@ -235,6 +242,7 @@ enum RevocationSource {
   TRANSFER
   // The holder was granted another K1/K2 plan of the same application with "switch from" (GH-4, plan-switch).
   PLAN_SWITCH
+  ROLE_ENDED
 }
 
 enum RevocationCompletion {

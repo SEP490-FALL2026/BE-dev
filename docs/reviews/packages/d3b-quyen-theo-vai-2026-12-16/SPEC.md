@@ -1,6 +1,6 @@
-# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 0.8 — 17/12/2026
+# SPEC Đợt 3b — Quyền theo vai cho Người duyệt chi — bản 1.0 — 20/12/2026
 
-> **Trạng thái:** bản 0.8 = 0.7 + §15 (`egm/13`). Bản 0.7 = 0.6 + §14 (`egm/12`; §14 thắng §13). Bản 0.6 = 0.5 + §13 (`egm/11`; §13 thắng §12). Bản 0.5 = 0.4 + §12 (sửa theo readiness 0.4, `egm/10`; §12 thắng mọi mục trên). Bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). Readiness 0.8 đạt (`egm/14`): **giao code được** khi Đợt 3 đã merge hết.
+> **Trạng thái:** bản 1.0 = 0.9 + §17 (thôi vai lần nữa, `D20-2`; §17 thắng §3.5, §11.5 ở điểm nó nêu). Bản 0.9 = 0.8 + §16 (sau review P1, `D19-1`…`D19-3`; §16 thắng mọi mục trên). Bản 0.8 = 0.7 + §15 (`egm/13`). Bản 0.7 = 0.6 + §14 (`egm/12`; §14 thắng §13). Bản 0.6 = 0.5 + §13 (`egm/11`; §13 thắng §12). Bản 0.5 = 0.4 + §12 (sửa theo readiness 0.4, `egm/10`; §12 thắng mọi mục trên). Bản 0.4 = 0.3 + §11 (sửa theo readiness 0.3, `egm/09`; §11 thắng mọi mục trên). Bản 0.3 sửa theo readiness trên 0.2 (`egm/08`) và quyết định chi phí `D16-AL`. Các quyết định nghiệp vụ đã chốt (§0.2). Readiness 0.8 đạt (`egm/14`): **giao code được** khi Đợt 3 đã merge hết.
 >
 > - **Nền code:** `origin/dev` `30852d362`. Số dòng trong tài liệu chỉ để tra nhanh; coder tìm lại theo **tên hàm** trên SHA bắt đầu làm.
 > - **Điều kiện bắt đầu code:** Đợt 3 (`../d3-luat-request-2026-12-16/`, làn A-cat, A-req, B) đã merge hết vào `dev`. Điều phối ghi SHA bắt đầu và tên migration chính thức vào mục "Bắt đầu" của PLAN trước khi giao.
@@ -403,8 +403,125 @@ Cạnh qua `public/` và listener qua `EvidenceReadAccess` theo ADR-0019. Cần 
 - **Điều kiện khóa test chính xác:** khóa test `testKey` cố định trong khoảng `0 ≤ testKey < 2^31`; `waits_test_advisory` = tồn tại hàng `pg_locks` của PID với `NOT granted AND locktype = 'advisory' AND classid = 0 AND objid = $testKey AND objsubid = 1` (khóa một tham số `bigint`).
 - **Hợp đồng helper (thay chữ ký §12.2):** `readLockWaits(observer, excludePids: number[], testKey: number | null): Promise<{ pid: number; blockedBy: number[]; waitsTestAdvisory: boolean }[]>` — `testKey = null` ⟹ `waitsTestAdvisory = false` (SQL dùng `$testKey::bigint IS NOT NULL AND …`); `waitForLockShape(observer, excludePids, testKey, accept, deadline, step)`. VD-13 truyền khóa fixture; VD-14, VD-15, VD-16 truyền `null`.
 
+## 16. Sửa 0.9 sau review P1 (19/12/2026, `D19-1`, `D19-2`, `D19-3`; thắng mọi mục trên)
+
+Nguồn: review P1 `review/REVIEW-D3B-P1-2026-12-19.md` (R-1, R-2, O-1, O-2, O-5, O-6, O-7) và phản biện Opus cùng thư mục. Điều phối đã kiểm từng điểm trên `2b78c3d63`. Mục này sửa **trên nhánh P1** `feat/d3b-role-right` (P1 chưa merge).
+
+### 16.1. Người nhận phải còn được cấp (`D19-1`; như luồng cấp qua Request — `QĐ-77f`, `QĐ-110d`, `INV-07`/R-38)
+
+- **Bước 3b** (ngay sau bước 3 §3.1, trước bước 4): đọc hồ sơ người nhận trong cùng giao dịch (`OrganizationReadApi.getEmployee(id, tx)` — hàng đã khóa ở bước 2) rồi kiểm theo thứ tự, ca đầu tiên trúng thì dừng:
+  1. `status ≠ 'ACTIVE'` ⟹ 422 `ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE` `details.reason = 'LEFT'`;
+  2. `IdentityAccessApi.isAccessBlocked(id, tx)` đúng ⟹ cùng mã, `reason = 'ACCESS_BLOCKED'`;
+  3. `hireDate > hôm nay` ⟹ cùng mã, `reason = 'NOT_STARTED'`;
+  4. `employmentType ≠ 'STAFF'` và `contractEndDate` có và `< hôm nay` ⟹ cùng mã, `reason = 'CONTRACT_ENDED'` (ngày hết hợp đồng = hôm nay vẫn được).
+- Dùng lại `beneficiaryGrantRefusal` (`licensing/provisioning/tasks/provisioning-grant.policy.ts`) cho ca 1–2 (`'LEFT' | 'ACCESS_BLOCKED'`). "Hôm nay" lấy như bước 4 (một lần đọc dùng chung cho bước 3b, 4, 4b).
+- Dependency: `RoleRightGrantService` đã đủ 8 ⟹ thêm hàm `RoleRightQueryService.beneficiaryOf(tx, employeeId)` trả `{ employee: EmployeeRecord | null; companyDomains: string[] }` (`OrganizationReadApi.getEmployee` + `getCompanyEmailDomains`, cùng `tx`); `isAccessBlocked` gọi qua `IdentityAccessApi` đã có. Không thêm dependency thứ 9. `employee = null` ⟹ 404 `ROLE_RIGHT.BENEFICIARY_NOT_FOUND`.
+
+### 16.2. Tài khoản nhận quyền (`D19-2`; `FR-2.9`, `US-07-01` AC-9)
+
+- **Bước 4b** (sau bước 4, trước bước 5): `account = accountIdentifier.trim()`; `isCompanyAccount(account, companyDomains)` (`licensing/public/account-identifier.policy.ts`) sai ⟹ 422 `ROLE_RIGHT.PERSONAL_ACCOUNT` (không `details`). Không lấy email công việc thay cho ô trống (DTO đã bắt không rỗng).
+- Bước 9 ghi `accountIdentifier = account` (đã trim) và `normalizedAccountIdentifier = normalizeAccountIdentifier(account)`.
+
+### 16.3. K2 — ứng dụng đã ngừng (`D19-3`)
+
+- Bước 6 (K2), ngay sau kiểm IT phụ trách: `target.applicationStatus = 'RETIRED'` ⟹ 409 `ROLE_RIGHT.SOURCE_NOT_POOL` `reason = 'APPLICATION_RETIRED'`.
+- Bước 7 (K4): tách ca `applicationStatus ≠ 'APPROVED'` khỏi `NOT_ACCOUNT_KEY` ⟹ cùng `reason = 'APPLICATION_RETIRED'`, kiểm **trước** `planProvisioningType`/`keyBinding`. `SOURCE_NOT_POOL` thêm giá trị `reason` này ở §4, kiểu lỗi và ví dụ OpenAPI.
+
+### 16.4. Bảng mã lỗi (bổ sung §4; thứ tự ưu tiên = thứ tự bước)
+
+| HTTP | Mã                                    | `details`                                                               | Khi        |
+| ---- | ------------------------------------- | ----------------------------------------------------------------------- | ---------- |
+| 422  | `ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE` | `reason` = `LEFT` / `ACCESS_BLOCKED` / `NOT_STARTED` / `CONTRACT_ENDED` | Bước 3b    |
+| 422  | `ROLE_RIGHT.PERSONAL_ACCOUNT`         | —                                                                       | Bước 4b    |
+| 409  | `ROLE_RIGHT.SOURCE_NOT_POOL`          | thêm `reason = APPLICATION_RETIRED`                                     | Bước 6 / 7 |
+
+### 16.5. Ví dụ nghiệp vụ mới (integration, roster P1)
+
+| VD    | Cho                                                                                                                                                                                                                                                                      | Khi                                                               | Thì                                                                                                                                                              |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-26 | A giữ `SPENDING_APPROVER`; bốn bộ dữ liệu riêng: (a) `status = LEFT` (grant vai còn); (b) A có hồ sơ nghỉ việc đã chặn truy cập (`isAccessBlocked = true`); (c) `hireDate` = ngày mai; (d) A `CONTRACTOR`, `contractEndDate` = hôm qua, gửi `expectedEndDate` = ngày mai | X `POST` K2                                                       | 422 `ROLE_RIGHT.BENEFICIARY_NOT_ELIGIBLE` `reason` lần lượt `LEFT`, `ACCESS_BLOCKED`, `NOT_STARTED`, `CONTRACT_ENDED`; không Assignment; tệp bằng chứng chưa gắn |
+| VD-27 | Miền công ty `acme.vn`                                                                                                                                                                                                                                                   | (a) `accountIdentifier = "a@gmail.com"`; (b) `"  a.ceo@acme.vn "` | (a) 422 `ROLE_RIGHT.PERSONAL_ACCOUNT`, không Assignment; (b) 201, `account_identifier = 'a.ceo@acme.vn'` (đã trim)                                               |
+| VD-28 | (a) dòng K2 `FIXED` còn ghế của ứng dụng `RETIRED`; (b) lô K4 `ACCOUNT` của ứng dụng `RETIRED`                                                                                                                                                                           | `POST`                                                            | 409 `ROLE_RIGHT.SOURCE_NOT_POOL` `reason APPLICATION_RETIRED` cả hai                                                                                             |
+| VD-9b | IT Y không phụ trách **lô** K4; tệp do Y tải                                                                                                                                                                                                                             | Y `POST` K4                                                       | 403 `AUTHORIZATION.FORBIDDEN`; key vẫn `IN_STORE`; tệp Y chưa gắn                                                                                                |
+
+Ghi chú fixture: VD-26 (b) dựng bằng luồng nghỉ việc có sẵn hoặc fixture SQL đặt cờ chặn mà `isAccessBlocked` đọc — coder chọn cách đã có trong `test/support` và ghi tên helper vào PROGRESS.
+
+### 16.6. Đột biến mới (chạy máy, Postgres 17 cô lập)
+
+| MUT    | Đột biến                             | VD phải đỏ        |
+| ------ | ------------------------------------ | ----------------- |
+| MUT-12 | Bỏ bước 3b (không kiểm người nhận)   | VD-26 (cả bốn ca) |
+| MUT-13 | Bỏ kiểm `isCompanyAccount` ở bước 4b | VD-27 (a)         |
+| MUT-14 | Bỏ kiểm IT phụ trách lô K4           | VD-9b             |
+
+### 16.7. Bổ sung test (không đổi kỳ vọng VD cũ)
+
+- VD-1: thêm assertion `after` của audit `ROLE_RIGHT.GRANTED` có `assignmentId`, `source` (`kind` + id nguồn), `planId`, `beneficiaryEmployeeId` (§3.1 bước 11).
+- `role-right-migration.integration-spec.ts`: thêm ca CHECK âm `role_right = true` với `kind = 'SERVICE'` bị chặn.
+- `test/http/licensing/role-right.http-spec.ts`: thêm ca thiếu `source` và ca `evidenceDocumentIds` 4 phần tử ⟹ 422 `VALIDATION_ERROR` (§9).
+- Sinh lại `openapi.json` (mã + `reason` mới, ví dụ lỗi); số operation vẫn `N + 2` = 511.
+
+### 16.8. Không làm trong 0.9
+
+- "Không biết số ghế" vẫn map `NO_FREE_SEAT` (mapper dùng chung có từ trước) — ghi backlog.
+- Không thêm index cho `role_right_origin_id`, `role_right_lot_id`.
+- Vận hành: không release `dev` → `main` và không ghi gia hạn thật trong khoảng P1 đã merge mà P2 chưa merge (carry chưa chép cờ — T4).
+
+### 16.9. Sửa sau readiness 0.9 (`egm/17`; thắng §16.1–§16.8)
+
+- **Hàm từ chối dùng chung (Blocker 1):** chuyển nguyên hàm thuần `beneficiaryGrantRefusal` từ `licensing/provisioning/tasks/provisioning-grant.policy.ts` sang `licensing/assignment/assignment.policy.ts` (không đổi thân hàm), sửa import ở `provisioning-holder.service.ts`, `provisioning-grant.policy.spec.ts` (chuyển ca test sang `assignment.policy.spec.ts` hoặc giữ spec cũ import từ chỗ mới) và mọi chỗ import khác (`git grep beneficiaryGrantRefusal`). Lý do: rule `group-is-private` cấm `role-right` import nhóm `provisioning/tasks`.
+- **Một ngày nghiệp vụ (Blocker 2):** bước 3b **không** gọi `isAccessBlocked`; dùng `IdentityAccessApi.findDepartureBlock(employeeId, tx)` và coi là bị chặn khi có bản ghi và `blockedFrom <= hôm nay`, với đúng "hôm nay" mà luồng ghi đã lấy (một lần đọc dùng cho 3b, 4, 4b). Chỉ đọc block khi `status = 'ACTIVE'`; đọc sau khóa `employees` (bước 2) và `app_users` (bước 3). Lượt đọc không khóa — thứ tự khóa §8 không đổi.
+- **VD-26 (Major 1):** (a) `status = 'TERMINATED'` (enum `EmployeeStatus`; `LEFT` chỉ là `reason`), grant `SPENDING_APPROVER` vẫn hiệu lực; (b) giữ `ACTIVE`, chèn fixture `employee_access_blocks` với `blocked_from` = hôm nay của test, `cause = 'DEPARTURE_BLOCK_NOW'`, `source_case_id = NULL`. Mỗi ca dùng người và nguồn riêng.
+- **Email fixture (Major 2):** trong `role-right.integration-spec.ts` và `role-right-concurrency.integration-spec.ts`, đổi `accountIdentifier` mặc định của helper `post` sang địa chỉ ngẫu nhiên `@acme.vn` (miền công ty của fixture `h.person`), thêm tùy chọn `accountIdentifier`; VD-27 (b) truyền nguyên `"  a.ceo@acme.vn "` và kiểm cột `account_identifier` đã trim. Không đổi kỳ vọng VD cũ (đổi dữ liệu mặc định để qua bước 4b mới — ghi lý do trong thân commit `SPEC 0.9 §16.9`).
+- **MUT (Major 3):** mỗi MUT ghi kết quả **bản chuẩn và bản đột biến trên cùng fixture**: MUT-12 bỏ riêng nhánh từ chối 3b ⟹ bốn ca VD-26 thành 201; MUT-13 bỏ riêng `isCompanyAccount` (giữ trim) ⟹ VD-27 (a) thành 201; MUT-14 bỏ riêng kiểm IT phụ trách lô ⟹ VD-9b thành 201 và key `ASSIGNED` (fixture VD-9b: lô `STOCK`, plan K4 `ACCOUNT`, ứng dụng `APPROVED`, một key khả dụng, tệp do Y tải). Đỏ vì `NO_FREE_KEY` / `EVIDENCE_INVALID` không tính.
+- **OpenAPI (Major 4):** sửa `role-right.errors.ts`, `role-right.http-errors.ts`, danh sách ví dụ 422 trong `role-right.controller.ts` (thêm `BENEFICIARY_NOT_ELIGIBLE`, `PERSONAL_ACCOUNT`), hai mã 422 trong `test/support/openapi-example-route-codes-licensing.ts`. 409 `SOURCE_NOT_POOL` giữ **một** ví dụ (không thêm ví dụ thứ hai cùng mã). Sinh lại `openapi.json` (511 operation); chạy `pnpm test:http -- test/http/platform/openapi-response-examples.http-spec.ts` và `test/http/licensing/role-right.http-spec.ts`.
+- **Thứ tự ưu tiên (Minor):** DTO/guard trước giao dịch; nguồn không thấy ⟹ người không thấy ⟹ sai vai ⟹ 3b ⟹ ngày quá khứ ⟹ 4b ⟹ bằng chứng ⟹ kiểm nguồn dưới khóa. K2: `LINE_NOT_SERVING` ⟹ `FORBIDDEN` ⟹ `APPLICATION_RETIRED` ⟹ `MEMBER_COUNTED` …; K4: `FORBIDDEN` ⟹ `APPLICATION_RETIRED` ⟹ `NOT_ACCOUNT_KEY` ⟹ … . VD-7 (b) (plan `DEVICE_KEY`, ứng dụng `APPROVED`) giữ kỳ vọng `NOT_ACCOUNT_KEY`. VD-28 dựng nguồn xong rồi mới đặt `catalog_status = 'RETIRED'` + `retired_at`.
+- **Kiểu (Minor):** `EmployeeRecord` import từ `organization/public/organization.types.ts`.
+- **CHECK `SERVICE` (Minor):** fixture thỏa các CHECK cũ của hàng `SERVICE` (`reason`, `cost_center_id`…) rồi assert SQLSTATE `23514` với `constraint = 'license_assignments_role_right_shape'`.
+- **VD-26 / MUT-12 — người giữ vai duy nhất (readiness lượt 2, `egm/18`):** mỗi tổ chức chỉ có **một** grant `SPENDING_APPROVER` (unique index). Bốn ca VD-26 dùng **chính người giữ vai của suite** (`P1-APPROVER`), mỗi ca một nguồn riêng; trước ca đặt trạng thái cần thử (`status = 'TERMINATED'` / dòng `employee_access_blocks` / `hire_date` ngày mai / `employment_type = 'CONTRACTOR'` + `contract_end_date` hôm qua) và **khôi phục trong `finally`** (xóa dòng block, trả `status`, `hire_date`, `employment_type`, `contract_end_date` cũ). Không tạo người giữ vai thứ hai.
+- **Ví dụ 409 duy nhất của `SOURCE_NOT_POOL`** trong `role-right.http-errors.ts` đổi sang `reason = 'APPLICATION_RETIRED'` (thay `LINE_NOT_SERVING`).
+
+## 17. Sửa 1.0 sau review P2 — thôi vai lần nữa (20/12/2026, `D20-2`; thắng §3.5, §11.5 ở các điểm dưới)
+
+**Vấn đề.** Người duyệt chi thôi vai, job mở `ROLE_ENDED`; người đó được cấp lại vai, IT đóng lỗi tác vụ; sau này thôi vai lần nữa thì job không mở thu hồi, vì tác vụ `CLOSED_FAILED` cũ vẫn chặn. Ghế giữ mãi, kho vẫn chịu tiền.
+
+**Luật.** Một lần IT đóng lỗi chỉ có giá trị cho lần thôi vai **trước đó**. Lần thôi vai xảy ra từ lúc đóng trở đi ⟹ mở tác vụ mới. Thứ tự tính theo **mốc thời gian đã lưu** (`role_grants.revoked_at` so với `provisioning_tasks.closed_at`), không theo thứ tự ghi xuống DB; hai mốc **bằng nhau** ⟹ mở (thừa một tác vụ tốt hơn giữ ghế mãi).
+
+1. **`IdentityAccessApi.lastSpendingApproverEndedAt(tx, employeeId): Promise<Date | null>`** (mới; đi theo đường `AccountRecordService` → `RoleGrantService` → `RoleGrantRepo`): `revoked_at` lớn nhất trong `role_grants` vai `SPENDING_APPROVER` của tài khoản thuộc nhân viên đó; không có ⟹ `null`. Đọc trong `tx`, sau `lockSpendingApproverAmong`. Không khóa thêm.
+2. **`OpenRevocationInput.reopenFailedClosedUntil?: Date | null`** (mới, tùy chọn): chỉ có nghĩa khi `noReopenAfterFailure: true`. Vắng hoặc `null` ⟹ như hiện có.
+3. **`RevocationReadRepo.findClosedFailedRevocationFor`** trả thêm `closedAt` (giữ sắp `closedAt` giảm dần: lần đóng lỗi **mới nhất**).
+4. **Cổng `RevocationOpeningQuery.lock`**: sau khi đã khóa và không có tác vụ sống, tìm được tác vụ đóng lỗi thì trả `existing` như cũ, **trừ khi** `reopenFailedClosedUntil` có giá trị và `failed.closedAt <= reopenFailedClosedUntil` ⟹ đi tiếp nhánh `pending` (mở tác vụ mới). So sánh nằm **sau khóa**, nên hai lượt quét cùng lúc chỉ mở một tác vụ, kể cả khi IT đóng lỗi xen giữa. Tác vụ sống luôn được ưu tiên như cũ. Nguồn khác không truyền trường này, hành vi không đổi.
+5. **`AssignmentRepo.openRoleRights`**: bỏ vế loại theo `CLOSED_FAILED`; chỉ loại hàng có tác vụ sống `L` mang lý do `ROLE_ENDED` còn đứng (`reference_id` = id hàng). Hàng chỉ có tác vụ đóng lỗi **là** ứng viên; cổng quyết.
+6. **`RoleRightEndService`**: sau khi xác nhận không còn giữ vai, đọc `lastSpendingApproverEndedAt` rồi gọi `RevocationService.open` như §3.5, vẫn `noReopenAfterFailure: true`, thêm `reopenFailedClosedUntil`.
+7. **Phạm vi theo hàng** (như §3.5 đang có): lần đóng lỗi gắn với **hàng**, không với chuỗi. Gia hạn tạo hàng kỳ mới ⟹ hàng đó được mở thu hồi riêng.
+8. Không đổi: `referenceKind`/`referenceId`, thứ tự khóa, hạn, migration, hợp đồng API. E4 (`D16-AJ`) giữ: cấp lại vai không tự rút tác vụ đang mở.
+
+**Đổi kỳ vọng VD-25 (a)** (`SPEC §17`): `openRoleRights` ở ca (a) nay **trả** hàng của A. Kỳ vọng còn lại giữ nguyên: `sweep` không thêm tác vụ, không thêm lý do. Fixture: `revoked_at` của A phải **trước** `closed_at` của tác vụ đóng lỗi.
+
+| VD | Cho | Khi | Thì |
+| --- | --- | --- | --- |
+| VD-29 | A giữ quyền theo vai K2; thôi vai ⟹ `sweep` mở T1; A được cấp lại vai; IT đóng lỗi T1; A thôi vai lần nữa | `sweep` hai lần | Lần 1: tác vụ `REVOKE` mới T2 nguồn `ROLE_ENDED`, hạn `REVOCATION_DUE_WORKING_DAYS`; T1 giữ `CLOSED_FAILED`, lý do không đổi. Lần 2: không thêm gì |
+| VD-29b | A thôi vai ⟹ T1; IT đóng lỗi T1; A vẫn không giữ vai | `sweep` | Không tác vụ / lý do mới |
+| VD-29c | Tiếp VD-29 (T2 đã có): IT đóng lỗi T2, A vẫn không giữ vai | `sweep` | Không tác vụ / lý do mới |
+| VD-29d | Như VD-29 nhưng dừng sau khi đóng lỗi T1, A **đang giữ** vai | `sweep` | Không tác vụ mới |
+| VD-29e (unit, cổng) | Không tác vụ sống, có tác vụ đóng lỗi `closedAt = t` | `lock` với `noReopenAfterFailure: true` và `reopenFailedClosedUntil` lần lượt vắng, `null`, `t − 1 ms`, `t`, `t + 1 ms` | `existing`, `existing`, `existing`, `pending`, `pending` |
+| VD-29f (unit, cổng) | Có tác vụ sống nguồn khác và tác vụ đóng lỗi `closedAt = t` | `lock` với `noReopenAfterFailure: true`, `reopenFailedClosedUntil = t − 1 ms` | `pending` kèm tác vụ sống đó (thêm lý do, không mở tác vụ mới) — tác vụ sống xét trước lần đóng lỗi |
+| VD-29g | Như VD-29, sau khi A thôi vai lần nữa | Hai `sweep` chạy song song (`Promise.all`) | Đúng một tác vụ `REVOKE` sống (T2) với một lý do `ROLE_ENDED` |
+| VD-29h | T1 trên hàng kỳ P1 đã `CLOSED_FAILED`, A vẫn không giữ vai; ghi gia hạn sang kỳ P2 (ngày như VD-23) | `sweep` | Hàng P2 có tác vụ `ROLE_ENDED` riêng; hàng P1 không có tác vụ / lý do mới (§17 mục 7) |
+
+VD-29 đỏ trên mã cũ ở assertion "có T2". VD-29b, VD-29d xanh sẵn trên mã cũ: chúng giữ hành vi, không phải bước đỏ.
+
+| MUT | Đột biến | VD phải đỏ |
+| --- | --- | --- |
+| MUT-18 | Service không truyền `reopenFailedClosedUntil` | VD-29 |
+| MUT-19 | Cổng bỏ so thời gian (có trường là mở) | VD-29b, VD-29e |
+| MUT-20 | `<=` thành `<` | VD-29e (ca `t`) |
+
+**Dựng VD-29 → VD-29d, VD-29g, VD-29h** ở tệp mới `test/integration/licensing/role-right-end-again.integration-spec.ts`: đổi vai bằng `PUT /api/v1/app-users/{id}/role`; đóng lỗi bằng chuỗi HTTP nhận việc → báo lỗi → đóng lỗi (`h.claim`, `h.fail`, `h.closeFailed`); không sửa bằng SQL. Trước mỗi `sweep` quyết định, assert thứ tự `revoked_at` và `closed_at` đã lưu. Đồng hồ ứng dụng là đồng hồ thật, các bước là các request nối tiếp.
+
 ## 10. Lịch sử
 
+- 0.9 (19/12/2026): §16 sau review P1: bước 3b người nhận còn được cấp (`BENEFICIARY_NOT_ELIGIBLE`), bước 4b tài khoản miền công ty + trim (`PERSONAL_ACCOUNT`), `APPLICATION_RETIRED` cho K2/K4; VD-26, VD-27, VD-28, VD-9b; MUT-12 → MUT-14; bổ sung test audit, CHECK `kind`, HTTP; §16.9 sau readiness `egm/17` (hàm từ chối chuyển sang `assignment.policy.ts`, `findDepartureBlock` + một ngày, enum `TERMINATED`, email fixture `@acme.vn`, MUT bản chuẩn/đột biến, OpenAPI).
 - 0.1 (16/12/2026): bản nháp từ SPEC Đợt 3 R8.
 - 0.2 (16/12/2026): sau EGM 7 vòng (`egm/01…07`): mở CHECK nguồn; thêm `role_right_origin_id`; bằng chứng gắn sớm với id sinh trước; K4 kiểm `keyBinding`, IT phụ trách trên bản đã khóa; K2 chặn thuê bao đang hủy; chặn `expectedEndDate` quá khứ; carry giữ `granted_on`; seat-tháng một đoạn không dựa placement; bảng mã lỗi; bảng tầng khóa và lịch 2 connection; E1–E6 (`D16-AJ`).
 - 0.3 (16/12/2026): sau readiness `egm/08` và `D16-AL`: bắt `EvidenceFileInvalidError` (`reason` = `problem`), VD-9 dùng tệp của Y; `REVOCATION_SOURCES` + OpenAPI về M1; chi phí chuyển sang khoản _Quyền theo vai_ của dòng kho (bỏ seat-tháng cho ghế này, không đổi schema seat-tháng, bỏ khỏi dự báo phòng); carry **không** chép `granted_on`, `grantedOn` đọc từ hàng gốc; điều kiện loại ứng viên của job theo bảng lý do (VD-25); "hàng hiện tại của chuỗi" dùng chung cho danh sách và listener, VD-21 hai IT; lịch 2 connection bằng `holder` + trigger chỉ cho test (VD-13); FK `ON DELETE RESTRICT ON UPDATE CASCADE` hai phía; envelope `VALIDATION_ERROR`, mã đầy đủ bước 7; 25 VD / 10 MUT.
