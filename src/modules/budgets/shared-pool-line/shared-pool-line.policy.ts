@@ -239,7 +239,7 @@ export function isEligiblePoolPeriod(record: {
  */
 export function unallocatedMinorOf(input: {
   idleCostMinor: bigint | null;
-  roleRightMinor?: bigint | null;
+  roleRightMinor: bigint | null;
   invoicedMinor?: bigint;
   allocatedMinor?: bigint;
   invoiceVarianceMinor?: bigint;
