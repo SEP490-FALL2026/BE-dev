@@ -1,3 +1,5 @@
+> **Trạng thái 21/12 tối:** Codex design + codebase-details (`egm/01-design-0.1-codex-sol.md`) — giữ hướng A, **không dùng bản ghi `license_assignments`** (7 điểm chặn: GH-1/GH-4, My Software, Request tiếp tục, thu hồi khi nghỉ/điều chuyển, tiền phòng/dự báo/baseline, CHECK/EXCLUDE, gia hạn/đổi dòng, thứ tự khóa, migration dữ liệu cũ). Đề xuất: **bảng khoảng chiếm chỗ `[from, until)` theo workspace + dòng K2**, dùng chung nguồn sức chứa. Chat 18 viết lại thiết kế 0.2 theo đề xuất, hỏi Owner 3 hành vi (xác nhận giải phóng ở hãng; chuyển qua kỳ sau / đổi workspace; khai báo cũ chưa có dòng), rồi SPEC + EGM đầy đủ.
+
 # Thiết kế 0.1 — Tài khoản quản trị khẩn cấp "chiếm seat" trừ sức chứa (backlog 131) — 21/12/2026
 
 Owner chọn phương án **A** (`D21-10`). Bản thiết kế để Owner duyệt hướng trước khi viết SPEC đầy đủ (VD/MUT) và chạy EGM. Nền code `origin/dev` `8e28d5dc8`.
