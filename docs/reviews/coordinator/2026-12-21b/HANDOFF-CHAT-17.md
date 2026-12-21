@@ -34,7 +34,7 @@
 
 ## 4. Chờ Owner
 
-- Thiết kế tài khoản khẩn cấp trừ sức chứa: A hay B (§3.3).
+- ~~Thiết kế tài khoản khẩn cấp~~ — Owner chọn **A** (`D21-10`).
 - Push Docs `3dcdec51`.
 - 5B: phạm vi dữ liệu định danh tài khoản AI (sau nghiên cứu).
 
