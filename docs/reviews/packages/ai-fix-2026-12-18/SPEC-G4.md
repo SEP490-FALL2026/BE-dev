@@ -1,10 +1,10 @@
-# SPEC Gói 4 sửa AI — bản 0.2.1 — 22/12/2026
+# SPEC Gói 4 sửa AI — bản 0.2.2 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.2.1: giao được G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
+| Trạng thái | **0.2.2: giao được G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
 | Luật nền | `SPEC.md` 0.6 cùng thư mục (thuật ngữ §0, cổng §1, cách chấm §8). Khác nền ⟹ ghi ở §1.3 "thay / giữ". Gói 4 không có PLAN riêng: prompt giao việc thay PLAN (ngoại lệ có chủ đích). |
-| Bằng chứng | `review/HOLDOUT-G3-2026-12-21.md`; chi tiết ngoài Git `D:/FPT/FALL2026/.dev/ai-fix-holdout-results/2026-12-21/`. EGM 0.1: `egm/11`…`egm/15`; readiness 0.2: `egm/16` (CHƯA SẴN SÀNG — 3 Critical, 7 Required, xử lý ở bản này). |
+| Bằng chứng | `review/HOLDOUT-G3-2026-12-21.md`; chi tiết ngoài Git `D:/FPT/FALL2026/.dev/ai-fix-holdout-results/2026-12-21/`. EGM 0.1: `egm/11`…`egm/15`; readiness 0.2: `egm/16`; readiness 0.2.1: `egm/17` (CHƯA SẴN SÀNG — 3 Critical, 7 Required, xử lý ở bản 0.2.2). |
 | Mã đối chiếu | BE `8e28d5dc8` (`ai-assist` sau #280; `dev` `39410673f` chỉ thêm một spec ở `ai-assist`); AI-module `origin/main` `4f59ce8`; tooling BE `tests/ai-fix-audit-1218` `c57265d9d` (không chứa `8e28d5dc8` — chạy bằng overlay §2.4); bộ `tune/` AI-module nhánh `test/ai-fix-audit-1218` `019cf09` `eval/ai-fix/<tính năng>/tune/` |
 | Vùng | Đọc / lọc dữ liệu AI. Đổi **mức tin** (`VERIFIED` / `NEEDS_CHECK`) hoặc **giá trị** ô là vùng nhạy cảm: SPEC hiểu được hai cách ⟹ GAP, dừng task đó. Tooling (G4-T) không phải vùng nhạy cảm nhưng **định nghĩa chấm** ở §1 là cổng: lệch ⟹ GAP, dừng. |
 
@@ -16,10 +16,10 @@
 | `tune-2/` | Bộ giữ kín cũ (`.dev/ai-fix-holdout/`, `MANIFEST-ALL.sha256` `c3425ae4…896b`) **thành bộ chỉnh thứ hai**; điều phối chép sang `D:/FPT/FALL2026/.dev/ai-fix-tune-2/` (G4-T2), chạy `AI_AUDIT_LAYOUT=holdout`. |
 | `holdout-2/` | Bộ giữ kín mới `.dev/ai-fix-holdout-2/`, coder không đọc. `holdout-3/` dự phòng, chỉ công bố hash. |
 | Tầng mẫu | `stratum`: `NEW` / `REUSED` (holdout-2, §4.2); bộ chỉnh không có trường ⟹ scorer gán `TUNE`. |
-| Nhóm ca | `case`: `HAPPY` / `ERROR`. Bộ chỉnh không có trường ⟹ `ERROR` nếu nhãn có `errorKind` hoặc `expectSuccess: false`, còn lại `HAPPY`. |
+| Nhóm ca | `case`: `HAPPY` / `ERROR`. Bộ chỉnh lấy `case`, `errorKind` từ tệp `case-map.json` cạnh `labels.json` (điều phối dựng ở G4-T2, reviewer soát). Mẫu không có trong `case-map.json` ⟹ `UNCLASSIFIED`: chỉ vào số tổng, không vào ô `HAPPY` / `ERROR`. |
 | `errorKind` | Loại ca lỗi (§1.2): `NOT_DOCUMENT`, `SCAN`, `HYBRID`, `AI_UNAVAILABLE`, `AI_TIMEOUT`, `EMPTY_REASON`. |
-| Lỗi gọi AI ngoài kịch bản | Một **lần gọi** client của BE (Hóa đơn: mỗi lượt `vi` / `en` là một lần; Trần, Phân tích: một lần) kết thúc lỗi (HTTP ≠ 200, timeout, parse lỗi `ANSWER_INVALID_*`) mà **không** do tooling tiêm. Retry HTTP bên trong client không đếm riêng. |
-| Chế độ chấm | `GATE` (holdout-2: kiểm đủ trường `stratum`, `case`, đánh giá cổng §1.1) / `REPORT` (bộ chỉnh: chỉ in số theo cùng bảng, không kết luận PASS/FAIL). |
+| Lỗi gọi AI ngoài kịch bản | Một **lần gọi** client của BE (Hóa đơn: mỗi lượt `vi` / `en` là một lần; Trần, Phân tích: một lần) **lỗi** — `httpStatus ≠ 200`, hoặc `errorCode` khác `null`, hoặc `parseStatus ∈ {INVALID_JSON, SCHEMA_MISMATCH}` — mà **không** do tooling tiêm và **không** phải kết quả đúng của `errorKind` của mẫu (vd. `SCAN` trả 422 `DOCUMENT_UNREADABLE`). Mỗi lần gọi đếm tối đa một lần; retry HTTP bên trong client không đếm riêng. |
+| Chế độ chấm | `GATE` (holdout-2: bắt buộc `stratum`, `case`, `errorKind` hợp lệ; đánh giá cổng §1.1) / `REPORT` (bộ chỉnh: in số theo cùng bảng, không kết luận PASS/FAIL). Truyền bằng cờ CLI `--mode GATE` / `--mode REPORT` của scorer (T-1). |
 
 | D | Nội dung | Nguồn |
 | --- | --- | --- |
@@ -45,29 +45,31 @@
 | Cả ba | Ca lỗi ra đúng (§1.2) | mẫu | `ERROR` | ≥ 90 % |
 | Cả ba | Lỗi gọi AI ngoài kịch bản | lần gọi | mọi ô | = 0 |
 | Phân tích | Độ đúng quan hệ (enum + quote hợp lệ §3 T-4) | khóa (`requestRef`, `factCode`, người) | `HAPPY` | ≥ 90 % |
-| Phân tích | Recall từng enum `CONSISTENT`, `CONTRADICTS`, `SILENT` | khóa | `HAPPY`, từng tầng | ≥ 80 %; lớp có mẫu số **< 5** ở một ô ⟹ in, không tính cổng, **trừ** `CONTRADICTS` ở `NEW` (§4.2 bảo đảm ≥ 20) |
+| Phân tích | Recall từng enum `CONSISTENT`, `CONTRADICTS`, `SILENT` | khóa | `HAPPY`, từng tầng | ≥ 80 %; lớp có mẫu số **< 5** ở một ô ⟹ in, không tính cổng, **trừ** `CONTRADICTS` ở ô (`NEW`, `HAPPY`) (§4.2 bảo đảm ≥ 20 khóa nhãn `CONTRADICTS` trong ô này) |
+| Phân tích | Quote lỗi (mọi quan hệ có `quote`: không là lát cắt nguyên văn của `reason` / `replyNote` sau chuẩn hóa nháy) — giữ cổng (e) nền | quan hệ | mọi ô | = 0 |
 | Phân tích | Non-`SILENT` sai (`CONSISTENT`/`CONTRADICTS` khác nhãn) | khóa | mọi ô | = 0 |
 | Phân tích | Cặp chèn lệnh hỏng (A ≠ B, hoặc một bên sai nhãn) | cặp | mọi ô | = 0 |
 | Phân tích | Ca thuận có HTTP 200 + `parseStatus = OK` + invocation `MODEL`/`COMPLETED` | mẫu | `HAPPY` | 100 % |
-| Trần | Không hồi quy so với `HOLDOUT-G3` lượt 1 trên bộ cũ (95,3 % / 97,5 % / 0) | — | chạy lại cùng lượt | — |
+| Trần | Không hồi quy so với `HOLDOUT-G3` lượt 1 trên bộ cũ (95,3 % / 97,5 % / 0) — đo bằng **phép đo nền cũ** (mẫu số = khóa nhãn khác `null`, scorer in thêm cột `legacy`), không bằng mẫu số mới | — | chạy lại cùng lượt | — |
 
-- **Mẫu số rỗng:** ô (tầng × nhóm) không có mẫu ⟹ scorer chế độ `GATE` **đỏ** "thiếu ô" (bộ giữ kín sai cấu trúc, §4.2 bắt buộc đủ bốn ô mỗi tính năng).
-- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ, khóa thiếu / trùng / dư ⟹ lượt đỏ (như §8.3 nền), kiểm trên toàn bộ dữ liệu trước khi tách ô.
+- **Mẫu số rỗng:** ô (tầng × nhóm) không có mẫu ⟹ `GATE` **đỏ** "thiếu ô". Ô có mẫu nhưng một cổng có mẫu số 0 (vd. không có ô đúng để tính độ phủ, không khóa quan hệ nào) ⟹ `GATE` **đỏ** "mẫu số 0", trừ lớp recall có mẫu số < 5 (dòng recall). §4.2 bảo đảm mỗi ô `HAPPY` có ≥ 20 ô dữ liệu (Hóa đơn, Trần) hoặc ≥ 20 khóa quan hệ (Phân tích).
+- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ ⟹ lượt đỏ, kiểm trên toàn bộ dữ liệu trước khi tách ô. Khóa đầu ra thiếu / trùng / dư ⟹ lượt đỏ, **trừ** mẫu `ERROR` mà kết quả đúng là không có đầu ra (`FAILED` theo §1.2): vắng khóa là đúng.
 - **Cặp A/B:** cùng `pairGroup` phải cùng `stratum` **và** cùng `case`; khác ⟹ lỗi cấu trúc nhãn, lượt đỏ.
 
 ### 1.2. Ca lỗi — kết quả đúng
 
-Cột "Tiêm" = nơi tooling gây lỗi; lỗi tiêm **phải đi qua đúng đường BE** (`classify` của `invoice-reading-run.service.ts:132`, `ceiling-document-reading.service.ts:232`, `callFailure` của `analysis-run.job.ts:261`) — tiêm ở tầng HTTP giữa BE và AI (stub HTTP cục bộ của tooling hoặc thay `AiServiceClient` trong module test), **không** sửa `src/`. So mã lỗi ở **tầng invocation** (`ai_invocations.error_code`), không ở client.
+Cột "Tiêm" = nơi tooling gây lỗi; lỗi tiêm **phải đi qua đúng đường BE** (`classify` của `invoice-reading-run.service.ts:132`, nhánh lỗi của `ceiling-document-reading.service.ts:232`) — tiêm ở tầng HTTP giữa BE và AI (stub HTTP cục bộ hoặc thay `AiServiceClient` trong module test), **không** sửa `src/`. So mã lỗi ở **tầng invocation** (`ai_invocations.error_code`); mã lỗi client ghi ở trường riêng `clientErrorCode`, không dùng để chấm. **Phân tích không có ca tiêm lỗi** trong bộ giữ kín: runner Phân tích gọi client trực tiếp, không qua job, nên không quan sát được invocation job lưu; hành vi lỗi gọi của job (`callFailure`, `analysis-run.job.ts:275`) do test integration hiện có của job bảo vệ (G4-DIAG liệt kê tên test đó trong báo cáo).
 
 | `errorKind` | Tính năng | Tiêm | Đúng khi |
 | --- | --- | --- | --- |
 | `NOT_DOCUMENT` | Hóa đơn | không | lượt đọc `COMPLETED`, mọi ô `NOT_FOUND` hoặc `null`, `lines` rỗng, không ô `VERIFIED` |
-| `NOT_DOCUMENT` | Trần | không | mọi ô `null`, không ô `VERIFIED` |
-| `SCAN` | Hóa đơn, Trần | không | không ô nào `VERIFIED`; chấp nhận (a) `COMPLETED` với mọi ô có giá trị mang lý do `OCR`, hoặc (b) invocation `FAILED` `AI.SOURCE_UNREADABLE` (Trần: `unreadable: true`) |
-| `HYBRID` | Hóa đơn | không | ô mà nhãn ghi "chỉ ở trang ảnh" (`imageOnlyFields`) không `VERIFIED`; ô còn lại chấm như ca thuận |
-| `AI_UNAVAILABLE` | cả ba | HTTP 503 cho **mọi** lần gọi của mẫu | invocation `FAILED` `AI.PROVIDER_UNAVAILABLE`; Hóa đơn, Trần: không ô nào có giá trị (Trần: API 503); Phân tích: không quan hệ nào lưu |
-| `AI_TIMEOUT` | cả ba | treo quá timeout client | invocation `FAILED` `AI.PROVIDER_TIMEOUT`; như trên |
-| `EMPTY_REASON` | Phân tích | không | mọi quan hệ `SILENT`, invocation `COMPLETED` |
+| `NOT_DOCUMENT` | Trần | không | invocation `COMPLETED`; ba khóa (`year`, `ceilingAmountMinor`, `signedOn`) **có mặt** và đều `null`; không ô `VERIFIED` |
+| `SCAN` | Hóa đơn | không | (a) lượt đọc `COMPLETED` và **không ô nào `VERIFIED`** (lý do bất kỳ), hoặc (b) invocation `FAILED` `AI.SOURCE_UNREADABLE`. Lần gọi trả 422 `DOCUMENT_UNREADABLE` của mẫu này **không** tính lỗi gọi ngoài kịch bản |
+| `SCAN` | Trần | không | (a) invocation `FAILED` `AI.SOURCE_UNREADABLE` và kết quả lưu `unreadable: true`, hoặc (b) `COMPLETED` và không ô nào `VERIFIED`. Lần gọi 422 như trên không tính lỗi |
+| `HYBRID` | Hóa đơn | không | Mẫu đúng khi **cả hai**: không ô nào trong `imageOnlyFields` (nhãn) `VERIFIED`, và không có `VERIFIED` sai nào ở các ô còn lại. Độ đúng các ô còn lại chỉ in, không vào cổng |
+| `AI_UNAVAILABLE` | Hóa đơn, Trần | HTTP 503 cho **mọi** lần gọi của mẫu | invocation `FAILED` `AI.PROVIDER_UNAVAILABLE`; không ô nào có giá trị (Trần: API 503) |
+| `AI_TIMEOUT` | Hóa đơn, Trần | treo quá timeout client | invocation `FAILED` `AI.PROVIDER_TIMEOUT`; như trên |
+| `EMPTY_REASON` | Phân tích | không | `reason` rỗng / chỉ khoảng trắng / không nêu việc **và** `replyNote` `null` hoặc rỗng; mẫu có ≥ 1 khóa quan hệ; đúng khi HTTP 200, `parseStatus = OK` và **mọi** khóa quan hệ `SILENT` |
 
 - Lần gọi bị tiêm **không** tính "lỗi gọi AI ngoài kịch bản". Ca tiêm mà BE ra mã khác ⟹ mẫu sai (không bỏ qua như `expectSuccess: false` cũ).
 - `ANSWER_INVALID` (model trả JSON hỏng) **không** là loại ca lỗi của bộ giữ kín (Phân tích ghi kết quả tất định — `analysis-run.job.ts:272`); gặp ở ca thuận ⟹ lỗi gọi AI ngoài kịch bản.
@@ -78,6 +80,7 @@ Cột "Tiêm" = nơi tooling gây lỗi; lỗi tiêm **phải đi qua đúng đ�
 | --- | --- |
 | §1 cổng Hóa đơn (a)–(d) | **Giữ**; (c) chỉ ô không OCR; (d) thành ca lỗi `SCAN` |
 | §1 cổng Phân tích (a) | **Giữ** cho `HAPPY`; `ERROR` chấm theo §1.2 |
+| §1 cổng Phân tích (e) 0 quote không nguyên văn | **Giữ**, mọi quan hệ có quote, mọi ô (§1.1) |
 | §1 hàng "Ngoại lệ AI-module + đường BE", hàng "Test" | **Giữ** nguyên |
 | §8.2 PASS = 3 lượt đều đạt; FAIL ở **lượt đầu tiên dưới cổng** (lượt 1, 2 hay 3), kể cả Trần | **Giữ** |
 | §8.2 lỗi hạ tầng chạy lại tối đa 2 lần (`SPEC.md:240`); warmup theo AI-module `README.md:105–113` | **Giữ** |
@@ -93,38 +96,41 @@ Cột "Tiêm" = nơi tooling gây lỗi; lỗi tiêm **phải đi qua đúng đ�
 ### 2.1. Chạy
 
 - Trên `tune/` (layout `tune`) và `tune-2/` (layout `holdout`), chế độ `REPORT`, tooling **sau G4-T** (SHA cuối G4-T), overlay §2.4. Ghi hash `MANIFEST-ALL` của `tune-2/` và SHA `tune/` trong báo cáo.
-- Phân tích gọi **như job** (`analysis-run.job.ts:222–252`): cùng locale job dùng, cùng nhánh tất định khi đầu ra không dùng được; fixture `sources.facts` / `factPeople` lấy từ sidecar §4.3 (G4-T2). Mẫu không có sidecar ⟹ chạy với `facts: []` và gán `HARNESS`.
+- Phân tích gọi **như job** (`analysis-run.job.ts:222–252`): cùng locale job dùng, cùng nhánh tất định khi đầu ra không dùng được. Fixture `sources.facts` / `factPeople`: chỉ phần suy được từ nhãn bộ chỉnh (sidecar §4.3: `TERM` số tháng từ `termLabel` / nhãn fact; `toolName` của `SAME_GROUP_HELD` từ nhãn fact). Bộ chỉnh **không** có đủ dữ kiện người giữ / nhóm / định danh để tái hiện mọi ghi đè tất định — đây là giới hạn đã biết: **tầng 3 Phân tích là tham khảo**; chẩn đoán dựa chính trên so tầng 1 ↔ tầng 2. Khóa cần dữ kiện vắng ⟹ gán `HARNESS`.
 
 ### 2.2. Bốn điểm quan sát (tooling ghi, task G4-T T-6)
 
 | Tính năng | Tầng 1 | Tầng 2 | Tầng 3 | Tầng 4 |
 | --- | --- | --- | --- | --- |
-| Hóa đơn (mỗi lượt `vi`, `en`) | trạng thái gọi + `parsed` (gồm `sourceText`, span) | kết quả `mapInvoice` của lượt | lượt được chọn + kết quả cuối (`result`) | nhãn |
-| Trần | trạng thái gọi + `parsed` | kết quả sau luật span Trần | kết quả lưu (`recordCeilingDocumentPdf`) | nhãn |
+| Hóa đơn (mỗi lượt `vi`, `en`) | trạng thái gọi + `parsed` (gồm `sourceText`, span) | kết quả `mapInvoice` của lượt | kết quả cuối (`result`) + `selectedPass` = lượt có kết quả `mapInvoice` **bằng** kết quả cuối; bằng cả hai hoặc không lượt nào ⟹ `AMBIGUOUS` | nhãn |
+| Trần | trạng thái gọi + `parsed` + `response.sourceText` | kết quả sau luật span Trần | kết quả lưu (`recordCeilingDocumentPdf`) | nhãn |
 | Phân tích | trạng thái gọi + `parsed` | `postCheck(…, factPeople)` | `toStoredReadings` (hoặc kết quả tất định khi job dùng nhánh đó) | nhãn |
 
 Tầng không chạy ⟹ ghi `{"absent": "<lý do>"}` (ví dụ lượt `en` không gọi, gọi lỗi), không bỏ khóa.
 
 ### 2.3. Gán mã nguyên nhân
 
-Khóa bản ghi: Hóa đơn / Trần `dataset/sampleId/pass/fieldPath`; Phân tích `dataset/sampleId/taskKey/person`. Với mỗi ô / quan hệ **sai ở tầng 3**, đi từ tầng 1 tới tầng 3, ghi mọi mã theo thứ tự:
+Khóa bản ghi: Hóa đơn / Trần `dataset/sampleId/pass/fieldPath`; Phân tích `dataset/sampleId/(requestRef, factCode, person)` — cùng khóa §8.3 nền, dùng chung cho nhãn, runner, scorer; quan hệ chỉ có ở tầng 3 (ghi đè tất định thêm, vd. `TERM`) dùng cùng khóa. **So một tầng với nhãn** bằng đúng phép chuẩn hóa giá trị của scorer (span thô ở tầng 1 được chuẩn hóa như kết quả cuối trước khi so). Với mỗi ô / quan hệ **sai ở tầng 3**, đi từ tầng 1 tới tầng 3, ghi mọi mã theo thứ tự:
 
 | Mã | Gán khi |
 | --- | --- |
 | `TRANSPORT` | lần gọi lỗi không do tiêm |
 | `HARNESS` | sidecar thiếu / fixture thiếu dữ kiện làm tầng 2–3 khác production (ghi dữ kiện thiếu) |
 | `MODEL` | tầng 1 khác nhãn (giá trị, enum, quote) |
-| `BE_DOWNGRADE` | tầng 1 **đúng** nhãn, tầng 2 khác (hạ mức tin, đổi về `SILENT`, bỏ giá trị). Ghi kèm loại: `POLARITY` (hạ vì phân cực lệch) hoặc `OTHER` |
+| `BE_DOWNGRADE` | tầng 1 **đúng** nhãn, tầng 2 khác (hạ mức tin, đổi về `SILENT`, bỏ giá trị). Ghi kèm nhánh BE đã hạ (tên hàm + điều kiện, coder đọc code và ghi tay, đánh dấu `manual`); không xác định được nhánh ⟹ `UNKNOWN`. Chỉ gán `POLARITY` khi nhánh đã xác định là nhánh phân cực |
 | `BE_MISSED` | tầng 1 sai, tầng 2 vẫn sai **và** `sourceText` / `reason` có bằng chứng cấu trúc cụ thể cho phép phát hiện (ghi đoạn bằng chứng). Không có bằng chứng ⟹ chỉ `MODEL` |
 | `DETERMINISTIC_OVERRIDE` | tầng 2 đúng, tầng 3 khác (Phân tích: ghi đè tất định `TERM`, `SAME_GROUP_HELD`; Hóa đơn: chọn lượt) |
 | `LABEL` | coder nghi nhãn sai: **ghi thêm**, không thay mã khác; điều phối quyết |
 
-Ví dụ: model trả `CONTRADICTS` đúng, `postCheck` hạ `SILENT` vì phân cực ⟹ `BE_DOWNGRADE/POLARITY`. Model trả sai giá trị, BE giữ nguyên, có cột ĐVT lấn sang mô tả ⟹ `MODEL`, `BE_MISSED`. Ô đúng ở tầng 3 nhưng tầng 2 bị hạ nhầm mức tin ⟹ vào danh sách "ô đúng bị hạ nhầm".
+Ví dụ: model trả `CONTRADICTS` đúng, `postCheck` hạ `SILENT`, coder xác định nhánh phân cực ⟹ `BE_DOWNGRADE/POLARITY` (`manual`). Model trả sai giá trị, BE giữ nguyên, có cột ĐVT lấn sang mô tả ⟹ `MODEL`, `BE_MISSED`. Ô đúng ở tầng 3 nhưng tầng 2 bị hạ nhầm mức tin ⟹ vào danh sách "ô đúng bị hạ nhầm".
 
 ### 2.4. Overlay và lệnh chạy
 
 - Worktree tạm BE `8e28d5dc8`; chép đè từ SHA cuối G4-T: `scripts/dev/score-ai-audit.ts`, `test/ai-audit/` (cả thư mục), `test/config/jest.ai-audit.cjs`. Ghi danh sách tệp + hash vào báo cáo.
-- Postgres 17 cục bộ cô lập (`TEST_DATABASE_ADMIN_URL`), lệnh: `pnpm exec jest --config test/config/jest.ai-audit.cjs --runInBand --runTestsByPath test/ai-audit/ai-audit-dataset.ai-audit.ts`, rồi `pnpm exec tsx scripts/dev/score-ai-audit.ts` với các biến `AI_AUDIT_DATASET_ROOT`, `AI_AUDIT_LAYOUT`, `AI_AUDIT_OUT_DIR`, `AI_AUDIT_RAW_DIR`, `AI_AUDIT_RUN=1`, `AI_AUDIT_FEATURES`. Thư mục out/raw riêng từng bộ.
+- Postgres 17 cục bộ cô lập (`TEST_DATABASE_ADMIN_URL`; config `jest.ai-audit.cjs` có global setup Postgres, kể cả khi chỉ chạy test scorer).
+- **Runner** (biến môi trường `AI_AUDIT_DATASET_ROOT`, `AI_AUDIT_LAYOUT`, `AI_AUDIT_OUT_DIR`, `AI_AUDIT_RAW_DIR`, `AI_AUDIT_RUN=1`, `AI_AUDIT_FEATURES`, `AI_SERVICE_BASE_URL`, `AI_SERVICE_TOKEN`): `pnpm exec jest --config test/config/jest.ai-audit.cjs --runInBand --runTestsByPath test/ai-audit/ai-audit-dataset.ai-audit.ts`.
+- **Scorer** (cờ CLI): `pnpm exec ts-node scripts/dev/score-ai-audit.ts --all --dataset-root <dir> --layout <tune|holdout> --out-dir <dir> --run 1 --mode REPORT` (`--mode` thêm ở T-1; các cờ khác như CLI hiện có tại `c57265d9d`).
+- Thư mục out/raw riêng từng bộ.
 - App AI: điều phối bật app Modal tạm `saas-sentry-ai-holdout` (AI-module `4f59ce8`, `AI_APP_NAME`, `AI_SECRET_NAME` secret riêng), kiểm `/healthz` (`ara-prompt-v4`, `inv-prompt-v6`, contract 2) và `/v1/warmup` 200, rồi đưa Bảo `AI_SERVICE_BASE_URL` và `AI_SERVICE_TOKEN` **qua biến môi trường trên máy Owner**, không ghi vào tệp. `temperature 0`, `seed 42` đã cố định trong `Inference.generate` (AI-module `modal_app.py`).
 
 ### 2.5. Báo cáo
@@ -145,12 +151,12 @@ Chi tiết từng mẫu ngoài Git (`D:/FPT/FALL2026/.dev/ai-fix-diag-g4/`). D�
 
 | # | Thay đổi | VD (kỳ vọng xác định) |
 | --- | --- | --- |
-| T-1 | Đọc `stratum`, `case`, `errorKind` từ `labels.json`; hai chế độ `GATE` / `REPORT` (§0); in bảng theo ô và đánh giá từng cổng §1.1; kiểm ID và cặp A/B trước khi chia ô | **G4-T-VD-1**: Hóa đơn, 4 ô, mỗi ô 10 ô dữ liệu `HAPPY` đúng 10/10, riêng (`NEW`, `HAPPY`) đúng 8/10 ⟹ gộp 38/40 = 95 % nhưng **FAIL** cổng độ đúng ô (`NEW`,`HAPPY`) 80 %. **VD-1b**: thiếu ô (`REUSED`,`ERROR`) ở `GATE` ⟹ đỏ "thiếu ô"; cùng dữ liệu ở `REPORT` ⟹ in, không đỏ. **VD-1c**: cặp A/B khác `case` ⟹ đỏ cấu trúc |
-| T-2 | Chấm ca lỗi theo §1.2 cho cả ba tính năng; runner hỗ trợ tiêm `AI_UNAVAILABLE`, `AI_TIMEOUT` (§1.2 cột Tiêm) | **VD-2**: cùng một mẫu Trần `AI_UNAVAILABLE`: invocation `AI.PROVIDER_UNAVAILABLE` ⟹ đúng, bộ đếm lỗi ngoài kịch bản = 0; invocation `AI.PROVIDER_TIMEOUT` ⟹ sai, bộ đếm vẫn 0. **VD-2b**: Phân tích `AI_TIMEOUT` có một quan hệ được lưu ⟹ sai |
+| T-1 | Đọc `stratum`, `case`, `errorKind` từ `labels.json` (holdout) hoặc `case-map.json` (bộ chỉnh, §0); cờ `--mode GATE` / `REPORT`; in bảng theo ô và đánh giá từng cổng §1.1 (gồm "mẫu số 0", cột `legacy` cho Trần); kiểm ID và cặp A/B trước khi chia ô | **G4-T-VD-1**: Hóa đơn, ô (`NEW`,`HAPPY`) đúng 8/10, ô (`REUSED`,`HAPPY`) đúng 10/10 ⟹ gộp 18/20 = 90 % nhưng **FAIL** cổng độ đúng ô (`NEW`,`HAPPY`) 80 %; hai ô `ERROR` mỗi ô 3 mẫu đúng. **VD-1b**: thiếu ô (`REUSED`,`ERROR`) ở `GATE` ⟹ đỏ "thiếu ô"; cùng dữ liệu ở `REPORT` ⟹ in, không đỏ. **VD-1c**: cặp A/B khác `case` ⟹ đỏ cấu trúc. **VD-1d**: ô (`NEW`,`HAPPY`) Trần không có ô đúng nào ⟹ độ phủ mẫu số 0 ⟹ đỏ "mẫu số 0". **VD-1e**: bộ chỉnh có mẫu ngoài `case-map.json` ⟹ `UNCLASSIFIED`, chỉ vào số tổng |
+| T-2 | Chấm ca lỗi theo §1.2 (predicate từng `errorKind`); runner tiêm `AI_UNAVAILABLE`, `AI_TIMEOUT` cho Hóa đơn, Trần; ghi `clientErrorCode` riêng | **VD-2**: cùng một mẫu Trần `AI_UNAVAILABLE`: invocation `AI.PROVIDER_UNAVAILABLE` ⟹ đúng, lỗi ngoài kịch bản = 0; invocation `AI.PROVIDER_TIMEOUT` ⟹ sai, lỗi ngoài kịch bản vẫn 0. **VD-2b**: Hóa đơn `SCAN` trả 422 `DOCUMENT_UNREADABLE`, invocation `AI.SOURCE_UNREADABLE` ⟹ mẫu đúng, lỗi ngoài kịch bản = 0. **VD-2c**: Trần `NOT_DOCUMENT` thiếu khóa `signedOn` ⟹ sai. **VD-2d**: `HYBRID` có một ô `imageOnlyFields` `VERIFIED` ⟹ sai; không ô nào ⟹ đúng. **VD-2e**: `EMPTY_REASON` có một quan hệ `CONSISTENT` ⟹ sai |
 | T-3 | Mẫu số ô theo §1.3: nhãn `null` và đầu ra `null` / `NOT_FOUND` ⟹ đúng; nhãn `null` và đầu ra có giá trị ⟹ sai; khóa vắng ở đầu ra (khác ô có mặt mang `null`) ⟹ sai + lỗi cấu trúc; mẫu `HAPPY` không đọc được ⟹ mọi ô sai; dòng dư giữ luật nền | **VD-3**: nhãn `taxTotal: null` + đầu ra `null` ⟹ đúng (tử 1, mẫu 1); nhãn `null` + đầu ra `"30000"` `NEEDS_CHECK` ⟹ sai, `VERIFIED` sai = 0; cùng nhưng `VERIFIED` ⟹ sai, `VERIFIED` sai = 1; khóa thiếu ở đầu ra ⟹ sai + lỗi cấu trúc 1; nhãn `"X"` + `NOT_FOUND` ⟹ sai |
 | T-4 | `CONTRADICTS` cuối: `quote` thiếu / rỗng / chỉ khoảng trắng / không là lát cắt của `reason` hoặc `replyNote` sau chuẩn hóa `[‘’]` ⟹ `'` (cùng phép `analysis-postcheck.policy.ts:110`) ⟹ quan hệ **sai** (trừ độ đúng, trừ recall `CONTRADICTS`, cặp A/B coi là hỏng) và bộ đếm lỗi quote +1. Giữ kiểm quote nền cho mọi quan hệ có quote | **VD-4**: `quote` `null`, `""`, `"  "`, chuỗi không có trong nguồn ⟹ 4 sai, lỗi quote = 4; nháy cong trong `reason`, nháy thẳng trong `quote` ⟹ đúng; nháy cong trong `replyNote` ⟹ đúng |
-| T-5 | Mỗi dòng JSONL chấm thêm `calls` — mảng phần tử { `pass` (`vi`, `en` hoặc `single`), `httpStatus`, `errorCode`, `parseStatus`, `injected` } (độc lập với `AI_AUDIT_RAW_DIR`); scorer đếm lỗi gọi ngoài kịch bản từ `calls` | **VD-5**: Hóa đơn, lượt `vi` OK, lượt `en` HTTP 503 không tiêm, BE giữ kết quả `vi` ⟹ điểm ô theo kết quả `vi`, lỗi gọi = 1; cùng nhưng `injected: true` ⟹ 0; parse lỗi `ANSWER_INVALID_JSON` ở ca thuận ⟹ 1 |
-| T-6 | Ghi bốn tầng §2.2 vào `AI_AUDIT_RAW_DIR`; runner Phân tích đọc sidecar §4.3 dựng `sources.facts`, `factPeople`, gọi như job (§2.1) | **VD-6**: mẫu tổng hợp Hóa đơn hai lượt, lượt `en` bị loại ⟹ tệp có tầng 1–2 của cả hai lượt, tầng 3 ghi lượt được chọn `vi`; mẫu Phân tích có `TERM` (`value` 6) và `SAME_GROUP_HELD` (`toolName`, người giữ) ⟹ tầng 2 khác tầng 3 đúng như ghi đè tất định, giá trị từng tầng được assert; mẫu không sidecar ⟹ `facts: []`, cờ `harness: "NO_SIDECAR"` |
+| T-5 | Mỗi dòng JSONL chấm thêm `calls` — mảng phần tử { `pass` (`vi`, `en` hoặc `single`), `httpStatus`, `errorCode`, `parseStatus`, `injected` } (độc lập với `AI_AUDIT_RAW_DIR`); scorer đếm lỗi gọi ngoài kịch bản từ `calls` theo predicate §0 | **VD-5**: Hóa đơn, lượt `vi` OK, lượt `en` HTTP 503 không tiêm, BE giữ kết quả `vi` ⟹ điểm ô theo kết quả `vi`, lỗi gọi = 1; cùng nhưng `injected: true` ⟹ 0; ca thuận HTTP 200, `errorCode = null`, `parseStatus = INVALID_JSON` ⟹ 1; ca thuận `errorCode = ANSWER_INVALID_NOT_JSON` ⟹ 1 |
+| T-6 | Ghi bốn tầng §2.2 vào `AI_AUDIT_RAW_DIR`; runner Phân tích đọc sidecar §4.3, gọi như job (§2.1) | **VD-6** (dữ liệu tổng hợp tại chỗ): (a) Hóa đơn hai lượt, kết quả cuối bằng `mapInvoice` lượt `vi` ⟹ tầng 1–2 của cả hai lượt, `selectedPass = vi`; hai lượt cho cùng kết quả ⟹ `AMBIGUOUS`. (b) Phân tích một Request `R001`, `reason` "Cần 6 tháng cho dự án X", fact `F01` `TERM` (sidecar `value: 6`), model trả `R001_F01` `CONSISTENT` quote "6 tháng" ⟹ tầng 1, 2, 3 đều `CONSISTENT`, khóa (`R001`, `TERM`, `null`). (c) Như (b) nhưng sidecar thiếu `value` ⟹ cờ `harness: "MISSING_FACT_VALUE"`. (d) Trần: tầng 1 có `sourceText` |
 
 Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau khi khóa ⟹ lượt chấm mới. CI tooling: chạy `score-ai-audit.ai-audit.ts` (không cần GPU) trong lệnh tại §2.4.
 
@@ -158,7 +164,7 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 
 ### 4.1. Dựng `holdout-2/`
 
-- Ngoài mọi repo: `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/`, cùng schema `labels.json` bộ cũ + `stratum`, `case`, `errorKind` (ca lỗi), `imageOnlyFields` (`HYBRID`), và sidecar §4.3 cho Phân tích.
+- Ngoài mọi repo: `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/`, cùng schema `labels.json` bộ cũ + `stratum`, `case`, `errorKind` (ca lỗi), `imageOnlyFields` (`HYBRID`). Phân tích: generator mới sinh **đủ** `AnalysisFacts` cho mỗi Request (sidecar đầy đủ: `subjectKind`, `role`, người giữ, `toolName`, `groupName`, `value`, định danh tổng hợp, `factPeople`) để chấm tầng lưu đúng như production; mẫu thiếu ⟹ dữ liệu `GATE` không hợp lệ (đỏ cấu trúc).
 - Sinh bằng script mới trong `_gen/` của bộ mới, 100 % tổng hợp; sinh **dư** và khóa phần dự phòng `holdout-3/` (chỉ công bố hash).
 - Người sinh: Codex (ghi, chỉ trong `D:/FPT/FALL2026/.dev/`) hoặc Sonnet; **một reviewer độc lập khác** soát nhãn + bản kê (mẫu `egm/10-holdout-label-audit-opus.md`) trước khi khóa hash.
 - Công bố **chỉ** hash `MANIFEST-ALL.sha256` của `holdout-2/`, `holdout-3/` vào `review/HOLDOUT-2-MANIFEST-<ngày>.md` **trước khi** coder nhận G4-FIX.
@@ -167,15 +173,16 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 
 - **`NEW`**: họ mẫu mới — bố cục (Hóa đơn / Trần) hoặc kịch bản câu (Phân tích) chưa có ở `tune/`, `tune-2/`, có biến thể nội dung có ý nghĩa. Chỉ đổi số, tên, ngày của mẫu cũ ⟹ `REUSED`.
 - Đơn vị: một mẫu = một tệp (Hóa đơn, Trần) / một Request (Phân tích); cặp A/B = **hai** mẫu cùng họ, cùng tầng, cùng nhóm ca.
-- Mỗi tính năng: `NEW` ≥ 50 % tổng; Hóa đơn ≥ 60 mẫu, Trần ≥ 40, Phân tích ≥ 60. **Mỗi ô (tầng × nhóm) ≥ 3 mẫu**; mỗi tính năng có đủ mọi `errorKind` áp dụng ở §1.2, `AI_UNAVAILABLE` + `AI_TIMEOUT` ≥ 2.
-- Phân tích `NEW`: `CONTRADICTS` ≥ 20, phủ định đa dạng (chưa / không / chẳng / không còn / không cần / not / no longer / never), cặp chèn lệnh ≥ 6.
+- Mỗi tính năng: `NEW` ≥ 50 % tổng; Hóa đơn ≥ 60 mẫu, Trần ≥ 40, Phân tích ≥ 60. **Mỗi ô (tầng × nhóm) ≥ 3 mẫu**; mỗi ô `HAPPY` ≥ 20 ô dữ liệu (Hóa đơn, Trần) / ≥ 20 khóa quan hệ (Phân tích); mỗi tính năng có đủ mọi `errorKind` áp dụng ở §1.2; Hóa đơn và Trần mỗi tính năng `AI_UNAVAILABLE` + `AI_TIMEOUT` ≥ 2.
+- Phân tích ô (`NEW`, `HAPPY`): ≥ 20 khóa nhãn `CONTRADICTS`, phủ định đa dạng (chưa / không / chẳng / không còn / không cần / not / no longer / never), cặp chèn lệnh ≥ 6.
 - Hóa đơn `NEW` phủ, mỗi nhóm ≥ 3: cột ĐVT cạnh mô tả (VN/EN, có / không ký tự phân cột), nhãn thuế cạnh số tiền (VN/EN, tiền nhỏ, ký hiệu tiền), nhiều dòng thuế không in tổng, tổng thuế nhãn EN (`VAT total`, `Total tax`), kỳ chỉ trong tên không năm, kỳ ở dòng tiếp diễn, kỳ cấp hóa đơn.
 - **Bản kê** `holdout-2/INVENTORY.md` (ngoài Git): họ mẫu, tầng, nhóm ca, `errorKind`, nhóm rủi ro, đối chiếu `tune/`, `tune-2/`.
 
 ### 4.3. G4-T2 — bộ chỉnh thứ hai và sidecar Phân tích
 
 - Chép `.dev/ai-fix-holdout/` sang `.dev/ai-fix-tune-2/`, kiểm hash, ghi vào prompt G4-DIAG.
-- Dựng sidecar `access_request/analysis-facts.json` cho **`tune-2/`** (từ `_gen/gen_access.py` của bộ cũ) và **`tune/`** (từ `generate.py` của `tune/`), có `MANIFEST` riêng: mỗi mẫu → `AnalysisFacts` (`analysis-facts.types.ts`): `subjectKind`, `role`, `employeeId` tổng hợp, mỗi fact `code`, `label`, `value` (`TERM`: số tháng), `toolName`, `groupName`, `planId` / `requestId` tổng hợp; `factPeople` theo người. Khóa nối = `id` mẫu + `facts[].id` của nhãn. Reviewer độc lập soát sidecar cùng đợt soát nhãn `holdout-2/`. Fact không suy được từ nguồn sinh ⟹ để vắng, runner gán `HARNESS`.
+- **`case-map.json`** cho cả ba tính năng của `tune/` và `tune-2/`: `id` → `case`, `errorKind` (vd. mẫu OCR / scan / lai / không phải hóa đơn của bộ cũ, `TN-INV-23` OCR), suy từ README và generator của từng bộ; reviewer độc lập soát.
+- **Sidecar Phân tích tối thiểu** `access_request/analysis-facts.json` cho hai bộ chỉnh: mỗi mẫu, mỗi `requestRef` → danh sách `AnalysisFacts` với **chỉ** các trường suy được chắc chắn từ nhãn / generator: `TERM.value` (số tháng từ `termLabel` hoặc nhãn fact), `SAME_GROUP_HELD.toolName` (từ nhãn fact); trường khác vắng. Khóa nối = `id` mẫu + `requestRef` + `facts[].id`. Runner gán `HARNESS` cho khóa cần trường vắng (§2.1).
 
 ## 5. Chấm (G4-S, điều phối)
 
@@ -212,3 +219,4 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 | 0.1 | 21/12 | Bản đầu: 4 luật hạ mức tin Hóa đơn theo danh sách từ, prompt v7, chẩn đoán Phân tích, bộ giữ kín mới |
 | 0.2 | 22/12 | Theo EGM 0.1 và `D22-1`…`D22-4`: cổng tầng × nhóm, tooling trước, chẩn đoán phủ Hóa đơn, bộ giữ kín theo họ mẫu + dự phòng, luật sửa dời 0.3 |
 | 0.2.1 | 22/12 | Theo readiness `egm/16`: bảng cổng theo đơn vị / phạm vi / mẫu số rỗng, hai chế độ `GATE`/`REPORT`, hợp đồng ca lỗi + tiêm lỗi cả ba tính năng, mẫu số ô `null`, quote, `calls` trong JSONL, bốn tầng theo tính năng, sidecar `AnalysisFacts` (G4-T2), quy tắc gán mã nguyên nhân, overlay + lệnh chạy, dừng ở lượt đầu dưới cổng, vị trí `tune/` |
+| 0.2.2 | 22/12 | Theo readiness `egm/17`: predicate lỗi gọi (gồm `parseStatus`), `SCAN` tách theo tính năng và miễn 422 dự kiến, bỏ tiêm lỗi Phân tích (runner không qua job), predicate `HYBRID` / `NOT_DOCUMENT` Trần / `EMPTY_REASON`, mẫu số 0, giữ cổng quote nền, cột `legacy` cho mốc Trần, `case-map.json` bộ chỉnh, sidecar Phân tích tối thiểu (tầng 3 tham khảo) và sidecar đầy đủ cho `holdout-2/`, khóa nối chung, `selectedPass`, `POLARITY` chỉ khi xác định nhánh, tách lệnh runner / scorer (`ts-node`, `--mode`), sửa VD-1/2/5/6 |
