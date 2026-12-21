@@ -440,5 +440,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-6 | Người chịu trách nhiệm tài khoản khẩn cấp nghỉ việc / bị chặn / mất vai IT Admin | **Giữ khoảng chiếm chỗ + cảnh báo** giao lại người chịu trách nhiệm (như danh sách admin workspace); không chặn đóng hồ sơ nghỉ việc (`QĐ-110j`). |
 | D22-7 | `PUT /plans/{id}/workspace-profile` khai _chiếm seat_ không kèm dòng | **Lưu trạng thái _chưa chọn dòng_** (như `D21-15`: chưa trừ, màn workspace cảnh báo); chọn dòng qua `PATCH /workspaces/{id}` (`subscriptionLineId`). |
 | D22-8 | Coder và thời điểm gói tài khoản khẩn cấp; coder Gói 4 AI | SPEC + EGM viết ngay; **Bảo** code **sau khi làn S Đợt 4 merge `dev`**. Gói 4 AI G4-T + G4-DIAG giao **Bảo** trước. |
+| D22-9 | Tài khoản khẩn cấp chiếm seat dòng `L`; ghi kỳ kế mà dòng cùng gói mua ít hơn (quyền + 1 khẩn cấp) | **Chặn ghi gia hạn** như quyền của người (`EXCESS_NOT_REVOKED`, chi tiết nêu số seat khẩn cấp); IT mua đủ hoặc tắt _chiếm seat_ trước rồi ghi lại. Khớp `D22-5`. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
