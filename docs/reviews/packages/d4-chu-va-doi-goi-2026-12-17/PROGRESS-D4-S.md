@@ -9,11 +9,14 @@
 
 | Task | Commit | Lệnh kiểm tra | Kết quả |
 | --- | --- | --- | --- |
+| S1 | `3c6e0848103de139695c8ef806781971cd9d18c4` | `prisma validate/generate/migrate deploy/diff`, `tsc`, `test:gates` (19/19), `arch:check`, S1 unit (3/3, 46/46), S1 integration (`plan-switch-in-place-db`, `recovery-target-facts`: 8/8), regression (`license-assignment-constraints`: 32/32) | PASS |
+| S2 | _(committing)_ | `prettier`, `eslint` (0 err), `tsc`, `test:gates` (19/19, 376/376), `depcruise`, `arch:docs:check`, S2 unit (6/6, 32/32), HTTP (`access-request-get`, `api-inventory`), integration (`plan-switch-provisioning` 4/4, `plan-switch-in-place` + `plan-switch-in-place-guards` 16/16) | PASS |
 
 ## CI & Nightly
 
 | Mốc | Workflow | T0 (UTC) | headSha | Run ID | Kết quả | Link |
 | --- | --- | --- | --- | --- | --- | --- |
+| Mốc 1 (S1) | `ci.yml` | `2026-12-21T17:26:21Z` | `3c6e0848103de139695c8ef806781971cd9d18c4` | `50857764772` | `success` | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50857764772 |
 
 ## Diff SQL S1 (guard bất biến & EXCLUDE)
 

@@ -71,7 +71,8 @@ dashboards; gốc `src/app/app.module.ts`.
 ## Extension point
 
 - Mở `GrantRequestGateHook` (`licensing.grant-request-gate`, Hook) — requests
-  `access-request/grant/access-request-grant.listener.ts`.
+  `access-request/grant/access-request-grant.listener.ts` (gồm hai method đổi gói tại chỗ `lockForInPlaceCompletion`,
+  `confirmInPlaceScope` để khóa phạm vi Request trước tầng 6 và xác nhận sau khi khóa `L` ở tầng 8).
 - Mở `RevocationListeners` (`licensing.revocation`, Listeners) — requests `return-request/return-revocation.listener.ts`
   (và các listener khác của requests/optimization bind). Moment: `OPENED`, `BEFORE_WORK`, `AFTER_WORK`, `CLOSED_FAILED`,
   `REASON_WITHDRAWN { task, withdrawn, remaining, cancelled }` (return bỏ qua). Không còn listener bàn giao (`QĐ-110g`).

@@ -3,6 +3,7 @@ import { normalizeAccountIdentifier } from '../public/account-identifier.policy'
 import type { BusinessDate } from '../../../core/business-date';
 import { endAfterGrant } from '../../../core/term-limit';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import type { SeatTarget, SeatTargetRef } from '../../catalog/public/catalog.types';
@@ -15,6 +16,7 @@ import {
   AssignmentNotFoundError,
   AssignmentNotOpenError,
   ProvisioningSubscriptionError,
+  ProvisioningSwitchSourceBusyError,
 } from '../public/licensing.errors';
 import type {
   AssignmentHolder,
@@ -54,6 +56,8 @@ interface GrantedSeat {
   personalCommitmentMonths?: 1 | 12 | null;
   /** Rolling billing anchor date for subscription-free K1 grants (`YYYY-MM-DD`). */
   billingAnchorOn?: BusinessDate | null;
+  /** Source assignment id when opening an in-place plan switch within the same subscription (`QĐ-127e`). */
+  switchSourceAssignmentId?: string | null;
 }
 
 /**
@@ -283,9 +287,16 @@ export class AssignmentService {
         // A new grant is a plain seat: the flag is put on it afterwards, by the IT Admin (`QĐ-110m`).
         isMachineAccount: false,
         machineAccountNote: null,
+        switchSourceAssignmentId: input.switchSourceAssignmentId ?? null,
         createdByAppUserId: actor.appUserId,
       });
     } catch (error) {
+      if (
+        input.switchSourceAssignmentId &&
+        isUniqueViolation(error, 'license_assignments_one_pending_switch', 'switch_source_assignment_id')
+      ) {
+        throw new ProvisioningSwitchSourceBusyError(input.switchSourceAssignmentId, 'SWITCH_PENDING', null);
+      }
       throw toAssignmentFailure(error, 0) ?? error;
     }
     await this.audit.record(

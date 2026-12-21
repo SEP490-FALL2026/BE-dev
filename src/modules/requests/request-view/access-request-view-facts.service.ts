@@ -10,7 +10,7 @@ import type { AccessRequestRecord } from '../access-request/access-request.types
 import type { LatestReply } from '../request-reply/request-reply.types';
 import { RequestReplyRepo } from '../request-reply/request-reply.repo';
 
-export type PlanSwitchOutcome = 'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NOT_REVOKED';
+export type PlanSwitchOutcome = 'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NOT_REVOKED' | 'IN_PLACE';
 
 export interface PlanSwitchRawView {
   fromAssignmentId: string;
@@ -28,7 +28,9 @@ function parseSwitchOutcome(after: Record<string, unknown> | null | undefined): 
 } {
   const mode = after?.mode;
   const outcome: PlanSwitchOutcome | null =
-    mode === 'REVOKE_AFTER_GRANT' || mode === 'NOTHING_TO_REVOKE' || mode === 'NOT_REVOKED' ? mode : null;
+    mode === 'REVOKE_AFTER_GRANT' || mode === 'NOTHING_TO_REVOKE' || mode === 'NOT_REVOKED' || mode === 'IN_PLACE'
+      ? mode
+      : null;
   const revocationTaskId = typeof after?.revocationTaskId === 'string' ? after.revocationTaskId : null;
   return { outcome, revocationTaskId };
 }

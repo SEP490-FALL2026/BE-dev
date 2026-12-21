@@ -199,6 +199,13 @@ export class AccessRequestRepo {
     return rows.length === 0 ? null : this.findById(id, tx);
   }
 
+  /** Locks multiple requests in ascending id order in one statement (`tier 4`). */
+  async lockIdsInOrder(tx: DbTx, ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "access_requests" WHERE "id" = ANY(${[...ids]}::uuid[]) ORDER BY "id" FOR UPDATE`;
+  }
+
   /** Decides the need step: the step and the request move, and the record of the decision is written, together. */
   async recordNeedDecision(tx: DbTx, input: NewNeedDecision): Promise<void> {
     const { record } = input;

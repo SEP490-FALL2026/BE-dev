@@ -22,7 +22,7 @@ import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 import type { GrantInput, ProvisioningGrantPlanner } from './provisioning-grant-planner.service';
 import { ProvisioningGrantTaskService } from './provisioning-grant-task.service';
 import { claimMatchesAnswer, memberGrantEffectiveOn } from './provisioning-grant.policy';
-import { ProvisioningHolderService } from './provisioning-holder.service';
+import { ProvisioningHolderService, type GrantHolder } from './provisioning-holder.service';
 import { ProvisioningReplacementService } from './provisioning-replacement.service';
 
 type Planned = Awaited<ReturnType<ProvisioningGrantPlanner['plan']>>;
@@ -64,7 +64,13 @@ export class ProvisioningGrantWriter {
       input.requestId,
       input.purchase !== undefined,
     );
-    const target = await this.lockGrantTarget(tx, plan, subscriptionId, input.subscriptionId, claimed, today);
+    const target = await this.lockGrantTarget(tx, plan, subscriptionId, input.subscriptionId, today);
+    const { inPlaceSourceId, earlyHolder } = await this.resolveInPlaceAndE3(tx, actor, {
+      input,
+      planned,
+      claimed,
+      target,
+    });
     await this.assertLockedK4Grantable(tx, plan, target, input.requestId);
     const purchase = await this.reserveSeat(tx, actor, {
       plan,
@@ -79,6 +85,8 @@ export class ProvisioningGrantWriter {
       planned,
       claimed,
       target,
+      earlyHolder,
+      switchSourceAssignmentId: inPlaceSourceId,
     });
 
     return this.claimInsertedTask(tx, actor, {
@@ -100,15 +108,57 @@ export class ProvisioningGrantWriter {
     plan: Planned['plan'],
     subscriptionId: string | undefined,
     requestedSubscriptionId: string | undefined,
-    claimed: Awaited<ReturnType<ProvisioningGrantWriter['claimGrantableRequest']>>,
     today: Planned['today'],
   ) {
     await this.requireGrantable(tx, plan, requestedSubscriptionId, today);
-    const target = await this.lockTarget(tx, plan, subscriptionId, today);
-    if (claimed.seat === 'PERSONAL' && claimed.switchFromAssignmentId) {
-      await this.replacements.assertNotSameSwitchSubscriptionForClaim(tx, claimed, target, today);
+
+    return this.lockTarget(tx, plan, subscriptionId, today);
+  }
+
+  private async resolveInPlaceAndE3(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    facts: {
+      input: GrantInput;
+      planned: Planned;
+      claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>;
+      target: SeatTarget;
+    },
+  ): Promise<{ inPlaceSourceId: string | null; earlyHolder: GrantHolder | null }> {
+    const { input, planned, claimed, target } = facts;
+    const { answer, plan, serviceIdentifier, today } = planned;
+    const source = await this.replacements.resolveInPlaceSwitchSource(
+      tx,
+      claimed,
+      target,
+      today,
+      input.accountIdentifier,
+    );
+    if (source !== null && target.subscriptionId !== null) {
+      const earlyHolder = await this.holders.personal(tx, actor, {
+        requestId: input.requestId,
+        employeeId: answer.employeeId,
+        accountIdentifier: undefined,
+        today,
+        inheritedAccountIdentifier: source.accountIdentifier,
+      });
+      await this.replacements.assertNoInPlaceSwitchConflict(tx, {
+        source,
+        subscriptionId: target.subscriptionId,
+        today,
+      });
+      return { inPlaceSourceId: source.id, earlyHolder };
     }
-    return target;
+    if (claimed.seat === 'PERSONAL' && plan.provisioningType === 'K2' && target.subscriptionId !== null) {
+      const earlyHolder = await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today });
+      await this.replacements.assertNoPendingInPlaceConflict(tx, {
+        subscriptionId: target.subscriptionId,
+        employeeId: earlyHolder.employeeId,
+        accountIdentifier: earlyHolder.accountIdentifier,
+      });
+      return { inPlaceSourceId: null, earlyHolder };
+    }
+    return { inPlaceSourceId: null, earlyHolder: null };
   }
 
   private async claimGrantableRequest(tx: DbTx, input: GrantInput, answer: Planned['answer'], plan: Planned['plan']) {
@@ -140,11 +190,14 @@ export class ProvisioningGrantWriter {
       planned: Planned;
       claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>;
       target: SeatTarget;
+      earlyHolder: GrantHolder | null;
+      switchSourceAssignmentId: string | null;
     },
   ) {
-    const { input, planned, claimed, target } = facts;
+    const { input, planned, claimed, target, earlyHolder, switchSourceAssignmentId } = facts;
     const { answer, serviceIdentifier, organization, today, holderContractEnd, holderHasTerm } = planned;
-    const holder = await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today });
+    const holder =
+      earlyHolder ?? (await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today }));
     const k1Terms = this.k1GrantFields(
       target,
       today,
@@ -159,6 +212,7 @@ export class ProvisioningGrantWriter {
       effectiveFrom: today,
       expectedEndDate: k1Terms.expectedEndDate,
       ...(k1Terms.k1Fields ?? {}),
+      ...(switchSourceAssignmentId ? { switchSourceAssignmentId } : {}),
     });
 
     return { holder, assignment };

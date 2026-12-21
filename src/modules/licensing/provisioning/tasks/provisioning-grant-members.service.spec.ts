@@ -43,7 +43,11 @@ describe('ProvisioningGrantWriter MEMBERS K2 grant (W3-19 Ca 7)', () => {
       {
         lockPersonalEmployee: jest.fn(),
         requireActingItAdmin: jest.fn().mockResolvedValue({ bySubstitute: false }),
-        personal: jest.fn().mockResolvedValue({ selfExecuted: null }),
+        personal: jest.fn().mockResolvedValue({
+          selfExecuted: null,
+          employeeId: 'emp-1',
+          accountIdentifier: 'emp-1@corp.vn',
+        }),
       } as unknown as ProvisioningHolderService,
       { assertSeatTargetUsable: jest.fn(), createFromRequest } as unknown as AssignmentService,
       {
@@ -76,6 +80,9 @@ describe('ProvisioningGrantWriter MEMBERS K2 grant (W3-19 Ca 7)', () => {
         judgePurchase: jest.fn(),
       } as unknown as SharedPoolService,
       {
+        resolveInPlaceSwitchSource: jest.fn().mockResolvedValue(null),
+        assertNoInPlaceSwitchConflict: jest.fn().mockResolvedValue(undefined),
+        assertNoPendingInPlaceConflict: jest.fn().mockResolvedValue(undefined),
         lockLiveRevocation: jest.fn().mockResolvedValue(null),
         endReplacedRight: jest.fn().mockResolvedValue(null),
       } as unknown as ProvisioningReplacementService,

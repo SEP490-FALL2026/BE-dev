@@ -210,7 +210,10 @@ export const planSwitchViewSchema = z
       ),
     fromMonthlyPrice: moneySchema.nullable(),
     fromPaidThroughOn: z.string().nullable(),
-    outcome: z.enum(['REVOKE_AFTER_GRANT', 'NOTHING_TO_REVOKE', 'NOT_REVOKED']).nullable(),
+    outcome: z
+      .enum(['REVOKE_AFTER_GRANT', 'NOTHING_TO_REVOKE', 'NOT_REVOKED', 'IN_PLACE'])
+      .nullable()
+      .describe('IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.'),
     revocationTaskId: z.uuid().nullable(),
   })
   .nullable();

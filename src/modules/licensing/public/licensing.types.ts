@@ -494,6 +494,13 @@ export interface RevocationCompletedFacts {
  * stock of the pool of its plan with nothing bought, the kind of right, the day the grant was completed (the day the right begins to be
  * used) and the assignment it made.
  */
+/** Facts passed from Licensing to Requests when a grant completes as an in-place plan switch on the same subscription (`QĐ-127e`). */
+export interface InPlaceSwitchFacts {
+  grantTaskId: string;
+  source: RightChain;
+  endedOn: BusinessDate;
+}
+
 export interface GrantOutcomeFacts {
   /** Provisioning grant task id; present when reported by `ProvisioningGrantCompletion`. */
   taskId?: string;
@@ -504,6 +511,8 @@ export interface GrantOutcomeFacts {
   /** The day the seat began and the day it ends, as they stand once granted; the end is null when the seat has none (see `RevocationCompletedFacts.grantedStartDate`). */
   effectiveFrom: BusinessDate;
   expectedEndDate: BusinessDate | null;
+  /** Present when the grant completed as an in-place switch (case (i)): old seat ended on `endedOn`, release its remaining commitment. */
+  inPlaceSwitch?: InPlaceSwitchFacts;
   /** The lot id of the assigned license key; null/undefined when not a K4 key grant. */
   licenseLotId?: string | null;
   /** The license key id assigned on grant completion. */

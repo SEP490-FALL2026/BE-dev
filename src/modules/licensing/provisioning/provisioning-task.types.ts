@@ -65,6 +65,7 @@ export interface ProvisioningTaskRecord {
     subscriptionId: string | null;
     accountIdentifier: string;
     validUntil: BusinessDate | null;
+    switchSourceAssignmentId: string | null;
   };
 }
 
@@ -74,6 +75,7 @@ const ASSIGNMENT_SELECT = {
   subscriptionId: true,
   accountIdentifier: true,
   validUntil: true,
+  switchSourceAssignmentId: true,
 } as const;
 
 /** The columns of a task that a list row shows: everything but the long text a detail carries. */
@@ -169,6 +171,7 @@ export const toRecord = (row: Row): ProvisioningTaskRecord => ({
     subscriptionId: row.assignment.subscriptionId,
     accountIdentifier: row.assignment.accountIdentifier,
     validUntil: dayOf(row.assignment.validUntil),
+    switchSourceAssignmentId: row.assignment.switchSourceAssignmentId,
   },
 });
 

@@ -35,12 +35,17 @@ export function effectiveFromLabel(basis: AssignmentDateBasis, effectiveFrom: Bu
  * granted: `grantedOn` is empty for it, and the label says what is known.
  */
 export function toAssignmentView(record: AssignmentRecord): AssignmentView {
-  const { switchSourceAssignmentId: _omitted, ...rest } = record;
-  void _omitted;
+  const { switchSourceAssignmentId, ...rest } = record;
+  const grantedOn =
+    switchSourceAssignmentId !== null
+      ? record.grantedOn
+      : record.effectiveFromBasis === 'ACTUAL'
+        ? record.effectiveFrom
+        : null;
 
   return {
     ...rest,
-    grantedOn: record.effectiveFromBasis === 'ACTUAL' ? record.effectiveFrom : null,
+    grantedOn,
     effectiveFromLabel: effectiveFromLabel(record.effectiveFromBasis, record.effectiveFrom),
   };
 }

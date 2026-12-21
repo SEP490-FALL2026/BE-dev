@@ -119,6 +119,7 @@ import { ProvisioningService } from './provisioning/tasks/provisioning.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
+import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
 import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
@@ -289,6 +290,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningPurchaseRefusal,
     ProvisioningGrantService,
     ProvisioningService,
+    InPlaceSwitchCompletion,
     ProvisioningGrantCompletion,
     ProvisioningEvidenceFilesService,
     ProvisioningDecisionService,

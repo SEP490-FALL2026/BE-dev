@@ -53,7 +53,7 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
 - Mở: `InvoiceDiscrepancyReferralListeners` (`requests.invoice-discrepancy-referral`, Listeners, RC-1, R-29) — phát ở `invoice-discrepancy/invoice-discrepancy-closure.service.ts` khi Finance đóng hồ sơ hóa đơn lệch với `OUT_OF_PROCESS_SUSPECTED`, trong transaction đóng, mang cả hai vế (số lượng, đơn giá gốc: hóa đơn và nơi so khớp) và số chênh VND. Bên đăng ký: `usage` (`SBF-08`, RC-2.1) — **chưa có**, nên lúc này sự kiện chưa tạo mục nào; listener ném lỗi hoàn tác việc đóng.
 - Mở: `RequestOutcomeListeners` (`requests.outcome`, Listeners) — chưa có bên đăng ký (rà soát của trưởng phòng mới, bên đăng ký duy nhất, đã gỡ ở MF3-A);
   phát qua `outcome/request-outcome.service.ts`. (R-49 / `TransferGraceHoldContributions` đã bỏ ở D2, D14-9: người chuyển phòng chờ IT thu hồi xong rồi mới gửi Request mới.)
-- Đăng ký vào licensing: `licensing.grant-request-gate` ← `grant/access-request-grant.listener.ts`;
+- Đăng ký vào licensing: `licensing.grant-request-gate` ← `grant/access-request-grant.listener.ts` (gồm `lockForInPlaceCompletion` và `confirmInPlaceScope` cho đổi gói tại chỗ cùng kỳ thuê bao `QĐ-127e`, hoàn cam kết gói cũ qua `SeatReleaseService.afterInPlaceSwitch` và ghi `PLAN_SWITCH_APPLIED` `mode: 'IN_PLACE'`);
   `licensing.revocation` ← `return-request/return-revocation.listener.ts` và `grant/seat-revocation.listener.ts` (G9-02: hoàn tất
   thu hồi `K1`/`K2` ⟹ giải phóng theo ngày khoản của Request cấp và Request tiếp tục của chuỗi, `grant/seat-release.*`; cấp `K2` muộn
   ⟹ giải phóng phần trước ngày cấp trong `grant/access-request-grant.listener.ts`). Request có _Thời gian dùng_ (`term_months`) không ghi ngày kết thúc:

@@ -1,4 +1,4 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { TransientDatabaseError, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
@@ -225,5 +225,82 @@ describe('AccessRequestGrantGate avoided cost on pool grant (W3-09, B1-R8)', () 
     await gate.reportOutcome(TX, 'req-1', 'FAILED', 'emp-1', factsOf({ fromPool: true }));
 
     expect(recordAvoidedCost).not.toHaveBeenCalled();
+  });
+
+  it('VD-37(a)-(c) locks request scope in order, rejects scope change with TransientDatabaseError, and orders reportOutcome calls', async () => {
+    const source = {
+      assignmentId: 'asg-l',
+      grantRequestId: 'req-a',
+      chainAssignmentIds: ['asg-l'],
+      grantedStartDate: '2026-12-01',
+      grantedEndDate: null,
+      personalCommitmentMonths: null,
+    };
+    const order: string[] = [];
+    const lockIdsInOrder = jest.fn().mockResolvedValue(undefined);
+    const requestIdsCovering = jest
+      .fn()
+      .mockResolvedValueOnce(['req-r', 'req-a'])
+      .mockResolvedValueOnce(['req-r', 'req-a', 'req-r2']);
+    const lockInPlaceCommitments = jest.fn().mockImplementation(() => {
+      order.push('lockInPlaceCommitments');
+      return Promise.resolve();
+    });
+    const afterGrant = jest.fn().mockImplementation(() => {
+      order.push('afterGrant');
+      return Promise.resolve();
+    });
+    const settleOutcomeEffects = jest.fn().mockImplementation(() => {
+      order.push('settleOutcomeEffects');
+      return Promise.resolve();
+    });
+    const afterInPlaceSwitch = jest.fn().mockImplementation(() => {
+      order.push('afterInPlaceSwitch');
+      return Promise.resolve();
+    });
+
+    const gate = new AccessRequestGrantGate(
+      {
+        lockById: jest.fn().mockResolvedValue(requestOf({ id: 'req-b' })),
+        setGrantOutcome: jest.fn().mockResolvedValue(undefined),
+        lockIdsInOrder,
+      } as unknown as AccessRequestRepo,
+      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+      { settleOutcomeEffects } as unknown as GrantSettlementService,
+      { report: jest.fn() } as unknown as GroupGrantService,
+      { granted: jest.fn().mockResolvedValue(undefined), ended: jest.fn() } as unknown as RequestOutcomeService,
+      {
+        requestIdsCovering,
+        lockInPlaceCommitments,
+        afterGrant,
+        afterInPlaceSwitch,
+      } as unknown as SeatReleaseService,
+      { bind: jest.fn() } as unknown as GrantRequestGateHook,
+      {} as unknown as RenewalApplyService,
+    );
+
+    // (a) lockForInPlaceCompletion locks sorted unique ids in one call
+    const locked = await gate.lockForInPlaceCompletion(TX, { requestId: 'req-b', source });
+    expect(locked).toEqual(['req-a', 'req-b', 'req-r']);
+    expect(lockIdsInOrder).toHaveBeenCalledTimes(1);
+    expect(lockIdsInOrder).toHaveBeenCalledWith(TX, ['req-a', 'req-b', 'req-r']);
+
+    // (b) confirmInPlaceScope throws TransientDatabaseError when scope changed
+    await expect(
+      gate.confirmInPlaceScope(TX, { requestId: 'req-b', source, lockedRequestIds: locked }),
+    ).rejects.toBeInstanceOf(TransientDatabaseError);
+
+    // (c) reportOutcome COMPLETED with inPlaceSwitch calls in exact order
+    const inPlaceSwitch = { grantTaskId: 'task-1', source, endedOn: '2026-12-20' };
+    await gate.reportOutcome(TX, 'req-b', 'COMPLETED', 'emp-1', factsOf({ inPlaceSwitch }));
+    expect(order).toEqual(['lockInPlaceCommitments', 'afterGrant', 'settleOutcomeEffects', 'afterInPlaceSwitch']);
+    expect(settleOutcomeEffects).toHaveBeenCalledWith(
+      TX,
+      expect.objectContaining({ id: 'req-b' }),
+      'COMPLETED',
+      'emp-1',
+      expect.objectContaining({ inPlaceSwitch }),
+      expect.any(Date),
+    );
   });
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -252,5 +254,16 @@ describe('accessRequestGet & spendApprovalGet vendorChargeUntilRenewal (http con
       author: { id: EMP_ID, name: 'Nguyen Van A' },
       createdAt: TS.toISOString(),
     });
+  });
+
+  it('VD-21 includes IN_PLACE enum and SPEC §5.9 description in openapi.json for accessRequestGet planSwitch.outcome', () => {
+    const doc = JSON.parse(readFileSync(join(process.cwd(), 'openapi.json'), 'utf8')) as {
+      components: { schemas: Record<string, unknown> };
+    };
+    const detailSchema = JSON.stringify(doc.components.schemas.AccessRequestOrDraftResponseDto ?? {});
+    expect(detailSchema).toContain('"IN_PLACE"');
+    expect(detailSchema).toContain(
+      'IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.',
+    );
   });
 });

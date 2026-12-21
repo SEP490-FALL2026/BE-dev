@@ -1,9 +1,14 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { TransientDatabaseError, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { GrantRequestGateHook, type GrantRequestGate } from '../../licensing/public/licensing.extension-points';
-import type { GrantOutcome, GrantOutcomeFacts, GrantRequestAnswer } from '../../licensing/public/licensing.types';
+import type {
+  GrantOutcome,
+  GrantOutcomeFacts,
+  GrantRequestAnswer,
+  RightChain,
+} from '../../licensing/public/licensing.types';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { GroupGrantService } from '../group-request/group-grant.service';
@@ -94,6 +99,12 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     return grantable;
   }
 
+  /**
+   * Records grant outcome (`COMPLETED`/`FAILED`) and settles financial side effects in lock order:
+   * - `FAILED`: releases request commitment (`GRANT_FAILED`).
+   * - `COMPLETED` with in-place switch (`SPEC-S 2.0 §5.5`): locks commitments (`lockInPlaceCommitments`)
+   *   before `afterGrant`, `settleOutcomeEffects`, and `afterInPlaceSwitch`.
+   */
   async reportOutcome(
     tx: DbTx,
     requestId: string,
@@ -120,14 +131,7 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
         ...(facts ? { fromPool: facts.fromPool } : {}),
       },
     );
-    // Failed grants release commitment; completed K4/pool grants settle lot charges / avoided cost.
-    if (outcome === 'FAILED') {
-      await this.settlement.release(tx, { requestId: request.id, reason: 'GRANT_FAILED', now });
-    }
-    if (outcome === 'COMPLETED' && facts) {
-      await this.seats.afterGrant(tx, request.id, facts, now);
-    }
-    await this.settlement.settleOutcomeEffects(tx, request, outcome, employeeId, facts, now);
+    await this.applyOutcomeEffects(tx, request, outcome, employeeId, facts, now);
     if (outcome === 'COMPLETED') await this.outcomes.granted(tx, request, request.beneficiaryEmployeeIds, now);
     else await this.outcomes.ended(tx, request, request.beneficiaryEmployeeIds, now);
   }
@@ -159,10 +163,6 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
 
   hasLotCharges(lotId: string, tx?: DbTx): Promise<boolean> {
     return this.settlement.hasLotCharges(lotId, tx);
-  }
-
-  switchSourceOf(tx: DbTx, requestId: string): Promise<string | null> {
-    return this.repo.findSwitchSourceById(tx, requestId);
   }
 
   async isWithdrawing(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
@@ -231,6 +231,55 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
       after,
       correlationId: requestId,
     });
+  }
+
+  switchSourceOf(tx: DbTx, requestId: string): Promise<string | null> {
+    return this.repo.findSwitchSourceById(tx, requestId);
+  }
+
+  async lockForInPlaceCompletion(tx: DbTx, input: { requestId: string; source: RightChain }): Promise<string[]> {
+    const scope = await this.seats.requestIdsCovering(tx, input.source);
+    const ids = [...new Set([...scope, input.requestId])].sort();
+    await this.repo.lockIdsInOrder(tx, ids);
+
+    return ids;
+  }
+
+  async confirmInPlaceScope(
+    tx: DbTx,
+    input: { requestId: string; source: RightChain; lockedRequestIds: readonly string[] },
+  ): Promise<void> {
+    const scope = await this.seats.requestIdsCovering(tx, input.source);
+    const current = [...new Set([...scope, input.requestId])].sort();
+    if (
+      current.length !== input.lockedRequestIds.length ||
+      current.some((id, index) => id !== input.lockedRequestIds[index])
+    ) {
+      throw new TransientDatabaseError(undefined, new Error('IN_PLACE_SCOPE_CHANGED'));
+    }
+  }
+
+  private async applyOutcomeEffects(
+    tx: DbTx,
+    request: AccessRequestRecord,
+    outcome: GrantOutcome,
+    employeeId: string | undefined,
+    facts: GrantOutcomeFacts | undefined,
+    now: Date,
+  ): Promise<void> {
+    if (outcome === 'FAILED') {
+      await this.settlement.release(tx, { requestId: request.id, reason: 'GRANT_FAILED', now });
+    }
+    if (outcome === 'COMPLETED' && facts?.inPlaceSwitch) {
+      await this.seats.lockInPlaceCommitments(tx, request.id, facts.inPlaceSwitch, now);
+    }
+    if (outcome === 'COMPLETED' && facts) {
+      await this.seats.afterGrant(tx, request.id, facts, now);
+    }
+    await this.settlement.settleOutcomeEffects(tx, request, outcome, employeeId, facts, now);
+    if (outcome === 'COMPLETED' && facts?.inPlaceSwitch) {
+      await this.seats.afterInPlaceSwitch(tx, facts.inPlaceSwitch, now);
+    }
   }
 }
 
