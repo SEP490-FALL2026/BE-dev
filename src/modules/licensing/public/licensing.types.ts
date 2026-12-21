@@ -385,6 +385,8 @@ export interface OpenRevocationInput {
   notice?: { holder: true };
   /** When true and the seat has no live revocation, do not open a new task if a closed-failed revocation for the same source and reference already exists. */
   noReopenAfterFailure?: boolean;
+  /** With noReopenAfterFailure, allow a new task if the failed task closed at or before this instant. */
+  reopenFailedClosedUntil?: Date | null;
   now?: Date;
 }
 

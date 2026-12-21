@@ -302,24 +302,22 @@ export class RevocationReadRepo {
    * Finds the latest closed-failed revocation task of an assignment that carries an active reason
    * matching the given source and reference, or null when none exists.
    */
-  async findClosedFailedRevocationFor(
+  findClosedFailedRevocationFor(
     tx: DbTx,
     assignmentId: string,
     source: RevocationSource,
     referenceId: string | null,
-  ): Promise<{ id: string } | null> {
-    const row = await tx.provisioningTask.findFirst({
+  ): Promise<{ id: string; closedAt: Date | null } | null> {
+    return tx.provisioningTask.findFirst({
       where: {
         assignmentId,
         kind: 'REVOKE',
         status: 'CLOSED_FAILED',
         reasons: { some: { source, referenceId, withdrawnAt: null } },
       },
-      select: { id: true },
+      select: { id: true, closedAt: true },
       orderBy: [{ closedAt: 'desc' }, { id: 'desc' }],
     });
-
-    return row ? { id: row.id } : null;
   }
 
   /**

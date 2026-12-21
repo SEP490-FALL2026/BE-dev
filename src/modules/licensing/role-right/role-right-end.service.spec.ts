@@ -11,21 +11,23 @@ describe('the role-right end sweep', () => {
     const openRoleRights = jest.fn().mockResolvedValue([first, second]);
     const lockEmployeeForShare = jest.fn().mockResolvedValue(undefined);
     const lockSpendingApproverAmong = jest.fn().mockResolvedValue(null);
+    const lastSpendingApproverEndedAt = jest.fn().mockResolvedValue(new Date('2026-12-20T04:00:00Z'));
     const open = jest.fn().mockResolvedValue({ created: true });
     const run = jest.fn((work: (transaction: never) => Promise<unknown>) => work(tx));
     const service = new RoleRightEndService(
       { openRoleRights } as never,
       { lockEmployeeForShare } as never,
-      { lockSpendingApproverAmong } as never,
+      { lockSpendingApproverAmong, lastSpendingApproverEndedAt } as never,
       { open } as never,
       { run } as never,
     );
 
-    return { service, openRoleRights, lockEmployeeForShare, lockSpendingApproverAmong, open, run };
+    return { service, lockEmployeeForShare, lockSpendingApproverAmong, lastSpendingApproverEndedAt, open, run };
   };
 
   it('VD-19 locks the employee before the role and forwards the sweep instant to the revocation gate', async () => {
-    const { service, lockEmployeeForShare, lockSpendingApproverAmong, open, run } = setup();
+    const { service, lockEmployeeForShare, lockSpendingApproverAmong, lastSpendingApproverEndedAt, open, run } =
+      setup();
 
     await expect(service.sweep(now)).resolves.toBe(2);
     expect(run).toHaveBeenCalledTimes(2);
@@ -33,6 +35,10 @@ describe('the role-right end sweep', () => {
     expect(lockSpendingApproverAmong).toHaveBeenNthCalledWith(1, tx, [first.employeeId]);
     expect(lockEmployeeForShare.mock.invocationCallOrder[0]).toBeLessThan(
       lockSpendingApproverAmong.mock.invocationCallOrder[0],
+    );
+    expect(lastSpendingApproverEndedAt).toHaveBeenNthCalledWith(1, tx, first.employeeId);
+    expect(lockSpendingApproverAmong.mock.invocationCallOrder[0]).toBeLessThan(
+      lastSpendingApproverEndedAt.mock.invocationCallOrder[0],
     );
     expect(open).toHaveBeenNthCalledWith(1, tx, expect.objectContaining({ kind: 'SYSTEM' }), {
       assignmentId: first.id,
@@ -44,6 +50,7 @@ describe('the role-right end sweep', () => {
         referenceId: first.id,
       },
       noReopenAfterFailure: true,
+      reopenFailedClosedUntil: new Date('2026-12-20T04:00:00Z'),
       now,
     });
   });

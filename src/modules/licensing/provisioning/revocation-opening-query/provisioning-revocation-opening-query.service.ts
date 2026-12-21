@@ -37,7 +37,9 @@ export class RevocationOpeningQuery {
     }
     if (!live && input.noReopenAfterFailure) {
       const failed = await this.queries.findClosedFailedRevocationFor(tx, input.assignmentId, source, referenceId);
-      if (failed) {
+      const cutoff = input.reopenFailedClosedUntil;
+      const canReopen = cutoff != null && failed?.closedAt != null && failed.closedAt <= cutoff;
+      if (failed && !canReopen) {
         return {
           kind: 'existing',
           result: { taskId: failed.id, created: false, reasonAdded: false, status: 'CLOSED_FAILED' },
