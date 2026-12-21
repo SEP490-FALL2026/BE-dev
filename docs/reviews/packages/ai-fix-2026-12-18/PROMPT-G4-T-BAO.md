@@ -20,11 +20,11 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 | T | Đọc kỹ | VD |
 | --- | --- | --- |
 | T-1 chế độ `GATE` / `REPORT` (`--mode`), chấm theo ô, `case-map.json`, cột `legacy` | §0, §1.1 cả bảng và ba gạch dưới | G4-T-VD-1, VD-1b…VD-1e |
-| T-2 ca lỗi + tiêm lỗi (Hóa đơn, Trần) | §1.2 | VD-2, VD-2b…VD-2e |
+| T-2 ca lỗi + tiêm lỗi (Hóa đơn, Trần) | §1.2 | VD-2, VD-2b…VD-2f, VD-2d' |
 | T-3 mẫu số ô `null` | §1.3 hàng §8.3, §3 T-3 | VD-3 |
 | T-4 quote | §3 T-4 | VD-4 |
 | T-5 `calls` trong JSONL | §0 "Lỗi gọi AI ngoài kịch bản", §3 T-5 | VD-5 |
-| T-6 bốn tầng quan sát + sidecar Phân tích tối thiểu, `selectedPass` | §2.1, §2.2, §2.3 (khóa), §4.3 | VD-6 (a)…(d) |
+| T-6 bốn tầng quan sát + sidecar Phân tích tối thiểu, `selectedPass` | §2.1, §2.2, §2.3 (khóa), §4.3 | VD-6 (a), (b1), (b2), (c), (d), (e) |
 
 - Được sửa: `scripts/dev/score-ai-audit.ts`, `test/ai-audit/*.ts`, tệp mới cùng thư mục (khi vượt `max-lines` 500 / hàm 60 dòng). **Không** sửa `src/`, `prisma/`, `test/config/` (trừ khi thêm tệp test mới cần đường dẫn — ghi GAP).
 - Tiêm lỗi (T-2): chỉ ở tầng HTTP giữa BE và AI trong tooling (stub HTTP cục bộ hoặc thay `AiServiceClient` trong module test); lỗi phải đi qua `classify` / `callFailure` thật của BE (§1.2). Ghi cách chọn vào PROGRESS.
@@ -46,7 +46,7 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 | MUT-T5b | Bỏ điều kiện `parseStatus` khỏi predicate lỗi gọi | VD-5 (ca `INVALID_JSON`) |
 | MUT-T2b | Tính 422 của mẫu `SCAN` là lỗi ngoài kịch bản | VD-2b |
 | MUT-T1b | Bỏ kiểm "mẫu số 0" | VD-1d |
-| MUT-T6 | Runner bỏ sidecar (`facts: []`) | VD-6(b) |
+| MUT-T6 | Runner bỏ sidecar (`facts: []`) | VD-6(b2) |
 
 3. Push nhánh, `gh workflow run ci.yml --ref tests/ai-fix-audit-1218`, chờ xanh.
 4. Ghi `docs/reviews/packages/ai-fix-2026-12-18/PROGRESS-G4-T.md` trên nhánh tooling: SHA cuối 40 ký tự, run id CI, bảng MUT (đỏ/sống), bảng GAP, cách tiêm lỗi đã chọn.
