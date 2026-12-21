@@ -196,6 +196,7 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     expect(
       unallocatedMinorOf({
         idleCostMinor: cost.idleCostMinor,
+        roleRightMinor: 0n,
         invoicedMinor: 0n,
         allocatedMinor: deptTotal,
       }),
@@ -206,6 +207,7 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     expect(
       unallocatedMinorOf({
         idleCostMinor: null,
+        roleRightMinor: 0n,
         invoicedMinor: 10_000_000n,
         allocatedMinor: 0n,
         invoiceVarianceMinor: 10_000_000n,
@@ -215,6 +217,7 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     expect(
       unallocatedMinorOf({
         idleCostMinor: null,
+        roleRightMinor: 0n,
         invoicedMinor: 1_000_000n,
         allocatedMinor: 300_000n,
         invoiceVarianceMinor: 200_000n,
@@ -259,6 +262,25 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     );
     expect(noPrice.roleRightSeatDays).toBe(25n);
     expect(noPrice.roleRightMinor).toBeNull();
+  });
+
+  it('clamps roleRightSeatDays to a period starting mid-month (MUT-15)', () => {
+    const res = poolPeriodMonthCost(
+      basePeriod({
+        purchasedQuantity: 2,
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-11',
+        endExclusive: '2027-12-11',
+      }),
+      [{ heldFrom: '2026-12-01', heldUntil: null, roleRight: true }],
+      '2026-12-01',
+    );
+
+    expect(res.roleRightSeatDays).toBe(21n);
+    expect(res.roleRightMinor).toBe(2_100_000n);
+    expect(res.heldSeatDays).toBe(21n);
+    expect(res.idleCostMinor).toBe(2_100_000n);
+    expect(res.paidMinor).toBe(4_200_000n);
   });
 
   describe('W3-22: ledger-sourced paidSeatDays (dailySeats per line L)', () => {

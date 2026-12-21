@@ -1,4 +1,4 @@
-import type { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
+import type { SeatLedgerApi, SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
 import type { SubscriptionPurchaseFacts } from '../../catalog/public/subscription-period.types';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
@@ -317,6 +317,67 @@ describe('SharedPoolLineFactsService', () => {
       idleCostMinor: 600_000n,
       roleRightMinor: 2_500_000n,
       unallocatedMinor: 3_100_000n,
+    });
+  });
+
+  it('sums roleRightMinor across all lines of a multi-line subscription (MUT-16)', async () => {
+    const { service, periods, licensing } = build();
+    const subscriptionId = 'sub-two-lines';
+    const makeLine = (extra: Partial<SubscriptionLineRecord>): SubscriptionLineRecord => ({
+      id: 'line-1',
+      organizationId: 'org-1',
+      subscriptionId,
+      workspaceId: 'ws-1',
+      planId: 'plan-1',
+      monthlyUnitPriceMinor: 3_100_000n,
+      minimumSeats: null,
+      ledgerOpenedOn: '2026-12-01',
+      renewedFromLineId: null,
+      closedOn: null,
+      closedReason: null,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
+      ...extra,
+    });
+
+    licensing.getSeatsOfMonth.mockResolvedValue([
+      { ...seat(subscriptionId, '2026-12-01', null), assignmentId: 'a-1', planId: 'plan-1' },
+      {
+        ...seat(subscriptionId, '2026-12-01', null),
+        assignmentId: 'a-2',
+        planId: 'plan-2',
+        roleRight: true as const,
+      },
+    ]);
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({
+        subscriptionId,
+        purchasedQuantity: 1,
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-01',
+        endDate: '2027-11-30',
+        endExclusive: '2027-12-01',
+        renewalDate: '2027-12-01',
+      }),
+    ]);
+    periods.linesOfSubscriptions.mockResolvedValue(
+      new Map([
+        [
+          subscriptionId,
+          [
+            makeLine({ id: 'line-1', planId: 'plan-1', monthlyUnitPriceMinor: 3_100_000n }),
+            makeLine({ id: 'line-2', planId: 'plan-2', monthlyUnitPriceMinor: 6_200_000n }),
+          ],
+        ],
+      ]),
+    );
+
+    const [line] = await service.linesOfMonth('2026-12-01', subscriptionId);
+
+    expect(line).toMatchObject({
+      roleRightMinor: 6_200_000n,
+      idleCostMinor: 0n,
+      unallocatedMinor: 6_200_000n,
     });
   });
 });
