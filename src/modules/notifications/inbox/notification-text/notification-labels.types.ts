@@ -49,8 +49,8 @@ export const SHARED_LABELS = {
   },
   choice: {
     RENEW: { vi: 'gia hạn', en: 'renew' },
-    REDUCE: { vi: 'giảm số chỗ', en: 'reduce seats' },
-    INCREASE: { vi: 'tăng số chỗ', en: 'increase seats' },
+    REDUCE: { vi: 'giảm số seat', en: 'reduce seats' },
+    INCREASE: { vi: 'tăng số seat', en: 'increase seats' },
     CANCEL: { vi: 'hủy', en: 'cancel' },
   },
   workKind: {
@@ -80,7 +80,7 @@ const ADJUSTMENT_DIRECTION: LabelTable = {
 
 /** `REVOCATION_UPCOMING` and `REVOCATION_CANCELLED` name the source of a revocation the same way. */
 const REVOCATION_SOURCE: LabelTable = {
-  GHOST_SEAT: { vi: 'chỗ ít được sử dụng', en: 'rarely used seat' },
+  GHOST_SEAT: { vi: 'seat ít được sử dụng', en: 'rarely used seat' },
 };
 
 /** `SAAS_ISSUE_SUBMITTED` and `SAAS_ISSUE_AWAITING_ASSIGNEE` share the category and impact labels. */
@@ -375,7 +375,7 @@ export const CODE_LABELS = {
         en: 'the head confirmed it is no longer needed',
       },
       GHOST_SEAT: {
-        vi: 'trưởng phòng quyết thu hồi chỗ ít được sử dụng',
+        vi: 'trưởng phòng quyết thu hồi seat ít được sử dụng',
         en: 'the head decided to reclaim a rarely used seat',
       },
       PLAN_SWITCH: {

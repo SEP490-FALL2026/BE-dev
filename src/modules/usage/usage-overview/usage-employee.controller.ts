@@ -41,7 +41,7 @@ const detailToWire = (detail: SoftwareDetail) => ({
 const RANGE_422 = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description:
-    'The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).',
+    'The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).',
   examples: [VALIDATION_EXAMPLE, EXAMPLES.RANGE_INVALID],
 } as const;
 

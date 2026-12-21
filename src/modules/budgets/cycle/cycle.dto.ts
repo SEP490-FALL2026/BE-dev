@@ -38,7 +38,9 @@ export const cycleYearParamSchema = z.strictObject({ year: z.coerce.number().int
 /** A cycle with its figures: what Finance entered and where it stands. */
 export const cycleSchema = z.strictObject({
   year: z.number().int(),
-  submissionDeadline: responseBusinessDate,
+  submissionDeadline: responseBusinessDate.meta({
+    description: 'Hạn chót nộp đề xuất (ngày cuối được nộp; kỳ khóa nhận từ ngày hôm sau).',
+  }),
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
@@ -60,7 +62,7 @@ export const cycleSchema = z.strictObject({
   }),
   available: moneyView.meta({
     description:
-      'The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',
+      'Tổng ngân sách được chia cho các phòng ban cộng lại: Trần trừ dự phòng hiệu lực, không nhỏ hơn 0; không chia sẵn cho từng phòng.',
   }),
   priorities: z.string().nullable(),
   /** `DRAFT` until Finance opens it; `OPEN` through the day of the submission deadline; `LOCKED` after it, for good. */
@@ -68,7 +70,7 @@ export const cycleSchema = z.strictObject({
   openedAt: z.iso
     .datetime()
     .nullable()
-    .meta({ description: 'When Finance opened the cycle; null while it is a draft.' }),
+    .meta({ description: 'Thời điểm Finance mở kỳ — từ đây các phòng bắt đầu nộp đề xuất.' }),
 });
 
 /** A cycle in the list: the same without the priorities, which are free text of up to 2,000 characters and are read with the cycle. */

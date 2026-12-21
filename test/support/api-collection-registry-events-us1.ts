@@ -16,7 +16,7 @@ export const US1_REGISTRY_EVENTS: readonly RegistryEvent[] = [
     item: 'qd103-vendor-usage-import',
     date: '2026-11-15',
     reason:
-      'The detail of one person and one software lists what each source says of them: at most what the schema says (one entry for each day of a range of at most 366 days, at most 50 sources with a flag that says when there are more).',
+      'The detail of one person and one software lists what each source says of them: at most what the schema says (one entry for each day of a range of at most one calendar year / 366 days, at most 50 sources with a flag that says when there are more).',
   }))
   .concat({
     registry: 'nested',

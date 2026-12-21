@@ -64,7 +64,7 @@ export const OPS_TEXTS = {
           REPORTER_REOPEN:
             'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Người báo đã mở lại phiếu.',
           REOPEN_WINDOW_LAPSED:
-            'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì hết thời gian mở lại.',
+            'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì đã quá hạn mở lại.',
           RIGHT_ENDED:
             'Phiếu {issueCode} chuyển từ {fromState:enum} sang {toState:enum}. Phiếu tự đóng vì quyền đã kết thúc.',
           REPORTER_LEFT:

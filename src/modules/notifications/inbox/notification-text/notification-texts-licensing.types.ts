@@ -9,9 +9,9 @@ import type { NotificationTexts } from './notification-text.types';
 export const LICENSING_TEXTS = {
   GHOST_SEAT_G2_DETECTED: {
     vi: {
-      title: 'Phát hiện chỗ phần mềm do người đã nghỉ việc giữ',
+      title: 'Phát hiện seat phần mềm do người đã nghỉ việc giữ',
       message:
-        '{employeeId:name} đã nghỉ việc nhưng vẫn giữ một chỗ {applicationId:name}. Vui lòng xem xét và thu hồi.',
+        '{employeeId:name} đã nghỉ việc nhưng vẫn giữ một seat {applicationId:name}. Vui lòng xem xét và thu hồi.',
     },
     en: {
       title: 'Seat still held by a former employee',
@@ -21,9 +21,9 @@ export const LICENSING_TEXTS = {
   },
   GHOST_SEAT_NEW: {
     vi: {
-      title: 'Có chỗ phần mềm cần bạn quyết định',
+      title: 'Có seat phần mềm cần bạn quyết định',
       message:
-        'Phòng {departmentId:name} có khuyến nghị thu hồi chỗ phần mềm ít được sử dụng đang chờ bạn quyết định. Hãy mở hàng đợi để xem chi tiết.',
+        'Phòng {departmentId:name} có khuyến nghị thu hồi seat phần mềm ít được sử dụng đang chờ bạn quyết định. Hãy mở hàng đợi để xem chi tiết.',
     },
     en: {
       title: 'Software seats need your decision',
@@ -33,9 +33,9 @@ export const LICENSING_TEXTS = {
   },
   GHOST_SEAT_ACTION_TIER: {
     vi: {
-      title: 'Có chỗ phần mềm cần thu hồi ở phòng bạn phụ trách',
+      title: 'Có seat phần mềm cần thu hồi ở phòng bạn phụ trách',
       message:
-        'Phòng {departmentId:name} có khuyến nghị thu hồi chỗ phần mềm ở mức hành động. Trưởng phòng sẽ quyết định; bạn có thể xem trước chi tiết.',
+        'Phòng {departmentId:name} có khuyến nghị thu hồi seat phần mềm ở mức hành động. Trưởng phòng sẽ quyết định; bạn có thể xem trước chi tiết.',
     },
     en: {
       title: 'Seats to reclaim in your department',
@@ -45,9 +45,9 @@ export const LICENSING_TEXTS = {
   },
   GHOST_SEAT_DECISION_OVERDUE: {
     vi: {
-      title: 'Quá hạn quyết định chỗ phần mềm',
+      title: 'Quá hạn quyết định seat phần mềm',
       message:
-        'Khuyến nghị thu hồi chỗ {applicationId:name}[ của {employeeId:name}] đã quá hạn quyết định ({decisionDueOn:date}). Vui lòng xử lý.',
+        'Khuyến nghị thu hồi seat {applicationId:name}[ của {employeeId:name}] đã quá hạn quyết định ({decisionDueOn:date}). Vui lòng xử lý.',
     },
     en: {
       title: 'Seat decision overdue',
@@ -59,7 +59,7 @@ export const LICENSING_TEXTS = {
     vi: {
       title: 'Phòng chưa có trưởng phòng, việc đang chờ',
       message:
-        'Phòng {departmentId:name} chưa có trưởng phòng nên các khuyến nghị thu hồi chỗ phần mềm đang chờ. Vui lòng bổ nhiệm trưởng phòng.',
+        'Phòng {departmentId:name} chưa có trưởng phòng nên các khuyến nghị thu hồi seat phần mềm đang chờ. Vui lòng bổ nhiệm trưởng phòng.',
     },
     en: {
       title: 'Department has no head; work is waiting',
@@ -69,9 +69,9 @@ export const LICENSING_TEXTS = {
   },
   GHOST_SEAT_RETURNED: {
     vi: {
-      title: 'IT Admin trả lại việc thu hồi chỗ phần mềm',
+      title: 'IT Admin trả lại việc thu hồi seat phần mềm',
       message:
-        'IT Admin không thể thực hiện việc thu hồi chỗ {applicationId:name}[ của {employeeId:name}] và đã trả lại cho bạn. Vui lòng xem lại và quyết định.',
+        'IT Admin không thể thực hiện việc thu hồi seat {applicationId:name}[ của {employeeId:name}] và đã trả lại cho bạn. Vui lòng xem lại và quyết định.',
     },
     en: {
       title: 'Seat reclaim returned by IT Admin',
@@ -83,7 +83,7 @@ export const LICENSING_TEXTS = {
     vi: {
       title: 'Miễn trừ thu hồi sắp hết',
       message:
-        'Miễn trừ thu hồi chỗ {applicationId:name}[ của {employeeId:name}] sẽ hết vào {exemptUntil:date}. Sau ngày đó hệ thống sẽ đánh giá lại chỗ này.',
+        'Miễn trừ thu hồi seat {applicationId:name}[ của {employeeId:name}] sẽ hết vào {exemptUntil:date}. Sau ngày đó hệ thống sẽ đánh giá lại seat này.',
     },
     en: {
       title: 'Reclaim exemption ending soon',
@@ -156,10 +156,10 @@ export const LICENSING_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+            'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách đang làm việc. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
         },
         otherwise:
-          'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+          'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định seat nào không được dùng. Vui lòng nhập báo cáo mới.',
       },
     },
     en: {
@@ -213,10 +213,10 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Quyền dùng {planId:name} của bạn sẽ kết thúc vào {expectedEndDate:date}. Bạn có thể gửi yêu cầu gia hạn từ {opensOn:date}.',
-          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
+          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; có thể gửi yêu cầu gia hạn từ ngày {opensOn:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
         },
         otherwise:
-          'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}.',
+          'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; có thể gửi yêu cầu gia hạn từ ngày {opensOn:date}.',
       },
     },
     en: {
@@ -323,8 +323,8 @@ export const LICENSING_TEXTS = {
   },
   MACHINE_ACCOUNT_FLAG_SET: {
     vi: {
-      title: 'Ghế được đánh dấu tài khoản máy',
-      message: 'Ghế của {employeeId:person}[ thuộc gói {planId:name}] đã được đánh dấu dùng cho tài khoản máy.',
+      title: 'Seat được đánh dấu tài khoản máy',
+      message: 'Seat của {employeeId:person}[ thuộc gói {planId:name}] đã được đánh dấu dùng cho tài khoản máy.',
     },
     en: {
       title: 'Seat flagged as a machine account',
@@ -333,9 +333,9 @@ export const LICENSING_TEXTS = {
   },
   GHOST_SEAT_REVOCATION_OVERDUE: {
     vi: {
-      title: 'Quá hạn thu hồi chỗ phần mềm',
+      title: 'Quá hạn thu hồi seat phần mềm',
       message:
-        'Tác vụ thu hồi chỗ {applicationId:name} của {employeeId:name} đã quá hạn ({dueOn:date}). Vui lòng mở danh sách tác vụ để xử lý.',
+        'Tác vụ thu hồi seat {applicationId:name} của {employeeId:name} đã quá hạn ({dueOn:date}). Vui lòng mở danh sách tác vụ để xử lý.',
     },
     en: {
       title: 'Seat revocation overdue',

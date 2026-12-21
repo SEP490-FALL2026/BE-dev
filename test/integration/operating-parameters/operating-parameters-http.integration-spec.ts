@@ -227,7 +227,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         constraints: { kind: 'int', min: 5, max: 100 },
       });
       expect(byKey.get('DETECTION_THRESHOLD_DAYS')).toMatchObject({
-        label: 'Ngưỡng ngày không dùng của ghế',
+        label: 'Ngưỡng ngày không dùng của seat',
         group: 'USAGE',
         groupLabel: 'Sử dụng và lãng phí',
         unitLabel: 'ngày',
@@ -235,7 +235,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         constraints: { kind: 'int-list', min: 1, max: 365, length: { min: 3, max: 3 }, order: 'ascending' },
       });
       expect(byKey.get('RULE_SCHEDULE_G1_G2')).toMatchObject({
-        label: 'Lịch chạy luật lãng phí (dữ liệu nội bộ)',
+        label: 'Lịch chạy quy tắc phát hiện lãng phí (dữ liệu nội bộ)',
         unitLabel: 'lịch',
         value: 'DAILY',
         constraints: {

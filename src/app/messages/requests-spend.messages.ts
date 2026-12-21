@@ -218,7 +218,7 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
   },
   'RENEWAL_REQUEST.WINDOW_NOT_OPEN': {
-    vi: 'Chưa đến cửa sổ thời gian cho phép gửi yêu cầu gia hạn.',
+    vi: 'Chưa đến thời gian được gửi yêu cầu gia hạn.',
     en: 'The renewal can only be sent once its renewal window opens.',
     rawEnDefaults: ['The renewal can be sent only from the day its window opens.'],
   },

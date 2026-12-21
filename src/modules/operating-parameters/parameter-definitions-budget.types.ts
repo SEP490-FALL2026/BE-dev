@@ -8,7 +8,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     unit: 'percent',
     unitLabel: '%',
     description:
-      'Allowed percent difference between a monthly pooled-quota seat-purchase invoice amount and the expected pool amount before a discrepancy case opens.',
+      'Mức lệch tối đa (%) giữa số tiền hóa đơn mua thêm seat theo hạn mức kho chung của tháng và số tiền kho dự kiến; lệch hơn thì mở hồ sơ sai lệch.',
     source: 'QĐ-116ak',
     owner: 'FINANCE',
   },
@@ -21,7 +21,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'Working days after submission (excluding the submission day) that Finance has to confirm or return a purchase invoice before an overdue reminder fires.',
+      'Số ngày làm việc sau ngày nộp (không tính ngày nộp) Finance có để ký hoặc trả lại hóa đơn mua hàng trước khi có nhắc quá hạn.',
     source: 'QĐ-INV7',
   },
   {
@@ -33,7 +33,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     unit: 'basis points',
     unitLabel: 'điểm cơ bản',
     description:
-      'Card foreign-exchange fee in basis points (0..500, e.g. 250 = 2.5%) added to converted VND prefill estimates for foreign-currency invoices.',
+      'Phí giao dịch ngoại tệ của thẻ công ty, tính bằng điểm cơ bản (0–500; 250 = 2,5%), cộng vào số VND quy đổi gợi ý của hóa đơn ngoại tệ.',
     source: 'QĐ-INV3',
     owner: 'FINANCE',
   },
@@ -45,7 +45,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     default: 10,
     unit: 'percent',
     unitLabel: '%',
-    description: 'Warn when the entered shared-pool reserve exceeds this percentage of the annual ceiling.',
+    description: 'Cảnh báo khi dự phòng kho dùng chung nhập vào vượt tỉ lệ này của trần ngân sách năm.',
     source: 'budget-pool O-3',
   },
   {
@@ -56,7 +56,7 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
     default: 30,
     unit: 'percent',
     unitLabel: '%',
-    description: 'Refuse an entered shared-pool reserve above this percentage of the annual ceiling.',
+    description: 'Từ chối dự phòng kho dùng chung nhập vào vượt tỉ lệ này của trần ngân sách năm.',
     source: 'budget-pool O-3',
   },
 ] as const;
