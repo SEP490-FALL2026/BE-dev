@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
-import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
 import { RoleRightEndService } from '../../../src/modules/licensing/role-right/role-right-end.service';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import type { RoleRightItem } from '../../../src/modules/licensing/role-right/role-right.dto';
@@ -753,42 +752,6 @@ describe('role rights (integration, PostgreSQL)', () => {
         const answer = await renew(subscriptionId).expect(409);
         refuse(answer, 'SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS', { seats: 1 });
         expect(await successorOf(assignmentId)).toEqual([]);
-      } finally {
-        pretendBusinessToday(h.ctx.app, TODAY);
-        await roleOf(approver, 'SPENDING_APPROVER');
-      }
-    });
-
-    it('VD-25 excludes a failed task by standing reason, then adds the reason to a live departure task', async () => {
-      try {
-        const { account: person, origin } = await grantForDeparture('P2-APPROVER-25');
-        const { assignmentId } = origin;
-        const { taskId: failed } = await h.open(assignmentId, 'DEPARTURE');
-        await h.claim(failed).expect(200);
-        await h.fail(failed, { reason: 'Provider error' }).expect(200);
-        await h.closeFailed(failed, { reason: 'Will resolve out of band' }).expect(200);
-        await h.ctx.sql.query(
-          `INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role, reference_kind, reference_id)
-           VALUES (gen_random_uuid(), $1, 'ROLE_ENDED', 'SYSTEM', 'ROLE_RIGHT', $2)`,
-          [failed, assignmentId],
-        );
-
-        const candidates = () => h.ctx.app.get(AssignmentRepo).openRoleRights(null, 200);
-        expect(await candidates()).not.toContainEqual({ id: assignmentId, employeeId: person.employeeId });
-        const failedReasons = await reasonsOf(failed);
-        await sweep();
-        expect(await tasksOf(assignmentId)).toMatchObject([
-          { id: failed, source: 'DEPARTURE', status: 'CLOSED_FAILED' },
-        ]);
-        expect(await reasonsOf(failed)).toEqual(failedReasons);
-
-        const { taskId } = await departure(person, assignmentId);
-        expect(await candidates()).toContainEqual({ id: assignmentId, employeeId: person.employeeId });
-        await sweep('2026-12-21');
-        expect(await reasonsOf(taskId)).toContainEqual(roleEndedReason(assignmentId));
-        expect(
-          (await tasksOf(assignmentId)).filter((task) => !['CLOSED_FAILED', 'CANCELLED'].includes(task.status)),
-        ).toMatchObject([{ id: taskId, source: 'DEPARTURE' }]);
       } finally {
         pretendBusinessToday(h.ctx.app, TODAY);
         await roleOf(approver, 'SPENDING_APPROVER');

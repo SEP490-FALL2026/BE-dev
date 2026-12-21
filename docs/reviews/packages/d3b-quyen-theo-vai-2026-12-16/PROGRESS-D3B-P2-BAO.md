@@ -52,3 +52,25 @@ Log và JSON Jest lưu tại `%TEMP%/d3b-p2-bao-e20a19a-mutation/`. Biến thể
 - Lượt CI đầu `50493988238` trên `e20a19a95` đã dừng sau khi lint cục bộ phát hiện truy vấn làm tệp repo vượt một dòng. Commit `f5da6d1d1` gộp hai thành phần của câu SQL trên một dòng. [CI vòng đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50493988238)
 - `ci.yml` qua 8/8 job trên SHA mã kiểm thử. [CI #50494166784](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50494166784)
 - `nightly.yml` qua 6/6 job trên cùng SHA, gồm cả bước `Run targeted mutation tests` của repo. [Nightly #50497262057](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50497262057) · [Job mutation](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50497262057/job/155812589479)
+
+## Sửa sau review
+
+- Nhánh `fix/d3b-role-right-end` từ `origin/dev` tại `4fc6f0cdcfb51dc011299778df23e8a7132f2076`, theo `PROMPT-BAO-P2-FIX.md` và SPEC 1.0 §17.
+- Trên mã nền, VD-29 đỏ ở assertion có T2. VD-29e đỏ khi mốc thôi vai bằng hoặc sau `closed_at`. VD-29f xanh và xác nhận tác vụ sống được ưu tiên.
+- Cổng thu hồi so mốc trong transaction sau khóa. VD-25 chuyển nguyên sang `role-right-end-again.integration-spec.ts` để giữ giới hạn 800 dòng. Ca (a) trả ứng viên và vẫn giữ tác vụ đóng lỗi. Ca (b) kiểm tra lý do đang đứng có `reference_id` của hàng khác trước khi quét.
+- Fixture dùng ngày nghiệp vụ cố định để kiểm tra hạn và kỳ gia hạn theo VD-23. Các request HTTP đổi vai và đóng lỗi ghi `revoked_at` và `closed_at` theo đồng hồ thật.
+- Đăng ký `RoleRightEndSweeper` trong fixture đồng hồ giả và bổ sung tài liệu cho job cùng listener bằng chứng `LICENSE_ASSIGNMENT`.
+- Unit cho cổng, job và `RevocationService.open`: 23/23. Integration `role-right*`: 45/45 qua 5 tệp trên PostgreSQL 17.11 cô lập. Lượt integration có cảnh báo deprecation từ `pg` về truy vấn còn đang chạy.
+- `pnpm typecheck` và `pnpm arch:docs:check` đạt. `pnpm openapi:export` dưới Node 22 ghi tệp tạm khớp từng byte với `openapi.json`.
+- `pnpm arch:check`, `pnpm rules:check` và `pnpm rules:format` đạt. `pnpm test:gates --runInBand` đạt 376/376.
+- `pnpm lint` đạt với `NODE_OPTIONS=--max-old-space-size=6144` như CI. Lượt đầu chạm giới hạn heap mặc định. Kiểm cục bộ theo `be-quick-check` và các suite đích của prompt. Bộ toàn repo thuộc CI.
+- Mutation chạy trên mã sản phẩm cục bộ và hoàn tác sau từng phép thử. Log lưu tại `%TEMP%/d3b-role-right-end-mutations/`.
+
+| MUT    | Assertion đỏ                                                                |
+| ------ | --------------------------------------------------------------------------- |
+| MUT-17 | VD-25 (b) thiếu ứng viên khi lý do trên tác vụ đang sống trỏ đến hàng khác. |
+| MUT-18 | VD-29 thiếu tác vụ T2.                                                      |
+| MUT-19 | VD-29b mở thêm tác vụ và VD-29e trả `pending` ở mốc trước khi đóng 1 ms.    |
+| MUT-20 | VD-29e trả `existing` khi hai mốc bằng nhau.                                |
+
+- GitHub Actions dùng SHA cuối của nhánh. Kết quả và mã lượt chạy được ghi trong log bàn giao. [CI](https://github.com/SEP490-FALL2026/BE-dev/actions/workflows/ci.yml?query=branch%3Afix%2Fd3b-role-right-end) · [Nightly](https://github.com/SEP490-FALL2026/BE-dev/actions/workflows/nightly.yml?query=branch%3Afix%2Fd3b-role-right-end)

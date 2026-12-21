@@ -219,6 +219,14 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
 - Thu hồi hoàn tất phát `RevocationTaskFacts.completed` (`grantRequestId`, `grantedStartDate`, `grantedEndDate`, `provisioningType`, `personalCommitmentMonths`, `billingAnchorOn`, `endedOn`, `paidThroughOn`, `sources`) để `requests` giải phóng cam kết. `LicensingApi.listRightChainsOf` trả cùng thông tin chuỗi cho điều chuyển.
 - Thứ tự khóa của grant: `employee` `FOR SHARE` (`1`) → tác vụ cấp (`3a`) → request (`4`) → kỳ thuê bao (`6`) + dòng (`6c`) cho `K2` hoặc lô (`6a`) cho `K4` → plan `FOR SHARE` (`7`) → khóa (`7b`) → assignment (`8`). Khi điều chuyển hiệu lực, `ProvisioningCancellationService` hủy tác vụ cấp `QUEUED` (actor `SYSTEM`, `close_reason = 'TRANSFER_EFFECTIVE'`); `LicensingApi.grantTaskStatusOfAssignment` / `lockGrantTasksOf` đọc trạng thái tác vụ cấp đang mở.
 
+## Quyền theo vai (`role-right/`)
+
+- `RoleRightEndSweeper` chạy mỗi giờ ở API. Với quyền theo vai còn mở của người đã thôi vai Người duyệt chi, job gọi
+  `RevocationService.open` với nguồn `ROLE_ENDED`. Cổng dùng mốc thôi vai đã lưu để quyết định mở lại sau một lần đóng lỗi
+  ([SPEC §17](../../../docs/reviews/packages/d3b-quyen-theo-vai-2026-12-16/SPEC.md#17-sửa-10-sau-review-p2--thôi-vai-lần-nữa-20122026-d20-2-thắng-35-115-ở-các-điểm-dưới)).
+- `RoleRightEvidenceReadListener` đăng ký đọc bằng chứng `LICENSE_ASSIGNMENT` trên hàng gốc của quyền theo vai. Super Admin
+  được đọc, còn IT Admin chỉ được đọc khi phụ trách nguồn của hàng hiện tại trong chuỗi.
+
 ## Bất biến quan trọng
 
 - Assignment không bao giờ bị xóa; chỉ đổi khi kết thúc, failed hoặc cancelled, ngày dự kiến kết thúc đã đặt thì không

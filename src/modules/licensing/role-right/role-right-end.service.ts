@@ -41,6 +41,7 @@ export class RoleRightEndService {
       return await this.runner.run(async (tx) => {
         await this.organization.lockEmployeeForShare(tx, employeeId);
         if (await this.identity.lockSpendingApproverAmong(tx, [employeeId])) return 0;
+        const reopenFailedClosedUntil = await this.identity.lastSpendingApproverEndedAt(tx, employeeId);
 
         const result = await this.revocations.open(tx, system, {
           assignmentId: id,
@@ -52,6 +53,7 @@ export class RoleRightEndService {
             referenceId: id,
           },
           noReopenAfterFailure: true,
+          reopenFailedClosedUntil,
           now,
         });
 

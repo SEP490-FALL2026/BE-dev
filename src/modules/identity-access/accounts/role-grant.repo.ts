@@ -45,6 +45,14 @@ export class RoleGrantRepo {
     return row?.appUser.employeeId ?? null;
   }
 
+  async lastSpendingApproverEndedAt(tx: DbTx, employeeId: string): Promise<Date | null> {
+    const { _max } = await tx.roleGrant.aggregate({
+      where: { role: 'SPENDING_APPROVER', appUser: { employeeId } },
+      _max: { revokedAt: true },
+    });
+    return _max.revokedAt;
+  }
+
   /**
    * The same, with the row of the grant locked `FOR SHARE` until the transaction ends: the revocation `UPDATE`s that very row, so a step
    * that is being opened and a revocation that is being made meet on it and take turns (`M6`). A revocation that commits first is seen
