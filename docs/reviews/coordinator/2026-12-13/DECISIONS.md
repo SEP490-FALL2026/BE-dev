@@ -441,5 +441,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-7 | `PUT /plans/{id}/workspace-profile` khai _chiếm seat_ không kèm dòng | **Lưu trạng thái _chưa chọn dòng_** (như `D21-15`: chưa trừ, màn workspace cảnh báo); chọn dòng qua `PATCH /workspaces/{id}` (`subscriptionLineId`). |
 | D22-8 | Coder và thời điểm gói tài khoản khẩn cấp; coder Gói 4 AI | SPEC + EGM viết ngay; **Bảo** code **sau khi làn S Đợt 4 merge `dev`**. Gói 4 AI G4-T + G4-DIAG giao **Bảo** trước. |
 | D22-9 | Tài khoản khẩn cấp chiếm seat dòng `L`; ghi kỳ kế mà dòng cùng gói mua ít hơn (quyền + 1 khẩn cấp) | **Chặn ghi gia hạn** như quyền của người (`EXCESS_NOT_REVOKED`, chi tiết nêu số seat khẩn cấp); IT mua đủ hoặc tắt _chiếm seat_ trước rồi ghi lại. Khớp `D22-5`. |
+| D22-10 | Model cho EGM và sửa tài liệu (thay phần Sonnet của luật 15/12, 18/12) | **Chỉ Codex:** 3 vòng chính gộp một lượt `gpt-6.3-astra` high; 4 vòng nhẹ gộp một lượt `gpt-6.2-sol` high; readiness xác nhận `gpt-6.2-sol` high, tối đa 3 lượt. Tài liệu: `gpt-6.2-sol` ghi tệp, điều phối review, tài liệu lớn / nhạy cảm thêm astra high. Ghi vào `AGENTS.md` §4, `CLAUDE.md`. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
