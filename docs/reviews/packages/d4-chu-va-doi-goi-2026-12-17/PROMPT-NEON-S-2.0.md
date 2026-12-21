@@ -1,4 +1,4 @@
-# PROMPT Neon — Đợt 4 làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — SPEC-S 2.0.5 — 21/12/2026
+# PROMPT Neon — Đợt 4 làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — SPEC-S 2.0.6 — 21/12/2026
 
 **Thứ tự ưu tiên:** `SPEC-S-2.0.md` > prompt này > skill > tài liệu repo. `SPEC.md` 1.5, `PLAN.md`, `PROMPT-NEON.md` cũ và `egm/01` → `egm/29` là **lịch sử**, không dùng để code (chỉ đọc khi SPEC-S 2.0 dẫn tới để truy nguồn).
 
@@ -18,7 +18,7 @@ Làm đúng §11 của SPEC-S 2.0 (allowlist từng task, đường dẫn repo-r
 
 - **S1** (§3, §4; VD-16, VD-36): migration viết SQL trực tiếp, **không** chạy `pnpm db:migrate:dev`; khôi phục deploy; kiểu và wire. Commit, push, CI — **mốc 1**.
 - **S2** (§5.1 → §5.5, §5.7, §5.9, §6; VD-1 → VD-8, VD-5(e), VD-10 → VD-14, VD-21, VD-22 → VD-24, VD-27 → VD-29, VD-32, VD-34, VD-35, VD-37, VD-38): commit, **không** chạy CI.
-- **S3** (§5.6, §5.10; VD-15, VD-25, VD-26, VD-30, VD-31, VD-33, VD-39, VD-40, VD-41): commit, push, CI — **mốc 2 chung S2+S3**.
+- **S3** (§5.6, §5.10; VD-15, VD-25, VD-26, VD-30, VD-31, VD-33, VD-39, VD-40, VD-41, VD-42): commit, push, CI — **mốc 2 chung S2+S3**.
 - **S4** (§9.1, §9.2; VD-17, VD-30(c)): commit, push, CI — **mốc cuối**; xanh ⟹ nightly `gh workflow run nightly.yml --ref feat/d4-doi-goi -f ref=<SHA 40 ký tự>`.
 - **MUT** (§10): MUT-1, 2, 3, 5, 6, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 chạy **trên máy**, hoàn tác ngay; ghi SHA gốc, lệnh, tên test đầy đủ, assertion đỏ, kết quả hoàn tác. Chỉ khi máy không chạy được mới dùng nhánh `mut/d4-<n>` (+ `gh workflow run ci.yml --ref mut/d4-<n>`; ghi T0, `headSha`, run ID, job trước khi xóa nhánh).
 

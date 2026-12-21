@@ -21,5 +21,5 @@ SPEC 1.5 (§4–§24 vá chồng) thay bằng một bản `SPEC-S-2.0.md` + `PRO
 | 30 | 2.0 | design | CHƯA ĐẠT (2 Critical, 4 Required, 1 Minor) | `30-design-s2.0-codex-sol.md` | 2.0.1: MUT-19 chỉ bỏ câu khóa; lịch VD-30(c); `EndInput`; `readSource`; T-1/T-2; ca hoàn tất trước lượt đầu năm ⟹ hỏi Owner (`D21-12` = B) |
 | 31 | 2.0.1 | codebase-details | CHƯA ĐẠT (1 Critical, 11 Required, 2 Minor) | `31-codebase-details-s2.0.1-codex-sol.md` | 2.0.3: hoàn tiền gói cũ gọi từ `AccessRequestGrantGate` (tránh vòng capability), kiểu, khóa hai pha, bảng đường đọc, tài liệu sinh, VD-40 |
 | 32 | 2.0.3 | implementation-readiness | CHƯA SẴN SÀNG (4 Critical ở §5.10 thiết kế đầu, 7 Required) | `32-readiness-s2.0.3-codex-sol.md` | 2.0.4 sửa Required; Owner giữ B, chọn thiết kế lại ⟹ 2.0.5 §5.10 qua sự kiện bước cuối của lượt |
-| 33 | 2.0.5 | readiness đọc riêng phần sửa lớn (§5.10 + 2.0.4) | đang chạy | `33-readiness-s2.0.5-codex-sol.md` | — |
+| 33 | 2.0.5 | readiness đọc riêng phần sửa lớn (§5.10 + 2.0.4) | CHƯA SẴN SÀNG (3 Critical, 2 Required — đều ở §5.10; mọi Required của `egm/32` ngoài §5.10 xác nhận đã xử lý) | `33-readiness-s2.0.5-codex-sol.md` | 2.0.6: khóa tầng 9 một lượt (VD-42), bỏ mốc trên ngày, token ở `requests/public`, điều kiện không có hàng kế nhiệm (VD-41(b)), thứ tự assertion |
 
