@@ -1,0 +1,22 @@
+Đã chuẩn bị [patch QĐ-147a](D:/FPT/FALL2026/Docs/QD-147a.patch) cho 41 tệp và kiểm tra patch áp được lên `main`. **Patch chưa được áp dụng vào các tệp gốc.** Windows từ chối ghi vào tệp hiện có và yêu cầu nâng quyền trả về `approval request failed`. Bản kiểm chứng nằm trong [.d21-stage](D:/FPT/FALL2026/Docs/.d21-stage).
+
+| Tệp trong patch                                                                                                        | Cũ → Mới                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Decisions/project-decisions.md`                                                                                       | Ghi trực tiếp theo `QĐ-121b` → `QĐ-147a`, phương án S, ghi rõ “Owner 21/12/2026, chưa GVHD/mentor xác nhận”. Cập nhật dẫn chiếu ở `QĐ-77d` và giữ nguyên câu tài khoản khẩn cấp “chiếm seat thì trừ sức chứa”.                                  |
+| BRD, Định nghĩa phạm vi, `mainflows.md`, Quy trình và chính sách, Bộ chính sách khởi tạo, `rules/domain-guardrails.md` | Seat admin ghi trực tiếp hoặc chưa làm → danh sách admin chỉ ghi người quản trị. Hãng tính seat thì IT Admin gửi Request cá nhân cho đúng gói/thuê bao qua `MF-1`, qua kiểm ngân sách và Người duyệt chi, trừ kho và tính chi phí vào phòng IT. |
+| `BE-UserStory/src/{00-head,99-tail,EP-04,EP-07,EP-12,EP-13}.md` và các bản sinh                                        | Bỏ AC-3 ghi trực tiếp ở `US-07-14`. Thêm `US-13-08` AC-6 cho ca admin hãng không tính seat. Ghi yêu cầu seed demo có 1–2 Request admin đã cấp, chi phí phòng IT.                                                                                |
+| `Diagrams/specs/SBF-08.json`, manifest, Markdown, draw.io, các index và Use Case `A.json`/`B.json` cùng bản sinh       | Miễn đối soát danh tính IT Admin → mở `NO_ASSIGNMENT` nếu thành viên chưa có quyền. Với admin hãng không tính seat, IT Admin khác đóng _Báo nhầm_ kèm lý do. Hồ sơ có thể mở lại ở lần nhập sau.                                                |
+
+| Lệnh kiểm                                                | Kết quả                                                                                                  |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `build_us.py --write` / `--check`                        | Đạt, 205 Stories                                                                                         |
+| `us_tools.py check-refs` và hai `check_links.py`         | Đạt, 1.272 tham chiếu nút, 386 link US và 591 link sơ đồ                                                 |
+| `flowkit.py build` / `check`                             | SBF-08 sinh được Markdown và draw.io, 0 giao cắt. Toàn bộ kiểm được 30/31 luồng. SBF-08 còn lệch PNG cũ. |
+| `smgen.py check`                                         | Đạt cả 7 sơ đồ trạng thái                                                                                |
+| `uc_build.py --check` / `uc_check.py`                    | Đạt, 124 kiểm tra, 0 lỗi                                                                                 |
+| `build_index.py --check` / `check-rules.mjs --workspace` | Đạt                                                                                                      |
+| `git apply --check --whitespace=error`                   | Đạt                                                                                                      |
+
+Không thấy mô tả ghi trực tiếp seat admin trong `Figma UI-UX/API-Integration/`. Biên bản lịch sử không nằm trong patch. `main` và ref cục bộ `origin/main` vẫn cùng mốc. Không pull, push, commit hay reset.
+
+**Còn vướng quyền ghi và quyền chạy draw.io.** PNG SBF-08 chưa xuất hoặc kiểm bằng mắt. Seed demo mới được ghi thành yêu cầu trong Docs, chưa xác nhận bằng dữ liệu chạy thực tế. Thư mục `.d21-stage` còn trong repo vì lệnh dọn cũng bị chặn.
