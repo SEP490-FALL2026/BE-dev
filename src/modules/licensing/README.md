@@ -16,7 +16,7 @@ dashboards; gốc `src/app/app.module.ts`.
   - `LicensingApi` ([public/licensing.api.ts](public/licensing.api.ts)) — thu hồi, task grant, ghế của người:
     - `openRevocation` — cửa duy nhất mở thu hồi một ghế cá nhân, cho mọi nguồn (trả ghế, nghỉ việc, hết hạn…); tham số
       tùy chọn `timing { dueOn?, notBefore? }` (mốc không-trước, ân hạn do MF-5 truyền), `notice { holder: true }` (báo
-      người giữ `REVOCATION_UPCOMING`, một lần theo `(source, referenceId)`) và `noReopenAfterFailure` (khi `true`, không mở mới nếu đã có tác vụ `CLOSED_FAILED` cùng `(source, referenceId)`); không truyền ⟹ hành vi như cũ.
+      người giữ `REVOCATION_UPCOMING`, một lần theo `(source, referenceId)`) và `noReopenAfterFailure` (khi `true`, không mở mới nếu đã có tác vụ `CLOSED_FAILED` cùng `(source, referenceId)`, trừ khi truyền `reopenFailedClosedUntil` và lần đóng lỗi mới nhất có `closed_at` ≤ mốc đó (SPEC 3b §17)); không truyền ⟹ hành vi như cũ.
     - `withdrawRevocationReason` — nguồn gỡ lý do của chính mình: còn lý do khác ⟹ `CONTINUES`; hết lý do ⟹ tác vụ
       `CANCELLED` (`NO_LONGER_APPLIES`, ghế không đổi), riêng tác vụ `IN_PROGRESS` chỉ hủy khi
       `cancelInProgressClaimedBy` đúng người nhận, ngược lại `IT_ADMIN_TO_CLOSE`; gọi lại ⟹ `NOT_FOUND`/`ALREADY_ENDED`.
