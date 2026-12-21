@@ -2,11 +2,11 @@
 
 **Bối cảnh:** Gói 3 AI trượt bộ giữ kín (`review/HOLDOUT-G3-2026-12-21.md`). Owner chốt `D21-5`: chỉ deploy AI khi mọi tính năng đạt ≥ 90 % **riêng** ca thuận và ca lỗi, trên bộ giữ kín mới. Trước khi sửa luật AI, tooling chấm phải chấm đúng cổng mới và ghi được dữ liệu cho chẩn đoán. Việc này **chỉ sửa tooling**, không sửa mã sản phẩm.
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.2 > `SPEC.md` 0.6 (cùng thư mục `docs/reviews/packages/ai-fix-2026-12-18/`) > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.3 > `SPEC.md` 0.6 (cùng thư mục `docs/reviews/packages/ai-fix-2026-12-18/`) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo điều phối)
 
-- `origin/dev` có `SPEC-G4.md` bản **0.2.2** (PR tài liệu của điều phối đã merge).
+- `origin/dev` có `SPEC-G4.md` bản **0.2.3** (PR tài liệu của điều phối đã merge).
 - Nhánh `origin/tests/ai-fix-audit-1218` ở `c57265d9d` (hoặc mới hơn chỉ do bạn). Làm trên nhánh này, worktree riêng.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -55,7 +55,7 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 
 ## Luật cứng
 
-1. Làm đúng `SPEC-G4.md` 0.2.2. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng `SPEC-G4.md` 0.2.3. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
