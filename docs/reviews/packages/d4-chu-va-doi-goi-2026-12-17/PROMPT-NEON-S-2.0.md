@@ -1,4 +1,4 @@
-# PROMPT Neon — Đợt 4 làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — SPEC-S 2.0.7 — 21/12/2026
+# PROMPT Neon — Đợt 4 làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — SPEC-S 2.0.8 — 21/12/2026
 
 **Thứ tự ưu tiên:** `SPEC-S-2.0.md` > prompt này > skill > tài liệu repo. `SPEC.md` 1.5, `PLAN.md`, `PROMPT-NEON.md` cũ và `egm/01` → `egm/29` là **lịch sử**, không dùng để code (chỉ đọc khi SPEC-S 2.0 dẫn tới để truy nguồn).
 
