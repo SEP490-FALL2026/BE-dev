@@ -436,5 +436,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-2 | Cổng chấm bộ giữ kín mới | **Đạt riêng trên mẫu mới:** mỗi tầng (mới / dùng lại) và mỗi nhóm (ca thuận / ca lỗi) đều ≥ 90 % (và các cổng khác của SPEC nền); bộ mới đủ lớn để recall có nghĩa (vd. `CONTRADICTS` mới ≥ 20). |
 | D22-3 | Mã lý do mới của ô bị hạ | **Giữ nội bộ:** API vẫn trả `AMBIGUOUS` (không đổi hợp đồng FE, như SPEC 0.6 §3); mã chi tiết chỉ vào audit / báo cáo chấm. |
 | D22-4 | Phân tích: cho BE lật quan hệ theo từ điển phủ định | **Cho phép, quyết sau chẩn đoán:** là một phương án của G4-FIX, chỉ áp nếu G4-DIAG cho thấy lỗi nằm ở chỗ BE hạ về `SILENT`; có VD/MUT riêng. |
+| D22-5 | Tài khoản khẩn cấp _chiếm seat_: IT chọn dòng K2 đã hết seat _Trống_ | **Từ chối 409**; IT mua thêm seat (luồng có sẵn) rồi khai lại. Không bao giờ vượt số mua. |
+| D22-6 | Người chịu trách nhiệm tài khoản khẩn cấp nghỉ việc / bị chặn / mất vai IT Admin | **Giữ khoảng chiếm chỗ + cảnh báo** giao lại người chịu trách nhiệm (như danh sách admin workspace); không chặn đóng hồ sơ nghỉ việc (`QĐ-110j`). |
+| D22-7 | `PUT /plans/{id}/workspace-profile` khai _chiếm seat_ không kèm dòng | **Lưu trạng thái _chưa chọn dòng_** (như `D21-15`: chưa trừ, màn workspace cảnh báo); chọn dòng qua `PATCH /workspaces/{id}` (`subscriptionLineId`). |
+| D22-8 | Coder và thời điểm gói tài khoản khẩn cấp; coder Gói 4 AI | SPEC + EGM viết ngay; **Bảo** code **sau khi làn S Đợt 4 merge `dev`**. Gói 4 AI G4-T + G4-DIAG giao **Bảo** trước. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
