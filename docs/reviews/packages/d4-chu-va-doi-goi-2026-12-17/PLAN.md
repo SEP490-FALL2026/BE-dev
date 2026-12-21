@@ -1,5 +1,8 @@
 # PLAN Đợt 4 — bản 1.4 (đi cùng SPEC 1.4; SPEC mục số lớn thắng: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14) — 17/12/2026
 
+> **21/12/2026 — làn S thay bằng `SPEC-S-2.0.md` §11–§12** (task, allowlist, bộ giao). Phần làn S của tệp này là lịch sử.
+
+
 > - SPEC thắng PLAN. **Chưa giao code:** D4-20 đã chốt A (`D16-BA`); readiness 0.8 (`egm/19`) không còn Blocker — 0.9 sửa 2 Major + 1 Minor; chờ một lượt readiness xác nhận 0.9 rồi soạn prompt, rồi prompt.
 > - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI. Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`.
 > - Luật cứng: chép khối `../../templates/PROMPT-CODER-LUAT-CUNG.md` vào prompt. Thêm luật **của PLAN này**: cần sửa tệp ngoài cột "Tệp được sửa" của task ⟹ dừng task, ghi GAP, báo.

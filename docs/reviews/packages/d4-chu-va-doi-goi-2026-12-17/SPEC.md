@@ -1,5 +1,8 @@
 # SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 1.4 — 18/12/2026
 
+> **21/12/2026 — làn S thay bằng `SPEC-S-2.0.md`.** Mọi mục làn S của tệp này (§0–§2.2, §4–§24 phần làn S) là lịch sử, không dùng để code. Làn T đã merge (#281).
+
+
 > - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`); 0.9 thêm §19 theo `egm/19`; readiness 0.9 đạt (`egm/20`); 1.0 thêm §20 theo readiness prompt `egm/21`–`egm/22`; 1.1 thêm §21 theo `egm/23` (`D17-C`); 1.2 thêm §21.6 theo `egm/24` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§21 thắng §0–§14**). Prompt: `PROMPT-BAO.md`, `PROMPT-NEON.md`.
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
