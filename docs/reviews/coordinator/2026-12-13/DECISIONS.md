@@ -432,5 +432,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D21-14 | Khoảng chiếm chỗ khi thuê bao sang kỳ mới hoặc đổi workspace | **Tự chuyển sang dòng cùng gói của kỳ kế** khi ghi kỳ kế (như chép quyền); không có dòng kế hoặc đổi workspace ⟹ kết thúc và cảnh báo IT chọn lại dòng. |
 | D21-15 | Dữ liệu cũ: workspace đã khai _chiếm seat_ nhưng chưa có dòng | **Chưa trừ**, coi như chưa chiếm tới khi IT chọn dòng; màn workspace cảnh báo "chưa chọn dòng". Migration không đoán dòng. |
 | D21-16 | Phạm vi chat 18 cho "Gói 4 AI và Đợt 5" | **Gói 4 AI + Đợt 5A** làm SPEC + EGM đủ; **5B chỉ nghiên cứu** + soạn câu hỏi QĐ định danh / quyền riêng tư, SPEC sau khi Owner chốt. |
+| D22-1 | Gói 4 Hóa đơn: luật BE chỉ hạ mức tin hay được sửa giá trị | **Sửa khi chắc:** có bằng chứng cấu trúc (ĐVT lấn sang mô tả, không có dòng tổng thuế…) thì BE sửa giá trị (cắt đuôi, để `null`) và để `NEEDS_CHECK`; giá trị model gốc giữ trong audit / bản ghi lượt đọc. Không chắc thì chỉ hạ. |
+| D22-2 | Cổng chấm bộ giữ kín mới | **Đạt riêng trên mẫu mới:** mỗi tầng (mới / dùng lại) và mỗi nhóm (ca thuận / ca lỗi) đều ≥ 90 % (và các cổng khác của SPEC nền); bộ mới đủ lớn để recall có nghĩa (vd. `CONTRADICTS` mới ≥ 20). |
+| D22-3 | Mã lý do mới của ô bị hạ | **Giữ nội bộ:** API vẫn trả `AMBIGUOUS` (không đổi hợp đồng FE, như SPEC 0.6 §3); mã chi tiết chỉ vào audit / báo cáo chấm. |
+| D22-4 | Phân tích: cho BE lật quan hệ theo từ điển phủ định | **Cho phép, quyết sau chẩn đoán:** là một phương án của G4-FIX, chỉ áp nếu G4-DIAG cho thấy lỗi nằm ở chỗ BE hạ về `SILENT`; có VD/MUT riêng. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
