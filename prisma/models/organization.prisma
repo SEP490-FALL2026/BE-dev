@@ -75,6 +75,7 @@ model Organization {
   costCenterDirectionActivation      CostCenterDirectionActivation?
   seatBaselineImports                SeatBaselineImport[]
   licenseAssignments                 LicenseAssignment[]
+  licenseAssignmentInPlaceSwitches   LicenseAssignmentInPlaceSwitch[]
   subscriptionRenewals               SubscriptionRenewal[]
   subscriptionDeadlineEvents         SubscriptionDeadlineEvent[]
   provisioningTasks                  ProvisioningTask[]

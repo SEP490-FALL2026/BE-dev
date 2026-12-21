@@ -26,7 +26,9 @@ const bot: AssignmentRecord = {
   effectiveFromBasis: 'ACTUAL',
   validUntil: null,
   expectedEndDate: null,
+  grantedOn: null,
   predecessorId: null,
+  switchSourceAssignmentId: null,
   isMachineAccount: false,
   machineAccountNote: null,
   roleRight: false,
@@ -63,6 +65,12 @@ describe('toAssignmentView', () => {
       grantedOn: null,
       effectiveFromLabel: 'ghi nhận từ 01/10/2026 — ngày cấp thật chưa biết',
     });
+  });
+
+  it('omits switchSourceAssignmentId at runtime so it never reaches the wire', () => {
+    const view = toAssignmentView({ ...bot, switchSourceAssignmentId: 'src-1' });
+    expect('switchSourceAssignmentId' in view).toBe(false);
+    expect('switchSourceAssignmentId' in toAssignmentWire(view)).toBe(false);
   });
 });
 

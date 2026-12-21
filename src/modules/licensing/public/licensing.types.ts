@@ -26,7 +26,9 @@ export interface AssignmentRecord {
   effectiveFromBasis: AssignmentDateBasis;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;
+  grantedOn: BusinessDate | null;
   predecessorId: string | null;
+  switchSourceAssignmentId: string | null;
   /** A personal seat of an IT Admin used for a machine account (`QĐ-110m`, `R-9`): INV-02 leaves it out; `machineAccountNote` says why. */
   isMachineAccount: boolean;
   machineAccountNote: string | null;
@@ -44,7 +46,7 @@ export interface AssignmentRecord {
 }
 
 /** An assignment as it is answered: the start is never shown as a grant date when the real one is not known (`QĐ-43b`). */
-export interface AssignmentView extends AssignmentRecord {
+export interface AssignmentView extends Omit<AssignmentRecord, 'switchSourceAssignmentId'> {
   grantedOn: BusinessDate | null;
   effectiveFromLabel: string | null;
 }
