@@ -16,6 +16,7 @@ const TODAY = '2026-12-20';
 describe('role rights after a failed role-end revocation (integration, PostgreSQL)', () => {
   const h = new RevocationHarness();
   let approver: ApiAccount;
+  let approverCode: string;
   let accountNumber = 0;
 
   beforeAll(async () => {
@@ -24,8 +25,8 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
 
   beforeEach(async () => {
     pretendBusinessToday(h.ctx.app, TODAY);
-    const code = `END-AGAIN-${++accountNumber}`;
-    approver = await h.account(code, await h.person(code), 'EMPLOYEE');
+    approverCode = `END-AGAIN-${++accountNumber}`;
+    approver = await h.account(approverCode, await h.person(approverCode), 'EMPLOYEE');
   });
 
   afterAll(async () => {
@@ -34,7 +35,7 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
 
   const adminAuth = () => ({ Authorization: `Bearer ${h.admin}` });
 
-  const roleOf = (account: ApiAccount, role: 'EMPLOYEE' | 'SPENDING_APPROVER') =>
+  const roleOf = (account: ApiAccount, role: 'EMPLOYEE' | 'SPENDING_APPROVER' | 'IT_ADMIN') =>
     request(h.server()).put(`/api/v1/app-users/${account.appUserId}/role`).set(adminAuth()).send({ role }).expect(200);
 
   const sweep = (day = TODAY) => h.ctx.app.get(RoleRightEndService).sweep(new Date(`${day}T05:00:00.000Z`));
@@ -137,6 +138,27 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
     expect(await tasksOf(assignmentId)).toEqual(tasks);
     expect(await reasonsOf(taskId)).toEqual(reasons);
   }
+
+  it('VD-30 only selects and revokes the role right, leaving ordinary personal seats alone', async () => {
+    const ordinaryCode = 'END-AGAIN-ORDINARY';
+    await h.account(ordinaryCode, await h.person(ordinaryCode), 'EMPLOYEE');
+    const ordinarySubscription = await h.subscription(2, 'K2', { startDate: '2026-12-01', endDate: '2027-01-01' });
+    await roleOf(approver, 'SPENDING_APPROVER');
+    const roleRight = await grantK2(approver, await subscription());
+    const approverSeat = await h.seat({ subscriptionId: ordinarySubscription }, approverCode, '2026-12-01');
+    const ordinarySeat = await h.seat({ subscriptionId: ordinarySubscription }, ordinaryCode, '2026-12-01');
+    await roleOf(approver, 'EMPLOYEE');
+
+    const candidates = await h.ctx.app.get(AssignmentRepo).openRoleRights(null, 200);
+    expect(candidates).toEqual([{ id: roleRight, employeeId: approver.employeeId }]);
+    await sweep();
+
+    const roleRightTasks = await tasksOf(roleRight);
+    expect(roleRightTasks).toMatchObject([{ source: 'ROLE_ENDED' }]);
+    expect(await reasonsOf(roleRightTasks[0].id)).toEqual([roleEndedReason(roleRight)]);
+    expect(await tasksOf(approverSeat)).toEqual([]);
+    expect(await tasksOf(ordinarySeat)).toEqual([]);
+  });
 
   it('VD-29 opens one new role-end revocation after a second role loss', async () => {
     const { assignmentId, first } = await endSecondTerm(await subscription());
@@ -298,11 +320,13 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
     return taskId;
   }
 
-  async function addRoleEndReason(taskId: string, referenceId: string) {
+  async function addRoleEndReason(taskId: string, referenceId: string, withdrawn = false) {
     await h.ctx.sql.query(
-      `INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role, reference_kind, reference_id)
-       VALUES (gen_random_uuid(), $1, 'ROLE_ENDED', 'SYSTEM', 'ROLE_RIGHT', $2)`,
-      [taskId, referenceId],
+      `INSERT INTO provisioning_task_reasons
+         (id, task_id, source, decided_role, reference_kind, reference_id, withdrawn_at, withdraw_cause)
+       VALUES (gen_random_uuid(), $1, 'ROLE_ENDED', 'SYSTEM', 'ROLE_RIGHT', $2,
+               CASE WHEN $3 THEN now() END, CASE WHEN $3 THEN 'NO_LONGER_APPLIES' END)`,
+      [taskId, referenceId, withdrawn],
     );
   }
 
@@ -332,5 +356,66 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
     expect(
       (await tasksOf(assignmentId)).filter((task) => !['CLOSED_FAILED', 'CANCELLED'].includes(task.status)),
     ).toMatchObject([{ id: taskId, source: 'DEPARTURE' }]);
+  });
+
+  it('VD-31 does not reopen after ending a different role', async () => {
+    const { assignmentId, first } = await endFirstTerm(await subscription());
+    await closeFailed(first.id);
+    await roleOf(approver, 'IT_ADMIN');
+
+    const { revokedAt, closedAt } = await storedTimes(approver, first.id);
+    const {
+      rows: [latest],
+    } = await h.ctx.sql.query<{ revoked_at: Date }>(
+      'SELECT max(revoked_at) AS revoked_at FROM role_grants WHERE app_user_id = $1',
+      [approver.appUserId],
+    );
+    expect(revokedAt).toBeLessThan(closedAt);
+    expect(latest.revoked_at.getTime()).toBeGreaterThanOrEqual(closedAt);
+
+    await expectNoChangeOnSweep(assignmentId, first.id);
+  });
+
+  it.each([
+    ['VD-32', 'a different reference', false],
+    ['VD-33', 'a withdrawn reason', true],
+  ] as const)('%s reopens after a failed departure revocation with %s', async (_vd, _description, withdrawn) => {
+    await roleOf(approver, 'SPENDING_APPROVER');
+    const assignmentId = await grantK2(approver, await subscription());
+    await roleOf(approver, 'EMPLOYEE');
+    const { taskId: failed } = await h.open(assignmentId, 'DEPARTURE');
+    await closeFailed(failed);
+    const { revokedAt, closedAt } = await storedTimes(approver, failed);
+    expect(revokedAt).toBeLessThan(closedAt);
+    const referenceId = withdrawn ? assignmentId : randomUUID();
+    await addRoleEndReason(failed, referenceId, withdrawn);
+
+    await sweep();
+
+    const tasks = await tasksOf(assignmentId);
+    expect(tasks).toHaveLength(2);
+    expect(tasks).toContainEqual(expect.objectContaining({ id: failed, source: 'DEPARTURE', status: 'CLOSED_FAILED' }));
+    const reopened = tasks.filter((task) => task.id !== failed);
+    expect(reopened).toMatchObject([{ source: 'ROLE_ENDED' }]);
+    expect(await reasonsOf(reopened[0].id)).toContainEqual(roleEndedReason(assignmentId));
+  });
+
+  it('VD-34 does not reopen after the person regains the role following a second loss', async () => {
+    const { assignmentId, first } = await endFirstTerm(await subscription());
+    await closeFailed(first.id);
+    await roleOf(approver, 'SPENDING_APPROVER');
+    await roleOf(approver, 'EMPLOYEE');
+    const { revokedAt, closedAt } = await storedTimes(approver, first.id);
+    expect(revokedAt).toBeGreaterThanOrEqual(closedAt);
+    await roleOf(approver, 'SPENDING_APPROVER');
+    const tasks = await tasksOf(assignmentId);
+
+    try {
+      await sweep();
+
+      expect(await tasksOf(assignmentId)).toEqual(tasks);
+    } finally {
+      await roleOf(approver, 'EMPLOYEE');
+    }
   });
 });
