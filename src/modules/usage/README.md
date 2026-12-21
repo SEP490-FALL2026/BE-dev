@@ -56,7 +56,7 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 - `vendor-import/` — lịch sử `GET /usage-imports` (lọc nguồn, ứng dụng, trạng thái; `duplicateOfImportId`) và cảnh báo `DUPLICATE_FILE` khi xem trước đúng tệp (`content_hash`) mà một lần import đã xác nhận của cùng nguồn đang giữ (cảnh báo, không chặn); `parse/` (CSV theo mẫu / JSON `saas-sentry.vendor-usage-report/0.1-proposal`, cửa sổ bao phủ, phân loại sự kiện),
   `match/` (khớp danh tính lúc đọc: ánh xạ → email/tài khoản chính xác → quy tắc bí danh; mơ hồ không đoán), `preview/` (xem trước, không ghi
   ngày), `confirmation/` (khóa nguồn → khóa import, tính lại preview, **báo người giữ trước khi ghi**, ghi theo chunk ≤ 5 000, chồng lấn,
-  ánh xạ, hàng đợi, sai lệch, phát `UsageImportListeners`).
+  ánh xạ, hàng đợi, sai lệch — miễn mở evidence `MEMBER` cho admin workspace đã khai còn làm việc của ứng dụng qua `CatalogApi.getWorkingDeclaredAdminsOfApplication`, `QĐ-147a`/`D21-11`; vẫn mở `ACTIVITY` nếu có hoạt động, phát `UsageImportListeners`).
 - `usage-overview/` — màn usage tổng hợp của IT Admin (`GET /usage-overview`, `QĐ-111aw`, `QĐ-111ax`): chuỗi theo kỳ (ngày, tuần ISO, tháng) × phòng,
   ứng dụng hoặc nguồn; đơn vị duy nhất là **ngày** — `activeDays` (ngày có người hoạt động) và `coveredDays` (ngày có nguồn nào nói được), mỗi ngày đếm một
   lần dù mấy nguồn kể, hợp ngày chứ không cộng — kèm `status` (`HAS_DATA`, `PARTIAL`, `NO_DATA`) và `updatedAt`. Chỉ đọc người thuộc phòng trong

@@ -307,6 +307,11 @@ export class CatalogApi {
     return this.plans.emergencyIdentitiesOfApplication(applicationId, tx);
   }
 
+  /** Working declared workspace admins of the application (`QĐ-147a`, `D21-11`). */
+  getWorkingDeclaredAdminsOfApplication(applicationId: string, tx?: DbTx): Promise<Set<string>> {
+    return this.plans.workingDeclaredAdminsOfApplication(applicationId, tx);
+  }
+
   /** The IT Admin responsible for the application now (`QĐ-111g`), or null when it does not exist. */
   getApplicationResponsibleItAdminId(applicationId: string, tx?: DbTx): Promise<string | null> {
     return this.applicationLookup.responsibleItAdminIdOf(applicationId, tx);
