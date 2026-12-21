@@ -30,10 +30,10 @@ describe('the budget a suite stands on late in December (integration, real Postg
     expect(rows).toEqual([{ submission: `${h.year}-12-31`, decision: `${h.year}-12-31` }]);
   });
 
-  it('approves a budget of the running year on the 20th of December', async () => {
+  it('approves a budget of the running year on the last day of December', async () => {
     // The department is made on the real day (a head cannot be assigned from a day in the past of the pretended one).
     const unit = await h.departmentWithHead('P-DEC');
-    const day = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    const day = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
     try {
       const version = await h.budgetFor(unit, { total: 100 * M });
 
