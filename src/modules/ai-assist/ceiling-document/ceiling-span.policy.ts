@@ -4,12 +4,12 @@ import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const YEAR_RE = /^20[0-9]{2}$/u;
 const DMY_RE = /^([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})$/u;
-const VN_DATE_RE = /^ngày\s+([0-9]{1,2})\s+tháng\s+([0-9]{1,2})\s+năm\s+([0-9]{4})$/iu;
-const TY_TRIEU_RE = /^([0-9]+)\s*tỷ\s+([0-9]+)\s*triệu$/iu;
-const TY_DEC_RE = /^([0-9]+)(?:[.,]([0-9]{1,2}))?\s*tỷ$/iu;
-const TRIEU_RE = /^([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?:,[0-9]{3}){2,}|[0-9]+)\s*triệu$/iu;
-const FULL_DOT_RE = /^([0-9]{1,3}(?:\.[0-9]{3})+)(?:\s*đồng)?$/iu;
-const FULL_COMMA_RE = /^([0-9]{1,3}(?:,[0-9]{3})+)(?:\s*đồng)?$/iu;
+const VN_DATE_RE = /^(?:ngày\s+)?([0-9]{1,2})\s+tháng\s+([0-9]{1,2})\s+năm\s+([0-9]{4})$/iu;
+const TY_TRIEU_RE = /^([0-9]+)\s*tỷ\s+([0-9]+)\s*triệu(?:\s*(?:đồng|vnđ|vnd))?$/iu;
+const TY_DEC_RE = /^([0-9]+)(?:[.,]([0-9]{1,2}))?\s*tỷ(?:\s*(?:đồng|vnđ|vnd))?$/iu;
+const TRIEU_RE = /^([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?:,[0-9]{3}){2,}|[0-9]+)\s*triệu(?:\s*(?:đồng|vnđ|vnd))?$/iu;
+const FULL_DOT_RE = /^([0-9]{1,3}(?:\.[0-9]{3})+)(?:\s*(?:đồng|vnđ|vnd))?$/iu;
+const FULL_COMMA_RE = /^([0-9]{1,3}(?:,[0-9]{3})+)(?:\s*(?:đồng|vnđ|vnd))?$/iu;
 const INVISIBLE_FORMAT_RE = /\u200B|\u200C|\u200D|\u2060|\uFEFF|\u00AD/gu;
 const AMOUNT_WINDOW_CHAR_RE = /^[0-9.,()\p{Pd}\p{Sm}\s]$/u;
 const AMOUNT_UNIT_WORDS = ['triệu', 'nghìn', 'ngàn', 'đồng', 'vnđ', 'vnd', 'tỷ', 'tỉ'] as const;
@@ -181,7 +181,10 @@ function expandRight(source: string, index: number): number {
 }
 
 function normalizeAmountWindow(text: string): string {
-  let cur = text.replace(/\s+/gu, ' ').trim();
+  let cur = text
+    .replace(/[\r\n]\s*\($/u, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
   while (true) {
     let next = cur;
     if (next.startsWith('(')) next = next.slice(1);
@@ -231,9 +234,12 @@ export type VerifiedCeilingFields = Pick<
  * Ca nghi ngờ được phép ra `NEEDS_CHECK` thừa (an toàn), không được ra `VERIFIED` sai.
  */
 export function verifyCeilingSpans(parsed: CeilingDecisionParsedV2 | null, sourceText: string): VerifiedCeilingFields {
-  return {
-    year: verifyCeilingYear(parsed?.year, sourceText),
-    ceilingAmountMinor: verifyCeilingAmount(parsed?.ceilingAmount, sourceText),
-    signedOn: verifyCeilingSignedOn(parsed?.signedOn, sourceText),
-  };
+  const year = verifyCeilingYear(parsed?.year, sourceText);
+  const ceilingAmountMinor = verifyCeilingAmount(parsed?.ceilingAmount, sourceText);
+  const rawSignedOn = verifyCeilingSignedOn(parsed?.signedOn, sourceText);
+  const signedOn =
+    year.status === 'NOT_FOUND' && ceilingAmountMinor.status === 'NOT_FOUND' && rawSignedOn.status === 'VERIFIED'
+      ? { ...rawSignedOn, status: 'NEEDS_CHECK' as const }
+      : rawSignedOn;
+  return { year, ceilingAmountMinor, signedOn };
 }

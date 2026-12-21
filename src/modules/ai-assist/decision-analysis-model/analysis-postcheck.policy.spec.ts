@@ -369,4 +369,27 @@ describe('analysis postcheck', () => {
     });
     expect(result?.pairs.P01).toEqual({ relation: 'ONE_MISSING', quoteA, quoteB });
   });
+
+  it('VD-45 keeps CONSISTENT for SAME_GROUP_HELD with negation exception "không chỉ"', () => {
+    const reason = 'Tôi không chỉ dùng ChartPulse cho báo cáo tuần mà còn cần MetricBoard';
+    const ctx = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'MetricBoard', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], label: 'ChartPulse' }],
+    };
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } } });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
+  });
+
+  it.each(['CONSISTENT', 'CONTRADICTS'] as const)('VD-46d downgrades %s on conflicting apostrophe polarity', (rel) => {
+    const reason = "I use BuildKit for X’s reporting. I do not use BuildKit for X's reporting.";
+    const ctx = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Deployer', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], code: 'DEPT_HAS_EQUIVALENT' as const, label: 'Department has BuildKit' }],
+    };
+    const quote = "use BuildKit for X's reporting";
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: rel, quote } } });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
 });

@@ -5,6 +5,7 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
+import { stripNegationExceptions } from './analysis-negation.policy';
 import { affirmedToolQuote, allowsHeldConsistency, isQuestionOnlyQuote } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
@@ -31,15 +32,13 @@ const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILE
 const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
 const CLAUSE_BOUNDARY =
   /[;,\n]|(?<!(?<![\p{L}\p{M}\p{N}_])no)\.|(?<=(?<![\p{L}\p{M}\p{N}_])no)\.(?!\s*\d)|(?<![\p{L}\p{M}\p{N}_])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{M}\p{N}_])/giu;
-const NEGATION_EXCEPTION =
-  /(?<![\p{L}\p{M}\p{N}_])(?:không gian|không chỉ|không những|chưa kể|tối thiểu|khong gian|khong chi|khong nhung|chua ke|toi thieu|no\.\s*\d+)(?![\p{L}\p{M}\p{N}_])/gu;
 const ACCENTED_NEGATION_MARKER =
   /(?<![\p{L}\p{M}\p{N}_])(?:chưa|không|chẳng|thiếu|not|no|don't|dont|do not|doesn't|doesnt|haven't|havent|never|without|lack|cannot|can't|didn't|isn't|won't)(?![\p{L}\p{M}\p{N}_])/u;
 const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:chua|khong|chang|thieu)(?![\p{L}\p{M}\p{N}_])/u;
 const MIXED_UNACCENTED_NEGATION =
   /(?<![\p{L}\p{M}\p{N}_])(?:khong\s+(?:dùng|dung|sử dụng|su dung)|chua\s+(?:được cấp|duoc cap))(?![\p{L}\p{M}\p{N}_])/u;
 const CO_DUNG_DAU =
-  /(?<![\p{L}\p{M}\p{N}_])(?:có dùng|co dung)(?![\p{L}\p{M}\p{N}_]).*(?<![\p{L}\p{M}\p{N}_])(?:đâu|dau)[\s.!?]*$/u;
+  /(?<![\p{L}\p{M}\p{N}_])(?:có dùng|co dung)(?![\p{L}\p{M}\p{N}_]).*(?<![\p{L}\p{M}\p{N}_])(?:(?:đâu|dau)[\s.!?]*$|đâu\s+mà(?![\p{L}\p{M}\p{N}_]))/u;
 const AND_SEPARATOR = /(?<![\p{L}\p{M}\p{N}_])(?:và|va|and)(?![\p{L}\p{M}\p{N}_])/gu;
 const LACK_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:thiếu|thieu|lack)(?![\p{L}\p{M}\p{N}_])/gu;
 
@@ -108,23 +107,27 @@ function stripTrailingLackAfterAnd(clause: string, names: readonly string[]): st
   return clause;
 }
 
+const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
+
 function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: readonly string[]): boolean {
-  const folded = fold(rawClause, true).replace(/’/gu, "'");
-  const cleaned = stripTrailingLackAfterAnd(folded.replace(NEGATION_EXCEPTION, ' '), names);
+  const folded = normalizeApostrophes(fold(rawClause, true));
+  const cleaned = stripTrailingLackAfterAnd(stripNegationExceptions(folded), names);
   if (ACCENTED_NEGATION_MARKER.test(cleaned) || CO_DUNG_DAU.test(cleaned)) return true;
   if (unaccentedSource) return UNACCENTED_NEGATION_MARKER.test(cleaned);
   return MIXED_UNACCENTED_NEGATION.test(cleaned);
 }
 
 function resolveQuoteNegation(source: string, quote: string, names: readonly string[]): boolean | null {
-  const foldedSource = fold(source, true);
+  const normSource = normalizeApostrophes(source);
+  const normQuote = normalizeApostrophes(quote);
+  const foldedSource = fold(normSource, true);
   const unaccentedSource = stripMarks(foldedSource) === foldedSource;
   let result: boolean | null = null;
   let from = 0;
-  while (from <= source.length) {
-    const at = source.indexOf(quote, from);
+  while (from <= normSource.length) {
+    const at = normSource.indexOf(normQuote, from);
     if (at < 0) break;
-    const clause = clauseForOccurrence(source, at, at + quote.length, names);
+    const clause = clauseForOccurrence(normSource, at, at + normQuote.length, names);
     if (clause === null) return null;
     const neg = clauseHasNegation(clause, unaccentedSource, names);
     if (result !== null && result !== neg) return null;
@@ -182,9 +185,25 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
   );
 }
 
-function quoteSourceOf(quote: string, reason: string, replyNote: string | null): string | null {
-  if (reason.includes(quote)) return reason;
-  return replyNote !== null && replyNote !== '' && replyNote.includes(quote) ? replyNote : null;
+type QuoteMatch = { rawSource: string; source: string; quote: string; normalized: boolean };
+
+function matchQuoteSource(quote: string, reason: string, replyNote: string | null): QuoteMatch | null {
+  if (reason.includes(quote)) return { rawSource: reason, source: reason, quote, normalized: false };
+  if (replyNote !== null && replyNote !== '' && replyNote.includes(quote)) {
+    return { rawSource: replyNote, source: replyNote, quote, normalized: false };
+  }
+  const normQuote = normalizeApostrophes(quote);
+  const normReason = normalizeApostrophes(reason);
+  if (normReason.includes(normQuote)) {
+    return { rawSource: reason, source: normReason, quote: normQuote, normalized: true };
+  }
+  if (replyNote !== null && replyNote !== '') {
+    const normReply = normalizeApostrophes(replyNote);
+    if (normReply.includes(normQuote)) {
+      return { rawSource: replyNote, source: normReply, quote: normQuote, normalized: true };
+    }
+  }
+  return null;
 }
 
 function verifyRelationCandidate(
@@ -197,13 +216,17 @@ function verifyRelationCandidate(
   held: boolean,
 ): AnalysisParsedV2['relations'][string] {
   if (quote === null || quote.trim() === '') return SILENT_RELATION;
-  const source = quoteSourceOf(quote, reason, replyNote);
-  if (source === null || isLabelCopy(quote, factLabel)) return SILENT_RELATION;
+  const match = matchQuoteSource(quote, reason, replyNote);
+  if (match === null || isQuestionOnlyQuote(match.source, match.quote) || isLabelCopy(match.quote, factLabel)) {
+    return SILENT_RELATION;
+  }
   const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
-  if (!quotesTool(source, quote, names, allowsAnchor)) return SILENT_RELATION;
-  const hasNegation = resolveQuoteNegation(source, quote, names);
-  if (hasNegation === null) return SILENT_RELATION;
-  return (relation === 'CONTRADICTS') === hasNegation ? { relation, quote } : SILENT_RELATION;
+  if (!quotesTool(match.source, match.quote, names, allowsAnchor)) return SILENT_RELATION;
+  const hasNegation = resolveQuoteNegation(match.source, match.quote, names);
+  if (hasNegation === null || (relation === 'CONTRADICTS') !== hasNegation) return SILENT_RELATION;
+  const at = match.source.indexOf(match.quote);
+  const storedQuote = match.normalized ? match.rawSource.slice(at, at + match.quote.length) : match.quote;
+  return { relation, quote: storedQuote };
 }
 
 function correctedRelation(
@@ -217,10 +240,6 @@ function correctedRelation(
   if (value.relation === 'SILENT') {
     const quote = held ? affirmedToolQuote(reason, names) : undefined;
     return quote ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, held) : SILENT_RELATION;
-  }
-  if (value.quote !== null && value.quote.trim() !== '') {
-    const source = quoteSourceOf(value.quote, reason, replyNote);
-    if (source !== null && isQuestionOnlyQuote(source, value.quote)) return SILENT_RELATION;
   }
   return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, held);
 }

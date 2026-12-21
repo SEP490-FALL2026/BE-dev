@@ -429,8 +429,13 @@ function mapLines(
     amount: money(l.amount, true),
     period: read(l.period, 'period'),
   }));
-  for (const [i, line] of lines.entries())
+  for (const [i, line] of lines.entries()) {
     applySingleLineEvidence(line, parsed.lines[i], parsed.sourceText, moneySpans);
+    if (!lineMismatch(line)) continue;
+    line.quantity = downgradeLineMismatch(line.quantity);
+    line.unitPrice = downgradeLineMismatch(line.unitPrice);
+    line.amount = downgradeLineMismatch(line.amount);
+  }
   return lines;
 }
 
@@ -440,6 +445,8 @@ function verifyInvoiceNumber(span: { text: string } | null, locale: InvoiceLocal
   const v = verifyVendorInvoiceNumberText(raw.value);
   return v === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value: v };
 }
+
+const downgradeLineMismatch = (f: Field): Field => (f.status === 'VERIFIED' ? checkOf('SUM_MISMATCH', f.value) : f);
 
 function mapTaxLines(
   header: Parsed['header'],
@@ -451,7 +458,7 @@ function mapTaxLines(
   const taxLines = ('taxLines' in header ? header.taxLines : []).map((t) => ({
     label: read(t.label, 'text'),
     rate: read(t.rate, 'number'),
-    amount: money(t.amount, false),
+    amount: money(t.amount, true),
   }));
   removeAggregateTaxLine(taxLines, taxTotal);
   for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, (v) => numberOf(v, locale, false));
@@ -486,7 +493,7 @@ export function mapInvoice(
   };
   const amounts = {
     subtotal: money(header.subtotal, true),
-    tax: money(header.taxTotal, false),
+    tax: money(header.taxTotal, true),
     total: money(header.total, true),
   };
   const lines = mapLines(parsed, read, money);

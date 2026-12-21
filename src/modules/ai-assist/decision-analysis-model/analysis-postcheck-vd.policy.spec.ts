@@ -340,4 +340,55 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     });
     expect(modelQuestion?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  const buildKit = (reason: string, replyNote: string | null, relation: 'CONSISTENT' | 'CONTRADICTS', quote: string) =>
+    postCheck(
+      {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: 'Deployer', planName: 'Pro', reason, replyNote }],
+        facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Department has BuildKit' }],
+      },
+      {
+        ...fixture,
+        readings: { R001: { purpose: 'NO_TASK', quote: null } },
+        relations: { R001_F01: { relation, quote } },
+      },
+    )?.relations.R001_F01;
+
+  it.each<[string, string, string | null, 'CONSISTENT' | 'CONTRADICTS', string, string]>([
+    [
+      'VD-46',
+      'I don’t have access to BuildKit for CI',
+      null,
+      'CONTRADICTS',
+      "I don't have access to BuildKit",
+      'I don’t have access to BuildKit',
+    ],
+    [
+      'VD-46b',
+      'I use BuildKit for ‘alpha’ testing',
+      null,
+      'CONSISTENT',
+      "I use BuildKit for 'alpha' testing",
+      'I use BuildKit for ‘alpha’ testing',
+    ],
+    [
+      'VD-46c',
+      'Need CI runner',
+      'I don’t have access to BuildKit yet',
+      'CONTRADICTS',
+      "I don't have access to BuildKit",
+      'I don’t have access to BuildKit',
+    ],
+    [
+      'VD-46e',
+      'Can I use BuildKit for X’s reporting?',
+      "I use BuildKit for X's reporting.",
+      'CONSISTENT',
+      "use BuildKit for X's reporting",
+      "use BuildKit for X's reporting",
+    ],
+  ])('%s matches apostrophes and stores verbatim source slice', (_id, reason, replyNote, relation, quote, stored) => {
+    expect(buildKit(reason, replyNote, relation, quote)).toEqual({ relation, quote: stored });
+  });
 });
