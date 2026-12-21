@@ -734,23 +734,32 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(await count(`SELECT count(*) AS n FROM license_keys WHERE status = 'ASSIGNED'`)).toBeGreaterThanOrEqual(2);
     });
 
-    it('VD-9: preserves MF-5 NO_ASSIGNMENT=2 (ENG1, ITA2) and 0 recommendations on traps T1-T3', async () => {
+    it('VD-7 & VD-9: preserves MF-5 NO_ASSIGNMENT=2 (ENG1 active, ENG3 member), skips admin ITA2 in roster, and 0 trap recs', async () => {
       const { rows: noAssign } = await ctx.sql.query<{ employee_code: string }>(
-        `SELECT e.employee_code
-           FROM vendor_account_discrepancies d
-           JOIN employees e ON e.id = d.employee_id
-          WHERE d.source = 'NO_ASSIGNMENT' AND d.state = 'OPEN'
-          ORDER BY e.employee_code`,
+        `SELECT e.employee_code FROM vendor_account_discrepancies d JOIN employees e ON e.id = d.employee_id
+          WHERE d.source = 'NO_ASSIGNMENT' AND d.state = 'OPEN' ORDER BY e.employee_code`,
       );
-      expect(noAssign.map((r) => r.employee_code)).toEqual(['NV-ENG1', 'NV-ITA2']);
+      expect(noAssign.map((r) => r.employee_code)).toEqual(['NV-ENG1', 'NV-ENG3']);
+
+      const { rows: findings } = await ctx.sql.query<{ code: string; act: boolean; mem: boolean }>(
+        `SELECT e.employee_code AS code, f.activity_seen AS act, (f.member_on IS NOT NULL) AS mem
+           FROM usage_no_assignment_findings f JOIN employees e ON e.id = f.employee_id JOIN applications a ON a.id = f.application_id
+          WHERE a.name = 'ChatGPT' AND f.status = 'OPEN' ORDER BY e.employee_code`,
+      );
+      expect(findings).toEqual([
+        { code: 'NV-ENG1', act: true, mem: true },
+        { code: 'NV-ENG3', act: false, mem: true },
+      ]);
+      const { rows: ita2 } = await ctx.sql.query<{ n: string }>(
+        `SELECT count(*) AS n FROM usage_import_rows r JOIN usage_imports i ON i.id = r.import_id JOIN usage_sources s ON s.id = i.source_id
+           JOIN applications a ON a.id = s.application_id JOIN employees e ON e.id = r.employee_id
+          WHERE a.name = 'ChatGPT' AND e.employee_code = 'NV-ITA2' AND i.status = 'COMPLETED'`,
+      );
+      expect(Number(ita2[0].n)).toBeGreaterThanOrEqual(4);
 
       const { rows: trapRecs } = await ctx.sql.query<{ n: string }>(
-        `SELECT count(*) AS n
-           FROM ghost_seat_recommendations r
-           JOIN license_assignments la ON la.id = r.assignment_id
-           JOIN employees e ON e.id = la.employee_id
-           JOIN plans p ON p.id = la.plan_id
-           JOIN applications a ON a.id = p.application_id
+        `SELECT count(*) AS n FROM ghost_seat_recommendations r JOIN license_assignments la ON la.id = r.assignment_id
+           JOIN employees e ON e.id = la.employee_id JOIN plans p ON p.id = la.plan_id JOIN applications a ON a.id = p.application_id
           WHERE (e.employee_code = 'NV-ITA2' AND a.name = 'Jira')
              OR (e.employee_code = 'NV-DES2' AND a.name = 'Microsoft 365')
              OR (e.employee_code = 'NV-ITA1' AND a.name = 'Figma')`,

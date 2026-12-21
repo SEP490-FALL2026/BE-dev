@@ -37,6 +37,57 @@ export class PlanUsageRepo {
     ];
   }
 
+  /**
+   * Declared workspace admin employee IDs of workspaces currently serving `applicationId` on `today`
+   * (either via an open `SubscriptionLine` or a legacy subscription without lines, `QĐ-147a`, `D21-11`).
+   */
+  async findDeclaredAdminEmployeeIdsOfApplication(
+    applicationId: string,
+    today: BusinessDate,
+    tx?: DbTx,
+  ): Promise<string[]> {
+    const db = tx ?? this.prisma;
+    const todayDate = toDateColumn(today);
+    const servingSubscription = {
+      status: 'ACTIVE' as const,
+      closedAt: null,
+      AND: [
+        { OR: [{ startDate: null }, { startDate: { lte: todayDate } }] },
+        { OR: [{ endDate: null }, { endDate: { gte: todayDate } }] },
+      ],
+    };
+    const rows = await db.workspaceAdmin.findMany({
+      where: {
+        workspace: {
+          OR: [
+            {
+              subscriptionLines: {
+                some: {
+                  closedOn: null,
+                  plan: { applicationId },
+                  subscription: servingSubscription,
+                },
+              },
+            },
+            {
+              subscriptions: {
+                some: {
+                  ...servingSubscription,
+                  plan: { applicationId },
+                  lines: { none: {} },
+                },
+              },
+            },
+          ],
+        },
+      },
+      select: { employeeId: true },
+      distinct: ['employeeId'],
+    });
+
+    return [...new Set(rows.map((row) => row.employeeId))];
+  }
+
   /** Replaces what the organization knew of the usage of its plans with what one pass found: a plan the pass did not judge has none. */
   async replaceAll(
     tx: DbTx,
