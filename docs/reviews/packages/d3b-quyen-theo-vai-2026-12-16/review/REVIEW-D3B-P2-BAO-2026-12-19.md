@@ -38,3 +38,8 @@ Người review: chat điều phối 15. Kết luận: mã đúng SPEC 0.9; merg
 | O-4 tác vụ `ROLE_ENDED` chặn gia hạn tự động cả thuê bao | Hành vi có sẵn của mọi tác vụ thu hồi | Backlog 128 |
 | N-1 | `reference_id` không có test bắt | Gộp vào lượt sửa (MUT-17) |
 | N-2 → N-4 | Đúng | Chấp nhận |
+
+## Đính chính 20/12 (điều phối tự kiểm lại)
+
+- Dòng 4: lúc đánh `[x]` mới đọc tên test và một phần VD-16. Đã đọc hết diff test ngày 20/12: không kỳ vọng cũ nào bị đổi, assertion khớp VD-16, VD-18 → VD-23, VD-25.
+- Dòng 6: dựa vào `arch:check` và đọc thứ tự khóa; không đối chiếu đủ `docs/rules/security-jobs.md`, nên sót việc đăng ký sweeper (R-2, Opus phát hiện).
