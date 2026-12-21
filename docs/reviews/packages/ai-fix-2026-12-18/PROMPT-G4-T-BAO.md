@@ -2,11 +2,11 @@
 
 **Bối cảnh:** Gói 3 AI trượt bộ giữ kín (`review/HOLDOUT-G3-2026-12-21.md`). Owner chốt `D21-5`: chỉ deploy AI khi mọi tính năng đạt ≥ 90 % **riêng** ca thuận và ca lỗi, trên bộ giữ kín mới. Trước khi sửa luật AI, tooling chấm phải chấm đúng cổng mới và ghi được dữ liệu cho chẩn đoán. Việc này **chỉ sửa tooling**, không sửa mã sản phẩm.
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.1 > `SPEC.md` 0.6 (cùng thư mục `docs/reviews/packages/ai-fix-2026-12-18/`) > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.2 > `SPEC.md` 0.6 (cùng thư mục `docs/reviews/packages/ai-fix-2026-12-18/`) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo điều phối)
 
-- `origin/dev` có `SPEC-G4.md` bản **0.2.1** (PR tài liệu của điều phối đã merge).
+- `origin/dev` có `SPEC-G4.md` bản **0.2.2** (PR tài liệu của điều phối đã merge).
 - Nhánh `origin/tests/ai-fix-audit-1218` ở `c57265d9d` (hoặc mới hơn chỉ do bạn). Làm trên nhánh này, worktree riêng.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -19,12 +19,12 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 
 | T | Đọc kỹ | VD |
 | --- | --- | --- |
-| T-1 chế độ `GATE` / `REPORT`, chấm theo ô | §0 (Tầng mẫu, Nhóm ca, Chế độ chấm), §1.1 cả bảng và ba gạch dưới | G4-T-VD-1, VD-1b, VD-1c |
-| T-2 ca lỗi + tiêm lỗi | §1.2 | VD-2, VD-2b |
+| T-1 chế độ `GATE` / `REPORT` (`--mode`), chấm theo ô, `case-map.json`, cột `legacy` | §0, §1.1 cả bảng và ba gạch dưới | G4-T-VD-1, VD-1b…VD-1e |
+| T-2 ca lỗi + tiêm lỗi (Hóa đơn, Trần) | §1.2 | VD-2, VD-2b…VD-2e |
 | T-3 mẫu số ô `null` | §1.3 hàng §8.3, §3 T-3 | VD-3 |
 | T-4 quote | §3 T-4 | VD-4 |
 | T-5 `calls` trong JSONL | §0 "Lỗi gọi AI ngoài kịch bản", §3 T-5 | VD-5 |
-| T-6 bốn tầng quan sát + sidecar Phân tích | §2.1, §2.2, §4.3 (schema sidecar) | VD-6 |
+| T-6 bốn tầng quan sát + sidecar Phân tích tối thiểu, `selectedPass` | §2.1, §2.2, §2.3 (khóa), §4.3 | VD-6 (a)…(d) |
 
 - Được sửa: `scripts/dev/score-ai-audit.ts`, `test/ai-audit/*.ts`, tệp mới cùng thư mục (khi vượt `max-lines` 500 / hàm 60 dòng). **Không** sửa `src/`, `prisma/`, `test/config/` (trừ khi thêm tệp test mới cần đường dẫn — ghi GAP).
 - Tiêm lỗi (T-2): chỉ ở tầng HTTP giữa BE và AI trong tooling (stub HTTP cục bộ hoặc thay `AiServiceClient` trong module test); lỗi phải đi qua `classify` / `callFailure` thật của BE (§1.2). Ghi cách chọn vào PROGRESS.
@@ -43,7 +43,10 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 | MUT-T3 | Bỏ ô nhãn `null` khỏi mẫu số | VD-3 |
 | MUT-T4 | Bỏ qua `quote` `null` (chỉ kiểm khi khác `null`) | VD-4 |
 | MUT-T5 | Đếm lỗi gọi từ lượt được chọn thay vì `calls` | VD-5 |
-| MUT-T6 | Runner bỏ sidecar (`facts: []`) | VD-6 |
+| MUT-T5b | Bỏ điều kiện `parseStatus` khỏi predicate lỗi gọi | VD-5 (ca `INVALID_JSON`) |
+| MUT-T2b | Tính 422 của mẫu `SCAN` là lỗi ngoài kịch bản | VD-2b |
+| MUT-T1b | Bỏ kiểm "mẫu số 0" | VD-1d |
+| MUT-T6 | Runner bỏ sidecar (`facts: []`) | VD-6(b) |
 
 3. Push nhánh, `gh workflow run ci.yml --ref tests/ai-fix-audit-1218`, chờ xanh.
 4. Ghi `docs/reviews/packages/ai-fix-2026-12-18/PROGRESS-G4-T.md` trên nhánh tooling: SHA cuối 40 ký tự, run id CI, bảng MUT (đỏ/sống), bảng GAP, cách tiêm lỗi đã chọn.
@@ -52,7 +55,7 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 
 ## Luật cứng
 
-1. Làm đúng `SPEC-G4.md` 0.2.1. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng `SPEC-G4.md` 0.2.2. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-T.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
