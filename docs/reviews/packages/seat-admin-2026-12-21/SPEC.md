@@ -1,97 +1,77 @@
-# SPEC 0.1 — Seat của admin workspace — 21/12/2026 (NHÁP, chưa giao code)
+# SPEC — Seat admin workspace: phương án S (backlog 129) — 1.1 — 21/12/2026
 
-Căn cứ: Owner 21/12/2026 chọn hướng A1 (thêm ô xác nhận ở workspace, admin gửi Request, phòng IT chịu chi phí) và yêu cầu soi kỹ lại. Nền code: BE `origin/dev` `4fc6f0cdc`. Chờ Owner chốt D-1, D-2 ở §6.
+Quyết định: Owner `D21-6` (phương án S) và `D21-11` (21/12 tối: admin đã khai chỉ có tên ⟹ không mở hồ sơ; chỉ miễn admin còn làm việc; seed thêm trưởng phòng IT và 2 Request admin; ca demo `NV-ITA2` đổi sang nhân viên thường). Bản nháp A1 cũ: `SPEC-0.1-A1.md`, `PLAN-0.1-A1.md` (bỏ). Readiness 1.0: `egm/04-readiness-1.0-codex-sol.md`. Nền: `origin/dev` mã `8e28d5dc8`.
 
-## 1. Vấn đề
+## 1. Mục tiêu
 
-Mua 5 seat, hãng tính 1 seat cho admin. Chưa có quyền ghi cho admin thì hệ thống hiểu còn 5 seat _Trống_, hãng chỉ còn 4; tiền seat đó nằm ở kho dùng chung.
+Tách hai việc luật cũ gộp lại:
 
-## 2. Luật
+- **Trách nhiệm quản trị** — ai là admin của workspace: danh sách admin nhà cung cấp (`workspace_admins`, ≥ 2 IT Admin, `QĐ-77d`, `QĐ-110k`). Chỉ là thông tin, **không** sinh quyền, seat hay chi phí.
+- **Quyền sử dụng phần mềm** — chiếm seat, tốn tiền: IT Admin cần dùng phần mềm, hoặc hãng tính tiền seat của admin ⟹ gửi **Request cá nhân** như mọi nhân viên (MF-1); chi phí vào Cost Center phòng IT. Không có loại quyền "seat admin workspace". **Quyền theo vai** chỉ cho Người duyệt chi (Đợt 3b, không đổi).
 
-1. **Làm admin không phải là quyền dùng phần mềm.** Admin là người có tên trong danh sách admin của workspace. Không tự tạo Assignment.
-2. **Ô "Hãng tính seat cho admin"** ở workspace, ba giá trị: _Có_, _Không_, _Chưa khai_ (mặc định, kể cả workspace đang có).
-3. **Có:** mỗi admin cần một quyền ở workspace đó, xin bằng Request như mọi nhân viên (`QĐ-103b`). Chi phí về phòng của admin, theo seat-tháng như mọi seat `K2`. Không có luật tiền mới.
-4. Admin đang làm việc mà chưa có quyền ở workspace _Có_ và workspace có thuê bao `K2` đang chạy ⟹ cờ ở workspace và ở dòng của admin. Cờ chỉ cảnh báo, không chặn cấp, không trừ số seat _Trống_ (D-1).
-5. **Kiểm thành viên workspace (`SBF-08`), hồ sơ "là thành viên, không có quyền":** không mở cho người là admin đang làm việc khi mọi workspace của ứng dụng mà họ làm admin đều khai _Không_. _Có_ hoặc _Chưa khai_ ⟹ mở như hiện nay.
-6. Hồ sơ "có hoạt động mà không có quyền" giữ nguyên: admin dùng phần mềm mà không có quyền thì vẫn mở.
-7. Quyền theo vai chỉ dành cho Người duyệt chi (`QĐ-146a`). Bỏ phần seat admin ở `QĐ-121b`.
+## 2. Luật hồ sơ thành viên (sửa lệch code ⟷ tài liệu, backlog 129)
 
-## 3. Vì sao không tự trừ seat Trống
+Hiện code mở hồ sơ loại `MEMBER` (chỉ có tên trong danh sách thành viên, không seat) cho **mọi** người khớp danh tính, kể cả admin đã khai; chỉ tài khoản khẩn cấp được loại (ở hàng chờ danh tính). Duy nhất một chỗ sản xuất mở evidence `MEMBER`: `VendorImportPeopleService.openMemberFindings` (`vendor-import-people.service.ts`); chỗ còn lại mở `ACTIVITY`.
 
-- Một workspace chứa nhiều thuê bao, mỗi thuê bao nhiều dòng gói (`QĐ-115c`). Ô ở workspace không cho biết admin chiếm seat của dòng nào, nên không có số đúng để trừ.
-- Sức chứa được đếm từ Assignment ở nhiều nơi: trigger `license_assignments_seat_capacity`, `SharedPoolCapacityRepo`, `SeatOccupancyHook`, gia hạn, seat-tháng, dòng kho, việc kho. Trừ ở một nơi sẽ lệch các nơi còn lại.
-- Khi admin có quyền, tất cả nơi trên tự đúng. Cờ ở §2.4 nhắc làm việc đó.
+1. Người khớp danh tính là **admin đã khai còn làm việc** của ứng dụng của nguồn ⟹ **không** mở evidence `MEMBER` cho người đó trong lần nhập này.
+   - "Admin đã khai của ứng dụng": `workspace_admins.employee_id` của một workspace **đang phục vụ** ứng dụng `source.applicationId` — có `SubscriptionLine` **chưa đóng** (`closedOn = null`) mà `plan.applicationId` = ứng dụng; hoặc thuê bao **không có dòng** (`lines: { none: {} }`) mà `plan.applicationId` = ứng dụng. Phạm vi **toàn ứng dụng** (nguồn usage chỉ biết `applicationId`, không biết workspace — giới hạn chấp nhận; demo một workspace mỗi ứng dụng).
+   - "Còn làm việc": qua `PlanFactsService.workingAdminsAmong` (tài khoản dùng được với vai IT Admin, chưa bị chặn do nghỉ việc) trong cùng `DbTx`.
+2. Admin đã nghỉ việc / bị chặn / mất vai IT Admin ⟹ **vẫn mở** hồ sơ `MEMBER` như người thường.
+3. Admin (kể cả đang làm việc) **có hoạt động thật** trong cửa sổ mà không có seat ⟹ **vẫn mở** hồ sơ hoạt động (`ACTIVITY`, đường `judgeSeats`/`openFindings`, **không đổi**).
+4. Hồ sơ `MEMBER` đã mở trước đó cho admin: luật này **không** đóng, không sửa evidence cũ; IT đóng như hiện hành.
+5. Không đổi: tài khoản khẩn cấp, `ALIAS_RULE` không mở `MEMBER`, `coveredFromWindowToToday`, mã lỗi quyết định hồ sơ (`OWN_DISCREPANCY`, `NOT_IN_CHARGE` — `vendor-account-decision.service.ts`).
 
-Hệ quả phải biết: trong lúc admin chưa có quyền, IT có thể thấy 1 seat _Trống_ mà hãng đã hết, và cửa _mua khi cấp_ từ chối vì hệ thống còn _Trống_ (`judgePurchase`). Cách xử lý: admin gửi Request trước hoặc cùng lúc với đợt mua đầu.
+Không migration, không route mới, không đổi `openapi.json`.
 
-## 4. Thiết kế
+## 3. Thiết kế
 
-### 4.1. Dữ liệu
+- **Catalog** (đường `usage → CatalogApi → PlanFactsService → PlanUsageRepo`, truyền nguyên `DbTx`):
+  - `PlanUsageRepo.findDeclaredAdminEmployeeIdsOfApplication(applicationId: string, tx?: DbTx): Promise<string[]>` — `WorkspaceAdmin.employeeId` không trùng theo điều kiện workspace ở §2.1.
+  - `PlanFactsService.workingDeclaredAdminsOfApplication(applicationId, tx?): Promise<Set<string>>` = repo ∩ `workingAdminsAmong`.
+  - `CatalogApi.getWorkingDeclaredAdminsOfApplication(applicationId, tx?): Promise<Set<string>>` cạnh `getEmergencyAccountIdentitiesOfApplication`, JSDoc dẫn `QĐ-147a`, `D21-11`.
+- **Usage:** `memberFindingOf` thêm đầu vào bắt buộc `declaredAdmin: boolean`; `true` ⟹ `null`. `openMemberFindings` gọi API catalog **một lần** khi `capabilities.memberList` và có người khớp; truyền `declaredAdmin: admins.has(employeeId)`. Không thêm dependency cho `VendorImportPeopleService` (đã có `CatalogApi`).
 
-- Migration `20261231010600_catalog_workspace_admin_seat`: `workspaces.admins_occupy_seat BOOLEAN NULL`. Không backfill. Không CHECK, không trigger. Làn S Đợt 4 lấy số sau số này.
+## 4. Seed `shared-demo-v5` (`D21-6`, `D21-11`)
 
-### 4.2. API (`catalog/workspace`)
+Tệp `src/cli/seed/fixture/shared-demo-v5/`. Mọi ngày tương đối theo ngày chạy; seed chạy lại phải được (idempotent).
 
-| Route                                     | Đổi                                                                                             |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `POST /workspaces`                        | thêm `adminsOccupySeat?: boolean` (vắng ⟹ `null`)                                               |
-| `PATCH /workspaces/{id}`                  | thêm `adminsOccupySeat?: boolean \| null`; chỉ IT phụ trách, có `expectedUpdatedAt` như hiện có |
-| `GET /workspaces`, `GET /workspaces/{id}` | trả `adminsOccupySeat: boolean \| null`; `flags` thêm `ADMIN_SEAT_NOT_RECORDED`                 |
-| `GET /workspaces/{id}`                    | `admins[].flags` thêm `SEAT_NOT_RECORDED`                                                       |
+1. **Trưởng phòng IT:** phòng ITO (`organization.ts`, hiện `head: null`) có trưởng phòng là **một nhân viên mới** của ITO giữ vai `MANAGER` (không phải IT Admin — người giữ `IT_ADMIN`, `FINANCE`, `SUPER_ADMIN`, `SPENDING_APPROVER` không làm trưởng phòng).
+2. **Giữ ca "phòng không có trưởng phòng":** các Request đang cố ý dựa vào ITO không có trưởng phòng (`WAITING_CONTROLLED` / `NO_DEPARTMENT_HEAD`, ca R07–R09 của README fixture) chuyển sang **một phòng khác không có trưởng phòng** (dùng phòng sẵn có nếu có, không có thì thêm một phòng nhỏ `head: null` có Cost Center), giữ nguyên trạng thái, số đếm và kỳ vọng demo của các ca đó.
+3. **2 Request admin:** hai IT Admin của ITO **là admin đã khai** của workspace ứng dụng K2 có nguồn usage `memberList` (vd. ChatGPT Business, GitHub Team — chọn theo fixture, ghi PROGRESS) gửi Request cá nhân MF-1 trả phí, trưởng phòng IT duyệt nhu cầu, Người duyệt chi duyệt chi, IT Admin **khác** cấp từ seat _Trống_ của kho ⟹ `COMPLETED`, Cost Center `CC-ITO`.
+4. **Ca demo `NV-ITA2`:** ca "admin ChatGPT chỉ có tên ⟹ hồ sơ thành viên" (`usage.ts`, `DEMO-DATA-MAP.md`) đổi thành **một nhân viên thường** (không phải admin đã khai, không seat, có tên trong roster, không hoạt động) để giữ ca hồ sơ `MEMBER` của demo; `NV-ITA2` giữ trong roster để minh họa luật mới (không có hồ sơ `MEMBER`).
+5. Cập nhật `README.md` fixture (bảng Request, số đếm trạng thái, ca hồ sơ thành viên), `DEMO-DATA-MAP.md`, và test seed khóa các số này (`test/integration/**/seed-rerun.integration-spec.ts` VD-9 + snapshot, `shared-demo-v5-requests.spec.ts`, `test/support/seed-demo-v5-states.ts` nếu có) — mỗi kỳ vọng đổi ghi `SPEC 1.1 §4: <cũ> ⟹ <mới>` trong thân commit.
 
-- `WORKSPACE_FLAGS_MAX` 3 ⟹ 4; `WORKSPACE_ADMIN_FLAGS_MAX` 1 ⟹ 2. Bộ lọc `flag` của danh sách nhận cờ mới.
-- Audit `WORKSPACE.CREATED`, `WORKSPACE.UPDATED` ghi `adminsOccupySeat` (trước, sau). Không mã lỗi mới, không quyền mới.
-- Tương thích FE: trường gửi là tùy chọn; FE cũ chạy như trước. FE cần thêm ô ba giá trị ở form tạo và form sửa workspace, và hiện hai cờ.
+## 5. Ví dụ nghiệp vụ
 
-### 4.3. Tính cờ
+| VD    | Cho                                                                                                                                                                             | Khi                                                        | Thì                                                                                                                                                                                                                                                             | Mức                                                                       |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| VD-1  | Nguồn `memberList`; A khớp danh tính (`EMAIL_EXACT`), là admin đã khai **còn làm việc** của workspace đang phục vụ ứng dụng, không seat, không ngày hoạt động trong cửa sổ      | Xác nhận báo cáo (DB sạch)                                 | Không có evidence/hồ sơ `MEMBER` của A                                                                                                                                                                                                                          | Unit (`memberFindingOf` với `declaredAdmin: true` ⟹ `null`) + Integration |
+| VD-1b | A như VD-1 nhưng đã có hồ sơ `MEMBER` mở từ lần nhập trước                                                                                                                      | Xác nhận báo cáo mới                                       | Hồ sơ cũ giữ nguyên (không đóng, `member_on` không đổi), không mở thêm                                                                                                                                                                                          | Integration                                                               |
+| VD-2  | Như VD-1 nhưng A có ngày `VALUE` trong cửa sổ (DB sạch)                                                                                                                         | Xác nhận báo cáo                                           | Có hồ sơ của A với `activity_seen = true`, `member_on IS NULL`                                                                                                                                                                                                  | Integration                                                               |
+| VD-3  | B khớp danh tính, **không** phải admin đã khai, không seat, không hoạt động                                                                                                     | Xác nhận báo cáo                                           | Có hồ sơ `MEMBER` của B                                                                                                                                                                                                                                         | Unit + Integration                                                        |
+| VD-4  | A là admin đã khai còn làm việc của workspace phục vụ **ứng dụng khác cùng nhà cung cấp**, không phải ứng dụng của nguồn                                                        | Xác nhận báo cáo                                           | Có hồ sơ `MEMBER` của A                                                                                                                                                                                                                                         | Integration                                                               |
+| VD-5  | (a) workspace W1 chỉ nối ứng dụng qua `SubscriptionLine` chưa đóng; (b) W2 chỉ qua thuê bao không dòng; (c) W3 chỉ có dòng **đã đóng**; cùng admin A ở W1 và W2, C ở W2, D ở W3 | `findDeclaredAdminEmployeeIdsOfApplication(app)` (DB thật) | Trả `{A, C}` (A một lần), không có D; ứng dụng không workspace ⟹ `[]`                                                                                                                                                                                           | Integration repo                                                          |
+| VD-6  | A là admin đã khai của workspace đang phục vụ nhưng (a) đã có mốc chặn do nghỉ việc; (b) tài khoản không còn vai IT Admin                                                       | Xác nhận báo cáo                                           | Có hồ sơ `MEMBER` của A ở cả hai ca                                                                                                                                                                                                                             | Integration                                                               |
+| VD-7  | Seed `shared-demo-v5` trên DB sạch, rồi apply lại trên cùng DB                                                                                                                  | `seed:reset` + apply lần hai                               | ITO có trưởng phòng (`MANAGER`, không IT Admin); 2 Request admin `COMPLETED`, seat từ kho, `CC-ITO`, người yêu cầu là admin đã khai; ca không-trưởng-phòng còn đủ trạng thái; ca `MEMBER` demo là nhân viên thường; lần apply hai không lỗi, không thêm bản ghi | Test seed                                                                 |
 
-- Chỉ xét workspace có `adminsOccupySeat = true` và có ít nhất một thuê bao `K2` `ACTIVE` phục vụ hôm nay.
-- "Có quyền": Assignment chưa kết thúc và chưa thất bại (kể cả đang chờ cấp) trên một thuê bao thuộc workspace đó, gói bất kỳ.
-- `catalog` không import `licensing`: thêm vào `SeatOccupancyReader` phương thức `holdersOfSubscriptions(subscriptionIds, employeeIds, day, tx?)` trả `Map<subscriptionId, Set<employeeId>>`, bind ở `AssignmentSeatOccupancy`. Một lần đọc cho cả trang, không N+1.
-- Chỉ xét admin đang làm việc (`workingAdminsAmong`); admin đã nghỉ giữ cờ `ADMIN_NOT_WORKING`.
+## 6. Đột biến
 
-### 4.4. `SBF-08`
+| MUT   | Đột biến                                                        | Phải đỏ  |
+| ----- | --------------------------------------------------------------- | -------- |
+| MUT-1 | `memberFindingOf` bỏ điều kiện `declaredAdmin`                  | VD-1     |
+| MUT-2 | `openMemberFindings` truyền `declaredAdmin: true` cho mọi người | VD-3     |
+| MUT-3 | Repo bỏ lọc `applicationId` (mọi admin)                         | VD-4     |
+| MUT-4 | Repo bỏ nhánh thuê bao không dòng                               | VD-5 (b) |
+| MUT-5 | Repo bỏ điều kiện dòng chưa đóng                                | VD-5 (c) |
+| MUT-6 | `PlanFactsService` bỏ lọc `workingAdminsAmong`                  | VD-6     |
 
-- `catalog` thêm hàm đọc công khai `adminsExemptFromMemberCheck(applicationId, employeeIds, tx?)`: workspace liên quan tới ứng dụng lấy cùng điều kiện với `findEmergencyIdentitiesOfApplication`.
-- `VendorImportPeopleService.openMemberFindings` bỏ qua người trong tập này. `judgeSeats` không đổi.
-- Hồ sơ đang mở không tự đóng khi đổi ô.
+## 7. Tài liệu (sau merge, điều phối giao Codex)
 
-## 5. Ví dụ nghiệp vụ và đột biến
+Docs `QĐ-147a` (`3dcdec51`) đang ghi "admin chỉ có tên ⟹ mở hồ sơ, IT khác đóng _Báo nhầm_" ⟹ sửa theo §2 (`D21-11`); US-13-08 AC-6, SBF-08 cùng chỉnh. Backlog 129 đóng khi merge.
 
-| VD    | Cho                                                                                        | Khi             | Thì                                                                   | Mức test    |
-| ----- | ------------------------------------------------------------------------------------------ | --------------- | --------------------------------------------------------------------- | ----------- |
-| VD-1  | Body không có `adminsOccupySeat`                                                           | tạo workspace   | `null`, không cờ mới                                                  | HTTP        |
-| VD-2  | IT phụ trách đổi `null` ⟹ `true`                                                           | sửa workspace   | trả `true`; audit có trước `null`, sau `true`                         | Integration |
-| VD-3  | IT không phụ trách                                                                         | sửa ô           | từ chối như hiện có, không ghi                                        | Integration |
-| VD-4  | _Có_, thuê bao `K2` đang chạy, admin A1 có quyền, A2 không                                 | đọc workspace   | workspace có `ADMIN_SEAT_NOT_RECORDED`; chỉ A2 có `SEAT_NOT_RECORDED` | Integration |
-| VD-5  | Như VD-4, A2 có tác vụ cấp đang chờ                                                        | đọc             | không còn cờ                                                          | Integration |
-| VD-6  | A2 chỉ có quyền ở workspace **khác** của cùng hãng                                         | đọc             | A2 vẫn có cờ                                                          | Integration |
-| VD-7  | _Có_ nhưng chưa có thuê bao `K2` đang chạy                                                 | đọc             | không cờ                                                              | Unit        |
-| VD-8  | _Không_ hoặc `null`                                                                        | đọc             | không cờ                                                              | Unit        |
-| VD-9  | A2 đã nghỉ việc, _Có_                                                                      | đọc             | A2 chỉ có `ADMIN_NOT_WORKING`                                         | Unit        |
-| VD-10 | _Không_; tệp thành viên có A2, A2 không quyền, không hoạt động                             | xác nhận nhập   | không mở hồ sơ thành viên                                             | Integration |
-| VD-11 | Như VD-10 nhưng _Có_                                                                       | như trên        | mở hồ sơ                                                              | Integration |
-| VD-12 | Như VD-10 nhưng `null`                                                                     | như trên        | mở hồ sơ (như hiện nay)                                               | Integration |
-| VD-13 | _Không_; A2 có hoạt động, không quyền                                                      | như trên        | mở hồ sơ hoạt động                                                    | Integration |
-| VD-14 | Hai workspace của ứng dụng cùng có A2: một _Không_, một _Có_                               | như trên        | mở hồ sơ                                                              | Integration |
-| VD-15 | _Không_; người trong tệp không phải admin                                                  | như trên        | mở hồ sơ                                                              | Integration |
-| VD-16 | _Không_; A2 còn tên trong danh sách nhưng không còn vai `IT_ADMIN`                         | như trên        | mở hồ sơ                                                              | Integration |
-| VD-17 | Mua 5 seat, giá 625.000; 4 nhân viên phòng ENG và admin A1 phòng ITO đều có quyền cả tháng | chốt seat-tháng | ENG 2.500.000; ITO 625.000; seat Trống 0                              | Integration |
+## 8. Lịch sử
 
-| MUT   | Đột biến                                       | VD phải đỏ |
-| ----- | ---------------------------------------------- | ---------- |
-| MUT-1 | `null` coi như _Không_ ở `SBF-08`              | VD-12      |
-| MUT-2 | "mọi workspace" thành "một workspace"          | VD-14      |
-| MUT-3 | Bỏ kiểm đang làm việc ở `SBF-08`               | VD-16      |
-| MUT-4 | Áp miễn trừ cả cho hồ sơ hoạt động             | VD-13      |
-| MUT-5 | "Có quyền" xét theo hãng, không theo workspace | VD-6       |
-| MUT-6 | Bỏ điều kiện thuê bao `K2` đang chạy           | VD-7       |
-
-## 6. Chờ Owner chốt
-
-- **D-1 — Không tự trừ seat Trống, chỉ cảnh báo** (khác câu đã nêu trong chat 21/12). Khuyến nghị: đồng ý, lý do §3. Phương án khác: khai rõ admin chiếm seat của dòng gói nào rồi trừ ở mọi nơi đếm; phải sửa trigger sức chứa, gia hạn, seat-tháng và dòng kho.
-- **D-2 — Tài khoản khẩn cấp có ô "chiếm seat"** nhưng code không trừ (`QĐ-77d` ghi là trừ). Cùng khó khăn §3, và tài khoản này không phải nhân viên nên không có Request. Khuyến nghị: để ngoài gói này, ghi backlog, sửa câu ở `QĐ-77d` cho khớp code.
-
-## 7. Ngoài phạm vi
-
-Tự tạo quyền cho admin; chặn cấp; gợi ý số seat mua; luật tiền mới; sửa seed (`NV-ITA2` ở ChatGPT Business giữ hồ sơ mở vì workspace _Chưa khai_).
+| Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                             |
+| --- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0 | 21/12 | Phương án S + sửa lệch backlog 129; seed 2 Request admin                                                                                                                                                                                             |
+| 1.1 | 21/12 | Sau readiness `egm/04` + Owner `D21-11`: chỉ miễn admin còn làm việc, phạm vi workspace đang phục vụ (dòng chưa đóng / thuê bao không dòng), VD-1b/5/6/7 tách ca, MUT-5/6; seed thêm trưởng phòng IT, chuyển ca không-trưởng-phòng, đổi ca `NV-ITA2` |
