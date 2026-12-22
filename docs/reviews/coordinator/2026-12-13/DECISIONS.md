@@ -452,5 +452,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-18 | Tài khoản khẩn cấp: gia hạn hồi tố | Theo `D22-13`: kiểm đủ seat **theo từng ngày**, không từ chối thừa (thay khuyến nghị "ghi giới hạn đã biết"). |
 | D22-19 | Vòng chờ khóa bàn giao IT Admin ↔ ghi kỳ kế (backlog 147) | Theo `D22-13`: sửa trong gói tài khoản khẩn cấp. |
 | D22-20 | Seed hai Request admin | **A:** bỏ Google Workspace có sẵn của ITA1, ITA2 để nhận qua Request. |
+| D22-21 | `mysql2`: ghim bản mới hay dọn hẳn (dự án không dùng MySQL) | **Dọn hẳn:** override `mysql2: '-'` thay cho ghim 3.27.0 (thay phần cách sửa của `D22-12`; coder và worktree giữ nguyên). |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
