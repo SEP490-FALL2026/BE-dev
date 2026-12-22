@@ -28,7 +28,11 @@ Lệnh ESLint toàn repo của `pnpm lint` đạt mã thoát 0 khi chạy lại 
 
 `pnpm rules:check` kiểm tra 567 tệp và 4.248 liên kết, ghi nhận 0 lỗi. `pnpm rules:format` và kiểm Prettier trên báo cáo đều đạt. Dòng log bàn giao được ghi vào `D:/Đồ án/NOTE MD/logs.txt`, vị trí đang dùng trên máy này.
 
-CI GitHub chưa có run ID. Commit `52ef875cabd33d9ecccf3a8f0330a1f0200c73f3` từ `origin/fix/deps-mysql2` chưa có trong `origin/dev`. CI chờ bản sửa này theo prompt bàn giao. Các lượt kiểm tra dùng dữ liệu tổng hợp tại chỗ, nên phần overlay trên ứng viên và G4-DIAG thuộc lượt xác minh tiếp theo.
+PR #291 đã đưa bản sửa `mysql2` vào `dev` tại `271531186dfdc0e81185dfaa1c7960952bac2844`. G4-T cherry-pick hai tệp dependency vào `2795ceb01e70072c28e31fea3cfcb87cd2f76c7c` và chạy [Backend CI #50973119861](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50973119861). Job quality chạy đạt 12.835/12.835 unit test trên Linux rồi đỏ ở gate `test-support-structure.gate-spec.ts` vì runner audit giả lập `businessToday` trực tiếp từ nhánh nền. Shard integration 1 còn có lỗi fixture ngân sách trong `spend-budget-check-years.integration-spec.ts` và `budget-harness-december.integration-spec.ts`.
+
+Commit `c6bee25b0505803119ce018db4ef293e6ad10c1d` chuyển runner sang `pretendBusinessToday` và giữ khả năng đổi ngày nghiệp vụ theo từng bộ. Các gate đạt 376/376, nhóm audit và runner đạt 50/50 trên PostgreSQL 17.12, và kiểm tra test discovery đạt. [Backend CI #50974773931](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50974773931) chạy lại trên commit này. Các lượt kiểm tra tại chỗ dùng dữ liệu tổng hợp, còn overlay trên ứng viên và G4-DIAG thuộc lượt xác minh tiếp theo.
+
+Lượt chạy lại đã đạt quality, HTTP contract, E2E smoke, integration tuần tự và job select. Shard integration 1 tái hiện hai lỗi fixture ngân sách của lượt đầu. `spend-budget-check-years.integration-spec.ts` nhận `EMPLOYEE.NOT_STARTED`. `budget-harness-december.integration-spec.ts` nhận `BudgetNotYourCostCenterError`. Hai shard còn lại vẫn chạy khi xác nhận thất bại này. Git xác nhận các cây `src/`, `test/support/`, `test/integration/`, `test/config/` và workflow CI trùng nhánh nền G4-T.
 
 ## MUT
 
