@@ -170,6 +170,8 @@ file thuần xuống tầng thấp, hoặc đưa dịch vụ điều phối lên
 
 ## Test
 
+`workspace_emergency_seats` ghi khoảng giữ seat của tài khoản khẩn cấp theo dòng thuê bao. Hai hàm SQL công khai cho licensing là `emergency_seats_on` (số seat theo cặp kỳ/gói/ngày) và `emergency_seat_start_days` (ngày bắt đầu các khoảng còn hiệu lực). `emergency_seat_line_fits` kiểm đủ sức chứa trong khoảng dưới khóa dòng và dùng nội bộ catalog.
+
 - Unit: `src/modules/catalog/**/*.spec.ts`; HTTP: `test/http/catalog/`; integration: `test/integration/catalog/`.
 
 ## Từ vựng

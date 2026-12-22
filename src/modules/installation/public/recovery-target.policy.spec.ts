@@ -19,6 +19,7 @@ const BEFORE_D4_READS = [
   'access-request-step-qd93-waiting-reason',
 ];
 const FINAL_READS = Object.keys(DATA_REPRESENTATIONS);
+const D4_READS = [...BEFORE_D4_READS, 'license-assignment-in-place-switch'];
 /** What `docker image inspect --format '{{json .Config.Labels}}'` prints for an image of this source. */
 const FINAL_LABELS = JSON.stringify({ [DATA_READS_LABEL]: FINAL_READS.join(' ') });
 const facts = (
@@ -32,6 +33,8 @@ const facts = (
     'access-request-cancel-spending-approver-party': 0,
     'access-request-step-qd93-waiting-reason': 0,
     'license-assignment-in-place-switch': 0,
+    'workspace-emergency-seat': 0,
+    'offboarding-role-flag-emergency-account-holder': 0,
     ...qd93,
   },
 });
@@ -148,7 +151,7 @@ describe('recovery target judgement (P04-CPE-04)', () => {
     expect(text).toContain('The image declares: none.');
     expect(text).toContain('access-request-null-cost-center: 3 row(s), NOT read by the image');
     expect(formatRecoveryTarget(judgeRecoveryTarget(facts(0, false), []))).toMatch(/^Recovery target: NO_HISTORY/);
-    expect(formatRecoveryTarget(judgeRecoveryTarget(facts(3), FINAL_READS))).toMatch(
+    expect(formatRecoveryTarget(judgeRecoveryTarget(facts(3), D4_READS))).toMatch(
       /^Recovery target: COMPATIBLE[\s\S]*The image declares: access-request-null-cost-center access-request-cancel-spending-approver-party access-request-step-qd93-waiting-reason license-assignment-in-place-switch\.[\s\S]*3 row\(s\), read by the image/,
     );
     const report = judgeRecoveryTarget(facts(3), []);
@@ -174,6 +177,23 @@ describe('recovery target judgement (P04-CPE-04)', () => {
       held: [{ representation: 'license-assignment-in-place-switch', rows: 1, readable: true }],
     });
   });
+
+  it.each(['workspace-emergency-seat', 'offboarding-role-flag-emergency-account-holder'])(
+    'VD-22b requires the image label for populated %s data',
+    (representation) => {
+      const priorReads = FINAL_READS.filter((read) => read !== representation);
+      const empty = facts(0);
+      const populated = facts(0, true, { [representation]: 1 });
+
+      expect(judgeRecoveryTarget(empty, priorReads).status).toBe('COMPATIBLE');
+      expect(judgeRecoveryTarget(populated, priorReads)).toEqual({
+        status: 'INCOMPATIBLE',
+        reads: priorReads,
+        held: [{ representation, rows: 1, readable: false }],
+      });
+      expect(judgeRecoveryTarget(populated, [...priorReads, representation]).status).toBe('COMPATIBLE');
+    },
+  );
 });
 
 describe('the image declares what this source reads (P04-CPE-04)', () => {
