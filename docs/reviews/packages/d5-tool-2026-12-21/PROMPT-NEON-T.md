@@ -2,7 +2,7 @@
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
-**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.4 trở lên) > skill.
+**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.5 trở lên) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
@@ -25,6 +25,7 @@
 ## Kiểm và báo xong
 
 1. Toàn bộ unittest; dán số test, số lỗi, mã thoát. T1c và T3 thêm `python scripts/build_desktop.py`.
+   Tên hàm test dạng `test_VD_5b_…` (Python không cho dấu `-`), docstring mở đầu bằng `VD-5b`. `tests/test_desktop_frozen.py` có hai ca kỳ vọng hành vi cũ (tự bật telemetry, tự logout): sửa ở T1b; ghi số test bị bỏ qua vì thiếu ZIP và lệnh để Owner chạy.
 2. MUT của gói (SPEC §6) đỏ đúng VD.
 3. `PROGRESS-5A-T.md` ở gốc `be-integration/`: SHA 40 ký tự, bảng mọi lệnh con của `__main__.py` với nhãn "qua cổng / không đọc dữ liệu thật", bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `D:/FPT/FALL2026/NOTE MD/logs.txt`.
 4. Không mở PR, không merge. Báo Owner sau T1c và sau T3.
