@@ -10,7 +10,7 @@
 
 - Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD.
 - Cần sửa tệp ngoài cột "Tệp" của task ⟹ GAP. Riêng `*.module.ts`, `README.md` của module, `docs/generated/*`, `openapi.json` được sửa ở mọi task khi cần.
-- Trần của gate: 25 tệp mỗi thư mục (tính cả spec), 500 dòng mỗi tệp `src` (bỏ dòng trống, chú thích), 60 dòng mỗi hàm, 8 tham số constructor, 800 dòng mỗi tệp test DB / HTTP, **400 dòng vật lý** mỗi unit spec trong `src` và mỗi tệp `test/support`.
+- Trần của gate: 25 tệp mỗi thư mục (tính cả spec), 500 dòng mỗi tệp `src` (bỏ dòng trống, chú thích), 60 dòng mỗi hàm, 8 tham số constructor, 800 dòng mỗi tệp test DB / HTTP, **400 dòng vật lý** mỗi unit spec trong `src/modules` và mỗi tệp `test/support`.
 - Đổi DTO, mô tả, mã lỗi ⟹ `pnpm openapi:export` cùng commit. Đổi import giữa module ⟹ `pnpm arch:graph`. Mỗi commit chạy `pnpm arch:check` và `pnpm test:gates`.
 - Migration theo skill `create-migration`; tên sau `20261231010600`.
 - Đổi mã lỗi hoặc DTO ⟹ chạy `pnpm test:http` cùng commit.
@@ -166,7 +166,7 @@ Chữ ký phải đổi khi viết thật ⟹ đổi, ghi GAP (d) một dòng; k
 | mới `TI/catalog/emergency-seat-db-capacity.integration-spec.ts`                                   | 18, 22 (DB), 30, 30b                         | 2, 28, 42             |
 | sửa `TI/installation/recovery-target-facts.integration-spec.ts`, `recovery-target.policy.spec.ts` | 22b (a)–(c)                                  | 49                    |
 
-Mọi dữ kiện dựng bằng SQL. VD-4b: tắt `subscription_lines_guard` trong bước dựng, chèn dòng `K4`, bật lại, kiểm `pg_trigger.tgenabled = 'O'` rồi mới `INSERT` khoảng. Hồ sơ của VD-22b(b) chèn bằng SQL.
+Mọi dữ kiện dựng bằng SQL. VD-4b: tắt `subscription_lines_guard` trong bước dựng, chèn dòng `K4`, bật lại, kiểm `pg_trigger.tgenabled = 'O'` rồi mới `INSERT` khoảng. Hồ sơ của VD-22b(b) chèn bằng SQL. VD-22b(c) và ca "chưa có bảng" của (a) chạy trên DB cô lập chỉ áp migration **trước** ba migration của E1 (chép thư mục `prisma/migrations` tới `20261231010600` rồi `migrate deploy`), gọi probe mới trên DB đó; các ca còn lại chạy trên DB đã áp E1. Không giả lập bằng cách xóa bảng.
 
 Bước: viết test → đỏ vì chưa có bảng → migration → `pnpm prisma:generate` → xanh → so `pg_get_functiondef` S1, S2 trước và sau, dán PROGRESS → `prisma migrate diff` không lệch → commit → **CI lần 1**.
 
@@ -213,7 +213,7 @@ Bước: di chuyển `isLineServingOn` → khóa L1, L4, rồi chạy lại `wor
 
 **Tệp:**
 
-- `R/people-lock/renewal-people-lock.service.ts` (mới); `R/outcome/renewal-outcome.service.ts`, `R/record/renewal-record.service.ts`, `R/lines/subscription-renewal-auto.service.ts` (`lockCutoffIfDue`, `closeExpiredPeriod` dùng `plain`); `R/subscription-renewal-seat.repo.ts` (chỉ `notEndedBy` thêm hai trường, vẫn chỉ trả quyền), `R/subscription-renewal.{types,errors,http-errors}.ts`.
+- `R/people-lock/renewal-people-lock.service.ts` (mới); `R/outcome/renewal-outcome.service.ts`, `R/record/renewal-record.service.ts`, `R/lines/subscription-renewal-auto.service.ts` (`lockCutoffIfDue`, `closeExpiredPeriod` dùng `plain`); `R/subscription-renewal-seat.repo.ts` (chỉ `notEndedBy` thêm hai trường, vẫn chỉ trả quyền; `HeldSeat.planId` đổi thành **bắt buộc**, SQL đã lấy từ cột `NOT NULL`, nên `carrySeats` dựng được từ toàn bộ tập, không bỏ hàng nào), `R/subscription-renewal.{types,errors,http-errors}.ts`.
 - T6: `R/seats-needed/renewal-seats-needed.policy.ts` (hàm thuần `withOpenEmergencySeats`), `R/seats-needed/renewal-seats-needed.service.ts` (thêm `CatalogApi`, dependency thứ 5), `R/lines/subscription-renewal-lines-facts.service.ts` (đã có `CatalogApi`). Hai nơi này gọi hàm ngay sau `seatsNeededFactsByPlan`. `countLegacy` không đổi: kỳ không có dòng thì không có khoảng. Sửa constructor ở `renewal-seats-needed.service.spec.ts`.
 - `L/assignment/assignment.policy.ts`, `L/assignment/assignment-carry.repo.ts`.
 - `src/modules/organization/public/organization-read.api.ts`, `src/modules/organization/employee/{employee.repo,employee-record.service,import-lookup.repo}.ts`.
@@ -229,7 +229,7 @@ Bước: di chuyển `isLineServingOn` → khóa L1, L4, rồi chạy lại `wor
 | 2. SPEC §5.3                                         | `assignment.policy.spec.ts`; mới `TI/licensing/in-place-switch-retro-renewal.integration-spec.ts`                                  | 36c; 36, 36b, 36d, 36e                                                                                   | 37, 38, 39, 47, 48                                                           |
 | 3. SPEC §5.1, T6, T7, thông báo                      | mới `TI/licensing/emergency-seat-renewal.integration-spec.ts`; mới `TI/licensing/emergency-seat-renewal-races.integration-spec.ts` | 13, 13b, 14, 14b, 15, 15c–15e, 19b(a)–(c), 35; 27, 27b, 27d, 34(k) chiều chọn dòng trước và so hai chiều | 7, 8, 12, 12b, 23, 25, 34, 45; 22 phần writer, `resolveAndLock`; 44 phần (k) |
 
-Thêm ở bước 3: mới `ES/emergency-seat-renewal.service.spec.ts` (VD-15b, trạng thái `DRAFT` giả lập); sửa `test/http/licensing/subscription-renewals.http-spec.ts` (709/800 dòng) cho phần body 409 của VD-14, gồm `details.emergencySeats`.
+Thêm ở bước 3: mới `ES/emergency-seat-renewal.service.spec.ts` (VD-15b: gọi `carryToNextPeriod` với `nextStatus: 'DRAFT'`); sửa `test/http/licensing/subscription-renewals.http-spec.ts` (709/800 dòng) cho phần body 409 của VD-14, gồm `details.emergencySeats`.
 
 Sửa vì `carrySeats` bắt buộc: `subscription-period.service.spec.ts`; `TI/catalog/subscription-{tier,renewal-vendor-admins,payment-schedules,audit-lines}.integration-spec.ts`; `TI/licensing/shared-pool-next-period.integration-spec.ts`; `TI/requests/renewal-boundary-month.integration-spec.ts`. Fixture không có quyền mang sang ⟹ `[]`; có ⟹ khai đúng quyền đó.
 

@@ -1,88 +1,80 @@
 # Tài liệu backend
 
-Bắt đầu ở [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md)
-và [ARCHITECTURE](../ARCHITECTURE.md); dev mới đọc thêm
-[hướng dẫn dev mới](guides/huong-dan-dev-moi.md). Đây là foundation để triển khai US,
-không phải bộ chức năng đã hoàn thành.
+Bản đồ thư mục `docs/`. Dev mới bắt đầu ở [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md),
+[ARCHITECTURE](../ARCHITECTURE.md), rồi [hướng dẫn dev mới](guides/huong-dan-dev-moi.md).
 
-| Thư mục    | Mục đích                                                                  |
-| ---------- | ------------------------------------------------------------------------- |
-| rules/     | Quy tắc ngắn phải tuân thủ theo phần code thay đổi                        |
-| guides/    | Cách thực hiện: hướng dẫn dev mới, dùng AI, chạy container, kho khóa      |
-| decisions/ | Vì sao chọn một hướng kỹ thuật; ghi rõ accepted khác implemented          |
-| examples/  | Dữ liệu mẫu/template tham khảo, không phải runtime hay acceptance đã pass |
-| reviews/   | Kết quả review và phạm vi đã kiểm chứng                                   |
-| workspace/ | Spec/plan chung trên Git; chỉ local/ là nháp cá nhân                      |
+## Thư mục nào dùng cho việc gì
 
-Kiến trúc hiện hành nằm ở ARCHITECTURE.md root. Không cần tạo một bản song song
-trong docs/architecture. Các gói triển khai auth/US cũ đã được dọn khỏi baseline.
+| Thư mục                                | Dùng để                                                                                                         | Trạng thái       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------- |
+| [reviews/](reviews/README.md)          | Việc đang làm: SPEC, PLAN, prompt, review code, quyết định và bàn giao                                          | **Đang dùng**    |
+| [rules/](rules/README.md)              | Quy tắc phải theo khi sửa code                                                                                  | **Đang dùng**    |
+| [guides/](#hướng-dẫn)                  | Cách làm: chạy máy cá nhân, deploy, seed, quy trình code với AI                                                 | **Đang dùng**    |
+| [decisions/](#quyết-định-kỹ-thuật-adr) | Vì sao chọn một hướng kỹ thuật (ADR)                                                                            | **Đang dùng**    |
+| `generated/`                           | [Danh sách route](generated/routes.md), [đồ thị module](generated/module-graph.md); do lệnh sinh, không sửa tay | **Đang dùng**    |
+| `examples/`                            | Tệp mẫu để tham khảo hoặc thử nhập                                                                              | **Đang dùng**    |
+| [workspace/](workspace/README.md)      | Spec và plan của các luồng làm trước 17/11/2026                                                                 | Lịch sử, chỉ đọc |
+| [roadmap.md](roadmap.md)               | Tiến độ theo nhóm G0–G10 của giai đoạn đó                                                                       | Lịch sử, chỉ đọc |
 
-## Hướng dẫn vận hành
+## `workspace/` là gì
 
-- [Bootstrap tổ chức và Super Admin trên VPS](guides/bootstrap-installation.md): nguồn hướng dẫn chính cho wrapper,
-  `.env.bootstrap`, copy file, cài đầu tiên, kiểm tra và các lần deploy sau.
-- [Seed demo](guides/seed.md): `pnpm ops:seed`, fixture v2, local/VPS wrappers and one-time rebuild runbook.
+Thư mục này giữ phần thiết kế và bàn giao của **các luồng cũ đã làm xong** (tháng 10 tới 17/11/2026). Từ đó tới nay, sau
+các lần review và góp ý, nhiều luồng và nghiệp vụ đã được sửa lại: thiết kế lại W1–W8, bỏ ân hạn thu hồi, luật Request mới,
+quyền theo vai, đổi gói tại chỗ… Vì vậy:
 
-- [Container, PostgreSQL roles và deploy](guides/containers.md): chuẩn bị hạ tầng, backup, migration và phục hồi release.
-- [Tài khoản dịch vụ còn lại sau migration chuyển đổi](guides/service-account-conversion.md): đọc `ops:preflight`, lý do giữ dòng và chạy lại file migration.
+- Không lấy spec trong `workspace/` làm căn cứ nghiệp vụ hoặc hợp đồng API hiện hành.
+- Không tạo hạng mục mới ở đó. Việc mới đặt trong `reviews/packages/<chủ-đề>-<ngày>/`.
+- Thư mục được giữ lại vì ADR, guides và báo cáo cũ còn dẫn link tới; chỉ mở khi cần tra lý do của code cũ.
 
-## Quyết định còn áp dụng
+## Tìm thông tin hiện hành
 
-- [Modular monolith](decisions/0001-modular-monolith.md).
-- [Zod và auth mặc định chặn](decisions/0002-zod-http-contract-and-auth-defaults.md).
-- [Flat feature layout](decisions/0003-flat-feature-module-layout.md).
-- [Error contract và request ID](decisions/0004-error-contract-availability-and-request-id-trust.md).
-- [Constraint ngoài Prisma](decisions/0005-database-constraints-outside-prisma.md).
-- [Money](decisions/0007-money-representation.md): Accepted; implement ở `src/core/money` từ lát `g3-money-and-exchange-rates`
-  (PR #14) — annotation trạng thái 22/10/2026 trong ADR; chưa Owner review implementation.
+| Cần biết                                        | Xem                                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Nghiệp vụ đang áp dụng                          | Repo `Docs`: quyết định `QĐ` → BRD → phạm vi → User Stories. Lệch với tài liệu trong repo này thì theo repo `Docs`       |
+| Quyết định khi làm từng đợt (`D12-…` → `D22-…`) | [Sổ quyết định](reviews/coordinator/2026-12-13/DECISIONS.md)                                                             |
+| Việc đang làm, ai làm gì                        | Bàn giao mới nhất trong [reviews/coordinator](reviews/README.md#coordinator--chat-điều-phối)                             |
+| Việc còn nợ                                     | [BACKLOG](reviews/backlog/BACKLOG.md)                                                                                    |
+| API có những route nào                          | [routes](generated/routes.md), `openapi.json`, README của từng module trong `src/modules/`                               |
+| Một đợt code đi từ SPEC tới merge thế nào       | [Quy trình code với AI](guides/quy-trinh-code-ai.md), [mẫu checklist review](reviews/templates/REVIEW-CODE-CHECKLIST.md) |
 
-## Quyết định đề xuất (chưa Accepted)
+## Hướng dẫn
 
-- [Thiết kế đề xuất lịch sử AI dùng MongoDB](workspace/proposals/ai-history-mongodb/spec.md) — draft 13/11/2026;
-  BE sở hữu dữ liệu và phân quyền, AI service tiếp tục stateless. Chưa implement hoặc thay thế baseline lưu trữ hiện hành.
-- [Xác thực nội bộ, phiên và quy ước persistence vùng danh tính](decisions/0011-internal-authentication-and-sessions.md) — Proposed; chờ dev review/Accepted.
-- [Gửi thư vòng đời tài khoản: outbox, thư viện SMTP, dispatcher](decisions/0012-account-email-delivery.md) — Proposed; chờ dev review/Accepted.
-- [Ba ngữ cảnh `catalog`, `finance`, `licensing` thay mẫu catalog cũ](decisions/0013-catalog-finance-licensing-contexts.md) — Proposed; chờ Owner review/Accepted.
-- [API mount lại kho đối tượng cho tệp của hợp đồng](decisions/0014-object-storage-mounted-for-contract-documents.md) — Proposed; chờ Owner review/Accepted.
-- [Ngữ cảnh `requests` (C4) cho Request, bước duyệt và định tuyến](decisions/0015-requests-context.md) — Proposed; chờ Owner review/Accepted.
-- [Ngữ cảnh `budgets` (C5) cho đề xuất và phiên bản ngân sách](decisions/0016-budgets-context.md) — Proposed; chờ Owner review/Accepted.
-- [Ngữ cảnh `personnel` (C2) cho vòng đời nhân sự](decisions/0017-personnel-context.md) — Proposed; chờ Owner review/Accepted.
-- [Các sweeper theo giờ vẫn chạy trong tiến trình API](decisions/0018-sweepers-stay-in-the-api-process.md) — Proposed; chờ Owner review/Accepted.
+- **Bắt đầu:** [dev mới](guides/huong-dan-dev-moi.md) · [chạy trên máy cá nhân](guides/chay-local.md) ·
+  [chi tiết lúc chạy](guides/runtime-details.md) · [công cụ AI](guides/ai-tools.md)
+- **Vận hành:** [cài lần đầu trên VPS](guides/bootstrap-installation.md) · [container, vai PostgreSQL, deploy](guides/containers.md) ·
+  [kho khóa license](guides/license-key-vault.md) · [chuyển tài khoản dịch vụ](guides/service-account-conversion.md)
+- **Dữ liệu demo:** [seed](guides/seed.md) · [bộ dữ liệu demo](guides/demo-dataset.md)
+- **AI hỗ trợ duyệt:** [các tính năng AI và cách dùng](guides/ai-features-usage.md)
 
-Trạng thái triển khai của các lát dùng hai ADR trên nằm ở [roadmap](roadmap.md). Số ADR bị khuyết không cần đánh lại.
-Định hướng tài khoản/mật khẩu + JWT hiện ghi ở ARCHITECTURE; spec/plan từng lát ở [workspace](workspace/README.md).
+Deploy bản có migration mới lên DB demo đang có dữ liệu cũ: đọc runbook của đợt đó trong `reviews/coordinator/` **trước khi**
+merge vào `main`.
 
-[Rules](rules/README.md) · [Tests](../test/README.md) · [Scripts](../scripts/README.md)
+## Quyết định kỹ thuật (ADR)
 
-[Quy trình thiết kế](workspace/README.md) · [Roadmap](roadmap.md) · [Nguồn BRD/US](workspace/sources.md)
+Accepted là Owner đã chấp nhận. Proposed là chờ Owner chấp nhận, kể cả khi code đã chạy theo. Số ADR khuyết không đánh lại.
 
-[Giao việc theo G và bộ prompt dùng lại](workspace/prompts/README.md): dùng cho dev tự làm hoặc dùng AI, gồm tin nhắn
-giao một phần G/một G/hai G và các bước thiết kế, audit, implement, validate, bàn giao.
+| ADR                                                                        | Nội dung                                                | Trạng thái |
+| -------------------------------------------------------------------------- | ------------------------------------------------------- | ---------- |
+| [0001](decisions/0001-modular-monolith.md)                                 | Modular monolith                                        | Accepted   |
+| [0002](decisions/0002-zod-http-contract-and-auth-defaults.md)              | Hợp đồng HTTP bằng Zod, mặc định chặn khi chưa xác thực | Accepted   |
+| [0003](decisions/0003-flat-feature-module-layout.md)                       | Bố cục module theo chức năng                            | Accepted   |
+| [0004](decisions/0004-error-contract-availability-and-request-id-trust.md) | Hợp đồng lỗi và request ID                              | Accepted   |
+| [0005](decisions/0005-database-constraints-outside-prisma.md)              | Ràng buộc DB ngoài Prisma                               | Accepted   |
+| [0007](decisions/0007-money-representation.md)                             | Cách lưu tiền                                           | Accepted   |
+| [0011](decisions/0011-internal-authentication-and-sessions.md)             | Xác thực nội bộ và phiên                                | Proposed   |
+| [0012](decisions/0012-account-email-delivery.md)                           | Gửi thư vòng đời tài khoản                              | Proposed   |
+| [0013](decisions/0013-catalog-finance-licensing-contexts.md)               | Ba ngữ cảnh `catalog`, `finance`, `licensing`           | Proposed   |
+| [0014](decisions/0014-object-storage-mounted-for-contract-documents.md)    | Kho đối tượng cho tệp hợp đồng                          | Proposed   |
+| [0015](decisions/0015-requests-context.md)                                 | Ngữ cảnh `requests`                                     | Proposed   |
+| [0016](decisions/0016-budgets-context.md)                                  | Ngữ cảnh `budgets`                                      | Proposed   |
+| [0017](decisions/0017-personnel-context.md)                                | Ngữ cảnh `personnel`                                    | Proposed   |
+| [0018](decisions/0018-sweepers-stay-in-the-api-process.md)                 | Job theo giờ chạy trong tiến trình API                  | Proposed   |
+| [0019](decisions/0019-module-tiers-and-public-api.md)                      | Tầng module và cửa `public/`                            | Accepted   |
+| [0020](decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md)         | Redis cho rate-limit và hàng đợi BullMQ                 | Proposed   |
 
-## Review G0/G1
+Bản nháp chưa thành ADR: [lịch sử AI dùng MongoDB](workspace/proposals/ai-history-mongodb/spec.md) (13/11/2026, chưa làm).
 
-- [Review và remediation G0/1a/1b](reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md): lịch sử finding, bản sửa remediation, kết quả kiểm chứng và phần còn mở; không phải phê duyệt của dev.
+## Báo cáo nền tảng tháng 10/2026
 
-## Audit nền tảng
-
-- [Audit roadmap/API GAP và chia việc hai dev, 31/10/2026](reviews/foundation-oct/roadmap-and-api-gaps-2026-10-31/README.md): đối chiếu
-  G0–G6 với source, API cần sớm cho FE và hai list G8/G9/Mobile-BE; Owner giữ G7/Tools, bên AI giữ AI G10;
-  không phải nghiệm thu.
-- [Audit BE nền tảng 18/10/2026](reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md): gate trên revision được audit, finding, quyết định kỹ thuật Q1–Q9 của Owner và giới hạn chưa kiểm chứng; không phải phê duyệt của dev.
-- [Audit kiến trúc toàn bộ `src` H4.0, 19/10/2026](reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md): inventory, finding `A4-01` → `A4-23`, backlog lát nhỏ và quyết định kỹ thuật E1–E9 của Owner; không phải phê duyệt của dev.
-- [Review checkpoint CP-0A, 19/10/2026](reviews/foundation-oct/cp0-h1-h3c-checkpoint-review-2026-10-19/README.md): gate và review trước checkpoint `5aac33f`, manifest đường dẫn, finding `CP0-01` → `CP0-10`; không phải phê duyệt của dev.
-- [Kiểm kê chức năng BE và runbook kiểm thử API 20/10/2026](reviews/foundation-oct/be-api-manual-verification-2026-10-20/README.md): trạng thái G/US, checklist 60 operation, seed account/role, lệnh vận hành và thứ tự test tay trên HEAD `9a7164a`; không phải nghiệm thu Story.
-
-## Review G2–G4
-
-- [Hoàn tất G2–G4: kiểm kê, quyết định và kế hoạch, 21/10/2026](reviews/foundation-oct/g2-g4-completion-2026-10-21/README.md): báo cáo
-  của tác giả PR #14 trên Docs `9416fe0`; claim, D1–D4 và Q1–Q8 được đối chiếu với baseline Docs `72e1480` ở
-  [business-baseline-impact-2026-10-22](workspace/items/business-baseline-impact-2026-10-22/spec.md#đối-chiếu-pr-14-và-trạng-thái-hiện-hành-theo-baseline-mới);
-  không phải nghiệm thu Story, D1–D4/Q1–Q8 không phải quyết định Owner.
-- [Review hậu merge G0→G4 và contract collection/detail, 22/10/2026](reviews/foundation-oct/g0-g4-post-merge-review-2026-10-22/README.md):
-  disposition từng lát trên baseline Docs `72e1480`, gate trên cây cuối, ma trận 61 `GET`, finding bảo mật/migration/
-  transaction và gói remediation; không phải nghiệm thu Story.
-
-## Review dịch EN–VI
-
-- [Nghiên cứu và spike dịch nội dung động](reviews/foundation-oct/dynamic-content-translation-2026-10-15/README.md): kết quả chất lượng âm tính, trạng thái pending và các finding còn lại; không phải phê duyệt của dev.
+Các bản audit và review G0–G6 nằm ở [reviews/foundation-oct](reviews/README.md#foundation-oct--nền-tảng-tháng-102026-lịch-sử),
+đã đóng, chỉ để tra lịch sử.
