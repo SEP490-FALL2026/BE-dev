@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
+import { RuleSeatsRepo } from '../../../src/modules/licensing/assignment/rule-seats.repo';
+import { ExpiryQueueRepo } from '../../../src/modules/licensing/expiry/expiry-queue.repo';
+import { ExpiryReminderRepo } from '../../../src/modules/licensing/expiry/expiry-reminder.repo';
+import { ExpiryRenewalWindowRepo } from '../../../src/modules/licensing/expiry/expiry-renewal-window.repo';
+import { ExpiryRevocationRepo } from '../../../src/modules/licensing/expiry/expiry-revocation.repo';
+import { RevocationReadRepo } from '../../../src/modules/licensing/provisioning/revocation-read.repo';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { AssignmentNotOpenError } from '../../../src/modules/licensing/public/licensing.errors';
 import { SubscriptionRenewalSeatRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-seat.repo';
@@ -60,6 +66,7 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
       priceCollab?: string;
       priceFull?: string;
       lExpectedEnd?: string | null;
+      bExpectedEnd?: string | null;
       holder?: Person;
       bTermMonths?: number | null;
     } = {},
@@ -155,11 +162,11 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
     const reqBId = h.dataOf<{ request: { id: string } }>(resB).request.id;
     await h.ctx.sql.query(
       `UPDATE access_requests SET branch = 'PAID_IN_CATALOG', state = 'AWAITING_EXECUTION', submitted_at = '2026-12-20T00:00:00Z',
-        term_months = NULL, expected_end_date = NULL, term_until_year_end = false,
+        term_months = NULL, expected_end_date = $4::date, term_until_year_end = false,
         pricing_status = 'PRICED', price_kind = 'RECURRING', budget_year = 2026,
         amount_months = 1, amount_minor = $2, next_year_amount_minor = $3, amount_currency = 'VND', unit_price_minor = $2, monthly_price_minor = $2, billing_cycle = 'MONTHLY'
        WHERE id = $1`,
-      [reqBId, pF, (BigInt(pF) * 12n).toString()],
+      [reqBId, pF, (BigInt(pF) * 12n).toString(), opts.bExpectedEnd ?? null],
     );
     return {
       planCollab,
@@ -466,5 +473,50 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
       [f.reqBId],
     );
     expect(relB).toEqual([{ reason: 'LATE_GRANT', amount_minor: '80000' }]);
+  });
+
+  it('VD-43: RuleSeatsRepo, four expiry repos, and RevocationReadRepo seat counts exclude pending N', async () => {
+    setDay('2026-12-17');
+    const f = await makeFixture({ bExpectedEnd: '2026-12-31' });
+    const asgNId = h.dataOf<{ task: { assignmentId: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task
+      .assignmentId;
+    const nEnd = (
+      await q1<{ expected_end_date: string | null }>(
+        `SELECT expected_end_date::text FROM license_assignments WHERE id = $1`,
+        [asgNId],
+      )
+    ).expected_end_date;
+    expect(nEnd).toBe('2026-12-31');
+
+    const openSeats = await h.ctx.app
+      .get(RuleSeatsRepo, { strict: false })
+      .listOpen({ asOf: '2026-12-17', employeeIds: [f.holder.employeeId] });
+    expect(openSeats.map((s) => s.assignmentId)).toEqual([f.asgLId]);
+
+    const rightsToAsk = await h.ctx.app
+      .get(ExpiryRevocationRepo, { strict: false })
+      .rightsToAsk('2027-01-01', null, 500);
+    expect(rightsToAsk.some((r) => r.assignmentId === asgNId)).toBe(false);
+
+    const expired = await h.ctx.app.get(ExpiryQueueRepo, { strict: false }).expired('2027-01-01');
+    expect(expired.some((r) => r.assignmentId === asgNId)).toBe(false);
+
+    const reminders = await h.ctx.app
+      .get(ExpiryReminderRepo, { strict: false })
+      .candidates({ from: '2026-12-20', to: '2027-01-05' }, 500);
+    expect(reminders.some((r) => r.assignmentId === asgNId)).toBe(false);
+
+    const renewalWindows = await h.ctx.app
+      .get(ExpiryRenewalWindowRepo, { strict: false })
+      .candidates('2026-12-25', 14, 500);
+    expect(renewalWindows.some((r) => r.assignmentId === asgNId)).toBe(false);
+
+    const revRead = h.ctx.app.get(RevocationReadRepo, { strict: false });
+    expect((await revRead.countPersonalSeats([f.holder.employeeId], '2026-12-17')).get(f.holder.employeeId)).toBe(1);
+    expect(
+      (await revRead.countPersonalSeatsWithoutCompletedTask([f.holder.employeeId], '2026-12-17')).get(
+        f.holder.employeeId,
+      ),
+    ).toBe(1);
   });
 });

@@ -80,6 +80,7 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
     planId: string,
     switchFromAssignmentId: string,
     monthlyMinor = 310000n,
+    expectedEndDate: string | null = null,
   ): Promise<string> {
     const res = await request(h.server())
       .post('/api/v1/access-requests')
@@ -89,9 +90,9 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
     const id = h.dataOf<{ request: { id: string } }>(res).request.id;
     await h.ctx.sql.query(
       `UPDATE access_requests SET state = 'AWAITING_EXECUTION', pricing_status = 'PRICED', price_kind = 'RECURRING', budget_year = 2026,
-        amount_months = 1, amount_minor = $2, amount_currency = 'VND', unit_price_minor = $2, monthly_price_minor = $2, billing_cycle = 'MONTHLY'
+        expected_end_date = $3::date, amount_months = 1, amount_minor = $2, amount_currency = 'VND', unit_price_minor = $2, monthly_price_minor = $2, billing_cycle = 'MONTHLY'
        WHERE id = $1`,
-      [id, monthlyMinor.toString()],
+      [id, monthlyMinor.toString(), expectedEndDate],
     );
     return id;
   }
@@ -109,6 +110,9 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
       seatCounting?: 'FIXED' | 'MEMBERS';
       withCommitments?: boolean;
       lExpectedEnd?: string | null;
+      bExpectedEnd?: string | null;
+      noticeDeadline?: string;
+      twoLinesOnly?: boolean;
     } = {},
   ): Promise<SubFixture> {
     const appId = await declareApplication(h.ctx, h.it1.accessToken, {
@@ -158,6 +162,7 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
             commitmentTermMonths: 12,
             startDate: '2026-01-01',
             endDate: '2026-12-31',
+            ...(opts.noticeDeadline ? { noticeDeadline: opts.noticeDeadline } : {}),
             lines: [
               {
                 planId: planCollab,
@@ -165,7 +170,9 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
                 quantity: opts.seatsCollab ?? 2,
               },
               { planId: planFull, monthlyUnitPrice: { amount: pF, currency: 'VND' }, quantity: opts.seatsFull ?? 1 },
-              { planId: planThird, monthlyUnitPrice: { amount: '310000', currency: 'VND' }, quantity: 2 },
+              ...(opts.twoLinesOnly
+                ? []
+                : [{ planId: planThird, monthlyUnitPrice: { amount: '310000', currency: 'VND' }, quantity: 2 }]),
             ],
           };
     const subId = h.dataOf<{ id: string }>(
@@ -239,7 +246,7 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
       );
     }
 
-    const reqBId = await insertSwitchRequest(holder, planFull, asgLId, BigInt(pF));
+    const reqBId = await insertSwitchRequest(holder, planFull, asgLId, BigInt(pF), opts.bExpectedEnd ?? null);
     if (opts.withCommitments) {
       await seedCommitment(reqAId, 2026, BigInt(pC), [12]);
       await seedCommitment(reqBId, 2026, BigInt(pF), [12]);
@@ -481,14 +488,28 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
     ).toBe('ACCOUNT_DIFFERS');
   });
 
+  async function expectUnchanged(asgLId: string, asgNId: string, taskId: string, lValidUntil: string | null = null) {
+    const [l, n, t] = await Promise.all([
+      q1<{ valid_until: string | null }>(`SELECT valid_until::text FROM license_assignments WHERE id = $1`, [asgLId]),
+      q1<{ granted_on: string | null }>(`SELECT granted_on::text FROM license_assignments WHERE id = $1`, [asgNId]),
+      q1<{ status: string }>(`SELECT status::text FROM provisioning_tasks WHERE id = $1`, [taskId]),
+    ]);
+    expect([l.valid_until, n.granted_on, t.status]).toEqual([lValidUntil, null, 'IN_PROGRESS']);
+  }
+
   it('VD-6 & VD-7: refuses completion while RETURN on L is open (409 BUSY), and completes as case (ii) NOTHING_TO_REVOKE once RETURN finished', async () => {
     setDay('2026-12-17');
     const f = await makeFixture({ withCommitments: true });
-    const taskId = h.dataOf<{ task: { id: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task.id;
+    const { id: taskId, assignmentId: asgNId } = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await openGrant(f.reqBId, f.subId).expect(201),
+    ).task;
 
     setDay('2026-12-18');
     const revTaskId = await openReturnOn(f.asgLId, f.holder);
-    expect(h.codeOf(await completeGrant(taskId, 409))).toBe('PROVISIONING.SWITCH_SOURCE_BUSY');
+    const res6 = await completeGrant(taskId, 409);
+    expect(h.codeOf(res6)).toBe('PROVISIONING.SWITCH_SOURCE_BUSY');
+    expect(errDetails<{ reason: string }>(res6).reason).toBe('REVOCATION_OPEN');
+    await expectUnchanged(f.asgLId, asgNId, taskId);
 
     await completeRevocation(revTaskId);
     setDay('2026-12-19');
@@ -654,28 +675,110 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
       'NEXT_PERIOD_RECORDED',
     );
 
-    const f14b = await makeFixture();
-    const t14b = h.dataOf<{ task: { id: string } }>(await openGrant(f14b.reqBId, f14b.subId).expect(201)).task.id;
-    await insertDraftNextSub(f14b.planCollab, f14b.subId);
+    const f14b = await makeFixture({
+      seatsCollab: 2,
+      seatsFull: 2,
+      lExpectedEnd: '2026-12-31',
+      bExpectedEnd: '2026-12-31',
+      noticeDeadline: '2026-12-25',
+      twoLinesOnly: true,
+    });
+    const [empF, empG] = [await h.staff(dept, nextCode('VD14F')), await h.staff(dept, nextCode('VD14G'))];
+    const [asgPId, asgQId] = [randomUUID(), randomUUID()];
+    for (const [id, planId, empId, acc] of [
+      [asgPId, f14b.planCollab, empF.employeeId, `${nextCode('p14').toLowerCase()}@acme.vn`],
+      [asgQId, f14b.planFull, empG.employeeId, `${nextCode('q14').toLowerCase()}@acme.vn`],
+    ] as const) {
+      await h.ctx.sql.query(
+        `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          normalized_account_identifier, valid_from, valid_from_basis, granted_on, expected_end_date, created_by_app_user_id)
+         VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, lower($6), '2026-12-01', 'ACTUAL', '2026-12-01', NULL, $7)`,
+        [id, h.seed.organizationId, planId, f14b.subId, empId, acc, h.it1.appUserId],
+      );
+    }
+    const { id: t14b, assignmentId: n14b } = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await openGrant(f14b.reqBId, f14b.subId).expect(201),
+    ).task;
+    expect(
+      (
+        await q1<{ expected_end_date: string | null }>(
+          `SELECT expected_end_date::text FROM license_assignments WHERE id = $1`,
+          [n14b],
+        )
+      ).expected_end_date,
+    ).toBe('2026-12-31');
+
+    setDay('2026-12-19');
+    await request(h.server())
+      .post('/api/v1/subscription-renewals')
+      .set(h.as(h.it1))
+      .send({
+        subscriptionId: f14b.subId,
+        lines: [
+          { subscriptionLineId: f14b.lineCollabId, quantity: 1 },
+          { subscriptionLineId: f14b.lineFullId, quantity: 1 },
+        ],
+        outcome: 'AS_DECIDED',
+        nextPeriod: {
+          billingCycle: 'ANNUAL',
+          startDate: '2027-01-01',
+          endDate: '2027-12-31',
+          autoRenew: false,
+          allowsMidTermReduction: false,
+          lines: [
+            {
+              subscriptionLineId: f14b.lineCollabId,
+              quantity: 1,
+              monthlyUnitPrice: { amount: '310000', currency: 'VND' },
+            },
+            {
+              subscriptionLineId: f14b.lineFullId,
+              quantity: 1,
+              monthlyUnitPrice: { amount: '310000', currency: 'VND' },
+            },
+          ],
+        },
+      })
+      .expect(201);
+    const nextSubId = (
+      await q1<{ id: string }>(`SELECT id FROM subscriptions WHERE renewed_from_id = $1`, [f14b.subId])
+    )?.id;
+    expect(nextSubId).toBeTruthy();
+    const carriedPreds = (
+      await q<{ predecessor_id: string }>(`SELECT predecessor_id FROM license_assignments WHERE subscription_id = $1`, [
+        nextSubId,
+      ])
+    )
+      .map((r) => r.predecessor_id)
+      .sort();
+    expect(carriedPreds).toEqual([asgPId, asgQId].sort());
+
     setDay('2026-12-20');
     const res14b = await completeGrant(t14b, 409);
     expect(h.codeOf(res14b)).toBe('PROVISIONING.SWITCH_SOURCE_CHANGED');
     expect(errDetails<{ reason: string }>(res14b).reason).toBe('NEXT_PERIOD_RECORDED');
+    await expectUnchanged(f14b.asgLId, n14b, t14b);
 
     setDay('2026-12-17');
     const f14c = await makeFixture();
-    const t14c = h.dataOf<{ task: { id: string } }>(await openGrant(f14c.reqBId, f14c.subId).expect(201)).task.id;
+    const { id: t14c, assignmentId: n14c } = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await openGrant(f14c.reqBId, f14c.subId).expect(201),
+    ).task;
     await h.ctx.sql.query(`UPDATE license_assignments SET valid_until = '2026-12-31'::date WHERE id = $1`, [
       f14c.asgLId,
     ]);
     setDay('2026-12-20');
     expect(errDetails<{ reason: string }>(await completeGrant(t14c, 409)).reason).toBe('ENDS_LATER');
+    await expectUnchanged(f14c.asgLId, n14c, t14c, '2026-12-31');
 
     setDay('2026-12-17');
     const f14d = await makeFixture();
-    const t14d = h.dataOf<{ task: { id: string } }>(await openGrant(f14d.reqBId, f14d.subId).expect(201)).task.id;
+    const { id: t14d, assignmentId: n14d } = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await openGrant(f14d.reqBId, f14d.subId).expect(201),
+    ).task;
     await insertCarry(f14d.planCollab, await insertDraftNextSub(f14d.planCollab), f14d.holder.employeeId, f14d.asgLId);
     setDay('2026-12-20');
     expect(errDetails<{ reason: string }>(await completeGrant(t14d, 409)).reason).toBe('CARRIED');
+    await expectUnchanged(f14d.asgLId, n14d, t14d);
   });
 });

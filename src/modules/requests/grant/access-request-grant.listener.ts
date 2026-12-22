@@ -102,7 +102,7 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
   /**
    * Records grant outcome (`COMPLETED`/`FAILED`) and settles financial side effects in lock order:
    * - `FAILED`: releases request commitment (`GRANT_FAILED`).
-   * - `COMPLETED` with in-place switch (`SPEC-S 2.0 §5.5`): locks commitments (`lockInPlaceCommitments`)
+   * - `COMPLETED` with in-place switch (`SPEC-S 2.0 §5.4`): locks commitments (`lockInPlaceCommitments`)
    *   before `afterGrant`, `settleOutcomeEffects`, and `afterInPlaceSwitch`.
    */
   async reportOutcome(
