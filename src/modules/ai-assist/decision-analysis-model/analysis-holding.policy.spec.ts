@@ -128,7 +128,7 @@ describe('analysis G4-FIX F6 relations (VD-F11..F14b2, VD-F13d, VD-F17..F17c)', 
     expect(f17b).toMatchObject({
       code: 'DUP_HELD',
       level: 'ASK_MORE',
-      aiReading: expect.objectContaining({ relation: 'CONTRADICTS' }),
+      aiReading: { relation: 'CONTRADICTS', quote: 'không có công cụ thiết kế', quoteB: null },
     });
 
     const ctx = composeAnalysisContext([base]);
@@ -139,8 +139,9 @@ describe('analysis G4-FIX F6 relations (VD-F11..F14b2, VD-F13d, VD-F17..F17c)', 
       questions: Object.fromEntries(ctx.wire.questionSlots.map((s) => [s.slot, 'Bạn đã dùng Canva chưa?'])),
     });
     const stored = toStoredReadings(ctx, checked!);
-    const rel = stored.relations.find((r) => r.factCode === 'SAME_GROUP_HELD');
-    expect(rel).toMatchObject({ relation: 'SILENT', quote: null });
+    expect(stored.relations).toEqual([
+      { requestId: 'req-1', factCode: 'SAME_GROUP_HELD', lineEmployeeId: null, relation: 'SILENT', quote: null },
+    ]);
     const card = ruleAnalysisOf(base, {
       reason: 'NO_TASK',
       facts: [{ factCode: 'SAME_GROUP_HELD', relation: 'SILENT' }],
@@ -188,6 +189,92 @@ describe('analysis G4-FIX F6 relations (VD-F11..F14b2, VD-F13d, VD-F17..F17c)', 
     );
     expect(res?.relations.R001_F01.relation).toBe('CONTRADICTS');
     expect(res?.relations.R001_F02.relation).toBe('SILENT');
+  });
+
+  it('keeps "đề nghị sử dụng Figma" as SILENT instead of AFFIRMED', () => {
+    const ctx = makeContext({
+      id: 'REV-3',
+      code: 'SAME_GROUP_HELD',
+      label: 'Đang giữ Figma',
+      softwareName: 'SketchPad',
+      planName: 'Pro',
+      reason: 'Em đề nghị sử dụng Figma để làm wireframe.',
+      replyNote: null,
+      quote: 'Em đề nghị sử dụng Figma',
+      models: ['CONTRADICTS'],
+      expect: 'SILENT',
+    });
+    const res = postCheck(ctx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONTRADICTS', quote: 'Em đề nghị sử dụng Figma' } },
+      pairs: {},
+      questions: {},
+    });
+    expect(res?.relations.R001_F01.relation).toBe('SILENT');
+  });
+
+  it('checks semicolon-separated exception clause in general denial before returning CONTRADICTS', () => {
+    const ctx = makeContext({
+      id: 'REV-4',
+      code: 'SAME_GROUP_HELD',
+      label: 'Đang giữ Figma',
+      softwareName: 'SketchPad',
+      planName: 'Pro',
+      reason: 'Em không có công cụ nào; ngoại trừ Figma.',
+      replyNote: null,
+      quote: 'Em không có công cụ nào',
+      models: ['CONTRADICTS'],
+      expect: 'SILENT',
+    });
+    const res = postCheck(ctx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONTRADICTS', quote: 'Em không có công cụ nào' } },
+      pairs: {},
+      questions: {},
+    });
+    expect(res?.relations.R001_F01.relation).toBe('SILENT');
+  });
+
+  it('matches tool names wrapped in single quotes for both denial and affirmation', () => {
+    const deniedCtx = makeContext({
+      id: 'REV-5a',
+      code: 'SAME_GROUP_HELD',
+      label: 'Đang giữ PlanBoard',
+      softwareName: 'SketchPad',
+      planName: 'Pro',
+      reason: "I don't have 'PlanBoard' yet.",
+      replyNote: null,
+      quote: "I don't have 'PlanBoard'",
+      models: ['CONTRADICTS'],
+      expect: 'CONTRADICTS',
+    });
+    const denied = postCheck(deniedCtx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONTRADICTS', quote: "I don't have 'PlanBoard'" } },
+      pairs: {},
+      questions: {},
+    });
+    expect(denied?.relations.R001_F01.relation).toBe('CONTRADICTS');
+
+    const affirmedCtx = makeContext({
+      id: 'REV-5b',
+      code: 'SAME_GROUP_HELD',
+      label: 'Đang giữ PlanBoard',
+      softwareName: 'SketchPad',
+      planName: 'Pro',
+      reason: "I use 'PlanBoard' daily.",
+      replyNote: null,
+      quote: "I use 'PlanBoard'",
+      models: ['CONTRADICTS'],
+      expect: 'CONSISTENT',
+    });
+    const affirmed = postCheck(affirmedCtx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONTRADICTS', quote: "I use 'PlanBoard'" } },
+      pairs: {},
+      questions: {},
+    });
+    expect(affirmed?.relations.R001_F01.relation).toBe('CONSISTENT');
   });
 });
 

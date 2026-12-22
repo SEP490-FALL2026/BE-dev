@@ -223,7 +223,9 @@ describe('analysis fingerprint', () => {
     expect(checked?.pairs.P01).toEqual({ relation: 'SAME', quoteA: 'Vẽ kho. Vẽ xưởng.', quoteB: 'Vẽ xưởng.' });
     const stored = toStoredReadings(ctx, checked!);
     expect(stored.pairs).toEqual([]);
-    expect(stored.tasks.filter((t) => t.requestId === 'req-a')).toEqual([]);
+    expect(stored.tasks).toEqual([
+      { purpose: 'STATES_TASK', quote: 'Vẽ xưởng.', requestId: 'req-b', lineEmployeeId: null },
+    ]);
   });
 
   it('handles reason consisting only of instructions without contract error and shows REASON_NO_TASK', () => {

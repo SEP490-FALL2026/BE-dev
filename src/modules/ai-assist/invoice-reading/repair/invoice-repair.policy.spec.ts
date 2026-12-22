@@ -172,4 +172,40 @@ describe('invoice G4-FIX F2 repairs (VD-F1c, VD-F3..F3m, VD-F4..F4f)', () => {
     expect(mapped.lines[6].quantity).toEqual({ status: 'NEEDS_CHECK', value: '2', reason: 'AMBIGUOUS' });
     expect(mapped.lines[0].quantity).toEqual({ status: 'VERIFIED', value: '2' });
   });
+
+  it('keeps taxTotal when a shorter aggregate tax line follows a longer tax line with the same amount', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'HÓA ĐƠN GTGT',
+          'Đơn vị tiền: VND',
+          'Plan Pro 1 4.200.000 4.200.000',
+          'Thuế môi trường 0% 0',
+          'Thuế GTGT 10% 420.000',
+          'Tổng thuế 420.000',
+          'Tổng cộng 4.620.000',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: { text: 'VND' },
+          subtotal: { text: '4.200.000' },
+          taxTotal: { text: '420.000' },
+          total: { text: '4.620.000' },
+          taxLines: [
+            { label: { text: 'Thuế GTGT 10%' }, rate: { text: '10%' }, amount: { text: '420.000' } },
+            { label: { text: 'Thuế môi trường 0%' }, rate: { text: '0%' }, amount: { text: '0' } },
+          ],
+        },
+        lines: [],
+      },
+      'vi',
+      '2026-12-18',
+    );
+    expect(mapped.fields.taxTotal).toEqual({ status: 'VERIFIED', value: '420000' });
+    expect(mapped.repairs).toBeUndefined();
+  });
 });

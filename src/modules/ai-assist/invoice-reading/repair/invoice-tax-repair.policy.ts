@@ -85,8 +85,7 @@ export function repairTaxHeader(
   repairTaxLabels(taxLines, repaired);
   const taxTotalText = header.taxTotal?.text.trim();
   if (taxLines.length < 2 || !taxTotalText) return;
-  const pattern = numberPattern(taxTotalText);
-  const matchingLines = sourceText.split(/\r?\n/u).filter((line) => pattern.test(fold(line, true)));
+  const matchingLines = sourceText.split(/\r?\n/u).filter((line) => numberPattern(taxTotalText).test(fold(line, true)));
   if (matchingLines.length === 0) return;
   if (matchingLines.every((line) => isSingleTaxLineOnly(line, taxTotalText, taxLines))) {
     repaired.set('taxTotal', header.taxTotal!.text);

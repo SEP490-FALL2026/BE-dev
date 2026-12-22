@@ -78,14 +78,16 @@ describe('decision-analysis background worker with a simulated model', () => {
       capturedContext = req.context;
       return Promise.resolve({
         contractVersion: '2',
+        invocationId: req.invocationId,
         modelId: 'simulated',
         modelRevision: 'v2',
         promptVersion: 'sim-v2',
-        schemaVersion: 'analysis-v2',
+        schemaVersion: 'ara-schema-v1',
         latencyMs: 5,
         usage: { promptTokens: 10, completionTokens: 10 },
         parseStatus: 'OK',
-        rawText: '{}',
+        promptText: '',
+        rawResponse: '{}',
         parsed: {
           readings: Object.fromEntries(
             req.context.requests.map((r) => [r.ref, { purpose: 'STATES_TASK', quote: cleanQuote }]),

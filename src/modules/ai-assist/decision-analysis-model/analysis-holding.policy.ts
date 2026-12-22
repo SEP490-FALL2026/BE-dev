@@ -100,9 +100,8 @@ const ACCENT_KEYWORDS: Readonly<Record<string, string>> = {
   chang: 'chẳng',
   dang: 'đang',
   da: 'đã',
-  de: 'để',
 };
-const ACCENTED_ONLY_UNMARKED_BLOCK = new Set(['dung', 'co', 'giu', 'cap', 'dang', 'da', 'de']);
+const ACCENTED_ONLY_UNMARKED_BLOCK = new Set(['dung', 'co', 'giu', 'cap', 'dang', 'da']);
 
 const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
 
@@ -114,12 +113,18 @@ interface WordSpan {
 }
 
 function wordSpansOf(folded: string): WordSpan[] {
-  return [...folded.matchAll(/[\p{L}\p{N}_']+/gu)].map((m) => ({
+  return [...folded.matchAll(/[\p{L}\p{N}_]+(?:'[\p{L}]+)?/gu)].map((m) => ({
     start: m.index,
     end: m.index + m[0].length,
     raw: m[0],
     norm: stripMarks(m[0]),
   }));
+}
+
+function matchesTargetWords(slice: readonly WordSpan[], targetWords: readonly string[]): boolean {
+  return slice.every(
+    (w, k) => w.norm === targetWords[k] || (k === targetWords.length - 1 && w.norm === `${targetWords[k]}'s`),
+  );
 }
 
 function replaceToolNames(folded: string, names: readonly string[]): string {
@@ -133,7 +138,7 @@ function replaceToolNames(folded: string, names: readonly string[]): string {
       const targetWords = target.split(' ');
       if (i + targetWords.length > spans.length) continue;
       const slice = spans.slice(i, i + targetWords.length);
-      if (!slice.every((w, k) => w.norm === targetWords[k])) continue;
+      if (!matchesTargetWords(slice, targetWords)) continue;
       const candidate = folded.slice(slice[0].start, slice.at(-1)!.end);
       if (!keepsPlanPrefix(candidate)) continue;
       matchedEnd = i + targetWords.length;
@@ -149,7 +154,7 @@ function replaceToolNames(folded: string, names: readonly string[]): string {
     out += folded.slice(pos, r.start) + TOOL_TOKEN;
     pos = r.end;
   }
-  return out + folded.slice(pos);
+  return (out + folded.slice(pos)).replace(/['"“”«»]\s*(__tool__)\s*['"“”«»]/gu, '$1');
 }
 
 function normalizeDungWord(raw: string, prevRaw: string): string {
@@ -157,12 +162,17 @@ function normalizeDungWord(raw: string, prevRaw: string): string {
   return raw === 'dụng' && (prevRaw === 'sử' || prevRaw === 'ứng') ? 'dung' : '_x_';
 }
 
-function normalizeKeywordWord(raw: string, prevRaw: string, hasMarks: boolean): string {
+function normalizeDeWord(raw: string, nextRaw: string): string {
+  return raw === 'để' || (raw === 'đề' && stripMarks(nextRaw) === 'nghi') ? 'de' : '_x_';
+}
+
+function normalizeKeywordWord(raw: string, prevRaw: string, nextRaw: string, hasMarks: boolean): string {
   if (raw === TOOL_TOKEN) return raw;
   const ascii = stripMarks(raw);
   if (ascii === 'not') return raw === 'not' ? 'not' : '_x_';
   if (!hasMarks) return ascii;
   if (ascii === 'dung') return normalizeDungWord(raw, prevRaw);
+  if (ascii === 'de') return normalizeDeWord(raw, nextRaw);
   const exact = ACCENT_KEYWORDS[ascii];
   if (!exact) return ascii;
   if (ascii !== raw) return raw === exact ? ascii : '_x_';
@@ -180,7 +190,8 @@ function prepareClause(clause: string, names: readonly string[]): string {
   for (let i = 0; i < spans.length; i += 1) {
     const cur = spans[i];
     const prevRaw = i > 0 ? spans[i - 1].raw : '';
-    out += withTool.slice(pos, cur.start) + normalizeKeywordWord(cur.raw, prevRaw, hasMarks);
+    const nextRaw = i + 1 < spans.length ? spans[i + 1].raw : '';
+    out += withTool.slice(pos, cur.start) + normalizeKeywordWord(cur.raw, prevRaw, nextRaw, hasMarks);
     pos = cur.end;
   }
   return out + withTool.slice(pos);
@@ -190,7 +201,7 @@ function isAffirmedMatchValid(prepared: string, matchIndex: number, matchText: s
   const beforeVerb = prepared.slice(0, matchIndex);
   if (DESIRE_BEFORE_VERB.test(beforeVerb)) return false;
   const toolOffset = matchIndex + matchText.lastIndexOf(TOOL_TOKEN);
-  const wordsBeforeTool = (prepared.slice(0, toolOffset).match(/[\p{L}\p{N}_']+/gu) ?? []).slice(-4);
+  const wordsBeforeTool = (prepared.slice(0, toolOffset).match(/[\p{L}\p{N}_]+(?:'[\p{L}]+)?/gu) ?? []).slice(-4);
   return !wordsBeforeTool.some((w) => NEG_BEFORE_TOOL.has(w) || w.endsWith("n't"));
 }
 

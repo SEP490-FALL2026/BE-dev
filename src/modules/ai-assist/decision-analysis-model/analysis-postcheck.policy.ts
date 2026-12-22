@@ -205,17 +205,23 @@ function isWholeAffirmedSentence(source: string, quote: string, names: readonly 
   );
 }
 
+function fullSentenceAround(source: string, at: number, end: number): string {
+  let start = at;
+  while (start > 0 && !/[.!?\n]/u.test(source[start - 1])) start -= 1;
+  let stop = end;
+  while (stop < source.length && !/[.!?\n]/u.test(source[stop])) stop += 1;
+  return source.slice(start, stop);
+}
+
 function generalDenialForOccurrence(source: string, at: number, end: number, factCode: string): RelationOutcome {
-  const sentences = splitSentenceSpans(source);
-  const sentence =
-    sentences.find((s) => s.start <= at && s.end >= end) ?? sentences.find((s) => s.start < end && s.end > at);
+  const sentence = fullSentenceAround(source, at, end).trim();
   if (!sentence) return 'SILENT';
   const lineStart = source.lastIndexOf('\n', at - 1) + 1;
   const rawLineEnd = source.indexOf('\n', end);
   const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
   const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
   const overlapping = spans.filter((s) => s.start < end - lineStart && s.end > at - lineStart);
-  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence.text));
+  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence));
   if (matching.length === 0) return 'SILENT';
   const allowed = matching.some((s) => {
     const subject = denialSubjectOf(s.text, []);
