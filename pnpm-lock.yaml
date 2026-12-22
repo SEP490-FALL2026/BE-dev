@@ -178,8 +178,8 @@ importers:
         specifier: ^3.4.2
         version: 3.9.6
       smtp-server:
-        specifier: 3.19.15
-        version: 3.19.15
+        specifier: 3.23.0
+        version: 3.23.0
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
@@ -2961,9 +2961,6 @@ packages:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
     engines: {node: '>= 0.10'}
 
-  ipv6-normalize@1.0.1:
-    resolution: {integrity: sha512-Bm6H79i01DjgGTCWjUuCjJ6QDo1HB96PT/xCYuyJUP9WFbVDrLSbG4EZCvOCun2rNswZb0c3e4Jt/ws795esHA==}
-
   is-arrayish@0.2.1:
     resolution: {integrity: sha512-zz06S8t0ozoDXMG+ube26zeCTNXcKIPJZJi8hBrF4idCLms4CG9QtK7qBl1boi5ODzFpjswb5JPmHCbMpjaYzg==}
 
@@ -3506,12 +3503,12 @@ packages:
     resolution: {integrity: sha512-D9UOmYG3UH1V+ENW56t5QXBwJw1YEY18ruVeus89Rw+SyIgjPkCO84bRzO3uNIYosJbNwiabWVn48o3uJLjxFQ==}
     engines: {node: '>=18'}
 
-  nodemailer@10.0.12:
-    resolution: {integrity: sha512-PQ46oNbNMuH/Sno7B5IWIU9etytwrO0xdTFvWXpIQFRXhBAXtzD48243AS+BCbQQTPD8y3fqUrgLn0tSo77gvg==}
-    engines: {node: '>=20.0.0'}
-
   nodemailer@10.1.7:
     resolution: {integrity: sha512-OQa6FDln5fLttmqSbjDiRYvFDOFNrBqfiOwHPlEbURil3b+vPB1v8xpi+Sp46drzNDlsTnNsS502vthmz56r4w==}
+    engines: {node: '>=20.0.0'}
+
+  nodemailer@10.6.10:
+    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -3994,8 +3991,8 @@ packages:
     resolution: {integrity: sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q==}
     engines: {node: '>=8'}
 
-  smtp-server@3.19.15:
-    resolution: {integrity: sha512-Hykfp8TLkNtJv9daFF96JIG2ilVyuFHKE9Gg4l6vIbCu6LQioXlTRocQUJ5qPhZqYEpt/cG8QHdBv4KNT5WUbQ==}
+  smtp-server@3.23.0:
+    resolution: {integrity: sha512-zaqXC4t206BqLJU2sQ4Jk/fUvukP7yGTOdYlH54/zLTWc9ZvNNS1IqIT37h3XnF7cV+eAfrpWCPOlyxDvta2pA==}
     engines: {node: '>=20.0.0'}
 
   source-map-support@0.5.13:
@@ -7619,8 +7616,6 @@ snapshots:
 
   ipaddr.js@1.9.1: {}
 
-  ipv6-normalize@1.0.1: {}
-
   is-arrayish@0.2.1: {}
 
   is-core-module@2.17.0:
@@ -8300,9 +8295,9 @@ snapshots:
 
   node-releases@2.0.53: {}
 
-  nodemailer@10.0.12: {}
-
   nodemailer@10.1.7: {}
+
+  nodemailer@10.6.10: {}
 
   normalize-path@3.0.0: {}
 
@@ -8777,10 +8772,9 @@ snapshots:
 
   slash@3.0.0: {}
 
-  smtp-server@3.19.15:
+  smtp-server@3.23.0:
     dependencies:
-      ipv6-normalize: 1.0.1
-      nodemailer: 10.0.12
+      nodemailer: 10.6.10
       punycode.js: 2.3.1
 
   source-map-support@0.5.13:
