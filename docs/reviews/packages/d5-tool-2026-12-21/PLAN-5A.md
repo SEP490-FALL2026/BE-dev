@@ -1,6 +1,6 @@
-# PLAN — Đợt 5A (làn B và làn T) — bản 1.6 — 22/12/2026
+# PLAN — Đợt 5A (làn B và làn T) — bản 1.7 — 22/12/2026
 
-> Đi cùng `SPEC-5A.md` 0.9.7. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên BE `dev` `657c21167884de49c31ec08663d165c5287da033` và Tool-SEP `main` `8d6283879917bfb5762a82c20b37335b99b05891`.
+> Đi cùng `SPEC-5A.md` 0.9.8. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên BE `dev` `657c21167884de49c31ec08663d165c5287da033` và Tool-SEP `main` `8d6283879917bfb5762a82c20b37335b99b05891`.
 
 **Mục tiêu:** Tool chỉ thu khi được phép, gửi bù đúng, không lẫn dữ liệu giữa hai người giữ máy; BE giữ số lớn nhất từng nhận và xét lại khuyến nghị thu hồi ngay khi có số mới.
 
@@ -95,6 +95,7 @@ def allowed_stores(tools) -> tuple[str, ...]    # claude → claude-projects; co
 def restrict_config(value, ticket, selected=None, home=None) -> dict   # cấu hình THÔ, không chạm đĩa: bỏ provider / store ngoài phạm vi;
     # nguồn khai `root`: so đường dẫn đã chuẩn hóa theo chữ với kho được phép, ngoài kho => bỏ, ghi "source_not_allowed"
 def inside_store(path, store, home=None) -> bool                  # gọi trong _dir sau resolve: đích thật còn trong đúng kho
+# validation.narrow_root(root, home=None, provider=None, *, store=None): có store thì chỉ xét kho đó; _dir và validate đều truyền
 def may_record(state_dir, runtime_dir, enrollment_id) -> bool     # gọi dưới state_lock, cho kết quả lượt: ID trùng binding và B, không CLOSED, không uninstalling
 def apply_window(config, ticket) -> dict                          # cấu hình đã nạp: since = max(since, ticket.since); hết cửa sổ => bỏ nguồn
 ```
@@ -170,12 +171,12 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 | T1a | Lệnh `scheduled-run --state DIR` bản tối thiểu: chạy cùng worker đã qua cổng. `desktop_cli` cũng nhận lệnh này (chuyển cho app khay như `desktop-upload`). `scheduled_upload.ps1` cả hai nhánh chỉ gọi nó và trả mã thoát; việc ghi `scheduled-upload-status.json`, kể cả trường hợp app khay ghi tiếp kết quả cuối, chuyển sang Python. `test_schedule` đổi trong cùng commit (`SPEC §3.1 D: script tự ghi trạng thái ⟹ Python ghi`) |
 | T1a | Mọi POST `/ai-usage-batches` thật gửi kèm `acceptFromAt` nguyên chuỗi từ vé, **cả hai nửa sau 413**; có test kiểm thân request. BE sau B0 trả 422 nếu thiếu. Xử lý 409, gửi bù, biên nhận vẫn ở T2 |
 | T1a | Trong cùng commit với dòng trên: bỏ dựng và gửi `ai-tool-status-snapshots` (VD-15b). `be_status.py` và test của nó giữ nguyên |
-| T1a | Bảng khóa ở SPEC §3.3 làm ngay từ T1a cho `local-report` (kể cả `--demo`), `be-upload`, `setup`, cài / sửa / gỡ hook, `claude-telemetry install` / `uninstall`, và kết quả lượt (`may_record`). `install_agy_invocation_hooks.main(..., lease_held=False)`: `check(repair=True)` truyền `True` vì `check_main` đã giữ `.Setup`; `try_initialize_hooks` → `initialize_packaged_hooks` cũng truyền `True` sau khi tự lấy `.Setup`. `try_initialize_hooks` chuyển ra khỏi `_refresh_once`, chạy sau khi worker nhả `.Refresh`; không lấy được `.Setup` ngay thì bỏ qua, lượt sau làm |
+| T1a | Bảng khóa ở SPEC §3.3 làm ngay từ T1a cho `local-report` (kể cả `--demo`), `be-upload`, `setup`, cài / sửa / gỡ hook, `claude-telemetry install` / `uninstall`, và kết quả lượt (`may_record`). `install_agy_invocation_hooks.main(..., lease_held=False)`: `check(repair=True)` truyền `True` vì `check_main` đã giữ `.Setup`; `try_initialize_hooks` → `initialize_packaged_hooks` cũng truyền `True` sau khi tự lấy `.Setup`, và nhận `ticket` của lượt để hỏi lại cổng. `try_initialize_hooks` chuyển ra khỏi `_refresh_once`, chạy sau khi worker nhả `.Refresh`; không lấy được `.Setup` ngay thì bỏ qua, lượt sau làm |
 | T1a | `agy_hook_health.check`, `self_test`, `--repair` mở ledger thật: hỏi cổng trước khi mở. `agy_account_usage.report_snapshot` cũng gọi `check` nên đi cùng cổng. App khay chỉ khởi `HookTask` khi cổng `ALLOW`, để máy chưa ghi danh không hiện lỗi hook |
 | T1a | `cleanup_after_success` đang xin `.Setup` khi worker giữ `.Refresh`, ngược thứ tự khóa của SPEC §3.1: tách phần cần `.Setup` ra chạy sau khi nhả `.Refresh` |
 | T1a | `desktop_errors.py`: thêm mọi `reason` ở mục Giao diện vào danh sách mã công khai của cả setup lẫn worker; giữ `accountsSkipped` khi đi qua `setup_failure_state`. T1b thêm `codex_quota_missing`; T1c thêm `rebind_required`, `wipe_incomplete`, `app_running`, `collector_busy` và các mã ghi danh của SPEC §3.3. Mỗi gói có test đưa mã từ tiến trình con tới trạng thái app khay |
 | T1b | Bước chuẩn bị hook sau lượt chạy: chỉ gọi khi `AGY_HOOKS` = có |
-| T1a | `setup.ps1`, `run_local_report.ps1`: lệnh `runtime-check` ngay sau khi có Python; trả `runtime_other_user` ⟹ dừng, in câu ở SPEC P21. `run_local_report.ps1` bỏ `Invoke-Item`, truyền `--open` trừ khi có `-NoOpen` |
+| T1a | `setup.ps1`, `run_local_report.ps1`: lệnh `runtime-check` ngay sau khi có Python; trả `runtime_other_user` ⟹ dừng, in câu ở SPEC P21. `run_local_report.ps1` bỏ `Invoke-Item`, truyền `--open` trừ khi có `-NoOpen`; các kiểm tra ở dòng 175–190 chuyển sang Python, chạy trước lần mở đầu tiên. `setup.ps1` từ chối `-VenvDir` trùng hoặc nằm trong `.runtime` |
 | T1b | `agy_cli_account.status_account` nhận `since`, bỏ ảnh chụp cũ hơn mốc. `agy_invocation_steps.py` **không sửa**: chỉ xem loại bước để tính chỉ số, không lưu nội dung, và chỉ chạy khi hook đã qua cổng (SPEC §3.1, đoạn mốc ghi danh) |
 | T1c | Worker kiểm `be-binding.json` trước khi lấy `.Refresh` và kiểm lại ngay sau khi có; lệch ⟹ nhả khóa, `rebind_required`, làm lại một lần. App khay gắn lại **trước** khi dựng `RefreshController`, vì lớp này mở `desktop.log` |
 | T1c | `close_enrollment` kèm hủy yêu cầu chờ và grant của `ControlBroker` thuộc lần ghi danh đã đóng |
@@ -200,8 +201,8 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 | T1a | `test_claude_integration`, `test_desktop_agent_selection`, `test_desktop_runtime` (`hooks-install`) | thêm phiên giả hợp lệ; thêm ca `--uninstall` vẫn chạy khi `DENY` |
 | T1a | `test_desktop_frozen` (`hooks-check`, `hooks-install`) | dựng phiên giả; thêm ca `DENY`; số của `agy-app` nay bằng 0 |
 | T1a | `test_agy_account_usage` (khóa của watcher), `test_desktop_integration` (danh sách lệnh) | lệnh theo dõi cũ trả `command_disabled`; xóa `watch`, `_watch`, `watcher_lock` cùng test của chúng, giữ `Ledger` và test |
-| T1a | `test_launcher`, `test_desktop_requests` (broker ghi kết quả) | lệnh `runtime-check` trước `local-report`; dựng binding và `enrollmentId` giả; thêm ca ID đổi ⟹ không ghi |
-| T1a | `test_desktop_coordination` | guard ghi `desktop-state.json` chỉ khi đang giữ khóa; ca worker đóng gói chuẩn bị hook không xin lại `.Setup` |
+| T1a | `test_launcher`, `test_desktop_requests` (broker ghi kết quả) | lệnh `runtime-check` trước `local-report`; trình mở giả kiểm thứ tự kiểm rồi mới mở, và ca `-NoOpen`; dựng binding và `enrollmentId` giả; thêm ca ID đổi ⟹ không ghi |
+| T1a | `test_desktop_coordination` | guard ghi `desktop-state.json` chỉ khi đang giữ khóa; ca worker đóng gói chuẩn bị hook không xin lại `.Setup`; đổi lần ghi danh giữa hai khóa ⟹ bỏ bước (VD-8k(e), phần không cần `enrollment.py`) |
 | T1a | `test_setup_script`, `test_portable_agy_package`, `test_agy_windows_attribution` | chưa ghi danh ⟹ `setup.ps1` bỏ qua bước hook và `doctor`, mã 0; ca có cài hook dùng phiên giả |
 | T1a | `test_desktop_worker`, `test_be_uploader` (chỉ usage, `acceptFromAt`), `test_desktop_setup`, `test_desktop_accounts` (`accountsSkipped`), `test_desktop_integration` (lỗi trước khi thu: không HTML, `report = null`), `test_schedule`, `test_agy_hook_health`, `test_desktop_cleanup` | theo SPEC §3.1 |
 | T1b | `test_desktop_accounts` (tự logout), `test_desktop_codex_status`, `test_desktop_frozen` | hỏi trước khi logout |
@@ -236,3 +237,4 @@ Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task gh
 | 1.4 | 22/12 | Theo `egm/12` và `D22-50`: ba loại khóa cho mọi đường mở `R`; lọc cấu hình thô trước lần dò kho; cách chọn `B`; tắt lệnh theo dõi cũ; Python ghi trạng thái lịch; tách `release_log`; phân rõ 8j–8m, 8p, 13b; E lần 1 không kiểm `G4` |
 | 1.5 | 22/12 | Theo `egm/13`: `may_record` cho kết quả lượt; chuẩn bị hook chạy sau khi nhả `.Refresh`; `restrict_config` xử lý nguồn khai `root`; 8m, 8p chia theo chữ cái; thêm `test_launcher` và phần broker vào T1a |
 | 1.6 | 22/12 | Theo `egm/14`: `inside_store`; guard và `test_desktop_coordination` vào T1a; `--open`; truyền khóa qua bước chuẩn bị hook của worker |
+| 1.7 | 22/12 | Theo `egm/15`, chỉ làn T: `narrow_root(store=…)`; vé của lượt cho bước chuẩn bị hook; kiểm trước `--open`; `-VenvDir` |
