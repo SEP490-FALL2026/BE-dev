@@ -217,7 +217,6 @@ export function toRight(seat: PersonalSeat, facts: { accessRunsOnUntil: string |
     plan: { id: seat.planId, name: seat.planName },
     provisioningType: seat.provisioningType,
     revocationNote: seat.revocationNote,
-    dataLossOnRemoval: seat.dataLossOnRemoval,
     grantReason: seat.grantReason,
     effectiveFrom: seat.effectiveFrom,
     validUntil: seat.validUntil,

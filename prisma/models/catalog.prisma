@@ -98,7 +98,6 @@ model Vendor {
   dictionaryGroup VendorGroup?              @relation(fields: [dictionaryGroupId], references: [id], onDelete: Restrict)
   applications    Application[]
   taxProfile      VendorTaxProfile?
-  assessments     AccessRequestAssessment[]
   invoices        Invoice[]
   contracts       Contract[]
   workspaces      Workspace[]
@@ -163,7 +162,6 @@ model Application {
   plans                     Plan[]
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
-  shortProposals              AccessRequestProposal[]     @relation("ProposalExistingApplication")
 
   @@unique([organizationId, dictionaryLineId])
   @@index([functionalGroupId])
@@ -223,7 +221,7 @@ model Plan {
   pricingModel      PricingModel?    @map("pricing_model")
   controlLevel      ControlLevel?    @map("control_level")
   revocationNote    String?          @map("revocation_note")
-  dataLossOnRemoval Boolean          @default(false) @map("data_loss_on_removal")
+  tier              String?          @db.VarChar(100)
   sharingPolicy     SharingPolicy?   @map("sharing_policy")
   // R-53: a K4 plan the company administers through a console of the vendor needs two admins there (QĐ-110k). Only K4 may be true (a CHECK).
   hasAdminConsole   Boolean          @default(false) @map("has_admin_console")
@@ -251,8 +249,6 @@ model Plan {
   poolGrantAvoidedCosts  PoolGrantAvoidedCost[]
   accessRequests         AccessRequest[]
   returnRequests         ReturnRequest[]
-  assessmentsEquivalent  AccessRequestAssessment[] @relation("AssessmentEquivalentPlan")
-  assessmentsAlternative AccessRequestAssessment[] @relation("AssessmentAlternativePlan")
   departmentSoftwareEntries   DepartmentSoftwareEntry[]
   departmentSoftwareProposals DepartmentSoftwareProposal[]
 
@@ -443,6 +439,7 @@ enum DocumentPurpose {
   SAAS_ISSUE_EVIDENCE
   LICENSE_KEY_EVIDENCE
   SEAT_CHANGE_EVIDENCE
+  ROLE_RIGHT_EVIDENCE
 }
 
 enum EvidenceOwnerKind {
@@ -453,6 +450,7 @@ enum EvidenceOwnerKind {
   SAAS_ISSUE
   LICENSE_KEY
   SUBSCRIPTION_LINE
+  LICENSE_ASSIGNMENT
 }
 
 enum DocumentStatus {
@@ -741,6 +739,7 @@ model LicenseLot {
   keys               LicenseKey[]
   charges            LicenseLotCharge[]
   purchaseInvoices   PurchaseInvoice[]
+  roleRightAssignments LicenseAssignment[]
 
   @@index([planId])
   @@index([workspaceId])

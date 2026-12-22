@@ -43,7 +43,7 @@ function pricingOf(request: NeedQueueRow['request'], units: ReadonlyMap<string, 
 }
 
 /** One row of the queue of the need steps: what the request is, how long the step may wait, and what the caller decides. */
-export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): NeedQueueItemWire {
+export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): Omit<NeedQueueItemWire, 'planSwitch'> {
   const { request } = row;
   const deciderRole = deciderRoleOf(row.routingRow);
   const isGroup = request.type === 'GROUP_GRANT';
@@ -65,7 +65,7 @@ export function needQueueItemOf(row: NeedQueueRow, lookups: NeedQueueLookups): N
     slaWorkingDays: row.slaWorkingDays,
     dueOn: found(lookups.due.get(row.id), row),
     plan: plan ? { planId: plan.planId, planName: plan.planName, applicationName: plan.applicationName } : null,
-    softwareName: request.proposal?.softwareName ?? null,
+    softwareName: null,
     requester: found(lookups.people.get(request.requesterEmployeeId), row),
     // A request for a group has no one person it is for: its people are read as lines.
     beneficiary: isGroup || beneficiaryId === undefined ? null : found(lookups.people.get(beneficiaryId), row),

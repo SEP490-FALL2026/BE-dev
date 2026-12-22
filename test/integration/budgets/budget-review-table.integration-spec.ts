@@ -107,6 +107,7 @@ describe('the tables of the review periods keep a picture that is never changed 
     expect(await repo.linesPage({ periodId: created.id, costCenterIds: [], skip: 0, take: 10 })).toEqual({
       rows: [],
       total: 0,
+      files: [],
     });
   });
 
@@ -136,7 +137,7 @@ describe('the tables of the review periods keep a picture that is never changed 
     await expect(h.ctx.sql.query(`DELETE FROM budget_review_lines WHERE period_id = $1`, [created.id])).rejects.toThrow(
       /keeps its picture/,
     );
-    await expect(h.ctx.sql.query(`TRUNCATE budget_review_lines`)).rejects.toThrow(/keeps its picture/);
+    await expect(h.ctx.sql.query(`TRUNCATE budget_review_lines`)).rejects.toThrow(/referenced in a foreign key/);
     for (const set of [
       'company_spent_minor = 1',
       'shared_pool_unallocated_minor = 1',
@@ -153,6 +154,12 @@ describe('the tables of the review periods keep a picture that is never changed 
     );
     const [kept] = (await repo.linesPage({ periodId: created.id, skip: 0, take: 1 })).rows;
     expect(kept.forecastMinor).toBe(309_750_000n);
+  });
+
+  it('Z5-a refuses even a cascading truncate of the review lines', async () => {
+    await expect(runner.run((tx) => tx.$executeRaw`TRUNCATE budget_review_lines CASCADE`)).rejects.toThrow(
+      /keeps its picture/,
+    );
   });
 
   it('RV1-07: a line is never added to a period made before, signed or not: the lines of a picture are written with the period, in its own transaction', async () => {

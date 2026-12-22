@@ -33,7 +33,7 @@ const UNIQUE_ARRAYS: readonly (readonly [operationId: string, path: readonly str
 ];
 
 /** The bodies that need at least one field, whatever the field. */
-const AT_LEAST_ONE_FIELD: readonly string[] = ['budgetVersionUpdate', 'accessRequestAssessmentSave'];
+const AT_LEAST_ONE_FIELD: readonly string[] = ['budgetVersionUpdate'];
 
 /** The description of a node of the document, or an empty string when it has none. */
 const descriptionOf = (node: Json | undefined): string =>
@@ -109,7 +109,7 @@ describe('what the document says of the rules of a request (F01)', () => {
     expect(nodesWithoutKeyword(found, 'uniqueItems', true)).toEqual([]);
   });
 
-  it('states `minProperties: 1` on the three bodies that need at least one field', () => {
+  it('states `minProperties: 1` on the body that needs at least one field', () => {
     const found = AT_LEAST_ONE_FIELD.map((operationId) => {
       const route = routes.find((candidate) => candidate.operationId === operationId);
       const root = requestRoots(document, route as RouteDtos).find((entry) => entry.input === 'Body');

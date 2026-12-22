@@ -86,17 +86,6 @@ export class AccessRequestOpenRequestExistsError extends Error {
   }
 }
 
-/** GH-2 (`BR-MF1-01f`, `QĐ-111h`): the person was already named in as many requests for new access this calendar week as they may; the count starts again on `resetsOn`. */
-export class AccessRequestOpenLimitReachedError extends Error {
-  constructor(
-    readonly limit: number,
-    readonly resetsOn: BusinessDate,
-  ) {
-    super('The person was already named in as many requests for new access this week as they may.');
-    this.name = 'AccessRequestOpenLimitReachedError';
-  }
-}
-
 /** The request cannot be priced for another day: its quote is not in force then, or does not say how it is paid. */
 export class AccessRequestNotPriceableError extends Error {
   constructor() {

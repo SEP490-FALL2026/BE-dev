@@ -29,7 +29,7 @@ describe('the departure of a person, the revocations and the closing (integratio
     figma = await h.subscription(60, 'K2');
     canva = await h.subscription(60, 'K2');
     chatgpt = await h.subscription(60, 'K2');
-    await h.describePlan(chatgpt, true, NOTE);
+    await h.describePlan(chatgpt, NOTE);
   }, 300000);
 
   afterAll(async () => {
@@ -300,7 +300,7 @@ describe('the departure of a person, the revocations and the closing (integratio
       );
       // BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind left with no revocation.
       await h.ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
         [await h.planOf(k4)],
       );
       seats.push(k4Seat);

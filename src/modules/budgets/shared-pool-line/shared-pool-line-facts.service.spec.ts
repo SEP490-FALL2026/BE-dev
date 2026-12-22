@@ -1,4 +1,4 @@
-import type { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
+import type { SeatLedgerApi, SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
 import type { SubscriptionPurchaseFacts } from '../../catalog/public/subscription-period.types';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
@@ -250,12 +250,13 @@ describe('SharedPoolLineFactsService', () => {
                 allocatedMinor: 0n,
                 withoutCostCenterMinor: 0n,
                 idleCostMinor: 8_100_000n,
+                roleRightMinor: 500_000n,
                 idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
                 invoiceVarianceMinor: 0n,
                 invoiceVarianceInReviewMinor: 0n,
                 deviceLotPurchasesMinor: 0n,
                 replacementKeysMinor: 0n,
-                unallocatedMinor: 8_100_000n,
+                unallocatedMinor: 8_600_000n,
                 flags: [],
                 ratioPercent: '0.00',
                 exceedsIdleRatioThreshold: false,
@@ -271,11 +272,117 @@ describe('SharedPoolLineFactsService', () => {
 
     expect(figures).toEqual({
       idleCostMinor: 8_100_000n,
+      roleRightMinor: 500_000n,
       invoiceVarianceMinor: 3_500_000n,
       invoiceVarianceInReviewMinor: 500_000n,
       deviceLotPurchasesMinor: 0n,
       replacementKeysMinor: 0n,
-      unallocatedMinor: 12_100_000n,
+      unallocatedMinor: 12_600_000n,
     });
+  });
+
+  it('includes roleRightMinor in both company-wide and subscription-filtered yearFigures', async () => {
+    const { service, periods, licensing, organizationReads } = build();
+    organizationReads.businessToday.mockResolvedValue('2027-01-01');
+    licensing.getSeatsOfMonth.mockImplementation((month: string) =>
+      Promise.resolve(
+        month === '2026-12-01'
+          ? [
+              seat('sub-k2', '2026-12-01', null),
+              { ...seat('sub-k2', '2026-12-01', '2026-12-26'), assignmentId: 'a-rr', roleRight: true as const },
+            ]
+          : [],
+      ),
+    );
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({
+        subscriptionId: 'sub-k2',
+        purchasedQuantity: 2,
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-01',
+        endDate: '2027-11-30',
+        endExclusive: '2027-12-01',
+      }),
+    ]);
+
+    const company = await service.yearFigures(2026, 12);
+    const filtered = await service.yearFigures(2026, 12, 'sub-k2');
+
+    expect(company).toMatchObject({
+      idleCostMinor: 600_000n,
+      roleRightMinor: 2_500_000n,
+      unallocatedMinor: 3_100_000n,
+    });
+    expect(filtered).toMatchObject({
+      idleCostMinor: 600_000n,
+      roleRightMinor: 2_500_000n,
+      unallocatedMinor: 3_100_000n,
+    });
+  });
+
+  it.each([
+    {
+      title: 'sums roleRightMinor across all lines of a multi-line subscription (MUT-16)',
+      roleRightSeatPrice: 6_200_000n,
+      expected: { roleRightMinor: 6_200_000n, idleCostMinor: 0n, unallocatedMinor: 6_200_000n },
+    },
+    {
+      title: 'VD-T5-N returns unknown role-right cost when its subscription line has no price',
+      roleRightSeatPrice: null,
+      expected: { roleRightMinor: null },
+    },
+  ])('$title', async ({ roleRightSeatPrice, expected }) => {
+    const { service, periods, licensing } = build();
+    const subscriptionId = 'sub-two-lines';
+    // VD-T5-N supplies a missing price at the service boundary, although stored lines are typed as priced.
+    const makeLine = (
+      id: string,
+      planId: string,
+      monthlyUnitPriceMinor: bigint | null,
+    ): Omit<SubscriptionLineRecord, 'monthlyUnitPriceMinor'> & { monthlyUnitPriceMinor: bigint | null } => ({
+      id,
+      organizationId: 'org-1',
+      subscriptionId,
+      workspaceId: 'ws-1',
+      planId,
+      monthlyUnitPriceMinor,
+      minimumSeats: null,
+      ledgerOpenedOn: '2026-12-01',
+      renewedFromLineId: null,
+      closedOn: null,
+      closedReason: null,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
+    });
+
+    licensing.getSeatsOfMonth.mockResolvedValue([
+      { ...seat(subscriptionId, '2026-12-01', null), assignmentId: 'a-1', planId: 'plan-1' },
+      {
+        ...seat(subscriptionId, '2026-12-01', null),
+        assignmentId: 'a-2',
+        planId: 'plan-2',
+        roleRight: true as const,
+      },
+    ]);
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({
+        subscriptionId,
+        purchasedQuantity: 1,
+        monthlyPriceMinor: 3_100_000n,
+        startDate: '2026-12-01',
+        endDate: '2027-11-30',
+        endExclusive: '2027-12-01',
+        renewalDate: '2027-12-01',
+      }),
+    ]);
+    periods.linesOfSubscriptions.mockResolvedValue(
+      new Map([
+        [subscriptionId, [makeLine('line-1', 'plan-1', 3_100_000n), makeLine('line-2', 'plan-2', roleRightSeatPrice)]],
+      ]),
+    );
+
+    const [line] = await service.linesOfMonth('2026-12-01', subscriptionId);
+
+    expect(line).toMatchObject(expected);
   });
 });

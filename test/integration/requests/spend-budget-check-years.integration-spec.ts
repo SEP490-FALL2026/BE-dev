@@ -218,12 +218,12 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
     it('counts a request still awaiting spend approval from last year in the current year, not the closed year', async () => {
       const u = await unit();
       await h.budgetFor(u, { total: 100 * M });
-      const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+      const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
       try {
         const id = await h.paidRequest(u, plan, { amount: 3 * M });
         await checked(id, u);
       } finally {
-        dec20.mockRestore();
+        dec31.mockRestore();
       }
 
       const repo = h.ctx.app.get(BudgetCheckRepo, { strict: false });

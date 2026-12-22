@@ -75,6 +75,7 @@ model Organization {
   costCenterDirectionActivation      CostCenterDirectionActivation?
   seatBaselineImports                SeatBaselineImport[]
   licenseAssignments                 LicenseAssignment[]
+  licenseAssignmentInPlaceSwitches   LicenseAssignmentInPlaceSwitch[]
   subscriptionRenewals               SubscriptionRenewal[]
   subscriptionDeadlineEvents         SubscriptionDeadlineEvent[]
   provisioningTasks                  ProvisioningTask[]
@@ -393,9 +394,6 @@ model Employee {
   stepSlaRemindersReceived        StepSlaReminderRecipient[]          @relation("StepSlaReminderRecipient")
   congestionIncidentsAbout        CongestionIncident[]                @relation("CongestionIncidentHolder")
   requestSupplementsMade          RequestSupplement[]                 @relation("RequestSupplementAuthor")
-  assessmentsSaved                AccessRequestAssessment[]           @relation("AssessmentSavedBy")
-  assessmentsRejected             AccessRequestAssessment[]           @relation("AssessmentRejectedBy")
-  assessmentsCompleted            AccessRequestAssessment[]           @relation("AssessmentCompletedBy")
   departmentTransfers             DepartmentTransfer[]
   employeeLeaves                  EmployeeLeave[]
   offboardingCases                OffboardingCase[]

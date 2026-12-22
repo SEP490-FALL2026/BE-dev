@@ -166,37 +166,64 @@ describe('invoice span evidence guards', () => {
 
   it.each([
     [
-      ['5.00', '7.00', '12.00'],
+      [
+        ['Tax', '5.00'],
+        ['Tax', '7.00'],
+        ['Total tax', '12.00'],
+      ],
       ['5', '7'],
     ],
     [
-      ['12.00', '5.00', '7.00'],
+      [
+        ['Total tax', '12.00'],
+        ['Tax', '5.00'],
+        ['Tax', '7.00'],
+      ],
       ['5', '7'],
     ],
     [
-      ['0.10', '0.20', '0.30'],
+      [
+        ['Tax', '0.10'],
+        ['Tax', '0.20'],
+        ['Total tax', '0.30'],
+      ],
       ['0.1', '0.2'],
     ],
     [
-      ['5.00', '7.00', '9.00'],
+      [
+        ['Tax', '5.00'],
+        ['Tax', '7.00'],
+        ['Total tax', '9.00'],
+      ],
       ['5', '7', '9'],
     ],
     [
-      ['5.00', '5.00'],
+      [
+        ['Tax', '5.00'],
+        ['Total tax', '5.00'],
+      ],
       ['5', '5'],
     ],
     [
-      ['5.00', '7.00', null],
+      [
+        ['Tax', '5.00'],
+        ['Tax', '7.00'],
+        ['Total tax', null],
+      ],
       ['5', '7', null],
     ],
-  ])('R5 removes an aggregate tax row only with at least three known amounts: %s', (amounts, expected) => {
+  ])('R5 removes an aggregate tax row only with at least three known amounts: %s', (rows, expected) => {
     const reading = mapInvoice(
       {
         ...parsed,
-        sourceText: `Tax ${amounts.join(' ')}`,
+        sourceText: rows.map(([label, amount]) => `${label} ${amount ?? ''}`).join('\n'),
         header: {
           ...parsed.header,
-          taxLines: amounts.map((amount) => ({ label: span('Tax'), rate: null, amount: amount ? span(amount) : null })),
+          taxLines: rows.map(([label, amount]) => ({
+            label: span(label ?? ''),
+            rate: null,
+            amount: amount ? span(amount) : null,
+          })),
         },
         lines: [],
       },
@@ -218,11 +245,15 @@ describe('invoice span evidence guards', () => {
       const reading = mapInvoice(
         {
           ...parsed,
-          sourceText: `Tax ${amounts.join(' ')} Tax total ${taxTotal ?? ''}`,
+          sourceText: `Tax ${amounts[0]} Tax ${amounts[1]} Total tax ${amounts[2]} Tax total ${taxTotal ?? ''}`,
           header: {
             ...parsed.header,
             taxTotal: taxTotal === null ? null : span(taxTotal),
-            taxLines: amounts.map((amount) => ({ label: span('Tax'), rate: null, amount: span(amount) })),
+            taxLines: amounts.map((amount, idx) => ({
+              label: span(idx === 2 ? 'Total tax' : 'Tax'),
+              rate: null,
+              amount: span(amount),
+            })),
           },
           lines: [],
         },

@@ -108,9 +108,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
 
   async function requestStates(): Promise<Record<string, string>> {
     const { rows } = await ctx.sql.query<{ marker: string; state: string }>(
-      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[W8-([RG][0-9]+)\\]') AS marker, r.state::text AS state
-         FROM access_requests r LEFT JOIN access_request_proposals p ON p.request_id = r.id
-        WHERE r.state <> 'DRAFT' AND coalesce(p.purpose, r.business_reason) ~ '^\\[W8-[RG][0-9]'`,
+      `SELECT substring(r.business_reason from '^\\[W8-([RG][0-9]+)\\]') AS marker, r.state::text AS state
+         FROM access_requests r
+        WHERE r.state <> 'DRAFT' AND r.business_reason ~ '^\\[W8-[RG][0-9]'`,
     );
     return Object.fromEntries(rows.map((row) => [row.marker, row.state]));
   }

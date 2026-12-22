@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiAssistModule } from './ai-assist.module';
+import { CeilingDocumentController } from './ceiling-document/ceiling-document.controller';
 import { DecisionAnalysisController } from './decision-analysis/decision-analysis.controller';
 import { InvoiceReadingController } from './invoice-reading/invoice-reading.controller';
 import { InvoiceReconciliationController } from './invoice-reconciliation/invoice-reconciliation.controller';
@@ -13,6 +14,7 @@ import { InvocationContentController } from './invocation-content/invocation-con
     InvoiceReconciliationController,
     DecisionAnalysisController,
     InvoiceReadingController,
+    CeilingDocumentController,
   ],
 })
 export class AiAssistHttpModule {}

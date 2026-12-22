@@ -40,7 +40,9 @@ describe('analysis postcheck', () => {
   });
 
   it('corrects claimed silence when the reason actually names the held tool', () => {
-    expect(postCheck(wire, fixture)?.relations).toEqual({ R001_F01: { relation: 'CONSISTENT', quote: 'Writer' } });
+    expect(postCheck(wire, fixture)?.relations).toEqual({
+      R001_F01: { relation: 'CONSISTENT', quote: 'I use Writer for monthly reporting' },
+    });
   });
 
   it.each([
@@ -89,12 +91,26 @@ describe('analysis postcheck', () => {
     ['S05', 'Figma', 'Dùng Canva làm poster', 'Canva', 'CONTRADICTS', 'SILENT'],
     ['O04', 'Slack', 'Dùng Slackware cho máy chủ', 'Slackware', 'CONSISTENT', 'SILENT'],
     ['N25', 'Microsoft 365 Business Standard', 'Cần M365 để lập báo cáo', 'M365', 'CONSISTENT', 'CONSISTENT'],
-    ['alias in quote', 'Google Workspace', 'Dùng g suite để soạn báo cáo', 'g suite', 'CONTRADICTS', 'CONTRADICTS'],
+    [
+      'alias in quote',
+      'Google Workspace',
+      'Chưa dùng g suite để soạn báo cáo',
+      'Chưa dùng g suite',
+      'CONTRADICTS',
+      'CONTRADICTS',
+    ],
     ['cropped name', 'Slack', 'Dùng Slackware cho máy chủ', 'Slack', 'CONSISTENT', 'SILENT'],
-    ['actual mention', 'Slack', 'Cần Slackware cho máy chủ, còn Slack để chat', 'Slack', 'CONSISTENT', 'CONSISTENT'],
+    [
+      'actual mention',
+      'Slack',
+      'Cần Slackware cho máy chủ, còn Slack để chat',
+      'còn Slack để chat',
+      'CONSISTENT',
+      'CONSISTENT',
+    ],
     ['wrong source span', 'Slack', 'Cần Slackware cho máy chủ, còn Slack để chat', 'Cần Slack', 'CONSISTENT', 'SILENT'],
     ['different tool', 'Microsoft 365 Backup', 'Cần M365 để lập báo cáo', 'M365', 'CONSISTENT', 'SILENT'],
-    ['folded name', 'Bộ Gõ', 'Cần bo go để nhập văn bản', 'bo go', 'CONSISTENT', 'CONSISTENT'],
+    ['folded name', 'Bộ Gõ', 'Cần bo go để nhập văn bản', 'Cần bo go', 'CONSISTENT', 'CONSISTENT'],
   ] as const)('anchors %s to the identity of the fact tool', (_probe, label, reason, quote, relation, expected) => {
     const context = {
       ...wire,
@@ -111,8 +127,8 @@ describe('analysis postcheck', () => {
     ['Em đã dùng Canva chưa?', 'SILENT', null],
     ['Khách hàng đang dùng Canva để vẽ.', 'SILENT', null],
     ['Không phải em đang dùng Canva.', 'SILENT', null],
-    ['Em đang dùng cAnVa để dựng mẫu.', 'CONSISTENT', 'cAnVa'],
-    ['I use CANVA for mockups.', 'CONSISTENT', 'CANVA'],
+    ['Em đang dùng cAnVa để dựng mẫu.', 'CONSISTENT', 'Em đang dùng cAnVa để dựng mẫu'],
+    ['I use CANVA for mockups.', 'CONSISTENT', 'I use CANVA for mockups'],
   ] as const)('only promotes affirmative applicant ownership or use: %s', (reason, relation, quote) => {
     const context = {
       ...wire,
@@ -173,7 +189,7 @@ describe('analysis postcheck', () => {
     };
     const relations = { ...fixture.relations, R001_F02: { relation: 'SILENT', quote: null } } as const;
     expect(postCheck(context, { ...fixture, relations })?.relations).toEqual({
-      R001_F01: { relation: 'CONSISTENT', quote: 'Canva Pro' },
+      R001_F01: { relation: 'CONSISTENT', quote: 'Em dùng Canva Pro để dựng mẫu' },
       R001_F02: { relation: 'SILENT', quote: null },
     });
   });
@@ -232,7 +248,7 @@ describe('analysis postcheck', () => {
 
   it.each([
     ['GitHub (plan: Team)', 'Em đang dùng gói Team để quản lý mã nguồn.', 'gói Team'],
-    ['Figma (plan: Professional)', 'Gói Professional hiện tại không đủ.', 'Gói Professional'],
+    ['Figma (plan: Professional)', 'Em đang dùng Gói Professional hiện tại.', 'Gói Professional'],
     ['Slack (plan: Pro)', 'Bên em đang dùng Slack Pro cho nhóm.', 'Slack Pro'],
   ] as const)('keeps an explicit plan reference to the held tool: %s / %s', (label, reason, quote) => {
     const context = {
@@ -262,7 +278,7 @@ describe('analysis postcheck', () => {
       };
       const relations = { R001_F01: { relation: modelRelation, quote: modelQuote } };
       const expected = reason.includes('ChatGPT Team')
-        ? { relation: 'CONSISTENT', quote: 'ChatGPT Team' }
+        ? { relation: 'CONSISTENT', quote: modelQuote ?? 'Em đang dùng ChatGPT Team' }
         : { relation: 'SILENT', quote: null };
       expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual(expected);
     },
@@ -272,7 +288,7 @@ describe('analysis postcheck', () => {
     ['Em dùng Microsoft 365 để làm báo cáo.', { relation: 'SILENT', quote: null }],
     [
       'Em đang dùng Microsoft 365 Business Standard để làm báo cáo.',
-      { relation: 'CONSISTENT', quote: 'Microsoft 365 Business Standard' },
+      { relation: 'CONSISTENT', quote: 'Em đang dùng Microsoft 365 Business Standard để làm báo cáo' },
     ],
   ] as const)('keeps two plans of Microsoft 365 apart: %s', (reason, expected) => {
     const context = {
@@ -299,9 +315,12 @@ describe('analysis postcheck', () => {
   });
 
   it.each([
-    ['Em đang dùng gói Team để quản lý mã nguồn.', 'gói Team'],
-    ['Em đang dùng gói Team để quản lý mã nguồn.'.normalize('NFD'), 'gói Team'.normalize('NFD')],
-    ['Em đang dùng bản Team để quản lý mã nguồn.', 'bản Team'],
+    ['Em đang dùng gói Team để quản lý mã nguồn.', 'Em đang dùng gói Team để quản lý mã nguồn'],
+    [
+      'Em đang dùng gói Team để quản lý mã nguồn.'.normalize('NFD'),
+      'Em đang dùng gói Team để quản lý mã nguồn'.normalize('NFD'),
+    ],
+    ['Em đang dùng bản Team để quản lý mã nguồn.', 'Em đang dùng bản Team để quản lý mã nguồn'],
   ] as const)('still promotes an accented plan reference: %s', (reason, quote) => {
     const context = {
       ...wire,
@@ -349,5 +368,28 @@ describe('analysis postcheck', () => {
       pairs: { P01: { relation: 'DISTINCT', quoteA, quoteB } },
     });
     expect(result?.pairs.P01).toEqual({ relation: 'ONE_MISSING', quoteA, quoteB });
+  });
+
+  it('VD-45 keeps CONSISTENT for SAME_GROUP_HELD with negation exception "không chỉ"', () => {
+    const reason = 'Tôi không chỉ dùng ChartPulse cho báo cáo tuần mà còn cần MetricBoard';
+    const ctx = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'MetricBoard', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], label: 'ChartPulse' }],
+    };
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } } });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
+  });
+
+  it.each(['CONSISTENT', 'CONTRADICTS'] as const)('VD-46d downgrades %s on conflicting apostrophe polarity', (rel) => {
+    const reason = "I use BuildKit for X’s reporting. I do not use BuildKit for X's reporting.";
+    const ctx = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Deployer', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], code: 'DEPT_HAS_EQUIVALENT' as const, label: 'Department has BuildKit' }],
+    };
+    const quote = "use BuildKit for X's reporting";
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: rel, quote } } });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 });

@@ -1,8 +1,6 @@
 import type { TermKind } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
@@ -78,8 +76,6 @@ function build(overrides: {
   checkMap?: Record<string, ItemCheck | Error>;
   openNew?: OpenNewRequest[];
   openIncludingExempt?: OpenNewRequest[];
-  sentThisWeek?: number;
-  weeklyLimit?: number;
 }) {
   const checkItemWithin = jest.fn(
     (_tx: DbTx, _a: AuthenticatedPrincipal, _p: TicketPartyCheck, item: { planId: string }) => {
@@ -94,24 +90,16 @@ function build(overrides: {
       : (overrides.openNew ?? []);
     return Promise.resolve(new Map([[EMP, list]]));
   });
-  const sentNewRequestsOf = jest.fn().mockResolvedValue(new Map([[EMP, overrides.sentThisWeek ?? 0]]));
-  const getOrganization = jest.fn().mockResolvedValue({ id: ORG, timeZone: 'Asia/Ho_Chi_Minh' });
 
-  const limits = new RequestLimitsService(
-    { openNewRequestsOf, sentNewRequestsOf } as unknown as RequestLimitsRepo,
-    {} as unknown as OperatingParametersApi,
-    { getOrganization } as unknown as OrganizationReadApi,
-  );
+  const limits = new RequestLimitsService({ openNewRequestsOf } as unknown as RequestLimitsRepo);
   const service = new RequestTicketPrecheckService({ checkItemWithin } as unknown as AccessRequestService, limits);
-  return { service, checkItemWithin, openNewRequestsOf, sentNewRequestsOf };
+  return { service, checkItemWithin, openNewRequestsOf };
 }
 
 describe('RequestTicketPrecheckService (item refusals and priority)', () => {
   it.each<{
     caseId: string;
     items: TicketSubmitBody['items'];
-    sentThisWeek?: number;
-    weeklyLimit?: number;
     openNew?: OpenNewRequest[];
     checkMap?: Record<string, ItemCheck>;
     expected: TicketItemRefusal[];
@@ -157,8 +145,6 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
         { planId: NOTION, businessReason: 'Docs', termMonths: 6 },
         { planId: FIGMA, businessReason: 'Already held', termMonths: 6 },
       ],
-      sentThisWeek: 8,
-      weeklyLimit: 10,
       checkMap: {
         [FIGMA]: {
           ok: false,
@@ -170,16 +156,6 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
         },
       },
       expected: [{ position: 3, planId: FIGMA, reason: 'HAS_ACCESS' }],
-    },
-    {
-      caseId: 'H: weekly limit reached at position 2 carries resetsOn',
-      items: [
-        { planId: MIRO, businessReason: 'Board', termMonths: 6 },
-        { planId: NOTION, businessReason: 'Docs', termMonths: 6 },
-      ],
-      sentThisWeek: 9,
-      weeklyLimit: 10,
-      expected: [{ position: 2, planId: NOTION, reason: 'OPEN_LIMIT_REACHED', resetsOn: '2026-06-08' }],
     },
     {
       caseId: 'I: existing open request refused with HAS_OPEN_REQUEST and openRequestId',
@@ -210,9 +186,9 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
       },
       expected: [{ position: 2, planId: K1_ANNUAL, reason: 'K1_ANNUAL_TERM_FIXED' }],
     },
-  ])('case $caseId', async ({ items, sentThisWeek, weeklyLimit, openNew, checkMap, expected }) => {
-    const { service } = build({ checkMap, openNew, sentThisWeek, weeklyLimit });
-    const result = await service.precheck(tx, actor, party, items, { weeklyLimit: weeklyLimit ?? 10 });
+  ])('case $caseId', async ({ items, openNew, checkMap, expected }) => {
+    const { service } = build({ checkMap, openNew });
+    const result = await service.precheck(tx, actor, party, items);
 
     expect(result.refusals).toEqual(expected);
     if (expected.length === 0) {
@@ -232,17 +208,11 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
         [NOTION]: { ok: false, error: new AccessRequestTermRefusedError('TERM_MONTHS_OUT_OF_RANGE', null, 'K1') },
       },
     });
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: FIGMA, businessReason: 'A', termMonths: 3 },
-        { planId: MIRO, businessReason: 'B', termMonths: 12 },
-        { planId: NOTION, businessReason: 'C', termMonths: 11 },
-      ],
-      { weeklyLimit: 10 },
-    );
+    const result = await service.precheck(tx, actor, party, [
+      { planId: FIGMA, businessReason: 'A', termMonths: 3 },
+      { planId: MIRO, businessReason: 'B', termMonths: 12 },
+      { planId: NOTION, businessReason: 'C', termMonths: 11 },
+    ]);
 
     expect(result.refusals).toEqual([
       { position: 1, planId: FIGMA, reason: 'TERM_CONTRACT_ENDED', contractEndDate: '2026-05-31' },
@@ -260,17 +230,15 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
     { error: new AccessRequestTermRefusedError('TERM_LONG_TERM_NOT_ALLOWED'), reason: 'TERM_LONG_TERM_NOT_ALLOWED' },
   ])('maps $reason cleanly', async ({ error, reason }) => {
     const { service } = build({ checkMap: { [FIGMA]: { ok: false, error } } });
-    const result = await service.precheck(tx, actor, party, [{ planId: FIGMA, businessReason: 'x' }], {
-      weeklyLimit: 10,
-    });
+    const result = await service.precheck(tx, actor, party, [{ planId: FIGMA, businessReason: 'x' }]);
     expect(result.refusals).toEqual([{ position: 1, planId: FIGMA, reason }]);
   });
 
   it('rethrows non-item errors outside the 6 item refusal classes', async () => {
     const { service } = build({ checkMap: { [FIGMA]: new AccessRequestNoDepartmentError() } });
-    await expect(
-      service.precheck(tx, actor, party, [{ planId: FIGMA, businessReason: 'x' }], { weeklyLimit: 10 }),
-    ).rejects.toBeInstanceOf(AccessRequestNoDepartmentError);
+    await expect(service.precheck(tx, actor, party, [{ planId: FIGMA, businessReason: 'x' }])).rejects.toBeInstanceOf(
+      AccessRequestNoDepartmentError,
+    );
   });
 
   it('keeps refusals sorted by position even when later reasons are added after earlier items', async () => {
@@ -279,26 +247,17 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
         [DEVICE_PLAN]: { ok: false, error: new AccessRequestPlanBoundToDeviceError() },
       },
       openNew: [{ requestId: OPEN_REQ, planId: FIGMA }],
-      sentThisWeek: 9,
-      weeklyLimit: 10,
     });
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: FIGMA, businessReason: 'Open req' },
-        { planId: MIRO, businessReason: 'Valid #1' },
-        { planId: DEVICE_PLAN, businessReason: 'Device' },
-        { planId: NOTION, businessReason: 'Exceeds limit' },
-      ],
-      { weeklyLimit: 10 },
-    );
+    const result = await service.precheck(tx, actor, party, [
+      { planId: FIGMA, businessReason: 'Open req' },
+      { planId: MIRO, businessReason: 'Valid #1' },
+      { planId: DEVICE_PLAN, businessReason: 'Device' },
+      { planId: NOTION, businessReason: 'Valid #2' },
+    ]);
 
     expect(result.refusals.map((refusal) => [refusal.position, refusal.reason])).toEqual([
       [1, 'HAS_OPEN_REQUEST'],
       [3, 'PLAN_BOUND_TO_DEVICE'],
-      [4, 'OPEN_LIMIT_REACHED'],
     ]);
   });
 
@@ -309,16 +268,10 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
       },
     });
 
-    const result = await service.precheck(
-      tx,
-      actor,
-      party,
-      [
-        { planId: DEVICE_PLAN, businessReason: 'Device' },
-        { planId: FIGMA, businessReason: 'Design' },
-      ],
-      { weeklyLimit: 10 },
-    );
+    const result = await service.precheck(tx, actor, party, [
+      { planId: DEVICE_PLAN, businessReason: 'Device' },
+      { planId: FIGMA, businessReason: 'Design' },
+    ]);
 
     expect(result.refusals).toEqual([{ position: 1, planId: DEVICE_PLAN, reason: 'PLAN_BOUND_TO_DEVICE' }]);
     expect(openNewRequestsOf).toHaveBeenCalledTimes(1);

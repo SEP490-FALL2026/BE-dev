@@ -88,6 +88,7 @@ describe('a row of my requests', () => {
       canWithdraw: true,
       involvement: 'SENT',
       myLine: null,
+      planSwitch: null,
     };
 
     expect(myRequestItemSchema.parse({ ...item, ticketRef: null }).ticketRef).toBeNull();

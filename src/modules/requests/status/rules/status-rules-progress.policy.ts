@@ -3,7 +3,6 @@ import type { NotificationIntent, StatusRule } from '../request-status.types';
 
 /** Where a request goes when its need step is approved, from the state the decision gave it (`US-05-15` AC-2 is the refusal). */
 const NEXT_BY_STATE: Readonly<Record<string, string>> = {
-  AWAITING_IT_ASSESSMENT: 'IT_ASSESSMENT',
   AWAITING_SPEND_SUBMISSION: 'SPEND_SUBMISSION',
   AWAITING_EXECUTION: 'EXECUTION',
 };
@@ -52,10 +51,10 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
       ];
     },
   },
-  // 2: the need step was approved; the next step of a request for new software is given to the IT Admin who holds it.
+  // 2: the need step was approved.
   'ACCESS_REQUEST.NEED_APPROVED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'ASSESSMENT_HOLDER', 'GRANT_IT_ADMINS'],
+    needs: ['REQUEST', 'GRANT_IT_ADMINS'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
       const state = text(event.after, 'requestState') ?? '';
@@ -70,41 +69,8 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
           code: 'REQUEST_NEED_APPROVED',
           params: { requestId: request.id, next },
         },
-        {
-          recipients:
-            next === 'IT_ASSESSMENT' && request.branch === 'NEW_SOFTWARE' ? [facts.assessmentHolderEmployeeId] : [],
-          code: 'STEP_ASSIGNED',
-          params: {
-            requestId: request.id,
-            stepKind: 'IT_ASSESSMENT',
-            cause: 'ASSESSMENT',
-            ...requestPeopleParams(event, request),
-          },
-        },
         // An internal request with no spend step now waits in the queue of grants.
         ...(next === 'EXECUTION' ? [readyForGrant(event, request, facts)] : []),
-      ];
-    },
-  },
-  // The proposal of new software of a head, who has no need step to go through, asks for its assessment when it is sent. The
-  // assessment asked for by the approval of the need already tells the IT Admin (row 2), so only the one-step route is told here.
-  'ACCESS_REQUEST.ASSESSMENT_REQUESTED': {
-    subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST'],
-    build: (event, facts): NotificationIntent[] => {
-      const request = requestOf(facts);
-
-      return [
-        {
-          recipients: text(event.after, 'routingMode') === 'ONE_STEP' ? [text(event.after, 'itAdminEmployeeId')] : [],
-          code: 'STEP_ASSIGNED',
-          params: {
-            requestId: request.id,
-            stepKind: 'IT_ASSESSMENT',
-            cause: 'SUBMITTED',
-            ...requestPeopleParams(event, request),
-          },
-        },
       ];
     },
   },
@@ -112,20 +78,17 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
   // request is routed again by the check of the budget, which tells its holder.
   'ACCESS_REQUEST.RESUBMITTED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'ASSESSMENT_HOLDER'],
+    needs: ['REQUEST'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
-      const assessment = text(event.after, 'reopenedStepKind') === 'IT_ASSESSMENT';
 
       return [
         {
-          recipients: assessment
-            ? [facts.assessmentHolderEmployeeId]
-            : (text(event.after, 'assigneeEmployeeIds') ?? '').split(',').filter(Boolean),
+          recipients: (text(event.after, 'assigneeEmployeeIds') ?? '').split(',').filter(Boolean),
           code: 'STEP_ASSIGNED',
           params: {
             requestId: request.id,
-            stepKind: assessment ? 'IT_ASSESSMENT' : 'NEED',
+            stepKind: 'NEED',
             cause: 'RESUBMITTED',
             ...requestPeopleParams(event, request),
           },

@@ -24,7 +24,7 @@ export const grantBodySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   accountIdentifier: z.string().max(254).optional().meta({
     description:
-      'The company address to grant a paid right to. Leave it empty or omit the field to use the work email of the person.',
+      'Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ; gửi chuỗi rỗng khi đổi tại chỗ bị từ chối.',
   }),
   /** Only for the request of a service account: the person of its department who answers for it, in the place of the one it names. */
   responsibleEmployeeId: z.uuid().optional(),

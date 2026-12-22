@@ -154,7 +154,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'GRANT_SLA_WORKING_DAYS',
         'BACKLOG_ALERT_THRESHOLD',
         'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
-        'REQUEST_OPEN_NEW_LIMIT',
         'RENEWAL_WINDOW_DAYS',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
@@ -183,6 +182,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'AI_INVOICE_READING_ENABLED',
         'AI_FINANCE_RECONCILIATION_ENABLED',
         'AI_PROVIDER_MODE',
+        'CEILING_AI_TRUSTED',
       ]);
       expect([...new Set(items.map((item) => item.group))]).toEqual([
         'WORKFLOW',
@@ -227,7 +227,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         constraints: { kind: 'int', min: 5, max: 100 },
       });
       expect(byKey.get('DETECTION_THRESHOLD_DAYS')).toMatchObject({
-        label: 'Ngưỡng ngày không dùng của ghế',
+        label: 'Ngưỡng ngày không dùng của seat',
         group: 'USAGE',
         groupLabel: 'Sử dụng và lãng phí',
         unitLabel: 'ngày',
@@ -235,7 +235,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         constraints: { kind: 'int-list', min: 1, max: 365, length: { min: 3, max: 3 }, order: 'ascending' },
       });
       expect(byKey.get('RULE_SCHEDULE_G1_G2')).toMatchObject({
-        label: 'Lịch chạy luật lãng phí (dữ liệu nội bộ)',
+        label: 'Lịch chạy quy tắc phát hiện lãng phí (dữ liệu nội bộ)',
         unitLabel: 'lịch',
         value: 'DAILY',
         constraints: {
@@ -243,6 +243,14 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
           options: ['DAILY', 'WEEKLY'],
           optionLabels: { DAILY: 'Hằng ngày', WEEKLY: 'Hằng tuần' },
         },
+      });
+      expect(byKey.get('CEILING_AI_TRUSTED')).toMatchObject({
+        label: 'Tin cậy kết quả AI đọc văn bản Trần ngân sách',
+        group: 'AI',
+        unit: 'switch',
+        unitLabel: 'công tắc',
+        value: 'OFF',
+        default: 'OFF',
       });
       expect(byKey.get('APPROVAL_SLA_WORKING_DAYS')?.constraints).toEqual({ kind: 'int', min: 1, max: 30 });
       for (const item of items) {
@@ -642,7 +650,13 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
       // don-code A1 (X-14) removes 4 unused parameters (ACTIVITY_WINDOW_MINUTES, FORECAST_ERROR_THRESHOLD_PERCENT, INVITATION_REMINDER_DAYS, INVITATION_WITHDRAW_DAYS).
       // D2 (D14-8) removes 3 fixed-deadline parameters (DEPARTURE_REVOCATION_WORKING_DAYS, TRANSFER_GRACE_WORKING_DAYS, TRANSFER_GRACE_REMINDER_WORKING_DAYS).
+      // D1c P2 (SPEC 1c §5.2) adds CEILING_AI_TRUSTED.
       expect(parameters.size).toBe(33);
+    });
+
+    it('VD-3 omits the retired weekly request parameter and refuses updates to it', async () => {
+      expect((await list()).has('REQUEST_OPEN_NEW_LIMIT')).toBe(false);
+      expect(errorOf(await setParameter('REQUEST_OPEN_NEW_LIMIT', 10).expect(404)).code).toBe('PARAMETER.NOT_FOUND');
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

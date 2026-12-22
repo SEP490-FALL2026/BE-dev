@@ -42,22 +42,6 @@ function without(value: object, at: string, field: string): object {
 
 const DROPPED: Call[] = [
   {
-    name: 'BR-MF1-05 SBF-15 assessment no longer accepts proposedBusinessOwnerEmployeeId',
-    method: 'put',
-    path: `/api/v1/access-requests/${ID}/assessment`,
-    role: 'IT_ADMIN',
-    body: { classification: 'INTERNAL' },
-    dropped: { proposedBusinessOwnerEmployeeId: ID },
-  },
-  {
-    name: 'BR-MF1-05 SBF-15 internal registration no longer accepts businessOwnerEmployeeId',
-    method: 'post',
-    path: `/api/v1/access-requests/${ID}/internal-registration`,
-    role: 'IT_ADMIN',
-    body: {},
-    dropped: { businessOwnerEmployeeId: ID },
-  },
-  {
     name: 'renewal: termConfirmation (step 6)',
     method: 'post',
     path: '/api/v1/access-requests/renewals',
@@ -90,23 +74,6 @@ const DROPPED: Call[] = [
     path: '/api/v1/access-requests/preview',
     role: 'EMPLOYEE',
     body: { planId: ID },
-    dropped: { expectedEndDate: '2027-01-01' },
-    control: { termMonths: 12 },
-    at: '',
-    field: 'expectedEndDate',
-  },
-  {
-    name: 'accessRequestPropose: expectedEndDate (QĐ-111i: the months of use, not an end date)',
-    method: 'post',
-    path: '/api/v1/access-requests/proposals',
-    role: 'EMPLOYEE',
-    body: {
-      softwareName: 'Tool',
-      homepageUrl: 'https://example.test',
-      purpose: 'Work',
-      dataDescription: 'None',
-      expectedUsers: 1,
-    },
     dropped: { expectedEndDate: '2027-01-01' },
     control: { termMonths: 12 },
     at: '',
@@ -172,17 +139,6 @@ const DROPPED: Call[] = [
   ...[
     ['accessRequestSubmit', '/api/v1/access-requests', { planId: ID, businessReason: 'Work' }],
     ['accessRequestPreview', '/api/v1/access-requests/preview', { planId: ID }],
-    [
-      'accessRequestPropose',
-      '/api/v1/access-requests/proposals',
-      {
-        softwareName: 'Tool',
-        homepageUrl: 'https://example.test',
-        purpose: 'Work',
-        dataDescription: 'None',
-        expectedUsers: 1,
-      },
-    ],
     [
       'groupRequestSubmit',
       '/api/v1/group-requests',

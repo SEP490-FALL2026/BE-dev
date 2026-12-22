@@ -7,7 +7,7 @@
 import type { OneStepReason, RoutingDecision } from '../access-request/routing.policy';
 
 /** The kinds of step that are given to a person to decide. The task of the IT Admin to carry out a grant is not one of them (`BR-03.4`). */
-export type ReassignableStepKind = 'NEED' | 'SPEND_APPROVAL' | 'IT_ASSESSMENT';
+export type ReassignableStepKind = 'NEED' | 'SPEND_APPROVAL';
 
 /**
  * The events that make a step be looked at again. Closed: the four of `FR-3.16` (the department of the requester, the head of a
@@ -81,9 +81,7 @@ export type WaitingReasonCode = (typeof WAITING_REASON_CODES)[number];
 /**
  * Whether the event may take a step that somebody holds. The need step follows the department of the requester, the head of
  * the department and the day a change takes effect; every kind follows a holder who has left; the need step and the spend step
- * follow the person who held the role that named their holder. The review of Finance and the assessment of the IT Admin
- * change hands only when their holder leaves (and while they wait): Finance changing person pulls no step away from the person
- * who holds it.
+ * follow the person who held the role that named their holder.
  */
 export function touchesHeldStep(step: OpenStep, trigger: ReassignmentTrigger): boolean {
   switch (trigger.kind) {
@@ -204,11 +202,9 @@ export function alertRecipientsOf(): ['SUPER_ADMIN'] {
 }
 
 /**
- * The request state while the step is given or waits (the assessment of the IT Admin does not move the request): `null`
- * when the step kind leaves the state of the request as it is.
+ * The request state while the step is given or waits.
  */
 export function requestStateFor(kind: ReassignableStepKind, held: boolean): string | null {
-  if (kind === 'IT_ASSESSMENT') return null;
   if (!held) return 'WAITING_CONTROLLED';
 
   return kind === 'NEED' ? 'PENDING' : 'AWAITING_SPEND_DECISION';

@@ -16,7 +16,7 @@ import {
 
 const OLD = 'employee-old';
 const NEW = 'employee-new';
-const KINDS: ReassignableStepKind[] = ['NEED', 'SPEND_APPROVAL', 'IT_ASSESSMENT'];
+const KINDS: ReassignableStepKind[] = ['NEED', 'SPEND_APPROVAL'];
 
 const held = (kind: ReassignableStepKind, extra: Partial<OpenStep> = {}): OpenStep => ({
   kind,
@@ -72,8 +72,6 @@ describe('which steps an event may touch (FR-3.16, US-05-12)', () => {
     ['SPEND_APPROVAL', 'DEPARTMENT_CHANGED', false],
     ['SPEND_APPROVAL', 'HEAD_CHANGED', false],
     ['SPEND_APPROVAL', 'EFFECTIVE_DATE_REACHED', false],
-    ['IT_ASSESSMENT', 'DEPARTMENT_CHANGED', false],
-    ['IT_ASSESSMENT', 'HEAD_CHANGED', false],
   ] as const)('a held %s step on %s: touched = %s', (kind, trigger, touched) => {
     expect(touchesHeldStep(held(kind), on(trigger))).toBe(touched);
   });
@@ -86,7 +84,6 @@ describe('which steps an event may touch (FR-3.16, US-05-12)', () => {
   it.each([
     ['NEED', OLD, true],
     ['SPEND_APPROVAL', OLD, true],
-    ['IT_ASSESSMENT', OLD, false],
     ['NEED', 'somebody-else', false],
     ['SPEND_APPROVAL', 'somebody-else', false],
   ] as const)(
@@ -123,9 +120,6 @@ describe('keep, give or wait', () => {
 
   it('leaves a held step alone when the event may not touch it, whatever the table says', () => {
     expect(decideReassignment(held('SPEND_APPROVAL'), on('HEAD_CHANGED'), goesTo(NEW))).toEqual({ action: 'KEEP' });
-    expect(decideReassignment(held('IT_ASSESSMENT'), on('ROLE_HOLDER_CHANGED', OLD), nobody)).toEqual({
-      action: 'KEEP',
-    });
   });
 
   it.each(KINDS)('gives a waiting %s step to a person as soon as the table names one, on any event', (kind) => {
@@ -341,8 +335,6 @@ describe('what a waiting step needs to be put right (US-05-11)', () => {
     ['NEED', false, 'WAITING_CONTROLLED'],
     ['SPEND_APPROVAL', true, 'AWAITING_SPEND_DECISION'],
     ['SPEND_APPROVAL', false, 'WAITING_CONTROLLED'],
-    ['IT_ASSESSMENT', true, null],
-    ['IT_ASSESSMENT', false, null],
   ] as const)('the %s step, held = %s, puts the request in %s', (kind, isHeld, state) => {
     expect(requestStateFor(kind, isHeld)).toBe(state);
   });

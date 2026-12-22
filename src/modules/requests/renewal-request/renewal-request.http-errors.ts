@@ -5,7 +5,6 @@ import { EmployeeNotStartedError, FinanceSetupIncompleteError } from '../../orga
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
-  AccessRequestOpenLimitReachedError,
   AccessRequestOpenRequestExistsError,
   AccessRequestNoDepartmentError,
   AccessRequestSuperAdminCannotRequestError,
@@ -75,7 +74,6 @@ export const RENEWAL_ERROR_EXAMPLES = {
   NO_DEPARTMENT: example(new AccessRequestNoDepartmentError()),
   EMPLOYEE_NOT_STARTED: example(new EmployeeNotStartedError()),
   OPEN_REQUEST_EXISTS: example(new AccessRequestOpenRequestExistsError('<request-id>')),
-  OPEN_LIMIT_REACHED: example(new AccessRequestOpenLimitReachedError(10, '2026-11-16')),
   REQUEST_PARTY_INELIGIBLE: example(
     new RequestPartyIneligibleError({
       reason: 'SPENDING_APPROVER',

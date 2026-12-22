@@ -76,6 +76,7 @@ describe('device holder software & my device software views (integration, real P
           applicationId,
           name: input.planName,
           provisioningType: input.provisioningType,
+          ...(input.provisioningType === 'K2' ? { tier: 'Team' } : {}),
           controlLevel: 'FULL',
           ...(input.keyBinding ? { keyBinding: input.keyBinding } : {}),
         })

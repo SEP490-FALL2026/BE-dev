@@ -247,6 +247,27 @@ export class BudgetCycleNotFoundError extends Error {
   }
 }
 
+export class BudgetCycleHasAttachmentsError extends Error {
+  constructor() {
+    super('A budget cycle with attachments cannot be deleted.');
+    this.name = 'BudgetCycleHasAttachmentsError';
+  }
+}
+
+export class BudgetCycleCeilingDocumentMissingError extends Error {
+  constructor() {
+    super('The budget cycle has no attached BM-13 workbook.');
+    this.name = 'BudgetCycleCeilingDocumentMissingError';
+  }
+}
+
+export class BudgetCycleFormTooLargeError extends Error {
+  constructor() {
+    super('Tải mẫu từng phòng.');
+    this.name = 'BudgetCycleFormTooLargeError';
+  }
+}
+
 /** A year has one budget cycle. */
 export class BudgetCycleExistsError extends Error {
   constructor(readonly year: number) {
@@ -285,6 +306,16 @@ export class BudgetCycleLockedError extends Error {
   constructor(readonly year: number) {
     super(`The budget cycle of ${year} is locked: its submission deadline has passed.`);
     this.name = 'BudgetCycleLockedError';
+  }
+}
+
+/** The shared-pool reserve of a locked cycle cannot be edited while a version of the year waits for review or issue (SPEC §4.9). */
+export class BudgetCycleReserveLockedByReviewError extends Error {
+  constructor(readonly year: number) {
+    super(
+      `The shared-pool reserve of ${year} cannot be changed while a budget version is waiting for review or issue.`,
+    );
+    this.name = 'BudgetCycleReserveLockedByReviewError';
   }
 }
 

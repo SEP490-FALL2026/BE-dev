@@ -55,7 +55,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     expect(await h.liveTaskOf(assignmentId)).toBeNull();
   });
 
-  it('US-07-05 AC-11: every one of the fourteen sources opens a task that names it, in the queue of the IT Admin, by hand', async () => {
+  it('US-07-05 AC-11: every one of the fifteen sources opens a task that names it, in the queue of the IT Admin, by hand', async () => {
     const opened: { source: string; assignmentId: string; taskId: string }[] = [];
     for (const source of REVOCATION_SOURCES) {
       const assignmentId = await h.seat({ subscriptionId: k2 }, code());
@@ -96,7 +96,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(JSON.stringify(events)).not.toContain('vì ');
       expect(JSON.stringify(events)).not.toContain('@acme.vn');
     }
-    expect(opened).toHaveLength(14);
+    expect(opened).toHaveLength(15);
   }, 300000);
 
   it('opens the task in the queue of the IT Admin in charge of the department of the holder today', async () => {
@@ -223,7 +223,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       const subscriptionId = await h.subscription(5, 'K2');
       const planId = await h.planOf(subscriptionId);
       await h.ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
         [planId],
       );
       const assignmentId = randomUUID();

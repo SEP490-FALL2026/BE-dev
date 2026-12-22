@@ -242,6 +242,11 @@ export class IdentityAccessApi {
     return this.accounts.lockSpendingApproverAmong(tx, employeeIds);
   }
 
+  /** Reads the latest stored end of the role after lockSpendingApproverAmong in the same transaction. */
+  lastSpendingApproverEndedAt(tx: DbTx, employeeId: string): Promise<Date | null> {
+    return this.accounts.lastSpendingApproverEndedAt(tx, employeeId);
+  }
+
   /** The one account that holds the Super Admin role and what decides whether it can act; null when nobody holds it (an unlocked read). */
   getSuperAdminHolder(tx?: DbTx): Promise<SuperAdminHolder | null> {
     return this.accounts.findSuperAdminHolder(tx);

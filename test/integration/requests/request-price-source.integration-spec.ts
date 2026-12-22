@@ -143,21 +143,4 @@ describe('what a request is priced by (integration, real PostgreSQL)', () => {
     );
     expect(rows[0]).toEqual({ pricing_status: 'MISSING', amount_minor: null });
   });
-
-  it('does not accept a quote of nothing for a proposal: the assessment is incomplete and names the price', async () => {
-    const u = await department();
-    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    const proposed = await h.proposed(u.member);
-    await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-    const quote = { ...h.assessmentBody().quote, unitPrice: { amount: '0', currency: 'VND' } };
-    await h.saveAssessment(proposed.id, h.assessmentBody({ quote }), h.it1).expect(200);
-
-    const refused = await h.completeAssessment(proposed.id, h.it1).expect(422);
-
-    expect(h.codeOf(refused)).toBe('ASSESSMENT.INCOMPLETE');
-    expect((refused.body as { error: { details: { missing: string[] } } }).error.details.missing).toContain(
-      'quote.unitPrice',
-    );
-    expect(await h.state(proposed.id)).toBe('AWAITING_IT_ASSESSMENT');
-  });
 });

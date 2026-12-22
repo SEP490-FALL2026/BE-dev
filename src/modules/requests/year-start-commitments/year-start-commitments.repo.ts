@@ -207,7 +207,7 @@ export class YearStartCommitmentsRepo {
         FROM "access_requests" r
        WHERE r."organization_id" = ${organizationId}::uuid
          AND r."type" IN ('GRANT', 'SERVICE_ACCOUNT', 'GROUP_GRANT', 'RENEWAL')
-         AND r."branch" IN ('PAID_IN_CATALOG', 'NEW_SOFTWARE')
+         AND r."branch" = 'PAID_IN_CATALOG'
          AND r."state"::text IN (${Prisma.join([...YEAR_START_REQUEST_STATES])})
          AND r."plan_id" IS NOT NULL ${after}
        ORDER BY r."id"
@@ -246,7 +246,7 @@ export class YearStartCommitmentsRepo {
       where: {
         id: { in: [...new Set(requestIds)] },
         type: { in: ['GRANT', 'SERVICE_ACCOUNT', 'GROUP_GRANT', 'RENEWAL'] },
-        branch: { in: ['PAID_IN_CATALOG', 'NEW_SOFTWARE'] },
+        branch: 'PAID_IN_CATALOG',
         state: { in: [...YEAR_START_REQUEST_STATES] },
         planId: { not: null },
       },

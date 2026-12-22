@@ -2,16 +2,7 @@ import { DemoApiError } from '../demo-api-client';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoRequestScenario } from '../fixture/demo-fixture.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
-import {
-  assessmentRejectBody,
-  assessmentReturnBody,
-  grantedBeneficiaries,
-  lineSpendBody,
-  needBody,
-  perform,
-  spendBody,
-  type RequestWire,
-} from './request-actions';
+import { grantedBeneficiaries, lineSpendBody, needBody, perform, spendBody, type RequestWire } from './request-actions';
 import { findScenarioRequest } from './request.steps';
 
 const CHECKLIST = { policyVersionId: 'v1', answers: [{ itemCode: 'A', answer: 'YES' as const }] };
@@ -47,22 +38,6 @@ describe('the bodies of the decisions a scenario takes (T11, S10a)', () => {
     expect(returned.decision).toBe('RETURN');
     expect(returned.reason?.startsWith('[W8-R99]')).toBe(true);
     expect(needBody(ctxOf(), scenarioOf(), 'REJECT', CHECKLIST).reason?.startsWith('[W8-R99]')).toBe(true);
-  });
-
-  it('refuses a proposal as not eligible and points at the plan of the scenario instead', () => {
-    const body = assessmentRejectBody(ctxOf(), scenarioOf(), CHECKLIST, 'plan-uuid');
-
-    expect(body).toMatchObject({ decision: 'REJECT', kind: 'NOT_ELIGIBLE', alternativePlanId: 'plan-uuid' });
-    expect(body.reason.startsWith('[W8-R99]')).toBe(true);
-    expect(assessmentRejectBody(ctxOf(), scenarioOf(), CHECKLIST, undefined)).not.toHaveProperty('alternativePlanId');
-  });
-
-  it('sends a proposal back with a reason and no kind of refusal', () => {
-    const body = assessmentReturnBody(ctxOf(), scenarioOf(), CHECKLIST);
-
-    expect(body.decision).toBe('RETURN');
-    expect(body).not.toHaveProperty('kind');
-    expect(body.reason.startsWith('[W8-R99]')).toBe(true);
   });
 
   it('gives the spending approver a reason for a refusal and for a return, and none for an approval', () => {

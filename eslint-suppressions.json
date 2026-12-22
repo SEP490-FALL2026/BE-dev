@@ -230,11 +230,6 @@
       "count": 1
     }
   },
-  "src/modules/requests/assessment/proposal.service.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/modules/requests/grant/grant.policy.ts": {
     "complexity": {
       "count": 1

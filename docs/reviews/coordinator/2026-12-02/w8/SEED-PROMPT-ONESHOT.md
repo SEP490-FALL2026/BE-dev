@@ -55,11 +55,11 @@ mọi file `test/**`, `package.json`.
 Giao **4 subagent chạy cùng lúc**, mỗi agent chỉ sửa file trong cột của mình (fixture + spec cạnh file + phần v5 trong steps được giao).
 Cần đổi file dùng chung ⟹ agent **không sửa**, trả về đoạn diff đề xuất cho primary.
 
-| Agent | Gói | File được sửa |
-| ----- | --- | ------------- |
-| A — catalog/finance | S1a, S1b | `fixture/shared-demo-v5/{catalog,catalog-extra,finance}.ts` (+spec), `steps/{catalog*,catalog-lots,baseline,budget,budget-targets}.steps.ts`/`.ts` |
-| B — requests | S2a, S2b | `fixture/shared-demo-v5/{requests,requests-extra}.ts` (+spec), `steps/{request,request-actions,returns}.steps.ts`/`.ts` |
-| C — people/usage/notices | S3a, S3b2 | `fixture/shared-demo-v5/{usage,usage-extra,software-list}.ts` (+spec), `steps/{usage,personnel,department-substitutes,notices,software-list}.steps.ts` |
+| Agent                        | Gói       | File được sửa                                                                                                                                                                          |
+| ---------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A — catalog/finance          | S1a, S1b  | `fixture/shared-demo-v5/{catalog,catalog-extra,finance}.ts` (+spec), `steps/{catalog*,catalog-lots,baseline,budget,budget-targets}.steps.ts`/`.ts`                                     |
+| B — requests                 | S2a, S2b  | `fixture/shared-demo-v5/{requests,requests-extra}.ts` (+spec), `steps/{request,request-actions,returns}.steps.ts`/`.ts`                                                                |
+| C — people/usage/notices     | S3a, S3b2 | `fixture/shared-demo-v5/{usage,usage-extra,software-list}.ts` (+spec), `steps/{usage,personnel,department-substitutes,notices,software-list}.steps.ts`                                 |
 | D — devices/renewals + reset | S3b1, S6a | `fixture/shared-demo-v5/{devices,renewals}.ts` (+spec), `steps/{devices,device-new,device-stops,saas-issues,renewals}.steps.ts`, `scripts/dev/seed-local.mjs` + `seed-local*.test.mjs` |
 
 Brief mỗi agent (dán cho nó): mục §0, §2, §4 của prompt này; gói + mục SEED-TABLE tương ứng; danh sách file được sửa; mã người/phòng/gói lấy từ
@@ -103,8 +103,8 @@ commit **một commit một gói** `feat(seed): … (redesign W8 <gói>)`, push.
    `D:/FPT/FALL2026/NOTE MD/ci-baseline-46116992628/failing-test-names.txt` (dòng `● … › …` từ `gh run view <id> --log-failed`, bỏ `● `/`\r`, `sort -u`):
    **0 tên đỏ mới**; spec seed mới xanh. Trong lúc CI chạy, làm tiếp S5.
 3. **S5** (primary, tuần tự): đăng ký v5 (`D-5`), mở rộng `seed-rerun.integration-spec.ts` (không file mới), chuyển `test/flows/**` + `test/support/flows/**`
-   + spec seed sang v5, đổi chuỗi literal theo ERRATA 10, **xóa v4** khi `grep -rn "shared-demo-v4\|SHARED_DEMO_V4" src test` rỗng.
-   **CI mốc 2** + `gh workflow run nightly.yml --ref feat/w8-seed`; đo thời gian một lượt seed (trần `it` 600000 ms, không nới).
+   - spec seed sang v5, đổi chuỗi literal theo ERRATA 10, **xóa v4** khi `grep -rn "shared-demo-v4\|SHARED_DEMO_V4" src test` rỗng.
+     **CI mốc 2** + `gh workflow run nightly.yml --ref feat/w8-seed`; đo thời gian một lượt seed (trần `it` 600000 ms, không nới).
 4. **S6b** tài liệu `docs/guides/seed.md`, `docs/rules/operational-commands.md`, `docs/guides/demo-dataset.md`; `pnpm rules:check`, `pnpm arch:docs:check`.
    Runbook VPS: ghi phần chưa chạy thật là "chờ Owner chạy local" (AC-7).
 5. **S4** (cuối): `git fetch origin && git merge origin/int/redesign-w8`. Có `src/core/simulated-invoice-marker.ts` ⟹ làm S4, dùng `withSimInvoiceMarker`

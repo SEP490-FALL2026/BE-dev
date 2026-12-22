@@ -16,7 +16,7 @@ dashboards; gốc `src/app/app.module.ts`.
   - `LicensingApi` ([public/licensing.api.ts](public/licensing.api.ts)) — thu hồi, task grant, ghế của người:
     - `openRevocation` — cửa duy nhất mở thu hồi một ghế cá nhân, cho mọi nguồn (trả ghế, nghỉ việc, hết hạn…); tham số
       tùy chọn `timing { dueOn?, notBefore? }` (mốc không-trước, ân hạn do MF-5 truyền), `notice { holder: true }` (báo
-      người giữ `REVOCATION_UPCOMING`, một lần theo `(source, referenceId)`) và `noReopenAfterFailure` (khi `true`, không mở mới nếu đã có tác vụ `CLOSED_FAILED` cùng `(source, referenceId)`); không truyền ⟹ hành vi như cũ.
+      người giữ `REVOCATION_UPCOMING`, một lần theo `(source, referenceId)`) và `noReopenAfterFailure` (khi `true`, không mở mới nếu đã có tác vụ `CLOSED_FAILED` cùng `(source, referenceId)`, trừ khi truyền `reopenFailedClosedUntil` và lần đóng lỗi mới nhất có `closed_at` ≤ mốc đó (SPEC 3b §17)); không truyền ⟹ hành vi như cũ.
     - `withdrawRevocationReason` — nguồn gỡ lý do của chính mình: còn lý do khác ⟹ `CONTINUES`; hết lý do ⟹ tác vụ
       `CANCELLED` (`NO_LONGER_APPLIES`, ghế không đổi), riêng tác vụ `IN_PROGRESS` chỉ hủy khi
       `cancelInProgressClaimedBy` đúng người nhận, ngược lại `IT_ADMIN_TO_CLOSE`; gọi lại ⟹ `NOT_FOUND`/`ALREADY_ENDED`.
@@ -71,7 +71,8 @@ dashboards; gốc `src/app/app.module.ts`.
 ## Extension point
 
 - Mở `GrantRequestGateHook` (`licensing.grant-request-gate`, Hook) — requests
-  `access-request/grant/access-request-grant.listener.ts`.
+  `access-request/grant/access-request-grant.listener.ts` (gồm hai method đổi gói tại chỗ `lockForInPlaceCompletion`,
+  `confirmInPlaceScope` để khóa phạm vi Request trước tầng 6 và xác nhận sau khi khóa `L` ở tầng 8).
 - Mở `RevocationListeners` (`licensing.revocation`, Listeners) — requests `return-request/return-revocation.listener.ts`
   (và các listener khác của requests/optimization bind). Moment: `OPENED`, `BEFORE_WORK`, `AFTER_WORK`, `CLOSED_FAILED`,
   `REASON_WITHDRAWN { task, withdrawn, remaining, cancelled }` (return bỏ qua). Không còn listener bàn giao (`QĐ-110g`).
@@ -219,6 +220,14 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
 - Thu hồi hoàn tất phát `RevocationTaskFacts.completed` (`grantRequestId`, `grantedStartDate`, `grantedEndDate`, `provisioningType`, `personalCommitmentMonths`, `billingAnchorOn`, `endedOn`, `paidThroughOn`, `sources`) để `requests` giải phóng cam kết. `LicensingApi.listRightChainsOf` trả cùng thông tin chuỗi cho điều chuyển.
 - Thứ tự khóa của grant: `employee` `FOR SHARE` (`1`) → tác vụ cấp (`3a`) → request (`4`) → kỳ thuê bao (`6`) + dòng (`6c`) cho `K2` hoặc lô (`6a`) cho `K4` → plan `FOR SHARE` (`7`) → khóa (`7b`) → assignment (`8`). Khi điều chuyển hiệu lực, `ProvisioningCancellationService` hủy tác vụ cấp `QUEUED` (actor `SYSTEM`, `close_reason = 'TRANSFER_EFFECTIVE'`); `LicensingApi.grantTaskStatusOfAssignment` / `lockGrantTasksOf` đọc trạng thái tác vụ cấp đang mở.
 
+## Quyền theo vai (`role-right/`)
+
+- `RoleRightEndSweeper` chạy mỗi giờ ở API. Với quyền theo vai còn mở của người đã thôi vai Người duyệt chi, job gọi
+  `RevocationService.open` với nguồn `ROLE_ENDED`. Cổng dùng mốc thôi vai đã lưu để quyết định mở lại sau một lần đóng lỗi
+  ([SPEC §17](../../../docs/reviews/packages/d3b-quyen-theo-vai-2026-12-16/SPEC.md#17-sửa-10-sau-review-p2--thôi-vai-lần-nữa-20122026-d20-2-thắng-35-115-ở-các-điểm-dưới)).
+- `RoleRightEvidenceReadListener` đăng ký đọc bằng chứng `LICENSE_ASSIGNMENT` trên hàng gốc của quyền theo vai. Super Admin
+  được đọc, còn IT Admin chỉ được đọc khi phụ trách nguồn của hàng hiện tại trong chuỗi.
+
 ## Bất biến quan trọng
 
 - Assignment không bao giờ bị xóa; chỉ đổi khi kết thúc, failed hoặc cancelled, ngày dự kiến kết thúc đã đặt thì không
@@ -260,6 +269,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   ghế giữ ở ngày đầu kỳ mới ≤ số mua; khóa: case → subscription cũ `FOR UPDATE` → ghế. Không bao giờ tạo commitment.
 - License key mã hóa AES-256-GCM, id hàng và key id là dữ liệu xác thực (`license-key-cipher.service.ts`); chỉ IT
   Admin, không route xóa hay xuất key.
+- Đổi gói tại chỗ trong cùng kỳ thuê bao (`R9`, `SPEC-S 2.0`): tác vụ cấp `K2` trên kỳ `FIXED` giữ seat đích bằng bản ghi `N` chờ (`switch_source_assignment_id = L.id`, `granted_on = null`, `valid_until = null`) mà không kết thúc `L` trước. Mọi đường đọc/đếm quyền đang giữ (§5.6: `revocation-read`, `rule-seats`, `assignment.repo`, `expiry-*`, `subscription-renewal-seat`) loại `N` đang chờ qua `NOT_PENDING_IN_PLACE` / `SQL_NOT_PENDING_IN_PLACE`; `openRevocation` và `machineAccountRefusal` từ chối `N` đang chờ bằng `isPendingInPlace`. Hoàn tất ở ca (i) kết thúc `L` tại `completedOn`, ghi dấu vết `license_assignment_in_place_switches` để `LicensingOpenGrantsApi.listInPlaceSwitchesCompletedFrom` phục vụ hoàn bù đầu năm (§5.10).
 
 ## Test
 

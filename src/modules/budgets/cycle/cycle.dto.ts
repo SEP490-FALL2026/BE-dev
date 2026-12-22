@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ceilingDocumentCheckSchema } from './ceiling-document-check.json';
+import { CEILING_DOCUMENT_WARNINGS_MAX, CEILING_DOCUMENT_WARNING_CODES } from './ceiling-document.policy';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -36,7 +38,9 @@ export const cycleYearParamSchema = z.strictObject({ year: z.coerce.number().int
 /** A cycle with its figures: what Finance entered and where it stands. */
 export const cycleSchema = z.strictObject({
   year: z.number().int(),
-  submissionDeadline: responseBusinessDate,
+  submissionDeadline: responseBusinessDate.meta({
+    description: 'Hạn chót nộp đề xuất (ngày cuối được nộp; kỳ khóa nhận từ ngày hôm sau).',
+  }),
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
@@ -58,7 +62,7 @@ export const cycleSchema = z.strictObject({
   }),
   available: moneyView.meta({
     description:
-      'The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',
+      'Tổng ngân sách được chia cho các phòng ban cộng lại: Trần trừ dự phòng hiệu lực, không nhỏ hơn 0; không chia sẵn cho từng phòng.',
   }),
   priorities: z.string().nullable(),
   /** `DRAFT` until Finance opens it; `OPEN` through the day of the submission deadline; `LOCKED` after it, for good. */
@@ -66,10 +70,24 @@ export const cycleSchema = z.strictObject({
   openedAt: z.iso
     .datetime()
     .nullable()
-    .meta({ description: 'When Finance opened the cycle; null while it is a draft.' }),
+    .meta({ description: 'Thời điểm Finance mở kỳ — từ đây các phòng bắt đầu nộp đề xuất.' }),
 });
 
 /** A cycle in the list: the same without the priorities, which are free text of up to 2,000 characters and are read with the cycle. */
+const ceilingDocumentSchema = ceilingDocumentCheckSchema
+  .extend({
+    warnings: z
+      .array(
+        z.strictObject({
+          code: z.enum(CEILING_DOCUMENT_WARNING_CODES),
+          expected: z.string().nullable(),
+          actual: z.string().nullable(),
+        }),
+      )
+      .max(CEILING_DOCUMENT_WARNINGS_MAX),
+  })
+  .nullable();
+export const cycleDetailSchema = cycleSchema.extend({ ceilingDocument: ceilingDocumentSchema });
 export const cycleSummarySchema = cycleSchema.omit({ priorities: true });
 
 export const listCyclesQuerySchema = z.strictObject({
@@ -253,6 +271,7 @@ const packageDepartmentView = z.strictObject({
 /** The year against its ceiling: what the heads proposed, what the versions add up to, and what is left (`AC-12`, `R-I06`). */
 export const packageSchema = z.strictObject({
   year: z.number().int(),
+  ceilingDocument: ceilingDocumentSchema,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
   available: moneyView.meta({
@@ -301,12 +320,14 @@ const pagination = z.strictObject({
 });
 
 export type CycleWire = z.infer<typeof cycleSchema>;
+export type CycleDetailWire = z.infer<typeof cycleDetailSchema>;
 export type CycleSummaryWire = z.infer<typeof cycleSummarySchema>;
 
 export class CreateCycleBodyDto extends createZodDto(createCycleBodySchema) {}
 export class UpdateCycleBodyDto extends createZodDto(updateCycleBodySchema) {}
 export class CycleYearParamDto extends createZodDto(cycleYearParamSchema) {}
 export class CycleResponseDto extends createZodDto(successEnvelopeSchema(cycleSchema)) {}
+export class CycleDetailResponseDto extends createZodDto(successEnvelopeSchema(cycleDetailSchema)) {}
 export class BaselineQueryDto extends createZodDto(baselineQuerySchema) {}
 export class BaselineResponseDto extends createZodDto(successEnvelopeSchema(baselineSchema)) {}
 export class PackageResponseDto extends createZodDto(successEnvelopeSchema(packageSchema)) {}

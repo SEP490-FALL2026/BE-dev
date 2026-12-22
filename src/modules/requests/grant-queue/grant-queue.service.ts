@@ -1,3 +1,4 @@
+import { PlanSwitchBriefsService } from '../plan-switch/plan-switch-briefs.service';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -42,6 +43,7 @@ export class GrantQueueService {
     private readonly identity: IdentityAccessApi,
     private readonly poolStock: LicensingPoolStockApi,
     private readonly grants: LicensingOpenGrantsApi,
+    private readonly switches: PlanSwitchBriefsService,
   ) {}
 
   async page(
@@ -69,7 +71,10 @@ export class GrantQueueService {
       (query.page - 1) * query.pageSize,
       query.pageSize,
     );
-    const lookups = await this.lookupsOf(rows);
+    const [lookups, planSwitches] = await Promise.all([
+      this.lookupsOf(rows),
+      this.switches.briefsOf(rows.map((row) => ({ requestId: row.id, fromAssignmentId: row.switchFromAssignmentId }))),
+    ]);
     const items = rows.flatMap((row) => {
       // A request always names a plan and a department that exist; one that cannot be read is corrupt data, not a row to leave out (the
       // total counts it, so a page shorter than its size would lie to the client), as for the person.
@@ -81,6 +86,7 @@ export class GrantQueueService {
       return [
         {
           requestId: row.id,
+          planSwitch: planSwitches.get(row.id) ?? null,
           type: row.type,
           state: row.state,
           boundaryState: row.boundaryState,

@@ -5,7 +5,6 @@ import { RequestNotificationNamesListener } from './request-notification-names.l
 import { MyRequestsRepo } from './my-requests.repo';
 
 const SENT = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a01';
-const PROPOSED = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a02';
 const LINKED = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a03';
 const BARE = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a04';
 const MISSING = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4aff';
@@ -38,10 +37,9 @@ describe('RequestNotificationNamesListener', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     const software = new Map([
-      [SENT, { planId: PLAN, proposedName: null }],
-      [PROPOSED, { planId: null, proposedName: 'Linear' }],
-      [LINKED, { planId: OTHER_PLAN, proposedName: 'Notion (proposed)' }],
-      [BARE, { planId: null, proposedName: null }],
+      [SENT, { planId: PLAN }],
+      [LINKED, { planId: OTHER_PLAN }],
+      [BARE, { planId: null }],
     ]);
     requests.softwareOf.mockImplementation((ids: readonly string[]) =>
       Promise.resolve(new Map(ids.filter((id) => software.has(id)).map((id) => [id, software.get(id)]))),
@@ -70,14 +68,13 @@ describe('RequestNotificationNamesListener', () => {
     expect((await listener()).kinds).toEqual(['REQUEST']);
   });
 
-  it('names a Request by its application and plan, or by the software proposed when it has no plan yet', async () => {
+  it('names a Request by its application and plan', async () => {
     const instance = await listener();
 
-    const names = await instance.names('REQUEST', [SENT, PROPOSED, LINKED]);
+    const names = await instance.names('REQUEST', [SENT, LINKED]);
 
     expect(Object.fromEntries(names)).toEqual({
       [SENT]: 'Figma – Professional',
-      [PROPOSED]: 'Linear',
       [LINKED]: 'Notion – Plus',
     });
   });
@@ -85,10 +82,10 @@ describe('RequestNotificationNamesListener', () => {
   it('reads the Requests once and the plans once, for the distinct ids', async () => {
     const instance = await listener();
 
-    await instance.names('REQUEST', [SENT, LINKED, SENT, PROPOSED]);
+    await instance.names('REQUEST', [SENT, LINKED, SENT]);
 
     expect(requests.softwareOf).toHaveBeenCalledTimes(1);
-    expect(requests.softwareOf).toHaveBeenCalledWith([SENT, LINKED, PROPOSED]);
+    expect(requests.softwareOf).toHaveBeenCalledWith([SENT, LINKED]);
     expect(catalog.getPlanSummaries).toHaveBeenCalledTimes(1);
     expect(catalog.getPlanSummaries).toHaveBeenCalledWith([PLAN, OTHER_PLAN]);
   });
@@ -96,7 +93,7 @@ describe('RequestNotificationNamesListener', () => {
   it('asks the catalog for nothing when no Request has a plan', async () => {
     const instance = await listener();
 
-    await instance.names('REQUEST', [PROPOSED]);
+    await instance.names('REQUEST', [BARE]);
 
     expect(catalog.getPlanSummaries).not.toHaveBeenCalled();
   });
@@ -104,19 +101,19 @@ describe('RequestNotificationNamesListener', () => {
   it('leaves out a Request that names no software, one that does not exist and an id that is not a uuid, without throwing', async () => {
     const instance = await listener();
 
-    const names = await instance.names('REQUEST', [BARE, MISSING, 'not-a-uuid', PROPOSED]);
+    const names = await instance.names('REQUEST', [BARE, MISSING, 'not-a-uuid', SENT]);
 
-    expect([...names]).toEqual([[PROPOSED, 'Linear']]);
-    expect(requests.softwareOf).toHaveBeenCalledWith([BARE, MISSING, PROPOSED]);
+    expect([...names]).toEqual([[SENT, 'Figma – Professional']]);
+    expect(requests.softwareOf).toHaveBeenCalledWith([BARE, MISSING, SENT]);
   });
 
-  it('falls back to the proposed name when the plan of a Request is gone from the catalog', async () => {
+  it('omits a Request when its plan is gone from the catalog', async () => {
     catalog.getPlanSummaries.mockResolvedValue([]);
     const instance = await listener();
 
     const names = await instance.names('REQUEST', [SENT, LINKED]);
 
-    expect([...names]).toEqual([[LINKED, 'Notion (proposed)']]);
+    expect(names.size).toBe(0);
   });
 
   it('reads nothing for ids that are all malformed, for no ids or for a kind it does not own', async () => {

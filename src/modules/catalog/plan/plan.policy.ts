@@ -1,9 +1,9 @@
 import { DONG } from '../../../core/money/money';
 import { normalizeDisplayName } from '../../../core/display-name';
+import { searchKey } from '../../../core/search-key';
 import {
   PlanControlLevelRequiredError,
   PlanK1AnnualNotOfferedError,
-  PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
   PlanPricingModelNotApplicableError,
@@ -67,8 +67,6 @@ export interface PlanShape {
   provisioningType: ProvisioningType;
   pricingModel: PricingModel | null;
   controlLevel: string | null;
-  dataLossOnRemoval: boolean;
-  revocationNote: string | null;
 }
 
 /**
@@ -87,7 +85,6 @@ export function assertPlanShape(plan: PlanShape): void {
     if (plan.pricingModel === null && plan.provisioningType !== 'K4') throw new PlanPricingModelRequiredError();
     if (plan.controlLevel === null) throw new PlanControlLevelRequiredError();
   }
-  if (plan.dataLossOnRemoval && plan.revocationNote === null) throw new PlanDataLossNoteRequiredError();
 }
 
 /**
@@ -197,11 +194,6 @@ export function referencePriceOnKindChange(from: ProvisioningType, to: Provision
   return (from === 'K4') !== (to === 'K4') ? 'CLEAR' : 'KEEP';
 }
 
-/** Whether the quote of an assessment may become the reference price of the plan the request is linked to (`QĐ-113a`): a K1 or K2 plan that has none; a K4 plan is priced by the IT Admin. */
-export function canAdoptQuotePrice(type: ProvisioningType, current: ReferencePrice | null): boolean {
-  return (type === 'K1' || type === 'K2') && current === null;
-}
-
 /** Only a K1 or K2 plan carries a reference commitment term (1 or 12 months). */
 export function assertReferenceCommitmentMonths(
   type: ProvisioningType,
@@ -220,4 +212,8 @@ export function referenceCommitmentOnKindChange(from: ProvisioningType, to: Prov
   if (from === to) return 'KEEP';
 
   return to === 'K1' || to === 'K2' ? 'KEEP' : 'CLEAR';
+}
+
+export function samePlanTier(first: string | null, second: string | null): boolean {
+  return first === null || second === null ? first === second : searchKey(first) === searchKey(second);
 }

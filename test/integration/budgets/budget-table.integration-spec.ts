@@ -172,11 +172,11 @@ describe('BR-MF4-05 budgetTable commitment-only years over PostgreSQL', () => {
     const plan = await h.planOf(await h.subscription(10));
     await h.budgetFor(u, { year: h.year, total: 100 * M });
     await h.budgetFor(u, { year: h.next, total: 100 * M });
-    const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
     try {
       await h.waitingForApprover(u, plan, { amount: 3 * M });
     } finally {
-      dec20.mockRestore();
+      dec31.mockRestore();
     }
 
     const jan2 = pretendBusinessToday(h.ctx.app, `${h.next}-01-02`);

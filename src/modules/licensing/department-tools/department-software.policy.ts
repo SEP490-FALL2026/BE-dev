@@ -107,3 +107,41 @@ export function normalizedNote(note: string | null | undefined): { note: string 
 
   return { note: trimmed === '' ? null : trimmed };
 }
+
+export type NewApplicationCatalogConflictRefusal = 'ALREADY_IN_CATALOG';
+export type SensitiveOpinionRefusal = 'SECURITY_OPINION_REQUIRED';
+export type KindMismatchRefusal = 'KIND_MISMATCH';
+export type ApplicationMatchRefusal = 'APPLICATION_MISMATCH';
+
+/** A NEW_APPLICATION proposal is refused when the catalog already holds a matching application (VD-6). */
+export function newApplicationCatalogConflictRefusal(
+  matchedApplicationId: string | null,
+): NewApplicationCatalogConflictRefusal | null {
+  return matchedApplicationId === null ? null : 'ALREADY_IN_CATALOG';
+}
+
+/** Accepting a SENSITIVE NEW_APPLICATION proposal requires a non-empty securityOpinion (VD-9, MUT-1). */
+export function sensitiveOpinionRefusal(
+  dataClass: 'NONE' | 'INTERNAL' | 'PERSONAL' | 'SENSITIVE',
+  securityOpinion: string | null | undefined,
+): SensitiveOpinionRefusal | null {
+  if (dataClass !== 'SENSITIVE') return null;
+
+  return securityOpinion && securityOpinion.trim() !== '' ? null : 'SECURITY_OPINION_REQUIRED';
+}
+
+/** An internalSoftware NEW_APPLICATION proposal must be accepted with a K5 plan, and non-internal with non-K5 (VD-12, MUT-3). */
+export function internalKindMismatchRefusal(
+  internalSoftware: boolean,
+  provisioningType: string,
+): KindMismatchRefusal | null {
+  return internalSoftware === (provisioningType === 'K5') ? null : 'KIND_MISMATCH';
+}
+
+/** Accepting a NEW_APPLICATION proposal requires the chosen applicationId to match the catalog lookup for the intake software (SPEC §11.2.1). */
+export function applicationMatchRefusal(
+  matchedApplicationId: string | null,
+  chosenApplicationId: string,
+): ApplicationMatchRefusal | null {
+  return matchedApplicationId !== null && matchedApplicationId === chosenApplicationId ? null : 'APPLICATION_MISMATCH';
+}

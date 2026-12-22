@@ -1,5 +1,6 @@
 import type { Response } from 'supertest';
 import { sendingCycleLock } from '../support/budget-files';
+import { attachedVersionForm, MISSING_FORM_ATTACHMENT_ID } from '../support/budget-form';
 import { confirmationBody, decryptConfirmationCode } from '../support/confirmation-challenge';
 import { bm10Body, budgetFile } from '../support/flows/flow-budget';
 import { appointHead } from '../support/flows/flow-people';
@@ -38,17 +39,20 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     return (wire(response).proposal as { id: string }).id;
   };
 
-  /** Finance sends a version with a file of its own (a version is sent with at least one), while the cycle is locked. */
+  /** Finance sends a version with a BM-12 workbook while the cycle is locked. */
   const sendVersion = async (id: string) => {
-    await budgetFile(world, 'NV-FIN1', `/budget-versions/${id}/attachments`);
-
-    return submit(id);
+    const { employeeId } = await world.facts.one<{ employeeId: string }>(
+      'SELECT created_by_employee_id AS "employeeId" FROM budget_versions WHERE id = $1',
+      [id],
+    );
+    const form = await attachedVersionForm({ ctx: world.ctx, storage: world.storage, versionId: id, employeeId });
+    return submit(id, { formAttachmentId: form ?? MISSING_FORM_ATTACHMENT_ID });
   };
 
   /** The submission of a version, with its cycle locked for the send as the fixture of the suites does (and open again after, for the BM-10 that follow). */
-  const submit = (id: string) =>
+  const submit = (id: string, body: object = {}) =>
     sendingCycleLock.run(world.ctx.sql, id, call().today(), () =>
-      call().post('NV-FIN1', `/budget-versions/${id}/submission`),
+      call().post('NV-FIN1', `/budget-versions/${id}/submission`, body),
     );
 
   const versionState = async (id: string) =>
@@ -128,9 +132,12 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
       );
       expect(row).toEqual({ currency: 'VND', reserve_percent: null, cost_center_code: 'CC-DES', state: 'DRAFT' });
 
-      // A version is sent with a file of its own (`BUDGET_VERSION.ATTACHMENT_REQUIRED` without one) once the cycle locks.
+      // A version submission requires the id of its attached BM-12.
       const bare = await submit(version.id);
-      expect([bare.status, call().codeOf(bare)]).toEqual([422, 'BUDGET_VERSION.ATTACHMENT_REQUIRED']);
+      expect([bare.status, call().codeOf(bare)]).toEqual([422, 'VALIDATION_ERROR']);
+      expect(bare.body).toMatchObject({
+        error: { details: { issues: [expect.objectContaining({ path: 'formAttachmentId' })] } },
+      });
       expect((await sendVersion(version.id)).status).toBe(200);
       expect(await versionState(version.id)).toBe('SENT');
       expect(
@@ -270,7 +277,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
       expect((await call().put('NV-FIN1', `/budget-versions/${id}`, { reserve: { amount: '3000000' } })).status).toBe(
         200,
       );
-      expect((await submit(id)).status).toBe(200);
+      expect((await sendVersion(id)).status).toBe(200);
       expect(await versionState(id)).toBe('SENT');
     });
 

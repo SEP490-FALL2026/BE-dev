@@ -25,6 +25,7 @@ const k2Plan = {
   name: 'Figma FigJam',
   applicationStatus: 'APPROVED',
   provisioningType: 'K2',
+  tier: 'Team',
 } as unknown as LockedPlan;
 const makePeriod = (overrides: Record<string, unknown> = {}) => ({
   id: 'sub-1',
@@ -89,7 +90,7 @@ function makeSut(overrides: Record<string, unknown> = {}) {
     get: jest.fn().mockReturnValue({ occupiedBySubscriptionPlans: res(new Map()) }),
   } as unknown as SeatOccupancyHook;
   const plans = {
-    lockShared: seq('lockPlan', k2Plan),
+    lockSharedMany: seq('lockPlan', [k2Plan]),
     vendorIdOf: res('ven-1'),
     lookups: res([k2Plan]),
     ...(overrides.plans as object),

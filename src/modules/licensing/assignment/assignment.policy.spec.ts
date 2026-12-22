@@ -26,9 +26,14 @@ const bot: AssignmentRecord = {
   effectiveFromBasis: 'ACTUAL',
   validUntil: null,
   expectedEndDate: null,
+  grantedOn: null,
   predecessorId: null,
+  switchSourceAssignmentId: null,
   isMachineAccount: false,
   machineAccountNote: null,
+  roleRight: false,
+  roleRightOriginId: null,
+  roleRightLotId: null,
   failedAt: null,
   cancelledAt: null,
   createdAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -60,6 +65,12 @@ describe('toAssignmentView', () => {
       grantedOn: null,
       effectiveFromLabel: 'ghi nhận từ 01/10/2026 — ngày cấp thật chưa biết',
     });
+  });
+
+  it('omits switchSourceAssignmentId at runtime so it never reaches the wire', () => {
+    const view = toAssignmentView({ ...bot, switchSourceAssignmentId: 'src-1' });
+    expect('switchSourceAssignmentId' in view).toBe(false);
+    expect('switchSourceAssignmentId' in toAssignmentWire(view)).toBe(false);
   });
 });
 
@@ -181,13 +192,19 @@ describe('an assignment as the wire carries it', () => {
     createdAt: new Date('2026-11-25T01:00:00.000Z'),
     personalCommitmentMonths: 12,
     billingAnchorOn: '2026-11-01',
+    roleRight: true,
+    roleRightOriginId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11',
+    roleRightLotId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d12',
   } as unknown as AssignmentView;
 
-  it('keeps the term and the anchor of a personal right for the rules and never sends them (the schema of the response is strict)', () => {
+  it('omits internal term and role-right fields from the strict response', () => {
     const wire = toAssignmentWire(view);
 
     expect(wire).not.toHaveProperty('personalCommitmentMonths');
     expect(wire).not.toHaveProperty('billingAnchorOn');
+    expect(wire).not.toHaveProperty('roleRight');
+    expect(wire).not.toHaveProperty('roleRightOriginId');
+    expect(wire).not.toHaveProperty('roleRightLotId');
     expect(wire.createdAt).toBe('2026-11-25T01:00:00.000Z');
     expect(view.personalCommitmentMonths).toBe(12);
     expect(Object.keys(wire).filter((key) => !(key in assignmentSchema.shape))).toEqual([]);

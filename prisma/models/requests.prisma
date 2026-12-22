@@ -20,14 +20,10 @@ enum AccessRequestType {
 }
 
 // (a) internal software, no fee: Need then the IT Admin by hand. (b) paid or licensed software already in the catalog:
-// Need, then a spend decision, then the IT Admin. The branch of new software outside the catalog is added by the slice
-// that assesses it (`ALTER TYPE ... ADD VALUE`, no down migration — DB-05).
+// Need, then a spend decision, then the IT Admin.
 enum AccessRequestBranch {
   INTERNAL_FREE
   PAID_IN_CATALOG
-  // (c) software that is not in the catalog yet: Need, then the IT Admin assesses it (BM-02), then a spend decision, then
-  // the IT Admin carries out the grant once the software is in the catalog.
-  NEW_SOFTWARE
 }
 
 enum AccessRequestState {
@@ -35,15 +31,10 @@ enum AccessRequestState {
   PENDING
   // The need step is approved; the IT Admin carries the grant out by hand (branch INTERNAL_FREE).
   AWAITING_EXECUTION
-  // The need step is approved; the IT Admin completes the assessment of the proposed software (branch NEW_SOFTWARE).
-  AWAITING_IT_ASSESSMENT
   // The need step is approved; the head of the department sends it on to be decided as spend (branch PAID_IN_CATALOG).
   AWAITING_SPEND_SUBMISSION
   // The need step was refused: the request ends, with no spend step and no commitment.
   REJECTED
-  // The IT Admin refused it at the gate of the assessment (cannot be controlled, or not eligible for the catalog): it
-  // ends, with no spend step, no snapshot and no commitment (US-05-18).
-  IT_REJECTED
   // The grant is being carried out: an assignment and a task of the IT Admin exist for it (US-07-01).
   EXECUTING
   // The task of the grant was completed with evidence: the seat is real.
@@ -97,7 +88,6 @@ enum AccessRequestPricingStatus {
 
 enum AccessRequestStepKind {
   NEED
-  IT_ASSESSMENT
   FINANCE_REVIEW
   SPEND_APPROVAL
 }
@@ -146,7 +136,7 @@ model AccessRequest {
   type                  AccessRequestType          @default(GRANT)
   branch                AccessRequestBranch
   state                 AccessRequestState
-  // Null only for a proposal of software that is not in the catalog yet; set when the IT Admin links the registered plan.
+  // Always set for requests; nullable only for historical compatibility before R12 cleanup.
   planId                String?                    @map("plan_id") @db.Uuid
   // Who sent it. Who it is for are the beneficiaries; the two differ when a department head sends for someone else.
   requesterEmployeeId   String                     @map("requester_employee_id") @db.Uuid
@@ -226,8 +216,6 @@ model AccessRequest {
   lineAmounts          AccessRequestLineAmount[]
   steps                AccessRequestStep[]
   approvalRecords      ApprovalRecord[]
-  proposal             AccessRequestProposal?
-  assessment           AccessRequestAssessment?
   budgetChecks         RequestBudgetCheck[]
   batchItems           SpendBatchItem[]
   supplements          RequestSupplement[]
@@ -483,107 +471,6 @@ model ApprovalRecord {
 
   @@index([requestId])
   @@map("approval_records")
-}
-
-enum AssessmentClassification {
-  INTERNAL
-  PAID_LICENSED
-}
-
-enum AssessmentStatus {
-  DRAFT
-  COMPLETED
-  REJECTED
-}
-
-// Why the IT Admin refused at the gate (US-05-18). There is no outcome for free software outside the catalog (QĐ-82n).
-enum ItRejectionKind {
-  UNCONTROLLABLE
-  NOT_ELIGIBLE
-}
-
-enum OpinionStatus {
-  OBTAINED
-  NOT_AVAILABLE
-}
-
-// What the Employee declares when the software is not in the catalog (BM-02, the part the Employee fills; US-05-06 AC-1).
-model AccessRequestProposal {
-  requestId       String @id @map("request_id") @db.Uuid
-  softwareName    String @map("software_name")
-  homepageUrl     String @map("homepage_url")
-  purpose         String
-  // The kinds of company data the software will hold: required, so the IT Admin judges the risk (AC-1).
-  dataDescription String @map("data_description")
-  expectedUsers   Int    @map("expected_users")
-  // IN-1 (QĐ-111a): case B, short: the application of the catalog the software is already in, when only the plan asked for is missing. Null for software
-  // the company does not have at all (the whole is assessed).
-  existingApplicationId String? @map("existing_application_id") @db.Uuid
-
-  request             AccessRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  existingApplication Application?  @relation("ProposalExistingApplication", fields: [existingApplicationId], references: [id], onDelete: Restrict)
-
-  @@index([existingApplicationId])
-  @@map("access_request_proposals")
-}
-
-// The part of BM-02 the IT Admin completes (US-05-06, US-01-12 AC-2): the classification, the quote that gives the
-// request its amount, the minimum assessment and the control level. It is opened with the proposal and is not changed once
-// completed. Nothing here puts the software into the catalog: only the decision of the spending approver does (AC-4).
-model AccessRequestAssessment {
-  requestId                       String                    @id @map("request_id") @db.Uuid
-  status                          AssessmentStatus          @default(DRAFT)
-  classification                  AssessmentClassification?
-  vendorId                        String?                   @map("vendor_id") @db.Uuid
-  vendorName                      String?                   @map("vendor_name")
-  plannedPlanName                 String?                   @map("planned_plan_name")
-  provisioningType                ProvisioningType?         @map("provisioning_type")
-  adminConsole                    Boolean?                  @map("admin_console")
-  memberExport                    Boolean?                  @map("member_export")
-  sso                             Boolean?
-  termsSummary                    String?                   @map("terms_summary")
-  memberUsageMethod               String?                   @map("member_usage_method")
-  grantRevokeMethod               String?                   @map("grant_revoke_method")
-  dataSensitivity                 DataSensitivity?          @map("data_sensitivity")
-  opinionStatus                   OpinionStatus?            @map("opinion_status")
-  opinionNote                     String?                   @map("opinion_note")
-  // A tool that does the same work and is already in the catalog: a suggestion, never a gate (AC-5).
-  equivalentPlanId                String?                   @map("equivalent_plan_id") @db.Uuid
-  controlLevel                    ControlLevel?             @map("control_level")
-  controlRiskNote                 String?                   @map("control_risk_note")
-  quoteUnitPriceMinor             BigInt?                   @map("quote_unit_price_minor")
-  quoteCurrency                   String?                   @map("quote_currency") @db.Char(3)
-  quoteBillingCycle               BillingCycle?             @map("quote_billing_cycle")
-  quoteValidFrom                  DateTime?                 @map("quote_valid_from") @db.Date
-  quoteValidUntil                 DateTime?                 @map("quote_valid_until") @db.Date
-  // The price the vendor quoted in another currency, kept beside the quote in dong (QĐ-111an, R-44).
-  quoteOriginalUnitPriceMinor     BigInt?                   @map("quote_original_unit_price_minor")
-  quoteOriginalCurrency           String?                   @map("quote_original_currency") @db.Char(3)
-  // How long the contract binds; needed when the term spans more than one billing cycle (QĐ-84e).
-  commitmentMonths                Int?                      @map("commitment_months")
-  // The refusal at the gate: its kind, the reason that must go with it, and the alternative when there is one.
-  rejectionKind                   ItRejectionKind?          @map("rejection_kind")
-  rejectionReason                 String?                   @map("rejection_reason")
-  alternativePlanId               String?                   @map("alternative_plan_id") @db.Uuid
-  alternativeNote                 String?                   @map("alternative_note")
-  rejectedAt                      DateTime?                 @map("rejected_at") @db.Timestamptz(3)
-  rejectedByEmployeeId            String?                   @map("rejected_by_employee_id") @db.Uuid
-  savedByEmployeeId               String?                   @map("saved_by_employee_id") @db.Uuid
-  completedByEmployeeId           String?                   @map("completed_by_employee_id") @db.Uuid
-  completedAt                     DateTime?                 @map("completed_at") @db.Timestamptz(3)
-  updatedAt                       DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  request             AccessRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  vendor              Vendor?       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  equivalent          Plan?         @relation("AssessmentEquivalentPlan", fields: [equivalentPlanId], references: [id], onDelete: Restrict)
-  alternativePlan     Plan?         @relation("AssessmentAlternativePlan", fields: [alternativePlanId], references: [id], onDelete: Restrict)
-  rejectedBy          Employee?     @relation("AssessmentRejectedBy", fields: [rejectedByEmployeeId], references: [id], onDelete: Restrict)
-  savedBy             Employee?     @relation("AssessmentSavedBy", fields: [savedByEmployeeId], references: [id], onDelete: Restrict)
-  completedBy         Employee?     @relation("AssessmentCompletedBy", fields: [completedByEmployeeId], references: [id], onDelete: Restrict)
-  quoteCurrencyRecord Currency?     @relation("AssessmentQuoteCurrency", fields: [quoteCurrency], references: [code], onDelete: Restrict)
-  quoteOriginalCurrencyRecord Currency? @relation("AssessmentQuoteOriginalCurrency", fields: [quoteOriginalCurrency], references: [code], onDelete: Restrict)
-
-  @@map("access_request_assessments")
 }
 
 // What set a check of the budget going.

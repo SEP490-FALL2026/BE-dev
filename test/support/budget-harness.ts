@@ -6,7 +6,8 @@ import { OBJECT_STORAGE } from '../../src/infrastructure/object-storage/object-s
 import { BudgetYearEndService } from '../../src/modules/budgets/year-end/year-end.service';
 import { OrganizationHistoryApi } from '../../src/modules/organization/public/organization-history.api';
 import type { ApiAccount } from './api-accounts';
-import { afterPreparing, attachedVersionFile, sendingCycleLock, withProposalFile } from './budget-files';
+import { sendingCycleLock, withProposalFile } from './budget-files';
+import { withVersionForm } from './budget-form';
 import { Department, Person, RequestHarness } from './request-harness';
 import { FakeObjectStorage } from './fake-object-storage';
 
@@ -195,19 +196,18 @@ export class BudgetHarness extends RequestHarness {
       .put(`/api/v1/budget-versions/${id}`)
       .set(this.as(account))
       .send('base' in body && !('baseReason' in body) ? { baseReason: 'Finance moved the base', ...body } : body);
-  /**
-   * Sends a version; one that can take a file and has none gets one first (a version is sent with one at least, `QĐ-111ac`),
-   * and an open cycle is temporarily locked for the duration of the send so later tests on the same year stay open.
-   */
+  /** Sends a version with BM-12 and temporarily locks its cycle so later proposals can still use it. */
   sendVersion = (id: string, account: ApiAccount = this.finance) =>
     sendingCycleLock.wrap(
       this.ctx.sql,
       id,
       this.today(),
-      afterPreparing(
-        request(this.server()).post(`/api/v1/budget-versions/${id}/submission`).set(this.as(account)),
-        () => attachedVersionFile(this.ctx.sql, id, this.finance.employeeId),
-      ),
+      withVersionForm(request(this.server()).post(`/api/v1/budget-versions/${id}/submission`).set(this.as(account)), {
+        ctx: this.ctx,
+        storage: this.storage,
+        versionId: id,
+        employeeId: this.finance.employeeId,
+      }),
     );
   versionHistory = (id: string, account: ApiAccount = this.finance, query: Record<string, string | number> = {}) =>
     request(this.server()).get(`/api/v1/budget-versions/${id}/history`).query(query).set(this.as(account));

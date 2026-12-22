@@ -5,10 +5,10 @@ const RENEWAL_ALERT_AUDIENCE_VI: TextTemplate = {
   by: 'audience',
   cases: {
     SUPER_ADMIN:
-      'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã tới điểm điều chỉnh của kỳ {commitment:enum} nhưng chưa có IT Admin phụ trách dùng được[ (người phụ trách: {responsibleItAdminEmployeeId:name})]; vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả trước {baseDate:date}. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
+      'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã đến mốc điều chỉnh của kỳ {commitment:enum} nhưng chưa có IT Admin phụ trách đang làm việc[ (người phụ trách: {responsibleItAdminEmployeeId:name})]; vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả trước {baseDate:date}. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
   },
   otherwise:
-    'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã tới điểm điều chỉnh của kỳ {commitment:enum}: kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}. Vui lòng làm với nhà cung cấp và ghi kết quả trước {baseDate:date}.',
+    'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã đến mốc điều chỉnh của kỳ {commitment:enum}: kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}. Vui lòng làm với nhà cung cấp và ghi kết quả trước {baseDate:date}.',
 };
 
 const RENEWAL_ALERT_AUDIENCE_EN: TextTemplate = {
@@ -32,7 +32,7 @@ export const SUBSCRIPTION_TEXTS = {
   // A row written before `SBF-20` v3.1 has no `commitment`: it is the old milestone, whose `milestoneDays` may be absent.
   SUBSCRIPTION_RENEWAL_ALERT: {
     vi: {
-      title: 'Thuê bao tới điểm điều chỉnh',
+      title: 'Thuê bao đến mốc điều chỉnh số seat',
       message: {
         by: 'commitment',
         cases: {
@@ -56,14 +56,14 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SUBSCRIPTION_RENEWAL_RED_ALERT: {
     vi: {
-      title: 'Cảnh báo đỏ: thuê bao chưa ghi kết quả điều chỉnh',
+      title: 'Cảnh báo khẩn: thuê bao chưa ghi kết quả điều chỉnh',
       message: {
         by: 'audience',
         cases: {
           FINANCE:
-            'Cảnh báo đỏ (để biết): thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh, hạn {baseDate:date}.[ IT Admin phụ trách {responsibleItAdminEmployeeId:name} cần ghi kết quả.] Kỳ sau bắt đầu {renewalOn:date} cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})]. Bạn không cần thao tác.',
+            'Cảnh báo khẩn (để theo dõi): thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh, hạn {baseDate:date}.[ IT Admin phụ trách {responsibleItAdminEmployeeId:name} cần ghi kết quả.] Kỳ sau bắt đầu {renewalOn:date} cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})]. Bạn không cần thao tác.',
           SUPER_ADMIN:
-            'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh và chưa có IT Admin phụ trách dùng được[ (người phụ trách: {responsibleItAdminEmployeeId:name})]. Vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
+            'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh và chưa có IT Admin phụ trách đang làm việc[ (người phụ trách: {responsibleItAdminEmployeeId:name})]. Vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
         },
         otherwise:
           'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
@@ -188,9 +188,9 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SUBSCRIPTION_SEATS_INCREASED: {
     vi: {
-      title: 'Thuê bao được mua thêm chỗ',
+      title: 'Thuê bao được mua thêm seat',
       message:
-        '{changedByEmployeeId:name} đã tăng số chỗ của thuê bao {subscriptionId:name} từ {fromQuantity} lên {toQuantity}.',
+        '{changedByEmployeeId:name} đã tăng số seat của thuê bao {subscriptionId:name} từ {fromQuantity} lên {toQuantity}.',
     },
     en: {
       title: 'Seats added to a subscription',
@@ -200,9 +200,9 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SUBSCRIPTION_SEATS_REDUCED: {
     vi: {
-      title: 'Thuê bao bị giảm số chỗ',
+      title: 'Thuê bao bị giảm số seat',
       message:
-        '{changedByEmployeeId:name} đã giảm số chỗ của thuê bao {subscriptionId:name} từ {fromQuantity} xuống {toQuantity}.',
+        '{changedByEmployeeId:name} đã giảm số seat của thuê bao {subscriptionId:name} từ {fromQuantity} xuống {toQuantity}.',
     },
     en: {
       title: 'Seats reduced on a subscription',
@@ -212,8 +212,8 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SUBSCRIPTION_SEATS_BOUGHT: {
     vi: {
-      title: 'Đã ghi nhận mua thêm chỗ',
-      message: '{recordedByEmployeeId:name} đã ghi nhận mua thêm {quantity} chỗ cho thuê bao {subscriptionId:name}.',
+      title: 'Đã ghi nhận mua thêm seat',
+      message: '{recordedByEmployeeId:name} đã ghi nhận mua thêm {quantity} seat cho thuê bao {subscriptionId:name}.',
     },
     en: {
       title: 'Additional seats purchased',
@@ -223,9 +223,9 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SEAT_PURCHASE_INVOICE_OVERDUE: {
     vi: {
-      title: 'Hóa đơn mua thêm chỗ quá hạn',
+      title: 'Hóa đơn mua thêm seat quá hạn',
       message:
-        'Lần mua chỗ trên thuê bao {subscriptionId:name} đã quá hạn nộp hóa đơn ({dueOn:date}). Vui lòng nộp hóa đơn.',
+        'Lần mua seat trên thuê bao {subscriptionId:name} đã quá hạn nộp hóa đơn ({dueOn:date}). Vui lòng nộp hóa đơn.',
     },
     en: {
       title: 'Seat purchase invoice overdue',
@@ -235,7 +235,7 @@ export const SUBSCRIPTION_TEXTS = {
   },
   SEAT_LEDGER_VENDOR_RECORDED: {
     vi: {
-      title: 'Đã ghi nhận điều chỉnh seat theo nhà cung cấp',
+      title: 'Đối chiếu số seat với nhà cung cấp',
       message:
         '{recordedByEmployeeId:name} đã ghi nhận điều chỉnh {delta} seat theo nhà cung cấp cho thuê bao {subscriptionId:name} (hiệu lực {effectiveOn:date}).',
     },
@@ -247,7 +247,7 @@ export const SUBSCRIPTION_TEXTS = {
   },
   STOCK_IDLE_TASK_OPENED: {
     vi: {
-      title: 'Việc kho mới: chi phí trống vượt 10 %',
+      title: 'Cần xử lý kho: chi phí seat trống vượt 10%',
       message: {
         by: 'subjectKind',
         cases: {
@@ -375,12 +375,12 @@ export const SUBSCRIPTION_TEXTS = {
         by: 'subjectKind',
         cases: {
           LICENSE_LOT:
-            'Tác vụ nộp hóa đơn cho lô bản quyền chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+            'Tác vụ nộp hóa đơn cho lô bản quyền chưa có IT Admin phụ trách đang làm việc. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
           REQUEST:
-            'Tác vụ nộp hóa đơn cho yêu cầu chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+            'Tác vụ nộp hóa đơn cho yêu cầu chưa có IT Admin phụ trách đang làm việc. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
         },
         otherwise:
-          'Tác vụ nộp hóa đơn cho thuê bao chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+          'Tác vụ nộp hóa đơn cho thuê bao chưa có IT Admin phụ trách đang làm việc. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
       },
     },
     en: {

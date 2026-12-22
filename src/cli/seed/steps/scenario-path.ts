@@ -13,8 +13,6 @@ export type ScenarioAction =
   | 'RESUBMIT'
   | 'CLAIM_TASK'
   | 'CANCEL_FOR_DEPARTURE'
-  | 'ASSESSMENT_REJECT'
-  | 'ASSESSMENT_RETURN'
   | 'GRANT'
   | 'FAIL_TASK_OPEN'
   | 'FAIL_TASK_CLOSE'
@@ -70,13 +68,11 @@ const READINGS: Partial<Record<DemoRequestTarget, Reading>> = {
  * The point of the path a goal lies at. Two goals with the same target can lie at different points (a request refused or sent back by the
  * head, by IT or by the spending approver), so the sets below are of these names and not of targets.
  */
-type Point =
-  DemoRequestTarget | 'REJECTED_AT_SPEND' | 'RETURNED_AT_NEED' | 'RETURNED_AT_ASSESSMENT' | 'RETURNED_AT_SPEND';
+type Point = DemoRequestTarget | 'REJECTED_AT_SPEND' | 'RETURNED_AT_NEED' | 'RETURNED_AT_SPEND';
 
 function pointOf(goal: ScenarioGoal): Point {
   if (goal.target === 'REJECTED' && goal.rejectAt === 'SPEND') return 'REJECTED_AT_SPEND';
   if (goal.target !== 'AWAITING_REQUESTER_REVISION') return goal.target;
-  if (goal.returnAt === 'ASSESSMENT') return 'RETURNED_AT_ASSESSMENT';
 
   return goal.returnAt === 'SPEND' ? 'RETURNED_AT_SPEND' : 'RETURNED_AT_NEED';
 }
@@ -88,14 +84,11 @@ const PAST_NEED: ReadonlySet<Point> = new Set<Point>([
   'AWAITING_SPEND_SUBMISSION',
   'AWAITING_SPEND_DECISION',
   'AWAITING_EXECUTION',
-  'AWAITING_IT_ASSESSMENT',
   'RESERVE_UNCONFIRMED',
   'BLOCKED',
   'COMPLETED',
   'REJECTED_AT_SPEND',
-  'RETURNED_AT_ASSESSMENT',
   'RETURNED_AT_SPEND',
-  'IT_REJECTED',
   ...GRANTED,
 ]);
 const PAST_BATCH: ReadonlySet<Point> = new Set<Point>([
@@ -132,13 +125,6 @@ const fromPending: Step = (goal, _stage, replied) => {
   if (point === 'WITHDRAWN_AFTER_RETURN') return 'NEED_RETURN';
 
   return PAST_NEED.has(point) ? 'NEED_APPROVE' : null;
-};
-
-const fromAssessment: Step = (goal) => {
-  const point = pointOf(goal);
-  if (point === 'IT_REJECTED') return 'ASSESSMENT_REJECT';
-
-  return point === 'RETURNED_AT_ASSESSMENT' ? 'ASSESSMENT_RETURN' : null;
 };
 
 const fromSubmission: Step = (goal, stage) => {
@@ -182,7 +168,6 @@ const fromExecuting: Step = (goal, taskStatus) => {
 /** What each state leads to; a state not listed leads nowhere the scenarios go. */
 const FROM_STATE: Readonly<Record<string, Step>> = {
   PENDING: fromPending,
-  AWAITING_IT_ASSESSMENT: fromAssessment,
   AWAITING_SPEND_SUBMISSION: fromSubmission,
   AWAITING_SPEND_DECISION: fromSpendDecision,
   AWAITING_EXECUTION: fromExecution,

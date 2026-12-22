@@ -17,10 +17,7 @@ describe('the handover confirmation is gone (integration, real PostgreSQL)', () 
     await h.start();
     const subscriptionId = await h.subscription(20, 'K2');
     const planId = await h.planOf(subscriptionId);
-    await h.ctx.sql.query(`UPDATE plans SET data_loss_on_removal = true, revocation_note = $2 WHERE id = $1`, [
-      planId,
-      CLEAN,
-    ]);
+    await h.ctx.sql.query(`UPDATE plans SET revocation_note = $2 WHERE id = $1`, [planId, CLEAN]);
     lossy = { subscriptionId, planId };
   }, 240000);
 

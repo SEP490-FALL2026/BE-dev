@@ -1,3 +1,4 @@
+import type { PlanSwitchBrief } from '../plan-switch/plan-switch-brief.dto';
 import type { TicketRef } from '../access-request/access-request.types';
 import type { MyRequestSummaryWire } from './my-requests.dto';
 import { canWithdrawOwn, outcomeOf, spendStageOf, waitingForOf } from './my-requests.policy';
@@ -13,12 +14,11 @@ export interface EmployeeRef {
 export interface MyRequestLookups {
   people: ReadonlyMap<string, EmployeeRef>;
   plans: ReadonlyMap<string, { planId: string; planName: string; applicationId: string; applicationName: string }>;
-  softwareNames: ReadonlyMap<string, string>;
   facts: SpendStageFacts & OutcomeFacts;
 }
 
 /** What every list of requests says of a row, before what only one list adds (who the caller is to it, their own line, ticket ref). */
-export type RequestSummaryCore = Omit<MyRequestSummaryWire, 'involvement' | 'myLine' | 'ticketRef'>;
+export type RequestSummaryCore = Omit<MyRequestSummaryWire, 'involvement' | 'myLine' | 'ticketRef' | 'planSwitch'>;
 
 /** A row of the list as the wire carries it: the dates written as text, the people named, the stage and the reason read from the facts. */
 export function toSummary(
@@ -41,7 +41,7 @@ export function toSummary(
     state: row.state,
     routing: row.routing ?? { mode: 'VIA_HEAD', oneStepReason: null },
     plan: planId === null ? null : (lookups.plans.get(planId) ?? failMissing('plan', planId, row.id)),
-    softwareName: lookups.softwareNames.get(row.id) ?? null,
+    softwareName: null,
     beneficiary: person(row.beneficiaryEmployeeId),
     lineCount: row.lineCount,
     termMonths: row.termMonths,
@@ -61,7 +61,6 @@ export function toSummary(
         state: row.state,
         withdrawalNeedStep: row.withdrawalNeedStep,
         hasSpendStep: row.hasSpendStep,
-        hasAssessmentStep: row.hasAssessmentStep,
         requesterEmployeeId,
       },
       stage,
@@ -76,12 +75,14 @@ export function toMyRequestSummary(
   lookups: MyRequestLookups,
   myLine: MyLine | null,
   ticketRef: TicketRef | null,
+  planSwitch: PlanSwitchBrief | null = null,
 ): MyRequestSummaryWire {
   const sent = row.requesterEmployeeId === viewerEmployeeId;
   const summary = toSummary(row, row.requesterEmployeeId, lookups);
 
   return {
     ...summary,
+    planSwitch,
     involvement: sent ? 'SENT' : 'FOR_ME',
     myLine,
     // Only the person who sent a request withdraws it from here; a person it is for has nothing to withdraw (`SoD-4`).

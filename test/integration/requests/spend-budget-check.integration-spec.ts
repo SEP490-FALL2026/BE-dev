@@ -254,66 +254,6 @@ describe('the check of the budget of a request over PostgreSQL (US-06-12, BR-MF1
     });
   });
 
-  describe('BR-MF1-06g(3)(iv): a quote that is no longer valid (the price of a plan has no end date in the model, S1-08)', () => {
-    const stale = async (u: Unit) => {
-      const itPerson = { employeeId: h.it1.employeeId, account: h.it1 };
-      await h.setItAdminInCharge(u.department, itPerson);
-      const proposed = await h.proposed(u.member);
-      await h.decide(proposed.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      await h.saveAssessment(proposed.id, h.assessmentBody(), h.it1).expect(200);
-      await h.completeAssessment(proposed.id, h.it1).expect(200);
-      await h.setPayments(proposed.id, { amount: 10 * M });
-      await h.ctx.sql.query(
-        `UPDATE access_request_assessments SET quote_valid_until = current_date - 1 WHERE request_id = $1`,
-        [proposed.id],
-      );
-
-      return proposed.id;
-    };
-
-    it('BR-MF1-06g(3)(iv): makes no step and the request stays in the queue of its head with PRICE_EXPIRED', async () => {
-      const u = await unit();
-      await example(u);
-      const id = await stale(u);
-
-      const outcome = await checked(id, u);
-
-      expect(outcome.outcome).toBe('BLOCKED');
-      expect(await h.steps(id, 'SPEND_APPROVAL')).toEqual([]);
-      expect(await checkWire(id)).toMatchObject({
-        blockedReasons: ['PRICE_EXPIRED'],
-        primaryCode: 'STALE_COST_EVIDENCE',
-      });
-      // The head reads why, and how far over, and nothing of what is left (INF-06).
-      const wire = h.dataOf<{ request: { spend: object } }>(await h.fetch(id, u.head.account).expect(200)).request;
-      expect(wire.spend).toEqual({
-        stage: 'BLOCKED',
-        blockedReasons: ['PRICE_EXPIRED'],
-        overBy: null,
-        refusalReason: null,
-        reserveDraw: null,
-        reserveDrawCap: null,
-      });
-      await h.checkOf(id, u.head.account).expect(404);
-    });
-
-    it('US-06-12 AC-9: keeps every reason when several apply, the data first', async () => {
-      const u = await unit();
-      await example(u);
-      const id = await stale(u);
-      await h.setPayments(id, { amount: 80 * M });
-
-      await checked(id, u);
-
-      expect(await checkWire(id)).toMatchObject({
-        route: 'BLOCKED',
-        blockedReasons: ['PRICE_EXPIRED', 'OVER_RESERVE'],
-        primaryCode: 'STALE_COST_EVIDENCE',
-      });
-      expect((await years(id))[0].code).toBe('INSUFFICIENT_BUDGET');
-    });
-  });
-
   // Removed: "a year that has ended makes no step" (AC-7). The year of a check is always the year of its day (QĐ-109e), so a year that has
   // ended is never judged, and CLOSED_OR_EXPIRED_BUDGET_PERIOD is no longer given.
 });

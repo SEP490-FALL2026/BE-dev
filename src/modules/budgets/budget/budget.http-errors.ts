@@ -16,9 +16,13 @@ import {
   BudgetCycleDeadlinesInvalidError,
   BudgetCycleExistsError,
   BudgetCycleNotFoundError,
+  BudgetCycleHasAttachmentsError,
+  BudgetCycleCeilingDocumentMissingError,
+  BudgetCycleFormTooLargeError,
   BudgetCycleAlreadyOpenError,
   BudgetCycleDeadlinePassedError,
   BudgetCycleLockedError,
+  BudgetCycleReserveLockedByReviewError,
   BudgetCycleNotDraftError,
   BudgetCycleNotLockedError,
   BudgetCycleNotOpenError,
@@ -182,6 +186,15 @@ export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof BudgetCycleNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET.CYCLE_NOT_FOUND', error.message);
   }
+  if (error instanceof BudgetCycleHasAttachmentsError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.HAS_ATTACHMENTS', error.message);
+  }
+  if (error instanceof BudgetCycleCeilingDocumentMissingError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING', error.message);
+  }
+  if (error instanceof BudgetCycleFormTooLargeError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.FORM_TOO_LARGE', error.message);
+  }
   if (error instanceof BudgetCycleExistsError || isUniqueViolation(error, 'budget_cycles_organization_id_year_key')) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET.CYCLE_EXISTS', 'The budget cycle of that year already exists.');
   }
@@ -196,6 +209,9 @@ export function toBudgetApiException(error: unknown): unknown {
   }
   if (error instanceof BudgetCycleLockedError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.LOCKED', error.message, { year: error.year });
+  }
+  if (error instanceof BudgetCycleReserveLockedByReviewError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW', error.message, { year: error.year });
   }
   if (error instanceof BudgetCycleNotDraftError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.NOT_DRAFT', error.message, { year: error.year });
@@ -377,11 +393,15 @@ export const BUDGET_ERROR_EXAMPLES = {
   ),
   YEAR_ENDED: example(new BudgetYearEndedError(2025)),
   CYCLE_NOT_FOUND: example(new BudgetCycleNotFoundError()),
+  CYCLE_HAS_ATTACHMENTS: example(new BudgetCycleHasAttachmentsError()),
+  CYCLE_CEILING_DOCUMENT_MISSING: example(new BudgetCycleCeilingDocumentMissingError()),
+  CYCLE_FORM_TOO_LARGE: example(new BudgetCycleFormTooLargeError()),
   CYCLE_EXISTS: example(new BudgetCycleExistsError(2027)),
   CYCLE_YEAR_PAST: example(new BudgetCycleYearPastError(2025)),
   CYCLE_DEADLINES_INVALID: example(new BudgetCycleDeadlinesInvalidError()),
   CYCLE_REASON_REQUIRED: example(new BudgetCycleReasonRequiredError()),
   CYCLE_LOCKED: example(new BudgetCycleLockedError(2027)),
+  CYCLE_RESERVE_LOCKED_BY_REVIEW: example(new BudgetCycleReserveLockedByReviewError(2027)),
   ATTACHMENT_REQUIRED: example(new BudgetVersionAttachmentRequiredError()),
   CYCLE_NOT_DRAFT: example(new BudgetCycleNotDraftError(2027)),
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),

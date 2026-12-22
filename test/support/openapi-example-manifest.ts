@@ -17,7 +17,7 @@ import { ROUTE_ERROR_CODES_REDESIGN_PARTS, SUCCESS_MESSAGES_REDESIGN } from './o
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
-import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
+import { ROUTE_ERROR_CODES_BUDGETS, SUCCESS_MESSAGES_BUDGET_VERSIONS } from './openapi-example-route-codes-budgets';
 import { ROUTE_ERROR_CODES_CATALOG } from './openapi-example-route-codes-catalog';
 import { ROUTE_ERROR_CODES_DATA_IMPORT } from './openapi-example-route-codes-data-import';
 import { SUCCESS_MESSAGES_DECISION_ANALYSIS } from './openapi-example-messages-decision-analysis';
@@ -51,12 +51,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   ...SUCCESS_MESSAGES_PURCHASE_INVOICE,
   ...SUCCESS_MESSAGES_USAGE,
   ...SUCCESS_MESSAGES_WAVE3_TECH,
-  accessRequestAssessmentComplete: 'ACCESS_REQUEST.ASSESSMENT_COMPLETED',
-  accessRequestAssessmentGet: 'ACCESS_REQUEST.ASSESSMENT_FETCHED',
-  accessRequestAssessmentReject: 'ACCESS_REQUEST.ASSESSMENT_REJECTED',
-  accessRequestAssessmentSave: 'ACCESS_REQUEST.ASSESSMENT_SAVED',
   accessRequestCancelForDeparture: 'ACCESS_REQUEST.CANCELLED',
-  accessRequestCatalogLink: 'ACCESS_REQUEST.CATALOG_LINKED',
   accessRequestDraftDelete: 'ACCESS_REQUEST.DRAFT_DELETED',
   accessRequestDraftList: 'ACCESS_REQUEST.DRAFTS_LISTED',
   accessRequestDraftSave: 'ACCESS_REQUEST.DRAFT_SAVED',
@@ -65,7 +60,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   accessRequestLineWithdraw: 'GROUP_REQUEST.LINE_WITHDRAWN',
   accessRequestNeedDecide: 'ACCESS_REQUEST.NEED_DECIDED',
   accessRequestPreview: 'ACCESS_REQUEST.PREVIEWED',
-  accessRequestPropose: 'ACCESS_REQUEST.PROPOSED',
   accessRequestRenewalSubmit: 'ACCESS_REQUEST.RENEWAL_SUBMITTED',
   accessRequestSimilarSeatList: 'ACCESS_REQUEST.SIMILAR_SEATS_LISTED',
   accessRequestSubmit: 'ACCESS_REQUEST.SUBMITTED',
@@ -83,9 +77,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   appUserLock: 'APP_USER.LOCKED',
   appUserResendInvitation: 'APP_USER.INVITATION_SENT',
   appUserUnlock: 'APP_USER.UNLOCKED',
-  assessmentDecisionList: 'ASSESSMENT_DECISIONS.LISTED',
-  assessmentQueueDepartmentList: 'ASSESSMENT_QUEUE.DEPARTMENTS_LISTED',
-  assessmentQueueList: 'ASSESSMENT_QUEUE.LISTED',
   applicationCreate: 'APPLICATION.CREATED',
   applicationGet: 'APPLICATION.FETCHED',
   applicationList: 'APPLICATION.LISTED',
@@ -116,6 +107,11 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetCycleList: 'BUDGET_CYCLE.LISTED',
   budgetCyclePackage: 'BUDGET_CYCLE.PACKAGE_FETCHED',
   budgetCycleCreate: 'BUDGET_CYCLE.CREATED',
+  budgetCycleAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
+  budgetCycleAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetCycleAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
+  budgetCycleCeilingDocumentCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_CHECKED',
+  budgetCycleCeilingDocumentAiCheck: 'BUDGET_CYCLE.CEILING_DOCUMENT_AI_CHECKED',
   budgetReviewPeriodClose: 'BUDGET_REVIEW.CLOSED',
   budgetReviewPeriodGet: 'BUDGET_REVIEW.RETRIEVED',
   budgetReviewPeriodList: 'BUDGET_REVIEW.LISTED',
@@ -141,16 +137,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetProposalWithdraw: 'BUDGET_PROPOSAL.WITHDRAWN',
   budgetSummary: 'BUDGET.SUMMARY_FETCHED',
   budgetTable: 'BUDGET.LISTED',
-  budgetVersionAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
-  budgetVersionAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
-  budgetVersionAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
-  budgetVersionCreate: 'BUDGET_VERSION.CREATED',
-  budgetVersionDecide: 'BUDGET_VERSION.DECIDED',
-  budgetVersionGet: 'BUDGET_VERSION.FETCHED',
-  budgetVersionHistoryList: 'BUDGET_VERSION.HISTORY_LISTED',
-  budgetVersionList: 'BUDGET_VERSION.LISTED',
-  budgetVersionSend: 'BUDGET_VERSION.SENT',
-  budgetVersionUpdate: 'BUDGET_VERSION.UPDATED',
+  ...SUCCESS_MESSAGES_BUDGET_VERSIONS,
   contractCreate: 'CONTRACT.CREATED',
   contractGet: 'CONTRACT.FETCHED',
   contractList: 'CONTRACT.LISTED',
@@ -166,6 +153,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   currencyList: 'CURRENCY.LISTED',
   departmentHeadAssign: 'DEPARTMENT.HEAD_ASSIGNED',
   departmentHeadVacate: 'DEPARTMENT.HEAD_VACATED',
+  departmentBudgetCycleList: 'BUDGET_CYCLE.LISTED',
   departmentList: 'DEPARTMENT.LISTED',
   departmentMemberGet: 'DEPARTMENT_MEMBER.READ',
   departmentMemberList: 'DEPARTMENT.MEMBERS_LISTED',
@@ -182,6 +170,8 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   departmentSuccessorDesignate: 'DEPARTMENT.SUCCESSOR_DESIGNATED',
   departmentTechnicalMemberList: 'DEPARTMENT.TECHNICAL_MEMBERS_LISTED',
   departmentToolsInUse: 'DEPARTMENT_TOOLS.LISTED',
+  roleRightGrant: 'ROLE_RIGHT.GRANTED',
+  roleRightList: 'ROLE_RIGHT.LISTED',
   departmentTransferCancel: 'DEPARTMENT_TRANSFER.CANCELLED',
   departmentTransferItAdminHandover: 'DEPARTMENT_TRANSFER.IT_ADMIN_HANDED_OVER',
   departmentTransferChangeList: 'DEPARTMENT_TRANSFER.CHANGES_LISTED',
@@ -373,6 +363,9 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
 export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'authLogout 204': 'Signed out: 204 No Content has no body (@RawResponse).',
   'importTemplateGet 200': 'A file (xlsx or csv) sent as raw bytes with its own content type (@RawResponse).',
+  'budgetVersionFormTemplate 200': 'A BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleFormTemplate 200': 'A combined BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
+  'budgetCycleCeilingTemplate 200': 'A BM-13 workbook sent as raw xlsx bytes (@RawResponse).',
   ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};

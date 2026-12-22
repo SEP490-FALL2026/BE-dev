@@ -3,6 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { ceilingDocumentCheckJson, type CeilingDocumentCheck } from './ceiling-document-check.json';
 
 export interface CycleRecord {
   id: string;
@@ -18,6 +19,7 @@ export interface CycleRecord {
   /** NULL while the cycle is a draft (`QĐ-111z`). */
   openedByEmployeeId: string | null;
   openedAt: Date | null;
+  ceilingDocumentCheck?: CeilingDocumentCheck | null;
 }
 
 export interface NewCycle {
@@ -45,6 +47,7 @@ const toRecord = (row: Row): CycleRecord => ({
   priorities: row.priorities,
   openedByEmployeeId: row.openedByEmployeeId,
   openedAt: row.openedAt,
+  ceilingDocumentCheck: ceilingDocumentCheckJson.decode(row.ceilingDocumentCheck),
 });
 
 /**
@@ -96,6 +99,39 @@ export class CycleRepo {
     if (locked.length === 0) return null;
 
     return this.findByYear(organizationId, year, tx);
+  }
+
+  async lockById(tx: DbTx, id: string): Promise<CycleRecord | null> {
+    const [locked] = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM budget_cycles WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!locked) return null;
+    const row = await tx.budgetCycle.findUnique({ where: { id } });
+    return row ? toRecord(row) : null;
+  }
+
+  countAttachments(tx: DbTx, cycleId: string): Promise<number> {
+    return tx.budgetAttachment.count({ where: { cycleId } });
+  }
+
+  async setCeilingDocumentPart<K extends keyof CeilingDocumentCheck>(
+    tx: DbTx,
+    id: string,
+    key: K,
+    part: CeilingDocumentCheck[K],
+  ): Promise<void> {
+    const row = await tx.budgetCycle.findUniqueOrThrow({ where: { id }, select: { ceilingDocumentCheck: true } });
+    const existing = ceilingDocumentCheckJson.decode(row.ceilingDocumentCheck);
+    const next = { xlsx: existing?.xlsx ?? null, pdf: existing?.pdf ?? null, [key]: part };
+    const complete = next.xlsx || next.pdf ? next : null;
+    await tx.budgetCycle.update({
+      where: { id },
+      data: { ceilingDocumentCheck: ceilingDocumentCheckJson.encode(complete) },
+    });
+  }
+
+  clearCeilingDocumentPart(tx: DbTx, id: string, key: keyof CeilingDocumentCheck): Promise<void> {
+    return this.setCeilingDocumentPart(tx, id, key, null);
   }
 
   /** One page of the cycles, the latest year first, and how many there are, from one snapshot. */

@@ -15,11 +15,11 @@ personnel, onboarding, data-import (chỉ type), installation (`CatalogBootstrap
   bảy nhóm chức năng chuẩn của một tổ chức lúc cài đặt (`QĐ-111bf`), trong transaction của bên gọi; nhóm đã có giữ nguyên, trả số nhóm đã ghi. Dùng bởi `installation` (`InstallationApi.install`); ngoài ra không ghi gì của catalog.
 - `public/subscription-line-price.policy.ts` — `servingLineOf`, `servingMonthlyPriceMinor`: the price of a seat of a plan on a period is the price of the line that serves the plan (the live one, otherwise the one closed last; a line taken away never serves), the columns of the period only when it has no line; the baseline, the running uncommitted cost and the ceiling of a pool invoice read it.
 - `public/catalog-duplicate.policy.ts` — `duplicateOf`: mục danh mục đã là phần mềm đó theo tên chuẩn hóa (hoa thường, dấu, khoảng trắng bỏ qua) hoặc tên miền (host đã chuẩn hóa, tên xét trước,
-  `QĐ-111b`); hàm thuần, một luật cho lệnh tạo ứng dụng (`application-intake/`) và cho cửa case B của `requests` (qua `findCatalogEntryOfSoftware`); đăng ký trong `PUBLIC_ROOT_POLICY_FILES` vì cả hai bên dùng.
+  `QĐ-111b`); hàm thuần, một luật cho lệnh tạo ứng dụng (`application-intake/`) và cho đối chiếu ứng dụng ở đề xuất `NEW_APPLICATION` (`findCatalogEntryOfSoftware`); đăng ký trong `PUBLIC_ROOT_POLICY_FILES` vì cả hai bên dùng.
 - `CatalogApi` ([public/catalog.api.ts](public/catalog.api.ts)) — facade cho module khác:
   - `findSeatTarget`, `findPlanSeatTargets`, `lockSeatTarget` — đích ghế: một kỳ/dòng thuê bao `K2` (kèm `subscriptionLineId`, khóa kỳ tầng `6` → dòng tầng `6c` → gói tầng `7`), một lô `K4` (kèm `licenseLotId`, khóa lô tầng `6a` → gói tầng `7`), hoặc một plan nội bộ `K5`; quyền `K1` không còn thuê bao.
   - `findCatalogEntryOfSoftware(tx, { name, homepageUrl })` — mục danh mục đã là phần mềm đó theo tên chuẩn hóa hoặc tên miền (cùng quy tắc `duplicateOf` với lệnh tạo ứng dụng) kèm
-    tối đa 20 gói; cửa case B của `requests` (`QĐ-111b`). `getCatalogEntry(tx, applicationId, planName?)` — một ứng dụng với gói của nó và gói trùng tên đã hỏi (đề xuất rút gọn, `QĐ-111a`).
+    tối đa 20 gói; dùng cho đối chiếu đề xuất `NEW_APPLICATION` (`QĐ-111b`). `getCatalogEntry(tx, applicationId, planName?)` — một ứng dụng với gói của nó và gói trùng tên đã hỏi (đề xuất rút gọn, `QĐ-111a`).
   - `getCollectorApplications(ids, tx?)` — ứng dụng một allowlist của collector cần xét: tên, kiểu, `logoUrl`, cờ ứng dụng liên lạc (**suy từ nhóm _Liên lạc_**, `QĐ-111e`, không còn cờ riêng; không bao giờ báo cáo, `QĐ-62o`) và đã retired chưa.
   - `getPlanSummaries`, `getPlanRevocationInfo`, `getSimilarPlanIds`, `getPlanVendorId`, `getPlanVendorIds` (nhiều plan trong một lần đọc), `getPlanResponsibleItAdminId` — đọc
     plan.
@@ -28,11 +28,11 @@ unitPrice, reportingUnitPrice, monthlyUnitPriceMinor, billingCycle }`. Kỳ đã
     tiếp còn `DRAFT` (F-012). `getPlanPrice(planId, tx, on)` — giá hiệu lực ngày `on`: ưu tiên kỳ/dòng chạy ngày đó; không kỳ nào chạy ngày đó thì như không có `on` (khoản 01/01).
     **Giá tham chiếu của gói (`QĐ-113a`)**: không thuê bao nào định giá được gói thì dùng `plans.reference_price_minor/_currency` (VND chưa thuế; `K1`/`K2` = giá một
     seat một tháng, kèm `referenceCommitmentMonths` `1 | 12`, `K4` = giá một khóa, `K5` không có); kết quả thêm `source: SUBSCRIPTION | PLAN_REFERENCE`. Thiếu cả hai ⟹ `null`
-    (`NO_PRICED_SUBSCRIPTION`). `CatalogPricingApi.getPlanPrice` (facade worker, `catalog-pricing-facade.module.ts`) đi cùng đường `SubscriptionPriceService.priceOfPlan`. `adoptPlanQuotePrice(actor, planId, price, tx)` — case B: báo giá đã duyệt (quy về giá tháng, làm tròn nửa ra xa 0) thành giá tham chiếu của gói `K1`/`K2` chưa có giá khi IT gắn Request vào gói; không ghi đè, không chép cho `K4`.
+    (`NO_PRICED_SUBSCRIPTION`). `CatalogPricingApi.getPlanPrice` (facade worker, `catalog-pricing-facade.module.ts`) đi cùng đường `SubscriptionPriceService.priceOfPlan`.
   - `getGrantableSubscriptions(planId, today, tx?)` / `getGrantableSubscriptionsOfPlans` (nhiều plan, một lần đọc) — kỳ/dòng thuê bao `K2` `ACTIVE` còn hiệu lực hôm nay (kể cả dòng đã đóng `RENEWED` khi `today <= closedOn`) chưa bị kỳ kế tiếp `ACTIVE` đã bắt đầu thay; `getSubscriptionPrice`.
   - `getStockPlans({ today, responsibleItAdminEmployeeId?, planId?, skip, take })` — một trang gói `K2`/`K4` theo ứng dụng rồi gói (không còn `K1`): `K2` đọc các kỳ/dòng cấp được hôm nay, `K4` đọc các lô `license_lots` (id lô = id thuê bao cũ với lô chuyển đổi), nền của `GET /stock-summary` của `licensing` (`QĐ-111n`).
   - `getApplicationsOwnedBy`, `getWorkspaceDutiesOf` — thứ một phòng ban/người đang giữ (`getWorkspaceDutiesOf` đọc theo workspace).
-  - `registerInternalSoftware` — đăng ký phần mềm nội bộ trong transaction của bên gọi (US-05-20).
+  - `getWorkingDeclaredAdminsOfApplication(applicationId, tx?)` — admin workspace đã khai **còn làm việc** của ứng dụng đang có kỳ phục vụ hôm nay (`QĐ-147a`, `D21-11`; dùng bởi `usage` để miễn mở evidence `MEMBER` khi admin chỉ có tên trong roster).
   - `getVendorName`, `getOnboardingFacts` — tên vendor; số ứng dụng/plan/subscription cho checklist onboarding.
 - `SeatLedgerApi` ([public/seat-ledger.api.ts](public/seat-ledger.api.ts)) — facade cho `subscription_lines`, `seat_changes` và `seat_purchases` (dùng bởi `licensing`, `requests`, `budgets`): đường ghi duy nhất vào sổ seat qua `openLines`, `buyForItems` (mua thêm cho tác vụ cấp, mở kỳ sau nếu giữ cho kỳ sau), `recordVendor` (`VENDOR_RECORD`), `recordTierStep` (nhảy bậc `minimum_seats`), `openNextPeriod`, `recordMember` (`MEMBERS` `+1`/`-1`); đọc `seatsOnDays`, `findWithPurchaseContext`, `findLineWithPeriodByPlan`, `futureMemberChanges`, `linesOfIds`/`linesOfSubscription`/`linesOfSubscriptions`, `existingTopUpItems`, `topUpPurchaseIdsOfRequest`, `findSeatPurchase`/`listAwaitingInvoicePurchases`/`ofSubscriptionMonthNoInvoice`, `notifySeatsBought`, `notifyVendorRecorded`, và khóa kỳ → dòng `lockPeriodsAndLines`/`lockPeriodAndLine`.
 - `WorkspaceApi` ([public/workspace.api.ts](public/workspace.api.ts)) — đọc workspace thuộc nhà cung cấp: `adminsOf`, `workingAdminCount`, `responsibleOf`, `defaultWorkspaceOfVendor`.
@@ -75,7 +75,7 @@ subscription → plan`; `licensing/license-key` và `licensing/device-activation
 
 Không vòng (`pnpm arch:capabilities --module catalog`, gate `capability-graph`). Từ thấp lên cao: `vendor-dictionary` →
 `vendor`, `functional-group` → `catalog-entry` → `plan` → `subscription` → `plan-terms`; `application-retirement`,
-`application-intake`, `internal-software-registration` và `requestable-software` đứng trên `catalog-entry`, `plan` (và `subscription`). Một cạnh ngược mới là vòng: chuyển
+`application-intake` và `requestable-software` đứng trên `catalog-entry`, `plan` (và `subscription`). Một cạnh ngược mới là vòng: chuyển
 file thuần xuống tầng thấp, hoặc đưa dịch vụ điều phối lên capability mới theo tên use case.
 
 ## Capability → file chính
@@ -98,8 +98,6 @@ file thuần xuống tầng thấp, hoặc đưa dịch vụ điều phối lên
   `responsibility-handover.service.ts` (+ `.policy.ts`) chuyển MỘT LẦN mọi thuê bao và ứng dụng của một IT Admin (facade `CatalogResponsibilityApi`).
 - `application-retirement/` — retire ứng dụng (IT Admin quyết, không ai xác nhận; chặn bởi assignment/subscription); đọc ứng dụng,
   plan và subscription nên đứng trên cả ba; controller, dto, policy, repo, `ApplicationRetirementService`.
-- `internal-software-registration/` — đăng ký phần mềm nội bộ: tạo ứng dụng và plan trong một transaction; đứng trên
-  `catalog-entry/` và `plan/`; `InternalSoftwareRegistrationService` (facade `CatalogApi` gọi).
 - `requestable-software/` — danh mục cho người gửi Request chọn phần mềm/gói trước khi xem trước (`US-05-01` main flow,
   `a01-employee-catalog-selector`): `GET /requestable-applications[/{id}]`, `GET /requestable-plans[/{id}]`, mọi người đăng
   nhập; projection riêng, không dùng DTO quản trị. Ẩn ứng dụng retired/không có gói/loại ngoài baseline và chỉ gồm gói

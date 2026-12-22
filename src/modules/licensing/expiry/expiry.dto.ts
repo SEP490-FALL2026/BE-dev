@@ -47,7 +47,6 @@ export const expiredRightSchema = z.strictObject({
       description:
         'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
     }),
-    dataLossOnRemoval: z.boolean(),
   }),
   expectedEndDate: z.string(),
   daysOverdue: z.number().int().positive(),

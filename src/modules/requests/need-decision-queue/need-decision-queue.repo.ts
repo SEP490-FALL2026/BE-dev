@@ -26,6 +26,7 @@ const ROW_SELECT = {
     select: {
       type: true,
       planId: true,
+      switchFromAssignmentId: true,
       departmentId: true,
       requesterEmployeeId: true,
       businessReason: true,
@@ -35,7 +36,6 @@ const ROW_SELECT = {
       amountMinor: true,
       amountCurrency: true,
       policy: true,
-      proposal: { select: { softwareName: true } },
       renewal: { select: { consecutiveMonths: true } },
       beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' as const }, take: 1 },
       _count: { select: { beneficiaries: true } },

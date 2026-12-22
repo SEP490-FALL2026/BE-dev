@@ -2,7 +2,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import { DONG, type Money } from '../../../core/money/money';
 import { roundHalfAway } from '../../../core/seat-month-cost';
 import type { PricingRecord } from '../access-request/access-request.types';
-import type { Quote, QuoteCycle } from '../access-request/assessment-record.types';
+import type { Quote, QuoteCycle } from '../access-request/quote.types';
 import { requestAmountOf } from '../access-request/pricing.policy';
 
 const CYCLE_MONTHS: Readonly<Record<QuoteCycle, bigint>> = { MONTHLY: 1n, QUARTERLY: 3n, ANNUAL: 12n };

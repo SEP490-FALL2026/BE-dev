@@ -4,6 +4,21 @@ import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { fakeBm10Template } from './bm10-template.fake';
 import { fitLines, proposalFile, versionFile } from './budget-files';
 
+async function fakeBm12Template(withLine: boolean, reserve: number): Promise<Uint8Array> {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('BM-12 CC-FIN');
+  sheet.getCell('A8').value = 'Mã dòng';
+  if (withLine) {
+    sheet.getRow(9).values = ['BM10-6', 'Đề nghị', 'Figma', 'Pro', 1, 50_000_000, 1, 50_000_000, 50_000_000];
+  }
+  const totalRow = withLine ? 10 : 9;
+  sheet.getCell(totalRow, 3).value = 'Số cơ sở';
+  sheet.getCell(totalRow + 1, 3).value = 'Dự phòng';
+  sheet.getCell(totalRow + 1, 9).value = reserve;
+  sheet.getCell(totalRow + 2, 3).value = 'Tổng ngân sách';
+  return new Uint8Array(await book.xlsx.writeBuffer());
+}
+
 /** A client that answers by "METHOD path" and remembers what it was asked. */
 function fakeContext(answers: Record<string, unknown>, bytes?: Uint8Array) {
   const asked: string[] = [];
@@ -40,7 +55,7 @@ describe('the share of reserve the files state (budget-lite H1)', () => {
     expect(JSON.stringify(book.worksheets[0].getSheetValues())).toContain('Dự phòng đề xuất (10 %)');
   });
 
-  it('writes the share the agreed reserve is of the agreed base into the file of a version', async () => {
+  it('keeps the reserve in the downloaded BM-12 and adds a balancing line for a baseline version', async () => {
     const version = {
       costCenter: { code: 'CC-FIN' },
       year: 2026,
@@ -52,13 +67,16 @@ describe('the share of reserve the files state (budget-lite H1)', () => {
       reserveReason: null,
       baseReason: null,
     };
-    const { ctx } = fakeContext({ 'GET /budget-versions/v-1': { version } });
+    const { ctx } = fakeContext({ 'GET /budget-versions/v-1': { version } }, await fakeBm12Template(false, 3_600_000));
 
     const file = await versionFile(ctx, 'ngoc.phan@saoviet.example', 'v-1', 'phien-ban-FIN-2026.xlsx');
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Buffer.from(file.bytes) as unknown as ExcelJS.Buffer);
 
-    expect(JSON.stringify(book.worksheets[0].getSheetValues())).toContain('7.5');
+    expect(book.worksheets[0].getCell('C9').value).toBe('Điều chỉnh');
+    expect(book.worksheets[0].getCell('I9').value).toBe(48_000_000);
+    expect(book.worksheets[0].getCell('I11').value).toBe(3_600_000);
+    expect(book.worksheets[0].getCell('I12').result).toBe(51_600_000);
   });
 });
 
@@ -80,7 +98,7 @@ describe('the BM-10 a head sends', () => {
 });
 
 describe('the file Finance attaches to a version', () => {
-  it('holds the figures the system gives right before: the version, and the proposal it came from', async () => {
+  it('keeps the system amount and fits the proposal amount to the base with a reason', async () => {
     const version = {
       costCenter: { code: 'CC-FIN' },
       year: 2026,
@@ -92,19 +110,23 @@ describe('the file Finance attaches to a version', () => {
       reserveReason: null,
       baseReason: null,
     };
-    const { ctx, asked } = fakeContext({
-      'GET /budget-versions/v-1': { version },
-      'GET /budget-proposals/p-1': { proposal: { requestedAmount: { amount: '50000000' } } },
-    });
+    const { ctx, asked } = fakeContext(
+      { 'GET /budget-versions/v-1': { version } },
+      await fakeBm12Template(true, 4_800_000),
+    );
     const file = await versionFile(ctx, 'ngoc.phan@saoviet.example', 'v-1', 'phien-ban-FIN-2026.xlsx');
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Buffer.from(file.bytes) as unknown as ExcelJS.Buffer);
-    const text = JSON.stringify(book.worksheets[0].getSheetValues());
-
-    expect(asked).toEqual(expect.arrayContaining(['GET /budget-versions/v-1', 'GET /budget-proposals/p-1']));
-    expect(text).toContain('50000000');
-    expect(text).toContain('48000000');
-    expect(text).toContain('-2000000');
+    expect(asked).toEqual(
+      expect.arrayContaining([
+        'GET /budget-versions/v-1',
+        'DOWNLOAD ngoc.phan@saoviet.example /budget-versions/v-1/form-template',
+      ]),
+    );
+    const sheet = book.worksheets[0];
+    expect(sheet.getCell('H9').value).toBe(50_000_000);
+    expect(sheet.getCell('I9').value).toBe(48_000_000);
+    expect(sheet.getCell('J9').value).toBe('Theo số chốt của Finance.');
   });
 });
 

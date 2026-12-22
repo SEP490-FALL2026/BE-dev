@@ -15,12 +15,10 @@ describe('CarriedOverRowsService (SPEC §4.2.1 single-source carried-over rows)'
     }[];
     unitCostCenters?: Map<string, string>;
     planSummaries?: { planId: string; planName: string; applicationName: string }[];
-    proposals?: Map<string, { applicationName: string; planName: string | null }>;
   }) => {
     const runner = { run: jest.fn((fn: (own: DbTx) => Promise<unknown>) => fn(tx)) };
     const repo = {
       findPendingNextYear: jest.fn().mockResolvedValue(overrides?.pending ?? []),
-      proposalNamesOf: jest.fn().mockResolvedValue(overrides?.proposals ?? new Map()),
     };
     const organization = {
       getOrganization: jest.fn().mockResolvedValue(overrides?.org === undefined ? { id: 'org-1' } : overrides.org),
@@ -49,20 +47,12 @@ describe('CarriedOverRowsService (SPEC §4.2.1 single-source carried-over rows)'
           planId: 'plan-k2',
           amountMinor: 2_000_000n,
         },
-        {
-          requestId: 'req-new-sw',
-          departmentId: 'dept-fin',
-          state: 'AWAITING_SPEND_DECISION',
-          planId: null,
-          amountMinor: 1_500_000n,
-        },
       ],
       unitCostCenters: new Map([
         ['dept-eng', 'cc-eng'],
         ['dept-fin', 'cc-fin'],
       ]),
       planSummaries: [{ planId: 'plan-k2', planName: 'Pro', applicationName: 'Figma' }],
-      proposals: new Map([['req-new-sw', { applicationName: 'Linear', planName: 'Business' }]]),
     });
 
     const approved: ApprovedCarriedItem[] = [
@@ -105,16 +95,6 @@ describe('CarriedOverRowsService (SPEC §4.2.1 single-source carried-over rows)'
         applicationName: 'Figma',
         planName: 'Pro',
         departmentId: 'dept-eng',
-        state: 'AWAITING_SPEND_DECISION',
-      },
-      {
-        requestId: 'req-new-sw',
-        costCenterId: 'cc-fin',
-        group: 'PENDING_SPEND',
-        amountMinor: 1_500_000n,
-        applicationName: 'Linear',
-        planName: 'Business',
-        departmentId: 'dept-fin',
         state: 'AWAITING_SPEND_DECISION',
       },
     ]);

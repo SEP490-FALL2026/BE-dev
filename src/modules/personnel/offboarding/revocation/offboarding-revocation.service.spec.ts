@@ -70,7 +70,6 @@ const seat = (assignmentId: string, subscriptionId: string | null, hasTask = fal
   applicationName: 'App 1',
   provisioningType: 'K2',
   revocationNote: null,
-  dataLossOnRemoval: false,
   subscriptionId,
   grantReason: null,
   effectiveFrom: '2026-01-01',

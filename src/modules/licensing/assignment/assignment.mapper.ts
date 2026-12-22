@@ -1,10 +1,13 @@
 import type { AssignmentView } from '../public/licensing.types';
 
-/** An assignment as the wire carries it: the instants as ISO strings. The term and the anchor of a personal right (K1) are kept for the rules, not sent. */
+/** An assignment as the wire carries it, with instants as ISO strings and internal fields omitted. */
 export const toAssignmentWire = (view: AssignmentView) => {
   const sent: Partial<AssignmentView> = { ...view };
   delete sent.personalCommitmentMonths;
   delete sent.billingAnchorOn;
+  delete sent.roleRight;
+  delete sent.roleRightOriginId;
+  delete sent.roleRightLotId;
 
   return {
     ...sent,

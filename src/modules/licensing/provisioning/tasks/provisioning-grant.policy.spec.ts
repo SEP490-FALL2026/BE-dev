@@ -1,10 +1,5 @@
-import {
-  beneficiaryGrantRefusal,
-  claimMatchesAnswer,
-  grantPurchaseOf,
-  grantTaskAudit,
-  grantWarnings,
-} from './provisioning-grant.policy';
+import { beneficiaryGrantRefusal } from '../../assignment/assignment.policy';
+import { claimMatchesAnswer, grantPurchaseOf, grantTaskAudit, grantWarnings } from './provisioning-grant.policy';
 
 describe('what the grant of the seat of a request is judged and recorded by (US-07-01, QĐ-89a, SoD-5)', () => {
   const answer = { employeeId: 'emp-1', planId: 'plan-1', seat: 'PERSONAL' as const };

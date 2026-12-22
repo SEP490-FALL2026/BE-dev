@@ -85,7 +85,12 @@ function toRight(
     provisioningType: plan.provisioningType,
     status,
     effectiveFrom: row.effectiveFrom,
-    grantedOn: row.effectiveFromBasis === 'ACTUAL' ? row.effectiveFrom : null,
+    grantedOn:
+      row.switchSourceAssignmentId !== null
+        ? row.grantedOn
+        : row.effectiveFromBasis === 'ACTUAL'
+          ? row.effectiveFrom
+          : null,
     effectiveFromLabel: effectiveFromLabel(row.effectiveFromBasis, row.effectiveFrom),
     expectedEndDate: row.expectedEndDate,
     expiringSoon: isExpiringSoon(row, status, today),

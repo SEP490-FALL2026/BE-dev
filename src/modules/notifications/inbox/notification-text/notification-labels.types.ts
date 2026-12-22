@@ -14,7 +14,6 @@ type LabelsByKey = Readonly<Record<string, LabelTable>>;
 export const SHARED_LABELS = {
   stepKind: {
     NEED: { vi: 'duyệt nhu cầu', en: 'need approval' },
-    IT_ASSESSMENT: { vi: 'đánh giá của IT Admin', en: 'IT assessment' },
     SPEND_APPROVAL: { vi: 'duyệt chi', en: 'spend approval' },
     FINANCE_REVIEW: { vi: 'rà soát của Finance', en: 'Finance review' },
   },
@@ -50,8 +49,8 @@ export const SHARED_LABELS = {
   },
   choice: {
     RENEW: { vi: 'gia hạn', en: 'renew' },
-    REDUCE: { vi: 'giảm số chỗ', en: 'reduce seats' },
-    INCREASE: { vi: 'tăng số chỗ', en: 'increase seats' },
+    REDUCE: { vi: 'giảm số seat', en: 'reduce seats' },
+    INCREASE: { vi: 'tăng số seat', en: 'increase seats' },
     CANCEL: { vi: 'hủy', en: 'cancel' },
   },
   workKind: {
@@ -81,7 +80,7 @@ const ADJUSTMENT_DIRECTION: LabelTable = {
 
 /** `REVOCATION_UPCOMING` and `REVOCATION_CANCELLED` name the source of a revocation the same way. */
 const REVOCATION_SOURCE: LabelTable = {
-  GHOST_SEAT: { vi: 'chỗ ít được sử dụng', en: 'rarely used seat' },
+  GHOST_SEAT: { vi: 'seat ít được sử dụng', en: 'rarely used seat' },
 };
 
 /** `SAAS_ISSUE_SUBMITTED` and `SAAS_ISSUE_AWAITING_ASSIGNEE` share the category and impact labels. */
@@ -107,7 +106,6 @@ const SAAS_ISSUE_CATEGORY_AND_IMPACT: LabelsByKey = {
 export const CODE_LABELS = {
   REQUEST_NEED_APPROVED: {
     next: {
-      IT_ASSESSMENT: { vi: 'IT Admin đánh giá phần mềm', en: 'the IT Admin assesses the software' },
       SPEND_SUBMISSION: {
         vi: 'chờ trưởng phòng trình duyệt chi',
         en: 'waiting for the head of department to send it for spend approval',
@@ -126,7 +124,6 @@ export const CODE_LABELS = {
     by: {
       NEED: { vi: 'duyệt nhu cầu', en: 'need approval' },
       SPEND: { vi: 'duyệt chi', en: 'spend approval' },
-      IT_ASSESSMENT: { vi: 'đánh giá của IT Admin', en: 'IT assessment' },
     },
   },
   REQUEST_IT_REJECTED: {
@@ -168,7 +165,6 @@ export const CODE_LABELS = {
   STEP_ASSIGNED: {
     cause: {
       SUBMITTED: { vi: 'yêu cầu mới gửi', en: 'newly sent' },
-      ASSESSMENT: { vi: 'nhu cầu đã duyệt, cần đánh giá', en: 'need approved, assessment needed' },
       WAIT_ENDED: {
         vi: 'bước vừa có người phụ trách sau thời gian chờ',
         en: 'step was waiting for an assignee',
@@ -379,7 +375,7 @@ export const CODE_LABELS = {
         en: 'the head confirmed it is no longer needed',
       },
       GHOST_SEAT: {
-        vi: 'trưởng phòng quyết thu hồi chỗ ít được sử dụng',
+        vi: 'trưởng phòng quyết thu hồi seat ít được sử dụng',
         en: 'the head decided to reclaim a rarely used seat',
       },
       PLAN_SWITCH: {

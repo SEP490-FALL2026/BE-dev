@@ -124,8 +124,8 @@ describe('failed provisioning tasks and failed assignments (integration, Postgre
       const id = randomUUID();
       await sql.query(
         `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
-           control_level)
-         VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel")`,
+           control_level, tier)
+         VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel", CASE WHEN ($5::"ProvisioningType")::text = 'K2' THEN 'Team' END)`,
         [id, organizationId, applicationId, `plan ${type}`, type, paid ? 'PER_SEAT' : null, paid ? 'FULL' : null],
       );
 

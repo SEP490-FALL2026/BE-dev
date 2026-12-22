@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AssessmentQueueController } from './assessment-queue/assessment-queue.controller';
 import { BudgetCheckController } from './budget-check/budget-check.controller';
 import { CancellationController } from './cancellation/cancellation.controller';
 import { RequestDraftsController } from './draft/request-drafts.controller';
@@ -13,7 +12,6 @@ import { NeedDecisionQueueController } from './need-decision-queue/need-decision
 import { TicketNeedDecisionsController } from './need-decision/ticket-need-decisions.controller';
 import { NeedDecisionController } from './need-decision/need-decision.controller';
 import { SimilarSeatsController } from './need-decision/similar-seats.controller';
-import { ProposalsController } from './proposal-review/proposals.controller';
 import { PurchaseInvoiceDecisionsController } from './purchase-invoice/purchase-invoice-decisions.controller';
 import { PurchaseInvoicesController } from './purchase-invoice/purchase-invoices.controller';
 import { ControlledWaitController } from './reassignment/controlled-wait.controller';
@@ -55,13 +53,11 @@ import { TicketWithdrawalsController } from './withdraw/ticket-withdrawals.contr
     TicketSpendDecisionsController,
     SimilarSeatsController,
     CancellationController,
-    ProposalsController,
     BudgetCheckController,
     SpendSubmissionController,
     SpendApprovalsController,
     NeedDecisionQueueController,
     GrantQueueController,
-    AssessmentQueueController,
     ReturnRequestsController,
     RenewalRequestsController,
     PurchaseInvoicesController,

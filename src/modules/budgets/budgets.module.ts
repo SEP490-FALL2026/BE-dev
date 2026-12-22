@@ -11,6 +11,12 @@ import { IdentityAccessConfirmationFacadeModule } from '../identity-access/ident
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { OrganizationReadApi } from '../organization/public/organization-read.api';
+import { BudgetFormsController } from './budget-forms/budget-forms.controller';
+import { CeilingFormService } from './budget-forms/ceiling-form.service';
+import { VersionFormRepo } from './budget-forms/version-form.repo';
+import { VersionFormService } from './budget-forms/version-form.service';
+import { VERSION_FORM_DEPARTMENT, VersionFormTemplateService } from './budget-forms/version-form-template.service';
 import { BudgetCostCenterUseReader } from './commitment/budget-cost-center-use.listener';
 import { BudgetHeadChangeListener } from './proposal/budget-head-change.listener';
 import { BudgetSpendingApproverGrantCheck } from './proposal/spending-approver-grant.listener';
@@ -59,6 +65,9 @@ import { InvoiceYearApplicationRepo } from './invoice/invoice-year-application.r
 import { K1YearStartApplicationService } from './invoice/k1-year-start-application.service';
 import { BudgetInvoicesController } from './invoice/budget-invoices.controller';
 import { BudgetCyclesController } from './cycle/budget-cycles.controller';
+import { DepartmentCyclesController } from './department-cycles/department-cycles.controller';
+import { DepartmentCyclesRepo } from './department-cycles/department-cycles.repo';
+import { DepartmentCyclesService } from './department-cycles/department-cycles.service';
 import { BaselineService } from './cycle/baseline.service';
 import { CycleDeadlineSweeper } from './cycle/cycle-deadline.job';
 import { CycleDeadlineService } from './cycle/cycle-deadline.service';
@@ -74,9 +83,11 @@ import { DecisionRepo } from './budget/decision.repo';
 import { PROPOSAL_FORM_LINES_CODEC, ProposalRepo } from './budget/proposal.repo';
 import { loadProposalFormLinesCodec } from './proposal/form/proposal-form.types';
 import { ProposalFormService } from './proposal/form/proposal-form.service';
+import { AskFormService } from './proposal/ask-form.service';
 import { ProposalService } from './proposal/proposal.service';
 import { ProposalSender } from './proposal/proposal-sender.service';
 import { ProposalAttachmentBinder } from './attachment/proposal-attachment-binder.service';
+import { AdjustmentRequestAttachmentBinder } from './attachment/adjustment-request-attachment-binder.service';
 import { ProposalViewService } from './proposal/proposal-view.service';
 import { VersionAccessService } from './version/version-access.service';
 import { VersionHistoryRepo } from './version/version-history.repo';
@@ -122,16 +133,21 @@ import { BudgetAdjustmentQueryService } from './adjustment/budget-adjustment-que
 import { BudgetAdjustmentRequestController } from './adjustment-request/budget-adjustment-request.controller';
 import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
 import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
-import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
+import {
+  ADJUSTMENT_REQUEST_FORM_LINES_CODEC,
+  BudgetAdjustmentRequestRepo,
+} from './adjustment/budget-adjustment-request.repo';
 import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
-import { BudgetReviewRepo } from './review/budget-review.repo';
+import { ReviewExplanationAttachmentService } from './review/explanation/review-explanation-attachment.service';
+import { ReviewExplanationFormService } from './review/explanation/review-explanation-form.service';
+import { BudgetReviewRepo, REVIEW_NEEDS_FORM_LINES_CODEC } from './review/budget-review.repo';
 import { BudgetReviewController } from './review/budget-review.controller';
 import { BudgetReviewFiguresService } from './review/budget-review-figures.service';
 import { BudgetReviewExplanationController } from './review/budget-review-explanation.controller';
 import { BudgetReviewExplanationReminderService } from './review/budget-review-explanation-reminder.service';
-import { BudgetReviewExplanationService } from './review/budget-review-explanation.service';
+import { BudgetReviewExplanationService } from './review/explanation/budget-review-explanation.service';
 import { BudgetReviewPeriodWriterService } from './review/budget-review-period-writer.service';
 import { BudgetReviewPoolWatchService } from './review/budget-review-pool-watch.service';
 import { BudgetReviewPriceService } from './review/budget-review-price.service';
@@ -185,6 +201,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ObjectStorageModule,
   ],
   controllers: [
+    BudgetFormsController,
     BudgetProposalsController,
     BudgetVersionsController,
     VersionIssuanceController,
@@ -192,6 +209,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetCommitmentsController,
     BudgetInvoicesController,
     BudgetCyclesController,
+    DepartmentCyclesController,
     CarriedOverController,
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
@@ -205,10 +223,30 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetAdjustmentRequestController,
   ],
   providers: [
+    VersionFormTemplateService,
+    CeilingFormService,
+    VersionFormRepo,
+    VersionFormService,
+    {
+      provide: VERSION_FORM_DEPARTMENT,
+      useFactory: (organization: OrganizationReadApi) => async (costCenterId: string) => {
+        const [center] = await organization.costCentersByIds([costCenterId]);
+        if (center?.kind !== 'UNIT') return null;
+        const department = await organization.getDepartmentBrief(center.departmentId);
+        return department ? { code: center.code, name: department.name } : null;
+      },
+      inject: [OrganizationReadApi],
+    },
     BudgetProposalTemplateListener,
     ProposalRepo,
     { provide: PROPOSAL_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    { provide: ADJUSTMENT_REQUEST_FORM_LINES_CODEC, useFactory: loadProposalFormLinesCodec },
+    {
+      provide: REVIEW_NEEDS_FORM_LINES_CODEC,
+      useFactory: () => loadProposalFormLinesCodec('budget_review_lines', 'explanation_needs_form_lines'),
+    },
     ProposalFormService,
+    AskFormService,
     VersionRepo,
     VersionHistoryRepo,
     DecisionRepo,
@@ -218,6 +256,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     ProposalService,
     ProposalSender,
     ProposalAttachmentBinder,
+    AdjustmentRequestAttachmentBinder,
     VersionViewService,
     VersionAccessService,
     VersionHistoryService,
@@ -250,6 +289,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTableViewService,
     BudgetViewService,
     CycleRepo,
+    DepartmentCyclesRepo,
+    DepartmentCyclesService,
     CycleService,
     CycleReserveService,
     BaselineService,
@@ -276,6 +317,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     BudgetTransferConfirmationService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
+    ReviewExplanationAttachmentService,
+    ReviewExplanationFormService,
     BudgetReviewPriceService,
     BudgetReviewFiguresService,
     BudgetReviewPoolWatchService,

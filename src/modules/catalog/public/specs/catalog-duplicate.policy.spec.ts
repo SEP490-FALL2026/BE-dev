@@ -14,7 +14,6 @@ const makeApi = (evidence: object = {}) =>
     { count: () => Promise.resolve(5), summaries: () => Promise.resolve([{ id: 'plan' }]) } as never,
     { count: () => Promise.resolve(7) } as never,
     {} as never,
-    {} as never,
     { count: () => Promise.resolve(3) } as never,
     {} as never,
   );

@@ -30,7 +30,6 @@ describe('the Super Admin sends no request (integration, real PostgreSQL)', () =
   /** Every operation that sends a request, with a body that is valid for it: what is refused is the person, never the content. */
   const submitOperations = (): Array<[string, () => request.Test]> => [
     ['accessRequestSubmit', () => post('/access-requests', h.form(plan))],
-    ['accessRequestPropose', () => post('/access-requests/proposals', h.proposeBody())],
     [
       'groupRequestSubmit',
       () =>

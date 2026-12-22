@@ -34,30 +34,35 @@ const referenceCommitmentMonths = z.union([z.literal(1), z.literal(12)]).meta({
     'Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths.',
 });
 
-export const declarePlanBodySchema = z.strictObject({
+export const declarePlanShape = z.strictObject({
   applicationId: z.uuid(),
   name: text,
   provisioningType: provisioningTypeInput,
+  tier: z.string().trim().min(1).max(100).nullable().optional(),
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.optional(),
   controlLevel: controlLevel.optional(),
   revocationNote: note.nullable().optional(),
-  dataLossOnRemoval: z.boolean().optional(),
   sharingPolicy: sharingPolicy.optional(),
   hasAdminConsole: z.boolean().optional(),
   referencePrice: referencePrice.optional(),
   referenceCommitmentMonths: referenceCommitmentMonths.optional(),
 });
 
+export const declarePlanBodySchema = declarePlanShape.refine(
+  ({ provisioningType, tier }) => (provisioningType === 'K2') === (tier != null),
+  { path: ['tier'], message: 'A K2 plan requires a tier; other plans have no tier.' },
+);
+
 /** The application cannot change: it is not a field here, so naming it is a validation error. */
 export const updatePlanBodySchema = z.strictObject({
   name: text.optional(),
   provisioningType: provisioningTypeInput.optional(),
+  tier: z.string().trim().min(1).max(100).nullable().optional(),
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.nullable().optional(),
   controlLevel: controlLevel.nullable().optional(),
   revocationNote: note.nullable().optional(),
-  dataLossOnRemoval: z.boolean().optional(),
   sharingPolicy: sharingPolicy.nullable().optional(),
   hasAdminConsole: z.boolean().optional(),
   referencePrice: referencePrice.nullable().optional().meta({
@@ -143,10 +148,10 @@ const planSummarySchema = z.strictObject({
   }),
   name: z.string(),
   provisioningType,
+  tier: z.string().nullable(),
   keyBinding: keyBinding.nullable(),
   pricingModel: pricingModel.nullable(),
   controlLevel: controlLevel.nullable(),
-  dataLossOnRemoval: z.boolean(),
   sharingPolicy: sharingPolicy.nullable(),
   /** A `K4` plan the company administers through a console of the vendor needs two IT Admins there (`R-53`); false for every other kind. */
   hasAdminConsole: z.boolean(),

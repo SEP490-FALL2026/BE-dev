@@ -10,15 +10,15 @@ gói hóa đơn #170 vào `dev` là lúc hợp nhất); không chen giữa một
 `89e08a025`, 23 sống). Code sản phẩm **đúng** — chỉ **thêm unit test** (spec cạnh file) để nếu ai sửa sai thì CI đỏ.
 **Không sửa code sản phẩm**; test mới đỏ trên code hiện tại ⟹ dừng, ghi `WAITING mutation <Mx>` + output, báo điều phối.
 
-| Mã | Mức | Ca cần ghim (tên test chứa mã) |
-| --- | --- | --- |
-| M04 | Important — quyền | `vendor-source-responsibility.service`: IT phụ trách một thuê bao đang cấp ghế của **ứng dụng khác** ⟹ `allowed: false` cho ứng dụng đang xét (mock trả cả thuê bao đúng và sai ứng dụng) |
-| M43 | Important — nghỉ dài | `decision-leave.service` `canPause`: khuyến nghị **G1** và **G2** của người đang nghỉ dài ⟹ **không** tạm dừng; G3/G4 ⟹ tạm dừng (bản ghi mẫu phải có đúng nhóm, không dùng G4 cho mọi ca) |
-| M61 | Important — thu hồi | `usage-rules-seat.service` `closeLeftOut`: khuyến nghị `RECLAIM_DECIDED` ⟹ **không** đóng; `PAUSED` có `pausedForLeave` ⟹ không đóng; trạng thái chưa quyết (trong `UNDECIDED_STATES`) ⟹ đóng. Kỳ vọng lấy theo code hiện tại — nếu code hiện tại cho kết quả khác bảng này ⟹ dừng, báo (không đoán) |
-| M27 | Minor | giới hạn 20 `activeWindows`: 21 cửa sổ ⟹ chỉ trả 20 (hoặc đúng hành vi code) |
-| M12 | Minor | khóa `evidenceDirection` chỉ áp nguồn cửa sổ: nguồn không phải cửa sổ ⟹ không bị khóa |
-| M28 | Minor | chi tiết nhân viên nhánh `NO_DATA` ⟹ `lastActiveWindow` = `null` |
-| M72 | Minor | `lastAuthOnlyDate` chỉ tính nguồn `MEMBER_LIST` |
+| Mã  | Mức                  | Ca cần ghim (tên test chứa mã)                                                                                                                                                                                                                                                                       |
+| --- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M04 | Important — quyền    | `vendor-source-responsibility.service`: IT phụ trách một thuê bao đang cấp ghế của **ứng dụng khác** ⟹ `allowed: false` cho ứng dụng đang xét (mock trả cả thuê bao đúng và sai ứng dụng)                                                                                                            |
+| M43 | Important — nghỉ dài | `decision-leave.service` `canPause`: khuyến nghị **G1** và **G2** của người đang nghỉ dài ⟹ **không** tạm dừng; G3/G4 ⟹ tạm dừng (bản ghi mẫu phải có đúng nhóm, không dùng G4 cho mọi ca)                                                                                                           |
+| M61 | Important — thu hồi  | `usage-rules-seat.service` `closeLeftOut`: khuyến nghị `RECLAIM_DECIDED` ⟹ **không** đóng; `PAUSED` có `pausedForLeave` ⟹ không đóng; trạng thái chưa quyết (trong `UNDECIDED_STATES`) ⟹ đóng. Kỳ vọng lấy theo code hiện tại — nếu code hiện tại cho kết quả khác bảng này ⟹ dừng, báo (không đoán) |
+| M27 | Minor                | giới hạn 20 `activeWindows`: 21 cửa sổ ⟹ chỉ trả 20 (hoặc đúng hành vi code)                                                                                                                                                                                                                         |
+| M12 | Minor                | khóa `evidenceDirection` chỉ áp nguồn cửa sổ: nguồn không phải cửa sổ ⟹ không bị khóa                                                                                                                                                                                                                |
+| M28 | Minor                | chi tiết nhân viên nhánh `NO_DATA` ⟹ `lastActiveWindow` = `null`                                                                                                                                                                                                                                     |
+| M72 | Minor                | `lastAuthOnlyDate` chỉ tính nguồn `MEMBER_LIST`                                                                                                                                                                                                                                                      |
 
 Đầu vào/kỳ vọng chi tiết theo báo cáo. Bỏ qua các mục "chỉ integration bắt", "tương đương" và "không chắc".
 

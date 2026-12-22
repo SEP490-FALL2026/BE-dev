@@ -215,6 +215,7 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
             applicationId,
             name: h.unique('Business'),
             provisioningType: 'K2',
+            tier: 'Team',
             pricingModel: 'PER_SEAT',
             controlLevel: 'FULL',
           })

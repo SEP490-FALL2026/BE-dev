@@ -42,7 +42,7 @@ const FORBIDDEN = {
 const NOT_RESPONSIBLE = {
   status: HttpStatus.FORBIDDEN,
   description:
-    'The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). The Super Admin does not submit.',
+    'The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). For a seat purchase invoice, the IT Admin who recorded the purchase can preview and submit it. After it is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.',
   examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
 } as const;
 
@@ -100,7 +100,7 @@ const MONEY_EXAMPLES = [EXAMPLES.MONEY_SCALE_EXCEEDED, EXAMPLES.MONEY_OUT_OF_RAN
 
 const INVALID_PREVIEW = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: `The form is invalid (VALIDATION_ERROR), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).`,
+  description: `The form is invalid (VALIDATION_ERROR), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).`,
   examples: [
     VALIDATION_EXAMPLE,
     ...MONEY_EXAMPLES,
@@ -117,7 +117,7 @@ const INVALID_PREVIEW = {
 } as const;
 const INVALID_SUBMISSION = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: `The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).`,
+  description: `The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).`,
   examples: [
     VALIDATION_EXAMPLE,
     ...MONEY_EXAMPLES,
@@ -205,7 +205,7 @@ export class PurchaseInvoicesController {
     status: HttpStatus.CREATED,
     message: 'PURCHASE_INVOICE.SUBMITTED',
     description:
-      'The invoice is kept as it was read against its request or subscription (the invoice of a subscription, a period, a renewal or a seat purchase, and that of a license lot not bought for a request, is submitted only by the IT Admin who answers for it; one for a request is submitted by the IT Admin of the department of the request), with its files, and Finance is told. Nothing is spent until Finance signs. The amounts are what was taken out in dong; the count and the price of one are what the invoice says in the currency it states.',
+      'The invoice is kept as it was read against its request or subscription (the invoice of a subscription, a period or a renewal, and that of a license lot not bought for a request, is submitted only by the IT Admin who answers for it; a seat purchase invoice can also be submitted by the IT Admin who recorded the purchase; one for a request is submitted by the IT Admin of the department of the request), with its files, and Finance is told. Nothing is spent until Finance signs. The amounts are what was taken out in dong; the count and the price of one are what the invoice says in the currency it states.',
   })
   @ApiErrorResponses(...SUBMIT_ERRORS)
   async submit(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: PurchaseInvoiceSubmitBodyDto) {
@@ -223,7 +223,7 @@ export class PurchaseInvoicesController {
     status: HttpStatus.CREATED,
     message: 'PURCHASE_INVOICE.RESUBMITTED',
     description:
-      'A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.',
+      'A new invoice for the same request, subscription or license lot (a subscription or lot not bought for a request is submitted again by the IT Admin who answers for it now; a returned seat purchase invoice can also be submitted again by the IT Admin who submitted that returned invoice) that points back at the one Finance returned; the number of the returned one may come back. It says everything again, with its own files.',
   })
   @ApiErrorResponses(...RESUBMIT_ERRORS)
   async resubmit(

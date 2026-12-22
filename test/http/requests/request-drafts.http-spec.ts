@@ -127,17 +127,6 @@ describe('the drafts of a request, and the Super Admin (e2e, no database)', () =
       'accessRequestSubmit',
       (agent) => agent.post('/api/v1/access-requests').send({ planId: PLAN, businessReason: 'Design the new brand' }),
     ],
-    [
-      'accessRequestPropose',
-      (agent) =>
-        agent.post('/api/v1/access-requests/proposals').send({
-          softwareName: 'Miro',
-          homepageUrl: 'https://miro.com',
-          purpose: 'Whiteboards for design reviews',
-          dataDescription: 'Product design boards',
-          expectedUsers: 5,
-        }),
-    ],
     ['groupRequestSubmit', (agent) => agent.post('/api/v1/group-requests').send({ ...GROUP, kind: undefined })],
     [
       'accessRequestRenewalSubmit',

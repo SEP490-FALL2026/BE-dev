@@ -76,6 +76,10 @@ export class AccountRecordService {
     return [...held.keys()][0] ?? null;
   }
 
+  lastSpendingApproverEndedAt(tx: DbTx, employeeId: string): Promise<Date | null> {
+    return this.grants.lastSpendingApproverEndedAt(tx, employeeId);
+  }
+
   readAccount(tx: DbTx, appUserId: string): Promise<AccountSnapshot | null> {
     return this.accounts.readAccount(tx, appUserId);
   }

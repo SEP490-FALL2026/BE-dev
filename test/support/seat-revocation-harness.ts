@@ -48,14 +48,10 @@ export class SeatRevocationHarness extends TransferHarness {
     return grantedSeat(this, target, code);
   }
 
-  /** What the plan says about losing data and what to do before taking it away. */
-  async describePlan(subscriptionId: string, dataLoss: boolean, note: string | null): Promise<string> {
+  /** What the plan says to do before taking it away. */
+  async describePlan(subscriptionId: string, note: string | null): Promise<string> {
     const planId = await this.planOf(subscriptionId);
-    await this.ctx.sql.query(`UPDATE plans SET data_loss_on_removal = $2, revocation_note = $3 WHERE id = $1`, [
-      planId,
-      dataLoss,
-      note,
-    ]);
+    await this.ctx.sql.query(`UPDATE plans SET revocation_note = $2 WHERE id = $1`, [planId, note]);
 
     return planId;
   }

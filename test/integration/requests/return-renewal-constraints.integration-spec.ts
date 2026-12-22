@@ -48,7 +48,7 @@ describe('what the database refuses about a return and a renewal (US-05-13, US-0
     for (const dataLoss of [true, false]) {
       const subscriptionId = await h.subscription(10, 'K2');
       const planId = await h.planOf(subscriptionId);
-      await h.describeRemoval(planId, dataLoss ? 'Export first' : null, dataLoss);
+      await h.describeRemoval(planId, dataLoss ? 'Export first' : null);
       if (dataLoss) lossy = { subscriptionId, planId };
       else plain = { subscriptionId, planId };
     }

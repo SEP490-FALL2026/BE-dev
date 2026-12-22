@@ -26,11 +26,9 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
     const counts: Record<string, number> = {};
     for (const scenario of singles()) counts[stateOf(scenario)] = (counts[stateOf(scenario)] ?? 0) + 1;
     expect(counts).toEqual({
-      AWAITING_REQUESTER_REVISION: 3,
+      AWAITING_REQUESTER_REVISION: 2,
       PENDING: 3,
       WAITING_CONTROLLED: 4,
-      AWAITING_IT_ASSESSMENT: 2,
-      IT_REJECTED: 2,
       AWAITING_SPEND_SUBMISSION: 7,
       AWAITING_SPEND_DECISION: 3,
       AWAITING_EXECUTION: 6,
@@ -61,7 +59,7 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
     expect((F.drafts ?? []).filter((draft) => draft.kind === 'GROUP')).toHaveLength(1);
   });
 
-  it('gives every Request a tag of its own that finds it again, a person and a plan or a proposal of the fixture', () => {
+  it('gives every Request a tag of its own that finds it again, a person and a plan of the fixture', () => {
     const people = new Set(F.people.map((person) => person.code));
     const plans = new Set(F.applications.flatMap((application) => application.plans.map((plan) => plan.key)));
     const tags = new Set<string>();
@@ -70,7 +68,7 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
       tags.add(`[${F.marker}-${scenario.key}]`);
       expect(people.has(scenario.requester)).toBe(true);
       for (const code of scenario.beneficiaries ?? []) expect(people.has(code)).toBe(true);
-      expect(scenario.plan !== undefined || scenario.proposal !== undefined).toBe(true);
+      expect(scenario.plan !== undefined).toBe(true);
       if (scenario.plan) expect(plans.has(scenario.plan)).toBe(true);
     }
     expect(tags.size).toBe(finalScenarios().length);

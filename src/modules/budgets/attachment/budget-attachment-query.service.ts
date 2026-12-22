@@ -1,11 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { BudgetProposalNotFoundError, BudgetVersionNotFoundError } from '../budget/budget.errors';
+import {
+  BudgetCycleNotFoundError,
+  BudgetProposalNotFoundError,
+  BudgetVersionNotFoundError,
+} from '../budget/budget.errors';
 import { BudgetFactsService } from '../budget/budget-facts.service';
 import { ProposalRepo } from '../budget/proposal.repo';
 import { VersionRepo } from '../budget/version.repo';
-import type { BudgetAttachmentSummaryWire, BudgetUploadSummaryWire } from './budget-attachment.dto';
+import { CycleRepo } from '../cycle/cycle.repo';
+import type {
+  BudgetAttachmentSummaryWire,
+  BudgetUploadSummaryWire,
+  CycleAttachmentSummaryWire,
+} from './budget-attachment.dto';
 import { BudgetAttachmentNotAReaderError } from './budget-attachment.errors';
 import { toBudgetAttachmentSummaryWire, toBudgetUploadSummaryWire } from './budget-attachment.mapper';
 import { budgetRecordView } from './budget-attachment.policy';
@@ -18,6 +27,7 @@ export class BudgetAttachmentQueryService {
     private readonly facts: BudgetFactsService,
     private readonly proposals: ProposalRepo,
     private readonly versions: VersionRepo,
+    private readonly cycles: CycleRepo,
   ) {}
 
   async listProposalAttachments(
@@ -112,5 +122,23 @@ export class BudgetAttachmentQueryService {
 
     const wires = items.map(toBudgetUploadSummaryWire);
     return pageOf(wires, totalItems, query.page, query.pageSize);
+  }
+
+  async listCycleAttachments(
+    actor: AuthenticatedPrincipal,
+    year: number,
+    query: { page: number; pageSize: number },
+  ): Promise<Page<CycleAttachmentSummaryWire>> {
+    await this.facts.requireVersionReader(actor);
+    const cycle = await this.cycles.findByYear(await this.facts.organizationId(), year);
+    if (!cycle) throw new BudgetCycleNotFoundError();
+    const skip = (query.page - 1) * query.pageSize;
+    const { items, totalItems } = await this.attachments.pageByCycle(cycle.id, { skip, take: query.pageSize });
+    const uploaders = await this.facts.people(items.map((item) => item.uploadedByEmployeeId));
+    const summaries = items.map((item): CycleAttachmentSummaryWire => ({
+      ...toBudgetAttachmentSummaryWire(item, uploaders.get(item.uploadedByEmployeeId) ?? null),
+      purpose: item.target === 'CYCLE_FORM' ? 'FORM' : 'CEILING',
+    }));
+    return pageOf(summaries, totalItems, query.page, query.pageSize);
   }
 }

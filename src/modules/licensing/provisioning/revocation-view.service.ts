@@ -53,7 +53,6 @@ export class RevocationViewService {
               applicationName: plan.applicationName,
               provisioningType: plan.provisioningType,
               revocationNote: plan.revocationNote,
-              dataLossOnRemoval: plan.dataLossOnRemoval,
               subscriptionId: row.subscriptionId,
               grantReason: row.grantReason,
               effectiveFrom: row.effectiveFrom,

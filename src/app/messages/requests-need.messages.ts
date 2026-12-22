@@ -1,6 +1,6 @@
 import type { UserMessageEntry } from '../../infrastructure/http/user-messages.port';
 
-/** Localized error messages for access requests, group requests, drafts, assessments, and tickets. */
+/** Localized error messages for access requests, group requests, drafts, and tickets. */
 export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
   'ACCESS_REQUEST.ALREADY_ENDED': {
     vi: 'Yêu cầu đã kết thúc nên không thể tiếp tục thao tác.',
@@ -34,10 +34,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Ứng dụng của gói này đã ngừng sử dụng nên không thể gửi yêu cầu cấp quyền.',
     en: 'The application of the plan is retired: no access is asked for it.',
   },
-  'ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE': {
-    vi: 'Chỉ IT Admin phụ trách hoặc người thay thế hợp lệ của phòng ban người gửi mới được đánh giá.',
-    en: 'Only the acting IT Admin of the requester’s department may assess this request.',
-  },
   'ACCESS_REQUEST.BENEFICIARY_NOT_LEFT': {
     vi: 'Không thể đóng yêu cầu vì người nhận quyền chưa nghỉ việc.',
     en: 'The request cannot be closed because its beneficiary has not left.',
@@ -47,15 +43,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Không thể đóng yêu cầu vì người nhận quyền chưa điều chuyển phòng ban.',
     en: 'The request cannot be closed because its beneficiary has not transferred.',
     rawEnDefaults: ['The request cannot be closed because its beneficiary left: BENEFICIARY_NOT_TRANSFERRED.'],
-  },
-  'ACCESS_REQUEST.CATALOG_LINK_APPLICATION_MISMATCH': {
-    vi: 'Đề xuất đang trỏ tới ứng dụng khác với ứng dụng của gói đã chọn.',
-    en: 'The proposal names another application than the one the plan belongs to.',
-  },
-  'ACCESS_REQUEST.CATALOG_LINK_NOT_ALLOWED': {
-    vi: 'Yêu cầu hiện không ở trạng thái cho phép liên kết với gói danh mục.',
-    en: 'The request cannot be linked to a catalog plan in its current state.',
-    rawEnDefaults: ['The request cannot be linked to the plan: NOT_LINKABLE.'],
   },
   'ACCESS_REQUEST.EMPLOYEE_REQUIRED': {
     vi: 'Yêu cầu nhóm chỉ xem kiểm tra ngân sách cho từng nhân sự: cần chỉ định mã nhân viên.',
@@ -89,11 +76,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
   'ACCESS_REQUEST.K1_ANNUAL_TERM_FIXED': {
     vi: 'Gói cam kết năm bắt buộc thời hạn sử dụng cố định 12 tháng.',
     en: 'This K1 annual-commitment plan requires a fixed term of 12 months.',
-  },
-  'ACCESS_REQUEST.NOT_AWAITING_ASSESSMENT': {
-    vi: 'Yêu cầu không ở trạng thái chờ đánh giá kỹ thuật.',
-    en: 'The request is not awaiting assessment.',
-    rawEnDefaults: ['The assessment cannot be changed: NOT_AWAITING_ASSESSMENT.'],
   },
   'ACCESS_REQUEST.NOT_AWAITING_REVISION': {
     vi: 'Yêu cầu không ở trạng thái chờ người gửi chỉnh sửa và gửi lại.',
@@ -130,11 +112,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
   'ACCESS_REQUEST.NO_DEPARTMENT': {
     vi: 'Người gửi yêu cầu hiện chưa thuộc phòng ban nào.',
     en: 'The person sending the request belongs to no department.',
-  },
-  'ACCESS_REQUEST.OPEN_LIMIT_REACHED': {
-    vi: 'Nhân sự đã đạt giới hạn số yêu cầu cấp quyền mới được phép mở trong tuần này.',
-    en: 'The person was already named in as many requests for new access this week as allowed.',
-    rawEnDefaults: ['The person was already named in as many requests for new access this week as they may.'],
   },
   'ACCESS_REQUEST.OPEN_REQUEST_EXISTS': {
     vi: 'Nhân sự hiện đã có một yêu cầu đang mở cho gói phần mềm này.',
@@ -226,69 +203,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Nhà cung cấp này đã có ứng dụng mang tên vừa nhập.',
     en: 'The vendor already has an application with this name.',
     rawEnDefaults: ['The internal software cannot be registered: NAME_TAKEN.'],
-  },
-  'ASSESSMENT.AMOUNT_TOO_LARGE': {
-    vi: 'Giá trị báo giá vượt quá giới hạn cho phép để hoàn tất đánh giá.',
-    en: 'The quote amount is too large to price the request.',
-    rawEnDefaults: ['The quote cannot price the request: AMOUNT_TOO_LARGE.'],
-  },
-  'ASSESSMENT.CONTROL_LEVEL_UNCONTROLLABLE': {
-    vi: 'Phần mềm không thể kiểm soát quyền truy cập phải bị từ chối ở bước đánh giá, không thể hoàn tất.',
-    en: 'A tool that cannot be controlled must be rejected rather than completed.',
-    rawEnDefaults: ['A tool that cannot be controlled is refused at the gate, not completed.'],
-  },
-  'ASSESSMENT.INCOMPLETE': {
-    vi: 'Hồ sơ đánh giá kỹ thuật chưa đầy đủ thông tin bắt buộc.',
-    en: 'The assessment is not complete.',
-  },
-  'ASSESSMENT.INTERNAL_COMPLETES_BY_REGISTRATION': {
-    vi: 'Phần mềm nội bộ được hoàn tất bằng cách đăng ký trực tiếp vào danh mục.',
-    en: 'Internal software is completed by registering it in the catalog.',
-  },
-  'ASSESSMENT.NOT_INTERNAL': {
-    vi: 'Chỉ phần mềm nội bộ mới được đăng ký bằng đường dẫn này.',
-    en: 'Only internal software can be registered here.',
-    rawEnDefaults: ['The internal software cannot be registered: NOT_INTERNAL.'],
-  },
-  'ASSESSMENT.QUOTE_NOT_IN_FORCE': {
-    vi: 'Báo giá không còn hiệu lực tại ngày định giá yêu cầu.',
-    en: 'The quote is not in force for pricing the request.',
-    rawEnDefaults: ['The quote cannot price the request: QUOTE_NOT_IN_FORCE.'],
-  },
-  'ASSESSMENT.QUOTE_PERIOD_INVALID': {
-    vi: 'Khoảng thời gian hiệu lực của báo giá không hợp lệ.',
-    en: 'The quote validity period is invalid.',
-    rawEnDefaults: ['The quote cannot price the request: QUOTE_PERIOD_INVALID.'],
-  },
-  'ASSESSMENT.QUOTE_PRICE_NOT_VND': {
-    vi: 'Không thể quy đổi giá báo giá sang đồng Việt Nam (VND).',
-    en: 'The quote price cannot be evaluated in VND.',
-    rawEnDefaults: ['The quote cannot price the request: QUOTE_PRICE_NOT_VND.'],
-  },
-  'ASSESSMENT.REFERENCE_NOT_FOUND': {
-    vi: 'Không tìm thấy {field} được tham chiếu trong hồ sơ đánh giá.',
-    en: 'The referenced {field} in the assessment does not exist.',
-    rawEnDefaults: ['The {field} of the assessment does not exist.'],
-    detailTranslations: {
-      field: {
-        vendorId: { vi: 'nhà cung cấp', en: 'vendor' },
-        equivalentPlanId: { vi: 'gói phần mềm tương đương', en: 'equivalent plan' },
-        alternativePlanId: { vi: 'gói phần mềm thay thế', en: 'alternative plan' },
-        existingApplicationId: { vi: 'ứng dụng hiện có', en: 'existing application' },
-      },
-    },
-  },
-  'ASSESSMENT.SHORT_PROPOSAL_FREE_PLAN': {
-    vi: 'Gói phần mềm nội bộ là miễn phí: hãy đưa vào danh mục và từ chối đề xuất để người dùng yêu cầu từ danh mục.',
-    en: 'An internal software plan is free: register it in the catalog and reject the proposal.',
-    rawEnDefaults: [
-      'A plan of internal software is free: add it to the catalog and reject the proposal for the person to ask for it from there.',
-    ],
-  },
-  'ASSESSMENT.TERM_NOT_FIT_KIND': {
-    vi: 'Thời hạn sử dụng của đề xuất không phù hợp với loại gói phần mềm.',
-    en: 'The time of use does not fit the provisioning kind of the plan.',
-    rawEnDefaults: [/^The time of use the proposal gave does not fit a plan of kind [A-Z0-9_]+: [A-Z0-9_]+\.$/],
   },
   'DEPARTMENT.NOT_FOUND': {
     vi: 'Không tìm thấy phòng ban.',

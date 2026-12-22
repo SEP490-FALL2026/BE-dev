@@ -159,7 +159,7 @@ async function build(
   const row = opts.row === undefined ? makeRow() : opts.row;
   const confirmedRow = row ? { ...row, state: 'CONFIRMED' as const, invoiceId: 'inv-1' } : null;
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
-  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [] }) });
+  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null }) });
 
   const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, Record<string, unknown>]>().mockResolvedValue({
     id: 'outbox-receipt',
@@ -257,7 +257,7 @@ async function build(
       poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf: jest.fn().mockResolvedValue(null),
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
-      recipientOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve(r.submittedByEmployeeId)),
+      recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),
     } as unknown as PurchaseInvoicePlanService,
     { getValue: jest.fn().mockResolvedValue(5) } as unknown as OperatingParametersApi,
     signingVerify,

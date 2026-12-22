@@ -7,7 +7,7 @@ import { changeRoleTo } from '../../support/builders/account.builder';
 const h = new StatusHarness();
 
 /**
- * MF1-X (`QĐ-110i`, `QĐ-111bc`, `R-43`): a department with no head never turns a paid request or a case B proposal into a one-step
+ * MF1-X (`QĐ-110i`, `QĐ-111bc`, `R-43`): a department with no head never turns a paid request into a one-step
  * request. They wait at the need step, whether they were sent into the gap or were waiting for a head who left, and go to the head
  * the day one starts, with the deadline where it was. Free internal software is the one request that goes in one step.
  */
@@ -79,7 +79,7 @@ describe('a department with no head: paid requests and case B wait for one, over
   };
 
   describe('a request sent into a department that has no head (MF1-X.1)', () => {
-    it('makes a paid request and a case B proposal wait at the need step; free internal software goes in one step and is flagged', async () => {
+    it('makes a paid request wait at the need step; free internal software goes in one step and is flagged', async () => {
       n += 1;
       const department = await h.departmentWithUnit(`P-XS${n}`);
       const member = await h.staff(department, `XS-E${n}`);
@@ -90,15 +90,6 @@ describe('a department with no head: paid requests and case B wait for one, over
         routing: { mode: 'VIA_HEAD', oneStepReason: null },
         needStep: { state: 'WAITING', assignee: null, routingRow: 4, waitingReason: 'NO_DEPARTMENT_HEAD' },
       });
-
-      const proposed = await h.proposed(member);
-      expect(proposed).toMatchObject({
-        state: 'WAITING_CONTROLLED',
-        routing: { mode: 'VIA_HEAD', oneStepReason: null },
-        needStep: { state: 'WAITING', assignee: null, waitingReason: 'NO_DEPARTMENT_HEAD' },
-      });
-      // R-43: not known yet whether it ends free or paid, so it does not reach the IT Admin before its need is decided.
-      expect(await h.stepOf(proposed.id, 'IT_ASSESSMENT')).toBeUndefined();
 
       const free = await h.sent(member, internal);
       expect(free).toMatchObject({
@@ -117,7 +108,6 @@ describe('a department with no head: paid requests and case B wait for one, over
         one_step_reason: null,
         state: 'WAITING_CONTROLLED',
       });
-      expect(await requestRow(proposed.id)).toMatchObject({ routing_mode: 'VIA_HEAD', state: 'WAITING_CONTROLLED' });
     });
 
     it('hands what waits to the head who starts, in the transaction that names them, without giving back the days it waited', async () => {
@@ -126,13 +116,11 @@ describe('a department with no head: paid requests and case B wait for one, over
       const member = await h.staff(department, `XT-E${n}`);
       const nominee = await h.staff(department, `XT-H${n}`);
       const sentPaid = await h.sent(member, paid);
-      const proposed = await h.proposed(member);
       await h.ctx.sql.query(
-        `UPDATE access_request_steps SET created_at = created_at - interval '3 days' WHERE request_id = ANY($1::uuid[])`,
-        [[sentPaid.id, proposed.id]],
+        `UPDATE access_request_steps SET created_at = created_at - interval '3 days' WHERE request_id = $1`,
+        [sentPaid.id],
       );
       const waiting = await h.stepOf(sentPaid.id, 'NEED');
-      const waitingProposal = await h.stepOf(proposed.id, 'NEED');
 
       await h.makeHead(department, nominee);
 
@@ -142,13 +130,7 @@ describe('a department with no head: paid requests and case B wait for one, over
         waiting_reason: null,
         created_at: waiting.created_at,
       });
-      expect(await h.stepOf(proposed.id, 'NEED')).toMatchObject({
-        state: 'PENDING',
-        assignee_employee_id: nominee.employeeId,
-        created_at: waitingProposal.created_at,
-      });
       expect(await h.state(sentPaid.id)).toBe('PENDING');
-      expect(await h.state(proposed.id)).toBe('PENDING');
       expect((await readBy(sentPaid.id, member)).needStep.assignee?.employeeId).toBe(nominee.employeeId);
     });
   });

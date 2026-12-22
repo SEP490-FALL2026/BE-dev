@@ -218,6 +218,9 @@ describe('a transfer made from the request of a head answers it (budget-review-v
     expect(requestMismatchOf(ask, transfer(A, B))).toBeNull();
     expect(requestMismatchOf(ask, transfer(C, B))).toBeNull();
     expect(requestMismatchOf(ask, transfer(B, C))).toBe('toCostCenterId');
+    const fromPool = { ...transfer(A, B), fromCostCenterId: null };
+    expect(requestMismatchOf(ask, fromPool)).toBeNull();
+    expect(requestMismatchOf(give, fromPool)).toBe('fromCostCenterId');
   });
 
   it('names the year first when it differs', () => {

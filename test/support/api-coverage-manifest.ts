@@ -1,3 +1,4 @@
+import { API_COVERAGE_BUDGET_VERSIONS } from './openapi-example-route-codes-budgets';
 import { API_COVERAGE_PROVISIONING_EVIDENCE } from './api-coverage-manifest-provisioning-evidence';
 import { API_COVERAGE_ORGANIZATION } from './api-coverage-manifest-organization';
 import { API_COVERAGE_REDESIGN } from './api-coverage-manifest-redesign';
@@ -8,6 +9,8 @@ import { API_COVERAGE_BUDGET_LITE_STOCK } from './api-coverage-manifest-budget-l
 import { API_COVERAGE_BRV2 } from './api-coverage-manifest-brv2';
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
+  'GET /api/v1/role-rights',
+  'POST /api/v1/role-rights',
   ...API_COVERAGE_REDESIGN,
   ...API_COVERAGE_PROVISIONING_EVIDENCE,
   'GET /api/v1/cost-centers',
@@ -53,13 +56,6 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/access-requests/{id}/line-spend-decisions',
   'POST /api/v1/access-requests/{id}/lines/{employeeId}/withdraw',
   'POST /api/v1/access-requests/{id}/lines/{employeeId}/departure-closure',
-  'POST /api/v1/access-requests/proposals',
-  'GET /api/v1/access-requests/{id}/assessment',
-  'PUT /api/v1/access-requests/{id}/assessment',
-  'POST /api/v1/access-requests/{id}/assessment/completion',
-  'POST /api/v1/access-requests/{id}/assessment/rejection',
-  'POST /api/v1/access-requests/{id}/internal-registration',
-  'POST /api/v1/access-requests/{id}/catalog-link',
   'POST /api/v1/budget-proposals',
   'POST /api/v1/budget-proposals/attachments',
   'POST /api/v1/budget-proposals/form-check',
@@ -69,16 +65,14 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/budget-proposals/{id}/withdrawal',
   'POST /api/v1/budget-proposals/{id}/return',
   'POST /api/v1/budget-proposals/{id}/resubmission',
-  'POST /api/v1/budget-versions',
-  'GET /api/v1/budget-versions',
-  'GET /api/v1/budget-versions/{id}',
-  'GET /api/v1/budget-versions/{id}/attachments',
-  'POST /api/v1/budget-versions/{id}/attachments',
-  'POST /api/v1/budget-versions/{id}/attachments/{attachmentId}/removal',
-  'PUT /api/v1/budget-versions/{id}',
-  'GET /api/v1/budget-versions/{id}/history',
-  'POST /api/v1/budget-versions/{id}/submission',
-  'POST /api/v1/budget-versions/{id}/decision',
+  ...API_COVERAGE_BUDGET_VERSIONS,
+  'POST /api/v1/budget-cycles/{year}/attachments',
+  'GET /api/v1/budget-cycles/{year}/attachments',
+  'POST /api/v1/budget-cycles/{year}/attachments/{id}/removal',
+  'GET /api/v1/budget-cycles/{year}/ceiling-template',
+  'POST /api/v1/budget-cycles/{year}/ceiling-document-check',
+  'POST /api/v1/budget-cycles/{year}/ceiling-document-ai-check',
+  'GET /api/v1/budget-cycles/{year}/form-template',
   'GET /api/v1/controlled-waits',
   'GET /api/v1/step-congestion',
   'GET /api/v1/step-congestion/steps',
@@ -107,9 +101,6 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/access-requests',
   'GET /api/v1/access-requests/{id}/events',
   'GET /api/v1/access-request-audit-flags',
-  'GET /api/v1/assessment-queue',
-  'GET /api/v1/assessment-queue/departments',
-  'GET /api/v1/assessment-decisions',
   'GET /api/v1/access-requests/{id}/spend-approval',
   'POST /api/v1/access-requests/{id}/spend-approval',
   'POST /api/v1/spend-batches/{id}/decisions',

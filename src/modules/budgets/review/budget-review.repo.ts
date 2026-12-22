@@ -1,10 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { NullableJsonColumn } from '../../../infrastructure/database/json-column';
+import { BudgetAttachmentRepo } from '../attachment/budget-attachment.repo';
+import type { BudgetAttachmentRecord } from '../attachment/budget-attachment.types';
+import type { ProposalFormLines } from '../budget/budget.dto';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { initialExplanationStatus, type ExplanationStatus } from './budget-review-explanation.policy';
 import type { ReviewKind, ReviewLight, ReviewState } from './budget-review.types';
+
+export const REVIEW_NEEDS_FORM_LINES_CODEC = Symbol('REVIEW_NEEDS_FORM_LINES_CODEC');
 
 /** What the picture of a period keeps of the company and of the month. */
 export interface NewReviewPeriod {
@@ -71,6 +77,7 @@ export interface LineExplanation {
   action: string;
   needsAmountMinor: bigint | null;
   needsNote: string;
+  needsForm: ProposalFormLines | null;
   explainedByEmployeeId: string;
   explainedAt: Date;
 }
@@ -135,11 +142,12 @@ interface LineRow {
   explanation_action: string | null;
   explanation_needs_amount_minor: bigint | null;
   explanation_needs_note: string | null;
+  explanation_needs_form_lines: unknown;
   explained_by_employee_id: string | null;
   explained_at: Date | null;
 }
 
-const toLine = (row: LineRow): ReviewLineRecord => ({
+const toLine = (row: LineRow, formLines: NullableJsonColumn<ProposalFormLines>): ReviewLineRecord => ({
   id: row.id,
   periodId: row.period_id,
   costCenterId: row.cost_center_id,
@@ -167,6 +175,7 @@ const toLine = (row: LineRow): ReviewLineRecord => ({
           action: row.explanation_action ?? '',
           needsAmountMinor: row.explanation_needs_amount_minor,
           needsNote: row.explanation_needs_note ?? '',
+          needsForm: formLines.decode(row.explanation_needs_form_lines),
           explainedByEmployeeId: row.explained_by_employee_id ?? '',
           explainedAt: row.explained_at,
         }
@@ -179,7 +188,11 @@ const toLine = (row: LineRow): ReviewLineRecord => ({
  */
 @Injectable()
 export class BudgetReviewRepo {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly attachments: BudgetAttachmentRepo,
+    @Inject(REVIEW_NEEDS_FORM_LINES_CODEC) private readonly formLines: NullableJsonColumn<ProposalFormLines>,
+  ) {}
 
   /**
    * Writes the period and its lines. The unique key of the month refuses a second one: the caller reads that as "closed already". `withoutHead` names the Cost Centers whose department has no head
@@ -271,8 +284,8 @@ export class BudgetReviewRepo {
     costCenterIds?: readonly string[];
     skip: number;
     take: number;
-  }): Promise<{ rows: ReviewLineRecord[]; total: number }> {
-    if (query.costCenterIds && query.costCenterIds.length === 0) return { rows: [], total: 0 };
+  }): Promise<{ rows: ReviewLineRecord[]; total: number; files: BudgetAttachmentRecord[] }> {
+    if (query.costCenterIds && query.costCenterIds.length === 0) return { rows: [], total: 0, files: [] };
     const scope = query.costCenterIds
       ? Prisma.sql`AND cost_center_id = ANY(${[...query.costCenterIds]}::uuid[])`
       : Prisma.empty;
@@ -287,7 +300,11 @@ export class BudgetReviewRepo {
         const count = await tx.$queryRaw<{ total: bigint }[]>`
           SELECT count(*) AS total FROM budget_review_lines WHERE period_id = ${query.periodId}::uuid ${scope}`;
 
-        return { rows: rows.map(toLine), total: Number(count[0].total) };
+        const files = await this.attachments.activeOfReviewLines(
+          rows.filter((row) => row.explanation_status === 'EXPLAINED').map((row) => row.id),
+          tx,
+        );
+        return { rows: rows.map((row) => toLine(row, this.formLines)), total: Number(count[0].total), files };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -347,11 +364,25 @@ export class BudgetReviewRepo {
     return this.findById(id, tx);
   }
 
-  async findLine(tx: DbTx, periodId: string, costCenterId: string): Promise<ReviewLineRecord | null> {
-    const rows = await tx.$queryRaw<LineRow[]>`
-      SELECT * FROM budget_review_lines WHERE period_id = ${periodId}::uuid AND cost_center_id = ${costCenterId}::uuid`;
+  async findLine(periodId: string, costCenterId: string, tx?: DbTx): Promise<ReviewLineRecord | null> {
+    return this.readLine(tx ?? this.prisma, periodId, costCenterId, Prisma.empty);
+  }
 
-    return rows.length === 0 ? null : toLine(rows[0]);
+  async lockLine(tx: DbTx, periodId: string, costCenterId: string): Promise<ReviewLineRecord | null> {
+    return this.readLine(tx, periodId, costCenterId, Prisma.sql`FOR UPDATE`);
+  }
+
+  private async readLine(
+    db: DbTx,
+    periodId: string,
+    costCenterId: string,
+    lock: Prisma.Sql,
+  ): Promise<ReviewLineRecord | null> {
+    const rows = await db.$queryRaw<LineRow[]>`
+      SELECT * FROM budget_review_lines
+      WHERE period_id = ${periodId}::uuid AND cost_center_id = ${costCenterId}::uuid ${lock}`;
+
+    return rows.length === 0 ? null : toLine(rows[0], this.formLines);
   }
 
   /** Writes the explanation of a line that was asked, once or again while the period waits (a trigger refuses it otherwise). */
@@ -369,6 +400,8 @@ export class BudgetReviewRepo {
         explanationAction: explanation.action,
         explanationNeedsAmountMinor: explanation.needsAmountMinor,
         explanationNeedsNote: explanation.needsNote,
+        explanationNeedsFormLines: this.formLines.encode(explanation.needsForm),
+        explanationNeedsFormAttachmentId: explanation.needsForm?.attachmentId ?? null,
         explainedByEmployeeId: explanation.explainedByEmployeeId,
         explainedAt: explanation.at,
       },

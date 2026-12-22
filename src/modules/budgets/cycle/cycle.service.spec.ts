@@ -35,23 +35,42 @@ const facts = {
   formatter: () => Promise.resolve((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
   parserOf: () => Promise.resolve((money: { amount: string }) => BigInt(money.amount)),
 } as unknown as BudgetFactsService;
-const budgets = { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo;
+const budgets = {
+  sharedPoolDeltaOfYear: () => Promise.resolve(0n),
+  sharedPoolDeltasOfYears: () => Promise.resolve(new Map<number, bigint>()),
+} as unknown as BudgetFactsRepo;
 
-function fixture(warnPercent = 50, capPercent = 5) {
+function fixture(
+  warnPercent = 50,
+  capPercent = 5,
+  overrides: { openedAt?: Date | null; inReviewYears?: Set<number>; approvedCenters?: Set<string> } = {},
+) {
   const effects = { writes: 0, audits: 0 };
+  const record: CycleRecord = { ...cycle, openedAt: overrides.openedAt ?? cycle.openedAt };
+  const approvedCenters = overrides.approvedCenters ?? new Set<string>();
+  const inReviewYears = overrides.inReviewYears ?? new Set<number>();
   const reserve = new CycleReserveService(
     {
       getValue: (key: string) => Promise.resolve(key.includes('WARN') ? warnPercent : capPercent),
     } as OperatingParametersApi,
-    {} as OrganizationReadApi,
+    {
+      getActiveDepartmentIds: () => Promise.resolve(['dept-1']),
+      getDepartmentBriefs: () => Promise.resolve([{ id: 'dept-1', effectiveFrom: '2026-01-01' }]),
+      getUnitCostCenterIds: () => Promise.resolve(new Map([['dept-1', 'cc-1']])),
+    } as unknown as OrganizationReadApi,
     budgets,
-    {} as VersionRepo,
+    {
+      costCentersApprovedInYear: () => Promise.resolve(approvedCenters),
+      costCentersApprovedInYears: () => Promise.resolve(new Map([[2027, approvedCenters]])),
+      yearsWithVersionInReview: () => Promise.resolve(inReviewYears),
+    } as unknown as VersionRepo,
     new CarriedOverContributions(),
   );
   const service = new CycleService(
     {
-      findByYear: () => Promise.resolve(cycle),
-      lockByYear: () => Promise.resolve(cycle),
+      findByYear: () => Promise.resolve(record),
+      lockByYear: () => Promise.resolve(record),
+      page: () => Promise.resolve({ items: [record], total: 1 }),
       update: () => {
         effects.writes += 1;
         return Promise.resolve();
@@ -94,5 +113,22 @@ describe('cycle reserve with changed operating thresholds', () => {
     const { service, effects } = fixture(10, 25);
     await service.update(actor, 2027, { sharedPoolReserve: { amount: '200000000' } });
     expect(effects).toEqual({ writes: 0, audits: 0 });
+  });
+  it('blocks reserve update and sets reserveEditable=false when a LOCKED cycle has a version in review (SPEC §4.9)', async () => {
+    const locked = { openedAt: new Date('2026-11-01T00:00:00Z'), inReviewYears: new Set([2027]) };
+    const { service } = fixture(10, 25, locked);
+    expect((await service.get(actor, 2027)).reserveEditable).toBe(false);
+    expect((await service.list(actor, { page: 1, pageSize: 10 })).items[0].reserveEditable).toBe(false);
+    const result = await service
+      .update(actor, 2027, { sharedPoolReserve: { amount: '150000000' }, reason: 'Adjust' })
+      .then(
+        () => null,
+        (error: unknown) => toBudgetApiException(error),
+      );
+    expect(result).toBeInstanceOf(ApiException);
+    expect((result as ApiException).getResponse()).toMatchObject({
+      code: 'BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW',
+      details: { year: 2027 },
+    });
   });
 });

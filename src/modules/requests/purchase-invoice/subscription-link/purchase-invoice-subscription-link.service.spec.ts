@@ -12,40 +12,58 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       lot?: Record<string, unknown> | null;
       invoiced?: { wholePeriodInvoiced: boolean; lineIds: Set<string> };
       period?: Record<string, unknown>;
+      missingPeriod?: boolean;
+      purchase?: object | null;
+      lineSubscription?: string;
+      vendor?: string | null;
+      openPurchase?: boolean;
     } = {},
   ) => {
     const invoicedLinesForMonth = jest
       .fn()
       .mockResolvedValue(over.invoiced ?? { wholePeriodInvoiced: false, lineIds: new Set(['line-1']) });
     const service = new PurchaseInvoiceSubscriptionLinkService(
-      { invoicedLinesForMonth, seatPurchaseHasOpenInvoice: jest.fn().mockResolvedValue(false) } as never,
       {
-        getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
+        invoicedLinesForMonth,
+        seatPurchaseHasOpenInvoice: jest.fn().mockResolvedValue(over.openPurchase ?? false),
+      } as never,
+      {
+        getPlanVendorId: jest.fn().mockResolvedValue(over.vendor === undefined ? 'vendor-1' : over.vendor),
         getSubscriptionResponsibleItAdmin: jest.fn().mockResolvedValue(over.responsible ?? null),
         getSubscriptionOriginalPrice: jest.fn().mockResolvedValue(null),
       } as never,
       {
         lockPeriod: jest.fn().mockResolvedValue(null),
-        getPurchaseFacts: jest.fn().mockResolvedValue([
-          {
-            subscriptionId: 'sub-1',
-            planId: 'plan-1',
-            provisioningType: 'K2',
-            startDate: '2026-01-01',
-            endDate: null,
-            endExclusive: null,
-            autoRenew: true,
-            purchasedQuantity: 10,
-            ...over.period,
-          },
-        ]),
+        getPurchaseFacts: jest.fn().mockResolvedValue(
+          over.missingPeriod
+            ? []
+            : [
+                {
+                  subscriptionId: 'sub-1',
+                  planId: 'plan-1',
+                  provisioningType: 'K2',
+                  startDate: '2026-01-01',
+                  endDate: null,
+                  endExclusive: null,
+                  autoRenew: true,
+                  purchasedQuantity: 10,
+                  ...over.period,
+                },
+              ],
+        ),
         linesOfSubscription: jest
           .fn()
           .mockResolvedValue([
             { id: 'line-1', subscriptionId: 'sub-1', monthlyUnitPriceMinor: 500_000n, closedReason: null },
           ]),
-        findSeatPurchase: jest.fn().mockResolvedValue({ id: 'sp-1', subscriptionLineId: 'line-1', quantity: 2 }),
-        linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: 'sub-1' }]),
+        findSeatPurchase: jest
+          .fn()
+          .mockResolvedValue(
+            over.purchase === undefined
+              ? { id: 'sp-1', subscriptionLineId: 'line-1', quantity: 2, recordedByEmployeeId: 'recorder' }
+              : over.purchase,
+          ),
+        linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: over.lineSubscription ?? 'sub-1' }]),
         subscriptionSource: jest.fn().mockResolvedValue(null),
         ceilingPartsOf: jest.fn().mockResolvedValue([]),
         findLot: jest.fn().mockResolvedValue(over.lot ?? null),
@@ -73,6 +91,32 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
           service.factsOf('sub-1', 'it-1', '2026-11-01', form.seatPurchaseId, form.lines, tx),
         ).rejects.toMatchObject({ constructor: PurchaseInvoiceRefusedError, reason: 'NOT_RESPONSIBLE' });
         expect(invoicedLinesForMonth).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [{ missingPeriod: true }, 'stranger', 'LINK_NOT_FOUND'],
+      [{ purchase: null }, 'stranger', 'NOT_RESPONSIBLE'],
+      [{ vendor: null, openPurchase: true }, 'stranger', 'NOT_RESPONSIBLE'],
+      [{ lineSubscription: 'sub-2' }, 'recorder', 'NOT_RESPONSIBLE'],
+      [{ vendor: null, openPurchase: true }, 'recorder', 'NO_VENDOR'],
+      [{ openPurchase: true }, 'recorder', 'SEAT_PURCHASE_INVOICED'],
+    ] as const)('keeps R13 refusal order for %j and %s', async (over, caller, reason) => {
+      await expect(
+        build({ responsible: 'it-2', ...over }).service.factsOf('sub-1', caller, '2026-11-01', 'sp-1', [], tx),
+      ).rejects.toMatchObject({ reason });
+    });
+
+    it.each([
+      ['recorder', 'it-2', 'PURCHASE_RECORDER'],
+      ['recorder', 'recorder', 'SUBSCRIPTION_RESPONSIBLE'],
+      ['it-2', 'it-2', 'SUBSCRIPTION_RESPONSIBLE'],
+    ] as const)(
+      'classifies seat invoice submitted by %s with responsible %s',
+      async (caller, responsible, capacity) => {
+        await expect(
+          build({ responsible }).service.factsOf('sub-1', caller, '2026-11-01', 'sp-1', [], tx),
+        ).resolves.toMatchObject({ submitterCapacity: capacity });
       },
     );
 
@@ -145,12 +189,28 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
   describe('requireToResubmit: who may submit a returned invoice again, judged before its state', () => {
     const subscription = {
       linkKind: 'SUBSCRIPTION',
+      state: 'RETURNED',
+      seatPurchaseId: null,
       submittedByEmployeeId: 'it-1',
       subscriptionId: 'sub-1',
       licenseLotId: null,
     };
-    const lot = { linkKind: 'LICENSE_LOT', submittedByEmployeeId: 'it-1', subscriptionId: null, licenseLotId: 'lot-1' };
-    const request = { linkKind: 'REQUEST', submittedByEmployeeId: 'it-1', subscriptionId: null, licenseLotId: null };
+    const lot = {
+      linkKind: 'LICENSE_LOT',
+      state: 'RETURNED',
+      seatPurchaseId: null,
+      submittedByEmployeeId: 'it-1',
+      subscriptionId: null,
+      licenseLotId: 'lot-1',
+    };
+    const request = {
+      linkKind: 'REQUEST',
+      state: 'RETURNED',
+      seatPurchaseId: null,
+      submittedByEmployeeId: 'it-1',
+      subscriptionId: null,
+      licenseLotId: null,
+    };
 
     it('lets the IT Admin who answers now submit again an invoice of a subscription they did not submit', async () => {
       await expect(
@@ -186,22 +246,26 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
     });
   });
 
-  describe('recipientOf: who is told what became of the invoice', () => {
+  describe('recipientsOf: who is told what became of the invoice', () => {
     const subscription = {
       linkKind: 'SUBSCRIPTION',
+      state: 'RETURNED',
+      seatPurchaseId: null,
       submittedByEmployeeId: 'it-1',
       subscriptionId: 'sub-1',
       licenseLotId: null,
     };
 
     it('tells the IT Admin who answers for the subscription now, and the one who submitted it when none is named', async () => {
-      expect(await build({ responsible: 'it-2' }).service.recipientOf(subscription, tx)).toBe('it-2');
-      expect(await build({ responsible: null }).service.recipientOf(subscription, tx)).toBe('it-1');
+      expect(await build({ responsible: 'it-2' }).service.recipientsOf(subscription, tx)).toEqual(['it-2']);
+      expect(await build({ responsible: null }).service.recipientsOf(subscription, tx)).toEqual(['it-1']);
     });
 
     it('tells the IT Admin who answers for a lot that is not for a request, and the one who submitted the invoice of a request', async () => {
       const lotRow = {
         linkKind: 'LICENSE_LOT',
+        state: 'RETURNED',
+        seatPurchaseId: null,
         submittedByEmployeeId: 'it-1',
         subscriptionId: null,
         licenseLotId: 'lot-1',
@@ -209,14 +273,21 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       const stock = build({ lot: { purpose: 'STOCK', responsibleItAdminEmployeeId: 'it-2' } }).service;
       const forRequest = build({ lot: { purpose: 'REQUEST', responsibleItAdminEmployeeId: 'it-2' } }).service;
 
-      expect(await stock.recipientOf(lotRow, tx)).toBe('it-2');
-      expect(await forRequest.recipientOf(lotRow, tx)).toBe('it-1');
+      expect(await stock.recipientsOf(lotRow, tx)).toEqual(['it-2']);
+      expect(await forRequest.recipientsOf(lotRow, tx)).toEqual(['it-1']);
       expect(
-        await forRequest.recipientOf(
-          { linkKind: 'REQUEST', submittedByEmployeeId: 'it-1', subscriptionId: null, licenseLotId: null },
+        await forRequest.recipientsOf(
+          {
+            linkKind: 'REQUEST',
+            state: 'RETURNED',
+            seatPurchaseId: null,
+            submittedByEmployeeId: 'it-1',
+            subscriptionId: null,
+            licenseLotId: null,
+          },
           tx,
         ),
-      ).toBe('it-1');
+      ).toEqual(['it-1']);
     });
   });
 });

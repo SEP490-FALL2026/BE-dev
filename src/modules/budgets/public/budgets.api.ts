@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { planYearRelease as planCommitmentYearRelease } from '../budget/commitment-release.policy';
+import {
+  CeilingFormService,
+  type CeilingDocumentPdfHandle,
+  type CeilingDocumentPdfLookup,
+  type CeilingDocumentPdfRecordResult,
+} from '../budget-forms/ceiling-form.service';
+import type { CeilingDocumentPdf } from '../cycle/ceiling-document-check.json';
 import { CommitmentService } from '../commitment/commitment.service';
 import { OutOfProcessSpendRecorderService } from '../invoice/out-of-process-spend-recorder.service';
 import { PurchaseInvoiceRecorderService } from '../invoice/purchase-invoice-recorder.service';
@@ -33,6 +40,8 @@ import type {
 } from './budgets.types';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 
+export type { CeilingDocumentPdf, CeilingDocumentPdfHandle, CeilingDocumentPdfLookup, CeilingDocumentPdfRecordResult };
+
 /**
  * What other contexts use of the budgets (ADR-0016): the figures the check of a request reads and the commitments a request
  * holds. Nothing here changes a budget, and nothing here knows who listens: the contexts that must hear when a budget changes
@@ -48,6 +57,7 @@ export class BudgetsApi {
     private readonly runningUncommitted: RunningUncommittedFactsService,
     private readonly k1YearStart: K1YearStartApplicationService,
     private readonly lotCosts: LicenseLotCostService,
+    private readonly ceilingForms: CeilingFormService,
   ) {}
 
   /** Pure release-cap decision for one commitment year (`commitment-release.policy.ts`). */
@@ -213,5 +223,19 @@ export class BudgetsApi {
   /** Compensates a confirmed `REQUEST` lot invoice on group member withdrawal (`F13c`, `D-16`). */
   recordLotWithdrawalAfterInvoice(tx: DbTx, input: LotWithdrawalAfterInvoiceInput): Promise<void> {
     return this.purchaseInvoices.recordLotWithdrawalAfterInvoice(tx, input);
+  }
+
+  /** Attached ceiling PDF handle for `year`, or a status when missing/past/not found (SPEC 1.5 §5.2). */
+  ceilingDocumentOf(year: number): Promise<CeilingDocumentPdfLookup> {
+    return this.ceilingForms.pdfDocumentOf(year);
+  }
+
+  /** Locks the cycle, verifies the PDF attachment is still attached, and writes the `pdf` check part while keeping `xlsx`. */
+  recordCeilingDocumentPdf(
+    year: number,
+    attachmentId: string,
+    part: CeilingDocumentPdf,
+  ): Promise<CeilingDocumentPdfRecordResult> {
+    return this.ceilingForms.recordPdfCheck(year, attachmentId, part);
   }
 }

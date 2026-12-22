@@ -46,9 +46,22 @@ describe('the migration that turns prices into dong (integration, real PostgreSQ
 
   beforeAll(async () => {
     await h.start();
-    // 20261113002900_fx_prices_to_vnd recreates the retired spend-day CHECK dropped later by Phase B; restore those two nullable columns on this disposable DB so replaying that merged SQL still works.
+    // 20261113002900_fx_prices_to_vnd recreates the retired spend-day CHECK dropped later by Phase B and converts quotes in access_request_assessments dropped later by R12 (M4); restore them on this disposable DB so replaying that merged SQL still works.
     await h.ctx.sql.query(
       `ALTER TABLE request_supplements ADD COLUMN before_expected_spend_on DATE, ADD COLUMN after_expected_spend_on DATE`,
+    );
+    await h.ctx.sql.query(
+      `CREATE TABLE IF NOT EXISTS access_request_assessments (
+         request_id UUID PRIMARY KEY REFERENCES access_requests(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+         status TEXT NOT NULL DEFAULT 'DRAFT',
+         quote_unit_price_minor BIGINT,
+         quote_currency VARCHAR,
+         quote_billing_cycle TEXT,
+         quote_valid_from DATE,
+         quote_original_unit_price_minor BIGINT,
+         quote_original_currency VARCHAR,
+         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+       )`,
     );
     department = await h.departmentWithUnit('P-FX');
     person = await h.staff(department, 'FX-E1');
@@ -320,15 +333,16 @@ describe('the migration that turns prices into dong (integration, real PostgreSQ
     ).toEqual({ currency: 'USD' });
   });
 
-  /** A request for software that is not in the catalog, with the assessment of the IT Admin holding a quote in a currency. */
+  /** A historical assessment quote row replayed against the FX migration on a post-M4 disposable DB. */
   const assessmentWithQuote = async (currency: string, minor: number): Promise<string> => {
     const requestId = randomUUID();
+    const planId = await h.plan('K2');
     await h.ctx.sql.query(
-      `INSERT INTO access_requests (id, organization_id, type, branch, state, requester_employee_id, department_id, cost_center_id,
+      `INSERT INTO access_requests (id, organization_id, type, branch, state, plan_id, requester_employee_id, department_id, cost_center_id,
          business_reason, term_months, policy, created_by_app_user_id, pricing_status, price_missing_reason, budget_year)
-       VALUES ($1, $2, 'GRANT', 'NEW_SOFTWARE', 'AWAITING_IT_ASSESSMENT', $3, $4, $5, 'Design', 6, '{"version":1}'::jsonb, $6,
+       VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'PENDING', $3, $4, $5, $6, 'Design', 6, '{"version":1}'::jsonb, $7,
          'MISSING', 'NO_PRICED_SUBSCRIPTION', 2026)`,
-      [requestId, organizationId(), person.employeeId, department.id, department.unitId, randomUUID()],
+      [requestId, organizationId(), planId, person.employeeId, department.id, department.unitId, randomUUID()],
     );
     await h.ctx.sql.query(
       `INSERT INTO access_request_assessments (request_id, status, quote_unit_price_minor, quote_currency, quote_billing_cycle, quote_valid_from)

@@ -30,6 +30,7 @@ const planA: LockedPlan = {
   applicationStatus: 'APPROVED',
   pricingModel: 'PER_SEAT',
   provisioningType: 'K2',
+  tier: 'Team',
   keyBinding: null,
   sharingPolicy: null,
   hasAdminConsole: true,
@@ -134,9 +135,9 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
     const lockOrder: string[] = [];
     const tx = {} as DbTx;
     const runner = { run: (work: (t: DbTx) => unknown) => Promise.resolve(work(tx)) } as unknown as TransactionRunner;
-    const lockExclusive = jest.fn((_tx: DbTx, id: string) => {
-      lockOrder.push(`plan:${id}`);
-      return Promise.resolve(id === 'plan-a' ? planB : planA);
+    const lockSharedMany = jest.fn((_tx: DbTx, ids: string[]) => {
+      lockOrder.push(...[...ids].sort().map((id) => `plan:${id}`));
+      return Promise.resolve([planB, planA]);
     });
     const workspaceFor = jest.fn(() => {
       lockOrder.push('workspace:ws-1');
@@ -161,7 +162,7 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
             ['plan-b', 'ven-1'],
           ]),
         ),
-        lockExclusive,
+        lockSharedMany,
       } as unknown as PlanFactsService,
       {
         read: jest.fn((m: { amount: string }) => Promise.resolve({ amountMinor: BigInt(m.amount), currency: 'VND' })),

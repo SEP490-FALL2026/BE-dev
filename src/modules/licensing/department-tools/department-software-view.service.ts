@@ -59,11 +59,21 @@ export class DepartmentSoftwareViewService {
     }
   }
 
+  findCatalogEntryOfSoftware(tx: DbTx, declared: { name: string; homepageUrl: string }) {
+    return this.catalog.findCatalogEntryOfSoftware(tx, declared);
+  }
+
+  getPlansOfApplication(applicationId: string, tx?: DbTx) {
+    return this.catalog.getPlansOfApplication(applicationId, tx);
+  }
+
   private async namesOf(
-    places: readonly DepartmentSoftwareItem[],
+    places: readonly { applicationId: string | null; planId: string | null }[],
     proposals: readonly SoftwareProposal[] = [],
   ): Promise<SoftwareNames> {
-    const applicationIds = [...new Set(places.map((place) => place.applicationId))];
+    const applicationIds = [
+      ...new Set(places.flatMap((place) => (place.applicationId === null ? [] : [place.applicationId]))),
+    ];
     const planIds = [...new Set(places.flatMap((place) => (place.planId === null ? [] : [place.planId])))];
     const applications = applicationIds.length === 0 ? [] : await this.catalog.getCollectorApplications(applicationIds);
     const plans = planIds.length === 0 ? [] : await this.catalog.getPlanSummaries(planIds);

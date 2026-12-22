@@ -70,6 +70,7 @@ describe('W3-13 plan workspace profile and PATCH /workspaces/:id single-tx atomi
           applicationId: appId,
           name: h.unique('PWT-NoWs-Plan'),
           provisioningType: 'K2',
+          tier: 'Team',
           pricingModel: 'PER_SEAT',
           controlLevel: 'FULL',
         })

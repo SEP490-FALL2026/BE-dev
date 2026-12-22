@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { attachedVersionFile } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { BudgetHarness } from '../../support/budget-harness';
 
 const h = new BudgetHarness();
@@ -22,6 +22,15 @@ describe('reserve after lock (budget-pool O-1)', () => {
     await h.ctx.sql.query(
       'UPDATE budget_cycles SET annual_ceiling_minor = 2000000000, shared_pool_reserve_minor = 200000000 WHERE year = $1',
       [h.next],
+    );
+    // SPEC §4.9: keep version counted in allocatedOfYear while not in review (SENT / APPROVED_AWAITING_ISSUE).
+    await h.ctx.sql.query(
+      `UPDATE budget_versions
+          SET state = 'CHANGES_REQUESTED',
+              sent_at = COALESCE(sent_at, now()),
+              sent_by_employee_id = COALESCE(sent_by_employee_id, created_by_employee_id)
+        WHERE id = $1`,
+      [versionId],
     );
   });
   afterAll(async () => {
@@ -76,13 +85,20 @@ describe('reserve after lock (budget-pool O-1)', () => {
       "UPDATE budget_versions SET state = 'DRAFT', sent_at = NULL, sent_by_employee_id = NULL WHERE id = $1",
       [versionId],
     );
-    await attachedVersionFile(h.ctx.sql, versionId, h.finance.employeeId);
     const responses = await Promise.all([
       patch({ sharedPoolReserve: h.money(260_000_000), reason: 'Race' }),
-      request(h.server()).post(`/api/v1/budget-versions/${versionId}/submission`).set(h.as(h.finance)),
+      withVersionForm(
+        request(h.server()).post(`/api/v1/budget-versions/${versionId}/submission`).set(h.as(h.finance)),
+        {
+          ctx: h.ctx,
+          storage: h.storage,
+          versionId,
+          employeeId: h.finance.employeeId,
+        },
+      ),
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
-    if (responses[0].status === 409) expect(h.codeOf(responses[0])).toBe('BUDGET_CYCLE.RESERVE_OVER_ALLOCATION');
+    if (responses[0].status === 409) expect(h.codeOf(responses[0])).toBe('BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW');
     else expect(h.codeOf(responses[1])).toBe('BUDGET_VERSION.OVER_CEILING');
     const cycle = h.dataOf<{ available: { amount: string } }>(await get().expect(200));
     const counted = await h.ctx.sql.query<{ total: string }>(
@@ -98,7 +114,7 @@ describe('reserve after lock (budget-pool O-1)', () => {
     );
     await h.ctx.sql.query(
       `INSERT INTO budget_versions (id, organization_id, cost_center_id, year, number, kind, state, origin, base_minor, reserve_minor, total_minor, currency, created_by_employee_id, sent_at, sent_by_employee_id)
-      SELECT gen_random_uuid(), cc.organization_id, cc.id, $1, 1, 'INITIAL', 'APPROVED_AWAITING_ISSUE', 'ADJUSTMENT', 0, 0, 0, 'VND', $2, now(), $2 FROM cost_centers cc
+      SELECT gen_random_uuid(), cc.organization_id, cc.id, $1, 1, 'INITIAL', 'APPROVED', 'ADJUSTMENT', 0, 0, 0, 'VND', $2, now(), $2 FROM cost_centers cc
       WHERE cc.kind = 'UNIT' AND cc.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM budget_versions v WHERE v.cost_center_id = cc.id AND v.year = $1)`,
       [h.next, h.finance.employeeId],
     );

@@ -8,7 +8,6 @@ import {
   AccessRequestHoldsOtherPlanError,
   AccessRequestNoDepartmentError,
   AccessRequestNotPriceableError,
-  AccessRequestOpenLimitReachedError,
   AccessRequestOpenRequestExistsError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
@@ -70,7 +69,6 @@ function build() {
   };
   const audit = { record: jest.fn() };
   const limits = {
-    settings: jest.fn().mockResolvedValue({ weeklyLimit: 10 }),
     lock: jest.fn(),
     requireForOne: jest.fn(),
   };
@@ -115,15 +113,13 @@ describe('AccessRequestService single submission', () => {
     expect(f.repo.insert).not.toHaveBeenCalled();
   });
 
-  it.each([new AccessRequestOpenRequestExistsError('open'), new AccessRequestOpenLimitReachedError(10, '2026-06-08')])(
-    'preserves the limits refusal $name',
-    async (error) => {
-      const f = build();
-      f.limits.requireForOne.mockRejectedValue(error);
-      await expect(f.service.submit(actor, body)).rejects.toBe(error);
-      expect(f.repo.insert).not.toHaveBeenCalled();
-    },
-  );
+  it('preserves the open request refusal', async () => {
+    const f = build();
+    const error = new AccessRequestOpenRequestExistsError('open');
+    f.limits.requireForOne.mockRejectedValue(error);
+    await expect(f.service.submit(actor, body)).rejects.toBe(error);
+    expect(f.repo.insert).not.toHaveBeenCalled();
+  });
 
   it.each([
     new AccessRequestPlanBoundToDeviceError(),
@@ -187,7 +183,7 @@ describe('AccessRequestService single submission', () => {
     expect(f.repo.insert).not.toHaveBeenCalled();
   });
 
-  it('AC-2: persists switchFromAssignmentId, audits it, and still checks GH-2 limits', async () => {
+  it('AC-2: persists switchFromAssignmentId, audits it, and still checks GH-1', async () => {
     const f = build();
     const switchFromAssignmentId = '11111111-1111-4111-8111-111111111111';
 
@@ -277,42 +273,36 @@ describe('AccessRequestService ticket item check', () => {
     );
   });
 
-  it('submitSettings reads and returns both request and limit configurations once', async () => {
+  it('submitSettings reads and returns the request configuration once', async () => {
     const f = build();
     f.assessment.settings.mockResolvedValue({ slaWorkingDays: 5 });
-    f.limits.settings.mockResolvedValue({ weeklyLimit: 7 });
 
     await expect(f.service.submitSettings()).resolves.toEqual({
-      request: { slaWorkingDays: 5 },
-      limit: { weeklyLimit: 7 },
+      slaWorkingDays: 5,
     });
     expect(f.assessment.settings).toHaveBeenCalledTimes(1);
-    expect(f.limits.settings).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['INTERNAL_FREE', 'NEW_SOFTWARE'] as const)(
-    'returns %s ticket item as ok despite held access and term refusal, while SINGLE submission still rejects held access',
-    async (branch) => {
-      const f = await buildTicket();
-      const nonPaidHeld = {
-        ...f.assessed,
-        policy: { ...f.assessed.policy, branch },
-        heldAccess: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
-        termRefusal: 'TERM_NOT_ASKED',
-      };
-      f.assessment.assess.mockResolvedValue(nonPaidHeld);
+  it('returns INTERNAL_FREE ticket item as ok despite held access and term refusal, while SINGLE submission still rejects held access', async () => {
+    const f = await buildTicket();
+    const nonPaidHeld = {
+      ...f.assessed,
+      policy: { ...f.assessed.policy, branch: 'INTERNAL_FREE' as const },
+      heldAccess: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+      termRefusal: 'TERM_NOT_ASKED',
+    };
+    f.assessment.assess.mockResolvedValue(nonPaidHeld);
 
-      await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).resolves.toEqual({
-        ok: true,
-        facts: { body, assessed: nonPaidHeld, draftId: undefined },
-      });
+    await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).resolves.toEqual({
+      ok: true,
+      facts: { body, assessed: nonPaidHeld, draftId: undefined },
+    });
 
-      const singleErr = await f.service.submit(actor, body).catch((error: unknown) => error);
-      expect(singleErr).toBeInstanceOf(AccessRequestAlreadyHoldsAccessError);
-      expect(singleErr).toMatchObject({
-        name: 'AccessRequestAlreadyHoldsAccessError',
-        held: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
-      });
-    },
-  );
+    const singleErr = await f.service.submit(actor, body).catch((error: unknown) => error);
+    expect(singleErr).toBeInstanceOf(AccessRequestAlreadyHoldsAccessError);
+    expect(singleErr).toMatchObject({
+      name: 'AccessRequestAlreadyHoldsAccessError',
+      held: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+    });
+  });
 });

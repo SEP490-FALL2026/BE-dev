@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { MigrationPreflightRepo } from '../../../src/modules/installation/migration-preflight/migration-preflight.repo';
+import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { Department, Person, RequestHarness } from '../../support/request-harness';
 
 const h = new RequestHarness();
@@ -91,5 +93,79 @@ describe('ops:preflight --recovery-target counts the rows of QĐ-93 (integration
     expect(after.migrated).toBe(true);
     expect(after.rows['access-request-cancel-spending-approver-party']).toBe(1);
     expect(after.rows['access-request-step-qd93-waiting-reason']).toBe(1);
+    expect(after.rows['license-assignment-in-place-switch']).toBe(0);
+  });
+
+  it('VD-36 counts license_assignments with switch_source_assignment_id and returns 0 when the column is absent', async () => {
+    const before = await facts();
+    expect(before.rows['license-assignment-in-place-switch']).toBe(0);
+
+    const appId = await declareApplication(h.ctx, h.it1.accessToken, {
+      name: h.unique('RtfSwitchApp'),
+      kind: 'SAAS',
+      vendorName: h.unique('RtfSwitchVendor'),
+      dataSensitivity: 'LOW',
+      communication: { kind: 'NO_COMMUNICATION' },
+    });
+    const k2PlanId = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appId,
+      name: h.unique('RtfCollab'),
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const line2PlanId = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appId,
+      name: h.unique('RtfFull'),
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const subRes = await request(h.server())
+      .post('/api/v1/subscriptions')
+      .set(h.as(h.it1))
+      .send({
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        commitmentTermMonths: 1,
+        startDate: '2026-01-05',
+        lines: [
+          { planId: k2PlanId, monthlyUnitPrice: { amount: '310000', currency: 'VND' }, quantity: 4 },
+          { planId: line2PlanId, monthlyUnitPrice: { amount: '620000', currency: 'VND' }, quantity: 4 },
+        ],
+      })
+      .expect(201);
+    const subId = h.dataOf<{ id: string }>(subRes).id;
+    const sourceId = randomUUID();
+    const targetId = randomUUID();
+    const actorId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO license_assignments
+         (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          normalized_account_identifier, valid_from, valid_from_basis, granted_on, created_by_app_user_id)
+       VALUES
+         ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, 'e@corp.example', 'e@corp.example', '2026-12-01', 'ACTUAL', '2026-12-01', $6)`,
+      [sourceId, h.seed.organizationId, k2PlanId, subId, person.employeeId, actorId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO license_assignments
+         (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          normalized_account_identifier, valid_from, valid_from_basis, switch_source_assignment_id, created_by_app_user_id)
+       VALUES
+         ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, 'e@corp.example', 'e@corp.example', '2026-12-17', 'ACTUAL', $6, $7)`,
+      [targetId, h.seed.organizationId, line2PlanId, subId, person.employeeId, sourceId, actorId],
+    );
+
+    const withRow = await facts();
+    expect(withRow.rows['license-assignment-in-place-switch']).toBe(1);
+
+    // Simulate a schema before the migration added switch_source_assignment_id (using a rolled-back savepoint).
+    await h.ctx.app.get(TransactionRunner).run(async (tx) => {
+      await tx.$executeRawUnsafe('SAVEPOINT before_drop_col');
+      await tx.$executeRawUnsafe('ALTER TABLE "license_assignments" DROP COLUMN "switch_source_assignment_id" CASCADE');
+      const withoutCol = await repo.recoveryTargetFacts(tx);
+      expect(withoutCol.rows['license-assignment-in-place-switch']).toBe(0);
+      await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT before_drop_col');
+    });
   });
 });

@@ -694,6 +694,12 @@ export function scanAuditActionProgram(
 }
 
 describe('Audit action catalog gate (TypeChecker)', () => {
+  it('VD-32 names the vendor seat reconciliation audit action', () => {
+    expect(AUDIT_ACTION_CATALOG.find((entry) => entry.action === 'SEAT_LEDGER.VENDOR_RECORDED')?.label).toBe(
+      'Đối chiếu số seat với nhà cung cấp',
+    );
+  });
+
   let outcome: ScanOutcome;
 
   beforeAll(() => {

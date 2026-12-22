@@ -122,7 +122,7 @@ function build(
   const find = jest.fn().mockResolvedValue(confirmedRow);
   const markConfirmed = jest.fn().mockResolvedValue(true);
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
-  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [] }) });
+  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null }) });
   const isBeneficiary = jest.fn().mockResolvedValue(false);
   const recordPurchaseInvoice = jest.fn().mockResolvedValue({
     invoiceId: 'inv-1',
@@ -221,7 +221,7 @@ function build(
       poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf,
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
-      recipientOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve(r.submittedByEmployeeId)),
+      recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),
     } as unknown as PurchaseInvoicePlanService,
     { getValue } as unknown as OperatingParametersApi,
     signingVerify,

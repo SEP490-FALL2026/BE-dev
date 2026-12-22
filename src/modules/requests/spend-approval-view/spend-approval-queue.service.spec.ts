@@ -90,7 +90,9 @@ function createHarness() {
     nextYear as unknown as NextYearBudgetService,
     tickets as unknown as RequestTicketRepo,
   );
-  const service = new SpendApprovalQueueService(steps as unknown as SpendStepRepo, facts);
+  const service = new SpendApprovalQueueService(steps as unknown as SpendStepRepo, facts, {
+    briefsOf: jest.fn().mockResolvedValue(new Map()),
+  } as never);
 
   return { service, steps, tickets };
 }

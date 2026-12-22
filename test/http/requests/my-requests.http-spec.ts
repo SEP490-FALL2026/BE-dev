@@ -37,6 +37,7 @@ const ROW = {
   involvement: 'SENT',
   myLine: null,
   ticketRef: null,
+  planSwitch: null,
 };
 const PAGE = { items: [ROW], pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 } };
 
@@ -196,9 +197,7 @@ describe('my requests route and the Super Admin (e2e, no database)', () => {
   const pageOf = jest.fn();
   beforeAll(async () => {
     app = await createHttpContractApp({
-      overrides: [
-        { token: MyRequestsRepo, useValue: { pageOf, proposalNames: jest.fn().mockResolvedValue(new Map()) } },
-      ],
+      overrides: [{ token: MyRequestsRepo, useValue: { pageOf } }],
     });
   });
   afterAll(async () => {

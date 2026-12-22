@@ -20,7 +20,7 @@ import { judgeGh4, type Gh4Verdict } from '../plan-switch/plan-switch.policy';
 import { PlanSwitchFactsService, type OtherPlanFactsResult } from '../plan-switch/plan-switch-facts.service';
 import type { AssignmentRecord } from '../../licensing/public/licensing.types';
 
-type PreviewLimitRefusal = 'HAS_OPEN_REQUEST' | 'OPEN_LIMIT_REACHED' | 'HOLDS_OTHER_PLAN' | 'OTHER_PLAN_REQUEST_OPEN';
+type PreviewLimitRefusal = 'HAS_OPEN_REQUEST' | 'HOLDS_OTHER_PLAN' | 'OTHER_PLAN_REQUEST_OPEN';
 
 function mergeLimitRefusal(
   limits: Pick<LimitVerdict, 'refusal' | 'openRequestId'>,
@@ -40,21 +40,6 @@ function mergeLimitRefusal(
 function paidThroughForHeld(seat: AssignmentRecord | undefined, today: BusinessDate): BusinessDate | null {
   if (!seat || !seat.billingAnchorOn || !seat.personalCommitmentMonths) return null;
   return k1PaidThroughOn(seat.billingAnchorOn, today, seat.personalCommitmentMonths);
-}
-
-function limitsWireOf(
-  limits: LimitVerdict,
-  limitSettings: { weeklyLimit: number },
-  gh4Verdict: Gh4Verdict,
-): PreviewWire['limits'] {
-  const merged = mergeLimitRefusal(limits, gh4Verdict);
-  return {
-    openNewCount: limits.sentThisWeek,
-    openNewMax: limitSettings.weeklyLimit,
-    resetsOn: limits.resetsOn,
-    refusal: merged.refusal,
-    openRequestId: merged.openRequestId,
-  };
 }
 
 const costTermInput = (
@@ -98,10 +83,8 @@ export class RequestPreviewService {
 
   /** Throws RequestPartyIneligibleError (only `UNPLACED`), AccessRequestNoDepartmentError, AccessRequestPlanNotFoundError, AccessRequestApplicationRetiredError and AccessRequestSpendDateNotAllowedError. */
   async preview(actor: AuthenticatedPrincipal, body: PreviewBodyDto): Promise<PreviewWire> {
-    const { assessed, vendorId, blockedBy, limits, limitSettings, gh4, otherPlanPrices } = await this.read(actor, body);
+    const { assessed, vendorId, blockedBy, limits, gh4, otherPlanPrices } = await this.read(actor, body);
     const { unit, target, policy, pricing, routing } = assessed;
-    // A plan of the catalog is always one of the first two branches; only a proposal takes the third.
-    if (policy.branch === 'NEW_SOFTWARE') throw new Error('A plan of the catalog cannot be a proposal.');
     const chain = buildChain(policy, routing.decision, routing.facts);
     const peopleIds = [...new Set(chain.flatMap((step) => (step.assigneeEmployeeId ? [step.assigneeEmployeeId] : [])))];
 
@@ -121,7 +104,7 @@ export class RequestPreviewService {
       return found ? { employeeId: found.id, employeeCode: found.employeeCode, fullName: found.fullName } : null;
     };
     const gh4Verdict = judgeGh4(gh4.facts, body.switchFromAssignmentId ?? null, gh4.invalidSource);
-    const limitsWire = limitsWireOf(limits, limitSettings, gh4Verdict);
+    const limitsWire = mergeLimitRefusal(limits, gh4Verdict);
 
     return {
       plan: {
@@ -169,7 +152,6 @@ export class RequestPreviewService {
   /** What the preview is made of, read in one transaction that locks nothing: who is refused (before the department is read), the facts of sending and the vendor. */
   private async read(actor: AuthenticatedPrincipal, body: PreviewBodyDto) {
     const settings = await this.assessment.settings();
-    const limitSettings = await this.limits.settings();
 
     return this.runner.run(async (tx) => {
       const now = new Date();
@@ -189,8 +171,6 @@ export class RequestPreviewService {
       const limits = await this.limits.judgeOne(tx, {
         employeeId: actor.employeeId,
         planId: body.planId,
-        now,
-        settings: limitSettings,
       });
       const gh4 = await this.planSwitch.otherPlanFacts(tx, {
         employeeId: actor.employeeId,
@@ -204,7 +184,6 @@ export class RequestPreviewService {
         blockedBy,
         assessed,
         limits,
-        limitSettings,
         gh4,
         otherPlanPrices,
         vendorId: await this.catalog.getPlanVendorId(body.planId, tx),

@@ -1,3 +1,4 @@
+import { Prisma } from '../../../generated/prisma/client';
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
@@ -144,8 +145,41 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
       paymentSource: 'COMPANY',
       link: { subscriptionId: 'sub-1' },
     } as never;
-    return { service, row, input };
+    return { service, row, input, invoices };
   }
+
+  const constraint = (name: string) => ({
+    driverAdapterError: { cause: { originalMessage: `duplicate key value violates unique constraint "${name}"` } },
+  });
+  const numberConstraint = constraint('purchase_invoices_number_open_normalized_key');
+  it.each([
+    [constraint('purchase_invoices_seat_purchase_open_key'), 'SEAT_PURCHASE_INVOICED'],
+    [constraint('purchase_invoices_license_lot_open_key'), 'LOT_ALREADY_INVOICED'],
+    [constraint('purchase_invoices_resubmission_key'), 'ALREADY_RESUBMITTED'],
+    [numberConstraint, 'NUMBER_TAKEN'],
+    [{ target: ['seat_purchase_id'] }, 'SEAT_PURCHASE_INVOICED'],
+    [{ target: ['license_lot_id'] }, 'LOT_ALREADY_INVOICED'],
+    [{ target: ['resubmission_of_id'] }, 'ALREADY_RESUBMITTED'],
+    [{ ...numberConstraint, noise: 'seat_purchase_id' }, 'NUMBER_TAKEN'],
+    [{ ...numberConstraint, target: ['seat_purchase_id'] }, 'NUMBER_TAKEN'],
+    [
+      {
+        driverAdapterError: { cause: { message: 'duplicate [constraint "purchase_invoices_seat_purchase_open_key"]' } },
+      },
+      'SEAT_PURCHASE_INVOICED',
+    ],
+  ] as const)('classifies a unique violation from %j for submit and resubmit', async (meta, reason) => {
+    const { service, invoices, input } = buildSubmit(jest.fn());
+    invoices.insert.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('duplicate', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta,
+      }),
+    );
+    await expect(service.submit(actor, input)).rejects.toMatchObject({ reason });
+    await expect(service.resubmit(actor, 'inv-old', input)).rejects.toMatchObject({ reason });
+  });
 
   it('calls afterInvoiceChanged with tx on submit and resubmit, and propagates errors (F-2)', async () => {
     const afterInvoiceChanged = jest.fn(() => Promise.resolve());

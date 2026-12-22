@@ -33,7 +33,7 @@ const proposalFigures = {
   formAttachmentId: z.uuid().meta({ description: 'The BM-10 workbook, which must be included in attachmentIds.' }),
 };
 
-function requireFormInAttachments(
+export function requireFormInAttachments(
   body: { formAttachmentId: string; attachmentIds: string[] },
   ctx: z.RefinementCtx,
 ): void {
@@ -413,6 +413,7 @@ const summaryTotalSchema = z.strictObject({
 });
 const sharedPoolLinesSummarySchema = z.strictObject({
   idleCost: moneyView,
+  roleRight: moneyView,
   invoiceVariance: moneyView,
   invoiceVarianceInReview: moneyView,
   deviceLotPurchases: moneyView,

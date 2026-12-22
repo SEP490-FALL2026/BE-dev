@@ -50,23 +50,7 @@ export class SpendRoutingService {
       await this.route(tx, actor, request, 'SUBMISSION', now);
       return;
     }
-    const state = request.branch === 'NEW_SOFTWARE' ? 'AWAITING_IT_ASSESSMENT' : 'AWAITING_EXECUTION';
-    await this.requests.setState(tx, request.id, state);
-    if (request.branch === 'NEW_SOFTWARE') {
-      const assignee = await this.targets.assessmentTarget(tx, request.departmentId);
-      await this.requests.addAssessmentStep(tx, request.id, assignee, request.policy.slaWorkingDays, now);
-      await this.audit.record(
-        tx,
-        accessRequestAuditEvent(
-          actor,
-          request.organizationId,
-          'ACCESS_REQUEST.ASSESSMENT_REQUESTED',
-          'ACCESS_REQUEST',
-          request.id,
-          { requestId: request.id, itAdminEmployeeId: assignee, routingMode: 'ONE_STEP' },
-        ),
-      );
-    }
+    await this.requests.setState(tx, request.id, 'AWAITING_EXECUTION');
     if (request.branch === 'INTERNAL_FREE') {
       await this.audit.record(
         tx,
@@ -86,8 +70,6 @@ export class SpendRoutingService {
     if (await this.steps.findOpen(request.id, 'SPEND_APPROVAL', tx)) return;
     if (request.branch === 'INTERNAL_FREE') {
       await this.start(tx, null, request.id, now);
-    } else if (request.branch === 'NEW_SOFTWARE' && !request.needDecision && request.pricing.status === 'MISSING') {
-      await this.start(tx, null, request.id, now);
     } else {
       await this.route(tx, null, request, 'SUBMISSION', now);
     }
@@ -97,30 +79,6 @@ export class SpendRoutingService {
   async finishConversionById(tx: DbTx, requestId: string, now: Date): Promise<void> {
     const request = await this.requests.findById(requestId, tx);
     if (request) await this.finishConversion(tx, request, now);
-  }
-
-  /** Routes a priced proposal after IT assessment: converts individual requests whose requester became head to one-step. */
-  async enterAfterAssessment(tx: DbTx, actor: AuthenticatedPrincipal, requestId: string, now: Date): Promise<void> {
-    let request = await this.requests.findById(requestId, tx);
-    if (!request) throw new Error(`The request ${requestId} was not found after its assessment was completed.`);
-    if (
-      request.routing?.mode !== 'ONE_STEP' &&
-      request.type !== 'GROUP_GRANT' &&
-      (await this.targets.isRequesterHead(
-        tx,
-        {
-          requesterEmployeeId: request.requesterEmployeeId,
-          departmentId: request.departmentId,
-          chainHasSpendStep: true,
-          branch: request.branch,
-        },
-        now,
-      ))
-    ) {
-      await this.heads.convert(tx, request, { kind: 'USER', actor, trigger: 'ASSESSMENT_COMPLETED' });
-      request = (await this.requests.findById(requestId, tx)) ?? request;
-    }
-    if (request.routing?.mode === 'ONE_STEP') await this.route(tx, actor, request, 'SUBMISSION', now);
   }
 
   private opensSpend(outcome: BudgetOutcome | null, oneStep: boolean): boolean {

@@ -56,6 +56,7 @@ export const VND_1_2M = { amount: '1200000', currency: 'VND' };
 export const USD_1200 = { amount: '1200.00', currency: 'USD' };
 
 export interface PlanSetup {
+  tier?: string;
   kind?: 'SAAS' | 'LICENSED' | 'INTERNAL';
   type?: string;
   pricing?: string;
@@ -152,6 +153,7 @@ export class SubscriptionHttpHarness {
           applicationId: application.id,
           name: this.unique('Plan'),
           provisioningType: type,
+          ...(type === 'K2' ? { tier: setup.tier ?? 'Team' } : {}),
           ...(type === 'K5' ? {} : { ...pricingOfBody(type, setup.pricing ?? 'PER_SEAT'), controlLevel: 'FULL' }),
         })
         .expect(201),

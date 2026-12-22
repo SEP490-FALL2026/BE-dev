@@ -85,7 +85,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 2,
     unit: 'working days',
     unitLabel: 'ngày làm việc',
-    description: 'How long an approval step may wait before it is flagged slow, counted in working days.',
+    description: 'Số ngày làm việc một bước phê duyệt được chờ trước khi bị đánh dấu chậm.',
     source: 'FR-3.8, OI-14a',
   },
   {
@@ -97,7 +97,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'How long an approved access request may wait to finish provisioning before the IT Admin in charge is reminded, counted in working days.',
+      'Số ngày làm việc một Request đã duyệt được chờ cấp quyền xong trước khi IT Admin phụ trách được nhắc.',
     source: 'FR-8.2, FR-2.5, QĐ-94j',
   },
   {
@@ -108,7 +108,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 10,
     unit: 'steps',
     unitLabel: 'bước',
-    description: 'How many approval steps one person may hold before the Super Admin is told of the backlog.',
+    description: 'Số bước phê duyệt một người được giữ cùng lúc trước khi Super Admin được báo tồn đọng.',
     source: 'FR-3.8, US-05-10',
   },
   {
@@ -119,31 +119,19 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 2,
     unit: 'working days',
     unitLabel: 'ngày làm việc',
-    description: 'How long a spending request may wait to be submitted for approval before it is reminded.',
+    description: 'Số ngày làm việc một Request có chi phí được chờ trình duyệt chi trước khi được nhắc.',
     source: 'FR-8.2, QĐ-82e',
   },
   {
-    key: 'REQUEST_OPEN_NEW_LIMIT',
-    label: 'Số Request cấp mới tối đa mỗi tuần của một người',
-    group: 'WORKFLOW',
-    shape: { kind: 'int', min: 1, max: 20 },
-    default: 10,
-    unit: 'requests',
-    unitLabel: 'Request',
-    description:
-      'GH-2: a person already named in this many requests for new access sent in the calendar week (Monday to Sunday, organization time zone; withdrawn and refused ones count) cannot be named in another one until the next Monday.',
-    source: 'BR-MF1-01f, QĐ-111h',
-  },
-  {
     key: 'RENEWAL_WINDOW_DAYS',
-    label: 'Cửa sổ gửi Request tiếp tục trước ngày kết thúc',
+    label: 'Số ngày trước ngày kết thúc được gửi yêu cầu gia hạn',
     group: 'WORKFLOW',
     shape: { kind: 'int', min: 1, max: 90 },
     default: 30,
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'How many days before the approved end of a right with an end date its holder may ask to go on using it; a window already open keeps the value it opened with.',
+      'Số ngày trước ngày kết thúc đã duyệt của một quyền có thời hạn mà người giữ được gửi Request tiếp tục sử dụng. Quyền đã đến lúc được gửi thì giữ giá trị của lúc đó.',
     source: 'BR-MF1-08a, QĐ-108b',
   },
   ...BUDGET_PARAMETER_DEFINITIONS,
@@ -156,7 +144,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'How long the Super Admin has to verify and record, or reject, the notice of a department head about a change coming for one of their people.',
+      'Số ngày làm việc Super Admin có để xác minh và ghi nhận, hoặc từ chối, thông báo biến động nhân sự do trưởng phòng gửi.',
     source: 'FR-2.14, FR-8.2',
   },
   {
@@ -167,7 +155,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 3,
     unit: 'attempts',
     unitLabel: 'lần',
-    description: 'How many times a failed grant or revocation is retried before it is handed to the IT Admin.',
+    description: 'Số lần một lần cấp hoặc thu hồi thất bại được thử lại trước khi chuyển cho IT Admin.',
     source: 'FR-2.5, QĐ-62i, OQ-A-05',
   },
   {
@@ -179,7 +167,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'How long the IT Admin in charge has to take up a new report of an error in a SaaS right before they are reminded; the report is never reassigned or closed by the reminder.',
+      'Số ngày làm việc IT Admin phụ trách có để tiếp nhận một báo lỗi SaaS mới trước khi được nhắc. Lời nhắc không chuyển người xử lý và không đóng phiếu.',
     source: 'FR-2.15, FR-8.2',
   },
   {
@@ -191,19 +179,19 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'How long after a report of an error in a SaaS right is resolved its reporter may reopen it; after that it is closed and only a new report can be sent.',
+      'Số ngày làm việc sau khi báo lỗi SaaS được giải quyết mà người báo còn được mở lại. Quá hạn thì phiếu đóng, chỉ gửi được báo lỗi mới.',
     source: 'FR-2.15, FR-8.2',
   },
   {
     key: 'REVOCATION_DUE_WORKING_DAYS',
-    label: 'Hạn thu hồi thường',
+    label: 'Hạn thu hồi quyền (ngày làm việc)',
     group: 'PROVISIONING',
     shape: { kind: 'int', min: 1, max: 30 },
     default: 5,
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'Hạn thu hồi thường: số ngày làm việc IT có để thu hồi một quyền ghost seat, hoàn trả, trưởng phòng báo không cần hay hết thời hạn, đếm ngày mở là ngày 1',
+      'Số ngày làm việc IT Admin có để thu hồi xong một quyền khi người dùng trả lại, trưởng phòng báo không cần, quyền hết thời hạn hoặc người giữ thôi giữ vai được cấp quyền theo vai, đếm từ ngày tạo tác vụ (ngày tạo là ngày 1 nếu là ngày làm việc, không thì ngày làm việc kế tiếp). Với thu hồi seat ít dùng do trưởng phòng quyết, đếm từ ngày được bắt đầu thu hồi (sau số ngày báo trước). Nghỉ việc và điều chuyển không dùng tham số này: hạn khi nghỉ việc là ngày làm việc cuối; khi điều chuyển là ngày hiệu lực điều chuyển, hoặc ngày tạo tác vụ nếu muộn hơn.',
     source: 'QĐ-116q, FR-8.2',
   },
   {
@@ -215,43 +203,43 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'MB',
     unitLabel: 'MB',
     description:
-      'The largest file the system keeps: a contract or purchase document, or a document of an annual budget proposal or version; a larger file is refused.',
+      'Dung lượng tối đa của mỗi tệp khi tải lên hợp đồng, chứng từ mua hàng hoặc hồ sơ ngân sách, gồm tệp giải trình rà soát quý. Tệp vượt mức này bị từ chối.',
     source: 'US-04-04 AC-10',
   },
   {
     key: 'SUBSCRIPTION_ADJUSTMENT_DAYS_MONTHLY',
-    label: 'Mở điểm điều chỉnh gói tháng trước ngày thanh toán',
+    label: 'Nhắc điều chỉnh gói tháng trước ngày thanh toán',
     group: 'SUBSCRIPTION',
     shape: { kind: 'int', min: 1, max: 28 },
     default: 7,
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'How many days before the next payment day of a subscription by the month the IT Admin is asked to adjust it; a period already running keeps the value it began with.',
+      'Số ngày trước ngày thanh toán kế tiếp của thuê bao trả theo tháng mà IT Admin được nhắc điều chỉnh số seat. Kỳ đang chạy giữ giá trị lúc bắt đầu kỳ.',
     source: 'FR-1.4, FR-8.2',
   },
   {
     key: 'SUBSCRIPTION_ADJUSTMENT_DAYS_ANNUAL',
-    label: 'Mở điểm điều chỉnh gói năm trước hạn báo hủy',
+    label: 'Nhắc điều chỉnh gói năm trước hạn báo hủy',
     group: 'SUBSCRIPTION',
     shape: { kind: 'int', min: 1, max: 180 },
     default: 30,
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'How many days before the cancellation deadline of a subscription by the year the IT Admin is asked to adjust it; a period already running keeps the value it began with.',
+      'Số ngày trước hạn báo hủy của thuê bao trả theo năm mà IT Admin được nhắc điều chỉnh số seat. Kỳ đang chạy giữ giá trị lúc bắt đầu kỳ.',
     source: 'FR-1.4, FR-8.2',
   },
   {
     key: 'SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL',
-    label: 'Cảnh báo đỏ gói năm trước hạn báo hủy',
+    label: 'Cảnh báo khẩn gói năm trước hạn báo hủy',
     group: 'SUBSCRIPTION',
     shape: { kind: 'int', min: 1, max: 90 },
     default: 7,
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'How many days before the cancellation deadline of a subscription by the year the alert turns red; a period already running keeps the value it began with.',
+      'Số ngày trước hạn báo hủy của thuê bao trả theo năm mà cảnh báo chuyển sang mức khẩn. Kỳ đang chạy giữ giá trị lúc bắt đầu kỳ.',
     source: 'FR-1.4, FR-8.2',
   },
   {
@@ -263,7 +251,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'Working days from the start of the month or purchase approval by which Procurement must submit the seat-purchase invoice.',
+      'Số ngày làm việc để nộp hóa đơn mua thêm seat theo hạn thường. Tính từ ngày mua nếu đó là ngày làm việc, hoặc từ ngày làm việc kế tiếp.',
     source: 'QĐ-115h, QĐ-117m',
   },
   {
@@ -275,59 +263,59 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'Calendar days after the purchase month closes during which a late seat-purchase invoice is still accepted under the monthly pooled quota.',
+      'Số ngày lịch tính từ ngày mua thêm seat để nộp hóa đơn xuất sau cho thuê bao không trả theo tháng. Với hóa đơn xuất sau của kỳ thuê bao năm, tính từ ngày thanh toán của kỳ.',
     source: 'QĐ-115p, QĐ-117m',
   },
   {
     key: 'DETECTION_THRESHOLD_DAYS',
-    label: 'Ngưỡng ngày không dùng của ghế',
+    label: 'Ngưỡng ngày không dùng của seat',
     group: 'USAGE',
     shape: { kind: 'int-list', min: 1, max: 365, length: { min: 3, max: 3 }, order: 'ascending' },
     default: [30, 60, 90],
     unit: 'days',
     unitLabel: 'ngày',
-    description: 'Days without use after which a seat is flagged: to watch, to review, to reclaim.',
+    description: 'Ba mốc số ngày không dùng, tăng dần, để đánh dấu một seat: theo dõi, xem xét, thu hồi.',
     source: 'FR-4.12',
   },
   {
     key: 'GHOST_SEAT_NEW_ASSIGNMENT_GRACE_DAYS',
-    label: 'Ân hạn cho ghế mới cấp',
+    label: 'Số ngày chưa xét seat mới cấp',
     group: 'USAGE',
     shape: { kind: 'int', min: 1, max: 60 },
     default: 14,
     unit: 'days',
     unitLabel: 'ngày',
     description:
-      'How many days after a seat could first be used it is left out of the rules of unused seats (a person needs time to start).',
+      'Số ngày tính từ ngày seat bắt đầu dùng được mà quy tắc phát hiện seat ít dùng bỏ qua seat đó, để người dùng có thời gian bắt đầu.',
     source: 'FR-4.9, A.4',
   },
   {
     key: 'GHOST_SEAT_DECISION_WORKING_DAYS',
-    label: 'Hạn trưởng phòng quyết định ghost seat',
+    label: 'Hạn trưởng phòng quyết định seat ít dùng',
     group: 'USAGE',
     shape: { kind: 'int', min: 1, max: 20 },
     default: 5,
     unit: 'working days',
     unitLabel: 'ngày làm việc',
     description:
-      'How many working days the head of a department has to keep, reclaim or exempt a seat the system recommends, counted from the day the recommendation entered the queue; past it, only a reminder and a warning to the IT Admin.',
+      'Số ngày làm việc trưởng phòng có để giữ, thu hồi hoặc miễn trừ một seat hệ thống khuyến nghị, tính từ ngày khuyến nghị vào hàng chờ. Quá hạn chỉ có nhắc và cảnh báo cho IT Admin.',
     source: 'QĐ-66t, FR-4.12',
   },
   {
     key: 'GHOST_SEAT_REVOCATION_GRACE_DAYS',
-    label: 'Ân hạn trước khi gỡ ghost seat',
+    label: 'Số ngày báo trước khi thu hồi seat ít dùng',
     group: 'USAGE',
     shape: { kind: 'int', min: 0, max: 30 },
     default: 0,
     unit: 'calendar days',
     unitLabel: 'ngày lịch',
     description:
-      'How many calendar days after the head decides to reclaim a seat the holder is told before the IT Admin may take away the seat.',
+      'Số ngày lịch sau khi trưởng phòng quyết thu hồi mà người giữ được báo trước khi IT Admin được thu hồi seat.',
     source: 'QĐ-94j, BR-MF5-04',
   },
   {
     key: 'RULE_SCHEDULE_G1_G2',
-    label: 'Lịch chạy luật lãng phí (dữ liệu nội bộ)',
+    label: 'Lịch chạy quy tắc phát hiện lãng phí (dữ liệu nội bộ)',
     group: 'USAGE',
     shape: {
       kind: 'enum',
@@ -337,12 +325,12 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 'DAILY',
     unit: 'schedule',
     unitLabel: 'lịch',
-    description: 'How often the waste rules that use only internal data run.',
+    description: 'Tần suất chạy các quy tắc phát hiện lãng phí chỉ dùng dữ liệu trong hệ thống (G1, G2).',
     source: 'FR-4.12b',
   },
   {
     key: 'RULE_SCHEDULE_G3_G4',
-    label: 'Lịch chạy luật lãng phí (dữ liệu usage)',
+    label: 'Lịch chạy quy tắc phát hiện lãng phí (dữ liệu sử dụng)',
     group: 'USAGE',
     shape: {
       kind: 'enum',
@@ -352,7 +340,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: 'WEEKLY',
     unit: 'schedule',
     unitLabel: 'lịch',
-    description: 'How often the waste rules that use usage data run.',
+    description: 'Tần suất chạy các quy tắc phát hiện lãng phí dùng dữ liệu sử dụng (G3, G4).',
     source: 'FR-4.12b',
   },
   {
@@ -383,6 +371,22 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     description:
       'Giả lập: hệ thống tự dựng câu mẫu từ dữ liệu nguồn, không gọi model, kết quả mang nhãn "giả lập — không phải AI". Model AI: gọi dịch vụ AI của nhóm. Chỉ có hiệu lực khi công tắc AI đang bật.',
     source: 'QĐ-102f, US-15-05 AC-16',
+  },
+  {
+    key: 'CEILING_AI_TRUSTED',
+    label: 'Tin cậy kết quả AI đọc văn bản Trần ngân sách',
+    group: 'AI',
+    shape: {
+      kind: 'enum',
+      options: ['OFF', 'ON'],
+      optionLabels: { ON: 'Bật', OFF: 'Tắt' },
+    },
+    default: 'OFF',
+    unit: 'switch',
+    unitLabel: 'công tắc',
+    description:
+      'Khi tắt (mặc định), kết quả đọc PDF văn bản giao Trần ngân sách bằng AI luôn hiển thị cảnh báo cần kiểm thủ công. Super Admin chỉ bật sau khi đánh giá báo cáo eval.',
+    source: 'D14-49, D14-56',
   },
 ];
 

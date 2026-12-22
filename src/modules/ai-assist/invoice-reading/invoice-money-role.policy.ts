@@ -1,5 +1,6 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
-import { fold } from '../invocation/text-fold.policy';
+import { Prisma } from '../../../generated/prisma/client';
+import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const currencyCodePattern = Intl.supportedValuesOf('currency')
   .map((code) => fold(code, true))
@@ -7,6 +8,25 @@ const currencyCodePattern = Intl.supportedValuesOf('currency')
 export function numberPattern(text: string): RegExp {
   const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
   return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
+}
+
+const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
+const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
+const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
+
+export function hasNegativeOccurrence(spanText: string, sourceText: string): boolean {
+  const text = spanText.trim();
+  if (!text) return false;
+  const source = fold(sourceText, true);
+  for (const match of source.matchAll(numberPattern(text))) {
+    const before = source.slice(0, match.index);
+    const after = source.slice(match.index + match[0].length);
+    const stripped = before.replace(SIGN_STRIP_TAIL, '');
+    const last = stripped.at(-1);
+    if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
+    if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
+  }
+  return false;
 }
 
 type Reading = { status: string; value: string | null; reason?: string };
@@ -60,4 +80,25 @@ export function applyMoneyRoleEvidence(
   line.unitPrice = ambiguous(line.unitPrice);
   if (amount && line.amount.status === 'VERIFIED' && rows.every(({ amounts }) => amounts.length === 0))
     line.amount = ambiguous(line.amount);
+}
+
+const AGGREGATE_TAX_LABEL = /(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total)/u;
+
+export function removeAggregateTaxLine<T extends { label: { value: string | null }; amount: { value: string | null } }>(
+  taxLines: T[],
+  taxTotal: string | null,
+): void {
+  if (taxLines.length < 3 || taxLines.some((t) => t.amount.value === null)) return;
+  const sum = taxLines.reduce((acc, t) => acc.plus(t.amount.value!), new Prisma.Decimal(0));
+  const matches = taxLines.flatMap((line, index) => {
+    const label = line.label.value ? stripMarks(fold(line.label.value, true)) : '';
+    const amount = new Prisma.Decimal(line.amount.value!);
+    return AGGREGATE_TAX_LABEL.test(label) &&
+      amount.greaterThan(0) &&
+      (taxTotal === null || amount.equals(taxTotal)) &&
+      amount.times(2).equals(sum)
+      ? [index]
+      : [];
+  });
+  if (matches.length === 1) taxLines.splice(matches[0], 1);
 }

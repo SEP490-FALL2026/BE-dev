@@ -1,6 +1,20 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { proposalFormLinesSchema, requireFormInAttachments } from '../budget/budget.dto';
+
+/** Maximum files attached to an ASK transfer request: 1 BM-10 workbook plus up to 4 supporting files (SPEC §4.6). */
+export const ASK_ATTACHMENTS_MAX = 5;
+
+const askAttachmentIds = z
+  .array(z.uuid())
+  .min(1)
+  .max(ASK_ATTACHMENTS_MAX)
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'A document is named once.' })
+  .meta({
+    uniqueItems: true,
+    description: 'Required for ASK: 1 BM-10 workbook and up to 4 supporting files (1 to 5). Not allowed for GIVE.',
+  });
 
 const moneyView = z.strictObject({ amount: z.string(), currency: z.string() });
 const direction = z.enum(['GIVE', 'ASK']).meta({
@@ -28,6 +42,11 @@ export const createAdjustmentRequestBodySchema = z
         'The amount proposed, above nothing, in the reporting currency of the organization. Finance may transfer another amount.',
     }),
     reason,
+    attachmentIds: askAttachmentIds.optional(),
+    formAttachmentId: z.uuid().optional().meta({
+      description:
+        'Required for ASK: the BM-10 workbook id, which must be included in attachmentIds. Not allowed for GIVE.',
+    }),
   })
   .superRefine((body, context) => {
     const counterpart = body.counterpartCostCenterId;
@@ -41,6 +60,27 @@ export const createAdjustmentRequestBodySchema = z
         path: ['counterpartCostCenterId'],
         message: 'GIVE names another Cost Center; ASK names none.',
       });
+    }
+    if (body.direction === 'ASK') {
+      if (body.attachmentIds === undefined) {
+        context.addIssue({ code: 'custom', path: ['attachmentIds'], message: 'ASK requires attachmentIds.' });
+      }
+      if (body.formAttachmentId === undefined) {
+        context.addIssue({ code: 'custom', path: ['formAttachmentId'], message: 'ASK requires formAttachmentId.' });
+      }
+      if (body.attachmentIds !== undefined && body.formAttachmentId !== undefined) {
+        requireFormInAttachments(
+          { attachmentIds: body.attachmentIds, formAttachmentId: body.formAttachmentId },
+          context,
+        );
+      }
+    } else {
+      if (body.attachmentIds !== undefined) {
+        context.addIssue({ code: 'custom', path: ['attachmentIds'], message: 'GIVE takes no attachments.' });
+      }
+      if (body.formAttachmentId !== undefined) {
+        context.addIssue({ code: 'custom', path: ['formAttachmentId'], message: 'GIVE takes no formAttachmentId.' });
+      }
     }
   });
 
@@ -60,6 +100,13 @@ export const adjustmentRequestIdParamSchema = z.strictObject({ id: z.uuid() });
 const person = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
 const costCenter = z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() });
 
+const adjustmentRequestAttachmentSchema = z.strictObject({
+  id: z.uuid(),
+  fileName: z.string(),
+  extension: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+});
+
 const adjustmentRequestSchema = z.strictObject({
   id: z.uuid(),
   year: z.number().int(),
@@ -77,6 +124,8 @@ const adjustmentRequestSchema = z.strictObject({
   answeredAt: z.iso.datetime().nullable(),
   declineReason: z.string().nullable(),
   adjustmentId: z.uuid().nullable().meta({ description: 'The transfer Finance made from the request.' }),
+  attachments: z.array(adjustmentRequestAttachmentSchema).max(ASK_ATTACHMENTS_MAX),
+  formLines: proposalFormLinesSchema.nullable(),
 });
 
 const pagination = z.strictObject({

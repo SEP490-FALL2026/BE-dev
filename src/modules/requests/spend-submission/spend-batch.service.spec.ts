@@ -136,7 +136,7 @@ function buildHarness(options: {
         state: 'CLOSED',
         createdAt: new Date(ret.closedAt.getTime() - 60_000),
         decidedAt: ret.closedAt,
-        approvalRecord: ret.kind === 'IT_ASSESSMENT' ? null : { decision: 'RETURNED', decidedAt: ret.closedAt },
+        approvalRecord: { decision: 'RETURNED', decidedAt: ret.closedAt },
         spendDecision: null,
       }));
       map.set(id, { steps, repliedStepIds: options.repliedSteps?.get(id) ?? new Set<string>() });

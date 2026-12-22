@@ -69,7 +69,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         sa,
         'vi',
         'Yêu cầu chờ chỉ định IT Admin làm thay',
-        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách đang làm việc; vui lòng chỉ định IT Admin làm thay.',
       ],
       [
         sa,
@@ -95,7 +95,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
     }
   });
 
-  it('renders STEP_ASSIGNED and STEP_CLOSED_BY_WITHDRAWAL with :name for non-IT steps, :person for IT_ASSESSMENT, and legacy R-OLD (vi and en)', () => {
+  it('renders STEP_ASSIGNED and STEP_CLOSED_BY_WITHDRAWAL with :name and legacy R-OLD (vi and en)', () => {
     const needSelf = {
       requestId: REQ,
       stepKind: 'NEED',
@@ -103,15 +103,6 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       requesterEmployeeId: AN,
       beneficiaryEmployeeId: null,
       moreBeneficiaries: 0,
-      departmentId: DES,
-    };
-    const itGroup = {
-      requestId: REQ,
-      stepKind: 'IT_ASSESSMENT',
-      cause: 'ASSESSMENT',
-      requesterEmployeeId: BINH,
-      beneficiaryEmployeeId: AN,
-      moreBeneficiaries: 2,
       departmentId: DES,
     };
     const assignedCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
@@ -126,24 +117,9 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         'You have been assigned the need approval step of request Figma – Professional from Nguyễn Văn An, department Thiết kế (newly sent).',
       ],
       [
-        itGroup,
-        'vi',
-        'Bạn được giao bước đánh giá của IT Admin của yêu cầu Figma – Professional của Trần Thị Bình (NV0002) cho Nguyễn Văn An (NV0001) và 2 người khác, phòng Thiết kế (nhu cầu đã duyệt, cần đánh giá).',
-      ],
-      [
-        itGroup,
-        'en',
-        'You have been assigned the IT assessment step of request Figma – Professional from Trần Thị Bình (NV0002) for Nguyễn Văn An (NV0001) and 2 more, department Thiết kế (need approved, assessment needed).',
-      ],
-      [
         { requestId: REQ, stepKind: 'NEED', cause: 'SUBMITTED' },
         'vi',
         'Bạn được giao bước duyệt nhu cầu của yêu cầu Figma – Professional (yêu cầu mới gửi).',
-      ],
-      [
-        { requestId: REQ, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' },
-        'en',
-        'You have been assigned the IT assessment step of request Figma – Professional (need approved, assessment needed).',
       ],
     ];
     for (const [params, locale, message] of assignedCases) {
@@ -162,24 +138,9 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         'Request Figma – Professional from Trần Thị Bình was withdrawn, so the need approval step you held is closed. You do not need to act on it any more.',
       ],
       [
-        { requestId: REQ, stepKind: 'IT_ASSESSMENT', requesterEmployeeId: BINH },
-        'vi',
-        'Yêu cầu Figma – Professional của Trần Thị Bình (NV0002) đã được rút nên bước đánh giá của IT Admin bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
-      ],
-      [
-        { requestId: REQ, stepKind: 'IT_ASSESSMENT', requesterEmployeeId: BINH },
-        'en',
-        'Request Figma – Professional from Trần Thị Bình (NV0002) was withdrawn, so the IT assessment step you held is closed. You do not need to act on it any more.',
-      ],
-      [
         { requestId: REQ, stepKind: 'NEED' },
         'vi',
         'Yêu cầu Figma – Professional đã được rút nên bước duyệt nhu cầu bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
-      ],
-      [
-        { requestId: REQ, stepKind: 'IT_ASSESSMENT' },
-        'en',
-        'Request Figma – Professional was withdrawn, so the IT assessment step you held is closed. You do not need to act on it any more.',
       ],
     ];
     for (const [params, locale, message] of closedCases) {
@@ -217,7 +178,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         selfSa,
         'vi',
         'Tác vụ cấp quyền chờ chỉ định IT Admin làm thay',
-        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách dùng được để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách đang làm việc để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
       ],
       [
         selfSa,
@@ -268,7 +229,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         selfSa,
         'vi',
         'Tác vụ cấp quyền đã bị hủy',
-        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy. Phòng chưa có IT Admin phụ trách dùng được nên bạn nhận thông báo này; không cần xử lý tác vụ.',
+        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy. Phòng chưa có IT Admin phụ trách đang làm việc nên bạn nhận thông báo này; không cần xử lý tác vụ.',
       ],
       [
         selfSa,

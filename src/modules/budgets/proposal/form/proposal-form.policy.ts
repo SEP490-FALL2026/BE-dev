@@ -1,7 +1,14 @@
 import type ExcelJS from 'exceljs';
+import {
+  amountCell,
+  cellText,
+  formulaCell,
+  integerCell,
+  positiveIntegerCell,
+} from '../../../../infrastructure/spreadsheet/cells';
 import { SpreadsheetUnreadableError } from '../../../../infrastructure/spreadsheet/spreadsheet.errors';
 import { openWorkbook } from '../../../../infrastructure/spreadsheet/workbook';
-import { cellText, isBlankRow, labelOf, readWorkbookForm } from './proposal-form-reader.policy';
+import { isBlankRow, labelOf, readWorkbookForm } from './proposal-form-reader.policy';
 import {
   PROPOSAL_FORM_PROBLEMS_MAX,
   type FormColumn,
@@ -38,30 +45,6 @@ function problem(kind: FormProblemKind, fields: Partial<Omit<FormProblem, 'kind'
 
 function cellProblem(kind: FormProblemKind, row: number, column: FormColumn, value: ExcelJS.CellValue): FormProblem {
   return problem(kind, { row, column: labelOf(column), actual: cellText(value).slice(0, 100) });
-}
-
-function formulaCell(value: ExcelJS.CellValue): value is ExcelJS.CellFormulaValue | ExcelJS.CellSharedFormulaValue {
-  return value != null && typeof value === 'object' && ('formula' in value || 'sharedFormula' in value);
-}
-
-function integerCell(value: ExcelJS.CellValue): bigint | null {
-  if (formulaCell(value)) {
-    return typeof value.result === 'number' && Number.isInteger(value.result) ? BigInt(value.result) : null;
-  }
-  if (typeof value === 'number' && Number.isInteger(value)) return BigInt(value);
-  if (typeof value === 'string' && /^(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)$/u.test(value)) {
-    return BigInt(value.replace(/[.,]/gu, ''));
-  }
-  return null;
-}
-
-function amountCell(value: ExcelJS.CellValue, calculated: bigint | null): bigint | null {
-  return formulaCell(value) && value.result === undefined ? calculated : integerCell(value);
-}
-
-function positiveIntegerCell(value: ExcelJS.CellValue): bigint | null {
-  const integer = integerCell(value);
-  return integer !== null && integer > 0n ? integer : null;
 }
 
 function mismatch(

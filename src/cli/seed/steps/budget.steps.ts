@@ -89,15 +89,11 @@ async function propose(
   });
 }
 
-/** Finance sends a draft version to the spending approver; a version is sent with at least one file of its own. */
+/** Finance sends the version with a BM-12 workbook fitted to its current figures. */
 async function sendVersion(ctx: DemoRunContext, finance: string, versionId: string, label: string): Promise<unknown> {
-  const files = await listAll<{ id: string }>(ctx, finance, `/budget-versions/${versionId}/attachments`);
-  if (files.length === 0) {
-    const file = await versionFile(ctx, finance, versionId, `phien-ban-${label}.xlsx`);
-    await uploadBudgetFile(ctx, finance, `/budget-versions/${versionId}/attachments`, file);
-  }
-
-  return ctx.api.call(finance, 'POST', `/budget-versions/${versionId}/submission`);
+  const file = await versionFile(ctx, finance, versionId, `BM-12-${label}.xlsx`);
+  const formAttachmentId = await uploadBudgetFile(ctx, finance, `/budget-versions/${versionId}/attachments`, file);
+  return ctx.api.call(finance, 'POST', `/budget-versions/${versionId}/submission`, { formAttachmentId });
 }
 
 /** The spending approver approves a sent version with the checklist of step 4.7 all Yes. */

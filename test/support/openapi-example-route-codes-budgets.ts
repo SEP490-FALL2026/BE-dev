@@ -15,13 +15,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '404': ['BUDGET_ATTACHMENT.NOT_FOUND'],
       '409': [
         'BUDGET.VERSION_NOT_EDITABLE',
+        'BUDGET_CYCLE.LOCKED',
         'FINANCE.SETUP_INCOMPLETE',
         'BUDGET_ATTACHMENT.LIMIT_REACHED',
         'BUDGET_ATTACHMENT.NOT_AWAITING_UPLOAD',
         'BUDGET_ATTACHMENT.UPLOAD_EXPIRED',
         'BUDGET_ATTACHMENT.UPLOAD_PENDING',
       ],
-      '422': ['BUDGET.YEAR_ENDED', 'BUDGET_ATTACHMENT.UPLOAD_MISMATCH'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST', 'BUDGET.YEAR_ENDED', 'BUDGET_ATTACHMENT.UPLOAD_MISMATCH'],
     },
     budgetAttachmentDiscard: {
       '404': ['BUDGET_ATTACHMENT.NOT_FOUND'],
@@ -47,6 +48,35 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetCycleCarriedOverList: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    },
+    budgetCycleAttachmentDeclare: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_ATTACHMENT.LIMIT_REACHED', 'BUDGET_CYCLE.LOCKED'],
+      '422': [
+        'BUDGET.CYCLE_YEAR_PAST',
+        'BUDGET_ATTACHMENT.FILE_INVALID',
+        'BUDGET_ATTACHMENT.TOO_LARGE',
+        'BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED',
+      ],
+    },
+    budgetCycleAttachmentList: {
+      '403': ['AUTHORIZATION.FORBIDDEN'],
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+    },
+    budgetCycleAttachmentRemove: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND', 'BUDGET_ATTACHMENT.NOT_FOUND'],
+      '409': ['BUDGET_ATTACHMENT.ALREADY_REMOVED', 'BUDGET_ATTACHMENT.IN_USE', 'BUDGET_CYCLE.LOCKED'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    },
+    budgetCycleCeilingTemplate: { '404': ['BUDGET.CYCLE_NOT_FOUND'] },
+    budgetCycleCeilingDocumentCheck: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.CEILING_DOCUMENT_MISSING'],
+      '422': ['BUDGET.CYCLE_YEAR_PAST'],
+    },
+    budgetCycleFormTemplate: {
+      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '409': ['BUDGET_CYCLE.FORM_TOO_LARGE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
     },
     budgetCycleGet: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
@@ -104,11 +134,21 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetReviewPeriodGet: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
     },
+    departmentBudgetCycleList: {
+      '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+      '404': ['DEPARTMENT.NOT_FOUND'],
+    },
     budgetReviewLineExplain: {
       '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
       '404': ['BUDGET_REVIEW.LINE_NOT_FOUND', 'BUDGET_REVIEW.NOT_FOUND'],
       '409': ['BUDGET_REVIEW.NOT_AWAITING_EXPLANATIONS'],
-      '422': ['BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED', 'MONEY_OUT_OF_RANGE', 'MONEY_SCALE_EXCEEDED'],
+      '422': [
+        'BUDGET_ATTACHMENT.NOT_ATTACHABLE',
+        'BUDGET_REVIEW.EXPLANATION_NOT_REQUIRED',
+        'BUDGET_REVIEW.NEEDS_FORM_INVALID',
+        'MONEY_OUT_OF_RANGE',
+        'MONEY_SCALE_EXCEEDED',
+      ],
     },
     budgetReviewPeriodSign: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
@@ -124,7 +164,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetCycleDelete: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
-      '409': ['BUDGET_CYCLE.NOT_DRAFT'],
+      '409': ['BUDGET_CYCLE.HAS_ATTACHMENTS', 'BUDGET_CYCLE.NOT_DRAFT'],
       '422': ['BUDGET.CYCLE_YEAR_PAST'],
     },
     budgetCycleOpen: {
@@ -134,7 +174,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetCycleUpdate: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
-      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.RESERVE_OVER_ALLOCATION'],
+      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.RESERVE_LOCKED_BY_REVIEW', 'BUDGET_CYCLE.RESERVE_OVER_ALLOCATION'],
       '422': [
         'BUDGET.CYCLE_DEADLINES_INVALID',
         'BUDGET.CYCLE_REASON_REQUIRED',
@@ -269,6 +309,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       ],
       '422': ['BUDGET.YEAR_ENDED', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
     },
+    budgetVersionFormCheck: {
+      '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
+      '409': ['BUDGET.VERSION_NOT_EDITABLE'],
+    },
+    budgetVersionFormTemplate: {
+      '404': ['BUDGET.COST_CENTER_NOT_FOUND', 'BUDGET.VERSION_NOT_FOUND'],
+      '409': ['BUDGET.VERSION_NOT_EDITABLE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
+    },
     budgetVersionGet: {
       '403': ['AUTHORIZATION.FORBIDDEN'],
       '404': ['BUDGET.VERSION_NOT_FOUND'],
@@ -291,7 +339,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'BUDGET.PROPOSAL_NOT_SUBMITTED',
         'BUDGET.VERSION_NOT_EDITABLE',
       ],
-      '422': ['BUDGET_VERSION.ATTACHMENT_REQUIRED', 'BUDGET.YEAR_ENDED'],
+      '422': ['BUDGET_VERSION.FORM_INVALID', 'BUDGET.YEAR_ENDED'],
     },
     budgetVersionUpdate: {
       '404': ['BUDGET.VERSION_NOT_FOUND'],
@@ -307,3 +355,32 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       ],
     },
   };
+
+export const API_COVERAGE_BUDGET_VERSIONS = [
+  'POST /api/v1/budget-versions',
+  'GET /api/v1/budget-versions',
+  'GET /api/v1/budget-versions/{id}',
+  'GET /api/v1/budget-versions/{id}/form-template',
+  'POST /api/v1/budget-versions/{id}/form-check',
+  'GET /api/v1/budget-versions/{id}/attachments',
+  'POST /api/v1/budget-versions/{id}/attachments',
+  'POST /api/v1/budget-versions/{id}/attachments/{attachmentId}/removal',
+  'PUT /api/v1/budget-versions/{id}',
+  'GET /api/v1/budget-versions/{id}/history',
+  'POST /api/v1/budget-versions/{id}/submission',
+  'POST /api/v1/budget-versions/{id}/decision',
+] as const;
+
+export const SUCCESS_MESSAGES_BUDGET_VERSIONS = {
+  budgetVersionAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
+  budgetVersionAttachmentList: 'BUDGET_ATTACHMENT.LISTED',
+  budgetVersionAttachmentRemove: 'BUDGET_ATTACHMENT.REMOVED',
+  budgetVersionCreate: 'BUDGET_VERSION.CREATED',
+  budgetVersionDecide: 'BUDGET_VERSION.DECIDED',
+  budgetVersionFormCheck: 'BUDGET_VERSION.FORM_CHECKED',
+  budgetVersionGet: 'BUDGET_VERSION.FETCHED',
+  budgetVersionHistoryList: 'BUDGET_VERSION.HISTORY_LISTED',
+  budgetVersionList: 'BUDGET_VERSION.LISTED',
+  budgetVersionSend: 'BUDGET_VERSION.SENT',
+  budgetVersionUpdate: 'BUDGET_VERSION.UPDATED',
+} as const;

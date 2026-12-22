@@ -185,6 +185,7 @@ export class SpendStepRepo {
           request: {
             select: {
               planId: true,
+              switchFromAssignmentId: true,
               costCenterId: true,
               requesterEmployeeId: true,
               routingMode: true,
@@ -195,7 +196,6 @@ export class SpendStepRepo {
               nextYearAmountMinor: true,
               offPlan: true,
               type: true,
-              proposal: { select: { softwareName: true } },
               beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' }, take: 1 },
               _count: { select: { beneficiaries: true } },
             },
@@ -233,7 +233,6 @@ export class SpendStepRepo {
               termMonths: true,
               amountMinor: true,
               amountCurrency: true,
-              proposal: { select: { softwareName: true } },
               beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' }, take: 1 },
               _count: { select: { beneficiaries: true } },
             },

@@ -33,16 +33,35 @@ export function toEntryWire(entry: SoftwareEntry, names: SoftwareNames): Softwar
 export function toProposalWire(proposal: SoftwareProposal, names: SoftwareNames): SoftwareProposalWire {
   const department = named(names.departments, proposal.departmentId, 'department');
   const proposer = named(names.people, proposal.proposedByEmployeeId, 'employee');
+  const app = proposal.applicationId === null ? null : named(names.applications, proposal.applicationId, 'application');
 
   return {
     proposalId: proposal.id,
+    kind: proposal.kind,
     department: { id: proposal.departmentId, code: department.code, name: department.name },
     applicationId: proposal.applicationId,
-    applicationName: named(names.applications, proposal.applicationId, 'application').name,
-    applicationLogoUrl: named(names.applications, proposal.applicationId, 'application').logoUrl,
+    applicationName: app?.name ?? null,
+    applicationLogoUrl: app?.logoUrl ?? null,
     planId: proposal.planId,
     planName: proposal.planId === null ? null : named(names.plans, proposal.planId, 'plan'),
     reason: proposal.reason,
+    intake: proposal.intake
+      ? {
+          softwareName: proposal.intake.softwareName,
+          homepageUrl: proposal.intake.homepageUrl,
+          vendorName: proposal.intake.vendorName,
+          purpose: proposal.intake.purpose,
+          expectedUsers: proposal.intake.expectedUsers,
+          dataClass: proposal.intake.dataClass,
+          needsSso: proposal.intake.needsSso,
+          integrationNote: proposal.intake.integrationNote,
+          alternativesConsidered: proposal.intake.alternativesConsidered,
+          internalSoftware: proposal.intake.internalSoftware,
+          expectedPlanNote: proposal.intake.expectedPlanNote,
+          referenceUrl: proposal.intake.referenceUrl,
+        }
+      : null,
+    review: proposal.review ? { ...proposal.review } : null,
     state: proposal.state,
     proposedBy: {
       employeeId: proposal.proposedByEmployeeId,

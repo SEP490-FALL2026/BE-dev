@@ -40,6 +40,7 @@ export interface SharedPoolLineDetail {
   allocatedMinor: bigint;
   withoutCostCenterMinor: bigint;
   idleCostMinor: bigint | null;
+  roleRightMinor: bigint | null;
   idleCostByLabel: IdleCostByLabel;
   invoiceVarianceMinor: bigint;
   invoiceVarianceInReviewMinor: bigint;
@@ -68,6 +69,7 @@ export interface SharedPoolReviewLine extends SharedPoolLineDetail {
 
 export interface YearSharedPoolFigures {
   idleCostMinor: bigint;
+  roleRightMinor: bigint;
   invoiceVarianceMinor: bigint;
   invoiceVarianceInReviewMinor: bigint;
   deviceLotPurchasesMinor: bigint;
@@ -234,17 +236,27 @@ function evaluatePeriodCosts(input: PeriodCostInput) {
       input.month,
     );
 
-    return { paidMinor: cost.paidMinor, idleCostMinor: cost.idleCostMinor, flags: cost.flags, label };
+    return {
+      paidMinor: cost.paidMinor,
+      idleCostMinor: cost.idleCostMinor,
+      roleRightMinor: cost.roleRightMinor,
+      flags: cost.flags,
+      label,
+    };
   }
 
   const results = activeLines.map((line) => evaluateSingleLine(input, line, activeLines.length === 1));
   const flagSet = new Set<PoolLineFlag>(results.flatMap((r) => r.cost.flags));
   const paidValues = results.map((r) => r.cost.paidMinor);
   const idleValues = results.map((r) => r.cost.idleCostMinor);
+  const roleRightValues = results.map((r) => r.cost.roleRightMinor);
 
   return {
     paidMinor: paidValues.some((v) => v === null) ? null : paidValues.reduce<bigint>((s, v) => s + (v ?? 0n), 0n),
     idleCostMinor: idleValues.some((v) => v === null) ? null : idleValues.reduce<bigint>((s, v) => s + (v ?? 0n), 0n),
+    roleRightMinor: roleRightValues.some((v) => v === null)
+      ? null
+      : roleRightValues.reduce<bigint>((s, v) => s + (v ?? 0n), 0n),
     flags: [...flagSet],
     label: aggregateIdleClassifications(results.map((r) => r.label)),
   };
@@ -283,6 +295,7 @@ function buildLineDetail(input: {
     allocatedMinor,
     withoutCostCenterMinor: figure?.withoutCostCenterMinor ?? 0n,
     idleCostMinor: evaluated.idleCostMinor,
+    roleRightMinor: evaluated.roleRightMinor,
     idleCostByLabel: evaluated.label.byLabel,
     invoiceVarianceMinor,
     invoiceVarianceInReviewMinor,
@@ -290,6 +303,7 @@ function buildLineDetail(input: {
     replacementKeysMinor,
     unallocatedMinor: unallocatedMinorOf({
       idleCostMinor: evaluated.idleCostMinor,
+      roleRightMinor: evaluated.roleRightMinor,
       invoicedMinor,
       allocatedMinor,
       invoiceVarianceMinor,
@@ -460,11 +474,13 @@ export class SharedPoolLineFactsService {
     if (endedMonths.length === 0) return emptyYearFigures();
 
     let idleCostMinor = 0n;
+    let roleRightMinor = 0n;
     let onlyVarianceMinor = 0n;
     let onlyVarianceInReviewMinor = 0n;
     for (const month of endedMonths) {
       for (const line of await this.linesOfMonth(month, only, MAX_YEAR_SUBSCRIPTIONS, tx)) {
         idleCostMinor += line.idleCostMinor ?? 0n;
+        roleRightMinor += line.roleRightMinor ?? 0n;
         onlyVarianceMinor += line.invoiceVarianceMinor;
         onlyVarianceInReviewMinor += line.invoiceVarianceInReviewMinor;
       }
@@ -473,9 +489,10 @@ export class SharedPoolLineFactsService {
       return {
         ...emptyYearFigures(),
         idleCostMinor,
+        roleRightMinor,
         invoiceVarianceMinor: onlyVarianceMinor,
         invoiceVarianceInReviewMinor: onlyVarianceInReviewMinor,
-        unallocatedMinor: idleCostMinor + onlyVarianceMinor + onlyVarianceInReviewMinor,
+        unallocatedMinor: idleCostMinor + roleRightMinor + onlyVarianceMinor + onlyVarianceInReviewMinor,
       };
     }
 
@@ -494,12 +511,14 @@ export class SharedPoolLineFactsService {
 
     return {
       idleCostMinor: totalIdleMinor,
+      roleRightMinor,
       invoiceVarianceMinor: totals.varianceMinor,
       invoiceVarianceInReviewMinor: totals.varianceInReviewMinor,
       deviceLotPurchasesMinor: lotPool.deviceLotPurchasesMinor,
       replacementKeysMinor: lotPool.replacementKeysMinor,
       unallocatedMinor:
         totalIdleMinor +
+        roleRightMinor +
         totals.varianceMinor +
         totals.varianceInReviewMinor +
         lotPool.deviceLotPurchasesMinor +
@@ -522,6 +541,7 @@ export class SharedPoolLineFactsService {
 function emptyYearFigures(): YearSharedPoolFigures {
   return {
     idleCostMinor: 0n,
+    roleRightMinor: 0n,
     invoiceVarianceMinor: 0n,
     invoiceVarianceInReviewMinor: 0n,
     deviceLotPurchasesMinor: 0n,

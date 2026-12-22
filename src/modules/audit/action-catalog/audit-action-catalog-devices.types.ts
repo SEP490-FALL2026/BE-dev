@@ -75,7 +75,7 @@ export const DEVICES_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEVICE_CREDENTIAL.ROTATED',
-    label: 'Xoay vòng credential collector trên thiết bị',
+    label: 'Đổi khóa truy cập định kỳ của collector trên thiết bị',
     module: 'devices',
     resourceTypes: ['DeviceCredential'],
   },
@@ -117,7 +117,7 @@ export const DEVICES_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEVICE_RETURN_TASK.OPENED',
-    label: 'Mở tác vụ thu hồi thiết bị',
+    label: 'Tạo tác vụ thu hồi thiết bị',
     module: 'devices',
     resourceTypes: ['DeviceReturnTask'],
   },
@@ -135,7 +135,7 @@ export const DEVICES_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEVICE_STOP_REQUEST.CREATED',
-    label: 'Mở yêu cầu ngừng sử dụng phần mềm trên thiết bị',
+    label: 'Tạo yêu cầu ngừng sử dụng phần mềm trên thiết bị',
     module: 'devices',
     resourceTypes: ['DeviceStopRequest'],
   },

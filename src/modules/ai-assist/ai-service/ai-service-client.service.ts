@@ -10,9 +10,12 @@ import { z } from 'zod';
 import {
   AI_SERVICE_ERROR_CODES_V2,
   accessRequestAnalysisResponseV2Schema,
+  ceilingDecisionResponseV2Schema,
   invoiceExtractionResponseV2Schema,
   type AccessRequestAnalysisRequestV2,
   type AccessRequestAnalysisResponseV2,
+  type CeilingDecisionRequestV2,
+  type CeilingDecisionResponseV2,
   type InvoiceExtractionRequestV2,
   type InvoiceExtractionResponseV2,
 } from './ai-contract-v2.types';
@@ -24,7 +27,7 @@ const RETRY_BACKOFF_MS = 2_000;
 const RETRIED_STATUSES: ReadonlySet<number> = new Set([429, 500, 503]);
 const KNOWN_CODES_V2: ReadonlySet<string> = new Set(AI_SERVICE_ERROR_CODES_V2);
 
-type ServiceRequest = AccessRequestAnalysisRequestV2 | InvoiceExtractionRequestV2;
+type ServiceRequest = AccessRequestAnalysisRequestV2 | InvoiceExtractionRequestV2 | CeilingDecisionRequestV2;
 
 export interface HttpAiServiceClientOptions {
   fetch?: FetchLike;
@@ -122,6 +125,14 @@ export class HttpAiServiceClient extends AiServiceClient {
     return this.answerOf(body, request.invocationId, invoiceExtractionResponseV2Schema);
   }
 
+  async readCeilingDecision(
+    request: CeilingDecisionRequestV2,
+    signal: AbortSignal,
+  ): Promise<CeilingDecisionResponseV2> {
+    const body = await this.send(request, signal, '/v2/extractions/ceiling-decision');
+    return this.answerOf(body, request.invocationId, ceilingDecisionResponseV2Schema);
+  }
+
   private async send(request: ServiceRequest, signal: AbortSignal, path: string): Promise<string> {
     if (this.settings === null) throw new AiServiceNotConfiguredError();
     const combined = AbortSignal.any([signal, AbortSignal.timeout(this.settings.timeoutMs)]);
@@ -192,7 +203,11 @@ export class HttpAiServiceClient extends AiServiceClient {
     if (status === 400 || status === 413) {
       return { kind: 'failed', error: new AiServiceContextRejectedError(status, code), retry: false };
     }
-    if (path === '/v2/extractions/invoice' && status === 422 && code === 'DOCUMENT_UNREADABLE') {
+    if (
+      (path === '/v2/extractions/invoice' || path === '/v2/extractions/ceiling-decision') &&
+      status === 422 &&
+      code === 'DOCUMENT_UNREADABLE'
+    ) {
       return { kind: 'failed', error: new AiServiceDocumentUnreadableError(), retry: false };
     }
 

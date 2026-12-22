@@ -1,0 +1,179 @@
+import ExcelJS from 'exceljs';
+import type { ProposalFormLine } from '../budget/budget.dto';
+import { checkVersionForm } from './version-form-check.policy';
+import { readVersionForm } from './version-form-reader.policy';
+import { addVersionFormSheet } from './version-form-template.policy';
+import type { VersionFormFacts, VersionFormTemplateInput } from './version-form.types';
+
+const proposalLines: ProposalFormLine[] = [
+  {
+    row: 6,
+    software: 'Figma',
+    plan: 'Pro',
+    seats: 3,
+    monthlyPriceMinor: '1000000',
+    months: 12,
+    amountMinor: '36000000',
+    reason: '',
+  },
+  {
+    row: 7,
+    software: 'Jira',
+    plan: 'Standard',
+    seats: 1,
+    monthlyPriceMinor: '1000000',
+    months: 12,
+    amountMinor: '12000000',
+    reason: '',
+  },
+];
+const input: VersionFormTemplateInput = {
+  year: 2027,
+  versionId: 'ENG-v1',
+  costCenterCode: 'ENG',
+  departmentName: 'Engineering',
+  reserveMinor: 5_000_000n,
+  carriedRows: [
+    { lineCode: 'CS-Slack', group: 'APPROVED', software: 'Slack', plan: null, amountMinor: 6_000_000n },
+    { lineCode: 'CP-Notion', group: 'PENDING_SPEND', software: 'Notion', plan: null, amountMinor: 3_000_000n },
+  ],
+  proposalLines,
+};
+const facts: VersionFormFacts = {
+  year: input.year,
+  costCenterCode: input.costCenterCode,
+  versionId: input.versionId,
+  baseMinor: 57_000_000n,
+  reserveMinor: input.reserveMinor,
+  carriedOver: input.carriedRows,
+  proposalLines,
+  poolReserveMinor: null,
+};
+const approvedNotion = [facts.carriedOver[0], { lineCode: 'CS-Notion', amountMinor: 3_000_000n }];
+
+async function check(
+  edit: (sheet: ExcelJS.Worksheet) => void = () => undefined,
+  changes: Partial<VersionFormFacts> = {},
+) {
+  const workbook = new ExcelJS.Workbook();
+  edit(await addVersionFormSheet(workbook, input));
+  return checkVersionForm(readVersionForm(workbook, 'ENG'), { ...facts, ...changes });
+}
+
+describe('checkVersionForm (BM-12)', () => {
+  it('C-2 reads the generated workbook without problems or warnings', async () => {
+    expect(await check()).toMatchObject({ problems: [], warnings: [], suggestedBaseMinor: '57000000' });
+  });
+
+  it('C-R3 matches a pending workbook code to the currently approved request', async () => {
+    const result = await check(undefined, { carriedOver: approvedNotion });
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.lines).toContainEqual(
+      expect.objectContaining({ lineCode: 'CP-Notion', source: 'CARRIED_OVER', requestedMinor: '3000000' }),
+    );
+  });
+
+  it('C-R3 reports the second row when both prefixes identify the same request', async () => {
+    const result = await check(
+      (sheet) => sheet.insertRow(13, ['CS-Notion', null, 'Notion', null, null, null, null, null, 3_000_000]),
+      { carriedOver: approvedNotion, baseMinor: 60_000_000n },
+    );
+    expect(result.problems).toEqual([expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 13 })]);
+  });
+
+  it('C-R3 reports an unknown row when the request has left the carried set', async () => {
+    const result = await check(undefined, { carriedOver: [facts.carriedOver[0]] });
+    expect(result.problems).toEqual([
+      expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 10, actual: 'CP-Notion' }),
+    ]);
+  });
+
+  it('C-7 compares the form reserve with the version reserve', async () => {
+    const result = await check((sheet) => {
+      sheet.getCell('I14').value = 4_000_000;
+    });
+    expect(result.problems).toEqual([
+      expect.objectContaining({ kind: 'RESERVE_MISMATCH', expected: '5000000', actual: '4000000' }),
+    ]);
+  });
+
+  it.each([
+    ['C-9', 'đã hủy'],
+    ['C-9b', null],
+  ])('%s accepts zero for a carried row with reason %s', async (_example, reason) => {
+    const result = await check(
+      (sheet) => {
+        sheet.getCell('I9').value = 0;
+        sheet.getCell('J9').value = reason;
+      },
+      { baseMinor: 51_000_000n },
+    );
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toEqual([
+      { code: 'CARRIED_OVER_CHANGED', lineCode: 'CS-Slack', expected: '6000000', actual: '0', reason },
+    ]);
+  });
+
+  it('C-10 reports a new carried amount missing from the workbook', async () => {
+    const result = await check(undefined, {
+      carriedOver: [...facts.carriedOver, { lineCode: 'CS-Zoom', amountMinor: 2_000_000n }],
+    });
+    expect(result.warnings).toEqual([
+      { code: 'CARRIED_OVER_MISSING', lineCode: 'CS-Zoom', expected: '2000000', actual: null, reason: null },
+    ]);
+  });
+
+  it.each([
+    ['C-11', 'dự án mới'],
+    ['C-12', null],
+  ])('%s checks a Finance-added line with reason %s', async (_example, reason) => {
+    const result = await check(
+      (sheet) => {
+        sheet.insertRow(13, [null, null, 'Miro', null, null, null, null, null, 2_400_000, reason]);
+      },
+      { baseMinor: 59_400_000n },
+    );
+    if (reason) {
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([
+        { code: 'FINANCE_ADDED_LINE', lineCode: null, expected: null, actual: '2400000', reason },
+      ]);
+    } else {
+      expect(result.problems).toEqual([expect.objectContaining({ kind: 'REASON_REQUIRED', row: 13 })]);
+    }
+  });
+
+  it('C-13 reports each header, unknown code and repeated code in row order and still counts their amounts', async () => {
+    const result = await check(
+      (sheet) => {
+        sheet.getCell('B3').value = 2026;
+        sheet.getCell('B4').value = 'DES';
+        sheet.getCell('B6').value = 'DES-v1';
+        sheet.insertRows(13, [
+          ['BM10-99', null, 'Unknown', null, null, null, null, null, 1_000_000, 'x'],
+          ['BM10-6', null, 'Figma', null, null, null, null, null, 36_000_000],
+        ]);
+      },
+      { baseMinor: 94_000_000n },
+    );
+    expect(result.suggestedBaseMinor).toBe('94000000');
+    expect(result.problems.map(({ row, kind }) => [row, kind])).toEqual([
+      [3, 'HEADER_MISMATCH'],
+      [4, 'HEADER_MISMATCH'],
+      [6, 'HEADER_MISMATCH'],
+      [13, 'UNKNOWN_LINE_CODE'],
+      [14, 'UNKNOWN_LINE_CODE'],
+    ]);
+  });
+
+  it.each([
+    ['I9', 'abc', 'WRONG_TYPE'],
+    ['C9', null, 'REQUIRED_EMPTY'],
+  ])('C-14 detects invalid cell %s', async (cell, value, kind) => {
+    const result = await check((sheet) => {
+      sheet.getCell(cell).value = value;
+    });
+    expect(result.problems).toEqual([expect.objectContaining({ kind, row: 9 })]);
+  });
+});

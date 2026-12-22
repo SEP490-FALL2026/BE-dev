@@ -6,6 +6,7 @@ import { IdentityAccessApi } from '../../../identity-access/public/identity-acce
 import { RequestPartyEligibilityApi } from '../../../identity-access/public/request-party-eligibility.api';
 import { EmployeeNotFoundError } from '../../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { beneficiaryGrantRefusal } from '../../assignment/assignment.policy';
 import {
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
@@ -17,7 +18,6 @@ import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensi
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
-import { beneficiaryGrantRefusal } from './provisioning-grant.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
@@ -52,6 +52,11 @@ export class ProvisioningHolderService {
    */
   async lockPlanSwitchSource(tx: DbTx, probe: ProvisioningTaskRecord): Promise<void> {
     if (probe.kind !== 'GRANT' || !probe.requestId) return;
+    // In-place plan switch holds only employee FOR SHARE (tier 1) and never locks REVOKE (tier 3b) to avoid deadlock with ghost-seat batches.
+    if (probe.assignment.switchSourceAssignmentId !== null) {
+      await this.holdBeneficiaryOfTask(tx, probe.assignment.employeeId);
+      return;
+    }
     const switchSourceId = await this.grants.get().switchSourceOf(tx, probe.requestId);
     if (!switchSourceId) return;
     await this.holdBeneficiaryOfTask(tx, probe.assignment.employeeId);
@@ -123,7 +128,14 @@ export class ProvisioningHolderService {
   async personal(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    input: { requestId: string; employeeId: string; accountIdentifier: string | undefined; today: BusinessDate },
+    input: {
+      requestId: string;
+      employeeId: string;
+      accountIdentifier: string | undefined;
+      today: BusinessDate;
+      /** Inherited account of the source seat for an in-place plan switch: bypasses company-domain re-check (`QĐ-127e`). */
+      inheritedAccountIdentifier?: string;
+    },
   ): Promise<GrantHolder> {
     await this.organizationReads.lockEmployeeForShare(tx, input.employeeId);
     const employee = await this.organizationReads.getEmployee(input.employeeId, tx);
@@ -139,14 +151,18 @@ export class ProvisioningHolderService {
     }
 
     const mode = await this.frame.selfExecutionMode(actor, input.employeeId);
+    const accountIdentifier =
+      input.inheritedAccountIdentifier !== undefined
+        ? input.inheritedAccountIdentifier
+        : chooseAccount({
+            workEmail: employee.workEmail,
+            requested: input.accountIdentifier,
+            companyDomains: await this.organizationReads.getCompanyEmailDomains(tx),
+          });
 
     return {
       employeeId: input.employeeId,
-      accountIdentifier: chooseAccount({
-        workEmail: employee.workEmail,
-        requested: input.accountIdentifier,
-        companyDomains: await this.organizationReads.getCompanyEmailDomains(tx),
-      }),
+      accountIdentifier,
       kind: 'PERSONAL',
       reason: null,
       costCenterId: null,

@@ -15,7 +15,7 @@ operating-parameters, audit, notifications. Được dùng bởi: personnel, das
   người, hiện cạnh hồ sơ nghỉ việc (US-03-04 AC-24); personnel gọi. Tham số `filter.departmentId` (tùy chọn) chỉ giữ request
   gửi từ phòng đó — trưởng phòng đọc một thành viên (`personnel/department-member`); không có `filter` thì như cũ.
   `cancelForBeneficiaryGone(tx, SystemActor, { employeeId, scope })` (X0.7, `QĐ-110d`, `QĐ-110o`): **hệ thống** đóng Request còn mở của người đã
-  nghỉ/chuyển, trong giao dịch của bên gọi. `ALL_OPEN` (MF-2, mốc chặn) = mọi Request mở (trả phí, `K5`, đề xuất case B, Request tiếp tục, dòng nhóm);
+  nghỉ/chuyển, trong giao dịch của bên gọi. `ALL_OPEN` (MF-2, mốc chặn) = mọi Request mở (trả phí, `K5`, Request tiếp tục, dòng nhóm);
   `PAID_OLD_DEPARTMENT` (MF-3, ngày hiệu lực) = Request trả phí `GRANT`/`RENEWAL`/nhóm gửi từ phòng cũ. Chưa có tác vụ cấp chạy ⟹ `CANCELLED` với
   nguyên nhân `SYSTEM_BENEFICIARY_LEFT`/`SYSTEM_BENEFICIARY_TRANSFERRED` (không ai đóng, `cancelled_by_employee_id` rỗng), cam kết chưa chi về ngân
   sách, thông báo `REQUEST_CANCELLED_BENEFICIARY_GONE` (người gửi + Finance); có tác vụ cấp sống (Request `EXECUTING`, hoặc `RENEWAL` đã duyệt chờ tác vụ `EXTEND` ở `AWAITING_EXECUTION`, hoặc Request/dòng đã rút khi cấp lỗi và chờ IT đóng tác vụ ở `AWAITING_IT_CLOSE`) ⟹ không đụng, trả về `needsItCheck` và gửi
@@ -37,7 +37,7 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
 ## Bảng sở hữu
 
 - Request: `request_tickets`, `access_requests`, `access_request_beneficiaries`, `access_request_steps`, `approval_records`,
-  `access_request_proposals`, `access_request_assessments`, `access_request_replies`, `access_request_service_accounts` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn),
+  `access_request_replies`, `access_request_service_accounts` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn),
   `access_request_renewals`, `return_requests`. Nhóm: `access_request_lines`, `access_request_line_decisions`,
   `access_request_line_amounts`.
 - Chi tiêu: `request_budget_checks`, `request_budget_check_years`, `spend_batches`,
@@ -53,7 +53,7 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
 - Mở: `InvoiceDiscrepancyReferralListeners` (`requests.invoice-discrepancy-referral`, Listeners, RC-1, R-29) — phát ở `invoice-discrepancy/invoice-discrepancy-closure.service.ts` khi Finance đóng hồ sơ hóa đơn lệch với `OUT_OF_PROCESS_SUSPECTED`, trong transaction đóng, mang cả hai vế (số lượng, đơn giá gốc: hóa đơn và nơi so khớp) và số chênh VND. Bên đăng ký: `usage` (`SBF-08`, RC-2.1) — **chưa có**, nên lúc này sự kiện chưa tạo mục nào; listener ném lỗi hoàn tác việc đóng.
 - Mở: `RequestOutcomeListeners` (`requests.outcome`, Listeners) — chưa có bên đăng ký (rà soát của trưởng phòng mới, bên đăng ký duy nhất, đã gỡ ở MF3-A);
   phát qua `outcome/request-outcome.service.ts`. (R-49 / `TransferGraceHoldContributions` đã bỏ ở D2, D14-9: người chuyển phòng chờ IT thu hồi xong rồi mới gửi Request mới.)
-- Đăng ký vào licensing: `licensing.grant-request-gate` ← `grant/access-request-grant.listener.ts`;
+- Đăng ký vào licensing: `licensing.grant-request-gate` ← `grant/access-request-grant.listener.ts` (gồm `lockForInPlaceCompletion` và `confirmInPlaceScope` cho đổi gói tại chỗ cùng kỳ thuê bao `QĐ-127e`, hoàn cam kết gói cũ qua `SeatReleaseService.afterInPlaceSwitch` và ghi `PLAN_SWITCH_APPLIED` `mode: 'IN_PLACE'`);
   `licensing.revocation` ← `return-request/return-revocation.listener.ts` và `grant/seat-revocation.listener.ts` (G9-02: hoàn tất
   thu hồi `K1`/`K2` ⟹ giải phóng theo ngày khoản của Request cấp và Request tiếp tục của chuỗi, `grant/seat-release.*`; cấp `K2` muộn
   ⟹ giải phóng phần trước ngày cấp trong `grant/access-request-grant.listener.ts`). Request có _Thời gian dùng_ (`term_months`) không ghi ngày kết thúc:
@@ -68,8 +68,8 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
   ← `reassignment/approval-role.listener.ts` (hai listener chuyển bước nằm trong `RequestsWorkFacadeModule`). Chỉ còn
   một vai phê duyệt, `SPENDING_APPROVER` (grant): không approver dự phòng, không người thay thế (QĐ-93c).
 - Đăng ký vào `notifications.name-sources` (`NotificationNameContributions`, tên `requests.names`) ← `my-requests/request-notification-names.listener.ts`, khai ở `requests.module.ts`: REQUEST,
-  tên là `<Ứng dụng> – <Gói>` (gói đọc theo lô qua `CatalogApi.getPlanSummaries`, không đọc bảng catalog) hoặc tên phần mềm đề xuất khi chưa có gói (`MyRequestsRepo.softwareOf`, một truy vấn);
-  Request nhóm không có gói lẫn đề xuất thì vắng ⟹ câu dùng cụm chung.
+  tên là `<Ứng dụng> – <Gói>` (gói đọc theo lô qua `CatalogApi.getPlanSummaries`, không đọc bảng catalog);
+  Request nhóm chưa gắn gói thì vắng ⟹ câu dùng cụm chung.
 - Đăng ký vào budgets: `budgets.pending-spend` (Contributions `PendingSpendContributions`) ← `spend/pending-spend.listener.ts` (định nghĩa duy nhất của _Request đang chờ duyệt chi_, RV-10);
   `budgets.commitment-release-guard` ← `spend/commitment-release.listener.ts`; `budgets.commitment-request-facts` ←
   `spend/commitment-request-facts.listener.ts` (request, plan, người gửi, nhà cung cấp của một trang commitment, đọc theo lô).
@@ -77,7 +77,7 @@ Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. V
 ## Tầng trong module
 
 Đồ thị capability → capability của `requests` **không có vòng** (R6; `pnpm arch:capabilities --module requests`, gate
-`capability-graph`): 52 capability, 181 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
+`capability-graph`): 51 capability, 175 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
 cùng đồ thị gate dùng, không viết tay, và `scripts/verify/capability-graph.test.mjs` đọc bảng này so với lệnh (lệch thì test đỏ): có
 controller thì L3; còn lại, không import capability nào thì L0, chỉ import L0 thì L1, import ít nhất một L1 hoặc L2 thì L2.
 
@@ -85,12 +85,12 @@ controller thì L3; còn lại, không import capability nào thì L0, chỉ imp
 `plan-line` vào L1 "lõi nhánh" và `status` riêng một dòng chú thích; đồ thị cho thấy `spend` import `step-routing` và `plan-line`
 import `spend`, nên theo luật tầng chúng là L2, và `status` (không controller, không cạnh) là L0. Sửa bảng, không sửa lệnh. Owner xác nhận bảng này 31/10/2026.
 
-| Tầng | Capability                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Quy tắc                                               |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| L0   | `access-request` (lõi: bản ghi, repo, policy, types, errors, định tuyến, giá, `assessment-read.repo`, `withdrawal.policy`), `carried-over-rows` (nguồn dòng chuyển năm, D1), `grant-stage` (bảng giai đoạn cấp quyền, D1), `outcome`, `invoice-discrepancy` (hồ sơ hóa đơn lệch, RC-1), `invoice-task` (tác vụ nộp hóa đơn kỳ); `status` (cô lập: không import, không ai import, không controller; lệnh in `L0 (cô lập)`)                                                                                                        | không import capability nào của `requests` (gate)     |
-| L1   | lõi nhánh, không controller: `step-routing`, `request-draft`, `request-limits`, `year-start-commitments`, `request-reply`, `policy-cross-check`                                                                                                                                                                                                                                                                                                                                                                                  | chỉ import L0                                         |
-| L2   | dịch vụ dùng chung, không controller: `spend`, `request-intake`, `request-view`, `request-ticket`, `assessment`, `assessment-decision`, `catalog-link`, `reserve-confirmation`, `spend-effects`, `group-request`, `grant`, `request-end`, `spend-approval-view`, `my-requests`, `renewal-apply`, `repricing`, `plan-switch`                                                                                                                                                                                                      | import ít nhất một L1 hoặc L2, không vòng             |
-| L3   | use case lá, có controller: `proposal-review`, `budget-check`, `group-line-decisions`, `need-decision`, `need-decision-queue`, `request-history`, `assessment-queue`, `withdraw`, `spend-submission`, `spend-approval`, `request-submission`, `request-ticket-submission`, `request-ticket-view`, `cancellation`, `reassignment`, `return-request`, `timing`, `grant-queue`, `renewal-request`, `group-request-submission`, `line-closure`, `draft`, `sla`, `purchase-invoice`, `invoice-discrepancy-queue`, `invoice-task-read` | không ai import lên, trừ bốn ngoại lệ dưới đây (gate) |
+| Tầng | Capability                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Quy tắc                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| L0   | `access-request` (lõi: bản ghi, repo, policy, types, errors, định tuyến, giá, `withdrawal.policy`), `carried-over-rows` (nguồn dòng chuyển năm, D1), `grant-stage` (bảng giai đoạn cấp quyền, D1), `outcome`, `invoice-discrepancy` (hồ sơ hóa đơn lệch, RC-1), `invoice-task` (tác vụ nộp hóa đơn kỳ); `status` (cô lập: không import, không ai import, không controller; lệnh in `L0 (cô lập)`)                                                                                         | không import capability nào của `requests` (gate)     |
+| L1   | lõi nhánh, không controller: `step-routing`, `request-draft`, `request-limits`, `year-start-commitments`, `request-reply`, `policy-cross-check`                                                                                                                                                                                                                                                                                                                                           | chỉ import L0                                         |
+| L2   | dịch vụ dùng chung, không controller: `spend`, `request-intake`, `request-view`, `request-ticket`, `reserve-confirmation`, `spend-effects`, `group-request`, `grant`, `request-end`, `spend-approval-view`, `my-requests`, `renewal-apply`, `repricing`, `plan-switch`                                                                                                                                                                                                                    | import ít nhất một L1 hoặc L2, không vòng             |
+| L3   | use case lá, có controller: `budget-check`, `group-line-decisions`, `need-decision`, `need-decision-queue`, `request-history`, `withdraw`, `spend-submission`, `spend-approval`, `request-submission`, `request-ticket-submission`, `request-ticket-view`, `cancellation`, `reassignment`, `return-request`, `timing`, `grant-queue`, `renewal-request`, `group-request-submission`, `line-closure`, `draft`, `sla`, `purchase-invoice`, `invoice-discrepancy-queue`, `invoice-task-read` | không ai import lên, trừ bốn ngoại lệ dưới đây (gate) |
 
 **Số đo (30/10/2026).** Từ 24 capability, 82 cạnh, một vòng 19 capability → 36 capability, 111 cạnh, không vòng (sau khi tích hợp code dev A ngày 31/10/2026: 39 capability, 118 cạnh, thêm `need-decision-queue`, `my-requests`, `assessment-queue`, cả ba là L3 chỉ đọc, không ai import lên). Cạnh không tính cạnh
 vào `access-request` (29): 82; không tính thêm cạnh vào `outcome` (10): 72; không tính thêm cạnh vào `spend` (15): 57. **Mục tiêu "cạnh ≤ 50"
@@ -107,14 +107,12 @@ file; capability có controller không bị import trừ danh sách ngoại lệ
 - `sla`: hàng đợi chi hiện tuổi của việc đang chờ qua `sla-queue-age.service`, service này đọc repo nhắc và policy SLA của `sla`.
 
 **Một chiều, bằng cách nào.** Cạnh ngược gỡ bằng bốn cách: đưa kiểu/hằng xuống file của tầng thấp nhất cần chúng (`CancellationRefusal`,
-`DelegationRefusal`, `ENDED_STATES`, `SpendStage`, `AskRefusal`/`AnswerRefusal`/`ReviewRefusal` ở `spend.errors.ts`, kiểu bản ghi thẩm định
-`assessment-record.types.ts`); chuyển file về capability sở hữu; tách controller ra capability lá đặt tên theo use case; đưa dịch vụ điều
+`DelegationRefusal`, `ENDED_STATES`, `SpendStage`, `AskRefusal`/`AnswerRefusal`/`ReviewRefusal` ở `spend.errors.ts`, kiểu báo giá `quote.types.ts`); chuyển file về capability sở hữu; tách controller ra capability lá đặt tên theo use case; đưa dịch vụ điều
 phối lên tầng trên. `*.errors.ts` không import policy của capability khác (gate). Không đổi hành vi, route, mã lỗi, thứ tự khóa và
 transaction; thứ tự controller trong `requests-http.module.ts` giữ để `openapi.json` đúng byte.
 
-**`AccessRequestView` ở `request-view/` (L2).** View ghép trạng thái chi (`spend-status.service`) nên không ở L0 được; mười
-controller dùng nó import `request-view/`. `assessment-read.repo.ts` ở L0 là phần đọc bản ghi thẩm định mà lõi, `spend` và `request-view`
-cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
+**`AccessRequestView` ở `request-view/` (L2).** View ghép trạng thái chi (`spend-status.service`) nên không ở L0 được; các
+controller dùng nó import `request-view/`.
 
 ## Capability → file chính
 
@@ -122,12 +120,12 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
 
 - **Lõi và dùng chung (không controller)**
   - `access-request/` — `access-request.repo.ts` (writer duy nhất của `access_requests`, `access_request_beneficiaries`,
-    `access_request_steps`), `assessment-read.repo.ts`, `routing.policy.ts` + `routing-facts.service.ts` (định tuyến bước nhu cầu),
+    `access_request_steps`), `routing.policy.ts` + `routing-facts.service.ts` (định tuyến bước nhu cầu),
     `pricing.policy.ts` (`requestAmountOf`: giá tháng của thuê bao chính — gói chưa có thuê bao có giá thì giá tham chiếu của gói (`QĐ-113a`, `CatalogApi.getPlanPrice`, nguồn `PLAN_REFERENCE`) — nhân số tháng: `K2` tính theo tháng lịch (`calendarMonthsIn`), `K1` giữ tháng cuốn (`monthsBeginningIn`); `K1` năm cố định `12` tháng (`K1_ANNUAL_TERM_FIXED`) và từ chối hợp đồng nhân sự ngắn hơn 12 tháng tại biên (`K1_ANNUAL_CONTRACT_TOO_SHORT`); `K4` dùng giá lô còn trống mới nhất (`LicenseLotStockApi.newestFreeLotUnitPrice`) hoặc giá tham chiếu; Request tiếp tục có kỳ mới năm sau ⟹ 0 + `nextYearAmount`), `request-facts.service.ts` (từ chối gói gắn thiết bị `DEVICE_KEY`/`DEVICE_BUNDLED` bằng `422 ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE`), `need-decision.policy.ts`, `withdrawal.policy.ts`. Con: `open-request/`.
   - `outcome/` — `RequestOutcomeService`: mọi service kết thúc request phát `requests.outcome` qua đây.
   - `request-view/` — `AccessRequestView`: `access-request-query.service.ts`, `access-request.mapper.ts`, `pricing-view.service.ts` (`vendorChargeUntilRenewal` từ `vendor-charge.policy.ts`, trả ở `accessRequestGet` và `spendApprovalGet` khi kho hết `free === 0` và dòng cấp có kỳ cam kết 12 tháng; vắng khi còn Trống).
   - `request-intake/` — `AccessRequestService`: gửi một request cá nhân (draft, gia hạn và controller cùng gọi).
-  - Lỗi của checklist khi quyết định (`QĐ-111ap`; `PolicyChecklistApi` của `policies`, ánh xạ ở `policies/public/policy-checklist.http-errors.ts`) thành câu trả lời HTTP: 409 `POLICY.VERSION_CHANGED`, 422 `POLICY.CHECKLIST_INCOMPLETE`, `POLICY.CHECKLIST_HAS_NO`, và lý do thiếu thành `VALIDATION_ERROR`. Bước nhu cầu (`need-decision/`, `group-line-decisions/`) và xác nhận dùng dự phòng (`reserve-confirmation/`) nhận `checklist` trong body; `RETURN` đưa Request về người gửi (`AWAITING_REQUESTER_REVISION`, bản ghi phê duyệt `RETURNED`) và `request-intake/request-resubmission.service.ts` mở lại bước nhu cầu cho trưởng phòng (nhóm: các dòng chuyển sang bước mới) hoặc, cho đề xuất IT Admin trả về ở đánh giá (kể cả Request một bước), một bước đánh giá mới (`AccessRequestRepo.assessmentSentBack`, `reopenAssessmentStep`). Duyệt chi (`spend-approval/`, `group-line-decisions/`, lô), đánh giá (`assessment/`) cũng nhận `checklist`; phiên bản ngân sách (`budgets`), ghost seat và đẩy sớm (`optimization`) có checklist ở README của module đó.
+  - Lỗi của checklist khi quyết định (`QĐ-111ap`; `PolicyChecklistApi` của `policies`, ánh xạ ở `policies/public/policy-checklist.http-errors.ts`) thành câu trả lời HTTP: 409 `POLICY.VERSION_CHANGED`, 422 `POLICY.CHECKLIST_INCOMPLETE`, `POLICY.CHECKLIST_HAS_NO`, và lý do thiếu thành `VALIDATION_ERROR`. Bước nhu cầu (`need-decision/`, `group-line-decisions/`) và xác nhận dùng dự phòng (`reserve-confirmation/`) nhận `checklist` trong body; `RETURN` đưa Request về người gửi (`AWAITING_REQUESTER_REVISION`, bản ghi phê duyệt `RETURNED`) và `request-intake/request-resubmission.service.ts` mở lại bước nhu cầu cho trưởng phòng (nhóm: các dòng chuyển sang bước mới). Duyệt chi (`spend-approval/`, `group-line-decisions/`, lô) cũng nhận `checklist`; phiên bản ngân sách (`budgets`), ghost seat và đẩy sớm (`optimization`) có checklist ở README của module đó.
   - `request-reply/` (L1) — `request-reply.repo.ts` (writer duy nhất của `access_request_replies`, `returnFactsOf`), `request-reply.policy.ts` (`pendingHumanReturn`, `pendingSpendReturn` theo SPEC §7.9).
   - `request-ticket/` (L2) — `request-ticket.repo.ts` (writer duy nhất của `request_tickets`, `refsOf` theo lô), `request-ticket.policy.ts` (`MAX_TICKET_ITEMS`, `findDuplicates`, `openLimitRefusals`, `ticketStatusOf`, `orderByPosition`, `ticketSelection`), `request-ticket-order.policy.ts` (`orderByTicketPosition`, `processingOrder`, `restoreBodyOrder`), `request-ticket-detail-view.service.ts` (`assembleTicketView`), `request-ticket.dto.ts`.
   - `request-ticket-submission/` (L3) — `request-tickets.controller.ts` (`POST /request-tickets`), `request-ticket-submission.service.ts`, `request-ticket-precheck.service.ts` (kiểm cấp phiếu + mọi mục trước khi ghi hai pha theo `position`).
@@ -169,22 +167,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     chờ cấp xong rồi hoàn trả. Trưởng phòng giữ luật `BLOCKED`/`RESERVE_CONFIRMATION` kèm lý do. `canWithdraw` của `my-requests` dùng cùng
     policy. Hậu quả của việc rút (rời lô, giải phóng cam kết, hủy tác vụ) giữ nguyên.
   - `draft/` — bản nháp: lưu, liệt kê, gửi, xóa; `request-drafts.controller.ts`; `RequestDraftService`.
-  - `repricing/` — tính lại số tiền của Request theo ngày (QĐ-109e): `RepricingService` (giá thuê bao chính hoặc báo giá của IT Admin, tính theo `asOf`; Request giữ số tháng thì mỗi người một ngày kết thúc riêng qua `RequestTermEndsService`), `quote-pricing.policy.ts` (số tiền từ báo giá); `spend`, `spend-submission`, `group-request`, `assessment` gọi; chính sách giá dùng lõi `access-request` và thông tin giới hạn kỳ của Request.
-  - `assessment/` — thẩm định phần mềm ngoài catalog, đăng ký nội bộ, nối plan (US-05-06, US-05-18, US-05-20); hoàn tất và từ chối ở cổng nhận `checklist` của bước `1.3` (`AssessmentGate.judgeChecklist`, `QĐ-111ap`); `assessment-decision/` — `AssessmentDecisionService` chọn `REJECT` hay `RETURN` của `POST /access-requests/{id}/assessment/rejection`, `AssessmentReturnService` trả đề xuất về người gửi (`AWAITING_REQUESTER_REVISION`, bước đánh giá `CLOSED`, audit `ASSESSMENT_RETURNED`, thông báo `REQUEST_RETURNED` by `IT_ASSESSMENT`; không có bản ghi phê duyệt vì IT Admin chưa có vai ở `approval_records`);
-    `AssessmentQueryService` (đọc), `AssessmentService` (lưu), `AssessmentCompletionService`, `AssessmentRejectionService`, qua cổng chung
-    `AssessmentGate` (khóa đề xuất, kiểm acting IT Admin của phòng — ngoài ⟹ 403 `ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE`, không có
-    hàng chung — người thẩm định, bước của IT Admin); `AssessmentTermFitService` là chỗ duy nhất xét lại số tháng của đề xuất
-    theo kiểu cấp (QĐ-111i; K4 xóa tháng, K1 ngoài 1–12 ⟹ 422 `ASSESSMENT.TERM_NOT_FIT_KIND`): hoàn tất đánh giá dùng kiểu IT kết luận, `catalog-link/` (nối plan còn chép giá tháng của báo giá đã duyệt thành giá tham chiếu của gói `K1`/`K2` chưa có giá, `QĐ-113a`, `monthlyPriceOfQuote`)
-    dùng kiểu của gói được gắn khi khác kiểu đã kết luận; `ProposalService`,
-    `need-spend.service.ts`, `internal-registration.service.ts` (đăng ký nội bộ; `internalRegistrationBasis`, `registeredShapeOf`,
-    `actsForAssignee` ở `assessment.policy.ts`); `proposal-review/` — `proposals.controller.ts`. Đề xuất rút gọn (case B) cho gói của ứng dụng nội bộ (`INTERNAL`: mọi gói
-    là `K5`, miễn phí) không hoàn tất được vì kết thúc sẽ là trả phí và đi Người duyệt chi, trái QĐ-111d/QĐ-103p: `judgeCompletion(…, 'PLAN_ONLY', internalApplication)` ra `FREE_PLAN` trước mọi
-    ô thiếu ⟹ 409 `ASSESSMENT.SHORT_PROPOSAL_FREE_PLAN`, hàng đợi `readiness: FREE_PLAN`, `complete: false`; lối ra là IT thêm gói vào danh mục rồi từ chối `NOT_ELIGIBLE` kèm `alternativePlanId`
-    (người xin đi case A, Request nội bộ không phí đi thẳng IT).
-  - `catalog-link/` — nối Request đề xuất đã qua Người duyệt chi vào gói của danh mục (US-05-06 AC-4, AC-8; R-25): `CatalogLinkService` (khóa Request, gói phải có và ứng dụng chưa ngừng,
-    xét lại số tháng theo kiểu của gói qua `AssessmentTermFitService`, một dòng audit `ACCESS_REQUEST.CATALOG_LINKED`); đề xuất rút gọn (case B, QĐ-111a) chỉ nối được vào gói của chính ứng dụng nó
-    nêu, gói của ứng dụng khác ⟹ 422 `ACCESS_REQUEST.CATALOG_LINK_APPLICATION_MISMATCH` (QĐ-53c: phần mềm mới phải qua cổng mức kiểm soát), đề xuất phần mềm mới nối được vào mọi gói;
-    `CatalogLinkDepartmentListService` là ô tick `addToDepartmentList` (kiểm phạm vi IT Admin của phòng, rồi ghi danh sách phần mềm của phòng qua facade licensing, cùng transaction).
+  - `repricing/` — tính lại số tiền của Request theo ngày (QĐ-109e): `RepricingService` (giá thuê bao chính hoặc báo giá lịch sử đã lưu, tính theo `asOf`; Request giữ số tháng thì mỗi người một ngày kết thúc riêng qua `RequestTermEndsService`), `quote-pricing.policy.ts` (số tiền từ báo giá); `spend`, `spend-submission`, `group-request` gọi; chính sách giá dùng lõi `access-request` và thông tin giới hạn kỳ của Request.
   - `grant-queue/` — hàng cấp theo người của IT Admin (US-03-02, QĐ-111m): chỉ phòng trong phạm vi `getItAdminScope`, lọc `planId`/`state` (`WAITING`/`EXECUTING`/`DONE`, suy từ trạng thái Request hoặc dòng của người, không đọc bảng licensing), mỗi người có phòng và `execution` (tác vụ cấp qua `LicensingOpenGrantsApi.listGrantExecutionsOfRequests`, hành động theo `grantExecutionActions`); `cancellation/` — IT Admin đóng request của người đã nghỉ (US-03-04) và hệ thống đóng request của người đã nghỉ/chuyển (`beneficiary-gone-*`, X0.7).
   - Lịch sử Request theo vai, chỉ đọc (L3 `request-history/`, qd103-request-history-by-role): `GET /me/access-requests` (người gửi; `involvement`
     SENT/FOR_ME/ALL, người thụ hưởng Request nhóm chỉ thấy `myLine` của mình), `GET /departments/{id}/access-requests` (trưởng phòng hôm nay của
@@ -194,11 +177,8 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     `pageOf` theo `RequestScope`, `my-requests.repo.ts`, `my-requests-facts.repo.ts`). Chi tiết, thời gian, dòng nhóm và dòng thời gian
     dùng chung vị từ `canReadRequest` (`access-request.policy.ts`) qua `request-view/request-read-access.service.ts`: danh sách trả dòng nào
     thì chi tiết đọc được dòng đó; không đọc được ⟹ 404.
-  - Hai hàng chờ đọc theo vai, chỉ đọc, không khóa, không ghi (L3): `need-decision-queue/` — `GET /need-decisions`, bước chờ quyết nhu cầu của người đang được giao
-    (`need-decision-queue.service.ts`, `.repo.ts`, `.mapper.ts`); `assessment-queue/` — `GET /assessment-queue` (lọc `departmentId`; phòng ngoài phạm vi hành động ⟹ trang rỗng), việc thẩm định của IT Admin theo `getItAdminActingScope` (bỏ hàng chung;
-    `assessment-queue.service.ts`, `.repo.ts`, `.mapper.ts`); `GET /assessment-queue/departments` đếm đơn đang chờ theo phòng (`departmentCounts`, cùng định nghĩa "đang chờ" `openAssessmentsIn`);
-    `GET /assessment-decisions` các đơn đã hoàn tất hoặc bị từ chối ở cổng (`assessment-decisions.service.ts`, `.repo.ts`, `.mapper.ts`, `.dto.ts`); phạm vi IT Admin chung ở
-    `assessment-queue-reach.service.ts`. Đơn case B rút gọn (đề xuất nêu `existingApplicationId`) mang `scope: PLAN_ONLY`: chỉ đánh giá gói. `my-requests` và `need-decision-queue` đọc cột `policy` qua `requestPolicyJson` (không ép kiểu).
+  - Hàng chờ đọc theo vai, chỉ đọc, không khóa, không ghi (L3): `need-decision-queue/` — `GET /need-decisions`, bước chờ quyết nhu cầu của người đang được giao
+    (`need-decision-queue.service.ts`, `.repo.ts`, `.mapper.ts`). `my-requests` và `need-decision-queue` đọc cột `policy` qua `requestPolicyJson` (không ép kiểu).
 - **Request nhóm** (US-05-17)
   - `group-request/` — lõi nhóm: dòng từng người, phân bổ tiền, quyết định theo dòng, rút dòng, grant nhóm,
     `beneficiary-eligibility.policy.ts`; `group-line-decisions/` — `group-lines.controller.ts` và các service quyết định theo dòng (bước nhu cầu: `GroupNeedPreconditions`,
@@ -220,21 +200,19 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     số năm sau lưu lúc duyệt chi (R-39, R-46); `renewal.newExpectedEndDate` null khi không có ngày kết thúc.
 - **Hóa đơn mua, hồ sơ lệch** (PI-1, PI-2, RC-1)
   - `purchase-invoice/` — hóa đơn IT Admin nộp và Finance ký (`purchase-invoice.repo.ts` writer duy nhất của `purchase_invoices`, `purchase_invoice_documents`): hỗ trợ link `SUBSCRIPTION` kèm `seatPurchaseId` (bắt buộc cho lần mua thêm `K2`, từ chối link `REQUEST` bằng `422 PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED`) và `subscriptionLineIds` (hóa đơn kỳ tách theo dòng, chặn dòng đã có hóa đơn bằng `422 PURCHASE_INVOICE.LINE_ALREADY_INVOICED`), link `LICENSE_LOT`, nhãn `SEAT_PURCHASE`. `PurchaseInvoicePoolExpectationPolicy` tính số kỳ vọng kho `K2` (nhóm theo ngày mua, làm tròn 1 lần trên ngày); `PurchaseInvoiceConfirmationService` kiểm ngưỡng lệch 5 % trên tiền hàng chưa thuế và đánh dấu `NO_EXPECTED_AMOUNT` khi thiếu giá/kỳ vọng; `ConfirmationSettlementService` mở case `SBF-11a` (`EXPECTED_AMOUNT` / `PRICE_QUANTITY_EXCEPTION`) hoặc ghi nhận tiết kiệm thực tế gia hạn (`LicensingApi.recordRealisedSaving`) khi không có case.
-    - Ai nộp, nộp lại, thấy (`QĐ-118d`, `QĐ-118f`, Owner 28/11/2026; `subscription-link/`): hóa đơn gắn thuê bao (kỳ, gia hạn, `seatPurchaseId`, `subscriptionLineIds`) và hóa đơn lô `K4` `purpose` khác `REQUEST` **chỉ IT phụ trách thuê bao/lô nộp** (người khác, hoặc thuê bao/lô chưa có người phụ trách, `403 PURCHASE_INVOICE.NOT_RESPONSIBLE` ở preview, submit, resubmit; Super Admin không nộp). Nộp lại hóa đơn bị trả: người phụ trách **hiện tại** (kể cả khi Super Admin vừa đổi người), kiểm trước trạng thái; người cũ và IT thứ ba nhận `403 NOT_RESPONSIBLE`. Người phụ trách hiện tại cũng **đọc** hóa đơn đó (list và `GET /{id}`) và nhận thông báo `PURCHASE_INVOICE_RETURNED`/`CONFIRMED`; người nộp ban đầu vẫn đọc hóa đơn mình nộp. Hóa đơn theo Request (và lô mua cho Request) giữ theo phòng của Request; nộp lại chỉ người đã nộp (người khác `404 NOT_FOUND`).
+    - Ai nộp, nộp lại, thấy (QĐ-118d, QĐ-118f, QĐ-137): IT phụ trách nộp hóa đơn thuê bao và hóa đơn lô không gắn Request. Với hóa đơn lần mua, IT ghi lần mua trên đúng thuê bao cũng được xem trước và nộp. Hóa đơn lần mua bị trả có thể được nộp lại bởi người đã nộp hóa đơn đó hoặc IT phụ trách hiện tại. Hai người này nhận thông báo xác nhận hoặc trả hóa đơn, mỗi người một thông báo. Người chỉ ghi lần mua đọc được hóa đơn mình nộp, còn hóa đơn do IT phụ trách nộp không xuất hiện trong danh sách của họ và trả 404 khi đọc theo ID. Hóa đơn theo Request và lô mua cho Request theo phạm vi phòng, và chỉ người đã nộp được nộp lại.
   - `invoice-discrepancy/` (L0, không controller) — `invoice_discrepancy_cases`: `invoice-discrepancy.repo.ts` (writer duy nhất), `invoice-discrepancy-opening.service.ts` (mở một lần cho một hóa đơn, gọi từ chữ ký), `invoice-discrepancy-closure.service.ts` + `.policy.ts` (đóng với `OUT_OF_PROCESS_SUSPECTED` phát `InvoiceDiscrepancyReferralListeners`, hoặc đóng `EXCHANGE_RATE_LINE_PRICE_UPDATED` khi chênh tỷ giá/phí thẻ: gửi `SUBSCRIPTION_PRICE_REVIEW` tới R1, giải quyết cờ `invoiceVariance` qua `BudgetsApi.markPoolVarianceResolved`, và đánh giá tiết kiệm thực tế gia hạn nếu hóa đơn đủ điều kiện).
   - `invoice-discrepancy-queue/` — `GET /invoice-discrepancies`, `GET /invoice-discrepancies/{id}` (Finance, IT Admin theo `getItAdminScope`, D8), `POST /invoice-discrepancies/{id}/closure` (Finance): controller, dto, mapper, `-query.service`.
 - **Trạng thái, SLA, chuyển bước**
   - `status/` — chiếu audit event của request thành thông báo inbox (US-05-15); nhóm `rules/` là bảng luật sự kiện → thông báo. Luật `STEP_ASSIGNED`
     (người gây ra sự kiện không được báo): gửi lại sau _Trả về_ (`ACCESS_REQUEST.RESUBMITTED`, `status-rules-progress.policy.ts`) báo người giữ bước vừa mở lại —
-    IT Admin của bước đánh giá hoặc người giữ từng bước nhu cầu — với `cause = RESUBMITTED`; Request một bước gửi lại thì bước chi mở lại do
+    người giữ từng bước nhu cầu — với `cause = RESUBMITTED`; Request một bước gửi lại thì bước chi mở lại do
     `BUDGET_CHECKED` báo (`cause = SUBMITTED`). Bước chi mở trong lô (`VIA_HEAD`) báo Người duyệt chi bằng **một** `SPEND_BATCH_SUBMITTED` cho mỗi lô và người
     (`sentCount` = số bước mở cho họ, trừ chính trưởng phòng trình; `spend-submission/spend-batch-recorder.service.ts`, trong transaction gửi lô), không
     phải một `STEP_ASSIGNED` cho mỗi Request; bước chi mở khi trưởng phòng xác nhận dự phòng **riêng** (không nằm trong lô) báo `STEP_ASSIGNED` `cause = SPEND_SENT`
     (`ACCESS_REQUEST.RESERVE_CONFIRMED` có `via = CONFIRMATION`, hoặc `BUDGET_CHECKED` kiểm lại mà đủ số cơ sở). Mục của lô không định giá được
     (`ACCESS_REQUEST.SPEND_NOT_CHECKABLE`, `reason` như `PRICE_MISSING`) dừng tại lô và báo người yêu cầu + IT Admin phụ trách bằng `REQUEST_BUDGET_BLOCKED`; trưởng
-    phòng trình đọc kết quả ở `results[]` nên không được báo. Request một bước: trưởng phòng gửi đề xuất phần mềm mới (`ACCESS_REQUEST.ASSESSMENT_REQUESTED`,
-    `routingMode = ONE_STEP`) báo IT Admin giữ bước đánh giá `STEP_ASSIGNED` `IT_ASSESSMENT`/`SUBMITTED`; `ACCESS_REQUEST.ONE_STEP_PRICE_MISSING` báo
-    người yêu cầu + IT Admin phụ trách.
+    phòng trình đọc kết quả ở `results[]` nên không được báo. Request mới phần mềm ngoài catalog đã chuyển sang đề xuất `NEW_APPLICATION` (`department-tools/`, R2/R12).
   - `timing/` (thời gian từng bước, KPI-2), `sla/` (nhắc bước trễ, tồn đọng, nghẽn; US-05-09, US-05-10),
     `reassignment/` (chuyển bước khi tổ chức hoặc vai trò đổi, chờ có kiểm soát; US-05-11, US-05-12).
 
@@ -288,6 +266,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   không ghi khoản, không ghi audit; Request đã giữ khoản của năm đó không tính lại. Quét mọi Request trả phí của tổ chức theo lô 100 mỗi lần hỏi.
 - Phần năm sau đã lưu cho từng seat (`year-start-commitments/next-year-kept.listener.ts`, `YearStartKeptSeatsService`; redesign W8 B1): `requests` bind `NextYearKeptContributions` của `budgets`, trả cho mỗi seat đang đứng của một Request số lượt 01/01 sẽ giữ cho seat đó, theo cùng luật (`keptNumberOf`, `keptAmountOf`, `seatCountsOn`, `lastDayOfSeat` trong `year-start-commitments.policy.ts`; `YearStartCommitmentsRepo` nằm ở `RequestsWorkFacadeModule` để worker cũng có): người của Request nhóm lấy phần của chính họ (`access_request_line_amounts`), seat hết trước 01/01 cho 0, seat đóng giữa năm lấy số tháng tới ngày đóng. Chỉ đọc. Số này vào chi phí đang chạy năm `Y+1` của `budgets`.
 - Mọi kết thúc request phát `requests.outcome` trong cùng transaction; listener ném lỗi thì kết thúc bị hoàn tác.
+- Đổi gói tại chỗ trong cùng kỳ (`R9`, `SPEC-S 2.0`): `AccessRequestGrantGate` bổ sung `lockForInPlaceCompletion` và `confirmInPlaceScope` để khóa phạm vi tiền của chuỗi nguồn cùng `RQ-B` theo thứ tự id trước khi kết thúc `L`, rồi gọi `SeatReleaseService.lockInPlaceCommitments` → `afterGrant` → `settleOutcomeEffects` → `afterInPlaceSwitch`. Ở bước cuối lượt cam kết 01/01 (`YearStartCommitmentsService.step`), sau `repo.complete` và audit, phát `YearStartPassCompletedListeners` (`requests.year-start-pass-completed`) để `InPlaceSwitchYearStartListener` khóa tầng 9 một lượt (`SeatReleaseService.lockForYearStartCatchUp`) và hoàn bù `REVOKED` + `LATE_GRANT` cho các lần đổi tại chỗ đã hoàn tất từ `year-01-01` trước khi lượt tạo cam kết năm mới (§5.10).
 - Sweep chuyển bước: mỗi request một transaction, khóa theo id, chỉ ghi khi bảng định tuyến chỉ ra người khác người
   đang giữ; sweep SLA chỉ ghi nhắc, thông báo và audit, không đổi bước hay request (`public/*-sweep.api.ts`).
 
@@ -300,19 +279,18 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
 
 ## Request một bước và phòng không có trưởng phòng
 
-Định tuyến chốt lúc gửi (`access-request/routing.policy.ts`, năm ca; `QĐ-110i`, `QĐ-111bc`, R-43). Phòng không có trưởng phòng hiệu lực (kể cả
+Định tuyến chốt lúc gửi (`access-request/routing.policy.ts`, `QĐ-110i`, `QĐ-111bc`, R-43). Phòng không có trưởng phòng hiệu lực (kể cả
 khi đã ghi kế nhiệm cho ngày sau) thì: (1) Request trả phí của nhân viên **chờ** ở bước nhu cầu (`NO_DEPARTMENT_HEAD`, Request
-`WAITING_CONTROLLED`, Super Admin nhận cảnh báo), không đi một bước; (2) case B (đề xuất phần mềm ngoài danh mục) của nhân viên chờ như ca 1,
-không sang IT đánh giá vì chưa biết sẽ miễn phí hay trả phí; (3) trưởng phòng gửi cho chính mình đi `ONE_STEP` (`REQUESTER_IS_HEAD`), bước nhu
-cầu `NOT_REQUIRED` không có người giữ/SLA; (4) `K5` miễn phí đã có trong danh mục đi thẳng IT (`ONE_STEP`, `NO_DEPARTMENT_HEAD`), audit
-`ACCESS_REQUEST.NO_NEED_APPROVER` là cờ cho Super Admin; (5) phòng có trưởng phòng: bước nhu cầu giao cho trưởng phòng như cũ. Bảng chỉ cần biết
-chuỗi bước có bước chi hay không (trả phí và case B luôn có, `K5` không có).
+`WAITING_CONTROLLED`, Super Admin nhận cảnh báo), không đi một bước; (2) trưởng phòng gửi cho chính mình đi `ONE_STEP` (`REQUESTER_IS_HEAD`), bước nhu
+cầu `NOT_REQUIRED` không có người giữ/SLA; (3) `K5` miễn phí đã có trong danh mục đi thẳng IT (`ONE_STEP`, `NO_DEPARTMENT_HEAD`), audit
+`ACCESS_REQUEST.NO_NEED_APPROVER` là cờ cho Super Admin; (4) phòng có trưởng phòng: bước nhu cầu giao cho trưởng phòng như cũ. Bảng chỉ cần biết
+chuỗi bước có bước chi hay không (trả phí luôn có, `K5` không có).
 
 Phòng **mất** trưởng phòng khi Request `K5` đang chờ (hết kỳ, trưởng phòng nghỉ việc hay Super Admin ghi trống chức vụ): lượt xét lại bước
 (`StepReassignmentService`) chạy lại bảng trên dữ liệu hôm nay, và với `K5` nó nói "không ai cần quyết nhu cầu" (`needStepTarget`) nên bước nhu cầu
 (đang giữ hoặc đang chờ) kết thúc `NOT_REQUIRED` dòng 4, Request thành `ONE_STEP` lý do `NO_DEPARTMENT_HEAD`, chuỗi bước bỏ `NEED`, sang
 `AWAITING_EXECUTION` qua `SpendRoutingService.start` (audit `ACCESS_REQUEST.NO_NEED_APPROVER` giống Request gửi mới, thêm
-`ACCESS_REQUEST.STEP_NOT_REQUIRED` ở bước). Bước hết mở nên các lượt sau không đụng lại (chạy lại không ghi gì). Request trả phí và case B vẫn chờ
+`ACCESS_REQUEST.STEP_NOT_REQUIRED` ở bước). Bước hết mở nên các lượt sau không đụng lại (chạy lại không ghi gì). Request trả phí vẫn chờ
 (`QĐ-110i`). Khi đã ghi kế nhiệm bắt đầu ngày sau (`nextHeadPeriodOf`) thì `K5` đang chờ **chờ tiếp** `NO_DEPARTMENT_HEAD` qua khoảng giữa và chuyển sang
 người kế nhiệm ở `HEAD_PERIOD_START`, không kết thúc (`QĐ-110h`: việc đang chờ chuyển sang kế nhiệm; `StepTargetService`, `needStepTarget(…, { successorRecorded })`). Chỉ
 lượt xét lại đọc kế nhiệm; Request gửi mới vào khoảng giữa vẫn đi thẳng IT theo `routeNeedStep` (Owner chưa chọn đồng bộ, `OVERNIGHT-DECISIONS` D-53). Request `K5` của người xin **vừa trở thành** trưởng phòng (Super Admin đổi trưởng phòng) cũng kết thúc bước nhu cầu như trưởng phòng gửi cho chính mình: `NOT_REQUIRED` dòng 2, `ONE_STEP` lý do `REQUESTER_IS_HEAD`, sang `AWAITING_EXECUTION` với cờ `NO_NEED_APPROVER` (`QĐ-103p`, US-05-24; `needStepTarget(…, { chainHasSpendStep })`); Request trả phí của người đó vẫn chờ `NO_DEPARTMENT_HEAD` (Owner chưa chọn, `OVERNIGHT-DECISIONS` B2A-Q2).
@@ -336,8 +314,7 @@ cột/enum cũ, ngừng ghi hành vi cũ.
 Người xin **vừa thành** trưởng phòng (`REQUESTER_IS_HEAD`): Request cá nhân (không phải nhóm) đi một bước ở bốn thời điểm, và cả bốn qua một chỗ,
 `step-routing/requester-head-conversion.service.ts` (đánh dấu `ONE_STEP`, một dạng audit `ACCESS_REQUEST.STEP_NOT_REQUIRED` có `requesterBecameHead`, mỗi
 thời điểm một `trigger`): (a) listener `HEAD_PERIOD_START` khóa cả hàng đợi trình của phòng (`AWAITING_SPEND_SUBMISSION`) cùng bước nhu cầu và sweep xét lại
-hằng ngày (`StepRedeterminationSweepApi.sweep`) quét thêm hàng đợi trình đó; (b) hoàn tất đánh giá IT của đề xuất phần mềm mới (`enterAfterAssessment`);
-(c) gửi lại sau khi bị trả về (audit thêm `ACCESS_REQUEST.RESUBMITTED` có `oneStep`); (d) kết thúc bước nhu cầu khi bảng định tuyến nói không ai cần quyết.
+hằng ngày (`StepRedeterminationSweepApi.sweep`) quét thêm hàng đợi trình đó; (b) gửi lại sau khi bị trả về (audit thêm `ACCESS_REQUEST.RESUBMITTED` có `oneStep`); (c) kết thúc bước nhu cầu khi bảng định tuyến nói không ai cần quyết.
 Mỗi thời điểm tự hoàn tất theo cách riêng (mở bước chi, `route`, `start`). Request nhóm trả phí giữ nguyên; nhóm nội bộ miễn phí kết thúc bước nhu cầu như trước.
 
 Tìm định tuyến: `access-request/routing.policy.ts`; gửi lại: `request-intake/request-resubmission.service.ts`; khi mất trưởng phòng:

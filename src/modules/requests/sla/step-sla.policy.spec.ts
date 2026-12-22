@@ -171,10 +171,11 @@ describe('who is told that a step is late (US-05-09 AC-1, AC-4, AC-8, AC-9)', ()
     ]);
   });
 
-  it('QĐ-100j: does not tell the requester of any step but the need step, and keeps the superior of those', () => {
-    for (const stepKind of ['SPEND_APPROVAL', 'IT_ASSESSMENT'] as const) {
-      expect(recipientsOf({ ...alone, stepKind }).map((entry) => entry.role)).toEqual(['HOLDER', 'SUPERIOR']);
-    }
+  it('QĐ-100j: does not tell the requester of the spend step, and keeps the superior of that step', () => {
+    expect(recipientsOf({ ...alone, stepKind: 'SPEND_APPROVAL' }).map((entry) => entry.role)).toEqual([
+      'HOLDER',
+      'SUPERIOR',
+    ]);
   });
 
   it('names nobody twice when the Super Admin is also the superior', () => {

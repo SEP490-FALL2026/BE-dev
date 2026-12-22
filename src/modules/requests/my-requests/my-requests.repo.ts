@@ -3,7 +3,7 @@ import { fromDateColumn } from '../../../core/business-date';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { requestPolicyJson } from '../access-request/access-request.json';
-import { hasAssessmentStep, hasSpendStep } from '../access-request/access-request.policy';
+import { hasSpendStep } from '../access-request/access-request.policy';
 import type { NeedStepState, ReadableNeedWaitingReason } from '../access-request/access-request.types';
 import { needStepOfGroup } from '../group-request/group-withdrawal.policy';
 import { needStepOf } from './my-requests.policy';
@@ -20,6 +20,7 @@ const SELECT_ROW = {
   routingMode: true,
   oneStepReason: true,
   planId: true,
+  switchFromAssignmentId: true,
   termMonths: true,
   expectedEndDate: true,
   submittedAt: true,
@@ -61,12 +62,12 @@ function toRow(row: Row): MyRequestRow {
     requesterEmployeeId: row.requesterEmployeeId,
     departmentId: row.departmentId,
     planId: row.planId,
+    switchFromAssignmentId: row.switchFromAssignmentId,
     termMonths: row.termMonths,
     expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
     submittedAt: row.submittedAt,
     updatedAt: row.updatedAt,
     hasSpendStep: hasSpendStep(policy),
-    hasAssessmentStep: hasAssessmentStep(policy),
     withdrawalNeedStep: isGroup
       ? needStepOfGroup(
           row.steps.map((s) => ({
@@ -126,30 +127,16 @@ export class MyRequestsRepo {
   }
 
   /**
-   * What each of these Requests asks for, by id, in one read: the plan, and the name of the software proposed when it is not in the catalog (or the plan is
-   * not linked yet). A Request that does not exist is absent; the notification text names a Request by it.
+   * What each of these Requests asks for, by id, in one read: the plan. A Request that does not exist is absent; the notification text names a Request by it.
    */
   async softwareOf(requestIds: readonly string[]): Promise<Map<string, RequestedSoftware>> {
     if (requestIds.length === 0) return new Map();
     const rows = await this.prisma.accessRequest.findMany({
       where: { id: { in: [...requestIds] } },
-      select: { id: true, planId: true, proposal: { select: { softwareName: true } } },
+      select: { id: true, planId: true },
     });
 
-    return new Map(
-      rows.map((row) => [row.id, { planId: row.planId, proposedName: row.proposal?.softwareName ?? null }]),
-    );
-  }
-
-  /** What the person who proposed software that is not in the catalog called it, by request. */
-  async proposalNames(requestIds: readonly string[]): Promise<Map<string, string>> {
-    if (requestIds.length === 0) return new Map();
-    const rows = await this.prisma.accessRequestProposal.findMany({
-      where: { requestId: { in: [...requestIds] } },
-      select: { requestId: true, softwareName: true },
-    });
-
-    return new Map(rows.map((row) => [row.requestId, row.softwareName]));
+    return new Map(rows.map((row) => [row.id, { planId: row.planId }]));
   }
 }
 

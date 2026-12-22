@@ -64,11 +64,7 @@ describe('what a decision leads to', () => {
 });
 
 describe('what a decision of the need step leads to (US-05-04 AC-12, AC-16, US-06-14)', () => {
-  const asked = (
-    branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG' | 'NEW_SOFTWARE',
-    routingRow = 1,
-    hasSpendStep = true,
-  ) => ({
+  const asked = (branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG', routingRow = 1, hasSpendStep = true) => ({
     branch,
     routingRow,
     hasSpendStep,
@@ -80,8 +76,8 @@ describe('what a decision of the need step leads to (US-05-04 AC-12, AC-16, US-0
       requestState: 'AWAITING_EXECUTION',
       deciderRole: 'MANAGER',
     });
-    expect(needDecisionOutcome(asked('NEW_SOFTWARE', 2), approve)).toMatchObject({
-      requestState: 'AWAITING_IT_ASSESSMENT',
+    expect(needDecisionOutcome(asked('PAID_IN_CATALOG', 2), approve)).toMatchObject({
+      requestState: 'AWAITING_SPEND_SUBMISSION',
       deciderRole: 'SPENDING_APPROVER',
     });
     expect(needDecisionOutcome(asked('PAID_IN_CATALOG', 2), { decision: 'REJECT' })).toMatchObject({
@@ -92,7 +88,7 @@ describe('what a decision of the need step leads to (US-05-04 AC-12, AC-16, US-0
   });
 
   it('sends a returned request back to the person who sent it, whatever its branch, and refuses nothing for it', () => {
-    for (const branch of ['INTERNAL_FREE', 'PAID_IN_CATALOG', 'NEW_SOFTWARE'] as const) {
+    for (const branch of ['INTERNAL_FREE', 'PAID_IN_CATALOG'] as const) {
       expect(needDecisionOutcome(asked(branch, 1), { decision: 'RETURN' })).toEqual({
         approved: false,
         returned: true,

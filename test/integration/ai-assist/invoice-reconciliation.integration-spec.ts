@@ -196,4 +196,70 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       fileMismatch: false,
     });
   });
+
+  it('VD-28 exposes fileSource null on legacy snapshot, MODEL when reading populates rows[].file, and null when no row has file', async () => {
+    const legacyId = await insertInvoice(null);
+    const legacyRows = [
+      'quantity',
+      'unitPriceOriginal',
+      'net',
+      'deductibleTax',
+      'nonDeductibleTax',
+      'issuedOn',
+      'serviceMonth',
+    ].map((field) => ({
+      field,
+      entered: '1',
+      approved: null,
+      file: null,
+      mismatch: false,
+      fileMismatch: false,
+    }));
+    await h.ctx.sql.query(
+      `UPDATE purchase_invoices
+       SET state = 'CONFIRMED', decided_by_employee_id = $2, decided_at = now(), invoice_id = $3,
+           reconciliation_snapshot = $4::jsonb, reconciliation_snapshot_at = now()
+       WHERE id = $1`,
+      [legacyId, h.finance.employeeId, randomUUID(), JSON.stringify({ rows: legacyRows, flags: [] })],
+    );
+    expect(h.dataOf(await get(legacyId).expect(200))).toMatchObject({
+      reconciliation: { basis: 'AT_CONFIRMATION', fileSource: null },
+    });
+
+    const currentNoFileId = await insertInvoice(null);
+    expect(h.dataOf(await get(currentNoFileId).expect(200))).toMatchObject({
+      reconciliation: { basis: 'CURRENT', fileSource: null },
+    });
+
+    const currentModelId = await insertInvoice(null);
+    const docId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+                                         object_key, final_object_key, uploaded_by_app_user_id, purchase_invoice_id, attached_at)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'READY', 'vd28.pdf', 'application/pdf', 1024, $3, $4, $5, $6, now())`,
+      [docId, h.seed.organizationId, 'upload/' + docId, 'kept/' + docId, h.it1.appUserId, currentModelId],
+    );
+    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 1)', [currentModelId, docId]);
+    const readingFields = emptyInvoice();
+    readingFields.fields.quantity = { status: 'VERIFIED', value: '5' };
+    await h.ctx.sql.query(
+      `INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id,
+                                              kind, provider_mode, status, fields, created_at, finished_at)
+       VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', 'MODEL', 'COMPLETED', $5, now(), now())`,
+      [randomUUID(), h.seed.organizationId, docId, h.it1.appUserId, readingFields],
+    );
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'ON').expect(200);
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_FINANCE_RECONCILIATION_ENABLED',
+      'ON',
+    ).expect(200);
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_PROVIDER_MODE', 'MODEL').expect(
+      200,
+    );
+    expect(h.dataOf(await get(currentModelId).expect(200))).toMatchObject({
+      reconciliation: { basis: 'CURRENT', fileSource: 'MODEL' },
+    });
+  });
 });

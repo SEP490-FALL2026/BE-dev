@@ -80,6 +80,12 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       expect(mismatches).toEqual([]);
     });
 
+    it('VD-32 names the vendor seat reconciliation operation', () => {
+      expect(operations.find((operation) => operation.operationId === 'subscriptionLineSeatCorrection')?.summary).toBe(
+        'Reconcile the seat count of a subscription line with the vendor',
+      );
+    });
+
     it('every operation has a short summary of its own, not its operationId split into words', () => {
       const words = (id: string) => id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
       const problems = operations.flatMap((operation) => {
@@ -306,7 +312,14 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 505 with d1-so-lieu (B): added budgetCycleCarriedOverList.
       // 506 with the BM-10 form check.
       // 507 with D2 branch B: added departmentSuccessorCandidatesList.
-      expect(operations).toHaveLength(507);
+      // 508 with D1c Neon N2: added budgetAdjustmentRequestAttachmentDeclare.
+      // 509 with the BM-12 template for a budget version.
+      // 510 with BM-12 precheck.
+      // 516 with the three cycle attachment routes, the two cycle templates and the BM-13 check.
+      // 517 with D1c P2: added budgetCycleCeilingDocumentAiCheck.
+      // 507 with D3 A-req (R12): removed the 10 case-B proposal / assessment / catalog-link routes.
+      // D3-B adds the department cycle list and the review explanation attachment declaration.
+      expect(operations).toHaveLength(511);
       expect(missing).toEqual([]);
     });
 

@@ -3,7 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
 import type { PlanRevocationInfo, PlanSummary, PlanSummaryWithLogo, WorkspaceDuty } from '../public/catalog.types';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { readSimilarPlanIds } from './plan-cross-check.repo';
+import { readSimilarPlanIds, readTierLines } from './plan-cross-check.repo';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { escapeLikePattern } from '../../../core/search-key';
 import { searchKey } from '../vendor-dictionary/vendor-matcher.policy';
@@ -49,11 +49,11 @@ const toPlan = (row: PlanRow): PlanRecord => ({
   applicationKind: row.application.kind,
   name: row.name,
   provisioningType: row.provisioningType,
+  tier: row.tier,
   keyBinding: row.keyBinding,
   pricingModel: row.pricingModel,
   controlLevel: row.controlLevel,
   revocationNote: row.revocationNote,
-  dataLossOnRemoval: row.dataLossOnRemoval,
   sharingPolicy: row.sharingPolicy,
   hasAdminConsole: row.hasAdminConsole,
   referencePrice: referencePriceOf(row),
@@ -106,11 +106,11 @@ export class PlanRepo {
         name: input.name,
         normalizedName: searchKey(input.name),
         provisioningType: input.provisioningType,
+        tier: input.tier,
         keyBinding: input.keyBinding,
         pricingModel: input.pricingModel,
         controlLevel: input.controlLevel,
         revocationNote: input.revocationNote,
-        dataLossOnRemoval: input.dataLossOnRemoval,
         sharingPolicy: input.sharingPolicy,
         hasAdminConsole: input.hasAdminConsole,
         referencePriceMinor: input.referencePrice?.amountMinor ?? null,
@@ -130,6 +130,14 @@ export class PlanRepo {
 
     return this.find(id, tx);
   }
+
+  async lockSharedMany(tx: DbTx, ids: readonly string[]): Promise<PlanLookup[]> {
+    if (ids.length === 0) return [];
+    await tx.$queryRaw`SELECT id FROM plans WHERE id = ANY(${[...ids]}::uuid[]) ORDER BY id FOR SHARE`;
+    return this.findLookups(ids, tx);
+  }
+
+  tierLinesOf = readTierLines;
 
   /** The plans of the application, locked `FOR UPDATE` for the rest of the transaction, so a grant that holds one is waited for. */
   async lockOfApplication(tx: DbTx, applicationId: string): Promise<void> {
@@ -179,9 +187,9 @@ export class PlanRepo {
         ...(changes.provisioningType !== undefined ? { provisioningType: changes.provisioningType } : {}),
         ...(changes.keyBinding !== undefined ? { keyBinding: changes.keyBinding } : {}),
         ...(changes.pricingModel !== undefined ? { pricingModel: changes.pricingModel } : {}),
+        ...(changes.tier === undefined ? {} : { tier: changes.tier }),
         ...(changes.controlLevel !== undefined ? { controlLevel: changes.controlLevel } : {}),
         ...(changes.revocationNote !== undefined ? { revocationNote: changes.revocationNote } : {}),
-        ...(changes.dataLossOnRemoval !== undefined ? { dataLossOnRemoval: changes.dataLossOnRemoval } : {}),
         ...(changes.sharingPolicy !== undefined ? { sharingPolicy: changes.sharingPolicy } : {}),
         ...(changes.hasAdminConsole !== undefined ? { hasAdminConsole: changes.hasAdminConsole } : {}),
         ...referencePriceColumns(changes.referencePrice),
@@ -209,6 +217,7 @@ export class PlanRepo {
           id: row.id,
           name: row.name,
           provisioningType: row.provisioningType,
+          tier: row.tier,
           keyBinding: row.keyBinding,
           pricingModel: row.pricingModel,
           sharingPolicy: row.sharingPolicy,
@@ -237,6 +246,7 @@ export class PlanRepo {
       id: row.id,
       name: row.name,
       provisioningType: row.provisioningType,
+      tier: row.tier,
       keyBinding: row.keyBinding,
       pricingModel: row.pricingModel,
       sharingPolicy: row.sharingPolicy,
@@ -262,7 +272,6 @@ export class PlanRepo {
         applicationId: true,
         provisioningType: true,
         revocationNote: true,
-        dataLossOnRemoval: true,
         application: { select: { name: true, logoUrl: true } },
       },
     });
@@ -275,7 +284,6 @@ export class PlanRepo {
       applicationLogoUrl: row.application.logoUrl,
       provisioningType: row.provisioningType,
       revocationNote: row.revocationNote,
-      dataLossOnRemoval: row.dataLossOnRemoval,
     }));
   }
 
@@ -429,12 +437,12 @@ export class PlanRepo {
             keyBinding: true,
             pricingModel: true,
             controlLevel: true,
-            dataLossOnRemoval: true,
             sharingPolicy: true,
             hasAdminConsole: true,
             referencePriceMinor: true,
             referencePriceCurrency: true,
             referenceCommitmentMonths: true,
+            tier: true,
             createdAt: true,
             updatedAt: true,
             application: { select: { name: true, kind: true, logoUrl: true } },

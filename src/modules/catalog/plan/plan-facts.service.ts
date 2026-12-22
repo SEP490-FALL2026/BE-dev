@@ -12,9 +12,7 @@ import type {
   WorkspaceDuty,
 } from '../public/catalog.types';
 import { kpi3Percent } from './plan.policy';
-import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PlanRepo } from './plan.repo';
-import { PlanQuotePriceService } from './plan-quote-price.service';
 import { PlanUsageRepo } from './plan-usage.repo';
 import { notYetBlocked } from './vendor-admin/plan-vendor-admin.policy';
 import type { PlanLookup, WorkspaceMemberRecord } from './plan.types';
@@ -36,18 +34,7 @@ export class PlanFactsService implements ApplicationPlans {
     private readonly usage: PlanUsageRepo,
     private readonly identity: IdentityAccessApi,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly quotePrices: PlanQuotePriceService,
   ) {}
-
-  /** The monthly price of the approved quote of a case B request becomes the reference price of a K1 or K2 plan that has none (`QĐ-113a`); see `PlanQuotePriceService`. */
-  adoptQuotePrice(
-    actor: AuthenticatedPrincipal,
-    planId: string,
-    price: { amountMinor: bigint; currency: string },
-    tx: DbTx,
-  ): Promise<boolean> {
-    return this.quotePrices.adopt(actor, planId, price, tx);
-  }
 
   /** Replaces what is known of the usage of the plans of the organization with what one pass of the usage rules found (`KPI-3`). */
   replaceUsageRates(
@@ -73,6 +60,10 @@ export class PlanFactsService implements ApplicationPlans {
   /** The plan, locked `FOR SHARE` until the transaction ends so its kind cannot change meanwhile; null if absent. */
   lockShared(tx: DbTx, id: string): Promise<LockedPlan | null> {
     return this.plans.lockSharedLookup(tx, id);
+  }
+
+  lockSharedMany(tx: DbTx, ids: readonly string[]): Promise<LockedPlan[]> {
+    return this.plans.lockSharedMany(tx, ids);
   }
 
   /** Locks the application `FOR SHARE` before locking the plan `FOR SHARE` so retirement cannot commit in between. */
@@ -118,6 +109,14 @@ export class PlanFactsService implements ApplicationPlans {
   /** Declared emergency account identities for an application (`QĐ-104g`). */
   emergencyIdentitiesOfApplication(applicationId: string, tx?: DbTx): Promise<string[]> {
     return this.usage.findEmergencyIdentitiesOfApplication(applicationId, tx);
+  }
+
+  /** Working declared workspace admins of an application (`QĐ-147a`, `D21-11`). */
+  async workingDeclaredAdminsOfApplication(applicationId: string, tx?: DbTx): Promise<Set<string>> {
+    const today = await this.organizationReads.businessToday(new Date(), tx);
+    const employeeIds = await this.usage.findDeclaredAdminEmployeeIdsOfApplication(applicationId, today, tx);
+
+    return this.workingAdminsAmong(employeeIds, tx);
   }
 
   /** The plans with these ids as `LockedPlan`s without a lock, in one read. */

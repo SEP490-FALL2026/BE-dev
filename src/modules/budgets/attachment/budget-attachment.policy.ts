@@ -1,4 +1,9 @@
 import type { SupportedFileFormat } from '../../../infrastructure/object-storage/file-signature';
+import type { BusinessDate } from '../../../core/business-date';
+import { BudgetCycleLockedError, BudgetCycleYearPastError } from '../budget/budget.errors';
+import { yearHasEnded } from '../budget/budget.policy';
+import { cycleStateOf } from '../cycle/cycle.policy';
+import type { CycleRecord } from '../cycle/cycle.repo';
 import {
   BudgetAttachmentFileInvalidError,
   BudgetAttachmentTooLargeError,
@@ -7,6 +12,21 @@ import {
 
 export const ALLOWED_EXTENSIONS = ['pdf', 'xlsx', 'docx', 'csv', 'png', 'jpg', 'jpeg'] as const;
 export type AllowedExtension = (typeof ALLOWED_EXTENSIONS)[number];
+export type CycleAttachmentTarget = 'CYCLE' | 'CYCLE_FORM';
+export const CEILING_EXTENSIONS = ['xlsx', 'pdf'] as const;
+
+export function isCycleAttachmentTarget(target: string): target is CycleAttachmentTarget {
+  return target === 'CYCLE' || target === 'CYCLE_FORM';
+}
+
+export function assertCycleAttachmentWritable(
+  cycle: CycleRecord,
+  today: BusinessDate,
+  target: CycleAttachmentTarget,
+): void {
+  if (yearHasEnded(cycle.year, today)) throw new BudgetCycleYearPastError(cycle.year);
+  if (target === 'CYCLE' && cycleStateOf(cycle, today) === 'LOCKED') throw new BudgetCycleLockedError(cycle.year);
+}
 
 export const EXTENSION_MIME_MAP: Record<AllowedExtension, string> = {
   pdf: 'application/pdf',
@@ -73,6 +93,7 @@ export function assertFileAllowed(input: {
   contentType: string;
   sizeBytes: number;
   maxBytes: number;
+  allowedExtensions?: readonly AllowedExtension[];
 }): { fileName: string; contentType: string } {
   const trimmedName = input.fileName.trim();
   if (
@@ -94,13 +115,14 @@ export function assertFileAllowed(input: {
   }
 
   const ext = extensionOf(trimmedName) as AllowedExtension;
-  if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    throw new BudgetAttachmentTypeNotAllowedError(ALLOWED_EXTENSIONS);
+  const allowed = input.allowedExtensions ?? ALLOWED_EXTENSIONS;
+  if (!allowed.includes(ext)) {
+    throw new BudgetAttachmentTypeNotAllowedError(allowed);
   }
 
   const expectedMime = EXTENSION_MIME_MAP[ext];
   if (input.contentType.toLowerCase() !== expectedMime) {
-    throw new BudgetAttachmentTypeNotAllowedError(ALLOWED_EXTENSIONS);
+    throw new BudgetAttachmentTypeNotAllowedError(allowed);
   }
 
   return { fileName: trimmedName, contentType: expectedMime };
@@ -130,4 +152,13 @@ export function budgetRecordView(params: {
   }
 
   return 'NONE';
+}
+
+/** Finance and the head of the requesting Cost Center read ASK attachments; the spending approver does not (SPEC §4.6, C-25). */
+export function canReadAdjustmentRequestAttachment(params: {
+  isFinance: boolean;
+  headedCostCenterIds: readonly string[];
+  requestCostCenterId: string;
+}): boolean {
+  return params.isFinance || params.headedCostCenterIds.includes(params.requestCostCenterId);
 }

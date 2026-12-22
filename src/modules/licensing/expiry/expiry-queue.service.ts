@@ -162,7 +162,6 @@ export class ExpiryQueueService {
             applicationId: plan.applicationId,
             applicationName: plan.applicationName,
             provisioningType: plan.provisioningType,
-            dataLossOnRemoval: plan.dataLossOnRemoval,
           },
           expectedEndDate: row.right.expectedEndDate,
           daysOverdue: daysOverdue(row.right.expectedEndDate, today),

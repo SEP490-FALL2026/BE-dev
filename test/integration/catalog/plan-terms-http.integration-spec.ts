@@ -122,6 +122,7 @@ describe('plan terms and review alerts over HTTP (integration, real PostgreSQL)'
           applicationId: application.id,
           name: unique('Plan'),
           provisioningType: type,
+          ...(type === 'K2' ? { tier: 'Team' } : {}),
           ...(type === 'K5' ? {} : { ...pricingOfBody(type, setup.pricing ?? 'PER_SEAT'), controlLevel: 'FULL' }),
         })
         .expect(201),

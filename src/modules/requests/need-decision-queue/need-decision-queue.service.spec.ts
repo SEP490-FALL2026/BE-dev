@@ -39,7 +39,6 @@ const makeRow = (requestId: string, stepId: string): NeedQueueRow =>
       amountMinor: 100000n,
       amountCurrency: 'VND',
       policy: {},
-      proposal: null,
       renewal: null,
       beneficiaries: [{ employeeId: 'emp-1' }],
       _count: { beneficiaries: 1 },
@@ -79,6 +78,7 @@ function createHarness() {
     wireView as unknown as SpendWireViewService,
     deadlines as unknown as StepDueOnService,
     tickets as unknown as RequestTicketRepo,
+    { briefsOf: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return { service, steps, tickets };

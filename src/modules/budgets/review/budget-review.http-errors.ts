@@ -8,6 +8,7 @@ import {
   BudgetReviewLineNotFoundError,
   BudgetReviewMonthNotEndedError,
   BudgetReviewNoBudgetError,
+  BudgetReviewNeedsFormInvalidError,
   BudgetReviewNotAskedError,
   BudgetReviewNotAwaitingError,
   BudgetReviewNotFoundError,
@@ -26,6 +27,9 @@ const refuse = (
 
 /** Maps the errors of the review routes to their HTTP answers; the others are the budgets' own. */
 export function toBudgetReviewApiException(error: unknown): unknown {
+  if (error instanceof BudgetReviewNeedsFormInvalidError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_REVIEW.NEEDS_FORM_INVALID', error.message, error.details);
+  }
   if (error instanceof BudgetReviewNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET_REVIEW.NOT_FOUND', error.message);
   }
@@ -84,6 +88,9 @@ const example = (error: Error) => errorExampleOf(toBudgetReviewApiException(erro
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const BUDGET_REVIEW_ERROR_EXAMPLES = {
+  NEEDS_FORM_INVALID: example(
+    new BudgetReviewNeedsFormInvalidError({ problems: [{ kind: 'FORM_REQUIRED' }], truncated: false }),
+  ),
   NOT_FOUND: example(new BudgetReviewNotFoundError()),
   NOT_A_QUARTER_MONTH: example(new BudgetReviewNotQuarterError(5)),
   MONTH_NOT_ENDED: example(new BudgetReviewMonthNotEndedError(2026, 9)),

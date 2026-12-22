@@ -19,8 +19,7 @@ export interface TodayFacts {
 /**
  * Who each kind of step would be given on today's data, by running the routing tables that gave it in the first place on the
  * facts of today (`FR-3.16`, `US-05-12`). No table of its own: the need step is `routeNeedStep` on the department the
- * requester is in now, the spend step `routeSpendStep`, and the assessment goes to the IT Admin in charge of the department of the
- * requester. A person who has left holds nothing, whether or not they are still named, which is also what the spend step is given
+ * requester is in now, and the spend step is `routeSpendStep`. A person who has left holds nothing, whether or not they are still named, which is also what the spend step is given
  * from (`FR-3.16` last sentence).
  */
 @Injectable()
@@ -30,18 +29,6 @@ export class StepTargetService {
     private readonly identity: IdentityAccessApi,
     private readonly routing: RoutingFactsService,
   ) {}
-
-  async assessmentTarget(tx: DbTx, departmentId: string): Promise<string | null> {
-    const acting = (
-      await this.organizationReads.itAdminsActingFor(
-        [departmentId],
-        (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
-        tx,
-      )
-    ).get(departmentId);
-
-    return acting?.defaultAssignee ?? null;
-  }
 
   /**
    * The spending approver now, leaving out one who has left the company. With `forShare` the row of the grant is locked until the
@@ -128,19 +115,6 @@ export class StepTargetService {
           ? { assigneeEmployeeId: assignment.assigneeEmployeeId, routingRow: null }
           : { assigneeEmployeeId: null, reason: assignment.reason };
       }
-      case 'IT_ASSESSMENT': {
-        const acting = (
-          await this.organizationReads.itAdminsActingFor(
-            [request.departmentId],
-            (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
-            tx,
-          )
-        ).get(request.departmentId);
-
-        return acting?.defaultAssignee
-          ? { assigneeEmployeeId: acting.defaultAssignee, routingRow: null }
-          : { assigneeEmployeeId: null, reason: 'NO_IT_ADMIN_IN_CHARGE' };
-      }
     }
   }
 
@@ -161,7 +135,7 @@ export class StepTargetService {
 
   /**
    * The department the need step is routed for. Only a request for internal software with no fee follows where its requester is now,
-   * or keeps the one it was sent for when they have none (`FR-3.16`); a paid request, a proposal of new software and a service account
+   * or keeps the one it was sent for when they have none (`FR-3.16`); a paid request and a service account
    * keep the department they were sent for whoever moves (`QĐ-90b`, `QĐ-86c`).
    */
   private async needDepartment(tx: DbTx, request: ReassignableRequest, today: BusinessDate): Promise<string> {

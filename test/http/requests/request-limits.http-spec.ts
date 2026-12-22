@@ -29,17 +29,8 @@ describe('the forms that send a request for new access take no GH-3 reason (http
       .set('Authorization', bearer(principal(['EMPLOYEE'])))
       .send(body);
 
-  const proposal = {
-    softwareName: 'Tool',
-    homepageUrl: 'https://example.test',
-    purpose: 'Work',
-    dataDescription: 'None',
-    expectedUsers: 1,
-  };
-
   describe.each([
     ['accessRequestSubmit', '/api/v1/access-requests', { planId: ID, businessReason: 'Work' }],
-    ['accessRequestPropose', '/api/v1/access-requests/proposals', proposal],
     [
       'accessRequestRenewalSubmit',
       '/api/v1/access-requests/renewals',

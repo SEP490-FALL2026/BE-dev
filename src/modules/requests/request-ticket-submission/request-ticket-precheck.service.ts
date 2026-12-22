@@ -23,8 +23,8 @@ import {
   type TicketPartyCheck,
 } from '../request-intake/access-request.service';
 import { openRequestOfPlan } from '../request-limits/request-limits.policy';
-import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
-import { findDuplicates, openLimitRefusals, orderByPosition } from '../request-ticket/request-ticket.policy';
+import { RequestLimitsService } from '../request-limits/request-limits.service';
+import { findDuplicates, orderByPosition } from '../request-ticket/request-ticket.policy';
 import type { TicketItemRefusal } from '../request-ticket/request-ticket.types';
 
 export interface TicketPrecheckResult {
@@ -100,32 +100,10 @@ function applyDuplicateRefusals(entries: readonly CheckedEntry[], refusals: Map<
   }
 }
 
-function applyWeeklyLimitRefusals(
-  entries: readonly CheckedEntry[],
-  sentThisWeek: number,
-  weeklyLimit: number,
-  resetsOn: TicketItemRefusal['resetsOn'],
-  refusals: Map<number, TicketItemRefusal>,
-): void {
-  const overLimit = openLimitRefusals({
-    sentThisWeek,
-    weeklyLimit,
-    items: entries.map((entry) => ({
-      position: entry.position,
-      refused: refusals.has(entry.position),
-      exempt: false,
-    })),
-  });
-  for (const position of overLimit) {
-    const entry = entries[position - 1];
-    refusals.set(position, { position, planId: entry.body.planId, reason: 'OPEN_LIMIT_REACHED', resetsOn });
-  }
-}
-
 /**
  * Evaluates every item of a ticket in position order under the sender/department locks without writing any rows.
  * Refusal precedence per item: plan error -> NOT_PAID_IN_CATALOG -> HAS_ACCESS -> term -> HAS_OPEN_REQUEST ->
- * DUPLICATE_IN_TICKET -> OPEN_LIMIT_REACHED.
+ * DUPLICATE_IN_TICKET -> DUPLICATE_APPLICATION_IN_TICKET.
  */
 @Injectable()
 export class RequestTicketPrecheckService {
@@ -139,7 +117,6 @@ export class RequestTicketPrecheckService {
     actor: AuthenticatedPrincipal,
     party: TicketPartyCheck,
     items: readonly SubmitBodyDto[],
-    limitSettings: LimitSettings,
   ): Promise<TicketPrecheckResult> {
     const refusals = new Map<number, TicketItemRefusal>();
     const entries: CheckedEntry[] = [];
@@ -159,7 +136,7 @@ export class RequestTicketPrecheckService {
       entries.push({ position, body, facts: checked.facts });
     }
 
-    await this.applyLimitAndDuplicateRefusals(tx, actor, party, entries, limitSettings, refusals);
+    await this.applyLimitAndDuplicateRefusals(tx, actor, entries, refusals);
     const orderedRefusals = orderByPosition([...refusals.values()]);
     const accepted =
       orderedRefusals.length > 0
@@ -174,12 +151,10 @@ export class RequestTicketPrecheckService {
   private async applyLimitAndDuplicateRefusals(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    party: TicketPartyCheck,
     entries: readonly CheckedEntry[],
-    limitSettings: LimitSettings,
     refusals: Map<number, TicketItemRefusal>,
   ): Promise<void> {
-    const limits = await this.limits.factsOf(tx, actor.employeeId, party.now);
+    const limits = await this.limits.factsOf(tx, actor.employeeId);
 
     for (const entry of entries) {
       if (refusals.has(entry.position)) continue;
@@ -200,6 +175,5 @@ export class RequestTicketPrecheckService {
 
     applyDuplicateRefusals(entries, refusals);
     applyDuplicateApplicationRefusals(entries, refusals);
-    applyWeeklyLimitRefusals(entries, limits.sentThisWeek, limitSettings.weeklyLimit, limits.resetsOn, refusals);
   }
 }

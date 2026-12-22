@@ -147,6 +147,11 @@ export class AnalysisInvocationService {
       for (const row of [...running, ...(await this.work.expirePending(tx))]) {
         if (row.errorCode) await this.queue.retry(row, row.errorCode, tx);
       }
+      await this.invocations.expireStuckCeiling(
+        tx,
+        new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
+        at,
+      );
     });
   }
 }

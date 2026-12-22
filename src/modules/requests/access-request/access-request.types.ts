@@ -22,12 +22,10 @@ export type AccessRequestState =
   | 'PENDING'
   | 'WAITING_CONTROLLED'
   | 'AWAITING_EXECUTION'
-  | 'AWAITING_IT_ASSESSMENT'
   | 'AWAITING_SPEND_SUBMISSION'
   | 'AWAITING_SPEND_DECISION'
   | 'AWAITING_REQUESTER_REVISION'
   | 'REJECTED'
-  | 'IT_REJECTED'
   | 'EXECUTING'
   | 'COMPLETED'
   | 'FAILED'
@@ -296,7 +294,6 @@ export const HELD_ROUTING_ROWS = [1, 5, 9] as const;
 /** The states a request ends in: nothing is left to do for anybody (not `DRAFT`, which is not a request yet). */
 export const ENDED_STATES: readonly AccessRequestState[] = [
   'REJECTED',
-  'IT_REJECTED',
   'COMPLETED',
   'FAILED',
   'WITHDRAWN',

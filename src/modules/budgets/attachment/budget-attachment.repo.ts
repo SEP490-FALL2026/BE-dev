@@ -20,6 +20,7 @@ export class BudgetAttachmentRepo {
       objectKey: string;
       uploadedByEmployeeId: string;
       versionId?: string | null;
+      cycleId?: string | null;
     },
   ): Promise<BudgetAttachmentRecord> {
     const row = await tx.budgetAttachment.create({
@@ -33,6 +34,7 @@ export class BudgetAttachmentRepo {
         objectKey: data.objectKey,
         uploadedByEmployeeId: data.uploadedByEmployeeId,
         versionId: data.versionId ?? null,
+        cycleId: data.cycleId ?? null,
       },
     });
 
@@ -121,6 +123,17 @@ export class BudgetAttachmentRepo {
     });
   }
 
+  countAttachedCeiling(tx: DbTx, cycleId: string, extension: string): Promise<number> {
+    return tx.budgetAttachment.count({
+      where: {
+        cycleId,
+        target: 'CYCLE',
+        status: 'ATTACHED',
+        fileName: { endsWith: `.${extension}`, mode: 'insensitive' },
+      },
+    });
+  }
+
   async countAttachedByProposal(tx: DbTx, proposalId: string): Promise<number> {
     return tx.budgetAttachment.count({
       where: {
@@ -140,7 +153,7 @@ export class BudgetAttachmentRepo {
     });
   }
 
-  async markAttachedVersion(tx: DbTx, id: string, finalObjectKey: string, attachedAt: Date): Promise<void> {
+  async markAttached(tx: DbTx, id: string, finalObjectKey: string, attachedAt: Date): Promise<void> {
     await tx.budgetAttachment.update({
       where: { id },
       data: {
@@ -160,6 +173,56 @@ export class BudgetAttachmentRepo {
         attachedAt,
       },
     });
+  }
+
+  async markAttachedAdjustmentRequest(
+    tx: DbTx,
+    id: string,
+    adjustmentRequestId: string,
+    attachedAt: Date,
+  ): Promise<void> {
+    await tx.budgetAttachment.update({
+      where: { id },
+      data: {
+        status: 'ATTACHED',
+        adjustmentRequestId,
+        attachedAt,
+      },
+    });
+  }
+
+  /** Reads the owning Cost Center of an ADJUSTMENT_REQUEST attachment through the relation (SPEC §4.6). */
+  async findAdjustmentRequestCostCenterId(attachmentId: string): Promise<string | null> {
+    const row = await this.prisma.budgetAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { adjustmentRequest: { select: { costCenterId: true } } },
+    });
+
+    return row?.adjustmentRequest?.costCenterId ?? null;
+  }
+
+  async attachToReviewLine(tx: DbTx, id: string, reviewLineId: string, attachedAt: Date): Promise<void> {
+    await tx.budgetAttachment.update({
+      where: { id },
+      data: { status: 'ATTACHED', reviewLineId, attachedAt },
+    });
+  }
+
+  async activeOfReviewLines(lineIds: readonly string[], tx?: DbTx): Promise<BudgetAttachmentRecord[]> {
+    if (lineIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).budgetAttachment.findMany({
+      where: { reviewLineId: { in: [...lineIds] }, target: 'REVIEW_EXPLANATION', status: 'ATTACHED' },
+      orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toRecord);
+  }
+
+  async findReviewLineCostCenterId(attachmentId: string): Promise<string | null> {
+    const row = await this.prisma.budgetAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { reviewLine: { select: { costCenterId: true } } },
+    });
+    return row?.reviewLine?.costCenterId ?? null;
   }
 
   async markRemoved(tx: DbTx, id: string, removedByEmployeeId: string, removedAt: Date): Promise<void> {
@@ -223,10 +286,21 @@ export class BudgetAttachmentRepo {
     versionId: string,
     pagination: { skip: number; take: number },
   ): Promise<{ items: BudgetAttachmentRecord[]; totalItems: number }> {
+    return this.pageAttached({ versionId }, pagination);
+  }
+
+  pageByCycle(cycleId: string, pagination: { skip: number; take: number }) {
+    return this.pageAttached({ cycleId }, pagination);
+  }
+
+  private pageAttached(
+    parent: { versionId: string } | { cycleId: string },
+    pagination: { skip: number; take: number },
+  ): Promise<{ items: BudgetAttachmentRecord[]; totalItems: number }> {
     return this.prisma.$transaction(
       async (tx) => {
         const where = {
-          versionId,
+          ...parent,
           status: { in: ['ATTACHED' as const, 'REMOVED' as const] },
         };
         const items = await tx.budgetAttachment.findMany({
@@ -307,6 +381,9 @@ function toRecord(row: Prisma.BudgetAttachmentGetPayload<object>): BudgetAttachm
     uploadedByEmployeeId: row.uploadedByEmployeeId,
     proposalId: row.proposalId,
     versionId: row.versionId,
+    adjustmentRequestId: row.adjustmentRequestId,
+    cycleId: row.cycleId,
+    reviewLineId: row.reviewLineId,
     attachedAt: row.attachedAt,
     removedAt: row.removedAt,
     removedByEmployeeId: row.removedByEmployeeId,

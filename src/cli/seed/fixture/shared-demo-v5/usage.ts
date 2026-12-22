@@ -18,12 +18,12 @@ const CHATGPT_WINDOWS = [
   [45, 16],
   [15, 1],
 ] as const;
-const CHATGPT_MEMBERS = ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2'].map((code) => row(code, null));
+const CHATGPT_MEMBERS = ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2', 'NV-ENG3'].map((code) => row(code, null));
 const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
-  [amount('NV-ITA1', 1000), amount('NV-FIN1', 1000), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-FIN1', 0), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 0), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
 ];
 
 /*

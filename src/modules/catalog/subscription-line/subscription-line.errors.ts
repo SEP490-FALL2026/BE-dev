@@ -167,3 +167,10 @@ export class SubscriptionLinePeriodStillDraftError extends Error {
     this.name = 'SubscriptionLinePeriodStillDraftError';
   }
 }
+
+export class SubscriptionTierMismatchError extends Error {
+  constructor() {
+    super('The active lines of a subscription period must have the same tier.');
+    this.name = 'SubscriptionTierMismatchError';
+  }
+}

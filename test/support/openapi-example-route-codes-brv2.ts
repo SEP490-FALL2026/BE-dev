@@ -9,6 +9,11 @@ type RouteCodes = Readonly<Record<string, Partial<Record<RouteErrorStatus, reado
 
 // L2 review
 const L2_REVIEW: RouteCodes = {
+  budgetReviewExplanationAttachmentDeclare: {
+    '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+    '409': ['BUDGET_ATTACHMENT.LIMIT_REACHED', 'FINANCE.SETUP_INCOMPLETE'],
+    '422': ['BUDGET_ATTACHMENT.FILE_INVALID', 'BUDGET_ATTACHMENT.TOO_LARGE', 'BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED'],
+  },
   budgetReviewPeriodSignChallengeCreate: {
     '404': ['BUDGET_REVIEW.NOT_FOUND'],
     '409': ['BUDGET_REVIEW.ALREADY_SIGNED', 'CONFIRMATION.NO_LOGIN_EMAIL'],
@@ -18,6 +23,11 @@ const L2_REVIEW: RouteCodes = {
 
 // L3 transfer
 const L3_TRANSFER: RouteCodes = {
+  budgetAdjustmentRequestAttachmentDeclare: {
+    '403': ['BUDGET.NOT_YOUR_COST_CENTER'],
+    '409': ['BUDGET_ATTACHMENT.LIMIT_REACHED', 'FINANCE.SETUP_INCOMPLETE'],
+    '422': ['BUDGET_ATTACHMENT.FILE_INVALID', 'BUDGET_ATTACHMENT.TOO_LARGE', 'BUDGET_ATTACHMENT.TYPE_NOT_ALLOWED'],
+  },
   budgetAdjustmentRequestCreate: {
     '403': ['BUDGET_ADJUSTMENT_REQUEST.NOT_HEAD'],
     '404': ['BUDGET.COST_CENTER_NOT_FOUND'],
@@ -32,9 +42,12 @@ const L3_TRANSFER: RouteCodes = {
     '422': [
       'MONEY_OUT_OF_RANGE',
       'MONEY_SCALE_EXCEEDED',
+      'BUDGET.CURRENCY_NOT_REPORTING',
       'BUDGET.YEAR_ENDED',
       'BUDGET_ADJUSTMENT.INVALID_SHAPE',
       'BUDGET_ADJUSTMENT.NO_BUDGET',
+      'BUDGET_ADJUSTMENT_REQUEST.FORM_INVALID',
+      'BUDGET_ATTACHMENT.NOT_ATTACHABLE',
     ],
   },
   budgetAdjustmentRequestDecline: {

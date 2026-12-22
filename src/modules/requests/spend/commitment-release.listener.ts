@@ -4,14 +4,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestState } from '../access-request/access-request.types';
 
 /** The states in which nothing is left to happen to the request, so that no spend can still come from it. */
-const ENDED: readonly AccessRequestState[] = [
-  'COMPLETED',
-  'FAILED',
-  'REJECTED',
-  'IT_REJECTED',
-  'WITHDRAWN',
-  'CANCELLED',
-];
+const ENDED: readonly AccessRequestState[] = ['COMPLETED', 'FAILED', 'REJECTED', 'WITHDRAWN', 'CANCELLED'];
 
 /**
  * Tells the budgets whether the request a commitment is held for has ended, which is when Finance may let what is left of it

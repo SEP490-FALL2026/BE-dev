@@ -24,7 +24,7 @@ describe('recording a departure (integration, real PostgreSQL)', () => {
     await h.makeHead(des, h1);
     subscriptions = [await h.subscription(40, 'K2'), await h.subscription(40, 'K2'), await h.subscription(40, 'K2')];
     chatgpt = await h.subscription(40, 'K2');
-    await h.describePlan(chatgpt, true, 'Xuất dữ liệu trước khi gỡ');
+    await h.describePlan(chatgpt, 'Xuất dữ liệu trước khi gỡ');
   }, 300000);
 
   afterAll(async () => {

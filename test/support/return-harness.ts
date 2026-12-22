@@ -102,13 +102,9 @@ export class ReturnHarness extends SpendHarness {
     return grantedSeat(this, one, code, options.grantedOn ?? '2026-10-05', options.expectedEndDate);
   }
 
-  /** The plan says what to do before its right is taken away, and whether removing it loses data. */
-  async describeRemoval(planId: string, note: string | null, dataLoss: boolean): Promise<void> {
-    await this.ctx.sql.query(`UPDATE plans SET revocation_note = $2, data_loss_on_removal = $3 WHERE id = $1`, [
-      planId,
-      note,
-      dataLoss,
-    ]);
+  /** The plan says what to do before its right is taken away. */
+  async describeRemoval(planId: string, note: string | null): Promise<void> {
+    await this.ctx.sql.query(`UPDATE plans SET revocation_note = $2 WHERE id = $1`, [planId, note]);
   }
 
   async seatRow(id: string): Promise<SeatRow> {

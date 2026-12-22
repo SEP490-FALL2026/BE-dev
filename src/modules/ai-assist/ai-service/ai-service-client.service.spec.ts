@@ -295,4 +295,66 @@ describe('HttpAiServiceClient', () => {
     await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceNotConfiguredError);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('maps 422 DOCUMENT_UNREADABLE and 503 BUSY for /v2/extractions/ceiling-decision', async () => {
+    const ceilingReq = {
+      contractVersion: '2' as const,
+      invocationId: '00000000-0000-4000-8000-000000000099',
+      locale: 'vi' as const,
+      document: { mediaType: 'application/pdf' as const, contentBase64: Buffer.from('%PDF-1.4').toString('base64') },
+    };
+    const { client: unreadableClient } = clientWith(refusal(422, 'DOCUMENT_UNREADABLE'));
+    await expect(unreadableClient.readCeilingDecision(ceilingReq, never)).rejects.toThrow(
+      'The document has no readable PDF text.',
+    );
+
+    const { client: busyClient } = clientWith(refusal(503, 'BUSY'), refusal(503, 'BUSY'));
+    const busyErr = await failureOf(busyClient.readCeilingDecision(ceilingReq, never));
+    expect(busyErr).toBeInstanceOf(AiServiceUnavailableError);
+    expect(busyErr).toMatchObject({ status: 503, serviceCode: 'BUSY' });
+  });
+
+  it('VD-11 rejects inv-schema-v2 missing textSource (with parsed or parsed null) as SHAPE, accepts inv-schema-v1', async () => {
+    const req = invoiceExtractionRequestV2Schema.parse(
+      JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.request.json'), 'utf8')),
+    );
+    const v2Ok = JSON.parse(
+      readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.response.ok.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    const v2WithParsedNoSource = {
+      ...v2Ok,
+      schemaVersion: 'inv-schema-v2',
+      parsed: { ...(v2Ok.parsed as object), header: { ...(v2Ok.parsed as { header: object }).header, taxLines: [] } },
+    };
+    delete (v2WithParsedNoSource as { textSource?: unknown }).textSource;
+    const v2NullNoSource = { ...v2WithParsedNoSource, parseStatus: 'INVALID_JSON', parsed: null };
+    const v1NoSource = { ...v2Ok, schemaVersion: 'inv-schema-v1' };
+    delete (v1NoSource as { textSource?: unknown }).textSource;
+
+    const { client: c1 } = clientWith(json(200, v2WithParsedNoSource));
+    await expect(c1.readInvoice(req, never)).rejects.toMatchObject({
+      name: 'AiServiceAnswerInvalidError',
+      reason: 'SHAPE',
+    });
+
+    const { client: c2 } = clientWith(json(200, v2NullNoSource));
+    await expect(c2.readInvoice(req, never)).rejects.toMatchObject({
+      name: 'AiServiceAnswerInvalidError',
+      reason: 'SHAPE',
+    });
+
+    const { client: c3 } = clientWith(json(200, v1NoSource));
+    await expect(c3.readInvoice(req, never)).resolves.toMatchObject({ schemaVersion: 'inv-schema-v1' });
+  });
+
+  it('VD-12 retries invoice 503 BUSY once (two HTTP attempts) and throws AiServiceUnavailableError', async () => {
+    const req = invoiceExtractionRequestV2Schema.parse(
+      JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/invoice.request.json'), 'utf8')),
+    );
+    const { client, calls } = clientWith(refusal(503, 'BUSY'), refusal(503, 'BUSY'));
+    const err = await failureOf(client.readInvoice(req, never));
+    expect(calls).toHaveLength(2);
+    expect(err).toBeInstanceOf(AiServiceUnavailableError);
+    expect(err).toMatchObject({ status: 503, serviceCode: 'BUSY' });
+  });
 });

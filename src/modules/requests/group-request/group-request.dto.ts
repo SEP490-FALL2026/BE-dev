@@ -47,7 +47,6 @@ const LINE_REASONS = [
   'TERM_REQUIRED',
   'TERM_LONG_TERM_NOT_ALLOWED',
   'TERM_CONTRACT_ENDED',
-  'OPEN_LIMIT_REACHED',
 ] as const;
 
 /** What the check of a group says: every reason of every person at once, and what it would cost; nothing is written. */

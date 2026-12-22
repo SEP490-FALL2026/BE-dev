@@ -50,41 +50,6 @@ export class RequestStatusRepo {
     return row ? { deciderEmployeeId: row.decidedByEmployeeId, reason: row.reason } : null;
   }
 
-  /** The refusal of the IT Admin at the gate of the assessment, and the plan of the catalog recorded as doing the same work. */
-  async assessmentOf(
-    tx: DbTx,
-    requestId: string,
-  ): Promise<{ itRejection: StatusFacts['itRejection']; equivalentPlanId: string | null }> {
-    const row = await tx.accessRequestAssessment.findUnique({
-      where: { requestId },
-      select: {
-        rejectionKind: true,
-        rejectionReason: true,
-        alternativePlanId: true,
-        alternativeNote: true,
-        equivalentPlanId: true,
-      },
-    });
-    const itRejection =
-      row !== null && row.rejectionKind !== null && row.rejectionReason !== null
-        ? {
-            kind: row.rejectionKind,
-            reason: row.rejectionReason,
-            alternativePlanId: row.alternativePlanId,
-            alternativeNote: row.alternativeNote,
-          }
-        : null;
-
-    return { itRejection, equivalentPlanId: row?.equivalentPlanId ?? null };
-  }
-
-  /** The homepage the person declared when they proposed software that was not in the catalog; null for any other request. */
-  async homepageOf(tx: DbTx, requestId: string): Promise<string | null> {
-    const row = await tx.accessRequestProposal.findUnique({ where: { requestId }, select: { homepageUrl: true } });
-
-    return row?.homepageUrl ?? null;
-  }
-
   /** The holders of the steps that were closed when the request was withdrawn (they were decided at the moment of the withdrawal). */
   async closedStepHolders(tx: DbTx, requestId: string): Promise<StatusFacts['closedStepHolders']> {
     const request = await tx.accessRequest.findUnique({ where: { id: requestId }, select: { withdrawnAt: true } });
@@ -98,17 +63,6 @@ export class RequestStatusRepo {
     return steps.flatMap((step) =>
       step.assigneeEmployeeId === null ? [] : [{ kind: step.kind, employeeId: step.assigneeEmployeeId }],
     );
-  }
-
-  /** Who holds the assessment step of the request now; null when it has none or nobody holds it. */
-  async assessmentHolderOf(tx: DbTx, requestId: string): Promise<string | null> {
-    const step = await tx.accessRequestStep.findFirst({
-      where: { requestId, kind: 'IT_ASSESSMENT', state: { in: ['PENDING', 'WAITING'] } },
-      orderBy: { sequence: 'desc' },
-      select: { assigneeEmployeeId: true },
-    });
-
-    return step?.assigneeEmployeeId ?? null;
   }
 
   /** What the IT Admin wrote when they refused the boundary of a service account. */

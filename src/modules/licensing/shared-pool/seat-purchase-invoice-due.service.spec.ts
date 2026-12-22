@@ -82,14 +82,15 @@ describe('SeatPurchaseInvoiceDueService (W3-18)', () => {
     expect(notifyInApp).not.toHaveBeenCalled();
   });
 
-  it('notifies only responsible IT Admin when invoiceDueOn < today, excluding a different usable recorder', async () => {
+  it('notifies the responsible IT Admin and a different usable recorder after the due date', async () => {
     const { service, notifyInApp, tx, identity } = build();
 
     const result = await service.remindOverdue('org-1', '2026-11-28');
 
-    expect(result).toEqual({ told: 1, failed: 0 });
-    expect(identity.findUsableItAdminEmployeeIds).toHaveBeenCalledWith(['emp-resp']);
-    expect(notifyInApp).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ told: 2, failed: 0 });
+    expect(identity.findUsableItAdminEmployeeIds).toHaveBeenCalledWith(['emp-resp', 'emp-rec']);
+    expect(notifyInApp).toHaveBeenCalledTimes(2);
+    expect(notifyInApp).toHaveBeenCalledWith(tx, expect.objectContaining({ recipientEmployeeId: 'emp-rec' }));
     expect(notifyInApp).toHaveBeenCalledWith(tx, {
       organizationId: 'org-1',
       recipientEmployeeId: 'emp-resp',
@@ -103,7 +104,7 @@ describe('SeatPurchaseInvoiceDueService (W3-18)', () => {
   it.each(['emp-left', null])('falls back only to Super Admin when responsible=%s is unusable', async (responsible) => {
     const { service, notifyInApp, tx } = build({
       responsible,
-      usableItAdmins: ['emp-rec'],
+      usableItAdmins: [],
       superAdmin: 'sa-1',
     });
 
@@ -114,14 +115,17 @@ describe('SeatPurchaseInvoiceDueService (W3-18)', () => {
     expect(notifyInApp).toHaveBeenCalledWith(tx, expect.objectContaining({ recipientEmployeeId: 'sa-1' }));
   });
 
-  it('does not notify a usable recorder when neither responsible IT Admin nor Super Admin is usable', async () => {
+  it('notifies the usable recorder when neither responsible IT Admin nor Super Admin is usable', async () => {
     const { service, notifyInApp } = build({
       usableItAdmins: ['emp-rec'],
       superAdmin: null,
     });
 
-    expect(await service.remindOverdue('org-1', '2026-11-28')).toEqual({ told: 0, failed: 0 });
-    expect(notifyInApp).not.toHaveBeenCalled();
+    expect(await service.remindOverdue('org-1', '2026-11-28')).toEqual({ told: 1, failed: 0 });
+    expect(notifyInApp).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ recipientEmployeeId: 'emp-rec' }),
+    );
   });
 
   it('notifies once when recorder is the usable responsible IT Admin', async () => {

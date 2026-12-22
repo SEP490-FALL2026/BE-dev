@@ -11,9 +11,12 @@ const PROPOSAL: SoftwareProposal = {
   id: 'prop-1',
   organizationId: 'org-1',
   departmentId: 'dept-1',
+  kind: 'CATALOG',
   applicationId: 'app-1',
   planId: 'plan-1',
   reason: 'Needed for team',
+  intake: null,
+  review: null,
   state: 'PENDING',
   proposedByEmployeeId: 'head-1',
   proposedAt: new Date('2026-11-01T00:00:00Z'),
@@ -141,5 +144,36 @@ describe('DepartmentSoftwareNotice', () => {
       code: 'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED',
       params: { decision: 'REJECTED', reason: 'Duplicate' },
     });
+  });
+
+  it('includes softwareName when applicationId is null on NEW_APPLICATION proposal and rejection', async () => {
+    const { notice, told } = setup({ inCharge: 'it-1', usableItAdmins: ['it-1'] });
+    const newAppProposal: SoftwareProposal = {
+      ...PROPOSAL,
+      kind: 'NEW_APPLICATION',
+      applicationId: null,
+      planId: null,
+      intake: {
+        softwareName: 'Miro',
+        normalizedSoftwareName: 'miro',
+        homepageUrl: 'https://miro.com',
+        vendorName: 'Miro Inc.',
+        purpose: 'Whiteboarding',
+        expectedUsers: 30,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        integrationNote: null,
+        alternativesConsidered: 'FigJam',
+        internalSoftware: false,
+        expectedPlanNote: null,
+        referenceUrl: null,
+      },
+    };
+
+    await notice.proposed(TX, newAppProposal);
+    await notice.decided(TX, newAppProposal, { state: 'REJECTED', reason: 'Not approved' });
+
+    expect(told[0].params).toMatchObject({ applicationId: null, softwareName: 'Miro' });
+    expect(told[1].params).toMatchObject({ applicationId: null, softwareName: 'Miro', decision: 'REJECTED' });
   });
 });

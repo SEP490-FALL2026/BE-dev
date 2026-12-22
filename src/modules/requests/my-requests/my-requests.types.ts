@@ -74,14 +74,13 @@ export interface MyRequestRow {
   requesterEmployeeId: string;
   departmentId: string;
   planId: string | null;
+  switchFromAssignmentId: string | null;
   termMonths: number | null;
   expectedEndDate: BusinessDate | null;
   submittedAt: Date;
   updatedAt: Date;
   /** Whether the chain of the request has a spend step: only then is there a stage on the way to the spending approver. */
   hasSpendStep: boolean;
-  /** Whether the chain has an IT assessment (new software): once the IT Admin decided it, the sender withdraws no more. */
-  hasAssessmentStep: boolean;
   /** The need step the withdrawal judges the request by: for a request for a group, read over its people (`needStepOfGroup`). */
   withdrawalNeedStep: NeedStepState;
   /** The one person it is for; null for a request for a group, whose people are read as lines. */
@@ -107,8 +106,6 @@ export interface SpendStageFacts {
 export interface OutcomeFacts {
   /** What the person who decided the need wrote, by the id of the need step. */
   needRefusals: ReadonlyMap<string, string | null>;
-  /** What the IT Admin wrote when they refused the software at the gate, by request. */
-  assessmentRefusals: ReadonlyMap<string, string>;
 }
 
 /** The line of the caller in a request for a group: its state and why it ended without a grant, if it did. */
@@ -117,8 +114,7 @@ export interface MyLine {
   outcomeReason: string | null;
 }
 
-/** What a Request asks for: the plan of the catalog, and the name of software proposed that is not in the catalog (or whose plan is not linked yet). */
+/** What a Request asks for: the plan of the catalog. */
 export interface RequestedSoftware {
   planId: string | null;
-  proposedName: string | null;
 }

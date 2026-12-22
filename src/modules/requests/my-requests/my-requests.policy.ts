@@ -16,12 +16,10 @@ export const SENT_STATES: readonly SentState[] = [
   'PENDING',
   'WAITING_CONTROLLED',
   'AWAITING_EXECUTION',
-  'AWAITING_IT_ASSESSMENT',
   'AWAITING_SPEND_SUBMISSION',
   'AWAITING_SPEND_DECISION',
   'AWAITING_REQUESTER_REVISION',
   'REJECTED',
-  'IT_REJECTED',
   'EXECUTING',
   'COMPLETED',
   'FAILED',
@@ -122,7 +120,6 @@ export function outcomeOf(
   stage: SpendStage | null,
   facts: SpendStageFacts & OutcomeFacts,
 ): { reason: string | null } | null {
-  if (row.state === 'IT_REJECTED') return { reason: facts.assessmentRefusals.get(row.id) ?? null };
   if (row.state !== 'REJECTED') return null;
   if (row.type === 'GROUP_GRANT') return { reason: null };
   if (stage === 'REFUSED') return { reason: facts.spendRefusals.get(row.id)?.reason ?? null };
@@ -137,7 +134,7 @@ export function outcomeOf(
  * by licensing, which a list does not ask.
  */
 export function canWithdrawOwn(
-  row: Pick<MyRequestRow, 'state' | 'withdrawalNeedStep' | 'hasSpendStep' | 'hasAssessmentStep'> & {
+  row: Pick<MyRequestRow, 'state' | 'withdrawalNeedStep' | 'hasSpendStep'> & {
     requesterEmployeeId: string;
   },
   stage: SpendStage | null,
@@ -150,7 +147,6 @@ export function canWithdrawOwn(
       state: row.state,
       needStep: row.withdrawalNeedStep,
       hasSpendStep: row.hasSpendStep,
-      hasAssessmentStep: row.hasAssessmentStep,
       spendStage: stage,
       reason: null,
     }) === null

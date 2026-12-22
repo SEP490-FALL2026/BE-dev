@@ -29,6 +29,13 @@ import { AssignmentListService } from './assignment/assignment-list.service';
 import { AssignmentService } from './assignment/assignment.service';
 import { SubscriptionSeatUsageService } from './assignment/occupancy/seat-usage-occupancy.service';
 import { AssignmentsController } from './assignment/assignments.controller';
+import { RoleRightController } from './role-right/role-right.controller';
+import { RoleRightEndService } from './role-right/role-right-end.service';
+import { RoleRightEndSweeper } from './role-right/role-right-end.job';
+import { RoleRightEvidenceReadListener } from './role-right/role-right-evidence-read.listener';
+import { RoleRightGrantService } from './role-right/role-right-grant.service';
+import { RoleRightQueryService } from './role-right/role-right-query.service';
+import { RoleRightSourceService } from './role-right/role-right-source.service';
 import { DashboardFactsRepo } from './dashboard-facts/dashboard-facts.repo';
 import { DashboardFactsService } from './dashboard-facts/dashboard-facts.service';
 import { DepartmentToolsController } from './department-tools/department-tools.controller';
@@ -112,6 +119,7 @@ import { ProvisioningService } from './provisioning/tasks/provisioning.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
+import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
 import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
@@ -211,6 +219,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
   controllers: [
     ProvisioningEvidenceFilesController,
     AssignmentsController,
+    RoleRightController,
     MachineAccountController,
     SubscriptionSeatsController,
     DepartmentToolsController,
@@ -248,6 +257,10 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RenewalHoldHook,
     MachineAccountService,
     AssignmentListService,
+    RoleRightEvidenceReadListener,
+    RoleRightGrantService,
+    RoleRightQueryService,
+    RoleRightSourceService,
     DepartmentToolsService,
     DepartmentSoftwareRepo,
     DepartmentSoftwareAccessService,
@@ -277,6 +290,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningPurchaseRefusal,
     ProvisioningGrantService,
     ProvisioningService,
+    InPlaceSwitchCompletion,
     ProvisioningGrantCompletion,
     ProvisioningEvidenceFilesService,
     ProvisioningDecisionService,
@@ -308,6 +322,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ExpiryRevocationRepo,
     ExpiryRevocationService,
     ExpiryRevocationSweeper,
+    RoleRightEndService,
+    RoleRightEndSweeper,
     ProvisioningExtensionService,
     ExpiryQueueRepo,
     ExpiryQueueService,

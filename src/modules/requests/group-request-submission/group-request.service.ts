@@ -15,7 +15,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import { RequestDraftRepo } from '../request-draft/request-draft.repo';
 import type { AccessRequestRecord, PricingRecord } from '../access-request/access-request.types';
 import { RequestFactsService, type RequestSettings } from '../access-request/request-facts.service';
-import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
+import { RequestLimitsService } from '../request-limits/request-limits.service';
 import {
   GroupRequestDuplicateLineError,
   GroupRequestLinesRefusedError,
@@ -79,12 +79,11 @@ export class GroupRequestService {
   /** Every reason the request cannot be sent, and what it would cost, without writing anything. */
   async check(actor: AuthenticatedPrincipal, body: GroupBody): Promise<GroupCheck> {
     const settings = await this.assessment.settings();
-    const limitSettings = await this.limits.settings();
 
     return this.runner.run(async (tx) => {
       await this.requireSender(tx, actor);
       await this.facts.requireEligibleSender(tx, actor.employeeId, { lock: false });
-      const judged = await this.facts.judge(tx, this.input(actor, body, { settings, limitSettings }, false));
+      const judged = await this.facts.judge(tx, this.input(actor, body, settings, false));
       const refused = new Map(judged.refused.map((line) => [line.employeeId, line.reason]));
 
       return {
@@ -122,7 +121,6 @@ export class GroupRequestService {
   ): Promise<AccessRequestRecord> {
     if (!mayRequest(actor.roles)) throw new AccessRequestSuperAdminCannotRequestError();
     const settings = await this.assessment.settings();
-    const limitSettings = await this.limits.settings();
 
     return this.runner.run(async (tx) => {
       if (options.draftId) {
@@ -137,7 +135,7 @@ export class GroupRequestService {
         tx,
         body.lines.map((line) => line.employeeId),
       );
-      const judged = await this.facts.judge(tx, this.input(actor, body, { settings, limitSettings }, true));
+      const judged = await this.facts.judge(tx, this.input(actor, body, settings, true));
       this.refuse(judged);
 
       const planned = planNeedSteps({
@@ -163,14 +161,8 @@ export class GroupRequestService {
     });
   }
 
-  private input(
-    actor: AuthenticatedPrincipal,
-    body: GroupBody,
-    { settings, limitSettings }: { settings: RequestSettings; limitSettings: LimitSettings },
-    lockPeople: boolean,
-  ) {
+  private input(actor: AuthenticatedPrincipal, body: GroupBody, settings: RequestSettings, lockPeople: boolean) {
     return {
-      limitSettings,
       senderEmployeeId: actor.employeeId,
       planId: body.planId,
       termMonths: body.termMonths,

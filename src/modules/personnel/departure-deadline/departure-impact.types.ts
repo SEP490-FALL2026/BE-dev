@@ -8,7 +8,6 @@ export interface RightToRevoke {
   provisioningType: string;
   /** A task can take the seat away (K1, K2, K4, K5); K3 has no revocation yet. */
   revocable: boolean;
-  dataLossOnRemoval: boolean;
   revocationNote: string | null;
   /** A task of the queue already works on taking it away. */
   revocationUnderWay: boolean;

@@ -20,18 +20,6 @@ function makeReturnStep(
       spendDecision: null,
     };
   }
-  if (kind === 'IT_ASSESSMENT') {
-    return {
-      id: stepId,
-      kind: 'IT_ASSESSMENT',
-      sequence,
-      state: 'CLOSED',
-      createdAt,
-      decidedAt: closedAt,
-      approvalRecord: null,
-      spendDecision: null,
-    };
-  }
   return {
     id: stepId,
     kind: 'SPEND_APPROVAL',
@@ -65,7 +53,7 @@ function makeOpenStep(
 
 describe('request-reply.policy', () => {
   describe('pendingHumanReturn (§7.9 step 2 & step 4)', () => {
-    it.each<HumanReturn['kind']>(['NEED', 'IT_ASSESSMENT', 'SPEND'])(
+    it.each<HumanReturn['kind']>(['NEED', 'SPEND'])(
       'returns the single %s human return when its stepId has not been replied',
       (kind) => {
         const closedAt = new Date('2026-06-01T10:00:00.000Z');
@@ -105,17 +93,17 @@ describe('request-reply.policy', () => {
     it('returns the latest return when an older one is replied and the latest is not', () => {
       const older = makeReturnStep('NEED', 'step-old', 1, new Date('2026-06-01T09:00:00.000Z'));
       const latestClosedAt = new Date('2026-06-02T09:00:00.000Z');
-      const latest = makeReturnStep('IT_ASSESSMENT', 'step-latest', 2, latestClosedAt);
+      const latest = makeReturnStep('SPEND', 'step-latest', 2, latestClosedAt);
 
       expect(
         pendingHumanReturn({
           steps: [latest, older],
           repliedStepIds: new Set(['step-old']),
         }),
-      ).toEqual({ kind: 'IT_ASSESSMENT', stepId: 'step-latest', closedAt: latestClosedAt });
+      ).toEqual({ kind: 'SPEND', stepId: 'step-latest', closedAt: latestClosedAt });
     });
 
-    it.each<HumanReturn['kind']>(['NEED', 'IT_ASSESSMENT', 'SPEND'])(
+    it.each<HumanReturn['kind']>(['NEED', 'SPEND'])(
       'returns null for pre-W4 %s return when a subsequent step of the same kind was already reopened',
       (kind) => {
         const closedAt = new Date('2026-06-01T10:00:00.000Z');
@@ -156,12 +144,10 @@ describe('request-reply.policy', () => {
       ).toEqual({ kind: 'NEED', stepId: 'step-need-1', closedAt: returnedAt });
     });
 
-    it('ignores COMPLETED IT_ASSESSMENT steps and filters SPEND returns via pendingSpendReturn', () => {
+    it('filters SPEND returns via pendingSpendReturn', () => {
       const closedAt = new Date('2026-06-01T10:00:00.000Z');
-      const completedAssessment = makeOpenStep('IT_ASSESSMENT', 'step-it', 1, closedAt, 'COMPLETED');
       const returnedNeed = makeReturnStep('NEED', 'step-need', 2, closedAt);
 
-      expect(pendingHumanReturn({ steps: [completedAssessment], repliedStepIds: new Set() })).toBeNull();
       expect(pendingSpendReturn({ steps: [returnedNeed], repliedStepIds: new Set() })).toBeNull();
     });
   });

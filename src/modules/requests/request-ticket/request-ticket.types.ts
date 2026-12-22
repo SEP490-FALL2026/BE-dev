@@ -56,8 +56,7 @@ export type TicketItemRefusalReason =
   | TermRefusal
   | 'HAS_OPEN_REQUEST'
   | 'DUPLICATE_IN_TICKET'
-  | 'DUPLICATE_APPLICATION_IN_TICKET'
-  | 'OPEN_LIMIT_REACHED';
+  | 'DUPLICATE_APPLICATION_IN_TICKET';
 
 export interface TicketItemRefusal {
   position: number;
@@ -65,7 +64,6 @@ export interface TicketItemRefusal {
   reason: TicketItemRefusalReason;
   duplicateOfPosition?: number;
   openRequestId?: string;
-  resetsOn?: BusinessDate;
   contractEndDate?: BusinessDate | null;
   maxMonths?: number;
   provisioningType?: TermKind;

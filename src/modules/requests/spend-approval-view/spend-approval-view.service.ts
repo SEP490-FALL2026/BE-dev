@@ -40,7 +40,7 @@ export class SpendApprovalViewService {
     if (!request || !step || step.assigneeEmployeeId !== actor.employeeId) throw new SpendReviewNotFoundError();
 
     const sources = await this.sources.load(request, step.id);
-    const { decision, assessment, proposal, confirmation } = sources;
+    const { decision, confirmation } = sources;
     const { plans, person, center, cost } = await this.lookups(request, step, sources);
 
     return approvalDetailOf({
@@ -48,8 +48,6 @@ export class SpendApprovalViewService {
       step,
       request,
       decision,
-      assessment,
-      softwareName: proposal?.softwareName ?? null,
       plans,
       person,
       center,
@@ -77,11 +75,9 @@ export class SpendApprovalViewService {
     step: SpendStepRecord,
     sources: Awaited<ReturnType<SpendApprovalSourcesService['load']>>,
   ) {
-    const { decision, assessment, confirmation } = sources;
-    const planIds = detailPlanIds(request, assessment);
-    const vendorId = request.planId
-      ? await this.catalog.getPlanVendorId(request.planId)
-      : (assessment?.vendorId ?? null);
+    const { decision, confirmation } = sources;
+    const planIds = detailPlanIds(request);
+    const vendorId = request.planId ? await this.catalog.getPlanVendorId(request.planId) : null;
     const [plans, people, department, centers, cost] = await Promise.all([
       planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
       this.wireView.people([...detailPeopleIds(step, request, decision), confirmation?.confirmedByEmployeeId ?? null]),

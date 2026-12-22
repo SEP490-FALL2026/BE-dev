@@ -9,8 +9,6 @@ const APPROVED_AT = new Date('2026-11-01T03:00:00.000Z');
 const row = (id: string, planId: string | null, requester = 'emp-1'): CommitmentRequestRow => ({
   id,
   planId,
-  proposedSoftwareName: null,
-  assessedVendorId: null,
   requesterEmployeeId: requester,
   beneficiaryCount: 3,
   spendApprovedAt: APPROVED_AT,
@@ -85,37 +83,7 @@ describe('RequestCommitmentFacts', () => {
     expect(people).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the software proposed and the vendor the assessment names for a request whose plan is not linked yet', async () => {
-    const proposal: CommitmentRequestRow = {
-      ...row('proposal', null),
-      proposedSoftwareName: 'Miro',
-      assessedVendorId: 'vendor-9',
-    };
-    const { facts } = build([proposal]);
-
-    const found = await facts.factsOf(['proposal']);
-
-    expect(found.get('proposal')).toEqual({
-      id: 'proposal',
-      software: { name: 'Miro' },
-      plan: null,
-      planId: null,
-      requester: { employeeCode: 'NV-1', fullName: 'An Nguyen' },
-      beneficiaryCount: 3,
-      spendApprovedAt: APPROVED_AT,
-      vendorId: 'vendor-9',
-    });
-  });
-
-  it('has no vendor for a proposal that the assessment has not named one for, and still shows the request', async () => {
-    const { facts } = build([{ ...row('proposal', null), proposedSoftwareName: 'Miro' }]);
-
-    const found = await facts.factsOf(['proposal']);
-
-    expect(found.get('proposal')).toMatchObject({ software: { name: 'Miro' }, plan: null, vendorId: null });
-  });
-
-  it('leaves out a request with neither a plan nor a proposal, one whose plan is gone, and one whose requester cannot be read', async () => {
+  it('leaves out a request with no plan, one whose plan is gone, and one whose requester cannot be read', async () => {
     const { facts } = build([row('no-plan', null), row('gone-plan', 'plan-9'), row('no-person', 'plan-1', 'emp-9')]);
 
     const found = await facts.factsOf(['no-plan', 'gone-plan', 'no-person']);

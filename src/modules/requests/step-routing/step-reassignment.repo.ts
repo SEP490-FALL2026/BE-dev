@@ -27,7 +27,7 @@ export interface ReassignableRequest {
   type: 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
   routingMode: 'VIA_HEAD' | 'ONE_STEP';
   /** Only the need step of a request for internal software with no fee follows where its requester is now (`FR-3.16`). */
-  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG' | 'NEW_SOFTWARE';
+  branch: 'INTERNAL_FREE' | 'PAID_IN_CATALOG';
   state: string;
   requesterEmployeeId: string;
   /** The department the request was sent for: a paid request keeps it whoever holds a step later (`US-05-02` AC-7, `QĐ-90b`). */

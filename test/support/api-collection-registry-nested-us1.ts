@@ -2,7 +2,7 @@ import type { NestedArrayEntry } from './api-collection-registry';
 
 const OWNER = 'qd103-vendor-usage-import';
 const DAYS_SOURCE =
-  'MAX_RANGE_DAYS in usage-overview.types.ts, the range check of resolveRange in usage-overview.policy.ts and the maxItems of the schema in usage-employee.dto.ts: a range is at most 366 days and each array holds at most one entry for each day of it';
+  'MAX_RANGE_DAYS in usage-overview.types.ts, the one-calendar-year range check of resolveRange in usage-overview.policy.ts and the maxItems of the schema in usage-employee.dto.ts: a range is at most one calendar year (at most 366 days) and each array holds at most one entry for each day of it';
 
 /**
  * The nested arrays of the detail of one person's usage of one software added by `US-1.3` (`QĐ-111aw`): the vendor sources of the application, the days the

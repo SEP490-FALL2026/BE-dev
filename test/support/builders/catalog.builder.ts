@@ -96,10 +96,19 @@ export async function ensureVendorAdmins(ctx: HttpTestApp, planId: string, owner
 export async function declarePlan(ctx: HttpTestApp, itAdminToken: string, body: object): Promise<string> {
   const actor = await principalOf(ctx, itAdminToken);
   // The pricing model follows the kind of provisioning (B-5): a suite that wants another one gets the row as older releases made it.
-  const { pricingModel, ...rest } = sent(body) as { provisioningType: string; pricingModel?: string };
-  const { id } = await ctx.app
-    .get(PlanService, { strict: false })
-    .declare(actor, DeclarePlanBodyDto.create({ ...rest, ...pricingOfBody(rest.provisioningType, pricingModel) }));
+  const { pricingModel, ...rest } = sent(body) as {
+    provisioningType: string;
+    pricingModel?: string;
+    tier?: string | null;
+  };
+  const { id } = await ctx.app.get(PlanService, { strict: false }).declare(
+    actor,
+    DeclarePlanBodyDto.create({
+      ...(rest.provisioningType === 'K2' ? { tier: 'Team' } : {}),
+      ...rest,
+      ...pricingOfBody(rest.provisioningType, pricingModel),
+    }),
+  );
   await writeLegacyPricing(ctx.sql, id, rest.provisioningType, pricingModel);
   await ensureVendorAdmins(ctx, id, actor.employeeId);
 

@@ -5,12 +5,14 @@
 
 // L2 review
 const L2_REVIEW: Readonly<Record<string, string>> = {
+  budgetReviewExplanationAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
   budgetReviewFiguresGet: 'BUDGET_REVIEW.FIGURES_RETRIEVED',
   budgetReviewPeriodSignChallengeCreate: 'BUDGET_REVIEW.SIGNING_CODE_SENT',
 };
 
 // L3 transfer
 const L3_TRANSFER: Readonly<Record<string, string>> = {
+  budgetAdjustmentRequestAttachmentDeclare: 'BUDGET_ATTACHMENT.DECLARED',
   budgetAdjustmentRequestCreate: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
   budgetAdjustmentRequestDecline: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
   budgetAdjustmentRequestList: 'BUDGET_ADJUSTMENT_REQUEST.LISTED',

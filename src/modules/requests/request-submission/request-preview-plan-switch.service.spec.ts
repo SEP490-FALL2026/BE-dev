@@ -88,10 +88,7 @@ function buildPreviewSut() {
   };
   const requestParties = { blockOf: jest.fn().mockResolvedValue(null) };
   const limits = {
-    settings: jest.fn().mockResolvedValue({ weeklyLimit: 10 }),
     judgeOne: jest.fn().mockResolvedValue({
-      sentThisWeek: 0,
-      resetsOn: '2026-12-07',
       refusal: null,
       openRequestId: null,
     }),

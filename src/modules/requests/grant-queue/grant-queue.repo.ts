@@ -33,6 +33,7 @@ export interface WaitingRequestRow {
   /** The verdict of the IT Admin on a service account; null for any other request. */
   boundaryState: 'PENDING' | 'ACCEPTED' | 'REJECTED' | null;
   planId: string;
+  switchFromAssignmentId: string | null;
   departmentId: string;
   requesterEmployeeId: string;
   beneficiaryEmployeeId: string;
@@ -50,6 +51,7 @@ interface QueueRow {
   type: 'GRANT' | 'SERVICE_ACCOUNT' | 'GROUP_GRANT';
   boundary_state: 'PENDING' | 'ACCEPTED' | 'REJECTED' | null;
   plan_id: string;
+  switch_from_assignment_id: string | null;
   department_id: string;
   requester_employee_id: string;
   beneficiary_employee_id: string;
@@ -100,6 +102,7 @@ export class GrantQueueRepo {
         type: row.type,
         boundaryState: row.boundary_state,
         planId: row.plan_id,
+        switchFromAssignmentId: row.switch_from_assignment_id,
         departmentId: row.department_id,
         requesterEmployeeId: row.requester_employee_id,
         beneficiaryEmployeeId: row.beneficiary_employee_id,
@@ -123,7 +126,7 @@ export class GrantQueueRepo {
       ? Prisma.sql`AND l.employee_id = ${filter.beneficiaryEmployeeId}::uuid`
       : Prisma.empty;
     const queue = Prisma.sql`
-      SELECT r.id, r.type::text AS type, s.boundary_state::text AS boundary_state, r.plan_id, r.department_id,
+      SELECT r.id, r.type::text AS type, s.boundary_state::text AS boundary_state, r.plan_id, r.switch_from_assignment_id, r.department_id,
              r.requester_employee_id, b.employee_id AS beneficiary_employee_id, r.expected_end_date, r.submitted_at,
              1 AS line_count,
              CASE r.state::text
@@ -140,7 +143,7 @@ export class GrantQueueRepo {
          AND r.state IN ('AWAITING_EXECUTION', 'EXECUTING', 'AWAITING_IT_CLOSE', 'COMPLETED', 'FAILED')
          AND r.department_id = ANY(${scope}::uuid[]) ${plan} ${single}
       UNION ALL
-      SELECT r.id, r.type::text AS type, NULL AS boundary_state, r.plan_id, r.department_id,
+      SELECT r.id, r.type::text AS type, NULL AS boundary_state, r.plan_id, r.switch_from_assignment_id, r.department_id,
              r.requester_employee_id, l.employee_id AS beneficiary_employee_id, l.expected_end_date, r.submitted_at,
              (SELECT count(*)::int FROM access_request_beneficiaries n WHERE n.request_id = r.id) AS line_count,
              CASE l.state::text

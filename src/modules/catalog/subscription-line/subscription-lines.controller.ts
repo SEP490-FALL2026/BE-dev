@@ -43,8 +43,8 @@ const ADD_LINE_RESPONSES = [
   {
     status: HttpStatus.CONFLICT,
     description:
-      'Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), or period already has 20 lines (SUBSCRIPTION.LINES_LIMIT).',
-    examples: [EXAMPLES.PERIOD_STALE, EXAMPLES.DUPLICATE_PLAN, EXAMPLES.LINES_LIMIT],
+      'Period changed concurrently (SUBSCRIPTION.STALE), live line already exists (SUBSCRIPTION.DUPLICATE_PLAN), period already has 20 lines (SUBSCRIPTION.LINES_LIMIT), or the open lines would have different tiers (SUBSCRIPTION.TIER_MISMATCH).',
+    examples: [EXAMPLES.PERIOD_STALE, EXAMPLES.DUPLICATE_PLAN, EXAMPLES.LINES_LIMIT, EXAMPLES.TIER_MISMATCH],
   },
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,

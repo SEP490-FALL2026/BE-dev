@@ -145,7 +145,7 @@ describe('SubscriptionLineService (W3-15)', () => {
       [
         'non-K2 plan -> 422',
         {},
-        { plans: { lockShared: res({ ...k2Plan, provisioningType: 'K4' }) } },
+        { plans: { lockSharedMany: res([{ ...k2Plan, provisioningType: 'K4', tier: null }]) } },
         lineErrors.SubscriptionLinePlanNotK2Error,
         HttpStatus.UNPROCESSABLE_ENTITY,
         'SUBSCRIPTION_LINE.PLAN_NOT_K2',

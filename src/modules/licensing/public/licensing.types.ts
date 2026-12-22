@@ -5,7 +5,8 @@ import type { SeatTarget } from '../../catalog/public/catalog.types';
 
 export type AssignmentKind = 'PERSONAL' | 'SERVICE';
 /** Where a seat came from; `RENEWAL_CARRY` is a seat carried to the period that renews its subscription (`QĐ-35c`). */
-export type AssignmentSource = 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
+export type AssignmentSource =
+  'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION' | 'ROLE_RIGHT';
 export type AssignmentDateBasis = 'ACTUAL' | 'RECORDED';
 
 /** One seat held by one person on one subscription (or one internal plan) over `[effectiveFrom, validUntil)`. */
@@ -25,10 +26,15 @@ export interface AssignmentRecord {
   effectiveFromBasis: AssignmentDateBasis;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;
+  grantedOn: BusinessDate | null;
   predecessorId: string | null;
+  switchSourceAssignmentId: string | null;
   /** A personal seat of an IT Admin used for a machine account (`QĐ-110m`, `R-9`): INV-02 leaves it out; `machineAccountNote` says why. */
   isMachineAccount: boolean;
   machineAccountNote: string | null;
+  roleRight: boolean;
+  roleRightOriginId: string | null;
+  roleRightLotId: string | null;
   /** A personal right of a K1 plan: the months it commits to (1 or 12) and the day its billing counts from; null for every other right. */
   personalCommitmentMonths?: 1 | 12 | null;
   billingAnchorOn?: BusinessDate | null;
@@ -40,7 +46,7 @@ export interface AssignmentRecord {
 }
 
 /** An assignment as it is answered: the start is never shown as a grant date when the real one is not known (`QĐ-43b`). */
-export interface AssignmentView extends AssignmentRecord {
+export interface AssignmentView extends Omit<AssignmentRecord, 'switchSourceAssignmentId'> {
   grantedOn: BusinessDate | null;
   effectiveFromLabel: string | null;
 }
@@ -303,6 +309,7 @@ export const REVOCATION_SOURCES = [
   'TRANSFER',
   // The holder was granted another K1/K2 plan of the same application with "switch from" (GH-4, plan-switch).
   'PLAN_SWITCH',
+  'ROLE_ENDED',
 ] as const;
 export type RevocationSource = (typeof REVOCATION_SOURCES)[number];
 
@@ -380,6 +387,8 @@ export interface OpenRevocationInput {
   notice?: { holder: true };
   /** When true and the seat has no live revocation, do not open a new task if a closed-failed revocation for the same source and reference already exists. */
   noReopenAfterFailure?: boolean;
+  /** With noReopenAfterFailure, allow a new task if the failed task closed at or before this instant. */
+  reopenFailedClosedUntil?: Date | null;
   now?: Date;
 }
 
@@ -485,6 +494,13 @@ export interface RevocationCompletedFacts {
  * stock of the pool of its plan with nothing bought, the kind of right, the day the grant was completed (the day the right begins to be
  * used) and the assignment it made.
  */
+/** Facts passed from Licensing to Requests when a grant completes as an in-place plan switch on the same subscription (`QĐ-127e`). */
+export interface InPlaceSwitchFacts {
+  grantTaskId: string;
+  source: RightChain;
+  endedOn: BusinessDate;
+}
+
 export interface GrantOutcomeFacts {
   /** Provisioning grant task id; present when reported by `ProvisioningGrantCompletion`. */
   taskId?: string;
@@ -495,6 +511,8 @@ export interface GrantOutcomeFacts {
   /** The day the seat began and the day it ends, as they stand once granted; the end is null when the seat has none (see `RevocationCompletedFacts.grantedStartDate`). */
   effectiveFrom: BusinessDate;
   expectedEndDate: BusinessDate | null;
+  /** Present when the grant completed as an in-place switch (case (i)): old seat ended on `endedOn`, release its remaining commitment. */
+  inPlaceSwitch?: InPlaceSwitchFacts;
   /** The lot id of the assigned license key; null/undefined when not a K4 key grant. */
   licenseLotId?: string | null;
   /** The license key id assigned on grant completion. */
@@ -550,7 +568,6 @@ export interface PersonalSeat {
   applicationName: string;
   provisioningType: ProvisioningKind;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   subscriptionId: string | null;
   /** Why the seat was given, as the Assignment kept it (`US-03-07`: the head who reviews it reads it). */
   grantReason: string | null;
@@ -604,4 +621,19 @@ export interface SeatBaselineClosedHolder {
   employeeDepartmentId: string;
   /** Sorted by assignment id. */
   assignments: SeatBaselineClosedSeat[];
+}
+
+/** A completed in-place plan switch recorded in `license_assignment_in_place_switches`, for year-start catch-up (`SPEC-S 2.0 §5.10`). */
+export interface CompletedInPlaceSwitch {
+  grantTaskId: string;
+  grantRequestId: string;
+  grantFromPool: boolean;
+  source: RightChain;
+  endedOn: BusinessDate;
+  newAssignment: {
+    id: string;
+    grantedOn: BusinessDate;
+    effectiveFrom: BusinessDate;
+    expectedEndDate: BusinessDate | null;
+  };
 }

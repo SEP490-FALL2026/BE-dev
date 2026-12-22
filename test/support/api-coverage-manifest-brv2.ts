@@ -3,11 +3,13 @@
 // L2 review
 const L2_REVIEW: readonly string[] = [
   'GET /api/v1/budget-review-figures',
+  'POST /api/v1/budget-review-explanations/attachments',
   'POST /api/v1/budget-review-periods/{id}/confirmation-challenges',
 ];
 
 // L3 transfer
 const L3_TRANSFER: readonly string[] = [
+  'POST /api/v1/budget-adjustment-requests/attachments',
   'POST /api/v1/budget-adjustment-requests',
   'GET /api/v1/budget-adjustment-requests',
   'POST /api/v1/budget-adjustment-requests/{id}/decline',
@@ -20,4 +22,9 @@ const L4_ISSUE: readonly string[] = [
   'POST /api/v1/budget-version-issuances',
 ];
 
-export const API_COVERAGE_BRV2: readonly string[] = [...L2_REVIEW, ...L3_TRANSFER, ...L4_ISSUE];
+export const API_COVERAGE_BRV2: readonly string[] = [
+  ...L2_REVIEW,
+  ...L3_TRANSFER,
+  ...L4_ISSUE,
+  'GET /api/v1/departments/{id}/budget-cycles',
+];

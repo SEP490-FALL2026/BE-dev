@@ -359,7 +359,7 @@ describe('steps that wait under control, over PostgreSQL (US-05-11)', () => {
   });
 
   // Removed: "nobody holds the role of Finance (AC-9)". Finance has no review step any more (QĐ-97c); what waits under control is the
-  // need step (no head), the spend step (no spending approver) and the assessment (no IT Admin in charge), each proved above.
+  // need step (no head) and the spend step (no spending approver), each proved above.
 
   describe('the queue (API)', () => {
     it('lists the steps that wait, the longest first, with a stable order, in pages that add up, and shows no amount', async () => {

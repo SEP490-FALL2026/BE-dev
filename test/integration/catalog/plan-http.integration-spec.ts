@@ -20,7 +20,6 @@ interface PlanWire {
   pricingModel: string | null;
   controlLevel: string | null;
   revocationNote: string | null;
-  dataLossOnRemoval: boolean;
   sharingPolicy: string | null;
   seatTracking: string;
   workspaceProfile?: ProfileWire | null;
@@ -86,7 +85,13 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
   const createPlan = (body: object, account: ApiAccount = it1) =>
     request(server()).post('/api/v1/plans').set(as(account)).send(body);
   const patchPlan = (id: string, body: object, account: ApiAccount = it1) =>
-    request(server()).patch(`/api/v1/plans/${id}`).set(as(account)).send(body);
+    request(server())
+      .patch(`/api/v1/plans/${id}`)
+      .set(as(account))
+      .send({
+        ...('provisioningType' in body ? { tier: body.provisioningType === 'K2' ? 'Team' : null } : {}),
+        ...body,
+      });
   const getPlan = (id: string, account: ApiAccount = it1) =>
     request(server()).get(`/api/v1/plans/${id}`).set(as(account));
   const putProfile = (id: string, body: object, account: ApiAccount = it1) =>
@@ -102,6 +107,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
     applicationId,
     name: unique('Organization'),
     provisioningType: 'K2',
+    tier: 'provisioningType' in extra && extra.provisioningType !== 'K2' ? null : 'Team',
     pricingModel: 'PER_SEAT',
     controlLevel: 'FULL',
     ...extra,
@@ -151,6 +157,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
           applicationId: app,
           name: 'Organization',
           provisioningType: 'K2',
+          tier: 'Team',
           pricingModel: 'PER_SEAT',
           controlLevel: 'FULL',
         }).expect(201),
@@ -161,9 +168,9 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
         applicationName: 'Figma',
         name: 'Organization',
         provisioningType: 'K2',
+        tier: 'Team',
         pricingModel: 'PER_SEAT',
         controlLevel: 'FULL',
-        dataLossOnRemoval: false,
         sharingPolicy: null,
         seatTracking: 'APPLICABLE',
       });
@@ -185,6 +192,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
             applicationId: app,
             name: unique('No model'),
             provisioningType,
+            ...(provisioningType === 'K2' ? { tier: 'Team' } : {}),
             controlLevel: 'FULL',
           }).expect(201),
         );
@@ -251,7 +259,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       };
 
       await refused({ provisioningType: 'K1', pricingModel: 'FLAT_RATE' }, 'PER_SEAT');
-      await refused({ provisioningType: 'K2', pricingModel: 'PER_HOST' }, 'PER_SEAT');
+      await refused({ provisioningType: 'K2', tier: 'Team', pricingModel: 'PER_HOST' }, 'PER_SEAT');
       await refused({ provisioningType: 'K4', pricingModel: 'PER_SEAT' }, null);
       expect(await n('plans')).toBe(before);
       // The one the kind implies is accepted, and so is leaving it out.
@@ -273,7 +281,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       const withoutKind = omit(k2(app), 'provisioningType');
 
       expect(codeOf(await createPlan(withoutKind).expect(422))).toBe('VALIDATION_ERROR');
-      await createPlan(k2(app, { provisioningType: 'K1' })).expect(201);
+      await createPlan(k2(app, { provisioningType: 'K1', tier: null })).expect(201);
       await createPlan(k2(app, { provisioningType: 'K2' })).expect(201);
       // W6A-20: K3 is refused by the DTO input schema (422 VALIDATION_ERROR) rather than reaching PlanService.
       expect(
@@ -298,19 +306,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       );
     });
 
-    it('AC-6: a note about what is lost, with the flag, marks the plan; the flag needs the note; the note alone does not set it', async () => {
+    it('VD-27 rejects dataLossOnRemoval on creation and retains revocation notes', async () => {
       const app = await application();
       const note = 'Cuộc trò chuyện của người bị gỡ không chuyển được';
 
-      const marked = await plan(app, { revocationNote: `  ${note} `, dataLossOnRemoval: true });
-      expect(marked).toMatchObject({ revocationNote: note, dataLossOnRemoval: true });
-      expect(codeOf(await createPlan(k2(app, { dataLossOnRemoval: true })).expect(422))).toBe(
-        'PLAN.DATA_LOSS_NOTE_REQUIRED',
-      );
-      expect(await plan(app, { revocationNote: note })).toMatchObject({
-        revocationNote: note,
-        dataLossOnRemoval: false,
-      });
+      expect(codeOf(await createPlan(k2(app, { dataLossOnRemoval: true })).expect(422))).toBe('VALIDATION_ERROR');
+      const created = await plan(app, { revocationNote: note });
+      expect(created).toMatchObject({ revocationNote: note });
+      expect(created).not.toHaveProperty('dataLossOnRemoval');
     });
 
     it('AC-7: an internal application gets a K5 plan with no pricing, no control level and no seats', async () => {
@@ -433,9 +436,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       expect(codeOf(await patchPlan(created.id, { pricingModel: null }).expect(422))).toBe(
         'PLAN.PRICING_MODEL_REQUIRED',
       );
-      expect(codeOf(await patchPlan(created.id, { dataLossOnRemoval: true }).expect(422))).toBe(
-        'PLAN.DATA_LOSS_NOTE_REQUIRED',
-      );
+      expect(codeOf(await patchPlan(created.id, { dataLossOnRemoval: true }).expect(422))).toBe('VALIDATION_ERROR');
       expect((await auditOf(created.id)).map((event) => event.action)).toEqual(['PLAN.CREATED', 'PLAN.UPDATED']);
     });
 
@@ -676,7 +677,7 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
 
     it('is only for a K2 plan: 422 on any other kind, 404 on a missing plan', async () => {
       const app = await application();
-      const k1 = dataOf<PlanWire>(await createPlan(k2(app, { provisioningType: 'K1' })).expect(201));
+      const k1 = dataOf<PlanWire>(await createPlan(k2(app, { provisioningType: 'K1', tier: null })).expect(201));
 
       expect(codeOf(await putProfile(k1.id, profileBody()).expect(422))).toBe('PLAN.WORKSPACE_PROFILE_NOT_APPLICABLE');
       expect(codeOf(await putProfile(randomUUID(), profileBody()).expect(404))).toBe('PLAN.NOT_FOUND');
@@ -769,7 +770,10 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
     it('reads a legacy K3 plan via GET (G) and keeps planUpdate 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED for a legacy K3 row', async () => {
       const app = await application();
       const legacy = await plan(app);
-      await ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [legacy.id]);
+      await ctx.sql.query(
+        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
+        [legacy.id],
+      );
 
       const fetched = dataOf<PlanWire>(await getPlan(legacy.id, finance).expect(200));
       expect(fetched.provisioningType).toBe('K3');

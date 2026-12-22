@@ -67,16 +67,6 @@ describe('a transfer redetermines the need step of internal requests only (F28)'
     await h.decide(sentPaid.id, APPROVE, from.head.account).expect(200);
   });
 
-  it('keeps a proposal of new software with the department it was sent from as well', async () => {
-    const from = await scene();
-    const to = await scene();
-    const proposed = await h.proposed(from.member);
-
-    await h.moveTo(from.member.employeeId, to.department.id);
-
-    expect(await h.stepOf(proposed.id, 'NEED')).toMatchObject({ assignee_employee_id: from.head.employeeId });
-  });
-
   it('gives the paid request of a person who moved to the new head of the department it was sent from, and not to the head of where they sit now', async () => {
     const from = await scene();
     const to = await scene();

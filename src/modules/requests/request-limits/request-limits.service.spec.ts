@@ -1,20 +1,14 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
-import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { LimitExemption, OpenNewRequest } from './request-limits.policy';
 import type { RequestLimitsRepo } from './request-limits.repo';
 import { RequestLimitsService } from './request-limits.service';
 
 const tx = {} as DbTx;
-const now = new Date('2026-06-01T08:00:00.000Z');
 
 function build(
   overrides: {
-    org?: { id: string; timeZone: string } | null;
-    sentCount?: number;
     openNewByEmp?: Record<string, OpenNewRequest[]>;
     openExemptByEmp?: Record<string, OpenNewRequest[]>;
-    sentByEmp?: Record<string, number>;
   } = {},
 ) {
   const openNew = [{ requestId: 'r-1', planId: 'plan-1' }];
@@ -28,63 +22,36 @@ function build(
       : (overrides.openNewByEmp ?? defaultOpenByEmp);
     return Promise.resolve(new Map(ids.map((id) => [id, source[id] ?? []])));
   });
-  const sentNewRequestsOf = jest.fn((_tx: DbTx, ids: readonly string[]) => {
-    const source = overrides.sentByEmp ?? { 'emp-1': overrides.sentCount ?? 3 };
-    return Promise.resolve(new Map(ids.map((id) => [id, source[id] ?? 0])));
-  });
-  const getOrganization = jest
-    .fn()
-    .mockResolvedValue(overrides.org === undefined ? { id: 'org-1', timeZone: 'Asia/Ho_Chi_Minh' } : overrides.org);
-
-  const service = new RequestLimitsService(
-    { openNewRequestsOf, sentNewRequestsOf } as unknown as RequestLimitsRepo,
-    {} as unknown as OperatingParametersApi,
-    { getOrganization } as unknown as OrganizationReadApi,
-  );
-
-  return { service, openNewRequestsOf, sentNewRequestsOf, getOrganization, openNew, openIncludingExempt };
+  const service = new RequestLimitsService({ openNewRequestsOf } as unknown as RequestLimitsRepo);
+  return { service, openNewRequestsOf, openNew, openIncludingExempt };
 }
 
 describe('RequestLimitsService.factsOf & judge', () => {
   it('loads openNew once and sets openIncludingExempt to null when includeExempt is false', async () => {
     const { service, openNewRequestsOf, openNew } = build();
 
-    const facts = await service.factsOf(tx, 'emp-1', now);
+    const facts = await service.factsOf(tx, 'emp-1');
 
     expect(openNewRequestsOf).toHaveBeenCalledTimes(1);
     expect(openNewRequestsOf).toHaveBeenCalledWith(tx, ['emp-1']);
     expect(facts).toEqual({
       openNew,
       openIncludingExempt: null,
-      sentThisWeek: 3,
-      resetsOn: '2026-06-08',
     });
   });
 
   it('loads openIncludingExempt in the multi-person read order when includeExempt is true', async () => {
-    const { service, openNewRequestsOf, sentNewRequestsOf, openNew, openIncludingExempt } = build();
+    const { service, openNewRequestsOf, openNew, openIncludingExempt } = build();
 
-    const facts = await service.factsOf(tx, 'emp-1', now, { includeExempt: true });
+    const facts = await service.factsOf(tx, 'emp-1', { includeExempt: true });
 
     expect(openNewRequestsOf).toHaveBeenCalledTimes(2);
     expect(openNewRequestsOf).toHaveBeenNthCalledWith(1, tx, ['emp-1']);
     expect(openNewRequestsOf).toHaveBeenNthCalledWith(2, tx, ['emp-1'], { includeExempt: true });
-    expect(openNewRequestsOf.mock.invocationCallOrder[0]).toBeLessThan(sentNewRequestsOf.mock.invocationCallOrder[0]);
-    expect(sentNewRequestsOf.mock.invocationCallOrder[0]).toBeLessThan(openNewRequestsOf.mock.invocationCallOrder[1]);
     expect(facts).toEqual({
       openNew,
       openIncludingExempt,
-      sentThisWeek: 3,
-      resetsOn: '2026-06-08',
     });
-  });
-
-  it('throws when the organization does not exist', async () => {
-    const { service } = build({ org: null });
-
-    await expect(service.factsOf(tx, 'emp-1', now)).rejects.toThrow(
-      'The limits of a request were judged before the organization exists.',
-    );
   });
 
   it('produces identical verdicts for single-person judgeOne and multi-person judge including ROLE_ENDED', async () => {
@@ -96,11 +63,6 @@ describe('RequestLimitsService.factsOf & judge', () => {
           'emp-normal-limit': [],
           'emp-role-ended': [{ requestId: 'r-ended', planId: 'plan-target' }],
         },
-        sentByEmp: {
-          'emp-normal-dup': 10,
-          'emp-normal-limit': 10,
-          'emp-role-ended': 10,
-        },
       });
 
     const multi = setup();
@@ -108,8 +70,6 @@ describe('RequestLimitsService.factsOf & judge', () => {
     const multiVerdicts = await multi.service.judge(tx, {
       employeeIds: ids,
       planId: 'plan-target',
-      now,
-      settings: { weeklyLimit: 10 },
       exemptions,
     });
 
@@ -117,15 +77,9 @@ describe('RequestLimitsService.factsOf & judge', () => {
     expect(multi.openNewRequestsOf).toHaveBeenCalledWith(tx, ids);
     expect(multiVerdicts).toEqual(
       new Map([
-        [
-          'emp-normal-dup',
-          { refusal: 'HAS_OPEN_REQUEST', openRequestId: 'r-dup', sentThisWeek: 10, resetsOn: '2026-06-08' },
-        ],
-        [
-          'emp-normal-limit',
-          { refusal: 'OPEN_LIMIT_REACHED', openRequestId: null, sentThisWeek: 10, resetsOn: '2026-06-08' },
-        ],
-        ['emp-role-ended', { refusal: null, openRequestId: null, sentThisWeek: 0, resetsOn: '2026-06-08' }],
+        ['emp-normal-dup', { refusal: 'HAS_OPEN_REQUEST', openRequestId: 'r-dup' }],
+        ['emp-normal-limit', { refusal: null, openRequestId: null }],
+        ['emp-role-ended', { refusal: null, openRequestId: null }],
       ]),
     );
 
@@ -134,8 +88,6 @@ describe('RequestLimitsService.factsOf & judge', () => {
       const verdict = await single.service.judgeOne(tx, {
         employeeId,
         planId: 'plan-target',
-        now,
-        settings: { weeklyLimit: 10 },
         exemptions,
       });
       expect(verdict).toEqual(multiVerdicts.get(employeeId));
@@ -143,31 +95,22 @@ describe('RequestLimitsService.factsOf & judge', () => {
   });
 
   it('reads open requests once in judge', async () => {
-    const { service, openNewRequestsOf, sentNewRequestsOf } = build({
-      sentByEmp: { 'emp-1': 2, 'emp-2': 10 },
-    });
+    const { service, openNewRequestsOf } = build();
 
     const verdicts = await service.judge(tx, {
       employeeIds: ['emp-1', 'emp-2'],
       planId: 'plan-target',
-      now,
-      settings: { weeklyLimit: 10 },
     });
 
     expect(openNewRequestsOf).toHaveBeenCalledTimes(1);
     expect(openNewRequestsOf).toHaveBeenCalledWith(tx, ['emp-1', 'emp-2']);
-    expect(sentNewRequestsOf).toHaveBeenCalledTimes(1);
     expect(verdicts.get('emp-1')).toEqual({
       refusal: null,
       openRequestId: null,
-      sentThisWeek: 2,
-      resetsOn: '2026-06-08',
     });
     expect(verdicts.get('emp-2')).toEqual({
-      refusal: 'OPEN_LIMIT_REACHED',
+      refusal: null,
       openRequestId: null,
-      sentThisWeek: 10,
-      resetsOn: '2026-06-08',
     });
   });
 });

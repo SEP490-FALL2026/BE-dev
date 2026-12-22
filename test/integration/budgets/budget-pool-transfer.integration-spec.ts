@@ -4,7 +4,7 @@ import { BudgetFactsRepo } from '../../../src/modules/budgets/budget/budget-fact
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
 import { BudgetReviewPoolWatchService } from '../../../src/modules/budgets/review/budget-review-pool-watch.service';
 import { adjustmentCalls } from '../../support/adjustment-calls';
-import { attachedVersionFile } from '../../support/budget-files';
+import { withVersionForm } from '../../support/budget-form';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -44,7 +44,6 @@ describe('Finance transfers between a department and the pool over HTTP and emai
     await h.budgetFor(des, { total: 500_000_000 });
     const proposal = await h.budgetProposed(sending.head, sending.department.unitId, undefined, h.year);
     draftId = (await h.built(proposal.id, { base: h.money(635_000_000), reserve: h.money(0) })).id;
-    await attachedVersionFile(h.ctx.sql, draftId, h.finance.employeeId);
     const subscriptionId = await h.subscription(1, 'K2', {
       monthlyPrice: '1',
       startDate: `${h.year}-01-01`,
@@ -137,7 +136,7 @@ describe('Finance transfers between a department and the pool over HTTP and emai
     );
     expect(row.rows[0]).toEqual({ origin: 'ADJUSTMENT', base: '50000000' });
   });
-  it('VD-11: rejects invalid pool shapes, transferReason and both request id spellings on challenge and create', async () => {
+  it('VD-11: rejects invalid pool shapes, transferReason and disallowed request ids on challenge and create', async () => {
     for (const payload of [
       body('TO_SHARED_POOL', 1n, { fromCostCenterId: eng.department.unitId, toCostCenterId: des.department.unitId }),
       body('FROM_SHARED_POOL', 1n),
@@ -146,8 +145,10 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       expect(await c.refused(c.challenge(payload))).toEqual([422, 'BUDGET_ADJUSTMENT.INVALID_SHAPE']);
       expect(await c.refused(c.ask(payload))).toEqual([422, 'BUDGET_ADJUSTMENT.INVALID_SHAPE']);
     }
-    for (const key of ['requestId', 'adjustmentRequestId']) {
-      const payload = body('FROM_SHARED_POOL', 1n, { toCostCenterId: des.department.unitId, [key]: randomUUID() });
+    for (const payload of [
+      body('FROM_SHARED_POOL', 1n, { toCostCenterId: des.department.unitId, requestId: randomUUID() }),
+      body('TO_SHARED_POOL', 1n, { fromCostCenterId: eng.department.unitId, adjustmentRequestId: randomUUID() }),
+    ]) {
       expect(await c.refused(c.challenge(payload))).toEqual([422, 'VALIDATION_ERROR']);
       expect(await c.refused(c.ask(payload))).toEqual([422, 'VALIDATION_ERROR']);
     }
@@ -171,10 +172,10 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       await h
         .updateVersion(draftId, { base: { amount: (total - allocated).toString() }, reserve: h.money(0) })
         .expect(200);
-      const response = await request(h.server())
-        .post(`/api/v1/budget-versions/${draftId}/submission`)
-        .set(h.as(h.finance))
-        .expect(status);
+      const response = await withVersionForm(
+        request(h.server()).post(`/api/v1/budget-versions/${draftId}/submission`).set(h.as(h.finance)),
+        { ctx: h.ctx, storage: h.storage, versionId: draftId, employeeId: h.finance.employeeId },
+      ).expect(status);
       if (status === 409) expect(h.codeOf(response)).toBe('BUDGET_VERSION.OVER_CEILING');
     }
   });
