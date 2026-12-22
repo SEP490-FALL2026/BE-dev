@@ -2,7 +2,7 @@
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
-**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.2 trở lên) > skill.
+**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.3 trở lên) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
@@ -16,7 +16,7 @@
 
 ## Việc
 
-**T0 → T1a → T1b → T1c → T2 → T3**, mỗi gói một nhánh và một lần báo xong: `feat/5a-t0-receipts`, `feat/5a-t1a-gate`, `feat/5a-t1b-callbacks`, `feat/5a-t1c-handover`, `feat/5a-t2-delivery`, `feat/5a-t3-consent`. Gói sau rẽ từ gói trước; T2 rẽ từ T1a.
+**T0 → T1a → T1b → T1c** trên nhánh `feat/5a-t1-gate`; báo Owner, chờ review. Rồi **T2 → T3** trên `feat/5a-t2-delivery`, rẽ từ nhánh trước. Mỗi gói là một mốc: toàn bộ test xanh, commit, ghi PROGRESS, rồi mới sang gói sau.
 
 - "Không đọc" phải chứng minh bằng spy trên hàm mở tệp / gọi tiến trình.
 - Mọi test dùng thư mục hồ sơ tạm. **Không** chạy test hay lệnh nào đọc lịch sử AI thật, credential thật hay cấu hình `~/.claude`, `~/.gemini`, `~/.codex` của máy Owner.
@@ -27,7 +27,7 @@
 1. Toàn bộ unittest; dán số test, số lỗi, mã thoát. T1c và T3 thêm `python scripts/build_desktop.py`.
 2. MUT của gói (SPEC §6) đỏ đúng VD.
 3. `PROGRESS-5A-T.md` ở gốc `be-integration/`: SHA 40 ký tự, bảng mọi lệnh con của `__main__.py` với nhãn "qua cổng / không đọc dữ liệu thật", bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `D:/FPT/FALL2026/NOTE MD/logs.txt`.
-4. Không mở PR, không merge. Báo Owner sau từng gói.
+4. Không mở PR, không merge. Báo Owner sau T1c và sau T3.
 
 ## Luật cứng
 
