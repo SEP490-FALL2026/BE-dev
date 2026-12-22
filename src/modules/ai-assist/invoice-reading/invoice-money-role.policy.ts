@@ -33,11 +33,20 @@ type Reading = { status: string; value: string | null; reason?: string };
 type MoneyLine = { quantity: Reading; unitPrice: Reading; amount: Reading };
 const ambiguous = (reading: Reading): Reading => ({ ...reading, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });
 
+const NEGATIVE_SYMBOLS = ['€', '$', '£', '₫', 'đ', 'vnđ'] as const;
+
 function moneyMatches(source: string, text: string | undefined) {
   if (!text) return [];
   const negative = /^(?:-|−)(.*)$|^\((.*)\)$/u.exec(text);
   const unsigned = (negative?.[1] ?? negative?.[2])?.trim();
-  const forms = unsigned ? [`-${unsigned}`, `−${unsigned}`, `(${unsigned})`] : [text];
+  const forms = unsigned
+    ? [
+        `-${unsigned}`,
+        `−${unsigned}`,
+        `(${unsigned})`,
+        ...NEGATIVE_SYMBOLS.flatMap((symbol) => [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`]),
+      ]
+    : [text];
   return forms.flatMap((form) => [...source.matchAll(numberPattern(form))]);
 }
 

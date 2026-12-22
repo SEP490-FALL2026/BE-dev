@@ -28,11 +28,16 @@ export function namedDateOf(value: string): string | null {
 export function dateOf(value: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
   if (iso) return strictDate(iso[1], iso[2], iso[3]);
-  const local = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u.exec(value);
+  const local = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/u.exec(value);
   if (!local) return namedDateOf(value);
-  const left = strictDate(local[3], local[1], local[2]);
-  const right = strictDate(local[3], local[2], local[1]);
+  const left = strictDate(local[4], local[1], local[3]);
+  const right = strictDate(local[4], local[3], local[1]);
   return left && right && left !== right ? null : (left ?? right);
+}
+
+export function dayFirstDateOf(value: string): string | null {
+  const local = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/u.exec(value);
+  return local ? strictDate(local[4], local[3], local[1]) : null;
 }
 
 function numericRangeMonthOf(first: RegExpExecArray, last: RegExpExecArray): string | null {
