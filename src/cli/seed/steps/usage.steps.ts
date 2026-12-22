@@ -270,7 +270,10 @@ interface QueueItem {
   previousDecision?: { choice: string } | null;
 }
 
-/** The follow-up job of the heads' queues first runs 6 minutes after the API starts, then hourly: the wait for it is bounded a little above. */
+/**
+ * The rule run asked for by hand already routes what it raised (`routeNow`). This wait is only a fallback for a recommendation still unrouted:
+ * the follow-up job of the heads' queues first runs 6 minutes after the API starts, then hourly, so the wait is bounded a little above.
+ */
 const ROUTING_WAIT_MS = 9 * 60 * 1000;
 const ROUTING_POLL_MS = 15_000;
 
@@ -278,8 +281,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * Where a recommendation of a holder stands: waiting in the queue of their head, or somewhere else (decided, paused, closed), or still
- * unrouted. A recommendation is put in front of the head only by the follow-up job of the queues, never by a request, so a seed that has just
- * started the API waits for that first pass; a rerun finds it already routed or decided and does not wait.
+ * unrouted. The rule run asked for by hand routes what it raised, so the seed normally finds it waiting; one still unrouted is put in front of
+ * the head by the follow-up job of the queues, and the seed waits for that pass. A rerun finds it already routed or decided and does not wait.
  */
 async function standingOf(
   ctx: DemoRunContext,

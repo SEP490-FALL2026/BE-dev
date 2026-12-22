@@ -163,6 +163,7 @@ describe('rules.first-run', () => {
     runs?: Array<{ id?: string; ruleSet: string; periodKey: string; status: string }>;
     recommendations?: Array<{ id: string; group: string }>;
     onPost?: (attempt: number) => unknown;
+    mode?: DemoRunContext['mode'];
   }) {
     const posts: Array<{ path: string; body: unknown }> = [];
     const call = jest.fn<Promise<unknown>, [string, string, string, unknown?]>((_email, method, path, body) => {
@@ -182,7 +183,7 @@ describe('rules.first-run', () => {
       throw new Error(`Unexpected route ${method} ${path}`);
     });
     const ctx = {
-      mode: 'apply',
+      mode: options.mode ?? 'apply',
       fixture: F,
       today: '2026-12-22',
       superAdminEmail: 'super@saoviet.example',
@@ -214,6 +215,30 @@ describe('rules.first-run', () => {
     const outcome = await h.run();
 
     expect(outcome.status).toBe('present');
+    expect(h.posts).toEqual([]);
+  });
+
+  it('finds the MANUAL G3_G4 COMPLETED run among scheduled and G1_G2 runs', async () => {
+    const h = firstRunHarness({
+      runs: [
+        { ruleSet: 'G3_G4', periodKey: '2026-12-22', status: 'COMPLETED' },
+        { ruleSet: 'G3_G4', periodKey: 'MANUAL-2026-12-22T00:00:00.000Z', status: 'COMPLETED' },
+        { ruleSet: 'G1_G2', periodKey: 'MANUAL-2026-12-22T00:00:00.000Z', status: 'COMPLETED' },
+      ],
+    });
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('present');
+    expect(h.posts).toEqual([]);
+  });
+
+  it('writes nothing in plan mode when no manual run exists', async () => {
+    const h = firstRunHarness({ mode: 'plan' });
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('planned');
     expect(h.posts).toEqual([]);
   });
 
@@ -251,7 +276,9 @@ describe('rules.first-run', () => {
       });
 
       const pending = h.run();
-      await jest.advanceTimersByTimeAsync(15_000);
+      await jest.advanceTimersByTimeAsync(14_999);
+      expect(h.posts).toHaveLength(1);
+      await jest.advanceTimersByTimeAsync(1);
       const outcome = await pending;
 
       expect(outcome.status).toBe('done');
@@ -259,6 +286,20 @@ describe('rules.first-run', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it.each([
+    [409, 'GHOST_SEAT.OTHER_CONFLICT'],
+    [500, 'INTERNAL_SERVER_ERROR'],
+  ])('throws at once, without a second POST, on %i %s', async (status, code) => {
+    const h = firstRunHarness({
+      onPost: () => {
+        throw new DemoApiError('POST', '/ghost-seat-rule-runs', status, code);
+      },
+    });
+
+    await expect(h.run()).rejects.toThrow(code);
+    expect(h.posts).toHaveLength(1);
   });
 
   it('VD-7b: throws after 8 attempts when every POST returns 409 GHOST_SEAT.RULE_RUN_BUSY', async () => {
