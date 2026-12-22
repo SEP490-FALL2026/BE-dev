@@ -269,6 +269,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   ghế giữ ở ngày đầu kỳ mới ≤ số mua; khóa: case → subscription cũ `FOR UPDATE` → ghế. Không bao giờ tạo commitment.
 - License key mã hóa AES-256-GCM, id hàng và key id là dữ liệu xác thực (`license-key-cipher.service.ts`); chỉ IT
   Admin, không route xóa hay xuất key.
+- Đổi gói tại chỗ trong cùng kỳ thuê bao (`R9`, `SPEC-S 2.0`): tác vụ cấp `K2` trên kỳ `FIXED` giữ seat đích bằng bản ghi `N` chờ (`switch_source_assignment_id = L.id`, `granted_on = null`, `valid_until = null`) mà không kết thúc `L` trước. Mọi đường đọc/đếm quyền đang giữ (§5.6: `revocation-read`, `rule-seats`, `assignment.repo`, `expiry-*`, `subscription-renewal-seat`) loại `N` đang chờ qua `NOT_PENDING_IN_PLACE` / `SQL_NOT_PENDING_IN_PLACE`; `openRevocation` và `machineAccountRefusal` từ chối `N` đang chờ bằng `isPendingInPlace`. Hoàn tất ở ca (i) kết thúc `L` tại `completedOn`, ghi dấu vết `license_assignment_in_place_switches` để `LicensingOpenGrantsApi.listInPlaceSwitchesCompletedFrom` phục vụ hoàn bù đầu năm (§5.10).
 
 ## Test
 

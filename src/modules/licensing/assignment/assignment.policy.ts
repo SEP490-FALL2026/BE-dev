@@ -150,3 +150,12 @@ export function beneficiaryGrantRefusal(facts: {
 
   return facts.accessBlocked ? 'ACCESS_BLOCKED' : null;
 }
+
+/** Whether an assignment record is a pending in-place plan switch row (`SPEC-S 2.0 §5.6`). */
+export function isPendingInPlace(record: {
+  switchSourceAssignmentId: string | null;
+  grantedOn: BusinessDate | null;
+  validUntil: BusinessDate | null;
+}): boolean {
+  return record.switchSourceAssignmentId !== null && record.grantedOn === null && record.validUntil === null;
+}

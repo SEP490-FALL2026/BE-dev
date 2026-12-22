@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 
 /** A right that ended and for which the system has not yet asked a revocation. */
 export interface RightToAsk {
@@ -33,6 +34,7 @@ export class ExpiryRevocationRepo {
       SELECT a.id AS assignment_id, to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date
         FROM license_assignments a
        WHERE a.kind = 'PERSONAL' AND a.valid_until IS NULL AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND ${SQL_NOT_PENDING_IN_PLACE}
          AND a.expected_end_date < ${today}::date
          AND (${afterId}::uuid IS NULL OR a.id > ${afterId}::uuid)
          AND NOT EXISTS (SELECT 1 FROM provisioning_tasks t

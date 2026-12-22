@@ -2,20 +2,21 @@
 
 - **Nhánh:** `feat/d4-doi-goi`
 - **SHA bắt đầu:** `8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e`
-- **SPEC:** `SPEC-S-2.0.md` (bản 2.0.9)
+- **SPEC:** `SPEC-S-2.0.md` (bản 2.0.10)
 - **OpenAPI đầu làn:** 511 operations
 
 ## Tiến độ task
 
-| Task | Commit | Lệnh kiểm tra | Kết quả |
-| --- | --- | --- | --- |
-| S1 | `3c6e0848103de139695c8ef806781971cd9d18c4` | `prisma validate/generate/migrate deploy/diff`, `tsc`, `test:gates` (19/19), `arch:check`, S1 unit (3/3, 46/46), S1 integration (`plan-switch-in-place-db`, `recovery-target-facts`: 8/8), regression (`license-assignment-constraints`: 32/32) | PASS |
-| S2 | _(committing)_ | `prettier`, `eslint` (0 err), `tsc`, `test:gates` (19/19, 376/376), `depcruise`, `arch:docs:check`, S2 unit (6/6, 32/32), HTTP (`access-request-get`, `api-inventory`), integration (`plan-switch-provisioning` 4/4, `plan-switch-in-place` + `plan-switch-in-place-guards` 16/16) | PASS |
+| Task | Commit                                     | Lệnh kiểm tra                                                                                                                                                                                                                                                                      | Kết quả |
+| ---- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| S1   | `3c6e0848103de139695c8ef806781971cd9d18c4` | `prisma validate/generate/migrate deploy/diff`, `tsc`, `test:gates` (19/19), `arch:check`, S1 unit (3/3, 46/46), S1 integration (`plan-switch-in-place-db`, `recovery-target-facts`: 8/8), regression (`license-assignment-constraints`: 32/32)                                    | PASS    |
+| S2   | `59f89cc43ad445cf0d561758ea4f207f4595acf4` | `prettier`, `eslint` (0 err), `tsc`, `test:gates` (19/19, 376/376), `depcruise`, `arch:docs:check`, S2 unit (6/6, 32/32), HTTP (`access-request-get`, `api-inventory`), integration (`plan-switch-provisioning` 4/4, `plan-switch-in-place` + `plan-switch-in-place-guards` 16/16) | PASS    |
+| S3   | _(committing)_                             | `prettier`, `eslint --fix` (0 err), `openapi:export`, `arch:graph`, `tsc` (0 err), `test:gates` (19/19, 376/376), `depcruise`, `arch:docs:check`, S3+#282 unit (4/4, 36/36), integration (`plan-switch-in-place-reads`, `year-start-in-place-switch`, `role-right-end-again`, `role-right`: 4/4, 45/45) | PASS    |
 
 ## CI & Nightly
 
-| Mốc | Workflow | T0 (UTC) | headSha | Run ID | Kết quả | Link |
-| --- | --- | --- | --- | --- | --- | --- |
+| Mốc        | Workflow | T0 (UTC)               | headSha                                    | Run ID        | Kết quả   | Link                                                               |
+| ---------- | -------- | ---------------------- | ------------------------------------------ | ------------- | --------- | ------------------------------------------------------------------ |
 | Mốc 1 (S1) | `ci.yml` | `2026-12-21T17:26:21Z` | `3c6e0848103de139695c8ef806781971cd9d18c4` | `50857764772` | `success` | https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50857764772 |
 
 ## Diff SQL S1 (guard bất biến & EXCLUDE)
@@ -65,12 +66,15 @@ Mọi nhánh `IF` còn lại (3 cột `role_right*`, `failed_at`, `cancelled_at`
 ## Bảng MUT
 
 | MUT | SHA gốc | Lệnh | Tên test đầy đủ | Assertion đỏ | Hoàn tác |
-| --- | --- | --- | --- | --- | --- |
+| --- | ------- | ---- | --------------- | ------------ | -------- |
 
 ## Bảng GAP
 
-| GAP | Mục | Tệp | Việc thấy | Đề xuất / Đã chọn |
-| --- | --- | --- | --- | --- |
+| GAP   | Mục                                                                                           | Tệp                                                                                                                                                          | Việc thấy                                                                                                                                                                                                                                                                                                         | Đề xuất / Đã chọn                                                                                                                                                                                                                                                                                                |
+| ----- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-1 | SPEC §5.6 & §9 VD-40(a)                                                                       | `src/modules/requests/plan-switch/plan-switch.policy.ts`, `plan-switch-facts.service.ts`                                                                     | Sau VD-1, `RQ-B` đang `EXECUTING` trên cùng ứng dụng nên `judgeGh4` kiểm `openOtherPlanRequest !== null` trước `invalidSource !== null`, trả HTTP 409 `ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN` thay vì 422 `SWITCH_SOURCE_INVALID` (`NOT_GRANTED`), dù `classifyInvalidSwitchSource` vẫn tính đúng `NOT_GRANTED`. | **Owner chốt Phương án A (`D22-11`, SPEC 2.0.10):** không đổi `judgeGh4`; VD-40(a) kiểm HTTP 409 `OTHER_PLAN_REQUEST_OPEN` chỉ tới `RQ-B` + gọi trực tiếp `PlanSwitchFactsService.otherPlanFacts` kiểm `invalidSource = NOT_GRANTED` và `openOtherPlanRequest.requestId = RQ-B.id`; VD-40(b) giữ 422 `NOT_HELD`. |
+| GAP-2 | SPEC §11 S3 (vị trí `isPendingInPlace` / `NOT_PENDING_IN_PLACE` / `SQL_NOT_PENDING_IN_PLACE`) | `src/modules/licensing/assignment/assignment.policy.ts`, `src/modules/licensing/assignment/in-place-switch.repo.ts`, `test/gates/module-layout.gate-spec.ts` | Thư mục `src/modules/licensing/assignment` đã chạm trần 25 tệp (`MAX_FILES_PER_DIRECTORY`) và `pending-in-place-switch.ts` bị `module-layout.gate-spec.ts` từ chối vì hậu tố tên tệp không thuộc vocabulary.                                                                                                      | Đặt hàm thuần `isPendingInPlace` vào `assignment.policy.ts` (để `machine-account.policy.ts` không import từ `.repo`), giữ predicate Prisma `NOT_PENDING_IN_PLACE` / `SQL_NOT_PENDING_IN_PLACE` (chỉ các `.repo.ts` dùng) cùng 6 câu truy vấn ở `in-place-switch.repo.ts`, giữ đúng 25 tệp trong `assignment/`.   |
+| GAP-3 | SPEC §11 S2/S3 (tách tệp integration test)                                                    | `test/integration/licensing/plan-switch-in-place-guards.integration-spec.ts`, `test/integration/licensing/plan-switch-in-place-reads.integration-spec.ts`    | `test/gates/test-size.gate-spec.ts` giới hạn mỗi tệp integration ≤ 800 dòng; gộp toàn bộ S2+S3 vào một tệp vượt trần.                                                                                                                                                                                             | Tách thành `plan-switch-in-place.integration-spec.ts`, `plan-switch-in-place-guards.integration-spec.ts`, và `plan-switch-in-place-reads.integration-spec.ts` (đã duyệt trong SPEC 2.0.10).                                                                                                                      |
 
 ## Tập OpenAPI operation đầu làn (511)
 

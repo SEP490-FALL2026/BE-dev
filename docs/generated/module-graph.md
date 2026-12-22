@@ -151,7 +151,7 @@ flowchart BT
   requests -->|2| devices
   requests -->|11| finance
   requests -->|50| identity_access
-  requests -->|81| licensing
+  requests -->|82| licensing
   requests -->|19| notifications
   requests -->|18| operating_parameters
   requests -->|113| organization

@@ -104,4 +104,8 @@ export class OpenGrantTaskService {
   listK1AnnualPaidSeatsOn(roots: SeatRootsOfRequests, onDate: BusinessDate, tx?: DbTx): Promise<K1AnnualPaidSeat[]> {
     return this.repo.listK1AnnualPaidSeatsOn(roots, onDate, tx);
   }
+
+  inPlaceSwitchesCompletedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate) {
+    return this.repo.inPlaceSwitchesCompletedFrom(tx, organizationId, fromDate);
+  }
 }

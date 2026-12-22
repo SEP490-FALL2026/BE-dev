@@ -398,22 +398,15 @@ export class AssignmentRepo {
     if (ids.length === 0) return [];
     const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
       by: ['subscriptionId', 'planId', 'employeeId'],
-      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day) },
+      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...inPlaceQueries.NOT_PENDING_IN_PLACE },
       _count: { _all: true },
       orderBy: [{ subscriptionId: 'asc' }, { planId: 'asc' }, { employeeId: 'asc' }],
     });
 
-    return rows.flatMap((row) =>
-      row.subscriptionId === null
+    return rows.flatMap((r) =>
+      r.subscriptionId === null
         ? []
-        : [
-            {
-              subscriptionId: row.subscriptionId,
-              planId: row.planId,
-              employeeId: row.employeeId,
-              seats: row._count._all,
-            },
-          ],
+        : [{ subscriptionId: r.subscriptionId, planId: r.planId, employeeId: r.employeeId, seats: r._count._all }],
     );
   }
 
@@ -472,6 +465,7 @@ export class AssignmentRepo {
       planId: { in: [...planIds] },
       validFrom: { lte: toDateColumn(day) },
       ...HOLDING(day),
+      ...inPlaceQueries.NOT_PENDING_IN_PLACE,
     };
     const read = async (client: DbTx) => {
       const rows = await client.licenseAssignment.findMany({
@@ -502,7 +496,11 @@ export class AssignmentRepo {
     const date = toDateColumn(day);
     const groups = await this.prisma.licenseAssignment.groupBy({
       by: ['employeeId'],
-      where: { validFrom: { lte: date }, OR: [{ validUntil: null }, { validUntil: { gt: date } }] },
+      where: {
+        validFrom: { lte: date },
+        OR: [{ validUntil: null }, { validUntil: { gt: date } }],
+        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+      },
       _count: { _all: true },
     });
     return groups.map((group) => ({ employeeId: group.employeeId, seats: group._count._all }));
@@ -580,6 +578,7 @@ export class AssignmentRepo {
         kind: 'PERSONAL',
         validFrom: { lte: toDateColumn(day) },
         ...HOLDING(day),
+        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
         AND: [{ OR: eligible.map((pair) => ({ employeeId: pair.employeeId, planId: { in: [...pair.planIds] } })) }],
       },
       select: { employeeId: true, planId: true },

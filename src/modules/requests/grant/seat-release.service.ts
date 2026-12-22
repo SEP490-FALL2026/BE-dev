@@ -199,6 +199,12 @@ export class SeatReleaseService {
     await this.budgets.lockSeatCommitments(tx, requestIds, fromYear);
   }
 
+  /** Locks tier-9 commitments (and tier-9b month slices) of `requestIds` for `year` in one ordered call (`SPEC-S 2.0 §5.10`). */
+  async lockForYearStartCatchUp(tx: DbTx, requestIds: readonly string[], year: number): Promise<void> {
+    if (requestIds.length === 0) return;
+    await this.budgets.lockSeatCommitments(tx, [...new Set(requestIds)].sort(), year);
+  }
+
   /** Releases the remaining commitment of the replaced seat after an in-place plan switch completes (`QĐ-127e`). */
   async afterInPlaceSwitch(
     tx: DbTx,

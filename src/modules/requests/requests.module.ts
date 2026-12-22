@@ -43,7 +43,9 @@ import {
   InvoiceDiscrepancyReferralListeners,
   PurchaseInvoiceReconciliationSnapshotHook,
   RequestOutcomeListeners,
+  YearStartPassCompletedListeners,
 } from './public/requests.extension-points';
+import { InPlaceSwitchYearStartListener } from './grant/in-place-switch-year-start.listener';
 import { RequestOutcomeService } from './outcome/request-outcome.service';
 import { AccessRequestQueryService } from './request-view/access-request-query.service';
 import { AccessRequestViewFactsService } from './request-view/access-request-view-facts.service';
@@ -434,6 +436,8 @@ const HTTP_FACING_SERVICES = [
     YearStartCarriedOverService,
     CarriedOverListener,
     YearStartCommitmentsService,
+    YearStartPassCompletedListeners,
+    InPlaceSwitchYearStartListener,
     YearStartCommitmentsSweeper,
     ...HTTP_FACING_SERVICES,
     PurchaseInvoiceCoverageRepo,
@@ -450,6 +454,7 @@ const HTTP_FACING_SERVICES = [
     RequestsApi,
     RequestOutcomeListeners,
     InvoiceDiscrepancyReferralListeners,
+    YearStartPassCompletedListeners,
     PurchaseInvoiceReconciliationSnapshotHook,
     RequestsDashboardApi,
     RequestsPurchaseInvoiceReadApi,

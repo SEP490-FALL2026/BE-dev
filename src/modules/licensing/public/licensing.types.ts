@@ -622,3 +622,18 @@ export interface SeatBaselineClosedHolder {
   /** Sorted by assignment id. */
   assignments: SeatBaselineClosedSeat[];
 }
+
+/** A completed in-place plan switch recorded in `license_assignment_in_place_switches`, for year-start catch-up (`SPEC-S 2.0 §5.10`). */
+export interface CompletedInPlaceSwitch {
+  grantTaskId: string;
+  grantRequestId: string;
+  grantFromPool: boolean;
+  source: RightChain;
+  endedOn: BusinessDate;
+  newAssignment: {
+    id: string;
+    grantedOn: BusinessDate;
+    effectiveFrom: BusinessDate;
+    expectedEndDate: BusinessDate | null;
+  };
+}

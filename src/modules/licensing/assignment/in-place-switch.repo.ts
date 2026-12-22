@@ -15,15 +15,6 @@ export const NOT_PENDING_IN_PLACE: Prisma.LicenseAssignmentWhereInput = {
 /** Raw-SQL predicate matching {@link NOT_PENDING_IN_PLACE} for table alias `a`. */
 export const SQL_NOT_PENDING_IN_PLACE = Prisma.sql`NOT (a."switch_source_assignment_id" IS NOT NULL AND a."granted_on" IS NULL AND a."valid_until" IS NULL)`;
 
-/** Whether an already-read assignment record is a pending in-place plan switch row. */
-export function isPendingInPlace(record: {
-  switchSourceAssignmentId: string | null;
-  grantedOn: BusinessDate | null;
-  validUntil: BusinessDate | null;
-}): boolean {
-  return record.switchSourceAssignmentId !== null && record.grantedOn === null && record.validUntil === null;
-}
-
 const holdingOn = (day: BusinessDate): Prisma.LicenseAssignmentWhereInput => ({
   failedAt: null,
   cancelledAt: null,
