@@ -6,7 +6,7 @@ Dành cho Owner. Đọc bài này trước, chỗ nào thấy sai thì mở đú
 
 ## A. Đợt 5A — Tool gửi số lần dùng AI về hệ thống
 
-SPEC: `packages/d5-tool-2026-12-21/SPEC-5A.md` bản 0.9.2. **5B** (đo theo tài khoản AI thay vì theo máy) chỉ nghiên cứu, không code (`D21-16`), nên Đợt 5 phải code đúng một gói là 5A.
+SPEC: `packages/d5-tool-2026-12-21/SPEC-5A.md` bản 0.9.3. **5B** (đo theo tài khoản AI thay vì theo máy) chỉ nghiên cứu, không code (`D21-16`), nên Đợt 5 phải code đúng một gói là 5A.
 
 | # | Hành vi sau khi làm xong | Mục |
 | --- | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` ghi **0.9.2 — sẵn sàng giao**. Không chờ làn S Đợt 4 (`D22-41`); làn S merge trước khi mở PR ⟹ rebase, chạy lại `pnpm openapi:export` và các bước sinh tệp.
+- SPEC-5A trên `origin/dev` ghi **0.9.3 — sẵn sàng giao**. Không chờ làn S Đợt 4 (`D22-41`); làn S merge trước khi mở PR ⟹ rebase, chạy lại `pnpm openapi:export` và các bước sinh tệp.
 - Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/Code/be-5a-b` (`git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/Code/be-5a-b origin/dev`). **Không** làm trong thư mục BE chính: Neon đang dùng.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -14,6 +14,8 @@
 `test-driven-development`, `verification-before-completion`.
 
 ## Việc
+
+Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN-5A.md` cùng thư mục, đọc trước khi viết code. SPEC thắng PLAN khi lệch.
 
 0. **Làm trước, commit riêng, báo Owner khi xong** (làn T cần để ghép thử): §4.3: VD-26, VD-26b, VD-26c, VD-27e; MUT-19, MUT-20. Đổi hợp đồng API đúng phần §4.3 nêu, không thêm gì khác. VD-26c cần sự kiện của §4.2 nên chạy sau việc 2.
 1. §4.1: VD-20, VD-20b, VD-20c, VD-21; MUT-14, MUT-14b, MUT-14c.

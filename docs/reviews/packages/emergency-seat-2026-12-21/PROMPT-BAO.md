@@ -16,6 +16,8 @@
 
 ## Việc
 
+Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN.md` cùng thư mục, đọc trước khi viết code. SPEC thắng PLAN khi lệch.
+
 Làm **E1 → E7** đúng thứ tự ở §11. Mỗi task: viết test VD trước, chạy đỏ, sửa, chạy xanh, commit. Trước E1, chạy lại mọi `git grep` cho tên hàm / tệp / trigger nêu trong SPEC trên `dev` mới; lệch ⟹ GAP (d).
 
 Đọc kỹ trước khi viết code: §2 (E1), §3.2 và §3.3 (E3), §5.1 và §5.3 (E4), §7 (E6), bảng seed §8 (E7).
