@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.8 — đã sửa theo readiness lượt 4 (`egm/06`, `D22-32`); hết lượt, chờ Owner quyết giao.** Chưa giao coder. Coder: **Neon**, cả hai làn sau làn S Đợt 4 (`D22-16`). |
+| Trạng thái | **0.8 — đã sửa theo readiness lượt 4 (`egm/06`, `D22-32`); chờ lượt 5 hẹp (`D22-35`).** Chưa giao coder. Coder: **Neon**, cả hai làn sau làn S Đợt 4 (`D22-16`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Giữ nguyên hợp đồng API** (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
