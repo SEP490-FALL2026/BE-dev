@@ -1,8 +1,8 @@
-# SPEC — Tài khoản quản trị khẩn cấp chiếm seat: trừ sức chứa — bản 0.8 — 22/12/2026
+# SPEC — Tài khoản quản trị khẩn cấp chiếm seat: trừ sức chứa — bản 0.8.1 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.8 — đã sửa theo lượt hẹp `egm/10` (`D22-28`, lượt cuối); chờ Owner quyết giao.** Lịch sử EGM: `egm/02` → `egm/10`. Thay `DESIGN-0.1.md`; lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
+| Trạng thái | **0.8.1 — đã sửa theo lượt hẹp `egm/10` (`D22-28`, lượt cuối); điều phối chat 22 tự soát lại L4 và biên mở khoảng trên mã, không thấy lỗi; chờ Owner quyết giao.** Lịch sử EGM: `egm/02` → `egm/10`. Thay `DESIGN-0.1.md`; lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
 | Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9`, `D22-13`, `D22-17` → `D22-20`, `D22-22` → `D22-24` (BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md`); đóng backlog 131, 144, 147 |
 | Bản đồ code | `research/CODE-MAP-OCCUPANCY-opus-2026-12-22.md` (mã `T1`…`T11`) |
 | Mã đối chiếu | BE `origin/dev` `b254d92d6` (mã sản phẩm giống `ba9b0165d`); phần chạm làn S đối chiếu `feat/d4-doi-goi` `eed6c4030`. Coder rebase lên `dev` sau khi làn S Đợt 4 merge; kiểm lại mọi trigger / hàm được nêu trên `dev` lúc đó — lệch ⟹ GAP (d) |
@@ -134,7 +134,7 @@ Không đổi khóa của bàn giao sang `FOR NO KEY UPDATE`: khi đó câu đ�
 
 **(L3) Dòng trước gói:** `recordNext` khóa **mọi** dòng của kỳ cũ (một câu `lockMany`, theo id) ngay sau khi giữ kỳ và **trước** `lockPlansOfPeriod`; `lockForChange` khi đổi `workspaceId` khóa mọi dòng của kỳ trước khi khóa gói. Nhờ đó hai luồng theo đúng 6 → 6c → 7 → 7a, không cần ngoại lệ trong quy tắc.
 
-**(L4) Nhiều kỳ: luôn khóa cả tập theo `id`, trong một câu, trước dòng / gói / INSERT.** Giữ thứ tự `ORDER BY id` hiện có của tầng 6 — vòng thu hồi nhiều quyền cũng giữ khóa theo `(subscriptionId, assignmentId)` (`src/core/seat-lock-order.ts`), nên không đổi sang thứ tự theo ngày. Chỗ phải sửa là **cấp quyền K2 khi kỳ kế đã ghi**: hiện giữ `S`, rồi mới chạm `S'` (chèn quyền mang sang, hoặc `lockSeatTarget(S')` khi mua thêm). Luật mới cho mọi luồng cấp có thể gọi `carryToNextPeriod` (cấp thường, cấp theo vai, đổi gói tại chỗ):
+**(L4) Nhiều kỳ: luôn khóa cả tập theo `id`, trong một câu, trước dòng / gói / INSERT.** Giữ thứ tự `ORDER BY id` hiện có của tầng 6 — vòng thu hồi nhiều quyền cũng giữ khóa theo `(subscriptionId, assignmentId)` (`src/core/seat-lock-order.ts`), nên không đổi sang thứ tự theo ngày. Chỗ phải sửa là **cấp quyền K2 khi kỳ kế đã ghi**: hiện giữ `S`, rồi mới chạm `S'` (chèn quyền mang sang, hoặc `lockSeatTarget(S')` khi mua thêm). Trên `dev` 22/12, `carryToNextPeriod` chỉ được `AssignmentService.createFromRequest` gọi (`assignment.service.ts:308`), tức cấp theo Request cá nhân và từng dòng Request nhóm. Cấp theo vai chèn thẳng, không mang sang; đổi gói tại chỗ bị từ chối khi kỳ kế đã ghi (`NEXT_PERIOD_RECORDED`). Luật mới cho mọi luồng gọi hàm này:
   1. đọc không khóa `S` và các kỳ kế đã ghi mà quyền sẽ mang sang;
   2. khóa cả tập bằng một câu `ORDER BY id FOR UPDATE` (hàm nhiều kỳ sẵn có ở `subscription-line.repo.ts:228`), **trước** `lockSeatTarget(S)`;
   3. đọc lại liên kết kỳ kế dưới khóa; tập đổi ⟹ rollback, chạy lại cả giao dịch, tối đa 3 lần, hết lượt ⟹ lỗi tạm thời hiện có của luồng.
@@ -467,3 +467,4 @@ Chạy MUT-1…47 trước khi báo xong (integration trên Postgres 17 cục b�
 | 0.6 | 22/12 | Theo `egm/08` và `D22-13`, `D22-17` → `D22-24`: mở khoảng theo chuỗi kỳ khi kỳ kế đã ghi; kiểm sức chứa kỳ kế theo từng ngày; ghi kỳ kế khóa người ở tầng 1, `reassignResponsible` `FOR NO KEY UPDATE`, dòng trước gói; gộp backlog 144 (§5.3); bỏ cột người ghi; tách T1a / T1b, chốt T3; cờ `EMERGENCY_HOLDER_NOT_WORKING` + vai `EMERGENCY_ACCOUNT_HOLDER`; `emergencySeatMinor` là hiệu số; bảng seed có số; sửa VD-6b, 10d, 14, 15, 15c, 15d, 18, 19, 20f, 21, 26, 27…27d, 28b, 29, 30, 32, 33; thêm VD-14b, 30b, 34…38; MUT-6b, 31…42 |
 | 0.7 | 22/12 | Theo `egm/09`: L4 khóa nhiều kỳ theo ngày bắt đầu; mốc tập người khi hồi tố; kỳ kế phải cùng workspace và còn phục vụ, chặn ở ngày đóng; tối đa 5 cờ; VD-10 dùng `S1`, tổng 710.000; điều kiện dựng ca gia hạn; `expectedEndDate` so với ngày mang sang; bảng seed đủ gate; thêm VD-34(g)(h), 34d, 37c; MUT-43…45. **Không nhận** Critical "SQL tay chạy song song với PATCH": không route hay job nào chèn khoảng ngoài khóa kỳ + workspace; bắt guard khóa workspace sẽ tạo vòng chờ với ghi kỳ kế |
 | 0.8 | 22/12 | Theo `egm/10`: L4 trở lại khóa theo `id`, luồng cấp quyền khóa trước cả tập kỳ (thứ tự theo ngày của 0.7 đụng vòng thu hồi nhiều quyền); `e` tính cả `end_date`; điều kiện dựng VD-14, 15; VD-21 tách fixture; VD-34(i)(k), 34e, 36d, 39; MUT-46, 47; oracle seed khi chạy lại |
+| 0.8.1 | 22/12 | Điều phối soát L4, `e` / `s`, VD-34 → VD-36d trên mã `dev`: ghi rõ luồng duy nhất gọi `carryToNextPeriod`; không đổi hành vi |

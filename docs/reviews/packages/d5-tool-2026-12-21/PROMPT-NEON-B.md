@@ -2,7 +2,7 @@
 
 **Bối cảnh:** hai sửa nhỏ ở BE cho MF-5: ngày có dữ liệu nhưng 0 lần dùng không được tính là "đã xuất hiện", và khuyến nghị thu hồi phải được xét lại ngay khi máy của nhân viên gửi dữ liệu dùng mới.
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-5A.md` §4–§7 cùng thư mục (`origin/dev`, 0.5 trở lên) > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-5A.md` §4–§7 cùng thư mục (`origin/dev`, 0.6 trở lên) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
@@ -15,10 +15,10 @@
 
 ## Việc
 
-1. §4.1: VD-20, VD-20b, VD-20c, VD-21; MUT-14, MUT-14b.
-2. §4.2: VD-22 → VD-22d, VD-23, VD-24; MUT-15 → MUT-15f, MUT-16, MUT-17. Khai provider, export, bind và sửa constructor giả trong spec cùng một commit. Thêm khóa `usage-evidence:…` vào bảng tầng 0 của `docs/rules/database-business.md`. Listener phải được bind thật trong module (gate `extension-wiring`) và có trong README của `usage`, `optimization`.
+1. §4.1: VD-20, VD-20b, VD-20c, VD-21; MUT-14, MUT-14b, MUT-14c.
+2. §4.2: VD-22 → VD-22d, VD-23, VD-24; MUT-15 → MUT-15f, MUT-16, MUT-17. Khai provider, export, bind và sửa constructor giả trong spec cùng một commit. Ghi khóa `usage-evidence:…` vào `docs/rules/database-business.md` theo thứ tự ở SPEC §4.2 (**không** thuộc tầng 0: batch lấy sau `recordAccepted`, trước savepoint; lượt tuần lấy trước `judge`). Listener phải được bind thật trong module (gate `extension-wiring`) và có trong README của `usage`, `optimization`.
 
-VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến nghị của `F` trong lúc batch chạy: batch vẫn xong.
+VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến nghị của `F` trong lúc batch chạy: batch vẫn xong. VD-22d(c) đặt barrier sau khi hoàn tác savepoint và trước COMMIT, rồi kiểm lượt tuần đang chờ khóa và chưa vào `judge`.
 
 ## Kiểm và báo xong
 

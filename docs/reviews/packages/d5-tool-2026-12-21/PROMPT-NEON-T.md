@@ -2,7 +2,7 @@
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
-**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.5 trở lên) > skill.
+**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.6 trở lên) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
@@ -27,7 +27,7 @@
 1. Toàn bộ unittest; dán số test, số lỗi, mã thoát. T1c và T3 thêm `python scripts/build_desktop.py`.
    Tên hàm test dạng `test_VD_5b_…` (Python không cho dấu `-`), docstring mở đầu bằng `VD-5b`. `tests/test_desktop_frozen.py` có hai ca kỳ vọng hành vi cũ (tự bật telemetry, tự logout): sửa ở T1b; ghi số test bị bỏ qua vì thiếu ZIP và lệnh để Owner chạy.
 2. MUT của gói (SPEC §6) đỏ đúng VD.
-3. `PROGRESS-5A-T.md` ở gốc `be-integration/`: SHA 40 ký tự, bảng mọi lệnh con của `__main__.py` với nhãn "qua cổng / không đọc dữ liệu thật", bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `D:/FPT/FALL2026/NOTE MD/logs.txt`.
+3. `PROGRESS-5A-T.md` ở gốc `be-integration/`: SHA 40 ký tự, bảng mọi lệnh con của `__main__.py`, `desktop_cli.py` và tệp chạy được trong `scripts/`, với nhãn "qua cổng / tắt / không đọc dữ liệu thật", bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `D:/FPT/FALL2026/NOTE MD/logs.txt`.
 4. Không mở PR, không merge. Báo Owner sau T1c và sau T3.
 
 ## Luật cứng
@@ -40,7 +40,7 @@
    - (c) Viết test có **kỳ vọng không nằm trong bảng VD/MUT** (ca lai, ca biên tự nghĩ ra) ⟹ ghi GAP kèm tên test và kỳ vọng để điều phối duyệt; không tự coi đó là luật.
    - (d) SPEC lệch code thật (tên hàm, tệp, dòng không đúng) ⟹ ghi GAP; lệch làm đổi hành vi ⟹ dừng task, báo.
    - GAP chặn task thì dừng và báo.
-2. Mỗi `VD-n` có ít nhất 1 test; tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD.
+2. Mỗi `VD-n` có ít nhất 1 test; tên hàm `test_VD_<n>_…`, docstring mở đầu bằng mã VD. Không sửa kỳ vọng VD.
 3. Test cũ chỉ đổi kỳ vọng khi SPEC đổi đúng hành vi đó; ghi lý do trong thân commit `SPEC <mục>: <cũ> ⟹ <mới>`.
 4. Lựa chọn chưa có trong SPEC: vùng thường được tự chọn sau khi phân tích (ghi GAP, lý do); vùng nhạy cảm không tự quyết — đi qua GAP và dừng task đó (D16-AF).
 5. **Vùng nhạy cảm riêng của gói này:** quyền thu dữ liệu, credential, xóa dữ liệu. Hai nghĩa ở §3.1, §3.3, §3.4 ⟹ dừng task đó, hỏi.
