@@ -180,16 +180,23 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
   });
 
-  it('VD-40b downgrades referenced Vietnamese date without leading "ngày" when signing-line date differs', () => {
+  it('VD-40b returns NOT_FOUND without year/amount and downgrades referenced date when year is present', () => {
     const sourceText = [
       'Đà Nẵng, ngày 18 tháng 01 năm 2027',
+      'Điều 1. Giao trần ngân sách năm 2027.',
       'Căn cứ Quyết định số 10/QĐ ngày 15 tháng 03 năm 2024.',
     ].join('\n');
-    const result = verifyCeilingSpans(
+    const withoutYearOrAmount = verifyCeilingSpans(
       { year: null, ceilingAmount: null, signedOn: { text: '15 tháng 03 năm 2024' } },
       sourceText,
     );
-    expect(result.signedOn).toEqual({ value: '2024-03-15', status: 'NEEDS_CHECK' });
+    expect(withoutYearOrAmount.signedOn).toEqual({ value: null, status: 'NOT_FOUND' });
+
+    const withYear = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: { text: '15 tháng 03 năm 2024' } },
+      sourceText,
+    );
+    expect(withYear.signedOn).toEqual({ value: '2024-03-15', status: 'NEEDS_CHECK' });
   });
 
   it.each<[string, string]>([
@@ -228,7 +235,7 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NEEDS_CHECK' });
   });
 
-  it('VD-49 downgrades VERIFIED signedOn to NEEDS_CHECK when both year and ceilingAmount are NOT_FOUND', () => {
+  it('VD-F7 / VD-49 drops signedOn to NOT_FOUND when both year and ceilingAmount are NOT_FOUND', () => {
     const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nTHÔNG BÁO lịch trực Tết nguyên đán.';
     const result = verifyCeilingSpans(
       { year: null, ceilingAmount: null, signedOn: { text: 'ngày 12 tháng 01 năm 2027' } },
@@ -237,11 +244,11 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     expect(result).toEqual({
       year: { value: null, status: 'NOT_FOUND' },
       ceilingAmountMinor: { value: null, status: 'NOT_FOUND' },
-      signedOn: { value: '2027-01-12', status: 'NEEDS_CHECK' },
+      signedOn: { value: null, status: 'NOT_FOUND' },
     });
   });
 
-  it('VD-49b keeps signedOn VERIFIED when year is VERIFIED and only ceilingAmount is NOT_FOUND', () => {
+  it('VD-F7b / VD-49b keeps signedOn VERIFIED when year is VERIFIED and only ceilingAmount is NOT_FOUND', () => {
     const sourceText = 'Hà Nội, ngày 12 tháng 01 năm 2027\nĐiều 1. Giao trần ngân sách năm 2027.';
     const result = verifyCeilingSpans(
       { year: { text: '2027' }, ceilingAmount: null, signedOn: { text: '12 tháng 01 năm 2027' } },
