@@ -100,7 +100,7 @@ bash /opt/slm/backend/seed.sh --app-dir /opt/slm/backend --config /opt/slm/backe
 
 Script giữ `flock -n` trên `releases/.deploy.lock` suốt lượt, mở file như [deploy-release.sh](../../scripts/ops/deploy-release.sh) (file thường, không qua symlink, không xóa nội dung) và ghi một dòng người giữ khóa. Seed gặp khóa đang giữ thoát 3 và in dòng người giữ. **Một deploy CI/CD tới trong lúc seed sẽ dừng exit 2 tại khóa deploy của nó**; chờ seed xong rồi chạy lại deploy.
 
-Trước khi hỏi reset, script kiểm protocol và mật khẩu. Quy tắc chọn Enter/database/`c` như local; VPS reset cần cả `SEED_ALLOW_RESET=true` và đúng tên `POSTGRES_DB`; `check` exit 1 chỉ cho reset khi dòng `SECRETS` là `ok`. Chạy tiếp không cần reset opt-in, nhưng không nhận tổ chức khác, INCOMPLETE hay một cài đặt không ghi `ENVIRONMENT=SHARED`. NOT_MIGRATED chạy migrate deploy, reconcile, tạo lại API/worker (`up -d --force-recreate`) và chờ ready trước apply, không đòi reset opt-in.
+Trước khi hỏi reset, script kiểm protocol và mật khẩu. Quy tắc chọn Enter/database/`c` như local; VPS reset cần cả `SEED_ALLOW_RESET=true` và đúng tên `POSTGRES_DB`; `check` exit 1 chỉ cho reset khi dòng `SECRETS` là `ok`. Chạy tiếp không cần reset opt-in, nhưng không nhận tổ chức khác, INCOMPLETE hay một cài đặt không ghi `ENVIRONMENT=SHARED`. `EMPTY` tạo lại API/worker (`up -d --force-recreate`) và chờ ready trước `apply` (không dump, không DROP; hết giờ chờ ready thì dừng exit 1, chưa ghi gì) để đồng hồ job nền khớp cửa sổ chờ của seed. `NOT_MIGRATED` chạy migrate deploy, reconcile, tạo lại API/worker (`up -d --force-recreate`) và chờ ready trước apply, không đòi reset opt-in.
 
 Thứ tự reset:
 
@@ -195,7 +195,7 @@ cp .env.seed.example .env.seed && chmod 600 .env.seed
 bash /opt/slm/backend/seed.sh --app-dir /opt/slm/backend --config /opt/slm/backend/.env.seed
 ```
 
-DB `EMPTY` nên script không hỏi gì: kiểm protocol và mật khẩu, bootstrap tổ chức `Công ty Cổ phần Công nghệ Sao Việt` (phòng khởi đầu `ADMIN` do lệnh cài đặt tạo rồi seed ngừng dùng; Super Admin **không thuộc phòng nào**, ngoại lệ dữ liệu demo — `ops:bootstrap` thật vẫn xếp Super Admin vào phòng khởi đầu; Super Admin
+DB `EMPTY` nên script không hỏi gì: kiểm protocol và mật khẩu, tạo lại `api`/`worker` (`up -d --force-recreate`) rồi chờ ready (hết giờ chờ ready thì dừng exit 1, chưa ghi gì), sau đó bootstrap tổ chức `Công ty Cổ phần Công nghệ Sao Việt` (phòng khởi đầu `ADMIN` do lệnh cài đặt tạo rồi seed ngừng dùng; Super Admin **không thuộc phòng nào**, ngoại lệ dữ liệu demo — `ops:bootstrap` thật vẫn xếp Super Admin vào phòng khởi đầu; Super Admin
 theo `SEED_SUPER_ADMIN_EMAIL`, trống thì `system.admin@saoviet.example`) rồi nạp dataset qua API. Exit `0` là xong; `2` là không còn gì cần ghi; `3` bị từ chối trước khi ghi
 (đọc dòng `refused:`); `4` xung đột dataset; `1` lỗi. Báo cáo: `seed-reports/<UTC>-apply.txt` (dòng đầu, toàn bộ output, dòng
 `exit <mã>`).
