@@ -2,7 +2,7 @@
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
-**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, 0.6 trở lên) > skill.
+**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, **đúng** phiên bản và SHA commit tài liệu ghi ở tin giao) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
