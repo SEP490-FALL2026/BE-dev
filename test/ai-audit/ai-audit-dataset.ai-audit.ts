@@ -22,7 +22,6 @@ import {
 } from '../../src/modules/ai-assist/ai-service/ai-service.errors';
 import { InvoiceReadingRunService } from '../../src/modules/ai-assist/invoice-reading/invoice-reading-run.service';
 import { OperatingParametersApi } from '../../src/modules/operating-parameters/public/operating-parameters.api';
-import { OrganizationContextService } from '../../src/modules/organization/organization-context.service';
 import {
   loadLabelsFile,
   type AccessRequestFinalOutput,
@@ -50,6 +49,7 @@ import { loadRunnerAnalysisContext, observeAnalysis } from './ai-audit-analysis-
 import { observeCeiling, observeInvoice } from './ai-audit-document-observations';
 import { injectedClient } from './ai-audit-injected-client';
 import { putOperatingParameter } from '../support/operating-parameter-http';
+import { pretendBusinessToday } from '../support/pretend-today';
 
 const SCHEMA_VERSION = '2';
 const FIXED_BUSINESS_DATE = '2026-12-18';
@@ -248,7 +248,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     AuditFeature,
     { dir: string; businessDate: string; labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel> }
   >;
-  let currentBusinessDate = FIXED_BUSINESS_DATE;
+  let businessDay: ReturnType<typeof pretendBusinessToday>;
 
   const setParam = (key: string, value: string) =>
     putOperatingParameter(h.server(), { Authorization: `Bearer ${h.admin}` }, key, value).expect(200);
@@ -288,10 +288,6 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     mkdirSync(cfg.outDir, { recursive: true });
     if (cfg.rawDir) mkdirSync(cfg.rawDir, { recursive: true });
 
-    jest
-      .spyOn(OrganizationContextService.prototype, 'businessToday')
-      .mockImplementation(() => Promise.resolve(currentBusinessDate));
-
     await h.start({
       env: {
         AI_SERVICE_BASE_URL: cfg.baseUrl,
@@ -305,6 +301,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         },
       ],
     });
+    businessDay = pretendBusinessToday(h.ctx.app, FIXED_BUSINESS_DATE);
     await setParam('AI_ENABLED', 'ON');
     await setParam('AI_APPROVER_ASSIST_ENABLED', 'ON');
     await setParam('AI_INVOICE_READING_ENABLED', 'ON');
@@ -319,10 +316,10 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
   it('applies dataset businessDate to OperatingParametersApi.today() before running cases', async () => {
     const paramsApi = h.ctx.app.get(OperatingParametersApi);
     const invoiceDate = preflight.get('invoice')?.businessDate ?? FIXED_BUSINESS_DATE;
-    currentBusinessDate = invoiceDate;
+    businessDay.mockResolvedValue(invoiceDate);
     expect(await paramsApi.today()).toBe(invoiceDate);
 
-    currentBusinessDate = FIXED_BUSINESS_DATE;
+    businessDay.mockResolvedValue(FIXED_BUSINESS_DATE);
     expect(await paramsApi.today()).toBe(FIXED_BUSINESS_DATE);
   });
 
@@ -330,7 +327,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const data = preflight.get('invoice');
     if (!data) return;
 
-    currentBusinessDate = data.businessDate;
+    businessDay.mockResolvedValue(data.businessDate);
     expect(await h.ctx.app.get(OperatingParametersApi).today()).toBe(data.businessDate);
 
     const invoiceRunner = h.ctx.app.get(InvoiceReadingRunService);
@@ -578,7 +575,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const data = preflight.get('ceiling');
     if (!data) return;
 
-    currentBusinessDate = FIXED_BUSINESS_DATE;
+    businessDay.mockResolvedValue(FIXED_BUSINESS_DATE);
     expect(await h.ctx.app.get(OperatingParametersApi).today()).toBe(FIXED_BUSINESS_DATE);
     await h.openedCycle(CEILING_SEED_YEAR);
 
@@ -772,7 +769,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const data = preflight.get('access_request');
     if (!data) return;
 
-    currentBusinessDate = FIXED_BUSINESS_DATE;
+    businessDay.mockResolvedValue(FIXED_BUSINESS_DATE);
     expect(await h.ctx.app.get(OperatingParametersApi).today()).toBe(FIXED_BUSINESS_DATE);
 
     const clients = h.ctx.app.get(AiServiceClients);
