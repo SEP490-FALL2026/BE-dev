@@ -3,7 +3,7 @@
 > Đợt B2a, commit BE `dcaa2693d` (`origin/dev`: seed v6 + budget-pool), worktree `D:/FPT/FALL2026/Code/audit-b1`, DB test `audit-b2a-db` (127.0.0.1:55442).
 > File nháp spec: `D:/FPT/FALL2026/Code/audit-b1/test/flows/zz-audit-b2a.flow-spec.ts` (worktree, không commit). Luật 4 bỏ qua (mọi ca chưa có test).
 > Skill đã đọc: `agent-skills:code-review-and-quality` (5 trục), `superpowers:verification-before-completion` (bằng chứng trước kết luận).
-> Nguồn quyết định sau 03/12: `coordinator/2026-12-04b/DECISIONS.md` (QĐ-130a bỏ Shadow IT/`ACCOUNT_COUNT`/`RE_EXECUTION`; OQ-2 seed `NO_ASSIGNMENT` = ENG1 + ITA2; R-15; Q-V1…Q-V6; QĐ-114an: trưởng phòng thấy họ tên + bằng chứng tổng hợp), `backlog/BACKLOG.md`.
+> Nguồn quyết định sau 03/12: `decisions/2026-12-04b/DECISIONS.md` (QĐ-130a bỏ Shadow IT/`ACCOUNT_COUNT`/`RE_EXECUTION`; OQ-2 seed `NO_ASSIGNMENT` = ENG1 + ITA2; R-15; Q-V1…Q-V6; QĐ-114an: trưởng phòng thấy họ tên + bằng chứng tổng hợp), `backlog/BACKLOG.md`.
 > D0 của harness = 06/12/2026 (Chủ nhật). IT phụ trách phòng ở seed v6: ENG ⟹ ITA1; DES, FIN ⟹ ITA2; ITO ⟹ ITA3.
 
 **Trạng thái: xong. 22 ca: Critical 0 · Important 0 · Minor 3 (MF5-H-024, S08-H-002, S08-E-005) · KKĐ 4 (MF5-H-020, S08-H-005, S08-H-006, S08-H-007) · Đạt 15.**

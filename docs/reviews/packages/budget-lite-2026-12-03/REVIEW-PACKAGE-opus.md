@@ -102,7 +102,7 @@ year.code === 'BUDGET_OK'`; `blockReasonsOf` dùng `else if` nên `OVER_RESERVE`
 
 ## 3. Câu cần Owner quyết
 
-Không có câu mới chặn PR. Các câu lane đã đóng theo `coordinator/2026-12-03c/DECISIONS.md` mục "Rà soát ngân sách v2" (lane 2 D-1, D-2, D-3; lane 3 D-8, D-9; D-6 sửa ở lượt
+Không có câu mới chặn PR. Các câu lane đã đóng theo `decisions/2026-12-03c/DECISIONS.md` mục "Rà soát ngân sách v2" (lane 2 D-1, D-2, D-3; lane 3 D-8, D-9; D-6 sửa ở lượt
 đồng bộ tài liệu). Chỉ nhắc: **I-1** cần nằm trong lượt đồng bộ tài liệu **trước** `seed:reset` demo (đó là file BE, không phải Docs) — khuyến nghị điều phối làm luôn trong PR này.
 
 ## 4. Danh sách sửa cho coder

@@ -10,7 +10,7 @@ Thư mục: `D:/FPT/FALL2026/Code/BE-dev-software-license-management/docs/review
 - `PROMPT-1C-NEON.md`, `PROMPT-P1-BAO.md`, `PROMPT-P2-NEON.md` — prompt giao người code (Neon, Bảo là AI code theo prompt; không được tự chọn phương án).
 
 Quyết định của Owner đã chốt (không phản biện lại nghiệp vụ đã chốt, chỉ báo nếu mâu thuẫn hoặc không làm được trên code):
-`D:/FPT/FALL2026/Code/BE-dev-software-license-management/docs/reviews/coordinator/2026-12-13/DECISIONS.md` các mục D14-51 → D14-61 và D15-1 → D15-12.
+`D:/FPT/FALL2026/Code/BE-dev-software-license-management/docs/reviews/decisions/2026-12-13/DECISIONS.md` các mục D14-51 → D14-61 và D15-1 → D15-12.
 
 ## Code thật để đối chiếu
 

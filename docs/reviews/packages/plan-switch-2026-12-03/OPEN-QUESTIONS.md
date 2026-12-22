@@ -1,6 +1,6 @@
 # Quyết định đổi gói của một người — **Owner chốt 03/12**
 
-Owner 03/12 chốt Q-1…Q-9 (`coordinator/2026-12-03/DECISIONS.md:90-92`). Q-7…Q-9 thêm theo `REVIEW-opus.md` §4. SPEC/PLAN 2.0 viết theo cột **Đã chốt**.
+Owner 03/12 chốt Q-1…Q-9 (`decisions/2026-12-03/DECISIONS.md:90-92`). Q-7…Q-9 thêm theo `REVIEW-opus.md` §4. SPEC/PLAN 2.0 viết theo cột **Đã chốt**.
 Ví dụ: NV-ENG4 giữ ChatGPT **Plus** (`K1`, 500.000 đ/tháng) và xin ChatGPT **Team** (`K2`, 625.000 đ/tháng).
 
 | #   | Câu                                                                                     | Đã chốt (Owner 03/12)                                                                                                                                                    | SPEC 2.0   |

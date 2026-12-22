@@ -3,8 +3,8 @@
 # SPEC 1.5 — Đợt 1: số liệu khớp giữa các màn (A, B, C, E, F)
 
 > 12/12/2026, 1.3 và **1.4 ngày 13/12/2026** (1.4 sau EGM gọn 3 reviewer — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1-1.3/compact_review_report.md`) sau kiểm định EGM của Neon (NO-GO, 11 Blocker — `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1/consolidated_review_report.md`).
-> Đối chiếu code `origin/dev` `24416dd7f`. Quyết định: [D12-1 → D12-23](../../coordinator/2026-12-12/DECISIONS.md), sửa bởi
-> [D13-19 → D13-26, D13-33 → D13-39](../../coordinator/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
+> Đối chiếu code `origin/dev` `24416dd7f`. Quyết định: [D12-1 → D12-23](../../decisions/2026-12-12/DECISIONS.md), sửa bởi
+> [D13-19 → D13-26, D13-33 → D13-39](../../decisions/2026-12-13/DECISIONS.md). **Tách gói (D13-19):** phần D (đọc BM-10) và cổng FB-07 sang **Đợt 1b**
 > (SPEC riêng). Số liệu VPS ở §3 lấy 12/12; kiểm lại 13/12 ở §11. **1.5** (13/12): điều phối review — sửa lọc migration §4.3.6, tên hàm ở §7, tên trường VD-17c.
 > **Bắt đầu code khi gói dọn code A1 đã merge `dev`** (D13-7); A2 chạy song song — nhánh merge sau rebase.
 

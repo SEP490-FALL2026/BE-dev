@@ -3,7 +3,7 @@
 # SPEC 1.1 — Đợt 1b: đọc tệp BM-10 (FB-04, FB-05) và sàn đệm khi gửi phiên bản ngân sách (FB-07)
 
 > 13/12/2026. 1.0 tách từ SPEC Đợt 1 1.2 (§4.4, §4.8); **1.1** sau EGM gọn 3 reviewer (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.0/compact_review_report.md`).
-> Quyết định: [D12-4, D12-15, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43](../../coordinator/2026-12-13/DECISIONS.md). Đối chiếu `origin/dev` `24416dd7f`.
+> Quyết định: [D12-4, D12-15, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43](../../decisions/2026-12-13/DECISIONS.md). Đối chiếu `origin/dev` `24416dd7f`.
 > **Bắt đầu code khi Đợt 1 (SPEC 1.5, `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/packages/d1-so-lieu-2026-12-12/SPEC.md`) đã merge `dev`** — cần `carriedOverRowsOf`, `pendingCarriedOver`.
 
 ## 0. Thuật ngữ
