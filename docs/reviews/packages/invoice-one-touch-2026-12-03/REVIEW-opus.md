@@ -128,7 +128,7 @@ OTP thư `actionTokenHash = null` đúng (A15); câu cam kết là hằng số c
 
 - **Vị trí:** SPEC §12 hàng `W8-INV-04` (`SPEC.md:541`); PLAN S1 `backdateInvoiceSubmission(number, workingDays)` (`PLAN.md:311,316`).
 - **Code:** `purchase_invoices_guard` so `submitted_at` trong bộ cột bất biến kể cả khi `SUBMITTED` (`20261203000200_w3_license_lots/migration.sql:679-697`) ⟹ UPDATE bị
-  `restrict_violation`. D-44 (`docs/reviews/coordinator/2026-12-02/DECISIONS.md:136`) chỉ chấp nhận thao tác vận hành **qua service sở hữu, không SQL thẳng**
+  `restrict_violation`. D-44 (`docs/reviews/decisions/2026-12-02/DECISIONS.md:136`) chỉ chấp nhận thao tác vận hành **qua service sở hữu, không SQL thẳng**
   (`lockBudgetCycle`, `markClosedSeatMonths`) — không có service nào được phép sửa `submitted_at`.
 - **Sửa:** bỏ việc lùi ngày. Demo "quá hạn ký" bằng tham số: tham số `PURCHASE_INVOICE_CONFIRM_WORKING_DAYS` có `min 1` ⟹ seed chạy ≥ 2 ngày làm việc trước buổi demo,
   hôm demo Finance/Super Admin đặt tham số = 1 (có lý do, `QĐ-115an`) ⟹ hóa đơn seed thành quá hạn, lượt quét kế tiếp ra thông báo. Ca "quá hạn" kiểm tự động để ở integration
@@ -261,7 +261,7 @@ OTP thư `actionTokenHash = null` đúng (A15); câu cam kết là hằng số c
 ## Lượt 2 (SPEC/PLAN/OPEN-QUESTIONS 2.0)
 
 > **Skill:** như lượt 1 (`agent-skills:code-review-and-quality`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`). Một Opus, không chia subagent,
-> chỉ đọc tĩnh, không sửa SPEC/PLAN. **Đã đọc:** `SPEC.md` 2.0, `PLAN.md` 2.0, `OPEN-QUESTIONS.md` 2.0, `REVIEW-APPLIED.md`, `coordinator/2026-12-03/DECISIONS.md`,
+> chỉ đọc tĩnh, không sửa SPEC/PLAN. **Đã đọc:** `SPEC.md` 2.0, `PLAN.md` 2.0, `OPEN-QUESTIONS.md` 2.0, `REVIEW-APPLIED.md`, `decisions/2026-12-03/DECISIONS.md`,
 > `NEON-PROMPT-ocr-deskew.md`; code `origin/dev` `2879dc1a5`; AI `origin/fix/ocr-deskew` (vẫn `41e300f`).
 
 ### Kết luận lượt 2
@@ -415,7 +415,7 @@ Không chạy test. Hành vi DMARC của Gmail khi gửi qua Brevo chưa kiểm 
 
 ## Lượt 3 (SPEC/PLAN 2.2 — chỉ phần đổi từ 2.1)
 
-> **Skill:** như lượt 1–2. Một Opus, đọc tĩnh, không sửa SPEC/PLAN/prompt. **Đã đọc:** `coordinator/2026-12-03/DECISIONS.md` ("Owner chốt lần 2", "lần 3"), `REVIEW-APPLIED.md`
+> **Skill:** như lượt 1–2. Một Opus, đọc tĩnh, không sửa SPEC/PLAN/prompt. **Đã đọc:** `decisions/2026-12-03/DECISIONS.md` ("Owner chốt lần 2", "lần 3"), `REVIEW-APPLIED.md`
 > (lượt 2 + "Owner chốt lần 2"), SPEC 2.2 §3.5, §3.6, §3.7.3, §4.6, §4.7, §6, §12, §12.1; PLAN 2.2 B5, I1a, I1b, S1, S3, AI3, tổng; `NEON-PROMPT-invoice-one-touch.md`.
 > Code: `parameter-definitions.policy.ts:35-46`, `worker/nightly-maintenance.timer.ts`, `audit.types.ts:1`, `core/email.ts:17-25`; grep `saoviet\.example` trong BE (`src`, `test`) và Docs `API-Integration`.
 

@@ -17,8 +17,8 @@ Spec, plan, prompt và tiến độ của một đợt nằm ở `docs/reviews/<
 `PROGRESS.md`).
 
 `docs/workspace/items/` và `docs/roadmap.md` là quy trình chia lát theo Story/G cũ (tới 17/11/2026), chỉ đọc để tra lịch sử;
-không tạo item mới ở đó. Bàn giao giữa các chat điều phối nằm ở `docs/reviews/coordinator/<ngày>/`, chỉ mục ở
-[docs/reviews](../reviews/README.md).
+không tạo item mới ở đó. Quyết định của
+Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md).
 
 ## Nhánh và làn
 

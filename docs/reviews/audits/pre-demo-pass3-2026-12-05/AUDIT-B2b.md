@@ -3,7 +3,7 @@
 > Đợt B2b, commit BE `dcaa2693d` (`origin/dev`: seed v6 + budget-pool), worktree `D:/FPT/FALL2026/Code/audit-b1`, DB test `audit-b2b-db` (127.0.0.1:55442; đã `docker rm -f` khi xong).
 > File nháp spec: `D:/FPT/FALL2026/Code/audit-b1/test/flows/zz-audit-b2b.flow-spec.ts` (+ `zz-audit-b2b-probe.flow-spec.ts`; worktree, không commit). Luật 4 bỏ qua (mọi ca chưa có test). D0 harness = 06/12/2026.
 > Skill đã đọc: `agent-skills:code-review-and-quality` (5 trục), `superpowers:verification-before-completion` (bằng chứng trước kết luận).
-> Nguồn quyết định sau 03/12: `coordinator/2026-12-04b/DECISIONS.md` mục "Flow phụ chưa code — chốt giữ/bỏ" (bỏ #3 báo lỗi gắn máy, #11b cột cờ máy; thu gọn #2 `SBF-10`), `backlog/BACKLOG.md` (#45 SD-16, #51 SD-23, #55 PD-7).
+> Nguồn quyết định sau 03/12: `decisions/2026-12-04b/DECISIONS.md` mục "Flow phụ chưa code — chốt giữ/bỏ" (bỏ #3 báo lỗi gắn máy, #11b cột cờ máy; thu gọn #2 `SBF-10`), `backlog/BACKLOG.md` (#45 SD-16, #51 SD-23, #55 PD-7).
 > SBF-16 (bàn giao): đợt này không có ca riêng ngoài `S18-H-011` (IT làm thay tạm).
 
 **Trạng thái: xong. 25 ca: Critical 0 · Important 1 (S09-H-012) · Minor 0 · KKĐ 10 · Đạt 14.** Một quan sát ngoài ca (đọc phiếu báo lỗi của IT phòng khác) ghi ở "Quan sát thêm".

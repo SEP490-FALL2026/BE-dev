@@ -3,7 +3,7 @@
 | Mục | Nội dung |
 | --- | --- |
 | Trạng thái | **0.9.2 — chưa giao code.** Sửa theo EGM của PLAN 1.1 (`egm/14`, `egm/15`, `egm/16`): hàm DB kiểm sức chứa dùng chung, recovery cho vai mới, vị trí trường DTO, bảng seed. Hành vi H1–H13 giữ nguyên. Giao Bảo khi PLAN đạt lượt đọc xác nhận **và** Owner duyệt thiết kế. Lịch sử EGM: `egm/02` → `egm/16`. Thay `DESIGN-0.1.md`; lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
-| Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9`, `D22-13`, `D22-17` → `D22-20`, `D22-22` → `D22-24` (BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md`); đóng backlog 131, 144, 147 |
+| Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9`, `D22-13`, `D22-17` → `D22-20`, `D22-22` → `D22-24` (BE `docs/reviews/decisions/2026-12-13/DECISIONS.md`); đóng backlog 131, 144, 147 |
 | Bản đồ code | `research/CODE-MAP-OCCUPANCY-opus-2026-12-22.md` (mã `T1`…`T11`) |
 | Mã đối chiếu | BE `origin/dev` `657c21167` (đã có làn S Đợt 4, #296). Coder kiểm lại mọi trigger / hàm được nêu trên `dev` lúc bắt đầu — lệch ⟹ GAP (d) |
 | Coder | Bảo, nhánh `feat/emergency-seat`, chỉ bắt đầu sau khi `feat/d4-doi-goi` merge `dev` (`D22-8`) |

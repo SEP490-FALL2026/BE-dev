@@ -57,7 +57,7 @@ Các câu luật cũ dạng tổng quát còn xuất hiện tại `Quy trình:10
 | `git diff --shortstat` | **38 files changed, 92 insertions(+), 80 deletions(-)** |
 | `git diff --check` | **PASS**, không có lỗi whitespace |
 | `git show origin/dev:docs/reviews/packages/seat-admin-2026-12-21/SPEC.md` | Đã đối chiếu bản 1.3, đặc biệt dòng 16–23, 39–41, 47–54 |
-| `git show origin/dev:docs/reviews/coordinator/2026-12-13/DECISIONS.md` | Đã đối chiếu D21-6 dòng 424, D21-11 dòng 429 |
+| `git show origin/dev:docs/reviews/decisions/2026-12-13/DECISIONS.md` | Đã đối chiếu D21-6 dòng 424, D21-11 dòng 429 |
 | `git show b705aea13` và `git merge-base --is-ancestor b705aea13 origin/dev` | Xác nhận #286 thuộc `origin/dev` |
 | `git grep -nIiE` toàn repo với các cụm admin, seed, `NO_ASSIGNMENT`, `NV-ITA2`, `NV-ENG3`, phiên bản cũ | Đã rà cả nguồn và bản sinh, phát hiện các vị trí trong bảng |
 | `python -I -B -X utf8 BE-UserStory/tools/build_us.py --check` | **parity: OK** — 205 Story, 162 đang dùng, 2.075 AC |

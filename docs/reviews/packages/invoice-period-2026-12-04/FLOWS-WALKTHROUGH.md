@@ -126,7 +126,7 @@ Gói tháng là **một bản ghi sống nhiều tháng** (không tạo bản gh
 | Bước | Ai | Làm gì | Căn cứ |
 | --- | --- | --- | --- |
 | Tải tệp, AI đọc | IT Admin | AI đọc PDF/ảnh, điền sẵn số hóa đơn, ngày, số lượng, đơn giá, tiền, thuế, **tháng kỳ dịch vụ**; **IT chọn đích** (Request / thuê bao / lô) — AI không chọn thuê bao | `invoice-reading.controller.ts:38-84`; `invoice-reading.dto.ts:14-30` |
-| Tháng kỳ khi PDF không ghi | Hệ thống | Lấy **kỳ thiếu hóa đơn sớm nhất** của đích; không có thì tháng của ngày hóa đơn; luôn tô "cần kiểm" | `invoice-prefill.policy.ts:132-162`; quyết định `coordinator/2026-12-03/DECISIONS.md` Q-9 |
+| Tháng kỳ khi PDF không ghi | Hệ thống | Lấy **kỳ thiếu hóa đơn sớm nhất** của đích; không có thì tháng của ngày hóa đơn; luôn tô "cần kiểm" | `invoice-prefill.policy.ts:132-162`; quyết định `decisions/2026-12-03/DECISIONS.md` Q-9 |
 | Xem trước | IT Admin | Nhãn, tháng, khớp số lượng/đơn giá, cờ *vượt* — không lưu | `purchase-invoices.controller.ts:177-196` |
 | Nộp | **IT phụ trách thuê bao** (thuê bao, lô kho); IT của phòng (Request) | Kiểm: người phụ trách; tháng trong ±12 tháng quanh ngày hóa đơn; ngày hóa đơn không ở tương lai; số hóa đơn trùng (theo hãng) bị chặn; dòng đã có hóa đơn cùng tháng bị chặn; khóa kỳ khi kiểm. Nhà cung cấp **lấy từ gói của thuê bao**, không lấy từ PDF. Báo Finance. | `purchase-invoices.controller.ts:198-217`; `purchase-invoice-submission.service.ts:53-146`; `subscription-link.service.ts:46-110`, `:139-186`; `purchase-invoice-dates.policy.ts:16-37` |
 | Nộp lại sau khi bị trả | IT phụ trách **hiện tại** | Hóa đơn mới trỏ về hóa đơn bị trả | `purchase-invoice-submission.service.ts:58-87` |
@@ -194,7 +194,7 @@ Trạng thái: *Đã nộp* (`SUBMITTED`) ⟹ cờ kỳ **tắt ngay** (chưa c�
 
 ## 3. Tác vụ IT mỗi kỳ — Owner đã chọn làm trước demo: câu hỏi nghiệp vụ cần chốt
 
-Owner 04/12 (`coordinator/2026-12-04b/DECISIONS.md`): *mỗi kỳ thanh toán của thuê bao sinh một tác vụ có hạn trong hàng việc IT, đóng khi nộp hóa đơn đúng thuê bao; thông báo + cờ hiện có giữ.*
+Owner 04/12 (`decisions/2026-12-04b/DECISIONS.md`): *mỗi kỳ thanh toán của thuê bao sinh một tác vụ có hạn trong hàng việc IT, đóng khi nộp hóa đơn đúng thuê bao; thông báo + cờ hiện có giữ.*
 Lưu ý trước: (1) "thông báo hiện có" cho kỳ **không tồn tại** (F-8); (2) `QĐ-111x` đang ghi "**Gói tháng không có tác vụ gia hạn**" — tác vụ nộp hóa đơn là việc khác, nhưng cần một QĐ mới để tài liệu không mâu thuẫn (P-11);
 (3) đã có mẫu tác vụ cùng dáng trên `dev`: *tác vụ tồn kho Trống* (mở cho IT phụ trách, hạn 5 ngày làm việc, mở một lần mỗi (đối tượng, tháng), nhắc quá hạn — `stock-idle-task-opening.service.ts:15-108`, migration `20261224000400_budget_lite_stock_idle_tasks`). Chưa thiết kế bảng/route.
 

@@ -84,7 +84,7 @@ Mỗi câu: bối cảnh · ví dụ · phương án · khuyến nghị · chỗ
 
 > **TRẠNG THÁI 05/12: ĐÃ TRẢ LỜI — C (sau demo, Finance xử lý tay).** `QĐ-129n`; `US-06-06` AC-11; nợ `SD-25`.
 
-- **Bối cảnh:** `US-06-06` AC-11 (`EP-06.md:180`): *khoản hoàn được xử lý như một sự kiện điều chỉnh riêng theo quy tắc đối soát hiện hành* — không có kết quả quan sát được. Sổ: credit của hãng vào *Chênh lệch hóa đơn kho* cho `K2` (`QĐ-115l`, `QĐ-117g`); credit memo trừ vào hóa đơn sau là **nợ sau demo** (I-4 + M-1, BE `coordinator/2026-12-04b/DECISIONS.md` mục *Nợ sau demo*).
+- **Bối cảnh:** `US-06-06` AC-11 (`EP-06.md:180`): *khoản hoàn được xử lý như một sự kiện điều chỉnh riêng theo quy tắc đối soát hiện hành* — không có kết quả quan sát được. Sổ: credit của hãng vào *Chênh lệch hóa đơn kho* cho `K2` (`QĐ-115l`, `QĐ-117g`); credit memo trừ vào hóa đơn sau là **nợ sau demo** (I-4 + M-1, BE `decisions/2026-12-04b/DECISIONS.md` mục *Nợ sau demo*).
 - **Ví dụ:** `R1` (`K1`, 20.000.000 đ đã thành chi phí) thất bại; hãng hoàn 20.000.000 đ tháng sau.
 - **Phương án:** (A) Hoàn của `K1`/`K4` ghi **thực chi âm** cho phòng đã chịu, ở tháng Finance xác nhận chứng từ hoàn. (B) Ghi vào *Chênh lệch hóa đơn kho* như credit `K2`. (C) Ngoài phạm vi trước demo — AC ghi *sau demo*, Finance xử lý tay.
 - **Khuyến nghị:** **C** trước demo (khớp nợ I-4/M-1), chọn A khi làm gói hóa đơn sau demo — phòng đã chịu thì phòng được hoàn.

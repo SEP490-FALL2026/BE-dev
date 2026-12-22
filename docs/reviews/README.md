@@ -6,13 +6,13 @@
 
 1. [`backlog/TONG-HOP-VIEC.md`](backlog/TONG-HOP-VIEC.md) — **mọi việc còn mở** tới buổi bảo vệ lần 2, thứ tự 9 đợt, câu hỏi Owner.
 2. [`backlog/BACKLOG.md`](backlog/BACKLOG.md) — sổ nợ sau demo (một dòng mỗi nợ, #1–#99).
-3. Thư mục mới nhất trong [`coordinator/`](coordinator/) — handoff của chat điều phối gần nhất.
+3. [Sổ quyết định](decisions/2026-12-13/DECISIONS.md) — các quyết định gần nhất của Owner.
 
 ## Quy ước khi thêm mới
 
 | Loại việc | Đặt ở | Tên |
 | --- | --- | --- |
-| Handoff, quyết định, prompt của một chat điều phối | `coordinator/` | `<ngày thật>/` (`2026-12-12`, cùng ngày thêm `b`, `c`) |
+| Quyết định của Owner, runbook deploy | `decisions/` | ghi tiếp vào sổ đang dùng; runbook ở `<ngày thật>/` |
 | Gói code (SPEC/PLAN/prompt/review code) | `packages/` | `<chủ-đề>-<ngày mở>/` |
 | Rà soát, audit, ma trận ca, đồng bộ tài liệu | `audits/` | `<chủ-đề>-<ngày>/` |
 | Nợ, danh sách việc tổng | `backlog/` | sửa file có sẵn, không tạo thư mục mới |
@@ -20,47 +20,25 @@
 
 Không đặt thư mục mới ngay dưới `docs/reviews/`. Ngày trong tên luôn là ngày thật, không đặt ngày tương lai.
 
-## `coordinator/` — Chat điều phối
+## `decisions/` — Sổ quyết định và runbook deploy
 
-Mỗi chat điều phối một thư mục theo **ngày thật** chat làm việc (`2026-12-03`, `2026-12-03b`…). File chính: `HANDOFF-CHAT.md`, từ 14/12 là `HANDOFF-CHAT-<n>.md` (số lớn nhất là mới nhất) — trạng thái, việc tiếp theo, prompt mở chat sau. **Đọc thư mục mới nhất trước.**
+Quyết định Owner chốt khi làm từng đợt (mã `D<ngày>-<số>`, ví dụ `D22-10`). Sổ đang dùng: [2026-12-13/DECISIONS.md](decisions/2026-12-13/DECISIONS.md), ghi tiếp cho mọi ngày sau 13/12.
 
-| Thư mục | Đọc đầu | Số file | Nội dung |
-| --- | --- | --- | --- |
-| [2026-12-22](coordinator/2026-12-22/) | [HANDOFF-CHAT-24.md](coordinator/2026-12-22/HANDOFF-CHAT-24.md) | 17 | Chat 18–25: làn S vào `dev`, release #299, SPEC/PLAN tài khoản khẩn cấp và Đợt 5A |
-| [2026-12-21c](coordinator/2026-12-21c/) | [HANDOFF-CHAT-17b.md](coordinator/2026-12-21c/HANDOFF-CHAT-17b.md) | 2 | Chat 17 (phần cuối) |
-| [2026-12-21b](coordinator/2026-12-21b/) | [HANDOFF-CHAT-17.md](coordinator/2026-12-21b/HANDOFF-CHAT-17.md) | 7 | Chat 17 |
-| [2026-12-21](coordinator/2026-12-21/) | [HANDOFF-CHAT-16.md](coordinator/2026-12-21/HANDOFF-CHAT-16.md) | 16 | Chat 16 |
-| [2026-12-20](coordinator/2026-12-20/) | [HANDOFF-CHAT-15.md](coordinator/2026-12-20/HANDOFF-CHAT-15.md) | 7 | Chat 15 |
-| [2026-12-19](coordinator/2026-12-19/) | [HANDOFF-CHAT-14.md](coordinator/2026-12-19/HANDOFF-CHAT-14.md) | 8 | Chat 14 |
-| [2026-12-18](coordinator/2026-12-18/) | [HANDOFF-CHAT-13.md](coordinator/2026-12-18/HANDOFF-CHAT-13.md) | 7 | Chat 11–13; runbook deploy Đợt 3 (`RUNBOOK-DEPLOY-DOT3.md`) |
-| [2026-12-17](coordinator/2026-12-17/) | [HANDOFF-CHAT-10.md](coordinator/2026-12-17/HANDOFF-CHAT-10.md) | 2 | Chat 9–10 |
-| [2026-12-16](coordinator/2026-12-16/) | [HANDOFF-CHAT-8.md](coordinator/2026-12-16/HANDOFF-CHAT-8.md) | 2 | Chat 7–8 |
-| [2026-12-15](coordinator/2026-12-15/) | [HANDOFF-CHAT-6.md](coordinator/2026-12-15/HANDOFF-CHAT-6.md) | 2 | Chat 5–6 |
-| [2026-12-14](coordinator/2026-12-14/) | [HANDOFF-CHAT-4.md](coordinator/2026-12-14/HANDOFF-CHAT-4.md) | 2 | Chat 3–4 |
-| [2026-12-13](coordinator/2026-12-13/) | [HANDOFF-CHAT.md](coordinator/2026-12-13/HANDOFF-CHAT.md) | 3 | HANDOFF 13/12 → chat sau; quyết định D13-1 → D13-43 |
-| [2026-12-12](coordinator/2026-12-12/) | [HANDOFF-CHAT.md](coordinator/2026-12-12/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 12/12/2026 → chat sau; quyết định D12-1 → D12-38 |
-| [2026-12-08](coordinator/2026-12-08/) | [HANDOFF-CHAT.md](coordinator/2026-12-08/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 07–08/12/2026 → chat điều phối sau |
-| [2026-12-06b](coordinator/2026-12-06b/) | [HANDOFF-CHAT.md](coordinator/2026-12-06b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 06/12/2026 (lượt 9) → chat điều phối sau |
-| [2026-12-06](coordinator/2026-12-06/) | [HANDOFF-CHAT.md](coordinator/2026-12-06/HANDOFF-CHAT.md) | 3 | HANDOFF — chat điều phối 06/12/2026 (lượt 8) → chat điều phối sau |
-| [2026-12-05b](coordinator/2026-12-05b/) | [HANDOFF-CHAT.md](coordinator/2026-12-05b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 05/12/2026 (lượt 7) → chat điều phối sau |
-| [2026-12-05](coordinator/2026-12-05/) | [HANDOFF-CHAT.md](coordinator/2026-12-05/HANDOFF-CHAT.md) | 11 | HANDOFF — chat điều phối 04–05/12/2026 (lượt 6) → chat điều phối sau |
-| [2026-12-04b](coordinator/2026-12-04b/) | [HANDOFF-CHAT.md](coordinator/2026-12-04b/HANDOFF-CHAT.md) | 4 | HANDOFF — chat điều phối 04/12/2026 (lượt 5) → chat điều phối sau |
-| [2026-12-04](coordinator/2026-12-04/) | [HANDOFF-CHAT.md](coordinator/2026-12-04/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 03–04/12/2026 (lượt 4) → chat điều phối sau |
-| [2026-12-03d](coordinator/2026-12-03d/) | [DECISIONS.md](coordinator/2026-12-03d/DECISIONS.md) | 5 | Quyết định điều phối 03/12/2026 (lượt 4) |
-| [2026-12-03c](coordinator/2026-12-03c/) | [HANDOFF-CHAT.md](coordinator/2026-12-03c/HANDOFF-CHAT.md) | 4 | HANDOFF — chat điều phối 03/12/2026 (lượt 3) → chat điều phối sau |
-| [2026-12-03b](coordinator/2026-12-03b/) | [HANDOFF-CHAT.md](coordinator/2026-12-03b/HANDOFF-CHAT.md) | 10 | HANDOFF — chat điều phối 03/12/2026 (lượt 2) → chat điều phối sau |
-| [2026-12-03](coordinator/2026-12-03/) | [HANDOFF-CHAT.md](coordinator/2026-12-03/HANDOFF-CHAT.md) | 11 | HANDOFF — chat điều phối 02–03/12/2026 → chat điều phối sau |
-| [2026-12-02](coordinator/2026-12-02/) | [HANDOFF-CHAT.md](coordinator/2026-12-02/HANDOFF-CHAT.md) | 12 | HANDOFF — chat điều phối 01–02/12/2026 → chat điều phối sau |
-| [2026-12-01](coordinator/2026-12-01/) | [HANDOFF-CHAT.md](coordinator/2026-12-01/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 30/11–01/12/2026 → chat điều phối sau |
-| [2026-11-30](coordinator/2026-11-30/) | [HANDOFF-CHAT.md](coordinator/2026-11-30/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 29–30/11/2026 → chat điều phối sau |
-| [2026-11-29](coordinator/2026-11-29/) | [HANDOFF-CHAT.md](coordinator/2026-11-29/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 28–29/11/2026 → chat điều phối sau |
-| [2026-11-28](coordinator/2026-11-28/) | [HANDOFF-CHAT.md](coordinator/2026-11-28/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 27–28/11/2026 → chat điều phối sau |
-| [2026-11-27](coordinator/2026-11-27/) | [HANDOFF-CHAT.md](coordinator/2026-11-27/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 25–27/11/2026 → chat điều phối mới |
-| [2026-11-25](coordinator/2026-11-25/) | [HANDOFF-CHAT.md](coordinator/2026-11-25/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 24–25/11/2026 → chat điều phối mới |
-| [2026-11-24](coordinator/2026-11-24/) | [HANDOFF-CHAT.md](coordinator/2026-11-24/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 23–24/11/2026 → chat điều phối mới |
-| [2026-11-23](coordinator/2026-11-23/) | [HANDOFF-CHAT.md](coordinator/2026-11-23/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 22–23/11/2026 → chat điều phối mới |
-| [2026-11-22](coordinator/2026-11-22/) | [HANDOFF-CHAT.md](coordinator/2026-11-22/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 20–22/11/2026 → chat điều phối mới |
-| [2026-11-20](coordinator/2026-11-20/) | [HANDOFF-CHAT.md](coordinator/2026-11-20/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 19–20/11/2026 → chat điều phối mới |
+| Ngày | Tệp |
+| --- | --- |
+| [2026-12-22](decisions/2026-12-22/) | [VPS-DEPLOY-299-THAT-BAI.md](decisions/2026-12-22/VPS-DEPLOY-299-THAT-BAI.md) |
+| [2026-12-18](decisions/2026-12-18/) | [RUNBOOK-DEPLOY-DOT3.md](decisions/2026-12-18/RUNBOOK-DEPLOY-DOT3.md) |
+| [2026-12-13](decisions/2026-12-13/) | [DECISIONS.md](decisions/2026-12-13/DECISIONS.md) |
+| [2026-12-12](decisions/2026-12-12/) | [DECISIONS.md](decisions/2026-12-12/DECISIONS.md) |
+| [2026-12-05](decisions/2026-12-05/) | [OVERNIGHT-DECISIONS-TV-ALL.md](decisions/2026-12-05/OVERNIGHT-DECISIONS-TV-ALL.md) |
+| [2026-12-04b](decisions/2026-12-04b/) | [DECISIONS.md](decisions/2026-12-04b/DECISIONS.md) |
+| [2026-12-03d](decisions/2026-12-03d/) | [DECISIONS.md](decisions/2026-12-03d/DECISIONS.md) |
+| [2026-12-03c](decisions/2026-12-03c/) | [DECISIONS.md](decisions/2026-12-03c/DECISIONS.md) |
+| [2026-12-03b](decisions/2026-12-03b/) | [DECISIONS.md](decisions/2026-12-03b/DECISIONS.md) |
+| [2026-12-03](decisions/2026-12-03/) | [DECISIONS.md](decisions/2026-12-03/DECISIONS.md) |
+| [2026-12-02](decisions/2026-12-02/) | [DECISIONS.md](decisions/2026-12-02/DECISIONS.md) |
+
+Bàn giao giữa các chat điều phối, prompt mở chat và tin giao coder từng nằm ở `docs/reviews/coordinator/`. Từ 22/12/2026 chúng ở máy Owner, không còn trong repo; tài liệu cũ còn nhắc đường dẫn đó thì xem lại bằng lịch sử Git.
 
 ## `redesign/` — Đợt thiết kế lại W1–W8 (22/11 → 01/12/2026)
 

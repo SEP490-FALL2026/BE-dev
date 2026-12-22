@@ -88,7 +88,7 @@ tạo agent con/fork, không push**. Điều phối đọc lại code cho mọi 
    (`gh run view <RUN_ID> --log-failed`); xanh ⟹ ghi "Đạt (flow: file › tên test)", đỏ ⟹ ghi lỗi + dòng log.
 5. **Chỉ làm các ca trong danh sách nhóm.** Kết quả đúng lấy từ cột của ma trận (`docs/reviews/audits/case-matrix-2026-12-03`), truy nguồn
    bằng grep theo mã (`FR-x.y`, `QĐ-n`) trong `D:/FPT/FALL2026/Docs/Requiments/BRD*.md`, `Docs/Decisions/project-decisions.md`,
-   `docs/reviews/coordinator/2026-12-04b/DECISIONS.md` (mục sau thắng mục trước; quyết định sau ngày ma trận 03/12 thắng ma trận).
+   `docs/reviews/decisions/2026-12-04b/DECISIONS.md` (mục sau thắng mục trước; quyết định sau ngày ma trận 03/12 thắng ma trận).
    **Không đọc cả BRD.** Trước khi kết luận lỗi: kiểm kiểu dữ liệu/validation và DECISIONS (bài học "K1 + 6 tháng").
 6. **Kết quả:** bảng `ID | Mức | Ca | Kết quả đúng (nguồn) | Thực tế | file:dòng | current/legacy | Bằng chứng`. Mức: **Critical** chặn
    demo/sai tiền/sai quyền; **Important** sai nghiệp vụ mà demo thấy được; **Minor** còn lại; **Đạt**; **KKĐ** (không kiểm được + lý do).
@@ -164,7 +164,7 @@ Mẫu số (đếm bằng script, chỉ bảng ca chính 9 cột, bỏ bảng er
 | **Ngoài lớp** | 122 EXC P3 chưa có test | Một dòng gom vào `backlog/BACKLOG.md` | — |
 
 Brief mỗi đợt L2 = "Luật chung" mục F + dòng: *"Đợt `<A1|A2|B1|B2a|B2b>`, commit `<SHA>`: làm đúng các ca trong `CASES-LAYER2.md` mục Đợt `<…>`;
-kết quả đúng + nguồn đọc ở dòng cùng ID trong ma trận; quyết định sau 03/12 (`coordinator/2026-12-04b/DECISIONS.md`, `packages/tool-vendor-2026-12-02/`,
+kết quả đúng + nguồn đọc ở dòng cùng ID trong ma trận; quyết định sau 03/12 (`decisions/2026-12-04b/DECISIONS.md`, `packages/tool-vendor-2026-12-02/`,
 `packages/budget-pool-2026-12-05/SPEC.md`, seed `DEMO-DATA-MAP.md`) thắng ma trận; cột "Seed v5" của ma trận đã cũ — bản ghi lấy theo seed v6; file kết quả
 `AUDIT-<đợt>.md`."* Ca ma trận ghi "Xóa"/trùng ⟹ `KKĐ (trùng <ID>)`.
 

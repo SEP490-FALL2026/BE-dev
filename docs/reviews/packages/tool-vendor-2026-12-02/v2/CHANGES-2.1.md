@@ -1,7 +1,7 @@
 # CHANGES 2.1 — SPEC 2.0 ⟹ SPEC 2.1 (gói tool-vendor / MF-5)
 
 > Skill: `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`. Căn cứ code: `origin/main` `86d075778`.
-> "DEC" = `docs/reviews/coordinator/2026-12-04b/DECISIONS.md` (dòng theo bản trên đĩa 04/12 khuya); "DEC-3d" = `coordinator/2026-12-03d/DECISIONS.md`.
+> "DEC" = `docs/reviews/decisions/2026-12-04b/DECISIONS.md` (dòng theo bản trên đĩa 04/12 khuya); "DEC-3d" = `decisions/2026-12-03d/DECISIONS.md`.
 
 ## 1. Theo mục SPEC 2.0
 
