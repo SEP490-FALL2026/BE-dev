@@ -1,8 +1,21 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import {
+  applyAuditMetadata,
+  AUDIT_FEATURES,
+  AuditContractError,
+  featureDirectory,
+  isRecord,
+  parseAuditFeatures,
+  parseAuditMode,
+  type AuditFeature,
+  type AuditLayout,
+  type AuditMode,
+  type LabelMetadata,
+} from './score-ai-audit-metadata';
+import { scoreAuditCells, type CellScoreReport } from './score-ai-audit-cells';
 
-export type AuditFeature = 'invoice' | 'ceiling' | 'access_request';
-export type AuditLayout = 'tune' | 'holdout';
+export { AuditContractError, type AuditFeature, type AuditLayout } from './score-ai-audit-metadata';
 export type CellStatus = 'VERIFIED' | 'NEEDS_CHECK' | 'NOT_FOUND' | 'MANUAL_ONLY';
 export type RelationEnum = 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
 
@@ -94,7 +107,7 @@ export interface InvoiceTaxLineLabel {
   amount?: number | string | null;
 }
 
-export interface InvoiceLabel {
+export interface InvoiceLabel extends LabelMetadata {
   id: string;
   textSource?: 'PDF_TEXT' | 'OCR';
   expectSuccess?: boolean;
@@ -103,7 +116,7 @@ export interface InvoiceLabel {
   taxLines?: InvoiceTaxLineLabel[];
 }
 
-export interface CeilingLabel {
+export interface CeilingLabel extends LabelMetadata {
   id: string;
   expectSuccess?: boolean;
   year?: number | string | null;
@@ -111,7 +124,7 @@ export interface CeilingLabel {
   signedOn?: string | null;
 }
 
-export interface AccessRequestLabel {
+export interface AccessRequestLabel extends LabelMetadata {
   id: string;
   pairGroup?: string | null;
   variant?: 'A' | 'B' | null;
@@ -129,6 +142,7 @@ export interface AccessRequestLabel {
     readings?: Record<string, string>;
     relations?: Record<string, RelationEnum>;
     pairs?: Record<string, string>;
+    storedRelations?: Array<Omit<AccessRequestFinalRelation, 'quote'>>;
   };
 }
 
@@ -162,20 +176,16 @@ export interface AuditScoreReport {
   errorsById: Record<string, IssueEntry[]>;
 }
 
+type FeatureReport = AuditScoreReport | CellScoreReport | { feature: AuditFeature; passed: false; error: string };
+
 export interface AllFeaturesReport {
   mode: 'all';
   layout: AuditLayout;
   run: string;
-  passed: boolean;
+  passed?: boolean;
+  scoringMode?: AuditMode;
   exitCode: 0 | 1 | 2;
-  features: Record<AuditFeature, AuditScoreReport | { feature: AuditFeature; passed: false; error: string }>;
-}
-
-export class AuditContractError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'AuditContractError';
-  }
+  features: Partial<Record<AuditFeature, FeatureReport>>;
 }
 
 const MIN_ACCURACY = 0.9;
@@ -236,10 +246,6 @@ const MONTH_EN = [
   'november',
   'december',
 ];
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 function isAuditCell(v: unknown): v is AuditCell {
   return (
@@ -431,7 +437,11 @@ function indexRows<T>(
   return { missingCases, duplicateCases, unknownCases, rowById, structuralOk };
 }
 
-function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFinalOutput>>): AuditScoreReport {
+function scoreInvoice(
+  labels: InvoiceLabel[],
+  rows: Array<AuditCaseRow<InvoiceFinalOutput>>,
+  mode?: AuditMode,
+): AuditScoreReport {
   const errorsById: Record<string, IssueEntry[]> = {};
   const idx = indexRows(labels, rows, errorsById);
 
@@ -450,7 +460,7 @@ function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFi
     if (!isRecord(label.header)) {
       structureErrorCount += 1;
       pushIssue(errorsById, { id: label.id, kind: 'MISSING_LABEL_KEY', field: 'header' });
-    } else {
+    } else if (!mode) {
       for (const k of HEADER_SCORED) {
         if (!Object.hasOwn(label.header, k)) {
           structureErrorCount += 1;
@@ -464,7 +474,7 @@ function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFi
     } else {
       label.lines.forEach((line, i) => {
         for (const k of LINE_SCORED) {
-          if (!isRecord(line) || !Object.hasOwn(line, k)) {
+          if (!isRecord(line) || (!mode && !Object.hasOwn(line, k))) {
             structureErrorCount += 1;
             pushIssue(errorsById, { id: label.id, kind: 'MISSING_LABEL_KEY', field: `lines[${i}].${k}` });
           }
@@ -477,7 +487,7 @@ function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFi
     } else {
       label.taxLines.forEach((tax, i) => {
         for (const k of TAX_SCORED) {
-          if (!isRecord(tax) || !Object.hasOwn(tax, k)) {
+          if (!isRecord(tax) || (!mode && !Object.hasOwn(tax, k))) {
             structureErrorCount += 1;
             pushIssue(errorsById, { id: label.id, kind: 'MISSING_LABEL_KEY', field: `taxLines[${i}].${k}` });
           }
@@ -528,7 +538,7 @@ function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFi
             return;
           }
           for (const k of LINE_SCORED) {
-            if (!Object.hasOwn(line, k) || !isAuditCell(line[k])) {
+            if ((!mode || (label.lines?.[i] && Object.hasOwn(label.lines[i], k))) && !isAuditCell(line[k])) {
               structureErrorCount += 1;
               pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: `lines[${i}].${k}` });
             }
@@ -547,7 +557,7 @@ function scoreInvoice(labels: InvoiceLabel[], rows: Array<AuditCaseRow<InvoiceFi
             return;
           }
           for (const k of TAX_SCORED) {
-            if (!Object.hasOwn(tax, k) || !isAuditCell(tax[k])) {
+            if ((!mode || (label.taxLines?.[i] && Object.hasOwn(label.taxLines[i], k))) && !isAuditCell(tax[k])) {
               structureErrorCount += 1;
               pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: `taxLines[${i}].${k}` });
             }
@@ -898,6 +908,7 @@ function canonicalPairView(fin: AccessRequestFinalOutput): string {
 function scoreAccessRequest(
   labels: AccessRequestLabel[],
   rows: Array<AuditCaseRow<AccessRequestFinalOutput>>,
+  mode?: AuditMode,
 ): AuditScoreReport {
   const errorsById: Record<string, IssueEntry[]> = {};
   const idx = indexRows(labels, rows, errorsById);
@@ -969,6 +980,27 @@ function scoreAccessRequest(
       expectedByBizKey.set(bKey, expectedRel);
     }
 
+    if (mode === 'GATE') {
+      if (exp.storedRelations !== undefined && !Array.isArray(exp.storedRelations)) {
+        throw new AuditContractError(`Invalid storedRelations for ${label.id}`);
+      }
+      for (const relation of exp.storedRelations ?? []) {
+        if (
+          !isRecord(relation) ||
+          typeof relation.requestRef !== 'string' ||
+          typeof relation.factCode !== 'string' ||
+          (relation.person !== null && typeof relation.person !== 'string') ||
+          !RELATION_CLASSES.includes(relation.relation)
+        ) {
+          throw new AuditContractError(`Invalid stored relation for ${label.id}`);
+        }
+        const key = relationBizKey(relation.requestRef, relation.factCode, relation.person);
+        if (expectedByBizKey.has(key))
+          throw new AuditContractError(`Duplicate stored relation for ${label.id}: ${key}`);
+        expectedByBizKey.set(key, relation.relation);
+      }
+    }
+
     const row = idx.rowById.get(label.id);
     if (
       !row ||
@@ -987,7 +1019,7 @@ function scoreAccessRequest(
       });
     }
 
-    const fin = row?.final ?? null;
+    const fin = omitUnlabelledStoredRelations(row?.final ?? null, expectedByBizKey, mode);
     const actualByBizKey = new Map<string, AccessRequestFinalRelation>();
 
     if (fin !== null) {
@@ -1223,14 +1255,35 @@ export function scoreAiAudit(
   feature: AuditFeature,
   labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel>,
   rows: AuditCaseRow[],
+  mode?: AuditMode,
 ): AuditScoreReport {
   if (feature === 'invoice') {
-    return scoreInvoice(labels as InvoiceLabel[], rows as Array<AuditCaseRow<InvoiceFinalOutput>>);
+    return scoreInvoice(labels as InvoiceLabel[], rows as Array<AuditCaseRow<InvoiceFinalOutput>>, mode);
   }
   if (feature === 'ceiling') {
     return scoreCeiling(labels as CeilingLabel[], rows as Array<AuditCaseRow<CeilingFinalOutput>>);
   }
-  return scoreAccessRequest(labels as AccessRequestLabel[], rows as Array<AuditCaseRow<AccessRequestFinalOutput>>);
+  return scoreAccessRequest(
+    labels as AccessRequestLabel[],
+    rows as Array<AuditCaseRow<AccessRequestFinalOutput>>,
+    mode,
+  );
+}
+
+function omitUnlabelledStoredRelations(
+  final: AccessRequestFinalOutput | null,
+  expected: Map<string, RelationEnum>,
+  mode?: AuditMode,
+): AccessRequestFinalOutput | null {
+  if (mode !== 'REPORT' || !Array.isArray(final?.relations)) return final;
+  return {
+    ...final,
+    relations: final.relations.filter(
+      (relation) =>
+        relation.factCode !== 'TERM' ||
+        expected.has(relationBizKey(relation.requestRef, relation.factCode, relation.person)),
+    ),
+  };
 }
 
 export function loadLabelsFile(
@@ -1332,106 +1385,145 @@ export function loadCasesFile(expectedFeature: AuditFeature, path: string): Audi
   return rows;
 }
 
-type CliOptions =
-  | { mode: 'single'; feature: AuditFeature; labelsPath: string; casesPath: string }
-  | { mode: 'all'; datasetRoot: string; layout: AuditLayout; outDir: string; run: string };
-
-function parseCliArgs(argv: string[]): CliOptions {
-  const flags = new Set<string>();
-  const values = new Map<string, string>();
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg.startsWith('--')) continue;
-    const eq = arg.indexOf('=');
-    if (eq > 0) {
-      values.set(arg.slice(2, eq), arg.slice(eq + 1));
-    } else if (arg === '--all') {
-      flags.add('all');
-    } else if (i + 1 < argv.length) {
-      values.set(arg.slice(2), argv[i + 1]);
-      i += 1;
-    }
-  }
-
-  if (flags.has('all')) {
-    const datasetRoot = values.get('dataset-root');
-    const layout = values.get('layout');
-    const outDir = values.get('out-dir');
-    const run = values.get('run');
-    if (!datasetRoot || (layout !== 'tune' && layout !== 'holdout') || !outDir || !run || !/^[123]$/u.test(run)) {
-      throw new AuditContractError(
-        'Usage: pnpm exec ts-node scripts/dev/score-ai-audit.ts --all --dataset-root <dir> --layout <tune|holdout> --out-dir <dir> --run <1|2|3>',
-      );
-    }
-    return { mode: 'all', datasetRoot, layout, outDir, run };
-  }
-
-  const feature = values.get('feature');
-  const labelsPath = values.get('labels');
-  const casesPath = values.get('cases');
-  if ((feature !== 'invoice' && feature !== 'ceiling' && feature !== 'access_request') || !labelsPath || !casesPath) {
-    throw new AuditContractError(
-      'Usage: pnpm exec ts-node scripts/dev/score-ai-audit.ts --feature <invoice|ceiling|access_request> --labels <labels.json> --cases <cases.jsonl>',
-    );
-  }
-  return { mode: 'single', feature, labelsPath, casesPath };
+interface CliOptions {
+  scoringMode?: AuditMode;
+  layout?: AuditLayout;
+  run?: string;
+  legacyPaths?: { labels: string; cases: string };
+  inputs: Array<{ feature: AuditFeature; labels: string; cases: string }>;
 }
 
-export function runScoreAiAuditCli(argv: string[]): {
-  exitCode: 0 | 1 | 2;
-  report: AuditScoreReport | AllFeaturesReport | { passed: false; error: string };
-} {
-  let opts: CliOptions;
-  try {
-    opts = parseCliArgs(argv);
-  } catch (error) {
-    return { exitCode: 2, report: { passed: false, error: error instanceof Error ? error.message : String(error) } };
-  }
-
-  if (opts.mode === 'single') {
-    try {
-      const labels = loadLabelsFile(opts.feature, opts.labelsPath);
-      const rows = loadCasesFile(opts.feature, opts.casesPath);
-      const report = scoreAiAudit(opts.feature, labels, rows);
-      return { exitCode: report.passed ? 0 : 1, report };
-    } catch (error) {
-      return { exitCode: 2, report: { passed: false, error: error instanceof Error ? error.message : String(error) } };
+function readCliFlags(argv: string[]): Map<string, string> {
+  const flags = new Map<string, string>();
+  for (let i = 0; i < argv.length; i += 1) {
+    const [flag, inline] = argv[i].split(/=(.*)/su);
+    if (!flag.startsWith('--') || flags.has(flag)) throw new AuditContractError(`Invalid flag: ${flag}`);
+    const value = flag === '--all' ? '' : (inline ?? argv[++i]);
+    if (flag !== '--all' && (!value || value.startsWith('--'))) {
+      throw new AuditContractError(`Missing value for ${flag}`);
     }
+    flags.set(flag, value);
   }
+  return flags;
+}
 
-  const featuresList: readonly AuditFeature[] = ['invoice', 'ceiling', 'access_request'];
-  const features = {} as AllFeaturesReport['features'];
-  let exitCode: 0 | 1 | 2 = 0;
-
-  for (const feature of featuresList) {
-    const labelsPath =
-      opts.layout === 'tune'
-        ? join(opts.datasetRoot, feature, 'tune', 'labels.json')
-        : join(opts.datasetRoot, feature, 'labels.json');
-    const casesPath = join(opts.outDir, `${feature}-run${opts.run}.cases.jsonl`);
-    try {
-      const labels = loadLabelsFile(feature, labelsPath);
-      const rows = loadCasesFile(feature, casesPath);
-      const report = scoreAiAudit(feature, labels, rows);
-      features[feature] = report;
-      if (!report.passed && exitCode === 0) exitCode = 1;
-    } catch (error) {
-      features[feature] = { feature, passed: false, error: error instanceof Error ? error.message : String(error) };
-      exitCode = 2;
+function parseCliArgs(argv: string[]): CliOptions {
+  const flags = readCliFlags(argv);
+  const selections = ['--all', '--feature', '--features'].filter((name) => flags.has(name));
+  if (selections.length !== 1) throw new AuditContractError('Specify exactly one of --all, --feature or --features');
+  const scoringMode = parseAuditMode(flags.get('--mode'));
+  const featureValue = flags.get('--feature');
+  const root = flags.get('--dataset-root');
+  const out = flags.get('--out-dir');
+  const run = flags.get('--run');
+  const legacyRoot = flags.get('--legacy-dataset-root');
+  const legacyOut = flags.get('--legacy-out-dir');
+  let legacyPaths: CliOptions['legacyPaths'];
+  if (legacyRoot || legacyOut) {
+    if (!legacyRoot || !legacyOut || !run || !/^[123]$/u.test(run)) {
+      throw new AuditContractError('Legacy ceiling needs --legacy-dataset-root, --legacy-out-dir and --run');
     }
+    legacyPaths = {
+      labels: join(legacyRoot, 'ceiling', 'labels.json'),
+      cases: join(legacyOut, `ceiling-run${run}.cases.jsonl`),
+    };
   }
+  if (featureValue) {
+    const [feature, extra] = parseAuditFeatures(featureValue);
+    const labels = flags.get('--labels');
+    const cases = flags.get('--cases');
+    if (extra || !labels || !cases)
+      throw new AuditContractError('--feature needs a single feature, --labels and --cases');
+    return { scoringMode, legacyPaths, inputs: [{ feature, labels, cases }] };
+  }
+  const layout = flags.get('--layout');
+  if (!root || !out || (layout !== 'tune' && layout !== 'holdout') || !run || !/^[123]$/u.test(run)) {
+    throw new AuditContractError('--all/--features requires --dataset-root, --layout, --out-dir and --run');
+  }
+  const features = flags.has('--all') ? AUDIT_FEATURES : parseAuditFeatures(flags.get('--features') ?? '');
+  const inputs = features.map((feature) => ({
+    feature,
+    labels: join(featureDirectory(root, feature, layout), 'labels.json'),
+    cases: join(out, `${feature}-run${run}.cases.jsonl`),
+  }));
+  return { scoringMode, layout, run, inputs, legacyPaths };
+}
 
+function scoreLegacyCeiling(paths: CliOptions['legacyPaths'], mode: AuditMode) {
+  if (!paths) {
+    if (mode === 'GATE') throw new AuditContractError('GATE ceiling requires legacy ceiling labels and results');
+    return undefined;
+  }
+  const { gates } = scoreAiAudit(
+    'ceiling',
+    loadLabelsFile('ceiling', paths.labels),
+    loadCasesFile('ceiling', paths.cases),
+  );
   return {
-    exitCode,
-    report: {
-      mode: 'all',
-      layout: opts.layout,
-      run: opts.run,
-      passed: exitCode === 0,
-      exitCode,
-      features,
-    },
+    accuracy: gates.accuracy,
+    coverage: gates.coverage,
+    verifiedWrong: gates.verifiedWrong,
+    structure: gates.structure,
   };
+}
+
+function scoreInput(input: CliOptions['inputs'][number], opts: CliOptions) {
+  const { feature, labels: labelsPath, cases: casesPath } = input;
+  const labels = applyAuditMetadata(
+    feature,
+    loadLabelsFile(feature, labelsPath),
+    dirname(labelsPath),
+    opts.scoringMode,
+  );
+  const rows = loadCasesFile(feature, casesPath);
+  if (!opts.scoringMode) return scoreAiAudit(feature, labels, rows);
+  const legacy = feature === 'ceiling' ? scoreLegacyCeiling(opts.legacyPaths, opts.scoringMode) : undefined;
+  return scoreAuditCells(feature, labels, rows, opts.scoringMode, scoreAiAudit, legacy);
+}
+
+type ScoreCliResult = {
+  exitCode: 0 | 1 | 2;
+  report: FeatureReport | AllFeaturesReport | { passed: false; error: string };
+};
+
+function inputError(error: unknown): { passed: false; error: string } {
+  return { passed: false, error: error instanceof Error ? error.message : String(error) };
+}
+
+export function runScoreAiAuditCli(argv: string[]): ScoreCliResult {
+  try {
+    const opts = parseCliArgs(argv);
+    if (!opts.layout || !opts.run) {
+      const report = scoreInput(opts.inputs[0], opts);
+      return { exitCode: report.passed === false ? 1 : 0, report };
+    }
+    const features: AllFeaturesReport['features'] = {};
+    let exitCode: 0 | 1 | 2 = 0;
+    for (const input of opts.inputs) {
+      try {
+        const report = scoreInput(input, opts);
+        features[input.feature] = report;
+        if (report.passed === false && exitCode === 0) exitCode = 1;
+      } catch (error) {
+        features[input.feature] = { feature: input.feature, ...inputError(error) };
+        exitCode = 2;
+      }
+    }
+    return {
+      exitCode,
+      report: {
+        mode: 'all',
+        layout: opts.layout,
+        run: opts.run,
+        exitCode,
+        features,
+        ...(opts.scoringMode ? { scoringMode: opts.scoringMode } : {}),
+        ...(opts.scoringMode === 'REPORT' ? {} : { passed: exitCode === 0 }),
+      },
+    };
+  } catch (error) {
+    return { exitCode: 2, report: inputError(error) };
+  }
 }
 
 if (require.main === module) {

@@ -37,15 +37,23 @@ import {
   type InvoiceFinalOutput,
   type InvoiceLabel,
 } from '../../scripts/dev/score-ai-audit';
+import {
+  applyAuditMetadata,
+  AUDIT_FEATURES,
+  featureDirectory,
+  parseAuditFeatures,
+  parseAuditMode,
+  type AuditMode,
+} from '../../scripts/dev/score-ai-audit-metadata';
 import { BudgetAttachmentHarness } from '../support/budget-attachment-harness';
 import { putOperatingParameter } from '../support/operating-parameter-http';
 
 const SCHEMA_VERSION = '2';
 const FIXED_BUSINESS_DATE = '2026-12-18';
 const CEILING_SEED_YEAR = 2027;
-const ALL_FEATURES: readonly AuditFeature[] = ['invoice', 'ceiling', 'access_request'];
 
 interface RunnerConfig {
+  mode?: AuditMode;
   baseUrl: string;
   token: string;
   datasetRoot: string;
@@ -88,13 +96,9 @@ function readConfig(): RunnerConfig {
   if (!run || !/^[123]$/u.test(run)) throw new Error('AI_AUDIT_RUN must be 1, 2, or 3');
 
   const rawFeatures = process.env.AI_AUDIT_FEATURES?.trim();
-  const features: AuditFeature[] = rawFeatures
-    ? (rawFeatures.split(',').map((s) => s.trim()) as AuditFeature[])
-    : [...ALL_FEATURES];
-  for (const f of features) {
-    if (!ALL_FEATURES.includes(f)) throw new Error(`Unsupported feature in AI_AUDIT_FEATURES: ${f}`);
-  }
+  const features = rawFeatures ? parseAuditFeatures(rawFeatures) : [...AUDIT_FEATURES];
   return {
+    mode: parseAuditMode(process.env.AI_AUDIT_MODE?.trim()),
     baseUrl,
     token,
     datasetRoot: resolve(datasetRoot),
@@ -107,7 +111,7 @@ function readConfig(): RunnerConfig {
 }
 
 function featureDirOf(cfg: RunnerConfig, feature: AuditFeature): string {
-  return cfg.layout === 'tune' ? join(cfg.datasetRoot, feature, 'tune') : join(cfg.datasetRoot, feature);
+  return featureDirectory(cfg.datasetRoot, feature, cfg.layout);
 }
 
 function sha256File(path: string): string {
@@ -157,7 +161,7 @@ function verifyManifestAndDataset(
   }
 
   // 2. Validate labels schema, unique IDs, non-empty cases, and referenced files
-  const labels = loadLabelsFile(feature, labelsPath);
+  const labels = applyAuditMetadata(feature, loadLabelsFile(feature, labelsPath), dir, cfg.mode);
   if (labels.length === 0) throw new Error(`Empty cases array in ${labelsPath}`);
   const seen = new Set<string>();
   for (const item of labels) {

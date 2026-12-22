@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -20,6 +20,36 @@ const FIXTURES = resolve(__dirname, 'fixtures');
 
 const cell = (value: string | null, status: AuditCell['status'] = 'VERIFIED'): AuditCell => ({ value, status });
 const okInv = { providerMode: 'MODEL', status: 'COMPLETED', errorCode: null };
+
+function gradeFixture(
+  feature: AuditCaseRow['feature'],
+  labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel>,
+  rows: AuditCaseRow[],
+  options: string[],
+  caseMap?: Record<string, unknown>,
+) {
+  const dir = mkdtempSync(join(tmpdir(), 'score-g4-'));
+  try {
+    const featureDir = join(dir, feature);
+    mkdirSync(featureDir);
+    writeFileSync(join(featureDir, 'labels.json'), JSON.stringify({ businessDate: '2026-12-18', cases: labels }));
+    writeFileSync(join(dir, `${feature}-run1.cases.jsonl`), rows.map((row) => JSON.stringify(row)).join('\n'));
+    if (caseMap) writeFileSync(join(featureDir, 'case-map.json'), JSON.stringify({ schema: 1, cases: caseMap }));
+    return runScoreAiAuditCli([
+      '--dataset-root',
+      dir,
+      '--layout',
+      'holdout',
+      '--out-dir',
+      dir,
+      '--run',
+      '1',
+      ...options.map((option) => (option === '@fixture' ? dir : option)),
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 function invLabel(overrides: Partial<InvoiceLabel> = {}): InvoiceLabel {
   return {
@@ -169,6 +199,156 @@ function arRow(
 }
 
 describe('score-ai-audit (G2 offline scorer)', () => {
+  it('G4-T-VD-1 fails NEW/HAPPY accuracy even with pooled 90% accuracy', () => {
+    const label = invLabel({ lines: [], taxLines: [{ label: 'VAT', rate: '10', amount: '200000' }] });
+    const happy = {
+      ...label,
+      lines: [{ description: 'Gói Cloud', quantity: '2', unitPrice: '1000000', amount: '2000000' }],
+      taxLines: [],
+    };
+    const happyRow = (id: string) => {
+      const row = invRow({ id });
+      row.final!.taxLines = [];
+      delete row.final!.lines[0].period;
+      return row;
+    };
+    const regressed = happyRow('new');
+    regressed.final!.header.subtotal = cell('1', 'NEEDS_CHECK');
+    regressed.final!.header.total = cell('1', 'NEEDS_CHECK');
+    const errors = ['NEW', 'REUSED'].flatMap((stratum) =>
+      Array.from({ length: 3 }, (_, index) => ({
+        label: { ...label, id: `${stratum}-${index}`, stratum, case: 'ERROR', errorKind: 'SCAN' },
+        row: invRow({
+          id: `${stratum}-${index}`,
+          final: null,
+          invocation: { ...okInv, status: 'FAILED', errorCode: 'AI.SOURCE_UNREADABLE' },
+        }),
+      })),
+    );
+    const result = gradeFixture(
+      'invoice',
+      [
+        { ...happy, id: 'new', stratum: 'NEW', case: 'HAPPY' },
+        { ...happy, id: 'reused', stratum: 'REUSED', case: 'HAPPY' },
+        ...errors.map(({ label: errorLabel }) => errorLabel),
+      ],
+      [regressed, happyRow('reused'), ...errors.map(({ row }) => row)],
+      ['--mode', 'GATE', '--features', 'invoice'],
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.report).toMatchObject({
+      features: {
+        invoice: {
+          cells: {
+            'NEW/HAPPY': { gates: { accuracy: { passed: false, numerator: 8, denominator: 10 } } },
+            'REUSED/HAPPY': { gates: { accuracy: { passed: true, numerator: 10, denominator: 10 } } },
+          },
+        },
+      },
+    });
+  });
+
+  it('G4-T-VD-1b reports a missing cell without failing REPORT', () => {
+    const labels = [{ ...invLabel(), stratum: 'NEW', case: 'HAPPY' }];
+    expect(gradeFixture('invoice', labels, [invRow()], ['--mode', 'GATE', '--features', 'invoice'])).toMatchObject({
+      exitCode: 1,
+      report: { features: { invoice: { cells: { 'REUSED/ERROR': { gates: { samples: { detail: 'thiếu ô' } } } } } } },
+    });
+    expect(
+      gradeFixture('invoice', labels, [invRow()], ['--mode', 'REPORT', '--features', 'invoice'], {
+        'INV-1': { case: 'HAPPY' },
+      }).exitCode,
+    ).toBe(0);
+  });
+
+  it('G4-T-VD-1c rejects A/B labels in different case groups', () => {
+    const a = { ...arLabel({ id: 'A', pairGroup: 'P', variant: 'A' }), stratum: 'NEW', case: 'HAPPY' };
+    const b = {
+      ...arLabel({ id: 'B', pairGroup: 'P', variant: 'B' }),
+      stratum: 'NEW',
+      case: 'ERROR',
+      errorKind: 'EMPTY_REASON',
+    };
+    expect(
+      gradeFixture(
+        'access_request',
+        [a, b],
+        [arRow({ id: 'A' }), arRow({ id: 'B' })],
+        ['--mode', 'GATE', '--features', 'access_request'],
+      ).exitCode,
+    ).toBe(2);
+  });
+
+  it('G4-T-VD-1d rejects zero coverage denominators in GATE', () => {
+    const result = gradeFixture(
+      'ceiling',
+      [{ ...ceilLabel(), stratum: 'NEW', case: 'HAPPY' }],
+      [ceilRow({ final: { year: cell('2026'), ceilingAmountMinor: cell('1'), signedOn: cell('2025-01-01') } })],
+      ['--mode', 'GATE', '--features', 'ceiling', '--legacy-dataset-root', '@fixture', '--legacy-out-dir', '@fixture'],
+    );
+    expect(result.report).toMatchObject({
+      features: {
+        ceiling: {
+          cells: {
+            'NEW/HAPPY': {
+              gates: {
+                coverage: { passed: false, detail: 'mẫu số 0' },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('G4-T-VD-1e and VD-1f use case-map beside holdout labels for only selected features', () => {
+    const labels = [ceilLabel(), ceilLabel({ id: 'outside-map' })];
+    const rows = [
+      ceilRow({ final: { year: cell('2026'), ceilingAmountMinor: cell('1'), signedOn: cell('2025-01-01') } }),
+      ceilRow({ id: 'outside-map' }),
+    ];
+    const caseMap = { 'C-1': { case: 'HAPPY' } };
+    expect(gradeFixture('ceiling', labels, rows, ['--mode', 'REPORT', '--features', 'ceiling'], caseMap)).toMatchObject(
+      {
+        exitCode: 0,
+        report: {
+          features: { ceiling: { totalCases: 2, unclassifiedCases: 1, cells: { 'TUNE/HAPPY': { totalCases: 1 } } } },
+        },
+      },
+    );
+    expect(
+      gradeFixture('ceiling', labels, rows, ['--mode', 'REPORT', '--features', 'ceiling', '--all'], caseMap).exitCode,
+    ).toBe(2);
+  });
+
+  it('G4-T-VD-1g only scores stored TERM in GATE when labelled', () => {
+    const label = { ...arLabel(), stratum: 'NEW', case: 'HAPPY' };
+    const row = arRow();
+    const term = { requestRef: 'R001', factCode: 'TERM', person: null, relation: 'CONSISTENT' } as const;
+    row.final!.relations.push({ ...term, quote: null });
+    const run = (mode: string, input = label) =>
+      gradeFixture('access_request', [input], [row], ['--mode', mode, '--features', 'access_request'], {
+        'AR-1': { case: 'HAPPY' },
+      });
+    expect(run('REPORT').report).toMatchObject({
+      features: {
+        access_request: { gates: { structure: { passed: true }, accuracy: { numerator: 3, denominator: 3 } } },
+      },
+    });
+    expect(run('GATE').report).toMatchObject({
+      features: {
+        access_request: {
+          errorsById: { 'AR-1': expect.arrayContaining([expect.objectContaining({ kind: 'EXTRA_OUTPUT_KEY' })]) },
+        },
+      },
+    });
+    expect(
+      run('GATE', { ...label, expect: { ...label.expect, storedRelations: [term] } } as typeof label).report,
+    ).toMatchObject({
+      features: { access_request: { gates: { accuracy: { numerator: 4, denominator: 4 } } } },
+    });
+  });
+
   describe('D18-H matchers', () => {
     it('accepts description exact or with inline period of the same line, rejects wrong period', () => {
       expect(matchInvoiceDescription('Gói Cloud', 'Gói Cloud', '2026-11')).toBe(true);
