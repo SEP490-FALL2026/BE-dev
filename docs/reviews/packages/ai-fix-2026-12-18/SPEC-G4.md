@@ -1,4 +1,4 @@
-# SPEC Gói 4 sửa AI — bản 0.2.4 — 22/12/2026
+# SPEC Gói 4 sửa AI — bản 0.2.5 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
@@ -54,7 +54,7 @@
 | Trần | Không hồi quy trên bộ cũ: chạy lại bộ cũ cùng lượt, đo bằng **phép đo nền cũ** (mẫu số = khóa nhãn khác `null`, cột `legacy`). **Chặn** khi dưới cổng nền (độ đúng < 90 %, độ phủ < 80 %, `VERIFIED` sai > 0); số `HOLDOUT-G3` (95,3 % / 97,5 % / 0) chỉ in để so | — | bộ cũ | cổng nền |
 
 - **Mẫu số rỗng:** ô (tầng × nhóm) không có mẫu ⟹ `GATE` **đỏ** "thiếu ô". Ô có mẫu nhưng một cổng có mẫu số 0 (vd. không có ô đúng để tính độ phủ, không khóa quan hệ nào) ⟹ `GATE` **đỏ** "mẫu số 0", trừ lớp recall có mẫu số < 5 (dòng recall). §4.2 bảo đảm mỗi ô `HAPPY` có ≥ 20 ô dữ liệu (Hóa đơn, Trần) hoặc ≥ 20 khóa quan hệ (Phân tích).
-- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ ⟹ lượt đỏ, kiểm trên toàn bộ dữ liệu trước khi tách ô. Khóa đầu ra thiếu / trùng / dư ⟹ lượt đỏ, **trừ** mẫu `ERROR` mà kết quả đúng là không có đầu ra (`FAILED` theo §1.2): vắng khóa là đúng. **Hình hợp lệ theo `errorKind`:** `SCAN` Trần cho phép kết quả lưu là `{ unreadable: true }` (không có ba khóa dữ liệu) — không tính lỗi cấu trúc.
+- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ ⟹ lượt đỏ, kiểm trên toàn bộ dữ liệu trước khi tách ô. Khóa đầu ra thiếu / trùng / dư ⟹ lượt đỏ, **trừ** mẫu `ERROR` mà kết quả đúng là không có đầu ra (`FAILED` theo §1.2): vắng khóa là đúng. **Hình hợp lệ theo `errorKind`:** `SCAN` Trần cho phép kết quả lưu là `{ unreadable: true }` (không có ba khóa dữ liệu) — không tính lỗi cấu trúc. **"Khóa đầu ra"** = trường của `header`, trường của một dòng **có** trong đầu ra, khóa quan hệ, ba khóa Trần. **Số dòng hàng / dòng thuế khác nhãn không phải lỗi cấu trúc** (0.2.5): dòng thiếu ⟹ mọi ô của dòng đó sai; dòng dư giữ luật nền (chỉ ô `VERIFIED` của nó tính `VERIFIED` sai). Mẫu `SCAN`, `HYBRID`, `NOT_DOCUMENT` có thiếu dòng hoặc thiếu ô mà vẫn đúng theo §1.2 ⟹ không tạo lỗi cấu trúc.
 - **Cặp A/B:** cùng `pairGroup` phải cùng `stratum` **và** cùng `case`; khác ⟹ lỗi cấu trúc nhãn, lượt đỏ.
 
 ### 1.2. Ca lỗi — kết quả đúng
@@ -161,6 +161,17 @@ Chi tiết từng mẫu ngoài Git (`D:/FPT/FALL2026/.dev/ai-fix-diag-g4/`). D�
 | T-5 | Mỗi dòng JSONL chấm thêm `calls` — mảng phần tử { `pass` (`vi`, `en` hoặc `single`), `httpStatus`, `errorCode`, `parseStatus`, `injected` } (độc lập với `AI_AUDIT_RAW_DIR`); scorer đếm lỗi gọi ngoài kịch bản từ `calls` theo predicate §0 | **VD-5**: Hóa đơn, lượt `vi` OK, lượt `en` HTTP 503 không tiêm, BE giữ kết quả `vi` ⟹ điểm ô theo kết quả `vi`, lỗi gọi = 1; cùng nhưng `injected: true` ⟹ 0; ca thuận HTTP 200, `errorCode = null`, `parseStatus = INVALID_JSON` ⟹ 1; ca thuận `errorCode = ANSWER_INVALID_NOT_JSON` ⟹ 1 |
 | T-6 | Ghi bốn tầng §2.2 vào `AI_AUDIT_RAW_DIR`; runner Phân tích gọi như job (§2.1), đọc metadata theo §4.3; `selectedPass` theo phép so ở §2.2 | **VD-6** (dữ liệu tổng hợp tại chỗ): (a) Hóa đơn hai lượt, kết quả cuối khớp lượt `vi` trên tập khóa chấm ⟹ `selectedPass = vi`; hai lượt cùng giá trị trên tập khóa chấm ⟹ `AMBIGUOUS`. (b1) Phân tích `R001` xin Canva, fact `F01` `SAME_GROUP_HELD` (gửi model) có nhãn "Đang giữ Figma", `reason` "Em đang dùng Figma để vẽ giao diện, cần thêm Canva làm ấn phẩm"; model trả đủ khóa theo wire, `R001_F01` `CONSISTENT`, quote "đang dùng Figma để vẽ giao diện" ⟹ tầng 1, 2 `CONSISTENT`, khóa (`R001`, `SAME_GROUP_HELD`, `null`). (b2) Cùng Request, `reason` thêm "trong 6 tháng", `termLabel` "6 tháng"; test đi qua **đường runner đọc tệp** `analysis-facts.json` (tệp tổng hợp trong thư mục tạm), `TERM.value = 6`; `TERM` **không** có trong task gửi model ⟹ tầng 1, 2 vắng khóa `TERM`; tầng 3 có khóa (`R001`, `TERM`, `null`) `CONSISTENT`. (c) Như (b2) nhưng sidecar có `TERM` thiếu `value` ⟹ tầng 3 có `TERM` `SILENT` (đúng hành vi BE, `analysis-term.policy.ts:94`), bản ghi mang cờ `harness: "MISSING_FACT_VALUE"`; sidecar không có fact `TERM` ⟹ tầng 3 vắng khóa `TERM`. (d) Trần: tầng 1 có `sourceText`. (e) Hóa đơn, locale `vi`, `PDF_TEXT`, tiền tệ VND, nhãn và span `taxTotal` `30000`, `sourceText` có cả `30000` và ` -30000` ⟹ tầng 1 đúng; tầng 2 `NEEDS_CHECK`, `value: null` (dấu mâu thuẫn, `mapInvoice`); mã nguyên nhân `BE_DOWNGRADE` (tên nhánh để DIAG ghi tay). (f) Phân tích: model trả thiếu một khóa quan hệ, khóa còn lại đúng ⟹ một `PAYLOAD_REJECTED`, khóa thiếu `MODEL`, khóa đúng không có mã `BE_DOWNGRADE` |
 
+**Bổ sung 0.2.5** (sau `review/REVIEW-G4-T-2026-12-22.md`; tên test giữ dạng `G4-T-VD-…`):
+
+| VD | Kỳ vọng |
+| --- | --- |
+| VD-1h | Bộ tổng hợp nhỏ nhất đủ bốn ô, đạt mọi cổng, cả ba tính năng ở `GATE` ⟹ mã thoát 0. Từ bộ đó, mỗi biến thể đổi **một** điều ⟹ mã thoát 1 và đúng một cổng đỏ: một lỗi gọi ngoài kịch bản; bộ Trần cũ dưới cổng nền; thiếu một trường `header` ở đầu ra; recall `CONTRADICTS` ở (`NEW`, `HAPPY`) có mẫu số 4 và 3 đúng |
+| VD-1i | Cặp A/B khác `stratum`, cùng `case` ⟹ 2; nhãn `GATE` có `stratum` `TUNE` ⟹ 2 |
+| VD-2g | Từ bộ VD-1h: mẫu `SCAN` Hóa đơn `COMPLETED`, `lines` rỗng, không ô `VERIFIED`; mẫu `HYBRID` thiếu hẳn dòng hàng chỉ có trong ảnh ⟹ cả hai đúng, lỗi cấu trúc 0, mã thoát 0 |
+| VD-2h | `AI_TIMEOUT` với invocation `AI.PROVIDER_TIMEOUT` đúng, với `AI.PROVIDER_UNAVAILABLE` sai; `SCAN` `COMPLETED` có một ô `VERIFIED` sai; `NOT_DOCUMENT` Hóa đơn có một dòng hàng sai; `EMPTY_REASON` có `relations` rỗng sai |
+| VD-3b | `HAPPY`: thiếu một dòng hàng 5 khóa ⟹ 5 ô sai, lỗi cấu trúc 0; dư một dòng toàn `NEEDS_CHECK` ⟹ độ đúng không đổi, lỗi cấu trúc 0; dư một dòng có ô `VERIFIED` ⟹ `VERIFIED` sai tăng |
+| VD-6(b3) | `wire` của nhãn có sẵn fact và task `TERM` ⟹ runner bỏ cả hai khỏi yêu cầu gửi model |
+
 Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau khi khóa ⟹ lượt chấm mới. Suite audit không chạy trong `ci.yml` hiện có: coder chạy `pnpm exec jest --config test/config/jest.ai-audit.cjs --runInBand --runTestsByPath test/ai-audit/score-ai-audit.ai-audit.ts` (cần Postgres như §2.4) và ghi kết quả vào PROGRESS; CI chỉ bảo đảm lint / typecheck / build.
 
 ## 4. G4-H, G4-T2 — dữ liệu (điều phối)
@@ -229,3 +240,4 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 | 0.2.2 | 22/12 | Theo readiness `egm/17`: predicate lỗi gọi (gồm `parseStatus`), `SCAN` tách theo tính năng và miễn 422 dự kiến, bỏ tiêm lỗi Phân tích (runner không qua job), predicate `HYBRID` / `NOT_DOCUMENT` Trần / `EMPTY_REASON`, mẫu số 0, giữ cổng quote nền, cột `legacy` cho mốc Trần, `case-map.json` bộ chỉnh, sidecar Phân tích tối thiểu (tầng 3 tham khảo) và sidecar đầy đủ cho `holdout-2/`, khóa nối chung, `selectedPass`, `POLARITY` chỉ khi xác định nhánh, tách lệnh runner / scorer (`ts-node`, `--mode`), sửa VD-1/2/5/6 |
 | 0.2.4 | 22/12 | Theo `egm/19`: VD-6(c) theo đúng hành vi BE (`TERM` `SILENT`); quan hệ chỉ có ở tầng lưu và `expect.storedRelations`; `AI_AUDIT_MODE`, cú pháp `--features`, mã thoát; phép so `selectedPass`; fixture VD-6(b1)(b2)(e) cụ thể; tầng 1 Hóa đơn dùng `spanToValue`; mã `PAYLOAD_REJECTED`; VD-1f, 1g, 6(f) |
 | 0.2.3 | 22/12 | Theo `egm/18`: VD-6 tách fact gửi model và `TERM` tất định, khóa nội bộ `TERM`; tập chẩn đoán chính Phân tích = khóa gửi model, duyệt sai ở tầng 2; metadata bộ chỉnh đặt cạnh `labels.json` + `imageOnlyFields` + `EXTRA-MANIFEST`; hình hợp lệ `SCAN` Trần; giữ cả ba nhóm kiểm quote nền; `selectedPass` so trên tập khóa chấm; parse span thuần cho tầng 1; cờ `--features`; hồi quy Trần chặn theo cổng nền; VD-2d', 2f, 6(b1)(b2)(e) |
+| 0.2.5 | 22/12 | Sau review G4-T vòng 1: số dòng khác nhãn không phải lỗi cấu trúc; VD-1h, 1i, 2g, 2h, 3b, 6(b3) |
