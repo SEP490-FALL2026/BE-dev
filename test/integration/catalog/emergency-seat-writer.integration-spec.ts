@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
+import { EmergencySeatRepo } from '../../../src/modules/catalog/workspace/emergency-seat/emergency-seat.repo';
 import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10, JAN_20 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -43,13 +45,13 @@ describe('emergency seat workspace writer', () => {
     return fixture;
   }
 
-  async function patch(id: string, body: object, expected = 200) {
+  async function patch(id: string, body: object, expected: number | null = 200) {
     const { updatedAt } = await get(id);
-    return request(h.server())
+    const response = request(h.server())
       .patch(`/api/v1/workspaces/${id}`)
       .set(h.as(h.it1))
-      .send({ expectedUpdatedAt: updatedAt, ...body })
-      .expect(expected);
+      .send({ expectedUpdatedAt: updatedAt, ...body });
+    return expected === null ? response : response.expect(expected);
   }
 
   async function intervals(workspaceId: string) {
@@ -101,8 +103,10 @@ describe('emergency seat workspace writer', () => {
   ] as const)('VD-%s refuses when any day would exceed capacity', async (_id, rights, futureDrop) => {
     const fixture = await setup(rights);
     if (futureDrop) await fixture.world.adjust(fixture.lineId, JAN_20, -1);
+    const insert = jest.spyOn(h.ctx.app.get(EmergencySeatRepo), 'insert');
     const response = await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) }, 409);
     expect(h.codeOf(response)).toBe('WORKSPACE.EMERGENCY_LINE_FULL');
+    expect(insert.mock.calls.length).toBe(0);
     expect(await intervals(fixture.workspaceId)).toEqual([]);
   });
 
@@ -148,6 +152,106 @@ describe('emergency seat workspace writer', () => {
     expect(await intervals(fixture.workspaceId)).toEqual([
       { line: fixture.lineId, from: JAN_10, until: null, reason: null },
     ]);
+  });
+
+  it('VD-21(c) flags a locked emergency holder who is outside the workspace admin list', async () => {
+    const fixture = await setup(2, true);
+    const holder = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'E-VD21',
+      email: 'vd21@acme.vn',
+      role: 'IT_ADMIN',
+    });
+    await h.ctx.sql.query('UPDATE workspaces SET emergency_holder_employee_id = $2 WHERE id = $1', [
+      fixture.workspaceId,
+      holder.employeeId,
+    ]);
+    await insertEmergencySeat(h.ctx.sql, fixture);
+    const before = await intervals(fixture.workspaceId);
+    expect((await get(fixture.workspaceId)).flags).not.toContain('EMERGENCY_HOLDER_NOT_WORKING');
+
+    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [holder.appUserId]);
+
+    expect((await get(fixture.workspaceId)).flags).toContain('EMERGENCY_HOLDER_NOT_WORKING');
+    expect(await intervals(fixture.workspaceId)).toEqual(before);
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM offboarding_cases WHERE employee_id = $1', [holder.employeeId])).rows,
+    ).toEqual([]);
+  });
+
+  it('VD-8 keeps the seat across profile updates and releases it when the account is omitted', async () => {
+    const fixture = await setup();
+    const secondAdmin = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'E-VD8',
+      email: 'vd8@acme.vn',
+      role: 'IT_ADMIN',
+    });
+    const profile = {
+      primaryOwnerEmployeeId: h.it1.employeeId,
+      members: [
+        { employeeId: h.it1.employeeId, role: 'OWNER' },
+        { employeeId: secondAdmin.employeeId, role: 'ADMIN' },
+      ],
+    };
+    const put = (body: object) =>
+      request(h.server())
+        .put(`/api/v1/plans/${fixture.planId}/workspace-profile`)
+        .set(h.as(h.it1))
+        .send(body)
+        .expect(200);
+
+    await put({ ...profile, emergencyAccount: account() });
+    expect((await get(fixture.workspaceId)).emergencyAccount).toMatchObject({ seatState: 'LINE_NOT_CHOSEN' });
+    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    const changed = { ...profile, emergencyAccount: { ...account(), identity: 'updated-backup@co' } };
+    await put(changed);
+    await put(changed);
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: null, reason: null },
+    ]);
+
+    await put(profile);
+
+    expect((await get(fixture.workspaceId)).emergencyAccount).toBeNull();
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: JAN_10, reason: 'ACCOUNT_REMOVED' },
+    ]);
+  });
+
+  it('VD-12 releases the seat immediately when it is selected and switched off the same day', async () => {
+    const fixture = await setup();
+    await h.ctx.sql.query('UPDATE license_assignments SET granted_on = valid_from WHERE subscription_id = $1', [
+      fixture.subscriptionId,
+    ]);
+    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    await patch(fixture.workspaceId, { emergencyAccount: account(undefined, false) });
+
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: JAN_10, reason: 'TURNED_OFF' },
+    ]);
+    const facts = h.ctx.app.get(SharedPoolLineFactsService);
+    expect(await facts.linesOfMonth(JAN_01, fixture.subscriptionId)).toEqual([
+      expect.objectContaining({ emergencySeatMinor: 0n }),
+    ]);
+    expect(h.dataOf(await h.seatUsage(fixture.subscriptionId).expect(200))).toMatchObject({ occupied: 2, free: 1 });
+  });
+
+  it('VD-23(b) serializes selection and a reduction of the last available seat', async () => {
+    const fixture = await setup();
+    const [selection, reduction] = await Promise.allSettled([
+      patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) }, null),
+      fixture.world.adjust(fixture.lineId, JAN_10, -1),
+    ]);
+    if (selection.status === 'rejected') throw selection.reason;
+    if (reduction.status === 'fulfilled') {
+      expect(selection.value.status).toBe(409);
+      expect(h.codeOf(selection.value)).toBe('WORKSPACE.EMERGENCY_LINE_FULL');
+      expect(await intervals(fixture.workspaceId)).toEqual([]);
+    } else {
+      expect(selection.value.status).toBe(200);
+      expect(reduction.reason).toMatchObject({ code: '23514', constraint: 'seat_changes_below_occupancy' });
+      expect(await intervals(fixture.workspaceId)).toHaveLength(1);
+    }
+    expect(h.dataOf(await h.seatUsage(fixture.subscriptionId).expect(200))).toMatchObject({ free: 0 });
   });
 
   it('VD-22 reads the pre-existing flag as a missing line and keeps ordinary availability', async () => {

@@ -3,7 +3,15 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import { AssignmentSeatOccupancy } from '../../../src/modules/licensing/assignment/occupancy/assignment-seat-occupancy.listener';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { SharedPoolCapacityRepo } from '../../../src/modules/licensing/shared-pool/shared-pool-capacity.repo';
-import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10, JAN_15 } from '../../support/emergency-seat-db';
+import { RenewalSeatsNeededService } from '../../../src/modules/licensing/subscription-renewal/seats-needed/renewal-seats-needed.service';
+import {
+  emergencySeatFixture,
+  insertEmergencySeat,
+  JAN_01,
+  JAN_10,
+  JAN_15,
+  JAN_20,
+} from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
@@ -75,6 +83,27 @@ describe('emergency seat occupancy (PostgreSQL)', () => {
     const peaks = await h.ctx.app.get(TransactionRunner).run((tx) => repo.occupancyOf(tx, [subscriptionId], JAN_10));
     expect(peaks.get(subscriptionId)).toEqual({ occupied: 3, inRevocation: 0 });
   });
+
+  it.each([
+    ['a', 2, null, 3],
+    ['b', 2, JAN_20, 2],
+    ['c', 0, null, 1],
+  ] as const)(
+    'VD-19b(%s) counts only open emergency intervals for the next period',
+    async (_part, rights, until, total) => {
+      const fixture = await emergencySeatFixture(h.ctx.sql, { rights });
+      await insertEmergencySeat(h.ctx.sql, fixture, { until });
+      const counts = await h.ctx.app.get(RenewalSeatsNeededService).countFor({
+        subscriptionId: fixture.subscriptionId,
+        planId: fixture.planId,
+        vendorMinimumSeats: null,
+        isPrimaryForPlan: false,
+        renewalOn: '2027-12-31',
+        today: JAN_10,
+      });
+      expect(counts).toMatchObject({ seatsNeeded: total, heldPastRenewal: total, target: total });
+    },
+  );
 
   it('VD-28(b) includes a line whose only occupancy is the emergency seat', async () => {
     const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0 });

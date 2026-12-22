@@ -99,7 +99,7 @@ describe('emergency seat writer across recorded periods', () => {
     await nextLine(fixture, { seats: 2 });
     const insert = jest.spyOn(h.ctx.app.get(EmergencySeatRepo), 'insert');
     expect(h.codeOf(await select(fixture.workspaceId, fixture.lineId, 409))).toBe('WORKSPACE.EMERGENCY_LINE_FULL');
-    expect(insert).not.toHaveBeenCalled();
+    expect(insert.mock.calls.length).toBe(0);
     expect(await intervals(fixture.workspaceId)).toEqual([]);
   });
 

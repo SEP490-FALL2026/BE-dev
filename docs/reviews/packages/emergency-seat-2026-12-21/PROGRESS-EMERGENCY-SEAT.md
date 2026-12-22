@@ -6,15 +6,15 @@
 
 ## Tiến độ và kiểm chứng
 
-| Task | Kết quả                                                                                                                  |
-| ---- | ------------------------------------------------------------------------------------------------------------------------ |
-| E1   | PostgreSQL 17.12 áp 376 migration nền và 3 migration mới. 28 integration qua và Prisma không có drift.                   |
-| E2   | 7 integration và 46 unit liên quan qua.                                                                                  |
-| E3   | 15 ca writer, 12 ca chuỗi kỳ, các suite hồi quy khóa và 106 ca HTTP liên quan đã qua.                                    |
-| E4   | VD-13, VD-13b, VD-14 và các ca unit khóa người, VD-36c đã qua. VD-13b kiểm chính xác cả phần microsecond của `ended_at`. |
-| E5   | Các ca đóng dòng và chuyển workspace qua, gồm kiểm lý do, ngày kết thúc và thông báo. Unit kiểm vai người giữ đã qua.    |
-| E6   | Test chính sách, KPI-4 VD-29 và PostgreSQL kiểm số tháng/năm, seat trống và hợp đồng seat-tháng đều qua.                 |
-| E7   | Ba commit của `origin/fix/seed-job-timing` vẫn nằm ngoài `origin/dev` tại `b55e7ab45c0b14538322e90895aad02b22834064`.    |
+| Task | Kết quả                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------- |
+| E1   | PostgreSQL 17.12 áp 376 migration nền và 3 migration mới. 28 integration qua và Prisma không có drift.                          |
+| E2   | 7 integration và 46 unit liên quan qua.                                                                                         |
+| E3   | 15 ca writer, 12 ca chuỗi kỳ, các suite hồi quy khóa và 106 ca HTTP liên quan đã qua.                                           |
+| E4   | VD-13, VD-13b, VD-14 và các ca unit khóa người, VD-36c đã qua. VD-13b kiểm chính xác cả phần microsecond của `ended_at`.        |
+| E5   | Các ca đóng dòng và chuyển workspace qua, gồm kiểm lý do, ngày kết thúc và thông báo. Unit kiểm vai người giữ đã qua.           |
+| E6   | Test chính sách, KPI-4 VD-29 và PostgreSQL kiểm số tháng/năm, seat trống và hợp đồng seat-tháng đều qua.                        |
+| E7   | Các commit sửa seed của `origin/fix/seed-job-timing` vẫn nằm ngoài `origin/dev` tại `b55e7ab45c0b14538322e90895aad02b22834064`. |
 
 `prisma migrate deploy` áp thành công 376 migration của nền vào PostgreSQL 17.12 riêng trên loopback. Sau đó, SQL dựng một kỳ `ACTIVE` / `TERM` có `purchased_quantity = 3`, dòng K2 mở sổ 15/01/2027 và bút toán đầu `+3` ngày 20/01/2027. Schema nền chấp nhận dữ liệu này. Với khoảng thử `[10/01/2027, 18/01/2027)`, không có quyền hay khoảng khác, hai cách xét cùng một CASE sức chứa cho kết quả sau.
 
@@ -83,15 +83,28 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - Checkpoint E1 `cb125b4701a5b8a3b822065ff3ebac1ddec74389` có [CI 51065817906 xanh](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51065817906).
 - Checkpoint E3–E6 `3257711c9de653e9aa5c82dcf28b6512639b805d` có [CI 51072187147](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51072187147) và [nightly 51072190929](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51072190929). Các lỗi lint và hợp đồng ngày phản hồi được sửa sau checkpoint này.
 
+- Bản sửa `4de5b1eee7dcb8a61a95228c3d0d6712068c3d80` chạy [CI 51076725514](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51076725514) và [nightly 51076734392](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51076734392). HTTP contract, E2E smoke và integration in-band đã xanh lúc ghi nhận.
+
+## Hồi quy bổ sung
+
+- VD-8, VD-12, VD-16(a), VD-21(c), VD-23(b) qua trên PostgreSQL 17.
+- VD-27 qua cả hai thứ tự. Test giữ giao dịch ở khóa kỳ, đợi PostgreSQL xác nhận giao dịch còn lại đang chờ rồi thả khóa. Cả hai giao dịch thành công và kỳ kế có đủ hai quyền.
+- VD-14 qua API trả `409 SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED` với ba seat đang dùng, hai seat mua và một seat khẩn cấp. VD-19b phân biệt khoảng mở, khoảng hữu hạn và gói chỉ có khoảng giữ seat.
+- VD-36, VD-36b, VD-36d(c–f) và VD-36e qua. VD-36d(f) kiểm quyền đang chờ cùng khoảng khẩn cấp tranh chỗ. VD-36d(e) giữ nguyên hành vi khi ngày bắt đầu quyền đang chờ trùng ngày bắt đầu kỳ kế.
+
 ## Mutation tests và phần chưa kiểm
 
-Mỗi biến thể dưới đây chạy trên bản sao riêng, với một ca xanh trên mã gốc trước khi đổi một hành vi. Bảng chỉ ghi kết quả đã đối chiếu với ca thất bại.
+Mỗi biến thể dưới đây chạy trên bản sao riêng, với ca xanh trên mã gốc trước khi đổi một hành vi.
 
-| Biến thể                                | Test phát hiện                                              |
-| --------------------------------------- | ----------------------------------------------------------- |
-| MUT-1, MUT-2, MUT-3a, MUT-42 (S1 và S2) | VD-2(b), VD-18(a), VD-3(b), VD-18(d) và VD-18(c) tương ứng. |
-| MUT-9, MUT-10, MUT-10b                  | VD-10, VD-11 và ca làm tròn VD-10b.                         |
-| MUT-12, MUT-17, MUT-31                  | VD-13, VD-4(d), VD-34(a).                                   |
-| MUT-36, MUT-39                          | VD-37b và VD-36c.                                           |
+| Biến thể                                   | Ca phát hiện                                                |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| MUT-1, MUT-2, MUT-3a, MUT-42 (S1 và S2)    | VD-2(b), VD-18(a), VD-3(b), VD-18(d) và VD-18(c) tương ứng. |
+| MUT-5, MUT-6, MUT-6b                       | VD-1(a), VD-19(a) và VD-19(b).                              |
+| MUT-9, MUT-10, MUT-10b                     | VD-10, VD-11 và ca làm tròn VD-10b.                         |
+| MUT-11, MUT-12, MUT-12b, MUT-14            | VD-6(a), VD-13, VD-13b và VD-7.                             |
+| MUT-16, MUT-17, MUT-18, MUT-19 (hai chiều) | VD-4(a), VD-4(d), VD-16 và hai ca VD-9(a/b).                |
+| MUT-20, MUT-21, MUT-24, MUT-27, MUT-29     | VD-25, VD-29, VD-6b, VD-10d và VD-31.                       |
+| MUT-31, MUT-33, MUT-36, MUT-39             | VD-34(a), VD-34c, VD-37b và VD-36c.                         |
+| MUT-44 (dòng kế chưa mở), MUT-49           | VD-34(i) và VD-22b với vai người giữ.                       |
 
-Chưa xác nhận toàn bộ MUT-1 đến MUT-50. Các ca khóa cấp quyền đồng thời VD-34d/e, VD-37/38 và đối chứng quyền đổi gói đang chờ ở cuối SPEC §11 vẫn cần bằng chứng riêng.
+Chưa xác nhận toàn bộ MUT-1 đến MUT-50. Các ca khóa cấp quyền đồng thời VD-34d/e và bàn giao trách nhiệm VD-37/38 vẫn cần bằng chứng riêng.
