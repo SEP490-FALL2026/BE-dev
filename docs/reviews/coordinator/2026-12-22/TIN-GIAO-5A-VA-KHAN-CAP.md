@@ -2,6 +2,8 @@
 
 Chỉ dùng khi Owner đã đọc duyệt (`DOC-DUYET-5A-VA-KHAN-CAP.md`) và PR tài liệu có hai PLAN (chat 24) đã merge `dev`. SPEC sửa thêm sau đó ⟹ mã blob đổi, điều phối phát lại tin này.
 
+> **CHƯA GỬI (22/12, chat 24):** hai PLAN chưa đạt EGM. Chỉ mục 4 (Neon) đã được phép. Chat 25 cập nhật số bản, mã blob rồi mới phát tin mục 1–3.
+
 ## 1. Đợt 5A, làn B (BE) — Owner, làm trước
 
 ```text
