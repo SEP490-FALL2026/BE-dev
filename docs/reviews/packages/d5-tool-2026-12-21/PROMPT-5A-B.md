@@ -1,13 +1,13 @@
-# PROMPT Neon — Đợt 5A làn B (BE)
+# PROMPT — Đợt 5A làn B (BE), coder: Owner
 
 **Bối cảnh:** ba sửa ở BE cho MF-5: mỗi ngày giữ số dùng lớn nhất từng nhận và từ chối lô dựng theo mốc thu cũ; ngày có dữ liệu nhưng 0 lần dùng không được tính là "đã xuất hiện", và khuyến nghị thu hồi phải được xét lại ngay khi máy của nhân viên gửi dữ liệu dùng mới.
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-5A.md` §4–§7 cùng thư mục (`origin/dev`, **đúng** phiên bản và SHA commit tài liệu ghi ở tin giao) > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-5A.md` §4–§7 cùng thư mục (`origin/dev`, **đúng** phiên bản và mã blob ghi ở tin giao: `git rev-parse origin/dev:docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md`) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- Làn S Đợt 4 đã merge `dev`; SPEC-5A ghi **sẵn sàng giao**.
-- Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/Code/be-5a-b`.
+- SPEC-5A trên `origin/dev` ghi **0.9.2 — sẵn sàng giao**. Không chờ làn S Đợt 4 (`D22-41`); làn S merge trước khi mở PR ⟹ rebase, chạy lại `pnpm openapi:export` và các bước sinh tệp.
+- Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/Code/be-5a-b` (`git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/Code/be-5a-b origin/dev`). **Không** làm trong thư mục BE chính: Neon đang dùng.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
 

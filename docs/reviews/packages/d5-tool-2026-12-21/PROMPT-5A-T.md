@@ -1,14 +1,13 @@
-# PROMPT Neon — Đợt 5A làn T (Tool-SEP)
+# PROMPT — Đợt 5A làn T (Tool-SEP), coder: Owner
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
-**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, **đúng** phiên bản và SHA commit tài liệu ghi ở tin giao) > skill.
+**Thứ tự ưu tiên:** prompt này > `docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md` (repo BE, `origin/dev`, **đúng** phiên bản và mã blob ghi ở tin giao: `git rev-parse origin/dev:docs/reviews/packages/d5-tool-2026-12-21/SPEC-5A.md`) > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- Owner báo làn S Đợt 4 đã xong phần của Neon.
-- SPEC-5A trên `origin/dev` của BE ghi **sẵn sàng giao**.
-- Tool-SEP: worktree riêng từ `origin/main`. Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
+- SPEC-5A trên `origin/dev` của BE ghi **0.9.2 — sẵn sàng giao**. Không chờ làn S Đợt 4 (`D22-41`).
+- Tool-SEP: worktree riêng `D:/FPT/FALL2026/Code/tool-5a` từ `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891` (`main` mới hơn ⟹ đối chiếu lại các tệp SPEC nêu, lệch ⟹ GAP (d)). Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
 
@@ -16,7 +15,7 @@
 
 ## Việc
 
-**T0 → T1a → T1b → T1c** trên nhánh `feat/5a-t1-gate`; báo Owner, chờ review. Rồi **T2 → T3** trên `feat/5a-t2-delivery`, rẽ từ nhánh trước. Mỗi gói là một mốc: toàn bộ test xanh, commit, ghi PROGRESS, rồi mới sang gói sau.
+**T0 → T1a → T1b → T1c** trên nhánh `feat/5a-t1-gate`; báo Owner, chờ review. Rồi **T2 → T3** trên `feat/5a-t2-delivery`, rẽ từ nhánh trước. T2 dựng `FakeBe` theo SPEC §4.3 nên không phải chờ làn B; ghép thử với BE cục bộ (VD-25) cần làn B đã có §4.3. Mỗi gói là một mốc: toàn bộ test xanh, commit, ghi PROGRESS, rồi mới sang gói sau.
 
 - "Không đọc" phải chứng minh bằng spy trên hàm mở tệp / gọi tiến trình.
 - Mọi test dùng thư mục hồ sơ tạm. **Không** chạy test hay lệnh nào đọc lịch sử AI thật, credential thật hay cấu hình `~/.claude`, `~/.gemini`, `~/.codex` của máy Owner.

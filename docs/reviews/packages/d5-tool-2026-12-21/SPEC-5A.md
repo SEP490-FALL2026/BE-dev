@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.2 — đã sửa theo readiness lượt 7 (`egm/09`, 0 Critical; làn B bắt đầu được, làn T đủ sau ba câu sửa đã có ở bản này).** Chưa giao coder. Coder: **Neon**, cả hai làn sau làn S Đợt 4 (`D22-16`). |
+| Trạng thái | **0.9.2 — sẵn sàng giao** (`D22-41`; readiness lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này). Coder: **Owner**, cả hai làn, không chờ làn S Đợt 4. |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -423,10 +423,10 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | T1c | Xóa dữ liệu, ghi danh, gỡ ghi danh, gỡ cài đặt | 8 → 8i, 9 | T1b |
 | T2 | Gửi bù, biên nhận, checkpoint, gộp kho, chỉ usage, đưa kết quả qua các tầng | 3 (T2), 10 → 16c | T1c |
 | T3 | Tự gửi, `scheduled-run` của lịch, HTML, thông báo, runbook | 6 (T3), 12f (T3), 17 → 19 | T2 |
-| B | §4 (4.3 làm **trước**, T2 cần để ghép thử) | 20 → 24, 26 → 26c, 27e | nhánh BE riêng từ `dev` **sau khi làn S merge** |
+| B | §4 (4.3 làm **trước**, T2 cần để ghép thử) | 20 → 24, 26 → 26c, 27e | nhánh BE riêng từ `dev`; không chờ làn S (`D22-41`) |
 | E | Đầu–cuối trên máy thử (Owner mô phỏng máy công ty, BE chạy cục bộ) | 25 | T3, B |
 
-**Ba PR:** PR-T1 (T0, T1a, T1b, T1c), PR-T2 (T2, T3), PR-B. Mỗi gói T là một mốc trong PR: toàn bộ test xanh rồi mới sang mốc sau. Neon chỉ bắt đầu sau làn S (`D22-16`). Ghép thử Tool với BE cục bộ ngay khi có PR-T2 bản đầu, chạy lại VD-25 trên bản cuối. PROGRESS ghi SHA 40 ký tự, kết quả test, bảng MUT, bảng GAP.
+**Ba PR:** PR-T1 (T0, T1a, T1b, T1c), PR-T2 (T2, T3), PR-B. Mỗi gói T là một mốc trong PR: toàn bộ test xanh rồi mới sang mốc sau. Làn S merge trước PR-B ⟹ rebase, sinh lại `openapi.json` và `docs/generated/`, không sửa tay. Ghép thử Tool với BE cục bộ ngay khi có PR-T2 bản đầu, chạy lại VD-25 trên bản cuối. PROGRESS ghi SHA 40 ký tự, kết quả test, bảng MUT, bảng GAP.
 
 - **Tool-SEP:** `python -m unittest discover -s tests -v` (toàn bộ, trước mỗi PR); tên test dạng `test_VD_5b_…` để `unittest` tìm thấy; ghi số `skipped` (`test_desktop_frozen.py` cần `AI_COLLECTOR_DESKTOP_ZIP`, Owner chạy trên ZIP ở T1c và T3); đóng gói thử `python scripts/build_desktop.py` ở T1c và T3. Không có CI ⟹ dán số test, số lỗi và mã thoát vào PROGRESS; người review tự chạy lại.
 - **BE:** `pnpm check`; integration `usage`, `optimization`, `devices` trên Postgres 17; CI đúng SHA cuối.

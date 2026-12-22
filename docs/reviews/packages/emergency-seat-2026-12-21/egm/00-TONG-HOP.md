@@ -14,3 +14,14 @@ Kết luận `egm/08` (lượt 3/3): **CHƯA SẴN SÀNG**. Theo `D22-10`, dừn
 | 6 | Seed: IT Admin xin seat đang giữ | **Đúng.** `seats.ts:18` cấp Google Workspace cho ITA1, ITA2, ITA3; chỉ ITA3 trả seat (T03) và ITA3 lại nghỉ việc | Chờ Owner chọn cách dựng seed |
 
 Các điểm Required của `egm/08`: mới xác nhận VD-30 bất khả thi (guard bắt workspace của khoảng khớp workspace của dòng; cùng workspace thì vướng EXCLUDE). Các điểm khác sẽ kiểm khi sửa bản 0.6.
+
+## Các lượt sau (22/12/2026)
+
+| Tệp | Bản đọc | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| `09` | 0.6 | lượt 4, có Critical | 0.7 |
+| `10` | 0.7 | lượt 5 hẹp, có Critical | 0.8, 0.8.1 |
+| `11` | 0.8.1 | lượt 6 hẹp, 2 Critical | 0.9 |
+| `12` | 0.9 | lượt 7 hẹp: 0 Critical, 6 Required | 0.9.1 (`D22-34`: giao, không thêm lượt) |
+
+Phần sửa 0.9 ⟹ 0.9.1 (cách dựng test, một câu mô tả tiền, bảng giao việc) chỉ có điều phối soát. Chưa có dòng nào được chạy thử trên mã.

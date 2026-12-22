@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.1 — đã sửa theo lượt 7 hẹp `egm/12` (`D22-33`): không có Critical, chỉ sửa cách dựng test, một câu mô tả tiền và bảng giao việc. Chốt giao Bảo sau khi làn S merge `dev` (`D22-34`).** Lịch sử EGM: `egm/02` → `egm/12`. Thay `DESIGN-0.1.md`; lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
+| Trạng thái | **0.9.1 — đã sửa theo lượt 7 hẹp `egm/12` (`D22-33`): không có Critical, chỉ sửa cách dựng test, một câu mô tả tiền và bảng giao việc. Sẵn sàng giao Bảo ngay khi làn S merge `dev` (`D22-34`, `D22-41`).** Lịch sử EGM: `egm/02` → `egm/12`. Thay `DESIGN-0.1.md`; lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
 | Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9`, `D22-13`, `D22-17` → `D22-20`, `D22-22` → `D22-24` (BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md`); đóng backlog 131, 144, 147 |
 | Bản đồ code | `research/CODE-MAP-OCCUPANCY-opus-2026-12-22.md` (mã `T1`…`T11`) |
 | Mã đối chiếu | BE `origin/dev` `b254d92d6` (mã sản phẩm giống `ba9b0165d`); phần chạm làn S đối chiếu `feat/d4-doi-goi` `eed6c4030`. Coder rebase lên `dev` sau khi làn S Đợt 4 merge; kiểm lại mọi trigger / hàm được nêu trên `dev` lúc đó — lệch ⟹ GAP (d) |
