@@ -20,14 +20,14 @@
 | --- | --- | --- | --- |
 | Gói 4 AI `packages/ai-fix-2026-12-18/` | SPEC-G4 **0.2.4** | `egm/19` chưa sẵn sàng trên 0.2.3; đã sửa, thử VD-6 bằng hàm thật; Owner cho giao | Review G4-T khi Bảo xong; rồi `PROMPT-G4-DIAG-BAO.md` |
 | Khẩn cấp `packages/emergency-seat-2026-12-21/` | SPEC **0.8** (69 VD, 52 MUT) | `egm/10` (lượt 5, hẹp) chưa sẵn sàng trên 0.7; **0.8 chưa ai ngoài điều phối đọc**, hết lượt `D22-28` | Hỏi Owner: giao luôn hay thêm lượt. Khuyến nghị thêm một lượt hẹp, chỉ đọc L4 và luồng cấp quyền: hai lần sửa khóa liền nhau đều có lỗi. Giao Bảo **sau khi làn S merge**; sửa dòng trạng thái SPEC và ghi SHA `dev` vào tin giao |
-| Đợt 5A `packages/d5-tool-2026-12-21/` | SPEC-5A **0.5** (51 VD, 50 MUT) | `egm/03` (lượt 1) chưa sẵn sàng trên 0.4. **Readiness lượt 2 đang chạy lúc bàn giao** | Lấy kết quả (dưới), lưu nguyên văn `egm/04`, kiểm trên mã, sửa 0.6. Còn 1 lượt. Đạt ⟹ Neon: `PROMPT-NEON-B.md`, `PROMPT-NEON-T.md` sau làn S |
+| Đợt 5A `packages/d5-tool-2026-12-21/` | SPEC-5A **0.5** (51 VD, 50 MUT) | `egm/03` (lượt 1) chưa sẵn sàng trên 0.4. **Lượt 2 (`egm/04`): CHƯA SẴN SÀNG cả hai làn, chat 21 chưa kiểm và chưa sửa** | Kiểm từng điểm `egm/04` trên mã, sửa 0.6 (báo cáo có sẵn câu chép vào SPEC). Còn 1 lượt. Đạt ⟹ Neon: `PROMPT-NEON-B.md`, `PROMPT-NEON-T.md` sau làn S |
 
-**Lấy kết quả lượt 2 của 5A:** báo cáo là `last_agent_message` của sự kiện `task_complete` trong tệp mới nhất (tạo khoảng 10:33) ở `C:/Users/Asus/.codex/sessions/2026/12/22/`. Không thấy thì chạy lại, tính là lượt 2.
+**Điểm nặng nhất của `egm/04`:** làn B — `received_at` là giờ bắt đầu giao dịch nên không dùng để biết có dữ liệu mới, phải luôn đọc lại bằng chứng sau khi lấy khóa; làn T — ghi danh dở dang cần dấu phục hồi riêng, hai lần xoay token chồng nhau, gỡ dở dang, so boot id.
 
 ## 3. Việc của chat 22, theo thứ tự
 
 1. Review `mysql2` khi Owner báo xong (diff 2 tệp, CI đúng SHA) ⟹ Owner merge ⟹ báo Neon merge `dev` vào làn S; báo Bảo cherry-pick đúng commit đó.
-2. Kết quả readiness 5A; hỏi Owner về gói khẩn cấp 0.8.
+2. Sửa SPEC-5A 0.6 theo `egm/04`; hỏi Owner về gói khẩn cấp 0.8.
 3. Làn S khi Owner báo xong: review 16 dòng, đọc hết diff, ≥ 5 đột biến, Postgres 17, CI + nightly đúng SHA. Sau merge: so patch, PR thêm migration vào `scripts/verify/merged-migrations.txt`.
 4. G4-T khi Bảo báo xong: review 16 dòng. Cho một reviewer độc lập soát phân nhóm ở `review/G4-T2-METADATA-2026-12-22.md`.
 5. **G4-H chưa làm:** dựng bộ giữ kín mới `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/` và `holdout-3/` theo SPEC-G4 §4.1–4.2, reviewer nhãn độc lập, công bố hash trước G4-FIX. Coder không được đọc.
