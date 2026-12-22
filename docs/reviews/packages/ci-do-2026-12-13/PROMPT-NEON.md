@@ -1,6 +1,6 @@
 # PROMPT cho Neon — `ci-do-1.0`: sửa 2 bài integration đỏ trên `dev` + danh sách migration A2, rồi làm pha B (13/12/2026)
 
-> Điều phối viết 13/12/2026 tối. Đối chiếu `origin/dev` `e6f13e9cb` (đã có A1 #202, A2 #205). Quyết định: D13-79 (`coordinator/2026-12-13/DECISIONS.md`).
+> Điều phối viết 13/12/2026 tối. Đối chiếu `origin/dev` `e6f13e9cb` (đã có A1 #202, A2 #205). Quyết định: D13-79 (`decisions/2026-12-13/DECISIONS.md`).
 > Phiên có **hai phần nối tiếp**: Phần 1 nhánh `fix/ci-do-seed-fx`; Phần 2 pha B theo `PROMPT-NEON-PHA-B.md` trên nhánh xếp chồng lên Phần 1.
 
 ## 0. Bối cảnh (điều phối đã kiểm, Neon kiểm lại trước khi sửa)

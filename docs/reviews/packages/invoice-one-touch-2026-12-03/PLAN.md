@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:subagent-driven-development` (khuyến nghị) hoặc `superpowers:executing-plans`. Bước dùng `- [ ]`.
 > **Skill khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`.
-> **Người code** (Neon, theo `coordinator/2026-12-03/DECISIONS.md:3-6`) đọc thêm `superpowers:test-driven-development`, `agent-skills:incremental-implementation`; migration `/create-migration`;
+> **Người code** (Neon, theo `decisions/2026-12-03/DECISIONS.md:3-6`) đọc thêm `superpowers:test-driven-development`, `agent-skills:incremental-implementation`; migration `/create-migration`;
 > kiểm nhanh `be-quick-check`; cuối lane **một** reviewer Opus + `agent-skills:security-and-hardening` cho B7–B9 (OTP, tiền) và I1 (thư).
 
 **Goal:** IT nộp hóa đơn chỉ bằng kiểm + bấm Nộp (kể cả ngoại tệ, nhiều dạng dòng); Finance ký có câu cam kết + OTP email thật, bản ghi bất biến, biên nhận; nhắc Finance quá hạn.

@@ -1,8 +1,8 @@
 # SPEC 3.1 — Dọn code thừa (BUG-11): A1 code · A2 DB · pha B xóa cột
 
 > Viết 12/12/2026, **3.0 ngày 13/12/2026** sau kiểm định EGM (13 reviewer, báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/don-code/consolidated_review_report.md`)
-> và kiểm lại code `origin/dev` `24416dd7f` + DB VPS chỉ đọc 13/12. Quyết định Owner: [D12-26 → D12-42](../../coordinator/2026-12-12/DECISIONS.md) mục 4,
-> sửa bởi [D13-7 → D13-18, D13-28](../../coordinator/2026-12-13/DECISIONS.md) (bảng ánh xạ §9). Phụ lục DDL: [DDL-APPENDIX.md](DDL-APPENDIX.md). Lịch sử phiên bản: §10.
+> và kiểm lại code `origin/dev` `24416dd7f` + DB VPS chỉ đọc 13/12. Quyết định Owner: [D12-26 → D12-42](../../decisions/2026-12-12/DECISIONS.md) mục 4,
+> sửa bởi [D13-7 → D13-18, D13-28](../../decisions/2026-12-13/DECISIONS.md) (bảng ánh xạ §9). Phụ lục DDL: [DDL-APPENDIX.md](DDL-APPENDIX.md). Lịch sử phiên bản: §10.
 
 ## 0. Thuật ngữ
 

@@ -1,6 +1,6 @@
 # Lượt 2 rà soát trước demo — việc đầu vào đã gom (04/12/2026)
 
-Gói chạy sau khi các gói trước demo đã merge (quyết định 03/12, `coordinator/2026-12-03c/DECISIONS.md` "Gói rà soát trước demo"): audit sâu đường demo MF-1…MF-5 + flow
+Gói chạy sau khi các gói trước demo đã merge (quyết định 03/12, `decisions/2026-12-03c/DECISIONS.md` "Gói rà soát trước demo"): audit sâu đường demo MF-1…MF-5 + flow
 phụ dùng trong demo, tính nhất quán seed `shared-demo-v5` với `dev`, CI + test luồng ban đêm xanh hết, gọi API thật trên VPS sau deploy; lỗi ⟹ prompt sửa ⟹ CI ⟹ PR ⟹
 deploy + `seed:reset`. Code chết chỉ ghi lại cho Prompt 4+6 sau demo. Bảng dưới là việc **đã biết**, sửa chung trong lượt này (một vòng CI).
 

@@ -4,7 +4,7 @@
 > `superpowers:verification-before-completion` (mọi khẳng định về code có `file:line` tôi tự mở trong lượt này; điều chưa mở ghi **chưa xác minh**).
 > Mapping CLAUDE.md: loại việc "Review trước khi Owner duyệt" ⟹ `code-review-and-quality`; không gọi agent con (ngân sách review 1 Opus).
 >
-> **Đã đọc:** `v2/SPEC-2.2.md`, `v2/PLAN-2.2.md`, `v2/REVIEW-SPEC-2.1-opus.md`, `v2/REVIEW-APPLIED.md`, 5 prompt `PROMPT-TV-{A-bao,B,C,S,T-tool}.md`, `coordinator/2026-12-04b/DECISIONS.md` (toàn bộ),
+> **Đã đọc:** `v2/SPEC-2.2.md`, `v2/PLAN-2.2.md`, `v2/REVIEW-SPEC-2.1-opus.md`, `v2/REVIEW-APPLIED.md`, 5 prompt `PROMPT-TV-{A-bao,B,C,S,T-tool}.md`, `decisions/2026-12-04b/DECISIONS.md` (toàn bộ),
 > `packages/invoice-period-2026-12-04/PLAN.md` (bảng lane, HĐ, file sở hữu, LUẬT CỨNG) + 3 prompt CHAT-A/B/C (vùng cấm, T5B.*). Code BE: worktree `coord-1204` (code = `origin/dev` `a179d5670`
 > cho mọi module của gói; khác `86d075778` chỉ ở `requests/purchase-invoice` AI đọc hóa đơn). Tool: `Tool-SEP` `origin/main` `7a436aa`. Chỉ đọc; không chạy test/seed/CI, không commit.
 

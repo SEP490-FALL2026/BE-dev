@@ -1,7 +1,7 @@
 # Áp review — SPEC/PLAN budget-lite 1.0 ⟹ 1.1
 
 > **Skill:** `superpowers:receiving-code-review` (mỗi phát hiện kiểm trên `origin/dev` `aa533e6ea` trước khi nhận), `superpowers:verification-before-completion`.
-> Nguồn: `REVIEW-opus.md` (cùng thư mục); `docs/reviews/coordinator/2026-12-03c/DECISIONS.md` mục sửa cuối (H5 bỏ "> 30 ngày", không cắt khối lượng, 2–3 chat Neon); tin điều phối
+> Nguồn: `REVIEW-opus.md` (cùng thư mục); `docs/reviews/decisions/2026-12-03c/DECISIONS.md` mục sửa cuối (H5 bỏ "> 30 ngày", không cắt khối lượng, 2–3 chat Neon); tin điều phối
 > 03/12: Q-1/Q-5/Q-6/Q-8 điều phối chọn, Q-2/Q-3/Q-4/Q-7 đóng, **Owner chốt Q-9 = B** (trần chỉ ở lần kiểm đầu).
 
 ## Bảng xử lý

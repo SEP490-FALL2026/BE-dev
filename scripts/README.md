@@ -36,17 +36,23 @@ theo cấu hình `.env`. Xem [hướng dẫn chạy local](../docs/guides/chay-l
 
 ## Translation research
 
-`@huggingface/transformers` chỉ dùng trong translation spike, không có consumer trong API/worker.
-Dependency này nằm trong `devDependencies`; `pnpm install` cài nó cho môi trường dev,
-còn runtime image dùng `pnpm install --prod` nên không mang transformers/sharp.
+`@huggingface/transformers` chỉ dùng trong translation spike (đang dừng), không có consumer trong API/worker/scripts/test
+và đã được gỡ khỏi `devDependencies` để loại bỏ các cảnh báo `tar`/`sharp`.
 Script tải model ở trên dùng Node fetch, không cần transformers.
 
-Để chạy benchmark 3.8.1 bằng dependency dev, từ repo root đặt `SPIKE_DEPS_DIR` bằng
-đường dẫn repo và `SPIKE_MODELS_DIR` bằng đường dẫn model offline, sau đó chạy
+Khi cần chạy lại benchmark hoặc spike dịch, cài tạm `@huggingface/transformers` vào một thư mục scratch ngoài repo với `--ignore-scripts`:
+
+```bash
+mkdir -p /tmp/translation-spike-deps && cd /tmp/translation-spike-deps
+pnpm init
+pnpm add --ignore-scripts -E @huggingface/transformers@3.8.1   # hoặc @huggingface/transformers@4.3.1
+```
+
+Sau đó từ repo root đặt `SPIKE_DEPS_DIR=/tmp/translation-spike-deps` và `SPIKE_MODELS_DIR` bằng đường dẫn model offline, rồi chạy
 `node docs/workspace/items/dynamic-content-translation/spike/quality/run-benchmark.mjs --direction vi-en --mode protected --limit 1 --warmup 0 --repetitions 1 --out <file-ngoài-repo>`.
 Các lệnh benchmark và tùy chọn output đầy đủ nằm trong
 [quality spike README](../docs/workspace/items/dynamic-content-translation/spike/quality/README.md#how-to-run);
-dùng output ngoài repo khi chạy kiểm tra cục bộ. Candidate version khác cài riêng theo
+dùng output ngoài repo khi chạy kiểm tra cục bộ. Chi tiết ma trận phiên bản nằm trong
 [dependency spike README](../docs/workspace/items/dynamic-content-translation/spike/deps/README.md).
 
 ## Targeted mutation verification

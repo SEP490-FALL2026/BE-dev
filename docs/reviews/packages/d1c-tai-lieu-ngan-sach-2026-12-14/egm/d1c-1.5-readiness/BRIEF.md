@@ -8,7 +8,7 @@ vụ: kiểm bản viết lại có làm được không và có tạo lỗi m�
 ## Tài liệu đích
 
 Worktree `D:/FPT/FALL2026/Code/coord2` (code = `origin/dev` `9eb3017de`), thư mục `docs/reviews/packages/d1c-tai-lieu-ngan-sach-2026-12-14/`: `SPEC.md` (1.5), `PLAN.md` (1.6),
-`PROMPT-1C-NEON.md`, `PROMPT-P1-BAO.md`, `PROMPT-P2-NEON.md`. Quyết định Owner: `docs/reviews/coordinator/2026-12-13/DECISIONS.md` D14-51 → D15-31 (không phản biện nghiệp vụ đã chốt).
+`PROMPT-1C-NEON.md`, `PROMPT-P1-BAO.md`, `PROMPT-P2-NEON.md`. Quyết định Owner: `docs/reviews/decisions/2026-12-13/DECISIONS.md` D14-51 → D15-31 (không phản biện nghiệp vụ đã chốt).
 Code AI: `D:/FPT/FALL2026/Code/AI-module-SEP`.
 
 ## Cần kiểm
