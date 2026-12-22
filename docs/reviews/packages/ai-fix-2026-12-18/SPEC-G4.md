@@ -186,6 +186,10 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 - Chép `.dev/ai-fix-holdout/` sang `.dev/ai-fix-tune-2/`, kiểm hash, ghi vào prompt G4-DIAG.
 - **Metadata bộ chỉnh** — đặt cạnh `labels.json` của từng tính năng (`tune/`: `eval/ai-fix/<tính năng>/tune/`; `tune-2/`: `.dev/ai-fix-tune-2/<tính năng>/`); runner và scorer đọc từ cùng thư mục `labels.json` theo layout: (1) **`case-map.json`**: `id` → `case`, `errorKind`, và `imageOnlyFields` (mảng đường dẫn khóa) cho mẫu `HYBRID` — suy từ README và generator của từng bộ (vd. `_gen/gen_invoice.py`), reviewer độc lập soát.
   (2) **`analysis-facts.json`** (chỉ `access_request/`): mỗi mẫu, mỗi `requestRef` → `AnalysisFacts` tối thiểu: `TERM.value` (số tháng từ `termLabel` hoặc nhãn fact), `SAME_GROUP_HELD.toolName` (từ nhãn fact); trường khác vắng. Nối theo `id` mẫu + `requestRef` (+ `facts[].id` khi fact có trong nhãn; `TERM` chỉ từ `termLabel` dùng khóa nội bộ §2.3). (3) **`EXTRA-MANIFEST.sha256`** cùng thư mục, phủ (1)(2); runner kiểm như `MANIFEST.sha256`; báo cáo DIAG ghi cả hash bộ gốc và hash `EXTRA-MANIFEST`.
+- **Đã dựng 22/12/2026** bằng `D:/FPT/FALL2026/.dev/ai-fix-meta/build_meta.py` (chạy lại ra cùng kết quả; số mẫu và hash ở `review/G4-T2-METADATA-2026-12-22.md`). Định dạng, runner và scorer từ chối `schema` khác 1:
+  - `case-map.json`: `{ "schema": 1, "cases": { "<id>": { "case": "HAPPY" | "ERROR", "errorKind"?: "…", "imageOnlyFields"?: ["header.total", "lines[3].amount", "taxLines[0].rate"] } } }` — đường dẫn cùng cách viết `fieldPath` của scorer;
+  - `analysis-facts.json`: `{ "schema": 1, "cases": { "<id>": { "<requestRef>": { "facts": [ { "id"?: "F01", "code": "SAME_GROUP_HELD", "toolName": "…" }, { "code": "TERM", "value": 6 } ] } } } }`. Có `id` ⟹ ghép vào fact cùng `id` của nhãn; `TERM` không `id` ⟹ thêm fact nội bộ, không đưa vào task gửi model.
+  - Hóa đơn / văn bản Trần có trang ảnh **không chứa ô nào của nhãn** (`HO-INV-46`, `HO-CEIL-25`: chỉ ảnh con dấu) là `HAPPY`, không phải `HYBRID`.
 
 ## 5. Chấm (G4-S, điều phối)
 
