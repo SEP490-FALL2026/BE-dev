@@ -442,5 +442,15 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-8 | Coder và thời điểm gói tài khoản khẩn cấp; coder Gói 4 AI | SPEC + EGM viết ngay; **Bảo** code **sau khi làn S Đợt 4 merge `dev`**. Gói 4 AI G4-T + G4-DIAG giao **Bảo** trước. |
 | D22-9 | Tài khoản khẩn cấp chiếm seat dòng `L`; ghi kỳ kế mà dòng cùng gói mua ít hơn (quyền + 1 khẩn cấp) | **Chặn ghi gia hạn** như quyền của người (`EXCESS_NOT_REVOKED`, chi tiết nêu số seat khẩn cấp); IT mua đủ hoặc tắt _chiếm seat_ trước rồi ghi lại. Khớp `D22-5`. |
 | D22-10 | Model cho EGM và sửa tài liệu (thay phần Sonnet của luật 15/12, 18/12) | **Chỉ Codex:** 3 vòng chính gộp một lượt `gpt-6.3-astra` high; 4 vòng nhẹ gộp một lượt `gpt-6.2-sol` high; readiness xác nhận `gpt-6.2-sol` high, tối đa 3 lượt. Tài liệu: `gpt-6.2-sol` ghi tệp, điều phối review, tài liệu lớn / nhạy cảm thêm astra high. Ghi vào `AGENTS.md` §4, `CLAUDE.md`. |
+| D22-11 | GAP-1 làn S Đợt 4 (VD-40(a)): người giữ `N` đang chờ gửi thêm Request đổi gói | **A:** giữ thứ tự `judgeGh4`; HTTP 409 `OTHER_PLAN_REQUEST_OPEN`, kiểm `NOT_GRANTED` ở service (SPEC-S 2.0.10). |
+| D22-12 | CI đỏ do `mysql2` (phụ thuộc gián tiếp của `prisma`) | PR nhỏ riêng nâng bản ghim 3.27.0, **Bảo** làm; Neon merge `dev` vào nhánh một lần trước CI mốc 2. |
+| D22-13 | Nguyên tắc khi chốt phương án | Sửa **trọn vấn đề** trong gói theo nghiệp vụ thực tế; **không** chấp nhận "giới hạn đã biết" hay đẩy backlog cho lỗi của chính luồng đang làm. |
+| D22-14 | Readiness lượt 4 (vượt mức 3 lượt của `D22-10`) | **Đồng ý** cho SPEC-G4 và SPEC tài khoản khẩn cấp, mỗi gói một lượt. |
+| D22-15 | Đợt 5A, 6 câu §9 | Theo khuyến nghị: Q6 chỉ gửi usage; Q7 giữ số, ngày `PARTIAL`; Q8 dựng lại từ log, báo rõ ngày thiếu; Q10b gỡ cài đặt xóa credential và dữ liệu Tool; Q11 hỏi theo từng nhóm; Q12 ghi danh lại, có runbook IT. |
+| D22-16 | Coder Đợt 5A | **Neon**, sau làn S. |
+| D22-17 | Tài khoản khẩn cấp: chọn dòng khi kỳ kế đã ghi | **A:** giữ seat ở kỳ hiện tại rồi chuyển tiếp sang dòng cùng gói của kỳ kế, như cấp quyền thường (`QĐ-35c`); kỳ kế thiếu seat ⟹ từ chối. |
+| D22-18 | Tài khoản khẩn cấp: gia hạn hồi tố | Theo `D22-13`: kiểm đủ seat **theo từng ngày**, không từ chối thừa (thay khuyến nghị "ghi giới hạn đã biết"). |
+| D22-19 | Vòng chờ khóa bàn giao IT Admin ↔ ghi kỳ kế (backlog 147) | Theo `D22-13`: sửa trong gói tài khoản khẩn cấp. |
+| D22-20 | Seed hai Request admin | **A:** bỏ Google Workspace có sẵn của ITA1, ITA2 để nhận qua Request. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
