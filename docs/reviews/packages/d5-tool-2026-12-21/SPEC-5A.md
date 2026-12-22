@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.3 — sẵn sàng giao** (kế hoạch code: `PLAN-5A.md`; `D22-41`; readiness lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này). Coder: **Owner**, cả hai làn, không chờ làn S Đợt 4. |
+| Trạng thái | **0.9.3 — thiết kế Owner đã duyệt (`D22-44`).** Kế hoạch code: `PLAN-5A.md`; readiness SPEC lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này. Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |

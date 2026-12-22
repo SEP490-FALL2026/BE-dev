@@ -10,7 +10,7 @@ Chỉ dùng khi Owner đã đọc duyệt (`DOC-DUYET-5A-VA-KHAN-CAP.md`) và PR
 Bạn là coder Đợt 5A làn B (BE) của SaaS-Sentry. Trả lời tiếng Việt.
 
 Repo: D:/FPT/FALL2026/Code/BE-dev-software-license-management. KHÔNG làm trong thư mục này (Neon đang dùng).
-Tạo worktree: git fetch origin && git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/Code/be-5a-b origin/dev
+Tạo worktree: git fetch origin && git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/worktrees/be-5a-b origin/dev
 
 Đọc và làm đúng prompt: docs/reviews/packages/d5-tool-2026-12-21/PROMPT-5A-B.md (trên origin/dev).
 SPEC-5A đúng bản 0.9.3, mã blob ff01a6c428b5eb1bdbf05f5664ee31c74a250b36.
@@ -28,7 +28,7 @@ Không mở PR, không merge.
 Bạn là coder Đợt 5A làn T (Tool-SEP) của SaaS-Sentry. Trả lời tiếng Việt.
 
 Repo: D:/FPT/FALL2026/Code/Tool-SEP.
-Tạo worktree: git fetch origin && git worktree add -b feat/5a-t1-gate D:/FPT/FALL2026/Code/tool-5a origin/main
+Tạo worktree: git fetch origin && git worktree add -b feat/5a-t1-gate D:/FPT/FALL2026/worktrees/tool-5a origin/main
 
 Prompt và SPEC nằm ở repo BE, đọc bằng:
 git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/dev:docs/reviews/packages/d5-tool-2026-12-21/PROMPT-5A-T.md

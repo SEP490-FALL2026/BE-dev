@@ -166,7 +166,7 @@ Chữ ký phải đổi khi viết thật ⟹ đổi, ghi GAP (d) một dòng; k
 | mới `TI/catalog/emergency-seat-db-capacity.integration-spec.ts`                                   | 18, 22 (DB), 30, 30b                         | 2, 28, 42             |
 | sửa `TI/installation/recovery-target-facts.integration-spec.ts`, `recovery-target.policy.spec.ts` | 22b (a)–(c)                                  | 49                    |
 
-Mọi dữ kiện dựng bằng SQL. VD-4b: tắt `subscription_lines_guard` trong bước dựng, chèn dòng `K4`, bật lại, kiểm `pg_trigger.tgenabled = 'O'` rồi mới `INSERT` khoảng. Hồ sơ của VD-22b(b) chèn bằng SQL. VD-22b(c) và ca "chưa có bảng" của (a) chạy trên DB cô lập chỉ áp migration **trước** ba migration của E1 (chép thư mục `prisma/migrations` tới `20261231010600` rồi `migrate deploy`), gọi probe mới trên DB đó; các ca còn lại chạy trên DB đã áp E1. Không giả lập bằng cách xóa bảng.
+Mọi dữ kiện dựng bằng SQL. VD-4b: tắt `subscription_lines_guard` trong bước dựng, chèn dòng `K4`, bật lại, kiểm `pg_trigger.tgenabled = 'O'` rồi mới `INSERT` khoảng. Hồ sơ của VD-22b(b) chèn bằng SQL. VD-22b(c) và ca "chưa có bảng" của (a) chạy trên một DB disposable **ngoài** template của Jest (template đã áp mọi migration): tạo DB bằng `test/support/disposable-database.ts`, chạy `prisma migrate deploy --config <config tạm>` với `migrations.path` trỏ tới bản sao `prisma/migrations` tới hết `20261231010600` và datasource trỏ vào DB đó; gọi `MigrationPreflightRepo.recoveryTargetFacts` trong giao dịch nối thẳng DB đó, không qua `RequestHarness`; dọn DB trong teardown. Các ca còn lại chạy trên DB đã áp E1. Không giả lập bằng cách xóa bảng.
 
 Bước: viết test → đỏ vì chưa có bảng → migration → `pnpm prisma:generate` → xanh → so `pg_get_functiondef` S1, S2 trước và sau, dán PROGRESS → `prisma migrate diff` không lệch → commit → **CI lần 1**.
 
@@ -229,7 +229,7 @@ Bước: di chuyển `isLineServingOn` → khóa L1, L4, rồi chạy lại `wor
 | 2. SPEC §5.3                                         | `assignment.policy.spec.ts`; mới `TI/licensing/in-place-switch-retro-renewal.integration-spec.ts`                                  | 36c; 36, 36b, 36d, 36e                                                                                   | 37, 38, 39, 47, 48                                                           |
 | 3. SPEC §5.1, T6, T7, thông báo                      | mới `TI/licensing/emergency-seat-renewal.integration-spec.ts`; mới `TI/licensing/emergency-seat-renewal-races.integration-spec.ts` | 13, 13b, 14, 14b, 15, 15c–15e, 19b(a)–(c), 35; 27, 27b, 27d, 34(k) chiều chọn dòng trước và so hai chiều | 7, 8, 12, 12b, 23, 25, 34, 45; 22 phần writer, `resolveAndLock`; 44 phần (k) |
 
-Thêm ở bước 3: mới `ES/emergency-seat-renewal.service.spec.ts` (VD-15b: gọi `carryToNextPeriod` với `nextStatus: 'DRAFT'`); sửa `test/http/licensing/subscription-renewals.http-spec.ts` (709/800 dòng) cho phần body 409 của VD-14, gồm `details.emergencySeats`.
+Thêm ở bước 3: mới `ES/emergency-seat-renewal.service.spec.ts` (VD-15b: gọi `carryToNextPeriod` với `nextStatus: 'DRAFT'` và `nextLines` có một dòng cùng gói, để test bắt riêng nhánh `DRAFT`); sửa `test/http/licensing/subscription-renewals.http-spec.ts` (709/800 dòng) cho phần body 409 của VD-14, gồm `details.emergencySeats`.
 
 Sửa vì `carrySeats` bắt buộc: `subscription-period.service.spec.ts`; `TI/catalog/subscription-{tier,renewal-vendor-admins,payment-schedules,audit-lines}.integration-spec.ts`; `TI/licensing/shared-pool-next-period.integration-spec.ts`; `TI/requests/renewal-boundary-month.integration-spec.ts`. Fixture không có quyền mang sang ⟹ `[]`; có ⟹ khai đúng quyền đó.
 
@@ -270,6 +270,8 @@ Commit đầu chỉ di chuyển mã (mục 1.1), không đổi hành vi, ba spec
 - `src/cli/seed/fixture/shared-demo-v5/` (`organization`, `requests`, `requests-extra`, `seats`, `finance`, `usage`, `catalog`) và tài liệu nêu ở SPEC §8.
 - `src/cli/seed/seed-steps.ts`; bước mới `src/cli/seed/steps/emergency-seat.steps.ts`; `src/cli/seed/steps/demo-documents.steps.ts` (`historicalInvoiceSpecs` thêm Google Workspace, SPEC §8).
 - Spec và gate liệt kê ở SPEC §8, gồm `test/support/seed-demo-v5-states.ts`, `mf1-request-contract` và `mf5-rightsizing-no-head`.
+
+E7 chỉ bắt đầu khi `dev` đã có gói `seed-vps-timing-2026-12-22`; chưa có ⟹ làm xong E6 rồi báo. Giữ nguyên mức sàn `annualCeiling` và ca chèn job của gói đó trong lượt `apply` đầu tiên.
 
 Điều phối đã chạy thử phần seed không có khoảng khẩn cấp trên `657c21167`; số ở SPEC §8 lấy từ lượt đó. Coder vẫn phải tự chạy, không chép kết quả.
 
