@@ -21,7 +21,7 @@ Nguồn: BE `docs/reviews/backlog/TONG-HOP-VIEC.md` §3 Đ3 (thứ tự Owner du
 
 - Rà soát quý: tệp gì, ai nộp, có bắt buộc không.
 - Chuyển tiền phòng ⇄ kho: chiều, ai đề nghị, ai duyệt, OTP, ràng buộc sàn.
-- (đã chốt B) BL-#52 = D-7 của gói đổi gói (`packages/plan-switch-2026-12-03`). SPEC §5 đòi khối `planSwitch` ở các màn đọc Request; Owner 03/12 chọn A (chỉ màn chi tiết cho demo), phương án B vào backlog (`coordinator/2026-12-03d/DECISIONS.md:14`). Code `dev` hiện không có `planSwitch` ở 4 danh sách: `need-decision-queue` (trưởng phòng), `spend-approvals` (Người duyệt chi), `grant-queue` (IT cấp), `request-history` (của tôi). Chờ Owner chọn làm phương án B (khối gọn) hay C (đủ khối) trong Đ3.
+- (đã chốt B) BL-#52 = D-7 của gói đổi gói (`packages/plan-switch-2026-12-03`). SPEC §5 đòi khối `planSwitch` ở các màn đọc Request; Owner 03/12 chọn A (chỉ màn chi tiết cho demo), phương án B vào backlog (`decisions/2026-12-03d/DECISIONS.md:14`). Code `dev` hiện không có `planSwitch` ở 4 danh sách: `need-decision-queue` (trưởng phòng), `spend-approvals` (Người duyệt chi), `grant-queue` (IT cấp), `request-history` (của tôi). Chờ Owner chọn làm phương án B (khối gọn) hay C (đủ khối) trong Đ3.
 - BL-#96 (hóa đơn K2 theo `requestId` không bị chặn khi Request không mua ghế): là bug rõ, đề xuất sửa (chặn 422).
 
 ## Phân tích 16/12 (chờ Owner chốt)

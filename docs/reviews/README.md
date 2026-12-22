@@ -6,13 +6,13 @@
 
 1. [`backlog/TONG-HOP-VIEC.md`](backlog/TONG-HOP-VIEC.md) — **mọi việc còn mở** tới buổi bảo vệ lần 2, thứ tự 9 đợt, câu hỏi Owner.
 2. [`backlog/BACKLOG.md`](backlog/BACKLOG.md) — sổ nợ sau demo (một dòng mỗi nợ, #1–#99).
-3. Thư mục mới nhất trong [`coordinator/`](coordinator/) — handoff của chat điều phối gần nhất.
+3. [Sổ quyết định](decisions/2026-12-13/DECISIONS.md) — các quyết định gần nhất của Owner.
 
 ## Quy ước khi thêm mới
 
 | Loại việc | Đặt ở | Tên |
 | --- | --- | --- |
-| Handoff, quyết định, prompt của một chat điều phối | `coordinator/` | `<ngày thật>/` (`2026-12-12`, cùng ngày thêm `b`, `c`) |
+| Quyết định của Owner, runbook deploy | `decisions/` | ghi tiếp vào sổ đang dùng; runbook ở `<ngày thật>/` |
 | Gói code (SPEC/PLAN/prompt/review code) | `packages/` | `<chủ-đề>-<ngày mở>/` |
 | Rà soát, audit, ma trận ca, đồng bộ tài liệu | `audits/` | `<chủ-đề>-<ngày>/` |
 | Nợ, danh sách việc tổng | `backlog/` | sửa file có sẵn, không tạo thư mục mới |
@@ -20,36 +20,25 @@
 
 Không đặt thư mục mới ngay dưới `docs/reviews/`. Ngày trong tên luôn là ngày thật, không đặt ngày tương lai.
 
-## `coordinator/` — Chat điều phối
+## `decisions/` — Sổ quyết định và runbook deploy
 
-Mỗi chat điều phối một thư mục theo **ngày thật** chat làm việc (`2026-12-03`, `2026-12-03b`…). File chính: `HANDOFF-CHAT.md` — trạng thái, việc tiếp theo, prompt mở chat sau. **Đọc thư mục mới nhất trước.**
+Quyết định Owner chốt khi làm từng đợt (mã `D<ngày>-<số>`, ví dụ `D22-10`). Sổ đang dùng: [2026-12-13/DECISIONS.md](decisions/2026-12-13/DECISIONS.md), ghi tiếp cho mọi ngày sau 13/12.
 
-| Thư mục | Đọc đầu | Số file | Nội dung |
-| --- | --- | --- | --- |
-| [2026-12-13](coordinator/2026-12-13/) | [HANDOFF-CHAT.md](coordinator/2026-12-13/HANDOFF-CHAT.md) | 3 | HANDOFF 13/12 → chat sau; quyết định D13-1 → D13-43 |
-| [2026-12-12](coordinator/2026-12-12/) | [HANDOFF-CHAT.md](coordinator/2026-12-12/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 12/12/2026 → chat sau; quyết định D12-1 → D12-38 |
-| [2026-12-08](coordinator/2026-12-08/) | [HANDOFF-CHAT.md](coordinator/2026-12-08/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 07–08/12/2026 → chat điều phối sau |
-| [2026-12-06b](coordinator/2026-12-06b/) | [HANDOFF-CHAT.md](coordinator/2026-12-06b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 06/12/2026 (lượt 9) → chat điều phối sau |
-| [2026-12-06](coordinator/2026-12-06/) | [HANDOFF-CHAT.md](coordinator/2026-12-06/HANDOFF-CHAT.md) | 3 | HANDOFF — chat điều phối 06/12/2026 (lượt 8) → chat điều phối sau |
-| [2026-12-05b](coordinator/2026-12-05b/) | [HANDOFF-CHAT.md](coordinator/2026-12-05b/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 05/12/2026 (lượt 7) → chat điều phối sau |
-| [2026-12-05](coordinator/2026-12-05/) | [HANDOFF-CHAT.md](coordinator/2026-12-05/HANDOFF-CHAT.md) | 11 | HANDOFF — chat điều phối 04–05/12/2026 (lượt 6) → chat điều phối sau |
-| [2026-12-04b](coordinator/2026-12-04b/) | [HANDOFF-CHAT.md](coordinator/2026-12-04b/HANDOFF-CHAT.md) | 4 | HANDOFF — chat điều phối 04/12/2026 (lượt 5) → chat điều phối sau |
-| [2026-12-04](coordinator/2026-12-04/) | [HANDOFF-CHAT.md](coordinator/2026-12-04/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 03–04/12/2026 (lượt 4) → chat điều phối sau |
-| [2026-12-03d](coordinator/2026-12-03d/) | [DECISIONS.md](coordinator/2026-12-03d/DECISIONS.md) | 5 | Quyết định điều phối 03/12/2026 (lượt 4) |
-| [2026-12-03c](coordinator/2026-12-03c/) | [HANDOFF-CHAT.md](coordinator/2026-12-03c/HANDOFF-CHAT.md) | 4 | HANDOFF — chat điều phối 03/12/2026 (lượt 3) → chat điều phối sau |
-| [2026-12-03b](coordinator/2026-12-03b/) | [HANDOFF-CHAT.md](coordinator/2026-12-03b/HANDOFF-CHAT.md) | 10 | HANDOFF — chat điều phối 03/12/2026 (lượt 2) → chat điều phối sau |
-| [2026-12-03](coordinator/2026-12-03/) | [HANDOFF-CHAT.md](coordinator/2026-12-03/HANDOFF-CHAT.md) | 11 | HANDOFF — chat điều phối 02–03/12/2026 → chat điều phối sau |
-| [2026-12-02](coordinator/2026-12-02/) | [HANDOFF-CHAT.md](coordinator/2026-12-02/HANDOFF-CHAT.md) | 12 | HANDOFF — chat điều phối 01–02/12/2026 → chat điều phối sau |
-| [2026-12-01](coordinator/2026-12-01/) | [HANDOFF-CHAT.md](coordinator/2026-12-01/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 30/11–01/12/2026 → chat điều phối sau |
-| [2026-11-30](coordinator/2026-11-30/) | [HANDOFF-CHAT.md](coordinator/2026-11-30/HANDOFF-CHAT.md) | 2 | HANDOFF — chat điều phối 29–30/11/2026 → chat điều phối sau |
-| [2026-11-29](coordinator/2026-11-29/) | [HANDOFF-CHAT.md](coordinator/2026-11-29/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 28–29/11/2026 → chat điều phối sau |
-| [2026-11-28](coordinator/2026-11-28/) | [HANDOFF-CHAT.md](coordinator/2026-11-28/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 27–28/11/2026 → chat điều phối sau |
-| [2026-11-27](coordinator/2026-11-27/) | [HANDOFF-CHAT.md](coordinator/2026-11-27/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 25–27/11/2026 → chat điều phối mới |
-| [2026-11-25](coordinator/2026-11-25/) | [HANDOFF-CHAT.md](coordinator/2026-11-25/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 24–25/11/2026 → chat điều phối mới |
-| [2026-11-24](coordinator/2026-11-24/) | [HANDOFF-CHAT.md](coordinator/2026-11-24/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 23–24/11/2026 → chat điều phối mới |
-| [2026-11-23](coordinator/2026-11-23/) | [HANDOFF-CHAT.md](coordinator/2026-11-23/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 22–23/11/2026 → chat điều phối mới |
-| [2026-11-22](coordinator/2026-11-22/) | [HANDOFF-CHAT.md](coordinator/2026-11-22/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 20–22/11/2026 → chat điều phối mới |
-| [2026-11-20](coordinator/2026-11-20/) | [HANDOFF-CHAT.md](coordinator/2026-11-20/HANDOFF-CHAT.md) | 1 | HANDOFF — chat điều phối 19–20/11/2026 → chat điều phối mới |
+| Ngày | Tệp |
+| --- | --- |
+| [2026-12-22](decisions/2026-12-22/) | [VPS-DEPLOY-299-THAT-BAI.md](decisions/2026-12-22/VPS-DEPLOY-299-THAT-BAI.md) |
+| [2026-12-18](decisions/2026-12-18/) | [RUNBOOK-DEPLOY-DOT3.md](decisions/2026-12-18/RUNBOOK-DEPLOY-DOT3.md) |
+| [2026-12-13](decisions/2026-12-13/) | [DECISIONS.md](decisions/2026-12-13/DECISIONS.md) |
+| [2026-12-12](decisions/2026-12-12/) | [DECISIONS.md](decisions/2026-12-12/DECISIONS.md) |
+| [2026-12-05](decisions/2026-12-05/) | [OVERNIGHT-DECISIONS-TV-ALL.md](decisions/2026-12-05/OVERNIGHT-DECISIONS-TV-ALL.md) |
+| [2026-12-04b](decisions/2026-12-04b/) | [DECISIONS.md](decisions/2026-12-04b/DECISIONS.md) |
+| [2026-12-03d](decisions/2026-12-03d/) | [DECISIONS.md](decisions/2026-12-03d/DECISIONS.md) |
+| [2026-12-03c](decisions/2026-12-03c/) | [DECISIONS.md](decisions/2026-12-03c/DECISIONS.md) |
+| [2026-12-03b](decisions/2026-12-03b/) | [DECISIONS.md](decisions/2026-12-03b/DECISIONS.md) |
+| [2026-12-03](decisions/2026-12-03/) | [DECISIONS.md](decisions/2026-12-03/DECISIONS.md) |
+| [2026-12-02](decisions/2026-12-02/) | [DECISIONS.md](decisions/2026-12-02/DECISIONS.md) |
+
+Bàn giao giữa các chat điều phối, prompt mở chat và tin giao coder từng nằm ở `docs/reviews/coordinator/`. Từ 22/12/2026 chúng ở máy Owner, không còn trong repo; tài liệu cũ còn nhắc đường dẫn đó thì xem lại bằng lịch sử Git.
 
 ## `redesign/` — Đợt thiết kế lại W1–W8 (22/11 → 01/12/2026)
 
@@ -72,6 +61,19 @@ Mỗi gói: SPEC/PLAN, review SPEC, prompt cho coder, log/quyết định qua đ
 
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
+| [seed-vps-timing-2026-12-22](packages/seed-vps-timing-2026-12-22/) | [PROMPT-NEON.md](packages/seed-vps-timing-2026-12-22/PROMPT-NEON.md) | 1 | Seed demo không phụ thuộc giờ chạy của job nền |
+| [deps-dependabot-2026-12-22](packages/deps-dependabot-2026-12-22/) | [PROMPT-NEON.md](packages/deps-dependabot-2026-12-22/PROMPT-NEON.md) | 1 | Dọn cảnh báo Dependabot |
+| [deps-mysql2-2026-12-22](packages/deps-mysql2-2026-12-22/) | [PROMPT-NEON.md](packages/deps-mysql2-2026-12-22/PROMPT-NEON.md) | 2 | Gỡ `mysql2` khỏi cây phụ thuộc |
+| [d5-tool-2026-12-21](packages/d5-tool-2026-12-21/) | [SPEC-5A.md](packages/d5-tool-2026-12-21/SPEC-5A.md) | 23 | Đợt 5A: Tool gửi số lần dùng AI theo máy |
+| [emergency-seat-2026-12-21](packages/emergency-seat-2026-12-21/) | [SPEC.md](packages/emergency-seat-2026-12-21/SPEC.md) | 24 | Tài khoản quản trị khẩn cấp chiếm seat |
+| [seat-admin-2026-12-21](packages/seat-admin-2026-12-21/) | [SPEC.md](packages/seat-admin-2026-12-21/SPEC.md) | 19 | Seat của admin workspace đi qua Request |
+| [ai-fix-2026-12-18](packages/ai-fix-2026-12-18/) | [PLAN.md](packages/ai-fix-2026-12-18/PLAN.md) | 50 | Sửa AI theo kết quả kiểm định, chia gói G1–G4 |
+| [ai-audit-2026-12-17](packages/ai-audit-2026-12-17/) | [PROMPT-NEON.md](packages/ai-audit-2026-12-17/PROMPT-NEON.md) | 6 | Kiểm định AI toàn phần |
+| [d4-chu-va-doi-goi-2026-12-17](packages/d4-chu-va-doi-goi-2026-12-17/) | [PLAN.md](packages/d4-chu-va-doi-goi-2026-12-17/PLAN.md) | 56 | Đợt 4: sửa chữ hiển thị (làn T), đổi gói tại chỗ (làn S) |
+| [d3b-quyen-theo-vai-2026-12-16](packages/d3b-quyen-theo-vai-2026-12-16/) | [PLAN.md](packages/d3b-quyen-theo-vai-2026-12-16/PLAN.md) | 43 | Đợt 3b: quyền theo vai |
+| [d3-luat-request-2026-12-16](packages/d3-luat-request-2026-12-16/) | [PLAN.md](packages/d3-luat-request-2026-12-16/PLAN.md) | 44 | Đợt 3: luật Request |
+| [d1c-tai-lieu-ngan-sach-2026-12-14](packages/d1c-tai-lieu-ngan-sach-2026-12-14/) | [PLAN.md](packages/d1c-tai-lieu-ngan-sach-2026-12-14/PLAN.md) | 55 | Đợt 1c: tài liệu ngân sách |
+| [ci-do-2026-12-13](packages/ci-do-2026-12-13/) | [REVIEW.md](packages/ci-do-2026-12-13/REVIEW.md) | 6 | Sửa CI đỏ 13/12 |
 | [ai-postcheck-2026-12-03](packages/ai-postcheck-2026-12-03/) | [CHANGES.md](packages/ai-postcheck-2026-12-03/CHANGES.md) | 1 | Hậu kiểm phân tích Request: fact `DEPT_HAS_EQUIVALENT` cùng ứng dụng với phần mềm đang xin |
 | [ai-upgrade-2026-12-01](packages/ai-upgrade-2026-12-01/) | [SPEC.md](packages/ai-upgrade-2026-12-01/SPEC.md) | 3 | SPEC — Nhánh AI eval + nâng cấp (song song đợt 8) (01/12/2026, bản 1.2) |
 | [be-bugfix-2026-11-12](packages/be-bugfix-2026-11-12/) | [SPEC.md](packages/be-bugfix-2026-11-12/SPEC.md) | 4 | SPEC v1.2 — sửa bug BE trước đợt MF-2/MF-3 (12–13/11/2026) |
@@ -111,6 +113,8 @@ Rà soát toàn hệ thống trước demo, ma trận ca, đồng bộ tài li�
 
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
+| [tai-lieu-ngan-sach-2026-12-14](audits/tai-lieu-ngan-sach-2026-12-14/) | [DE-XUAT.md](audits/tai-lieu-ngan-sach-2026-12-14/DE-XUAT.md) | 1 | Đề xuất tài liệu ngân sách |
+| [bo-an-han-2026-12-14](audits/bo-an-han-2026-12-14/) | [IMPACT.md](audits/bo-an-han-2026-12-14/IMPACT.md) | 1 | Ảnh hưởng của việc bỏ ân hạn thu hồi |
 | [ai-review-2026-11-16](audits/ai-review-2026-11-16/) | [SEP.md](audits/ai-review-2026-11-16/SEP.md) | 3 | Review phần AI — đồ án SEP (SaaS-Sentry) — 16/11/2026 |
 | [dead-code-2026-12-12](audits/dead-code-2026-12-12/) | [PLAN.md](audits/dead-code-2026-12-12/PLAN.md) | 1 | Dọn code thừa và luồng phụ đã bỏ — kế hoạch, danh sách giữ (SBF-07a, hồ sơ thuế nhà cung cấp) |
 | [budget-audit-2026-12-02](audits/budget-audit-2026-12-02/) | [SPEC.md](audits/budget-audit-2026-12-02/SPEC.md) | 8 | SPEC — sửa lỗi audit ngân sách (budget-audit, 02/12/2026) |

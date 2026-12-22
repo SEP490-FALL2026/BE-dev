@@ -6,7 +6,7 @@
 > chưa đọc ⟹ **chưa xác minh**). Chỉ đọc tĩnh: không sửa code, không chạy test/DB, không commit.
 >
 > **Lịch sử:** 1.0 (04/12 tối) — bản đầu. **1.1 (04/12 khuya)** — áp `REVIEW-SPEC-PLAN-opus.md` (R-1…R-25; bảng đối chiếu ở cuối `PLAN.md`) và câu Owner ở
-> `coordinator/2026-12-04b/DECISIONS.md` mục *SPEC 1.0 hóa đơn kỳ — câu Owner*: Q-1 = A, **Q-2 = B**, Q-3 = sau demo, Q-4 = A, Q-5 = A, **Q-6 = A**, Q-7 = A, Q-8 = A; Owner **giữ** ba điểm
+> `decisions/2026-12-04b/DECISIONS.md` mục *SPEC 1.0 hóa đơn kỳ — câu Owner*: Q-1 = A, **Q-2 = B**, Q-3 = sau demo, Q-4 = A, Q-5 = A, **Q-6 = A**, Q-7 = A, Q-8 = A; Owner **giữ** ba điểm
 > SPEC tự thêm (2 ô dashboard IT; Finance + Super Admin đọc mọi tác vụ; bị trả lại ⟹ mở lại, không gửi lại thông báo mở); thêm R-20.
 >
 > **1.3 (04/12 khuya)** — áp review prompt (`REVIEW-SPEC-PLAN-opus.md` mục *Review prompt*, PR-1…PR-8): audit `INVOICE_TASK.CLOSED`/`REOPENED` vào commit HĐ-8, gọi literal (PR-1); giá lịch sử dòng cho phép 0 như bảng dòng (PR-2, S4.1); các PR khác ở PLAN/prompt.
@@ -14,7 +14,7 @@
 >
 > **Gốc code:** `origin/dev` `a179d5670` (= `origin/main` `86d075778` về code). **Neo theo tên** (hàm, khóa, mục); số dòng chỉ để tham khảo.
 >
-> **Luật nguồn:** `docs/reviews/coordinator/2026-12-04b/DECISIONS.md` (P-1…P-18, SBF-11a, Verify K1/K2/K4, Đối soát thành viên/K1 1–12, Chính sách, Review tiền, câu Owner SPEC 1.0);
+> **Luật nguồn:** `docs/reviews/decisions/2026-12-04b/DECISIONS.md` (P-1…P-18, SBF-11a, Verify K1/K2/K4, Đối soát thành viên/K1 1–12, Chính sách, Review tiền, câu Owner SPEC 1.0);
 > `FLOWS-WALKTHROUGH.md` (F-1…F-17); `VERIFY-K1-K2-K4.md`; `REVIEW-MONEY-K2-K1-K4.md` (I-1…I-4, M-1); Docs `Requiments/giai-thich-thoi-gian-dung.md`, `Research-AI/vendors/k1-goi-ca-nhan-nam-2026-12-04.md`;
 > `QĐ-103l`, `QĐ-103w`, `QĐ-104k`(2), `QĐ-111i`, `QĐ-111x`, `QĐ-114am`, `QĐ-115an`, `QĐ-115p`, `QĐ-116av`, `QĐ-117m`, `QĐ-118d`, `QĐ-118e`, `QĐ-118f`; `SBF-19`, `SBF-20`; BRD `FR-5.1`(1).
 

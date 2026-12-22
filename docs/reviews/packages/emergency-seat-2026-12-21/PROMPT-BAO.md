@@ -1,4 +1,4 @@
-# PROMPT Bảo — tài khoản quản trị khẩn cấp chiếm seat (SPEC 0.9.1)
+# PROMPT Bảo — tài khoản quản trị khẩn cấp chiếm seat (SPEC 0.9.2)
 
 **Bối cảnh:** workspace của nhà cung cấp có một tài khoản quản trị dự phòng. Khi nó chiếm seat, hệ thống hiện không trừ vào số đã mua, nên có thể cấp vượt. Gói này trừ đúng sức chứa, tính tiền vào kho dùng chung, chuyển theo khi gia hạn, và sửa hai lỗi khóa / gia hạn hồi tố liên quan.
 
@@ -16,6 +16,8 @@
 
 ## Việc
 
+Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN.md` cùng thư mục, đọc trước khi viết code. SPEC thắng PLAN khi lệch.
+
 Làm **E1 → E7** đúng thứ tự ở §11. Mỗi task: viết test VD trước, chạy đỏ, sửa, chạy xanh, commit. Trước E1, chạy lại mọi `git grep` cho tên hàm / tệp / trigger nêu trong SPEC trên `dev` mới; lệch ⟹ GAP (d).
 
 Đọc kỹ trước khi viết code: §2 (E1), §3.2 và §3.3 (E3), §5.1 và §5.3 (E4), §7 (E6), bảng seed §8 (E7).
@@ -24,14 +26,14 @@ Làm **E1 → E7** đúng thứ tự ở §11. Mỗi task: viết test VD trư�
 
 1. `pnpm check`; integration liên quan trên Postgres 17 cục bộ sau mỗi task; toàn bộ ở GitHub CI sau commit cuối.
 2. Diff `pg_get_functiondef` của S1, S2 trước và sau migration, dán vào PROGRESS.
-3. MUT-1 → MUT-48 (gồm các mã có chữ cái): mỗi cái đỏ đúng VD ghi ở §10. Sống ⟹ báo, không tự sửa kỳ vọng.
+3. MUT-1 → MUT-50 (gồm các mã có chữ cái): mỗi cái đỏ đúng VD ghi ở §10. Sống ⟹ báo, không tự sửa kỳ vọng.
 4. Push, `gh workflow run ci.yml --ref feat/emergency-seat`, rồi nightly; đối chiếu `headSha`.
 5. `PROGRESS-EMERGENCY-SEAT.md` cùng thư mục trên nhánh: SHA 40 ký tự, run ID, bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `NOTE MD/logs.txt` của workspace trên máy bạn.
 6. Không mở PR, không merge. Báo Owner.
 
 ## Luật cứng
 
-1. Làm đúng SPEC 0.9.1. Ghi `GAP-n` vào bảng GAP của `PROGRESS-EMERGENCY-SEAT.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC 0.9.2. Ghi `GAP-n` vào bảng GAP của `PROGRESS-EMERGENCY-SEAT.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

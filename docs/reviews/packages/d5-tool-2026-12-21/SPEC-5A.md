@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.2 — 22/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.3 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.2 — sẵn sàng giao** (`D22-41`; readiness lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này). Coder: **Owner**, cả hai làn, không chờ làn S Đợt 4. |
+| Trạng thái | **0.9.3 — thiết kế Owner đã duyệt (`D22-44`).** Kế hoạch code: `PLAN-5A.md`; readiness SPEC lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này. Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -248,7 +248,7 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
   1. tập ứng dụng = `applicationId` của các dòng **đã được chấp nhận** (`verdict.rows`) mà `changed` có và `responses > 0`, không trùng, tăng dần; rỗng ⟹ không làm gì;
   2. người giữ của đăng ký qua `DevicesApi.registrationHolders([registrationId], tx)`; rỗng ⟹ không làm gì;
   3. phát **một** sự kiện `{ applicationIds, employeeIds }`.
-- `optimization/usage-rules/usage-collector.listener.ts` (mới, có `binds`, khai trong `OptimizationModule`; `UsageModule` khai và export điểm mở rộng):
+- `optimization/usage-rules/collector/usage-collector.listener.ts` (mới, có `binds`, khai trong `OptimizationModule`; đặt ở thư mục con vì `usage-rules/` đã đủ 25 tệp; `UsageModule` khai và export điểm mở rộng):
   1. **ngoài** savepoint: lấy `pg_advisory_xact_lock` cho từng khóa `usage-evidence:<applicationId>:<employeeId>`, theo chuỗi tăng dần. Khóa sống tới khi giao dịch batch kết thúc, kể cả khi phần luật bị hoàn tác;
   2. **trong** một `rules.fenced`: `UsageNegationService.negateForPeople(tx, { applicationIds, employeeIds }, now)`.
 - `negateForPeople` (mới): `employeeIds` hoặc `applicationIds` rỗng ⟹ trả 0, không truy vấn. Lấy id mọi khuyến nghị `G3`/`G4` chưa đóng của những người này ở các ứng dụng đó, trong tổ chức hiện hành (lọc trong truy vấn); khóa **một** lần bằng `GhostSeatRepo.lockMany` (theo id trên toàn tập — khóa lần lượt theo ứng dụng có thể ngược thứ tự với duyệt lô và leo thang); dùng bản ghi `lockMany` trả về, bỏ bản ghi đã đóng, không còn đúng tổ chức / người / ứng dụng / nhóm, hoặc không có `seatChainId` hay `usableOn`; đọc bằng chứng theo từng ứng dụng, lọc ngày từ `usableOn` của đúng chuỗi, gọi `react`. Lỗi luật ⟹ hoàn tác toàn bộ phần này, ghi log như `UsageImportListener`, batch vẫn commit; lượt quét tuần bù. `negateForApplication` không đổi.
@@ -439,6 +439,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
+| 0.9.3 | 22/12 | Thêm `PLAN-5A.md`; đổi nơi đặt listener vì thư mục cũ chạm trần gate. Không đổi hành vi |
 | 0.9.2 | 22/12 | Theo `egm/09` (0 Critical, 3 Required, 3 Nit): tập công cụ **của lượt**; VD-1g(h) và MUT-1e giữ luật `epoch`; mili giây ở cả hai mốc của VD-12f; VD-12f (c)–(e) thuộc T3; mốc đổi bị chặn sớm xử lý như 409 |
 | 0.9.1 | 22/12 | Theo `egm/08` (0 Critical, 6 Required, 7 Nit): `counted` ghi trước POST; mốc trôi của máy quá 6 tháng không sinh `epoch` mới; đồng ý của lượt sau 409; hai câu SQL ở §4.3; VD-1g(g), 12c(d), 12f, 27e(g)(h); nơi phải sửa ở BE |
 | 0.9 | 22/12 | `D22-36`, theo `egm/07`: BE giữ mức lớn nhất và kiểm mốc thu trong giao dịch nhận lô (§4.3); bỏ `max` / `sent` / `mark` / `lastGeneratedAt` / `NOT_SENT` của 0.8; `kindConfirmed` là điểm hoàn tất ghi danh; dừng khi dọn lỗi lúc gắn lại; VD-12c, 12e–12g viết lại; thêm VD-26, 26b, 26c, 27e, MUT-19, MUT-20 |

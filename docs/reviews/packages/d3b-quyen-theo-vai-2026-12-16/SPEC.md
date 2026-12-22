@@ -29,7 +29,7 @@
 | Seat-tháng              | Khoản chi phí theo tháng của một ghế K2, chia theo ngày giữ và phòng (`budgets/seat-month/`). Ghế quyền theo vai **không** có seat-tháng. K4 không có seat-tháng (chi phí lô tính theo hóa đơn lô).                                                                                 |
 | Kỳ kế                   | Kỳ thuê bao tiếp theo đã được ghi trước (`renewedById`) mà chưa tới ngày bắt đầu.                                                                                                                                                                                                   |
 
-### 0.2. Quyết định đã chốt (`../../coordinator/2026-12-13/DECISIONS.md`)
+### 0.2. Quyết định đã chốt (`../../decisions/2026-12-13/DECISIONS.md`)
 
 | Mã       | Nội dung                                                                                                                                                                                                                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

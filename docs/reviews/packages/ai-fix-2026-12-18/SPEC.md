@@ -32,7 +32,7 @@
 
 | Mã               | Nội dung (một câu)                                                                                       | Nguồn                                                 |
 | ---------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `D17-D`          | Kiểm định AI toàn phần, dữ liệu tổng hợp, 3 tính năng × 3 lượt                                           | BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md` |
+| `D17-D`          | Kiểm định AI toàn phần, dữ liệu tổng hợp, 3 tính năng × 3 lượt                                           | BE `docs/reviews/decisions/2026-12-13/DECISIONS.md` |
 | `D17-E`          | App AI chính `saas-sentry-ai` chỉ deploy sau khi kiểm định đạt                                           | như trên                                              |
 | `D18-A`, `D18-C` | Một SPEC sửa AI gộp, dựng sau kiểm định                                                                  | như trên                                              |
 | `D18-H`          | Quy ước nhãn Hóa đơn: mô tả dòng kèm kỳ in liền là đúng; nhãn thuế không kèm `%` là đúng khi `rate` đúng | §8.3                                                  |

@@ -26,7 +26,7 @@ Demo hội đồng 07/12; mục tiêu `PACKAGE READY` trong ngày 05–06/12.
 Nếu `git rev-parse --short=9 origin/feat/invoice-period-<x>` khác sha trên ⟹ nhánh lane đã có commit mới sau review: **dừng**, ghi `WAITING <lane> branch moved`, báo điều phối.
 
 Tài liệu: SPEC/PLAN 1.3a (`docs/reviews/packages/invoice-period-2026-12-04/SPEC.md`, `PLAN.md`), prompt lane cũ `PROMPT-CHAT-{A,B,C}*.md` (chi tiết T1a.7, T1b.6, T5B.3 — **chỗ đặt file T1a.7 trong prompt cũ đã sai, theo F-4 ở dưới**),
-`docs/reviews/coordinator/2026-12-04b/DECISIONS.md` (mục "Gói hóa đơn kỳ — Owner chốt trong chat coder L3": D-2/D-3 của L3, P-14 tự gia hạn; mục "Nợ sau demo" — **không** làm các việc trong bảng đó).
+`docs/reviews/decisions/2026-12-04b/DECISIONS.md` (mục "Gói hóa đơn kỳ — Owner chốt trong chat coder L3": D-2/D-3 của L3, P-14 tự gia hạn; mục "Nợ sau demo" — **không** làm các việc trong bảng đó).
 
 ## 1. Skill Preflight (đầu chat; ghi tên + mục đích ở đầu log)
 
