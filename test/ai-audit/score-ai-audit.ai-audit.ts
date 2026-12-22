@@ -395,7 +395,7 @@ describe('G4 round 1', () => {
     );
     expect(result.exitCode).toBe(2);
     expect(result.report).toMatchObject({
-      features: { access_request: { error: expect.stringContaining('A/B stratum') } },
+      features: { access_request: { error: 'A/B stratum or case mismatch in AB' } },
     });
   });
 
@@ -408,7 +408,7 @@ describe('G4 round 1', () => {
     );
     expect(result.exitCode).toBe(2);
     expect(result.report).toMatchObject({
-      features: { invoice: { error: expect.stringContaining('Invalid GATE stratum') } },
+      features: { invoice: { error: 'Invalid GATE stratum for INV-1' } },
     });
   });
 
