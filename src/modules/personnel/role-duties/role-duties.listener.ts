@@ -6,8 +6,8 @@ import { PersonnelNotifier } from '../event-notice/personnel-notifier.service';
 import { personnelSystemAuditEvent } from '../personnel-audit-event.mapper';
 import { PersonnelFileHookContributions, type PersonnelFileEvent } from '../public/personnel.extension-points';
 import { isHighPriority, sameFlags } from './role-duties.policy';
-import { RoleDutiesRepo } from './role-duties.repo';
-import { RoleDutiesService } from './role-duties.service';
+import { RoleDutiesRepo, type RoleDutyCase } from './role-duties.repo';
+import { RoleDutiesService, type RoleView } from './role-duties.service';
 
 type Stage = 'RECORDED' | 'DUE_CHANGED' | 'LEFT';
 
@@ -66,10 +66,33 @@ export class RoleDutiesHook implements OnModuleInit {
     const organization = tell ? await this.organizationReads.getOrganization(tx) : null;
     if (!tell || !organization) return;
 
+    await this.recordFlagged(tx, organization.id, found, view, stage, event.dueOn);
+    for (const flag of view.flags) {
+      if (flag === 'DEPARTMENT_HEAD' && found.headSuccessor === 'EMPLOYEE') continue;
+      await this.notifier.roleHolderLeaving(tx, {
+        organizationId: organization.id,
+        employeeId: found.employeeId,
+        departmentId: found.departmentId,
+        caseId: found.id,
+        roleFlag: flag,
+        effectiveOn: event.dueOn,
+        stage,
+      });
+    }
+  }
+
+  private async recordFlagged(
+    tx: DbTx,
+    organizationId: string,
+    found: RoleDutyCase,
+    view: RoleView,
+    stage: Stage,
+    dueOn: PersonnelFileEvent['dueOn'],
+  ): Promise<void> {
     await this.audit.record(
       tx,
       personnelSystemAuditEvent(
-        organization.id,
+        organizationId,
         'OFFBOARDING_CASE.ROLE_HOLDER_FLAGGED',
         'OffboardingCase',
         found.id,
@@ -82,7 +105,7 @@ export class RoleDutiesHook implements OnModuleInit {
           audience: ['SUPER_ADMIN', 'IT_ADMIN'],
           flags: view.flags,
           lastWorkingDay: found.lastWorkingDay,
-          dueOn: event.dueOn,
+          dueOn,
           itAdminDepartmentCodes: view.itAdminDepartmentCodes,
           departmentHeadSuccessor: found.headSuccessor,
           // At the departure: the workspace will lose its owner. Change the owner, or use the emergency account the plan names.
@@ -101,17 +124,5 @@ export class RoleDutiesHook implements OnModuleInit {
         },
       ),
     );
-    for (const flag of view.flags) {
-      if (flag === 'DEPARTMENT_HEAD' && found.headSuccessor === 'EMPLOYEE') continue;
-      await this.notifier.roleHolderLeaving(tx, {
-        organizationId: organization.id,
-        employeeId: found.employeeId,
-        departmentId: found.departmentId,
-        caseId: found.id,
-        roleFlag: flag,
-        effectiveOn: event.dueOn,
-        stage,
-      });
-    }
   }
 }

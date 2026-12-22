@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10, JAN_20 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 interface WorkspaceView {
+  id: string;
   updatedAt: string;
   flags: string[];
   emergencyAccount: {
@@ -58,6 +60,25 @@ describe('emergency seat workspace writer', () => {
     );
     return rows;
   }
+
+  it('VD-4(a) refuses a line from another workspace at the workspace API', async () => {
+    const fixture = await setup();
+    const other = await setup();
+    const response = await patch(fixture.workspaceId, { emergencyAccount: account(other.lineId) }, 422);
+    expect(h.codeOf(response)).toBe('WORKSPACE.EMERGENCY_LINE_NOT_SERVING');
+    expect(await intervals(fixture.workspaceId)).toEqual([]);
+  });
+
+  it.each([
+    ['e', 'missing', true, 404, 'WORKSPACE.EMERGENCY_LINE_NOT_FOUND'],
+    ['f', 'existing', false, 422, 'WORKSPACE.EMERGENCY_LINE_WITHOUT_SEAT'],
+  ] as const)('VD-4(%s) rejects an invalid line selection', async (_part, line, occupiesSeat, status, code) => {
+    const fixture = await setup();
+    const lineId = line === 'missing' ? randomUUID() : fixture.lineId;
+    const response = await patch(fixture.workspaceId, { emergencyAccount: account(lineId, occupiesSeat) }, status);
+    expect(h.codeOf(response)).toBe(code);
+    expect(await intervals(fixture.workspaceId)).toEqual([]);
+  });
 
   it.each([
     ['1', false],
@@ -135,6 +156,72 @@ describe('emergency seat workspace writer', () => {
     expect(view.flags).toContain('EMERGENCY_LINE_NOT_CHOSEN');
     expect(view.emergencyAccount).toMatchObject({ seatState: 'LINE_NOT_CHOSEN', subscriptionLine: null });
     expect(h.dataOf(await h.seatUsage(fixture.subscriptionId).expect(200))).toMatchObject({ free: 1 });
+  });
+
+  it('VD-39 returns all five workspace flags and applies both new filters before pagination', async () => {
+    const { workspaceId, vendorId, world } = await setup(2, true);
+    const secondAdmin = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'E-VD39',
+      email: 'vd39@acme.vn',
+      role: 'IT_ADMIN',
+    });
+    const w0 = randomUUID();
+    const w1 = randomUUID();
+    for (const [id, name] of [
+      [w0, 'A'],
+      [w1, 'C'],
+    ] as const) {
+      await h.ctx.sql.query(
+        `INSERT INTO workspaces (id, organization_id, vendor_id, name, normalized_name, responsible_it_admin_employee_id,
+                                 owner_account_email, updated_at)
+         VALUES ($1, $2, $3, $4, lower($4), $5, 'vd39-owner@acme.vn', now())`,
+        [id, world.organizationId, vendorId, name, h.it1.employeeId],
+      );
+      await h.ctx.sql.query(
+        `INSERT INTO workspace_admins (workspace_id, employee_id, role) VALUES ($1, $2, 'OWNER'), ($1, $3, 'ADMIN')`,
+        [id, h.it1.employeeId, secondAdmin.employeeId],
+      );
+    }
+    await h.ctx.sql.query(
+      `UPDATE workspaces SET name = 'B', normalized_name = 'b', responsible_it_admin_employee_id = NULL,
+                            emergency_holder_employee_id = $2 WHERE id = $1`,
+      [workspaceId, h.employee.employeeId],
+    );
+    await h.ctx.sql.query(
+      `UPDATE workspaces SET emergency_identity = 'backup@co', emergency_occupies_seat = true,
+                            emergency_holder_employee_id = $2, emergency_last_reviewed_on = $3 WHERE id = $1`,
+      [w1, h.it1.employeeId, JAN_10],
+    );
+    const list = async (flag?: string) =>
+      h.dataOf<{ items: WorkspaceView[]; pagination: { totalItems: number } }>(
+        await request(h.server())
+          .get('/api/v1/workspaces')
+          .query({ vendorId, page: 1, pageSize: flag ? 1 : 3, ...(flag ? { flag } : {}) })
+          .set(h.as(h.it1))
+          .expect(200),
+      );
+    const five = [
+      'ADMINS_BELOW_MINIMUM',
+      'NO_OWNER_EMAIL',
+      'NO_RESPONSIBLE',
+      'EMERGENCY_LINE_NOT_CHOSEN',
+      'EMERGENCY_HOLDER_NOT_WORKING',
+    ];
+
+    expect((await get(workspaceId)).flags).toEqual(five);
+    expect((await list()).items.map((entry) => [entry.id, entry.flags])).toEqual([
+      [w0, []],
+      [workspaceId, five],
+      [w1, ['EMERGENCY_LINE_NOT_CHOSEN']],
+    ]);
+    for (const [flag, totalItems] of [
+      ['EMERGENCY_LINE_NOT_CHOSEN', 2],
+      ['EMERGENCY_HOLDER_NOT_WORKING', 1],
+    ] as const) {
+      const page = await list(flag);
+      expect(page.items.map((item) => item.id)).toEqual([workspaceId]);
+      expect(page.pagination.totalItems).toBe(totalItems);
+    }
   });
 
   it('retains stale-version rejection before changing the seat', async () => {

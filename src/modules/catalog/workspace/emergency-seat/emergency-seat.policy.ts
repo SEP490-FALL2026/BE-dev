@@ -36,6 +36,18 @@ export function servesEmergencySeat(line: EmergencyLine, workspaceId: string, da
   );
 }
 
+function successorOf(
+  periodId: string,
+  periods: ReadonlyMap<string, EmergencyPeriod>,
+  from: BusinessDate,
+  close: BusinessDate | null,
+) {
+  const id = periods.get(periodId)?.renewedById;
+  const start = id ? periods.get(id)?.startDate : null;
+  if (!id || !start || start <= from || (close !== null && close < start)) return null;
+  return { id, start };
+}
+
 export function splitEmergencySeat(
   initial: EmergencyLine,
   today: BusinessDate,
@@ -46,23 +58,20 @@ export function splitEmergencySeat(
   let line = initial;
   let from = today;
   for (;;) {
-    const nextPeriodId = periods.get(line.subscriptionId)?.renewedById;
-    const next = nextPeriodId ? periods.get(nextPeriodId) : undefined;
-    const start = next?.startDate ?? null;
     const close = line.closedOn === null ? null : addDays(line.closedOn, 1);
-    if (nextPeriodId && start !== null && start > from && (close === null || close >= start)) {
-      const nextLine = lines.get(`${nextPeriodId}:${line.planId}`);
-      if (nextLine && servesEmergencySeat(nextLine, initial.workspaceId, start)) {
-        segments.push({ line, from, untilExclusive: start, reason: 'MOVED_TO_NEXT_PERIOD' });
-        line = nextLine;
-        from = start;
-        continue;
-      }
-      segments.push({ line, from, untilExclusive: start, reason: 'NO_NEXT_LINE' });
+    const next = successorOf(line.subscriptionId, periods, from, close);
+    if (!next) {
+      segments.push({ line, from, untilExclusive: close, reason: close === null ? null : 'LINE_CLOSED' });
       return segments;
     }
-    segments.push({ line, from, untilExclusive: close, reason: close === null ? null : 'LINE_CLOSED' });
-    return segments;
+    const nextLine = lines.get(`${next.id}:${line.planId}`);
+    if (!nextLine || !servesEmergencySeat(nextLine, initial.workspaceId, next.start)) {
+      segments.push({ line, from, untilExclusive: next.start, reason: 'NO_NEXT_LINE' });
+      return segments;
+    }
+    segments.push({ line, from, untilExclusive: next.start, reason: 'MOVED_TO_NEXT_PERIOD' });
+    line = nextLine;
+    from = next.start;
   }
 }
 

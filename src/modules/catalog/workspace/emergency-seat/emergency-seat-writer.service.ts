@@ -10,7 +10,13 @@ import {
   EmergencyLineWithoutSeatError,
 } from '../workspace.errors';
 import { emergencySeatWriteError } from './emergency-seat.errors';
-import { selectedEmergencySeat, servesEmergencySeat, splitEmergencySeat } from './emergency-seat.policy';
+import {
+  selectedEmergencySeat,
+  servesEmergencySeat,
+  splitEmergencySeat,
+  type EmergencyLine,
+  type EmergencyPeriod,
+} from './emergency-seat.policy';
 import { EmergencySeatRepo } from './emergency-seat.repo';
 
 export interface EmergencyChangeInput {
@@ -18,6 +24,27 @@ export interface EmergencyChangeInput {
   next: WorkspaceEmergencyAccount | null | undefined;
   subscriptionLineId: string | null | undefined;
   today: BusinessDate;
+}
+
+function selectedLineId(intervals: Awaited<ReturnType<EmergencySeatRepo['currentOf']>>, today: BusinessDate) {
+  return selectedEmergencySeat(intervals, today)?.subscriptionLineId ?? null;
+}
+
+function requireServingLine(
+  chosen: EmergencyLine,
+  input: EmergencyChangeInput,
+  periods: ReadonlyMap<string, EmergencyPeriod>,
+): void {
+  const following = periods.get(chosen.subscriptionId)?.renewedById;
+  const nextStart = following ? periods.get(following)?.startDate : null;
+  if (!servesEmergencySeat(chosen, input.current.id, input.today) || (nextStart && nextStart <= input.today)) {
+    throw new EmergencyLineNotServingError();
+  }
+}
+
+function reasonFor(next: EmergencyChangeInput['next'], chosen: boolean) {
+  if (next === null) return 'ACCOUNT_REMOVED';
+  return chosen ? 'LINE_CHANGED' : 'TURNED_OFF';
 }
 
 @Injectable()
@@ -29,31 +56,27 @@ export class EmergencySeatWriter {
     if (next?.occupiesSeat === false && subscriptionLineId) throw new EmergencyLineWithoutSeatError();
     const initial = await this.repo.currentOf([current.id], today, tx);
     if (next === undefined) {
-      const id = selectedEmergencySeat(initial, today)?.subscriptionLineId ?? null;
+      const id = selectedLineId(initial, today);
       return { beforeLineId: id, afterLineId: id };
     }
 
     const { intervals, chain, chosen } = await this.lockChange(tx, input, initial);
-    const beforeLineId = selectedEmergencySeat(intervals, today)?.subscriptionLineId ?? null;
-    if (next?.occupiesSeat && subscriptionLineId === undefined) return { beforeLineId, afterLineId: beforeLineId };
-
-    if (chosen) {
-      const following = chain.periods.get(chosen.subscriptionId)?.renewedById;
-      const nextStart = following ? chain.periods.get(following)?.startDate : null;
-      if (!servesEmergencySeat(chosen, current.id, today) || (nextStart && nextStart <= today)) {
-        throw new EmergencyLineNotServingError();
-      }
-      if (beforeLineId === chosen.id) return { beforeLineId, afterLineId: beforeLineId };
-    }
+    const beforeLineId = selectedLineId(intervals, today);
+    if (chosen) requireServingLine(chosen, input, chain.periods);
+    if (this.keepsSelection(input, beforeLineId, chosen)) return { beforeLineId, afterLineId: beforeLineId };
 
     await this.repo.end(
       tx,
       intervals.map((interval) => interval.id),
       today,
-      next === null ? 'ACCOUNT_REMOVED' : chosen ? 'LINE_CHANGED' : 'TURNED_OFF',
+      reasonFor(next, Boolean(chosen)),
     );
     if (chosen) await this.open(tx, current, splitEmergencySeat(chosen, today, chain.periods, chain.lines));
     return { beforeLineId, afterLineId: chosen?.id ?? null };
+  }
+
+  private keepsSelection(input: EmergencyChangeInput, beforeLineId: string | null, chosen?: EmergencyLine | null) {
+    return chosen ? beforeLineId === chosen.id : input.next?.occupiesSeat && input.subscriptionLineId === undefined;
   }
 
   private async lockChange(

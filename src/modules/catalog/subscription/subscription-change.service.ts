@@ -174,12 +174,7 @@ export class SubscriptionChangeService {
     if (sameState(state, stateOf(current))) return current;
 
     const updated = await this.saveState(tx, id, state);
-    if (movingLines.length > 0)
-      await this.periodLines.endSeatsOfMovedLines(
-        tx,
-        movingLines.map((line) => line.id),
-      );
-    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated);
+    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
     await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });
     await this.notifySeatChange(tx, actor, current, updated, organizationId);
 
@@ -223,7 +218,13 @@ export class SubscriptionChangeService {
     organizationId: string,
     current: SubscriptionRecord,
     updated: SubscriptionRecord,
+    movingLines: readonly { id: string }[],
   ): Promise<void> {
+    if (movingLines.length > 0)
+      await this.periodLines.endSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
     if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM') return;
     if (current.status === 'DRAFT' && updated.status === 'ACTIVE') {
       await this.periodLines.activatePeriod(tx, updated, actor.employeeId);

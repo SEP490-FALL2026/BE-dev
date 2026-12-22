@@ -135469,12 +135469,12 @@
                       "occupiedFrom": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+                        "description": "A calendar date as YYYY-MM-DD."
                       },
                       "occupiedThrough": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+                        "description": "A calendar date as YYYY-MM-DD.",
                         "nullable": true
                       }
                     },
@@ -135725,12 +135725,12 @@
                       "occupiedFrom": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+                        "description": "A calendar date as YYYY-MM-DD."
                       },
                       "occupiedThrough": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+                        "description": "A calendar date as YYYY-MM-DD.",
                         "nullable": true
                       }
                     },

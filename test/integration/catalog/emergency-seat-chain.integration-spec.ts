@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { EmergencySeatRepo } from '../../../src/modules/catalog/workspace/emergency-seat/emergency-seat.repo';
 import { emergencySeatFixture, JAN_01 } from '../../support/emergency-seat-db';
@@ -24,7 +25,7 @@ describe('emergency seat writer across recorded periods', () => {
     return fixture;
   }
 
-  async function select(workspaceId: string, lineId: string, status: number) {
+  async function select(workspaceId: string, lineId: string | undefined, status: number, occupiesSeat = true) {
     const current = h.dataOf<{ updatedAt: string }>(
       await request(h.server()).get(`/api/v1/workspaces/${workspaceId}`).set(h.as(h.it1)).expect(200),
     );
@@ -35,7 +36,7 @@ describe('emergency seat writer across recorded periods', () => {
         expectedUpdatedAt: current.updatedAt,
         emergencyAccount: {
           identity: 'breakglass@co',
-          occupiesSeat: true,
+          occupiesSeat,
           holderEmployeeId: h.it1.employeeId,
           lastReviewedOn: TODAY,
           subscriptionLineId: lineId,
@@ -46,7 +47,13 @@ describe('emergency seat writer across recorded periods', () => {
 
   async function nextLine(
     fixture: Awaited<ReturnType<typeof prepare>>,
-    options: { seats?: number; nextOpen?: string; nextWorkspaceId?: string; oldClose?: string } = {},
+    options: {
+      seats?: number;
+      nextStart?: string;
+      nextOpen?: string;
+      nextWorkspaceId?: string;
+      oldClose?: string;
+    } = {},
   ) {
     const { world, planId, lineId, subscriptionId } = fixture;
     await h.ctx.sql.query(`UPDATE subscription_lines SET closed_on = $2, closed_reason = 'RENEWED' WHERE id = $1`, [
@@ -54,13 +61,14 @@ describe('emergency seat writer across recorded periods', () => {
       options.oldClose ?? PRIOR_END,
     ]);
     const nextWorkspaceId = options.nextWorkspaceId ?? fixture.workspaceId;
+    const startDate = options.nextStart ?? NEXT;
     const next = await world.period(planId, nextWorkspaceId, {
       quantity: options.seats ?? 3,
-      startDate: NEXT,
+      startDate,
       endDate: '2028-12-31',
       renewedFromId: subscriptionId,
     });
-    const opens = options.nextOpen ?? NEXT;
+    const opens = options.nextOpen ?? startDate;
     const line = await world.line(next, nextWorkspaceId, planId, { ledgerOpenedOn: opens, renewedFromLineId: lineId });
     await world.adjust(line, opens, options.seats ?? 3);
     for (const id of [world.khoa, world.nam]) await world.seat(next, planId, id, opens);
@@ -68,7 +76,7 @@ describe('emergency seat writer across recorded periods', () => {
   }
 
   async function intervals(workspaceId: string) {
-    const { rows } = await h.ctx.sql.query(
+    const { rows } = await h.ctx.sql.query<{ line: string; from: string; until: string | null; reason: string | null }>(
       `SELECT subscription_line_id AS line, valid_from::text AS "from", valid_until::text AS "until", end_reason AS reason
          FROM workspace_emergency_seats WHERE workspace_id = $1 ORDER BY valid_from, id`,
       [workspaceId],
@@ -127,6 +135,39 @@ describe('emergency seat writer across recorded periods', () => {
     ]);
   });
 
+  it('VD-6b preserves the original end reason and timestamp when switching off', async () => {
+    const fixture = await prepare();
+    const next = await nextLine(fixture);
+    pretendBusinessToday(h.ctx.app, JAN_01);
+    await select(fixture.workspaceId, fixture.lineId, 200);
+    const endedAt = () =>
+      h.ctx.sql.query('SELECT ended_at::text FROM workspace_emergency_seats WHERE subscription_line_id = $1', [
+        fixture.lineId,
+      ]);
+    const before = await endedAt();
+    pretendBusinessToday(h.ctx.app, TODAY);
+    await select(fixture.workspaceId, undefined, 200, false);
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_01, until: TODAY, reason: 'MOVED_TO_NEXT_PERIOD' },
+      { line: next, from: NEXT, until: NEXT, reason: 'TURNED_OFF' },
+    ]);
+    expect((await endedAt()).rows).toEqual(before.rows);
+  });
+
+  it('VD-34(k) uses the renewal boundary across a gap between periods', async () => {
+    const fixture = await prepare();
+    await h.ctx.sql.query('UPDATE subscriptions SET end_date = $2 WHERE id = $1', [
+      fixture.subscriptionId,
+      '2027-12-20',
+    ]);
+    const next = await nextLine(fixture);
+    await select(fixture.workspaceId, fixture.lineId, 200);
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: TODAY, until: NEXT, reason: 'MOVED_TO_NEXT_PERIOD' },
+      { line: next, from: NEXT, until: null, reason: null },
+    ]);
+  });
+
   it('VD-34(h) keeps a gap when the line closes before the successor starts', async () => {
     const fixture = await prepare();
     await nextLine(fixture, { oldClose: '2027-12-20' });
@@ -134,6 +175,33 @@ describe('emergency seat writer across recorded periods', () => {
     expect(await intervals(fixture.workspaceId)).toEqual([
       { line: fixture.lineId, from: TODAY, until: '2027-12-21', reason: 'LINE_CLOSED' },
     ]);
+  });
+
+  it('VD-34(g) stops the reservation when the next period belongs to another workspace', async () => {
+    const fixture = await prepare();
+    const workspace = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO workspaces (id, organization_id, vendor_id, name, normalized_name, updated_at)
+       VALUES ($1, $2, $3, 'Moved', 'moved', now())`,
+      [workspace, fixture.world.organizationId, fixture.vendorId],
+    );
+    await nextLine(fixture, { nextWorkspaceId: workspace });
+
+    await select(fixture.workspaceId, fixture.lineId, 200);
+
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: TODAY, until: NEXT, reason: 'NO_NEXT_LINE' },
+    ]);
+  });
+
+  it.each([TODAY, '2027-12-09'])('VD-34(l) refuses the old line once the successor starts on %s', async (start) => {
+    const fixture = await prepare();
+    await nextLine(fixture, { nextStart: start, oldClose: TODAY });
+
+    expect(h.codeOf(await select(fixture.workspaceId, fixture.lineId, 422))).toBe(
+      'WORKSPACE.EMERGENCY_LINE_NOT_SERVING',
+    );
+    expect(await intervals(fixture.workspaceId)).toEqual([]);
   });
 
   it('VD-34(i) does not carry to a next line that has not opened at the next period start', async () => {

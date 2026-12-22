@@ -206,11 +206,13 @@ export class EmergencySeatRepo {
 
   async lockSeatsOfLines(tx: DbTx, lineIds: readonly string[], day: BusinessDate) {
     if (lineIds.length === 0) return [];
-    const ids = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM workspace_emergency_seats
+    const locked = await tx.$queryRaw<{ id: string; endedAt: string | null }[]>`
+      SELECT id, ended_at::text AS "endedAt" FROM workspace_emergency_seats
       WHERE subscription_line_id = ANY(${[...lineIds]}::uuid[])
         AND (valid_until IS NULL OR valid_until > GREATEST(valid_from, ${day}::date)) ORDER BY id FOR UPDATE`;
+    const endedAt = new Map(locked.map((row) => [row.id, row.endedAt]));
     const rows = await tx.workspaceEmergencySeat.findMany({
-      where: { id: { in: ids.map((row) => row.id) } },
+      where: { id: { in: locked.map((row) => row.id) } },
       orderBy: { id: 'asc' },
       include: {
         line: { select: { plan: { select: { id: true, applicationId: true } } } },
@@ -221,6 +223,7 @@ export class EmergencySeatRepo {
       ...row,
       validFrom: fromDateColumn(row.validFrom),
       validUntil: row.validUntil && fromDateColumn(row.validUntil),
+      endedAt: endedAt.get(row.id) ?? null,
     }));
   }
 
@@ -231,24 +234,16 @@ export class EmergencySeatRepo {
       workspaceId: string;
       validUntil: BusinessDate | null;
       endReason: EmergencySeatEndReason | null;
-      endedAt: Date | null;
+      endedAt: string | null;
     },
     line: EmergencyLine,
     from: BusinessDate,
   ): Promise<void> {
-    await tx.workspaceEmergencySeat.create({
-      data: {
-        organizationId: row.organizationId,
-        workspaceId: row.workspaceId,
-        subscriptionLineId: line.id,
-        subscriptionId: line.subscriptionId,
-        planId: line.planId,
-        validFrom: toDateColumn(from),
-        validUntil: row.validUntil === null ? null : toDateColumn(row.validUntil),
-        endReason: row.endReason,
-        endedAt: row.endedAt,
-      },
-    });
+    await tx.$executeRaw`INSERT INTO workspace_emergency_seats
+      (organization_id, workspace_id, subscription_line_id, subscription_id, plan_id, valid_from, valid_until, end_reason, ended_at)
+      VALUES (${row.organizationId}::uuid, ${row.workspaceId}::uuid, ${line.id}::uuid,
+              ${line.subscriptionId}::uuid, ${line.planId}::uuid, ${from}::date,
+              ${row.validUntil}::date, ${row.endReason}::"EmergencySeatEndReason", ${row.endedAt}::timestamptz)`;
   }
 
   async lineFits(

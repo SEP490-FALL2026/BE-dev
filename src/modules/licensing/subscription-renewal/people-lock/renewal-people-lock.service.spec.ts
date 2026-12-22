@@ -55,3 +55,12 @@ it('locks the people on retry when the period is set to renew before its row is 
   expect(lockEmployeesForKeyShare).toHaveBeenCalledTimes(1);
   expect(lockEmployeesForKeyShare).toHaveBeenCalledWith(tx, ['holder', 'owner', 'recorder']);
 });
+
+it('VD-37b refuses the period when the locked owner differs in all four attempts', async () => {
+  const { helper, subject, run } = setup(Array.from({ length: 4 }, () => period('before')));
+  await expect(helper.run(subject, (_tx, confirm) => confirm(period('after')))).rejects.toMatchObject({
+    problem: 'PERIOD_REFUSED',
+    details: { reason: 'PERIOD_CHANGED' },
+  });
+  expect(run).toHaveBeenCalledTimes(4);
+});

@@ -1,4 +1,5 @@
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
+import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatHarness } from '../../support/seat-baseline-harness';
@@ -22,11 +23,22 @@ describe('emergency seats in shared-pool costs', () => {
     await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 200000 WHERE id = $1', [extraLine]);
     await world.adjust(extraLine, JAN_01, 2);
     const facts = h.ctx.app.get(SharedPoolLineFactsService);
+    const licensing = h.ctx.app.get(LicensingSeatMonthApi);
     const before = await facts.yearFigures(2027, 1, subscriptionId);
+    const [monthBefore] = await facts.reviewLinesOfMonth(JAN_01, subscriptionId);
+    const beforeSeatMonths = await licensing.getSeatsOfMonth(JAN_01, undefined, subscriptionId);
+    expect(beforeSeatMonths).toHaveLength(2);
     await insertEmergencySeat(h.ctx.sql, fixture);
 
-    const [month] = await facts.linesOfMonth(JAN_01, subscriptionId);
-    expect(month).toMatchObject({ idleCostMinor: 490_000n, emergencySeatMinor: 220_000n, unallocatedMinor: 710_000n });
+    const [month] = await facts.reviewLinesOfMonth(JAN_01, subscriptionId);
+    expect(month).toMatchObject({
+      idleCostMinor: 490_000n,
+      emergencySeatMinor: 220_000n,
+      unallocatedMinor: 710_000n,
+      vacantSeatsAtMonthEnd: monthBefore.vacantSeatsAtMonthEnd - 1,
+      endedSeats: [],
+    });
+    expect(await licensing.getSeatsOfMonth(JAN_01, undefined, subscriptionId)).toEqual(beforeSeatMonths);
     const annual = await facts.yearFigures(2027, 1, subscriptionId);
     expect(annual).toMatchObject({
       idleCostMinor: 490_000n,

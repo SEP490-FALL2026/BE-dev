@@ -270,7 +270,7 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
     const writer = makeWriter({ lockForwardPeriods, lockSeatTarget });
     const plan = { planId: 'plan-1', provisioningType, keyBinding: 'ACCOUNT' };
     const fixture = plannedOf({ seat: 'PERSONAL', employeeId: 'emp-1', planId: 'plan-1', departmentId: 'dept-1' });
-    const planned = Object.assign({}, fixture, { plan }) as typeof fixture;
+    const planned = Object.assign({}, fixture, { plan });
 
     await expect(writer.write(tx as never, actor, baseInput, planned)).rejects.toBe(stop);
     if (provisioningType === 'K2') {

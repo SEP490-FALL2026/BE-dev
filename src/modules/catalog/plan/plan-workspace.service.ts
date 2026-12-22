@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
@@ -11,6 +11,7 @@ import {
   WorkspaceTextInvalidError,
 } from '../workspace/workspace.errors';
 import { WorkspaceRepo } from '../workspace/workspace.repo';
+import type { WorkspaceRecord } from '../workspace/workspace.types';
 import { retryEmergencySeatChange, WorkspaceService } from '../workspace/workspace.service';
 import { WorkspaceAdminsService } from '../workspace/workspace-admins.service';
 import { WorkspaceForSubscriptionService } from '../workspace/workspace-for-subscription.service';
@@ -177,40 +178,51 @@ export class PlanWorkspaceService {
           const current = await this.workspaceRepo.find(workspaceId, tx);
           if (!current) throw new PlanNotFoundError();
           version = current.updatedAt;
-          const withAdmins = await this.workspaceAdmins.setInTx(
-            tx,
-            actor,
-            organization.id,
-            workspaceId,
-            {
-              admins: profile.members,
-              primaryOwnerEmployeeId: profile.primaryOwnerEmployeeId,
-              expectedUpdatedAt: expectedUpdatedAt ?? current.updatedAt,
-            },
-            {
-              current,
-              limits: { ownerLimit: profile.ownerLimit, adminLimit: profile.adminLimit },
-              employeesChecked: true,
-            },
-          );
-          await this.workspaces.updateInTx(
-            tx,
-            actor,
-            organization.id,
-            workspaceId,
-            {
-              expectedUpdatedAt: withAdmins.updatedAt,
-              ownerLimit: profile.ownerLimit,
-              adminLimit: profile.adminLimit,
-              ownerTransferProcedure: profile.ownerTransferProcedure,
-              emergencyAccount: profile.emergencyAccount,
-              ownerAccountEmail: profile.ownerAccountEmail,
-              adminNote: profile.adminNote,
-            },
-            { current: withAdmins, employeeChecked: true },
-          );
+          await this.saveWorkspaceProfile(tx, actor, organization.id, current, profile, expectedUpdatedAt);
         }),
       () => version,
+    );
+  }
+
+  private async saveWorkspaceProfile(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    organizationId: string,
+    current: WorkspaceRecord,
+    profile: Omit<WorkspaceProfileRecord, 'updatedAt'>,
+    expectedUpdatedAt?: Date,
+  ): Promise<void> {
+    const withAdmins = await this.workspaceAdmins.setInTx(
+      tx,
+      actor,
+      organizationId,
+      current.id,
+      {
+        admins: profile.members,
+        primaryOwnerEmployeeId: profile.primaryOwnerEmployeeId,
+        expectedUpdatedAt: expectedUpdatedAt ?? current.updatedAt,
+      },
+      {
+        current,
+        limits: { ownerLimit: profile.ownerLimit, adminLimit: profile.adminLimit },
+        employeesChecked: true,
+      },
+    );
+    await this.workspaces.updateInTx(
+      tx,
+      actor,
+      organizationId,
+      current.id,
+      {
+        expectedUpdatedAt: withAdmins.updatedAt,
+        ownerLimit: profile.ownerLimit,
+        adminLimit: profile.adminLimit,
+        ownerTransferProcedure: profile.ownerTransferProcedure,
+        emergencyAccount: profile.emergencyAccount,
+        ownerAccountEmail: profile.ownerAccountEmail,
+        adminNote: profile.adminNote,
+      },
+      { current: withAdmins, employeeChecked: true },
     );
   }
 

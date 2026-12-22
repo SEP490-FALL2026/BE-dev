@@ -6,15 +6,15 @@
 
 ## Tiến độ và kiểm chứng
 
-| Task | Kết quả                                                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------------------- |
-| E1   | PostgreSQL 17.12 áp 376 migration nền và 3 migration mới. 28 integration qua và Prisma không có drift.                |
-| E2   | 7 integration và 46 unit liên quan qua.                                                                               |
-| E3   | 11 ca writer, 6 ca chuỗi kỳ, các suite hồi quy khóa và 106 ca HTTP đã qua.                                            |
-| E4   | VD-13, VD-13b, VD-14 và các ca unit khóa người, VD-36c đã qua.                                                        |
-| E5   | Đã thêm luồng kết thúc seat, thông báo và vai hồ sơ nghỉ việc.                                                        |
-| E6   | VD-10, VD-10b, VD-10d và VD-11 ở tầng chính sách đã qua.                                                              |
-| E7   | Ba commit của `origin/fix/seed-job-timing` vẫn nằm ngoài `origin/dev` tại `b55e7ab45c0b14538322e90895aad02b22834064`. |
+| Task | Kết quả                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| E1   | PostgreSQL 17.12 áp 376 migration nền và 3 migration mới. 28 integration qua và Prisma không có drift.                   |
+| E2   | 7 integration và 46 unit liên quan qua.                                                                                  |
+| E3   | 15 ca writer, 12 ca chuỗi kỳ, các suite hồi quy khóa và 106 ca HTTP liên quan đã qua.                                    |
+| E4   | VD-13, VD-13b, VD-14 và các ca unit khóa người, VD-36c đã qua. VD-13b kiểm chính xác cả phần microsecond của `ended_at`. |
+| E5   | Các ca đóng dòng và chuyển workspace qua, gồm kiểm lý do, ngày kết thúc và thông báo. Unit kiểm vai người giữ đã qua.    |
+| E6   | Test chính sách, KPI-4 VD-29 và PostgreSQL kiểm số tháng/năm, seat trống và hợp đồng seat-tháng đều qua.                 |
+| E7   | Ba commit của `origin/fix/seed-job-timing` vẫn nằm ngoài `origin/dev` tại `b55e7ab45c0b14538322e90895aad02b22834064`.    |
 
 `prisma migrate deploy` áp thành công 376 migration của nền vào PostgreSQL 17.12 riêng trên loopback. Sau đó, SQL dựng một kỳ `ACTIVE` / `TERM` có `purchased_quantity = 3`, dòng K2 mở sổ 15/01/2027 và bút toán đầu `+3` ngày 20/01/2027. Schema nền chấp nhận dữ liệu này. Với khoảng thử `[10/01/2027, 18/01/2027)`, không có quyền hay khoảng khác, hai cách xét cùng một CASE sức chứa cho kết quả sau.
 
@@ -80,8 +80,18 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 
 ## CI
 
-- Checkpoint E1 `cb125b4701a5b8a3b822065ff3ebac1ddec74389` có [CI 51065817906](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51065817906).
+- Checkpoint E1 `cb125b4701a5b8a3b822065ff3ebac1ddec74389` có [CI 51065817906 xanh](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51065817906).
+- Checkpoint E3–E6 `3257711c9de653e9aa5c82dcf28b6512639b805d` có [CI 51072187147](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51072187147) và [nightly 51072190929](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51072190929). Các lỗi lint và hợp đồng ngày phản hồi được sửa sau checkpoint này.
 
 ## Mutation tests và phần chưa kiểm
 
-Chưa có kết quả chạy từng biến thể để xác nhận MUT-1 đến MUT-50.
+Mỗi biến thể dưới đây chạy trên bản sao riêng, với một ca xanh trên mã gốc trước khi đổi một hành vi. Bảng chỉ ghi kết quả đã đối chiếu với ca thất bại.
+
+| Biến thể                                | Test phát hiện                                              |
+| --------------------------------------- | ----------------------------------------------------------- |
+| MUT-1, MUT-2, MUT-3a, MUT-42 (S1 và S2) | VD-2(b), VD-18(a), VD-3(b), VD-18(d) và VD-18(c) tương ứng. |
+| MUT-9, MUT-10, MUT-10b                  | VD-10, VD-11 và ca làm tròn VD-10b.                         |
+| MUT-12, MUT-17, MUT-31                  | VD-13, VD-4(d), VD-34(a).                                   |
+| MUT-36, MUT-39                          | VD-37b và VD-36c.                                           |
+
+Chưa xác nhận toàn bộ MUT-1 đến MUT-50. Các ca khóa cấp quyền đồng thời VD-34d/e, VD-37/38 và đối chứng quyền đổi gói đang chờ ở cuối SPEC §11 vẫn cần bằng chứng riêng.

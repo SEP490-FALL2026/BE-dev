@@ -38,13 +38,17 @@ type EmergencySeatFixture = Awaited<ReturnType<typeof emergencySeatFixture>>;
 export function insertEmergencySeat(
   sql: Client,
   fixture: EmergencySeatFixture,
-  { from = JAN_10, until = null }: { from?: string; until?: string | null } = {},
+  {
+    from = JAN_10,
+    until = null,
+    reason = 'LINE_CLOSED',
+  }: { from?: string; until?: string | null; reason?: 'LINE_CLOSED' | 'TURNED_OFF' } = {},
 ) {
   return sql.query<{ id: string }>(
     `INSERT INTO workspace_emergency_seats
        (organization_id, workspace_id, subscription_line_id, subscription_id, plan_id, valid_from, valid_until, end_reason, ended_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7::date,
-             CASE WHEN $7::date IS NOT NULL THEN 'LINE_CLOSED'::"EmergencySeatEndReason" END,
+             CASE WHEN $7::date IS NOT NULL THEN $8::"EmergencySeatEndReason" END,
              CASE WHEN $7::date IS NOT NULL THEN now() END)
      RETURNING id`,
     [
@@ -55,6 +59,7 @@ export function insertEmergencySeat(
       fixture.planId,
       from,
       until,
+      reason,
     ],
   );
 }

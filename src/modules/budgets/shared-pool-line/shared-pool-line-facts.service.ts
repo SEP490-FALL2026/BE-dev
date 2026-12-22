@@ -176,29 +176,7 @@ export class SharedPoolLineFactsService {
     tx?: DbTx,
   ): Promise<SharedPoolReviewLine[]> {
     const { start, nextStart } = monthBoundsOf(month);
-    const seatsOfMonth = await this.licensing.getSeatsOfMonth(month, tx, only);
-    const emergencySeats = await this.catalog.emergencySeatIntervals(
-      only === undefined ? 'ALL' : [only],
-      start,
-      nextStart,
-      tx,
-    );
-    const emergencySeatsByLine = new Map<string, HeldSeatInterval[]>();
-    for (const seat of emergencySeats) {
-      const held = { heldFrom: seat.validFrom, heldUntil: seat.validUntil, emergencySeat: true as const };
-      const line = emergencySeatsByLine.get(seat.subscriptionLineId);
-      if (line) line.push(held);
-      else emergencySeatsByLine.set(seat.subscriptionLineId, [held]);
-    }
-    const org = await this.organizationReads.getOrganization(tx);
-    const chargeTotals = org
-      ? await this.poolRepo.seatMonthTotalsBySubscriptionMonth(
-          { organizationId: org.id, from: start, until: nextStart },
-          tx,
-        )
-      : [];
-    const variances = org ? await this.poolRepo.invoiceVariancesBySubscriptionMonth(org.id, month, tx) : [];
-    const candidateIds = collectCandidateIds([...seatsOfMonth, ...emergencySeats], chargeTotals, variances, only);
+    const { candidateIds, seatsOfMonth, emergencySeatsByLine, variances } = await this.monthSources(month, only, tx);
     if (candidateIds.length === 0) return [];
 
     const eligible = await this.eligibleFacts(candidateIds, only, limit, tx);
@@ -244,6 +222,34 @@ export class SharedPoolLineFactsService {
         today,
       }),
     );
+  }
+
+  private async monthSources(month: BusinessDate, only: string | undefined, tx?: DbTx) {
+    const { start, nextStart } = monthBoundsOf(month);
+    const seatsOfMonth = await this.licensing.getSeatsOfMonth(month, tx, only);
+    const emergencySeats = await this.catalog.emergencySeatIntervals(
+      only === undefined ? 'ALL' : [only],
+      start,
+      nextStart,
+      tx,
+    );
+    const emergencySeatsByLine = new Map<string, HeldSeatInterval[]>();
+    for (const seat of emergencySeats) {
+      const held = { heldFrom: seat.validFrom, heldUntil: seat.validUntil, emergencySeat: true as const };
+      const line = emergencySeatsByLine.get(seat.subscriptionLineId);
+      if (line) line.push(held);
+      else emergencySeatsByLine.set(seat.subscriptionLineId, [held]);
+    }
+    const org = await this.organizationReads.getOrganization(tx);
+    const chargeTotals = org
+      ? await this.poolRepo.seatMonthTotalsBySubscriptionMonth(
+          { organizationId: org.id, from: start, until: nextStart },
+          tx,
+        )
+      : [];
+    const variances = org ? await this.poolRepo.invoiceVariancesBySubscriptionMonth(org.id, month, tx) : [];
+    const candidateIds = collectCandidateIds([...seatsOfMonth, ...emergencySeats], chargeTotals, variances, only);
+    return { candidateIds, seatsOfMonth, emergencySeatsByLine, variances };
   }
 
   /** The purchase facts of the candidates that belong in the pool lines, by subscription id, up to `limit`. */

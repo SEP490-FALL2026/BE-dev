@@ -351,16 +351,28 @@ export class RenewalOutcomeService {
     }));
     const periodActor: PeriodAuditActor = isSystemActor(actor) ? { systemCorrelationId: actor.correlationId } : actor;
 
-    let next: RenewalPeriodFacts;
+    const next = await this.recordPeriod(tx, periodActor, {
+      ...restNextPeriod,
+      ...(mappedLines ? { lines: mappedLines } : {}),
+      previousSubscriptionId: period.subscriptionId,
+      carrySeats,
+      // `nextPeriod` of both routes that record a result: a money error points at the field of their body.
+      unitPricePath: 'nextPeriod.unitPrice',
+    });
+    if (next.status !== 'ACTIVE' && carry.length > 0) throw new RenewalError('PERIOD_REFUSED', { reason: 'DRAFT' });
+    const carried = await this.assignments.carry(tx, {
+      assignmentIds: carry.map((seat) => seat.assignmentId),
+      nextSubscriptionId: next.subscriptionId,
+      startDate: nextPeriod.startDate,
+      actorAppUserId: isSystemActor(actor) ? SYSTEM_ACTOR_ID : actor.appUserId,
+    });
+
+    return { period: next, carried };
+  }
+
+  private async recordPeriod(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
     try {
-      next = await this.periods.recordNextPeriod(tx, periodActor, {
-        ...restNextPeriod,
-        ...(mappedLines ? { lines: mappedLines } : {}),
-        previousSubscriptionId: period.subscriptionId,
-        carrySeats,
-        // `nextPeriod` of both routes that record a result: a money error points at the field of their body.
-        unitPricePath: 'nextPeriod.unitPrice',
-      });
+      return await this.periods.recordNextPeriod(tx, actor, input);
     } catch (error) {
       if (error instanceof EmergencySeatCarryRefusedError) {
         throw new RenewalError('EXCESS_NOT_REVOKED', {
@@ -378,14 +390,5 @@ export class RenewalOutcomeService {
       }
       throw error;
     }
-    if (next.status !== 'ACTIVE' && carry.length > 0) throw new RenewalError('PERIOD_REFUSED', { reason: 'DRAFT' });
-    const carried = await this.assignments.carry(tx, {
-      assignmentIds: carry.map((seat) => seat.assignmentId),
-      nextSubscriptionId: next.subscriptionId,
-      startDate: nextPeriod.startDate,
-      actorAppUserId: isSystemActor(actor) ? SYSTEM_ACTOR_ID : actor.appUserId,
-    });
-
-    return { period: next, carried };
   }
 }

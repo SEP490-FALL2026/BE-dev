@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -129,8 +129,8 @@ const workspaceDetailSchema = workspaceSummarySchema.extend({
           subscriptionId: z.uuid(),
           planId: z.uuid(),
           planName: z.string(),
-          occupiedFrom: businessDate,
-          occupiedThrough: businessDate.nullable(),
+          occupiedFrom: responseBusinessDate,
+          occupiedThrough: responseBusinessDate.nullable(),
         })
         .nullable(),
     })

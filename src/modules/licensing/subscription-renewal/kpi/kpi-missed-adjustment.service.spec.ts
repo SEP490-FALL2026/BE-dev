@@ -73,16 +73,43 @@ describe('KpiMissedAdjustmentService', () => {
     };
     const periods = { getPurchaseFacts: jest.fn().mockResolvedValue([]) };
     const assignments = { seatsOfPlans: jest.fn().mockResolvedValue([]) };
+    const catalog = { emergencySeatIntervals: jest.fn().mockResolvedValue([]) };
     const service = new KpiMissedAdjustmentService(
       linesService as unknown as SubscriptionRenewalLinesService,
       seatLedger as unknown as SeatLedgerApi,
       periods as unknown as SubscriptionPeriodApi,
       assignments as unknown as AssignmentSeatMonthRepo,
-      { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
+      catalog as never,
     );
 
-    return { service, linesService, seatLedger, periods, assignments };
+    return { service, linesService, seatLedger, periods, assignments, catalog };
   };
+
+  it('VD-29 removes the emergency seat days of the same line from missed adjustment cost', async () => {
+    const { service, linesService, seatLedger, periods, assignments, catalog } = build();
+    periods.getPurchaseFacts.mockResolvedValue([
+      period({ purchasedQuantity: 3, monthlyPriceMinor: 310_000n, startDate: '2027-01-01' }),
+    ]);
+    seatLedger.linesOfSubscription.mockResolvedValue([
+      line({ monthlyUnitPriceMinor: 310_000n, ledgerOpenedOn: '2027-01-01' }),
+    ]);
+    linesService.targetsOfLines.mockResolvedValue([
+      { subscriptionLineId: 'prior-std', renewalOn: '2027-01-01', target: 2 },
+    ]);
+    const daily = new Map<string, number>();
+    for (let d = '2027-01-01'; d < '2027-02-01'; d = addDays(d, 1)) daily.set(d, 3);
+    seatLedger.seatsOnDays.mockResolvedValue(new Map([['line-std', daily]]));
+    assignments.seatsOfPlans.mockResolvedValue(held(2, '2027-01-01'));
+    catalog.emergencySeatIntervals.mockResolvedValue([
+      { subscriptionLineId: 'line-std', validFrom: '2027-01-10', validUntil: null },
+      { subscriptionLineId: 'other-line', validFrom: '2027-01-01', validUntil: null },
+    ]);
+
+    const result = await service.kpi4ForSubscription('sub-1', ['2027-01-01']);
+
+    expect(result.totalAmountMinor).toBe(90_000n);
+    expect(result.totalSeatMonths).toBeCloseTo(9 / 31);
+  });
 
   it('computes W3-22 Ca B 2A (2.5 seat-months = 1.250.000) across Jul-Sep 2027', async () => {
     const { service, linesService, seatLedger, periods, assignments } = build();
