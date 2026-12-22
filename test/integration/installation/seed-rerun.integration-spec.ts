@@ -16,6 +16,7 @@ import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/lo
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
+import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
 import { InternalRulesService } from '../../../src/modules/optimization/internal-rules/internal-rules.service';
 import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
@@ -459,19 +460,29 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   afterEach(() => relay.delay(0));
 
-  it('VD-2: applies the whole dataset with early SeatMonthService and InternalRulesService passes over a 100 ms round trip, each transaction bounded whatever the fixture size', async () => {
+  it('VD-2: applies the whole dataset with early SeatMonthService, InternalRulesService and UsageRulesService passes over a 100 ms round trip, each transaction bounded whatever the fixture size', async () => {
     let earlyJobsRan = false;
+    let usageConfirmCount = 0;
+    let earlyUsageRulesRan = false;
     const withEarlyJobs: FetchLike = async (url, init) => {
       if (!earlyJobsRan && init?.method === 'POST' && /\/(access-requests|request-tickets|group-requests)$/.test(url)) {
         earlyJobsRan = true;
         await ctx.app.get(SeatMonthService).chargeEndedMonths(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh'));
         await ctx.app.get(InternalRulesService).run();
       }
+      if (init?.method === 'POST' && /\/usage-imports\/[^/]+\/confirm$/.test(url)) {
+        usageConfirmCount++;
+        if (usageConfirmCount === 3) {
+          earlyUsageRulesRan = true;
+          await ctx.app.get(UsageRulesService).run();
+        }
+      }
       return fetch(url, init);
     };
     const first = reportOf(await run('apply', withEarlyJobs));
 
     expect(earlyJobsRan).toBe(true);
+    expect(earlyUsageRulesRan).toBe(true);
     expect(first.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(first.exitCode).toBe(0);
     expect(statements.length).toBeGreaterThan(demoAccounts * 4);

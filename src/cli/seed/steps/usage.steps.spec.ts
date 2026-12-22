@@ -1,3 +1,4 @@
+import { DemoApiError } from '../demo-api-client';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { USAGE_STEPS } from './usage.steps';
@@ -158,12 +159,24 @@ describe('ChatGPT usage seed imports', () => {
 describe('rules.first-run', () => {
   const firstRunStep = USAGE_STEPS.find((step) => step.key === 'rules.first-run')!;
 
-  function firstRunHarness(items: Array<{ id: string; group: string }>) {
+  function firstRunHarness(options: {
+    runs?: Array<{ id?: string; ruleSet: string; periodKey: string; status: string }>;
+    recommendations?: Array<{ id: string; group: string }>;
+    onPost?: (attempt: number) => unknown;
+  }) {
     const posts: Array<{ path: string; body: unknown }> = [];
     const call = jest.fn<Promise<unknown>, [string, string, string, unknown?]>((_email, method, path, body) => {
-      if (method === 'GET' && path.startsWith('/ghost-seat-recommendations')) return Promise.resolve({ items });
+      if (method === 'GET' && path.startsWith('/ghost-seat-rule-runs')) {
+        return Promise.resolve({ items: options.runs ?? [] });
+      }
+      if (method === 'GET' && path.startsWith('/ghost-seat-recommendations')) {
+        return Promise.resolve({ items: options.recommendations ?? [] });
+      }
       if (method === 'POST' && path === '/ghost-seat-rule-runs') {
         posts.push({ path, body });
+        if (options.onPost) {
+          return Promise.resolve().then(() => options.onPost!(posts.length));
+        }
         return Promise.resolve({});
       }
       throw new Error(`Unexpected route ${method} ${path}`);
@@ -181,8 +194,11 @@ describe('rules.first-run', () => {
     return { run: () => firstRunStep.run(ctx), posts };
   }
 
-  it('VD-3: calls POST /ghost-seat-rule-runs and returns done when only G1 recommendations exist', async () => {
-    const h = firstRunHarness([{ id: 'rec-g1-1', group: 'G1' }]);
+  it('VD-3: calls POST /ghost-seat-rule-runs once and returns done when only a scheduled G3_G4 COMPLETED run and G3 recommendations exist', async () => {
+    const h = firstRunHarness({
+      runs: [{ ruleSet: 'G3_G4', periodKey: '2026-12-22', status: 'COMPLETED' }],
+      recommendations: [{ id: 'rec-g3-1', group: 'G3' }],
+    });
 
     const outcome = await h.run();
 
@@ -190,15 +206,78 @@ describe('rules.first-run', () => {
     expect(h.posts).toEqual([{ path: '/ghost-seat-rule-runs', body: {} }]);
   });
 
-  it('VD-4: returns present without calling POST /ghost-seat-rule-runs when a G3 recommendation exists', async () => {
-    const h = firstRunHarness([
-      { id: 'rec-g1-1', group: 'G1' },
-      { id: 'rec-g3-1', group: 'G3' },
-    ]);
+  it('VD-4: returns present without calling POST /ghost-seat-rule-runs when a MANUAL G3_G4 COMPLETED run exists', async () => {
+    const h = firstRunHarness({
+      runs: [{ ruleSet: 'G3_G4', periodKey: 'MANUAL-2026-12-22T00:00:00.000Z', status: 'COMPLETED' }],
+    });
 
     const outcome = await h.run();
 
     expect(outcome.status).toBe('present');
     expect(h.posts).toEqual([]);
+  });
+
+  it('VD-4b: calls POST /ghost-seat-rule-runs and returns done when the MANUAL G3_G4 run is FAILED', async () => {
+    const h = firstRunHarness({
+      runs: [{ ruleSet: 'G3_G4', periodKey: 'MANUAL-2026-12-22T00:00:00.000Z', status: 'FAILED' }],
+    });
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('done');
+    expect(h.posts).toEqual([{ path: '/ghost-seat-rule-runs', body: {} }]);
+  });
+
+  it('VD-4c: calls POST /ghost-seat-rule-runs and returns done when only a MANUAL G1_G2 COMPLETED run exists', async () => {
+    const h = firstRunHarness({
+      runs: [{ ruleSet: 'G1_G2', periodKey: 'MANUAL-2026-12-22T00:00:00.000Z', status: 'COMPLETED' }],
+    });
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('done');
+    expect(h.posts).toEqual([{ path: '/ghost-seat-rule-runs', body: {} }]);
+  });
+
+  it('VD-7: retries after 409 GHOST_SEAT.RULE_RUN_BUSY and returns done on the second call', async () => {
+    jest.useFakeTimers();
+    try {
+      const h = firstRunHarness({
+        runs: [],
+        onPost: (attempt) => {
+          if (attempt === 1) throw new DemoApiError('POST', '/ghost-seat-rule-runs', 409, 'GHOST_SEAT.RULE_RUN_BUSY');
+          return {};
+        },
+      });
+
+      const pending = h.run();
+      await jest.advanceTimersByTimeAsync(15_000);
+      const outcome = await pending;
+
+      expect(outcome.status).toBe('done');
+      expect(h.posts).toHaveLength(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('VD-7b: throws after 8 attempts when every POST returns 409 GHOST_SEAT.RULE_RUN_BUSY', async () => {
+    jest.useFakeTimers();
+    try {
+      const h = firstRunHarness({
+        runs: [],
+        onPost: () => {
+          throw new DemoApiError('POST', '/ghost-seat-rule-runs', 409, 'GHOST_SEAT.RULE_RUN_BUSY');
+        },
+      });
+
+      const assertion = expect(h.run()).rejects.toThrow('GHOST_SEAT.RULE_RUN_BUSY');
+      await jest.advanceTimersByTimeAsync(7 * 15_000);
+      await assertion;
+
+      expect(h.posts).toHaveLength(8);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
