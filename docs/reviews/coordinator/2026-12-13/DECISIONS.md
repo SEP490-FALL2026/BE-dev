@@ -453,5 +453,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-19 | Vòng chờ khóa bàn giao IT Admin ↔ ghi kỳ kế (backlog 147) | Theo `D22-13`: sửa trong gói tài khoản khẩn cấp. |
 | D22-20 | Seed hai Request admin | **A:** bỏ Google Workspace có sẵn của ITA1, ITA2 để nhận qua Request. |
 | D22-21 | `mysql2`: ghim bản mới hay dọn hẳn (dự án không dùng MySQL) | **Dọn hẳn:** override `mysql2: '-'` thay cho ghim 3.27.0 (thay phần cách sửa của `D22-12`; coder và worktree giữ nguyên). |
+| D22-22 | Seed: phòng IT có trưởng thì mất phòng không trưởng duy nhất (R07–R09 `WAITING_CONTROLLED`) | **Thêm một phòng nhỏ không trưởng** (2 nhân viên); R07–R09 do hai người này gửi; giữ đủ ca demo. |
+| D22-23 | Backlog 144: ghi gia hạn hồi tố khi có quyền vừa đổi gói tại chỗ (`N.valid_from` < ngày bắt đầu kỳ kế < `N.granted_on`) | **Gộp gói tài khoản khẩn cấp**; quyền `N` sang kỳ kế **từ ngày cấp thật** (`granted_on`), không từ chối. |
+| D22-24 | Người giữ tài khoản khẩn cấp không còn làm việc: cảnh báo hiện ở đâu | **Cả hai:** cờ ở màn workspace (nghỉ việc, bị chặn, mất vai) và vai mới trong hồ sơ nghỉ việc + thông báo (thêm giá trị enum `OffboardingRoleFlag`). |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
