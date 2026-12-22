@@ -34,6 +34,25 @@ Commit `c6bee25b0505803119ce018db4ef293e6ad10c1d` chuyển runner sang `pretendB
 
 Lượt chạy lại đã đạt quality, HTTP contract, E2E smoke, integration tuần tự và job select. Shard integration 1 tái hiện hai lỗi fixture ngân sách của lượt đầu. `spend-budget-check-years.integration-spec.ts` nhận `EMPLOYEE.NOT_STARTED`. `budget-harness-december.integration-spec.ts` nhận `BudgetNotYourCostCenterError`. Hai shard còn lại vẫn chạy khi xác nhận thất bại này. Git xác nhận các cây `src/`, `test/support/`, `test/integration/`, `test/config/` và workflow CI trùng nhánh nền G4-T.
 
+## Sửa sau review vòng 1
+
+Đối chiếu SPEC-G4 0.2.6 tại `37a5d763f2c8e73b5f82a2a1b9a6e3bc9379a355`. Scorer chấm sai các ô của dòng Hóa đơn thiếu, giữ phép đếm `VERIFIED` sai trên dòng dư và kiểm tra trường của các dòng có mặt. Độ đúng tính cả nhãn `null`. Mẫu số độ phủ của Hóa đơn và Trần chỉ tính ô đúng có nhãn khác `null`. Với `SCAN`, `AI_UNAVAILABLE` và `AI_TIMEOUT`, `final: null` hợp lệ về cấu trúc. Mã invocation được chấm ở cổng ca lỗi.
+
+Commit `5398e4ef6340dd49c0f20c703b37f67820b9c733` áp đúng patch `d2fd4f8d0a6e69eb6e73ac804d15d7ac6d218682` vào ba fixture ngân sách. Commit `9ba76ef35f04397526f1882774652566301836c2` sửa scorer và thêm test hồi quy. Commit `25bbcf8edd2981546ffc4ab17251e55b5c3f13ec` sửa hai assertion của VD‑1i để đáp ứng ESLint.
+
+| Kiểm tra vòng 1                                                         | Kết quả                                                                                                                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hai suite Jest audit với cấu hình `jest.ai-audit.cjs`                   | 66/66 trên PostgreSQL 17.12 cô lập. Trước khi sửa scorer, 7 ca mới của VD‑2g, VD‑2i, VD‑3b và VD‑3c đỏ theo kỳ vọng.                                |
+| Ba suite integration ngân sách với cấu hình `jest.integration.cjs`      | 22/22 trên cùng phiên bản PostgreSQL trong một lượt chạy riêng.                                                                                     |
+| `pnpm typecheck` và ESLint toàn repo                                    | Mã thoát 0.                                                                                                                                         |
+| Backend CI trên `25bbcf8edd2981546ffc4ab17251e55b5c3f13ec`              | Shard 2 đỏ ở một ca KPI-2. Các fixture ngân sách đã qua CI. [Run #50990353874](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50990353874). |
+| `access-request-timing-summary.integration-spec.ts` sau khi sửa fixture | 6/6 trên PostgreSQL 17.12 cô lập. Typecheck và ESLint của tệp sửa đạt.                                                                              |
+| Backend CI trên `ebeea9e8d0731511fbfc3390cea7ee2c39fc0f1c`              | Xem kết quả từng job sau khi sửa fixture KPI-2. [Run #50997312416](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/50997312416).             |
+
+Jest local dùng dependency đã cài sẵn. pnpm 11.1.3 chạy script với kiểm tra đồng bộ dependency ở mức cảnh báo do thiết lập `overrides` của `node_modules` lệch lockfile.
+
+Ca KPI-2 kỳ vọng trung vị 200 giây. Đặt mốc duyệt cuối ở thời điểm cách mốc cấp 0,5 giây tái hiện kết quả 201 giây trên PostgreSQL 17.12. Code làm tròn 199,5 giây phê duyệt thành 200 và 0,5 giây cấp quyền thành 1 rồi cộng hai phần. Commit `ebeea9e8d0731511fbfc3390cea7ee2c39fc0f1c` dùng `setExactGrantTimings` để đặt đồng bộ các mốc theo số giây nguyên và giữ nguyên các kỳ vọng của test.
+
 ## MUT
 
 Mỗi đột biến chạy riêng trên bản sao tooling. Suite sạch chạy xanh trước khi tiêm. Kết quả đỏ là lỗi assertion của VD được chỉ định.
@@ -52,6 +71,19 @@ Mỗi đột biến chạy riêng trên bản sao tooling. Suite sạch chạy x
 | MUT-T6b | Gán `BE_DOWNGRADE` cho mọi khóa vắng ở tầng 2       | VD‑6(f)              | Đỏ      |
 | MUT-T1c | Bỏ `case-map.json` khi REPORT dùng layout `holdout` | VD‑1f                | Đỏ      |
 
+Vòng 1 chạy lại đủ 11 đột biến cũ và 14 biến thể dưới đây. Hai suite đạt 66/66 ở đối chứng. Mỗi biến thể chỉ thay mã trong lượt Jest của chính nó và đỏ ở assertion của VD mục tiêu.
+
+| MUT     | Đột biến                                                                                                                                  | VD bắt được  | Kết quả               |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------- |
+| MUT-T7  | Tính lại lỗi cấu trúc khi lệch số dòng                                                                                                    | VD‑2g, VD‑3b | 4 ca đỏ               |
+| MUT-T8  | Lần lượt bỏ `structure`, bỏ `legacy`, cho `unexpectedCalls` luôn đạt                                                                      | VD‑1h        | Cả 3 biến thể đỏ      |
+| MUT-T9  | Bỏ ngoại lệ `recall_CONTRADICTS` tại `NEW/HAPPY`                                                                                          | VD‑1h        | Đỏ                    |
+| MUT-T10 | Chỉ so `case` của cặp A/B hoặc chấp nhận `TUNE` trong `GATE`                                                                              | VD‑1i        | Cả 2 biến thể đỏ      |
+| MUT-T11 | Dùng mã `UNAVAILABLE` cho `AI_TIMEOUT`, cho `SCAN` có ô `VERIFIED`, bỏ kiểm `lines` của `NOT_DOCUMENT`, hoặc nhận `EMPTY_REASON` khi rỗng | VD‑2h        | Cả 4 biến thể đỏ      |
+| MUT-T12 | Giữ fact và task `TERM` trong yêu cầu model                                                                                               | VD‑6(b3)     | Đỏ                    |
+| MUT-T13 | Đưa nhãn `null` vào mẫu số độ phủ                                                                                                         | VD‑3c        | Cả Hóa đơn và Trần đỏ |
+| MUT-T14 | Chỉ miễn cấu trúc khi mẫu lỗi đúng                                                                                                        | VD‑2i        | Đỏ                    |
+
 ## GAP
 
 | GAP   | Mục và tệp                                                                           | Việc thấy                                                                                                                                                | Quyết định hoặc đề xuất                                                                                                                                                                                              |
@@ -63,3 +95,4 @@ Mỗi đột biến chạy riêng trên bản sao tooling. Suite sạch chạy x
 | GAP-5 | §2.4, §4.3 · `score-ai-audit-metadata.ts`, `ai-audit-analysis-observations.ts`       | Sidecar đầy đủ yêu cầu `factPeople`, còn ví dụ sidecar tối thiểu chỉ có `facts`. Danh sách overlay ban đầu cũng chỉ nêu tệp CLI chính.                   | `factPeople` và `questionPeople` lấy dưới từng `requestRef` khi có. Overlay cần chép thêm `scripts/dev/score-ai-audit-cells.ts`, `scripts/dev/score-ai-audit-errors.ts` và `scripts/dev/score-ai-audit-metadata.ts`. |
 | GAP-6 | §0, T‑5 · `score-ai-audit.ts`                                                        | JSONL trước G4 không có `calls`. Tính lỗi gọi từ lượt được chọn sẽ thiếu dữ liệu.                                                                        | Chế độ cũ nhận JSONL cũ. GATE và REPORT yêu cầu JSONL có `calls` và trả 2 nếu trường này vắng.                                                                                                                       |
 | GAP-7 | §2.3, T‑6 · `ai-audit-analysis-observations.ts`, `ai-audit-document-observations.ts` | G4-DIAG cần bằng chứng cụ thể để gọi nhánh hạ hoặc nghi ngờ nhãn. Tooling chỉ quan sát các tầng và không có quyết định của điều phối về từng trường hợp. | Ghi `UNKNOWN` khi xác định có hạ nhưng chưa xác định nhánh. Căn cứ `BE_MISSED`, `POLARITY` và `LABEL` được gắn trong G4-DIAG sau khi đọc bằng chứng.                                                                 |
+| GAP-8 | §1.1 0.2.6 và R‑1 · `score-ai-audit.ts`                                              | §1.1 miễn ô vắng khi ca lỗi đạt §1.2. R‑1 vẫn báo lỗi nếu ô vắng thuộc dòng có mặt của `SCAN`, `HYBRID` hoặc `NOT_DOCUMENT`.                             | Chờ điều phối chốt phép chấm trường bị thiếu trong dòng có mặt của ca lỗi đạt §1.2. Giữ phép kiểm hiện tại cho trường hợp này. VD‑2g kiểm trường hợp thiếu cả dòng.                                                  |
