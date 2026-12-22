@@ -456,5 +456,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-22 | Seed: phòng IT có trưởng thì mất phòng không trưởng duy nhất (R07–R09 `WAITING_CONTROLLED`) | **Thêm một phòng nhỏ không trưởng** (2 nhân viên); R07–R09 do hai người này gửi; giữ đủ ca demo. |
 | D22-23 | Backlog 144: ghi gia hạn hồi tố khi có quyền vừa đổi gói tại chỗ (`N.valid_from` < ngày bắt đầu kỳ kế < `N.granted_on`) | **Gộp gói tài khoản khẩn cấp**; quyền `N` sang kỳ kế **từ ngày cấp thật** (`granted_on`), không từ chối. |
 | D22-24 | Người giữ tài khoản khẩn cấp không còn làm việc: cảnh báo hiện ở đâu | **Cả hai:** cờ ở màn workspace (nghỉ việc, bị chặn, mất vai) và vai mới trong hồ sơ nghỉ việc + thông báo (thêm giá trị enum `OffboardingRoleFlag`). |
+| D22-25 | Đợt 5A: độ trễ dừng của bộ ghi chạy nền (hook Antigravity, OTel Claude) | App khay hỏi BE **mỗi 5 phút**, kết quả tin **tối đa 15 phút**. |
+| D22-26 | Đợt 5A: máy chưa ghi danh hoặc nhân viên chưa xác nhận | **Chặn mọi đường đọc lịch sử thật**; chỉ chuẩn bị, ghi danh, xem báo cáo mẫu; không có chế độ cá nhân riêng. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
