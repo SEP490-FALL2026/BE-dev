@@ -73,11 +73,9 @@ describe('decision-analysis rules', () => {
   );
 
   it.each([
-    ['Tôi chưa từng dùng công cụ thiết kế nào, cần Figma để tạo mẫu.', 'chưa từng dùng công cụ thiết kế nào'],
     ['Tôi không có công cụ thiết kế, cần dựng mẫu cho khách hàng.', 'không có công cụ thiết kế'],
-    ['I have never used any design tools and need one to design a prototype.', 'never used any design tools'],
     ["I don't have any design software and need one to create a prototype.", "don't have any design software"],
-  ])('reads a denial of same-group tool use with the model disabled', (businessReason, quote) => {
+  ])('reads a possession denial of same-group tool with the model disabled', (businessReason, quote) => {
     const held = fact('SAME_GROUP_HELD', {
       label: 'Professional',
       toolName: 'Figma',
@@ -91,6 +89,19 @@ describe('decision-analysis rules', () => {
         aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
       }),
     );
+  });
+
+  it.each([
+    'Tôi chưa từng dùng công cụ thiết kế nào, cần Figma để tạo mẫu.',
+    'I have never used any design tools and need one to design a prototype.',
+  ])('keeps usage-only denial at CONSIDER without quote (A8): %s', (businessReason) => {
+    const held = fact('SAME_GROUP_HELD', {
+      label: 'Professional',
+      toolName: 'Figma',
+      groupName: 'Thiết kế & sáng tạo',
+    });
+    const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+    expect(findings).toContainEqual(expect.objectContaining({ code: 'DUP_HELD', level: 'CONSIDER', aiReading: null }));
   });
 
   it.each([
@@ -137,43 +148,36 @@ describe('decision-analysis rules', () => {
     },
   );
 
-  it.each([
-    [
-      'Canva',
-      'Thiết kế & sáng tạo',
-      'Em chưa từng dùng công cụ thiết kế nào của Canva.',
-      'chưa từng dùng công cụ thiết kế nào',
-    ],
-    [
-      'Canva',
-      'Thiết kế & sáng tạo',
-      'Em không có công cụ thiết kế của Canva nên cần Figma.',
-      'không có công cụ thiết kế',
-    ],
-    [
-      'Google Workspace',
-      'Văn phòng & cộng tác',
-      'Em chưa từng dùng phần mềm nào của Google.',
-      'chưa từng dùng phần mềm nào',
-    ],
-    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa từng dùng phần mềm nào của Canva.', 'chưa từng dùng phần mềm nào'],
-    [
-      'Canva',
-      'Thiết kế & sáng tạo',
-      'I have never used any design tools from Canva and need one.',
-      'never used any design tools',
-    ],
-  ])('still fires on a denial that names the held tool (%s): %s', (toolName, groupName, businessReason, quote) => {
-    const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
-    const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+  it('still fires on a possession denial that names the held tool', () => {
+    const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName: 'Canva', groupName: 'Thiết kế & sáng tạo' });
+    const findings = findingsOf(
+      { ...request, businessReason: 'Em không có công cụ thiết kế của Canva nên cần Figma.', facts: [held] },
+      null,
+    );
     expect(findings).toContainEqual(
       expect.objectContaining({
         code: 'DUP_HELD',
         level: 'ASK_MORE',
-        aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
+        aiReading: { relation: 'CONTRADICTS', quote: 'không có công cụ thiết kế', quoteB: null },
       }),
     );
   });
+
+  it.each([
+    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa từng dùng công cụ thiết kế nào của Canva.'],
+    ['Google Workspace', 'Văn phòng & cộng tác', 'Em chưa từng dùng phần mềm nào của Google.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa từng dùng phần mềm nào của Canva.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'I have never used any design tools from Canva and need one.'],
+  ])(
+    'keeps usage-only denial naming held tool at CONSIDER without quote (A8) (%s): %s',
+    (toolName, groupName, businessReason) => {
+      const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
+      const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+      expect(findings).toContainEqual(
+        expect.objectContaining({ code: 'DUP_HELD', level: 'CONSIDER', aiReading: null }),
+      );
+    },
+  );
 
   it.each([
     'Em chưa dùng phần mềm nào hỗ trợ dựng video 3D nên cần Adobe.',
@@ -187,33 +191,26 @@ describe('decision-analysis rules', () => {
   });
 
   it.each([
-    ['Em chưa dùng phần mềm nào cả.', 'chưa dùng phần mềm nào'],
-    ['Em chưa dùng phần mềm nào nên cần học Adobe.', 'chưa dùng phần mềm nào'],
-    ['Em chưa dùng phần mềm nào của Microsoft.', 'chưa dùng phần mềm nào'],
-    ['Em chưa dùng công cụ thiết kế nào bao giờ, cần Figma.', 'chưa dùng công cụ thiết kế nào'],
-    ['I have never used any design tools and need one.', 'never used any design tools'],
-    ['I have never used any design tools before.', 'never used any design tools'],
-  ])('still fires when the denial ends the clause or a conjunction follows: %s', (businessReason, quote) => {
+    'Em chưa dùng phần mềm nào cả.',
+    'Em chưa dùng phần mềm nào nên cần học Adobe.',
+    'Em chưa dùng phần mềm nào của Microsoft.',
+    'Em chưa dùng công cụ thiết kế nào bao giờ, cần Figma.',
+    'I have never used any design tools and need one.',
+    'I have never used any design tools before.',
+  ])('keeps usage-only denial at clause end at CONSIDER without quote (A8): %s', (businessReason) => {
     const toolName = businessReason.includes('Microsoft') ? 'Microsoft 365' : 'Canva';
     const groupName = toolName === 'Canva' ? 'Thiết kế & sáng tạo' : 'Văn phòng & cộng tác';
     const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
     expect(findingsOf({ ...request, businessReason, facts: [held] }, null)).toContainEqual(
-      expect.objectContaining({
-        code: 'DUP_HELD',
-        level: 'ASK_MORE',
-        aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
-      }),
+      expect.objectContaining({ code: 'DUP_HELD', level: 'CONSIDER', aiReading: null }),
     );
   });
 
-  it.each(['NFC', 'NFD'] as const)('detects chưa bao giờ dùng in %s', (form) => {
+  it.each(['NFC', 'NFD'] as const)('keeps chưa bao giờ dùng in %s at CONSIDER without quote (A8)', (form) => {
     const businessReason = 'Em chưa bao giờ dùng công cụ thiết kế nào.'.normalize(form);
     const held = fact('SAME_GROUP_HELD', { label: 'Canva', groupName: 'Thiết kế & sáng tạo' });
     const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
-    expect(findings[0]).toMatchObject({
-      level: 'ASK_MORE',
-      aiReading: { relation: 'CONTRADICTS', quote: 'chưa bao giờ dùng công cụ thiết kế nào' },
-    });
+    expect(findings[0]).toMatchObject({ level: 'CONSIDER', aiReading: null });
   });
 
   it('asks about two held plans when only one has an affirmative reading', () => {

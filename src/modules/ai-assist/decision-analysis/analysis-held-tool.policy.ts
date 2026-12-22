@@ -4,16 +4,12 @@ import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool
 import type { FactReading } from './decision-analysis.types';
 
 const vietnameseTool = String.raw`(?:c[oô]ng\s+c[uụ]|ph[aầ]n\s+m[eề]m|[uứ]ng\s+d[uụ]ng)`;
-const vietnameseUse = new RegExp(
-  String.raw`(?<!\p{L})ch[uư]a\s+(?:(?:t[uừ]ng|bao\s+gi[oờ])\s+)?(?:s[uử]\s+d[uụ]ng|d[uù]ng)\s+${vietnameseTool}(?<scope>(?:\s+\p{L}+){0,8}?)\s+n[aà]o(?!\p{L})`,
-  'giu',
-);
 const vietnamesePossession = new RegExp(
   String.raw`(?<!\p{L})kh[oô]ng\s+c[oó]\s+${vietnameseTool}(?<scope>(?:\s+(?!(?:[đd][eể]|n[eê]n|v[aà]|nh[uư]ng|c[uủ]a|tr[eê]n|nh[uư]|thu[oộ]c)(?!\p{L}))\p{L}+){0,8})(?!\p{L})`,
   'giu',
 );
 const englishDenial =
-  /\b(?:never\s+used|(?:do\s+not|don['’]t)\s+have)\s+any\s+(?<scope>(?:[\p{L}-]+\s+){0,5}?)(?:tools?|software|apps?|applications?)\b/giu;
+  /\b(?:do\s+not|don['’]t)\s+have\s+any\s+(?<scope>(?:[\p{L}-]+\s+){0,5}?)(?:tools?|software|apps?|applications?)\b/giu;
 
 const ownerPhrase =
   /^(?:cua|of|from|tren|on|nhu|like|thuoc|by)\s+(?<owner>.+?)(?=[,.;!?]|\s+(?:nen|va|nhung|de|can|and|but|so|to)(?!\p{L})|$)/u;
@@ -80,7 +76,7 @@ function applicantDenials(reason: string): Denial[] {
   const denials: Denial[] = [];
   for (const [clause] of reason.matchAll(/[^.!?;\n]+[.!?;]?/gu)) {
     if (clause.endsWith('?')) continue;
-    for (const pattern of [vietnameseUse, vietnamesePossession, englishDenial]) {
+    for (const pattern of [vietnamesePossession, englishDenial]) {
       for (const match of clause.matchAll(pattern)) {
         const denial = denialOf(clause, match);
         if (denial) denials.push(denial);

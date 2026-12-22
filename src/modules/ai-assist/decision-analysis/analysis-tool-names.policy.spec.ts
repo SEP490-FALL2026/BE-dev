@@ -2,6 +2,7 @@ import {
   heldPlanOf,
   keepsPlanPrefix,
   quotesTool,
+  reversedToolNames,
   toolNamesOf,
   withoutRequestedNames,
 } from './analysis-tool-names.policy';
@@ -73,5 +74,19 @@ describe('analysis tool names', () => {
     ['Em đang dùng Canva Teams nhưng cần Figma.', 'Canva (plan: Teams)', true],
   ])('matches plan-prefix anchors in quotesTool only when accented: %s', (reason, label, expected) => {
     expect(quotesTool(reason, reason, toolNamesOf(label))).toBe(expected);
+  });
+
+  it('generates reversed tool names from (plan: ...) and trailing tier word and strips EQUIVALENT_ASSESSED prefix (A5)', () => {
+    expect(reversedToolNames('Nimbus (plan: Basic)')).toEqual([
+      'Basic của Nimbus',
+      'Basic plan of Nimbus',
+      'Basic of Nimbus',
+    ]);
+    expect(reversedToolNames('Đã đánh giá gói tương đương Nimbus Basic')).toEqual([
+      'Basic của Nimbus',
+      'Basic plan of Nimbus',
+      'Basic of Nimbus',
+    ]);
+    expect(toolNamesOf('Đã đánh giá gói tương đương Nimbus Basic')).toContain('Nimbus Basic');
   });
 });

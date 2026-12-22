@@ -77,7 +77,7 @@ describe('analysis fingerprint', () => {
   });
 
   it('stores the deterministic holding denial in place of a model relation', () => {
-    const businessReason = 'Tôi chưa dùng công cụ thiết kế nào, cần tạo mẫu.';
+    const businessReason = 'Tôi không có công cụ thiết kế, cần tạo mẫu.';
     const context = composeAnalysisContext([
       {
         ...source,
@@ -98,7 +98,7 @@ describe('analysis fingerprint', () => {
         lineEmployeeId: null,
         factCode: 'SAME_GROUP_HELD',
         relation: 'CONTRADICTS',
-        quote: 'chưa dùng công cụ thiết kế nào',
+        quote: 'không có công cụ thiết kế',
         deterministic: true,
       },
     ]);

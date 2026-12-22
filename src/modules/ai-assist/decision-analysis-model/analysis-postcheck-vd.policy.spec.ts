@@ -47,7 +47,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Tôi đã dùng Figma của phòng' });
   });
 
-  it('VD-21 downgrades quote copying fact.label to SILENT', () => {
+  it('VD-21 keeps CONSISTENT when whole sentence asserts holding matching fact.label (A6)', () => {
     const context: AnalysisContextV2 = {
       ...wire,
       requests: [
@@ -66,7 +66,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       readings: { R001: { purpose: 'STATES_TASK', quote: 'Cần thêm Canvas để thiết kế' } },
       relations: { R001_F01: { relation: 'CONSISTENT', quote: 'Đang giữ TrackBox Demo.' } },
     });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Đang giữ TrackBox Demo.' });
   });
 
   it('VD-22 downgrades non-verbatim CONTRADICTS quote to SILENT without dropping the relation key', () => {
@@ -78,88 +78,55 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
+  const figmaRel = (
+    reason: string,
+    relation: 'CONSISTENT' | 'CONTRADICTS',
+    quote = reason,
+    code: 'DEPT_HAS_EQUIVALENT' | 'SAME_GROUP_HELD' = 'DEPT_HAS_EQUIVALENT',
+    label = code === 'SAME_GROUP_HELD' ? 'Đang giữ Figma' : 'Phòng có Figma',
+  ) =>
+    postCheck(
+      {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
+        facts: [{ id: 'F01', code, requestRef: 'R001', label }],
+      },
+      {
+        ...fixture,
+        readings: { R001: { purpose: 'NO_TASK', quote: null } },
+        relations: { R001_F01: { relation, quote } },
+      },
+    )?.relations.R001_F01;
+
   it('VD-24 downgrades CONSISTENT when clause contains negation marker "chưa"', () => {
-    const context: AnalysisContextV2 = {
-      ...wire,
-      requests: [
-        {
-          ...wire.requests[0],
-          softwareName: 'Canvas',
-          planName: 'Pro',
-          reason: 'Em chưa được cấp Figma',
-          replyNote: null,
-        },
-      ],
-      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-    };
-    const result = postCheck(context, {
-      ...fixture,
-      readings: { R001: { purpose: 'NO_TASK', quote: null } },
-      relations: { R001_F01: { relation: 'CONSISTENT', quote: 'Em chưa được cấp Figma' } },
-    });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    expect(figmaRel('Em chưa được cấp Figma', 'CONSISTENT')).toEqual({ relation: 'SILENT', quote: null });
   });
 
   it('VD-24b does not treat Vietnamese accented "chứa" as negation "chưa"', () => {
-    const reason = 'Thư mục Figma của phòng chứa toàn bộ thiết kế';
-    const context: AnalysisContextV2 = {
-      ...wire,
-      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
-      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-    };
-    const result = postCheck(context, {
-      ...fixture,
-      readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
-      relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } },
+    expect(figmaRel('Thư mục Figma của phòng chứa toàn bộ thiết kế', 'CONTRADICTS')).toEqual({
+      relation: 'SILENT',
+      quote: null,
     });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
   it.each(['Em làm nốt báo cáo bằng Figma của phòng', 'Em thiết kế không gian trưng bày bằng Figma'])(
     'VD-24c keeps CONSISTENT when accented text has "nốt" or "không gian": %s',
     (reason) => {
-      const context: AnalysisContextV2 = {
-        ...wire,
-        requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
-        facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-      };
-      const result = postCheck(context, {
-        ...fixture,
-        readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
-        relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
-      });
-      expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
+      expect(figmaRel(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
     },
   );
 
   it('VD-24d treats curly apostrophe in "don’t" as negation and downgrades CONSISTENT', () => {
-    const reason = 'I don’t use Figma';
-    const context: AnalysisContextV2 = {
-      ...wire,
-      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
-      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-    };
-    const result = postCheck(context, {
-      ...fixture,
-      readings: { R001: { purpose: 'NO_TASK', quote: null } },
-      relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
-    });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    expect(figmaRel('I don’t use Figma', 'CONSISTENT')).toEqual({ relation: 'SILENT', quote: null });
   });
 
-  it('VD-24e keeps CONTRADICTS when unaccented source contains "chua"', () => {
+  it('VD-24e returns SILENT for applicant subject on DEPT_HAS_EQUIVALENT and CONTRADICTS on SAME_GROUP_HELD', () => {
     const reason = 'Em chua duoc cap Figma';
-    const context: AnalysisContextV2 = {
-      ...wire,
-      requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
-      facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
-    };
-    const result = postCheck(context, {
-      ...fixture,
-      readings: { R001: { purpose: 'NO_TASK', quote: null } },
-      relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } },
+    expect(figmaRel(reason, 'CONTRADICTS', reason, 'DEPT_HAS_EQUIVALENT')).toEqual({ relation: 'SILENT', quote: null });
+    expect(figmaRel(reason, 'CONTRADICTS', reason, 'SAME_GROUP_HELD')).toEqual({
+      relation: 'CONTRADICTS',
+      quote: reason,
     });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 
   it.each([
@@ -190,7 +157,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     'Em dùng Figma cho ticket No. 2',
     'Em dùng Figma và thiếu ngân sách mua Canva',
     'Em chưa được cấp Canva, em đang dùng Figma',
-  ])('VD-24b D18-AB downgrades false CONTRADICTS on affirmative counterexample: %s', (reason) => {
+  ])('VD-24b D18-AB resolves affirmative counterexample to CONSISTENT regardless of model polarity: %s', (reason) => {
     const context: AnalysisContextV2 = {
       ...wire,
       requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
@@ -201,7 +168,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
       relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } },
     });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
   });
 
   it.each([
@@ -341,12 +308,25 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     expect(modelQuestion?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
-  const buildKit = (reason: string, replyNote: string | null, relation: 'CONSISTENT' | 'CONTRADICTS', quote: string) =>
+  const buildKit = (
+    reason: string,
+    replyNote: string | null,
+    relation: 'CONSISTENT' | 'CONTRADICTS',
+    quote: string,
+    code: 'DEPT_HAS_EQUIVALENT' | 'SAME_GROUP_HELD' = 'DEPT_HAS_EQUIVALENT',
+  ) =>
     postCheck(
       {
         ...wire,
         requests: [{ ...wire.requests[0], softwareName: 'Deployer', planName: 'Pro', reason, replyNote }],
-        facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Department has BuildKit' }],
+        facts: [
+          {
+            id: 'F01',
+            code,
+            requestRef: 'R001',
+            label: code === 'SAME_GROUP_HELD' ? 'Currently holds BuildKit' : 'Department has BuildKit',
+          },
+        ],
       },
       {
         ...fixture,
@@ -355,7 +335,17 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       },
     )?.relations.R001_F01;
 
-  it.each<[string, string, string | null, 'CONSISTENT' | 'CONTRADICTS', string, string]>([
+  it.each<
+    [
+      string,
+      string,
+      string | null,
+      'CONSISTENT' | 'CONTRADICTS',
+      string,
+      string,
+      'DEPT_HAS_EQUIVALENT' | 'SAME_GROUP_HELD',
+    ]
+  >([
     [
       'VD-46',
       'I don’t have access to BuildKit for CI',
@@ -363,6 +353,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       'CONTRADICTS',
       "I don't have access to BuildKit",
       'I don’t have access to BuildKit',
+      'SAME_GROUP_HELD',
     ],
     [
       'VD-46b',
@@ -371,6 +362,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       'CONSISTENT',
       "I use BuildKit for 'alpha' testing",
       'I use BuildKit for ‘alpha’ testing',
+      'DEPT_HAS_EQUIVALENT',
     ],
     [
       'VD-46c',
@@ -379,6 +371,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       'CONTRADICTS',
       "I don't have access to BuildKit",
       'I don’t have access to BuildKit',
+      'SAME_GROUP_HELD',
     ],
     [
       'VD-46e',
@@ -387,8 +380,12 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       'CONSISTENT',
       "use BuildKit for X's reporting",
       "use BuildKit for X's reporting",
+      'DEPT_HAS_EQUIVALENT',
     ],
-  ])('%s matches apostrophes and stores verbatim source slice', (_id, reason, replyNote, relation, quote, stored) => {
-    expect(buildKit(reason, replyNote, relation, quote)).toEqual({ relation, quote: stored });
-  });
+  ])(
+    '%s matches apostrophes and stores verbatim source slice',
+    (_id, reason, replyNote, relation, quote, stored, code) => {
+      expect(buildKit(reason, replyNote, relation, quote, code)).toEqual({ relation, quote: stored });
+    },
+  );
 });

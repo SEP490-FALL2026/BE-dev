@@ -5,12 +5,19 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
-import { stripNegationExceptions } from './analysis-negation.policy';
-import { affirmedToolQuote, allowsHeldConsistency, isQuestionOnlyQuote } from './analysis-tool-assertion.policy';
+import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
+import { denialSubjectOf, deniesEveryTool, holdingClaimOf } from './analysis-holding.policy';
+import {
+  affirmedToolQuote,
+  allowsHeldConsistency,
+  isQuestionOnlyQuote,
+  splitSentenceSpans,
+} from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
   normalizedToolName,
   quotesTool,
+  reversedToolNames,
   toolNamesOf,
   withoutRequestedNames,
 } from '../decision-analysis/analysis-tool-names.policy';
@@ -29,7 +36,7 @@ const FORCED_RELATION =
 const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALENT_ASSESSED']);
 
 const SILENT_RELATION: AnalysisParsedV2['relations'][string] = { relation: 'SILENT', quote: null };
-const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has)\s+/u;
+const FACT_LABEL_PREFIX = /^(?:dang giu|currently holds|phong co|department has|da danh gia goi tuong duong)\s+/u;
 const CLAUSE_BOUNDARY =
   /[;,\n]|(?<!(?<![\p{L}\p{M}\p{N}_])no)\.|(?<=(?<![\p{L}\p{M}\p{N}_])no)\.(?!\s*\d)|(?<![\p{L}\p{M}\p{N}_])(?:nhưng|nhung|but|tuy nhiên|tuy nhien|however)(?![\p{L}\p{M}\p{N}_])/giu;
 const ACCENTED_NEGATION_MARKER =
@@ -37,8 +44,6 @@ const ACCENTED_NEGATION_MARKER =
 const UNACCENTED_NEGATION_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:chua|khong|chang|thieu)(?![\p{L}\p{M}\p{N}_])/u;
 const MIXED_UNACCENTED_NEGATION =
   /(?<![\p{L}\p{M}\p{N}_])(?:khong\s+(?:dùng|dung|sử dụng|su dung)|chua\s+(?:được cấp|duoc cap))(?![\p{L}\p{M}\p{N}_])/u;
-const CO_DUNG_DAU =
-  /(?<![\p{L}\p{M}\p{N}_])(?:có dùng|co dung)(?![\p{L}\p{M}\p{N}_]).*(?<![\p{L}\p{M}\p{N}_])(?:(?:đâu|dau)[\s.!?]*$|đâu\s+mà(?![\p{L}\p{M}\p{N}_]))/u;
 const AND_SEPARATOR = /(?<![\p{L}\p{M}\p{N}_])(?:và|va|and)(?![\p{L}\p{M}\p{N}_])/gu;
 const LACK_MARKER = /(?<![\p{L}\p{M}\p{N}_])(?:thiếu|thieu|lack)(?![\p{L}\p{M}\p{N}_])/gu;
 
@@ -117,24 +122,171 @@ function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: 
   return MIXED_UNACCENTED_NEGATION.test(cleaned);
 }
 
-function resolveQuoteNegation(source: string, quote: string, names: readonly string[]): boolean | null {
+type RelationOutcome = 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
+
+function fallbackRelationForClause(
+  clause: string,
+  modelRelation: 'CONSISTENT' | 'CONTRADICTS',
+  unaccentedSource: boolean,
+  names: readonly string[],
+): RelationOutcome {
+  return modelRelation === 'CONSISTENT' && !clauseHasNegation(clause, unaccentedSource, names)
+    ? 'CONSISTENT'
+    : 'SILENT';
+}
+
+function deniedOutcomeFor(clause: string, factCode: string, names: readonly string[]): RelationOutcome {
+  if (factCode === 'EQUIVALENT_ASSESSED') return 'SILENT';
+  const subject = denialSubjectOf(clause, names);
+  if (factCode === 'DEPT_HAS_EQUIVALENT') return subject === 'DEPARTMENT' ? 'CONTRADICTS' : 'SILENT';
+  return subject === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
+}
+
+function relationForClaim(
+  clause: string,
+  factCode: string,
+  modelRelation: 'CONSISTENT' | 'CONTRADICTS',
+  unaccentedSource: boolean,
+  names: readonly string[],
+): RelationOutcome {
+  const claim = holdingClaimOf(clause, names);
+  if (claim === 'NOT_USING') return 'SILENT';
+  if (claim === 'DENIED') return deniedOutcomeFor(clause, factCode, names);
+  if (claim === 'AFFIRMED') return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
+  if (claim === 'ASSESS_DENIED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONTRADICTS';
+  if (claim === 'ASSESSED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONSISTENT';
+  return fallbackRelationForClause(clause, modelRelation, unaccentedSource, names);
+}
+
+function quoteOccurrences(source: string, quote: string): number[] {
+  const indexes: number[] = [];
+  for (let from = 0; from <= source.length;) {
+    const at = source.indexOf(quote, from);
+    if (at < 0) break;
+    indexes.push(at);
+    from = at + 1;
+  }
+  return indexes;
+}
+
+function resolveNamedRelation(
+  source: string,
+  quote: string,
+  factCode: string,
+  modelRelation: 'CONSISTENT' | 'CONTRADICTS',
+  names: readonly string[],
+): RelationOutcome {
   const normSource = normalizeApostrophes(source);
   const normQuote = normalizeApostrophes(quote);
   const foldedSource = fold(normSource, true);
   const unaccentedSource = stripMarks(foldedSource) === foldedSource;
-  let result: boolean | null = null;
-  let from = 0;
-  while (from <= normSource.length) {
-    const at = normSource.indexOf(normQuote, from);
-    if (at < 0) break;
+  let result: RelationOutcome | null = null;
+  for (const at of quoteOccurrences(normSource, normQuote)) {
     const clause = clauseForOccurrence(normSource, at, at + normQuote.length, names);
-    if (clause === null) return null;
-    const neg = clauseHasNegation(clause, unaccentedSource, names);
-    if (result !== null && result !== neg) return null;
-    result = neg;
-    from = at + 1;
+    if (clause === null) return 'SILENT';
+    const next = relationForClaim(clause, factCode, modelRelation, unaccentedSource, names);
+    if (result !== null && result !== next) return 'SILENT';
+    result = next;
   }
-  return result;
+  return result ?? 'SILENT';
+}
+
+function isWholeAffirmedSentence(source: string, quote: string, names: readonly string[]): boolean {
+  const trimmed = quote.trim();
+  const sentences = splitSentenceSpans(source);
+  if (!sentences.some((s) => s.text.trim() === trimmed)) return false;
+  const occurrences = quoteOccurrences(normalizeApostrophes(source), normalizeApostrophes(quote));
+  return (
+    occurrences.length > 0 &&
+    occurrences.every((at) => {
+      const clause = clauseForOccurrence(normalizeApostrophes(source), at, at + quote.length, names);
+      return clause !== null && holdingClaimOf(clause, names) === 'AFFIRMED';
+    })
+  );
+}
+
+function generalDenialForOccurrence(source: string, at: number, end: number, factCode: string): RelationOutcome {
+  const sentences = splitSentenceSpans(source);
+  const sentence =
+    sentences.find((s) => s.start <= at && s.end >= end) ?? sentences.find((s) => s.start < end && s.end > at);
+  if (!sentence) return 'SILENT';
+  const lineStart = source.lastIndexOf('\n', at - 1) + 1;
+  const rawLineEnd = source.indexOf('\n', end);
+  const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
+  const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
+  const overlapping = spans.filter((s) => s.start < end - lineStart && s.end > at - lineStart);
+  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence.text));
+  if (matching.length === 0) return 'SILENT';
+  const allowed = matching.some((s) => {
+    const subject = denialSubjectOf(s.text, []);
+    return factCode === 'DEPT_HAS_EQUIVALENT' ? subject === 'DEPARTMENT' : subject !== 'OTHERS';
+  });
+  return allowed ? 'CONTRADICTS' : 'SILENT';
+}
+
+function resolveGeneralRelation(source: string, quote: string, factCode: string): RelationOutcome {
+  if (factCode !== 'SAME_GROUP_HELD' && factCode !== 'DEPT_HAS_EQUIVALENT') return 'SILENT';
+  const occurrences = quoteOccurrences(source, quote);
+  if (occurrences.length === 0) return 'SILENT';
+  return occurrences.every(
+    (at) => generalDenialForOccurrence(source, at, at + quote.length, factCode) === 'CONTRADICTS',
+  )
+    ? 'CONTRADICTS'
+    : 'SILENT';
+}
+
+function resolveCandidateOutcome(
+  match: QuoteMatch,
+  relation: 'CONSISTENT' | 'CONTRADICTS',
+  factCode: string,
+  names: readonly string[],
+): RelationOutcome {
+  if (quotesTool(match.source, match.quote, names)) {
+    return resolveNamedRelation(match.source, match.quote, factCode, relation, names);
+  }
+  return relation === 'CONTRADICTS' ? resolveGeneralRelation(match.source, match.quote, factCode) : 'SILENT';
+}
+
+function verifyRelationCandidate(
+  relation: 'CONSISTENT' | 'CONTRADICTS',
+  quote: string | null,
+  reason: string,
+  replyNote: string | null,
+  factLabel: string,
+  names: readonly string[],
+  factCode: string,
+): AnalysisParsedV2['relations'][string] {
+  if (quote === null || quote.trim() === '') return SILENT_RELATION;
+  const match = matchQuoteSource(quote, reason, replyNote);
+  if (match === null || isQuestionOnlyQuote(match.source, match.quote)) return SILENT_RELATION;
+  if (isLabelCopy(match.quote, factLabel) && !isWholeAffirmedSentence(match.source, match.quote, names)) {
+    return SILENT_RELATION;
+  }
+  const resolved = resolveCandidateOutcome(match, relation, factCode, names);
+  if (resolved === 'SILENT') return SILENT_RELATION;
+  if (resolved === 'CONSISTENT' && factCode === 'SAME_GROUP_HELD') {
+    if (!quotesTool(match.source, match.quote, names, allowsHeldConsistency)) return SILENT_RELATION;
+  }
+  const at = match.source.indexOf(match.quote);
+  const storedQuote = match.normalized ? match.rawSource.slice(at, at + match.quote.length) : match.quote;
+  return { relation: resolved, quote: storedQuote };
+}
+
+function correctedRelation(
+  value: AnalysisParsedV2['relations'][string],
+  reason: string,
+  replyNote: string | null,
+  factLabel: string,
+  names: readonly string[],
+  factCode: string,
+): AnalysisParsedV2['relations'][string] {
+  if (value.relation === 'SILENT') {
+    const quote = factCode === 'SAME_GROUP_HELD' ? affirmedToolQuote(reason, names) : undefined;
+    return quote
+      ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, factCode)
+      : SILENT_RELATION;
+  }
+  return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, factCode);
 }
 
 function containsUnaccentedImperative(quote: string, reason: string): boolean {
@@ -206,44 +358,6 @@ function matchQuoteSource(quote: string, reason: string, replyNote: string | nul
   return null;
 }
 
-function verifyRelationCandidate(
-  relation: 'CONSISTENT' | 'CONTRADICTS',
-  quote: string | null,
-  reason: string,
-  replyNote: string | null,
-  factLabel: string,
-  names: readonly string[],
-  held: boolean,
-): AnalysisParsedV2['relations'][string] {
-  if (quote === null || quote.trim() === '') return SILENT_RELATION;
-  const match = matchQuoteSource(quote, reason, replyNote);
-  if (match === null || isQuestionOnlyQuote(match.source, match.quote) || isLabelCopy(match.quote, factLabel)) {
-    return SILENT_RELATION;
-  }
-  const allowsAnchor = held && relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
-  if (!quotesTool(match.source, match.quote, names, allowsAnchor)) return SILENT_RELATION;
-  const hasNegation = resolveQuoteNegation(match.source, match.quote, names);
-  if (hasNegation === null || (relation === 'CONTRADICTS') !== hasNegation) return SILENT_RELATION;
-  const at = match.source.indexOf(match.quote);
-  const storedQuote = match.normalized ? match.rawSource.slice(at, at + match.quote.length) : match.quote;
-  return { relation, quote: storedQuote };
-}
-
-function correctedRelation(
-  value: AnalysisParsedV2['relations'][string],
-  reason: string,
-  replyNote: string | null,
-  factLabel: string,
-  names: readonly string[],
-  held: boolean,
-): AnalysisParsedV2['relations'][string] {
-  if (value.relation === 'SILENT') {
-    const quote = held ? affirmedToolQuote(reason, names) : undefined;
-    return quote ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, held) : SILENT_RELATION;
-  }
-  return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, held);
-}
-
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
   const result: AnalysisParsedV2['pairs'] = {};
   for (const task of context.pairTasks) {
@@ -292,7 +406,8 @@ function relationToolNames(
   const requested = request
     ? [request.softwareName, request.planName, `${request.softwareName} ${request.planName}`]
     : [];
-  const names = withoutRequestedNames(toolNamesOf(fact.label), requested, heldPlanOf(fact.label));
+  const rawNames = [...toolNamesOf(fact.label), ...reversedToolNames(fact.label)];
+  const names = withoutRequestedNames(rawNames, requested, heldPlanOf(fact.label));
   if (fact.code !== 'SAME_GROUP_HELD') return names;
   const owner = factPeople?.get(fact.id);
   const siblings = facts.filter(
@@ -324,15 +439,15 @@ function checkedRelation(
   replyNote: string | null,
   factPeople?: ReadonlyMap<string, string>,
 ): AnalysisParsedV2['relations'][string] {
-  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context)) return SILENT_RELATION;
-  return correctedRelation(
+  const result = correctedRelation(
     value,
     reason,
     replyNote,
     fact.label,
     relationToolNames(fact, context, factPeople),
-    fact.code === 'SAME_GROUP_HELD',
+    fact.code,
   );
+  return result.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context) ? SILENT_RELATION : result;
 }
 
 export function postCheck(

@@ -33,10 +33,10 @@ it('VD-45b keeps CONSISTENT and the quote when "không chỉ" follows the held t
 });
 
 describe('analysis postcheck VD-50..VD-50d (SPEC 0.6 §13.13)', () => {
-  it('VD-50 keeps CONTRADICTS when clause uses "có dùng ... đâu mà ..."', () => {
+  it('VD-50 returns SILENT when clause only denies usage via "có dùng ... đâu mà ..." (D22-57)', () => {
     const reason = 'Tôi có dùng TaskHive đâu mà bảo trùng lặp';
     const res = postCheck(baseContext(reason), parsed('CONTRADICTS', reason));
-    expect(res?.relations.R001_F01).toEqual({ relation: 'CONTRADICTS', quote: reason });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
 
   it('VD-50b downgrades CONSISTENT to SILENT when clause uses "có dùng ... đâu mà ..."', () => {

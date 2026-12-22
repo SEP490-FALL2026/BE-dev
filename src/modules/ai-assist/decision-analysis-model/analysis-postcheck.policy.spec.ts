@@ -97,7 +97,7 @@ describe('analysis postcheck', () => {
       'Chưa dùng g suite để soạn báo cáo',
       'Chưa dùng g suite',
       'CONTRADICTS',
-      'CONTRADICTS',
+      'SILENT',
     ],
     ['cropped name', 'Slack', 'Dùng Slackware cho máy chủ', 'Slack', 'CONSISTENT', 'SILENT'],
     [
