@@ -35,7 +35,8 @@ Owner muốn được hỏi bằng **hộp chọn** (`AskUserQuestion`), không 
 
 - Đề bài: `D:/FPT/FALL2026/.dev/ai-fix-meta/PROMPT-G4-H-GEN.md` (**bản 3**, §3b: đa dạng bố cục và câu chữ). Đích: `.dev/ai-fix-holdout-2/`, `.dev/ai-fix-holdout-3/`. Coder không được đọc.
 - `invoice` bản 1 bị trả lại (2 bố cục ca thuận, ngày toàn `YYYY-MM-DD`). `ceiling` bản 2 bị trả lại (24/24 văn bản dùng cùng sáu nhãn chữ).
-- Lúc 12:24 một lượt Codex đang **làm lại `invoice`** theo bản 3, rồi tới `ceiling`. Chat 22 đóng thì lượt này có thể dừng giữa chừng: thư mục có thể lẫn tệp cũ và mới (có `.ceiling-before.json`). Chat 23 chạy lại `_gen/check_set.py <bộ> <tính năng>`; không chắc thì xóa phần tính năng đó và cho sinh lại từ đầu.
+- **Cập nhật sau 12:24:** Codex đã làm lại xong **cả `invoice` và `ceiling`** theo bản 3, cả hai bộ; Codex báo `check_set.py` thoát 0. **Điều phối chưa kiểm, chưa xem ảnh.** SHA-256 của `MANIFEST.sha256` do Codex báo: `invoice` holdout-2 `e7eb6eee…1e21`, holdout-3 `019ec939…d864`; `ceiling` holdout-2 `89a6af05…d5bd`, holdout-3 `0ebaff57…6e04`. Không còn lượt Codex nào của chat 22 đang chạy.
+- Chat 23 tự kiểm: script `C:/Users/Asus/AppData/Local/Temp/claude/s/359516278803/scratchpad/hv.py` (hóa đơn), `hc.py` (Trần, có vẽ ảnh ghép). Chú ý: có thể khó quá mức thực tế (hóa đơn 100 % giá trị khác dòng / cột với nhãn, 85 % có khoản dễ nhầm với tổng), và nhãn đúng khi có tiền nhiễu.
 - Còn lại: `access_request`. Mỗi phần phải tự kiểm số liệu, xem ảnh ghép, đo độ lặp câu chữ so với `tune-2/`. Đủ ba phần ⟹ reviewer nhãn độc lập ⟹ ghi `MANIFEST-ALL.sha256` ⟹ công bố hash trước G4-FIX.
 
 ## 5. Việc của chat 23, theo thứ tự
@@ -43,7 +44,7 @@ Owner muốn được hỏi bằng **hộp chọn** (`AskUserQuestion`), không 
 1. Hỏi Owner ba câu §2 bằng hộp chọn. Nhắc merge #292 và push Docs `main`.
 2. Câu 1 có trả lời ⟹ hoàn tất prompt Bảo, push, đưa tin gửi.
 3. Owner báo Neon xong ⟹ review vòng 2 làn S. Đây là việc chặn nhiều gói nhất.
-4. Codex chạy **nối tiếp**: xong lượt G4-H đang dở, rồi lượt hẹp 5A nếu Owner đồng ý.
+4. Kiểm `invoice`, `ceiling` của G4-H. Codex chạy **nối tiếp**: lượt hẹp 5A nếu Owner đồng ý, rồi `access_request`.
 5. G4-H phần còn lại, reviewer nhãn, công bố hash.
 6. Sau DIAG: SPEC-G4 0.3 (luật sửa) + EGM.
 
