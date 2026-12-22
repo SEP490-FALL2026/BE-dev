@@ -472,5 +472,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-38 | Codex hết credit (22/12): ba việc đang chờ Codex | **Claude làm thay lượt này** (ngoại lệ của `D22-10`): Opus đọc SPEC-5A 0.9; điều phối tự đồng bộ Docs và sửa bộ giữ kín AI. |
 | D22-39 | Đợt 5A: mốc được phép thu đổi giữa lượt gửi (BE trả 409), có hỏi lại nhân viên không | **Không hỏi lại** khi cùng lần ghi danh và tập công cụ không rộng hơn; khác ⟹ dừng lượt, hỏi lại. |
 | D22-40 | SPEC-5A 0.9.1 (sau lượt 6, `egm/08`, 0 Critical) | **Cho thêm một lượt** đọc hẹp (lượt 7), chỉ phần sửa 0.9 ⟹ 0.9.1. |
+| D22-41 | Coder và thời điểm hai gói còn lại | **Đợt 5A: Owner tự code**, bắt đầu ngay sau khi Owner đọc duyệt, **không chờ làn S** (thay `D22-16`; làn S không sửa `usage`, `devices`, `optimization`). **Tài khoản khẩn cấp: Bảo**, sau khi làn S merge `dev` (giữ `D22-8`, `D22-34`). |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

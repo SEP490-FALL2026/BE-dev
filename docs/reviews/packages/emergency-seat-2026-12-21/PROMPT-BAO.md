@@ -6,9 +6,9 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- Điều phối ghi trong tin giao việc: SHA `dev` đã chứa **đủ** làn S Đợt 4, và đúng số bản SPEC. `git merge-base --is-ancestor <SHA> origin/dev` phải đúng; dòng đầu SPEC phải đúng số bản.
-- `origin/dev` có `docs/reviews/packages/emergency-seat-2026-12-21/SPEC.md`, dòng trạng thái ghi **sẵn sàng giao**.
-- Nhánh `feat/emergency-seat` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/Code/be-emergency-seat`.
+- Tin giao ghi: SHA `dev` đã chứa **đủ** làn S Đợt 4, số bản SPEC, và mã blob của SPEC. `git merge-base --is-ancestor <SHA> origin/dev` phải đúng; dòng đầu SPEC đúng số bản; `git rev-parse origin/dev:docs/reviews/packages/emergency-seat-2026-12-21/SPEC.md` đúng mã blob.
+- `origin/dev` có `docs/reviews/packages/emergency-seat-2026-12-21/SPEC.md`, dòng trạng thái ghi **Sẵn sàng giao**.
+- Nhánh `feat/emergency-seat` từ `origin/dev`, worktree riêng `be-emergency-seat` cạnh repo BE trên máy của bạn.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
 
@@ -26,7 +26,7 @@ Làm **E1 → E7** đúng thứ tự ở §11. Mỗi task: viết test VD trư�
 2. Diff `pg_get_functiondef` của S1, S2 trước và sau migration, dán vào PROGRESS.
 3. MUT-1 → MUT-48 (gồm các mã có chữ cái): mỗi cái đỏ đúng VD ghi ở §10. Sống ⟹ báo, không tự sửa kỳ vọng.
 4. Push, `gh workflow run ci.yml --ref feat/emergency-seat`, rồi nightly; đối chiếu `headSha`.
-5. `PROGRESS-EMERGENCY-SEAT.md` cùng thư mục trên nhánh: SHA 40 ký tự, run ID, bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `D:/FPT/FALL2026/NOTE MD/logs.txt`.
+5. `PROGRESS-EMERGENCY-SEAT.md` cùng thư mục trên nhánh: SHA 40 ký tự, run ID, bảng MUT, bảng GAP, phần chưa kiểm. Một dòng ở `NOTE MD/logs.txt` của workspace trên máy bạn.
 6. Không mở PR, không merge. Báo Owner.
 
 ## Luật cứng
