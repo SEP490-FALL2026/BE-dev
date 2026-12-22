@@ -220,12 +220,15 @@ async function imports(ctx: DemoRunContext): Promise<StepOutcome> {
 
 /**
  * The first run of the rules on the data just loaded: the rules otherwise run on a schedule, and the first scheduled pass may come before
- * the data does. Raised recommendations are the proof the rules ran, so a rerun does not run them again.
+ * the data does. Usage-based recommendations (G3/G4) are the proof the rules ran on imported usage, so a scheduled G1/G2 pass does not skip
+ * it while a rerun does not run them again.
  */
 async function firstRun(ctx: DemoRunContext): Promise<StepOutcome> {
   const admin = await as(ctx, ctx.fixture.subscriptions[0].responsible);
-  const raised = await raisedForAll<{ id: string }>(ctx);
-  if (raised.length > 0) return { status: 'present', detail: `${raised.length} khuyến nghị đã có` };
+  const raised = (await raisedForAll<{ id: string; group?: string }>(ctx)).filter(
+    (item) => item.group === 'G3' || item.group === 'G4',
+  );
+  if (raised.length > 0) return { status: 'present', detail: `${raised.length} khuyến nghị G3/G4 đã có` };
   if (ctx.mode === 'plan') return { status: 'planned', detail: 'chạy luật G1–G4' };
   await ctx.api.call(admin, 'POST', '/ghost-seat-rule-runs', {});
 

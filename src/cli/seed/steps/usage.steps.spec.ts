@@ -154,3 +154,51 @@ describe('ChatGPT usage seed imports', () => {
     expect(h.uploads).toHaveLength(6);
   });
 });
+
+describe('rules.first-run', () => {
+  const firstRunStep = USAGE_STEPS.find((step) => step.key === 'rules.first-run')!;
+
+  function firstRunHarness(items: Array<{ id: string; group: string }>) {
+    const posts: Array<{ path: string; body: unknown }> = [];
+    const call = jest.fn<Promise<unknown>, [string, string, string, unknown?]>((_email, method, path, body) => {
+      if (method === 'GET' && path.startsWith('/ghost-seat-recommendations')) return Promise.resolve({ items });
+      if (method === 'POST' && path === '/ghost-seat-rule-runs') {
+        posts.push({ path, body });
+        return Promise.resolve({});
+      }
+      throw new Error(`Unexpected route ${method} ${path}`);
+    });
+    const ctx = {
+      mode: 'apply',
+      fixture: F,
+      today: '2026-12-22',
+      superAdminEmail: 'super@saoviet.example',
+      demoPassword: 'test',
+      ids: emptyIds(),
+      api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
+    } as unknown as DemoRunContext;
+
+    return { run: () => firstRunStep.run(ctx), posts };
+  }
+
+  it('VD-3: calls POST /ghost-seat-rule-runs and returns done when only G1 recommendations exist', async () => {
+    const h = firstRunHarness([{ id: 'rec-g1-1', group: 'G1' }]);
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('done');
+    expect(h.posts).toEqual([{ path: '/ghost-seat-rule-runs', body: {} }]);
+  });
+
+  it('VD-4: returns present without calling POST /ghost-seat-rule-runs when a G3 recommendation exists', async () => {
+    const h = firstRunHarness([
+      { id: 'rec-g1-1', group: 'G1' },
+      { id: 'rec-g3-1', group: 'G3' },
+    ]);
+
+    const outcome = await h.run();
+
+    expect(outcome.status).toBe('present');
+    expect(h.posts).toEqual([]);
+  });
+});
