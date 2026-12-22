@@ -1,6 +1,7 @@
 import { keepsPlanPrefix, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
+import { splitSentenceSpans } from './analysis-tool-assertion.policy';
 
 export type HoldingClaim = 'DENIED' | 'NOT_USING' | 'AFFIRMED' | 'ASSESS_DENIED' | 'ASSESSED' | 'NONE';
 export type DenialSubject = 'DEPARTMENT' | 'OTHERS' | 'APPLICANT';
@@ -235,4 +236,55 @@ export function deniesEveryTool(clause: string, sentence: string): boolean {
   if (EXCEPTION_WORDS.test(stripMarks(fold(sentence, true)))) return false;
   const prepared = prepareClause(clause, []);
   return GENERAL_VI_DENIAL_RE.test(prepared) || GENERAL_EN_ANY_RE.test(prepared) || GENERAL_EN_NO_RE.test(prepared);
+}
+
+const VI_PURPOSE_ACCENTED = /(?<![\p{L}\p{N}])(?:để|nhằm)(?![\p{L}\p{N}])/gu;
+const VI_PURPOSE_PLAIN = /(?<![\p{L}\p{N}])(?:de|nham)(?![\p{L}\p{N}])/gu;
+const EN_TO_MARKER = /(?<![\p{L}\p{N}])to(?![\p{L}\p{N}])/gu;
+const EN_NEED_BEFORE_TO = /(?<![\p{L}\p{N}])(?:needs?|request(?:ing)?|want|licen[cs]e)(?![\p{L}\p{N}])/u;
+const PURPOSE_END_USE = /(?<![\p{L}\p{N}])(?:su\s+)?dung$/u;
+const PURPOSE_GENERIC_VI_WORK =
+  /^(?:(?:phuc vu|ho tro|giai quyet|xu ly|lam|hoan thanh|cho)\s+)?(?:(?:cac|nhu cau)\s+)*(?:cong viec|viec|tien|nhu cau)(?![\p{L}\p{N}])/u;
+const PURPOSE_GENERIC_VI =
+  /^(?:lam viec|moi thu|thuan tien|de dang|su dung|dung|duoc|kip|som|co|thay the|thay|tiep tuc|gia han|nang cap|truy cap|dang nhap)(?![\p{L}\p{N}])/u;
+const PURPOSE_GENERIC_EN =
+  /^(?:use|get|have|access|replace|work|continue|renew|try|keep|start|improve|do\s+(?:my|our|the)\s+(?:work|job)|the|a|an|my|our|this|that)(?![\p{L}\p{N}])/u;
+
+function isConcretePurpose(raw: string): boolean {
+  const norm = stripMarks(fold(raw, true))
+    .replace(/[.!?;:]+$/u, '')
+    .trim();
+  const words = norm.match(/[\p{L}\p{N}-]+/gu) ?? [];
+  if (words.length < 3 || PURPOSE_END_USE.test(norm)) return false;
+  return !PURPOSE_GENERIC_VI_WORK.test(norm) && !PURPOSE_GENERIC_VI.test(norm) && !PURPOSE_GENERIC_EN.test(norm);
+}
+
+function purposeClausesOf(sentence: string, unaccentedReason: boolean): string[] {
+  const folded = fold(sentence, true);
+  const candidates: string[] = [];
+  const takeUntilComma = (after: string) => after.split(',')[0].trim();
+  const viPattern = unaccentedReason ? VI_PURPOSE_PLAIN : VI_PURPOSE_ACCENTED;
+  for (const match of folded.matchAll(viPattern)) {
+    candidates.push(takeUntilComma(folded.slice(match.index + match[0].length)));
+  }
+  for (const match of folded.matchAll(EN_TO_MARKER)) {
+    const before = folded.slice(0, match.index);
+    const segment = before.slice(before.lastIndexOf(',') + 1);
+    if (EN_NEED_BEFORE_TO.test(segment)) {
+      candidates.push(takeUntilComma(folded.slice(match.index + match[0].length)));
+    }
+  }
+  return candidates;
+}
+
+export function statedTaskOf(reason: string): string | null {
+  const foldedReason = fold(reason, true);
+  const unaccentedReason = stripMarks(foldedReason) === foldedReason;
+  for (const sentence of splitSentenceSpans(reason)) {
+    if (sentence.question || [...sentence.text].length > 200) continue;
+    if (purposeClausesOf(sentence.text, unaccentedReason).some(isConcretePurpose)) {
+      return sentence.text;
+    }
+  }
+  return null;
 }

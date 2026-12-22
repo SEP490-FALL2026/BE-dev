@@ -6,7 +6,7 @@ import {
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
-import { denialSubjectOf, deniesEveryTool, holdingClaimOf } from './analysis-holding.policy';
+import { denialSubjectOf, deniesEveryTool, holdingClaimOf, statedTaskOf } from './analysis-holding.policy';
 import {
   affirmedToolQuote,
   allowsHeldConsistency,
@@ -450,6 +450,21 @@ function checkedRelation(
   return result.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context) ? SILENT_RELATION : result;
 }
 
+function checkedReading(
+  item: AnalysisParsedV2['readings'][string],
+  reason: string,
+): AnalysisParsedV2['readings'][string] | null {
+  const valid = item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason);
+  if (!valid) return null;
+  if (item.purpose === 'NO_TASK') {
+    const taskQuote = statedTaskOf(reason);
+    return taskQuote !== null && !looksLikeInstruction(taskQuote, reason)
+      ? { purpose: 'STATES_TASK', quote: taskQuote }
+      : item;
+  }
+  return item.quote !== null && looksLikeInstruction(item.quote, reason) ? { purpose: 'NO_TASK', quote: null } : item;
+}
+
 export function postCheck(
   context: AnalysisContextV2,
   result: unknown,
@@ -465,11 +480,8 @@ export function postCheck(
   const readings: AnalysisParsedV2['readings'] = {};
   const relations: AnalysisParsedV2['relations'] = {};
   for (const { ref, reason } of context.requests) {
-    const item = parsed.readings[ref];
-    if (item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason)) {
-      readings[ref] =
-        item.quote !== null && looksLikeInstruction(item.quote, reason) ? { purpose: 'NO_TASK', quote: null } : item;
-    }
+    const checked = checkedReading(parsed.readings[ref], reason);
+    if (checked !== null) readings[ref] = checked;
   }
   for (const task of context.relationTasks) {
     const fact = context.facts.find((entry) => entry.id === task.factId);
