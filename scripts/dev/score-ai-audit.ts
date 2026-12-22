@@ -960,6 +960,12 @@ function canonicalPairView(fin: AccessRequestFinalOutput): string {
   return JSON.stringify({ relations, readings, pairs, questions });
 }
 
+function quoteInSource(quote: string, source: string | null | undefined, mode?: AuditMode): boolean {
+  if (!quote || !source) return false;
+  const normalize = (text: string) => (mode ? text.replace(/[‘’]/gu, "'") : text);
+  return normalize(source).includes(normalize(quote));
+}
+
 function scoreAccessRequest(
   labels: AccessRequestLabel[],
   rows: Array<AuditCaseRow<AccessRequestFinalOutput>>,
@@ -1076,6 +1082,7 @@ function scoreAccessRequest(
 
     const fin = omitUnlabelledStoredRelations(row?.final ?? null, expectedByBizKey, mode);
     const actualByBizKey = new Map<string, AccessRequestFinalRelation>();
+    const invalidRelationQuotes = new Set<string>();
 
     if (fin !== null) {
       if (
@@ -1117,27 +1124,28 @@ function scoreAccessRequest(
               });
             }
           }
-          // Quote verbatim check for relations (reason or replyNote)
-          if (rel.quote !== null) {
-            const req = reqByRef.get(rel.requestRef);
-            const inReason = Boolean(req && rel.quote !== '' && req.reason.includes(rel.quote));
-            const inReply = Boolean(req?.replyNote && rel.quote !== '' && req.replyNote.includes(rel.quote));
-            if (!inReason && !inReply) {
-              quoteErrorCount += 1;
-              pushIssue(errorsById, {
-                id: label.id,
-                kind: 'QUOTE_NOT_VERBATIM',
-                field: `relations.${bKey}`,
-                actual: rel.quote,
-              });
-            }
+          const req = reqByRef.get(rel.requestRef);
+          const requiredQuote = mode !== undefined && rel.relation === 'CONTRADICTS';
+          const quote = rel.quote;
+          const invalid =
+            (requiredQuote && !quote?.trim()) ||
+            (quote != null && !quoteInSource(quote, req?.reason, mode) && !quoteInSource(quote, req?.replyNote, mode));
+          if (invalid) {
+            invalidRelationQuotes.add(bKey);
+            quoteErrorCount += 1;
+            pushIssue(errorsById, {
+              id: label.id,
+              kind: 'QUOTE_NOT_VERBATIM',
+              field: `relations.${bKey}`,
+              actual: quote ?? null,
+            });
           }
         }
         // Quote verbatim check for readings (reason only)
         for (const rd of fin.readings) {
           if (rd.quote !== null) {
             const req = reqByRef.get(rd.requestRef);
-            if (!req || rd.quote === '' || !req.reason.includes(rd.quote)) {
+            if (!quoteInSource(rd.quote, req?.reason, mode)) {
               quoteErrorCount += 1;
               pushIssue(errorsById, {
                 id: label.id,
@@ -1152,7 +1160,7 @@ function scoreAccessRequest(
         for (const pr of fin.pairs) {
           if (pr.quoteA !== null) {
             const reqA = reqByRef.get(pr.requestRefA);
-            if (!reqA || pr.quoteA === '' || !reqA.reason.includes(pr.quoteA)) {
+            if (!quoteInSource(pr.quoteA, reqA?.reason, mode)) {
               quoteErrorCount += 1;
               pushIssue(errorsById, {
                 id: label.id,
@@ -1164,7 +1172,7 @@ function scoreAccessRequest(
           }
           if (pr.quoteB !== null) {
             const reqB = reqByRef.get(pr.requestRefB);
-            if (!reqB || pr.quoteB === '' || !reqB.reason.includes(pr.quoteB)) {
+            if (!quoteInSource(pr.quoteB, reqB?.reason, mode)) {
               quoteErrorCount += 1;
               pushIssue(errorsById, {
                 id: label.id,
@@ -1189,7 +1197,9 @@ function scoreAccessRequest(
         pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: bKey, expected: expectedRel });
         continue;
       }
+      if (mode && invalidRelationQuotes.has(bKey)) caseCorrect = false;
       if (actual.relation === expectedRel) {
+        if (mode && invalidRelationQuotes.has(bKey)) continue;
         correctRelations += 1;
         classCorrect[expectedRel] += 1;
       } else {

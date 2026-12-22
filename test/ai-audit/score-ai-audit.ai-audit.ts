@@ -199,6 +199,36 @@ function arRow(
 }
 
 describe('score-ai-audit (G2 offline scorer)', () => {
+  it('G4-T-VD-4 requires verbatim nonblank CONTRADICTS quotes in reason or replyNote', () => {
+    const quotes = [null, '', '  ', 'not in the source', 'don’t use Miro'.replace('’', "'"), "haven't used Miro"];
+    const labels = quotes.map((_, i) => arLabel({ id: `Q${i}` }));
+    for (const label of labels) {
+      const source = label.request!.context!.requests![0];
+      source.reason += ' I don’t use Miro.';
+      source.replyNote = 'I haven’t used Miro.';
+    }
+    const rows = quotes.map((quote, i) => {
+      const row = arRow({ id: `Q${i}` });
+      row.final!.relations[1].quote = quote;
+      return row;
+    });
+    const caseMap = Object.fromEntries(labels.map(({ id }) => [id, { case: 'HAPPY' }]));
+    expect(
+      gradeFixture('access_request', labels, rows, ['--mode', 'REPORT', '--features', 'access_request'], caseMap)
+        .report,
+    ).toMatchObject({
+      features: {
+        access_request: {
+          gates: {
+            accuracy: { numerator: 14, denominator: 18 },
+            quoteVerbatim: { count: 4 },
+            recall_CONTRADICTS: { numerator: 2, denominator: 6 },
+          },
+        },
+      },
+    });
+  });
+
   it.each([
     [null, cell(null, 'NEEDS_CHECK'), 14, 0, true],
     [null, cell('30000', 'NEEDS_CHECK'), 13, 0, true],
