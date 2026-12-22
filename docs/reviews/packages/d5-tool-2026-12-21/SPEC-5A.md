@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.3 — 22/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.4 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.3 — thiết kế Owner đã duyệt (`D22-44`).** Kế hoạch code: `PLAN-5A.md`; readiness SPEC lượt 7 ở `egm/09`: 0 Critical, ba câu sửa của làn T đã có ở bản này. Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.4 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`).** Kế hoạch code: `PLAN-5A.md` 1.3. Bản này sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11`; hành vi A1–A12 đã duyệt giữ nguyên. Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -32,6 +32,7 @@
 | P18 | Độ trễ dừng của bộ ghi chạy nền | Hỏi BE **mỗi 5 phút**; kết quả tin **tối đa 15 phút** | `D22-25` |
 | P19 | Máy chưa ghi danh / chưa xác nhận | **Chặn mọi đường đọc lịch sử thật**; chỉ chuẩn bị, ghi danh, xem báo cáo mẫu (dữ liệu giả) | `D22-26` |
 | P20 | Nhiều bản gửi cho cùng một ngày | BE giữ **mức lớn nhất từng nhận** của mỗi (đăng ký máy, công cụ, ngày), không giữ "bản dựng sau cùng". Thay vế tương ứng của `QĐ-101a`, `QĐ-131l` | `D22-36` |
+| P21 | Nhiều tài khoản Windows trên một máy | **Một thư mục cài cho một tài khoản Windows.** Tài khoản khác mở cùng thư mục ⟹ Tool từ chối, không đọc, không ghi, không xóa gì; hướng dẫn cài bản riêng. Đổi người giữ mà đổi cả tài khoản Windows ⟹ IT gỡ bản cũ trước | `D22-47` |
 
 ## 2. Thuật ngữ
 
@@ -50,14 +51,14 @@
 
 ### 3.1. Cổng quyền thu (gói T1a)
 
-**Hai tệp:**
+**Hai tệp trạng thái** (tệp chủ thư mục `R/owner.json` ở cuối mục này):
 
 | Tệp | Nội dung |
 | --- | --- |
 | `B/collection-state.json` — **trạng thái duy nhất**, chung cho mọi bản cài dùng `B` | `{schema: 1, epoch, enrollmentId, state, verifiedAt, verifiedTick, askSeq, appliedSeq, allowedTools, timezone, acceptFromAt, kindConfirmed, autoSend, runtimes}`; `runtimes` = đường dẫn tuyệt đối của mọi `R` đã gắn với `B` |
 | `R/be-binding.json` — bản cài này gắn với `B` nào, dữ liệu trong `R` thuộc lần ghi danh nào | `{schema: 1, stateDir, enrollmentId, uninstalling?}`; `stateDir` là đường dẫn tuyệt đối đã chuẩn hóa, không nằm trong `R` |
 
-Ghi nguyên tử (mẫu `be_credential._write_atomic`). **Một khóa cho cả `B`:** `B/state.lock` (khóa tệp, chờ tối đa 5 giây, hết giờ ⟹ `DENY`) bao mọi lần đọc-sửa-ghi trạng thái, credential, `autoSend` và checkpoint. Kết quả của mọi lời gọi BE (GET phiên, xoay token, POST) mang `epoch` lúc bắt đầu; dưới khóa thấy `epoch` hoặc `enrollmentId` đã đổi ⟹ **bỏ**, không ghi gì. Kết quả GET chỉ đổi các trường của phiên (`state`, `verified*`, `appliedSeq`, `allowedTools`, `timezone`, `acceptFromAt`); `autoSend`, `kindConfirmed`, `runtimes` giữ theo bản **đang có** trong tệp. **Xoay token** chỉ chạy khi đang giữ `.Refresh`; `be-upload` và `be-session` gọi từ dòng lệnh cũng lấy `.Refresh` (hiện không lấy, `__main__.py:143–151`). Mọi kết quả (GET, gửi thử, POST, xoay token), **kể cả 401**, chỉ được áp khi token trong tệp vẫn là token đã gửi đi; khác ⟹ bỏ, hỏi lại một lần bằng token hiện có (nếu không, lời gọi cũ nhận 401 sau khi token đã xoay sẽ xóa nhầm credential tốt). Bộ ghi nền và bước ghi HTML giữ khóa này trong lúc *kiểm vé rồi ghi* (ghi ngắn, một giao dịch SQLite hoặc một lần thay tệp), nên không có khe giữa kiểm và ghi. Thứ tự khóa: `.Setup` → `.Refresh` → `state.lock`. Ghi danh, gỡ ghi danh và gỡ cài đặt lấy **cả** `.Setup` và `.Refresh` (gỡ cài đặt đã làm vậy, `desktop_uninstall.py:93–105`) trước khi đổi gì; không lấy được trong 10 giây ⟹ `collector_busy`, không đổi gì. `verify_now()` không lấy `.Refresh`; **nhả** `state.lock` trước khi chờ tiến trình khác. Lệnh nhận `--state` khác `stateDir` đã gắn ⟹ `state_mismatch`, mã 2. Credential ở `B` thêm trường `enrollment_id`. Thiếu tệp, đọc lỗi, sai `schema`, hoặc `enrollmentId` ở ba nơi (`R`, `B`, credential) không trùng ⟹ `DENY`. `be_credential.load` phải phân biệt bốn ca: không có tệp; đang chờ token (có `install_key`, chưa token); hỏng hoặc sai kiểu; lỗi đọc — hiện gộp chung. Ở T1a, `enroll` ghi hai tệp này và lệch `enrollmentId` chỉ `DENY`; tự xóa khi lệch thuộc T1c.
+Ghi nguyên tử (mẫu `be_credential._write_atomic`). **Một khóa cho cả `B`:** `B/state.lock` (khóa tệp, chờ tối đa 5 giây, hết giờ ⟹ `DENY`) bao mọi lần đọc-sửa-ghi trạng thái, credential, `autoSend` và checkpoint. Kết quả của mọi lời gọi BE (GET phiên, xoay token, POST) mang `epoch` lúc bắt đầu; dưới khóa thấy `epoch` hoặc `enrollmentId` đã đổi ⟹ **bỏ**, không ghi gì. Kết quả GET chỉ đổi các trường của phiên (`state`, `verified*`, `appliedSeq`, `allowedTools`, `timezone`, `acceptFromAt`); `autoSend`, `kindConfirmed`, `runtimes` giữ theo bản **đang có** trong tệp. **Xoay token** chỉ chạy khi đang giữ `.Refresh`; `be-upload` và `be-session` gọi từ dòng lệnh cũng lấy `.Refresh` (hiện không lấy, `__main__.py:143–151`). Mọi kết quả (GET, gửi thử, POST, xoay token), **kể cả 401**, chỉ được áp khi token trong tệp vẫn là token đã gửi đi; khác ⟹ bỏ, hỏi lại một lần bằng token hiện có (nếu không, lời gọi cũ nhận 401 sau khi token đã xoay sẽ xóa nhầm credential tốt). Bộ ghi nền và bước ghi HTML giữ khóa này trong lúc *kiểm vé rồi ghi* (ghi ngắn, một giao dịch SQLite hoặc một lần thay tệp), nên không có khe giữa kiểm và ghi. Thứ tự khóa: khóa app khay (`SingleInstance`, mỗi người dùng Windows một) → `.Setup` → `.Refresh` → `state.lock`. Ghi danh, gỡ ghi danh và gỡ cài đặt lấy **cả** `.Setup` và `.Refresh` (gỡ cài đặt đã làm vậy, `desktop_uninstall.py:93–105`) trước khi đổi gì; không lấy được trong 10 giây ⟹ `collector_busy`, không đổi gì. Cả ba việc này, cùng việc gắn lại bản cài, **chỉ chạy trong tiến trình đang giữ khóa app khay** (§3.3). `verify_now()` không lấy `.Refresh`; **nhả** `state.lock` trước khi chờ tiến trình khác. Lệnh nhận `--state` khác `stateDir` đã gắn ⟹ `state_mismatch`, mã 2. Credential ở `B` thêm trường `enrollment_id`. Thiếu tệp, đọc lỗi, sai `schema`, hoặc `enrollmentId` ở ba nơi (`R`, `B`, credential) không trùng ⟹ `DENY`. `be_credential.load` phải phân biệt bốn ca: không có tệp; đang chờ token (có `install_key`, chưa token); hỏng hoặc sai kiểu; lỗi đọc — hiện gộp chung. Ở T1a, `enroll` ghi hai tệp này và lệch `enrollmentId` chỉ `DENY`; tự xóa khi lệch thuộc T1c.
 
 **Trạng thái**
 
@@ -87,27 +88,37 @@ Khởi động lại máy hoặc chỉnh giờ làm hai hiệu số lệch nhau:
 | Đường | Chỗ | Việc |
 | --- | --- | --- |
 | A | `desktop_worker.upload_main` | Tách ba bước: **thu** → **gửi** → **ghi HTML** (hiện `_refresh_once` thu và ghi HTML trong callback, trước POST). HTML ghi **sau** kết quả gửi, từ cùng ảnh chụp: gửi xong hoặc 429 / 5xx / mất mạng sau khi thu ⟹ ghi, với câu ở §3.5; 401 / 403 ⟹ bỏ ảnh chụp, không HTML. Bị chặn trước khi thu ⟹ không thu, không HTML, `reportExit = 0`, `report = null`, `uploadExit` = mã uploader. `empty_window` ⟹ vẫn cập nhật báo cáo tại máy |
-| B | `desktop_setup` `_probe` trước `_login`; `check_accounts`; `desktop_accounts.guarded_accounts_check` | `verify_now()` một lần đầu `setup_main` (kể cả `--check-only`). `DENY` ⟹ chỉ kiểm phiên bản, kết quả `accountsSkipped: true` kèm lý do, không coi là lỗi cài đặt. `ALLOW` ⟹ chỉ `_login` / đọc tài khoản của công cụ được phép ∩ được chọn |
+| B | `desktop_setup` `_probe` trước `_login`; `check_accounts`; `desktop_accounts.guarded_accounts_check` | `verify_now()` một lần đầu `setup_main` (kể cả `--check-only`). `DENY` ⟹ chỉ kiểm phiên bản, kết quả `accountsSkipped: true` kèm lý do, không coi là lỗi cài đặt. `ALLOW` ⟹ chỉ `_login` / đọc tài khoản của công cụ được phép ∩ được chọn. `setup_main` giữ **một** lần `.Setup` từ `verify_now()` tới sau lần ghi `desktop-setup.json` cuối cùng (hiện `ensure_clis` nhả khóa rồi mới đọc tài khoản và ghi, nên một lượt cũ có thể ghi dữ liệu của người trước sau khi đã xóa); ngay trước lần ghi cuối `check_cached` với vé, `DENY` ⟹ ghi bản không có tài khoản |
 | C | `desktop_worker.refresh_main` | `verify_now()` trước `_account_block` |
 | D | `scripts/scheduled_upload.ps1` nhánh bản nguồn | Thay hai lệnh bằng **một** lệnh mới `scheduled-run --state DIR`, chạy cùng ba bước của A |
 | E | `scripts/agy_invocation_hook.py` | `check_cached(["antigravity"], "AGY_HOOKS")` trước khi đọc transcript hay mở ledger; `DENY` ⟹ thoát 0, không ghi ledger hay `hook.log`. Kiểm lại ngay trước `COMMIT` |
 | F | `scripts/agy_cli_statusline.py` | Như E cho phần ghi; **vẫn chạy** statusLine cũ của người dùng (`--previous`) và trả đúng đầu ra của nó |
-| G | `agy_account_usage._watch` | Kiểm mỗi vòng; `DENY` ⟹ **đóng ledger**, không đọc tài khoản / transcript, chờ vòng sau |
+| G | `agy_account_usage._watch` | Kiểm mỗi vòng, vòng dài nhất 2 giây; `DENY` ⟹ **đóng ledger và nhả tệp khóa** `antigravity-account-usage.lock`, không đọc tài khoản / transcript, chờ vòng sau; được phép lại ⟹ lấy khóa rồi mới mở ledger. Chỉ đóng ledger thì tệp khóa vẫn mở và `R` không xóa sạch được |
 | H | `claude_otel` | Không mở DB khi khởi động bộ nhận; mở ở lần ghi đầu tiên được phép. `do_POST`: sau khi xác thực token cục bộ, `check_cached(["claude"], "CLAUDE_TELEMETRY")`; `DENY` ⟹ đọc bỏ thân request, trả **200** rỗng, không ghi (trả lỗi sẽ khiến Claude gửi lại sau) |
 | I | `local-report`: dọn theo hạn lưu, ảnh chụp tài khoản, Claude Enterprise | `verify_now()` trước tất cả; chỉ chạy cho công cụ được phép ∩ được chọn |
-| J | `provider-status`, `doctor`, `antigravity-account-watch`, `hooks-check`, `hooks-install` / sửa hook (hiện mở ledger ở `install_agy_invocation_hooks.py:227–229`), `--self-test` của hook | `verify_now()` trước; `DENY` ⟹ mã thoát theo bảng mã `be_uploader` (chưa ghi danh: 2), không tạo tệp DB |
+| J | `provider-status`, `doctor`, `antigravity-account-watch`, `hooks-check`, `hooks-install` / sửa hook (hiện mở ledger ở `install_agy_invocation_hooks.py:227–229`), `--self-test` của hook | `verify_now()` trước; `DENY` ⟹ mã thoát theo bảng mã `be_uploader` (chưa ghi danh: 2), không tạo tệp DB. Kiểm nằm **trong** `install_agy_invocation_hooks.run` nên gọi thẳng script cũng qua cổng; `--uninstall` không qua cổng. Phần ghi của lượt cài (ledger, cấu hình hook) chạy dưới `state.lock` sau `check_cached` với vé. `setup.ps1` gặp `DENY` ở bước hook hoặc `doctor` ⟹ in *chưa ghi danh, bỏ qua bước này* rồi đi tiếp, không coi là lỗi cài đặt |
 | K | Trước mỗi lô gửi và trước ghi HTML | `check_cached` với vé của lượt; `DENY` ⟹ bỏ ảnh chụp |
 | L | Lệnh thử nghiệm đọc dữ liệu thật: `run`, `once`, `canary`, `validate`, `agy-census`, `receiver`, `receiver-report`, `status`, `cleanup` (kho prototype), `scripts/schema_probe.py` | **Tắt**: trả `command_disabled`, mã thoát 2, không đọc gì. Hàm bên trong giữ cho test dùng dữ liệu tổng hợp |
 
 Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `desktop_cli.py` và tệp chạy được trong `scripts/`, với nhãn "qua cổng / tắt / không đọc dữ liệu thật". Có đường đọc ngoài bảng ⟹ thêm cổng và ghi GAP.
 
-**Lọc nguồn trước khi đọc:** chỉ giữ nguồn thuộc *công cụ được phép ∩ công cụ người dùng chọn*, lọc **trước** mọi bước tìm kho, tìm tài khoản, dọn hạn lưu. Antigravity: chỉ store `agy-cli`; `agy-app` không được duyệt, kể cả ở watcher, callback và `_discover_accounts`. Nguồn BE không quản lý (Gemini, Command Code, OpenCode) không được mở khi chạy dữ liệu thật; lớp đọc và test của chúng giữ nguyên.
+**Lọc nguồn trước khi đọc:** chỉ giữ nguồn thuộc *công cụ được phép ∩ công cụ người dùng chọn*, lọc **trước** mọi bước tìm kho, tìm tài khoản, dọn hạn lưu. Antigravity: chỉ store `agy-cli`; `agy-app` không được duyệt, kể cả ở watcher, callback và `_discover_accounts`. Nguồn BE không quản lý (Gemini, Command Code, OpenCode) không được mở khi chạy dữ liệu thật; lớp đọc và test của chúng giữ nguyên. Luật này áp cả cho chỗ **tự dò và tự thêm nguồn** ở `setup.py` (`discover`, `write_setup_config`, `complete_agy_profile_sources`) và cho tệp cấu hình đã có từ bản cũ: cấu hình của lượt chạy được lọc lần cuối sau mọi bước tự thêm, ngay trước khi đọc.
 
-**Chặn theo mốc ghi danh:** mọi đường đọc dữ liệu thật dùng `since = max(since của cấu hình, acceptFromAt)`: báo cáo tại máy (hiện đọc 30 ngày), bản xem hội thoại (3 ngày), callback, sự kiện OTel đến trễ (bỏ sự kiện trước mốc). Nhờ vậy lịch sử gốc của người giữ trước, dù còn trên cùng hồ sơ Windows, không vào báo cáo của người sau. Bản ghi **không có** thời điểm ⟹ bỏ.
+**Chặn theo mốc ghi danh:** mọi đường đọc dữ liệu thật dùng `since = max(since của cấu hình, acceptFromAt)`: báo cáo tại máy (hiện đọc 30 ngày), bản xem hội thoại (3 ngày), callback, sự kiện OTel đến trễ (bỏ sự kiện trước mốc). Nhờ vậy lịch sử gốc của người giữ trước, dù còn trên cùng hồ sơ Windows, không vào báo cáo của người sau. Bản ghi **không có** thời điểm ⟹ bỏ. Áp cả cho số theo **tài khoản** trong báo cáo (Claude Enterprise, ảnh chụp tài khoản Codex, ledger Claude, ledger Antigravity, kiểm hook): số đã gộp mà không tách được phần trước mốc thì **không hiện** — ngày chứa mốc trong bảng theo ngày của nhà cung cấp, và tổng cả đời `lifetimeTokens` của Codex.
 
 **Loại credential:** phiên không cho biết loại. Sau khi ghi danh, trước lần đọc đầu tiên, Tool gửi một `POST /ai-usage-batches` thân `{}`, sau khi token đã lưu: guard kiểm loại **trước** khi kiểm thân. 403 `DEVICE.WRONG_COLLECTOR_KIND` ⟹ `INVALID`. **Chỉ** 422 `VALIDATION_ERROR` ⟹ đúng loại, ghi `kindConfirmed = true` cho `enrollmentId` này. 401 áp theo bảng trạng thái ở trên. Lỗi mạng, 429, 5xx, mã khác ⟹ chưa kết luận, `DENY`, thử lại trước lần đọc đầu tiên của lượt sau. Credential nâng cấp từ bản cũ (chưa có `kindConfirmed`) cũng phải qua bước này. Lần gửi thử không ghi dữ liệu usage; BE có thể ghi dấu lần đầu dùng secret (`credential-verifier.service.ts`), nên chỉ gửi sau khi token đã lưu bền.
 
 **Hiển thị:** báo cáo thật cũ chỉ mở được khi `state` là `ACTIVE` hoặc `STOPPED` **và** `enrollmentId` ba nơi trùng; trạng thái khác ⟹ nút xem báo cáo mở bản mẫu (`local-report --demo`).
+
+**Chủ của thư mục cài (P21):** `R/owner.json` = `{schema: 1, ownerKey}`, `ownerKey` = 24 ký tự hex đầu của SHA-256 SID Windows (cách `_instance_name` đang tính). Mọi điểm vào — app khay, `__main__.py`, `desktop_cli.py`, `install_agy_invocation_hooks.run` — kiểm tệp này **trước mọi thao tác khác với `R`**, kể cả mở `desktop.log`:
+
+| `R/owner.json` | Việc |
+| --- | --- |
+| chưa có | tạo bằng tệp tạm rồi đổi tên **không ghi đè** (mẫu `report.write_report`); hai tài khoản cùng tạo thì chỉ một bên thắng, bên thua đọc lại |
+| trùng người đang chạy | đi tiếp |
+| của người khác, hoặc tệp hỏng / không đọc được | `runtime_other_user`, mã 2: không đọc, ghi hay xóa gì trong `R`; app khay hiện *Thư mục này đang dùng cho tài khoản Windows khác. Hãy giải nén một bản riêng cho bạn.* |
+
+`--help` và `--version` không cần kiểm. Bộ ghi nền (E–H) và cả hai mức của cổng chỉ **kiểm**, không tạo; không trùng ⟹ `DENY`. Bộ gỡ cũng kiểm và từ chối như trên. `R` từ bản cũ chưa có tệp này: người mở đầu tiên thành chủ; dữ liệu cũ trong đó vẫn bị cổng chặn và bị xóa khi ghi danh hoặc nâng cấp. Tệp thuộc danh sách giữ, còn nguyên sau *Gỡ ghi danh*; gỡ cài đặt xóa nó sau cùng, sau `be-binding.json`. Kiểm này không thay quyền truy cập tệp của Windows: `docs/RUNBOOK-IT.md` khuyên giải nén vào thư mục trong hồ sơ của nhân viên.
 
 ### 3.2. Hỏi trước khi thay đổi máy (gói T1b)
 
@@ -132,20 +143,28 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
 | Hàm | Việc |
 | --- | --- |
 | `close_enrollment(B, enrollmentId)` | Dưới `state.lock`, chỉ khi `enrollmentId` ở `B` đúng là lần được chỉ định: `state = CLOSED`, `epoch` mới. Mọi callback, vé, yêu cầu chờ mất hiệu lực. Bộ ghi kiểm và ghi dưới cùng khóa này, nên khi hàm trả về không còn lần ghi nào đang dở. Khác ⟹ không đổi gì |
-| `wipe_runtime(R, lease)` | Chỉ đổi `R`. Bên gọi đã giữ `.Setup` và `.Refresh` nên không còn tiến trình cài đặt hay worker nào đang chạy, và không có gì phải chờ. Hủy yêu cầu chờ / grant của broker; đóng bộ nhận OTel, watcher, `desktop.log`; xóa trạng thái tài khoản trong bộ nhớ; gỡ hook / statusLine và telemetry bằng hàm gỡ sẵn có; xóa **mọi thứ trong `R` trừ danh sách giữ**; liệt kê lại, còn sót ⟹ `wipe_incomplete` kèm tên tệp |
+| `wipe_runtime(R, lease)` | Chỉ đổi `R`. Bên gọi đã giữ khóa app khay, `.Setup` và `.Refresh` nên không còn tiến trình cài đặt, worker hay app khay khác đang chạy. Hủy yêu cầu chờ / grant của broker; app khay đóng bộ nhận OTel và `desktop.log` của chính nó (mở lại sau khi xong); lấy được tệp khóa của watcher trong 10 giây rồi nhả (watcher ở tiến trình khác tự nhả vì cổng đã `DENY`; watcher của bản cũ không nhả ⟹ `wipe_incomplete`); xóa trạng thái tài khoản trong bộ nhớ; gỡ hook / statusLine và telemetry bằng hàm gỡ sẵn có; xóa **mọi thứ trong `R` trừ danh sách giữ** (tệp đang bị giữ tạm, WinError 5 / 32, thử lại tối đa 2 giây); liệt kê lại, còn sót ⟹ `wipe_incomplete` kèm tên tệp |
+
+**Ai được xóa:** `desktop.log` do app khay mở suốt đời tiến trình, nên tiến trình khác không xóa được. Vì vậy:
+
+- Ghi danh, gỡ ghi danh trong app khay: chạy ngay trong app khay, chỉ khi không có lượt cài CLI, đăng nhập, kiểm hook hay cập nhật nào đang chạy; có ⟹ `collector_busy`.
+- `be-enroll`, `be-forget` từ dòng lệnh: lấy khóa app khay; app đang mở ⟹ `app_running`, mã 2, không đổi gì, hướng dẫn làm trong cửa sổ điều khiển hoặc thoát app.
+- Gắn lại và *Nâng cấp từ bản cũ*: app khay tự làm lúc khởi động, **trước** khi mở `desktop.log`. Worker do app khay gọi không tự xóa: trả `rebind_required`, app khay gắn lại rồi chạy lại lượt đó đúng một lần. Lượt chạy không có app khay (`scheduled-run`, dòng lệnh) tự lấy khóa app khay.
 
 `wipe_runtime` **nhận** khóa `refresh_lease` từ bên gọi, không tự lấy: khóa này không lấy lại được trong cùng tiến trình (`desktop_coordination.py:15–32`), tự lấy sẽ tự chờ 600 giây. Không theo symlink / junction (kiểm sẵn có `desktop_cleanup.py:34–90`).
 
 | Giữ lại trong `R` | Vì sao |
 | --- | --- |
-| `be-binding.json` | nhớ `B` và bước đang dở |
-| `desktop-setup-owned.json`, `desktop-setup-downloads/`, `desktop-setup-selected.json` | tệp cài CLI, không có dữ liệu nhân viên |
+| `owner.json`, `be-binding.json` | chủ của thư mục cài; nhớ `B` và bước đang dở |
+| `desktop-setup-selected.json` | đường dẫn CLI đã chọn, không có dữ liệu nhân viên |
 | `desktop-preferences.json`, `usage-blocked.json` | tùy chọn khởi động, phiên bản CLI bị chặn |
 | `antigravity-invocation-install.json`, `claude-telemetry.json` và bản sao lưu cấu hình | chỉ khi bước gỡ hook / telemetry **không** gỡ được; khi đó hàm trả `wipe_incomplete` |
 
+`desktop-setup-downloads/`, `desktop-setup-owned.json` và `desktop-git/` **cũng bị xóa**: chỉ là bộ cài, tải lại được, mà `output_dir` của báo cáo có thể trỏ vào bất kỳ thư mục con nào của `R` nên không được tin là sạch.
+
 **Không** xóa lịch sử gốc của ứng dụng AI (đã bị chặn bằng mốc ghi danh, §3.1).
 
-**Ghi danh** (`be_uploader.enroll`; app khay hiện **chưa có** màn này — T1c thêm ô địa chỉ máy chủ, ô mã, nút *Ghi danh* và *Gỡ ghi danh*, `B` mặc định của lịch), giữ `.Setup` và `.Refresh` từ đầu tới cuối:
+**Ghi danh** (`be_uploader.enroll`; app khay hiện **chưa có** màn này — T1c thêm ô địa chỉ máy chủ, ô mã, nút *Ghi danh* và *Gỡ ghi danh*, `B` mặc định của lịch), giữ khóa app khay, `.Setup` và `.Refresh` từ đầu tới cuối:
 
 1. **Phân loại**, không ghi hay xóa gì (không dùng `failure_of` ở bước này):
 
@@ -168,11 +187,11 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
 4. `POST /device-enrollments`. Mã sai ⟹ báo lỗi, giữ nguyên trạng thái chờ.
 5. Lưu token dưới `state.lock`; gọi GET phiên và áp trạng thái; rồi gửi thử để kiểm loại credential (§3.1). Ghi `kindConfirmed = true` là lần ghi **cuối cùng** và là điểm hoàn tất ghi danh: trước nó, chạy lại luôn vào bước 5; sau nó, lần ghi danh đã xong.
 
-**Bản cài khác hoặc bản cũ:** mọi lượt chạy đọc binding **trước** khi lấy `.Refresh`; cần gắn lại thì lấy `.Setup` → `.Refresh` (chờ tối đa 10 giây, hết giờ ⟹ `collector_busy`), kiểm lại binding và ID dưới hai khóa, dọn và gắn, nhả cả hai, rồi mới vào lượt chạy bình thường. Đã giữ `.Refresh` mới thấy lệch ⟹ dừng lượt `rebind_required`, nhả khóa, làm lại từ đầu **một** lần; không lấy `.Setup` khi đang giữ `.Refresh`. `wipe_runtime` trả `wipe_incomplete` ⟹ dừng: giữ binding cũ, **không** thêm `R` vào `runtimes`, không ghi binding mới, cổng vẫn `DENY`. Điều kiện gắn lại: `enrollmentId` trong `be-binding.json` thiếu hoặc khác `B` ⟹ **chỉ** `wipe_runtime(R, lease)`, rồi dưới `state.lock` đối chiếu lại ID, thêm `R` vào `runtimes` **trước**, ghi binding **sau** (mất điện ở giữa ⟹ `R` có trong danh sách dọn mà cổng vẫn `DENY`); ngoài `runtimes`, `B` không đổi. **Nâng cấp từ bản cũ** (credential có token, chưa có `enrollment_id`): `wipe_runtime(R)`, rồi dưới `state.lock`: tạo ID mới; ghi `collection-state.json` `NOT_ENROLLED` (có `runtimes = [R]`); ghi binding; xóa checkpoint cũ; ghi `enrollment_id` vào credential **cuối cùng**; sau đó như bước 5. Mất điện trước lần ghi cuối ⟹ credential vẫn thiếu `enrollment_id` nên lượt sau nhận ra và làm lại từ đầu với ID mới; sau lần ghi cuối ⟹ ba nơi trùng, `NOT_ENROLLED`, đi tiếp bước 5. Chủ ý dọn cả khi có thể vẫn là người cũ: bản cũ không ghi dữ liệu thuộc lần ghi danh nào, và số gửi BE dựng lại được từ lịch sử gốc. Bộ ghi nền không tự dọn, chỉ `DENY`. Bản cài từ trước 5A chưa từng chạy lại thì không có trong `runtimes`; runbook IT nêu bước tìm và gỡ các bản này khi đổi người giữ.
+**Bản cài khác hoặc bản cũ:** mọi lượt chạy đọc binding **trước** khi lấy `.Refresh`; cần gắn lại thì tiến trình giữ khóa app khay lấy `.Setup` → `.Refresh` (chờ tối đa 10 giây, hết giờ ⟹ `collector_busy`), kiểm lại binding và ID dưới hai khóa, dọn và gắn, nhả cả hai, rồi mới vào lượt chạy bình thường. Đã giữ `.Refresh` mới thấy lệch ⟹ dừng lượt `rebind_required`, nhả khóa, gắn lại rồi làm lại từ đầu **một** lần; không lấy `.Setup` khi đang giữ `.Refresh`. `wipe_runtime` trả `wipe_incomplete` ⟹ dừng: giữ binding cũ, **không** thêm `R` vào `runtimes`, không ghi binding mới, cổng vẫn `DENY`. Điều kiện gắn lại: `enrollmentId` trong `be-binding.json` thiếu hoặc khác `B` ⟹ **chỉ** `wipe_runtime(R, lease)`, rồi dưới `state.lock` đối chiếu lại ID, thêm `R` vào `runtimes` **trước**, ghi binding **sau** (mất điện ở giữa ⟹ `R` có trong danh sách dọn mà cổng vẫn `DENY`); ngoài `runtimes`, `B` không đổi. **Nâng cấp từ bản cũ** (credential có token, chưa có `enrollment_id`): `wipe_runtime(R)`, rồi dưới `state.lock`: tạo ID mới; ghi `collection-state.json` `NOT_ENROLLED` (có `runtimes = [R]`); ghi binding; xóa checkpoint cũ; ghi `enrollment_id` vào credential **cuối cùng**; sau đó như bước 5. Mất điện trước lần ghi cuối ⟹ credential vẫn thiếu `enrollment_id` nên lượt sau nhận ra và làm lại từ đầu với ID mới; sau lần ghi cuối ⟹ ba nơi trùng, `NOT_ENROLLED`, đi tiếp bước 5. Chủ ý dọn cả khi có thể vẫn là người cũ: bản cũ không ghi dữ liệu thuộc lần ghi danh nào, và số gửi BE dựng lại được từ lịch sử gốc. Bộ ghi nền không tự dọn, chỉ `DENY`. Bản cài từ trước 5A chưa từng chạy lại thì không có trong `runtimes`; runbook IT nêu bước tìm và gỡ các bản này khi đổi người giữ.
 
 **Gỡ ghi danh** (`be-forget`): binding phải trùng `enrollmentId` trong tệp trạng thái của `B`, kể cả khi credential đã mất và `state = CLOSED` (lần trước dở); không trùng ⟹ chỉ `wipe_runtime`; `close_enrollment` → `wipe_runtime` cho mọi `R` trong `runtimes` → dưới `state.lock` xóa credential, checkpoint, `.be-*.tmp`, rồi `collection-state.json` **cuối cùng**. Mất điện giữa chừng ⟹ `state` còn `CLOSED`: gỡ lại thì dọn tiếp, nhập mã mới thì vào bước 2; **không** đường nào nối lại lần ghi danh cũ. Màn hình nhắc IT thu hồi trên hệ thống, vì credential phía BE còn hiệu lực tới khi IT thu hồi.
 
-**Gỡ cài đặt (P15):** `desktop_uninstall.uninstall` luôn xóa dữ liệu; bỏ lựa chọn giữ dữ liệu ở giao diện. Trước lần xóa đầu tiên ghi `uninstalling: true` vào `be-binding.json`; tệp này xóa **cuối cùng**, sau khi kiểm các mục đã vắng mặt.
+**Gỡ cài đặt (P15):** `desktop_uninstall.uninstall` luôn xóa dữ liệu; bỏ lựa chọn giữ dữ liệu ở giao diện. Trước lần xóa đầu tiên ghi `uninstalling: true` vào `be-binding.json`; tệp này xóa sau mọi mục khác, khi đã kiểm chúng vắng mặt; chỉ `owner.json` xóa sau nó.
 
 | Tình huống | Bước `credential` (chạy **trước** bước `data`) |
 | --- | --- |
@@ -183,7 +202,7 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
 
 ### 3.4. Gửi, biên nhận, gửi bù (gói T2)
 
-- **Chỉ usage (P12):** `upload()` không dựng, không gửi `ai-tool-status-snapshots`; không có cờ nào bật lại. Cờ `--no-status` vẫn được nhận và không có tác dụng. `be_status.py` và test giữ nguyên cho đợt sau. Báo cáo HTML tại máy vẫn hiện quota như cũ.
+- **Chỉ usage (P12, làm ngay ở T1a** để không mốc nào của gói 5A gửi trạng thái đăng nhập**):** `upload()` không dựng, không gửi `ai-tool-status-snapshots`; không có cờ nào bật lại. Cờ `--no-status` vẫn được nhận và không có tác dụng. `be_status.py` và test giữ nguyên cho đợt sau. Báo cáo HTML tại máy vẫn hiện quota như cũ.
 - **Cửa sổ** `[since, until)`: `since = max(acceptFromAt, 00:00 của (hôm nay − 13))`, `until = min(giờ hiện tại, acceptUntilAt)`, theo múi giờ của phiên; `acceptFromAt = null` hoặc `since ≥ until` ⟹ `empty_window`. **Cặp cần gửi** = mỗi (công cụ được chọn, ngày trong cửa sổ) chưa *đã xong*; hôm nay luôn cần gửi. Biên phải mở: sự kiện đúng `since` được đếm, đúng `until` không (đổi so sánh ở `store.py:83`, `validation.py:388`). Thu **một** lần từ ngày sớm nhất còn cặp cần gửi; request chỉ chứa các cặp cần gửi; chia lô ≤ 7 ngày theo thứ tự ngày tăng, gửi tuần tự, cùng `generatedAt`.
 - **Ngày biên:** chỉ gửi `COVERED` khi **trọn** ngày địa phương nằm trong cửa sổ; ngày đầu bắt đầu giữa ngày và ngày cuối chưa hết ⟹ hạ `COVERED` xuống `PARTIAL`, chỉ đếm sự kiện trong cửa sổ. BE từ chối cả ngày nếu sai (`ai-usage-day.policy.ts`, `INVALID_COVERAGE`).
 - **Biên nhận:** mỗi lô phải nhận đúng một kết quả cho mỗi ngày đã gửi, `outcome` thuộc ba giá trị của hợp đồng, `reasonCode` là một trong bốn mã của hợp đồng khi `REJECTED` và `null` ở hai kết quả còn lại. Thiếu, thừa, trùng hoặc lạ ⟹ dừng lượt `bad_receipt`; `done` của lô đó không đổi. Lô bị 413 chia đôi: mỗi nửa là một lô riêng, tự kiểm biên nhận và tự lưu checkpoint.
@@ -228,7 +247,7 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
 | có ngày được nhận, phần còn lại bị từ chối hoặc lỗi | *Đã gửi một phần*, liệt kê ngày đã nhận và ngày chưa; công cụ ghi là "đã gửi trong yêu cầu", không nói BE đã lưu từng công cụ |
 | chưa có ngày nào được nhận | *Báo cáo này chưa được gửi đi* |
 - **Thông báo cho nhân viên:** màn ghi danh, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md` nêu: từng kho lịch sử Tool đọc và ứng dụng nào ghi vào đó (P6); trường được gửi và không gửi; **email tài khoản AI được đọc và lưu tại máy, không gửi** (`QĐ-131i`); thay đổi cấu hình Claude / Antigravity; dừng, gỡ ghi danh, gỡ cài đặt làm gì.
-- **Runbook IT** `docs/RUNBOOK-IT.md` (Tool-SEP): đổi người giữ; nhân viên bị khóa tạm rồi mở lại ⟹ cấp mã ghi danh mới (P17), BE không đổi `acceptFromAt` khi cấp lại mã cho cùng đăng ký, nên usage trong lúc khóa vẫn được gửi bù như lúc mất mạng (tối đa 14 ngày); IT không muốn thu khoảng đó thì dừng thu rồi cho nhân viên xác nhận lại để có mốc mới; dừng thu; gỡ.
+- **Runbook IT** `docs/RUNBOOK-IT.md` (Tool-SEP): đổi người giữ, gồm ca đổi cả tài khoản Windows (gỡ bản cũ bằng tài khoản cũ; không vào được tài khoản đó thì xóa cả thư mục cài, xóa `%LOCALAPPDATA%\ai-collector-test` của hồ sơ cũ và thu hồi credential trên hệ thống); nhân viên bị khóa tạm rồi mở lại ⟹ cấp mã ghi danh mới (P17), BE không đổi `acceptFromAt` khi cấp lại mã cho cùng đăng ký, nên usage trong lúc khóa vẫn được gửi bù như lúc mất mạng (tối đa 14 ngày); IT không muốn thu khoảng đó thì dừng thu rồi cho nhân viên xác nhận lại để có mốc mới; dừng thu; gỡ.
 
 ## 4. Làn B — BE
 
@@ -285,8 +304,8 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | --- | --- | --- | --- | --- | --- |
 | VD-1 | T1a | phiên `AWAITING_ACKNOWLEDGEMENT` | bấm cập nhật; bấm gửi; chạy `desktop-setup` và `desktop-setup --check-only` | cả bốn: chỉ có lệnh kiểm phiên bản CLI; không `auth status` / `login status`, không mở tệp lịch sử, không tạo hay mở SQLite, không HTML. Thêm: gọi thẳng `refresh_main` với phiên `ACTIVE` giả ⟹ `verify_now` chạy **trước** lần đọc tài khoản đầu tiên | C |
 | VD-1b | T1a | chưa ghi danh | `local-report --config`; `local-report --demo`; từng lệnh ở hàng L | lệnh đầu mã thoát 2, không mở tệp; lệnh hai tạo báo cáo mẫu; hàng L: `command_disabled`, mã 2 | U |
-| VD-1c | T1a | `ACTIVE`, `allowedTools` chỉ `CODEX`, người dùng chọn cả ba | cập nhật báo cáo | chỉ mở kho Codex; không dọn hạn lưu của ledger khác, không duyệt `agy-app`, không gọi Claude Enterprise | C |
-| VD-1d | T1a (báo cáo, hội thoại), T1b (OTel) | `acceptFromAt` 20/12 09:00; kho Codex và Claude có phiên 10/12 và 21/12; OTel nhận sự kiện 19/12 đến trễ | cập nhật báo cáo; dựng bản xem hội thoại; ở T1b gửi một export OTel tổng hợp mang sự kiện 19/12 tới bộ nhận | chỉ có dữ liệu từ 20/12 09:00; sự kiện 19/12 không vào ledger | C |
+| VD-1c | T1a | `ACTIVE`, `allowedTools` chỉ `CODEX`, người dùng chọn cả ba | cập nhật báo cáo | chỉ mở kho Codex; không dọn hạn lưu của ledger khác, không duyệt `agy-app`, không gọi Claude Enterprise. Biến thể, cho thêm `ANTIGRAVITY_CLI`: (a) lần đầu chưa có `local-report.json`; (b) có sẵn tệp cấu hình bản cũ mang `agy-app`, Command Code, OpenCode; kho của cả ba đều tồn tại ⟹ không mở và không dò kho nào trong ba kho đó | C |
+| VD-1d | T1a (báo cáo, hội thoại), T1b (OTel) | `acceptFromAt` 20/12 09:00; kho Codex và Claude có phiên 10/12 và 21/12; OTel nhận sự kiện 19/12 đến trễ | cập nhật báo cáo; dựng bản xem hội thoại; ở T1b gửi một export OTel tổng hợp mang sự kiện 19/12 tới bộ nhận | chỉ có dữ liệu từ 20/12 09:00; sự kiện 19/12 không vào ledger. Báo cáo tài khoản, dữ liệu giả có số ngày 10, 20 và 21/12: Claude Enterprise được hỏi từ `starting_at` 21/12 00:00Z; ảnh chụp Codex chỉ có ngày 21/12, `lifetime_tokens` = `null`; ledger Claude và Antigravity chỉ có sự kiện từ mốc | C |
 | VD-1e | T1a | `verify_now()` đã gửi GET; trước khi có trả lời, luồng khác ghi `STOPPED` (`epoch` mới) | GET cũ trả `ACTIVE` | kết quả bị bỏ, hỏi lại; `state` không quay về `ACTIVE` nếu lần hỏi lại trả `COLLECTION_STOPPED` | U |
 | VD-1g | T1a | `ACTIVE`, `autoSend` có; (a) `verify_now()` đã gửi GET, người dùng tắt tự gửi, rồi GET trả `ACTIVE`; (b) vé đã cấp, GET mới trả `allowedTools` bớt Claude; (c) token trên đĩa đã đổi, rồi áp kết quả của lời gọi dùng token cũ: xoay token / GET 401 `REVOKED`; (d) tệp trạng thái ghi trước khi khởi động lại, tick mới nhỏ hơn mọi tick cũ, GET trả `ACTIVE`; (e) `kindConfirmed` chưa có; (f) `R` không có trong `runtimes`; (g) xác nhận cách đây 8 tháng, hai lần GET cách nhau 5 phút trả hai `acceptFromAt` khác nhau; (h) vé mang mốc 20/12, GET mới trả mốc 22/12 09:00 | áp kết quả; hỏi cổng | (a) `autoSend` vẫn tắt; (b) `epoch` mới, vé cũ `DENY`; (c) không ghi, credential còn nguyên; (d) được áp, `ALLOW`; (e), (f) cả hai mức `DENY`; (g) `epoch` không đổi, vé cũ vẫn `ALLOW`; (h) `epoch` mới, vé cũ `DENY` | U |
 | VD-2 | T1 | `STOPPED` đã lưu; tạo tiến trình mới; BE không gọi được | lượt gửi chạy | không đọc, không gửi; `state` vẫn `STOPPED`; credential còn | C |
@@ -300,9 +319,13 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | VD-7 | T1 | Codex thiếu cửa sổ quota | `--check-only`; app khay chọn "không"; chọn "có" | không logout; không logout, lượt gửi vẫn chạy; logout đúng một lần | U |
 | VD-7b | T1b | chưa trả lời nhóm nào; `ACTIVE`; đã chọn Antigravity và Claude; thiếu một CLI | app chạy 10 nhịp; rồi chỉ trả lời "có" cho `INSTALL_CLI` | lúc đầu không ghi `hooks.json`, `settings.json` của hai hãng, không khóa Run, không cài gì; sau đó chỉ cài CLI, **không** cấu hình telemetry | U |
 | VD-7c | T1 | hook đã cài từ bản cũ | trả lời "không" cho `AGY_HOOKS` | hook và statusLine được gỡ, statusLine cũ khôi phục | U |
-| VD-8 | T1c | máy có ghi danh của A; `R` có đủ loại tệp Tool từng ghi, thêm một báo cáo ở `output_dir` tùy chỉnh, một `.tmp-x.partial` và một tệp tên lạ; BE trả 401 `REVOKED` cho token A | B nhập mã mới; app chạy thêm một nhịp | tại lúc FakeBe nhận `POST /device-enrollments` và sau nhịp đó: `R` chỉ còn danh sách giữ (và tệp mới của B); `install_key`, `enrollment_id` mới; lịch sử gốc còn nguyên | C |
+| VD-8 | T1c | máy có ghi danh của A; `R` có đủ loại tệp Tool từng ghi, thêm một báo cáo ở `output_dir` tùy chỉnh, một `.tmp-x.partial`, một tệp tên lạ, và một báo cáo HTML cùng `.partial` đặt trong `desktop-setup-downloads/`; BE trả 401 `REVOKED` cho token A | B nhập mã mới; app chạy thêm một nhịp | tại lúc FakeBe nhận `POST /device-enrollments` và sau nhịp đó: `R` chỉ còn danh sách giữ (và tệp mới của B); `install_key`, `enrollment_id` mới; lịch sử gốc còn nguyên | C |
 | VD-8b | T1c | (a) token A còn hợp lệ; (b) BE trả 401 `DEVICE.CREDENTIAL_INVALID`; (c) BE không gọi được | nhập một mã bất kỳ | `already_enrolled` / `credential_invalid` / `retry_later`; cả ba: **không** gọi `POST /device-enrollments`, không dọn `R`, credential và dữ liệu còn nguyên | C |
 | VD-8c | T1 | như VD-8, một tệp SQLite bị khóa không xóa được | B nhập mã | `wipe_incomplete`, nêu tệp; không gửi mã | U |
+| VD-8j | T1a (từ chối), T1c (gỡ) | `R/owner.json` của tài khoản Windows A, `R` có báo cáo của A; biến thể (a) tệp chưa có, hai tiến trình của A và B cùng tạo; (b) tệp hỏng | B mở app khay, chạy `local-report --demo`, `desktop-setup`, `be-enroll`, `hooks-install`; T1c: chạy bộ gỡ | mọi lệnh `runtime_other_user`, mã 2; không tệp nào trong `R` bị mở (trừ `owner.json`), tạo, sửa hay xóa; không gọi BE; (a) đúng một bên thành chủ, bên kia bị từ chối; (b) từ chối như trên | U + W |
+| VD-8k | T1c | (a) app khay đang mở, chạy `be-enroll` ở dòng lệnh; (b) app khay bản mới khởi động trên `R` của bản cũ, `desktop.log` cũ có nội dung; (c) app khay đang mở, worker trả `rebind_required`; (d) trong app khay, đang có lượt kiểm hook, bấm *Ghi danh* | như cột trước | (a) `app_running`, không đổi gì, không POST; (b), (c) `R` chỉ còn danh sách giữ và tệp mới, kể cả `desktop.log` cũ đã mất, lượt chạy lại đúng một lần; (d) `collector_busy`, không đổi gì | U + W |
+| VD-8l | T1a (khóa), T1c (ghi danh) | `setup_main` của A đã xong phần CLI, dừng ở barrier trước `check_accounts` | B ghi danh | T1a: `.Setup` vẫn đang bị giữ tại barrier; T1c: ghi danh trả `collector_busy`, không xóa, không POST; thả barrier, A xong, B ghi danh lại ⟹ `desktop-setup.json` không còn dữ liệu của A | U |
+| VD-8m | T1b (nhả khóa), T1c (xóa) | `antigravity-account-watch` chạy ở **tiến trình riêng**, đang giữ ledger và tệp khóa; biến thể: tiến trình giữ tệp khóa mà không nhả (watcher bản cũ) | B ghi danh | watcher nhả cả hai tệp, `R` sạch rồi mới POST; watcher không tạo lại tệp nào khi còn `DENY`; biến thể: `wipe_incomplete`, nêu tệp khóa, không POST | U + W |
 | VD-8d | T1 | BE nhận mã nhưng mất phản hồi | nhập lại cùng mã, cùng máy chủ, mã còn hạn, secret chưa dùng lần nào | dùng lại đúng `Idempotency-Key`; ghi danh thành công. Biến thể mã đã hết hạn (24 giờ) ⟹ báo mã không hợp lệ, vẫn `NOT_ENROLLED` | C |
 | VD-8e | T1c | `R/be-binding.json` mang `enrollmentId` cũ, `B` có `enrollment_id` mới; (a) không ai giữ khóa; (b) một lượt ghi danh đang giữ `.Setup` và chờ `.Refresh`; (c) binding đổi giữa lần đọc nhanh và lúc worker lấy được `.Refresh`; (d) `R` có một tệp bị khóa | lượt cập nhật chạy | (a) xong trong vài giây; (b) không bên nào chờ nhau tới hết giờ; (c) phát hiện lệch sau khi có khóa, `rebind_required` rồi làm lại đúng một lần; (d) `wipe_incomplete`, binding và `runtimes` không đổi, `DENY`; mọi ca: `wipe_runtime` chỉ chạy khi giữ cả hai khóa, dữ liệu cũ bị xóa trước lần đọc đầu tiên; `B` (trạng thái, `epoch`, checkpoint) **không đổi**, trừ `runtimes` có thêm `R` | U |
 | VD-8f | T1c | tiến trình bị giết sau **từng** lần ghi / xóa của bước 2–5 và của *Nâng cấp từ bản cũ*, gồm: ngay sau khi ghi credential chưa token, trước khi ghi trạng thái và binding; sau khi BE đã commit POST nhưng chưa có phản hồi; sau khi lưu token; sau khi áp GET phiên; sau khi BE trả lời lần gửi thử nhưng chưa ghi `kindConfirmed` | chạy lại (nhập cùng mã khi còn cần) | luôn tới được ghi danh xong; trước POST, ba nơi mang cùng `enrollmentId` và checkpoint cũ đã xóa; ca token đã lưu không đòi mã mới và không báo `already_enrolled`; không lúc nào cổng `ALLOW` khi `R` còn dữ liệu của người cũ; biến thể: giữa lần khởi động lại và lần nhập lại có một `be-session` nhận `ACTIVE` ⟹ cổng vẫn `DENY`, ghi danh vẫn đi tiếp bước 5 | U |
@@ -323,7 +346,7 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | VD-14 | T2 | đồng hồ 22/12 đúng 00:00:00, `acceptFromAt` 19/12 00:00, `acceptUntilAt = null` ⟹ cần gửi 19, 20, 21/12 | FakeBe **cố ý** trả (BE thật không trả mã này cho cửa sổ trên; ca này thử xử lý biên nhận): `ACCEPTED`, `REJECTED OUTSIDE_WINDOW`, `ACCEPTED` | `PARTIAL`, mã thoát 7 tới tận trạng thái app khay, liệt kê ngày + lý do, `uploaded` không phải `true`; cả ba ngày đã xong | C |
 | VD-14b | T2 | như VD-14, ngày 20/12 `REJECTED INVALID_COVERAGE` | kết thúc; chạy lại, BE nhận | 19 và 21/12 đã xong; lượt sau chỉ gửi **20/12** | C |
 | VD-15 | T2 | phiên chỉ cho Codex; người dùng chọn ba công cụ | một lượt gửi | chỉ mở lịch sử Codex | C |
-| VD-15b | T2 | phiên cho cả ba | một lượt gửi | FakeBe không nhận `POST /ai-tool-status-snapshots`; HTML vẫn có quota | C |
+| VD-15b | T1a | phiên cho cả ba | một lượt gửi | FakeBe không nhận `POST /ai-tool-status-snapshots`; HTML vẫn có quota | C |
 | VD-16 | T2 | kho Codex có phiên CLI, phiên extension và phiên Desktop; kho Claude có phiên CLI và phiên extension | một lượt | mỗi công cụ đếm đủ các phiên, không trùng. Không dựng được fixture đúng định dạng cho một ứng dụng ⟹ GAP, không đoán | U |
 | VD-16b | T2 | hai kho của một công cụ: một đọc được 5 response, một lỗi; biến thể đọc được 0 | dựng ngày | `PARTIAL` 5; `NOT_OBSERVABLE` 0 / 0 | U |
 | VD-16c | T2 | đồng hồ và cửa sổ như VD-14; kho Codex tổng hợp đọc qua **hàm đọc thật**: (a) log sớm nhất còn lại là 21/12 (19 và 20/12 đã bị xóa); (b) còn log 19 và 21/12, không có sự kiện 20/12; (c) cả kho không tồn tại (`missing-store`) | kết thúc | (a) 19 và 20/12 gửi `PARTIAL` 0, `missing` = hai ngày đó, hiện trên màn hình; (b) 20/12 gửi `COVERED` 0, `missing` rỗng; ở (a) chạy thêm một lượt sau biên nhận: hai ngày vẫn trong `missing`; phục hồi log rồi chạy nữa: gửi số đủ, hết `missing`; (c) cả ba ngày trong `missing`, kể cả khi công cụ khác gửi được; chỉ có công cụ này ⟹ `NOTHING_TO_SEND` | U |
@@ -356,6 +379,8 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | MUT-1c | Bỏ so `epoch` khi ghi kết quả GET | VD-1e |
 | MUT-1d | Lọc công cụ sau bước dọn hạn lưu | VD-1c |
 | MUT-1e | Áp GET ghi đè `autoSend` / không sinh `epoch` khi `allowedTools` đổi / áp kết quả không so token đã gửi / so thứ tự bằng tick / bỏ `kindConfirmed` / bỏ kiểm `runtimes` / không sinh `epoch` khi `acceptFromAt` đổi / bỏ ngoại lệ 31 ngày | VD-1g (a) / (b) / (c) / (d) / (e) / (f) / VD-1g(h) / VD-1g(g) |
+| MUT-1f | Bỏ lần lọc cuối cấu hình của lượt chạy / để `complete_agy_profile_sources` thêm `agy-app` | VD-1c (b) / (a) |
+| MUT-1g | Một bộ đọc tài khoản dùng lại cửa sổ 30 ngày của nó (làm lần lượt cho từng bộ) / giữ `lifetimeTokens` | VD-1d |
 | MUT-2 | Ghi HTML trước khi có kết quả gửi | VD-3 |
 | MUT-3 | Gọi `_login` trước cổng | VD-1 |
 | MUT-4 | Lỗi mạng ghi đè `STOPPED` | VD-2 |
@@ -381,6 +406,11 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | MUT-8l | Bước 2 chỉ dọn `R` hiện tại | VD-8h |
 | MUT-8m | Coi mọi 4xx của lần gửi thử là đúng loại | VD-8i(c) |
 | MUT-8n | Ghi binding trước `runtimes` / nâng cấp ghi `enrollment_id` vào credential trước / gỡ cài đặt bỏ `wipe_runtime` cho chính `R` | VD-8h(ii) / VD-8f / VD-9(d) |
+| MUT-8o | `setup_main` nhả `.Setup` trước `check_accounts` | VD-8l |
+| MUT-8p | `DENY` chỉ đóng ledger, không nhả tệp khóa của watcher | VD-8m |
+| MUT-8q | Bỏ kiểm `owner.json` ở app khay / dòng lệnh / bộ gỡ; hoặc coi tệp hỏng là chưa có | VD-8j; VD-8j(b) |
+| MUT-8r | `be-enroll` không lấy khóa app khay / worker tự xóa thay vì trả `rebind_required` | VD-8k (a) / (c) |
+| MUT-8s | Đưa `desktop-setup-downloads/` trở lại danh sách giữ | VD-8 |
 | MUT-9 | Bỏ chia lô 7 ngày | VD-10, VD-11(a) |
 | MUT-10 | Ghi `done` trước biên nhận | VD-12, VD-13 |
 | MUT-10b | Một mốc chung cho mọi công cụ | VD-12b |
@@ -418,10 +448,10 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | Gói | Nội dung | VD | Phụ thuộc |
 | --- | --- | --- | --- |
 | T0 | Fixture, **giữ nguyên hành vi** (luật gộp và 409 của §4.3 trong `FakeBe` thêm ở T2): `FakeBe` có tùy chọn dựng biên nhận từ request (`callable(request)` sẵn có); nguồn, model và allowlist của `test_desktop_integration.py` cùng là Codex. Kỳ vọng cũ bị SPEC đổi thì sửa ở gói làm đổi hành vi: báo cáo khi BE từ chối (T1a), tự logout (T1b), biên nhận thiếu và mã thoát (T2); mỗi chỗ ghi `SPEC <mục>: <cũ> ⟹ <mới>` | — | — |
-| T1a | `collection_policy.py`, hai tệp trạng thái, đường A–D, I–L, lọc nguồn, chặn theo mốc, tách thu / gửi / ghi HTML, hiển thị | 1 → 1g, 2, 3 (T1a), 6 (T1a), 6b | T0 |
-| T1b | Hook, statusLine, watcher, OTel; hỏi theo nhóm; logout | 1d (OTel), 4, 5, 5b, 5c, 7, 7b, 7c | T1a |
-| T1c | Xóa dữ liệu, ghi danh, gỡ ghi danh, gỡ cài đặt | 8 → 8i, 9 | T1b |
-| T2 | Gửi bù, biên nhận, checkpoint, gộp kho, chỉ usage, đưa kết quả qua các tầng | 3 (T2), 10 → 16c | T1c |
+| T1a | `collection_policy.py`, hai tệp trạng thái, đường A–D, I–L, chủ thư mục cài, lọc nguồn, chặn theo mốc, chỉ gửi usage, tách thu / gửi / ghi HTML, hiển thị | 1 → 1g, 2, 3 (T1a), 6 (T1a), 6b, 8j (T1a), 8l (T1a), 15b | T0 |
+| T1b | Hook, statusLine, watcher, OTel; hỏi theo nhóm; logout | 1d (OTel), 4, 5, 5b, 5c, 7, 7b, 7c, 8m (T1b) | T1a |
+| T1c | Xóa dữ liệu, ghi danh, gỡ ghi danh, gỡ cài đặt | 8 → 8m, 9 | T1b |
+| T2 | Gửi bù, biên nhận, checkpoint, gộp kho, đưa kết quả qua các tầng | 3 (T2), 10 → 16c (trừ 15b; 12f chỉ (a)(b)) | T1c |
 | T3 | Tự gửi, `scheduled-run` của lịch, HTML, thông báo, runbook | 6 (T3), 12f (T3), 17 → 19 | T2 |
 | B | §4 (4.3 làm **trước**, T2 cần để ghép thử) | 20 → 24, 26 → 26c, 27e | nhánh BE riêng từ `dev`; không chờ làn S (`D22-41`) |
 | E | Đầu–cuối trên máy thử (Owner mô phỏng máy công ty, BE chạy cục bộ) | 25 | T3, B |
@@ -439,6 +469,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
+| 0.9.4 | 22/12 | Theo `egm/11` và `D22-47`: P21 `owner.json`; ai được xóa `R` (khóa app khay, `desktop.log`); `.Setup` giữ suốt lượt cài; watcher nhả tệp khóa; bộ cài tải về không còn trong danh sách giữ; lọc nguồn ở `setup.py` và cấu hình cũ; mốc ghi danh cho số theo tài khoản; ngừng gửi trạng thái đăng nhập ngay ở T1a; VD-8j → 8m, MUT-1f, 1g, 8o → 8s |
 | 0.9.3 | 22/12 | Thêm `PLAN-5A.md`; đổi nơi đặt listener vì thư mục cũ chạm trần gate. Không đổi hành vi |
 | 0.9.2 | 22/12 | Theo `egm/09` (0 Critical, 3 Required, 3 Nit): tập công cụ **của lượt**; VD-1g(h) và MUT-1e giữ luật `epoch`; mili giây ở cả hai mốc của VD-12f; VD-12f (c)–(e) thuộc T3; mốc đổi bị chặn sớm xử lý như 409 |
 | 0.9.1 | 22/12 | Theo `egm/08` (0 Critical, 6 Required, 7 Nit): `counted` ghi trước POST; mốc trôi của máy quá 6 tháng không sinh `epoch` mới; đồng ý của lượt sau 409; hai câu SQL ở §4.3; VD-1g(g), 12c(d), 12f, 27e(g)(h); nơi phải sửa ở BE |

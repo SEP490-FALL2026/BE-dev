@@ -9,5 +9,7 @@
 | `07` | 0.8 | Codex sol, lượt 5 | 2 Critical, 7 Required; cùng gốc: Tool phải đoán số BE đang giữ | Owner chọn `D22-36`: BE giữ mức lớn nhất ⟹ 0.9 |
 | `08` | 0.9 | Opus, lượt 6 (`D22-38`) | 0 Critical, 6 Required | 0.9.1, `D22-39` |
 | `09` | 0.9.1 | Opus, lượt 7 | 0 Critical, 3 Required (làn T); làn B bắt đầu được | 0.9.2 |
+| `10` | PLAN 1.0 | Codex sol, readiness PLAN | chưa đạt | PLAN 1.1 |
+| `11` | PLAN 1.2 | Codex astra, 3 vòng chính | 5 Critical, 10 Required, 1 Nit; điều phối đối chiếu mã, đều đúng | SPEC 0.9.4, PLAN 1.3 |
 
 **Chưa có người thứ hai đọc:** phần sửa 0.9.1 ⟹ 0.9.2 (ba câu theo đúng câu sửa của `09`) chỉ có điều phối soát. Chưa có dòng nào được chạy thử trên mã; mọi kết luận dựa vào đọc mã.
