@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { App } from 'supertest/types';
@@ -50,6 +52,30 @@ const BUDGET_CYCLE_OPERATIONS = [
   ['budgetCycleUpdate', '200', false],
   ['budgetCycleOpen', '201', false],
 ] as const;
+
+const USAGE_RANGE_DESCRIPTION =
+  'Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).';
+
+describe('D4 R5 usage date range in exported OpenAPI', () => {
+  let exported: OpenAPIObject;
+
+  beforeAll(() => {
+    exported = JSON.parse(readFileSync(join(__dirname, '../../../openapi.json'), 'utf8')) as OpenAPIObject;
+  });
+
+  it.each(['usageOverviewList', 'usageEmployeeSoftwareList', 'usageEmployeeSoftwareGet'])(
+    'VD-21b describes both calendar-year bounds on %s',
+    (operationId) => {
+      const operation = Object.values(exported.paths).find((path) => path.get?.operationId === operationId)?.get;
+      const parameters = operation?.parameters?.flatMap((parameter) => ('$ref' in parameter ? [] : [parameter]));
+      for (const bound of ['from', 'to']) {
+        expect(
+          parameters?.find((parameter) => parameter.in === 'query' && parameter.name === bound)?.description,
+        ).toContain(USAGE_RANGE_DESCRIPTION);
+      }
+    },
+  );
+});
 
 function resolveSchema(document: OpenAPIObject, schema: SchemaLike | undefined): SchemaLike | undefined {
   if (!schema) return undefined;

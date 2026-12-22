@@ -1,5 +1,8 @@
 # PLAN Đợt 4 — bản 1.4 (đi cùng SPEC 1.4; SPEC mục số lớn thắng: §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14) — 17/12/2026
 
+> **21/12/2026 — làn S thay bằng `SPEC-S-2.0.md` §11–§12** (task, allowlist, bộ giao). Phần làn S của tệp này là lịch sử.
+
+
 > - SPEC thắng PLAN. **Chưa giao code:** D4-20 đã chốt A (`D16-BA`); readiness 0.8 (`egm/19`) không còn Blocker — 0.9 sửa 2 Major + 1 Minor; chờ một lượt readiness xác nhận 0.9 rồi soạn prompt, rồi prompt.
 > - Trên máy chỉ `be-quick-check`; integration, http, nightly, MUT chạy CI. Đổi DTO / mô tả / mã lỗi ⟹ cùng commit `pnpm openapi:export`; đổi route → controller → service ⟹ `pnpm arch:routes` và `docs/generated/routes.md`.
 > - Luật cứng: chép khối `../../templates/PROMPT-CODER-LUAT-CUNG.md` vào prompt. Thêm luật **của PLAN này**: cần sửa tệp ngoài cột "Tệp được sửa" của task ⟹ dừng task, ghi GAP, báo.
@@ -10,7 +13,7 @@
 
 | Làn | Điều kiện                   | SHA bắt đầu | Nhánh             | Tên migration |
 | --- | --------------------------- | ----------- | ----------------- | ------------- |
-| T   | Đợt 3 làn B merge vào `dev` | _(điền)_    | `feat/d4-chu`     | —             |
+| T   | Đợt 3 làn B merge vào `dev` | `4fc6f0cdc` | `feat/d4-chu`     | —             |
 | S   | Đợt 3b merge vào `dev`      | _(điền)_    | `feat/d4-doi-goi` | _(điền)_      |
 
 ## Làn T (Bảo) — chữ BE
@@ -68,3 +71,7 @@ Thứ tự S1 → S2 → S3 → S4. Mốc CI: sau S1; **một mốc chung sau S3
 - **Điều kiện bắt đầu**: SPEC §23.7 (một quy tắc chung cho SPEC, PLAN, hai prompt; ghi tập `(method, path, operationId)`).
 - **Tệp thêm**: S1 theo §23.6 (`Dockerfile`, `recovery-target.policy.ts` + `.spec.ts`, `migration-preflight.repo.ts`, `test/integration/installation/recovery-target-facts.integration-spec.ts`, mục recovery `docs/guides/containers.md`); S2 theo §23.1 (`role-right-grant.service.ts`, `assignment.repo.ts`, tệp integration VD-32), §23.2 (`licensing.extension-points.ts`, `provisioning-grant-completion.service.ts`, `in-place-switch-completion.service.ts`, `access-request-grant.listener.ts`, `seat-release.repo.ts`, `access-request.repo.ts` + spec completion / listener), §23.9 (`test/http/requests/access-request-get.http-spec.ts`); S3 theo §23.4 (`pending-in-place-switch.ts`, `machine-account.policy.ts` + `.spec.ts`, `machine-account.controller.ts`, `openapi.json`); S4 `test/integration/licensing/plan-switch-in-place-race.integration-spec.ts` (§23.2); T4 `test/http/platform/openapi-descriptions-d4.http-spec.ts`, T5 `usage-overview.policy.spec.ts` (§23.9).
 - **Roster MUT**: SPEC §23.8 (T: MUT-10, 11; S: MUT-1, 2, 3, 5, 6, 8, 12–19).
+
+## Sửa 1.5 (21/12/2026, SPEC §24)
+
+Giá trị giao, allowlist làn S, roster MUT và cổng khóa Request theo SPEC §24.1, §24.6, §24.10, §24.3 (thắng các bảng "Bắt đầu", "Làn S" và dòng PLAN:61 ở trên). `<SHA_T>` = `ae8d5b0cd` (làn T đã merge #281).

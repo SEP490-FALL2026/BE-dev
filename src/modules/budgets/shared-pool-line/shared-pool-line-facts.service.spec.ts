@@ -320,16 +320,32 @@ describe('SharedPoolLineFactsService', () => {
     });
   });
 
-  it('sums roleRightMinor across all lines of a multi-line subscription (MUT-16)', async () => {
+  it.each([
+    {
+      title: 'sums roleRightMinor across all lines of a multi-line subscription (MUT-16)',
+      roleRightSeatPrice: 6_200_000n,
+      expected: { roleRightMinor: 6_200_000n, idleCostMinor: 0n, unallocatedMinor: 6_200_000n },
+    },
+    {
+      title: 'VD-T5-N returns unknown role-right cost when its subscription line has no price',
+      roleRightSeatPrice: null,
+      expected: { roleRightMinor: null },
+    },
+  ])('$title', async ({ roleRightSeatPrice, expected }) => {
     const { service, periods, licensing } = build();
     const subscriptionId = 'sub-two-lines';
-    const makeLine = (extra: Partial<SubscriptionLineRecord>): SubscriptionLineRecord => ({
-      id: 'line-1',
+    // VD-T5-N supplies a missing price at the service boundary, although stored lines are typed as priced.
+    const makeLine = (
+      id: string,
+      planId: string,
+      monthlyUnitPriceMinor: bigint | null,
+    ): Omit<SubscriptionLineRecord, 'monthlyUnitPriceMinor'> & { monthlyUnitPriceMinor: bigint | null } => ({
+      id,
       organizationId: 'org-1',
       subscriptionId,
       workspaceId: 'ws-1',
-      planId: 'plan-1',
-      monthlyUnitPriceMinor: 3_100_000n,
+      planId,
+      monthlyUnitPriceMinor,
       minimumSeats: null,
       ledgerOpenedOn: '2026-12-01',
       renewedFromLineId: null,
@@ -337,7 +353,6 @@ describe('SharedPoolLineFactsService', () => {
       closedReason: null,
       createdAt: new Date('2026-12-01T00:00:00Z'),
       updatedAt: new Date('2026-12-01T00:00:00Z'),
-      ...extra,
     });
 
     licensing.getSeatsOfMonth.mockResolvedValue([
@@ -362,22 +377,12 @@ describe('SharedPoolLineFactsService', () => {
     ]);
     periods.linesOfSubscriptions.mockResolvedValue(
       new Map([
-        [
-          subscriptionId,
-          [
-            makeLine({ id: 'line-1', planId: 'plan-1', monthlyUnitPriceMinor: 3_100_000n }),
-            makeLine({ id: 'line-2', planId: 'plan-2', monthlyUnitPriceMinor: 6_200_000n }),
-          ],
-        ],
+        [subscriptionId, [makeLine('line-1', 'plan-1', 3_100_000n), makeLine('line-2', 'plan-2', roleRightSeatPrice)]],
       ]),
     );
 
     const [line] = await service.linesOfMonth('2026-12-01', subscriptionId);
 
-    expect(line).toMatchObject({
-      roleRightMinor: 6_200_000n,
-      idleCostMinor: 0n,
-      unallocatedMinor: 6_200_000n,
-    });
+    expect(line).toMatchObject(expected);
   });
 });

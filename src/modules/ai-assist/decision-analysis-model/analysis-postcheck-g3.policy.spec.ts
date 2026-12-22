@@ -1,7 +1,7 @@
 import type { AnalysisContextV2, AnalysisParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { postCheck } from './analysis-postcheck.policy';
 
-const baseContext = (reason: string): AnalysisContextV2 => ({
+const baseContext = (reason: string, toolName = 'TaskHive'): AnalysisContextV2 => ({
   requests: [
     {
       ref: 'R001',
@@ -12,7 +12,7 @@ const baseContext = (reason: string): AnalysisContextV2 => ({
       replyNote: null,
     },
   ],
-  facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'TaskHive' }],
+  facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: toolName }],
   relationTasks: [{ key: 'R001_F01', requestRef: 'R001', factId: 'F01' }],
   pairTasks: [],
   questionSlots: [{ slot: 'Q01', findingCode: 'DUP_HELD', requestRef: 'R001' }],
@@ -23,6 +23,13 @@ const parsed = (relation: 'CONSISTENT' | 'CONTRADICTS', quote: string): Analysis
   relations: { R001_F01: { relation, quote } },
   pairs: {},
   questions: { Q01: 'Bạn sẽ dùng phần mềm mới cho công việc nào?' },
+});
+
+it('VD-45b keeps CONSISTENT and the quote when "không chỉ" follows the held tool name', () => {
+  const reason = 'Tôi dùng ChartPulse không chỉ cho báo cáo tuần mà còn cho dashboard';
+  const res = postCheck(baseContext(reason, 'ChartPulse'), parsed('CONSISTENT', reason));
+
+  expect(res?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
 });
 
 describe('analysis postcheck VD-50..VD-50d (SPEC 0.6 §13.13)', () => {

@@ -1,6 +1,11 @@
-# PROMPT làn Neon — Đợt 4: làn S (đổi gói tại chỗ trong cùng thuê bao, R9) — SPEC 1.4, PLAN 1.4
+# PROMPT làn Neon — Đợt 4: làn S (đổi gói tại chỗ trong cùng thuê bao, R9) — SPEC 1.5, PLAN 1.4
 
-**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.4 > PLAN 1.4 > prompt này > skill > tài liệu repo. Trong SPEC: §23 > §22 > §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng mục số nhỏ; một câu ở §15–§19 thay câu tương ứng ở §0–§14). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
+> **21/12/2026 — prompt này hết hiệu lực; dùng `PROMPT-NEON-S-2.0.md`.**
+
+
+> **Giao 21/12/2026 (SPEC §24 — đọc TRƯỚC mọi mục khác):** `<SHA_S>` = `8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e`, `<N_OPENAPI>` = 511 (so **tập** operation), `<MIGRATION_D4>` = `20261231010600_licensing_in_place_plan_switch`, `<SHA_T>` = `ae8d5b0cd`. Ưu tiên: **§24 > §23 > §22 > …**. Allowlist dùng **§24.6** (một bản duy nhất); roster MUT dùng **§24.10**; MUT integration chạy máy, không push nhánh `mut/` (trừ khi máy không chạy được). Bước 5 và bước 7 dưới đây được §24.10 / §24.1 thay.
+
+**Thứ tự ưu tiên khi tài liệu khác nhau:** SPEC 1.5 > PLAN 1.4 > prompt này > skill > tài liệu repo. Trong SPEC: §24 > §23 > §22 > §21 > §20 > §19 > §18 > §17 > §16 > §15 > §0–§14 (mục số lớn thắng mục số nhỏ; một câu ở §15–§19 thay câu tương ứng ở §0–§14). Readiness: SPEC `egm/20-readiness-0.9-codex.md`; prompt `egm/21`–`egm/24` (đã sửa ở SPEC §20–§21 và prompt này).
 
 Bạn code **làn S** (task S1 → S4): đổi gói K2 sang một dòng khác của **cùng kỳ thuê bao** — quyền mới `N` ghi lúc mở tác vụ cấp, giữ seat đích qua cột `switch_source_assignment_id`, đổi xảy ra **lúc hoàn tất** (kết thúc `L` ở `completedOn`, hoàn cam kết gói cũ). Đây là **vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB, migration, hợp đồng lỗi). Làn T (Bảo) merge trước; làn S rebase lên `dev` sau khi T merge và sinh lại `openapi.json`.
 

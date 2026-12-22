@@ -1,5 +1,8 @@
 # SPEC Đợt 4 — Chữ hiển thị phía BE và đổi gói tại chỗ trong cùng thuê bao — bản 1.4 — 18/12/2026
 
+> **21/12/2026 — làn S thay bằng `SPEC-S-2.0.md`.** Mọi mục làn S của tệp này (§0–§2.2, §4–§24 phần làn S) là lịch sử, không dùng để code. Làn T đã merge (#281).
+
+
 > - **Trạng thái:** bản 0.5 — 0.4 sửa theo EGM 7 vòng của 0.3 (`egm/08` → `egm/14`, `D16-AY`, `D16-AZ`); 0.5 thêm §15 theo readiness `egm/15`; 0.6 thêm §16 theo `egm/16`; 0.7 thêm §17 theo `egm/17`; 0.8 thêm §18 theo `egm/18` — §18.1 Owner chọn A (`D16-BA`); 0.9 thêm §19 theo `egm/19`; readiness 0.9 đạt (`egm/20`); 1.0 thêm §20 theo readiness prompt `egm/21`–`egm/22`; 1.1 thêm §21 theo `egm/23` (`D17-C`); 1.2 thêm §21.6 theo `egm/24` (**mục số lớn hơn thắng mục số nhỏ hơn; §15–§21 thắng §0–§14**). Prompt: `PROMPT-BAO.md`, `PROMPT-NEON.md`.
 > - **Nền đã kiểm:** `origin/dev` `ff441d1aa`. Làn T bắt đầu sau khi Đợt 3 làn B merge; làn S bắt đầu sau khi Đợt 3b merge (cùng vùng `licensing/provisioning` và `license_assignments`). Điều phối điền SHA bắt đầu và tên migration ở PLAN §"Bắt đầu" trước khi giao.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → PLAN. Phạm vi `D16-AS`; R1–R5 theo `D16-AU`, `D16-AV`; R9 theo `D16-AN`, `D16-AT`, `D16-AW` (đổi lúc hoàn tất, được dùng migration), `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5).
@@ -500,6 +503,7 @@ MUT-4, MUT-7, MUT-9 của 0.3 bỏ (E5: VD-2, VD-5 (b), VD-14 (a) đã bắt). G
 | 0.7 | 17/12 | §17 theo readiness `egm/17`: thứ tự phân loại → kiểm §4.2 → holder bằng tài khoản `L`; helper dùng `AssignmentRepo`; barrier VD-17 loại `PID₁`; VD-14 (b) gia hạn hợp lệ; `completedOn` giữ mọi chỗ dùng ngày nghiệp vụ; PLAN S2–S4                                                                                                                                                                            |
 | 0.8 | 17/12 | §18 theo readiness `egm/18`: D4-20 (miền tài khoản `L`, chờ Owner), fixture gia hạn VD-14 (b), fixture unit `MEMBERS`, hai mốc thời gian VD-17                                                                                                                                                                                                                                                                 |
 | 0.9 | 17/12 | §19 theo readiness `egm/19` (không Blocker): fixture VD-29, fixture unit cấp có mua seat, `accountIdentifier` rỗng khi đổi tại chỗ                                                                                                                                                                                                                                                                             |
+| 1.5 | 21/12 | §24 giao làn S trên `8e28d5dc8` theo readiness `egm/28`: bộ giao, fixture vai VD-32, cổng khóa Request qua `GrantRequestGate` (không thêm dependency/mã lỗi), lịch VD-30(c)/MUT-19, hai đồng hồ VD-34, allowlist một bản, giữ hành vi #282, migration/recovery, hợp đồng lỗi + wire, roster MUT                                                                                                                |
 
 ## 15. Sửa 0.5 sau readiness 0.4 (`egm/15`; mục này thắng mọi mục trên)
 
@@ -868,3 +872,88 @@ T3 áp §22.1. Baseline có 33 khóa, dịch 27 và giữ sáu khóa AI. Bỏ h�
 ### 23.10. Dẫn chiếu báo cáo (thay câu mở đầu §22 "áp các khối … trừ chỗ mục dưới nói khác")
 
 Hai báo cáo EGM là bằng chứng đối chiếu. Coder thực hiện các chỉ dẫn được nêu đích danh trong §22 và PLAN Sửa 1.3. Điều kiện giao, integration và roster MUT áp §22.9. Bảo đọc thêm §20.1–§20.3 theo các thay thế của §22.1. Neon đối chiếu bảng đường đọc theo §4.7, §20.4, §21 và các bổ sung §22.2–§22.4. SPEC §22 có ưu tiên cao nhất trong gói 1.3.
+
+## 24. Sửa 1.5 — giao làn S trên `dev` `8e28d5dc8` (`egm/28`; 21/12/2026; thắng §23 và mọi mục trên)
+
+Readiness `egm/28-readiness-lane-s-8e28d5dc8-codex-sol.md` (Codex sol, chỉ đọc) trên SHA giao: 3 Critical, 7 Required. Điều phối kiểm từng điểm trên code `8e28d5dc8`. Mục này chỉ sửa phần làn S; làn T đã merge (#281). Câu nào ở §15–§23 trái với mục này thì mục này thắng. Không đổi luật nghiệp vụ.
+
+### 24.1. Bộ giao (thay §23.7 phần giá trị, PLAN "Bắt đầu", PROMPT-NEON "Điều kiện bắt đầu")
+
+| Giá trị                      | Đã kiểm                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<SHA_S>`                    | `8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e` (`origin/dev` 21/12)                                                                                         |
+| SHA tích hợp phải là tổ tiên | P1 `40584f259`, ledger M1/M2 `61860dbd3`, P2-Bảo `8dae2b7a2`, P2-Neon `efe5e9587`, T5 test `8ece91aa7`, làn T `ae8d5b0cd`, thôi vai lần nữa `8e28d5dc8` |
+| `<N_OPENAPI>`                | **511** operation; tập `(method, path, operationId)` ghi vào PROGRESS ở đầu làn, cuối làn so **bằng đúng** tập này (D4 không thêm route)                |
+| `<MIGRATION_D4>`             | `20261231010600_licensing_in_place_plan_switch` (sau M2 `20261231010500_licensing_role_right_flag`; M1/M2 có ở `scripts/verify/merged-migrations.txt`)  |
+| `<SHA_T>`                    | `ae8d5b0cd` (làn T đã merge #281)                                                                                                                       |
+| Gói 2 AI xong                | Bằng chứng: `docs/reviews/coordinator/2026-12-19/HANDOFF-CHAT-14.md` + BE tooling `014cf418a`; Gói 3 merge #280                                         |
+
+Nhánh: `git switch -c feat/d4-doi-goi 8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e`. Không rebase giữa làn; `dev` đổi ⟹ hỏi điều phối.
+
+### 24.2. VD-32 — fixture vai (Critical 1; thay §23.1 phần "Cho")
+
+DB chỉ cho **một** người giữ `SPENDING_APPROVER` hiệu lực, và `RoleRightGrantService` kiểm vai của **người nhận** lúc cấp. Mỗi ca dựng riêng, theo thứ tự:
+
+1. A (chưa giữ vai Người duyệt chi) có `L` (K2 kỳ P, tài khoản `a@corp.example`) theo VD-1; mở `N`; thu hồi xong `L` theo §4.4(ii); không có quyền kế nhiệm. Request `RQ-A`, `RQ-B` của A đã qua mọi bước duyệt trước bước 2.
+2. Gán vai `SPENDING_APPROVER` (qua `PUT /api/v1/app-users/{id}/role`, như fixture 3b) cho **B ở ca (a)**, cho **A ở ca (b)**. Chỉ một người giữ vai tại một thời điểm. Đổi vai bị từ chối vì Request còn mở của A ⟹ GAP, dừng ca (b), báo.
+3. X (IT Admin phụ trách dòng K2 thứ ba cùng kỳ P, khác dòng của `L` và `N`, còn seat trống) tải bằng chứng hợp lệ và gọi `roleRightGrant`:
+   - (a) người nhận B, `accountIdentifier = A@corp.example` ⟹ 409 `ROLE_RIGHT.IDENTIFIER_IN_USE`;
+   - (b) người nhận A, cùng body ngoài người nhận ⟹ 409 `ROLE_RIGHT.ALREADY_HELD` (thứ tự E3: `ALREADY_HELD` xét trước `IDENTIFIER_IN_USE`, cả hai dưới khóa kỳ; kể cả khi cả hai cùng khớp).
+4. Mỗi ca: không có Assignment mới; hoàn tất `N` trả 200.
+
+Hai mapping 409 role-right **đã có** (`role-right.http-errors.ts:57–60`, ví dụ `role-right.controller.ts:60–61`) ⟹ **không** sửa `role-right.http-errors.ts`. Giữ `personalOfPlan` và mapper insert. **MUT-17** bỏ đúng hai phép đọc E3 ở đường cấp theo vai ⟹ cả (a) và (b) đỏ vì trả 201.
+
+### 24.3. Cổng khóa Request lúc hoàn tất (Critical 2; thay §23.2 đoạn đầu)
+
+Không thêm dependency, không thêm mã lỗi:
+
+- `GrantRequestGate` (`licensing/public/licensing.extension-points.ts`) thêm `lockForInPlaceCompletion(tx, input: { requestId: string; sourceAssignmentId: string }): Promise<void>`. `ProvisioningGrantCompletion` gọi qua `this.gate` **đã có** (giữ 8 dependency), **sau** authorization, kiểm tác vụ hiện hành và khóa bằng chứng (3c), **trước** `InPlaceSwitchCompletion` khóa kỳ (6).
+- `AccessRequestGrantGate` (`requests/grant/access-request-grant.listener.ts`, đã có `repo` và `seats`) cài đặt: (1) lấy tập id Request bao phủ `L` qua method mới của `SeatReleaseService` dùng `SeatReleaseRepo.coverageOf({ requestIds: [], assignmentIds: [sourceAssignmentId] })`, hợp với `requestId` (`RQ-B`); (2) khóa cả tập trong **một câu** `SELECT … FROM access_requests WHERE id = ANY(…) ORDER BY id FOR UPDATE` (method mới của `AccessRequestRepo`); (3) đọc lại tập bao phủ dưới khóa; khác tập ở (1) ⟹ ném `TransientDatabaseError` (đường 503 thử lại sẵn có, `transaction-runner.ts`; giao dịch rollback toàn bộ, **không** tự retry trong server — đúng quy ước của runner).
+- `reportOutcome` của `RQ-B` dùng lại khóa đã lấy (khóa lại cùng hàng trong cùng giao dịch là no-op).
+- Lịch §8.1 hoàn tất tại chỗ: `employees` (1) → tác vụ cấp (3a) → authorization, kiểm tác vụ → bằng chứng (3c) → **Request (4, cổng trên)** → kỳ, dòng, plan (6, 6c, 7) → `L`, `N` (8) → cam kết, dòng tháng (9, 9b). Không khóa 3b. Chú thích cũ ở §8.1 đặt Request sau Assignment là **bỏ**.
+- Spec: unit `provisioning-grant-completion.service.spec.ts` (thứ tự gọi: bằng chứng → `lockForInPlaceCompletion` → khóa kỳ) và `access-request-grant.listener.spec.ts` (một câu khóa theo id tăng; tập đổi ⟹ `TransientDatabaseError`).
+
+### 24.4. VD-30(c) và MUT-19 — lịch dựng (Critical 3; thay §23.2 đoạn VD-30(c))
+
+Tệp `test/integration/licensing/plan-switch-in-place-race.integration-spec.ts`, S4. Dùng tiền, ngày, fixture VD-30(a,b) và thêm:
+
+1. Ghim `RQ-B.id < RQ-A.id` (chọn UUID cố định khi tạo fixture).
+2. Chạy **lô thật** của cam kết đầu năm: `YearStartCommitmentsBatchService.commitBatch(tx, pass, afterId = RQ-B.id)` (`requests/year-start-commitments/year-start-commitments-batch.service.ts`; `lockBatch` khóa theo id tăng sau `afterId`) ⟹ lô chỉ khóa `RQ-A`, không khóa `RQ-B`; assert tập Request lô đã khóa có `RQ-A`, vắng `RQ-B`.
+3. Barrier: `jest.spyOn` lời gọi thật `holdYearStart` mà `commitBatch` dùng để ghi cam kết (đối tượng chứa method trên SHA S ghi PROGRESS) để chờ một promise test **trước khi** gọi hàm gốc, **sau khi** lô đã khóa `RQ-A` và đọc `L` còn mở.
+4. Gửi hoàn tất `N` trên kết nối thứ hai. Chờ có hạn (deadline 20 s, dùng `readLockWaits`/`waitForLockShape` của `test/support/lock-wait.ts`) **một trong hai**: hoàn tất đang chờ PID của lô, hoặc hoàn tất đã trả 200. Nhả barrier trong `finally`; đợi cả hai giao dịch xong.
+5. Kỳ vọng bản chuẩn: cam kết `RQ-A/Y+1` giữ `1.860.000`, đúng một khoản `REVOKED` `1.820.000` `reason_text = planSwitchInPlace:<grantTaskId>`, **còn 40.000 VND**.
+
+**MUT-19:** bỏ riêng lời gọi `lockForInPlaceCompletion` (giữ khóa `RQ-B` ở `reportOutcome`) ⟹ fixture và barrier vẫn qua, assertion số dư đỏ ở **1.860.000** (lô ghi sau khi hoàn tất đã bỏ qua khoản chưa có).
+
+### 24.5. VD-34 — hai đồng hồ (Required; bổ sung §23.3)
+
+`pretendBusinessToday(h.ctx.app, 'Y-12-31')` cho ngày nghiệp vụ lúc hoàn tất ⟹ `completedOn = 31/12/Y`, `L.valid_until = 31/12/Y`. Listener lấy timestamp ghi sổ bằng `new Date()`: dùng `jest.useFakeTimers({ now: new Date('<Y+1>-01-01T01:00:00+07:00'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] })` (chỉ giả `Date`) trong cùng lần hoàn tất; khôi phục trong `finally`. Assert: đúng một `REVOKED` 10.000 VND trên `RQ-A/Y` (`reason_text = planSwitchInPlace:<grantTaskId>`), số dư 300.000 VND, `L.valid_until`. Ghi riêng trong VD-30(a,b) khoản `LATE_GRANT` 80.000 VND của `RQ-B` (`egm/26 #15`).
+
+### 24.6. Allowlist làn S — một bản duy nhất (Required; thay §23.1–§23.8 phần allowlist, PLAN "Làn S" cột tệp, PLAN:61)
+
+- **S1:** `prisma/migrations/<MIGRATION_D4>/migration.sql`, `prisma/models/licensing.prisma`, `Dockerfile`, `src/modules/installation/public/recovery-target.policy.ts` (+ `.spec.ts`), `src/modules/installation/migration-preflight/migration-preflight.repo.ts`, `test/integration/installation/recovery-target-facts.integration-spec.ts`, `docs/guides/containers.md` (mục recovery), `licensing/public/licensing.types.ts`, `licensing/assignment/assignment-record.mapper.ts`, `licensing/assignment/assignment.mapper.ts`, `licensing/assignment/assignment.policy.ts` (wire, §24.9).
+- **S2:** như PLAN S2 + `licensing/assignment/pending-in-place-switch.ts` (**tạo ở S2**, S3 dùng lại), `licensing/role-right/role-right-grant.service.ts` (+ spec), `licensing/assignment/assignment.repo.ts`, `licensing/public/licensing.extension-points.ts`, `licensing/provisioning/tasks/provisioning-grant-completion.service.ts` (+ spec), `licensing/provisioning/tasks/in-place-switch-completion.service.ts`, `licensing/provisioning/tasks/provisioning-complete-lock.service.spec.ts`, `requests/grant/access-request-grant.listener.ts` (+ spec), `requests/grant/seat-release.service.ts`, `requests/grant/seat-release.repo.ts`, `requests/access-request/access-request.repo.ts`, `requests/request-view/access-request-view-facts.service.ts`, `requests/access-request/access-request.dto.ts`, `src/app/messages/requests-spend.messages.ts` (+ spec), `test/http/requests/access-request-get.http-spec.ts`, `test/integration/licensing/plan-switch-in-place.integration-spec.ts`, `openapi.json`. **Không** sửa `role-right.http-errors.ts`.
+- **S3:** như PLAN S3 + `licensing/machine-account/machine-account.policy.ts` (+ spec), `machine-account.controller.ts`, `licensing/provisioning/revocation-read.repo.ts`.
+- **S4:** `test/integration/licensing/plan-switch-in-place-race.integration-spec.ts`.
+- Bảng đường đọc (S3) = §4.7 + §15.2 + §20.4 + §21 + §22.2–§22.4 + §23.4; `personalHoldingsIn`, `personalOfPlan`, truy vấn quyền theo vai giữ predicate hiện hành (Đợt 3b).
+- Cần tệp ngoài danh sách ⟹ GAP, dừng task đó.
+
+### 24.7. Giữ nguyên hành vi của #282 (Required)
+
+Làn S **không** đổi: `RevocationOpeningQuery.lock` (`provisioning/revocation-opening-query/provisioning-revocation-opening-query.service.ts`: REVOKE → Assignment → đọc/khóa lại REVOKE; nhánh `CLOSED_FAILED` với `{ id, closedAt }` và `reopenFailedClosedUntil`), `RevocationReadRepo.findClosedFailedRevocationFor`, `AssignmentRepo.openRoleRights`, `RoleRightEndService` (đọc mốc thôi vai sau `employees → app_users`). Sửa `assignment.repo.ts`/`revocation-read.repo.ts` chỉ ở hàm của R9. E1 của D4 từ chối `N` ở `RevocationService.open` trên Assignment đã khóa. `findLiveRevocationId` dùng predicate **đọc không khóa** chung với `hasLiveRevocation` (`provisioning-task.repo.ts`), tính cả `COMPLETED` như cổng hiện hành. Hồi quy: chạy `role-right-end-again.integration-spec.ts` (VD-29…29h), `role-right.integration-spec.ts`, spec cổng thu hồi (VD-29e/f) theo **tệp + tên đầy đủ**.
+
+### 24.8. S1 — migration và recovery (Required; thay §23.6 phần chỉ dẫn)
+
+- **Viết SQL trực tiếp** vào `prisma/migrations/<MIGRATION_D4>/migration.sql`; skill `create-migration` chỉ dùng làm checklist — **không** chạy `pnpm db:migrate:dev`. Kiểm bằng `prisma migrate deploy` + `prisma migrate diff --from-config-datasource --to-schema prisma --exit-code` trên DB sạch (như CI `ci.yml:166–167`).
+- Recovery: dạng dữ liệu tên **`license-assignment-in-place-switch`**, **append** vào ba nhãn runtime hiện có trong `Dockerfile` (không thay); preflight dùng `hasColumn` trước khi đếm; đếm **mọi** hàng `switch_source_assignment_id IS NOT NULL`. Kiểm bốn ca §23.6 (cột chưa có ⟹ 0; có cột chưa hàng ⟹ image cũ `COMPATIBLE`; một hàng ⟹ `INCOMPATIBLE` count 1; thêm nhãn D4 ⟹ `COMPATIBLE`). Cập nhật hướng khôi phục tự động và làm tay ở `docs/guides/containers.md` (`:245–269`, `:419–433` trên SHA S).
+
+### 24.9. Hợp đồng lỗi và biên wire (Required)
+
+- §5 (bảng mã lỗi làn S) thêm `PROVISIONING.SWITCH_SAME_SUBSCRIPTION` với `details.reason` đủ các giá trị, gồm **`TARGET_NOT_SERVING`** (§15.4). Chuỗi `vi`/`en` ghim theo route trong `requests-spend.messages.ts` (bản `en` §22.1). Unit cũ `provisioning-switch-same-sub.service.spec.ts` đổi: kiểm **ca từ chối cụ thể**, mapping 409 có `details.reason`, và hồi quy **khác kỳ** vẫn qua; sửa constructor theo chữ ký mới (ghi `SPEC 1.5 §24.9` trong thân commit).
+- Wire: `AssignmentView` loại `switchSourceAssignmentId` (kiểu view `Omit` + `toAssignmentView`/`toAssignmentWire`); S1 kiểm cột **vắng** trên mọi wire Assignment; S2 kiểm ngày cấp của Assignment và My Software đọc từ `granted_on` cho `N`. `IN_PLACE` chỉ thêm vào `PlanSwitchOutcome`/`parseSwitchOutcome` (`access-request-view-facts.service.ts`) và `planSwitchViewSchema` (`access-request.dto.ts`); VD-21 S kiểm schema OpenAPI của `accessRequestGet` và outcome runtime; giữ các schema brief.
+
+### 24.10. Roster MUT, bằng chứng, mốc tra cứu (Required + Minor; thay PROMPT-NEON bước 5 và §23.8 phần roster)
+
+- **Roster S:** MUT-1, 2, 3, 5, 6, 8, 12, 13, 14, 15, 16, 17, 18, 19. MUT integration chạy **máy** (Postgres 17 cô lập): ghi SHA gốc, lệnh, tên test, assertion đỏ, kết quả hoàn tác — **không** push nhánh `mut/` trừ khi máy không chạy được (khi đó ghi T0, `headSha`, run ID, job trước khi xóa nhánh).
+- CI: mốc S1, mốc chung sau S3, mốc cuối sau S4 (§15.2); nightly trên SHA cuối `-f ref=<SHA 40 ký tự>`.
+- Mốc `tệp:dòng` ở §0–§23 là lịch sử; tra theo **tên hàm/symbol** trên SHA S. Mốc mới (egm/28 Minor): guard bất biến M2 `20261231010500` (từ dòng 35, giữ ba trường `role_right*`); hai EXCLUDE `20261113000600:34–54`; `AssignmentRepo` hủy/failed `285–301`, sức chứa `328–386`, `countHoldingByHolder` `390`, `personalHoldingsIn` `572`, `pageHeldOfPlans` `457`, `openHolders` `502`, `subscriptionIdsHolding`/`holdingOfPlans` `418`/`430`; `heldSoftwareOf` `73`; `RightChain` `licensing.types.ts:517`.
