@@ -1,9 +1,9 @@
-# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.4 — 22/12/2026
+# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.5 — 22/12/2026
 
 | Mục           | Nội dung                                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Trạng thái    | **0.4 — sẵn sàng giao khi Owner merge PR tài liệu**                                                                        |
-| Căn cứ        | `review/DIAG-G4-2026-12-22.md`; `egm/20` → `egm/23`; Owner `D22-1` → `D22-4`, `D22-53` → `D22-59`, `D22-63`, `D22-64`      |
+| Trạng thái    | **0.5 — sẵn sàng giao khi Owner merge PR tài liệu**                                                                        |
+| Căn cứ        | `review/DIAG-G4-2026-12-22.md`; `egm/20` → `egm/24`; Owner `D22-1` → `D22-4`, `D22-53` → `D22-59`, `D22-63`, `D22-64`      |
 | Luật nền      | `SPEC.md` 0.6 (§4–§6, §13) và `SPEC-G4.md` 0.2.7 (§1 cổng). Khác nhau thì theo tệp này, chỉ ở phần tệp này nêu             |
 | Mã đối chiếu  | BE `dev` `a89a1b89e`, `src/modules/ai-assist`                                                                              |
 | Repo          | **Chỉ BE.** Không đổi prompt, AI-module, hợp đồng AI v2, DTO / OpenAPI; không migration                                    |
@@ -183,10 +183,10 @@ Vậy _Em ở phòng kế toán chưa được cấp …_ và _Em chưa được
 
 Model trả `CONTRADICTS`, câu trích không có tên phần mềm, dữ kiện là `SAME_GROUP_HELD` hoặc `DEPT_HAS_EQUIVALENT` ⟹ giữ `CONTRADICTS` khi trong **một mệnh đề** của câu trích, _phủ định việc có_ đứng **ngay trước** một trong hai:
 
-- (0–2 từ trong `một`, `bất kỳ`, `quyền dùng`, `quyền sử dụng`) `công cụ / phần mềm / ứng dụng` + 0–5 từ + `nào` (`cả`, `hết`, `khác`), rồi _hết ý_;
-- (`any`) + 0–4 từ bất kỳ + `tool(s) / software / app(s) / application(s)`, rồi _hết ý_.
+- (0–2 từ trong `một`, `bất kỳ`, `quyền dùng`, `quyền sử dụng`) `công cụ / phần mềm / ứng dụng` + 0–5 từ + `nào` (`cả`, `hết`, `khác`), rồi _hết ý_. Các từ ở giữa không được có `để`, `cho`, `và`, `mà`, `của`, `trong`, `với`;
+- `any` + 0–4 từ + `tool(s) / software / app(s) / application(s)`, rồi _hết ý_. `any` chỉ được vắng khi phủ định là `have / has / had no` hoặc `without`. Các từ ở giữa không được có `to`, `for`, `of`, `with`, `in`, `on`, `about`, `and`, `or`.
 
-"Ngay trước" = phần này bắt đầu ngay sau động từ của phủ định (`có`, `cấp`, `hold`, `have`…). Trạng từ như `currently` thuộc phủ định, nên _do not currently hold any diagramming tool_ khớp; _chưa có **thời gian** đánh giá công cụ nào_ không khớp.
+"Ngay trước" = phần này bắt đầu ngay sau động từ của phủ định (`có`, `cấp`, `hold`, `have`…). Trạng từ như `currently` thuộc phủ định, nên _do not currently hold any diagramming tool_ khớp; _chưa có **thời gian** đánh giá công cụ nào_ không khớp. Từ ở giữa chỉ mô tả công cụ, nên _I do not have **time to** evaluate any software_ và _chưa có công cụ **để** đánh giá phần mềm nào_ không khớp.
 
 Và **cả câu của lý do** chứa câu trích không có từ chỉ ngoại lệ (`ngoại trừ`, `ngoài`, `trừ`, `except`, `other than`, `besides`, `apart from`). Vẫn áp _chủ ngữ_ của A3. Không đủ ⟹ `SILENT`. BE không tự tạo quan hệ này khi model trả `SILENT` hoặc `CONSISTENT`.
 
@@ -216,19 +216,19 @@ Mức của thẻ: không có AI ⟹ `DUP_HELD` ở `CONSIDER`. Có AI ⟹ quan 
 
 ## 4. Ví dụ nghiệp vụ (`VD-F`)
 
-**Nguồn chính là [`VD-G4-FIX.json`](VD-G4-FIX.json) cùng thư mục**: 146 ca, đủ đầu vào và kết quả mong đợi. Coder chép nguyên tệp vào `test/fixtures/ai-g4-fix/vd.json` và viết test đọc tệp đó; tên test mở đầu bằng `VD-<id>`. **Không sửa dữ liệu trong tệp**; thấy ca sai ⟹ GAP. Bản thử của điều phối đã chạy đúng cả 146 ca.
+**Nguồn chính là [`VD-G4-FIX.json`](VD-G4-FIX.json) cùng thư mục**: 154 ca, đủ đầu vào và kết quả mong đợi. Coder chép nguyên tệp vào `test/fixtures/ai-g4-fix/vd.json` và viết test đọc tệp đó; tên test mở đầu bằng `VD-<id>`. **Không sửa dữ liệu trong tệp**; thấy ca sai ⟹ GAP. Bản thử của điều phối đã chạy đúng cả 154 ca.
 
 Chuyển dữ liệu sang kiểu của BE (`invoice`): `sellerName` = `null`, `pageCount` = 1, `textTruncated` = `false`; `taxLines` đặt vào `header.taxLines`; mỗi chuỗi thành `{ text }`. Trong `expect`, giá trị là mảng thì so ô, là số (`taxLines.length`) thì so thẳng. `repairs: []` nghĩa là kết quả **không có** khóa `repairs`.
 
 Mức: U = unit, I = integration.
 
-| Khóa            | Gọi                                                    | Ca          | Cách đọc                                                                                                                                                                                                                                                                            |
-| --------------- | ------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invoice`       | `mapInvoice(parsed, locale, businessDate, textSource)` | F1 → F5b2   | chuỗi trong `header`, `lines`, `taxLines` là `text` của span model, `null` là không có span. `expect`: đường dẫn trong kết quả ⟹ `[value, status, reason]`; thiếu `reason` thì không kiểm. `repairs`: danh sách `[path, chữ gốc]` phải đúng y hệt; không có khóa này thì không kiểm |
-| `invoiceLocale` | `invoiceLocale(parsed)`                                | F6 → F6d    | `currency` = span đơn vị tiền                                                                                                                                                                                                                                                       |
-| `instructions`  | `withoutInstructions(text)`                            | F10 → F10m  | so chuỗi                                                                                                                                                                                                                                                                            |
-| `relations`     | `postCheck`                                            | F11 → F14b2 | chạy với **từng** giá trị trong `models`; model `SILENT` thì câu trích `null`                                                                                                                                                                                                       |
-| `statedTask`    | `postCheck`, model trả `NO_TASK`                       | F15 → F15f  | `expect` = câu trích, `null` = giữ `NO_TASK`                                                                                                                                                                                                                                        |
+| Khóa            | Gọi                                                    | Ca          | Cách đọc                                                                                                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invoice`       | `mapInvoice(parsed, locale, businessDate, textSource)` | F1 → F5b2   | chuỗi trong `header`, `lines`, `taxLines` là `text` của span model, `null` là không có span. `expect`: đường dẫn trong kết quả ⟹ `[value, status, reason]` (thiếu `reason` thì không kiểm), hoặc một số để so thẳng (`taxLines.length`). `repairs`: danh sách `[path, chữ gốc]` phải đúng y hệt; không có khóa này thì không kiểm |
+| `invoiceLocale` | `invoiceLocale(parsed)`                                | F6 → F6d    | `currency` = span đơn vị tiền                                                                                                                                                                                                                                                                                                     |
+| `instructions`  | `withoutInstructions(text)`                            | F10 → F10m  | so chuỗi                                                                                                                                                                                                                                                                                                                          |
+| `relations`     | `postCheck`                                            | F11 → F14b2 | chạy với **từng** giá trị trong `models`; model `SILENT` thì câu trích `null`                                                                                                                                                                                                                                                     |
+| `statedTask`    | `postCheck`, model trả `NO_TASK`                       | F15 → F15f  | `expect` = câu trích, `null` = giữ `NO_TASK`                                                                                                                                                                                                                                                                                      |
 
 **Ca ngoài tệp dữ liệu** (biz = 18/12/2026):
 
@@ -255,29 +255,30 @@ Mức: U = unit, I = integration.
 
 Điều phối đã chạy các đột biến có dấu ✓ trên bản thử: đều đỏ đúng ca ghi dưới. Coder chạy lại trên mã của mình.
 
-| MUT       | Đột biến                                                                                                                                   | Phải đỏ                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| MUT-F1 ✓  | H1c trả `VERIFIED` / áp cho chứng từ tiếng Anh / áp cả khi `NOT_VERBATIM`                                                                  | F1 / F1b / F1g                        |
-| MUT-F2 ✓  | H2 bỏ "không có số ngược lại" / nhận chứng từ chỉ có một nhóm / nhận phần nguyên 0 / dùng VND suy ra                                       | F2b / F2c / F2f / F2g                 |
-| MUT-F2b   | H2 áp cho số lượng / quy đổi VND chỉ nhận đúng ba chữ `VND`                                                                                | F2e / F2h, F2i                        |
-| MUT-F3 ✓  | H3 bỏ kiểm tích / bỏ điều kiện cột ĐVT / để ô đã sửa `VERIFIED` / hai dòng chung một hàng / bỏ điều kiện trùng tiền / bỏ ưu tiên khớp trọn | F3e / F3c / F3 / F3h / F3k3 / F3k2    |
-| MUT-F3b ✓ | luôn cắt đơn vị / bỏ luật "sau một con số" / bỏ đọc theo ô `\|`                                                                            | F3d2, F3g2 / F3g4 / F3j               |
-| MUT-F4 ✓  | H4b bỏ điều kiện 3 / bỏ điều kiện 1 và 2 / coi "không in" là đủ / hạ nhãn thuế lệch chỉ số                                                 | F4c / F4d / F4e / F4f                 |
-| MUT-F5 ✓  | H5b bỏ điều kiện mã tiền khác                                                                                                              | F5b2                                  |
-| MUT-F6 ✓  | bỏ luật mới / đếm mọi số trong nguồn / bỏ điều kiện dấu phẩy                                                                               | F6 / F6c2 / F6d                       |
-| MUT-F6b   | `canPreferSecondPass` bỏ kiểm ngày / bỏ kiểm số hóa đơn / đòi cả hai cùng khác                                                             | F6e (a) / F6e (b) / F6e (a)           |
-| MUT-F7    | C1 áp khi chỉ thiếu số tiền                                                                                                                | F7b                                   |
-| MUT-F8 ✓  | giữ phần sau `;` / `questionSlots` dựng từ lý do gốc / cắt mọi JSON / bỏ giá trị viết thường trong JSON                                    | F10g / F16 / F10f / F10m              |
-| MUT-F8b   | giữ phiên bản v6 / không kiểm câu trích gốc của cặp                                                                                        | F20 / F16b                            |
-| MUT-F9 ✓  | bỏ kiểm chủ ngữ phòng / bỏ _người khác_ / bỏ _người xin_ ở bước 2 / bỏ từ mong muốn / bỏ kiểm chữ có dấu                                   | F11c1 / F11f2 / F11c3 / F11k1 / F11k9 |
-| MUT-F10 ✓ | _Không dùng_ ra `CONTRADICTS` / bỏ _hết ý_ sau tài khoản                                                                                   | F11d / F11e5                          |
-| MUT-F11 ✓ | A4 bỏ kiểm ngoại lệ                                                                                                                        | F12d3                                 |
-| MUT-F11b  | A4 bỏ "ngay trước" / tự tạo khi model `SILENT`                                                                                             | F12e / F12c                           |
-| MUT-F12 ✓ | A6 bỏ hẳn `isLabelCopy`                                                                                                                    | F14b2                                 |
-| MUT-F13 ✓ | A7 bỏ danh sách loại trừ / nhận `de` khi lý do có dấu / bỏ giới hạn 200                                                                    | F15b / F15e2 / F15f                   |
-| MUT-F14 ✓ | `EQUIVALENT_ASSESSED` dùng loại _Không có_ / nhận loại _Đang có_                                                                           | F13ba / F13b2a                        |
-| MUT-F15   | A8 giữ mẫu _chưa dùng_                                                                                                                     | F17                                   |
-| MUT-F16   | không lưu `repairs` / không xóa ở `fieldsOf` / điền sẵn bỏ qua mức tin của số lượng                                                        | F19 / F19 / F3n                       |
+| MUT        | Đột biến                                                                                                                                   | Phải đỏ                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| MUT-F1 ✓   | H1c trả `VERIFIED` / áp cho chứng từ tiếng Anh / áp cả khi `NOT_VERBATIM`                                                                  | F1 / F1b / F1g                        |
+| MUT-F2 ✓   | H2 bỏ "không có số ngược lại" / nhận chứng từ chỉ có một nhóm / nhận phần nguyên 0 / dùng VND suy ra                                       | F2b / F2c / F2f / F2g                 |
+| MUT-F2b    | H2 áp cho số lượng / quy đổi VND chỉ nhận đúng ba chữ `VND`                                                                                | F2e / F2h, F2i                        |
+| MUT-F3 ✓   | H3 bỏ kiểm tích / bỏ điều kiện cột ĐVT / để ô đã sửa `VERIFIED` / hai dòng chung một hàng / bỏ điều kiện trùng tiền / bỏ ưu tiên khớp trọn | F3e / F3c / F3 / F3h / F3k3 / F3k2    |
+| MUT-F3b ✓  | luôn cắt đơn vị / bỏ luật "sau một con số" / bỏ đọc theo ô `\|`                                                                            | F3d2, F3g2 / F3g4 / F3j               |
+| MUT-F4 ✓   | H4b bỏ điều kiện 3 / bỏ điều kiện 1 và 2 / coi "không in" là đủ / hạ nhãn thuế lệch chỉ số                                                 | F4c / F4d / F4e / F4f                 |
+| MUT-F5 ✓   | H5b bỏ điều kiện mã tiền khác                                                                                                              | F5b2                                  |
+| MUT-F6 ✓   | bỏ luật mới / đếm mọi số trong nguồn / bỏ điều kiện dấu phẩy                                                                               | F6 / F6c2 / F6d                       |
+| MUT-F6b    | `canPreferSecondPass` bỏ kiểm ngày / bỏ kiểm số hóa đơn / đòi cả hai cùng khác                                                             | F6e (a) / F6e (b) / F6e (a)           |
+| MUT-F7     | C1 áp khi chỉ thiếu số tiền                                                                                                                | F7b                                   |
+| MUT-F8 ✓   | giữ phần sau `;` / `questionSlots` dựng từ lý do gốc / cắt mọi JSON / bỏ giá trị viết thường trong JSON                                    | F10g / F16 / F10f / F10m              |
+| MUT-F8b    | giữ phiên bản v6 / không kiểm câu trích gốc của cặp                                                                                        | F20 / F16b                            |
+| MUT-F9 ✓   | bỏ kiểm chủ ngữ phòng / bỏ _người khác_ / bỏ _người xin_ ở bước 2 / bỏ từ mong muốn / bỏ kiểm chữ có dấu                                   | F11c1 / F11f2 / F11c3 / F11k1 / F11k9 |
+| MUT-F10 ✓  | _Không dùng_ ra `CONTRADICTS` / bỏ _hết ý_ sau tài khoản                                                                                   | F11d / F11e5                          |
+| MUT-F11 ✓  | A4 bỏ kiểm ngoại lệ                                                                                                                        | F12d3                                 |
+| MUT-F11b   | A4 bỏ "ngay trước" / tự tạo khi model `SILENT`                                                                                             | F12e / F12c                           |
+| MUT-F11c ✓ | A4 bỏ danh sách từ cấm ở giữa, tiếng Anh / tiếng Việt                                                                                      | F12g2 / F12g4                         |
+| MUT-F12 ✓  | A6 bỏ hẳn `isLabelCopy`                                                                                                                    | F14b2                                 |
+| MUT-F13 ✓  | A7 bỏ danh sách loại trừ / nhận `de` khi lý do có dấu / bỏ giới hạn 200                                                                    | F15b / F15e2 / F15f                   |
+| MUT-F14 ✓  | `EQUIVALENT_ASSESSED` dùng loại _Không có_ / nhận loại _Đang có_                                                                           | F13ba / F13b2a                        |
+| MUT-F15    | A8 giữ mẫu _chưa dùng_                                                                                                                     | F17                                   |
+| MUT-F16    | không lưu `repairs` / không xóa ở `fieldsOf` / điền sẵn bỏ qua mức tin của số lượng                                                        | F19 / F19 / F3n                       |
 
 ## 6. Nghiệm thu
 
@@ -292,7 +293,9 @@ Mức: U = unit, I = integration.
 | Phân tích, độ đúng          | 28/31; sai đúng ba mẫu `TN-ARA-06`, `11`, `19` | 34/34                                     |
 | Phân tích, non-`SILENT` sai | 0                                              | 0                                         |
 
-Hai bộ này đã dùng để viết luật, nên **không** yêu cầu đo riêng họ mẫu giữ ra ngoài (thay `SPEC-G4.md` §6 ở điểm này); phép đo ngoài mẫu là `holdout-2/`. Ba nhãn của `tune/` có trước `D22-57`, `D22-64` nên trái luật mới; không sửa nhãn. Thấp hơn hoặc sai mẫu khác ⟹ ghi GAP kèm mẫu, không chỉnh luật để khớp. 3. Điều phối: chấm cổng thật ở `holdout-2/` (SPEC-G4 §5). Coder không đọc `holdout-2/`, `holdout-3/`, `ai-fix-meta/`.
+Hai bộ này đã dùng để viết luật, nên **không** yêu cầu đo riêng họ mẫu giữ ra ngoài (thay `SPEC-G4.md` §6 ở điểm này); phép đo ngoài mẫu là `holdout-2/`. Ba nhãn của `tune/` có trước `D22-57`, `D22-64` nên trái luật mới; không sửa nhãn. Thấp hơn hoặc sai mẫu khác ⟹ ghi GAP kèm mẫu, không chỉnh luật để khớp.
+
+**Bước 3.** Điều phối: chấm cổng thật ở `holdout-2/` (SPEC-G4 §5). Coder không đọc `holdout-2/`, `holdout-3/`, `ai-fix-meta/`.
 
 ### 6.1. Test cũ đổi kỳ vọng
 
@@ -326,5 +329,6 @@ Ca khác đỏ ⟹ GAP, không tự đổi.
 | --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1 | 22/12 | Bản đầu, sau DIAG-G4 và `D22-53` → `D22-59`                                                                                                                                                                                                                                                                               |
 | 0.2 | 22/12 | Theo `egm/20`: thu hẹp H3, H4b, H6, A1 → A7; kết quả quan hệ không phụ thuộc chiều model trả; giữ giá trị gốc; thêm A8 (`D22-63`), chủ ngữ phòng (`D22-64`)                                                                                                                                                               |
-| 0.3 | 22/12 | Theo `egm/21`, `egm/22`: cắt đơn vị chỉ khi có bằng chứng; chủ ngữ của phủ định; chữ có dấu; ngoại lệ ở A4; giữ chữ sau JSON; ngày và số hóa đơn khi chọn lượt tiếng Anh; ví dụ chuyển sang `VD-G4-FIX.json`. Bản thử của điều phối trên câu trả lời AI đã lưu đạt bảng số ở §6 và 146 ca. A1, H6, C1 chưa đo với AI thật |
+| 0.3 | 22/12 | Theo `egm/21`, `egm/22`: cắt đơn vị chỉ khi có bằng chứng; chủ ngữ của phủ định; chữ có dấu; ngoại lệ ở A4; giữ chữ sau JSON; ngày và số hóa đơn khi chọn lượt tiếng Anh; ví dụ chuyển sang `VD-G4-FIX.json`. Bản thử của điều phối trên câu trả lời AI đã lưu đạt bảng số ở §6 và 144 ca. A1, H6, C1 chưa đo với AI thật |
 | 0.4 | 22/12 | Theo `egm/23`: đơn vị hai từ cần bằng chứng của chính hàng; hai kiểm tra độc lập khi chọn lượt tiếng Anh; đủ đầu vào cho ca ngoài tệp dữ liệu; quy ước đọc tệp dữ liệu. Đo lại trên bản thử: các số ở §6 không đổi, 146 ca đúng                                                                                           |
+| 0.5 | 22/12 | Theo `egm/24`: A4 chặn câu nói về thời gian, ngân sách, công cụ để làm việc khác (thêm 8 ca F12g). Bản thử đạt 154 ca, các số ở §6 không đổi. Phạm vi đo: PLAN mục 4                                                                                                                                                      |

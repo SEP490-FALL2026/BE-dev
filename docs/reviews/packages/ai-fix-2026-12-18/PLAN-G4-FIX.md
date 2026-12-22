@@ -1,6 +1,6 @@
-# PLAN Gói 4 — G4-FIX — bản 0.4 — 22/12/2026
+# PLAN Gói 4 — G4-FIX — bản 0.5 — 22/12/2026
 
-> Đi cùng `SPEC-G4-FIX.md` 0.4 và `VD-G4-FIX.json`. **SPEC thắng PLAN** về hành vi. Đo trên BE `dev` `a89a1b89e932fd1c755c51aaefe6cc6b8530138e`.
+> Đi cùng `SPEC-G4-FIX.md` 0.5 và `VD-G4-FIX.json`. **SPEC thắng PLAN** về hành vi. Đo trên BE `dev` `a89a1b89e932fd1c755c51aaefe6cc6b8530138e`.
 
 **Mục tiêu:** BE giữ đúng kết quả mà AI đã đọc đúng, và phát hiện các lỗi đọc có bằng chứng ngay trên chứng từ.
 
@@ -122,3 +122,4 @@ Kết quả khác cột giữa ⟹ ghi GAP loại (c) của prompt.
 | 0.2 | 22/12 | Theo `egm/20` và SPEC 0.2: tách F1a / F1b, điểm vào `repair` có từ F1a, F2 thêm giữ giá trị gốc và điền sẵn, F6 thêm luật tất định, đủ quyền sửa test cũ, bảng số phải báo |
 | 0.3 | 22/12 | Theo `egm/21`, `egm/22` và SPEC 0.3: ví dụ từ tệp dữ liệu, đủ tệp test, mốc chấm lại theo từng nhóm, mã băm công cụ chấm                                                   |
 | 0.4 | 22/12 | Theo `egm/23` và SPEC 0.4; khóa bộ công cụ chấm                                                                                                                            |
+| 0.5 | 22/12 | Theo SPEC 0.5                                                                                                                                                              |
