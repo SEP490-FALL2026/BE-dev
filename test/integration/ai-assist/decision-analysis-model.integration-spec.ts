@@ -159,16 +159,13 @@ describe('decision-analysis background worker with a simulated model', () => {
       };
       const fpV7 = fingerprintOf(stubCtx, ANALYSIS_CONTEXT_VERSION, 'SIMULATED');
       const fpV6 = fingerprintOf(stubCtx, 'analysis-context-v6', 'SIMULATED');
-      const dbRow = await h.ctx.sql.query<{ source_fingerprint: string }>(
-        'SELECT source_fingerprint FROM request_analyses WHERE id = $1',
+      const dbRow = await h.ctx.sql.query<{ fingerprint: string }>(
+        'SELECT fingerprint FROM request_analyses WHERE id = $1',
         [first.analysisId],
       );
-      expect(dbRow.rows[0]?.source_fingerprint).toBe(fpV7);
+      expect(dbRow.rows[0]?.fingerprint).toBe(fpV7);
 
-      await h.ctx.sql.query('UPDATE request_analyses SET source_fingerprint = $2 WHERE id = $1', [
-        first.analysisId,
-        fpV6,
-      ]);
+      await h.ctx.sql.query('UPDATE request_analyses SET fingerprint = $2 WHERE id = $1', [first.analysisId, fpV6]);
       const reopened = h.dataOf<{ analysis: { analysisId: string; modelStatus: string } }>(
         await h.analysis(id, owner).expect(200),
       ).analysis;

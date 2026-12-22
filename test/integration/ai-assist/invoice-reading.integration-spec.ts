@@ -263,6 +263,7 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
     const client = h.ctx.app.get(SimulatedAiServiceClient);
     const spy = jest.spyOn(client, 'readInvoice').mockResolvedValue(f3bResponse);
     try {
+      await h.ctx.sql.query("DELETE FROM purchase_invoice_readings WHERE status = 'PENDING'");
       const created = h.dataOf<{ readingId: string }>(await post(await document(1024)).expect(202));
       await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
       const res = await request(h.server())
