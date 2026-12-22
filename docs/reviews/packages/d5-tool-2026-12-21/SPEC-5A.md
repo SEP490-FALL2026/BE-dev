@@ -158,7 +158,7 @@ Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `deskt
 
 Không cần khóa:
 - **Đường chỉ đọc** (`run_local_report.ps1` đọc tệp cấu hình, `claude-telemetry status`, bộ nhận đọc cấu hình của nó, lựa chọn công cụ, đọc binding trước khi lấy khóa): đang mở đúng lúc xóa thì tệp đó không xóa được ⟹ thử lại, hết hạn ⟹ `wipe_incomplete`, chưa gửi mã, làm lại được. Đường đọc **dữ liệu thật** vẫn phải qua cổng và thuộc loại một.
-- `owner.json`, và `usage-blocked.json` do `provider-status` ghi: thuộc danh sách giữ, không có dữ liệu nhân viên. Hai lần ghi này **không tự tạo** thư mục `R` khi nó đã mất (gỡ cài đặt xong thì không dựng lại); chỉ điểm vào của P21 mới tạo `R`.
+- `owner.json`, và `usage-blocked.json` do `provider-status` ghi: thuộc danh sách giữ, không có dữ liệu nhân viên. Lần ghi `usage-blocked.json` **không tự tạo** thư mục `R` khi nó đã mất (gỡ cài đặt xong thì không dựng lại); chỉ điểm vào của P21 mới tạo `R`.
 - Tệp của chính app khay (`desktop-state.json`, `desktop-preferences.json`, lựa chọn công cụ, `desktop-account-policy.json`, `login/`): bên xóa đang giữ khóa app khay nên không có app khay nào khác.
 - Công cụ dựng gói và chuẩn bị demo cho lập trình viên (`build_desktop.py`, `build_package.py`, `prepare_demo.py`, `setup.ps1 -VenvDir`): không chạy trên máy nhân viên.
 - Kết quả lượt trả qua IPC cho đúng tiến trình đã gửi yêu cầu: chỉ có mã, giờ và đường dẫn, không có số liệu.
