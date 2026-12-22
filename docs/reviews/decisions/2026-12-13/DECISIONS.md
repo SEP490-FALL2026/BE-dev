@@ -477,5 +477,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-43 | Seed gói tài khoản khẩn cấp: thêm trưởng phòng IT làm mất hai ca demo `WAITING_FOR_HEAD` của `NV-ITA2` | **Chuyển hai ca sang phòng HCN** (không trưởng): seat Microsoft 365 sang `NV-HCN1`, Figma sang `NV-HCN2`; ngân sách năm của HCN 12.000.000. |
 | D22-44 | Thiết kế hai gói (K1–K10 tài khoản khẩn cấp, A1–A12 Đợt 5A) | **Owner duyệt**, không đổi dòng nào. Cần sửa gì sau khi nối FE và chạy thử thì Owner báo sau. |
 | D22-45 | Coder hai gói | **Neon: Đợt 5A** cả hai làn (thay `D22-41` phần Owner tự code). **Bảo: tài khoản khẩn cấp** (giữ nguyên). |
+| D22-46 | Chỗ để thư mục làm việc trên máy Owner | Worktree đặt ở `worktrees/` của workspace, không trong `Code/`. Bàn giao, prompt mở chat, tin giao coder rời khỏi repo BE, nằm ở `coordinator/` của workspace (Git cục bộ). Sổ quyết định và runbook deploy ở lại repo: `docs/reviews/decisions/`. `docs/workspace/` là tài liệu lịch sử. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
