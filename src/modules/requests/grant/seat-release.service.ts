@@ -9,7 +9,12 @@ import type {
   SeatCommitment,
 } from '../../budgets/public/budgets.types';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { GrantOutcomeFacts, RevocationTaskFacts } from '../../licensing/public/licensing.types';
+import type {
+  GrantOutcomeFacts,
+  InPlaceSwitchFacts,
+  RevocationTaskFacts,
+  RightChain,
+} from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type {
   TransferReleaseInput,
@@ -19,6 +24,7 @@ import type {
 import { planTransferRelease } from './transfer-release.policy';
 import {
   givenAtTransfer,
+  inPlaceCoverageInput,
   k1RevocationOutcome,
   lateGrantBreakdown,
   releasesBeforeGrant,
@@ -169,6 +175,55 @@ export class SeatReleaseService {
     return { chains, coverage, requestIds: [...requestIdSet] };
   }
 
+  /** Returns all request ids covering the money scope of `source` (grant request + renewal requests of its chain). */
+  async requestIdsCovering(tx: DbTx, source: RightChain): Promise<string[]> {
+    const coverages = await this.repo.coverageOf(tx, inPlaceCoverageInput(source));
+
+    return [...coverages.keys()];
+  }
+
+  /**
+   * Locks all tier-9 commitments (and then their tier-9b month slices) for `source`'s money scope union `requestId`
+   * in one ordered call before `afterGrant` and `afterInPlaceSwitch` (`SPEC-S 2.0 §5.4`).
+   */
+  async lockInPlaceCommitments(
+    tx: DbTx,
+    requestId: string,
+    inPlaceSwitch: InPlaceSwitchFacts,
+    now: Date,
+  ): Promise<void> {
+    const scope = await this.requestIdsCovering(tx, inPlaceSwitch.source);
+    const requestIds = [...new Set([...scope, requestId])].sort();
+    const today = await this.organizationReads.businessToday(now, tx);
+    const fromYear = Math.min(fiscalYearOf(inPlaceSwitch.endedOn), fiscalYearOf(today));
+    await this.budgets.lockSeatCommitments(tx, requestIds, fromYear);
+  }
+
+  /** Locks tier-9 commitments (and tier-9b month slices) of `requestIds` for `year` in one ordered call (`SPEC-S 2.0 §5.10`). */
+  async lockForYearStartCatchUp(tx: DbTx, requestIds: readonly string[], year: number): Promise<void> {
+    if (requestIds.length === 0) return;
+    await this.budgets.lockSeatCommitments(tx, [...new Set(requestIds)].sort(), year);
+  }
+
+  /** Releases the remaining commitment of the replaced seat after an in-place plan switch completes (`QĐ-127e`). */
+  async afterInPlaceSwitch(
+    tx: DbTx,
+    input: { source: RightChain; endedOn: BusinessDate; grantTaskId: string },
+    now: Date,
+  ): Promise<void> {
+    const coverages = await this.repo.coverageOf(tx, inPlaceCoverageInput(input.source));
+    await this.give(tx, coverages, now, {
+      reason: 'REVOKED',
+      reference: `planSwitchInPlace:${input.grantTaskId}`,
+      currentYear: fiscalYearOf(input.endedOn),
+      breakdownOf: (commitment, coverage, currentYear) => {
+        if (givenAtTransfer(commitment, input.source.chainAssignmentIds)) return { amountMinor: 0n, months: [] };
+
+        return revocationBreakdown({ commitment, coverage, endsOn: input.endedOn, currentYear });
+      },
+    });
+  }
+
   /** The grant of `requestId` was completed: a K2 right granted after its commitment began gives back the days before it. */
   async afterGrant(tx: DbTx, requestId: string, facts: GrantOutcomeFacts, now: Date): Promise<void> {
     if (!releasesBeforeGrant(facts.provisioningType)) return;
@@ -217,13 +272,14 @@ export class SeatReleaseService {
     by: {
       reason: Extract<CommitmentReleaseReason, 'REVOKED' | 'LATE_GRANT' | 'TRANSFER_EFFECTIVE'>;
       reference: string;
+      currentYear?: number;
       breakdownOf: (commitment: SeatCommitment, coverage: SeatCoverage, currentYear: number) => SeatReleaseBreakdown;
     },
   ): Promise<Map<string, bigint>> {
     const given = new Map<string, bigint>();
     if (coverages.size === 0) return given;
     // The years before the year of today are closed: their commitments are left as they are.
-    const currentYear = fiscalYearOf(await this.organizationReads.businessToday(now, tx));
+    const currentYear = by.currentYear ?? fiscalYearOf(await this.organizationReads.businessToday(now, tx));
     const commitments = await this.budgets.lockSeatCommitments(tx, [...coverages.keys()], currentYear);
     const amounts = new Map<string, NonNullable<CommitmentReleaseInput['amounts']>[number][]>();
     for (const commitment of commitments) {

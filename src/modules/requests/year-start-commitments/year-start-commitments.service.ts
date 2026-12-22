@@ -4,6 +4,7 @@ import { fiscalYearOf } from '../../../core/fiscal-year';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { YearStartPassCompletedListeners } from '../public/requests.extension-points';
 import { YearStartCommitmentsBatchService, type YearStartPassContext } from './year-start-commitments-batch.service';
 import { YearStartCommitmentsRepo } from './year-start-commitments.repo';
 
@@ -45,6 +46,7 @@ export class YearStartCommitmentsService {
     private readonly batches: YearStartCommitmentsBatchService,
     private readonly organization: OrganizationReadApi,
     private readonly audit: AuditApi,
+    private readonly completedListeners: YearStartPassCompletedListeners,
   ) {}
 
   /** Makes the pass of the year `now` is in, if it was not made. `now` is a parameter for tests. */
@@ -133,6 +135,11 @@ export class YearStartCommitmentsService {
       before: null,
       after: { year: pass.year, runCount: done.runCount, created: done.created, skipped: done.skipped },
       correlationId: `year-start-commitments:${pass.organizationId}:${pass.year}`,
+    });
+    await this.completedListeners.emit(tx, {
+      organizationId: pass.organizationId,
+      year: pass.year,
+      now: pass.now,
     });
 
     return { status: 'COMPLETED', created: done.created, skipped: done.skipped };

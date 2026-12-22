@@ -17,10 +17,16 @@ function setup(kind = 'GRANT') {
   const markCompleted = jest.fn();
   const provisioningTypeOf = jest.fn().mockResolvedValue('K2');
   const reportExtended = jest.fn();
+  const lockForInPlaceCompletion = jest.fn().mockResolvedValue(['req-a', 'req-b']);
+  const confirmInPlaceScope = jest.fn().mockResolvedValue(undefined);
+  const reportOutcome = jest.fn().mockResolvedValue(undefined);
+  const readSource = jest.fn().mockResolvedValue(null);
+  const prepare = jest.fn();
+  const businessToday = jest.fn().mockResolvedValue('2026-11-28');
   const service = new ProvisioningGrantCompletion(
     { markCompleted } as never,
-    { businessToday: () => Promise.resolve('2026-11-28') } as never,
-    { get: () => ({ reportExtended }) } as never,
+    { readSource, prepare, businessToday } as never,
+    { get: () => ({ reportExtended, lockForInPlaceCompletion, confirmInPlaceScope, reportOutcome }) } as never,
     { provisioningTypeOf } as never,
     { recordGranted: () => Promise.resolve({ effectiveFrom: '2026-11-28', expectedEndDate: null }) } as never,
     {} as never,
@@ -32,10 +38,23 @@ function setup(kind = 'GRANT') {
     kind,
     requestId: kind === 'EXTEND' ? 'req' : null,
     assignmentId: 'asg',
-    assignment: { planId: 'plan', employeeId: 'emp' },
+    assignment: { planId: 'plan', employeeId: 'emp', switchSourceAssignmentId: null },
     purchase: null,
   } as ProvisioningTaskRecord;
-  return { service, attach, markCompleted, provisioningTypeOf, reportExtended, task };
+  return {
+    service,
+    attach,
+    markCompleted,
+    provisioningTypeOf,
+    reportExtended,
+    lockForInPlaceCompletion,
+    confirmInPlaceScope,
+    reportOutcome,
+    readSource,
+    prepare,
+    businessToday,
+    task,
+  };
 }
 
 describe('grant completion evidence order', () => {
@@ -85,5 +104,77 @@ describe('grant completion evidence order', () => {
     ).rejects.toThrow('refused');
     expect(h.markCompleted).not.toHaveBeenCalled();
     expect(h.provisioningTypeOf).not.toHaveBeenCalled();
+  });
+
+  it('VD-38 calls attach -> readSource -> lockForInPlaceCompletion -> prepare -> confirmInPlaceScope -> markCompleted for in-place switch and skips gate methods otherwise', async () => {
+    const order: string[] = [];
+    const h = setup('GRANT');
+    const source = {
+      assignmentId: 'asg-old',
+      grantRequestId: 'req-a',
+      chainAssignmentIds: ['asg-old'],
+      grantedStartDate: '2026-12-01',
+      grantedEndDate: null,
+      personalCommitmentMonths: null,
+    };
+    const inPlaceSwitch = { grantTaskId: 'task', source, endedOn: '2026-12-20' };
+    h.attach.mockImplementation(() => {
+      order.push('attach');
+      return Promise.resolve(['a']);
+    });
+    h.readSource.mockImplementation(() => {
+      order.push('readSource');
+      return Promise.resolve(source);
+    });
+    h.lockForInPlaceCompletion.mockImplementation(() => {
+      order.push('lockForInPlaceCompletion');
+      return Promise.resolve(['req-a', 'req-b']);
+    });
+    h.prepare.mockImplementation(() => {
+      order.push('prepare');
+      return Promise.resolve({ completedOn: '2026-12-20', inPlaceSwitch });
+    });
+    h.confirmInPlaceScope.mockImplementation(() => {
+      order.push('confirmInPlaceScope');
+      return Promise.resolve();
+    });
+    h.markCompleted.mockImplementation(() => {
+      order.push('markCompleted');
+      return Promise.resolve();
+    });
+
+    const inPlaceTask = {
+      ...h.task,
+      requestId: 'req-b',
+      assignment: { ...h.task.assignment, switchSourceAssignmentId: 'asg-old' },
+    } as ProvisioningTaskRecord;
+
+    await h.service.write(
+      tx,
+      actor,
+      { task: inPlaceTask, now: new Date('2026-12-20T00:00:00Z'), organizationId: 'org' },
+      { evidence: 'done', evidenceDocumentIds: ['a'] },
+    );
+
+    expect(order).toEqual([
+      'attach',
+      'readSource',
+      'lockForInPlaceCompletion',
+      'prepare',
+      'confirmInPlaceScope',
+      'markCompleted',
+    ]);
+    expect(h.businessToday).not.toHaveBeenCalled();
+
+    // Non-in-place task does not call the two gate methods.
+    const normal = setup('GRANT');
+    await normal.service.write(
+      tx,
+      actor,
+      { task: normal.task, now: new Date('2026-12-20T00:00:00Z'), organizationId: 'org' },
+      { evidence: 'done', evidenceDocumentIds: ['a'] },
+    );
+    expect(normal.lockForInPlaceCompletion).not.toHaveBeenCalled();
+    expect(normal.confirmInPlaceScope).not.toHaveBeenCalled();
   });
 });

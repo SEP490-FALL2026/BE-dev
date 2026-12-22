@@ -3,6 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { NOT_PENDING_IN_PLACE } from './in-place-switch.repo';
 import type { RevocationTaskStanding, RuleSeat, RuleSeatRevocation } from '../public/licensing-ghost-seat.types';
 import type { RevocationSource } from '../public/licensing.types';
 
@@ -53,6 +54,7 @@ export class RuleSeatsRepo {
         // A link of a chain that begins later (a renewal carried ahead) is not held yet: one chain is judged once.
         validFrom: { lte: day },
         OR: [{ validUntil: null }, { validUntil: { gt: day } }],
+        ...NOT_PENDING_IN_PLACE,
         ...(filter.employeeIds ? { employeeId: { in: [...filter.employeeIds] } } : {}),
         ...(filter.applicationIds ? { plan: { applicationId: { in: [...filter.applicationIds] } } } : {}),
       },

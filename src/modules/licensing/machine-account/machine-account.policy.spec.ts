@@ -16,7 +16,9 @@ const seat = (extra: Partial<AssignmentRecord> = {}): AssignmentRecord => ({
   effectiveFromBasis: 'ACTUAL',
   validUntil: null,
   expectedEndDate: null,
+  grantedOn: '2026-10-01',
   predecessorId: null,
+  switchSourceAssignmentId: null,
   isMachineAccount: false,
   machineAccountNote: null,
   roleRight: false,
@@ -59,6 +61,7 @@ describe('machineAccountRefusal (QĐ-110m, R-9)', () => {
     ['failed', { failedAt: new Date('2026-10-02T00:00:00.000Z') }],
     ['cancelled', { cancelledAt: new Date('2026-10-02T00:00:00.000Z') }],
     ['failed and set to end later', { failedAt: new Date('2026-10-02T00:00:00.000Z'), validUntil: '2026-12-31' }],
+    ['pending in-place plan switch', { switchSourceAssignmentId: 'asg-l', grantedOn: null, validUntil: null }],
   ] as const)('refuses a seat that is %s: only an open one changes', (_name, extra) => {
     expect(machineAccountRefusal(seat(extra), true, on, TODAY)).toBe('NOT_OPEN');
     expect(machineAccountRefusal(seat(extra), true, off, TODAY)).toBe('NOT_OPEN');
@@ -82,6 +85,14 @@ describe('machineAccountRefusal (QĐ-110m, R-9)', () => {
       'NOT_PERSONAL',
     );
     expect(machineAccountRefusal(seat({ validUntil: '2026-11-01' }), false, on, TODAY)).toBe('NOT_OPEN');
+    expect(
+      machineAccountRefusal(
+        seat({ switchSourceAssignmentId: 'asg-l', grantedOn: null, validUntil: null }),
+        false,
+        on,
+        TODAY,
+      ),
+    ).toBe('NOT_OPEN');
   });
 });
 

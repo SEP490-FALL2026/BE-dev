@@ -45,35 +45,11 @@ export class RoleRightGrantService {
       const assignmentId = randomUUID();
       await this.attachEvidence(tx, actor, assignmentId, input.evidenceDocumentIds);
       const keyId = await this.sources.lock(tx, actor, source, today);
-      if (await this.assignments.personalOfPlan(tx, beneficiaryEmployeeId, source.planId, today)) {
-        throw new RoleRightError({ code: 'ALREADY_HELD' });
-      }
-      await this.insert(tx, {
-        id: assignmentId,
-        organizationId: source.organizationId,
-        kind: 'PERSONAL',
-        source: 'ROLE_RIGHT',
-        planId: source.planId,
-        subscriptionId: source.subscriptionId,
-        employeeId: beneficiaryEmployeeId,
-        accountIdentifier: account,
-        normalizedAccountIdentifier: normalizeAccountIdentifier(account),
-        reason: null,
-        costCenterId: null,
-        owningDepartmentId: null,
-        effectiveFrom: today,
-        effectiveFromBasis: 'ACTUAL',
-        expectedEndDate: expectedEndDate ?? null,
-        grantedOn: today,
-        predecessorId: null,
-        baselineImportId: null,
-        isMachineAccount: false,
-        machineAccountNote: null,
-        roleRight: true,
-        roleRightOriginId: assignmentId,
-        roleRightLotId: source.kind === 'LICENSE_LOT' ? source.id : null,
-        createdByAppUserId: actor.appUserId,
-      });
+      await this.assertNoHoldOrPendingInPlace(tx, source, beneficiaryEmployeeId, account, today);
+      await this.insert(
+        tx,
+        this.buildGrantRow(actor, source, assignmentId, beneficiaryEmployeeId, account, today, expectedEndDate),
+      );
       if (source.kind === 'LICENSE_LOT' && keyId) await this.sources.assignKey(tx, actor, source, assignmentId, keyId);
       await this.audit.record(
         tx,
@@ -95,6 +71,64 @@ export class RoleRightGrantService {
 
       return this.queries.itemOf(tx, assignmentId);
     });
+  }
+
+  private async assertNoHoldOrPendingInPlace(
+    tx: DbTx,
+    source: { planId: string; subscriptionId: string | null },
+    beneficiaryEmployeeId: string,
+    account: string,
+    today: BusinessDate,
+  ): Promise<void> {
+    if (await this.assignments.personalOfPlan(tx, beneficiaryEmployeeId, source.planId, today)) {
+      throw new RoleRightError({ code: 'ALREADY_HELD' });
+    }
+    if (source.subscriptionId === null) return;
+    if (await this.assignments.findPendingInPlaceByEmployee(tx, source.subscriptionId, beneficiaryEmployeeId)) {
+      throw new RoleRightError({ code: 'ALREADY_HELD' });
+    }
+    if (
+      await this.assignments.findPendingInPlaceByAccount(tx, source.subscriptionId, normalizeAccountIdentifier(account))
+    ) {
+      throw new RoleRightError({ code: 'IDENTIFIER_IN_USE' });
+    }
+  }
+
+  private buildGrantRow(
+    actor: AuthenticatedPrincipal,
+    source: { kind: string; id: string; organizationId: string; planId: string; subscriptionId: string | null },
+    assignmentId: string,
+    beneficiaryEmployeeId: string,
+    account: string,
+    today: BusinessDate,
+    expectedEndDate: BusinessDate | undefined,
+  ) {
+    return {
+      id: assignmentId,
+      organizationId: source.organizationId,
+      kind: 'PERSONAL' as const,
+      source: 'ROLE_RIGHT' as const,
+      planId: source.planId,
+      subscriptionId: source.subscriptionId,
+      employeeId: beneficiaryEmployeeId,
+      accountIdentifier: account,
+      normalizedAccountIdentifier: normalizeAccountIdentifier(account),
+      reason: null,
+      costCenterId: null,
+      owningDepartmentId: null,
+      effectiveFrom: today,
+      effectiveFromBasis: 'ACTUAL' as const,
+      expectedEndDate: expectedEndDate ?? null,
+      grantedOn: today,
+      predecessorId: null,
+      baselineImportId: null,
+      isMachineAccount: false,
+      machineAccountNote: null,
+      roleRight: true,
+      roleRightOriginId: assignmentId,
+      roleRightLotId: source.kind === 'LICENSE_LOT' ? source.id : null,
+      createdByAppUserId: actor.appUserId,
+    };
   }
 
   private async lockBeneficiary(tx: DbTx, employeeId: string): Promise<void> {

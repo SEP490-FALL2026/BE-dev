@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as inPlaceQueries from './in-place-switch.repo';
 import { pageOf } from '../../../core/application/pagination';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
@@ -50,6 +51,7 @@ export interface NewAssignment {
   roleRight?: boolean;
   roleRightOriginId?: string;
   roleRightLotId?: string | null;
+  switchSourceAssignmentId?: string | null;
 }
 
 export interface RoleRightFacts {
@@ -113,6 +115,7 @@ export class AssignmentRepo {
         roleRight: input.roleRight,
         roleRightOriginId: input.roleRightOriginId,
         roleRightLotId: input.roleRightLotId,
+        switchSourceAssignmentId: input.switchSourceAssignmentId ?? null,
         predecessorId: input.predecessorId,
         baselineImportId: input.baselineImportId,
         personalCommitmentMonths: input.personalCommitmentMonths ?? null,
@@ -395,22 +398,15 @@ export class AssignmentRepo {
     if (ids.length === 0) return [];
     const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
       by: ['subscriptionId', 'planId', 'employeeId'],
-      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day) },
+      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...inPlaceQueries.NOT_PENDING_IN_PLACE },
       _count: { _all: true },
       orderBy: [{ subscriptionId: 'asc' }, { planId: 'asc' }, { employeeId: 'asc' }],
     });
 
-    return rows.flatMap((row) =>
-      row.subscriptionId === null
+    return rows.flatMap((r) =>
+      r.subscriptionId === null
         ? []
-        : [
-            {
-              subscriptionId: row.subscriptionId,
-              planId: row.planId,
-              employeeId: row.employeeId,
-              seats: row._count._all,
-            },
-          ],
+        : [{ subscriptionId: r.subscriptionId, planId: r.planId, employeeId: r.employeeId, seats: r._count._all }],
     );
   }
 
@@ -469,6 +465,7 @@ export class AssignmentRepo {
       planId: { in: [...planIds] },
       validFrom: { lte: toDateColumn(day) },
       ...HOLDING(day),
+      ...inPlaceQueries.NOT_PENDING_IN_PLACE,
     };
     const read = async (client: DbTx) => {
       const rows = await client.licenseAssignment.findMany({
@@ -490,12 +487,8 @@ export class AssignmentRepo {
   /** How many different people hold an assignment of these plan ids that has not ended and has not failed. */
   async countHoldersOfPlans(planIds: readonly string[], day: BusinessDate): Promise<number> {
     if (planIds.length === 0) return 0;
-    const groups = await this.prisma.licenseAssignment.groupBy({
-      by: ['employeeId'],
-      where: { planId: { in: [...planIds] }, ...HOLDING(day) },
-    });
-
-    return groups.length;
+    const where = { planId: { in: [...planIds] }, ...HOLDING(day) };
+    return (await this.prisma.licenseAssignment.groupBy({ by: ['employeeId'], where })).length;
   }
 
   /** Who holds a seat on `day`, with the number of assignments each holds (a service account counts as a seat). */
@@ -503,10 +496,13 @@ export class AssignmentRepo {
     const date = toDateColumn(day);
     const groups = await this.prisma.licenseAssignment.groupBy({
       by: ['employeeId'],
-      where: { validFrom: { lte: date }, OR: [{ validUntil: null }, { validUntil: { gt: date } }] },
+      where: {
+        validFrom: { lte: date },
+        OR: [{ validUntil: null }, { validUntil: { gt: date } }],
+        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+      },
       _count: { _all: true },
     });
-
     return groups.map((group) => ({ employeeId: group.employeeId, seats: group._count._all }));
   }
 
@@ -537,7 +533,7 @@ export class AssignmentRepo {
   }
 
   /** How many assignments came from the baseline import. */
-  async countBaseline(): Promise<number> {
+  countBaseline(): Promise<number> {
     return this.prisma.licenseAssignment.count({ where: { source: 'BASELINE' } });
   }
 
@@ -582,6 +578,7 @@ export class AssignmentRepo {
         kind: 'PERSONAL',
         validFrom: { lte: toDateColumn(day) },
         ...HOLDING(day),
+        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
         AND: [{ OR: eligible.map((pair) => ({ employeeId: pair.employeeId, planId: { in: [...pair.planIds] } })) }],
       },
       select: { employeeId: true, planId: true },
@@ -599,4 +596,11 @@ export class AssignmentRepo {
     }
     return result;
   }
+
+  findPendingInPlaceSwitchForSource = inPlaceQueries.findPendingInPlaceSwitchForSource;
+  findLivePersonalConflictExcluding = inPlaceQueries.findLivePersonalConflictExcluding;
+  findLiveAccountConflictExcluding = inPlaceQueries.findLiveAccountConflictExcluding;
+  findPendingInPlaceByEmployee = inPlaceQueries.findPendingInPlaceByEmployee;
+  findPendingInPlaceByAccount = inPlaceQueries.findPendingInPlaceByAccount;
+  recordInPlaceSwitch = inPlaceQueries.recordInPlaceSwitchRow;
 }

@@ -110,6 +110,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   VendorTaxProfileVersion: 'finance',
   VendorTaxProfileLine: 'finance',
   LicenseAssignment: 'licensing',
+  LicenseAssignmentInPlaceSwitch: 'licensing',
   ProvisioningTask: 'licensing',
   PoolGrantAvoidedCost: 'licensing',
   ProvisioningTaskReason: 'licensing',

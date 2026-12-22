@@ -14,6 +14,8 @@ const row = (assignmentId: string, planId: string, facts: Partial<MyRightRow> = 
   planId,
   effectiveFrom: '2026-01-05',
   effectiveFromBasis: 'ACTUAL',
+  grantedOn: '2026-01-05',
+  switchSourceAssignmentId: null,
   validUntil: null,
   expectedEndDate: null,
   grantOpen: false,
@@ -106,5 +108,16 @@ describe('MySoftwareService', () => {
     expect(result.page).toEqual({ items: [], pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } });
     expect(result.view).toBe('ended');
     expect(plans).not.toHaveBeenCalled();
+  });
+
+  it('uses the granted_on column for in-place switch assignments (null while pending, completedOn after grant)', async () => {
+    const { service } = serviceWith([
+      row('r-pending', PLAN_K1, { switchSourceAssignmentId: 'src-1', grantedOn: null, grantOpen: true }),
+      row('r-done', PLAN_K1, { switchSourceAssignmentId: 'src-2', grantedOn: '2026-10-20' }),
+    ]);
+
+    const items = (await service.list(actor, { view: 'current', page: 1, pageSize: 20 })).page.items;
+    expect(items[0]?.grantedOn).toBeNull();
+    expect(items[1]?.grantedOn).toBe('2026-10-20');
   });
 });

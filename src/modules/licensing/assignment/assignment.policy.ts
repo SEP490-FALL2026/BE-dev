@@ -35,9 +35,17 @@ export function effectiveFromLabel(basis: AssignmentDateBasis, effectiveFrom: Bu
  * granted: `grantedOn` is empty for it, and the label says what is known.
  */
 export function toAssignmentView(record: AssignmentRecord): AssignmentView {
+  const { switchSourceAssignmentId, ...rest } = record;
+  const grantedOn =
+    switchSourceAssignmentId !== null
+      ? record.grantedOn
+      : record.effectiveFromBasis === 'ACTUAL'
+        ? record.effectiveFrom
+        : null;
+
   return {
-    ...record,
-    grantedOn: record.effectiveFromBasis === 'ACTUAL' ? record.effectiveFrom : null,
+    ...rest,
+    grantedOn,
     effectiveFromLabel: effectiveFromLabel(record.effectiveFromBasis, record.effectiveFrom),
   };
 }
@@ -141,4 +149,13 @@ export function beneficiaryGrantRefusal(facts: {
   if (facts.status !== 'ACTIVE') return 'LEFT';
 
   return facts.accessBlocked ? 'ACCESS_BLOCKED' : null;
+}
+
+/** Whether an assignment record is a pending in-place plan switch row (`SPEC-S 2.0 §5.6`). */
+export function isPendingInPlace(record: {
+  switchSourceAssignmentId: string | null;
+  grantedOn: BusinessDate | null;
+  validUntil: BusinessDate | null;
+}): boolean {
+  return record.switchSourceAssignmentId !== null && record.grantedOn === null && record.validUntil === null;
 }

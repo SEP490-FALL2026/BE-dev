@@ -251,11 +251,13 @@ is ready`, `RECOVERY: FAILED — …` (the previous release does not answer read
   reads its rows. Each runtime image declares in its label `io.github.baophipham.slm.data-reads` the data representations
   it reads that an older runtime cannot (Dockerfile, stage `runtime`); an image built before that label (the compatibility
   image `fba4dfe` and every older one) declares none. `ops:preflight --recovery-target "<labels>"`, run read-only from the
-  candidate as the deploy role, counts the rows of each representation the database holds (today three:
+  candidate as the deploy role, counts the rows of each representation the database holds (today four:
   `access-request-null-cost-center`, a sent internal free Request with no Cost Center;
   `access-request-cancel-spending-approver-party`, a Request or a group line closed with cause `SPENDING_APPROVER_PARTY` and no
   closing employee; `access-request-step-qd93-waiting-reason`, a step that waits with `NO_DEPARTMENT_HEAD`, `NO_SPENDING_APPROVER`
-  or `SPENDING_APPROVER_IS_PARTY`, values an image before `QĐ-93c` cannot read) and says `COMPATIBLE` (exit 0),
+  or `SPENDING_APPROVER_IS_PARTY`, values an image before `QĐ-93c` cannot read;
+  `license-assignment-in-place-switch`, a license assignment linked to a source seat for an in-place plan switch within the same
+  subscription — once any such row exists, automatic recovery accepts only an image declaring `license-assignment-in-place-switch`) and says `COMPATIBLE` (exit 0),
   `INCOMPATIBLE` (2) or `NO_HISTORY` (3: no migration ever ran here). The script judges the previous image twice:
   - **before `migrate deploy`:** an image that is not on the host (its labels cannot be read) or a database with no
     migration history while the host names a previous release (a reset database under an old release state) stops the
@@ -427,7 +429,8 @@ have written rows the previous image cannot read, at any time since it went live
    `API_IMAGE="$(head -n 1 releases/current-image)" docker compose -f docker-compose.prod.yml run --rm --no-deps migrate node dist/migration-preflight-cli.js --recovery-target "$L"`.
    Exit 0 `COMPATIBLE`: go on with step 1. Exit 2 `INCOMPATIBLE`: **do not roll back** — start the live release again
    (`API_IMAGE="$(head -n 1 releases/current-image)" docker compose -f docker-compose.prod.yml up -d api worker`) and fix
-   forward (_Way back refused_ above). Exit 3 or 1: stop and investigate; nothing was judged as safe. The live image must
+   forward (_Way back refused_ above; once any in-place plan switch row exists, manual rollback accepts only an image
+   declaring `license-assignment-in-place-switch`). Exit 3 or 1: stop and investigate; nothing was judged as safe. The live image must
    be the final release or later (`fba4dfe` and older have no `--recovery-target`): a rollback from the compatibility
    release to `7c28e75` follows spec L.10/L.11 of `g0-g6-final-business-baseline-remediation` (only before the activation
    step).

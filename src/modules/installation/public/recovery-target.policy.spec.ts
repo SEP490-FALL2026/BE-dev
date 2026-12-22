@@ -13,6 +13,11 @@ import {
 
 /** The release before `QĐ-93` (it declares only the first representation) and the release of this source (declares all). */
 const BEFORE_QD93_READS = ['access-request-null-cost-center'];
+const BEFORE_D4_READS = [
+  'access-request-null-cost-center',
+  'access-request-cancel-spending-approver-party',
+  'access-request-step-qd93-waiting-reason',
+];
 const FINAL_READS = Object.keys(DATA_REPRESENTATIONS);
 /** What `docker image inspect --format '{{json .Config.Labels}}'` prints for an image of this source. */
 const FINAL_LABELS = JSON.stringify({ [DATA_READS_LABEL]: FINAL_READS.join(' ') });
@@ -26,6 +31,7 @@ const facts = (
     'access-request-null-cost-center': rows,
     'access-request-cancel-spending-approver-party': 0,
     'access-request-step-qd93-waiting-reason': 0,
+    'license-assignment-in-place-switch': 0,
     ...qd93,
   },
 });
@@ -143,10 +149,30 @@ describe('recovery target judgement (P04-CPE-04)', () => {
     expect(text).toContain('access-request-null-cost-center: 3 row(s), NOT read by the image');
     expect(formatRecoveryTarget(judgeRecoveryTarget(facts(0, false), []))).toMatch(/^Recovery target: NO_HISTORY/);
     expect(formatRecoveryTarget(judgeRecoveryTarget(facts(3), FINAL_READS))).toMatch(
-      /^Recovery target: COMPATIBLE[\s\S]*The image declares: access-request-null-cost-center access-request-cancel-spending-approver-party access-request-step-qd93-waiting-reason\.[\s\S]*3 row\(s\), read by the image/,
+      /^Recovery target: COMPATIBLE[\s\S]*The image declares: access-request-null-cost-center access-request-cancel-spending-approver-party access-request-step-qd93-waiting-reason license-assignment-in-place-switch\.[\s\S]*3 row\(s\), read by the image/,
     );
     const report = judgeRecoveryTarget(facts(3), []);
     expect(JSON.parse(recoveryTargetJson(report))).toEqual(report);
+  });
+  it('VD-36 judges license-assignment-in-place-switch across zero rows, one row on an older image, and an image with the D4 label', () => {
+    expect(judgeRecoveryTarget(facts(0), BEFORE_D4_READS).status).toBe('COMPATIBLE');
+
+    const incompatible = judgeRecoveryTarget(
+      facts(0, true, { 'license-assignment-in-place-switch': 1 }),
+      BEFORE_D4_READS,
+    );
+    expect(incompatible).toEqual({
+      status: 'INCOMPATIBLE',
+      reads: BEFORE_D4_READS,
+      held: [{ representation: 'license-assignment-in-place-switch', rows: 1, readable: false }],
+    });
+
+    const compatible = judgeRecoveryTarget(facts(0, true, { 'license-assignment-in-place-switch': 1 }), FINAL_READS);
+    expect(compatible).toEqual({
+      status: 'COMPATIBLE',
+      reads: FINAL_READS,
+      held: [{ representation: 'license-assignment-in-place-switch', rows: 1, readable: true }],
+    });
   });
 });
 

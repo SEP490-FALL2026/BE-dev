@@ -156,16 +156,57 @@ export class ProvisioningSubscriptionError extends Error {
   }
 }
 
-/** Plan switch on the same subscription is deferred (Owner Q-6, SPEC §3.4): revoke the old plan first, then grant. */
+export type ProvisioningSwitchSameSubscriptionReason =
+  | 'NOT_K2'
+  | 'SOURCE_ON_OTHER_PERIOD'
+  | 'NEXT_PERIOD_RECORDED'
+  | 'SOURCE_NOT_STARTED'
+  | 'ROLE_RIGHT'
+  | 'MACHINE_ACCOUNT'
+  | 'MEMBERS_COUNTING'
+  | 'ACCOUNT_DIFFERS';
+
+/** In-place plan switch within the same subscription is unavailable for the named reason (`QĐ-127e`). */
 export class ProvisioningSwitchSameSubscriptionError extends Error {
   constructor(
     readonly subscriptionId: string,
     readonly switchFromAssignmentId: string,
+    readonly reason: ProvisioningSwitchSameSubscriptionReason,
   ) {
     super(
-      'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+      'An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.',
     );
     this.name = 'ProvisioningSwitchSameSubscriptionError';
+  }
+}
+
+export type ProvisioningSwitchSourceBusyReason = 'REVOCATION_OPEN' | 'SWITCH_PENDING';
+
+/** The source seat of an in-place plan switch already has an open revocation or another pending switch (`QĐ-127e`). */
+export class ProvisioningSwitchSourceBusyError extends Error {
+  constructor(
+    readonly sourceAssignmentId: string,
+    readonly reason: ProvisioningSwitchSourceBusyReason,
+    readonly revocationTaskId: string | null = null,
+  ) {
+    super('The old seat has an open revocation or another pending plan switch. See the reason in the error details.');
+    this.name = 'ProvisioningSwitchSourceBusyError';
+  }
+}
+
+export type ProvisioningSwitchSourceChangedReason =
+  'NEXT_PERIOD_RECORDED' | 'TARGET_NOT_SERVING' | 'MACHINE_ACCOUNT' | 'CARRIED' | 'ENDS_LATER' | 'SUPERSEDED';
+
+/** The source seat or target plan changed after the in-place switch task was opened (`QĐ-127e`). */
+export class ProvisioningSwitchSourceChangedError extends Error {
+  constructor(
+    readonly sourceAssignmentId: string,
+    readonly reason: ProvisioningSwitchSourceChangedReason,
+  ) {
+    super(
+      'The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.',
+    );
+    this.name = 'ProvisioningSwitchSourceChangedError';
   }
 }
 

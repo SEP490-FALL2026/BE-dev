@@ -58,7 +58,12 @@ function makeWriter(overrides: {
     {
       lockPersonalEmployee: jest.fn(),
       requireActingItAdmin: jest.fn().mockResolvedValue({ bySubstitute: false }),
-      personal: jest.fn().mockResolvedValue({ selfExecuted: null, kind: 'PERSONAL', employeeId: 'emp-1' }),
+      personal: jest.fn().mockResolvedValue({
+        selfExecuted: null,
+        kind: 'PERSONAL',
+        employeeId: 'emp-1',
+        accountIdentifier: 'emp-1@corp.vn',
+      }),
       service: jest.fn(),
     } as unknown as ProvisioningHolderService,
     {
@@ -92,7 +97,11 @@ function makeWriter(overrides: {
         stock: { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map([['sub-1', 0]]) },
       }),
     } as unknown as SharedPoolService,
-    {} as unknown as ProvisioningReplacementService,
+    {
+      resolveInPlaceSwitchSource: jest.fn().mockResolvedValue(null),
+      assertNoInPlaceSwitchConflict: jest.fn().mockResolvedValue(undefined),
+      assertNoPendingInPlaceConflict: jest.fn().mockResolvedValue(undefined),
+    } as unknown as ProvisioningReplacementService,
     { buyForItems, notifySeatsBought } as unknown as SeatLedgerApi,
   );
 
@@ -237,6 +246,9 @@ describe('ProvisioningGrantWriter.takeSeat (W3-18 K2 shortcut + K1 legacy)', () 
         }),
       } as unknown as SharedPoolService,
       {
+        resolveInPlaceSwitchSource: jest.fn().mockResolvedValue(null),
+        assertNoInPlaceSwitchConflict: jest.fn().mockResolvedValue(undefined),
+        assertNoPendingInPlaceConflict: jest.fn().mockResolvedValue(undefined),
         lockLiveRevocation: jest.fn().mockResolvedValue(null),
         endReplacedRight: jest.fn().mockResolvedValue(null),
         k1TermsOfReplaced: jest.fn().mockResolvedValue(null),

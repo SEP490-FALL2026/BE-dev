@@ -81,8 +81,19 @@ export class MigrationPreflightRepo {
         'access-request-null-cost-center': requests.rows,
         'access-request-cancel-spending-approver-party': await this.cancelledBySpendingApproverPartyRows(tx),
         'access-request-step-qd93-waiting-reason': await this.qd93WaitingReasonRows(tx),
+        'license-assignment-in-place-switch': await this.inPlacePlanSwitchRows(tx),
       },
     };
+  }
+
+  /** `license-assignment-in-place-switch`: every assignment row linked to a source seat for an in-place plan switch. */
+  private async inPlacePlanSwitchRows(tx: DbTx): Promise<number> {
+    if (!(await this.hasColumn(tx, 'license_assignments', 'switch_source_assignment_id'))) return 0;
+    const [row] = await tx.$queryRaw<{ rows: number }[]>`
+      SELECT count(*)::int AS "rows" FROM "license_assignments"
+       WHERE "switch_source_assignment_id" IS NOT NULL`;
+
+    return row.rows;
   }
 
   /** Whether the table has the column in this schema (an older database lacks the table or the column). */

@@ -39341,7 +39341,7 @@
             }
           },
           "409": {
-            "description": "The seat has ended (its end day is today or past), failed or was cancelled (LICENSE_ASSIGNMENT.NOT_OPEN; a seat set to end on a later day is still open), or turning the flag off would leave the person with two personal seats of the subscription for an overlapping period (LICENSE_ASSIGNMENT.MACHINE_ACCOUNT_OVERLAP).",
+            "description": "The seat has ended (its end day is today or past), failed, was cancelled, or is waiting for an in-place plan switch to complete (LICENSE_ASSIGNMENT.NOT_OPEN; a seat set to end on a later day is still open), or turning the flag off would leave the person with two personal seats of the subscription for an overlapping period (LICENSE_ASSIGNMENT.MACHINE_ACCOUNT_OVERLAP).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42062,7 +42062,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (a plan-switch grant targets a subscription still held by the switch source or its forward chain: details.subscriptionId and details.switchFromAssignmentId), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
+            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42229,15 +42229,32 @@
                     }
                   },
                   "PROVISIONING.SWITCH_SAME_SUBSCRIPTION": {
-                    "summary": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                    "summary": "An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "PROVISIONING.SWITCH_SAME_SUBSCRIPTION",
-                        "message": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                        "message": "An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.",
                         "details": {
                           "subscriptionId": "<subscription-id>",
-                          "switchFromAssignmentId": "<assignment-id>"
+                          "switchFromAssignmentId": "<assignment-id>",
+                          "reason": "SOURCE_NOT_STARTED"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SOURCE_BUSY": {
+                    "summary": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SOURCE_BUSY",
+                        "message": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                        "details": {
+                          "sourceAssignmentId": "<assignment-id>",
+                          "reason": "REVOCATION_OPEN",
+                          "revocationTaskId": "<revocation-task-id>"
                         },
                         "requestId": "req_example"
                       }
@@ -43341,7 +43358,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING_TASK.NOT_MANUAL or NOT_IN_PROGRESS, IS_REVOCATION (a revocation is completed by its own route), PROVISIONING.PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode), or EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet); the key named is not free in the store (LICENSE_KEY.NOT_IN_STORE: another grant took it), was withdrawn from it (LICENSE_KEY.WITHDRAWN) or belongs to another purchase than the seat (LICENSE_KEY.SUBSCRIPTION_MISMATCH). Nothing is written.",
+            "description": "PROVISIONING_TASK.NOT_MANUAL or NOT_IN_PROGRESS, IS_REVOCATION (a revocation is completed by its own route), PROVISIONING.PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), PROVISIONING.SWITCH_SOURCE_BUSY (the old seat of an in-place plan switch has a live revocation task: details.sourceAssignmentId, details.reason REVOCATION_OPEN and details.revocationTaskId), PROVISIONING.SWITCH_SOURCE_CHANGED (the old seat or target plan of an in-place plan switch changed after opening so the task must be closed: details.sourceAssignmentId and details.reason — NEXT_PERIOD_RECORDED, TARGET_NOT_SERVING, MACHINE_ACCOUNT, CARRIED, ENDS_LATER or SUPERSEDED); or the key named is not free in the store (LICENSE_KEY.NOT_IN_STORE: another grant took it), was withdrawn from it (LICENSE_KEY.WITHDRAWN) or belongs to another purchase than the seat (LICENSE_KEY.SUBSCRIPTION_MISMATCH). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -43430,6 +43447,34 @@
                       "error": {
                         "code": "LICENSE_KEY.SUBSCRIPTION_MISMATCH",
                         "message": "The license key cannot be used this way: SUBSCRIPTION_MISMATCH.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SOURCE_BUSY": {
+                    "summary": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SOURCE_BUSY",
+                        "message": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                        "details": {
+                          "sourceAssignmentId": "<assignment-id>",
+                          "reason": "REVOCATION_OPEN",
+                          "revocationTaskId": "<revocation-task-id>"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SOURCE_CHANGED": {
+                    "summary": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SOURCE_CHANGED",
+                        "message": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
+                        "details": { "sourceAssignmentId": "<assignment-id>", "reason": "NEXT_PERIOD_RECORDED" },
                         "requestId": "req_example"
                       }
                     }
@@ -138200,7 +138245,7 @@
           "requestId": { "type": "string", "format": "uuid" },
           "subscriptionId": { "type": "string", "format": "uuid" },
           "accountIdentifier": {
-            "description": "The company address to grant a paid right to. Leave it empty or omit the field to use the work email of the person.",
+            "description": "Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ; gửi chuỗi rỗng khi đổi tại chỗ bị từ chối.",
             "type": "string",
             "maxLength": 254
           },
@@ -157818,7 +157863,8 @@
                       "fromPaidThroughOn": { "type": "string", "nullable": true },
                       "outcome": {
                         "type": "string",
-                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", "IN_PLACE", null],
+                        "description": "IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.",
                         "nullable": true
                       },
                       "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
@@ -158495,7 +158541,8 @@
                       "fromPaidThroughOn": { "type": "string", "nullable": true },
                       "outcome": {
                         "type": "string",
-                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", "IN_PLACE", null],
+                        "description": "IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.",
                         "nullable": true
                       },
                       "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
@@ -159627,7 +159674,8 @@
                           "fromPaidThroughOn": { "type": "string", "nullable": true },
                           "outcome": {
                             "type": "string",
-                            "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                            "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", "IN_PLACE", null],
+                            "description": "IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.",
                             "nullable": true
                           },
                           "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
@@ -163744,7 +163792,8 @@
                       "fromPaidThroughOn": { "type": "string", "nullable": true },
                       "outcome": {
                         "type": "string",
-                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", "IN_PLACE", null],
+                        "description": "IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.",
                         "nullable": true
                       },
                       "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
@@ -166399,7 +166448,8 @@
                       "fromPaidThroughOn": { "type": "string", "nullable": true },
                       "outcome": {
                         "type": "string",
-                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", "IN_PLACE", null],
+                        "description": "IN_PLACE: gói mới thay gói cũ ngay trong cùng kỳ thuê bao lúc hoàn tất cấp; không có tác vụ thu hồi.",
                         "nullable": true
                       },
                       "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }

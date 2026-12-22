@@ -214,8 +214,16 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     rawEnDefaults: ['The renewal is refused: SWITCH_PENDING.'],
   },
   'PROVISIONING.SWITCH_SAME_SUBSCRIPTION': {
-    vi: 'Đổi loại seat trong cùng thuê bao chưa được hỗ trợ: vui lòng thu hồi gói cũ trước rồi cấp gói mới.',
-    en: 'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+    vi: 'Chưa đổi gói tại chỗ được trong cùng thuê bao cho trường hợp này; xem lý do trong chi tiết lỗi.',
+    en: 'An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.',
+  },
+  'PROVISIONING.SWITCH_SOURCE_BUSY': {
+    vi: 'Quyền sử dụng cũ đang có tác vụ thu hồi hoặc một lần đổi gói khác đang chờ; xem lý do trong chi tiết lỗi.',
+    en: 'The old seat has an open revocation or another pending plan switch. See the reason in the error details.',
+  },
+  'PROVISIONING.SWITCH_SOURCE_CHANGED': {
+    vi: 'Quyền sử dụng cũ hoặc gói mới đã thay đổi sau khi mở tác vụ nên không đổi gói tại chỗ được; hãy đóng tác vụ này. Xem lý do trong chi tiết lỗi.',
+    en: 'The old seat or the new plan changed after the task was opened, so the in-place switch cannot be completed; close this task. See the reason in the error details.',
   },
   'RENEWAL_REQUEST.WINDOW_NOT_OPEN': {
     vi: 'Chưa đến thời gian được gửi yêu cầu gia hạn.',

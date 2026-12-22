@@ -72,6 +72,9 @@ function makeWriter(overrides: WriterOverrides = {}) {
       judgePurchase: jest.fn(() => Promise.resolve({ decision: { purchased: false }, stock: null })),
     } as unknown as SharedPoolService,
     {
+      resolveInPlaceSwitchSource: jest.fn(() => Promise.resolve(null)),
+      assertNoInPlaceSwitchConflict: jest.fn(() => Promise.resolve()),
+      assertNoPendingInPlaceConflict: jest.fn(() => Promise.resolve()),
       lockLiveRevocation: overrides.lockLiveRevocation ?? jest.fn(() => Promise.resolve(null)),
       endReplacedRight: overrides.endReplacedRight ?? jest.fn(() => Promise.resolve(null)),
       k1TermsOfReplaced: jest.fn(() => Promise.resolve(null)),

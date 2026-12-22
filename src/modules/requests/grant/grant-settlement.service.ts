@@ -107,6 +107,7 @@ export class GrantSettlementService {
         },
         facts.grantedOn,
         now,
+        facts.inPlaceSwitch,
       );
     }
   }

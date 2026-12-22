@@ -5,6 +5,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
+import type { InPlaceSwitchFacts } from '../../licensing/public/licensing.types';
 import {
   AssignmentNotOpenError,
   RevocationRefusedError,
@@ -25,7 +26,7 @@ export interface PlanSwitchCompletedRequest {
 }
 
 export interface PlanSwitchRevocationResult {
-  mode: 'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NOT_REVOKED';
+  mode: 'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NOT_REVOKED' | 'IN_PLACE';
   revocationTaskId: string | null;
   reason: string | null;
 }
@@ -50,7 +51,19 @@ export class PlanSwitchRevocationService {
     request: PlanSwitchCompletedRequest,
     grantedOn: BusinessDate,
     now: Date,
+    inPlaceSwitch?: InPlaceSwitchFacts,
   ): Promise<PlanSwitchRevocationResult> {
+    if (inPlaceSwitch) {
+      await this.recordApplied(tx, request, {
+        mode: 'IN_PLACE',
+        revokedAssignmentId: inPlaceSwitch.source.assignmentId,
+        revocationTaskId: null,
+        addedToExisting: null,
+        reason: null,
+      });
+
+      return { mode: 'IN_PLACE', revocationTaskId: null, reason: null };
+    }
     const liveId = await this.licensing.liveSuccessorOf(
       tx,
       request.switchFromAssignmentId,
