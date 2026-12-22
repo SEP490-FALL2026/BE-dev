@@ -167,10 +167,12 @@ export class UsageEvidenceService {
       ),
     );
 
+    const activeDates = distinctSorted(observed.filter((day) => day.active).map((day) => day.date));
+
     return {
       employeeId,
-      activeDates: distinctSorted(observed.filter((day) => day.active).map((day) => day.date)),
-      appeared: observed.length > 0,
+      activeDates,
+      appeared: activeDates.length > 0,
       lastAuthOnlyDate: null,
       weakestMethod: null,
       mappingChangedOn: null,
