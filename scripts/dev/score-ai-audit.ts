@@ -14,6 +14,7 @@ import {
   type LabelMetadata,
 } from './score-ai-audit-metadata';
 import { scoreAuditCells, type CellScoreReport } from './score-ai-audit-cells';
+import { scoreErrorCase } from './score-ai-audit-errors';
 
 export { AuditContractError, type AuditFeature, type AuditLayout } from './score-ai-audit-metadata';
 export type CellStatus = 'VERIFIED' | 'NEEDS_CHECK' | 'NOT_FOUND' | 'MANUAL_ONLY';
@@ -531,9 +532,24 @@ function scoreInvoice(
           }
         }
         for (const k of HEADER_SCORED) {
-          if (!Object.hasOwn(fin.header, k) || !isAuditCell(fin.header[k])) {
+          if ((!mode || (label.header && Object.hasOwn(label.header, k))) && !isAuditCell(fin.header[k])) {
             structureErrorCount += 1;
             pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: `header.${k}` });
+          }
+        }
+        if (mode) {
+          for (const [key, expectedCount, actualCount] of [
+            ['lines', label.lines?.length ?? 0, fin.lines.length],
+            ['taxLines', label.taxLines?.length ?? 0, fin.taxLines.length],
+          ] as const) {
+            for (let i = Math.min(expectedCount, actualCount); i < Math.max(expectedCount, actualCount); i += 1) {
+              structureErrorCount += 1;
+              pushIssue(errorsById, {
+                id: label.id,
+                kind: i < expectedCount ? 'MISSING_OUTPUT_KEY' : 'EXTRA_OUTPUT_KEY',
+                field: `${key}[${i}]`,
+              });
+            }
           }
         }
         for (const k of Object.keys(fin.header)) {
@@ -585,22 +601,31 @@ function scoreInvoice(
 
     const scoreCell = (
       fieldPath: string,
-      expected: string | null,
+      labelledValue: string | null | undefined,
       actualCell: AuditCell | undefined,
       matcher: (exp: string, act: string) => boolean,
     ): boolean => {
+      const expected = labelledValue ?? null;
       const actVal = cellValue(actualCell);
       const hasValidStatus = actualCell?.status === 'VERIFIED' || actualCell?.status === 'NEEDS_CHECK';
-      const matched = expected !== null && actVal !== null && hasValidStatus && matcher(expected, actVal);
+      const included = expected !== null || (mode !== undefined && labelledValue === null);
+      const matched =
+        expected === null
+          ? included && actualCell !== undefined && actVal === null
+          : actVal !== null && hasValidStatus && matcher(expected, actVal);
 
-      if (expected !== null) {
+      if (mode && included && fin === null && row && !scoreErrorCase(label, row, [])) {
+        structureErrorCount += 1;
+        pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: fieldPath });
+      }
+      if (included) {
         totalFields += 1;
         if (!isOcr) nonOcrTotalFields += 1;
         if (matched) {
           correctFields += 1;
           if (!isOcr) {
             nonOcrCorrectFields += 1;
-            if (actualCell?.status === 'VERIFIED') nonOcrVerifiedCorrect += 1;
+            if (actualCell?.status === 'VERIFIED' && expected !== null) nonOcrVerifiedCorrect += 1;
           }
         } else {
           pushIssue(errorsById, {
@@ -625,7 +650,7 @@ function scoreInvoice(
             actual: actVal,
           });
         }
-        if (!matched) {
+        if (!matched || expected === null) {
           verifiedWrongCount += 1;
           pushIssue(errorsById, {
             id: label.id,
@@ -643,7 +668,7 @@ function scoreInvoice(
     const labelHeader = isRecord(label.header) ? label.header : {};
     const outHeader = fin && isRecord(fin.header) ? fin.header : {};
     for (const k of HEADER_SCORED) {
-      const exp = normLabel(labelHeader[k]);
+      const exp = Object.hasOwn(labelHeader, k) ? normLabel(labelHeader[k]) : undefined;
       const cell = isAuditCell(outHeader[k]) ? outHeader[k] : undefined;
       const numeric = NUMERIC_CELLS.has(k);
       scoreCell(`header.${k}`, exp, cell, (e, a) => (numeric ? decimalEq(e, a) : collapseWs(e) === collapseWs(a)));
@@ -658,7 +683,7 @@ function scoreInvoice(
       const oLine = isRecord(outLines[i]) ? outLines[i] : {};
       const linePeriod = lLine ? normLabel(lLine.period) : null;
       for (const k of LINE_SCORED) {
-        const exp = lLine ? normLabel(lLine[k]) : null;
+        const exp = lLine && Object.hasOwn(lLine, k) ? normLabel(lLine[k]) : undefined;
         const cell = isAuditCell(oLine[k]) ? oLine[k] : undefined;
         if (k === 'description') {
           scoreCell(`lines[${i}].description`, exp, cell, (e, a) => matchInvoiceDescription(e, a, linePeriod));
@@ -678,15 +703,17 @@ function scoreInvoice(
     for (let i = 0; i < maxTax; i += 1) {
       const lTax = labelTax[i];
       const oTax = isRecord(outTax[i]) ? outTax[i] : {};
-      const expRate = lTax ? normLabel(lTax.rate) : null;
+      const expRate = lTax && Object.hasOwn(lTax, 'rate') ? normLabel(lTax.rate) : undefined;
       const rateCell = isAuditCell(oTax.rate) ? oTax.rate : undefined;
       const rateMatched = scoreCell(`taxLines[${i}].rate`, expRate, rateCell, decimalEq);
 
-      const expLabel = lTax ? normLabel(lTax.label) : null;
+      const expLabel = lTax && Object.hasOwn(lTax, 'label') ? normLabel(lTax.label) : undefined;
       const labelCell = isAuditCell(oTax.label) ? oTax.label : undefined;
-      scoreCell(`taxLines[${i}].label`, expLabel, labelCell, (e, a) => matchTaxLabel(e, a, expRate, rateMatched));
+      scoreCell(`taxLines[${i}].label`, expLabel, labelCell, (e, a) =>
+        matchTaxLabel(e, a, expRate ?? null, rateMatched),
+      );
 
-      const expAmt = lTax ? normLabel(lTax.amount) : null;
+      const expAmt = lTax && Object.hasOwn(lTax, 'amount') ? normLabel(lTax.amount) : undefined;
       const amtCell = isAuditCell(oTax.amount) ? oTax.amount : undefined;
       scoreCell(`taxLines[${i}].amount`, expAmt, amtCell, decimalEq);
     }
@@ -751,7 +778,11 @@ function scoreInvoice(
   };
 }
 
-function scoreCeiling(labels: CeilingLabel[], rows: Array<AuditCaseRow<CeilingFinalOutput>>): AuditScoreReport {
+function scoreCeiling(
+  labels: CeilingLabel[],
+  rows: Array<AuditCaseRow<CeilingFinalOutput>>,
+  mode?: AuditMode,
+): AuditScoreReport {
   const errorsById: Record<string, IssueEntry[]> = {};
   const idx = indexRows(labels, rows, errorsById);
 
@@ -801,23 +832,36 @@ function scoreCeiling(labels: CeilingLabel[], rows: Array<AuditCaseRow<CeilingFi
       }
     }
 
+    const expectedNoOutput =
+      row &&
+      label.case === 'ERROR' &&
+      ((fin === null && scoreErrorCase(label, row, [])) || (fin?.unreadable === true && label.errorKind === 'SCAN'));
+    if (mode && row && !expectedNoOutput && (fin === null || fin.unreadable === true)) {
+      for (const k of CEILING_SCORED) {
+        structureErrorCount += 1;
+        pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: k });
+      }
+    }
+
     for (const k of CEILING_SCORED) {
       const exp = normLabel(label[k]);
       const cell = fin && isRecord(fin) && isAuditCell(fin[k]) ? fin[k] : undefined;
       const actVal = cellValue(cell);
       const hasValidStatus = cell?.status === 'VERIFIED' || cell?.status === 'NEEDS_CHECK';
       const numeric = k === 'ceilingAmountMinor';
+      const included = exp !== null || (mode !== undefined && Object.hasOwn(label, k));
       const matched =
-        exp !== null &&
-        actVal !== null &&
-        hasValidStatus &&
-        (numeric ? decimalEq(exp, actVal) : collapseWs(exp) === collapseWs(actVal));
+        exp === null
+          ? included && cell !== undefined && actVal === null
+          : actVal !== null &&
+            hasValidStatus &&
+            (numeric ? decimalEq(exp, actVal) : collapseWs(exp) === collapseWs(actVal));
 
-      if (exp !== null) {
+      if (included) {
         totalFields += 1;
         if (matched) {
           correctFields += 1;
-          if (cell?.status === 'VERIFIED') verifiedCorrect += 1;
+          if (cell?.status === 'VERIFIED' && exp !== null) verifiedCorrect += 1;
         } else {
           pushIssue(errorsById, {
             id: label.id,
@@ -830,7 +874,7 @@ function scoreCeiling(labels: CeilingLabel[], rows: Array<AuditCaseRow<CeilingFi
         }
       }
 
-      if (cell?.status === 'VERIFIED' && !matched) {
+      if (cell?.status === 'VERIFIED' && (!matched || exp === null)) {
         verifiedWrongCount += 1;
         pushIssue(errorsById, {
           id: label.id,
@@ -1272,7 +1316,7 @@ export function scoreAiAudit(
     return scoreInvoice(labels as InvoiceLabel[], rows as Array<AuditCaseRow<InvoiceFinalOutput>>, mode);
   }
   if (feature === 'ceiling') {
-    return scoreCeiling(labels as CeilingLabel[], rows as Array<AuditCaseRow<CeilingFinalOutput>>);
+    return scoreCeiling(labels as CeilingLabel[], rows as Array<AuditCaseRow<CeilingFinalOutput>>, mode);
   }
   return scoreAccessRequest(
     labels as AccessRequestLabel[],

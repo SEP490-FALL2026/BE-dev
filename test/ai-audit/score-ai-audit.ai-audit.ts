@@ -200,6 +200,36 @@ function arRow(
 
 describe('score-ai-audit (G2 offline scorer)', () => {
   it.each([
+    [null, cell(null, 'NEEDS_CHECK'), 14, 0, true],
+    [null, cell('30000', 'NEEDS_CHECK'), 13, 0, true],
+    [null, cell('30000', 'VERIFIED'), 13, 1, true],
+    [null, undefined, 13, 0, false],
+    ['X', cell(null, 'NOT_FOUND'), 13, 0, true],
+  ])(
+    'G4-T-VD-3 includes taxTotal label %s with output %j in the denominator',
+    (expected, field, correct, verifiedWrong, valid) => {
+      const label = invLabel({ header: { ...invLabel().header, taxTotal: expected } });
+      const row = invRow();
+      if (field) row.final!.header.taxTotal = field;
+      else delete row.final!.header.taxTotal;
+      const run = gradeFixture('invoice', [label], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
+        'INV-1': { case: 'HAPPY' },
+      });
+      expect(run.report).toMatchObject({
+        features: {
+          invoice: {
+            gates: {
+              structure: { passed: valid, count: valid ? 0 : 1 },
+              accuracy: { numerator: correct, denominator: 14 },
+              verifiedWrong: { count: verifiedWrong },
+            },
+          },
+        },
+      });
+    },
+  );
+
+  it.each([
     ['G4-T-VD-2', 'AI_UNAVAILABLE', 'AI.PROVIDER_UNAVAILABLE', null, 1],
     ['G4-T-VD-2', 'AI_UNAVAILABLE', 'AI.PROVIDER_TIMEOUT', null, 0],
     ['G4-T-VD-2f', 'SCAN', 'AI.SOURCE_UNREADABLE', { unreadable: true }, 1],
@@ -226,7 +256,7 @@ describe('score-ai-audit (G2 offline scorer)', () => {
     expect(result.report).toMatchObject({
       features: {
         ceiling: {
-          gates: { structure: { passed: true } },
+          ...(kind === 'SCAN' ? { gates: { structure: { passed: true } } } : {}),
           cells: {
             'TUNE/ERROR': {
               gates: { errorAccuracy: { numerator: correct, denominator: 1 }, unexpectedCalls: { count: 0 } },
