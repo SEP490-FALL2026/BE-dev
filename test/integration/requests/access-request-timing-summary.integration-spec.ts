@@ -91,15 +91,6 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
       await h.timings(id, h.it1).expect(200),
     ).timings;
 
-  const setDuration = async (id: string, totalSec: number) => {
-    await h.ctx.sql.query(
-      `UPDATE access_requests
-          SET submitted_at = grant_completed_at - make_interval(secs => $2::int)
-        WHERE id = $1`,
-      [id, totalSec],
-    );
-  };
-
   const rewindSubmittedAndNeed = async (requestId: string) => {
     await h.ctx.sql.query(
       `UPDATE access_requests SET submitted_at = submitted_at - interval '10 seconds' WHERE id = $1`,
@@ -130,12 +121,12 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
 
   const setExactGrantTimings = async (
     requestId: string,
-    overrideGrantCompletedAt?: Date,
+    { grantCompletedAt, totalSeconds = 10_800 }: { grantCompletedAt?: Date; totalSeconds?: number } = {},
   ): Promise<{ t0: Date; tGrant: Date; needStepId: string }> => {
-    if (overrideGrantCompletedAt) {
+    if (grantCompletedAt) {
       await h.ctx.sql.query(`UPDATE access_requests SET grant_completed_at = $2 WHERE id = $1`, [
         requestId,
-        overrideGrantCompletedAt,
+        grantCompletedAt,
       ]);
     }
     const reqRow = (
@@ -145,9 +136,10 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
       )
     ).rows[0];
     const tGrant = new Date(reqRow.grant_completed_at);
-    const t0 = plusSeconds(tGrant, -10_800);
-    const needDecided = plusSeconds(t0, 5400);
-    const spendDecided = plusSeconds(t0, 7200);
+    const t0 = plusSeconds(tGrant, -totalSeconds);
+    // The policy rounds approval and grant durations separately. Each fixture duration uses whole seconds.
+    const needDecided = plusSeconds(t0, Math.floor(totalSeconds / 2));
+    const spendDecided = plusSeconds(t0, Math.floor((2 * totalSeconds) / 3));
 
     await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [requestId, t0]);
     await h.ctx.sql.query(
@@ -220,9 +212,9 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     const r1 = await completePaidRequest(u);
     const r2 = await completePaidRequest({ ...u, member: m2 });
     const r3 = await completePaidRequest({ ...u, member: m3 });
-    await setDuration(r1, 100);
-    await setDuration(r2, 400);
-    await setDuration(r3, 200);
+    await setExactGrantTimings(r1, { totalSeconds: 100 });
+    await setExactGrantTimings(r2, { totalSeconds: 400 });
+    await setExactGrantTimings(r3, { totalSeconds: 200 });
 
     // Incomplete grant (E): claimed but not completed
     const openId = await h.waitingForApprover({ ...u, member: m4 }, plan, { amount: 5 * M });
@@ -422,10 +414,8 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     const rIn = await completePaidRequest(uB);
     const rOut = await completePaidRequest({ ...uB, member: other });
 
-    await setExactGrantTimings(rIn, new Date('2026-08-10T23:30:00+07:00'));
-    await setExactGrantTimings(rOut, new Date('2026-08-11T00:10:00+07:00'));
-    await setDuration(rIn, 100);
-    await setDuration(rOut, 200);
+    await setExactGrantTimings(rIn, { grantCompletedAt: new Date('2026-08-10T23:30:00+07:00'), totalSeconds: 100 });
+    await setExactGrantTimings(rOut, { grantCompletedAt: new Date('2026-08-11T00:10:00+07:00'), totalSeconds: 200 });
 
     const onTo = await getSummary(`from=2026-08-10&to=2026-08-10&departmentId=${uB.department.id}`);
     expect(onTo.counted).toBe(1);
