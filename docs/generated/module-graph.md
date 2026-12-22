@@ -77,7 +77,7 @@ flowchart BT
   dashboards -->|4| requests
   dashboards -->|3| usage
   data_import -->|6| audit
-  data_import -->|1| catalog
+  data_import -->|3| catalog
   data_import -->|9| licensing
   data_import -->|2| notifications
   data_import -->|11| organization
@@ -104,7 +104,7 @@ flowchart BT
   installation -->|2| policies
   installation -->|2| requests
   licensing -->|42| audit
-  licensing -->|147| catalog
+  licensing -->|148| catalog
   licensing -->|2| finance
   licensing -->|24| identity_access
   licensing -->|15| notifications

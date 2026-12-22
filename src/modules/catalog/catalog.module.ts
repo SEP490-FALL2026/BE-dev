@@ -104,6 +104,8 @@ import { WorkspaceForSubscriptionService } from './workspace/workspace-for-subsc
 import { WorkspaceResponsibleService } from './workspace/workspace-responsible.service';
 import { WorkspaceService } from './workspace/workspace.service';
 import { WorkspaceRepo } from './workspace/workspace.repo';
+import { EmergencySeatRepo } from './workspace/emergency-seat/emergency-seat.repo';
+import { EmergencySeatFactsService } from './workspace/emergency-seat/emergency-seat-facts.service';
 import { LicenseLotLockService } from './license-lot/license-lot-lock.service';
 import { LicenseLotCreateService } from './license-lot/license-lot-create.service';
 import { LicenseLotPriceService } from './license-lot/license-lot-price.service';
@@ -203,6 +205,8 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     WorkspaceViewService,
     WorkspaceForSubscriptionService,
     WorkspaceRepo,
+    EmergencySeatRepo,
+    EmergencySeatFactsService,
     SubscriptionLineSeatsService,
     SubscriptionLineService,
     SubscriptionLineCorrectionService,

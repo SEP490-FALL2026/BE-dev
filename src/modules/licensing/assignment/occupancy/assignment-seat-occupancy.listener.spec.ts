@@ -1,5 +1,6 @@
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuditApi } from '../../../audit/public/audit.api';
+import type { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatOccupancyHook } from '../../../catalog/public/catalog.extension-points';
 import type { LicenseLotApi } from '../../../catalog/public/license-lot.api';
 import type { GrantRequestGateHook } from '../../public/licensing.extension-points';
@@ -55,7 +56,11 @@ describe('AssignmentSeatOccupancy (S-6)', () => {
       isBound: jest.fn().mockReturnValue(true),
       get: jest.fn().mockReturnValue({ hasLotCharges: jest.fn().mockResolvedValue(false) }),
     } as unknown as GrantRequestGateHook;
-    const listener = new AssignmentSeatOccupancy(repo, capacity, deviceActivations, lots, hook, audit, gate);
+    const catalog = {
+      emergencySeatsNotEnded: jest.fn().mockResolvedValue(new Map()),
+      emergencySeatsOn: jest.fn().mockResolvedValue(new Map()),
+    } as unknown as CatalogApi;
+    const listener = new AssignmentSeatOccupancy(repo, capacity, deviceActivations, lots, hook, audit, gate, catalog);
 
     return { listener, repo, capacity, deviceActivations, lots, audit, gate };
   }

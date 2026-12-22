@@ -1,0 +1,90 @@
+import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { AssignmentSeatOccupancy } from '../../../src/modules/licensing/assignment/occupancy/assignment-seat-occupancy.listener';
+import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
+import { SharedPoolCapacityRepo } from '../../../src/modules/licensing/shared-pool/shared-pool-capacity.repo';
+import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10, JAN_15 } from '../../support/emergency-seat-db';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { SeatHarness } from '../../support/seat-baseline-harness';
+
+describe('emergency seat occupancy (PostgreSQL)', () => {
+  const h = new SeatHarness();
+
+  beforeAll(async () => h.start(), 240_000);
+  beforeEach(() => {
+    pretendBusinessToday(h.ctx.app, JAN_10);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(async () => h.stop());
+
+  it('VD-1(a) subtracts the emergency seat from the HTTP seat usage and the line view', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql);
+    const { world, vendorId, subscriptionId, workspaceId, lineId } = fixture;
+    const extraPlan = await world.plan(vendorId, 'Second plan');
+    const extraLine = await world.line(subscriptionId, workspaceId, extraPlan, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(extraLine, JAN_01, 2);
+    await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      subscriptionId,
+      h.it1.employeeId,
+    ]);
+    await insertEmergencySeat(h.ctx.sql, fixture);
+
+    expect(h.dataOf(await h.seatUsage(subscriptionId).expect(200))).toMatchObject({
+      purchased: 5,
+      occupied: 3,
+      free: 2,
+    });
+    const view = await request(h.server()).get(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(h.it1)).expect(200);
+    const { lines } = h.dataOf<{ lines: { id: string; assignedToday: number; freeToday: number }[] }>(view);
+    expect(lines.find((line) => line.id === lineId)).toMatchObject({ assignedToday: 3, freeToday: 0 });
+  });
+
+  it('VD-1(b,c) subtracts the emergency seat from the free pool and reports occupied seats', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql);
+    await insertEmergencySeat(h.ctx.sql, fixture);
+    const licensing = h.ctx.app.get(LicensingApi);
+    const reader = h.ctx.app.get(AssignmentSeatOccupancy);
+    expect((await licensing.freeSeatsOfPlans([fixture.planId], JAN_10)).get(fixture.planId)).toMatchObject({ free: 0 });
+    expect((await reader.seatsOfSubscriptions([fixture.subscriptionId], JAN_10)).get(fixture.subscriptionId)).toEqual({
+      occupied: 3,
+      inRevocation: 0,
+    });
+  });
+
+  it.each([
+    ['a', JAN_10, 3],
+    ['b', '2027-01-11', 2],
+  ] as const)(
+    'VD-19(%s) distinguishes a reservation today from one starting tomorrow',
+    async (_part, from, expectedToday) => {
+      const fixture = await emergencySeatFixture(h.ctx.sql);
+      await insertEmergencySeat(h.ctx.sql, fixture, { from });
+      const reader = h.ctx.app.get(AssignmentSeatOccupancy);
+      expect(await reader.occupiedBySubscription(fixture.subscriptionId, JAN_10)).toBe(3);
+      const byPlan = await reader.occupiedBySubscriptionPlans([fixture.subscriptionId], JAN_10);
+      expect(byPlan.get(`${fixture.subscriptionId}:${fixture.planId}`)).toBe(expectedToday);
+    },
+  );
+
+  it('VD-28(a) computes peak occupancy on the same day', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql);
+    const { world, subscriptionId, planId } = fixture;
+    await world.seat(subscriptionId, planId, await world.person('THIRD'), JAN_10, JAN_15);
+    await insertEmergencySeat(h.ctx.sql, fixture, { from: JAN_15 });
+    const repo = h.ctx.app.get(SharedPoolCapacityRepo);
+    const peaks = await h.ctx.app.get(TransactionRunner).run((tx) => repo.occupancyOf(tx, [subscriptionId], JAN_10));
+    expect(peaks.get(subscriptionId)).toEqual({ occupied: 3, inRevocation: 0 });
+  });
+
+  it('VD-28(b) includes a line whose only occupancy is the emergency seat', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0 });
+    await insertEmergencySeat(h.ctx.sql, fixture);
+    const repo = h.ctx.app.get(SharedPoolCapacityRepo);
+    const { bySubscription, bySubscriptionPlan } = await repo.occupancyWithPlansOfMany(
+      [fixture.subscriptionId],
+      JAN_10,
+    );
+    expect(bySubscription.get(fixture.subscriptionId)).toEqual({ occupied: 1, inRevocation: 0 });
+    expect(bySubscriptionPlan.get(`${fixture.subscriptionId}:${fixture.planId}`)).toBe(1);
+  });
+});

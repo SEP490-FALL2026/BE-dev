@@ -68,6 +68,7 @@ export interface SeatFacts {
   >;
   companyDomains: readonly string[];
   existing: readonly ExistingAssignment[];
+  emergencySeats?: readonly SeatPeriod[];
 }
 
 const TIME_LIMITED = new Set(['CONTRACTOR', 'FREELANCER', 'INTERN']);
@@ -250,6 +251,7 @@ export function judgeSeatRows(
     period: periodOf(assignment),
   }));
   const seats = facts.target.kind === 'SUBSCRIPTION' ? facts.target.purchasedQuantity : null;
+  const emergencySeats = facts.emergencySeats ?? [];
 
   return rows.map(({ lineNumber, cells }) => {
     const alone = judgeAlone(cells, facts);
@@ -271,7 +273,10 @@ export function judgeSeatRows(
       ) {
         errors.push('OVERLAP');
       }
-      if (seats !== null && peakOccupancy([...accepted.map((other) => other.period), period], period) > seats) {
+      if (
+        seats !== null &&
+        peakOccupancy([...emergencySeats, ...accepted.map((other) => other.period), period], period) > seats
+      ) {
         errors.push('SEAT_LIMIT_EXCEEDED');
       }
       if (errors.length === 0) {

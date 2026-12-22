@@ -31,10 +31,10 @@ export class SubscriptionSeatUsageService {
     if (!target) throw new SeatTargetNotFoundError('SUBSCRIPTION');
     const asOf = await this.organizationReads.businessToday();
     const lot = target.provisioningType === 'K4' ? await this.lots.findLot(subscriptionId) : null;
+    const deviceOccupied = await this.deviceActivations.occupiedBySubscription(subscriptionId);
     const occupied = lot
-      ? await this.deviceActivations.occupiedBySubscription(subscriptionId)
-      : (await this.assignments.countOccupying(subscriptionId, asOf)) +
-        (await this.deviceActivations.occupiedBySubscription(subscriptionId));
+      ? deviceOccupied
+      : (await this.occupiedOn(subscriptionId, asOf, target.provisioningType === 'K2')) + deviceOccupied;
     const purchased = await this.purchasedOf(target, lot?.licenseCount ?? null, asOf);
 
     return {
@@ -44,6 +44,13 @@ export class SubscriptionSeatUsageService {
       free: purchased === null ? null : Math.max(0, purchased - occupied),
       asOf,
     };
+  }
+
+  private async occupiedOn(subscriptionId: string, day: string, includesEmergency: boolean): Promise<number> {
+    const assignments = await this.assignments.countOccupying(subscriptionId, day);
+    if (!includesEmergency) return assignments;
+    const intervals = await this.catalog.emergencySeatsOn([subscriptionId], day);
+    return assignments + [...intervals.values()].reduce((total, count) => total + count, 0);
   }
 
   private async purchasedOf(
