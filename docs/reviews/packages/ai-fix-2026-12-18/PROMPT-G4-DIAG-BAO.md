@@ -2,7 +2,7 @@
 
 **Bối cảnh:** sau khi tooling G4-T xong, chạy hai bộ chỉnh trên AI thật và chỉ ra mỗi lỗi do đâu: model đọc sai, hay BE hạ / bỏ kết quả đúng. Điều phối dựa vào báo cáo này để viết luật sửa. **Không sửa mã sản phẩm, không sửa tooling.**
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.4 §2 > `SPEC.md` 0.6 > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-G4.md` 0.2.7 §2 > `SPEC.md` 0.6 > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
@@ -22,7 +22,7 @@ Không đọc `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/` hay `holdout-3/`.
 
 ## Luật cứng
 
-1. Làm đúng SPEC-G4 0.2.4. Ghi `GAP-n` vào bảng GAP của `DIAG-G4-<ngày>.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC-G4 0.2.7. Ghi `GAP-n` vào bảng GAP của `DIAG-G4-<ngày>.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

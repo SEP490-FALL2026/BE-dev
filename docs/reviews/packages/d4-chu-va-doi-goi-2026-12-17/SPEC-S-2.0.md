@@ -1,4 +1,4 @@
-# SPEC Đợt 4 — làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — bản 2.0.11 — 22/12/2026
+# SPEC Đợt 4 — làn S: đổi gói tại chỗ trong cùng kỳ thuê bao (R9) — bản 2.0.12 — 22/12/2026
 
 > - **Bản này thay toàn bộ phần làn S** của `SPEC.md` 1.5 (§0–§24) và của `PLAN.md` 1.4 ("Làn S", "Sửa 1.3", "Sửa 1.4", "Sửa 1.5"). Làn T đã merge (#281), không thuộc bản này. Không còn mục "sửa chồng": mỗi luật chỉ ghi một lần, ở đây. `SPEC.md` 1.5 và các `egm/` cũ là **lịch sử**, chỉ dùng để truy nguồn quyết định.
 > - **Thẩm quyền:** `QĐ` → BRD → SPEC này → prompt. Quyết định nghiệp vụ không đổi so với 1.5: `D16-AW`, `D16-AY` (D4-11 → D4-19), `D16-AZ` (E1–E5), `D16-BA` (D4-20), `D17-B`, `D17-C`, `D18-AI` → `D18-AL`. Bảng §13.
@@ -310,7 +310,7 @@ businessToday(now: Date, tx: DbTx): Promise<BusinessDate>; // chuyển tiếp Or
 | `PROVISIONING.SWITCH_SOURCE_BUSY` | `Quyền sử dụng cũ đang có tác vụ thu hồi hoặc một lần đổi gói khác đang chờ; xem lý do trong chi tiết lỗi.` | `The old seat has an open revocation or another pending plan switch. See the reason in the error details.` |
 | `PROVISIONING.SWITCH_SOURCE_CHANGED` | `Quyền sử dụng cũ hoặc gói mới đã thay đổi sau khi mở tác vụ nên không đổi gói tại chỗ được; hãy đóng tác vụ này. Xem lý do trong chi tiết lỗi.` | `The old seat or the new plan changed after the task was opened, so the in-place switch cannot be completed; close this task. See the reason in the error details.` |
 
-- Câu tiếng Anh mặc định của các lớp lỗi (message trong `licensing.errors.ts`) dùng đúng chuỗi `en` ở bảng.
+- Câu tiếng Anh mặc định của các lớp lỗi (message trong `licensing.errors.ts`) dùng đúng chuỗi `en` ở bảng. Ngoại lệ (GAP-4, Owner duyệt 22/12): `ProvisioningSwitchSourceChangedError` dùng câu ngắn 123 ký tự vì gate `OPENAPI-EXAMPLE.1` giới hạn 160; chuỗi `en` ở bảng giữ nguyên trong danh mục thông báo.
 - `src/app/messages/requests-spend.messages.spec.ts` kiểm ba khóa có đúng chuỗi trên.
 
 ## 7. Thứ tự khóa
@@ -540,3 +540,4 @@ Nhánh: `git switch -c feat/d4-doi-goi 8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e`
 | 2.0.9 | 21/12 | Sửa theo `egm/36`: VD-41(b) mở `N` ngày 03/01/Y+1 để carry hồi tố chỉ chọn `L`; ghi giới hạn đã biết (backlog 144) |
 | 2.0.10 | 22/12 | GAP-1 của Neon, Owner chọn A (`D22-11`): VD-40(a) = HTTP 409 `OTHER_PLAN_REQUEST_OPEN` + kiểm `NOT_GRANTED` ở service, không đổi mã `judgeGh4`; allowlist S3 thêm tệp test tách; tách định nghĩa thuần khỏi `.repo`; cho merge `dev` một lần lấy bản vá `mysql2` |
 | 2.0.11 | 22/12 | Sau review vòng 1 (`review/REVIEW-D4-S-2026-12-22.md`): thêm VD-43 → VD-45 cho luật đã có ở §5.2, §5.5, §5.6 mà chưa có test; §6 ghi rõ mô tả 409 trong OpenAPI. Không đổi hành vi |
+| 2.0.12 | 22/12 | Ghi ngoại lệ GAP-4 ở §6 (câu mặc định của `SWITCH_SOURCE_CHANGED`). Không đổi hành vi |
