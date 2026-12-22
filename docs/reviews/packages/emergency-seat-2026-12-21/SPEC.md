@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.5 — chờ readiness xác nhận lượt 2 (lượt cuối theo luật 3 lượt; Codex `gpt-6.2-sol` high).** 0.4 qua `egm/07` (CHƯA SẴN SÀNG — 7 Critical, 3 Required, xử lý ở bản này). Lịch sử EGM: 0.2 qua 4 vòng Sonnet (`egm/02`…`05`); 0.3 qua Codex 3 vai (`egm/06`, CHƯA SẴN SÀNG — 6 Critical, 13 Required, xử lý ở bản này). Thay `DESIGN-0.1.md`. |
+| Trạng thái | **0.5 — CHƯA SẴN SÀNG (`egm/08`, readiness lượt 3), không giao coder.** Bản 0.6 viết theo `research/DESIGN-0.6-2026-12-22.md` (`D22-13`, `D22-17` → `D22-20`), rồi readiness lượt 4 (`D22-14`). 0.4 qua `egm/07` (CHƯA SẴN SÀNG — 7 Critical, 3 Required, xử lý ở bản này). Lịch sử EGM: 0.2 qua 4 vòng Sonnet (`egm/02`…`05`); 0.3 qua Codex 3 vai (`egm/06`, CHƯA SẴN SÀNG — 6 Critical, 13 Required, xử lý ở bản này). Thay `DESIGN-0.1.md`. |
 | Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9` (BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md`); backlog 131 |
 | Bản đồ code | `research/CODE-MAP-OCCUPANCY-opus-2026-12-22.md` (mã `T1`…`T11`) |
 | Mã đối chiếu | BE `origin/dev` `ba9b0165d` (mã giống `39410673f`). Coder rebase lên `dev` sau khi làn S Đợt 4 merge; kiểm lại mọi trigger / hàm được nêu trên `dev` lúc đó — lệch ⟹ GAP (d) |
