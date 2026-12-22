@@ -34,7 +34,10 @@ function gradeFixture(
     const featureDir = join(dir, feature);
     mkdirSync(featureDir);
     writeFileSync(join(featureDir, 'labels.json'), JSON.stringify({ businessDate: '2026-12-18', cases: labels }));
-    writeFileSync(join(dir, `${feature}-run1.cases.jsonl`), rows.map((row) => JSON.stringify(row)).join('\n'));
+    writeFileSync(
+      join(dir, `${feature}-run1.cases.jsonl`),
+      rows.map((row) => JSON.stringify({ calls: [], ...row })).join('\n'),
+    );
     if (caseMap) writeFileSync(join(featureDir, 'case-map.json'), JSON.stringify({ schema: 1, cases: caseMap }));
     return runScoreAiAuditCli([
       '--dataset-root',
@@ -300,7 +303,7 @@ describe('score-ai-audit (G2 offline scorer)', () => {
       }),
       calls: [
         {
-          pass: 'single',
+          pass: 'single' as const,
           httpStatus: kind === 'SCAN' ? 422 : 503,
           errorCode: kind === 'SCAN' ? 'DOCUMENT_UNREADABLE' : 'PROVIDER_UNAVAILABLE',
           parseStatus: null,
@@ -328,7 +331,9 @@ describe('score-ai-audit (G2 offline scorer)', () => {
   it('G4-T-VD-2b exempts invoice SCAN 422 and checks BE failure code', () => {
     const row = {
       ...invRow({ final: null, invocation: { ...okInv, status: 'FAILED', errorCode: 'AI.SOURCE_UNREADABLE' } }),
-      calls: [{ pass: 'vi', httpStatus: 422, errorCode: 'DOCUMENT_UNREADABLE', parseStatus: null, injected: false }],
+      calls: [
+        { pass: 'vi' as const, httpStatus: 422, errorCode: 'DOCUMENT_UNREADABLE', parseStatus: null, injected: false },
+      ],
     };
     expect(
       gradeFixture('invoice', [invLabel()], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
@@ -400,9 +405,9 @@ describe('score-ai-audit (G2 offline scorer)', () => {
     const regressed = happyRow('new');
     regressed.final!.header.subtotal = cell('1', 'NEEDS_CHECK');
     regressed.final!.header.total = cell('1', 'NEEDS_CHECK');
-    const errors = ['NEW', 'REUSED'].flatMap((stratum) =>
+    const errors = (['NEW', 'REUSED'] as const).flatMap((stratum) =>
       Array.from({ length: 3 }, (_, index) => ({
-        label: { ...label, id: `${stratum}-${index}`, stratum, case: 'ERROR', errorKind: 'SCAN' },
+        label: { ...label, id: `${stratum}-${index}`, stratum, case: 'ERROR' as const, errorKind: 'SCAN' as const },
         row: invRow({
           id: `${stratum}-${index}`,
           final: null,
@@ -434,7 +439,7 @@ describe('score-ai-audit (G2 offline scorer)', () => {
   });
 
   it('G4-T-VD-1b reports a missing cell without failing REPORT', () => {
-    const labels = [{ ...invLabel(), stratum: 'NEW', case: 'HAPPY' }];
+    const labels: InvoiceLabel[] = [{ ...invLabel(), stratum: 'NEW', case: 'HAPPY' }];
     expect(gradeFixture('invoice', labels, [invRow()], ['--mode', 'GATE', '--features', 'invoice'])).toMatchObject({
       exitCode: 1,
       report: { features: { invoice: { cells: { 'REUSED/ERROR': { gates: { samples: { detail: 'thiếu ô' } } } } } } },
@@ -447,8 +452,12 @@ describe('score-ai-audit (G2 offline scorer)', () => {
   });
 
   it('G4-T-VD-1c rejects A/B labels in different case groups', () => {
-    const a = { ...arLabel({ id: 'A', pairGroup: 'P', variant: 'A' }), stratum: 'NEW', case: 'HAPPY' };
-    const b = {
+    const a: AccessRequestLabel = {
+      ...arLabel({ id: 'A', pairGroup: 'P', variant: 'A' }),
+      stratum: 'NEW',
+      case: 'HAPPY',
+    };
+    const b: AccessRequestLabel = {
       ...arLabel({ id: 'B', pairGroup: 'P', variant: 'B' }),
       stratum: 'NEW',
       case: 'ERROR',
@@ -507,7 +516,7 @@ describe('score-ai-audit (G2 offline scorer)', () => {
   });
 
   it('G4-T-VD-1g only scores stored TERM in GATE when labelled', () => {
-    const label = { ...arLabel(), stratum: 'NEW', case: 'HAPPY' };
+    const label: AccessRequestLabel = { ...arLabel(), stratum: 'NEW', case: 'HAPPY' };
     const row = arRow();
     const term = { requestRef: 'R001', factCode: 'TERM', person: null, relation: 'CONSISTENT' } as const;
     row.final!.relations.push({ ...term, quote: null });
@@ -523,13 +532,11 @@ describe('score-ai-audit (G2 offline scorer)', () => {
     expect(run('GATE').report).toMatchObject({
       features: {
         access_request: {
-          errorsById: { 'AR-1': expect.arrayContaining([expect.objectContaining({ kind: 'EXTRA_OUTPUT_KEY' })]) },
+          errorsById: { 'AR-1': [{ kind: 'EXTRA_OUTPUT_KEY' }, { kind: 'WRONG_NON_SILENT' }] },
         },
       },
     });
-    expect(
-      run('GATE', { ...label, expect: { ...label.expect, storedRelations: [term] } } as typeof label).report,
-    ).toMatchObject({
+    expect(run('GATE', { ...label, expect: { ...label.expect, storedRelations: [term] } }).report).toMatchObject({
       features: { access_request: { gates: { accuracy: { numerator: 4, denominator: 4 } } } },
     });
   });

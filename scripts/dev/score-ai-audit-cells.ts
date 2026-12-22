@@ -15,6 +15,7 @@ type Scorer = (feature: AuditFeature, labels: AuditLabel[], rows: AuditCaseRow[]
 interface Cell {
   totalCases: number;
   gates: Record<string, GateCheck>;
+  hybridAccuracy?: { numerator: number; denominator: number; value: number | null };
 }
 
 export interface CellScoreReport extends Omit<AuditScoreReport, 'passed'> {
@@ -22,6 +23,7 @@ export interface CellScoreReport extends Omit<AuditScoreReport, 'passed'> {
   scoringMode: AuditMode;
   unclassifiedCases: number;
   cells: Record<string, Cell>;
+  pooledHappy: Record<string, GateCheck>;
   legacy?: Record<string, GateCheck>;
 }
 
@@ -75,7 +77,32 @@ function scoreCell(
   const names = cellGateNames(feature, labels[0].case ?? 'UNCLASSIFIED');
   const gates = Object.fromEntries(names.map((name) => [name, adjustGate(name, key, report.gates[name])]));
   Object.assign(gates, errorGates(labels, rows, report));
-  return { totalCases: labels.length, gates };
+  const hybridAccuracy = feature === 'invoice' ? hybridAccuracyOf(labels, report) : undefined;
+  return { totalCases: labels.length, gates, ...(hybridAccuracy ? { hybridAccuracy } : {}) };
+}
+
+function hybridAccuracyOf(labels: InvoiceLabel[], report: AuditScoreReport): Cell['hybridAccuracy'] {
+  const hybrid = labels.filter(({ errorKind }) => errorKind === 'HYBRID');
+  if (!hybrid.length) return undefined;
+  let numerator = 0;
+  let denominator = 0;
+  for (const label of hybrid) {
+    const paths = [
+      ...Object.keys(label.header ?? {}).map((key) => `header.${key}`),
+      ...(label.lines ?? []).flatMap((line, i) => Object.keys(line).map((key) => `lines[${i}].${key}`)),
+      ...(label.taxLines ?? []).flatMap((line, i) => Object.keys(line).map((key) => `taxLines[${i}].${key}`)),
+    ];
+    const mismatches = new Set(
+      (report.errorsById[label.id] ?? []).filter(({ kind }) => kind === 'FIELD_MISMATCH').map(({ field }) => field),
+    );
+    const imageOnly = new Set(label.imageOnlyFields ?? []);
+    for (const path of paths) {
+      if (imageOnly.has(path)) continue;
+      denominator += 1;
+      if (!mismatches.has(path)) numerator += 1;
+    }
+  }
+  return { numerator, denominator, value: denominator ? numerator / denominator : null };
 }
 
 function errorGates(labels: AuditLabel[], rows: AuditCaseRow[], report: AuditScoreReport): Record<string, GateCheck> {
@@ -118,6 +145,14 @@ export function scoreAuditCells(
   if (invalidLabel)
     throw new AuditContractError(`Invalid label ${invalidLabel.id}: ${invalidLabel.kind} ${invalidLabel.field ?? ''}`);
   const cells: Record<string, Cell> = {};
+  const happyLabels = labels.filter(({ case: group }) => group === 'HAPPY');
+  const happyIds = new Set(happyLabels.map(({ id }) => id));
+  const pooledHappy = score(
+    feature,
+    happyLabels,
+    rows.filter(({ id }) => happyIds.has(id)),
+    mode,
+  ).gates;
   for (const stratum of mode === 'GATE' ? ['NEW', 'REUSED'] : ['TUNE']) {
     for (const group of ['HAPPY', 'ERROR']) {
       const key = `${stratum}/${group}`;
@@ -133,17 +168,23 @@ export function scoreAuditCells(
       );
     }
   }
-  const { passed: _legacyVerdict, ...summary } = overall;
   const passed =
     overall.gates.structure.passed &&
     Object.values(cells).every(({ gates }) => Object.values(gates).every((gate) => gate.passed)) &&
     Object.values(legacy ?? {}).every((gate) => gate.passed);
   return {
-    ...summary,
+    feature: overall.feature,
+    totalCases: overall.totalCases,
+    gates: overall.gates,
+    missingCases: overall.missingCases,
+    duplicateCases: overall.duplicateCases,
+    unknownCases: overall.unknownCases,
+    errorsById: overall.errorsById,
     ...(mode === 'GATE' ? { passed } : {}),
     scoringMode: mode,
     unclassifiedCases: labels.filter((label) => label.case === 'UNCLASSIFIED').length,
     cells,
+    pooledHappy,
     ...(legacy ? { legacy } : {}),
   };
 }

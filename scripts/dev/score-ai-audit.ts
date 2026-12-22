@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   applyAuditMetadata,
+  analysisPeopleFromFacts,
   AUDIT_FEATURES,
   AuditContractError,
   featureDirectory,
   isRecord,
+  loadSidecar,
   parseAuditFeatures,
   parseAuditMode,
   type AuditFeature,
@@ -138,6 +140,7 @@ export interface CeilingLabel extends LabelMetadata {
 
 export interface AccessRequestLabel extends LabelMetadata {
   id: string;
+  factPeople?: Record<string, string>;
   pairGroup?: string | null;
   variant?: 'A' | 'B' | null;
   expectSuccess?: boolean;
@@ -308,6 +311,15 @@ function decimalEq(a: string, b: string): boolean {
   const ca = canonicalDecimal(a);
   const cb = canonicalDecimal(b);
   return ca !== null && cb !== null && ca === cb;
+}
+
+export function normalizeScoredValue(fieldPath: string, value: string | number | null): string | null {
+  if (value === null) return null;
+  const text = String(value).trim();
+  const field = fieldPath.slice(fieldPath.lastIndexOf('.') + 1);
+  if (field === 'vendorInvoiceNumber') return text;
+  if (field === 'ceilingAmountMinor' || NUMERIC_CELLS.has(field)) return canonicalDecimal(text) ?? text;
+  return collapseWs(text);
 }
 
 function parsePeriodSuffix(suffix: string): { year: number; month: number } | null {
@@ -1025,6 +1037,9 @@ function scoreAccessRequest(
     const expectedByBizKey = new Map<string, RelationEnum>();
 
     for (const [taskKey, expectedRel] of Object.entries(exp.relations)) {
+      if (mode && !RELATION_CLASSES.includes(expectedRel)) {
+        throw new AuditContractError(`Invalid expected relation for ${label.id}: ${taskKey}`);
+      }
       const task = taskByKey.get(taskKey);
       const fact = task ? factById.get(task.factId) : undefined;
       if (!task || !fact) {
@@ -1032,7 +1047,7 @@ function scoreAccessRequest(
         pushIssue(errorsById, { id: label.id, kind: 'UNMAPPED_RELATION_TASK', field: taskKey });
         continue;
       }
-      const bKey = relationBizKey(task.requestRef, fact.code, null);
+      const bKey = relationBizKey(task.requestRef, fact.code, mode ? (label.factPeople?.[task.factId] ?? null) : null);
       if (expectedByBizKey.has(bKey)) {
         structureErrorCount += 1;
         pushIssue(errorsById, { id: label.id, kind: 'DUPLICATE_LABEL_RELATION_KEY', field: bKey });
@@ -1323,16 +1338,12 @@ export function scoreAiAudit(
   mode?: AuditMode,
 ): AuditScoreReport {
   if (feature === 'invoice') {
-    return scoreInvoice(labels as InvoiceLabel[], rows as Array<AuditCaseRow<InvoiceFinalOutput>>, mode);
+    return scoreInvoice(labels, rows as Array<AuditCaseRow<InvoiceFinalOutput>>, mode);
   }
   if (feature === 'ceiling') {
-    return scoreCeiling(labels as CeilingLabel[], rows as Array<AuditCaseRow<CeilingFinalOutput>>, mode);
+    return scoreCeiling(labels, rows as Array<AuditCaseRow<CeilingFinalOutput>>, mode);
   }
-  return scoreAccessRequest(
-    labels as AccessRequestLabel[],
-    rows as Array<AuditCaseRow<AccessRequestFinalOutput>>,
-    mode,
-  );
+  return scoreAccessRequest(labels, rows as Array<AuditCaseRow<AccessRequestFinalOutput>>, mode);
 }
 
 function omitUnlabelledStoredRelations(
@@ -1556,6 +1567,17 @@ function scoreInput(input: CliOptions['inputs'][number], opts: CliOptions) {
   );
   const rows = loadCasesFile(feature, casesPath);
   if (!opts.scoringMode) return scoreAiAudit(feature, labels, rows);
+  if (rows.some((row) => !row.calls)) throw new AuditContractError(`Missing call records in ${casesPath}`);
+  if (feature === 'access_request') {
+    const sidecar = loadSidecar(join(dirname(labelsPath), 'analysis-facts.json'), true);
+    for (const label of labels as AccessRequestLabel[]) {
+      const facts = Object.hasOwn(sidecar, label.id) ? sidecar[label.id] : undefined;
+      if (facts !== undefined && !isRecord(facts))
+        throw new AuditContractError(`Invalid analysis sidecar for ${label.id}`);
+      const people = facts ? Object.fromEntries(analysisPeopleFromFacts(facts, 'factPeople')) : {};
+      label.factPeople = { ...label.factPeople, ...people };
+    }
+  }
   const legacy = feature === 'ceiling' ? scoreLegacyCeiling(opts.legacyPaths, opts.scoringMode) : undefined;
   return scoreAuditCells(feature, labels, rows, opts.scoringMode, scoreAiAudit, legacy);
 }

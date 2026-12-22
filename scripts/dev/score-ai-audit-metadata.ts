@@ -69,6 +69,20 @@ export function loadSidecar(path: string, optional = false): Record<string, unkn
   return data.cases;
 }
 
+export function analysisPeopleFromFacts(
+  refs: Record<string, unknown>,
+  property: 'factPeople' | 'questionPeople',
+): Map<string, string> {
+  const people = new Map<string, string>();
+  for (const input of Object.values(refs)) {
+    if (!isRecord(input) || !isRecord(input[property])) continue;
+    for (const [key, person] of Object.entries(input[property])) {
+      if (typeof person === 'string') people.set(key, person);
+    }
+  }
+  return people;
+}
+
 function readMetadata(source: unknown, id: string, feature: AuditFeature, mode: AuditMode): LabelMetadata {
   const data = isRecord(source) ? source : {};
   const group = data.case;

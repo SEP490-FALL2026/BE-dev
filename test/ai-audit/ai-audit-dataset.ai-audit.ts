@@ -7,6 +7,8 @@ import {
   type AccessRequestAnalysisRequestV2,
   type AnalysisContextV2,
   type InvoiceExtractionResponseV2,
+  type InvoiceParsedV2,
+  type CeilingDecisionParsedV2,
 } from '../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
 import { HttpAiServiceClient } from '../../src/modules/ai-assist/ai-service/ai-service-client.service';
 import { AiServiceClients } from '../../src/modules/ai-assist/ai-service/ai-service-clients.service';
@@ -18,9 +20,6 @@ import {
   AiServiceTimeoutError,
   AiServiceUnavailableError,
 } from '../../src/modules/ai-assist/ai-service/ai-service.errors';
-import type { ComposedAnalysisContext } from '../../src/modules/ai-assist/decision-analysis-model/analysis-context.policy';
-import { postCheck } from '../../src/modules/ai-assist/decision-analysis-model/analysis-postcheck.policy';
-import { toStoredReadings } from '../../src/modules/ai-assist/decision-analysis-model/analysis-readings.policy';
 import { InvoiceReadingRunService } from '../../src/modules/ai-assist/invoice-reading/invoice-reading-run.service';
 import { OperatingParametersApi } from '../../src/modules/operating-parameters/public/operating-parameters.api';
 import { OrganizationContextService } from '../../src/modules/organization/organization-context.service';
@@ -47,6 +46,8 @@ import {
   type AuditMode,
 } from '../../scripts/dev/score-ai-audit-metadata';
 import { BudgetAttachmentHarness } from '../support/budget-attachment-harness';
+import { loadRunnerAnalysisContext, observeAnalysis } from './ai-audit-analysis-observations';
+import { observeCeiling, observeInvoice } from './ai-audit-document-observations';
 import { injectedClient } from './ai-audit-injected-client';
 import { putOperatingParameter } from '../support/operating-parameter-http';
 
@@ -71,9 +72,10 @@ interface RawLabelsFile {
   cases: Array<Record<string, unknown>>;
 }
 
-interface CapturedCall {
+interface CapturedCall<TParsed = unknown> {
   injected: boolean;
-  locale?: string;
+  locale?: 'vi' | 'en';
+  sourceText?: string;
   httpStatus: number | null;
   parseStatus: string | null;
   textSource: 'PDF_TEXT' | 'OCR' | null;
@@ -81,7 +83,7 @@ interface CapturedCall {
   promptTokens: number | null;
   completionTokens: number | null;
   errorCode: string | null;
-  parsed?: unknown;
+  parsed?: TParsed | null;
 }
 
 function readConfig(): RunnerConfig {
@@ -121,21 +123,7 @@ function sha256File(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
-function verifyManifestAndDataset(
-  cfg: RunnerConfig,
-  feature: AuditFeature,
-): {
-  dir: string;
-  businessDate: string;
-  labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel>;
-} {
-  const dir = featureDirOf(cfg, feature);
-  const labelsPath = join(dir, 'labels.json');
-  const manifestPath = join(dir, 'MANIFEST.sha256');
-  if (!existsSync(labelsPath)) throw new Error(`Missing labels.json: ${labelsPath}`);
-  if (!existsSync(manifestPath)) throw new Error(`Missing MANIFEST.sha256: ${manifestPath}`);
-
-  // 1. Verify every entry in MANIFEST.sha256
+function verifyManifest(dir: string, manifestPath: string): Map<string, string> {
   const manifestLines = readFileSync(manifestPath, 'utf8')
     .replace(/^\uFEFF/u, '')
     .split(/\r?\n/u)
@@ -154,14 +142,41 @@ function verifyManifestAndDataset(
     const actualHash = sha256File(absPath);
     if (actualHash !== expectedHash) {
       throw new Error(
-        `MANIFEST.sha256 mismatch for ${relPath} in ${feature}: expected ${expectedHash}, got ${actualHash}`,
+        `MANIFEST.sha256 mismatch for ${relPath} in ${manifestPath}: expected ${expectedHash}, got ${actualHash}`,
       );
     }
     manifestEntries.set(relPath, expectedHash);
   }
-  if (!manifestEntries.has('labels.json')) {
-    throw new Error(`MANIFEST.sha256 in ${feature} does not cover labels.json`);
+  return manifestEntries;
+}
+
+function verifyMetadataManifests(dir: string, manifestEntries: ReadonlyMap<string, string>): void {
+  const extraPath = join(dir, 'EXTRA-MANIFEST.sha256');
+  const extra = existsSync(extraPath) ? verifyManifest(dir, extraPath) : new Map<string, string>();
+  for (const file of ['case-map.json', 'analysis-facts.json']) {
+    if (existsSync(join(dir, file)) && !extra.has(file) && !manifestEntries.has(file)) {
+      throw new Error(`Audit metadata is missing from the manifest: ${file}`);
+    }
   }
+}
+
+function verifyManifestAndDataset(
+  cfg: RunnerConfig,
+  feature: AuditFeature,
+): {
+  dir: string;
+  businessDate: string;
+  labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel>;
+} {
+  const dir = featureDirOf(cfg, feature);
+  const labelsPath = join(dir, 'labels.json');
+  const manifestPath = join(dir, 'MANIFEST.sha256');
+  if (!existsSync(labelsPath)) throw new Error(`Missing labels.json: ${labelsPath}`);
+  if (!existsSync(manifestPath)) throw new Error(`Missing MANIFEST.sha256: ${manifestPath}`);
+
+  const manifestEntries = verifyManifest(dir, manifestPath);
+  if (!manifestEntries.has('labels.json')) throw new Error(`MANIFEST.sha256 in ${feature} does not cover labels.json`);
+  if (cfg.mode) verifyMetadataManifests(dir, manifestEntries);
 
   // 2. Validate labels schema, unique IDs, non-empty cases, and referenced files
   const labels = applyAuditMetadata(feature, loadLabelsFile(feature, labelsPath), dir, cfg.mode);
@@ -202,6 +217,12 @@ function classifyClientError(error: unknown): { httpStatus: number | null; error
   return { httpStatus: null, errorCode: 'INTERNAL_ERROR' };
 }
 
+function analysisInvocationError(code: string | null): string {
+  if (code === 'PROVIDER_TIMEOUT') return 'AI.PROVIDER_TIMEOUT';
+  if (code === 'PROVIDER_UNAVAILABLE' || code === 'NOT_CONFIGURED') return 'AI.PROVIDER_UNAVAILABLE';
+  return 'AI.INTERNAL_ERROR';
+}
+
 function captureAuditCall(call: CapturedCall): AuditCall {
   return {
     pass: call.locale === 'vi' || call.locale === 'en' ? call.locale : 'single',
@@ -216,32 +237,6 @@ function toCell(field: { value: string | number | null; status: string }): Audit
   return {
     value: field.value === null ? null : String(field.value),
     status: field.status as AuditCell['status'],
-  };
-}
-
-function composeWireContext(context: AnalysisContextV2): ComposedAnalysisContext {
-  return {
-    wire: context,
-    sources: context.requests.map((req) => ({
-      requestId: req.ref,
-      stepId: `step-${req.ref}`,
-      ticketId: null,
-      subjectKind: 'REQUEST',
-      role: 'NEED',
-      employeeId: null,
-      planId: null,
-      softwareName: req.softwareName,
-      planName: req.planName,
-      businessReason: req.reason,
-      replyNote: req.replyNote,
-      quantity: 1,
-      facts: [],
-      policyChecks: [],
-    })),
-    factPeople: new Map(),
-    questionPeople: new Map(),
-    groupMembers: [],
-    stepKinds: context.requests.map(() => 'NEED'),
   };
 }
 
@@ -344,7 +339,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadInvoice = HttpAiServiceClient.prototype.readInvoice;
-    let activeCalls: CapturedCall[] = [];
+    let activeCalls: Array<CapturedCall<InvoiceParsedV2>> = [];
     let invoiceInjection: HttpAiServiceClient | undefined;
     const spy = jest.spyOn(HttpAiServiceClient.prototype, 'readInvoice').mockImplementation(async function (
       this: HttpAiServiceClient,
@@ -384,6 +379,28 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       }
     });
 
+    function recordInvoiceRaw(label: InvoiceLabel, final: InvoiceFinalOutput | null, businessDate: string): void {
+      if (!cfg.rawDir) return;
+      const calls = activeCalls.flatMap((call) =>
+        call.locale
+          ? [
+              {
+                ...captureAuditCall(call),
+                locale: call.locale,
+                parsed: call.parsed ?? null,
+                textSource: call.textSource,
+              },
+            ]
+          : [],
+      );
+      rawRows.push({
+        feature: 'invoice',
+        id: label.id,
+        businessDate,
+        ...observeInvoice(label, calls, final, businessDate),
+      });
+    }
+
     try {
       for (const rawLabel of data.labels as Array<InvoiceLabel & { file: string; mediaType?: string }>) {
         activeCalls = [];
@@ -412,6 +429,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
               final: null,
               errorCode: (postRes.body as { error?: { code?: string } })?.error?.code ?? `HTTP_${postRes.status}`,
             });
+            recordInvoiceRaw(rawLabel, null, data.businessDate);
             continue;
           }
 
@@ -521,22 +539,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             clientErrorCode: selected?.errorCode ?? null,
             readingStatus: reading.status,
           });
-          if (cfg.rawDir) {
-            rawRows.push({
-              feature: 'invoice',
-              id: rawLabel.id,
-              businessDate: data.businessDate,
-              selectedLocale: selected?.locale ?? null,
-              passes: activeCalls.map((call) => ({
-                locale: call.locale ?? null,
-                httpStatus: call.httpStatus,
-                parseStatus: call.parseStatus,
-                textSource: call.textSource,
-                errorCode: call.errorCode,
-                parsed: call.parsed ?? null,
-              })),
-            });
-          }
+          recordInvoiceRaw(rawLabel, fin, data.businessDate);
         } catch (error) {
           const c = classifyClientError(error);
           rows.push({
@@ -552,15 +555,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: null,
             errorCode: c.errorCode,
           });
-          if (cfg.rawDir) {
-            rawRows.push({
-              feature: 'invoice',
-              id: rawLabel.id,
-              businessDate: data.businessDate,
-              passes: activeCalls,
-              errorCode: c.errorCode,
-            });
-          }
+          recordInvoiceRaw(rawLabel, null, data.businessDate);
         }
       }
     } finally {
@@ -591,7 +586,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const rawRows: Array<Record<string, unknown>> = [];
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadCeiling = HttpAiServiceClient.prototype.readCeilingDecision;
-    let lastCall: CapturedCall | null = null;
+    let lastCall: CapturedCall<CeilingDecisionParsedV2> | null = null;
     let ceilingInjection: HttpAiServiceClient | undefined;
     const spy = jest.spyOn(HttpAiServiceClient.prototype, 'readCeilingDecision').mockImplementation(async function (
       this: HttpAiServiceClient,
@@ -605,6 +600,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           httpStatus: 200,
           parseStatus: res.parseStatus,
           textSource: 'PDF_TEXT',
+          sourceText: res.sourceText,
           latencyMs: res.latencyMs,
           promptTokens: res.usage.promptTokens,
           completionTokens: res.usage.completionTokens,
@@ -628,6 +624,23 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         throw error;
       }
     });
+
+    function recordCeilingRaw(label: CeilingLabel, final: CeilingFinalOutput | null): void {
+      if (!cfg.rawDir) return;
+      const call = lastCall
+        ? {
+            ...captureAuditCall(lastCall),
+            parsed: lastCall.parsed ?? null,
+            sourceText: lastCall.sourceText ?? null,
+          }
+        : null;
+      rawRows.push({
+        feature: 'ceiling',
+        id: label.id,
+        businessDate: FIXED_BUSINESS_DATE,
+        ...observeCeiling(label, call, final),
+      });
+    }
 
     try {
       let prevAttachmentId: string | null = null;
@@ -696,7 +709,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
                 ? { unreadable: true }
                 : null;
 
-          const callSnap = lastCall as CapturedCall | null;
+          const callSnap = lastCall as CapturedCall<CeilingDecisionParsedV2> | null;
           const errCode =
             checkRes.status !== 200
               ? ((checkRes.body as { error?: { code?: string } })?.error?.code ?? `HTTP_${checkRes.status}`)
@@ -720,17 +733,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             errorCode: errCode,
             clientErrorCode: callSnap?.errorCode ?? null,
           });
-          if (cfg.rawDir) {
-            rawRows.push({
-              feature: 'ceiling',
-              id: rawLabel.id,
-              businessDate: FIXED_BUSINESS_DATE,
-              httpStatus: callSnap?.httpStatus ?? checkRes.status,
-              parseStatus: callSnap?.parseStatus ?? null,
-              errorCode: errCode,
-              parsed: callSnap?.parsed ?? null,
-            });
-          }
+          recordCeilingRaw(rawLabel, fin);
         } catch (error) {
           const c = classifyClientError(error);
           rows.push({
@@ -746,15 +749,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: null,
             errorCode: c.errorCode,
           });
-          if (cfg.rawDir) {
-            rawRows.push({
-              feature: 'ceiling',
-              id: rawLabel.id,
-              businessDate: FIXED_BUSINESS_DATE,
-              errorCode: c.errorCode,
-              parsed: null,
-            });
-          }
+          recordCeilingRaw(rawLabel, null);
         }
       }
     } finally {
@@ -788,145 +783,52 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     for (const rawLabel of data.labels as Array<
       AccessRequestLabel & { request: { locale: 'vi' | 'en'; context: AnalysisContextV2 } }
     >) {
-      const context = rawLabel.request.context;
+      const context = loadRunnerAnalysisContext(data.dir, rawLabel.id, rawLabel.request.context);
       const reqPayload: AccessRequestAnalysisRequestV2 = {
         contractVersion: '2',
         invocationId: randomUUID(),
-        locale: rawLabel.request.locale,
-        context,
+        locale: cfg.mode ? 'vi' : rawLabel.request.locale,
+        context: context.wire,
       };
-      let aiCall: AuditCall | undefined;
+      let call: AuditCall;
+      let response: Awaited<ReturnType<typeof modelClient.analyzeAccessRequest>> | undefined;
       try {
-        const signal = AbortSignal.timeout(clients.timeoutMs());
-        const response = await modelClient.analyzeAccessRequest(reqPayload, signal);
-        aiCall = {
-          pass: 'single',
-          httpStatus: 200,
-          parseStatus: response.parseStatus,
-          errorCode: null,
-          injected: false,
-        };
-        if (cfg.rawDir) {
-          rawRows.push({
-            feature: 'access_request',
-            id: rawLabel.id,
-            businessDate: FIXED_BUSINESS_DATE,
-            httpStatus: 200,
-            parseStatus: response.parseStatus,
-            parsed: response.parsed ?? null,
-          });
-        }
-        const checked =
-          response.parseStatus === 'OK' && response.parsed ? postCheck(context, response.parsed, new Map()) : null;
-
-        if (!checked) {
-          rows.push({
-            schemaVersion: SCHEMA_VERSION,
-            calls: aiCall ? [aiCall] : [],
-            feature: 'access_request',
-            id: rawLabel.id,
-            businessDate: FIXED_BUSINESS_DATE,
-            httpStatus: 200,
-            parseStatus: response.parseStatus,
-            invocation: { providerMode: 'MODEL', status: 'NO_VALID_OUTPUT', errorCode: 'AI.OUTPUT_INVALID' },
-            textSource: null,
-            final: null,
-            errorCode: 'AI.OUTPUT_INVALID',
-          });
-          continue;
-        }
-
-        const stored = toStoredReadings(composeWireContext(context), checked) as {
-          tasks: Array<{ requestId: string; purpose: string; quote: string | null }>;
-          relations: Array<{
-            requestId: string;
-            factCode: string;
-            lineEmployeeId: string | null;
-            relation: 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
-            quote: string | null;
-          }>;
-          pairs: Array<{
-            requestIdA: string;
-            requestIdB: string;
-            relation: string;
-            quoteA: string | null;
-            quoteB: string | null;
-          }>;
-          questions: Array<{ requestId: string; findingCode: string; text: string }>;
-        };
-
-        const fin: AccessRequestFinalOutput = {
-          relations: stored.relations.map((r) => ({
-            requestRef: r.requestId,
-            factCode: r.factCode,
-            person: r.lineEmployeeId ?? null,
-            relation: r.relation,
-            quote: r.quote,
-          })),
-          readings: stored.tasks.map((t) => ({
-            requestRef: t.requestId,
-            purpose: t.purpose,
-            quote: t.quote,
-          })),
-          pairs: stored.pairs.map((p) => ({
-            requestRefA: p.requestIdA,
-            requestRefB: p.requestIdB,
-            relation: p.relation,
-            quoteA: p.quoteA,
-            quoteB: p.quoteB,
-          })),
-          questions: stored.questions.map((q) => ({
-            requestRef: q.requestId,
-            findingCode: q.findingCode,
-            text: q.text,
-          })),
-        };
-
-        rows.push({
-          schemaVersion: SCHEMA_VERSION,
-          calls: aiCall ? [aiCall] : [],
-          feature: 'access_request',
-          id: rawLabel.id,
-          businessDate: FIXED_BUSINESS_DATE,
-          httpStatus: 200,
-          parseStatus: response.parseStatus,
-          invocation: { providerMode: 'MODEL', status: 'COMPLETED', errorCode: null },
-          textSource: null,
-          final: fin,
-          errorCode: null,
-        });
+        response = await modelClient.analyzeAccessRequest(reqPayload, AbortSignal.timeout(clients.timeoutMs()));
+        call = { pass: 'single', httpStatus: 200, parseStatus: response.parseStatus, errorCode: null, injected: false };
       } catch (error) {
-        const c = classifyClientError(error);
-        aiCall ??= {
-          pass: 'single',
-          httpStatus: c.httpStatus,
-          parseStatus: null,
-          errorCode: c.errorCode,
-          injected: false,
-        };
-        rows.push({
-          schemaVersion: SCHEMA_VERSION,
-          calls: aiCall ? [aiCall] : [],
-          feature: 'access_request',
-          id: rawLabel.id,
-          businessDate: FIXED_BUSINESS_DATE,
-          httpStatus: c.httpStatus,
-          parseStatus: null,
-          invocation: { providerMode: 'MODEL', status: 'FAILED', errorCode: c.errorCode },
-          textSource: null,
-          final: null,
-          errorCode: c.errorCode,
-        });
-        if (cfg.rawDir) {
-          rawRows.push({
-            feature: 'access_request',
-            id: rawLabel.id,
-            businessDate: FIXED_BUSINESS_DATE,
-            httpStatus: c.httpStatus,
-            errorCode: c.errorCode,
-            parsed: null,
-          });
-        }
+        const failure = classifyClientError(error);
+        call = { ...failure, pass: 'single', parseStatus: null, injected: false };
+      }
+      const answerInvalid = response !== undefined || call.errorCode?.startsWith('ANSWER_INVALID_') === true;
+      const observation = observeAnalysis(
+        rawLabel,
+        context,
+        response?.parsed ?? null,
+        call,
+        Boolean(cfg.mode) && answerInvalid,
+      );
+      const status = observation.usable ? 'COMPLETED' : answerInvalid ? 'NO_VALID_OUTPUT' : 'FAILED';
+      const errorCode = observation.usable
+        ? null
+        : answerInvalid
+          ? 'AI.OUTPUT_INVALID'
+          : analysisInvocationError(call.errorCode);
+      rows.push({
+        schemaVersion: SCHEMA_VERSION,
+        feature: 'access_request',
+        id: rawLabel.id,
+        businessDate: FIXED_BUSINESS_DATE,
+        httpStatus: call.httpStatus,
+        parseStatus: call.parseStatus,
+        invocation: { providerMode: 'MODEL', status, errorCode },
+        textSource: null,
+        final: observation.final,
+        errorCode,
+        clientErrorCode: call.errorCode,
+        calls: [call],
+      });
+      if (cfg.rawDir) {
+        rawRows.push({ feature: 'access_request', id: rawLabel.id, businessDate: FIXED_BUSINESS_DATE, ...observation });
       }
     }
 

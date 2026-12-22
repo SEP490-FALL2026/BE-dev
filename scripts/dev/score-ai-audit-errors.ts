@@ -52,7 +52,8 @@ function scoreDocumentError(label: AuditLabel, row: AuditCaseRow, issues: IssueE
         );
       return fields.length === CEILING_FIELDS.length && fields.every(([, cell]) => cell.value === null);
     case 'SCAN':
-      if (isFailed(row, 'AI.SOURCE_UNREADABLE')) return invoice || final?.unreadable === true;
+      if (isFailed(row, 'AI.SOURCE_UNREADABLE'))
+        return invoice || (final as CeilingFinalOutput | null)?.unreadable === true;
       return completed && !!final && verified.length === 0;
     case 'HYBRID':
       return (
@@ -86,7 +87,7 @@ export function scoreErrorCase(label: AuditLabel, row: AuditCaseRow, issues: Iss
   );
 }
 
-export function countUnexpectedCalls(row: AuditCaseRow, kind?: ErrorKind): number {
+export function countUnexpectedCalls(row: Pick<AuditCaseRow, 'calls'>, kind?: ErrorKind): number {
   return (row.calls ?? []).filter((call) => {
     const expectedScan = kind === 'SCAN' && call.httpStatus === 422 && call.errorCode === 'DOCUMENT_UNREADABLE';
     const invalidParse = call.parseStatus === 'INVALID_JSON' || call.parseStatus === 'SCHEMA_MISMATCH';
