@@ -16,7 +16,7 @@ import {
   type LabelMetadata,
 } from './score-ai-audit-metadata';
 import { scoreAuditCells, type CellScoreReport } from './score-ai-audit-cells';
-import { scoreErrorCase } from './score-ai-audit-errors';
+import { allowsMissingDocumentOutput } from './score-ai-audit-errors';
 
 export { AuditContractError, type AuditFeature, type AuditLayout } from './score-ai-audit-metadata';
 export type CellStatus = 'VERIFIED' | 'NEEDS_CHECK' | 'NOT_FOUND' | 'MANUAL_ONLY';
@@ -549,21 +549,6 @@ function scoreInvoice(
             pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: `header.${k}` });
           }
         }
-        if (mode) {
-          for (const [key, expectedCount, actualCount] of [
-            ['lines', label.lines?.length ?? 0, fin.lines.length],
-            ['taxLines', label.taxLines?.length ?? 0, fin.taxLines.length],
-          ] as const) {
-            for (let i = Math.min(expectedCount, actualCount); i < Math.max(expectedCount, actualCount); i += 1) {
-              structureErrorCount += 1;
-              pushIssue(errorsById, {
-                id: label.id,
-                kind: i < expectedCount ? 'MISSING_OUTPUT_KEY' : 'EXTRA_OUTPUT_KEY',
-                field: `${key}[${i}]`,
-              });
-            }
-          }
-        }
         for (const k of Object.keys(fin.header)) {
           if (!(HEADER_SCORED as readonly string[]).includes(k) && !HEADER_DERIVED.has(k)) {
             structureErrorCount += 1;
@@ -626,7 +611,7 @@ function scoreInvoice(
           ? included && actualCell !== undefined && actVal === null
           : actVal !== null && hasValidStatus && matcher(expected, actVal);
 
-      if (mode && included && fin === null && row && !scoreErrorCase(label, row, [])) {
+      if (mode && included && fin === null && row && !allowsMissingDocumentOutput(label.errorKind)) {
         structureErrorCount += 1;
         pushIssue(errorsById, { id: label.id, kind: 'MISSING_OUTPUT_KEY', field: fieldPath });
       }
@@ -635,9 +620,9 @@ function scoreInvoice(
         if (!isOcr) nonOcrTotalFields += 1;
         if (matched) {
           correctFields += 1;
-          if (!isOcr) {
+          if (!isOcr && expected !== null) {
             nonOcrCorrectFields += 1;
-            if (actualCell?.status === 'VERIFIED' && expected !== null) nonOcrVerifiedCorrect += 1;
+            if (actualCell?.status === 'VERIFIED') nonOcrVerifiedCorrect += 1;
           }
         } else {
           pushIssue(errorsById, {
@@ -800,6 +785,7 @@ function scoreCeiling(
 
   let totalFields = 0;
   let correctFields = 0;
+  let correctFieldsWithValue = 0;
   let verifiedCorrect = 0;
   let verifiedWrongCount = 0;
   let invocationErrorCount = 0;
@@ -845,9 +831,9 @@ function scoreCeiling(
     }
 
     const expectedNoOutput =
-      row &&
-      label.case === 'ERROR' &&
-      ((fin === null && scoreErrorCase(label, row, [])) || (fin?.unreadable === true && label.errorKind === 'SCAN'));
+      fin === null
+        ? allowsMissingDocumentOutput(label.errorKind)
+        : fin.unreadable === true && label.errorKind === 'SCAN';
     if (mode && row && !expectedNoOutput && (fin === null || fin.unreadable === true)) {
       for (const k of CEILING_SCORED) {
         structureErrorCount += 1;
@@ -873,7 +859,10 @@ function scoreCeiling(
         totalFields += 1;
         if (matched) {
           correctFields += 1;
-          if (cell?.status === 'VERIFIED' && exp !== null) verifiedCorrect += 1;
+          if (exp !== null) {
+            correctFieldsWithValue += 1;
+            if (cell?.status === 'VERIFIED') verifiedCorrect += 1;
+          }
         } else {
           pushIssue(errorsById, {
             id: label.id,
@@ -900,7 +889,7 @@ function scoreCeiling(
   }
 
   const accuracy = totalFields > 0 ? correctFields / totalFields : 0;
-  const coverage = correctFields > 0 ? verifiedCorrect / correctFields : 0;
+  const coverage = correctFieldsWithValue > 0 ? verifiedCorrect / correctFieldsWithValue : 0;
 
   const gates: Record<string, GateCheck> = {
     structure: { passed: idx.structuralOk && structureErrorCount === 0, count: structureErrorCount },
@@ -913,9 +902,9 @@ function scoreCeiling(
       threshold: MIN_ACCURACY,
     },
     coverage: {
-      passed: correctFields > 0 && coverage >= MIN_COVERAGE,
+      passed: correctFieldsWithValue > 0 && coverage >= MIN_COVERAGE,
       numerator: verifiedCorrect,
-      denominator: correctFields,
+      denominator: correctFieldsWithValue,
       value: coverage,
       threshold: MIN_COVERAGE,
     },

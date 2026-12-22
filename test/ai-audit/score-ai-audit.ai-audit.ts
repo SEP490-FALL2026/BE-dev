@@ -22,23 +22,29 @@ const FIXTURES = resolve(__dirname, 'fixtures');
 const cell = (value: string | null, status: AuditCell['status'] = 'VERIFIED'): AuditCell => ({ value, status });
 const okInv = { providerMode: 'MODEL', status: 'COMPLETED', errorCode: null };
 
+type FixtureLabel = InvoiceLabel | CeilingLabel | AccessRequestLabel;
+
+function writeFixture(dir: string, feature: AuditCaseRow['feature'], labels: FixtureLabel[], rows: AuditCaseRow[]) {
+  const featureDir = join(dir, feature);
+  mkdirSync(featureDir, { recursive: true });
+  writeFileSync(join(featureDir, 'labels.json'), JSON.stringify({ businessDate: '2026-12-18', cases: labels }));
+  writeFileSync(
+    join(dir, `${feature}-run1.cases.jsonl`),
+    rows.map((row) => JSON.stringify({ calls: [], ...row })).join('\n'),
+  );
+}
+
 function gradeFixture(
   feature: AuditCaseRow['feature'],
-  labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel>,
+  labels: FixtureLabel[],
   rows: AuditCaseRow[],
   options: string[],
   caseMap?: Record<string, unknown>,
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'score-g4-'));
   try {
-    const featureDir = join(dir, feature);
-    mkdirSync(featureDir);
-    writeFileSync(join(featureDir, 'labels.json'), JSON.stringify({ businessDate: '2026-12-18', cases: labels }));
-    writeFileSync(
-      join(dir, `${feature}-run1.cases.jsonl`),
-      rows.map((row) => JSON.stringify({ calls: [], ...row })).join('\n'),
-    );
-    if (caseMap) writeFileSync(join(featureDir, 'case-map.json'), JSON.stringify({ schema: 1, cases: caseMap }));
+    writeFixture(dir, feature, labels, rows);
+    if (caseMap) writeFileSync(join(dir, feature, 'case-map.json'), JSON.stringify({ schema: 1, cases: caseMap }));
     return runScoreAiAuditCli([
       '--dataset-root',
       dir,
@@ -201,6 +207,366 @@ function arRow(
     ...overrides,
   };
 }
+
+function emptyReasonFixture(id: string) {
+  const label = arLabel({ id, case: 'ERROR', errorKind: 'EMPTY_REASON' });
+  label.request!.context!.requests![0].reason = ' ';
+  label.request!.context!.requests![0].replyNote = null;
+  label.expect!.relations = { R001_F01: 'SILENT', R001_F02: 'SILENT', R001_F03: 'SILENT' };
+  const row = arRow({ id });
+  row.final!.relations = row.final!.relations.map((relation) => ({ ...relation, relation: 'SILENT', quote: null }));
+  row.final!.readings = [];
+  return { label, row };
+}
+
+function invoiceTimeout(id: string, errorCode = 'AI.PROVIDER_TIMEOUT') {
+  return invRow({ id, final: null, invocation: { ...okInv, status: 'FAILED', errorCode } });
+}
+
+function gateFixture() {
+  const invoiceLabels: InvoiceLabel[] = [];
+  const invoiceRows: Array<AuditCaseRow<InvoiceFinalOutput>> = [];
+  const ceilingLabels: CeilingLabel[] = [];
+  const ceilingRows: Array<AuditCaseRow<CeilingFinalOutput>> = [];
+  const analysisLabels: AccessRequestLabel[] = [];
+  const analysisRows: Array<AuditCaseRow<AccessRequestFinalOutput>> = [];
+
+  for (const stratum of ['NEW', 'REUSED'] as const) {
+    const happy = `${stratum}-happy`;
+    const error = `${stratum}-error`;
+    invoiceLabels.push(
+      invLabel({ id: happy, stratum, case: 'HAPPY' }),
+      invLabel({ id: error, stratum, case: 'ERROR', errorKind: 'AI_TIMEOUT' }),
+    );
+    invoiceRows.push(invRow({ id: happy }), invoiceTimeout(error));
+
+    ceilingLabels.push(
+      ceilLabel({ id: happy, stratum, case: 'HAPPY' }),
+      ceilLabel({ id: error, stratum, case: 'ERROR', errorKind: 'AI_TIMEOUT' }),
+    );
+    ceilingRows.push(
+      ceilRow({ id: happy }),
+      ceilRow({
+        id: error,
+        final: null,
+        httpStatus: 503,
+        invocation: { ...okInv, status: 'FAILED', errorCode: 'AI.PROVIDER_TIMEOUT' },
+      }),
+    );
+
+    const analysisError = emptyReasonFixture(error);
+    analysisLabels.push({ ...analysisError.label, stratum });
+    analysisRows.push(analysisError.row);
+    // Ten relations keep accuracy passing when one of the four NEW contradictions becomes SILENT.
+    for (let index = 0; index < (stratum === 'NEW' ? 4 : 1); index += 1) {
+      const id = `${happy}-${index}`;
+      const label = arLabel({ id, stratum, case: 'HAPPY' });
+      const row = arRow({ id });
+      if (index >= 2) {
+        label.request!.context!.facts!.pop();
+        label.request!.context!.relationTasks!.pop();
+        delete label.expect!.relations!.R001_F03;
+        row.final!.relations.pop();
+      }
+      analysisLabels.push(label);
+      analysisRows.push(row);
+    }
+  }
+
+  return {
+    invoiceLabels,
+    invoiceRows,
+    ceilingLabels,
+    ceilingRows,
+    analysisLabels,
+    analysisRows,
+    legacyRows: [ceilRow()],
+  };
+}
+
+type GateFixture = ReturnType<typeof gateFixture>;
+
+function gradeGateFixture(fixture: GateFixture) {
+  const dir = mkdtempSync(join(tmpdir(), 'score-g4-gate-'));
+  try {
+    writeFixture(dir, 'invoice', fixture.invoiceLabels, fixture.invoiceRows);
+    writeFixture(dir, 'ceiling', fixture.ceilingLabels, fixture.ceilingRows);
+    writeFixture(dir, 'access_request', fixture.analysisLabels, fixture.analysisRows);
+    const legacy = join(dir, 'legacy');
+    writeFixture(legacy, 'ceiling', [ceilLabel()], fixture.legacyRows);
+    const result = runScoreAiAuditCli([
+      '--mode',
+      'GATE',
+      '--all',
+      '--layout',
+      'holdout',
+      '--run',
+      '1',
+      '--dataset-root',
+      dir,
+      '--out-dir',
+      dir,
+      '--legacy-dataset-root',
+      legacy,
+      '--legacy-out-dir',
+      legacy,
+    ]);
+    if (!('features' in result.report)) throw new Error(JSON.stringify(result.report));
+    return { exitCode: result.exitCode, features: result.report.features };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function failedGates(features: ReturnType<typeof gradeGateFixture>['features']): string[] {
+  const failed: string[] = [];
+  for (const [feature, report] of Object.entries(features)) {
+    if (!('cells' in report)) throw new Error(JSON.stringify(report));
+    if (!report.gates.structure.passed) failed.push(`${feature}/structure`);
+    const scopes = Object.entries(report.cells).map(([name, { gates }]) => [name, gates] as const);
+    for (const [name, gates] of [...scopes, ['legacy', report.legacy ?? {}] as const]) {
+      for (const [gate, check] of Object.entries(gates)) {
+        if (!check.passed) failed.push(`${feature}/${name}/${gate}`);
+      }
+    }
+  }
+  return failed;
+}
+
+describe('G4 round 1', () => {
+  it('G4-T-VD-1h passes all three features and all four cells', () => {
+    const result = gradeGateFixture(gateFixture());
+    expect(failedGates(result.features)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it.each<[string, (fixture: GateFixture) => void]>([
+    [
+      'invoice/NEW/HAPPY/unexpectedCalls',
+      ({ invoiceRows }) => {
+        invoiceRows[0].calls = [
+          { pass: 'vi', httpStatus: 503, errorCode: 'PROVIDER_UNAVAILABLE', parseStatus: null, injected: false },
+        ];
+      },
+    ],
+    [
+      'ceiling/legacy/coverage',
+      ({ legacyRows }) => {
+        legacyRows[0].final!.year!.status = 'NEEDS_CHECK';
+      },
+    ],
+    [
+      'invoice/structure',
+      ({ invoiceRows }) => {
+        delete invoiceRows[0].final!.header.taxTotal;
+      },
+    ],
+    [
+      'access_request/NEW/HAPPY/recall_CONTRADICTS',
+      ({ analysisRows }) => {
+        const relation = analysisRows[1].final!.relations[1];
+        relation.relation = 'SILENT';
+        relation.quote = null;
+      },
+    ],
+  ])('G4-T-VD-1h fails only %s', (gate, vary) => {
+    const fixture = gateFixture();
+    vary(fixture);
+    const result = gradeGateFixture(fixture);
+    expect(failedGates(result.features)).toEqual([gate]);
+    expect(result.exitCode).toBe(1);
+    if (gate.endsWith('recall_CONTRADICTS')) {
+      expect(result.features.access_request).toMatchObject({
+        cells: { 'NEW/HAPPY': { gates: { recall_CONTRADICTS: { numerator: 3, denominator: 4 } } } },
+      });
+    }
+  });
+
+  it('G4-T-VD-1i rejects an A/B pair split across strata', () => {
+    const labels = [
+      arLabel({ id: 'A', stratum: 'NEW', case: 'HAPPY', pairGroup: 'AB', variant: 'A' }),
+      arLabel({ id: 'B', stratum: 'REUSED', case: 'HAPPY', pairGroup: 'AB', variant: 'B' }),
+    ];
+    const result = gradeFixture(
+      'access_request',
+      labels,
+      [arRow({ id: 'A' }), arRow({ id: 'B' })],
+      ['--mode', 'GATE', '--features', 'access_request'],
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report).toMatchObject({
+      features: { access_request: { error: expect.stringContaining('A/B stratum') } },
+    });
+  });
+
+  it('G4-T-VD-1i rejects TUNE labels in GATE', () => {
+    const result = gradeFixture(
+      'invoice',
+      [invLabel({ stratum: 'TUNE', case: 'HAPPY' })],
+      [invRow()],
+      ['--mode', 'GATE', '--features', 'invoice'],
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report).toMatchObject({
+      features: { invoice: { error: expect.stringContaining('Invalid GATE stratum') } },
+    });
+  });
+
+  it('G4-T-VD-2g accepts SCAN and HYBRID invoices with missing lines', () => {
+    const fixture = gateFixture();
+    const scan = invRow({ id: 'NEW-error' });
+    scan.final!.header = Object.fromEntries(
+      Object.keys(scan.final!.header).map((key) => [key, cell(null, 'NOT_FOUND')]),
+    );
+    scan.final!.lines = [];
+    scan.final!.taxLines = [];
+    fixture.invoiceLabels[1].errorKind = 'SCAN';
+    fixture.invoiceRows[1] = scan;
+
+    const hybrid = invRow({ id: 'REUSED-error' });
+    hybrid.final!.lines = [];
+    fixture.invoiceLabels[3].errorKind = 'HYBRID';
+    fixture.invoiceLabels[3].imageOnlyFields = Object.keys(invRow().final!.lines[0]).map((key) => `lines[0].${key}`);
+    fixture.invoiceRows[3] = hybrid;
+
+    const result = gradeGateFixture(fixture);
+    expect(result.features.invoice).toMatchObject({
+      gates: { structure: { count: 0 } },
+      cells: {
+        'NEW/ERROR': { gates: { errorAccuracy: { numerator: 1, denominator: 1 } } },
+        'REUSED/ERROR': { gates: { errorAccuracy: { numerator: 1, denominator: 1 } } },
+      },
+    });
+    expect(result.exitCode).toBe(0);
+  });
+
+  it.each([
+    ['AI.PROVIDER_TIMEOUT', 1],
+    ['AI.PROVIDER_UNAVAILABLE', 0],
+  ])('G4-T-VD-2h scores AI_TIMEOUT with invocation %s', (errorCode, correct) => {
+    const result = gradeFixture(
+      'invoice',
+      [invLabel()],
+      [invoiceTimeout('INV-1', errorCode)],
+      ['--mode', 'REPORT', '--features', 'invoice'],
+      {
+        'INV-1': { case: 'ERROR', errorKind: 'AI_TIMEOUT' },
+      },
+    );
+    expect(result.report).toMatchObject({
+      features: {
+        invoice: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: correct, denominator: 1 } } } } },
+      },
+    });
+  });
+
+  it.each(['SCAN', 'NOT_DOCUMENT'] as const)('G4-T-VD-2h rejects invalid %s output', (errorKind) => {
+    const row = invRow();
+    const { header, lines } = row.final!;
+    const blank = (cells: Record<string, AuditCell>) =>
+      Object.fromEntries(Object.keys(cells).map((key) => [key, cell(null, 'NOT_FOUND')]));
+    row.final = { header: blank(header), lines: [], taxLines: [] };
+    if (errorKind === 'SCAN') row.final.header.total = cell('2200000');
+    else row.final.lines.push(blank(lines[0]));
+    const result = gradeFixture('invoice', [invLabel()], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
+      'INV-1': { case: 'ERROR', errorKind },
+    });
+    expect(result.report).toMatchObject({
+      features: {
+        invoice: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: 0, denominator: 1 } } } } },
+      },
+    });
+  });
+
+  it('G4-T-VD-2h rejects EMPTY_REASON with no relations', () => {
+    const { label, row } = emptyReasonFixture('AR-1');
+    row.final!.relations = [];
+    const result = gradeFixture(
+      'access_request',
+      [label],
+      [row],
+      ['--mode', 'REPORT', '--features', 'access_request'],
+      {
+        'AR-1': { case: 'ERROR', errorKind: 'EMPTY_REASON' },
+      },
+    );
+    expect(result.report).toMatchObject({
+      features: {
+        access_request: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: 0, denominator: 1 } } } } },
+      },
+    });
+  });
+
+  it('G4-T-VD-2i counts the wrong timeout code only against error accuracy', () => {
+    const fixture = gateFixture();
+    for (let index = 0; index < 9; index += 1) {
+      const id = `NEW-error-${index}`;
+      fixture.invoiceLabels.push(invLabel({ id, stratum: 'NEW', case: 'ERROR', errorKind: 'AI_TIMEOUT' }));
+      fixture.invoiceRows.push(invoiceTimeout(id));
+    }
+    fixture.invoiceRows[1] = invoiceTimeout('NEW-error', 'AI.PROVIDER_UNAVAILABLE');
+    const result = gradeGateFixture(fixture);
+    expect(result.features.invoice).toMatchObject({
+      gates: { structure: { count: 0 } },
+      cells: { 'NEW/ERROR': { gates: { errorAccuracy: { numerator: 9, denominator: 10 } } } },
+    });
+    expect(result.exitCode).toBe(0);
+  });
+
+  it.each([
+    ['missing', 9, 0],
+    ['extra NEEDS_CHECK', 14, 0],
+    ['extra VERIFIED', 14, 1],
+  ])('G4-T-VD-3b scores a %s invoice line without a structure error', (variant, correct, verifiedWrong) => {
+    const row = invRow();
+    const line = row.final!.lines[0];
+    if (variant === 'missing') row.final!.lines = [];
+    else {
+      const extra = Object.fromEntries(
+        Object.entries(line).map(([name, item]) => [name, { ...item, status: 'NEEDS_CHECK' as const }]),
+      );
+      row.final!.lines.push(variant === 'extra VERIFIED' ? { ...extra, amount: line.amount } : extra);
+    }
+    const { gates } = scoreAiAudit('invoice', [invLabel()], [row], 'GATE');
+    expect(gates).toMatchObject({
+      accuracy: { numerator: correct, denominator: 14 },
+      structure: { count: 0 },
+      verifiedWrong: { count: verifiedWrong },
+    });
+  });
+
+  it('G4-T-VD-3c includes blank invoice labels for accuracy and excludes them from coverage', () => {
+    const label = invLabel({ lines: [], taxLines: [] });
+    const row = invRow();
+    for (const key of Object.keys(label.header!)) {
+      if (key === 'total') continue;
+      label.header![key] = null;
+      row.final!.header[key] = cell(null, 'NOT_FOUND');
+    }
+    row.final!.lines = [];
+    row.final!.taxLines = [];
+    expect(scoreAiAudit('invoice', [label], [row], 'GATE').gates).toMatchObject({
+      accuracy: { numerator: 6, denominator: 6 },
+      coverage: { numerator: 1, denominator: 1, passed: true },
+    });
+  });
+
+  it('G4-T-VD-3c includes blank ceiling labels for accuracy and excludes them from coverage', () => {
+    const blank = cell(null, 'NOT_FOUND');
+    const labels = [
+      ceilLabel({ year: null, signedOn: null }),
+      ceilLabel({ id: 'blank', year: null, signedOn: null, ceilingAmountMinor: null }),
+    ];
+    const rows = [
+      ceilRow({ final: { year: blank, signedOn: blank, ceilingAmountMinor: cell('1500000000') } }),
+      ceilRow({ id: 'blank', final: { year: blank, signedOn: blank, ceilingAmountMinor: blank } }),
+    ];
+    expect(scoreAiAudit('ceiling', labels, rows, 'GATE').gates).toMatchObject({
+      accuracy: { numerator: 6, denominator: 6 },
+      coverage: { numerator: 1, denominator: 1, passed: true },
+    });
+  });
+});
 
 describe('score-ai-audit (G2 offline scorer)', () => {
   it.each<[AuditCall, number]>([

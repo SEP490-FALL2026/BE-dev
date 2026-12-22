@@ -81,6 +81,25 @@ it('G4-T-VD-6(b1) records quoteable model relations before and after BE checks',
   });
 });
 
+it('G4-T-VD-6(b3) excludes the labelled TERM fact and its task from the model request', () => {
+  const term: AnalysisContextV2['facts'][number] = {
+    id: 'F02',
+    code: 'TERM',
+    requestRef: 'R001',
+    label: '6 tháng',
+  };
+  const wire = {
+    ...context,
+    facts: [...context.facts, term],
+    relationTasks: [...context.relationTasks, { key: 'R001_F02', requestRef: 'R001', factId: 'F02' }],
+  };
+  withFacts([{ id: 'F02', code: 'TERM', value: 6 }], (dir) => {
+    const loaded = loadRunnerAnalysisContext(dir, label.id, wire);
+    expect(loaded.wire.facts).toEqual(context.facts);
+    expect(loaded.wire.relationTasks).toEqual(context.relationTasks);
+  });
+});
+
 it.each([
   ['G4-T-VD-6(b2)', [{ code: 'TERM', value: 6 }], 'CONSISTENT', undefined],
   ['G4-T-VD-6(c)', [{ code: 'TERM' }], 'SILENT', 'MISSING_FACT_VALUE'],

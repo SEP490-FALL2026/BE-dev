@@ -11,6 +11,10 @@ import { isRecord, type ErrorKind } from './score-ai-audit-metadata';
 
 const CEILING_FIELDS = ['year', 'ceilingAmountMinor', 'signedOn'] as const;
 
+export function allowsMissingDocumentOutput(kind?: ErrorKind): boolean {
+  return kind === 'SCAN' || kind === 'AI_UNAVAILABLE' || kind === 'AI_TIMEOUT';
+}
+
 function invoiceCells(final: InvoiceFinalOutput | null): Array<[string, AuditCell]> {
   if (!final) return [];
   const entries = (fields: unknown, prefix: string): Array<[string, AuditCell]> => {
