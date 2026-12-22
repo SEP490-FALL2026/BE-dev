@@ -85,6 +85,43 @@ describe('invoice B3 VD-8..VD-12 (SPEC 0.4 §4.4)', () => {
     expect(canPreferSecondPass(first, second)).toBe(false);
   });
 
+  it('VD-F6e rejects second pass when VERIFIED issuedOn or vendorInvoiceNumber differs, accepts when first is empty', () => {
+    const base = () => {
+      const m = emptyInvoice();
+      m.fields.total = { status: 'VERIFIED', value: '100' };
+      m.fields.issuedOn = { status: 'VERIFIED', value: '2026-12-01' };
+      m.fields.vendorInvoiceNumber = { status: 'VERIFIED', value: 'INV-01' };
+      return m;
+    };
+    const diffDate = base();
+    diffDate.fields.issuedOn = { status: 'VERIFIED', value: '2026-12-31' };
+    expect(canPreferSecondPass(base(), diffDate)).toBe(false);
+
+    const diffNumber = base();
+    diffNumber.fields.vendorInvoiceNumber = { status: 'VERIFIED', value: 'INV-02' };
+    expect(canPreferSecondPass(base(), diffNumber)).toBe(false);
+
+    const emptyFirstDate = base();
+    emptyFirstDate.fields.issuedOn = { status: 'NOT_FOUND', value: null };
+    expect(canPreferSecondPass(emptyFirstDate, diffDate)).toBe(true);
+  });
+
+  const vdLocale = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) as {
+    invoiceLocale: Array<{ id: string; sourceText: string; currency: string | null; expect: 'vi' | 'en' }>;
+  };
+
+  for (const c of vdLocale.invoiceLocale) {
+    it(`VD-${c.id} selects invoiceLocale=${c.expect}`, () => {
+      const parsed = {
+        ...fixture.parsed!,
+        sourceText: c.sourceText,
+        header: { ...fixture.parsed!.header, currency: c.currency ? { text: c.currency } : null },
+        lines: [],
+      };
+      expect(invoiceLocale(parsed)).toBe(c.expect);
+    });
+  }
+
   it('VD-10 skips second pass and keeps first pass when AI_ENABLED turns OFF during pass 1', async () => {
     let enabled = 'ON';
     const usdEnFixture = {

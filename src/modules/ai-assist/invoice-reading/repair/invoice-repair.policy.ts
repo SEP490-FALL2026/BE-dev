@@ -7,6 +7,7 @@ import {
   groupSeparatorOf,
   inferredCurrencyOf,
   isVietnameseInvoice,
+  printsEnglishMoney,
 } from './invoice-source-format.policy';
 import { repairTaxHeader } from './invoice-tax-repair.policy';
 
@@ -229,4 +230,13 @@ export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
   return { parsed: copy, repaired, doubted };
 }
 
-export { dateOf, dayFirstDateOf, groupedNumberOf, groupSeparatorOf, inferredCurrencyOf, isVietnameseInvoice, periodOf };
+export {
+  dateOf,
+  dayFirstDateOf,
+  groupedNumberOf,
+  groupSeparatorOf,
+  inferredCurrencyOf,
+  isVietnameseInvoice,
+  periodOf,
+  printsEnglishMoney,
+};

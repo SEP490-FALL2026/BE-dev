@@ -1,4 +1,5 @@
-import { groupSeparatorOf, isVietnameseInvoice } from './invoice-source-format.policy';
+import { readFileSync } from 'node:fs';
+import { groupSeparatorOf, isVietnameseInvoice, printsEnglishMoney } from './invoice-source-format.policy';
 
 describe('invoice source format evidence (H1c, H1d, H2)', () => {
   it.each([
@@ -24,4 +25,29 @@ describe('invoice source format evidence (H1c, H1d, H2)', () => {
   ] as const)('proves thousands group separator: %s -> %s', (sourceText, expected) => {
     expect(groupSeparatorOf(sourceText)).toBe(expected);
   });
+
+  const vd = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) as {
+    invoiceLocale: Array<{ id: string; sourceText: string; currency: string | null; expect: 'vi' | 'en' }>;
+  };
+
+  for (const c of vd.invoiceLocale) {
+    it(`VD-${c.id} evaluates printsEnglishMoney per SPEC`, () => {
+      const parsed = {
+        sourceText: c.sourceText,
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: c.currency ? { text: c.currency } : null,
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [],
+      };
+      expect(printsEnglishMoney(parsed)).toBe(c.expect === 'en');
+    });
+  }
 });

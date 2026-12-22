@@ -1,3 +1,4 @@
+import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../../generated/prisma/client';
 import { fold, stripMarks } from '../../invocation/text-fold.policy';
 
@@ -50,4 +51,57 @@ export function groupedNumberOf(value: string, sep: '.' | ',', allowNegative: bo
   const canonical = sep === '.' ? unsigned.replaceAll('.', '').replace(',', '.') : unsigned.replaceAll(',', '');
   const decimal = new Prisma.Decimal(canonical);
   return (negative ? decimal.negated() : decimal).toFixed();
+}
+
+const FOREIGN_CURRENCY_MARKER = /[$€£]|(?<![\p{L}\p{N}])(?:USD|EUR|GBP|SGD|AUD|JPY)(?![\p{L}\p{N}])/u;
+const ANY_CURRENCY_LINE = /[$€£₫đ]|(?<![\p{L}\p{N}])(?:VND|VNĐ|USD|EUR|GBP|SGD|AUD|JPY)(?![\p{L}\p{N}])/iu;
+const VND_EXACT_TOKENS = new Set(['VND', 'VNĐ', '₫', 'Đ']);
+const CURRENCY_TOKEN = /^(?:[$€£₫đ]|vnd|vnđ|usd|eur|gbp|sgd|aud|jpy)$/iu;
+const MONEY_CORE_RE = /^\d+(?:[.,]\d+)*$/u;
+const DOT_DEC2_COL = /^\d+(?:,\d{3})*\.\d{2}$/u;
+const DOT_THOU_COL = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/u;
+const COMMA_DEC2_COL = /^\d+(?:\.\d{3})*,\d{2}$/u;
+
+function isVerifiedVndCurrency(parsed: InvoiceParsedV2): boolean {
+  const raw = parsed.header.currency?.text.trim();
+  if (!raw || !VND_EXACT_TOKENS.has(raw.toUpperCase())) return false;
+  return fold(parsed.sourceText, true).includes(fold(raw, true));
+}
+
+function stripMoneyDecorators(token: string): string {
+  const trimmed = token.replace(/^[,;:]+|[,;:]+$/gu, '');
+  const paren = /^\((.+)\)$/u.exec(trimmed);
+  const inner = (paren ? paren[1] : trimmed)
+    .replace(/^[-−]/u, '')
+    .replace(/^(?:[$€£₫đ]|vnđ|vnd|usd|eur|gbp|sgd|aud|jpy)\s*/iu, '')
+    .replace(/\s*(?:[$€£₫đ]|vnđ|vnd|usd|eur|gbp|sgd|aud|jpy)$/iu, '')
+    .trim();
+  return inner.replace(/^[-−]/u, '').trim();
+}
+
+function trailingMoneyNumbersOf(line: string): string[] {
+  const tokens = line.replace(/\|/gu, ' ').trim().split(/\s+/u).filter(Boolean);
+  const nums: string[] = [];
+  for (let i = tokens.length - 1; i >= 0; i -= 1) {
+    if (CURRENCY_TOKEN.test(tokens[i])) continue;
+    const core = stripMoneyDecorators(tokens[i]);
+    if (!MONEY_CORE_RE.test(core)) break;
+    nums.push(core);
+  }
+  return nums.length >= 2 || (nums.length === 1 && ANY_CURRENCY_LINE.test(line)) ? nums : [];
+}
+
+export function printsEnglishMoney(parsed: InvoiceParsedV2): boolean {
+  if (!FOREIGN_CURRENCY_MARKER.test(parsed.sourceText) || isVerifiedVndCurrency(parsed)) return false;
+  let dotDec2 = 0;
+  let dotThousands = 0;
+  let commaDec2 = 0;
+  for (const line of parsed.sourceText.split(/\r?\n/u)) {
+    for (const num of trailingMoneyNumbersOf(line)) {
+      if (COMMA_DEC2_COL.test(num)) commaDec2 += 1;
+      else if (DOT_DEC2_COL.test(num)) dotDec2 += 1;
+      else if (DOT_THOU_COL.test(num)) dotThousands += 1;
+    }
+  }
+  return dotDec2 >= 2 && dotDec2 > dotThousands && commaDec2 === 0;
 }
