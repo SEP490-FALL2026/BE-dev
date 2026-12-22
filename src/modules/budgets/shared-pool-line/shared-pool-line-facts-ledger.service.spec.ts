@@ -103,6 +103,7 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
       organizationReads as unknown as OrganizationReadApi,
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
+      { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
     );
 
     return { service, poolRepo, periods, licensing, organizationReads, seatLedger };

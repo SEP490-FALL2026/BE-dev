@@ -1,4 +1,20 @@
-import type { RenewalChoice } from '../subscription-renewal.types';
+import type { RenewalChoice, SeatsNeededFacts } from '../subscription-renewal.types';
+
+export function withOpenEmergencySeats(
+  factsByPlan: ReadonlyMap<string, SeatsNeededFacts>,
+  subscriptionId: string,
+  openByPair: ReadonlyMap<string, number>,
+): Map<string, SeatsNeededFacts> {
+  const merged = new Map(factsByPlan);
+  const prefix = `${subscriptionId}:`;
+  for (const [key, count] of openByPair) {
+    if (!key.startsWith(prefix)) continue;
+    const planId = key.slice(prefix.length);
+    const facts = merged.get(planId) ?? { heldPastRenewal: 0, endingAssignmentIds: [], activeSeatsToday: 0 };
+    merged.set(planId, { ...facts, heldPastRenewal: facts.heldPastRenewal + count });
+  }
+  return merged;
+}
 
 /** The three parts of the seats the next period needs (`QĐ-103e`, `QĐ-106i`(2)); no buffer seat is added. */
 export interface SeatsNeededParts {

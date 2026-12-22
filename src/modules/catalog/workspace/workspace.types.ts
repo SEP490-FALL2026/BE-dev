@@ -8,6 +8,15 @@ export interface WorkspaceEmergencyAccount {
   lastReviewedOn: string;
 }
 
+export interface WorkspaceEmergencySeatLine {
+  id: string;
+  subscriptionId: string;
+  planId: string;
+  planName: string;
+  occupiedFrom: string;
+  occupiedThrough: string | null;
+}
+
 export interface WorkspaceAdminRecord {
   employeeId: string;
   role: WorkspaceRole;
@@ -50,4 +59,9 @@ export interface WorkspaceChanges {
   adminNote?: string | null;
 }
 
-export type WorkspaceFlag = 'ADMINS_BELOW_MINIMUM' | 'NO_OWNER_EMAIL' | 'NO_RESPONSIBLE';
+export type WorkspaceFlag =
+  | 'ADMINS_BELOW_MINIMUM'
+  | 'NO_OWNER_EMAIL'
+  | 'NO_RESPONSIBLE'
+  | 'EMERGENCY_LINE_NOT_CHOSEN'
+  | 'EMERGENCY_HOLDER_NOT_WORKING';

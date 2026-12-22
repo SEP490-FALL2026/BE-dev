@@ -28,6 +28,7 @@ describe('the vendor admins gate and the renewal of a period (integration, real 
     const actor = await principalOf(h.ctx, h.it1.accessToken);
     const created = await runner.run((tx) =>
       h.ctx.app.get(SubscriptionPeriodApi).recordNextPeriod(tx, actor, {
+        carrySeats: [],
         previousSubscriptionId,
         purchasedQuantity: 10,
         unitPrice: { amount: '1000000', currency: 'VND' },

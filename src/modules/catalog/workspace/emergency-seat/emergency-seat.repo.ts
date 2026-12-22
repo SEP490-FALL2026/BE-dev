@@ -1,13 +1,64 @@
 import { Injectable } from '@nestjs/common';
-import { toDateColumn, type BusinessDate } from '../../../../core/business-date';
+import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../../core/business-date';
+import { Prisma } from '../../../../generated/prisma/client';
+import type { EmergencySeatEndReason } from '../../../../generated/prisma/enums';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { EmergencyLine, EmergencyPeriod, EmergencySegment } from './emergency-seat.policy';
 
 type CountMode = { on: BusinessDate } | { notEndedOn: BusinessDate } | 'OPEN';
+
+const LINE_SELECT = {
+  id: true,
+  subscriptionId: true,
+  planId: true,
+  workspaceId: true,
+  ledgerOpenedOn: true,
+  closedOn: true,
+  plan: { select: { provisioningType: true } },
+  subscription: { select: { startDate: true, endDate: true, status: true, kind: true } },
+} as const;
+
+function lineOf(row: Prisma.SubscriptionLineGetPayload<{ select: typeof LINE_SELECT }>): EmergencyLine {
+  return {
+    id: row.id,
+    subscriptionId: row.subscriptionId,
+    planId: row.planId,
+    workspaceId: row.workspaceId,
+    ledgerOpenedOn: row.ledgerOpenedOn && fromDateColumn(row.ledgerOpenedOn),
+    closedOn: row.closedOn && fromDateColumn(row.closedOn),
+    provisioningType: row.plan.provisioningType,
+    period: {
+      ...row.subscription,
+      startDate: row.subscription.startDate && fromDateColumn(row.subscription.startDate),
+      endDate: row.subscription.endDate && fromDateColumn(row.subscription.endDate),
+    },
+  };
+}
 
 @Injectable()
 export class EmergencySeatRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx) {
+    if (employeeIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).workspace.findMany({
+      where: { emergencyHolderEmployeeId: { in: [...employeeIds] }, emergencyIdentity: { not: null } },
+      select: { id: true, name: true, emergencyHolderEmployeeId: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.flatMap((row) =>
+      row.emergencyHolderEmployeeId === null
+        ? []
+        : [
+            {
+              employeeId: row.emergencyHolderEmployeeId,
+              workspaceId: row.id,
+              workspaceName: row.name,
+            },
+          ],
+    );
+  }
 
   count(subscriptionIds: readonly string[], mode: CountMode, tx?: DbTx) {
     const seats = (tx ?? this.prisma).workspaceEmergencySeat;
@@ -63,5 +114,166 @@ export class EmergencySeatRepo {
         validUntil: true,
       },
     });
+  }
+
+  async currentOf(workspaceIds: readonly string[], today: BusinessDate, tx?: DbTx) {
+    const seats = (tx ?? this.prisma).workspaceEmergencySeat;
+    const rows = await seats.findMany({
+      where: {
+        workspaceId: { in: [...workspaceIds] },
+        OR: [
+          { validUntil: null },
+          { AND: [{ validUntil: { gt: toDateColumn(today) } }, { validUntil: { gt: seats.fields.validFrom } }] },
+        ],
+      },
+      select: {
+        id: true,
+        workspaceId: true,
+        subscriptionLineId: true,
+        subscriptionId: true,
+        planId: true,
+        validFrom: true,
+        validUntil: true,
+        endReason: true,
+        line: { select: { plan: { select: { name: true } } } },
+      },
+      orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ line, ...row }) => ({
+      ...row,
+      planName: line.plan.name,
+      validFrom: fromDateColumn(row.validFrom),
+      validUntil: row.validUntil && fromDateColumn(row.validUntil),
+    }));
+  }
+
+  async line(tx: DbTx, id: string): Promise<EmergencyLine | null> {
+    const row = await tx.subscriptionLine.findUnique({ where: { id }, select: LINE_SELECT });
+    return row ? lineOf(row) : null;
+  }
+
+  async chain(tx: DbTx, periods: readonly string[], planIds: readonly string[]) {
+    const ids = periods.length === 0 ? [] : await this.connectedPeriods(tx, periods);
+    const rows = await tx.subscription.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, startDate: true, endDate: true, status: true, renewedBy: { select: { id: true } } },
+    });
+    const lines = await tx.subscriptionLine.findMany({
+      where: { subscriptionId: { in: ids }, planId: { in: [...planIds] } },
+      select: LINE_SELECT,
+    });
+    return {
+      periods: new Map<string, EmergencyPeriod>(
+        rows.map((row) => [
+          row.id,
+          {
+            startDate: row.startDate && fromDateColumn(row.startDate),
+            endDate: row.endDate && fromDateColumn(row.endDate),
+            status: row.status,
+            renewedById: row.renewedBy?.id ?? null,
+          },
+        ]),
+      ),
+      lines: new Map(lines.map((row) => [`${row.subscriptionId}:${row.planId}`, lineOf(row)])),
+    };
+  }
+
+  private async connectedPeriods(tx: DbTx, periods: readonly string[]): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      WITH RECURSIVE chain(id) AS (
+        SELECT unnest(${[...periods]}::uuid[])
+        UNION
+        SELECT neighbor.id FROM chain c JOIN subscriptions s ON s.id = c.id
+          CROSS JOIN LATERAL (
+            SELECT s.renewed_from_id AS id WHERE s.renewed_from_id IS NOT NULL
+            UNION ALL SELECT n.id FROM subscriptions n WHERE n.renewed_from_id = s.id
+          ) neighbor
+      ) SELECT id FROM chain`;
+    return rows.map((row) => row.id);
+  }
+
+  async lockChain(tx: DbTx, periods: readonly string[], lines: readonly string[]): Promise<void> {
+    if (periods.length > 0)
+      await tx.$queryRaw`SELECT id FROM subscriptions WHERE id = ANY(${[...periods]}::uuid[]) ORDER BY id FOR UPDATE`;
+    if (lines.length > 0)
+      await tx.$queryRaw`SELECT id FROM subscription_lines WHERE id = ANY(${[...lines]}::uuid[]) ORDER BY id FOR UPDATE`;
+  }
+
+  async lockWorkspaceSeats(tx: DbTx, workspaceId: string, today: BusinessDate): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM workspace_emergency_seats WHERE workspace_id = ${workspaceId}::uuid
+      AND (valid_until IS NULL OR valid_until > GREATEST(valid_from, ${today}::date)) ORDER BY id FOR UPDATE`;
+  }
+
+  async lockSeatsOfLines(tx: DbTx, lineIds: readonly string[], day: BusinessDate) {
+    if (lineIds.length === 0) return [];
+    const ids = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM workspace_emergency_seats
+      WHERE subscription_line_id = ANY(${[...lineIds]}::uuid[])
+        AND (valid_until IS NULL OR valid_until > GREATEST(valid_from, ${day}::date)) ORDER BY id FOR UPDATE`;
+    const rows = await tx.workspaceEmergencySeat.findMany({
+      where: { id: { in: ids.map((row) => row.id) } },
+      orderBy: { id: 'asc' },
+      include: {
+        line: { select: { plan: { select: { id: true, applicationId: true } } } },
+        workspace: { select: { responsibleItAdminEmployeeId: true } },
+      },
+    });
+    return rows.map((row) => ({
+      ...row,
+      validFrom: fromDateColumn(row.validFrom),
+      validUntil: row.validUntil && fromDateColumn(row.validUntil),
+    }));
+  }
+
+  async insertCarried(
+    tx: DbTx,
+    row: {
+      organizationId: string;
+      workspaceId: string;
+      validUntil: BusinessDate | null;
+      endReason: EmergencySeatEndReason | null;
+      endedAt: Date | null;
+    },
+    line: EmergencyLine,
+    from: BusinessDate,
+  ): Promise<void> {
+    await tx.workspaceEmergencySeat.create({
+      data: {
+        organizationId: row.organizationId,
+        workspaceId: row.workspaceId,
+        subscriptionLineId: line.id,
+        subscriptionId: line.subscriptionId,
+        planId: line.planId,
+        validFrom: toDateColumn(from),
+        validUntil: row.validUntil === null ? null : toDateColumn(row.validUntil),
+        endReason: row.endReason,
+        endedAt: row.endedAt,
+      },
+    });
+  }
+
+  async lineFits(
+    tx: DbTx,
+    input: { lineId: string; from: BusinessDate; untilExclusive: BusinessDate | null },
+  ): Promise<boolean> {
+    const [row] = await tx.$queryRaw<{ fits: boolean }[]>`SELECT emergency_seat_line_fits(
+      ${input.lineId}::uuid, ${input.from}::date, ${input.untilExclusive}::date, 1) AS fits`;
+    return row.fits;
+  }
+
+  async insert(tx: DbTx, workspace: { id: string; organizationId: string }, segment: EmergencySegment): Promise<void> {
+    await tx.$executeRaw`INSERT INTO workspace_emergency_seats
+      (organization_id, workspace_id, subscription_line_id, subscription_id, plan_id, valid_from, valid_until, end_reason, ended_at)
+      VALUES (${workspace.organizationId}::uuid, ${workspace.id}::uuid, ${segment.line.id}::uuid,
+              ${segment.line.subscriptionId}::uuid, ${segment.line.planId}::uuid, ${segment.from}::date,
+              ${segment.untilExclusive}::date, ${segment.reason}::"EmergencySeatEndReason",
+              CASE WHEN ${segment.untilExclusive}::date IS NULL THEN NULL ELSE now() END)`;
+  }
+
+  async end(tx: DbTx, ids: readonly string[], day: BusinessDate, reason: EmergencySeatEndReason): Promise<void> {
+    if (ids.length === 0) return;
+    await tx.$executeRaw`UPDATE workspace_emergency_seats SET valid_until = GREATEST(valid_from, ${day}::date),
+            end_reason = CASE WHEN valid_until IS NULL THEN ${reason}::"EmergencySeatEndReason" ELSE end_reason END,
+            ended_at = CASE WHEN valid_until IS NULL THEN now() ELSE ended_at END
+      WHERE id = ANY(${[...ids]}::uuid[]) AND (valid_until IS NULL OR valid_until > GREATEST(valid_from, ${day}::date))`;
   }
 }

@@ -52,18 +52,18 @@ flowchart BT
   ai_assist -->|4| organization
   ai_assist -->|13| requests
   budgets -->|33| audit
-  budgets -->|30| catalog
+  budgets -->|33| catalog
   budgets -->|2| finance
   budgets -->|20| identity_access
-  budgets -->|11| licensing
+  budgets -->|12| licensing
   budgets -->|13| notifications
   budgets -->|6| operating_parameters
   budgets -->|31| organization
   budgets -->|8| policies
-  catalog -->|37| audit
+  catalog -->|38| audit
   catalog -->|12| finance
   catalog -->|10| identity_access
-  catalog -->|5| notifications
+  catalog -->|6| notifications
   catalog -->|4| operating_parameters
   catalog -->|45| organization
   dashboards -->|2| catalog
@@ -104,12 +104,12 @@ flowchart BT
   installation -->|2| policies
   installation -->|2| requests
   licensing -->|42| audit
-  licensing -->|148| catalog
+  licensing -->|153| catalog
   licensing -->|2| finance
   licensing -->|24| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|83| organization
+  licensing -->|84| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import

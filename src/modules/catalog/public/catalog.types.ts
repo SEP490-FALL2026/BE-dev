@@ -295,3 +295,9 @@ export interface EmergencySeatInterval {
   validFrom: BusinessDate;
   validUntil: BusinessDate | null;
 }
+
+export interface EmergencyAccountDuty {
+  employeeId: string;
+  workspaceId: string;
+  workspaceName: string;
+}

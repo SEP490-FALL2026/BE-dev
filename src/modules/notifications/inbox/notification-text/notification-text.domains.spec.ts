@@ -27,6 +27,7 @@ interface Domain {
   viaOtherwise?: readonly string[];
 }
 const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
+  'WORKSPACE_EMERGENCY_SEAT_ENDED.endReason': { values: ['NO_NEXT_LINE', 'LINE_CLOSED', 'WORKSPACE_CHANGED'] },
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED.decision': { values: ['ACCEPTED', 'REJECTED'] },
   'DEPARTURE_ACCESS_BLOCKED.audience': { values: ['SUPER_ADMIN', 'IT_ADMIN', 'SUPER_ADMIN_AND_IT_ADMIN'] },
   'GRANT_SLA_REMINDER.cause': { values: ['NO_HOLDER'] },

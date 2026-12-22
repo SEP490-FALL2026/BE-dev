@@ -78,6 +78,7 @@ describe('KpiMissedAdjustmentService', () => {
       seatLedger as unknown as SeatLedgerApi,
       periods as unknown as SubscriptionPeriodApi,
       assignments as unknown as AssignmentSeatMonthRepo,
+      { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
     );
 
     return { service, linesService, seatLedger, periods, assignments };

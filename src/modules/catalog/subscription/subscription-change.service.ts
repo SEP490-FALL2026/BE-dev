@@ -132,7 +132,7 @@ export class SubscriptionChangeService {
     },
   ): Promise<SubscriptionRecord> {
     const { input, sentUnit, sentMonthly, originalPrice, organizationId, expectedUpdatedAt } = change;
-    const { current, plan } = await this.lockForChange(tx, id, input, expectedUpdatedAt);
+    const { current, plan, movingLines } = await this.lockForChange(tx, id, input, expectedUpdatedAt);
     if ((sentUnit !== undefined || sentMonthly !== undefined) && (await this.periodLines.hasLines(current.id, tx))) {
       throw new SubscriptionPriceOnLinesError();
     }
@@ -174,6 +174,11 @@ export class SubscriptionChangeService {
     if (sameState(state, stateOf(current))) return current;
 
     const updated = await this.saveState(tx, id, state);
+    if (movingLines.length > 0)
+      await this.periodLines.endSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
     await this.syncLinesAfterChange(tx, actor, organizationId, current, updated);
     await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });
     await this.notifySeatChange(tx, actor, current, updated, organizationId);
@@ -248,14 +253,18 @@ export class SubscriptionChangeService {
     const current = input.isPrimaryForPlan
       ? await this.lockForPrimaryChange(tx, id, expectedUpdatedAt)
       : await this.lockFresh(tx, id, expectedUpdatedAt);
+    this.assertNotMoved(probe, current);
+    const movingLines =
+      input.workspaceId !== undefined && input.workspaceId !== current.workspace?.id
+        ? await this.periodLines.lockLinesOf(tx, current.id)
+        : [];
     const plan = input.isPrimaryForPlan
       ? await this.plans.lockExclusive(tx, current.planId)
       : await this.plans.lockShared(tx, current.planId);
     if (!plan) throw new SubscriptionPlanNotFoundError();
-    this.assertNotMoved(probe, current);
     assertSeatCountingOpen(current, input.seatCounting);
 
-    return { current, plan };
+    return { current, plan, movingLines };
   }
 
   /** The workspace the subscription is in is the one read before the locks: else the write starts again (N5). */

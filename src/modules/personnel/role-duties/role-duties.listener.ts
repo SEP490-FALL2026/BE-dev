@@ -87,6 +87,10 @@ export class RoleDutiesHook implements OnModuleInit {
           departmentHeadSuccessor: found.headSuccessor,
           // At the departure: the workspace will lose its owner. Change the owner, or use the emergency account the plan names.
           workspacesLoseOwner: stage === 'LEFT' && view.workspaces.length > 0,
+          emergencyAccounts: view.emergencyAccounts.map(({ workspaceId, workspaceName }) => ({
+            workspaceId,
+            workspaceName,
+          })),
           workspaces: view.workspaces.map((duty) => ({
             planId: duty.planId,
             planName: duty.planName,

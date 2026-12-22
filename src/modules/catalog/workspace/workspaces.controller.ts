@@ -153,18 +153,29 @@ export class WorkspacesController {
   @ApiErrorResponses(
     ...AUTH_ERRORS,
     NOT_RESPONSIBLE,
-    NOT_FOUND,
+    {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The workspace or the selected subscription line does not exist.',
+      examples: [EXAMPLES.NOT_FOUND, EXAMPLES.EMERGENCY_LINE_NOT_FOUND],
+    },
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The workspace changed since it was read (WORKSPACE.STALE, details.currentUpdatedAt) or the vendor already has a workspace of this name (WORKSPACE.NAME_TAKEN). Nothing is written.',
-      examples: [EXAMPLES.STALE, EXAMPLES.NAME_TAKEN],
+        'The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day.',
+      examples: [EXAMPLES.STALE, EXAMPLES.NAME_TAKEN, EXAMPLES.EMERGENCY_LINE_FULL],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
         'The request is invalid (VALIDATION_ERROR: the version is required and at least one field must be named), a text is too long (WORKSPACE.TEXT_INVALID), the holder of the emergency account is not an IT Admin who can sign in (WORKSPACE.ADMIN_NOT_IT_ADMIN) or a limit is below the administrators named (WORKSPACE.LIMIT_EXCEEDED).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.TEXT_INVALID, EXAMPLES.ADMIN_NOT_IT_ADMIN, EXAMPLES.LIMIT_EXCEEDED],
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.TEXT_INVALID,
+        EXAMPLES.ADMIN_NOT_IT_ADMIN,
+        EXAMPLES.LIMIT_EXCEEDED,
+        EXAMPLES.EMERGENCY_LINE_WITHOUT_SEAT,
+        EXAMPLES.EMERGENCY_LINE_NOT_SERVING,
+      ],
     },
   )
   async update(

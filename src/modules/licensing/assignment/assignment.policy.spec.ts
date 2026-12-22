@@ -210,3 +210,13 @@ describe('an assignment as the wire carries it', () => {
     expect(Object.keys(wire).filter((key) => !(key in assignmentSchema.shape))).toEqual([]);
   });
 });
+it('VD-36c keeps an in-place switch in the old period when it ends on its actual grant date', () => {
+  const inPlace = {
+    switchSourceAssignmentId: 'source',
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: '2027-01-08',
+    expectedEndDate: null,
+  };
+  expect(seatsToCarry([inPlace], '2027-01-06')).toEqual([]);
+});

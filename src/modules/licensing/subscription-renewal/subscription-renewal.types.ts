@@ -110,7 +110,9 @@ export interface SeatsNeededFacts {
 /** A seat held on a subscription on a day, with what the ranking of a reduction reads of it. */
 export interface HeldSeat {
   assignmentId: string;
-  planId?: string;
+  planId: string;
+  switchSourceAssignmentId: string | null;
+  grantedOn: BusinessDate | null;
   employeeId: string;
   kind: 'PERSONAL' | 'SERVICE';
   validFrom: BusinessDate;

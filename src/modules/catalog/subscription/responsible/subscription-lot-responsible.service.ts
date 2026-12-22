@@ -3,7 +3,7 @@ import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { LicenseLotRepo } from '../../license-lot/license-lot.repo';
 import { SubscriptionPeriodLinesService } from '../../subscription-line/subscription-period-lines.service';
-import { isLineServingOn } from '../../subscription-line/subscription-line.policy';
+import { isLineServingOn } from '../../line-serving/line-serving.policy';
 import { SubscriptionLineRepo } from '../../subscription-line/subscription-line.repo';
 import type { SubscriptionLineRecord } from '../../subscription-line/subscription-line.types';
 import type { SubscriptionRecord } from '../subscription.types';

@@ -7,13 +7,30 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { searchKey } from '../vendor-dictionary/vendor-matcher.policy';
 import { VendorNotFoundError } from '../vendor/vendor.errors';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
-import { WorkspaceNotFoundError, WorkspaceStaleError, WorkspaceTextInvalidError } from './workspace.errors';
+import {
+  EmergencySeatChainMovedError,
+  WorkspaceNotFoundError,
+  WorkspaceStaleError,
+  WorkspaceTextInvalidError,
+} from './workspace.errors';
 import { assertResponsible, assertWithinLimits, cleanWorkspaceText } from './workspace.policy';
 import { WorkspaceRepo } from './workspace.repo';
 import { WorkspaceViewService } from './workspace-view.service';
-import type { WorkspaceChanges, WorkspaceRecord } from './workspace.types';
+import { WorkspaceEmergencySeatService } from './emergency-seat/workspace-emergency-seat.service';
+import type { WorkspaceChanges, WorkspaceFlag, WorkspaceRecord } from './workspace.types';
 
-export type WorkspaceFlagFilter = 'ADMINS_BELOW_MINIMUM' | 'NO_OWNER_EMAIL' | 'NO_RESPONSIBLE';
+export async function retryEmergencySeatChange<T>(work: () => Promise<T>, version: () => Date): Promise<T> {
+  for (let retries = 0; ; retries += 1) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof EmergencySeatChainMovedError)) throw error;
+      if (retries === 3) throw new WorkspaceStaleError(version());
+    }
+  }
+}
+
+export type WorkspaceFlagFilter = WorkspaceFlag;
 
 /** The fields a change names; the emergency account and every text come as the caller wrote them and are cleaned here. */
 export interface WorkspaceChangeInput {
@@ -29,11 +46,12 @@ export interface WorkspaceChangeInput {
     occupiesSeat: boolean;
     holderEmployeeId: string;
     lastReviewedOn: string;
+    subscriptionLineId?: string | null | undefined;
   } | null;
 }
 
 /** What an audit event keeps of a workspace's profile: the values, never a secret. */
-const profileOf = (workspace: WorkspaceRecord): { [key: string]: AuditValue } => ({
+const profileOf = (workspace: WorkspaceRecord, emergencySeatLineId: string | null): { [key: string]: AuditValue } => ({
   name: workspace.name,
   ownerAccountEmail: workspace.ownerAccountEmail,
   ownerLimit: workspace.ownerLimit,
@@ -43,6 +61,7 @@ const profileOf = (workspace: WorkspaceRecord): { [key: string]: AuditValue } =>
   emergencyOccupiesSeat: workspace.emergencyAccount?.occupiesSeat ?? null,
   emergencyHolderEmployeeId: workspace.emergencyAccount?.holderEmployeeId ?? null,
   emergencyLastReviewedOn: workspace.emergencyAccount?.lastReviewedOn ?? null,
+  emergencySeatLineId,
   adminNote: workspace.adminNote,
 });
 
@@ -52,7 +71,7 @@ const profileOf = (workspace: WorkspaceRecord): { [key: string]: AuditValue } =>
  * and who answers for it have services of their own.
  *
  * Lock order: when changing the emergency account, tier 1 `employees` `FOR SHARE` (and account second) via `requireItAdmin` BEFORE tier 5b
- * `workspaces` `FOR UPDATE` (`docs/rules/database-business.md`).
+ * `workspaces` `FOR NO KEY UPDATE` (`docs/rules/database-business.md`).
  */
 @Injectable()
 export class WorkspaceService {
@@ -62,6 +81,7 @@ export class WorkspaceService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly emergencySeats: WorkspaceEmergencySeatService,
   ) {}
 
   /**
@@ -156,7 +176,10 @@ export class WorkspaceService {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('The workspaces were used before installation');
 
-    await this.runner.run((tx) => this.updateInTx(tx, actor, organization.id, id, input));
+    await retryEmergencySeatChange(
+      () => this.runner.run((tx) => this.updateInTx(tx, actor, organization.id, id, input)),
+      () => input.expectedUpdatedAt,
+    );
 
     return this.get(id);
   }
@@ -193,6 +216,13 @@ export class WorkspaceService {
       changes.adminLimit === undefined ? current.adminLimit : changes.adminLimit,
     );
 
+    const { beforeLineId, afterLineId } = await this.emergencySeats.applyChange(tx, {
+      current,
+      next: changes.emergencyAccount,
+      subscriptionLineId: input.emergencyAccount?.subscriptionLineId,
+      today: await this.organizationReads.businessToday(new Date(), tx),
+    });
+
     await this.repo.update(tx, id, {
       ...changes,
       ...(changes.name === undefined ? {} : { normalizedName: searchKey(changes.name) }),
@@ -207,8 +237,8 @@ export class WorkspaceService {
         'WORKSPACE.UPDATED',
         'Workspace',
         id,
-        profileOf(current),
-        profileOf(after),
+        profileOf(current, beforeLineId),
+        profileOf(after, afterLineId),
       ),
     );
 

@@ -40,6 +40,7 @@ import type {
   EvidenceOwner,
   EvidencePurpose,
   EmergencySeatInterval,
+  EmergencyAccountDuty,
 } from './catalog.types';
 
 /**
@@ -80,6 +81,10 @@ export class CatalogApi {
 
   emergencySeatsOpen(subscriptionIds: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, number>> {
     return this.emergencySeats.count(subscriptionIds, 'OPEN', tx);
+  }
+
+  getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx): Promise<EmergencyAccountDuty[]> {
+    return this.emergencySeats.getEmergencyAccountsHeldBy(employeeIds, tx);
   }
 
   emergencySeatIntervals(

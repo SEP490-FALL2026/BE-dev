@@ -6,7 +6,7 @@ import { LicenseLotRepo } from '../license-lot/license-lot.repo';
 import type { LicenseLotRecord } from '../license-lot/license-lot.types';
 import type { SeatTarget, SeatTargetRef } from '../public/catalog.types';
 import { PlanFactsService, type LockedPlan as PlanLookup } from '../plan/plan-facts.service';
-import { isLineServingOn } from '../subscription-line/subscription-line.policy';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { SubscriptionLineRepo } from '../subscription-line/subscription-line.repo';
 import { SubscriptionLineSeatsService } from '../subscription-line/subscription-line-seats.service';
 import type { SubscriptionLineRecord } from '../subscription-line/subscription-line.types';

@@ -16,6 +16,7 @@ import { ProvisioningHolderService } from './provisioning-holder.service';
 import type { ProvisioningReplacementService } from './provisioning-replacement.service';
 
 interface WriterOverrides {
+  lockForwardPeriods?: jest.Mock;
   insertAndClaim?: jest.Mock;
   lockPersonalEmployee?: jest.Mock;
   claimForGrant?: jest.Mock;
@@ -58,6 +59,7 @@ function makeWriter(overrides: WriterOverrides = {}) {
     } as unknown as ProvisioningHolderService,
     {
       assertSeatTargetUsable: jest.fn(),
+      lockForwardPeriods: overrides.lockForwardPeriods ?? jest.fn().mockResolvedValue(undefined),
       createFromRequest: overrides.createFromRequest ?? jest.fn(() => Promise.resolve({ id: 'asg-1' })),
     } as unknown as AssignmentService,
     {
@@ -260,4 +262,22 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
       expect(insertAndClaim).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['K2', 'K1', 'K4'])('locks forward periods before the target for K2 only (%s)', async (provisioningType) => {
+    const lockForwardPeriods = jest.fn().mockResolvedValue(undefined);
+    const stop = new Error('target lock reached');
+    const lockSeatTarget = jest.fn().mockRejectedValue(stop);
+    const writer = makeWriter({ lockForwardPeriods, lockSeatTarget });
+    const plan = { planId: 'plan-1', provisioningType, keyBinding: 'ACCOUNT' };
+    const fixture = plannedOf({ seat: 'PERSONAL', employeeId: 'emp-1', planId: 'plan-1', departmentId: 'dept-1' });
+    const planned = Object.assign({}, fixture, { plan }) as typeof fixture;
+
+    await expect(writer.write(tx as never, actor, baseInput, planned)).rejects.toBe(stop);
+    if (provisioningType === 'K2') {
+      expect(lockForwardPeriods).toHaveBeenCalledWith(tx, 'sub-1');
+      expect(lockForwardPeriods.mock.invocationCallOrder[0]).toBeLessThan(lockSeatTarget.mock.invocationCallOrder[0]);
+    } else {
+      expect(lockForwardPeriods).not.toHaveBeenCalled();
+    }
+  });
 });

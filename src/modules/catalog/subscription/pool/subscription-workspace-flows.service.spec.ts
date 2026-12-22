@@ -132,6 +132,12 @@ describe('SubscriptionChangeService: the workspace of a subscription (W3-11, W3-
         syncDraftUpdate: jest.fn(),
         hasLines: jest.fn().mockResolvedValue(false),
         linesOf: jest.fn().mockResolvedValue(options.lines ?? []),
+        lockLinesOf: jest.fn().mockImplementation(() => {
+          order.push('lockLinesOf');
+
+          return Promise.resolve(options.lines ?? []);
+        }),
+        endSeatsOfMovedLines: jest.fn(),
         hasLiveLine: jest.fn((_workspaceId: string, planId: string) =>
           Promise.resolve(
             options.takenInTarget?.[planId] ? { subscriptionId: options.takenInTarget[planId], planId } : null,
@@ -153,7 +159,7 @@ describe('SubscriptionChangeService: the workspace of a subscription (W3-11, W3-
 
     await service.update(actor, 'sub-1', { workspaceId: 'ws-b' });
 
-    expect(order).toEqual(['find', 'lockWorkspaces', 'lock', 'lockShared']);
+    expect(order).toEqual(['find', 'lockWorkspaces', 'lock', 'lockLinesOf', 'lockShared']);
     expect(guard.lockWorkspaces).toHaveBeenCalledWith(tx, plan, ['ws-a', 'ws-b']);
     expect(subscriptions.update).toHaveBeenCalledWith(tx, 'sub-1', expect.objectContaining({ workspaceId: 'ws-b' }));
   });

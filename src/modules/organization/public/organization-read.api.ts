@@ -426,6 +426,10 @@ export class OrganizationReadApi {
     return this.employees.lock(tx, employeeId, 'SHARE');
   }
 
+  lockEmployeesForKeyShare(tx: DbTx, employeeIds: readonly string[]): Promise<void> {
+    return this.employees.lockEmployeesForKeyShare(tx, employeeIds);
+  }
+
   /** Unlocked read. Pass `tx` to read inside a transaction without taking a lock. */
   getEmployee(employeeId: string, tx?: DbTx): Promise<EmployeeRecord | null> {
     return this.employees.find(employeeId, tx);

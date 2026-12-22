@@ -86,8 +86,30 @@ export interface NextPeriodLineInput {
 }
 
 /** The new period the IT Admin or system records from what the vendor confirmed (`US-11-05` AC-11): a term of the same plan and owner. */
+export interface CarrySeat {
+  planId: string;
+  from: BusinessDate;
+  untilExclusive: BusinessDate | null;
+}
+
+export interface RenewedLine {
+  lineId: string;
+  renewedFromLineId: string;
+  planId: string;
+  quantity: number;
+}
+
+export interface EmergencySeatCarryInput {
+  previousLineIds: readonly string[];
+  nextStatus: 'ACTIVE' | 'DRAFT';
+  nextLines: readonly RenewedLine[];
+  startDate: BusinessDate;
+  carrySeats: readonly CarrySeat[];
+}
+
 export interface NextPeriodInput {
   previousSubscriptionId: string;
+  carrySeats: readonly CarrySeat[];
   purchasedQuantity?: number;
   unitPrice?: { amount: string; currency: string };
   /** Where the price sits in the body of the request the caller answers (`nextPeriod.unitPrice`), so a money error points at that field; `unitPrice` when absent. */

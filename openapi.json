@@ -12020,7 +12020,8 @@
                 "SPENDING_APPROVER",
                 "IT_ADMIN_IN_CHARGE",
                 "DEPARTMENT_HEAD",
-                "WORKSPACE_OWNER"
+                "WORKSPACE_OWNER",
+                "EMERGENCY_ACCOUNT_HOLDER"
               ]
             }
           },
@@ -26252,7 +26253,7 @@
         },
         "responses": {
           "200": {
-            "description": "The workspace profile replaces the previous one as a whole; it names the owners, the admins and the emergency account, the email of the company account that owns the plan at the vendor (optional) and a free note, and takes no password. Only a plan that needs admins at the vendor has one: a K2 plan, or a K4 plan with an admin console. The owners and admins are at least two different IT Admins who work now.",
+            "description": "The workspace profile replaces the owners, administrators, emergency account and other profile fields. Only K2 plans and K4 plans with an admin console have a profile. At least two working IT Admins must administer the workspace. An emergency account that occupies a seat keeps its selected line. Select a line through the workspace update route. Omitting the emergency account ends any reservation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -32118,7 +32119,16 @@
             "required": false,
             "in": "query",
             "description": "Only the workspaces that carry this flag.",
-            "schema": { "type": "string", "enum": ["ADMINS_BELOW_MINIMUM", "NO_OWNER_EMAIL", "NO_RESPONSIBLE"] }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADMINS_BELOW_MINIMUM",
+                "NO_OWNER_EMAIL",
+                "NO_RESPONSIBLE",
+                "EMERGENCY_LINE_NOT_CHOSEN",
+                "EMERGENCY_HOLDER_NOT_WORKING"
+              ]
+            }
           },
           {
             "name": "page",
@@ -32840,7 +32850,7 @@
             }
           },
           "404": {
-            "description": "The workspace does not exist (WORKSPACE.NOT_FOUND).",
+            "description": "The workspace or the selected subscription line does not exist.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -32855,13 +32865,24 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "WORKSPACE.EMERGENCY_LINE_NOT_FOUND": {
+                    "summary": "The subscription line does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "WORKSPACE.EMERGENCY_LINE_NOT_FOUND",
+                        "message": "The subscription line does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
             }
           },
           "409": {
-            "description": "The workspace changed since it was read (WORKSPACE.STALE, details.currentUpdatedAt) or the vendor already has a workspace of this name (WORKSPACE.NAME_TAKEN). Nothing is written.",
+            "description": "The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -32885,6 +32906,17 @@
                       "error": {
                         "code": "WORKSPACE.NAME_TAKEN",
                         "message": "A workspace with this name already exists at this vendor.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "WORKSPACE.EMERGENCY_LINE_FULL": {
+                    "summary": "The subscription line has no seat available for the emergency account on every required day.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "WORKSPACE.EMERGENCY_LINE_FULL",
+                        "message": "The subscription line has no seat available for the emergency account on every required day.",
                         "requestId": "req_example"
                       }
                     }
@@ -32984,6 +33016,28 @@
                         "code": "WORKSPACE.LIMIT_EXCEEDED",
                         "message": "More owners are named than the limit of the workspace allows.",
                         "details": { "role": "OWNER" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "WORKSPACE.EMERGENCY_LINE_WITHOUT_SEAT": {
+                    "summary": "Selecting a subscription line requires the emergency account to occupy a seat.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "WORKSPACE.EMERGENCY_LINE_WITHOUT_SEAT",
+                        "message": "Selecting a subscription line requires the emergency account to occupy a seat.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "WORKSPACE.EMERGENCY_LINE_NOT_SERVING": {
+                    "summary": "The subscription line does not serve this workspace today.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "WORKSPACE.EMERGENCY_LINE_NOT_SERVING",
+                        "message": "The subscription line does not serve this workspace today.",
                         "requestId": "req_example"
                       }
                     }
@@ -128671,7 +128725,8 @@
                   "SPENDING_APPROVER",
                   "IT_ADMIN_IN_CHARGE",
                   "DEPARTMENT_HEAD",
-                  "WORKSPACE_OWNER"
+                  "WORKSPACE_OWNER",
+                  "EMERGENCY_ACCOUNT_HOLDER"
                 ]
               },
               "department": {
@@ -128972,7 +129027,8 @@
                         "SPENDING_APPROVER",
                         "IT_ADMIN_IN_CHARGE",
                         "DEPARTMENT_HEAD",
-                        "WORKSPACE_OWNER"
+                        "WORKSPACE_OWNER",
+                        "EMERGENCY_ACCOUNT_HOLDER"
                       ]
                     }
                   },
@@ -129771,7 +129827,8 @@
                   "SPENDING_APPROVER",
                   "IT_ADMIN_IN_CHARGE",
                   "DEPARTMENT_HEAD",
-                  "WORKSPACE_OWNER"
+                  "WORKSPACE_OWNER",
+                  "EMERGENCY_ACCOUNT_HOLDER"
                 ]
               },
               "department": {
@@ -130471,7 +130528,8 @@
                   "SPENDING_APPROVER",
                   "IT_ADMIN_IN_CHARGE",
                   "DEPARTMENT_HEAD",
-                  "WORKSPACE_OWNER"
+                  "WORKSPACE_OWNER",
+                  "EMERGENCY_ACCOUNT_HOLDER"
                 ]
               }
             },
@@ -135216,11 +135274,17 @@
                       "description": "The administrators who are IT Admins that work now."
                     },
                     "flags": {
-                      "maxItems": 3,
+                      "maxItems": 5,
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["ADMINS_BELOW_MINIMUM", "NO_OWNER_EMAIL", "NO_RESPONSIBLE"]
+                        "enum": [
+                          "ADMINS_BELOW_MINIMUM",
+                          "NO_OWNER_EMAIL",
+                          "NO_RESPONSIBLE",
+                          "EMERGENCY_LINE_NOT_CHOSEN",
+                          "EMERGENCY_HOLDER_NOT_WORKING"
+                        ]
                       }
                     },
                     "responsibleItAdmin": {
@@ -135318,9 +135382,18 @@
                 "description": "The administrators who are IT Admins that work now."
               },
               "flags": {
-                "maxItems": 3,
+                "maxItems": 5,
                 "type": "array",
-                "items": { "type": "string", "enum": ["ADMINS_BELOW_MINIMUM", "NO_OWNER_EMAIL", "NO_RESPONSIBLE"] }
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ADMINS_BELOW_MINIMUM",
+                    "NO_OWNER_EMAIL",
+                    "NO_RESPONSIBLE",
+                    "EMERGENCY_LINE_NOT_CHOSEN",
+                    "EMERGENCY_HOLDER_NOT_WORKING"
+                  ]
+                }
               },
               "responsibleItAdmin": {
                 "type": "object",
@@ -135384,9 +135457,33 @@
                     "required": ["employeeId", "name"],
                     "additionalProperties": false
                   },
-                  "lastReviewedOn": { "type": "string" }
+                  "lastReviewedOn": { "type": "string" },
+                  "seatState": { "type": "string", "enum": ["NOT_OCCUPYING", "LINE_NOT_CHOSEN", "OCCUPYING"] },
+                  "subscriptionLine": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "subscriptionId": { "type": "string", "format": "uuid" },
+                      "planId": { "type": "string", "format": "uuid" },
+                      "planName": { "type": "string" },
+                      "occupiedFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+                      },
+                      "occupiedThrough": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+                        "nullable": true
+                      }
+                    },
+                    "required": ["id", "subscriptionId", "planId", "planName", "occupiedFrom", "occupiedThrough"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  }
                 },
-                "required": ["identity", "occupiesSeat", "holder", "lastReviewedOn"],
+                "required": ["identity", "occupiesSeat", "holder", "lastReviewedOn", "seatState", "subscriptionLine"],
                 "additionalProperties": false,
                 "nullable": true
               },
@@ -135449,6 +135546,12 @@
                 "type": "string",
                 "format": "date",
                 "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "subscriptionLineId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Omit to keep the selected line, send null to unselect it, or send a line UUID to select it.",
+                "nullable": true
               }
             },
             "required": ["identity", "occupiesSeat", "holderEmployeeId", "lastReviewedOn"],
@@ -135535,9 +135638,18 @@
                 "description": "The administrators who are IT Admins that work now."
               },
               "flags": {
-                "maxItems": 3,
+                "maxItems": 5,
                 "type": "array",
-                "items": { "type": "string", "enum": ["ADMINS_BELOW_MINIMUM", "NO_OWNER_EMAIL", "NO_RESPONSIBLE"] }
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ADMINS_BELOW_MINIMUM",
+                    "NO_OWNER_EMAIL",
+                    "NO_RESPONSIBLE",
+                    "EMERGENCY_LINE_NOT_CHOSEN",
+                    "EMERGENCY_HOLDER_NOT_WORKING"
+                  ]
+                }
               },
               "responsibleItAdmin": {
                 "type": "object",
@@ -135601,9 +135713,33 @@
                     "required": ["employeeId", "name"],
                     "additionalProperties": false
                   },
-                  "lastReviewedOn": { "type": "string" }
+                  "lastReviewedOn": { "type": "string" },
+                  "seatState": { "type": "string", "enum": ["NOT_OCCUPYING", "LINE_NOT_CHOSEN", "OCCUPYING"] },
+                  "subscriptionLine": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "subscriptionId": { "type": "string", "format": "uuid" },
+                      "planId": { "type": "string", "format": "uuid" },
+                      "planName": { "type": "string" },
+                      "occupiedFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+                      },
+                      "occupiedThrough": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+                        "nullable": true
+                      }
+                    },
+                    "required": ["id", "subscriptionId", "planId", "planName", "occupiedFrom", "occupiedThrough"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  }
                 },
-                "required": ["identity", "occupiesSeat", "holder", "lastReviewedOn"],
+                "required": ["identity", "occupiesSeat", "holder", "lastReviewedOn", "seatState", "subscriptionLine"],
                 "additionalProperties": false,
                 "nullable": true
               },
@@ -144347,6 +144483,12 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false
                   },
+                  "emergencySeat": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
                   "invoiceVariance": {
                     "type": "object",
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -144389,6 +144531,7 @@
                 "required": [
                   "idleCost",
                   "roleRight",
+                  "emergencySeat",
                   "invoiceVariance",
                   "invoiceVarianceInReview",
                   "deviceLotPurchases",

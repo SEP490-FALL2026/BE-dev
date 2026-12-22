@@ -2,6 +2,9 @@ import { heldOn, rankSeats, type RankInput } from './subscription-renewal-rankin
 import type { HeldSeat } from './subscription-renewal.types';
 
 const seat = (id: string, validFrom: string, extra: Partial<HeldSeat> = {}): HeldSeat => ({
+  planId: 'plan-1',
+  grantedOn: null,
+  switchSourceAssignmentId: null,
   assignmentId: id,
   employeeId: `E-${id}`,
   kind: 'PERSONAL',

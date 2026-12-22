@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { requireEvidenceFiles } from '../../../../core/evidence/evidence-files.policy';
-import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { PeriodAdjustment, RenewalPeriodFacts } from '../../../catalog/public/subscription-period.types';
@@ -17,6 +17,7 @@ import { RENEWAL_EVIDENCE_SPEC, requiresOutcomeEvidence } from '../outcome/renew
 import type { SeatsNeededCounts } from '../seats-needed/renewal-seats-needed.policy';
 import { RenewalSeatsNeededService } from '../seats-needed/renewal-seats-needed.service';
 import { RenewalError } from '../subscription-renewal.errors';
+import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type { RenewalChoice, RenewalOutcomeKind, RenewalRecord } from '../subscription-renewal.types';
 import { RenewalRecordTrail, type RecordedBy } from './renewal-record-trail.service';
@@ -90,7 +91,7 @@ export class RenewalRecordService {
     private readonly outcomes: RenewalOutcomeService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalRecordTrail,
-    private readonly runner: TransactionRunner,
+    private readonly peopleLock: RenewalPeopleLock,
     private readonly lines: SubscriptionRenewalLinesService,
   ) {}
 
@@ -98,45 +99,54 @@ export class RenewalRecordService {
    * Throws RenewalError; nothing is written then.
    */
   async record(actor: AuthenticatedPrincipal, input: RecordRenewalInput, now = new Date()): Promise<RenewalRecord> {
-    return this.runner.run(async (tx) => {
-      const period = await this.periods.lockPeriod(tx, input.subscriptionId);
-      if (!period) throw new RenewalError('NOT_FOUND');
-      const who = await this.trail.recordingAccessOf(actor, period, tx);
-      if (!who.allowed) throw new RenewalError('NOT_RESPONSIBLE');
-      const today = await this.organizationReads.businessToday(now, tx);
-      const checked = await this.check(tx, period, input, today);
-      if (checked.minimumEvidenceRequired || requiresOutcomeEvidence(input.outcome)) {
-        requireEvidenceFiles(input.evidenceDocumentIds, RENEWAL_EVIDENCE_SPEC);
-      }
-      const decided = await this.writeCase(tx, actor, period, input, checked, who, { today, now });
-      const result = await this.outcomes.recordIn(
-        tx,
-        actor,
-        decided,
-        {
-          outcome: input.outcome,
-          note: input.outcomeNote,
-          nextPeriod: input.nextPeriod,
-          evidenceDocumentIds: input.evidenceDocumentIds,
-        },
-        { today, now },
-        {
-          endingBy: checked.adjustment.end,
-          audit: {
-            closure: input.closure ?? null,
-            lateRenewal: today > checked.adjustment.end,
-            substitute: who.substitute,
-            responsibleItAdminEmployeeId: who.responsibleItAdminEmployeeId,
+    return this.peopleLock.run(
+      {
+        subscriptionIdOf: () => Promise.resolve(input.subscriptionId),
+        nextStartOf: () => input.nextPeriod?.startDate ?? null,
+        recorderEmployeeId: actor.employeeId,
+        now,
+      },
+      async (tx, confirm) => {
+        const period = await this.periods.lockPeriod(tx, input.subscriptionId);
+        if (!period) throw new RenewalError('NOT_FOUND');
+        await confirm(period);
+        const who = await this.trail.recordingAccessOf(actor, period, tx);
+        if (!who.allowed) throw new RenewalError('NOT_RESPONSIBLE');
+        const today = await this.organizationReads.businessToday(now, tx);
+        const checked = await this.check(tx, period, input, today);
+        if (checked.minimumEvidenceRequired || requiresOutcomeEvidence(input.outcome)) {
+          requireEvidenceFiles(input.evidenceDocumentIds, RENEWAL_EVIDENCE_SPEC);
+        }
+        const decided = await this.writeCase(tx, actor, period, input, checked, who, { today, now });
+        const result = await this.outcomes.recordIn(
+          tx,
+          actor,
+          decided,
+          {
+            outcome: input.outcome,
+            note: input.outcomeNote,
+            nextPeriod: input.nextPeriod,
+            evidenceDocumentIds: input.evidenceDocumentIds,
           },
-        },
-      );
-      await this.trail.told(tx, result.recorded, period, checked.adjustment, who, {
-        outcome: input.outcome,
-        nextQuantity: nextTotalOf(input.nextPeriod),
-      });
+          { today, now },
+          {
+            endingBy: checked.adjustment.end,
+            audit: {
+              closure: input.closure ?? null,
+              lateRenewal: today > checked.adjustment.end,
+              substitute: who.substitute,
+              responsibleItAdminEmployeeId: who.responsibleItAdminEmployeeId,
+            },
+          },
+        );
+        await this.trail.told(tx, result.recorded, period, checked.adjustment, who, {
+          outcome: input.outcome,
+          nextQuantity: nextTotalOf(input.nextPeriod),
+        });
 
-      return result.recorded;
-    });
+        return result.recorded;
+      },
+    );
   }
 
   /** The refusals of `SBF-20` §4.4 steps 2 to 7, in the order the route answers, under the lock of the period. */

@@ -28,6 +28,7 @@ function build(facts: Partial<SeatsNeededFacts>, pendingIds: string[] = [], open
     hook,
     { linesOfSubscription: jest.fn().mockResolvedValue([]) } as unknown as SeatLedgerApi,
     { chosenLinesOfPlans: jest.fn().mockResolvedValue(new Map()) } as unknown as SharedPoolService,
+    { emergencySeatsOpen: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return { service, seatsNeededFacts, pendingRenewalsOf, openRequestsOfPlan, approvedAwaitingGrantOfPlan };
@@ -136,6 +137,7 @@ describe('RenewalSeatsNeededService', () => {
       hold,
       seatLedger,
       sharedPool,
+      { emergencySeatsOpen: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     const counts = await service.countFor(period({ minimumSeatsTotal: 7, isPrimaryForPlan: false }));

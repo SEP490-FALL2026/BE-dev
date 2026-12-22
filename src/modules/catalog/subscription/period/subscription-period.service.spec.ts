@@ -149,6 +149,8 @@ describe('SubscriptionPeriodService: the periods the renewal reads, the shared p
     const tx = {} as DbTx;
     const input = {
       previousSubscriptionId: 'sub-1',
+
+      carrySeats: [],
       purchasedQuantity: 10,
       unitPrice: { amount: '100000', currency: 'VND' },
       billingCycle: 'ANNUAL' as const,

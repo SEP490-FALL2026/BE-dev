@@ -1,0 +1,153 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10, JAN_20 } from '../../support/emergency-seat-db';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { SeatHarness } from '../../support/seat-baseline-harness';
+
+interface WorkspaceView {
+  updatedAt: string;
+  flags: string[];
+  emergencyAccount: {
+    seatState: string;
+    subscriptionLine: { id: string; occupiedFrom: string; occupiedThrough: string | null } | null;
+  } | null;
+}
+
+describe('emergency seat workspace writer', () => {
+  const h = new SeatHarness();
+  beforeAll(async () => h.start(), 240_000);
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(async () => h.stop());
+
+  const get = async (id: string) =>
+    h.dataOf<WorkspaceView>(await request(h.server()).get(`/api/v1/workspaces/${id}`).set(h.as(h.it1)).expect(200));
+
+  const account = (subscriptionLineId?: string | null, occupiesSeat = true) => ({
+    identity: 'breakglass@co',
+    holderEmployeeId: h.it1.employeeId,
+    lastReviewedOn: JAN_10,
+    occupiesSeat,
+    ...(subscriptionLineId === undefined ? {} : { subscriptionLineId }),
+  });
+
+  async function setup(rights = 2, existingFlag = false) {
+    pretendBusinessToday(h.ctx.app, JAN_10);
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights });
+    await h.ctx.sql.query(
+      `UPDATE workspaces SET responsible_it_admin_employee_id = $2, emergency_holder_employee_id = $2,
+              emergency_occupies_seat = $3 WHERE id = $1`,
+      [fixture.workspaceId, h.it1.employeeId, existingFlag],
+    );
+    return fixture;
+  }
+
+  async function patch(id: string, body: object, expected = 200) {
+    const { updatedAt } = await get(id);
+    return request(h.server())
+      .patch(`/api/v1/workspaces/${id}`)
+      .set(h.as(h.it1))
+      .send({ expectedUpdatedAt: updatedAt, ...body })
+      .expect(expected);
+  }
+
+  async function intervals(workspaceId: string) {
+    const { rows } = await h.ctx.sql.query<{ line: string; from: string; until: string | null; reason: string | null }>(
+      `SELECT subscription_line_id AS line, valid_from::text AS "from", valid_until::text AS "until", end_reason AS reason
+         FROM workspace_emergency_seats WHERE workspace_id = $1 ORDER BY valid_until NULLS LAST, valid_from`,
+      [workspaceId],
+    );
+    return rows;
+  }
+
+  it.each([
+    ['1', false],
+    ['1b', true],
+  ] as const)('VD-%s opens a seat on the selected line', async (_id, existingFlag) => {
+    const fixture = await setup(2, existingFlag);
+    const response = await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    expect(h.dataOf<WorkspaceView>(response).emergencyAccount).toMatchObject({
+      seatState: 'OCCUPYING',
+      subscriptionLine: { id: fixture.lineId, occupiedFrom: JAN_10, occupiedThrough: null },
+    });
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: null, reason: null },
+    ]);
+  });
+
+  it.each([
+    ['3(a)', 3, false],
+    ['28b', 2, true],
+  ] as const)('VD-%s refuses when any day would exceed capacity', async (_id, rights, futureDrop) => {
+    const fixture = await setup(rights);
+    if (futureDrop) await fixture.world.adjust(fixture.lineId, JAN_20, -1);
+    const response = await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) }, 409);
+    expect(h.codeOf(response)).toBe('WORKSPACE.EMERGENCY_LINE_FULL');
+    expect(await intervals(fixture.workspaceId)).toEqual([]);
+  });
+
+  it('VD-5 replaces the chosen line and leaves an empty interval on the old line', async () => {
+    const fixture = await setup();
+    const planId = await fixture.world.plan(fixture.vendorId, 'Replacement plan');
+    const lineId = await fixture.world.line(fixture.subscriptionId, fixture.workspaceId, planId, {
+      ledgerOpenedOn: JAN_01,
+    });
+    await fixture.world.adjust(lineId, JAN_01, 2);
+    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    await patch(fixture.workspaceId, { emergencyAccount: account(lineId) });
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: JAN_10, reason: 'LINE_CHANGED' },
+      { line: lineId, from: JAN_10, until: null, reason: null },
+    ]);
+  });
+
+  it.each([
+    ['a', false, undefined, 'TURNED_OFF', 'NOT_OCCUPYING'],
+    ['b', false, null, 'ACCOUNT_REMOVED', null],
+    ['c', true, null, 'TURNED_OFF', 'LINE_NOT_CHOSEN'],
+  ] as const)(
+    'VD-6(%s) ends the reservation on the business date',
+    async (part, occupiesSeat, selected, reason, seatState) => {
+      const fixture = await setup();
+      await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+      pretendBusinessToday(h.ctx.app, JAN_20);
+      const response = await patch(fixture.workspaceId, {
+        emergencyAccount: part === 'b' ? null : account(selected, occupiesSeat),
+      });
+      expect(h.dataOf<WorkspaceView>(response).emergencyAccount?.seatState ?? null).toBe(seatState);
+      expect(await intervals(fixture.workspaceId)).toEqual([
+        { line: fixture.lineId, from: JAN_10, until: JAN_20, reason },
+      ]);
+    },
+  );
+
+  it('VD-7 keeps the reservation when only the account identity changes', async () => {
+    const fixture = await setup();
+    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    await patch(fixture.workspaceId, { emergencyAccount: { ...account(), identity: 'new-emergency@co' } });
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: null, reason: null },
+    ]);
+  });
+
+  it('VD-22 reads the pre-existing flag as a missing line and keeps ordinary availability', async () => {
+    const fixture = await setup(2, true);
+    const view = await get(fixture.workspaceId);
+    expect(view.flags).toContain('EMERGENCY_LINE_NOT_CHOSEN');
+    expect(view.emergencyAccount).toMatchObject({ seatState: 'LINE_NOT_CHOSEN', subscriptionLine: null });
+    expect(h.dataOf(await h.seatUsage(fixture.subscriptionId).expect(200))).toMatchObject({ free: 1 });
+  });
+
+  it('retains stale-version rejection before changing the seat', async () => {
+    const fixture = await setup(2, true);
+    await insertEmergencySeat(h.ctx.sql, fixture);
+    const response = await request(h.server())
+      .patch(`/api/v1/workspaces/${fixture.workspaceId}`)
+      .set(h.as(h.it1))
+      .send({ expectedUpdatedAt: '2000-01-01T00:00:00.000Z', emergencyAccount: account(randomUUID()) })
+      .expect(409);
+    expect(h.codeOf(response)).toBe('WORKSPACE.STALE');
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: null, reason: null },
+    ]);
+  });
+});

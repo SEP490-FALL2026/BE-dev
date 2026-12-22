@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { BusinessDate } from '../../../core/business-date';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { searchKey } from '../vendor-dictionary/vendor-matcher.policy';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
+import type { EmergencySeatCarryInput } from '../public/subscription-period.types';
+import { WorkspaceEmergencySeatService } from './emergency-seat/workspace-emergency-seat.service';
 import { WorkspaceNotFoundError, WorkspaceRequiredError, WorkspaceVendorMismatchError } from './workspace.errors';
 import { WorkspaceRepo } from './workspace.repo';
 import type { WorkspaceRecord } from './workspace.types';
@@ -22,7 +25,7 @@ export interface WorkspaceTarget {
  * a plan the company administers at the vendor takes the only workspace of the vendor, a workspace named after the vendor is made when it has none
  * (the person who writes answers for it, `QĐ-118d`), and several is for the caller to choose. Any other plan is held in none unless one is named.
  *
- * Lock order: the workspace `FOR UPDATE` (tier 5b of `docs/rules/database-business.md`), taken before the period and the plan, and in id order when
+ * Lock order: the workspace `FOR NO KEY UPDATE` (tier 5b of `docs/rules/database-business.md`), taken before the period and the plan, and in id order when
  * two are taken (`lockBoth`).
  */
 @Injectable()
@@ -31,7 +34,20 @@ export class WorkspaceForSubscriptionService {
     private readonly repo: WorkspaceRepo,
     private readonly audit: AuditApi,
     private readonly views: WorkspaceViewService,
+    private readonly emergencySeats: WorkspaceEmergencySeatService,
   ) {}
+
+  carryEmergencySeats(tx: DbTx, input: EmergencySeatCarryInput): Promise<void> {
+    return this.emergencySeats.carryToNextPeriod(tx, input);
+  }
+
+  endEmergencySeats(
+    tx: DbTx,
+    ends: readonly { lineId: string; endOn: BusinessDate }[],
+    reason: 'LINE_CLOSED' | 'WORKSPACE_CHANGED',
+  ) {
+    return this.emergencySeats.endForLines(tx, ends, reason);
+  }
 
   /** How many administrators of this workspace work now as IT Admins (reused by subscription & lot gates). */
   async workingAdminCount(tx: DbTx, workspaceId: string): Promise<number> {

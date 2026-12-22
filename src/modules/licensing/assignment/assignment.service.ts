@@ -15,6 +15,7 @@ import {
   AssignmentConflictError,
   AssignmentNotFoundError,
   AssignmentNotOpenError,
+  ForwardPeriodsMovedError,
   ProvisioningSubscriptionError,
   ProvisioningSwitchSourceBusyError,
 } from '../public/licensing.errors';
@@ -92,6 +93,15 @@ export class AssignmentService {
     private readonly periods: SubscriptionPeriodApi,
     private readonly carrying: AssignmentCarryRepo,
   ) {}
+
+  /** A grant carries to at most one recorded next period. Hold both period rows in id order before any target locks. */
+  async lockForwardPeriods(tx: DbTx, subscriptionId: string): Promise<void> {
+    const [before] = await this.periods.getPeriods([subscriptionId], tx);
+    const successor = before?.renewedById ?? null;
+    await this.seatLedger.lockPeriodsAndLines(tx, successor ? [subscriptionId, successor] : [subscriptionId], []);
+    const [after] = await this.periods.getPeriods([subscriptionId], tx);
+    if ((after?.renewedById ?? null) !== successor) throw new ForwardPeriodsMovedError();
+  }
 
   /** The target a baseline is for: exactly one subscription or one internal plan. Throws SeatTargetInvalidError. */
   targetRef(input: { subscriptionId?: string; planId?: string }): SeatTargetRef {

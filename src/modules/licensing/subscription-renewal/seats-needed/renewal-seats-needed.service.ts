@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import { RenewalHoldHook } from '../../public/licensing.extension-points';
 import { SharedPoolService } from '../../shared-pool/shared-pool.service';
@@ -10,6 +11,7 @@ import {
   aggregateLineCountsToPeriod,
   seatsNeededOf,
   targetOf,
+  withOpenEmergencySeats,
   type SeatsNeededCounts,
 } from './renewal-seats-needed.policy';
 
@@ -37,6 +39,7 @@ export class RenewalSeatsNeededService {
     private readonly renewalHold: RenewalHoldHook,
     private readonly seatLedger: SeatLedgerApi,
     private readonly sharedPool: SharedPoolService,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async countFor(input: SeatsNeededInput, tx?: DbTx): Promise<SeatsNeededCounts> {
@@ -51,7 +54,9 @@ export class RenewalSeatsNeededService {
     tx?: DbTx,
   ): Promise<SeatsNeededCounts> {
     const { today, renewalOn } = input;
-    const factsByPlan = await this.seats.seatsNeededFactsByPlan(input.subscriptionId, { today, renewalOn }, tx);
+    const assignments = await this.seats.seatsNeededFactsByPlan(input.subscriptionId, { today, renewalOn }, tx);
+    const open = await this.catalog.emergencySeatsOpen([input.subscriptionId], tx);
+    const factsByPlan = withOpenEmergencySeats(assignments, input.subscriptionId, open);
     const hold = this.renewalHold.get();
     const allEndingIds = [...factsByPlan.values()].flatMap((facts) => facts.endingAssignmentIds);
     const emptyWaiting: ReadonlyMap<string, unknown> = new Map();

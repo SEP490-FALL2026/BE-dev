@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, TransientDatabaseError } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { GrantRequestRefusedError } from '../../public/licensing.errors';
+import { ForwardPeriodsMovedError, GrantRequestRefusedError } from '../../public/licensing.errors';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import { ProvisioningTaskViewService, type TaskView } from '../provisioning-task-view.service';
@@ -52,7 +52,7 @@ export class ProvisioningGrantService {
     }
     let record;
     try {
-      record = await this.runner.run((tx) => this.writer.write(tx, actor, input, planned));
+      record = await this.writeWithRetry(actor, input, planned);
     } catch (error) {
       // Another press took the request between the read above and the lock of the write: its task is the answer.
       const taken = await this.takenBy(error, actor, input);
@@ -70,6 +70,21 @@ export class ProvisioningGrantService {
     }
 
     return { task: (await this.views.views([record]))[0], warnings: grantWarnings(planned.inCharge) };
+  }
+
+  private async writeWithRetry(
+    actor: AuthenticatedPrincipal,
+    input: GrantInput,
+    planned: Awaited<ReturnType<ProvisioningGrantPlanner['plan']>>,
+  ) {
+    for (let retries = 0; ; retries += 1) {
+      try {
+        return await this.runner.run((tx) => this.writer.write(tx, actor, input, planned));
+      } catch (error) {
+        if (!(error instanceof ForwardPeriodsMovedError)) throw error;
+        if (retries === 3) throw new TransientDatabaseError(undefined, error);
+      }
+    }
   }
   /** The task that already answers for the request and the person, when the request is refused because it has been carried out; else null. */
   private async takenBy(

@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { addDays, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type { EmergencySeatCarryInput, RenewedLine } from '../public/subscription-period.types';
+import { WorkspaceForSubscriptionService } from '../workspace/workspace-for-subscription.service';
 import { SeatLedgerService } from './ledger/seat-ledger.service';
 import { SubscriptionLinePeriodStillDraftError } from './subscription-line.errors';
 import { compareLineOrder } from './subscription-line.policy';
@@ -25,6 +27,7 @@ export class SubscriptionPeriodLinesService {
     private readonly lines: SubscriptionLineRepo,
     private readonly seatLedger: SeatLedgerService,
     private readonly organizationReads: OrganizationReadApi,
+    private readonly workspaces: WorkspaceForSubscriptionService,
   ) {}
 
   async requireOrganizationId(): Promise<string> {
@@ -67,6 +70,29 @@ export class SubscriptionPeriodLinesService {
     return this.lines.ofSubscriptions(subscriptionIds, tx);
   }
 
+  async lockLinesOf(tx: DbTx, subscriptionId: string): Promise<SubscriptionLineRecord[]> {
+    const existing = await this.linesOf(subscriptionId, tx);
+    if (existing.length === 0) return [];
+    return this.lines.lockMany(
+      tx,
+      existing.map((line) => line.id),
+    );
+  }
+
+  carryEmergencySeats(tx: DbTx, input: EmergencySeatCarryInput): Promise<void> {
+    return this.workspaces.carryEmergencySeats(tx, input);
+  }
+
+  async endSeatsOfMovedLines(tx: DbTx, lineIds: readonly string[]): Promise<void> {
+    if (lineIds.length === 0) return;
+    const endOn = await this.organizationReads.businessToday(new Date(), tx);
+    await this.workspaces.endEmergencySeats(
+      tx,
+      lineIds.map((lineId) => ({ lineId, endOn })),
+      'WORKSPACE_CHANGED',
+    );
+  }
+
   /** Locks lines of `subscriptionId` in id order and closes still-live ones with `reason` on `closedOn`. */
   async closeLines(
     tx: DbTx,
@@ -80,13 +106,18 @@ export class SubscriptionPeriodLinesService {
       tx,
       existing.map((line) => line.id),
     );
+    const closed: { lineId: string; endOn: BusinessDate }[] = [];
     for (const line of locked) {
       if (line.closedReason === null) {
         const effectiveClosedOn =
           line.ledgerOpenedOn !== null && closedOn < line.ledgerOpenedOn ? line.ledgerOpenedOn : closedOn;
         await this.lines.close(tx, line.id, effectiveClosedOn, reason);
+        if (reason === 'ENDED' || reason === 'REMOVED')
+          closed.push({ lineId: line.id, endOn: addDays(effectiveClosedOn, 1) });
       }
     }
+
+    if (closed.length > 0) await this.workspaces.endEmergencySeats(tx, closed, 'LINE_CLOSED');
 
     return locked;
   }
@@ -104,14 +135,14 @@ export class SubscriptionPeriodLinesService {
       recordedByEmployeeId: string | null;
       resolved: readonly { oldLine: SubscriptionLineRecord; quantity: number; monthlyUnitPriceMinor: bigint }[];
     },
-  ): Promise<void> {
-    if (!input.workspaceId || input.resolved.length === 0) return;
+  ): Promise<RenewedLine[]> {
+    if (!input.workspaceId || input.resolved.length === 0) return [];
     // The lines are made in the order of the lines they renew (`created_at`, `id`), whatever the order the renewal named them in: the first
     // line of the next renewal is the first of this order.
     const kept = input.resolved
       .filter((entry) => entry.quantity > 0)
       .sort((a, b) => compareLineOrder(a.oldLine, b.oldLine));
-    const created: { lineId: string; quantity: number }[] = [];
+    const created: RenewedLine[] = [];
     for (const entry of kept) {
       const line = await this.lines.insert(tx, {
         organizationId: input.organizationId,
@@ -122,9 +153,14 @@ export class SubscriptionPeriodLinesService {
         minimumSeats: entry.oldLine.minimumSeats,
         renewedFromLineId: entry.oldLine.id,
       });
-      created.push({ lineId: line.id, quantity: entry.quantity });
+      created.push({
+        lineId: line.id,
+        quantity: entry.quantity,
+        planId: entry.oldLine.planId,
+        renewedFromLineId: entry.oldLine.id,
+      });
     }
-    if (created.length === 0) return;
+    if (created.length === 0) return [];
 
     await this.seatLedger.openNextPeriod(tx, {
       lines: created.map((item) => ({
@@ -136,6 +172,7 @@ export class SubscriptionPeriodLinesService {
         recordedByEmployeeId: input.autoRecorded ? null : input.recordedByEmployeeId,
       })),
     });
+    return created;
   }
 
   async createForPeriod(

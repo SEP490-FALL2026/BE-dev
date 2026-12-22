@@ -8,6 +8,10 @@ import { EmergencySeatRepo } from './emergency-seat.repo';
 export class EmergencySeatFactsService {
   constructor(private readonly repo: EmergencySeatRepo) {}
 
+  getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx) {
+    return this.repo.getEmergencyAccountsHeldBy(employeeIds, tx);
+  }
+
   async count(subscriptionIds: readonly string[], mode: Parameters<EmergencySeatRepo['count']>[1], tx?: DbTx) {
     if (subscriptionIds.length === 0) return new Map<string, number>();
     const rows = await this.repo.count(subscriptionIds, mode, tx);
