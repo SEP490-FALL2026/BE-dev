@@ -1,5 +1,7 @@
 # PROMPT Neon — seed demo không phụ thuộc giờ chạy của job nền — 22/12/2026
 
+**Đã kiểm.** Điều phối cho job chạy sớm trong test: mã hiện tại ra đúng xung đột R17, R18, R20, R19 như VPS; có sửa #1 và #2 thì hết xung đột.
+
 **Bối cảnh.** Seed trên VPS 22/12 thoát mã 4: 5 bước xung đột, 7 bước bị chặn. Cùng ngày, cùng mã, chạy trong test thì đạt. API trên VPS đã chạy khoảng 4 phút trước khi seed bắt đầu, nên các job nền (lượt đầu 5 phút sau khi API khởi động, rồi mỗi giờ) chen vào giữa lượt seed:
 
 1. `SeatMonthSweeper` chốt chi phí tháng 11. Seed lại giả định tháng cuối đã chốt là tháng 10 (`budget-targets.ts`, `LAST_MONTH = 10`), kể cả trong tháng 12. Chi phí đang chạy còn 1 tháng thay vì 2 ⟹ phòng DES dư thêm 1.876.000, FIN dư thêm 3.446.000 ⟹ R17, R18, R20, R19 không ra trạng thái dùng dự phòng / bị chặn.
@@ -8,16 +10,16 @@
 
 Nhánh `fix/seed-job-timing` từ `origin/dev`, worktree riêng. Skill đọc trước: `systematic-debugging`, `test-driven-development`, `verification-before-completion`.
 
-**Tệp được sửa:** `src/cli/seed/steps/budget-targets.ts`, `usage.steps.ts` và spec của chúng; `budget.steps.spec.ts`; `scripts/ops/seed.sh`, `scripts/verify/seed.test.mjs`; `test/integration/installation/seed-rerun.integration-spec.ts`; `docs/guides/seed.md`; README của fixture. Cần tệp khác ⟹ GAP.
+**Tệp được sửa:** `src/cli/seed/steps/budget-targets.ts`, `usage.steps.ts` và spec của chúng; `budget.steps.spec.ts`; `scripts/ops/seed.sh`, `scripts/verify/seed.test.mjs`; `test/integration/installation/seed-rerun.integration-spec.ts`; `docs/guides/seed.md`; fixture `finance.ts`, `shared-demo-v5-finance.spec.ts` (kỳ vọng trần năm) và README của fixture. Cần tệp khác ⟹ GAP.
 
 ## Việc — mỗi dòng một commit
 
-| #   | Sửa                                                                                                                                                                                         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `lastClosedMonth(today)` = tháng trước của `today` (0 trong tháng 1), bỏ `LAST_MONTH`. Nhờ vậy `markClosedSeatMonths` đánh dấu đủ các tháng đã kết thúc, job chạy lúc nào cũng không đổi số |
-| 2   | `rules.first-run`: chỉ coi là đã chạy khi có khuyến nghị nhóm `G3` hoặc `G4`                                                                                                                |
-| 3   | `seed.sh`, nhánh `0:EMPTY`: `compose up -d --force-recreate api worker`, chờ ready, đặt `PHASE=ready`, như nhánh `NOT_MIGRATED`. Hết giờ chờ ready ⟹ dừng, chưa ghi gì                      |
-| 4   | Commit riêng, `pnpm-workspace.yaml` + lockfile: override `"semver@7": 7.8.6` (thay `"bullmq>semver"`), `"semver@6": 6.3.2`. Chỉ làm sau khi `fix/deps-dependabot` đã merge `dev`            |
+| #   | Sửa                                                                                                                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | `lastClosedMonth(today)` = tháng trước của `today` (0 trong tháng 1), bỏ `LAST_MONTH`. Nhờ vậy `markClosedSeatMonths` đánh dấu đủ các tháng đã kết thúc, job chạy lúc nào cũng không đổi số. Ngân sách phòng nhỏ đi theo, nên hạ `cycle.annualCeiling` ở `finance.ts` từ `192000000` xuống `150000000` (chỉ là mức sàn, seed tự lấy số lớn hơn), nếu không VD-12 của `seed-rerun` đỏ |
+| 2   | `rules.first-run`: chỉ coi là đã chạy khi có khuyến nghị nhóm `G3` hoặc `G4`                                                                                                                                                                                                                                                                                                         |
+| 3   | `seed.sh`, nhánh `0:EMPTY`: `compose up -d --force-recreate api worker`, chờ ready, đặt `PHASE=ready`, như nhánh `NOT_MIGRATED`. Hết giờ chờ ready ⟹ dừng, chưa ghi gì                                                                                                                                                                                                               |
+| 4   | Commit riêng, `pnpm-workspace.yaml` + lockfile: override `"semver@7": 7.8.6` (thay `"bullmq>semver"`), `"semver@6": 6.3.2`. Chỉ làm sau khi `fix/deps-dependabot` đã merge `dev`                                                                                                                                                                                                     |
 
 ## Ví dụ nghiệp vụ
 

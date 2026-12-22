@@ -291,7 +291,7 @@ Không đổi: quyền cấp muộn thường (không phải đổi tại chỗ)
   - `workspace-emergency-seat` — có hàng trong `workspace_emergency_seats`; bảng chưa có ⟹ 0.
   - `offboarding-role-flag-emergency-account-holder` — hồ sơ có `EMERGENCY_ACCOUNT_HOLDER` trong `offboarding_cases.role_flags`; so dạng text (`role_flags::text[]`) để chạy được trên DB chưa có giá trị enum; cột chưa có ⟹ 0. Cần riêng dạng này vì vai được ghi cả khi workspace chưa chọn dòng (`LINE_NOT_CHOSEN`), lúc đó bảng khoảng rỗng mà image cũ vẫn không đọc được hồ sơ.
 - Gate: model owner `catalog` (`PRISMA_MODEL_OWNER`); thư mục mới `catalog/workspace/emergency-seat/`; `max-lines` 500, hàm ≤ 60 dòng.
-- Seed `shared-demo-v5` (`D21-11`, `D22-20`, `D22-22`). Số dưới đã đo bằng bản seed thử trên `657c21167` (chưa có phần khoảng khẩn cấp); chạy thật ra khác ⟹ GAP (c), không tự đổi:
+- Seed `shared-demo-v5` (`D21-11`, `D22-20`, `D22-22`). Số dưới đã đo bằng bản seed thử trên `657c21167` (chưa có phần khoảng khẩn cấp). Gói `seed-vps-timing-2026-12-22` merge trước gói này và hạ `annualCeiling`, ngân sách theo ngày chạy; các số ở bảng này không phụ thuộc hai chỗ đó; chạy thật ra khác ⟹ GAP (c), không tự đổi:
 
 | Phần | Trước | Sau |
 | --- | --- | --- |
