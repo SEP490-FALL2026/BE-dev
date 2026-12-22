@@ -458,5 +458,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-24 | Người giữ tài khoản khẩn cấp không còn làm việc: cảnh báo hiện ở đâu | **Cả hai:** cờ ở màn workspace (nghỉ việc, bị chặn, mất vai) và vai mới trong hồ sơ nghỉ việc + thông báo (thêm giá trị enum `OffboardingRoleFlag`). |
 | D22-25 | Đợt 5A: độ trễ dừng của bộ ghi chạy nền (hook Antigravity, OTel Claude) | App khay hỏi BE **mỗi 5 phút**, kết quả tin **tối đa 15 phút**. |
 | D22-26 | Đợt 5A: máy chưa ghi danh hoặc nhân viên chưa xác nhận | **Chặn mọi đường đọc lịch sử thật**; chỉ chuẩn bị, ghi danh, xem báo cáo mẫu; không có chế độ cá nhân riêng. |
+| D22-27 | Gói 4 AI: hết lượt readiness, SPEC-G4 0.2.4 đã sửa theo `egm/19` | **Giao Bảo G4-T luôn**, không thêm lượt Codex; điều phối review code đủ 16 dòng. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

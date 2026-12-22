@@ -6,8 +6,9 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo điều phối)
 
-- `origin/dev` có `SPEC-G4.md` bản **0.2.4** (PR tài liệu của điều phối đã merge).
-- Nhánh `origin/tests/ai-fix-audit-1218` ở `c57265d9d` (hoặc mới hơn chỉ do bạn). Làm trên nhánh này, worktree riêng.
+- `git fetch origin`. Đọc `SPEC-G4.md` bản **0.2.4** bằng `git show <ref>:docs/reviews/packages/ai-fix-2026-12-18/SPEC-G4.md`, với `<ref>` = `origin/dev` nếu PR #290 đã merge, chưa thì `origin/docs/coordinator-2026-12-22c`. Tệp trên nhánh tooling là bản cũ, không dùng. Dòng đầu không ghi 0.2.4 ⟹ dừng.
+- Nhánh `origin/tests/ai-fix-audit-1218` ở `c57265d9d` (hoặc mới hơn chỉ do bạn). Làm **trên nhánh này**, không phải `dev`, và không merge `dev` vào. Máy có sẵn worktree `D:/FPT/FALL2026/Code/be-ai-fix-g2-audit` đang mở đúng nhánh thì dùng luôn (Git không cho mở một nhánh ở hai worktree); máy khác thì `git worktree add <thư mục> tests/ai-fix-audit-1218`. Rồi `pnpm install --frozen-lockfile`.
+- **Không cần** repo AI-SERVICE, GPU hay bộ dữ liệu cho việc này: test dùng dữ liệu tổng hợp tại chỗ. Cần Postgres 17 cục bộ.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
 
@@ -50,7 +51,7 @@ Làm **T-1 → T-6** ở `SPEC-G4.md` §3, theo thứ tự, mỗi T một commit
 | MUT-T6b | Gán `BE_DOWNGRADE` cho mọi khóa vắng ở tầng 2 | VD-6(f) |
 | MUT-T1c | `REPORT` bỏ qua `case-map.json` khi layout `holdout` | VD-1f |
 
-3. Push nhánh, `gh workflow run ci.yml --ref tests/ai-fix-audit-1218`, chờ xanh.
+3. CI đang đỏ ở bước audit vì `mysql2` cho tới khi PR `fix/deps-mysql2` merge vào `dev`. Khi PR đó merge, `git cherry-pick` **đúng commit đó** vào nhánh này (chỉ `pnpm-workspace.yaml`, `pnpm-lock.yaml`), rồi mới chạy CI. Chưa merge thì xong bước 1, 2 và báo Owner. Push nhánh, `gh workflow run ci.yml --ref tests/ai-fix-audit-1218`, chờ xanh.
 4. Ghi `docs/reviews/packages/ai-fix-2026-12-18/PROGRESS-G4-T.md` trên nhánh tooling: SHA cuối 40 ký tự, run id CI, bảng MUT (đỏ/sống), bảng GAP, cách tiêm lỗi đã chọn.
 5. Một dòng `D:/FPT/FALL2026/NOTE MD/logs.txt`: `<dd/mm hh:mm> ai-fix G4-T <SHA7>`.
 6. Báo Owner xong. Không mở PR, không merge.
