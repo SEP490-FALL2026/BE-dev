@@ -481,5 +481,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-47 | Tool 5A: hai tài khoản Windows mở chung một thư mục cài | **Một thư mục cài cho một tài khoản Windows.** Người khác mở thì Tool từ chối, không đọc, không xóa gì, hướng dẫn cài bản riêng; đổi người giữ mà đổi cả tài khoản Windows thì IT gỡ bản cũ trước. |
 | D22-48 | Chẩn đoán G4-DIAG cần `.dev/ai-fix-tune-2/`, chỉ có trên máy Owner | **Chạy trên máy Owner**, điều phối soạn lệnh và đọc kết quả, đưa kết luận cho Bảo. Không chuyển dữ liệu. |
 | D22-49 | README gốc của repo BE đã cũ | **Sửa bằng PR tài liệu riêng.** |
+| D22-50 | Lệnh `antigravity-account-watch` của Tool (cách theo dõi cũ, đã có hook thay) | **Tắt**, như các lệnh thử nghiệm khác. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

@@ -6,7 +6,7 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` của BE ghi bản **0.9.4**.
+- SPEC-5A trên `origin/dev` của BE ghi bản **0.9.5**.
 - Tool-SEP: worktree riêng `D:/FPT/FALL2026/worktrees/tool-5a` từ `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891` (`main` mới hơn ⟹ đối chiếu lại các tệp SPEC nêu, lệch ⟹ GAP (d)). Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
 
 ## Skill (đọc `SKILL.md` trước khi làm)

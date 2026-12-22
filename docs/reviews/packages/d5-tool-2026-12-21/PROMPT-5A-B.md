@@ -6,7 +6,7 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` ghi bản **0.9.4**. Làn S Đợt 4 đã merge `dev`.
+- SPEC-5A trên `origin/dev` ghi bản **0.9.5**. Làn S Đợt 4 đã merge `dev`.
 - Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/worktrees/be-5a-b` (`git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/worktrees/be-5a-b origin/dev`). **Không** làm trong thư mục BE chính.
 
 ## Skill (đọc `SKILL.md` trước khi làm)

@@ -11,5 +11,6 @@
 | `09` | 0.9.1 | Opus, lượt 7 | 0 Critical, 3 Required (làn T); làn B bắt đầu được | 0.9.2 |
 | `10` | PLAN 1.0 | Codex sol, readiness PLAN | chưa đạt | PLAN 1.1 |
 | `11` | PLAN 1.2 | Codex astra, 3 vòng chính | 5 Critical, 10 Required, 1 Nit; điều phối đối chiếu mã, đều đúng | SPEC 0.9.4, PLAN 1.3 |
+| `12` | PLAN 1.3, SPEC 0.9.4 | Codex sol, 4 vai nhẹ + readiness lượt 1 | 3 Critical, còn Required; điều phối kiểm mã, nhận trừ phần `agy_invocation_steps.py` | SPEC 0.9.5, PLAN 1.4 |
 
 **Chưa có người thứ hai đọc:** phần sửa 0.9.1 ⟹ 0.9.2 (ba câu theo đúng câu sửa của `09`) chỉ có điều phối soát. Chưa có dòng nào được chạy thử trên mã; mọi kết luận dựa vào đọc mã.

@@ -1,6 +1,6 @@
-# PLAN — Đợt 5A (làn B và làn T) — bản 1.3 — 22/12/2026
+# PLAN — Đợt 5A (làn B và làn T) — bản 1.4 — 22/12/2026
 
-> Đi cùng `SPEC-5A.md` 0.9.4. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên BE `dev` `657c21167884de49c31ec08663d165c5287da033` và Tool-SEP `main` `8d6283879917bfb5762a82c20b37335b99b05891`.
+> Đi cùng `SPEC-5A.md` 0.9.5. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên BE `dev` `657c21167884de49c31ec08663d165c5287da033` và Tool-SEP `main` `8d6283879917bfb5762a82c20b37335b99b05891`.
 
 **Mục tiêu:** Tool chỉ thu khi được phép, gửi bù đúng, không lẫn dữ liệu giữa hai người giữ máy; BE giữ số lớn nhất từng nhận và xét lại khuyến nghị thu hồi ngay khi có số mới.
 
@@ -8,7 +8,7 @@
 
 ## 1. Ràng buộc chung
 
-- Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Không sửa kỳ vọng VD. Phạm vi được sửa của một task = cột **Tệp** + cột **Test** + tệp do lệnh sinh ra (`openapi.json`, `docs/generated/`); ngoài đó ⟹ GAP. Tệp không ghi "mới" là tệp đang có.
+- Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Không sửa kỳ vọng VD. Phạm vi được sửa của một task = cột **Tệp** + cột **Test** + tệp do lệnh sinh ra (`openapi.json`, `docs/generated/`); ngoài đó ⟹ GAP. Tệp không ghi "mới" là tệp đang có. Tên trong cột nối với tiền tố ghi ngay trước nó; test BE thiếu đuôi nghĩa là `.integration-spec.ts`; test Tool ghi `test_x` nghĩa là `tests/test_x.py`.
 - BE: 25 tệp mỗi thư mục (tính cả spec), 500 dòng mỗi tệp `src`, 60 dòng mỗi hàm, 8 tham số constructor, 800 dòng mỗi tệp test DB / HTTP, **400 dòng vật lý** mỗi unit spec trong `src/modules` và mỗi tệp `test/support`. Không migration. Đổi DTO / mã lỗi ⟹ `pnpm openapi:export` cùng commit; thêm import giữa module ⟹ `pnpm arch:graph`.
 - Tool: chỉ thư viện chuẩn đang dùng; mọi test dùng thư mục hồ sơ tạm; không đọc `~/.claude`, `~/.codex`, `~/.gemini` thật.
 
@@ -89,11 +89,16 @@ def read_state(state_dir) -> dict | None        # hỏng / sai schema => None
 def apply_session(state_dir, *, asked_epoch, ask_seq, token_used, session) -> bool   # False: kết quả bị bỏ
 def claim_runtime(runtime_dir, *, owner_key=None) -> None        # điểm vào gọi; của người khác => RuntimeOwned("runtime_other_user")
 def owns_runtime(runtime_dir, *, owner_key=None) -> bool         # chỉ kiểm, không tạo
+def resolve_state(runtime_dir, state_arg=None) -> Path | None    # binding thắng; khác binding => StateMismatch; chưa gắn => None
+def guarded_write(state_dir, runtime_dir, tools, consent_group=None, *, ticket=None)   # context manager: state_lock + check_cached, trả Decision; mở–ghi–đóng tệp nằm trong khối này
 def allowed_stores(tools) -> tuple[str, ...]    # claude → claude-projects; codex → codex-sessions; antigravity → agy-cli
-def restrict_config(value, ticket, selected=None) -> dict        # lần lọc cuối: sources + status_providers, bỏ mọi kho ngoài allowed_stores
+def restrict_config(value, ticket, selected=None) -> dict        # cấu hình THÔ: bỏ provider và store ngoài phạm vi, không chạm đĩa
+def apply_window(config, ticket) -> dict                          # cấu hình đã nạp: since = max(since, ticket.since); hết cửa sổ => bỏ nguồn
 ```
 
 `owner_key=None` ⟹ tính từ SID Windows; test truyền giá trị giả. `reason` là một trong: `not_enrolled`, `enrollment_closed`, `not_acknowledged`, `collection_stopped`, `credential_revoked`, `credential_invalid`, `retry_later`, `binding_mismatch`, `state_mismatch`, `kind_unconfirmed`, `tool_not_allowed`, `consent_missing`, `verification_stale`, `state_busy`, `runtime_other_user`. Mã thoát theo `be_uploader`: `not_acknowledged` 5, `collection_stopped` 4, `credential_revoked` 3, `retry_later` và `state_busy` 6, còn lại 2.
+
+`report.load_report_config(..., *, ticket=None, selected=None)`: có `ticket` thì gọi `restrict_config` ngay sau khi giải mã JSON (trước `_profile_source`, chỗ gọi `is_dir()`), gọi `apply_window` ở cuối. `prepare_refresh_config` cũng lọc trước vòng dò kho của nó. `__main__.main(..., lease_held=False)`: worker truyền `True` khi gọi `local-report`.
 
 Bộ đọc nhận mốc (T1a, tham số mới đều là từ khóa, mặc định `None` = hành vi cũ cho test tổng hợp; đường thật **luôn** truyền `ticket.since`):
 
@@ -111,6 +116,7 @@ report_snapshot(..., now=None, *, since=None)          # cả hai tệp
 _discover_accounts(home=None, pids=None, *, stores=tuple(STORES))   # đường thật truyền ("agy-cli",)
 # agy_hook_health.py — by_store vẫn đủ hai khóa, agy-app = 0
 check(root, now=None, *, since=None, stores=("agy-cli",)) -> _usage(root, now, *, since, stores)
+    # agy_account_usage.report_snapshot truyền since xuống check
 # provider_status.py — chỉ dò hồ sơ của provider đang hỏi
 collect(...): execution_context(providers=<tập đang hỏi>)
 ```
@@ -121,7 +127,8 @@ collect(...): execution_context(providers=<tập đang hỏi>)
 
 ```python
 @contextmanager
-def runtime_lease(*, instance=None, timeout=10)   # khóa app khay (instance: khóa app khay đang giữ sẵn) → .Setup → .Refresh
+def runtime_lease(*, instance=None, timeout=10)   # khóa app khay → .Setup → .Refresh
+    # app khay truyền đúng đối tượng SingleInstance đang mở: tạo lần hai cùng tên trong một tiến trình cũng không lấy được
     # app khay ở tiến trình khác => AppRunning("app_running"); hết giờ => CollectorBusy("collector_busy")
 def close_enrollment(state_dir, enrollment_id) -> bool
 def wipe_runtime(runtime_dir, lease, *, hooks=None) -> None       # còn sót => WipeIncomplete(names); hooks: TrayFiles của app khay
@@ -129,8 +136,10 @@ def enroll_device(..., lease), forget_device(..., lease), rebind_if_needed(..., 
 
 class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh truyền None
     def release(self) -> None         # hủy yêu cầu / grant, đóng TelemetryReceiver, đóng handler desktop.log, xóa trạng thái tài khoản
-    def reopen(self) -> None          # luôn chạy trong finally
+    def reopen(self) -> None          # luôn chạy trong finally, sau lần kiểm tệp còn sót; gắn đúng một handler
 ```
+
+`RefreshController` thêm `release_log()` / `reopen_log()`, tách khỏi `close()` (hàm này còn ghi `desktop-state.json`). Dọn nhiều `R` thì chỉ `R` của app khay đang mở mới cần `TrayFiles`. `desktop_uninstall._idle` bỏ, thay bằng `runtime_lease()` sau bước `stop`.
 
 ### Task
 
@@ -139,12 +148,12 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 | Task | Tệp | Test | VD | MUT |
 | --- | --- | --- | --- | --- |
 | **T0** Fixture | — | `tests/be_fake.py`, `tests/test_desktop_integration.py`; toàn bộ test cũ xanh như mốc, không đổi kỳ vọng nào | — | — |
-| **T1a** Cổng quyền thu | Cổng: `A/collection_policy.py` (mới), `be_credential.py`, `be_uploader.py`, `desktop_errors.py`. Lượt chạy: `desktop_worker.py` (tách thu / gửi / ghi HTML), `desktop_setup.py`, `desktop_accounts.py`, `desktop.py`, `desktop_requests.py`, `__main__.py`, `desktop_cli.py`, `desktop_cleanup.py`, `desktop_uninstall_launcher.py` và `desktop_uninstall_ui.py` (chỉ kiểm chủ thư mục). Nguồn: `setup.py`, `report.py`, `store.py`, `validation.py`, `conversations.py`, `usage_retention.py`, `provider_status.py`, `context.py`, `doctor.py`. Số theo tài khoản: `claude_enterprise.py`, `codex_account_snapshots.py`, `claude_usage.py` (`report_snapshot`), `agy_account_usage.py` (`report_snapshot`, `_discover_accounts`), `agy_hook_health.py`. Script: `S/scheduled_upload.ps1`, `S/schema_probe.py`, `S/install_agy_invocation_hooks.py`, `setup.ps1` | mới `tests/test_collection_policy.py`, `test_collection_gate_paths.py`, `test_runtime_owner.py`, `test_account_window.py`, `gate_fixture.py` (dựng phiên giả dùng chung); sửa: bảng *Test cũ phải đổi* | 1 → 1g, 2, 3 (T1a), 6 (T1a), 6b, 8j (T1a), 8l (T1a), 15b | 1 → 1g, 2, 3, 4, 6b, 8o, 8q (app khay, dòng lệnh), 13c |
-| **T1b** Bộ ghi nền, hỏi theo nhóm | `S/agy_invocation_hook.py`, `S/agy_cli_statusline.py`, `S/install_agy_invocation_hooks.py`; `A/agy_account_usage.py` (`watch`), `agy_invocation.py`, `agy_cli_account.py`, `claude_otel.py`, `claude_otel_setup.py`, `claude_usage.py` (`ingest`), `desktop_hook_job.py`, `desktop_setup.py`, `desktop_accounts.py`, `desktop.py`, `desktop_panel.py`, `desktop_worker.py` (`try_initialize_hooks`), `desktop_errors.py`, `agy_hook_health.py`; `setup.ps1` | mới `tests/test_background_writers_gate.py`, `test_consent_groups.py`; sửa: bảng dưới | 1d (OTel), 4, 5, 5b, 5c, 7, 7b, 7c, 8m (T1b) | 5, 5b, 5c, 6, 7, 7b, 8j, 8p |
-| **T1c** Ghi danh, xóa, gỡ | `A/enrollment.py` (mới); `A/be_uploader.py`, `be_credential.py`, `desktop_coordination.py`, `desktop_uninstall.py`, `desktop_uninstall_ui.py`, `desktop_uninstall_launcher.py` (bỏ lựa chọn giữ dữ liệu), `desktop_cleanup.py`, `desktop_worker.py` (`rebind_required`; đóng / mở lại `desktop.log`), `desktop_requests.py`, `desktop.py`, `desktop_panel.py`, `desktop_errors.py`, `__main__.py` | mới `tests/test_enrollment.py`, `test_enrollment_crash.py` (giết tiến trình sau từng bước), `test_wipe_runtime.py`; sửa: bảng dưới | 8 → 8m, 9 | 8 → 8n (trừ 8j), 8q (bộ gỡ), 8r, 8s |
-| **T2** Gửi bù, biên nhận | `A/be_uploader.py`, `be_batch.py`, `be_client.py`, `report.py`, `reader.py`, `store.py`, `validation.py`, `desktop_worker.py`, `desktop.py`, `desktop_requests.py`, `desktop_panel.py`, `__main__.py`; `S/scheduled_upload.ps1`; `be-integration/spec.md` | mới `tests/test_upload_window.py`, `test_upload_receipt.py`, `test_upload_missing.py`; sửa `tests/be_fake.py` (luật §4.3), `test_be_uploader`, `test_be_batch`, `test_report`, `test_desktop_requests` | 3 (T2), 10 → 16c (trừ 15b; 12f chỉ (a)(b)) | 9 → 13 (trừ 13c), 10i ba biến thể đầu |
+| **T1a** Cổng quyền thu | Cổng: `A/collection_policy.py` (mới), `be_credential.py`, `be_uploader.py`, `desktop_errors.py`. Lượt chạy: `desktop_worker.py` (tách thu / gửi / ghi HTML), `desktop_setup.py`, `desktop_accounts.py`, `desktop.py`, `desktop_requests.py`, `__main__.py`, `desktop_cli.py`, `desktop_cleanup.py`, `desktop_uninstall_launcher.py` và `desktop_uninstall_ui.py` (chỉ kiểm chủ thư mục), `claude_otel_setup.py` (khóa `.Setup`), `report_html.py` (bỏ câu gợi ý lệnh theo dõi cũ). Nguồn: `setup.py`, `report.py`, `store.py`, `validation.py`, `conversations.py`, `usage_retention.py`, `provider_status.py`, `context.py`, `doctor.py`. Số theo tài khoản: `claude_enterprise.py`, `codex_account_snapshots.py`, `claude_usage.py` (`report_snapshot`), `agy_account_usage.py` (`report_snapshot`, `_discover_accounts`), `agy_hook_health.py`. Script: `S/scheduled_upload.ps1`, `S/run_local_report.ps1`, `S/schema_probe.py`, `S/install_agy_invocation_hooks.py`, `setup.ps1` | mới `tests/test_collection_policy.py`, `test_collection_gate_paths.py`, `test_runtime_owner.py`, `test_account_window.py`, `gate_fixture.py` (dựng phiên giả dùng chung); sửa: bảng *Test cũ phải đổi* | 1 → 1g, 2, 3 (T1a), 6 (T1a), 6b, 8j (T1a), 8l (T1a), 8m (T1a), 15b | 1 → 1g, 2, 3, 4, 6b, 8o, 8p (`local-report`, `hooks-check`), 8q (app khay, dòng lệnh), 13c |
+| **T1b** Bộ ghi nền, hỏi theo nhóm | `S/agy_invocation_hook.py`, `S/agy_cli_statusline.py`, `S/install_agy_invocation_hooks.py`; `A/agy_invocation.py`, `agy_cli_account.py`, `claude_otel.py`, `claude_otel_setup.py`, `claude_usage.py` (`ingest`), `desktop_hook_job.py`, `desktop_setup.py`, `desktop_accounts.py`, `desktop.py`, `desktop_panel.py`, `desktop_worker.py` (`try_initialize_hooks`), `desktop_errors.py`, `agy_hook_health.py`; `setup.ps1` | mới `tests/test_background_writers_gate.py`, `test_consent_groups.py`; sửa: bảng dưới | 1d (OTel), 4, 5, 5b, 5c, 7, 7b, 7c, 8m (T1b) | 5, 5b, 5c, 6, 7, 7b, 8j, 8p (bộ nhận) |
+| **T1c** Ghi danh, xóa, gỡ | `A/enrollment.py` (mới); `A/be_uploader.py`, `be_credential.py`, `desktop_coordination.py`, `desktop_uninstall.py`, `desktop_uninstall_ui.py`, `desktop_uninstall_launcher.py` (bỏ lựa chọn giữ dữ liệu), `desktop_cleanup.py`, `desktop_worker.py` (`rebind_required`; đóng / mở lại `desktop.log`), `desktop_requests.py`, `desktop.py`, `desktop_panel.py`, `desktop_errors.py`, `__main__.py` | mới `tests/test_enrollment.py`, `test_enrollment_crash.py` (giết tiến trình sau từng bước), `test_wipe_runtime.py`; sửa: bảng dưới | 8 → 8i, 8j (bộ gỡ), 8k, 8l (T1c), 8m (T1c), 9 | 8 → 8n (trừ 8j), 8p (trạng thái lịch), 8q (bộ gỡ), 8r, 8s |
+| **T2** Gửi bù, biên nhận | `A/be_uploader.py`, `be_batch.py`, `be_client.py`, `report.py`, `reader.py`, `store.py`, `validation.py`, `desktop_worker.py`, `desktop.py`, `desktop_requests.py`, `desktop_panel.py`, `__main__.py`; `S/scheduled_upload.ps1`; `be-integration/spec.md` | mới `tests/test_upload_window.py`, `test_upload_receipt.py`, `test_upload_missing.py`; sửa `tests/be_fake.py` (luật §4.3), `test_be_uploader`, `test_be_batch`, `test_report`, `test_desktop_requests` | 3 (T2), 10 → 16c (trừ 15b; 12f chỉ (a)(b)) | 9, 10 → 10h, 10i ba biến thể đầu, 11, 12, 12b, 13, 13b |
 | **T3** Tự gửi, hiển thị | `A/__main__.py` (`auto-send`, phần hỏi / tự gửi của `scheduled-run`), `be_uploader.py` và `desktop_worker.py` (tập công cụ của lượt qua lần dựng lại), `desktop.py`, `desktop_requests.py`, `desktop_panel.py`, `report_html.py`; `S/scheduled_upload.ps1`, `S/install_schedule.ps1`; `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`, `docs/RUNBOOK-IT.md` (mới) | mới `tests/test_auto_send.py`; sửa `test_be_uploader`, `test_schedule`, `test_report` | 6 (T3), 12f (c)(d)(e), 17 → 19 | 10i ba biến thể cuối, 18, 18b |
-| **E** Đầu–cuối | — | kịch bản VD-25 trên máy thử, dữ liệu tổng hợp, BE chạy cục bộ. **Lần 1** khi có bản đầu của T2 và B0; **lần 2** trên SHA cuối của cả hai làn. Neon viết các bước, Owner chạy | 25 | — |
+| **E** Đầu–cuối | — | kịch bản VD-25 trên máy thử, dữ liệu tổng hợp, BE chạy cục bộ. **Lần 1** khi có bản đầu của T2 và B0: chỉ ghi danh, gửi, gửi lại, dừng, bật lại; ghi các bước còn chờ. **Lần 2** trên SHA cuối của cả hai làn: trọn VD-25, gồm khuyến nghị `G4` (cần B2) và gỡ cài đặt. Neon viết các bước, Owner chạy | 25 | — |
 
 - Mỗi gói T kết thúc bằng toàn bộ `python -m unittest discover -s tests` xanh. Dừng chờ review sau **T1c** và sau **T3**.
 - T1c và T3: thêm `python scripts/build_desktop.py`; ghi vào PROGRESS kết quả đóng gói, số test bị `skipped` và lệnh để Owner chạy ca W trên ZIP.
@@ -155,20 +164,29 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 
 | Gói | Điều phải làm |
 | --- | --- |
-| T1a | Lệnh `scheduled-run --state DIR` bản tối thiểu: chạy cùng worker đã qua cổng. `scheduled_upload.ps1` nhánh bản nguồn gọi lệnh này thay hai lệnh cũ, `test_schedule` đổi trong cùng commit (`SPEC §3.1 D: hai lệnh ⟹ một lệnh`). Lệnh trả `runtime_other_user` ⟹ script không ghi `scheduled-upload-status.json` |
+| T1a | Lệnh `scheduled-run --state DIR` bản tối thiểu: chạy cùng worker đã qua cổng. `desktop_cli` cũng nhận lệnh này (chuyển cho app khay như `desktop-upload`). `scheduled_upload.ps1` cả hai nhánh chỉ gọi nó và trả mã thoát; việc ghi `scheduled-upload-status.json`, kể cả trường hợp app khay ghi tiếp kết quả cuối, chuyển sang Python. `test_schedule` đổi trong cùng commit (`SPEC §3.1 D: script tự ghi trạng thái ⟹ Python ghi`) |
 | T1a | Mọi POST `/ai-usage-batches` thật gửi kèm `acceptFromAt` nguyên chuỗi từ vé, **cả hai nửa sau 413**; có test kiểm thân request. BE sau B0 trả 422 nếu thiếu. Xử lý 409, gửi bù, biên nhận vẫn ở T2 |
 | T1a | Trong cùng commit với dòng trên: bỏ dựng và gửi `ai-tool-status-snapshots` (VD-15b). `be_status.py` và test của nó giữ nguyên |
-| T1a | `restrict_config` là bước **cuối** trước khi đọc, ở cả `prepare_refresh_config`, `local-report` và `be-upload`: sau mọi bước tự thêm nguồn |
+| T1a | Ba loại khóa ở SPEC §3.3 làm ngay từ T1a cho `local-report` (kể cả `--demo`), `be-upload`, `setup`, `hooks-check`, cài / gỡ hook, `claude-telemetry install` / `uninstall`. Worker đang giữ `.Refresh` gọi cài hook thì truyền `lease_held=True`, không xin `.Setup` |
 | T1a | `agy_hook_health.check`, `self_test`, `--repair` mở ledger thật: hỏi cổng trước khi mở. `agy_account_usage.report_snapshot` cũng gọi `check` nên đi cùng cổng. App khay chỉ khởi `HookTask` khi cổng `ALLOW`, để máy chưa ghi danh không hiện lỗi hook |
 | T1a | `cleanup_after_success` đang xin `.Setup` khi worker giữ `.Refresh`, ngược thứ tự khóa của SPEC §3.1: tách phần cần `.Setup` ra chạy sau khi nhả `.Refresh` |
 | T1a | `desktop_errors.py`: thêm mọi `reason` ở mục Giao diện vào danh sách mã công khai của cả setup lẫn worker; giữ `accountsSkipped` khi đi qua `setup_failure_state`. T1b thêm `codex_quota_missing`; T1c thêm `rebind_required`, `wipe_incomplete`, `app_running`, `collector_busy` và các mã ghi danh của SPEC §3.3. Mỗi gói có test đưa mã từ tiến trình con tới trạng thái app khay |
 | T1b | `_refresh_once` gọi `try_initialize_hooks` mỗi lần làm báo cáo: chỉ gọi khi `AGY_HOOKS` = có |
-| T1b | `agy_cli_account.status_account` nhận `since`, bỏ ảnh chụp cũ hơn mốc. `agy_invocation_steps.py` **không sửa**: chỉ đọc loại bước để tính chỉ số, không lưu nội dung, và chỉ chạy khi hook đã qua cổng |
+| T1a | `setup.ps1`, `run_local_report.ps1`: lệnh `runtime-check` ngay sau khi có Python; trả `runtime_other_user` ⟹ dừng, in câu ở SPEC P21 |
+| T1b | `agy_cli_account.status_account` nhận `since`, bỏ ảnh chụp cũ hơn mốc. `agy_invocation_steps.py` **không sửa**: chỉ xem loại bước để tính chỉ số, không lưu nội dung, và chỉ chạy khi hook đã qua cổng (SPEC §3.1, đoạn mốc ghi danh) |
 | T1c | Worker kiểm `be-binding.json` trước khi lấy `.Refresh` và kiểm lại ngay sau khi có; lệch ⟹ nhả khóa, `rebind_required`, làm lại một lần. App khay gắn lại **trước** khi dựng `RefreshController`, vì lớp này mở `desktop.log` |
 | T1c | `close_enrollment` kèm hủy yêu cầu chờ và grant của `ControlBroker` thuộc lần ghi danh đã đóng |
 | T2 | `report.py` thêm vào mỗi mục `histories` trường `source_evidence: {"earliest": "YYYY-MM-DD" hoặc null, "store": "present" hoặc "missing"}`, lấy từ bộ đọc thật; `be_batch` dùng trường này cho `missing` và để không coi ngày trước `earliest` là `COVERED`. `day_coverage` giữ nghĩa cũ vì báo cáo HTML đang dùng |
 
-**Bộ đọc không sửa, nhưng phải chứng minh bị chặn từ chỗ gọi** (spy ở `test_collection_gate_paths.py`): `desktop_codex_status.py`, `desktop_agy.py`, `claude_accounts.py`, `agy_local.py`, `reader.py`, `desktop_jobs.py` (đăng nhập) ở T1a; `agy_invocation_steps.py` ở T1b.
+**Bộ đọc giữ nguyên theo gói, nhưng phải chứng minh bị chặn từ chỗ gọi:**
+
+| Gói | Spy ở | Bộ đọc |
+| --- | --- | --- |
+| T1a | `test_collection_gate_paths` | `desktop_codex_status.py`, `desktop_agy.py`, `claude_accounts.py`, `agy_local.py`, `reader.py` (sửa ở T2), `desktop_jobs.py` (đăng nhập), `agy_hook_registration.py` |
+| T1a | `test_collection_gate_paths` | đường hàng L và nguồn ngoài phạm vi: `config.py`, `canary.py`, `receiver.py`, `commandcode.py`, `opencode.py` và bộ đọc Gemini không được gọi khi chạy thật |
+| T1b | `test_background_writers_gate` | `agy_invocation_steps.py` |
+
+`desktop_agents.py` chỉ đọc lựa chọn công cụ trong `R`, không phải dữ liệu nhân viên: chỉ cần kiểm chủ thư mục.
 
 **Test cũ phải đổi.** Không tạo cờ bỏ qua cổng để giữ test xanh; ca được phép dựng trạng thái, binding, credential và đồng ý **giả** trong hồ sơ tạm bằng một hàm dùng chung `tests/gate_fixture.py` (mới, T1a).
 
@@ -177,6 +195,8 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 | T1a | `test_runner`, `test_canary`, `test_gemini_report`, `test_gemini_audit`, `test_agy_local`, `test_agy_transcript` | lệnh thử nghiệm ở hàng L nay trả `command_disabled`, mã 2, không tạo DB. Phần kiểm thuật toán chuyển sang gọi hàm bên trong với dữ liệu tổng hợp, không bỏ khẳng định nào về số |
 | T1a | `test_doctor`, `test_gemini_audit` (`provider-status`) | chưa ghi danh ⟹ mã 2; phần nội dung kiểm bằng hàm `check` / `collect` |
 | T1a | `test_claude_integration`, `test_desktop_agent_selection`, `test_desktop_runtime` (`hooks-install`) | thêm phiên giả hợp lệ; thêm ca `--uninstall` vẫn chạy khi `DENY` |
+| T1a | `test_desktop_frozen` (`hooks-check`, `hooks-install`) | dựng phiên giả; thêm ca `DENY`; số của `agy-app` nay bằng 0 |
+| T1a | `test_agy_account_usage` (khóa của watcher), `test_desktop_integration` (danh sách lệnh) | lệnh theo dõi cũ trả `command_disabled`; xóa `watch`, `_watch`, `watcher_lock` cùng test của chúng, giữ `Ledger` và test |
 | T1a | `test_setup_script`, `test_portable_agy_package`, `test_agy_windows_attribution` | chưa ghi danh ⟹ `setup.ps1` bỏ qua bước hook và `doctor`, mã 0; ca có cài hook dùng phiên giả |
 | T1a | `test_desktop_worker`, `test_be_uploader` (chỉ usage, `acceptFromAt`), `test_desktop_setup`, `test_desktop_accounts` (`accountsSkipped`), `test_desktop_integration` (lỗi trước khi thu: không HTML, `report = null`), `test_schedule`, `test_agy_hook_health`, `test_desktop_cleanup` | theo SPEC §3.1 |
 | T1b | `test_desktop_accounts` (tự logout), `test_desktop_codex_status`, `test_desktop_frozen` | hỏi trước khi logout |
@@ -189,7 +209,7 @@ class TrayFiles(Protocol):            # desktop.py hiện thực; dòng lệnh t
 
 ## 4. Review Focus
 
-Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task ghi kèm, kết quả lệch suy đoán ⟹ GAP (c).
+Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task ghi kèm, kết quả khác cột giữa ⟹ ghi GAP loại (c) của prompt.
 
 | Ca                                                        | Hành vi mong đợi                                         | Task |
 | --------------------------------------------------------- | -------------------------------------------------------- | ---- |
@@ -197,7 +217,7 @@ Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task gh
 | Thư mục hồ sơ Windows có dấu tiếng Việt hoặc khoảng trắng | mọi tệp trạng thái đọc / ghi được                        | T1a  |
 | Ổ đĩa đầy khi ghi tệp trạng thái                          | cổng `DENY`, tệp cũ còn nguyên                           | T1a  |
 | Hai người dùng Windows, mỗi người một thư mục cài | mỗi người một `R` và một `B`, chạy cùng lúc không chờ khóa của nhau | T1c |
-| Người dùng mở báo cáo HTML bằng trình duyệt đúng lúc ghi danh lại | vẫn xóa được; không được thì `wipe_incomplete` nêu đúng tệp | T1c |
+| Người dùng mở báo cáo HTML bằng trình duyệt đúng lúc ghi danh lại | Windows cho xóa thì đi tiếp; hết 2 giây thử lại mà tệp còn bị giữ thì `wipe_incomplete`, nêu đúng tệp, không POST | T1c |
 | Lô gửi có hai công cụ cùng thuộc một ứng dụng             | một sự kiện, `applicationIds` không trùng                | B2   |
 
 ## 5. Lịch sử
@@ -208,3 +228,4 @@ Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task gh
 | 1.1 | 22/12 | Theo `egm/10`: `scheduled-run` tối thiểu và `acceptFromAt` vào T1a; đường mở ledger của kiểm hook; thứ tự khóa khi dọn; worker và broker vào T1c; bằng chứng nguồn ở `report.py`; nguồn `usableOn`; nơi kiểm VD-23 |
 | 1.2 | 22/12 | Trần 400 dòng của `test/support`: tách kiểu khỏi `devices-harness.ts` trước khi thêm `acceptFromAt`. Coder cả hai làn là Neon (`D22-45`)                                                                           |
 | 1.3 | 22/12 | Theo `egm/11` (5 Critical, 10 Required, đã đối chiếu mã Tool-SEP) và `D22-47`: chủ thư mục cài; `setup.py` và bốn bộ đọc số theo tài khoản vào T1a; khóa `.Setup` suốt lượt cài; watcher nhả tệp khóa; ai được xóa `R`; ngừng gửi trạng thái đăng nhập ở T1a; bảng test cũ phải đổi; `MUT-10i` chia T2 / T3; task E; mốc trong fixture B0. Thêm hai điểm điều phối tự thấy: `desktop.log` do app khay giữ, `setup.ps1` chạy trước ghi danh |
+| 1.4 | 22/12 | Theo `egm/12` và `D22-50`: ba loại khóa cho mọi đường mở `R`; lọc cấu hình thô trước lần dò kho; cách chọn `B`; tắt lệnh theo dõi cũ; Python ghi trạng thái lịch; tách `release_log`; phân rõ 8j–8m, 8p, 13b; E lần 1 không kiểm `G4` |
