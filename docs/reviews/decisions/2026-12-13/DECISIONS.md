@@ -478,5 +478,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-44 | Thiết kế hai gói (K1–K10 tài khoản khẩn cấp, A1–A12 Đợt 5A) | **Owner duyệt**, không đổi dòng nào. Cần sửa gì sau khi nối FE và chạy thử thì Owner báo sau. |
 | D22-45 | Coder hai gói | **Neon: Đợt 5A** cả hai làn (thay `D22-41` phần Owner tự code). **Bảo: tài khoản khẩn cấp** (giữ nguyên). |
 | D22-46 | Chỗ để thư mục làm việc trên máy Owner | Worktree đặt ở `worktrees/` của workspace, không trong `Code/`. Bàn giao, prompt mở chat, tin giao coder rời khỏi repo BE, nằm ở `coordinator/` của workspace (Git cục bộ). Sổ quyết định và runbook deploy ở lại repo: `docs/reviews/decisions/`. `docs/workspace/` là tài liệu lịch sử. |
+| D22-47 | Tool 5A: hai tài khoản Windows mở chung một thư mục cài | **Một thư mục cài cho một tài khoản Windows.** Người khác mở thì Tool từ chối, không đọc, không xóa gì, hướng dẫn cài bản riêng; đổi người giữ mà đổi cả tài khoản Windows thì IT gỡ bản cũ trước. |
+| D22-48 | Chẩn đoán G4-DIAG cần `.dev/ai-fix-tune-2/`, chỉ có trên máy Owner | **Chạy trên máy Owner**, điều phối soạn lệnh và đọc kết quả, đưa kết luận cho Bảo. Không chuyển dữ liệu. |
+| D22-49 | README gốc của repo BE đã cũ | **Sửa bằng PR tài liệu riêng.** |
+| D22-50 | Lệnh `antigravity-account-watch` của Tool (cách theo dõi cũ, đã có hook thay) | **Tắt**, như các lệnh thử nghiệm khác. |
+| D22-51 | Đợt 5A sau ba lượt readiness: làn B đạt, làn T chưa (`d5-tool-2026-12-21/egm/14`) | **Giao Neon làn B ngay.** Làn T được đọc thêm **đúng một** lượt (lượt 4) trên SPEC 0.9.7 / PLAN 1.6, rồi mới giao. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
