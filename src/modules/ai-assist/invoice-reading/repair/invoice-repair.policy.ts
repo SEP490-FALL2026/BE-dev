@@ -1,4 +1,232 @@
+import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
+import { fold, stripMarks } from '../../invocation/text-fold.policy';
 import { dateOf, dayFirstDateOf, periodOf } from './invoice-date.policy';
-import { groupSeparatorOf, inferredCurrencyOf, isVietnameseInvoice } from './invoice-source-format.policy';
+import { printedRowsOf, samePrintedNumber, type PrintedRow } from './invoice-row.policy';
+import {
+  groupedNumberOf,
+  groupSeparatorOf,
+  inferredCurrencyOf,
+  isVietnameseInvoice,
+} from './invoice-source-format.policy';
+import { repairTaxHeader } from './invoice-tax-repair.policy';
 
-export { dateOf, dayFirstDateOf, groupSeparatorOf, inferredCurrencyOf, isVietnameseInvoice, periodOf };
+export interface RepairedInvoice {
+  parsed: InvoiceParsedV2;
+  repaired: ReadonlyMap<string, string | null>;
+  doubted: ReadonlySet<string>;
+}
+
+const DATE_LABEL_PREFIX = /^(?:ngay|ngay lap|ngay xuat|ngay ky|date|issue date|issued on|invoice date)\s*:?\s*$/u;
+const NUMERIC_DATE_END = /(\d{4}-\d{2}-\d{2}|\d{1,2}([/.-])\d{1,2}\2\d{4})$/u;
+
+function stripDateLabel(raw: string): string | null {
+  const trimmed = raw.trim();
+  const match = NUMERIC_DATE_END.exec(trimmed);
+  if (!match || match.index === 0) return null;
+  const prefix = stripMarks(fold(trimmed.slice(0, match.index), true)).trim();
+  return DATE_LABEL_PREFIX.test(prefix) ? match[1] : null;
+}
+
+type MatchKind = 'EXACT' | 'GLUED' | 'MISSING_NUM';
+
+interface RowCandidate {
+  rowIndex: number;
+  row: PrintedRow;
+  kind: MatchKind;
+  includesQuantity: boolean;
+  moneyMatches: number;
+  qtyMatch: number;
+}
+
+const cleanName = (text: string): string => fold(text, true).trim();
+
+function matchDescription(desc: string, row: PrintedRow): { kind: MatchKind; includesQuantity: boolean } | null {
+  const normDesc = cleanName(desc);
+  const normName = cleanName(row.name);
+  if (!normDesc || !normName) return null;
+  if (normDesc === normName) return { kind: 'EXACT', includesQuantity: false };
+  if (row.period && normDesc === cleanName(`${row.name} ${row.period}`)) {
+    return { kind: 'EXACT', includesQuantity: false };
+  }
+  for (let count = 1; count <= row.tail.length; count += 1) {
+    const glued = cleanName(`${row.name} ${row.tail.slice(0, count).join(' ')}`);
+    if (normDesc === glued) return { kind: 'GLUED', includesQuantity: count === row.tail.length };
+  }
+  if (normName.startsWith(`${normDesc} `) && /^\d+$/u.test(normName.slice(normDesc.length).trim())) {
+    return { kind: 'MISSING_NUM', includesQuantity: false };
+  }
+  return null;
+}
+
+function scoreRowMatch(
+  line: InvoiceParsedV2['lines'][number],
+  row: PrintedRow,
+): { moneyMatches: number; qtyMatch: number } | null {
+  const moneyMatches =
+    Number(samePrintedNumber(line.unitPrice?.text, row.unitPrice)) +
+    Number(samePrintedNumber(line.amount?.text, row.amount));
+  if (moneyMatches === 0) return null;
+  return { moneyMatches, qtyMatch: Number(samePrintedNumber(line.quantity?.text, row.quantity)) };
+}
+
+function candidateFor(
+  line: InvoiceParsedV2['lines'][number],
+  row: PrintedRow,
+  rowIndex: number,
+  exactOnly: boolean,
+): RowCandidate | null {
+  const desc = line.description?.text;
+  const matched = desc ? matchDescription(desc, row) : null;
+  if (!matched || (matched.kind === 'EXACT') !== exactOnly) return null;
+  const score = scoreRowMatch(line, row);
+  return score ? { rowIndex, row, kind: matched.kind, includesQuantity: matched.includesQuantity, ...score } : null;
+}
+
+function sameRowContent(a: PrintedRow, b: PrintedRow): boolean {
+  return (
+    a.name === b.name &&
+    a.unit === b.unit &&
+    a.period === b.period &&
+    a.quantity === b.quantity &&
+    a.unitPrice === b.unitPrice &&
+    a.amount === b.amount &&
+    a.exactCells === b.exactCells
+  );
+}
+
+function pickBestCandidate(candidates: readonly RowCandidate[]): RowCandidate | null {
+  if (candidates.length === 0) return null;
+  const sorted = [...candidates].sort((a, b) => b.moneyMatches - a.moneyMatches || b.qtyMatch - a.qtyMatch);
+  const top = sorted[0];
+  const tied = sorted.filter((c) => c.moneyMatches === top.moneyMatches && c.qtyMatch === top.qtyMatch);
+  if (tied.length > 1 && tied.some((c) => !sameRowContent(c.row, top.row))) return null;
+  return top;
+}
+
+function canStripGluedUnit(candidate: RowCandidate, allRows: readonly PrintedRow[]): boolean {
+  if (candidate.includesQuantity || candidate.row.exactCells) return true;
+  if (allRows.length < 2 || allRows.some((r) => r.unit === null)) return false;
+  return candidate.row.unit !== null && !/\s/u.test(candidate.row.unit.trim());
+}
+
+function applyRowToLine(
+  line: InvoiceParsedV2['lines'][number],
+  index: number,
+  candidate: RowCandidate,
+  allRows: readonly PrintedRow[],
+  sourceFolded: string,
+  repaired: Map<string, string | null>,
+  doubted: Set<string>,
+): void {
+  const { row, kind } = candidate;
+  if (kind === 'MISSING_NUM') {
+    repaired.set(`lines.${index}.description`, line.description?.text ?? null);
+    line.description = { text: row.name };
+  } else if (kind === 'GLUED') {
+    if (canStripGluedUnit(candidate, allRows)) {
+      repaired.set(`lines.${index}.description`, line.description?.text ?? null);
+      line.description = { text: row.name };
+    } else {
+      doubted.add(`lines.${index}.description`);
+    }
+  }
+  applyRowValues(line, index, row, sourceFolded, repaired);
+}
+
+function applyRowPeriod(
+  line: InvoiceParsedV2['lines'][number],
+  index: number,
+  period: string | null,
+  sourceFolded: string,
+  repaired: Map<string, string | null>,
+): void {
+  if (period === null) return;
+  const rawPeriod = line.period?.text.trim() ?? '';
+  const verbatim = rawPeriod !== '' && sourceFolded.includes(fold(rawPeriod, true));
+  if (verbatim && periodOf(rawPeriod) === periodOf(period)) return;
+  repaired.set(`lines.${index}.period`, line.period?.text ?? null);
+  line.period = { text: period };
+}
+
+function applyRowValues(
+  line: InvoiceParsedV2['lines'][number],
+  index: number,
+  row: PrintedRow,
+  sourceFolded: string,
+  repaired: Map<string, string | null>,
+): void {
+  const checks: Array<['quantity' | 'unitPrice' | 'amount', string]> = [
+    ['quantity', row.quantity],
+    ['unitPrice', row.unitPrice],
+    ['amount', row.amount],
+  ];
+  for (const [key, expected] of checks) {
+    if (samePrintedNumber(line[key]?.text, expected)) continue;
+    repaired.set(`lines.${index}.${key}`, line[key]?.text ?? null);
+    line[key] = { text: expected };
+  }
+  applyRowPeriod(line, index, row.period, sourceFolded, repaired);
+}
+
+function cloneHeader(header: InvoiceParsedV2['header']): InvoiceParsedV2['header'] {
+  if ('taxLines' in header && Array.isArray(header.taxLines)) {
+    return { ...header, taxLines: header.taxLines.map((t) => ({ ...t })) };
+  }
+  return { ...header };
+}
+
+function cloneParsed(parsed: InvoiceParsedV2): InvoiceParsedV2 {
+  return {
+    ...parsed,
+    header: cloneHeader(parsed.header),
+    lines: parsed.lines.map((l) => ({ ...l })),
+  };
+}
+
+function matchRowsPass(
+  lines: InvoiceParsedV2['lines'],
+  rows: readonly PrintedRow[],
+  usedRows: Set<number>,
+  matchedLines: Map<number, RowCandidate>,
+  exactOnly: boolean,
+): void {
+  for (const [lineIdx, line] of lines.entries()) {
+    if (matchedLines.has(lineIdx)) continue;
+    const candidates = rows
+      .map((row, rowIdx) => (usedRows.has(rowIdx) ? null : candidateFor(line, row, rowIdx, exactOnly)))
+      .filter((c): c is RowCandidate => c !== null);
+    const best = pickBestCandidate(candidates);
+    if (best) {
+      usedRows.add(best.rowIndex);
+      matchedLines.set(lineIdx, best);
+    }
+  }
+}
+
+export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
+  const copy = cloneParsed(parsed);
+  const repaired = new Map<string, string | null>();
+  const doubted = new Set<string>();
+
+  if (copy.header.issuedOn?.text) {
+    const stripped = stripDateLabel(copy.header.issuedOn.text);
+    if (stripped !== null) copy.header.issuedOn = { text: stripped };
+  }
+
+  const rows = printedRowsOf(copy.sourceText);
+  if (rows.length > 0 && copy.lines.length > 0) {
+    const usedRows = new Set<number>();
+    const matchedLines = new Map<number, RowCandidate>();
+    matchRowsPass(copy.lines, rows, usedRows, matchedLines, true);
+    matchRowsPass(copy.lines, rows, usedRows, matchedLines, false);
+    const sourceFolded = fold(copy.sourceText, true);
+    for (const [lineIdx, candidate] of matchedLines) {
+      applyRowToLine(copy.lines[lineIdx], lineIdx, candidate, rows, sourceFolded, repaired, doubted);
+    }
+  }
+
+  repairTaxHeader(copy.header, copy.sourceText, repaired);
+  return { parsed: copy, repaired, doubted };
+}
+
+export { dateOf, dayFirstDateOf, groupedNumberOf, groupSeparatorOf, inferredCurrencyOf, isVietnameseInvoice, periodOf };

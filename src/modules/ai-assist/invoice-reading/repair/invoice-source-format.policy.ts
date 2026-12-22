@@ -1,3 +1,4 @@
+import { Prisma } from '../../../../generated/prisma/client';
 import { fold, stripMarks } from '../../invocation/text-fold.policy';
 
 const VI_INVOICE = /(?<![\p{L}\p{N}])(?:hoa don(?![\p{L}\p{N}])|ngay\s+(?:(?:lap|xuat|ky)(?![\p{L}\p{N}])|\d))/u;
@@ -36,4 +37,17 @@ export function inferredCurrencyOf(
     (other) => other !== code && currencyCodes.has(other),
   );
   return hasOtherCode ? null : code;
+}
+
+export function groupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolean): string | null {
+  const trimmed = value.trim();
+  const negative =
+    (trimmed.startsWith('(') && trimmed.endsWith(')')) || trimmed.startsWith('-') || trimmed.startsWith('−');
+  if (negative && !allowNegative) return null;
+  const unsigned = trimmed.startsWith('(') ? trimmed.slice(1, -1).trim() : negative ? trimmed.slice(1).trim() : trimmed;
+  const pattern = sep === '.' ? /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/u : /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u;
+  if (!pattern.test(unsigned)) return null;
+  const canonical = sep === '.' ? unsigned.replaceAll('.', '').replace(',', '.') : unsigned.replaceAll(',', '');
+  const decimal = new Prisma.Decimal(canonical);
+  return (negative ? decimal.negated() : decimal).toFixed();
 }

@@ -1,0 +1,282 @@
+import { Prisma } from '../../../../generated/prisma/client';
+import { fold, stripMarks } from '../../invocation/text-fold.policy';
+
+export interface PrintedRow {
+  name: string;
+  tail: string[];
+  unit: string | null;
+  exactCells: boolean;
+  quantity: string;
+  unitPrice: string;
+  amount: string;
+  period: string | null;
+}
+
+const UNIT_HEADER = /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s+price))(?![\p{L}\p{N}])/u;
+const QTY_HEADER = /(?<![\p{L}\p{N}])(?:so luong|sl|qty|quantity)(?![\p{L}\p{N}])/u;
+const PERIOD_TOKEN = /^(0[1-9]|1[0-2])\/\d{4}$/u;
+const QTY_TOKEN = /^[1-9]\d{0,4}$/u;
+const NUMBER_TOKEN = /^\d+(?:[.,]\d+)?$/u;
+const CURRENCY_CODES = new Set(Intl.supportedValuesOf('currency').map((c) => c.toLowerCase()));
+const CURRENCY_SYMBOLS = new Set(['$', '€', '£', '₫', 'đ', 'vnđ', 'vnd', 'đồng', 'dong']);
+const ONE_WORD_UNITS = new Set([
+  'thang',
+  'nam',
+  'goi',
+  'bo',
+  'cai',
+  'chiec',
+  'ban',
+  'lan',
+  'luot',
+  'ngay',
+  'gio',
+  'suat',
+  'user',
+  'users',
+  'seat',
+  'seats',
+  'license',
+  'licenses',
+  'month',
+  'months',
+  'year',
+  'years',
+  'hr',
+  'hrs',
+  'pcs',
+  'unit',
+  'units',
+]);
+const TWO_WORD_UNITS = new Set(['nguoi dung', 'tai khoan', 'giay phep', 'thiet bi']);
+
+interface CellToken {
+  text: string;
+  cell: number;
+  cellOffset: number;
+}
+
+function isCurrencyWord(raw: string): boolean {
+  const norm = stripMarks(fold(raw, true)).trim();
+  return CURRENCY_SYMBOLS.has(norm) || CURRENCY_CODES.has(norm);
+}
+
+function stripCurrencyEdges(raw: string): string {
+  const trimmed = raw.trim();
+  const paren = /^\((.+)\)$/u.exec(trimmed);
+  const inner = (paren ? paren[1] : trimmed)
+    .replace(/^(?:[$€£₫đ]|vnđ|vnd)\s*/iu, '')
+    .replace(/\s*(?:[$€£₫đ]|vnđ|vnd)$/iu, '')
+    .trim();
+  return paren ? `(${inner})` : inner;
+}
+
+export function normalizePrintedNumber(raw: string): { negative: boolean; core: string } {
+  let s = stripCurrencyEdges(raw).trim();
+  let negative = false;
+  if (s.startsWith('(') && s.endsWith(')')) {
+    negative = true;
+    s = s.slice(1, -1).trim();
+  } else if (s.startsWith('-') || s.startsWith('−')) {
+    negative = true;
+    s = s.slice(1).trim();
+  }
+  s = stripCurrencyEdges(s);
+  return { negative, core: s };
+}
+
+export function samePrintedNumber(a: string | null | undefined, b: string): boolean {
+  if (!a) return false;
+  const left = normalizePrintedNumber(a);
+  const right = normalizePrintedNumber(b);
+  return left.negative === right.negative && left.core !== '' && left.core === right.core;
+}
+
+function parseMoneyStyle(raw: string, style: 'dot' | 'comma'): Prisma.Decimal | null {
+  const { negative, core } = normalizePrintedNumber(raw);
+  const pattern =
+    style === 'dot' ? /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/u : /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/u;
+  if (!pattern.test(core)) return null;
+  const canonical = style === 'dot' ? core.replaceAll('.', '').replace(',', '.') : core.replaceAll(',', '');
+  const dec = new Prisma.Decimal(canonical);
+  return negative ? dec.negated() : dec;
+}
+
+function provesMath(qty: string, price: string, amount: string): boolean {
+  const q = new Prisma.Decimal(qty);
+  for (const style of ['dot', 'comma'] as const) {
+    const p = parseMoneyStyle(price, style);
+    const a = parseMoneyStyle(amount, style);
+    if (p && a && !a.isZero() && q.times(p).equals(a)) return true;
+  }
+  return false;
+}
+
+function tokenizeLine(rawLine: string): { cells: string[]; tokens: CellToken[]; hasPipe: boolean } {
+  const hasPipe = rawLine.includes('|');
+  const cells = hasPipe ? rawLine.split('|').map((c) => c.trim()) : [rawLine.trim()];
+  const tokens: CellToken[] = [];
+  for (const [cellIndex, cell] of cells.entries()) {
+    const parts = cell ? cell.split(/\s+/u) : [];
+    for (const [offset, text] of parts.entries()) {
+      tokens.push({ text, cell: cellIndex, cellOffset: offset });
+    }
+  }
+  return { cells, tokens, hasPipe };
+}
+
+function nextNonCurrencyFromRight(tokens: readonly CellToken[], from: number): number {
+  let idx = from;
+  while (idx >= 0 && isCurrencyWord(tokens[idx].text)) idx -= 1;
+  return idx;
+}
+
+function extractNumbers(tokens: readonly CellToken[]): {
+  qtyIndex: number;
+  quantity: string;
+  unitPrice: string;
+  amount: string;
+} | null {
+  const amountIdx = nextNonCurrencyFromRight(tokens, tokens.length - 1);
+  if (amountIdx < 2) return null;
+  const priceIdx = nextNonCurrencyFromRight(tokens, amountIdx - 1);
+  if (priceIdx < 1) return null;
+  let qtyIdx = nextNonCurrencyFromRight(tokens, priceIdx - 1);
+  if (qtyIdx >= 1 && /^[x×]$/iu.test(tokens[qtyIdx].text)) {
+    qtyIdx = nextNonCurrencyFromRight(tokens, qtyIdx - 1);
+  }
+  if (qtyIdx < 1) return null;
+  const quantity = tokens[qtyIdx].text;
+  if (!QTY_TOKEN.test(quantity)) return null;
+  const unitPrice = stripCurrencyEdges(tokens[priceIdx].text);
+  const amount = stripCurrencyEdges(tokens[amountIdx].text);
+  if (!provesMath(quantity, unitPrice, amount)) return null;
+  return { qtyIndex: qtyIdx, quantity, unitPrice, amount };
+}
+
+function stripLeadingIndex(words: readonly string[]): string[] {
+  if (words.length >= 2 && /^\d{1,2}$/u.test(words[0]) && /\p{L}/u.test(words.slice(1).join(' '))) {
+    return words.slice(1);
+  }
+  return [...words];
+}
+
+function tryMatchUnit(
+  words: readonly string[],
+  count: number,
+  units: ReadonlySet<string>,
+): { unit: string; remaining: string[] } | null {
+  if (words.length <= count) return null;
+  const candidate = words.slice(-count).join(' ');
+  if (!units.has(stripMarks(fold(candidate, true)))) return null;
+  const prev = words[words.length - count - 1];
+  if (NUMBER_TOKEN.test(prev)) return null;
+  const prefix = words.slice(0, -count);
+  const nameWords = stripLeadingIndex(prefix);
+  return nameWords.length > 0 && /\p{L}/u.test(nameWords.join(' ')) ? { unit: candidate, remaining: prefix } : null;
+}
+
+function matchUnitSuffix(words: readonly string[]): { unit: string; remaining: string[] } | null {
+  return tryMatchUnit(words, 2, TWO_WORD_UNITS) ?? tryMatchUnit(words, 1, ONE_WORD_UNITS);
+}
+
+function splitPlainPrefix(
+  words: readonly string[],
+  hasUnitCol: boolean,
+): { name: string; unit: string | null; period: string | null; tailPrefix: string[] } | null {
+  let rest = [...words];
+  let unit: string | null = null;
+  let period: string | null = null;
+  const tailReversed: string[] = [];
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    if (period === null && rest.length >= 2 && PERIOD_TOKEN.test(rest.at(-1)!)) {
+      period = rest.pop()!;
+      tailReversed.push(period);
+      continue;
+    }
+    if (unit === null && hasUnitCol) {
+      const matched = matchUnitSuffix(rest);
+      if (matched) {
+        unit = matched.unit;
+        rest = matched.remaining;
+        tailReversed.push(unit);
+        continue;
+      }
+    }
+    break;
+  }
+  const nameWords = stripLeadingIndex(rest);
+  if (nameWords.length === 0 || !/\p{L}/u.test(nameWords.join(' '))) return null;
+  return { name: nameWords.join(' '), unit, period, tailPrefix: tailReversed.reverse() };
+}
+
+function splitPipePrefix(
+  cells: readonly string[],
+  qtyCell: number,
+  hasUnitCol: boolean,
+): { name: string; unit: string | null; period: string | null; tailPrefix: string[] } | null {
+  let endCell = qtyCell;
+  let unit: string | null = null;
+  const tailReversed: string[] = [];
+  if (hasUnitCol && qtyCell >= 1) {
+    const prevCell = cells[qtyCell - 1];
+    endCell = qtyCell - 1;
+    if (prevCell !== '' && !PERIOD_TOKEN.test(prevCell)) {
+      unit = prevCell;
+      tailReversed.push(unit);
+    }
+  }
+  const leftWords = cells
+    .slice(0, endCell)
+    .filter((c) => c !== '')
+    .flatMap((c) => c.split(/\s+/u));
+  let period: string | null = null;
+  if (leftWords.length >= 2 && PERIOD_TOKEN.test(leftWords.at(-1)!)) {
+    period = leftWords.pop()!;
+    tailReversed.push(period);
+  }
+  const nameWords = stripLeadingIndex(leftWords);
+  if (nameWords.length === 0 || !/\p{L}/u.test(nameWords.join(' '))) return null;
+  return { name: nameWords.join(' '), unit, period, tailPrefix: tailReversed.reverse() };
+}
+
+export function hasUnitAndQtyHeader(sourceText: string): boolean {
+  return sourceText.split(/\r?\n/u).some((line) => {
+    const norm = stripMarks(fold(line, true));
+    return UNIT_HEADER.test(norm) && QTY_HEADER.test(norm);
+  });
+}
+
+function parseLineToRow(rawLine: string, hasUnitCol: boolean): PrintedRow | null {
+  const { cells, tokens, hasPipe } = tokenizeLine(rawLine);
+  const nums = extractNumbers(tokens);
+  if (!nums) return null;
+  const qtyToken = tokens[nums.qtyIndex];
+  const exactCells = hasPipe && qtyToken.cellOffset === 0 && qtyToken.cell >= 1;
+  const prefix = exactCells
+    ? splitPipePrefix(cells, qtyToken.cell, hasUnitCol)
+    : splitPlainPrefix(
+        tokens.slice(0, nums.qtyIndex).map((t) => t.text),
+        hasUnitCol,
+      );
+  if (!prefix) return null;
+  return {
+    name: prefix.name,
+    tail: [...prefix.tailPrefix, nums.quantity],
+    unit: prefix.unit,
+    exactCells,
+    quantity: nums.quantity,
+    unitPrice: nums.unitPrice,
+    amount: nums.amount,
+    period: prefix.period,
+  };
+}
+
+export function printedRowsOf(sourceText: string): PrintedRow[] {
+  const hasUnitCol = hasUnitAndQtyHeader(sourceText);
+  return sourceText
+    .split(/\r?\n/u)
+    .map((line) => parseLineToRow(line, hasUnitCol))
+    .filter((row): row is PrintedRow => row !== null);
+}

@@ -377,7 +377,11 @@ function resolveQtyAndPriceCells(
 ): void {
   if (layout.quantity !== undefined) {
     body.quantity = layout.quantity;
-    cells.quantity = makeCell('READ', layout.reasons.length > 0 ? 'CHECK' : 'OK', layout.reasons);
+    cells.quantity = makeCell(
+      'READ',
+      layout.quantityNeedsCheck || layout.reasons.length > 0 ? 'CHECK' : 'OK',
+      layout.reasons,
+    );
   } else {
     missing.push('quantity');
     cells.quantity = makeCell('NONE', 'CHECK', layout.reasons);

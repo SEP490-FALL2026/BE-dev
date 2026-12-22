@@ -112,6 +112,8 @@ describe('invoice span evidence guards', () => {
     ['Visio Plan\n2 400.00 800.00', 'Visio Plan', false],
     ['400.00 800.00\nVisio Plan', 'Visio Plan', false],
   ] as const)('R2 checks truncated descriptions on the same source line: %s', (sourceText, description, truncated) => {
+    const value =
+      sourceText === 'Visio Plan 2 2 400.00 800.00' && description === 'Visio Plan' ? 'Visio Plan 2' : description;
     for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
       const reading = mapInvoice(
         {
@@ -127,10 +129,10 @@ describe('invoice span evidence guards', () => {
       );
       expect(reading.lines[0].description).toEqual(
         truncated
-          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+          ? { status: 'NEEDS_CHECK', value, reason: 'AMBIGUOUS' }
           : textSource === 'OCR'
-            ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
-            : { status: 'VERIFIED', value: description },
+            ? { status: 'NEEDS_CHECK', value, reason: 'OCR' }
+            : { status: 'VERIFIED', value },
       );
     }
   });

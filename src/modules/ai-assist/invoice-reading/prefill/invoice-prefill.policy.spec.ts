@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { invoiceFieldsSchema } from '../invoice-span.policy';
+import { mapInvoice, type invoiceFieldsSchema } from '../invoice-span.policy';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
 import { InvoicePrefillService } from './invoice-prefill.service';
 import type { FinanceApi } from '../../../finance/public/finance.api';
@@ -297,5 +297,77 @@ describe('buildInvoicePrefill (SPEC §3.5)', () => {
     expect(out.body.link).toBeUndefined();
     expect(out.cells.link).toEqual({ origin: 'NONE', review: 'CHECK', reasons: ['LINK_UNKNOWN'] });
     expect(out.missing).toContain('link');
+  });
+
+  it('VD-F3n marks prefill quantity CHECK when VD-F3b repairs quantity without layout reasons', () => {
+    const span = (text: string) => ({ text });
+    const mapped = mapInvoice(
+      {
+        sourceText:
+          'STT Tên hàng ĐVT Số lượng Đơn giá Thành tiền\n2 Khóa 40 cổng truy cập Bộ 1 2.500.000 2.500.000\nĐơn vị tiền: VND',
+        textTruncated: false,
+        pageCount: 1,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: span('VND'),
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [
+          {
+            description: span('Khóa 40 cổng truy cập Bộ 1'),
+            quantity: span('40'),
+            unitPrice: span('2.500.000'),
+            amount: span('2.500.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      '2026-12-18',
+    );
+    const out = buildInvoicePrefill({
+      result: mapped,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+    expect(out.body.quantity).toBe(1);
+    expect(out.cells.quantity).toEqual({ origin: 'READ', review: 'CHECK', reasons: [] });
+  });
+
+  it('VD-F3n2 marks summed subscription quantity CHECK when one line quantity is NEEDS_CHECK', () => {
+    const result = baseResult({
+      lines: [
+        {
+          description: ok('Plan A'),
+          quantity: ok('2'),
+          unitPrice: ok('100000'),
+          amount: ok('200000'),
+          period: ok('2026-12'),
+          subscriptionLineId: '00000000-0000-4000-8000-000000000001',
+        },
+        {
+          description: ok('Plan B'),
+          quantity: chk('3', 'AMBIGUOUS'),
+          unitPrice: ok('100000'),
+          amount: ok('300000'),
+          period: ok('2026-12'),
+          subscriptionLineId: '00000000-0000-4000-8000-000000000002',
+        },
+      ],
+      checks: [],
+    });
+    const out = buildInvoicePrefill({
+      result,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000020' },
+      cardFeeBp: 0,
+    });
+    expect(out.body.quantity).toBe(5);
+    expect(out.cells.quantity).toEqual({ origin: 'READ', review: 'CHECK', reasons: [] });
   });
 });

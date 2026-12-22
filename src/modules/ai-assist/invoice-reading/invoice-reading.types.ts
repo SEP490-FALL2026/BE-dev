@@ -88,6 +88,7 @@ export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<
   delete fields.licenseLotId;
   delete fields.textSource;
   delete fields.signConflict;
+  delete fields.repairs;
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;
 }

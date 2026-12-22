@@ -226,4 +226,76 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
     expect(bodyOf(limited).error.code).toBe('AI.RATE_LIMITED');
     expect(Number(limited.headers['retry-after'])).toBeGreaterThanOrEqual(1);
   });
+
+  it('VD-F19 stores repairs in DB, omits repairs from GET response, and keeps ai_invocation_contents.parsed null', async () => {
+    const base = invoiceExtractionResponseV2Schema.parse(
+      JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.v2.json', 'utf8')),
+    );
+    const f3bResponse = {
+      ...base,
+      textSource: 'PDF_TEXT' as const,
+      parsed: {
+        sourceText:
+          'STT Tên hàng ĐVT Số lượng Đơn giá Thành tiền\n2 Khóa 40 cổng truy cập Bộ 1 2.500.000 2.500.000\nĐơn vị tiền: VND',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: { text: 'VND' },
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+          taxLines: [],
+        },
+        lines: [
+          {
+            description: { text: 'Khóa 40 cổng truy cập Bộ 1' },
+            quantity: { text: '40' },
+            unitPrice: { text: '2.500.000' },
+            amount: { text: '2.500.000' },
+            period: null,
+          },
+        ],
+      },
+    };
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const spy = jest.spyOn(client, 'readInvoice').mockResolvedValue(f3bResponse);
+    try {
+      const created = h.dataOf<{ readingId: string }>(await post(await document(1024)).expect(202));
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+      const res = await request(h.server())
+        .get(endpoint + '/' + created.readingId)
+        .set(h.as(h.it1))
+        .expect(200);
+      const reading = h.dataOf<{ reading: { result: Record<string, unknown> } }>(res).reading;
+      expect(reading.result).toMatchObject({
+        fields: { quantity: { status: 'NEEDS_CHECK', value: '1', reason: 'AMBIGUOUS' } },
+        lines: [
+          {
+            description: { status: 'NEEDS_CHECK', value: 'Khóa 40 cổng truy cập', reason: 'AMBIGUOUS' },
+            quantity: { status: 'NEEDS_CHECK', value: '1', reason: 'AMBIGUOUS' },
+          },
+        ],
+      });
+      expect(reading.result).not.toHaveProperty('repairs');
+
+      const dbRows = await h.ctx.sql.query<{ fields: Record<string, unknown>; parsed: unknown }>(
+        `SELECT reading.fields, content.parsed
+           FROM purchase_invoice_readings AS reading
+           JOIN ai_invocation_contents AS content ON content.invocation_id = reading.invocation_id
+          WHERE reading.id = $1`,
+        [created.readingId],
+      );
+      expect(dbRows.rows).toHaveLength(1);
+      expect(dbRows.rows[0].fields.repairs).toEqual([
+        { path: 'lines.0.description', text: 'Khóa 40 cổng truy cập Bộ 1' },
+        { path: 'lines.0.quantity', text: '40' },
+      ]);
+      expect(dbRows.rows[0].parsed).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

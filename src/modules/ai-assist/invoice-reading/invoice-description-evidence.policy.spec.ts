@@ -130,10 +130,13 @@ describe('invoice span evidence guards', () => {
         'en',
         today,
       );
+      const repairedName: Record<string, string> = {
+        'Visio Plan 2 2 400.000 800.000': 'Visio Plan 2',
+        'Consulting 11 10 150.00 1500.00': 'Consulting 11',
+      };
+      const value = repairedName[sourceText] ?? description;
       expect(reading.lines[0].description).toEqual(
-        ambiguous
-          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
-          : { status: 'VERIFIED', value: description },
+        ambiguous ? { status: 'NEEDS_CHECK', value, reason: 'AMBIGUOUS' } : { status: 'VERIFIED', value },
       );
     },
   );
@@ -265,6 +268,7 @@ describe('invoice span evidence guards', () => {
   ] as const)(
     'R2 locates money columns after repeated product and quantity numbers: %s',
     (sourceText, description, amount, truncated) => {
+      const value = sourceText === 'Product 2 2 2 4' && description === 'Product' ? 'Product 2' : description;
       for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
         const reading = mapInvoice(
           {
@@ -286,10 +290,10 @@ describe('invoice span evidence guards', () => {
         );
         expect(reading.lines[0].description).toEqual(
           truncated
-            ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+            ? { status: 'NEEDS_CHECK', value, reason: 'AMBIGUOUS' }
             : textSource === 'OCR'
-              ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
-              : { status: 'VERIFIED', value: description },
+              ? { status: 'NEEDS_CHECK', value, reason: 'OCR' }
+              : { status: 'VERIFIED', value },
         );
       }
     },

@@ -91,7 +91,8 @@ export function applyMoneyRoleEvidence(
     line.amount = ambiguous(line.amount);
 }
 
-const AGGREGATE_TAX_LABEL = /(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total)/u;
+export const AGGREGATE_TAX_LABEL =
+  /(?<![\p{L}\p{N}])(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total|vat total|total vat)(?![\p{L}\p{N}])/u;
 
 export function removeAggregateTaxLine<T extends { label: { value: string | null }; amount: { value: string | null } }>(
   taxLines: T[],

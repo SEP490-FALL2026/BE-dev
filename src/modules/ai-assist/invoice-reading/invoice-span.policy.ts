@@ -19,10 +19,12 @@ import { taxLabelOf } from './invoice-tax-label.policy';
 import {
   dateOf,
   dayFirstDateOf,
+  groupedNumberOf,
   groupSeparatorOf,
   inferredCurrencyOf,
   isVietnameseInvoice,
   periodOf,
+  repairInvoice,
 } from './repair/invoice-repair.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
@@ -91,16 +93,6 @@ function vndGroupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolea
   const pattern = sep === '.' ? /^\d{1,3}(?:\.\d{3})+$/u : /^\d{1,3}(?:,\d{3})+$/u;
   if (!pattern.test(unsigned)) return null;
   const decimal = new Prisma.Decimal(unsigned.replaceAll(sep, ''));
-  return (negative ? decimal.negated() : decimal).toFixed();
-}
-
-function groupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolean): string | null {
-  const { unsigned, negative } = stripSign(value);
-  if (negative && !allowNegative) return null;
-  const pattern = sep === '.' ? /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/u : /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u;
-  if (!pattern.test(unsigned)) return null;
-  const canonical = sep === '.' ? unsigned.replaceAll('.', '').replace(',', '.') : unsigned.replaceAll(',', '');
-  const decimal = new Prisma.Decimal(canonical);
   return (negative ? decimal.negated() : decimal).toFixed();
 }
 
@@ -215,7 +207,10 @@ export const invoiceFieldsSchema = z.strictObject({
 type Line = z.output<typeof lineSchema>;
 type TaxLine = z.output<typeof taxLineSchema>;
 type Fields = z.output<typeof invoiceFieldsSchema>;
-export type MappedInvoice = Fields & { signConflict?: true };
+export type MappedInvoice = Fields & {
+  signConflict?: true;
+  repairs?: Array<{ path: string; text: string | null }>;
+};
 type Check = z.output<typeof checkSchema>;
 type Money = { subtotal: Field; tax: Field; total: Field };
 
@@ -359,6 +354,7 @@ function mapLines(
   parsed: Parsed,
   read: (span: { text: string } | null, kind: Kind) => Field,
   money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+  downgrade: (path: string, field: Field) => Field,
 ): Line[] {
   const { header } = parsed;
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
@@ -378,6 +374,11 @@ function mapLines(
   }));
   for (const [i, line] of lines.entries()) {
     applySingleLineEvidence(line, parsed.lines[i], parsed.sourceText, moneySpans);
+    line.description = downgrade(`lines.${i}.description`, line.description);
+    line.quantity = downgrade(`lines.${i}.quantity`, line.quantity);
+    line.unitPrice = downgrade(`lines.${i}.unitPrice`, line.unitPrice);
+    line.amount = downgrade(`lines.${i}.amount`, line.amount);
+    line.period = downgrade(`lines.${i}.period`, line.period);
     if (!lineMismatch(line)) continue;
     line.quantity = downgradeLineMismatch(line.quantity);
     line.unitPrice = downgradeLineMismatch(line.unitPrice);
@@ -401,9 +402,10 @@ function mapTaxLines(
   taxTotal: string | null,
   read: (span: { text: string } | null, kind: Kind) => Field,
   money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+  downgrade: (path: string, field: Field) => Field,
 ): TaxLine[] {
-  const taxLines = ('taxLines' in header ? header.taxLines : []).map((t) => ({
-    label: read(t.label, 'text'),
+  const taxLines = ('taxLines' in header ? header.taxLines : []).map((t, i) => ({
+    label: downgrade(`taxLines.${i}.label`, read(t.label, 'text')),
     rate: read(t.rate, 'number'),
     amount: money(t.amount, true),
   }));
@@ -441,55 +443,64 @@ function resolveDate(span: { text: string } | null, locale: InvoiceLocale, sourc
   return raw;
 }
 
-function fallbackMoney(
-  span: { text: string } | null,
-  raw: Field,
-  groupSep: '.' | ',' | null,
-  allowNegative: boolean,
-): Field {
-  if (!span || raw.value !== null || raw.reason !== 'AMBIGUOUS' || groupSep === null) return raw;
-  const parsed = groupedNumberOf(span.text, groupSep, allowNegative);
-  return parsed !== null ? checkOf('AMBIGUOUS', parsed) : raw;
+function createMoneyReader(
+  sourceText: string,
+  locale: InvoiceLocale,
+  verifiedVnd: boolean,
+  review: (f: Field) => Field,
+  onSignConflict: () => void,
+) {
+  const groupSep = groupSeparatorOf(sourceText);
+  return (span: { text: string } | null, allowNegative = false): Field => {
+    const raw = spanToValue(span, 'number', locale, sourceText, verifiedVnd, allowNegative);
+    const grouped =
+      span && raw.value === null && raw.reason === 'AMBIGUOUS' && groupSep !== null
+        ? groupedNumberOf(span.text, groupSep, allowNegative)
+        : null;
+    const f = grouped !== null ? checkOf('AMBIGUOUS', grouped) : raw;
+    if (
+      span &&
+      f.value !== null &&
+      new Prisma.Decimal(f.value).greaterThan(0) &&
+      hasNegativeOccurrence(span.text, sourceText)
+    ) {
+      onSignConflict();
+      return checkOf('AMBIGUOUS');
+    }
+    return review(f);
+  };
 }
 
 export function mapInvoice(
-  parsed: Parsed,
+  input: Parsed,
   locale: InvoiceLocale,
   businessDate: BusinessDate,
   textSource: InvoiceTextSource = 'PDF_TEXT',
 ): MappedInvoice {
+  const { parsed, repaired, doubted } = repairInvoice(input);
   const review = (f: Field): Field =>
     textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
+  const downgrade = (path: string, field: Field): Field =>
+    (repaired.has(path) || doubted.has(path)) && field.value !== null ? checkOf('AMBIGUOUS', field.value) : field;
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
   const { field: rawCurrency, verifiedVnd } = resolveCurrency(header.currency, locale, parsed.sourceText);
   const currency = review(rawCurrency);
-  const groupSep = groupSeparatorOf(parsed.sourceText);
   let signConflict = false;
-  const money = (span: { text: string } | null, allowNegative = false) => {
-    const raw = spanToValue(span, 'number', locale, parsed.sourceText, verifiedVnd, allowNegative);
-    const f = fallbackMoney(span, raw, groupSep, allowNegative);
-    if (
-      span &&
-      f.value !== null &&
-      new Prisma.Decimal(f.value).greaterThan(0) &&
-      hasNegativeOccurrence(span.text, parsed.sourceText)
-    ) {
-      signConflict = true;
-      return checkOf('AMBIGUOUS');
-    }
-    return review(f);
-  };
+  const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, review, () => {
+    signConflict = true;
+  });
   const amounts = {
     subtotal: money(header.subtotal, true),
     tax: money(header.taxTotal, true),
     total: money(header.total, true),
   };
-  const lines = mapLines(parsed, read, money);
-  const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money);
+  const lines = mapLines(parsed, read, money, downgrade);
+  const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
   const date = review(resolveDate(header.issuedOn, locale, parsed.sourceText));
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
+  const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
   return {
     fields: {
       ...emptyInvoice().fields,
@@ -509,5 +520,6 @@ export function mapInvoice(
     taxLines,
     textTruncated: parsed.textTruncated,
     ...(signConflict ? { signConflict: true as const } : {}),
+    ...(repairs.length > 0 ? { repairs } : {}),
   };
 }
