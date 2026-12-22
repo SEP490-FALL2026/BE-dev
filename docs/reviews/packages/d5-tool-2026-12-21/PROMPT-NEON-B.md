@@ -1,0 +1,40 @@
+# PROMPT Neon — Đợt 5A làn B (BE)
+
+**Bối cảnh:** hai sửa nhỏ ở BE cho MF-5: ngày có dữ liệu nhưng 0 lần dùng không được tính là "đã xuất hiện", và khuyến nghị thu hồi phải được xét lại ngay khi máy của nhân viên gửi dữ liệu dùng mới.
+
+**Thứ tự ưu tiên:** prompt này > `SPEC-5A.md` §4 cùng thư mục (`origin/dev`, 0.2 trở lên) > skill.
+
+## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
+
+- Làn S Đợt 4 đã merge `dev`; SPEC-5A ghi **sẵn sàng giao**.
+- Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/Code/be-5a-b`.
+
+## Skill (đọc `SKILL.md` trước khi làm)
+
+`test-driven-development`, `verification-before-completion`.
+
+## Việc
+
+1. §4.1: VD-20, VD-20b, VD-20c, VD-21; MUT-14, MUT-14b.
+2. §4.2: VD-22, VD-22b, VD-23, VD-24; MUT-15, MUT-15b, MUT-16, MUT-17. Listener phải được bind thật trong module (gate `extension-wiring`) và có trong README của `usage`, `optimization`.
+
+VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến nghị của `F` trong lúc batch chạy: batch vẫn xong.
+
+## Kiểm và báo xong
+
+`pnpm check`; integration `usage`, `optimization`, `devices` trên Postgres 17; push, `gh workflow run ci.yml`, đối chiếu `headSha`; `PROGRESS-5A-B.md` cùng thư mục trên nhánh: SHA 40 ký tự, run ID, bảng MUT, bảng GAP. Không mở PR, không merge. Báo Owner.
+
+## Luật cứng
+
+1. Làm đúng SPEC-5A §4. Ghi `GAP-n` vào bảng GAP của `PROGRESS-5A-B.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+   - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
+   - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
+     - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.
+     - **Vùng nhạy cảm** (tiền, quyền, thu hồi, khóa DB / thứ tự khóa, migration, hợp đồng API / mã lỗi): ghi GAP nêu cả hai cách hiểu, **dừng task đó**, báo điều phối; làm task khác không phụ thuộc trong lúc chờ.
+   - (c) Viết test có **kỳ vọng không nằm trong bảng VD/MUT** (ca lai, ca biên tự nghĩ ra) ⟹ ghi GAP kèm tên test và kỳ vọng để điều phối duyệt; không tự coi đó là luật.
+   - (d) SPEC lệch code thật (tên hàm, tệp, dòng không đúng) ⟹ ghi GAP; lệch làm đổi hành vi ⟹ dừng task, báo.
+   - GAP chặn task thì dừng và báo.
+2. Mỗi `VD-n` có ít nhất 1 test; tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD.
+3. Test cũ chỉ đổi kỳ vọng khi SPEC đổi đúng hành vi đó; ghi lý do trong thân commit `SPEC <mục>: <cũ> ⟹ <mới>`.
+4. Lựa chọn chưa có trong SPEC: vùng thường được tự chọn sau khi phân tích (ghi GAP, lý do); vùng nhạy cảm không tự quyết — đi qua GAP và dừng task đó (D16-AF).
+5. Không `git stash`, không migration trong làn này, không ghi công AI trong commit.
