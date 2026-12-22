@@ -491,5 +491,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-57 | Lý do chỉ nói *không dùng X* trong khi hệ thống ghi đang giữ X | **Không coi là mâu thuẫn.** Chỉ *chưa được cấp*, *không có* mới là mâu thuẫn. |
 | D22-58 | AI báo nhầm lý do không nêu công việc khi câu mở đầu bằng phủ định | **BE sửa trong Gói 4**; câu chung chung vẫn tính là không nêu. |
 | D22-59 | Văn bản không phải giao Trần: không năm, không số tiền, chỉ có ngày ký | **Bỏ trống cả ngày ký** (thay `D19-9`). |
+| D22-60 | Seed: job G3/G4 chen giữa bước nạp usage làm thiếu khuyến nghị | **Sửa rồi mới merge.** Bằng chứng đã chạy luật là lượt chạy tay của `G3_G4`, không phải có khuyến nghị G3/G4. |
+| D22-61 | GAP-1, GAP-2 của Neon ở gói seed | **Duyệt cả**: cách chèn job vào test, gom `VD-8`, hai kiểm tra thêm (trần 150 triệu, `phase ready`). |
+| D22-62 | Coder gặp chỗ SPEC chưa rõ | **Đọc kiến trúc và code tương tự trước; so 2–3 phương án, chọn theo nghiệp vụ, ghi lý do.** Vùng nhạy cảm vẫn dừng và hỏi, kèm khuyến nghị. |
+| D22-63 | Đang giữ X, lý do ghi *chưa dùng công cụ nào* | **Đổi luật cũ cho khớp `D22-57`:** chỉ phủ định việc có mới là mâu thuẫn. |
+| D22-64 | Phòng có X, người xin ghi *em chưa được cấp X* | **Không mâu thuẫn.** Chỉ *phòng em chưa có X* mới là mâu thuẫn. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

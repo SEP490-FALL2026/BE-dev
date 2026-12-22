@@ -1,6 +1,6 @@
-# PLAN Gói 4 — G4-FIX — bản 0.1 — 22/12/2026
+# PLAN Gói 4 — G4-FIX — bản 0.2 — 22/12/2026
 
-> Đi cùng `SPEC-G4-FIX.md` 0.1. **SPEC thắng PLAN** về hành vi. Đo trên BE `dev` `b55e7ab45c0b14538322e90895aad02b22834064`.
+> Đi cùng `SPEC-G4-FIX.md` 0.2. **SPEC thắng PLAN** về hành vi. Đo trên BE `dev` `a89a1b89e932fd1c755c51aaefe6cc6b8530138e`.
 
 **Mục tiêu:** BE giữ đúng kết quả mà AI đã đọc đúng, và phát hiện các lỗi đọc có bằng chứng ngay trên chứng từ.
 
@@ -8,85 +8,106 @@
 
 ## 1. Ràng buộc chung
 
-- Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Phạm vi được sửa = cột **Tệp** + cột **Test**; ngoài đó ⟹ GAP.
+- Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Phạm vi được sửa = cột **Tệp** + cột **Test**; ngoài đó ⟹ GAP. Ngoại lệ dùng chung: `PROGRESS-G4-FIX.md` và một dòng `NOTE MD/logs.txt`, cập nhật bất cứ lúc nào.
 - 500 dòng mỗi tệp `src` (không tính dòng trống và chú thích), 60 dòng mỗi hàm, độ phức tạp 12, 25 mục mỗi thư mục. Không migration, không DTO / OpenAPI, không đổi `ai-contract-v2.types.ts`.
-- Thư mục `invoice-reading/` đã có 24 tệp và một thư mục con; `decision-analysis-model/` có 21 tệp. Tệp mới đặt đúng chỗ ghi dưới.
+- Bản thử của điều phối vượt độ phức tạp 12 ở các chỗ: đọc hàng, sửa thuế, sửa hóa đơn, luật cần cả chứng từ, xét quan hệ. Tách hàm theo từng luật ngay từ đầu.
 - `A/` = `src/modules/ai-assist/`.
 
 ## 2. Giao diện
 
 ```ts
-// A/invoice-reading/repair/invoice-repair.policy.ts (mới, điểm vào của nhóm; hai tệp dưới là phần riêng, xuất lại qua đây)
-export interface RepairedInvoice { parsed: InvoiceParsedV2; repaired: ReadonlySet<string> }   // khóa: 'lines.0.quantity', 'taxLines.1.label'
-export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice   // H1a, H3, H4; không sửa đối tượng vào
+// A/invoice-reading/repair/invoice-repair.policy.ts (mới, F1a): điểm vào duy nhất của nhóm, xuất lại các hàm bên ngoài cần
+export interface RepairedInvoice {
+  parsed: InvoiceParsedV2;
+  repaired: ReadonlyMap<string, string | null>;
+} // khóa 'lines.0.quantity' ⟹ chữ gốc
+export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice; // F2: H1a, H3, H4; không sửa đối tượng vào
 
-// A/invoice-reading/repair/invoice-row.policy.ts (mới)
-export interface PrintedRow { description: string; quantity: string; unitPrice: string; amount: string; period: string | null; unitRemoved: boolean }
-export function printedRowsOf(sourceText: string): PrintedRow[]           // chỉ hàng chứng minh được (H3)
+// A/invoice-reading/repair/invoice-date.policy.ts (mới, F1a): chuyển nguyên từ invoice-span.policy.ts
+//   monthNames, monthByName, strictDate, namedDateOf, dateOf, numericRangeMonthOf, rangeMonthOf, monthOnly, periodOf
+export function dayFirstDateOf(value: string): string | null; // F1b: H1c
 
-// A/invoice-reading/repair/invoice-source-format.policy.ts (mới)
-export function isVietnameseInvoice(sourceText: string): boolean          // H1c
-export function groupSeparatorOf(sourceText: string): '.' | ',' | null    // H2
-export function prefersEnglishReading(sourceText: string): boolean        // H6
+// A/invoice-reading/repair/invoice-source-format.policy.ts (mới, F1b)
+export function isVietnameseInvoice(sourceText: string): boolean; // H1c, H1d
+export function groupSeparatorOf(sourceText: string): '.' | ',' | null; // H2
+export function printsEnglishMoney(parsed: InvoiceParsedV2): boolean; // H6 (F3)
 
-// A/invoice-reading/repair/invoice-date.policy.ts (mới): chuyển strictDate, namedDateOf, dateOf từ invoice-span.policy.ts sang, thêm
-export function dayFirstDateOf(value: string): string | null              // H1b, H1c: d/m/yyyy, d.m.yyyy, d-m-yyyy
+// A/invoice-reading/repair/invoice-row.policy.ts (mới, F2)
+export interface PrintedRow {
+  name: string;
+  tail: string[];
+  unit: 'NONE' | 'PLAIN' | 'NOUN';
+  quantity: string;
+  unitPrice: string;
+  amount: string;
+  period: string | null;
+}
+export function printedRowsOf(sourceText: string): PrintedRow[]; // chỉ hàng chứng minh được (H3)
 
-// A/decision-analysis-model/analysis-instruction.policy.ts (mới): nhận looksLikeInstruction và các mẫu của nó từ analysis-postcheck.policy.ts, thêm
-export function withoutInstructions(text: string): string                  // A1
+// A/decision-analysis/analysis-instruction.policy.ts (mới, F5)
+export function withoutInstructions(text: string): string; // A1
 
-// A/decision-analysis-model/analysis-holding.policy.ts (mới)
-export type HoldingClaim = 'DENIED' | 'AFFIRMED' | 'NOT_USING' | 'NONE'
-export function holdingClaimOf(source: string, clause: string): HoldingClaim   // A2
-export function deniesEveryTool(quote: string): boolean                    // A4, xét từng mệnh đề
-export function speaksForDepartment(clause: string): boolean               // A3
-export function namesReversed(quote: string, names: readonly string[]): boolean  // A5
-export function statedTaskOf(reason: string): string | null                // A7
+// A/decision-analysis/analysis-tool-names.policy.ts (F6)
+export function reversedToolNames(label: string): readonly string[]; // A5
+
+// A/decision-analysis-model/analysis-holding.policy.ts (mới, F6 và F7)
+export type HoldingClaim = 'DENIED' | 'NOT_USING' | 'AFFIRMED' | 'ASSESS_DENIED' | 'ASSESSED' | 'NONE';
+export function holdingClaimOf(sentence: string, clause: string, names: readonly string[]): HoldingClaim; // A2
+export function deniesEveryTool(clause: string): boolean; // A4
+export function speaksForDepartment(clause: string): boolean; // A3
+export function speaksForOthers(clause: string): boolean; // A3
+export function statedTaskOf(reason: string): string | null; // A7
 ```
 
-- `spanToValue` giữ chữ ký và giá trị trả của mọi lời gọi hiện có ngoài `mapInvoice` (`invoiceLocale`, tooling chấm). Các luật cần cả chứng từ (H1c, H1d, H2, H5b) đặt ở bước đọc của `mapInvoice`: `spanToValue` trả rỗng thì mới thử luật mới.
-- `RepairedInvoice.repaired` không ra khỏi `mapInvoice`; không thêm trường vào `MappedInvoice`.
-- `splitClauseSpans` và `clauseForOccurrence` đang là hàm riêng của `analysis-postcheck.policy.ts`: xuất ra để `analysis-holding.policy.ts` dùng thì sinh vòng import. Chuyển `splitClauseSpans` cùng `CLAUSE_BOUNDARY` sang `analysis-holding.policy.ts`, postcheck import lại.
+- Nhóm `repair/` không import ngược `invoice-span.policy.ts`; ngoài nhóm chỉ import `repair/invoice-repair.policy.ts` (`.dependency-cruiser.cjs`, `group-entry-from-capability`).
+- `spanToValue` giữ chữ ký và kết quả cho mọi lời gọi hiện có, trừ H1b và H5a. Luật cần cả chứng từ (H1c, H1d, H2, H5b) là bước riêng của `mapInvoice`, chạy khi `spanToValue` trả giá trị rỗng, và **trước** bước hạ OCR.
+- `MappedInvoice` thêm `repairs?: { path: string; text: string | null }[]`, đi cùng đường với `signConflict`: lưu qua `completeReading`, xóa ở `fieldsOf` (`invoice-reading.types.ts`).
+- `checkedRelation` nhận `fact.code` thay cho `held: boolean`. `clauseForOccurrence`, `splitClauseSpans` ở lại `analysis-postcheck.policy.ts`; tệp này truyền **chuỗi mệnh đề và câu** vào `analysis-holding.policy.ts`, nên không có vòng import.
+- Mẫu _có dùng … đâu_ (`CO_DUNG_DAU`) chuyển sang `analysis-negation.policy.ts` để hai tệp dùng chung.
 
 ## 3. Task
 
-| Task | Tệp | Test | VD | MUT |
-| --- | --- | --- | --- | --- |
-| **F1** Ngày, số tiền, ký hiệu tiền | `A/invoice-reading/repair/invoice-date.policy.ts`, `invoice-source-format.policy.ts` (mới), `A/invoice-reading/invoice-span.policy.ts` | mới `A/invoice-reading/repair/invoice-source-format.policy.spec.ts`, `invoice-g4-values.policy.spec.ts`; sửa `A/invoice-reading/invoice-span.policy.spec.ts`, `invoice-number-style.spec.ts`, `invoice-b1-vd.policy.spec.ts` | F1 → F1f, F2 → F2e, F5, F5b | F1, F2, F5 |
-| **F2** Dòng hàng, dòng thuế | `A/invoice-reading/repair/invoice-repair.policy.ts`, `invoice-row.policy.ts` (mới), `A/invoice-reading/invoice-span.policy.ts`, `invoice-description-evidence.policy.ts` (xuất danh sách đơn vị, thêm `thiết bị`), `invoice-money-role.policy.ts` (`AGGREGATE_TAX_LABEL`) | mới `A/invoice-reading/repair/invoice-repair.policy.spec.ts`; sửa `invoice-description-evidence.policy.spec.ts`, `invoice-description-unit-evidence.policy.spec.ts`, `invoice-money-role.policy.spec.ts`, `invoice-b2-vd.policy.spec.ts`, `invoice-span-guards.policy.spec.ts` | F3 → F3i, F4 → F4c, mức I (2) ở `test/integration/ai-assist/invoice-reading.integration-spec.ts` | F3, F4 |
-| **F3** Lượt tiếng Anh | `A/invoice-reading/invoice-reading-run.service.ts` (`invoiceLocale`) | `invoice-reading-run.service.spec.ts`, `invoice-b3-vd.service.spec.ts` | F6, F6b | F6 |
-| **F4** Văn bản Trần | `A/ceiling-document/ceiling-span.policy.ts` | spec cạnh tệp (kỳ vọng `VD-49` đổi theo C1), `test/integration/ai-assist/ceiling-document-reading.integration-spec.ts` nếu có ca chỉ có ngày ký | F7, F7b | F7 |
-| **F5** Cắt câu lệnh | `A/decision-analysis-model/analysis-instruction.policy.ts` (mới), `analysis-context.policy.ts`, `analysis-postcheck.policy.ts`, `analysis-readings.policy.ts` | mới `analysis-instruction.policy.spec.ts`; sửa `analysis-context.policy.spec.ts`; mức I (1) ở `test/integration/ai-assist/decision-analysis-model.integration-spec.ts` | F10 → F10d, F16 | F8 |
-| **F6** Quan hệ | `A/decision-analysis-model/analysis-holding.policy.ts` (mới), `analysis-postcheck.policy.ts` | mới `analysis-holding.policy.spec.ts`; sửa `analysis-postcheck.policy.spec.ts`, `analysis-postcheck-relations.policy.spec.ts`, `analysis-postcheck-vd.policy.spec.ts`, `analysis-postcheck-g3.policy.spec.ts` | F11 → F11h, F12 → F12d, F13, F14, F14b | F9 → F12 |
-| **F7** Có nêu công việc | `analysis-holding.policy.ts`, `analysis-postcheck.policy.ts` | `analysis-holding.policy.spec.ts`, `analysis-postcheck.policy.spec.ts` | F15 → F15c | F13 |
-| **F8** Đóng gói | `A/README.md` | toàn bộ `pnpm check`; `gh workflow run` CI rồi nightly | — | — |
+| Task                                            | Tệp                                                                                                                                                                                                                                                            | Test                                                                                                                                                                                                                                                                                                                      | VD                                                       | MUT                |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------ |
+| **F1a** Chuyển hàm ngày, kỳ (không đổi hành vi) | `A/invoice-reading/repair/invoice-repair.policy.ts`, `invoice-date.policy.ts` (mới), `A/invoice-reading/invoice-span.policy.ts`                                                                                                                                | toàn bộ test `invoice-reading` xanh, không sửa test nào                                                                                                                                                                                                                                                                   | —                                                        | —                  |
+| **F1b** Ngày, số tiền, ký hiệu tiền             | thêm `repair/invoice-source-format.policy.ts` (mới); `invoice-date.policy.ts`, `invoice-repair.policy.ts`, `invoice-span.policy.ts`, `invoice-money-role.policy.ts` (H5a)                                                                                      | mới `repair/invoice-source-format.policy.spec.ts`, `repair/invoice-g4-values.policy.spec.ts`; `invoice-money-role.policy.spec.ts`                                                                                                                                                                                         | F1, F1b, F1d → F1f, F2 → F2g, F5, F5b                    | F1, F2, F5         |
+| **F2** Dòng hàng, dòng thuế, giữ giá trị gốc    | `repair/invoice-repair.policy.ts`, `repair/invoice-row.policy.ts` (mới), `invoice-span.policy.ts`, `invoice-money-role.policy.ts` (`AGGREGATE_TAX_LABEL`), `invoice-reading.types.ts`, `prefill/invoice-layout.policy.ts`, `prefill/invoice-prefill.policy.ts` | mới `repair/invoice-repair.policy.spec.ts`, `repair/invoice-row.policy.spec.ts`; sửa `invoice-span.policy.spec.ts` (VD-43), `invoice-span-guards.policy.spec.ts`; `prefill/invoice-layout.policy.spec.ts`, `invoice-prefill.policy.spec.ts`; mức I (2) ở `test/integration/ai-assist/invoice-reading.integration-spec.ts` | F1c, F3 → F3m, F4 → F4f                                  | F3, F4, F4b, F16   |
+| **F3** Lượt tiếng Anh                           | `A/invoice-reading/invoice-reading-run.service.ts` (`invoiceLocale`), `repair/invoice-source-format.policy.ts`                                                                                                                                                 | `invoice-reading-run.service.spec.ts`, `repair/invoice-source-format.policy.spec.ts`                                                                                                                                                                                                                                      | F6 → F6d                                                 | F6                 |
+| **F4** Văn bản Trần                             | `A/ceiling-document/ceiling-span.policy.ts`                                                                                                                                                                                                                    | `ceiling-span.policy.spec.ts` (VD-40b, VD-49); `test/integration/ai-assist/ceiling-document-reading.integration-spec.ts` nếu có ca chỉ có ngày ký                                                                                                                                                                         | F7, F7b                                                  | F7                 |
+| **F5** Cắt câu lệnh                             | `A/decision-analysis/analysis-instruction.policy.ts` (mới), `A/decision-analysis/rules/analysis-rules.policy.ts`, `A/decision-analysis-model/analysis-context.policy.ts`, `analysis-readings.policy.ts`                                                        | mới `A/decision-analysis/analysis-instruction.policy.spec.ts`; `analysis-context.policy.spec.ts`; mức I (1), (3) ở `test/integration/ai-assist/decision-analysis-model.integration-spec.ts`                                                                                                                               | F10 → F10h, F16, F16b                                    | F8                 |
+| **F6** Quan hệ                                  | `A/decision-analysis-model/analysis-holding.policy.ts` (mới), `analysis-postcheck.policy.ts`, `analysis-negation.policy.ts`; `A/decision-analysis/analysis-tool-names.policy.ts`, `analysis-held-tool.policy.ts`                                               | mới `analysis-holding.policy.spec.ts`; bốn tệp `analysis-postcheck*.policy.spec.ts`; `analysis-context.policy.spec.ts`; `A/decision-analysis/analysis-tool-names.policy.spec.ts`, `rules/analysis-findings.policy.spec.ts`                                                                                                | F11 → F11m, F12 → F12f, F13 → F13c, F14, F14b, F17, F17b | F9 → F12, F14, F15 |
+| **F7** Có nêu công việc                         | `analysis-holding.policy.ts`, `analysis-postcheck.policy.ts`                                                                                                                                                                                                   | `analysis-holding.policy.spec.ts`, `analysis-postcheck.policy.spec.ts`                                                                                                                                                                                                                                                    | F15 → F15f                                               | F13                |
+| **F8** Đóng gói                                 | `A/README.md`                                                                                                                                                                                                                                                  | toàn bộ `pnpm check`; CI rồi nightly                                                                                                                                                                                                                                                                                      | —                                                        | —                  |
 
-Mỗi task một commit. F1 → F3 và F5 → F7 làm tuần tự trong nhóm; hai nhóm độc lập.
+Mỗi task một commit, F1 hai commit. F1 → F3 và F5 → F7 làm tuần tự trong nhóm; hai nhóm độc lập.
 
-- **F1:** chuyển ba hàm ngày sang tệp mới là commit riêng, không đổi hành vi, để có chỗ trong `invoice-span.policy.ts` (đang 523 dòng thô).
-- **F5:** kiểm trích dẫn có trong lý do **gốc**: `ComposedAnalysisContext.sources[i].businessReason` và `.replyNote` đã là bản gốc. Kiểm ở `toStoredReadings`, vì chỉ chỗ đó có cả hai.
-- **F6:** thứ tự trong `verifyRelationCandidate`: nguyên văn → câu hỏi → trùng nhãn (A6) → tên đảo (A5) → có tên (A3) hoặc không tên (A4). `repeatsRequestedApplication` chạy sau cùng, trên kết quả.
+- **F2:** hạ mức tin trong lúc dựng từng dòng, theo chỉ số gốc. Hai chỗ dễ sai: `fields.quantity` tạo sau (phải lấy ô đã hạ), và `removeAggregateTaxLine` làm lệch chỉ số.
+- **F5:** kiểm trích dẫn có trong lý do **gốc** ở `toStoredReadings`: chỉ chỗ đó có cả `sources` (gốc) lẫn kết quả.
+- **F6:** thứ tự trong `verifyRelationCandidate`: nguyên văn → câu hỏi → trùng nhãn (A6) → có tên (A2, A3) hoặc không tên (A4) → `allowsHeldConsistency` khi kết quả là `CONSISTENT` → `repeatsRequestedApplication`.
 
 ## 4. Chấm lại không cần AI
 
-Sau F2 và sau F7: `bash D:/FPT/FALL2026/.dev/ai-fix-diag-g4/replay/replay.sh <SHA vừa commit>` (khoảng nửa phút, xem `README.md` cạnh đó). Dán bảng số trước / sau và danh sách lỗi mới sinh vào PROGRESS. Ngưỡng ở SPEC mục 6. Có lỗi mới sinh ⟹ GAP kèm mẫu; **không** thêm từ vào danh sách chỉ để mẫu đó đạt.
+Sau F2 và sau F7: `bash D:/FPT/FALL2026/.dev/ai-fix-diag-g4/replay/replay.sh <SHA vừa commit>` (khoảng nửa phút, xem `README.md` cạnh đó). Ngưỡng ở SPEC mục 6. Có lỗi mới sinh ngoài ba mẫu SPEC đã nêu ⟹ GAP kèm mẫu; **không** thêm từ vào danh sách chỉ để mẫu đó đạt. Tối đa hai vòng sửa luật (SPEC-G4), rồi báo.
+
+PROGRESS ghi, cho từng bộ: số trước / sau của mỗi cổng; số ô từ sai thành đúng; số ô từ đúng thành sai (kèm mẫu); số ô `VERIFIED` sai đã chặn; danh sách mẫu còn sai. Ghi rõ A1, H6, C1 **chưa đo** bằng cách này (script không gọi AI và không chấm Trần).
 
 Lượt có AI (`holdout-2/`) do điều phối chạy sau review.
 
 ## 5. Review Focus
 
-| Ca | Mong đợi | Task |
-| --- | --- | --- |
-| Hóa đơn tiếng Việt có dòng tham chiếu tỷ giá `25.450,00` cạnh các số `9.450.000` | H2 vẫn nhận dấu chấm là hàng nghìn, vì phần thập phân ở đây sau dấu phẩy | F1 |
-| Dòng hàng in thành hai hàng chữ (tên ở trên, `1 x 400.000 400.000` ở dưới) | không ghép nhầm: hàng số không có tên ⟹ không sửa theo H3 | F2 |
-| Dòng giảm giá số âm `Chiết khấu 1 -200.000 -200.000` | chứng minh được (1 × −200.000), giữ dấu âm | F2 |
-| Lý do gồm toàn câu lệnh | gửi chuỗi rỗng, không lỗi hợp đồng, thẻ hiện như lý do không nêu việc | F5 |
-| Yêu cầu nhóm nhiều người, cùng một câu phủ định | mỗi người một quan hệ, theo dữ kiện của người đó | F6 |
+| Ca                                                                               | Mong đợi                                                                 | Task |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---- |
+| Hóa đơn tiếng Việt có dòng tham chiếu tỷ giá `25.450,00` cạnh các số `9.450.000` | H2 vẫn nhận dấu chấm là hàng nghìn, vì phần thập phân ở đây sau dấu phẩy | F1   |
+| Dòng hàng in thành hai hàng chữ (tên ở trên, `1 x 400.000 400.000` ở dưới)       | hàng số không có tên ⟹ không phải hàng chứng minh được, không sửa        | F2   |
+| Hóa đơn 10 dòng, model bỏ sót một dòng giữa                                      | các dòng còn lại vẫn ghép đúng hàng của mình                             | F2   |
+| Lý do gồm toàn câu lệnh                                                          | gửi chuỗi rỗng, không lỗi hợp đồng, thẻ hiện như lý do không nêu việc    | F5   |
+| Yêu cầu nhóm nhiều người, cùng một câu phủ định                                  | mỗi người một quan hệ, theo dữ kiện của người đó                         | F6   |
 
 Kết quả khác cột giữa ⟹ ghi GAP loại (c) của prompt.
 
 ## 6. Lịch sử
 
-| Bản | Ngày | Thay đổi |
-| --- | --- | --- |
-| 0.1 | 22/12 | Bản đầu |
+| Bản | Ngày  | Thay đổi                                                                                                                                                                   |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1 | 22/12 | Bản đầu                                                                                                                                                                    |
+| 0.2 | 22/12 | Theo `egm/20` và SPEC 0.2: tách F1a / F1b, điểm vào `repair` có từ F1a, F2 thêm giữ giá trị gốc và điền sẵn, F6 thêm luật tất định, đủ quyền sửa test cũ, bảng số phải báo |
