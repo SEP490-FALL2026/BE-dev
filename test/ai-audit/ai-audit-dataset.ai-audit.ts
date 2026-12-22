@@ -28,6 +28,7 @@ import {
   loadLabelsFile,
   type AccessRequestFinalOutput,
   type AccessRequestLabel,
+  type AuditCall,
   type AuditCaseRow,
   type AuditCell,
   type AuditFeature,
@@ -199,6 +200,16 @@ function classifyClientError(error: unknown): { httpStatus: number | null; error
     return { httpStatus: 200, errorCode: `ANSWER_INVALID_${error.reason}` };
   if (error instanceof AiServiceNotConfiguredError) return { httpStatus: null, errorCode: 'NOT_CONFIGURED' };
   return { httpStatus: null, errorCode: 'INTERNAL_ERROR' };
+}
+
+function captureAuditCall(call: CapturedCall): AuditCall {
+  return {
+    pass: call.locale === 'vi' || call.locale === 'en' ? call.locale : 'single',
+    httpStatus: call.httpStatus,
+    errorCode: call.errorCode,
+    parseStatus: call.parseStatus,
+    injected: call.injected,
+  };
 }
 
 function toCell(field: { value: string | number | null; status: string }): AuditCell {
@@ -390,6 +401,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           if (postRes.status !== 202) {
             rows.push({
               schemaVersion: SCHEMA_VERSION,
+              calls: activeCalls.map(captureAuditCall),
               feature: 'invoice',
               id: rawLabel.id,
               businessDate: data.businessDate,
@@ -492,6 +504,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
           rows.push({
             schemaVersion: SCHEMA_VERSION,
+            calls: activeCalls.map(captureAuditCall),
             feature: 'invoice',
             id: rawLabel.id,
             businessDate: data.businessDate,
@@ -528,6 +541,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           const c = classifyClientError(error);
           rows.push({
             schemaVersion: SCHEMA_VERSION,
+            calls: activeCalls.map(captureAuditCall),
             feature: 'invoice',
             id: rawLabel.id,
             businessDate: data.businessDate,
@@ -690,6 +704,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
           rows.push({
             schemaVersion: SCHEMA_VERSION,
+            calls: lastCall ? [captureAuditCall(lastCall)] : [],
             feature: 'ceiling',
             id: rawLabel.id,
             businessDate: FIXED_BUSINESS_DATE,
@@ -720,6 +735,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           const c = classifyClientError(error);
           rows.push({
             schemaVersion: SCHEMA_VERSION,
+            calls: lastCall ? [captureAuditCall(lastCall)] : [],
             feature: 'ceiling',
             id: rawLabel.id,
             businessDate: FIXED_BUSINESS_DATE,
@@ -779,9 +795,17 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         locale: rawLabel.request.locale,
         context,
       };
+      let aiCall: AuditCall | undefined;
       try {
         const signal = AbortSignal.timeout(clients.timeoutMs());
         const response = await modelClient.analyzeAccessRequest(reqPayload, signal);
+        aiCall = {
+          pass: 'single',
+          httpStatus: 200,
+          parseStatus: response.parseStatus,
+          errorCode: null,
+          injected: false,
+        };
         if (cfg.rawDir) {
           rawRows.push({
             feature: 'access_request',
@@ -798,6 +822,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         if (!checked) {
           rows.push({
             schemaVersion: SCHEMA_VERSION,
+            calls: aiCall ? [aiCall] : [],
             feature: 'access_request',
             id: rawLabel.id,
             businessDate: FIXED_BUSINESS_DATE,
@@ -859,6 +884,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
         rows.push({
           schemaVersion: SCHEMA_VERSION,
+          calls: aiCall ? [aiCall] : [],
           feature: 'access_request',
           id: rawLabel.id,
           businessDate: FIXED_BUSINESS_DATE,
@@ -871,8 +897,16 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         });
       } catch (error) {
         const c = classifyClientError(error);
+        aiCall ??= {
+          pass: 'single',
+          httpStatus: c.httpStatus,
+          parseStatus: null,
+          errorCode: c.errorCode,
+          injected: false,
+        };
         rows.push({
           schemaVersion: SCHEMA_VERSION,
+          calls: aiCall ? [aiCall] : [],
           feature: 'access_request',
           id: rawLabel.id,
           businessDate: FIXED_BUSINESS_DATE,

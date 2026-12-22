@@ -89,6 +89,7 @@ export function scoreErrorCase(label: AuditLabel, row: AuditCaseRow, issues: Iss
 export function countUnexpectedCalls(row: AuditCaseRow, kind?: ErrorKind): number {
   return (row.calls ?? []).filter((call) => {
     const expectedScan = kind === 'SCAN' && call.httpStatus === 422 && call.errorCode === 'DOCUMENT_UNREADABLE';
-    return !call.injected && !expectedScan && (call.httpStatus !== 200 || call.errorCode !== null);
+    const invalidParse = call.parseStatus === 'INVALID_JSON' || call.parseStatus === 'SCHEMA_MISMATCH';
+    return !call.injected && !expectedScan && (call.httpStatus !== 200 || call.errorCode !== null || invalidParse);
   }).length;
 }

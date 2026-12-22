@@ -8,6 +8,7 @@ import {
   scoreAiAudit,
   type AccessRequestFinalOutput,
   type AccessRequestLabel,
+  type AuditCall,
   type AuditCaseRow,
   type AuditCell,
   type CeilingFinalOutput,
@@ -199,6 +200,33 @@ function arRow(
 }
 
 describe('score-ai-audit (G2 offline scorer)', () => {
+  it.each<[AuditCall, number]>([
+    [{ pass: 'en', httpStatus: 503, errorCode: 'PROVIDER_UNAVAILABLE', parseStatus: null, injected: false }, 1],
+    [{ pass: 'en', httpStatus: 503, errorCode: 'PROVIDER_UNAVAILABLE', parseStatus: null, injected: true }, 0],
+    [{ pass: 'en', httpStatus: 200, errorCode: null, parseStatus: 'INVALID_JSON', injected: false }, 1],
+    [{ pass: 'en', httpStatus: 200, errorCode: 'ANSWER_INVALID_NOT_JSON', parseStatus: null, injected: false }, 1],
+  ])('G4-T-VD-5 observes an unselected call %j independently of final accuracy', (second, failures) => {
+    const first: AuditCall = { pass: 'vi', httpStatus: 200, errorCode: null, parseStatus: 'OK', injected: false };
+    const row = { ...invRow(), calls: [first, second] };
+    const run = gradeFixture('invoice', [invLabel()], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
+      'INV-1': { case: 'HAPPY' },
+    });
+    expect(run.report).toMatchObject({
+      features: {
+        invoice: {
+          cells: {
+            'TUNE/HAPPY': {
+              gates: {
+                accuracy: { numerator: 14, denominator: 14 },
+                unexpectedCalls: { count: failures },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
   it('G4-T-VD-4 requires verbatim nonblank CONTRADICTS quotes in reason or replyNote', () => {
     const quotes = [null, '', '  ', 'not in the source', 'don’t use Miro'.replace('’', "'"), "haven't used Miro"];
     const labels = quotes.map((_, i) => arLabel({ id: `Q${i}` }));

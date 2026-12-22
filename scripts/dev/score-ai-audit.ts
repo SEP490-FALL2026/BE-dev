@@ -1379,6 +1379,17 @@ export function loadLabelsFile(
   });
 }
 
+function isAuditCall(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.pass === 'vi' || value.pass === 'en' || value.pass === 'single') &&
+    (value.httpStatus === null || Number.isInteger(value.httpStatus)) &&
+    (value.errorCode === null || typeof value.errorCode === 'string') &&
+    (value.parseStatus === null || typeof value.parseStatus === 'string') &&
+    typeof value.injected === 'boolean'
+  );
+}
+
 export function loadCasesFile(expectedFeature: AuditFeature, path: string): AuditCaseRow[] {
   let text: string;
   try {
@@ -1443,6 +1454,9 @@ export function loadCasesFile(expectedFeature: AuditFeature, path: string): Audi
     }
     if (parsed.errorCode !== null && typeof parsed.errorCode !== 'string') {
       throw new AuditContractError(`JSONL row at line ${index + 1}: "errorCode" must be string or null`);
+    }
+    if (Object.hasOwn(parsed, 'calls') && (!Array.isArray(parsed.calls) || !parsed.calls.every(isAuditCall))) {
+      throw new AuditContractError(`Invalid calls in JSONL row at line ${index + 1}`);
     }
     rows.push(parsed as unknown as AuditCaseRow);
   });
