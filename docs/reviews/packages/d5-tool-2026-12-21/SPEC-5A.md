@@ -56,7 +56,7 @@
 | `B/collection-state.json` — **trạng thái duy nhất**, chung cho mọi bản cài dùng `B` | `{schema: 1, epoch, enrollmentId, state, verifiedAt, verifiedTick, allowedTools, timezone, acceptFromAt, autoSend}` |
 | `R/be-binding.json` — bản cài này gắn với `B` nào, dữ liệu trong `R` thuộc lần ghi danh nào | `{schema: 1, stateDir, enrollmentId}` |
 
-Ghi nguyên tử (mẫu `be_credential._write_atomic`). Mọi lần đọc-sửa-ghi `collection-state.json` giữ khóa tệp ngắn `B/state.lock` (chờ tối đa 5 giây, hết giờ ⟹ coi như `DENY`). Credential ở `B` thêm trường `enrollment_id`. Thiếu tệp, đọc lỗi, sai `schema`, hoặc `enrollmentId` ở ba nơi (`R`, `B`, credential) không trùng ⟹ `DENY`.
+Ghi nguyên tử (mẫu `be_credential._write_atomic`). Mọi lần đọc-sửa-ghi `collection-state.json` giữ khóa tệp ngắn `B/state.lock` (chờ tối đa 5 giây, hết giờ ⟹ coi như `DENY`). Credential ở `B` thêm trường `enrollment_id`. Thiếu tệp, đọc lỗi, sai `schema`, hoặc `enrollmentId` ở ba nơi (`R`, `B`, credential) không trùng ⟹ `DENY`. `be_credential.load` phải phân biệt bốn ca: không có tệp; đang chờ token (có `install_key`, chưa token); hỏng hoặc sai kiểu; lỗi đọc — hiện gộp chung. Ở T1a, `enroll` ghi hai tệp này và lệch `enrollmentId` chỉ `DENY`; tự xóa khi lệch thuộc T1c.
 
 **Trạng thái**
 
@@ -95,7 +95,7 @@ Kiểm cả hai đồng hồ nên chỉnh lùi giờ máy hay khởi động l�
 | I | `local-report`: dọn theo hạn lưu, ảnh chụp tài khoản, Claude Enterprise | `verify_now()` trước tất cả; chỉ chạy cho công cụ được phép ∩ được chọn |
 | J | `provider-status`, `doctor`, `antigravity-account-watch`, `hooks-check`, `--self-test` của hook | `verify_now()` trước; `DENY` ⟹ mã thoát theo bảng mã `be_uploader` (chưa ghi danh: 2), không tạo tệp DB |
 | K | Trước mỗi lô gửi và trước ghi HTML | `check_cached` với vé của lượt; `DENY` ⟹ bỏ ảnh chụp |
-| L | Lệnh thử nghiệm đọc dữ liệu thật: `run`, `once`, `canary`, `validate`, `agy-census`, `scripts/schema_probe.py` | **Tắt**: trả `command_disabled`, mã thoát 2, không đọc gì. Hàm bên trong giữ cho test dùng dữ liệu tổng hợp |
+| L | Lệnh thử nghiệm đọc dữ liệu thật: `run`, `once`, `canary`, `validate`, `agy-census`, `receiver`, `receiver-report`, `status` (kho prototype), `scripts/schema_probe.py` | **Tắt**: trả `command_disabled`, mã thoát 2, không đọc gì. Hàm bên trong giữ cho test dùng dữ liệu tổng hợp |
 
 Coder liệt kê trong PROGRESS **mọi** lệnh con của `__main__.py`, `desktop_cli.py` và tệp chạy được trong `scripts/`, với nhãn "qua cổng / tắt / không đọc dữ liệu thật". Có đường đọc ngoài bảng ⟹ thêm cổng và ghi GAP.
 
@@ -141,7 +141,7 @@ Hàm **nhận** khóa `refresh_lease` từ bên gọi, không tự lấy: khóa 
 
 Không đụng `B` và **không** xóa lịch sử gốc của ứng dụng AI (đã bị chặn bằng mốc ghi danh, §3.1).
 
-**Ghi danh** (`be_uploader.enroll` và nút trên app khay), giữ `refresh_lease` từ đầu tới cuối:
+**Ghi danh** (`be_uploader.enroll`; app khay hiện **chưa có** màn này — T1c thêm ô địa chỉ máy chủ, ô mã, nút *Ghi danh* và *Gỡ ghi danh*, `B` mặc định của lịch), giữ `refresh_lease` từ đầu tới cuối:
 
 1. `B` có token ⟹ `GET /device-session`:
    - trả được phiên (mọi `state`) ⟹ **từ chối** `already_enrolled`, không xóa gì; muốn ghi danh lại phải *Gỡ ghi danh* trước;
@@ -184,7 +184,7 @@ Không đụng `B` và **không** xóa lịch sử gốc của ứng dụng AI (
 | --- | --- |
 | mọi nguồn đọc được | cộng số; `coverage` yếu nhất (như hiện nay) |
 | có nguồn lỗi, tổng số nguồn đọc được > 0 (response hoặc token) | cộng số đọc được, `PARTIAL` |
-| có nguồn lỗi, nguồn đọc được đều bằng 0 | `NOT_OBSERVABLE`, 0, 0 |
+| có nguồn lỗi (`refused`, `error`, `deferred`, hoặc thiếu tổng token), nguồn đọc được đều bằng 0 | `NOT_OBSERVABLE`, 0, 0 |
 | mọi nguồn lỗi | `NOT_OBSERVABLE`, 0, 0 |
 
 - **Ngày thiếu (P14):** ngày cần gửi, trước hôm nay, mà **không** công cụ nào `COVERED` hoặc có số dương ⟹ vào `missingDays`. Ngày `COVERED` với 0 response là ngày quan sát được, không phải ngày thiếu. `missingDays` nói về **nguồn trên máy**, độc lập với `result` (nói về biên nhận), và luôn được hiện.
@@ -265,11 +265,11 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | VD-8 | T1c | máy có ghi danh của A; `R` có đủ loại tệp Tool từng ghi, thêm một báo cáo ở `output_dir` tùy chỉnh, một `.tmp-x.partial` và một tệp tên lạ; BE trả 401 `REVOKED` cho token A | B nhập mã mới; app chạy thêm một nhịp | tại lúc FakeBe nhận `POST /device-enrollments` và sau nhịp đó: `R` chỉ còn danh sách giữ (và tệp mới của B); `install_key`, `enrollment_id` mới; lịch sử gốc còn nguyên | C |
 | VD-8b | T1c | (a) token A còn hợp lệ; (b) BE trả 401 `DEVICE.CREDENTIAL_INVALID`; (c) BE không gọi được | nhập một mã bất kỳ | `already_enrolled` / `credential_invalid` / `retry_later`; cả ba: không gửi mã, credential và dữ liệu còn nguyên | C |
 | VD-8c | T1 | như VD-8, một tệp SQLite bị khóa không xóa được | B nhập mã | `wipe_incomplete`, nêu tệp; không gửi mã | U |
-| VD-8d | T1 | BE nhận mã nhưng mất phản hồi | nhập lại cùng mã | dùng lại đúng `Idempotency-Key`; ghi danh thành công | C |
+| VD-8d | T1 | BE nhận mã nhưng mất phản hồi | nhập lại cùng mã | dùng lại đúng `Idempotency-Key`; ghi danh thành công. Biến thể mã đã hết hạn (24 giờ) ⟹ báo mã không hợp lệ, vẫn `NOT_ENROLLED` | C |
 | VD-8e | T1c | `R/be-binding.json` mang `enrollmentId` cũ, `B` có `enrollment_id` mới; worker **đang giữ** `refresh_lease` | lượt cập nhật chạy | xong trong vài giây (không tự chờ khóa); dữ liệu cũ bị xóa trước lần đọc đầu tiên | U |
 | VD-8f | T1c | tiến trình bị giết sau từng bước 1–5 của ghi danh | chạy lại | luôn tới được trạng thái ghi danh xong hoặc báo lỗi rõ; không lúc nào cổng `ALLOW` với dữ liệu của người cũ còn trong `R` | U |
 | VD-9 | T1c | đã cài; (a) credential khớp; (b) `enrollment_id` khác; (c) `be-binding.json` hỏng, còn credential ở `B` mặc định; (d) như (a), lần đầu xóa `R` lỗi giữa chừng, chạy lại | gỡ cài đặt | (a) `R` và credential đã xóa, thư mục lịch sử AI còn; (b) `B` giữ, báo `credential_of_other_installation`; (c) `credential_failed`, chương trình còn, `ok = false`; (d) lần hai xóa hết và báo xong | U + W |
-| VD-10 | T2 | ghi danh 22/11; Codex đã xong tới 10/12, lịch sử còn | có mạng lại | gửi 12 ngày 11/12–22/12 thành hai lô 11–17/12 và 18–22/12; ngày 22/12 `PARTIAL` | C |
+| VD-10 | T2 | ghi danh 22/11; Codex đã xong tới 10/12, lịch sử còn | có mạng lại | gửi 12 ngày 11/12–22/12 thành hai lô 11–17/12 và 18–22/12; ngày 22/12 `PARTIAL` dù model nguồn trong fixture báo `full` | C |
 | VD-11 | T2 | chưa ngày nào xong; (a) `acceptFromAt` 01/12 00:00; (b) `acceptFromAt` 17/12 07:00, có sự kiện 06:59:59, 07:00:00 và đúng 22/12 15:00:00 | gửi | (a) 09/12–22/12, hai lô 7 + 7; (b) 17/12–22/12, một lô 6 ngày, ngày 17/12 `PARTIAL` dù nguồn báo đủ; chỉ sự kiện 07:00:00 được đếm | C |
 | VD-12 | T2 | như VD-10 | lô 1 nhận, lô 2 gặp 503; chạy lại (a) cùng ngày, (b) ngày 23/12 | sau lượt đầu: xong tới 17/12, kết quả liệt kê 7 ngày đã nhận; (a) gửi 18–22/12; (b) gửi 18–23/12 | C |
 | VD-12b | T2 | 21/12 tự gửi chỉ Codex, xong tới 20/12; Claude chưa gửi ngày nào | 22/12 người dùng gửi cả hai | request có Claude 09–22/12 và Codex **chỉ** 21–22/12 | C |
@@ -317,7 +317,8 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | MUT-7 | Tự logout khi thiếu quota | VD-7 |
 | MUT-7b | Chưa trả lời ⟹ coi là "có" | VD-7b |
 | MUT-8 | Gửi mã trước khi xóa | VD-8 |
-| MUT-8b | Bước 1 của ghi danh: bỏ, hoặc coi mọi 401 là đã thu hồi | VD-8b(a), VD-8b(b) |
+| MUT-8b | Bỏ bước 1 của ghi danh | VD-8b(a), (c) |
+| MUT-8b2 | Coi `CREDENTIAL_INVALID` là đã thu hồi | VD-8b(b) |
 | MUT-8c | Nuốt lỗi xóa | VD-8c |
 | MUT-8d | Luôn tạo `install_key` mới | VD-8d |
 | MUT-8e | `wipe_derived_data` tự lấy `refresh_lease` | VD-8e |
@@ -370,7 +371,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
-| 0.4 | 22/12 | Theo `egm/02a–c` (astra, 3 vai): một trạng thái ở `B` + liên kết ở `R`, `epoch`, khóa tệp, hai đồng hồ; chặn mọi đường đọc theo mốc ghi danh; cổng trước `_login`, trước mở SQLite; tắt lệnh thử nghiệm; xóa mọi thứ trừ danh sách giữ, khóa truyền vào; gỡ cài đặt xóa credential trước; tách thu / gửi / ghi HTML; `lastSent`; 413 tách lô; kết quả đi hết các tầng; làn B khóa một lần theo id, khóa chung với lượt quét tuần. **Phương án khác đã xét:** trạng thái ở từng `R` (mỗi bản cài một sự thật, bản kia còn `ACTIVE` sau khi đổi người); liệt kê tệp phải xóa (đã sót năm loại tệp khi rà); hàng đợi lô gửi lưu bền (thừa khi đã có `lastSent` và BE nhận lại không cộng trùng). Không nhận: ngân sách thời gian riêng cho listener (chỉ đọc khi người đó có khuyến nghị chưa đóng) |
+| 0.4 | 22/12 | Theo `egm/02`, `02a–c` (astra, 3 vai): một trạng thái ở `B` + liên kết ở `R`, `epoch`, khóa tệp, hai đồng hồ; chặn mọi đường đọc theo mốc ghi danh; cổng trước `_login`, trước mở SQLite; tắt lệnh thử nghiệm; xóa mọi thứ trừ danh sách giữ, khóa truyền vào; gỡ cài đặt xóa credential trước; tách thu / gửi / ghi HTML; `lastSent`; 413 tách lô; kết quả đi hết các tầng; làn B khóa một lần theo id, khóa chung với lượt quét tuần. **Phương án khác đã xét:** trạng thái ở từng `R` (mỗi bản cài một sự thật, bản kia còn `ACTIVE` sau khi đổi người); liệt kê tệp phải xóa (đã sót năm loại tệp khi rà); hàng đợi lô gửi lưu bền (thừa khi đã có `lastSent` và BE nhận lại không cộng trùng). Không nhận: đổi biên ngày của người giữ ở `employeeOfCollector` (số liệu gắn theo đăng ký, ngày bàn giao của đăng ký cũ đúng là của người cũ); savepoint riêng từng ứng dụng; ngân sách thời gian riêng cho listener (chỉ đọc khi người đó có khuyến nghị chưa đóng) |
 | 0.3 | 22/12 | Theo `egm/01`: checkpoint theo từng công cụ và ngày; hạ `COVERED` ở ngày biên; chỉ 401 `REVOKED` / `EXPIRED` mới cho xóa; gỡ cài đặt có bước `credential`; ba câu HTML theo biên nhận; đồng ý một lượt khác tự gửi; ngày thiếu khác ngày 0; khóa đồng hồ và fixture các VD; VD-25 kiểm MF-5; ba PR. Không nhận: khóa bộ ghi nền ngay khi một lần hỏi lỗi (trái `D22-25`); hủy batch khi luật phủ định lỗi (lượt quét tuần bù) |
 | 0.2 | 22/12 | `D22-15`, `D22-25`, `D22-26` vào thân; bỏ mục câu hỏi. Cổng hai mức + tệp trạng thái; `OFFLINE` không lưu; bảng điểm gọi A–K; hỏi theo nhóm; ghi danh năm bước, xóa trước khi gửi mã, không mất ghi danh khi gõ nhầm; checkpoint `completeThrough`; bảng gộp kho; mã thoát 7; tự gửi theo công cụ; BE: sửa `chainEvidenceOf` cho collector, điểm mở rộng `CollectorUsageListeners`, giới hạn theo người giữ máy; tách T0, T1a–c |
 | 0.1 | 22/12 | Nháp từ nghiên cứu `01`, `02` §7 và `D21-9` |
