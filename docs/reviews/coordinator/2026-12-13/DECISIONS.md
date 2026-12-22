@@ -469,5 +469,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-35 | SPEC-5A 0.8: chưa ai ngoài điều phối đọc phần gửi số liệu viết lại | **Cho thêm một lượt** Codex hẹp (lượt 5), chỉ đọc phần sửa 0.7 ⟹ 0.8. |
 | D22-36 | Đợt 5A: số nhỏ gửi sau đè số lớn (log mất, dừng rồi bật lại cùng ngày); lượt Codex 5 còn 2 Critical | **BE giữ mức lớn nhất từng nhận** của mỗi (đăng ký, công cụ, ngày); lô kèm mốc được phép thu, mốc đã đổi ⟹ 409. Thay vế "bản dựng sau cùng" của `QĐ-101a`, `QĐ-131l` (Docs cần đồng bộ). |
 | D22-37 | SPEC-5A 0.9 (thiết kế nhận số liệu mới ở BE) | **Cho thêm một lượt** Codex hẹp (lượt 6), chỉ đọc phần sửa 0.8 ⟹ 0.9. |
+| D22-38 | Codex hết credit (22/12): ba việc đang chờ Codex | **Claude làm thay lượt này** (ngoại lệ của `D22-10`): Opus đọc SPEC-5A 0.9; điều phối tự đồng bộ Docs và sửa bộ giữ kín AI. |
+| D22-39 | Đợt 5A: mốc được phép thu đổi giữa lượt gửi (BE trả 409), có hỏi lại nhân viên không | **Không hỏi lại** khi cùng lần ghi danh và tập công cụ không rộng hơn; khác ⟹ dừng lượt, hỏi lại. |
+| D22-40 | SPEC-5A 0.9.1 (sau lượt 6, `egm/08`, 0 Critical) | **Cho thêm một lượt** đọc hẹp (lượt 7), chỉ phần sửa 0.9 ⟹ 0.9.1. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
