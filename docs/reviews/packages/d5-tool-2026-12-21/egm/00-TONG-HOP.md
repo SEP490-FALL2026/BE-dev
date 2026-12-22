@@ -14,5 +14,6 @@
 | `12` | PLAN 1.3, SPEC 0.9.4 | Codex sol, 4 vai nhẹ + readiness lượt 1 | 3 Critical, còn Required; điều phối kiểm mã, nhận trừ phần `agy_invocation_steps.py` | SPEC 0.9.5, PLAN 1.4 |
 | `13` | PLAN 1.4, SPEC 0.9.5 | Codex sol, readiness lượt 2 | 5 Critical, 3 Required quanh khóa và ghi kết quả; làn B không có điểm nào | SPEC 0.9.6, PLAN 1.5 |
 | `14` | PLAN 1.5, SPEC 0.9.6 | Codex sol, readiness lượt 3 (cuối) | **làn B đạt**; làn T chưa: 5 Critical, 1 Required, đều là tranh chấp hẹp lúc đổi người giữ | SPEC 0.9.7, PLAN 1.6; phần sửa này chỉ điều phối soát |
+| `15` | PLAN 1.6, SPEC 0.9.7, làn T | Codex sol, readiness lượt 4 (`D22-51`) | 0 Critical, 5 Required | SPEC 0.9.8, PLAN 1.7; giao Neon |
 
-**Chưa có người thứ hai đọc:** phần sửa 0.9.1 ⟹ 0.9.2 (ba câu theo đúng câu sửa của `09`) và 0.9.6 ⟹ 0.9.7, PLAN 1.5 ⟹ 1.6 (theo `14`) chỉ có điều phối soát. Chưa có dòng nào được chạy thử trên mã; mọi kết luận dựa vào đọc mã.
+**Chưa có người thứ hai đọc:** phần sửa 0.9.1 ⟹ 0.9.2 (ba câu theo đúng câu sửa của `09`) và 0.9.7 ⟹ 0.9.8, PLAN 1.6 ⟹ 1.7 (theo `15`) chỉ có điều phối soát; phần theo `14` đã được `15` đọc lại. Chưa có dòng nào được chạy thử trên mã; mọi kết luận dựa vào đọc mã.

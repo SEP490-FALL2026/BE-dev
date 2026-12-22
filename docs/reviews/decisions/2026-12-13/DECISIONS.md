@@ -483,5 +483,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-49 | README gốc của repo BE đã cũ | **Sửa bằng PR tài liệu riêng.** |
 | D22-50 | Lệnh `antigravity-account-watch` của Tool (cách theo dõi cũ, đã có hook thay) | **Tắt**, như các lệnh thử nghiệm khác. |
 | D22-51 | Đợt 5A sau ba lượt readiness: làn B đạt, làn T chưa (`d5-tool-2026-12-21/egm/14`) | **Giao Neon làn B ngay.** Làn T được đọc thêm **đúng một** lượt (lượt 4) trên SPEC 0.9.7 / PLAN 1.6, rồi mới giao. |
+| D22-52 | Coder phần còn lại của Gói 4 sửa AI | **Neon** (thay Bảo ở `D22-8`). Điều phối chạy và đọc chẩn đoán G4-DIAG trên máy Owner (`D22-48`). |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
