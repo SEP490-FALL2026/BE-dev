@@ -204,7 +204,7 @@ export class ProvisioningSwitchSourceChangedError extends Error {
     readonly reason: ProvisioningSwitchSourceChangedReason,
   ) {
     super(
-      'The old seat or the new plan changed after the task was opened, so the in-place switch cannot be completed; close this task. See the reason in the error details.',
+      'The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.',
     );
     this.name = 'ProvisioningSwitchSourceChangedError';
   }

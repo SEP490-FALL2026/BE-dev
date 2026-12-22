@@ -43468,12 +43468,12 @@
                     }
                   },
                   "PROVISIONING.SWITCH_SOURCE_CHANGED": {
-                    "summary": "The old seat or the new plan changed after the task was opened, so the in-place switch cannot be completed; close this task. See the reason in the error details.",
+                    "summary": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "PROVISIONING.SWITCH_SOURCE_CHANGED",
-                        "message": "The old seat or the new plan changed after the task was opened, so the in-place switch cannot be completed; close this task. See the reason in the error details.",
+                        "message": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
                         "details": { "sourceAssignmentId": "<assignment-id>", "reason": "NEXT_PERIOD_RECORDED" },
                         "requestId": "req_example"
                       }
