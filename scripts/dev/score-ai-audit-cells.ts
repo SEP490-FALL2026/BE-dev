@@ -7,6 +7,7 @@ import type {
   InvoiceLabel,
 } from './score-ai-audit';
 import { AuditContractError, type AuditFeature, type AuditMode, type CaseGroup } from './score-ai-audit-metadata';
+import { countUnexpectedCalls, scoreErrorCase } from './score-ai-audit-errors';
 
 export type AuditLabel = InvoiceLabel | CeilingLabel | AccessRequestLabel;
 type Scorer = (feature: AuditFeature, labels: AuditLabel[], rows: AuditCaseRow[], mode: AuditMode) => AuditScoreReport;
@@ -73,7 +74,27 @@ function scoreCell(
   const report = score(feature, labels, rows, mode);
   const names = cellGateNames(feature, labels[0].case ?? 'UNCLASSIFIED');
   const gates = Object.fromEntries(names.map((name) => [name, adjustGate(name, key, report.gates[name])]));
+  Object.assign(gates, errorGates(labels, rows, report));
   return { totalCases: labels.length, gates };
+}
+
+function errorGates(labels: AuditLabel[], rows: AuditCaseRow[], report: AuditScoreReport): Record<string, GateCheck> {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  let count = 0;
+  let numerator = 0;
+  let denominator = 0;
+  for (const label of labels) {
+    const row = byId.get(label.id);
+    if (row) count += countUnexpectedCalls(row, label.errorKind);
+    if (label.case !== 'ERROR') continue;
+    denominator += 1;
+    if (row && scoreErrorCase(label, row, report.errorsById[label.id] ?? [])) numerator += 1;
+  }
+  const value = denominator ? numerator / denominator : 0;
+  return {
+    unexpectedCalls: { passed: count === 0, count, threshold: 0 },
+    ...(denominator ? { errorAccuracy: { passed: value >= 0.9, numerator, denominator, value, threshold: 0.9 } } : {}),
+  };
 }
 
 export function scoreAuditCells(
@@ -86,6 +107,7 @@ export function scoreAuditCells(
 ): CellScoreReport {
   if (feature === 'access_request') checkPairCells(labels);
   const overall = score(feature, labels, rows, mode);
+  Object.assign(overall.gates, errorGates(labels, rows, overall));
   const invalidLabel = Object.values(overall.errorsById)
     .flat()
     .find(({ kind }) =>

@@ -46,6 +46,7 @@ import {
   type AuditMode,
 } from '../../scripts/dev/score-ai-audit-metadata';
 import { BudgetAttachmentHarness } from '../support/budget-attachment-harness';
+import { injectedClient } from './ai-audit-injected-client';
 import { putOperatingParameter } from '../support/operating-parameter-http';
 
 const SCHEMA_VERSION = '2';
@@ -70,6 +71,7 @@ interface RawLabelsFile {
 }
 
 interface CapturedCall {
+  injected: boolean;
   locale?: string;
   httpStatus: number | null;
   parseStatus: string | null;
@@ -332,15 +334,17 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadInvoice = HttpAiServiceClient.prototype.readInvoice;
     let activeCalls: CapturedCall[] = [];
+    let invoiceInjection: HttpAiServiceClient | undefined;
     const spy = jest.spyOn(HttpAiServiceClient.prototype, 'readInvoice').mockImplementation(async function (
       this: HttpAiServiceClient,
       req,
       sig,
     ): Promise<InvoiceExtractionResponseV2> {
       try {
-        const res = await origReadInvoice.call(this, req, sig);
+        const res = await origReadInvoice.call(invoiceInjection ?? this, req, sig);
         activeCalls.push({
           locale: req.locale,
+          injected: Boolean(invoiceInjection),
           httpStatus: 200,
           parseStatus: res.parseStatus,
           textSource: res.textSource ?? null,
@@ -355,6 +359,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
         const c = classifyClientError(error);
         activeCalls.push({
           locale: req.locale,
+          injected: Boolean(invoiceInjection),
           httpStatus: c.httpStatus,
           parseStatus: null,
           textSource: null,
@@ -371,6 +376,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     try {
       for (const rawLabel of data.labels as Array<InvoiceLabel & { file: string; mediaType?: string }>) {
         activeCalls = [];
+        invoiceInjection = injectedClient(rawLabel.errorKind);
         try {
           const bytes = readFileSync(join(data.dir, 'files', rawLabel.file));
           const mediaType = rawLabel.mediaType ?? 'application/pdf';
@@ -499,6 +505,8 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             textSource: reading.textSource ?? selected?.textSource ?? null,
             final: fin,
             errorCode: reading.errorCode ?? selected?.errorCode ?? null,
+            clientErrorCode: selected?.errorCode ?? null,
+            readingStatus: reading.status,
           });
           if (cfg.rawDir) {
             rawRows.push({
@@ -570,14 +578,16 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadCeiling = HttpAiServiceClient.prototype.readCeilingDecision;
     let lastCall: CapturedCall | null = null;
+    let ceilingInjection: HttpAiServiceClient | undefined;
     const spy = jest.spyOn(HttpAiServiceClient.prototype, 'readCeilingDecision').mockImplementation(async function (
       this: HttpAiServiceClient,
       req,
       sig,
     ) {
       try {
-        const res = await origReadCeiling.call(this, req, sig);
+        const res = await origReadCeiling.call(ceilingInjection ?? this, req, sig);
         lastCall = {
+          injected: Boolean(ceilingInjection),
           httpStatus: 200,
           parseStatus: res.parseStatus,
           textSource: 'PDF_TEXT',
@@ -591,6 +601,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       } catch (error) {
         const c = classifyClientError(error);
         lastCall = {
+          injected: Boolean(ceilingInjection),
           httpStatus: c.httpStatus,
           parseStatus: null,
           textSource: null,
@@ -608,6 +619,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       let prevAttachmentId: string | null = null;
       for (const rawLabel of data.labels as Array<CeilingLabel & { file: string }>) {
         lastCall = null;
+        ceilingInjection = injectedClient(rawLabel.errorKind);
         try {
           if (prevAttachmentId) {
             await request(h.server())
@@ -691,6 +703,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             textSource: matchedPdf && !matchedPdf.unreadable ? 'PDF_TEXT' : null,
             final: fin,
             errorCode: errCode,
+            clientErrorCode: callSnap?.errorCode ?? null,
           });
           if (cfg.rawDir) {
             rawRows.push({

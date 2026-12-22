@@ -91,6 +91,17 @@ export interface AuditCaseRow<TFinal = unknown> {
   textSource: 'PDF_TEXT' | 'OCR' | null;
   final: TFinal | null;
   errorCode: string | null;
+  clientErrorCode?: string | null;
+  readingStatus?: string | null;
+  calls?: AuditCall[];
+}
+
+export interface AuditCall {
+  pass: 'vi' | 'en' | 'single';
+  httpStatus: number | null;
+  errorCode: string | null;
+  parseStatus: string | null;
+  injected: boolean;
 }
 
 export interface InvoiceLineLabel {

@@ -199,6 +199,103 @@ function arRow(
 }
 
 describe('score-ai-audit (G2 offline scorer)', () => {
+  it.each([
+    ['G4-T-VD-2', 'AI_UNAVAILABLE', 'AI.PROVIDER_UNAVAILABLE', null, 1],
+    ['G4-T-VD-2', 'AI_UNAVAILABLE', 'AI.PROVIDER_TIMEOUT', null, 0],
+    ['G4-T-VD-2f', 'SCAN', 'AI.SOURCE_UNREADABLE', { unreadable: true }, 1],
+  ])('%s scores ceiling %s and invocation %s', (_vd, kind, code, final, correct) => {
+    const row = {
+      ...ceilRow({
+        final,
+        httpStatus: kind === 'SCAN' ? 200 : 503,
+        invocation: { ...okInv, status: 'FAILED', errorCode: code },
+      }),
+      calls: [
+        {
+          pass: 'single',
+          httpStatus: kind === 'SCAN' ? 422 : 503,
+          errorCode: kind === 'SCAN' ? 'DOCUMENT_UNREADABLE' : 'PROVIDER_UNAVAILABLE',
+          parseStatus: null,
+          injected: kind !== 'SCAN',
+        },
+      ],
+    };
+    const result = gradeFixture('ceiling', [ceilLabel()], [row], ['--mode', 'REPORT', '--features', 'ceiling'], {
+      'C-1': { case: 'ERROR', errorKind: kind },
+    });
+    expect(result.report).toMatchObject({
+      features: {
+        ceiling: {
+          gates: { structure: { passed: true } },
+          cells: {
+            'TUNE/ERROR': {
+              gates: { errorAccuracy: { numerator: correct, denominator: 1 }, unexpectedCalls: { count: 0 } },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('G4-T-VD-2b exempts invoice SCAN 422 and checks BE failure code', () => {
+    const row = {
+      ...invRow({ final: null, invocation: { ...okInv, status: 'FAILED', errorCode: 'AI.SOURCE_UNREADABLE' } }),
+      calls: [{ pass: 'vi', httpStatus: 422, errorCode: 'DOCUMENT_UNREADABLE', parseStatus: null, injected: false }],
+    };
+    expect(
+      gradeFixture('invoice', [invLabel()], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
+        'INV-1': { case: 'ERROR', errorKind: 'SCAN' },
+      }).report,
+    ).toMatchObject({
+      features: {
+        invoice: {
+          cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: 1 }, unexpectedCalls: { count: 0 } } } },
+        },
+      },
+    });
+  });
+
+  it('G4-T-VD-2c rejects ceiling NOT_DOCUMENT with a missing signedOn key', () => {
+    const row = ceilRow({ final: { year: cell(null, 'NOT_FOUND'), ceilingAmountMinor: cell(null, 'NOT_FOUND') } });
+    expect(
+      gradeFixture('ceiling', [ceilLabel()], [row], ['--mode', 'REPORT', '--features', 'ceiling'], {
+        'C-1': { case: 'ERROR', errorKind: 'NOT_DOCUMENT' },
+      }).report,
+    ).toMatchObject({
+      features: { ceiling: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: 0 } } } } } },
+    });
+  });
+
+  it.each([
+    ['G4-T-VD-2d', cell('200000', 'VERIFIED'), cell('2200000'), 0],
+    ['G4-T-VD-2d', cell('200000', 'NEEDS_CHECK'), cell('2200000'), 1],
+    ["G4-T-VD-2d'", cell('200000', 'NEEDS_CHECK'), cell('1'), 0],
+  ])('%s scores HYBRID using image-only and other VERIFIED cells', (_vd, tax, total, correct) => {
+    const row = invRow();
+    row.final!.header.taxTotal = tax;
+    row.final!.header.total = total;
+    expect(
+      gradeFixture('invoice', [invLabel()], [row], ['--mode', 'REPORT', '--features', 'invoice'], {
+        'INV-1': { case: 'ERROR', errorKind: 'HYBRID', imageOnlyFields: ['header.taxTotal'] },
+      }).report,
+    ).toMatchObject({
+      features: { invoice: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: correct } } } } } },
+    });
+  });
+
+  it('G4-T-VD-2e rejects EMPTY_REASON with a CONSISTENT relation', () => {
+    const label = arLabel();
+    label.request!.context!.requests![0].reason = ' ';
+    label.request!.context!.requests![0].replyNote = null;
+    expect(
+      gradeFixture('access_request', [label], [arRow()], ['--mode', 'REPORT', '--features', 'access_request'], {
+        'AR-1': { case: 'ERROR', errorKind: 'EMPTY_REASON' },
+      }).report,
+    ).toMatchObject({
+      features: { access_request: { cells: { 'TUNE/ERROR': { gates: { errorAccuracy: { numerator: 0 } } } } } },
+    });
+  });
+
   it('G4-T-VD-1 fails NEW/HAPPY accuracy even with pooled 90% accuracy', () => {
     const label = invLabel({ lines: [], taxLines: [{ label: 'VAT', rate: '10', amount: '200000' }] });
     const happy = {
