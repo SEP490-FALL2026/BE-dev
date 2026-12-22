@@ -460,5 +460,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-26 | Đợt 5A: máy chưa ghi danh hoặc nhân viên chưa xác nhận | **Chặn mọi đường đọc lịch sử thật**; chỉ chuẩn bị, ghi danh, xem báo cáo mẫu; không có chế độ cá nhân riêng. |
 | D22-27 | Gói 4 AI: hết lượt readiness, SPEC-G4 0.2.4 đã sửa theo `egm/19` | **Giao Bảo G4-T luôn**, không thêm lượt Codex; điều phối review code đủ 16 dòng. |
 | D22-28 | SPEC tài khoản khẩn cấp 0.7: hết lượt readiness | **Cho thêm đúng một lượt** Codex hẹp, chỉ đọc phần sửa ở 0.7 (lượt 5). |
+| D22-29 | SPEC tài khoản khẩn cấp 0.8.1: hết lượt readiness (`D22-28`) | **Cho thêm một lượt** Codex hẹp (lượt 6), chỉ đọc phần sửa 0.7 ⟹ 0.8.1: khóa nhiều kỳ (L4), luồng cấp quyền, biên mở khoảng, §5.3. |
+| D22-30 | Thứ tự ưu tiên nếu không kịp trước 30/12 | Owner: **làm đủ cả ba gói** (tài khoản khẩn cấp, AI gói 4, Đợt 5A), không bỏ gói nào. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
