@@ -24,6 +24,12 @@ export function toStoredDeterministicReadings(context: ComposedAnalysisContext):
   return relations.length > 0 ? { tasks: [], relations, pairs: [], questions: [] } : null;
 }
 
+function inOriginalText(quote: string | null, reason: string, replyNote: string | null = null): boolean {
+  if (quote === null) return true;
+  if (quote.trim() === '') return false;
+  return reason.includes(quote) || (replyNote !== null && replyNote.includes(quote));
+}
+
 export function toStoredReadings(context: ComposedAnalysisContext, parsed: AnalysisParsedV2): CheckedAiPayload {
   const requests = new Map(context.wire.requests.map((row, at) => [row.ref, context.sources[at]]));
   const facts = new Map(context.wire.facts.map((row) => [row.id, row.code]));
@@ -31,7 +37,7 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
   return {
     tasks: Object.entries(parsed.readings).flatMap(([ref, entry]) => {
       const source = requests.get(ref);
-      if (!source) return [];
+      if (!source || !inOriginalText(entry.quote, source.businessReason)) return [];
       const people = source.subjectKind === 'GROUP' ? context.groupMembers : [null];
       return people.map((lineEmployeeId) => ({ ...entry, requestId: source.requestId, lineEmployeeId }));
     }),
@@ -44,16 +50,12 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
         const overridden = deterministic.some(
           (entry) => entry.requestId === source?.requestId && entry.lineEmployeeId === owner && entry.factCode === code,
         );
-        return source && code && reading && !overridden
-          ? [
-              {
-                ...reading,
-                requestId: source.requestId,
-                factCode: code,
-                lineEmployeeId: owner,
-              },
-            ]
-          : [];
+        if (!source || !code || !reading || overridden) return [];
+        const valid =
+          reading.relation === 'SILENT' ||
+          (reading.quote !== null && inOriginalText(reading.quote, source.businessReason, source.replyNote));
+        const stored = valid ? reading : { relation: 'SILENT' as const, quote: null };
+        return [{ ...stored, requestId: source.requestId, factCode: code, lineEmployeeId: owner }];
       }),
       ...deterministic,
     ],
@@ -61,7 +63,11 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
       const a = requests.get(task.a);
       const b = requests.get(task.b);
       const reading = parsed.pairs[task.ref];
-      return a && b && reading ? [{ ...reading, requestIdA: a.requestId, requestIdB: b.requestId }] : [];
+      if (!a || !b || !reading) return [];
+      if (!inOriginalText(reading.quoteA, a.businessReason) || !inOriginalText(reading.quoteB, b.businessReason)) {
+        return [];
+      }
+      return [{ ...reading, requestIdA: a.requestId, requestIdB: b.requestId }];
     }),
     questions: context.wire.questionSlots.flatMap((slot) => {
       const source = requests.get(slot.requestRef);
