@@ -467,5 +467,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-33 | SPEC tài khoản khẩn cấp 0.9: hết lượt readiness (`D22-29`) | **Cho thêm một lượt** Codex hẹp (lượt 7), chỉ đọc phần sửa 0.8.1 ⟹ 0.9; rồi giao Bảo sau khi làn S merge. |
 | D22-34 | SPEC tài khoản khẩn cấp 0.9.1 (sau lượt 7, `egm/12`) | **Giao Bảo sau khi làn S merge**, không thêm lượt Codex. |
 | D22-35 | SPEC-5A 0.8: chưa ai ngoài điều phối đọc phần gửi số liệu viết lại | **Cho thêm một lượt** Codex hẹp (lượt 5), chỉ đọc phần sửa 0.7 ⟹ 0.8. |
+| D22-36 | Đợt 5A: số nhỏ gửi sau đè số lớn (log mất, dừng rồi bật lại cùng ngày); lượt Codex 5 còn 2 Critical | **BE giữ mức lớn nhất từng nhận** của mỗi (đăng ký, công cụ, ngày); lô kèm mốc được phép thu, mốc đã đổi ⟹ 409. Thay vế "bản dựng sau cùng" của `QĐ-101a`, `QĐ-131l` (Docs cần đồng bộ). |
+| D22-37 | SPEC-5A 0.9 (thiết kế nhận số liệu mới ở BE) | **Cho thêm một lượt** Codex hẹp (lượt 6), chỉ đọc phần sửa 0.8 ⟹ 0.9. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
