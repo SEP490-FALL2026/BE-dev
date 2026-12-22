@@ -1,6 +1,6 @@
-# PLAN — Tài khoản quản trị khẩn cấp chiếm seat — bản 1.0 — 22/12/2026
+# PLAN — Tài khoản quản trị khẩn cấp chiếm seat — bản 1.1 — 22/12/2026
 
-> Đi cùng `SPEC.md` 0.9.1. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đường dẫn và số dòng đo trên `dev` `657c21167884de49c31ec08663d165c5287da033` (đã có làn S).
+> Đi cùng `SPEC.md` 0.9.1. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên `dev` `657c21167884de49c31ec08663d165c5287da033` (đã có làn S).
 
 **Mục tiêu:** seat của tài khoản khẩn cấp trừ đúng sức chứa, đi theo khi gia hạn, tính tiền vào kho dùng chung.
 
@@ -9,58 +9,94 @@
 ## 1. Ràng buộc chung
 
 - Test trước, chạy đỏ, sửa, chạy xanh, commit theo task. Tên test bắt đầu bằng mã VD. Không sửa kỳ vọng VD.
-- Cần sửa tệp ngoài cột "Tệp" của task ⟹ GAP. Tệp khai provider (`*.module.ts`), `README.md` của module, `docs/generated/*`, `openapi.json` được sửa ở mọi task khi cần.
+- Cần sửa tệp ngoài cột "Tệp" của task ⟹ GAP. Riêng `*.module.ts`, `README.md` của module, `docs/generated/*`, `openapi.json` được sửa ở mọi task khi cần.
 - Trần của gate: 25 tệp mỗi thư mục (tính cả spec), 500 dòng mỗi tệp `src` (bỏ dòng trống, chú thích), 60 dòng mỗi hàm, 8 tham số constructor, 800 dòng mỗi tệp test DB / HTTP.
-- Đổi DTO, mô tả, mã lỗi ⟹ `pnpm openapi:export` cùng commit. Đổi import giữa module ⟹ `pnpm arch:graph`.
+- Đổi DTO, mô tả, mã lỗi ⟹ `pnpm openapi:export` cùng commit. Đổi import giữa module ⟹ `pnpm arch:graph`. Mỗi commit chạy `pnpm arch:check` và `pnpm test:gates`.
 - Migration theo skill `create-migration`; tên sau `20261231010600`.
+- Test tranh khóa dùng `test/support/lock-wait.ts`, không tự viết truy vấn `pg_locks`.
 
-### Chỗ sát trần, đã chốt cách xử lý
+### 1.1. Chỗ sát trần
 
-| Chỗ                                                                                                                                                        | Hiện tại     | Cách làm                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `licensing/assignment/assignment.repo.ts`                                                                                                                  | 498/500 dòng | Không thêm gì vào đây. T3 cộng khoảng ở `SubscriptionSeatUsageService`, không ở `countOccupying`                                                               |
-| `budgets/shared-pool-line/shared-pool-line-facts.service.ts`                                                                                               | 489/500 dòng | Đầu E6, commit riêng chỉ di chuyển `evaluatePeriodCosts`, `vacancyOf` và kiểu đầu vào sang `shared-pool-line-cost.policy.ts`; test cũ xanh rồi mới thêm khoảng |
-| `licensing/assignment/`, `licensing/subscription-renewal/`, `licensing/provisioning/tasks/`, `catalog/public/`, `catalog/subscription/`, `budgets/budget/` | đủ 25 tệp    | Không tạo tệp mới, kể cả spec. Unit test mới đặt ở thư mục nêu trong từng task                                                                                 |
-| `SubscriptionPeriodService`, `SubscriptionChangeService`                                                                                                   | 8 dependency | Gọi phần khẩn cấp qua `SubscriptionPeriodLinesService` (đang 3 dependency)                                                                                     |
-| `RenewalOutcomeService`, `RenewalRecordService`, `SubscriptionRenewalAutoService`                                                                          | 8 dependency | `RenewalPeopleLock` **thay** `TransactionRunner` trong constructor                                                                                             |
-| `ProvisioningGrantWriter`                                                                                                                                  | 8 dependency | Khóa tập kỳ qua `AssignmentService` (đã có `SubscriptionPeriodApi`, `SeatLedgerApi`)                                                                           |
+| Chỗ                                                                                                                                                        | Hiện tại     | Cách làm                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `licensing/assignment/assignment.repo.ts`                                                                                                                  | 498/500 dòng | Không thêm gì. T3 cộng khoảng ở `SubscriptionSeatUsageService`, không ở `countOccupying`                                     |
+| `budgets/shared-pool-line/shared-pool-line-facts.service.ts`                                                                                               | 489/500 dòng | Đầu E6, commit riêng chỉ di chuyển `evaluatePeriodCosts`, `vacancyOf` và kiểu đầu vào sang `shared-pool-line-cost.policy.ts` |
+| `licensing/assignment/`, `licensing/subscription-renewal/`, `licensing/provisioning/tasks/`, `catalog/public/`, `catalog/subscription/`, `budgets/budget/` | đủ 25 tệp    | Không tạo tệp mới ngay trong thư mục đó, kể cả spec                                                                          |
+| `test/integration/installation/seed-rerun.integration-spec.ts`                                                                                             | 798/800 dòng | Chỉ sửa số có sẵn; ca mới sang tệp riêng (E7)                                                                                |
+| `SubscriptionPeriodService`, `SubscriptionChangeService`                                                                                                   | 8 dependency | Gọi phần khẩn cấp qua `SubscriptionPeriodLinesService` (3 dependency)                                                        |
+| `RenewalOutcomeService`, `RenewalRecordService`, `SubscriptionRenewalAutoService`                                                                          | 8 dependency | `RenewalPeopleLock` **thay** `TransactionRunner`                                                                             |
+| `ProvisioningGrantWriter`                                                                                                                                  | 8 dependency | Khóa tập kỳ qua `AssignmentService`                                                                                          |
+| `AssignmentSeatOccupancy`                                                                                                                                  | 7 dependency | Thêm đúng `CatalogApi`, hết chỗ; vì vậy facade nhận id thuê bao, không nhận cặp (mục 3)                                      |
+
+### 1.2. Gate import, đã chốt đường đi
+
+- **Thư mục nhóm chỉ vào được qua tệp cửa** tên `<…>-<nhóm>.service.ts` (`.dependency-cruiser.cjs`, `group-entry-*`, `group-is-private`). Cửa của nhóm mới là `workspace/emergency-seat/workspace-emergency-seat.service.ts`; tệp khác trong nhóm chỉ dùng nội bộ. `catalog/public/` được import thẳng tệp trong nhóm.
+- **`subscription-line` và `subscription` đã phụ thuộc `workspace`**, nên nhóm `emergency-seat` (thuộc `workspace`) **không** được import hai capability đó, trực tiếp hay qua `catalog/public/`: gate `capability-graph` cấm vòng. Nhóm tự đọc `subscriptions`, `subscription_lines`, `seat_changes` trong `emergency-seat.repo.ts` (cùng module `catalog` nên được phép).
+- **`isLineServingOn`** cùng hai kiểu đầu vào chuyển sang capability lá mới `catalog/line-serving/line-serving.policy.ts`; `subscription-line.policy.ts` xuất lại nguyên tên nên nơi gọi cũ không đổi. Không chép hàm thành bản thứ hai.
+- **`SubscriptionPeriodLinesService` tới nhóm khẩn cấp** qua `workspace/workspace-for-subscription.service.ts` (tệp ở gốc capability, `subscription-line` đang dùng sẵn); lớp này chuyển tiếp cùng `tx` sang cửa của nhóm.
+- **`RenewalPeopleLock`** đặt ở nhóm riêng `subscription-renewal/people-lock/`, tệp `renewal-people-lock.service.ts` chính là cửa; `outcome/`, `record/`, `lines/` đều import được.
 
 ## 2. Tệp mới
+
+`ES/` = `src/modules/catalog/workspace/emergency-seat/`.
 
 | Tệp                                                                                         | Trách nhiệm                                                                                  |
 | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `prisma/migrations/20261231010700_personnel_offboarding_emergency_role_value/migration.sql` | Chỉ `ALTER TYPE "OffboardingRoleFlag" ADD VALUE`                                             |
 | `prisma/migrations/20261231010800_catalog_workspace_emergency_seats_enum/migration.sql`     | Chỉ `CREATE TYPE "EmergencySeatEndReason"`                                                   |
 | `prisma/migrations/20261231010900_catalog_workspace_emergency_seats/migration.sql`          | Bảng, CHECK, EXCLUDE, guard, trigger, hai hàm, S1, S2                                        |
-| `src/modules/catalog/workspace/emergency-seat/emergency-seat.repo.ts`                       | Mọi câu SQL trên bảng khoảng                                                                 |
-| `…/emergency-seat/emergency-seat-facts.service.ts`                                          | Bốn hàm đọc của facade                                                                       |
-| `…/emergency-seat/emergency-seat.policy.ts`                                                 | Hàm thuần: chia đoạn theo chuỗi kỳ (§3.3), mốc kết thúc, chọn khoảng để hiển thị             |
-| `…/emergency-seat/emergency-seat-writer.service.ts`                                         | Bảng chuyển trạng thái §3.3                                                                  |
-| `…/emergency-seat/emergency-seat-renewal.service.ts`                                        | Chuyển khoảng khi ghi kỳ kế (§5.1), kết thúc khi đóng dòng / đổi workspace (§5.2), thông báo |
-| `…/emergency-seat/emergency-seat.errors.ts`                                                 | `EmergencySeatChainMovedError`, `EmergencySeatCarryRefusedError`, bốn lỗi §3.1               |
-| `src/modules/licensing/subscription-renewal/record/renewal-people-lock.service.ts`          | Khóa người ở tầng 1, đọc lại, thử lại (L2)                                                   |
+| `ES/workspace-emergency-seat.service.ts`                                                    | **Cửa** của nhóm: chuyển tiếp ghi, đọc cho view, chuyển kỳ, kết thúc                         |
+| `ES/emergency-seat.repo.ts`                                                                 | Mọi câu SQL trên bảng khoảng; đọc kỳ, dòng, sổ seat cho phần này                             |
+| `ES/emergency-seat-facts.service.ts`                                                        | Bốn hàm đọc của facade, `getEmergencyAccountsHeldBy`                                         |
+| `ES/emergency-seat.policy.ts`                                                               | Hàm thuần: chia đoạn theo chuỗi kỳ (§3.3), mốc kết thúc, chọn khoảng để hiển thị             |
+| `ES/emergency-seat-writer.service.ts`                                                       | Bảng chuyển trạng thái §3.3                                                                  |
+| `ES/emergency-seat-renewal.service.ts`                                                      | Chuyển khoảng khi ghi kỳ kế (§5.1), kết thúc khi đóng dòng / đổi workspace (§5.2), thông báo |
+| `ES/emergency-seat.errors.ts`                                                               | `EmergencySeatChainMovedError`, bốn lỗi §3.1                                                 |
+| `src/modules/catalog/line-serving/line-serving.policy.ts`                                   | `isLineServingOn`, `ServingLineInput`, `ServingPeriodInput` (di chuyển)                      |
+| `src/modules/licensing/subscription-renewal/people-lock/renewal-people-lock.service.ts`     | Khóa người ở tầng 1, xác nhận lại, chạy lại giao dịch (L2)                                   |
 | `src/modules/budgets/shared-pool-line/shared-pool-line-cost.policy.ts`                      | Phần tính tiền tách ra ở E6                                                                  |
 | `src/modules/budgets/shared-pool-line/shared-pool-line.dto.ts`                              | Schema `emergencySeat`                                                                       |
+
+`EmergencySeatCarryRefusedError` đặt ở `catalog/public/subscription-period.errors.ts`, cạnh `SubscriptionPeriodRefusedError`, vì licensing phải bắt được nó.
 
 ## 3. Giao diện giữa các task
 
 ```ts
 // catalog/public/catalog.types.ts (E2)
-export interface SubscriptionPlanPair { subscriptionId: string; planId: string }
 export interface EmergencySeatInterval {
   id: string; workspaceId: string; subscriptionLineId: string; subscriptionId: string; planId: string;
   validFrom: BusinessDate; validUntil: BusinessDate | null;
 }
-// CatalogApi (E2) — khóa Map là `${subscriptionId}|${planId}`, cặp không có khoảng ⟹ 0
-emergencySeatsOn(pairs: readonly SubscriptionPlanPair[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>>;
-emergencySeatsNotEnded(pairs: readonly SubscriptionPlanPair[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>>;
+
+// CatalogApi (E2). Map chỉ có cặp đang có khoảng, khóa `${subscriptionId}:${planId}`, cùng dạng với
+// countOccupyingBySubscriptionPlans. Nhận id thuê bao nên không sót dòng chưa có quyền nào.
+emergencySeatsOn(subscriptionIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<ReadonlyMap<string, number>>;
+emergencySeatsNotEnded(subscriptionIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<ReadonlyMap<string, number>>;
 emergencySeatIntervals(subscriptionIds: readonly string[] | 'ALL', from: BusinessDate, untilExclusive: BusinessDate, tx?: DbTx): Promise<EmergencySeatInterval[]>;
 emergencySeatFitsFrom(subscriptionLineId: string, from: BusinessDate, untilExclusive: BusinessDate | null, tx?: DbTx): Promise<boolean>;
 // CatalogApi (E5)
 getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx): Promise<{ employeeId: string; workspaceId: string; workspaceName: string }[]>;
 
-// EmergencySeatWriter (E3), gọi trong WorkspaceService.updateInTx sau assertWithinLimits, trước repo.update
-apply(tx: DbTx, input: { current: WorkspaceRecord; next: WorkspaceEmergencyAccount | null | undefined; subscriptionLineId: string | null | undefined; today: BusinessDate }): Promise<{ beforeLineId: string | null; afterLineId: string | null }>;
+// WorkspaceEmergencySeatService — cửa của nhóm
+applyChange(tx: DbTx, input: { current: WorkspaceRecord; next: WorkspaceEmergencyAccount | null | undefined; subscriptionLineId: string | null | undefined; today: BusinessDate }): Promise<{ beforeLineId: string | null; afterLineId: string | null }>; // E3
+viewsOf(workspaceIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<ReadonlyMap<string, EmergencySeatView>>; // E3
+carryToNextPeriod(tx: DbTx, input: EmergencySeatCarryInput): Promise<void>; // E4
+endForLines(tx: DbTx, ends: readonly { lineId: string; endOn: BusinessDate }[], reason: 'LINE_CLOSED' | 'WORKSPACE_CHANGED'): Promise<void>; // E5
+
+export interface EmergencySeatCarryInput {
+  previousLineIds: readonly string[];
+  nextStatus: 'DRAFT' | 'ACTIVE';                 // trạng thái thật của kỳ vừa tạo
+  nextLines: readonly RenewedLine[];              // chỉ dòng thật sự được tạo (quantity > 0)
+  startDate: BusinessDate;
+  carrySeats: readonly CarrySeat[];
+}
+export interface RenewedLine { lineId: string; renewedFromLineId: string; planId: string; quantity: number }
+export interface CarrySeat { planId: string; from: BusinessDate; untilExclusive: BusinessDate | null }
+
+// SubscriptionPeriodLinesService (E4)
+lockLinesOf(tx: DbTx, subscriptionId: string): Promise<SubscriptionLineRecord[]>;   // L3: khóa mọi dòng, trước khóa gói
+createRenewedLines(...): Promise<RenewedLine[]>;                                    // đang trả void; trả mảng rỗng khi không tạo dòng
+carryEmergencySeats(tx: DbTx, input: EmergencySeatCarryInput): Promise<void>;
 
 // AssignmentService (E3, L4): khóa kỳ và mọi kỳ kế đã ghi bằng một câu; tập đổi sau khi khóa ⟹ ForwardPeriodsMovedError
 lockForwardPeriods(tx: DbTx, subscriptionId: string): Promise<void>;
@@ -68,100 +104,160 @@ lockForwardPeriods(tx: DbTx, subscriptionId: string): Promise<void>;
 // OrganizationReadApi (E4)
 lockEmployeesForKeyShare(tx: DbTx, employeeIds: readonly string[]): Promise<void>;
 
-// RenewalPeopleLock (E4). `recheck` gọi ngay sau khi giữ khóa kỳ; lệch ⟹ rollback và chạy lại, tối đa 3 lần
-run<T>(subject: RenewalLockSubject, work: (tx: DbTx, recheck: () => Promise<void>) => Promise<T>): Promise<T>;
-plain<T>(work: (tx: DbTx) => Promise<T>): Promise<T>; // chuyển tiếp TransactionRunner cho giao dịch không ghi kỳ kế
-type RenewalLockSubject = ({ renewalId: string } | { subscriptionId: string }) & { today: BusinessDate; nextStartDate: BusinessDate | null; recorderEmployeeId: string | null };
-
 // assignment.policy.ts (E4, §5.3)
 carryStartOf(seat: { switchSourceAssignmentId: string | null; grantedOn: BusinessDate | null }, startDate: BusinessDate): BusinessDate;
 
-// SubscriptionPeriodLinesService (E4, E5), ủy quyền EmergencySeatRenewalService
-carryEmergencySeats(tx: DbTx, input: { previousLineIds: readonly string[]; nextSubscriptionId: string; startDate: BusinessDate; carrySeats: readonly CarrySeat[] }): Promise<void>;
-endEmergencySeats(tx: DbTx, input: { lineIds: readonly string[]; on: BusinessDate; reason: 'LINE_CLOSED' | 'WORKSPACE_CHANGED' }): Promise<void>;
-export interface CarrySeat { planId: string; from: BusinessDate; untilExclusive: BusinessDate | null }
+// RenewalPeopleLock (E4)
+run<T>(subject: RenewalLockSubject, work: (tx: DbTx, confirm: (locked: RenewalPeriodFacts) => Promise<void>) => Promise<T>): Promise<T>;
+plain<T>(work: (tx: DbTx) => Promise<T>): Promise<T>; // chuyển tiếp TransactionRunner cho giao dịch không ghi kỳ kế
+export interface RenewalLockSubject {
+  subscriptionIdOf: (tx: DbTx) => Promise<string | null>;                        // từ id hồ sơ hoặc id thuê bao, đọc không khóa
+  nextStartOf: (period: RenewalPeriodFacts, today: BusinessDate) => BusinessDate | null; // null = lượt này không ghi kỳ kế
+  recorderEmployeeId: string | null;                                              // null khi hệ thống ghi
+  now: Date;
+}
 ```
 
-Chữ ký phải đổi khi viết thật (thiếu dữ kiện) ⟹ đổi, ghi GAP (d) một dòng; không cần dừng, trừ khi đổi hành vi.
+**`RenewalPeopleLock.run` chạy mỗi lần thử, trong một giao dịch mới:**
+
+1. Đọc không khóa kỳ và ngày nghiệp vụ; `start = nextStartOf(period, today)`. `start = null` ⟹ không khóa ai.
+2. Tập người theo SPEC §3.2 L2 tại mốc `min(today, start)`; khóa bằng `lockEmployeesForKeyShare`.
+3. Gọi `work`. `work` khóa hồ sơ, khóa kỳ, rồi gọi ngay `confirm(locked)`.
+4. `confirm` tính lại `start` từ **kỳ đã khóa** bằng cùng `nextStartOf`, đọc lại tập người. Có người ngoài tập đã khóa ⟹ ném lỗi nội bộ, rollback, thử lại (tối đa 3 lần thử lại).
+5. Hết lượt: route nhận `RenewalError('PERIOD_REFUSED', { reason: 'PERIOD_CHANGED' })`; `handlePassedRenewalDay` bắt lỗi này, trả `false`, lượt quét sau làm lại.
+
+`nextStartOf` của hai route trả `input.nextPeriod?.startDate ?? null`. Của job: `autoRenew` sai ⟹ `null`; đúng ⟹ `nextPeriodDatesForAutoRenewal(period, adjustment).startDate`, cùng hàm mà bên ghi dùng. **Không** dùng thẳng `adjustment.end`: kỳ không có `renewalDate` bắt đầu ở `endDate + 1`.
+
+Chữ ký phải đổi khi viết thật ⟹ đổi, ghi GAP (d) một dòng; không cần dừng, trừ khi đổi hành vi.
 
 ## 4. Task
 
-Đường dẫn viết gọn: `C/` = `src/modules/catalog/`, `L/` = `src/modules/licensing/`, `TI/` = `test/integration/`.
+`C/` = `src/modules/catalog/`, `L/` = `src/modules/licensing/`, `R/` = `L/subscription-renewal/`, `TI/` = `test/integration/`.
 
 ### E1 — Migration, model, khôi phục deploy (chỉ kiểm bằng SQL)
 
-|      |                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | ba migration ở mục 2; `prisma/models/catalog.prisma`, `prisma/models/personnel.prisma`, `prisma/models/organization.prisma` (quan hệ ngược); `test/gates/architecture-boundaries.gate-spec.ts` (`PRISMA_MODEL_OWNER`); `src/modules/installation/public/recovery-target.policy.ts` + spec; `src/modules/installation/migration-preflight/migration-preflight.repo.ts`; `Dockerfile`; `docs/guides/containers.md` |
-| Test | mới `TI/catalog/emergency-seat-db.integration-spec.ts`, `TI/catalog/emergency-seat-db-races.integration-spec.ts` (VD-30, 30b); sửa `TI/installation/recovery-target-facts.integration-spec.ts`                                                                                                                                                                                                                   |
-| MUT  | 1, 2, 3a, 3b, 19, 28, 29, 30, 42                                                                                                                                                                                                                                                                                                                                                                                 |
+**Tệp:** ba migration ở mục 2; `prisma/models/catalog.prisma`, `prisma/models/personnel.prisma`, `prisma/models/organization.prisma` (quan hệ ngược); `test/gates/architecture-boundaries.gate-spec.ts` (`PRISMA_MODEL_OWNER`); `src/modules/installation/public/recovery-target.policy.ts`; `src/modules/installation/migration-preflight/migration-preflight.repo.ts`; `Dockerfile`; `docs/guides/containers.md`.
 
-Bước: viết test VD của E1 → đỏ vì chưa có bảng → ba migration → `pnpm prisma:generate` → xanh → so `pg_get_functiondef` S1, S2 trước và sau, dán PROGRESS → `prisma migrate diff` không lệch → commit → **CI lần 1**.
+| Tệp test                                                                                          | VD                                           | MUT                   |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------- |
+| mới `TI/catalog/emergency-seat-db.integration-spec.ts`                                            | 2(b), 3(b), 3b, 4b, 4c, 9, 24, 31, 32, 33(a) | 1, 3a, 3b, 19, 29, 30 |
+| mới `TI/catalog/emergency-seat-db-capacity.integration-spec.ts`                                   | 18, 22 (DB), 30, 30b                         | 2, 28, 42             |
+| sửa `TI/installation/recovery-target-facts.integration-spec.ts`, `recovery-target.policy.spec.ts` | 22b                                          | —                     |
+
+Mọi dữ kiện dựng bằng SQL. Bước: viết test → đỏ vì chưa có bảng → migration → `pnpm prisma:generate` → xanh → so `pg_get_functiondef` S1, S2 trước và sau, dán PROGRESS → `prisma migrate diff` không lệch → commit → **CI lần 1**.
 
 ### E2 — Facade và các nơi đọc sức chứa
 
-|      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | `C/workspace/emergency-seat/emergency-seat.repo.ts`, `…-facts.service.ts` (mới); `C/public/catalog.api.ts` (thêm 1 dependency, thành 8), `C/public/catalog.types.ts`; `L/assignment/occupancy/assignment-seat-occupancy.listener.ts` (T1a, T1b); `L/shared-pool/shared-pool-capacity.repo.ts` (T2, chỉ gọi hai hàm DB); `L/assignment/occupancy/seat-usage-occupancy.service.ts` (T3); `src/modules/data-import/seat-baseline-import/` nơi gọi `occupiedOn` (T11) |
-| Test | mới `TI/licensing/emergency-seat-occupancy.integration-spec.ts` (VD-1(a)–(c), 19, 25, 28); unit cạnh `emergency-seat-facts.service.ts`                                                                                                                                                                                                                                                                                                                            |
-| MUT  | 4, 4b, 5, 6, 6b, 20                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+**Tệp:** `ES/emergency-seat.repo.ts`, `ES/emergency-seat-facts.service.ts` (mới); `C/public/catalog.api.ts` (dependency thứ 8), `C/public/catalog.types.ts`; `L/assignment/occupancy/assignment-seat-occupancy.listener.ts` (T1a, T1b); `L/shared-pool/shared-pool-capacity.repo.ts` (T2, chỉ gọi hai hàm DB); `L/assignment/occupancy/seat-usage-occupancy.service.ts` (T3); `src/modules/data-import/seat-baseline-import/seat-baseline-import.service.ts`, `seat-baseline-rows.policy.ts` (T11).
+
+- T1a: `countHolding` cộng tổng mọi cặp của thuê bao trong `emergencySeatsNotEnded`; giữ nhánh thoát sớm của lô `K4`.
+- T1b: hợp của hai Map. Cặp chỉ có khoảng, chưa có quyền, vẫn phải có trong kết quả.
+
+| Tệp test                                                                                                                                                                                                                | VD                                                        | MUT             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------- |
+| mới `TI/licensing/emergency-seat-occupancy.integration-spec.ts`                                                                                                                                                         | 1(a)–(c), 19, 28; thêm ca dòng chỉ có khoảng, không quyền | 4, 4b, 5, 6, 6b |
+| mới `TI/data-import/emergency-seat-baseline.integration-spec.ts`                                                                                                                                                        | 25                                                        | 20              |
+| sửa vì đổi constructor: `C/public/specs/catalog-duplicate.policy.spec.ts`, `L/assignment/occupancy/assignment-seat-occupancy.listener.spec.ts`, `seat-usage-k2.service.spec.ts`, `seat-usage-occupancy.service.spec.ts` | —                                                         | —               |
 
 ### E3 — Chọn dòng, khóa, API
 
-|      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | `C/workspace/emergency-seat/` policy, writer, errors (mới); `C/workspace/workspace.{service,repo,dto,types,mapper,http-errors}.ts`, `workspace-view.service.ts`, `workspace-for-subscription.service.ts`, `workspaces.controller.ts`; `C/plan/plan-workspace.service.ts`, `C/plan/plans.controller.ts` (chỉ mô tả); `L/assignment/assignment.service.ts` (`lockForwardPeriods`); `L/provisioning/tasks/provisioning-grant-writer.service.ts` (gọi ngay trước `lockGrantTarget`); `L/provisioning/tasks/provisioning-grant.service.ts` (chạy lại giao dịch khi `ForwardPeriodsMovedError`, tối đa 3 lần, rồi `TransientDatabaseError`); `L/public/licensing.errors.ts`; `src/modules/audit/action-catalog/audit-action-catalog-catalog.types.ts`; `docs/rules/database-business.md` (tầng 5b, 7a, L1–L4); `test/support/openapi-example-route-codes-*.ts` |
-| Test | unit policy chia đoạn (mọi ca VD-34 không cần DB) cạnh `emergency-seat.policy.ts`; mới `TI/catalog/emergency-seat-writer.integration-spec.ts` (VD-1b, 3(a), 5–8, 6b, 22 API, 28b, 33(b)), `TI/catalog/emergency-seat-chain.integration-spec.ts` (VD-34, 34b, 34c), `TI/licensing/emergency-seat-grant-races.integration-spec.ts` (VD-23, 34d, 34e); sửa `test/http/catalog/workspaces.http-spec.ts` (VD-4, 21(b)(c), 39)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| MUT  | 11, 14, 16, 17, 24, 26, 31, 32, 33, 40, 43, 44, 46; 22 (phần writer, `resolveAndLock`) chạy ở E4 vì cần VD-27                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+**Tệp:**
 
-Bước: khóa L1 và L4 trước, chạy lại `TI/catalog/workspace-admins-handover-lock-order`, `TI/licensing/revocation-renewal-lock-order`, `TI/licensing/plan-switch-in-place-race` xanh, commit; rồi policy → writer → DTO / lỗi / cờ, mỗi phần một commit.
+- `C/line-serving/line-serving.policy.ts` (mới), `C/subscription-line/subscription-line.policy.ts` (xuất lại): commit đầu, chỉ di chuyển.
+- `ES/`: cửa, policy, writer, errors (mới), repo.
+- `C/workspace/workspace.{service,repo,dto,types,mapper,errors,http-errors}.ts`, `workspace-view.service.ts`, `workspace-for-subscription.service.ts`, `workspaces.controller.ts`.
+- `C/plan/plan-workspace.service.ts`, `C/plan/plans.controller.ts` (chỉ mô tả).
+- `L/assignment/assignment.service.ts` (`lockForwardPeriods`); `L/provisioning/tasks/provisioning-grant-writer.service.ts` (gọi ngay trước `lockGrantTarget`); `L/provisioning/tasks/provisioning-grant.service.ts` (chạy lại giao dịch khi `ForwardPeriodsMovedError`, tối đa 3 lần, rồi `TransientDatabaseError`); `L/public/licensing.errors.ts`.
+- `src/modules/audit/action-catalog/audit-action-catalog-catalog.types.ts`; `docs/rules/database-business.md` (tầng 5b, 7a, L1–L4); `test/support/openapi-example-route-codes-*.ts`.
+
+| Tệp test                                                                                                                                                                                                                                                                                                                                                                                                                                | VD                                                           | MUT                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| mới `ES/emergency-seat.policy.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                                  | phần chia đoạn của VD-34 không cần DB                        | —                                 |
+| mới `TI/catalog/emergency-seat-writer.integration-spec.ts`                                                                                                                                                                                                                                                                                                                                                                              | 1, 1b, 3(a), 5–8, 6b, 22 (API), 28b, 33(b)                   | 11, 14, 24, 26                    |
+| mới `TI/catalog/emergency-seat-chain.integration-spec.ts`                                                                                                                                                                                                                                                                                                                                                                               | 34 (a)–(i), (l); (k) **chỉ chiều ghi kỳ kế trước**; 34b, 34c | 31, 32, 33; 44 phần (g), (i), (l) |
+| mới `TI/licensing/emergency-seat-grant-races.integration-spec.ts`                                                                                                                                                                                                                                                                                                                                                                       | 23, 34d, 34e                                                 | 43, 46                            |
+| sửa `test/http/catalog/workspaces.http-spec.ts`                                                                                                                                                                                                                                                                                                                                                                                         | 4, 21(b)(c), 39                                              | 16, 17, 40                        |
+| sửa vì đổi constructor / thêm bước khóa: `workspace.service.spec.ts`, `workspace-view.service.spec.ts`, `workspace-for-subscription.service.spec.ts`, `workspace.mapper.spec.ts`, `plan-workspace.service.spec.ts`, `assignment-tx.spec.ts`, `provisioning-grant-writer.service.spec.ts`, `provisioning-grant-members.service.spec.ts`, `provisioning-grant-take-seat.service.spec.ts` (kiểm `lockForwardPeriods` đứng trước khóa đích) | —                                                            | —                                 |
+
+Bước: di chuyển `isLineServingOn` → khóa L1, L4, rồi chạy lại `workspace-admins-handover-lock-order`, `revocation-renewal-lock-order`, `plan-switch-in-place-race` xanh → policy → writer → DTO / lỗi / cờ; mỗi phần một commit.
 
 ### E4 — Ghi kỳ kế
 
-|      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tệp  | `L/subscription-renewal/record/renewal-people-lock.service.ts` (mới); `L/subscription-renewal/outcome/renewal-outcome.service.ts`, `record/renewal-record.service.ts`, `lines/subscription-renewal-auto.service.ts` (`lockCutoffIfDue`, `closeExpiredPeriod` dùng `plain`); `L/subscription-renewal/subscription-renewal-seat.repo.ts` (T6, `notEndedBy` thêm hai trường), `subscription-renewal.types.ts`, `subscription-renewal.errors.ts` + ánh xạ HTTP; `L/assignment/assignment.policy.ts`, `assignment-carry.repo.ts`; `src/modules/organization/public/organization-read.api.ts`, `src/modules/organization/employee/employee.repo.ts`; `C/workspace/emergency-seat/emergency-seat-renewal.service.ts` (mới); `C/subscription-line/subscription-period-lines.service.ts`; `C/subscription/period/subscription-period.service.ts` (L3, gọi `carryEmergencySeats` sau `createRenewedLines`); `C/public/subscription-period.api.ts` + kiểu `NextPeriodInput` (`carrySeats`); `C/workspace/workspace.repo.ts` (`reassignResponsible`); `src/modules/notifications/public/notifications.types.ts`, `notifications/inbox/inbox.policy.ts`, `notifications/inbox/notification-text/` |
-| Test | unit `record/renewal-people-lock.service.spec.ts` (VD-37b), `carryStartOf` (VD-36c) thêm vào `assignment.policy.spec.ts`; mới `TI/licensing/emergency-seat-renewal.integration-spec.ts` (VD-13–15e, 19b, 35), `TI/licensing/in-place-switch-retro-renewal.integration-spec.ts` (VD-36, 36b, 36d, 36e), `TI/licensing/emergency-seat-renewal-races.integration-spec.ts` (VD-27, 27b, 27d, 34(k), 37, 37c, 38)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| MUT  | 7, 8, 12, 12b, 22, 23, 25, 34, 35, 36, 37, 38, 39, 45, 47, 48                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+**Tệp:**
 
-Bước: (1) khóa L2, L3, `reassignResponsible` và VD-37, 37b, 37c, 38, commit; (2) §5.3 và VD-36…36e, commit; (3) §5.1 và phần còn lại, commit. Chạy lại mọi tệp `TI/licensing/subscription-renewal-*`, `renewal-*`, `year-start-in-place-switch`. **CI lần 2.**
+- `R/people-lock/renewal-people-lock.service.ts` (mới); `R/outcome/renewal-outcome.service.ts`, `R/record/renewal-record.service.ts`, `R/lines/subscription-renewal-auto.service.ts` (`lockCutoffIfDue`, `closeExpiredPeriod` dùng `plain`); `R/subscription-renewal-seat.repo.ts` (T6, `notEndedBy` thêm hai trường), `R/subscription-renewal.{types,errors,http-errors}.ts`.
+- `L/assignment/assignment.policy.ts`, `L/assignment/assignment-carry.repo.ts`.
+- `src/modules/organization/public/organization-read.api.ts`, `src/modules/organization/employee/employee.repo.ts`.
+- `ES/emergency-seat-renewal.service.ts` (mới), cửa, repo; `C/workspace/workspace-for-subscription.service.ts` (chuyển tiếp), `C/workspace/workspace.repo.ts` (`reassignResponsible`).
+- `C/subscription-line/subscription-period-lines.service.ts`; `C/subscription/period/subscription-period.service.ts`: `lockLinesOf` trước `lockPlansOfPeriod`, `carryEmergencySeats` ngay sau `createRenewedLines`, cùng `tx`.
+- `C/public/subscription-period.types.ts` (`NextPeriodInput.carrySeats`), `C/public/subscription-period.errors.ts`.
+- `src/modules/notifications/public/notifications.types.ts`, `notifications/inbox/inbox.policy.ts`, `notifications/inbox/notification-text/`.
+
+| Bước                             | Tệp test                                                                                                                           | VD                                                                                           | MUT                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1. L2, L3, `reassignResponsible` | mới `R/people-lock/renewal-people-lock.service.spec.ts`; mới `TI/licensing/renewal-people-lock-races.integration-spec.ts`          | 37b; 37, 37c, 38                                                                             | 35, 36; 22 phần `reassignResponsible`                                        |
+| 2. §5.3                          | `assignment.policy.spec.ts`; mới `TI/licensing/in-place-switch-retro-renewal.integration-spec.ts`                                  | 36c; 36, 36b, 36d, 36e                                                                       | 37, 38, 39, 47, 48                                                           |
+| 3. §5.1, T6, T7, thông báo       | mới `TI/licensing/emergency-seat-renewal.integration-spec.ts`; mới `TI/licensing/emergency-seat-renewal-races.integration-spec.ts` | 13, 13b, 14, 14b, 15–15e, 19b, 35; 27, 27b, 27d, 34(k) chiều chọn dòng trước và so hai chiều | 7, 8, 12, 12b, 23, 25, 34, 45; 22 phần writer, `resolveAndLock`; 44 phần (k) |
+
+Sửa vì đổi chữ ký: `renewal-outcome.service.spec.ts`, `renewal-record.service.spec.ts`, `subscription-renewal-auto.service.spec.ts`, `subscription-renewal-ranking.policy.spec.ts` (fixture `HeldSeat`), `subscription-period-record-next.service.spec.ts`, `subscription-period-multi-line.service.spec.ts`, `subscription-period-lines.service.spec.ts`, `assignment-carry.repo.spec.ts`, `test/support/subscription-period-service-harness.ts`.
+
+Chạy lại mọi tệp `TI/licensing/subscription-renewal-*`, `renewal-*`, `machine-account-renewal`, `TI/requests/year-start-in-place-switch`. **CI lần 2.**
 
 ### E5 — Đóng dòng, đổi workspace, hồ sơ nghỉ việc
 
-|      |                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | `C/subscription-line/subscription-period-lines.service.ts` (`closeLines`), `C/subscription/subscription-change.service.ts` (`changeIn`, `lockForChange`), `C/workspace/emergency-seat/emergency-seat-renewal.service.ts`, `C/public/catalog.api.ts`; `src/modules/personnel/public/personnel.types.ts`, `personnel/role-duties/role-duties.{policy,service,listener}.ts`; `notifications/inbox/notification-text/notification-labels.types.ts` |
-| Test | mới `TI/catalog/emergency-seat-close.integration-spec.ts` (VD-16, 17, 27c); sửa `TI/personnel/role-duties.integration-spec.ts` (VD-21(a)), `role-duties.policy.spec.ts`                                                                                                                                                                                                                                                                        |
-| MUT  | 13, 18, 41                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+**Tệp:** `C/subscription-line/subscription-period-lines.service.ts`, `C/subscription/subscription-change.service.ts`, `ES/emergency-seat-renewal.service.ts`, cửa, `C/workspace/workspace-for-subscription.service.ts`, `C/public/catalog.api.ts`; `src/modules/personnel/public/personnel.types.ts`, `personnel/role-duties/role-duties.{policy,service,listener}.ts`; `notifications/inbox/notification-text/notification-labels.types.ts`.
+
+- `closeLines` với `ENDED`, `REMOVED`: chỉ các dòng **vừa chuyển** sang đóng trong lời gọi, mỗi dòng một mốc `effectiveClosedOn + 1`. Mảng `closeLines` trả về gồm cả dòng đã đóng từ trước nên không dùng làm danh sách này.
+- `changeIn`: khóa mọi dòng bằng `lockLinesOf` trước khóa gói khi đổi `workspaceId`; sau UPDATE kỳ, kết thúc khoảng của các dòng kỳ đó tại hôm nay.
+
+| Tệp test                                                                                                                                               | VD          | MUT    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------ |
+| mới `TI/catalog/emergency-seat-close.integration-spec.ts`                                                                                              | 16, 17, 27c | 13, 18 |
+| sửa `TI/personnel/role-duties.integration-spec.ts`, `role-duties.policy.spec.ts`, `role-duties-view.service.spec.ts`                                   | 21(a)       | 41     |
+| sửa vì đổi luồng: `subscription-primary-lock`, `subscription-workspace-flows`, `subscription-change`, `subscription-no-owner` (đều `.service.spec.ts`) | —           | —      |
 
 ### E6 — Tiền kho và KPI-4
 
-|      |                                                                                                                                                                                                                                                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | `src/modules/budgets/shared-pool-line/shared-pool-line{.policy,-facts.service,-cost.policy,.dto}.ts`; `budgets/budget/budget.dto.ts`; `budgets/budget-view/budget-table-view.service.ts`; `L/subscription-renewal/kpi/kpi-missed-adjustment.service.ts` |
-| Test | unit cạnh policy (VD-10b, 10c, 11, 10d phần `null`), `kpi/kpi-missed-adjustment.service.spec.ts` (VD-29); mới `TI/budgets/emergency-seat-cost.integration-spec.ts` (VD-10, 10d, 12)                                                                     |
-| MUT  | 9, 10, 10b, 15, 21, 27                                                                                                                                                                                                                                  |
+**Tệp:** `src/modules/budgets/shared-pool-line/shared-pool-line{.policy,-facts.service,-cost.policy,.dto}.ts`; `budgets/budget/budget.dto.ts`; `budgets/budget-view/budget-table-view.service.ts`; `R/kpi/kpi-missed-adjustment.service.ts`.
 
-Commit đầu chỉ di chuyển mã (mục 1), không đổi hành vi.
+| Tệp test                                                                                                                                                                                                        | VD                            | MUT       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------- |
+| `shared-pool-line.policy.spec.ts`, mới `shared-pool-line-cost.policy.spec.ts`                                                                                                                                   | 10b, 10c, 11, 10d phần `null` | 10, 10b   |
+| `R/kpi/kpi-missed-adjustment.service.spec.ts`                                                                                                                                                                   | 29                            | 21        |
+| mới `TI/budgets/emergency-seat-cost.integration-spec.ts`                                                                                                                                                        | 10, 10d, 12                   | 9, 15, 27 |
+| sửa: `shared-pool-line-facts.service.spec.ts`, `…-facts-ledger.service.spec.ts`, `…-facts-vacancy.spec.ts` (thêm facade giả); `test/http/budgets/budget-summary.http-spec.ts` (trường `emergencySeat` bắt buộc) | —                             | —         |
+
+Commit đầu chỉ di chuyển mã (mục 1.1), không đổi hành vi, ba spec facts xanh trước khi thêm khoảng.
 
 ### E7 — Seed, hồi quy, báo xong
 
-|      |                                                                                                                                                                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tệp  | `src/cli/seed/fixture/shared-demo-v5/` (`organization`, `requests`, `requests-extra`, `seats`, `finance`, `usage`, `catalog`), các bước seed và tài liệu nêu ở SPEC §8; tệp gate liệt kê ở SPEC §8 |
-| Test | mới `TI/licensing/emergency-seat-not-a-right.integration-spec.ts` (VD-20); `TI/installation/seed-rerun.integration-spec.ts` (VD-26)                                                                |
-| MUT  | chạy lại đủ MUT-1 → 48                                                                                                                                                                             |
+**Tệp:** `src/cli/seed/fixture/shared-demo-v5/` (`organization`, `requests`, `requests-extra`, `seats`, `finance`, `usage`, `catalog`), tài liệu nêu ở SPEC §8; `src/cli/seed/seed-steps.ts`, bước seed mới `src/cli/seed/steps/emergency-seat.steps.ts`; tệp gate liệt kê ở SPEC §8.
 
-Hai ca làm thêm ở cuối SPEC §11 (quyền đổi gói đang chờ và khoảng tranh seat; đối chứng `N.valid_from = startDate`) đặt trong `emergency-seat-occupancy` và `in-place-switch-retro-renewal`. **CI lần 3 rồi nightly**, đúng SHA cuối.
+`seed-steps.ts` không tự suy ra thứ tự này, phải khai: `requests.R58`, `requests.R59` → `demo.emergency-seats` → `personnel.events`.
+
+| Tệp test                                                                                            | VD                  | MUT |
+| --------------------------------------------------------------------------------------------------- | ------------------- | --- |
+| mới `TI/licensing/emergency-seat-not-a-right.integration-spec.ts`                                   | 20                  | —   |
+| mới `TI/installation/seed-emergency-seat.integration-spec.ts`; `seed-rerun` chỉ sửa số theo SPEC §8 | 26                  | —   |
+| `src/cli/seed/seed-steps.spec.ts`                                                                   | thứ tự ba bước trên | —   |
+
+Hai ca làm thêm ở cuối SPEC §11 đặt trong `emergency-seat-occupancy` (quyền đổi gói đang chờ tranh seat) và `in-place-switch-retro-renewal` (`N.valid_from = startDate`). Chạy lại đủ MUT-1 → 48, **CI lần 3 rồi nightly**, đúng SHA cuối.
 
 ## 5. Review Focus
 
-Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task ghi kèm, kết quả lệch suy đoán ⟹ GAP (c).
+Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task ghi kèm, kết quả khác cột giữa ⟹ GAP (c).
 
-| Ca                                                                              | Hành vi mong đợi                                | Task |
-| ------------------------------------------------------------------------------- | ----------------------------------------------- | ---- |
-| Hai IT Admin cùng sửa một workspace, bản đọc đã cũ                              | 409 bản cũ như hiện có, không khoảng nào đổi    | E3   |
-| `PATCH` chỉ đổi tên, không gửi `emergencyAccount`                               | không đụng khoảng, không khóa kỳ                | E3   |
-| Gửi lại đúng yêu cầu vừa thành công với `expectedUpdatedAt` mới                 | không thêm khoảng thứ hai                       | E3   |
-| Workspace không có IT Admin phụ trách khi khoảng tự kết thúc                    | ghi thành công, không gửi thông báo             | E5   |
-| Thuê bao có cả khoảng khẩn cấp và quyền đổi gói tại chỗ đang chờ cùng dòng đích | tổng không vượt số mua, lỗi thuộc luồng tới sau | E7   |
+| Ca                                                              | Hành vi mong đợi                                             | Task |
+| --------------------------------------------------------------- | ------------------------------------------------------------ | ---- |
+| Hai IT Admin cùng sửa một workspace, bản đọc đã cũ              | 409 bản cũ như hiện có, không khoảng nào đổi                 | E3   |
+| `PATCH` chỉ đổi tên, không gửi `emergencyAccount`               | không đụng khoảng, không khóa kỳ                             | E3   |
+| Gửi lại đúng yêu cầu vừa thành công với `expectedUpdatedAt` mới | không thêm khoảng thứ hai                                    | E3   |
+| Workspace không có IT Admin phụ trách khi khoảng tự kết thúc    | ghi thành công, không gửi thông báo                          | E5   |
+| Đổi `autoRenew` giữa lần đọc đầu và lúc khóa kỳ                 | thử lại với dữ kiện mới, không ghi kỳ kế khi chưa khóa người | E4   |
+
+## 6. Lịch sử
+
+| Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                |
+| --- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0 | 22/12 | Bản đầu                                                                                                                                                                                                                                                                 |
+| 1.1 | 22/12 | Theo `egm/13`: cửa của nhóm import, facade nhận id thuê bao, `RenewalPeopleLock` xác nhận bằng kỳ đã khóa, chữ ký chuyển kỳ / đóng dòng đủ dữ kiện, test cũ phải sửa, tách VD và MUT theo bước. Điều phối thêm: tránh vòng capability `workspace` ↔ `subscription-line` |
