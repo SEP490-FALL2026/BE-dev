@@ -333,7 +333,7 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | MUT-8b2 | Coi `CREDENTIAL_INVALID` là đã thu hồi | VD-8b(b) |
 | MUT-8c | Nuốt lỗi xóa | VD-8c |
 | MUT-8d | Luôn tạo `install_key` mới | VD-8d |
-| MUT-8e | `wipe_derived_data` tự lấy `refresh_lease` | VD-8e |
+| MUT-8e | `wipe_runtime` tự lấy `refresh_lease` | VD-8e |
 | MUT-8f | Đổi "xóa trừ danh sách giữ" thành danh sách xóa | VD-8 (tệp tên lạ) |
 | MUT-8g | Gỡ cài đặt xóa `be-binding.json` trước credential | VD-9(d) |
 | MUT-8h | Dọn bản cài cũ gọi cả `close_enrollment` | VD-8e |
