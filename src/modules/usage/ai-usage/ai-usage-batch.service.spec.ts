@@ -2,6 +2,7 @@ import type { DbTx, TransactionRunner } from '../../../infrastructure/database/t
 import type { DevicesApi } from '../../devices/public/devices.api';
 import type { AllowlistFactsService } from '../allowlist/allowlist-facts.service';
 import type { IntakeRejectionRepo } from '../intake-gate/intake-rejection.repo';
+import { CollectorUsageListeners } from '../public/usage.extension-points';
 import type { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
 import { AiUsageBatchService } from './ai-usage-batch.service';
 import type { AiUsageRepo } from './ai-usage.repo';
@@ -27,18 +28,46 @@ const tool = (name: 'CODEX' | 'CLAUDE_CODE' | 'ANTIGRAVITY_CLI') => ({
   totalTokens: 10,
 });
 
-function build(allowed: string[], current: string[] = allowed) {
+function build(
+  allowed: string[],
+  current: string[] = allowed,
+  options: {
+    changed?: Set<string>;
+    holders?: Array<{ registrationId: string; employeeId: string; validFrom: Date; validUntil: Date | null }>;
+    appMap?: Record<string, string>;
+  } = {},
+) {
   const review = { fromUnlistedTools: jest.fn().mockResolvedValue(undefined) };
-  const usage = { upsertDays: jest.fn().mockResolvedValue(new Set<string>()) };
+  const usage = { upsertDays: jest.fn().mockResolvedValue(options.changed ?? new Set<string>()) };
   const rejections = { insertMany: jest.fn().mockResolvedValue(undefined) };
+  const registrationHolders = jest
+    .fn()
+    .mockResolvedValue(
+      options.holders ?? [
+        { registrationId: 'registration-1', employeeId: 'emp-1', validFrom: new Date('2026-01-01'), validUntil: null },
+      ],
+    );
+  const collectorUsage = new CollectorUsageListeners();
+  const emit = jest.spyOn(collectorUsage, 'emit').mockResolvedValue(undefined);
   const service = new AiUsageBatchService(
-    { getIntakeContext: jest.fn().mockResolvedValue(context), recordAccepted: jest.fn() } as unknown as DevicesApi,
+    {
+      getIntakeContext: jest.fn().mockResolvedValue(context),
+      recordAccepted: jest.fn(),
+      registrationHolders,
+    } as unknown as DevicesApi,
     {
       currentTools: jest.fn().mockResolvedValue(new Set(current)),
       allowedOn: jest
         .fn()
         .mockImplementation((_org: string, dates: string[]) =>
-          Promise.resolve(new Map(dates.map((date) => [date, new Map(allowed.map((name) => [name, `app-${name}`]))]))),
+          Promise.resolve(
+            new Map(
+              dates.map((date) => [
+                date,
+                new Map(allowed.map((name) => [name, options.appMap?.[name] ?? `app-${name}`])),
+              ]),
+            ),
+          ),
         ),
     } as unknown as AllowlistFactsService,
     usage as unknown as AiUsageRepo,
@@ -47,9 +76,10 @@ function build(allowed: string[], current: string[] = allowed) {
     {
       run: jest.fn().mockImplementation((work: (tx: DbTx) => Promise<unknown>) => work(TX)),
     } as unknown as TransactionRunner,
+    collectorUsage,
   );
 
-  return { service, review, rejections };
+  return { service, review, rejections, emit, registrationHolders };
 }
 
 describe('the days of usage a collector sends and the review of the accounts at the vendors (RC-2.3, US-13-03 AC-13)', () => {
@@ -119,5 +149,115 @@ describe('the days of usage a collector sends and the review of the accounts at 
     );
 
     expect(review.fromUnlistedTools).not.toHaveBeenCalled();
+  });
+
+  it('VD-23(a): does not emit collector usage event when a newly accepted day has 0 responses', async () => {
+    const { service, emit, registrationHolders } = build(['CODEX'], ['CODEX'], {
+      changed: new Set(['CODEX|2026-11-09']),
+    });
+    const results = await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-09', tools: [{ tool: 'CODEX', coverage: 'COVERED', responses: 0, totalTokens: 0 }] }],
+      },
+      NOW,
+    );
+
+    expect(results).toEqual([{ date: '2026-11-09', outcome: 'ACCEPTED', reasonCode: null }]);
+    expect(registrationHolders).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('VD-23(b): does not emit collector usage event when positive responses are UNCHANGED', async () => {
+    const { service, emit, registrationHolders } = build(['CODEX'], ['CODEX'], { changed: new Set() });
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-10', tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 3, totalTokens: 300 }] }],
+      },
+      NOW,
+    );
+
+    expect(registrationHolders).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('VD-23(c): emits one event with only the changed positive-response application and registration holder', async () => {
+    const { service, emit, registrationHolders } = build(
+      ['CODEX', 'CLAUDE_CODE', 'ANTIGRAVITY_CLI'],
+      ['CODEX', 'CLAUDE_CODE', 'ANTIGRAVITY_CLI'],
+      { changed: new Set(['CODEX|2026-11-10', 'CLAUDE_CODE|2026-11-10']) },
+    );
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [
+          {
+            date: '2026-11-10',
+            tools: [
+              { tool: 'CODEX', coverage: 'PARTIAL', responses: 3, totalTokens: 300 },
+              { tool: 'CLAUDE_CODE', coverage: 'PARTIAL', responses: 0, totalTokens: 0 },
+              { tool: 'ANTIGRAVITY_CLI', coverage: 'PARTIAL', responses: 2, totalTokens: 200 },
+            ],
+          },
+        ],
+      },
+      NOW,
+    );
+
+    expect(registrationHolders).toHaveBeenCalledWith(['registration-1'], TX);
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-CODEX'], employeeIds: ['emp-1'] });
+  });
+
+  it('VD-23(d): does not emit when registrationHolders returns empty', async () => {
+    const { service, emit } = build(['CODEX'], ['CODEX'], {
+      changed: new Set(['CODEX|2026-11-10']),
+      holders: [],
+    });
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-10', tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 3, totalTokens: 300 }] }],
+      },
+      NOW,
+    );
+
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates applicationIds when two changed tools in one batch map to the same application', async () => {
+    const { service, emit } = build(['CODEX', 'CLAUDE_CODE'], ['CODEX', 'CLAUDE_CODE'], {
+      changed: new Set(['CODEX|2026-11-10', 'CLAUDE_CODE|2026-11-10']),
+      appMap: { CODEX: 'app-shared', CLAUDE_CODE: 'app-shared' },
+    });
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [
+          {
+            date: '2026-11-10',
+            tools: [
+              { tool: 'CODEX', coverage: 'PARTIAL', responses: 2, totalTokens: 200 },
+              { tool: 'CLAUDE_CODE', coverage: 'PARTIAL', responses: 4, totalTokens: 400 },
+            ],
+          },
+        ],
+      },
+      NOW,
+    );
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-shared'], employeeIds: ['emp-1'] });
   });
 });

@@ -23,8 +23,12 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
     khớp yếu nhất, `mappingChangedOn`; kèm định danh `OPEN|DISMISSED` của ứng dụng và `candidateEmployeeIds`. Hoạt động của nguồn quá hạn
     vẫn trả (bằng chứng dương không hết hạn). **Chỉ ngày và siêu dữ liệu nguồn**: không khối lượng, token, sự kiện thô (`QĐ-101i`).
   - `openFindingCount` — số phát hiện sai lệch đang mở (dashboard IT Admin).
-- `public/usage.extension-points.ts` — `UsageImportListeners` (moment `CONFIRMED { importId, sourceId, applicationId, coverageTo }`), phát
-  trong transaction xác nhận; `qd103-ghost-seat-g3-g4` sẽ bind để đóng khuyến nghị bị phủ định. Chưa có người bind trong repo này.
+- `public/usage.extension-points.ts`:
+  - `UsageImportListeners` (moment `CONFIRMED { importId, sourceId, applicationId, coverageTo }`), phát trong transaction xác nhận;
+    `optimization` (`UsageImportListener`) và `usage` (`VendorAccountReviewImportListener`) bind.
+  - `CollectorUsageListeners` (`{ applicationIds, employeeIds }`), phát trong transaction nhận lô collector sau `recordAccepted` khi có ít
+    nhất một dòng đổi với `responses > 0` và đăng ký có người giữ; `optimization` (`UsageCollectorListener`) bind để phủ định / gắn cờ
+    khuyến nghị `G3`/`G4` ngay lập tức.
 
 ## Bảng sở hữu
 
@@ -118,7 +122,7 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 
 - Đăng ký vào `devices.collector-allowlist` (`CollectorAllowlistHook`) — `allowlist/allowlist-session.listener.ts`: `GET /device-session` có
   `allowlist: { version, entries }`.
-- Mở `UsageImportListeners` (xem Public API).
+- Mở `UsageImportListeners` và `CollectorUsageListeners` (xem Public API).
 - Đăng ký vào (thêm): `vendor-import/vendor-import-template.listener.ts` góp định nghĩa cột của báo cáo usage vào `ImportTemplateContributions` của `policies` (file mẫu `usage-csv`).
 
 ## Chưa làm

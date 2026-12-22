@@ -64,6 +64,8 @@ describe('leaderboard evidence for personal rights', () => {
     } as const;
     const stop = new Error('Stop after saving seat state');
     const saveSeatState = jest.fn<Promise<void>, [DbTx, { status: string }]>().mockRejectedValue(stop);
+    const lockUsageEvidence = jest.fn().mockResolvedValue(undefined);
+    const evidenceFor = jest.fn().mockResolvedValue(app.evidence);
     const service = new UsageRulesSeatService(
       { run: (step: (tx: DbTx) => Promise<unknown>) => step({} as DbTx) } as never,
       {} as never,
@@ -71,11 +73,134 @@ describe('leaderboard evidence for personal rights', () => {
       { saveSeatState } as never,
       {} as never,
       {} as never,
+      { lockUsageEvidence } as never,
+      { evidenceFor } as never,
     );
     for (const provisioningType of ['K1', 'K2'] as const) {
       await expect(service.assess(run, app, { ...seat, provisioningType } as RuleSeat)).rejects.toBe(stop);
     }
     expect(saveSeatState.mock.calls.map(([, state]) => state.status)).toEqual(['INSUFFICIENT_EVIDENCE', 'INACTIVE']);
+  });
+
+  it('locks usage-evidence before re-reading evidenceFor and uses the fresh evidence to judge the seat', async () => {
+    const today = '2026-12-15';
+    const usableOn = '2026-09-01';
+    const coverage = { from: usableOn, to: '2026-12-14' };
+    const vendor: EvidenceSource = {
+      kind: 'VENDOR',
+      rowMeaning: 'LAST_ACTIVITY',
+      name: 'Vendor',
+      sourceId: 'v1',
+      coverage,
+      windows: [coverage],
+      ageDays: 1,
+      stale: false,
+      strictness: 'STRICT',
+      activityDefinition: 'Uses app',
+      canConcludeAbsence: true,
+      detectableGroups: ['G3', 'G4'],
+      employees: [],
+    };
+    const freshCollector: EvidenceSource = {
+      kind: 'COLLECTOR',
+      rowMeaning: null,
+      name: 'collector',
+      sourceId: null,
+      coverage: { from: '2026-12-10', to: '2026-12-10' },
+      windows: [{ from: '2026-12-10', to: '2026-12-10' }],
+      ageDays: 5,
+      stale: false,
+      strictness: null,
+      activityDefinition: null,
+      canConcludeAbsence: false,
+      detectableGroups: ['G1', 'G2', 'G3', 'G4'],
+      employees: [
+        {
+          employeeId: 'employee',
+          activeDates: ['2026-12-10'],
+          appeared: true,
+          lastAuthOnlyDate: null,
+          weakestMethod: null,
+          mappingChangedOn: null,
+        },
+      ],
+    };
+    const app: UsageApplicationContext = {
+      applicationId: 'application',
+      evidence: { applicationId: 'application', asOf: today, sources: [vendor], unmatchedIdentities: [] },
+      verdict: verdictOfSources([vendor]),
+      thresholds: { monitor: 30, review: 60, action: 90, origin: 'DEFAULT' },
+      usableOn: new Map([['chain', usableOn]]),
+      leaves: new Map(),
+      price: () => Promise.resolve(null),
+    };
+    const run = {
+      organizationId: 'organization',
+      today,
+      now: new Date(`${today}T08:00:00Z`),
+      handingOver: new Set(),
+      graceDays: 14,
+      exemptions: new Map(),
+      existing: new Map(),
+      previous: new Map(),
+      transfers: new Map(),
+      tally: { run: { id: 'run' }, skip: jest.fn(), created: jest.fn(), closed: jest.fn(), updated: jest.fn() },
+    } as unknown as UsageRunContext;
+    const seat = {
+      kind: 'PERSONAL',
+      provisioningType: 'K2',
+      applicationId: 'application',
+      chainRootId: 'chain',
+      assignmentId: 'assignment',
+      employeeId: 'employee',
+      expectedEndDate: null,
+      isMachineAccount: false,
+      liveRevocation: null,
+    } as unknown as RuleSeat;
+    const order: string[] = [];
+    const lockUsageEvidence = jest.fn(() => {
+      order.push('lock');
+
+      return Promise.resolve();
+    });
+    const evidenceFor = jest.fn(() => {
+      order.push('evidenceFor');
+
+      return Promise.resolve({
+        applicationId: 'application',
+        asOf: today,
+        sources: [vendor, freshCollector],
+        unmatchedIdentities: [],
+      });
+    });
+    const saveSeatState = jest.fn((_tx: DbTx, state: { status: string; lastActiveDate: string | null }) => {
+      order.push(`save:${state.status}:${state.lastActiveDate}`);
+
+      return Promise.resolve();
+    });
+    const create = jest.fn();
+    const service = new UsageRulesSeatService(
+      { run: (step: (tx: DbTx) => Promise<unknown>) => step({} as DbTx) } as never,
+      {} as never,
+      { create } as never,
+      { saveSeatState } as never,
+      {} as never,
+      {} as never,
+      { lockUsageEvidence } as never,
+      { evidenceFor } as never,
+    );
+
+    await service.assess(run, app, seat);
+
+    expect(order).toEqual(['lock', 'evidenceFor', 'save:ACTIVE:2026-12-10']);
+    expect(lockUsageEvidence).toHaveBeenCalledWith(expect.anything(), [
+      { applicationId: 'application', employeeId: 'employee' },
+    ]);
+    expect(evidenceFor).toHaveBeenCalledWith(
+      { applicationId: 'application', employeeIds: ['employee'], asOf: today },
+      expect.anything(),
+    );
+    expect(create).not.toHaveBeenCalled();
   });
 });
 
@@ -115,6 +240,8 @@ describe('closeLeftOut (M61)', () => {
         { saveSeatState } as never,
         {} as never,
         {} as never,
+        { lockUsageEvidence: jest.fn().mockResolvedValue(undefined) } as never,
+        { evidenceFor: jest.fn().mockResolvedValue(app.evidence) } as never,
       );
       const run = {
         organizationId: 'organization',

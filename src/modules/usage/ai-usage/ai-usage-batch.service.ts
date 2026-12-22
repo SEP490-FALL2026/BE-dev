@@ -12,6 +12,7 @@ import {
 } from '../intake-gate/intake-gate.errors';
 import { judgeIntakeState, type GateReason } from '../intake-gate/intake-gate.policy';
 import { IntakeRejectionRepo, type NewRejection } from '../intake-gate/intake-rejection.repo';
+import { CollectorUsageListeners } from '../public/usage.extension-points';
 import { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
 import { evaluateDays, type DayVerdict, type UsageDayInput } from './ai-usage-day.policy';
 import { AiUsageRepo } from './ai-usage.repo';
@@ -52,6 +53,7 @@ export class AiUsageBatchService {
     private readonly rejections: IntakeRejectionRepo,
     private readonly review: VendorAccountIntakeService,
     private readonly runner: TransactionRunner,
+    private readonly collectorUsage: CollectorUsageListeners,
   ) {}
 
   /**
@@ -84,12 +86,35 @@ export class AiUsageBatchService {
       const results = this.resultsOf(verdicts, changed);
       if (results.some((result) => result.outcome === 'ACCEPTED'))
         await this.devices.recordAccepted(tx, credentialId, now);
+      await this.emitCollectorUsage(tx, context.registrationId, verdicts, changed);
 
       return { results };
     });
     if ('blocked' in outcome) throw gateErrorOf(outcome.blocked);
 
     return outcome.results;
+  }
+
+  private async emitCollectorUsage(
+    tx: DbTx,
+    registrationId: string,
+    verdicts: readonly DayVerdict[],
+    changed: ReadonlySet<string>,
+  ): Promise<void> {
+    const applicationIds = [
+      ...new Set(
+        verdicts.flatMap((verdict) =>
+          verdict.rows
+            .filter((row) => row.responses > 0 && changed.has(`${row.tool}|${verdict.date}`))
+            .map((row) => row.applicationId),
+        ),
+      ),
+    ].sort();
+    if (applicationIds.length === 0) return;
+    const holders = await this.devices.registrationHolders([registrationId], tx);
+    const employeeIds = [...new Set(holders.map((holder) => holder.employeeId))].sort();
+    if (employeeIds.length === 0) return;
+    await this.collectorUsage.emit(tx, { applicationIds, employeeIds });
   }
 
   private async judgeBatchDays(

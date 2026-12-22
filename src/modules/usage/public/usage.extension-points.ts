@@ -24,3 +24,20 @@ export class UsageImportListeners extends Listeners<UsageImportConfirmedEvent, D
     super('usage.import-confirmed');
   }
 }
+
+/** A batch of AI usage from a company machine changed at least one positive-response day for these applications and holders. */
+export interface CollectorUsageAcceptedEvent {
+  applicationIds: readonly string[];
+  employeeIds: readonly string[];
+}
+
+/**
+ * The modules that act on new positive collector usage, told inside the transaction of the batch after the usage rows and credential
+ * timestamp are written. The rules of wasted seats bind it to negate or flag recommendations for the affected holders and applications.
+ */
+@Injectable()
+export class CollectorUsageListeners extends Listeners<CollectorUsageAcceptedEvent, DbTx> {
+  constructor() {
+    super('usage.collector-accepted');
+  }
+}
