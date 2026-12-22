@@ -462,5 +462,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-28 | SPEC tài khoản khẩn cấp 0.7: hết lượt readiness | **Cho thêm đúng một lượt** Codex hẹp, chỉ đọc phần sửa ở 0.7 (lượt 5). |
 | D22-29 | SPEC tài khoản khẩn cấp 0.8.1: hết lượt readiness (`D22-28`) | **Cho thêm một lượt** Codex hẹp (lượt 6), chỉ đọc phần sửa 0.7 ⟹ 0.8.1: khóa nhiều kỳ (L4), luồng cấp quyền, biên mở khoảng, §5.3. |
 | D22-30 | Thứ tự ưu tiên nếu không kịp trước 30/12 | Owner: **làm đủ cả ba gói** (tài khoản khẩn cấp, AI gói 4, Đợt 5A), không bỏ gói nào. |
+| D22-31 | Chấm AI Hóa đơn, Trần: mẫu số độ phủ `VERIFIED` | **Chỉ ô đúng có nhãn khác `null`**, giữ ngưỡng 80 % (SPEC-G4 0.2.6). |
+| D22-32 | SPEC-5A 0.7: hết lượt readiness | **Cho thêm đúng một lượt** Codex hẹp (lượt 4), chỉ đọc phần sửa 0.6 ⟹ 0.7. |
+| D22-33 | SPEC tài khoản khẩn cấp 0.9: hết lượt readiness (`D22-29`) | **Cho thêm một lượt** Codex hẹp (lượt 7), chỉ đọc phần sửa 0.8.1 ⟹ 0.9; rồi giao Bảo sau khi làn S merge. |
+| D22-34 | SPEC tài khoản khẩn cấp 0.9.1 (sau lượt 7, `egm/12`) | **Giao Bảo sau khi làn S merge**, không thêm lượt Codex. |
+| D22-35 | SPEC-5A 0.8: chưa ai ngoài điều phối đọc phần gửi số liệu viết lại | **Cho thêm một lượt** Codex hẹp (lượt 5), chỉ đọc phần sửa 0.7 ⟹ 0.8. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

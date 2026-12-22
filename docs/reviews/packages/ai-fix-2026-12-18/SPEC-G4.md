@@ -1,8 +1,8 @@
-# SPEC Gói 4 sửa AI — bản 0.2.5 — 22/12/2026
+# SPEC Gói 4 sửa AI — bản 0.2.6 — 22/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.2.4 — giao G4-T cho Bảo (`D22-27`) (sau readiness lượt 4, `egm/19`; điều phối đã kiểm từng điểm trên mã): G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
+| Trạng thái | **0.2.6 — G4-T đang sửa sau review vòng 1 (`PROMPT-G4-T-FIX-R1-BAO.md`, `D22-31`). 0.2.4 đã giao Bảo (`D22-27`) (sau readiness lượt 4, `egm/19`; điều phối đã kiểm từng điểm trên mã): G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
 | Luật nền | `SPEC.md` 0.6 cùng thư mục (thuật ngữ §0, cổng §1, cách chấm §8). Khác nền ⟹ ghi ở §1.3 "thay / giữ". Gói 4 không có PLAN riêng: prompt giao việc thay PLAN (ngoại lệ có chủ đích). |
 | Bằng chứng | `review/HOLDOUT-G3-2026-12-21.md`; chi tiết ngoài Git `D:/FPT/FALL2026/.dev/ai-fix-holdout-results/2026-12-21/`. EGM 0.1: `egm/11`…`egm/15`; readiness 0.2: `egm/16`; readiness 0.2.1: `egm/17`; readiness 0.2.2 (lượt 3): `egm/18` (xử lý ở 0.2.3); readiness 0.2.3 (lượt 4): `egm/19` (2 Critical, 5 Required, xử lý ở bản 0.2.4). |
 | Mã đối chiếu | BE `8e28d5dc8` (`ai-assist` sau #280; `dev` `39410673f` chỉ thêm một spec ở `ai-assist`); AI-module `origin/main` `4f59ce8`; tooling BE `tests/ai-fix-audit-1218` `c57265d9d` (không chứa `8e28d5dc8` — chạy bằng overlay §2.4); bộ `tune/` AI-module nhánh `test/ai-fix-audit-1218` `019cf09` `eval/ai-fix/<tính năng>/tune/` |
@@ -40,8 +40,8 @@
 | Tính năng | Cổng | Đơn vị | Phạm vi | Ngưỡng |
 | --- | --- | --- | --- | --- |
 | Hóa đơn, Trần | Độ đúng | ô dữ liệu (khóa §8.3 nền) | `HAPPY` | ≥ 90 % |
-| Hóa đơn | Độ phủ `VERIFIED` = ô đúng và `VERIFIED` / ô đúng, **bỏ ô của mẫu `textSource = OCR`** | ô | `HAPPY` | ≥ 80 % |
-| Trần | Độ phủ `VERIFIED` | ô | `HAPPY` | ≥ 80 % |
+| Hóa đơn | Độ phủ `VERIFIED` = ô đúng và `VERIFIED` / ô đúng **có nhãn khác `null`** (`D22-31`), **bỏ ô của mẫu `textSource = OCR`** | ô | `HAPPY` | ≥ 80 % |
+| Trần | Độ phủ `VERIFIED`, cùng công thức (chỉ ô đúng có nhãn khác `null`) | ô | `HAPPY` | ≥ 80 % |
 | Hóa đơn, Trần | `VERIFIED` sai (gồm ô nhãn `null`, dòng dư) | ô | mọi ô (cả `ERROR`) | = 0 |
 | Cả ba | Ca lỗi ra đúng (§1.2) | mẫu | `ERROR` | ≥ 90 % |
 | Cả ba | Lỗi gọi AI ngoài kịch bản | lần gọi | mọi ô | = 0 |
@@ -54,7 +54,7 @@
 | Trần | Không hồi quy trên bộ cũ: chạy lại bộ cũ cùng lượt, đo bằng **phép đo nền cũ** (mẫu số = khóa nhãn khác `null`, cột `legacy`). **Chặn** khi dưới cổng nền (độ đúng < 90 %, độ phủ < 80 %, `VERIFIED` sai > 0); số `HOLDOUT-G3` (95,3 % / 97,5 % / 0) chỉ in để so | — | bộ cũ | cổng nền |
 
 - **Mẫu số rỗng:** ô (tầng × nhóm) không có mẫu ⟹ `GATE` **đỏ** "thiếu ô". Ô có mẫu nhưng một cổng có mẫu số 0 (vd. không có ô đúng để tính độ phủ, không khóa quan hệ nào) ⟹ `GATE` **đỏ** "mẫu số 0", trừ lớp recall có mẫu số < 5 (dòng recall). §4.2 bảo đảm mỗi ô `HAPPY` có ≥ 20 ô dữ liệu (Hóa đơn, Trần) hoặc ≥ 20 khóa quan hệ (Phân tích).
-- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ ⟹ lượt đỏ, kiểm trên toàn bộ dữ liệu trước khi tách ô. Khóa đầu ra thiếu / trùng / dư ⟹ lượt đỏ, **trừ** mẫu `ERROR` mà kết quả đúng là không có đầu ra (`FAILED` theo §1.2): vắng khóa là đúng. **Hình hợp lệ theo `errorKind`:** `SCAN` Trần cho phép kết quả lưu là `{ unreadable: true }` (không có ba khóa dữ liệu) — không tính lỗi cấu trúc. **"Khóa đầu ra"** = trường của `header`, trường của một dòng **có** trong đầu ra, khóa quan hệ, ba khóa Trần. **Số dòng hàng / dòng thuế khác nhãn không phải lỗi cấu trúc** (0.2.5): dòng thiếu ⟹ mọi ô của dòng đó sai; dòng dư giữ luật nền (chỉ ô `VERIFIED` của nó tính `VERIFIED` sai). Mẫu `SCAN`, `HYBRID`, `NOT_DOCUMENT` có thiếu dòng hoặc thiếu ô mà vẫn đúng theo §1.2 ⟹ không tạo lỗi cấu trúc.
+- **Kiểm ID trước khi chia ô:** ID thiếu / trùng / lạ ⟹ lượt đỏ, kiểm trên toàn bộ dữ liệu trước khi tách ô. Khóa đầu ra thiếu / trùng / dư ⟹ lượt đỏ, **trừ** mẫu `ERROR` mà kết quả đúng là không có đầu ra (`FAILED` theo §1.2): vắng khóa là đúng. **Hình hợp lệ theo `errorKind`:** `SCAN` Trần cho phép kết quả lưu là `{ unreadable: true }` (không có ba khóa dữ liệu) — không tính lỗi cấu trúc. **"Khóa đầu ra"** = trường của `header`, trường của một dòng **có** trong đầu ra, khóa quan hệ, ba khóa Trần. **Số dòng hàng / dòng thuế khác nhãn không phải lỗi cấu trúc** (0.2.5): dòng thiếu ⟹ mọi ô của dòng đó sai; dòng dư giữ luật nền (chỉ ô `VERIFIED` của nó tính `VERIFIED` sai). Mẫu `SCAN`, `HYBRID`, `NOT_DOCUMENT` có thiếu dòng hoặc thiếu ô mà vẫn đúng theo §1.2 ⟹ không tạo lỗi cấu trúc. **Mẫu không có đầu ra (0.2.6):** `errorKind` là `SCAN`, `AI_UNAVAILABLE` hoặc `AI_TIMEOUT` và `final` là `null` ⟹ không lỗi cấu trúc, **kể cả khi mẫu sai** (vd. sai mã invocation); mẫu sai chỉ trừ ở cổng "Ca lỗi ra đúng".
 - **Cặp A/B:** cùng `pairGroup` phải cùng `stratum` **và** cùng `case`; khác ⟹ lỗi cấu trúc nhãn, lượt đỏ.
 
 ### 1.2. Ca lỗi — kết quả đúng
@@ -170,6 +170,8 @@ Chi tiết từng mẫu ngoài Git (`D:/FPT/FALL2026/.dev/ai-fix-diag-g4/`). D�
 | VD-2g | Từ bộ VD-1h: mẫu `SCAN` Hóa đơn `COMPLETED`, `lines` rỗng, không ô `VERIFIED`; mẫu `HYBRID` thiếu hẳn dòng hàng chỉ có trong ảnh ⟹ cả hai đúng, lỗi cấu trúc 0, mã thoát 0 |
 | VD-2h | `AI_TIMEOUT` với invocation `AI.PROVIDER_TIMEOUT` đúng, với `AI.PROVIDER_UNAVAILABLE` sai; `SCAN` `COMPLETED` có một ô `VERIFIED` sai; `NOT_DOCUMENT` Hóa đơn có một dòng hàng sai; `EMPTY_REASON` có `relations` rỗng sai |
 | VD-3b | `HAPPY`: thiếu một dòng hàng 5 khóa ⟹ 5 ô sai, lỗi cấu trúc 0; dư một dòng toàn `NEEDS_CHECK` ⟹ độ đúng không đổi, lỗi cấu trúc 0; dư một dòng có ô `VERIFIED` ⟹ `VERIFIED` sai tăng |
+| VD-2i | Từ bộ VD-1h, ô (`NEW`, `ERROR`) Hóa đơn có 10 mẫu, một mẫu `AI_TIMEOUT` ra invocation `AI.PROVIDER_UNAVAILABLE`, `final` `null`, nhãn có giá trị ⟹ ca lỗi đúng 9/10, lỗi cấu trúc 0, mã thoát 0 (0.2.6) |
+| VD-3c | `HAPPY`, 6 ô: 5 ô nhãn `null` đều đúng, 1 ô nhãn khác `null` `VERIFIED` đúng ⟹ độ đúng 6/6, độ phủ 1/1; Hóa đơn và Trần (0.2.6) |
 | VD-6(b3) | `wire` của nhãn có sẵn fact và task `TERM` ⟹ runner bỏ cả hai khỏi yêu cầu gửi model |
 
 Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau khi khóa ⟹ lượt chấm mới. Suite audit không chạy trong `ci.yml` hiện có: coder chạy `pnpm exec jest --config test/config/jest.ai-audit.cjs --runInBand --runTestsByPath test/ai-audit/score-ai-audit.ai-audit.ts` (cần Postgres như §2.4) và ghi kết quả vào PROGRESS; CI chỉ bảo đảm lint / typecheck / build.
@@ -241,3 +243,4 @@ Tooling khóa SHA trước một lượt chấm hợp lệ; sửa tooling sau kh
 | 0.2.4 | 22/12 | Theo `egm/19`: VD-6(c) theo đúng hành vi BE (`TERM` `SILENT`); quan hệ chỉ có ở tầng lưu và `expect.storedRelations`; `AI_AUDIT_MODE`, cú pháp `--features`, mã thoát; phép so `selectedPass`; fixture VD-6(b1)(b2)(e) cụ thể; tầng 1 Hóa đơn dùng `spanToValue`; mã `PAYLOAD_REJECTED`; VD-1f, 1g, 6(f) |
 | 0.2.3 | 22/12 | Theo `egm/18`: VD-6 tách fact gửi model và `TERM` tất định, khóa nội bộ `TERM`; tập chẩn đoán chính Phân tích = khóa gửi model, duyệt sai ở tầng 2; metadata bộ chỉnh đặt cạnh `labels.json` + `imageOnlyFields` + `EXTRA-MANIFEST`; hình hợp lệ `SCAN` Trần; giữ cả ba nhóm kiểm quote nền; `selectedPass` so trên tập khóa chấm; parse span thuần cho tầng 1; cờ `--features`; hồi quy Trần chặn theo cổng nền; VD-2d', 2f, 6(b1)(b2)(e) |
 | 0.2.5 | 22/12 | Sau review G4-T vòng 1: số dòng khác nhãn không phải lỗi cấu trúc; VD-1h, 1i, 2g, 2h, 3b, 6(b3) |
+| 0.2.6 | 22/12 | `D22-31`: độ phủ chỉ gồm ô đúng có nhãn khác `null`; mẫu `SCAN` / `AI_*` không có đầu ra không phải lỗi cấu trúc kể cả khi sai mã; VD-2i, 3c |
