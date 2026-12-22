@@ -474,5 +474,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-40 | SPEC-5A 0.9.1 (sau lượt 6, `egm/08`, 0 Critical) | **Cho thêm một lượt** đọc hẹp (lượt 7), chỉ phần sửa 0.9 ⟹ 0.9.1. |
 | D22-41 | Coder và thời điểm hai gói còn lại | **Đợt 5A: Owner tự code**, bắt đầu ngay sau khi Owner đọc duyệt, **không chờ làn S** (thay `D22-16`; làn S không sửa `usage`, `devices`, `optimization`). **Tài khoản khẩn cấp: Bảo**, sau khi làn S merge `dev` (giữ `D22-8`, `D22-34`). |
 | D22-42 | GAP-8 của G4-T: ca lỗi có dòng ở đầu ra nhưng thiếu một trường | **Vẫn là lỗi cấu trúc**, giữ mã; BE luôn ghi đủ trường nên thiếu là công cụ chấm hỏng (SPEC-G4 0.2.7). |
+| D22-43 | Seed gói tài khoản khẩn cấp: thêm trưởng phòng IT làm mất hai ca demo `WAITING_FOR_HEAD` của `NV-ITA2` | **Chuyển hai ca sang phòng HCN** (không trưởng): seat Microsoft 365 sang `NV-HCN1`, Figma sang `NV-HCN2`; ngân sách năm của HCN 12.000.000. |
+| D22-44 | Thiết kế hai gói (K1–K10 tài khoản khẩn cấp, A1–A12 Đợt 5A) | **Owner duyệt**, không đổi dòng nào. Cần sửa gì sau khi nối FE và chạy thử thì Owner báo sau. |
+| D22-45 | Coder hai gói | **Neon: Đợt 5A** cả hai làn (thay `D22-41` phần Owner tự code). **Bảo: tài khoản khẩn cấp** (giữ nguyên). |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

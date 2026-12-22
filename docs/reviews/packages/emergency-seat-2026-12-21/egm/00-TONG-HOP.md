@@ -25,3 +25,14 @@ Các điểm Required của `egm/08`: mới xác nhận VD-30 bất khả thi (g
 | `12` | 0.9 | lượt 7 hẹp: 0 Critical, 6 Required | 0.9.1 (`D22-34`: giao, không thêm lượt) |
 
 Phần sửa 0.9 ⟹ 0.9.1 (cách dựng test, một câu mô tả tiền, bảng giao việc) chỉ có điều phối soát. Chưa có dòng nào được chạy thử trên mã.
+
+## PLAN (22/12/2026)
+
+| Tệp | Bản đọc | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| `13` | PLAN 1.0, readiness | có Critical | 1.1 |
+| `14`, `15` | PLAN 1.1, đủ 7 vai | 7 Critical | `16` → PLAN 1.2, SPEC 0.9.2 |
+| `17` | PLAN 1.2, lượt hẹp 1 | 0 Critical, 3 Required, 2 Nit | sửa cả năm |
+| `18` | PLAN 1.2, lượt hẹp 2 | 0 Critical, 2 Required (cách trỏ test vào DB cũ; câu về gói seed) | sửa cả hai |
+
+Phần sửa sau `18` do điều phối kiểm: `prisma migrate deploy --config` với thư mục migration rút gọn đã chạy thật trên Postgres 17; seed gộp hai gói chạy thử, kết quả ghi ở SPEC §8. Migration, writer, khóa và tiền **chưa** chạy thử vì chưa có code.

@@ -1,4 +1,4 @@
-# PROMPT — Đợt 5A làn T (Tool-SEP), coder: Owner
+# PROMPT — Đợt 5A làn T (Tool-SEP), coder: Neon
 
 **Bối cảnh:** Tool thu số lần dùng AI trên máy công ty và gửi về BE để MF-5 phát hiện seat không dùng. Gói này làm Tool dừng thật khi bị dừng, xin phép trước khi đổi máy, gửi bù đúng, và không lẫn dữ liệu giữa hai người giữ máy.
 
@@ -6,14 +6,16 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` của BE ghi **0.9.2 — sẵn sàng giao**. Không chờ làn S Đợt 4 (`D22-41`).
-- Tool-SEP: worktree riêng `D:/FPT/FALL2026/Code/tool-5a` từ `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891` (`main` mới hơn ⟹ đối chiếu lại các tệp SPEC nêu, lệch ⟹ GAP (d)). Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
+- SPEC-5A trên `origin/dev` của BE ghi bản **0.9.3**.
+- Tool-SEP: worktree riêng `D:/FPT/FALL2026/worktrees/tool-5a` từ `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891` (`main` mới hơn ⟹ đối chiếu lại các tệp SPEC nêu, lệch ⟹ GAP (d)). Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
 
 `executing-plans`, `test-driven-development`, `security-and-hardening` (T1a → T1c), `verification-before-completion`.
 
 ## Việc
+
+Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN-5A.md` cùng thư mục, đọc trước khi viết code. SPEC thắng PLAN khi lệch.
 
 **T0 → T1a → T1b → T1c** trên nhánh `feat/5a-t1-gate`; báo Owner, chờ review. Rồi **T2 → T3** trên `feat/5a-t2-delivery`, rẽ từ nhánh trước. T2 dựng `FakeBe` theo SPEC §4.3 nên không phải chờ làn B; ghép thử với BE cục bộ (VD-25) cần làn B đã có §4.3. Mỗi gói là một mốc: toàn bộ test xanh, commit, ghi PROGRESS, rồi mới sang gói sau.
 

@@ -6,7 +6,7 @@ Dành cho Owner. Đọc bài này trước, chỗ nào thấy sai thì mở đú
 
 ## A. Đợt 5A — Tool gửi số lần dùng AI về hệ thống
 
-SPEC: `packages/d5-tool-2026-12-21/SPEC-5A.md` bản 0.9.2. **5B** (đo theo tài khoản AI thay vì theo máy) chỉ nghiên cứu, không code (`D21-16`), nên Đợt 5 phải code đúng một gói là 5A.
+SPEC: `packages/d5-tool-2026-12-21/SPEC-5A.md` bản 0.9.3. **5B** (đo theo tài khoản AI thay vì theo máy) chỉ nghiên cứu, không code (`D21-16`), nên Đợt 5 phải code đúng một gói là 5A.
 
 | # | Hành vi sau khi làm xong | Mục |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ SPEC: `packages/d5-tool-2026-12-21/SPEC-5A.md` bản 0.9.2. **5B** (đo theo tà
 
 ## B. Tài khoản quản trị khẩn cấp chiếm seat
 
-SPEC: `packages/emergency-seat-2026-12-21/SPEC.md` bản 0.9.1.
+SPEC: `packages/emergency-seat-2026-12-21/SPEC.md` bản 0.9.2.
 
 | # | Hành vi sau khi làm xong | Mục |
 | --- | --- | --- |
@@ -40,6 +40,6 @@ SPEC: `packages/emergency-seat-2026-12-21/SPEC.md` bản 0.9.1.
 | K7 | Người giữ tài khoản nghỉ việc, bị chặn hoặc mất vai: vẫn giữ seat, hiện cảnh báo ở workspace và hồ sơ nghỉ việc; không chặn đóng hồ sơ. | H9 |
 | K8 | Tiền tính vào kho dùng chung, không tính cho phòng nào. | H10; §7 |
 | K9 | Sửa kèm: gia hạn hồi tố khi có người vừa đổi gói; treo khóa giữa gia hạn và bàn giao IT. | H12, H13 |
-| K10 | Seed demo: thêm trưởng phòng IT, phòng nhỏ không trưởng, hai Request của IT Admin. | §8 |
+| K10 | Seed demo: thêm trưởng phòng IT, phòng nhỏ HCN không trưởng, hai Request của IT Admin; hai ca chờ trưởng phòng của MF-5 chuyển từ `NV-ITA2` sang hai người của HCN (`D22-43`). | §8 |
 
 **Nên đọc kỹ:** §1 (H1–H13), §8 (seed, vì hiện ở buổi demo).
