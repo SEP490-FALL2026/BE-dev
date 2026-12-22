@@ -2,11 +2,11 @@
 
 **Bối cảnh:** AI đọc hóa đơn và lý do xin phần mềm khá đúng, nhưng BE bỏ mất nhiều kết quả đúng hoặc không phát hiện lỗi đọc rõ ràng. Gói này sửa luật ở BE để đạt các cổng ở `SPEC-G4.md` §1. **Không** đổi model, prompt hay dịch vụ AI.
 
-**Thứ tự ưu tiên:** prompt này > `SPEC-G4-FIX.md` 0.3 (kèm `VD-G4-FIX.json`) cùng thư mục (`origin/dev`, đúng mã blob ghi ở tin giao) > `PLAN-G4-FIX.md` > skill.
+**Thứ tự ưu tiên:** prompt này > `SPEC-G4-FIX.md` 0.4 (kèm `VD-G4-FIX.json`) cùng thư mục (`origin/dev`, đúng mã blob ghi ở tin giao) > `PLAN-G4-FIX.md` > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC trên `origin/dev` ghi bản **0.3**.
+- SPEC trên `origin/dev` ghi bản **0.4**.
 - Nhánh `feat/ai-g4-fix` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/worktrees/be-ai-g4` (`git worktree add -b feat/ai-g4-fix D:/FPT/FALL2026/worktrees/be-ai-g4 origin/dev`).
 - **Cấm đọc** `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/`, `ai-fix-holdout-3/`, `ai-fix-meta/`, kể cả qua script hay liên kết: đọc là hỏng bộ chấm. Được đọc `tune/`, `ai-fix-tune-2/`, `ai-fix-diag-g4/`.
 
@@ -26,7 +26,7 @@ Luật trong SPEC là luật chung. Không thêm từ, tên phần mềm hay m�
 
 ## Luật cứng
 
-1. Làm đúng SPEC-G4-FIX 0.3. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-FIX.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC-G4-FIX 0.4. Ghi `GAP-n` vào bảng GAP của `PROGRESS-G4-FIX.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

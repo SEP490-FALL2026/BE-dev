@@ -645,6 +645,45 @@
       "repairs": []
     },
     {
+      "id": "F3g5",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-18",
+      "sourceText": "STT Tên hàng ĐVT Số lượng Đơn giá Thành tiền\nQuản lý người dùng 5 200.000 1.000.000\nĐồng bộ tài khoản 2 300.000 600.000\nĐơn vị tiền: VND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "lines": [
+        {
+          "description": "Quản lý người dùng",
+          "quantity": "5",
+          "unitPrice": "200.000",
+          "amount": "1.000.000",
+          "period": null
+        },
+        {
+          "description": "Đồng bộ tài khoản",
+          "quantity": "2",
+          "unitPrice": "300.000",
+          "amount": "600.000",
+          "period": null
+        }
+      ],
+      "taxLines": [],
+      "expect": {
+        "lines.0.description": ["Quản lý người dùng", "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.quantity": ["5", "VERIFIED"],
+        "lines.1.description": ["Đồng bộ tài khoản", "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.1.quantity": ["2", "VERIFIED"]
+      },
+      "repairs": []
+    },
+    {
       "id": "F3g3",
       "locale": "vi",
       "textSource": "PDF_TEXT",
@@ -1557,6 +1596,18 @@
       "reason": "Em không dùng PlanBoard và chưa được cấp tài khoản SketchPad",
       "replyNote": null,
       "quote": "Em không dùng PlanBoard và chưa được cấp tài khoản SketchPad",
+      "models": ["CONSISTENT", "CONTRADICTS"],
+      "expect": "SILENT"
+    },
+    {
+      "id": "F11e6",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ PlanBoard",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Em không dùng PlanBoard, cũng chưa được cấp tài khoản.",
+      "replyNote": null,
+      "quote": "Em không dùng PlanBoard, cũng chưa được cấp tài khoản.",
       "models": ["CONSISTENT", "CONTRADICTS"],
       "expect": "SILENT"
     },
