@@ -86,8 +86,12 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Luồng và khóa
 
-Collector: một lô = một transaction: `DevicesApi.getIntakeContext` khóa đăng ký `FOR SHARE` → cổng → allowlist theo ngày → upsert → từ chối →
-`recordAccepted`; từ chối ở cổng được ghi và commit trước khi ném 403; token không vào log hay audit.
+Collector: một lô = một transaction: `DevicesApi.getIntakeContext` khóa đăng ký `FOR SHARE` → cổng trạng thái → kiểm mốc thu
+(`acknowledged_from > acceptFromAt` ⟹ 409 `DEVICE.ACCEPT_WINDOW_CHANGED`, rollback không ghi gì) → allowlist theo ngày → upsert giữ mức lớn
+nhất từng nhận theo `(registration, tool, day)` (tăng một hoặc hai trường lấy mức bao phủ bản gửi; bằng nhau lấy mức mạnh hơn
+`COVERED > PARTIAL > NOT_OBSERVABLE`; một trường lớn hơn một trường nhỏ hơn lấy lớn nhất từng trường với `PARTIAL`; thấp hơn giữ nguyên;
+`generated_at` luôn lấy giờ lớn hơn) → từ chối → `recordAccepted`; từ chối ở cổng trạng thái được ghi và commit trước khi ném 403; token
+không vào log hay audit.
 
 Nhà cung cấp: tải lên chỉ ghi `PREVIEW` (24 giờ) và dòng tạm. Xác nhận (`Idempotency-Key`): khóa **nguồn** `FOR UPDATE` rồi import `FOR
 UPDATE` (hai lần nhập của một nguồn xếp hàng), tính lại phán đoán từng dòng — lệch ⟹ 409 `PREVIEW_STALE`; cùng key ⟹ kết quả cũ, khác key ⟹ 409

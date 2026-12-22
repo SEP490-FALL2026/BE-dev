@@ -14,6 +14,7 @@ const context = {
   registrationId: 'registration-1',
   credentialId: 'credential-1',
   state: 'COLLECTING' as const,
+  acknowledgedFrom: new Date('2026-11-01T00:00:00.000Z'),
   acceptFromAt: new Date('2026-11-01T00:00:00.000Z'),
   acceptUntilAt: null,
   toolStatusAcknowledged: true,
@@ -58,6 +59,7 @@ describe('the days of usage a collector sends and the review of the accounts at 
       'credential-1',
       {
         generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
         days: [
           { date: '2026-11-08', tools: [tool('CODEX'), tool('CLAUDE_CODE')] },
           { date: '2026-11-09', tools: [tool('CLAUDE_CODE')] },
@@ -91,7 +93,11 @@ describe('the days of usage a collector sends and the review of the accounts at 
     const { service, review, rejections } = build(['CODEX'], ['CODEX', 'CLAUDE_CODE']);
     const results = await service.process(
       'credential-1',
-      { generatedAt: NOW, days: [{ date: '2026-11-08', tools: [tool('CODEX'), tool('CLAUDE_CODE')] }] },
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-08', tools: [tool('CODEX'), tool('CLAUDE_CODE')] }],
+      },
       NOW,
     );
 
@@ -104,7 +110,11 @@ describe('the days of usage a collector sends and the review of the accounts at 
     const { service, review } = build(['CODEX', 'CLAUDE_CODE']);
     await service.process(
       'credential-1',
-      { generatedAt: NOW, days: [{ date: '2026-11-10', tools: [tool('CODEX')] }] },
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-10', tools: [tool('CODEX')] }],
+      },
       NOW,
     );
 

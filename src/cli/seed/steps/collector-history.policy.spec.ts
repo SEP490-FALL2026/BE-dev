@@ -55,7 +55,14 @@ describe('historical collector policy', () => {
   it('marks only the current business day partial and preserves unobservable zero counts', () => {
     const fin = machine('SV-LT-009', ['ANTIGRAVITY_CLI', 'CODEX']);
     const run = runsOf(fin, '2026-12-03')[4];
-    const body = historyUsageBody(fin, run, new Date('2026-12-03T06:00:00Z'), 'Asia/Ho_Chi_Minh');
+    const body = historyUsageBody(
+      fin,
+      run,
+      new Date('2026-12-03T06:00:00Z'),
+      'Asia/Ho_Chi_Minh',
+      '2026-11-01T00:00:00.000Z',
+    );
+    expect(body.acceptFromAt).toBe('2026-11-01T00:00:00.000Z');
     expect(body.days.map(({ date }) => date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
     expect(body.days[0].tools[0].coverage).toBe('COVERED');
     expect(body.days[2].tools[0].coverage).toBe('PARTIAL');

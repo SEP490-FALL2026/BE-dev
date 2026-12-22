@@ -53,7 +53,7 @@ export class AiUsageController {
   @ApiSuccessResponse(AiUsageBatchResponseDto, {
     message: 'AI_USAGE_BATCH.PROCESSED',
     description:
-      'The answer for each day of the batch: accepted, unchanged (the same or an older build is already kept) or rejected with the reason. Of two builds of a day the later one wins.',
+      'The answer for each day of the batch: accepted (counts or coverage improved), unchanged (kept counts and coverage already cover what was sent) or rejected with the reason. For each (registration, tool, day) the server keeps the highest counts received.',
   })
   @ApiErrorResponses(
     {
@@ -70,6 +70,11 @@ export class AiUsageController {
       examples: [EXAMPLES.WRONG_COLLECTOR_KIND, EXAMPLES.NOT_ACKNOWLEDGED, EXAMPLES.COLLECTION_STOPPED],
     },
     {
+      status: HttpStatus.CONFLICT,
+      description: 'The machine was re-acknowledged after the batch was built (DEVICE.ACCEPT_WINDOW_CHANGED).',
+      examples: [EXAMPLES.ACCEPT_WINDOW_CHANGED],
+    },
+    {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description: 'The batch is invalid (VALIDATION_ERROR).',
       examples: [VALIDATION_EXAMPLE],
@@ -80,6 +85,7 @@ export class AiUsageController {
       return {
         results: await this.batches.process(device.credentialId, {
           generatedAt: new Date(body.generatedAt),
+          acceptFromAt: new Date(body.acceptFromAt),
           days: body.days,
         }),
       };

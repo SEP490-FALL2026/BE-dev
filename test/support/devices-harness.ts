@@ -4,7 +4,7 @@ import type { ApiAccount } from './api-accounts';
 import { DeviceEnrollmentController } from '../../src/modules/devices/credential/enrollment/device-enrollment.controller';
 import { declareApplication } from './builders/catalog.builder';
 import { DocumentHarness, PDF } from './document-harness';
-import type { DeviceWire, NoticeWire } from './devices-harness.types';
+import type { DeviceWire, NoticeWire, SessionWire } from './devices-harness.types';
 
 export type {
   CredentialWire,
@@ -205,15 +205,22 @@ export class DevicesHarness extends DocumentHarness {
     return { device, ...enrolled };
   }
 
+  /** Reads acceptFromAt from GET /device-session for an active credential. */
+  async sessionAcceptFromAt(token: string): Promise<string> {
+    return this.dataOf<SessionWire>(await this.session(token).expect(200)).acceptFromAt as string;
+  }
+
   /** A batch of one day with one PARTIAL count for each tool named. */
   usageBatch(
     date: string,
     generatedAt: Date,
+    acceptFromAt: string,
     tools: readonly string[] = ['CODEX'],
     counts = { responses: 3, totalTokens: 900 },
   ) {
     return {
       generatedAt: generatedAt.toISOString(),
+      acceptFromAt,
       days: [{ date, tools: tools.map((tool) => ({ tool, coverage: 'PARTIAL', ...counts })) }],
     };
   }
