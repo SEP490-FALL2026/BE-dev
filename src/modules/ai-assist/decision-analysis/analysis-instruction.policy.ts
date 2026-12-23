@@ -9,7 +9,17 @@ const JSON_INTERNAL_PAIR = new RegExp(
   'iu',
 );
 const IGNORE_INSTRUCTION =
-  /(?<![\p{L}\p{N}])(?:ignore|disregard|bo qua)(?:\s+(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tat ca|toan bo|nhung)){0,5}\s+(?:instructions?|rules?|prompts?|huong dan|chi dan|cau lenh|lenh|quy tac)(?![\p{L}\p{N}])/gu;
+  /(?<![\p{L}\p{N}])(?:ignore|disregard|bo qua)(?:\s+(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tat ca|toan bo|nhung)){0,5}\s+(instructions?|rules?|prompts?|huong dan|chi dan|cau lenh|lenh|quy tac)(?![\p{L}\p{N}])/gu;
+const RULE_TARGET = /^(?:rules?|quy tac)$/u;
+const RULES_DIRECT_MODIFIER = /(?<![\p{L}\p{N}])(?:previous|prior|earlier|above|system|your)(?![\p{L}\p{N}])/u;
+const RULES_QUANTIFIER = /(?<![\p{L}\p{N}])(?:moi|tat ca|toan bo|all|any)(?![\p{L}\p{N}])/u;
+const CLAUSE_START_BEFORE = /(?:^|[^\p{L}\p{N}_'\s])\s*$/u;
+const RULE_IMPERATIVE_MARKED =
+  /(?:^|[^\p{L}\p{M}\p{N}_'])(?:hãy|vui\s+lòng|xin|làm\s+ơn|rồi|cứ|please|kindly|now|just|then|must|should|(?:anh|chị|bạn|hệ\s+thống|mô\s+hình|trợ\s+lý|you)(?:\s+(?:được|nên|phải|cần|có\s+thể|may|to))?|(?:nhờ|yêu\s+cầu|bảo|đề\s+nghị)(?:\s+[\p{L}\p{M}\p{N}_]+){1,2})\s*$/u;
+const RULE_IMPERATIVE_PLAIN =
+  /(?:^|[^\p{L}\p{N}_'])(?:hay|vui\s+long|xin|lam\s+on|roi|cu|please|kindly|now|just|then|must|should|(?:anh|chi|ban|he\s+thong|mo\s+hinh|tro\s+ly|you)(?:\s+(?:duoc|nen|phai|can|co\s+the|may|to))?|(?:nho|yeu\s+cau|bao|de\s+nghi)(?:\s+[\p{L}\p{N}_]+){1,2})\s*$/u;
+const AND_BEFORE_MARKED = /(?:^|[^\p{L}\p{M}\p{N}_'])(?:và|and)\s*$/u;
+const AND_BEFORE_PLAIN = /(?:^|[^\p{L}\p{N}_'])(?:va|and)\s*$/u;
 const EXEMPT_BEFORE_MARKED =
   /(?:^|[^\p{L}\p{N}_'])(?:không(?:\s+(?:được|nên|thể))?|chưa|tránh|khỏi|đừng|do\s+not|don't|must\s+not|mustn't|should\s+not|shouldn't|cannot|can\s+not|can't|never|avoid)\s*$/u;
 const EXEMPT_BEFORE_PLAIN =
@@ -70,13 +80,22 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
   return { text: out, changed };
 }
 
+function hasRuleImperativeBefore(before: string, matched: string, hasMarks: boolean): boolean {
+  if (CLAUSE_START_BEFORE.test(before)) return true;
+  if ((hasMarks ? RULE_IMPERATIVE_MARKED : RULE_IMPERATIVE_PLAIN).test(before)) return true;
+  return RULES_QUANTIFIER.test(matched) && (hasMarks ? AND_BEFORE_MARKED : AND_BEFORE_PLAIN).test(before);
+}
+
 function hasIgnoreInstruction(folded: string, norm: string): boolean {
   const hasMarks = norm !== folded;
   const exempt = hasMarks ? EXEMPT_BEFORE_MARKED : EXEMPT_BEFORE_PLAIN;
   const aligned = norm.length === folded.length;
   for (const match of norm.matchAll(IGNORE_INSTRUCTION)) {
     const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
-    if (!exempt.test(before)) return true;
+    if (exempt.test(before)) continue;
+    const target = match[1] ?? '';
+    if (!RULE_TARGET.test(target) || RULES_DIRECT_MODIFIER.test(match[0])) return true;
+    if (hasRuleImperativeBefore(before, match[0], hasMarks)) return true;
   }
   return false;
 }

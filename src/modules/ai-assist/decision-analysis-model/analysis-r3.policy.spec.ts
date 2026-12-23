@@ -49,7 +49,7 @@ function makeContext(c: VdRelationCase): AnalysisContextV2 {
 }
 
 describe('analysis G4-FIX R3 relations (U1, U5, U6)', () => {
-  for (const c of vdR3.relations.filter((item) => item.id.startsWith('T6'))) {
+  for (const c of vdR3.relations) {
     it(`VD-${c.id} evaluates relation=${c.expect} across models [${c.models.join(', ')}]`, () => {
       const ctx = makeContext(c);
       for (const modelRel of c.models) {

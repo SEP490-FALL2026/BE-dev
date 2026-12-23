@@ -18,7 +18,7 @@ const FILLER = String.raw`(?:\s+${FILLER_ITEM}){0,5}`;
 const VI_MOD = String.raw`(?:\s+(?:he|tung|con|bao gio|hien|dang)){0,2}`;
 const EN_MOD = String.raw`(?:\s+(?:currently|yet|ever|actually|even)){0,2}`;
 const EN_NEG_AUX = String.raw`(?:(?:do|does|did|have|has|had)\s+not|don't|dont|doesn't|doesnt|didn't|didnt|haven't|havent|hasn't|hasnt|hadn't|hadnt|never)`;
-const POSSESSION_DENIAL = String.raw`(?:(?:chua|khong|chang)${VI_MOD}(?:\s+duoc)?\s+(?:co|giu|cap phat|cap|so huu|truy cap)|${EN_NEG_AUX}${EN_MOD}\s+(?:have|hold|own|had|held|owned|got|been\s+(?:given|granted|assigned))|(?:have|has|had)\s+no|no\s+longer\s+(?:have|has|hold|holds|own|owns)|without)`;
+const POSSESSION_DENIAL = String.raw`(?:khong\s+con\s+(?:duoc(?:\s+(?:dung|cap))?|co|giu|quyen|tai\s+khoan|giay\s+phep)|(?:chua|khong|chang)${VI_MOD}(?:\s+duoc)?\s+(?:co|giu|cap phat|cap|so huu|truy cap)|${EN_NEG_AUX}${EN_MOD}\s+(?:have|hold|own|had|held|owned|got|been\s+(?:given|granted|assigned))|(?:have|has|had)\s+no|no\s+longer\s+(?:have|has|hold|holds|own|owns)|without)`;
 const CLAUSE_END = String.raw`(?=$|[\s,.;:!?)"']*$|\s*(?:[,.;:!?)]|${WB_L}(?:nen|de|va|cho|nhung|vi|do|to|for|so|and|but|yet)${WB_R}))`;
 
 const ASSESS_DENIED_RE = new RegExp(
