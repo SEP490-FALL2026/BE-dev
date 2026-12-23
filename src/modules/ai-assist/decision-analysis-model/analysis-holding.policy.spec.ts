@@ -266,15 +266,22 @@ describe('analysis G4-FIX F6 relations (VD-F11..F14b2, VD-F13d, VD-F17..F17c)', 
       replyNote: null,
       quote: "I use 'PlanBoard'",
       models: ['CONTRADICTS'],
-      expect: 'CONSISTENT',
+      expect: 'SILENT',
     });
-    const affirmed = postCheck(affirmedCtx, {
+    const disagreed = postCheck(affirmedCtx, {
       readings: { R001: { purpose: 'NO_TASK', quote: null } },
       relations: { R001_F01: { relation: 'CONTRADICTS', quote: "I use 'PlanBoard'" } },
       pairs: {},
       questions: {},
     });
-    expect(affirmed?.relations.R001_F01.relation).toBe('CONSISTENT');
+    expect(disagreed?.relations.R001_F01.relation).toBe('SILENT');
+    const agreed = postCheck(affirmedCtx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote: "I use 'PlanBoard'" } },
+      pairs: {},
+      questions: {},
+    });
+    expect(agreed?.relations.R001_F01.relation).toBe('CONSISTENT');
   });
 });
 

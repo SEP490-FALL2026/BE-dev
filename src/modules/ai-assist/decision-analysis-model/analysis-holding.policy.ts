@@ -8,7 +8,6 @@ export type DenialSubject = 'DEPARTMENT' | 'OTHERS' | 'APPLICANT';
 export interface HoldingClaimInfo {
   claim: HoldingClaim;
   otherSubject: boolean;
-  direct: boolean;
 }
 
 const TOOL_TOKEN = '__tool__';
@@ -126,10 +125,6 @@ function wordSpansOf(folded: string): WordSpan[] {
   }));
 }
 
-const AFTER_TOOL_OK_RE = new RegExp(
-  `^(?:\\s+cua\\s+${TOOL_TOKEN})?(?:\\s+yet)?(?:[\\s,.;:!?)"']*$|(?:\\s*(?:[,.;:!?)]|${WB_L}(?:nen|de|va|cho|nhung|vi|do|ma\\s+con|to|for|so|and|but|yet)${WB_R})))`,
-  'u',
-);
 const DIRECT_LABEL_PREFIX = /^\s*(?:ghi chu|bo sung|luu y|note|ps)\s*:\s*/u;
 const DIRECT_OPENERS = new Set([
   'hien',
@@ -320,16 +315,9 @@ function isAffirmedMatchValid(prepared: string, matchIndex: number, matchText: s
   return !wordsBeforeTool.some((w) => NEG_BEFORE_TOOL.has(w) || w.endsWith("n't"));
 }
 
-function directMatchInfo(
-  claim: HoldingClaim,
-  prepared: string,
-  matchStart: number,
-  matchEnd: number,
-): HoldingClaimInfo {
+function claimInfoFor(claim: HoldingClaim, prepared: string, matchStart: number): HoldingClaimInfo {
   const before = prepared.slice(0, matchStart);
-  const otherSubject = SUBJECT_OTHERS.test(stripMarks(before));
-  const afterOk = AFTER_TOOL_OK_RE.test(prepared.slice(matchEnd));
-  return { claim, otherSubject, direct: !otherSubject && isDirectPrefix(before) && afterOk };
+  return { claim, otherSubject: SUBJECT_OTHERS.test(stripMarks(before)) };
 }
 
 function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingClaimInfo {
@@ -337,40 +325,33 @@ function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingCl
   const negAt = match[0].search(/(?<![\p{L}\p{N}_])(?:chua|khong)(?![\p{L}\p{N}_])/u);
   const middle = negAt >= 0 ? match[0].slice(TOOL_TOKEN.length, negAt).trim() : '';
   const subjectText = `${beforeTool} ${middle}`.trim();
-  const otherSubject = SUBJECT_OTHERS.test(stripMarks(subjectText));
-  const cleanedMiddle = middle.replace(/^(?:thi|la)\s+/u, '');
-  const direct = !otherSubject && beforeTool === '' && isDirectPrefix(cleanedMiddle);
-  return { claim: 'DENIED', otherSubject, direct };
+  return { claim: 'DENIED', otherSubject: SUBJECT_OTHERS.test(stripMarks(subjectText)) };
 }
 
 export function holdingClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
   const prepared = prepareClause(clause, names);
-  if (!prepared.includes(TOOL_TOKEN)) return { claim: 'NONE', otherSubject: false, direct: false };
+  if (!prepared.includes(TOOL_TOKEN)) return { claim: 'NONE', otherSubject: false };
   const assessDenied = ASSESS_DENIED_RE.exec(prepared);
-  if (assessDenied) {
-    return directMatchInfo('ASSESS_DENIED', prepared, assessDenied.index, assessDenied.index + assessDenied[0].length);
-  }
+  if (assessDenied) return claimInfoFor('ASSESS_DENIED', prepared, assessDenied.index);
   const assessed = ASSESSED_RE.exec(prepared);
-  if (assessed) return directMatchInfo('ASSESSED', prepared, assessed.index, assessed.index + assessed[0].length);
+  if (assessed) return claimInfoFor('ASSESSED', prepared, assessed.index);
   const deniedFwd = DENIED_FWD_RE.exec(prepared);
-  if (deniedFwd) return directMatchInfo('DENIED', prepared, deniedFwd.index, deniedFwd.index + deniedFwd[0].length);
+  if (deniedFwd) return claimInfoFor('DENIED', prepared, deniedFwd.index);
   const deniedInv = DENIED_INV_RE.exec(prepared);
   if (deniedInv) return invertedDenialInfo(prepared, deniedInv);
   const notUsing = NOT_USING_RE.exec(prepared);
   if (notUsing || CO_DUNG_DAU.test(normalizeApostrophes(fold(clause, true)))) {
     if (DANGLING_DENIAL_RE.test(prepared)) {
-      return notUsing
-        ? directMatchInfo('DENIED', prepared, notUsing.index, notUsing.index + notUsing[0].length)
-        : { claim: 'DENIED', otherSubject: false, direct: false };
+      return notUsing ? claimInfoFor('DENIED', prepared, notUsing.index) : { claim: 'DENIED', otherSubject: false };
     }
-    return { claim: 'NOT_USING', otherSubject: false, direct: false };
+    return { claim: 'NOT_USING', otherSubject: false };
   }
   for (const match of prepared.matchAll(AFFIRMED_RE)) {
     if (isAffirmedMatchValid(prepared, match.index, match[0])) {
-      return directMatchInfo('AFFIRMED', prepared, match.index, match.index + match[0].length);
+      return claimInfoFor('AFFIRMED', prepared, match.index);
     }
   }
-  return { claim: 'NONE', otherSubject: false, direct: false };
+  return { claim: 'NONE', otherSubject: false };
 }
 
 export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {

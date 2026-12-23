@@ -157,18 +157,24 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     'Em dùng Figma cho ticket No. 2',
     'Em dùng Figma và thiếu ngân sách mua Canva',
     'Em chưa được cấp Canva, em đang dùng Figma',
-  ])('VD-24b D18-AB resolves affirmative counterexample to CONSISTENT regardless of model polarity: %s', (reason) => {
+  ])('VD-24b D18-AB keeps CONSISTENT when model agrees and SILENT when model disagrees: %s', (reason) => {
     const context: AnalysisContextV2 = {
       ...wire,
       requests: [{ ...wire.requests[0], softwareName: 'Canvas', planName: 'Pro', reason, replyNote: null }],
       facts: [{ id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'Phòng có Figma' }],
     };
-    const result = postCheck(context, {
+    const disagreed = postCheck(context, {
       ...fixture,
       readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
       relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } },
     });
-    expect(result?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
+    expect(disagreed?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+    const agreed = postCheck(context, {
+      ...fixture,
+      readings: { R001: { purpose: 'STATES_TASK', quote: reason } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
+    });
+    expect(agreed?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: reason });
   });
 
   it.each([

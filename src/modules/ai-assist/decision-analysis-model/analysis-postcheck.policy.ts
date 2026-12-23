@@ -173,8 +173,7 @@ function relationForClaim(
   if (info.otherSubject) return 'SILENT';
   const outcome = rawClaimOutcome(info.claim, clause, factCode, names);
   if (outcome === null) return fallbackRelationForClause(clause, modelRelation, unaccentedSource, names);
-  if (outcome === 'SILENT' || outcome === modelRelation) return outcome;
-  return info.direct ? outcome : 'SILENT';
+  return outcome === modelRelation ? outcome : 'SILENT';
 }
 
 function quoteOccurrences(source: string, quote: string): number[] {

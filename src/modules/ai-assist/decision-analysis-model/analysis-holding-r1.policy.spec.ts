@@ -20,6 +20,10 @@ const vdR1 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r1.json', 'utf8
   relations: VdRelationCase[];
   statedTask: Array<{ id: string; reason: string; expect: string | null }>;
 };
+const vdR2 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r2.json', 'utf8')) as {
+  relations: VdRelationCase[];
+  statedTask: Array<{ id: string; reason: string; expect: string | null }>;
+};
 
 function makeContext(c: VdRelationCase): AnalysisContextV2 {
   return {
@@ -56,7 +60,7 @@ describe('analysis G4-FIX R1d relations (VD-R11a..R13)', () => {
     });
   }
 
-  it('keeps P1 after-tool boundary check on NOT_USING + DANGLING_DENIAL_RE branch', () => {
+  it('keeps SILENT on NOT_USING + DANGLING_DENIAL_RE when model returns CONSISTENT', () => {
     const reason = 'Em không dùng PlanBoard Pro và chưa được cấp tài khoản';
     const ctx = makeContext({
       id: 'R1-REV-1',
@@ -77,6 +81,32 @@ describe('analysis G4-FIX R1d relations (VD-R11a..R13)', () => {
       questions: {},
     });
     expect(res?.relations.R001_F01.relation).toBe('SILENT');
+  });
+});
+
+describe('analysis G4-FIX R2a relations (Q1, VD-S9)', () => {
+  for (const c of vdR2.relations) {
+    it(`VD-${c.id} evaluates relation=${c.expect} across models [${c.models.join(', ')}]`, () => {
+      const ctx = makeContext(c);
+      for (const modelRel of c.models) {
+        const res = postCheck(ctx, {
+          readings: { R001: { purpose: 'NO_TASK', quote: null } },
+          relations: { R001_F01: { relation: modelRel, quote: modelRel === 'SILENT' ? null : c.quote } },
+          pairs: {},
+          questions: {},
+        });
+        expect(res?.relations.R001_F01.relation).toBe(c.expect);
+      }
+    });
+  }
+
+  it('VD-S9 rejects blocked department modifiers and forbidden words in isDirectPrefix', () => {
+    for (const bad of ['Phòng ban', 'Phòng khác', 'Phòng này', 'Phòng kia', 'Em cần', 'Nhóm em xin']) {
+      expect(isDirectPrefix(bad)).toBe(false);
+    }
+    for (const good of ['Phòng kế toán', 'Hiện nay em']) {
+      expect(isDirectPrefix(good)).toBe(true);
+    }
   });
 });
 

@@ -18,7 +18,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -38,7 +42,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -58,7 +66,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -78,7 +90,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -98,7 +114,10 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": ["2026-11-15", "VERIFIED"]
+        "fields.issuedOn": [
+          "2026-11-15",
+          "VERIFIED"
+        ]
       }
     },
     {
@@ -118,7 +137,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -138,7 +161,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.issuedOn": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.issuedOn": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -158,7 +185,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -178,7 +209,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -198,7 +233,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": ["874000", "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          "874000",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -218,7 +257,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -246,8 +289,16 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.unitPrice": [null, "NEEDS_CHECK", "AMBIGUOUS"],
-        "lines.0.amount": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "lines.0.unitPrice": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ],
+        "lines.0.amount": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -275,7 +326,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.unitPrice": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "lines.0.unitPrice": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -295,7 +350,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -315,7 +374,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.taxTotal": ["874000", "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          "874000",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -343,7 +406,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.description": ["Canva Pro", "NEEDS_CHECK", "AMBIGUOUS"]
+        "lines.0.description": [
+          "Canva Pro",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       },
       "repairs": []
     },
@@ -372,7 +439,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.description": ["Canva Pro", "NEEDS_CHECK", "AMBIGUOUS"]
+        "lines.0.description": [
+          "Canva Pro",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       },
       "repairs": []
     },
@@ -408,8 +479,16 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.description": ["Canva Pro", "NEEDS_CHECK", "AMBIGUOUS"],
-        "lines.1.description": ["Visio Plan 2", "NEEDS_CHECK", "AMBIGUOUS"]
+        "lines.0.description": [
+          "Canva Pro",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ],
+        "lines.1.description": [
+          "Visio Plan 2",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -444,8 +523,14 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.description": ["Slack Pro User", "VERIFIED"],
-        "lines.1.description": ["Zoom Host License", "VERIFIED"]
+        "lines.0.description": [
+          "Slack Pro User",
+          "VERIFIED"
+        ],
+        "lines.1.description": [
+          "Zoom Host License",
+          "VERIFIED"
+        ]
       },
       "repairs": []
     },
@@ -474,7 +559,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.quantity": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "lines.0.quantity": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       },
       "repairs": []
     },
@@ -503,7 +592,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.quantity": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "lines.0.quantity": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       },
       "repairs": []
     },
@@ -532,7 +625,11 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.quantity": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "lines.0.quantity": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       },
       "repairs": []
     },
@@ -561,10 +658,22 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.unitPrice": ["100000", "NEEDS_CHECK", "AMBIGUOUS"],
-        "lines.0.amount": ["200000", "VERIFIED"]
+        "lines.0.unitPrice": [
+          "100000",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ],
+        "lines.0.amount": [
+          "200000",
+          "VERIFIED"
+        ]
       },
-      "repairs": [["lines.0.unitPrice", "150.000"]]
+      "repairs": [
+        [
+          "lines.0.unitPrice",
+          "150.000"
+        ]
+      ]
     },
     {
       "id": "R3h",
@@ -591,7 +700,10 @@
       ],
       "taxLines": [],
       "expect": {
-        "lines.0.quantity": ["2", "VERIFIED"]
+        "lines.0.quantity": [
+          "2",
+          "VERIFIED"
+        ]
       },
       "repairs": []
     },
@@ -623,7 +735,10 @@
         }
       ],
       "expect": {
-        "fields.taxTotal": ["100000", "VERIFIED"]
+        "fields.taxTotal": [
+          "100000",
+          "VERIFIED"
+        ]
       },
       "repairs": []
     },
@@ -655,7 +770,11 @@
         }
       ],
       "expect": {
-        "fields.taxTotal": ["420000", "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          "420000",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       },
       "repairs": []
     },
@@ -687,7 +806,11 @@
         }
       ],
       "expect": {
-        "fields.taxTotal": ["420000", "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.taxTotal": [
+          "420000",
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       },
       "repairs": []
     },
@@ -719,7 +842,10 @@
         }
       ],
       "expect": {
-        "fields.taxTotal": ["516000", "VERIFIED"]
+        "fields.taxTotal": [
+          "516000",
+          "VERIFIED"
+        ]
       },
       "repairs": []
     },
@@ -740,7 +866,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.currency": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.currency": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -760,7 +890,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.currency": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+        "fields.currency": [
+          null,
+          "NEEDS_CHECK",
+          "AMBIGUOUS"
+        ]
       }
     },
     {
@@ -780,7 +914,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.currency": ["USD", "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.currency": [
+          "USD",
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     },
     {
@@ -800,7 +938,11 @@
       "lines": [],
       "taxLines": [],
       "expect": {
-        "fields.currency": [null, "NEEDS_CHECK", "NOT_VERBATIM"]
+        "fields.currency": [
+          null,
+          "NEEDS_CHECK",
+          "NOT_VERBATIM"
+        ]
       }
     }
   ],
@@ -906,7 +1048,9 @@
       "reason": "Em ko có PlanBoard",
       "replyNote": null,
       "quote": "Em ko có PlanBoard",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -918,7 +1062,9 @@
       "reason": "E k có PlanBoard",
       "replyNote": null,
       "quote": "E k có PlanBoard",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -930,7 +1076,9 @@
       "reason": "Em từng dùng PlanBoard ở công ty cũ",
       "replyNote": null,
       "quote": "Em từng dùng PlanBoard ở công ty cũ",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -942,7 +1090,9 @@
       "reason": "Em đang chờ được cấp PlanBoard",
       "replyNote": null,
       "quote": "Em đang chờ được cấp PlanBoard",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -954,7 +1104,9 @@
       "reason": "I plan to use PlanBoard",
       "replyNote": null,
       "quote": "I plan to use PlanBoard",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -966,7 +1118,9 @@
       "reason": "I used to have PlanBoard",
       "replyNote": null,
       "quote": "I used to have PlanBoard",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -978,7 +1132,9 @@
       "reason": "Không có PlanBoard thì em không vẽ được",
       "replyNote": null,
       "quote": "Không có PlanBoard thì em không vẽ được",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -990,7 +1146,9 @@
       "reason": "Nếu không có PlanBoard em không làm được",
       "replyNote": null,
       "quote": "Nếu không có PlanBoard em không làm được",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1002,7 +1160,9 @@
       "reason": "Without PlanBoard I cannot draw",
       "replyNote": null,
       "quote": "Without PlanBoard I cannot draw",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1014,7 +1174,9 @@
       "reason": "Anh Nam không có PlanBoard",
       "replyNote": null,
       "quote": "Anh Nam không có PlanBoard",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1026,7 +1188,9 @@
       "reason": "Em không có PlanBoard Pro mà chỉ có PlanBoard Team",
       "replyNote": null,
       "quote": "Em không có PlanBoard Pro mà chỉ có PlanBoard Team",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1038,7 +1202,10 @@
       "reason": "Khách hàng đang dùng PlanBoard",
       "replyNote": null,
       "quote": "Khách hàng đang dùng PlanBoard",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT",
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1050,7 +1217,10 @@
       "reason": "Phòng của khách hàng đang dùng PlanBoard",
       "replyNote": null,
       "quote": "Phòng của khách hàng đang dùng PlanBoard",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT",
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1062,7 +1232,9 @@
       "reason": "Chưa có PlanBoard.",
       "replyNote": null,
       "quote": "Chưa có PlanBoard.",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1074,7 +1246,9 @@
       "reason": "Em chưa có PlanBoard của khách hàng.",
       "replyNote": null,
       "quote": "Em chưa có PlanBoard của khách hàng.",
-      "models": ["CONSISTENT"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1086,7 +1260,10 @@
       "reason": "Nhà cung cấp chưa được cấp PlanBoard",
       "replyNote": null,
       "quote": "Nhà cung cấp chưa được cấp PlanBoard",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT",
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1098,8 +1275,24 @@
       "reason": "Bổ sung: tôi đang giữ PlanBoard nhưng chỉ dùng để in",
       "replyNote": null,
       "quote": "Bổ sung: tôi đang giữ PlanBoard nhưng chỉ dùng để in",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "CONSISTENT"
+    },
+    {
+      "id": "R11o-k",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ PlanBoard",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Bổ sung: tôi đang giữ PlanBoard nhưng chỉ dùng để in",
+      "replyNote": null,
+      "quote": "Bổ sung: tôi đang giữ PlanBoard nhưng chỉ dùng để in",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
     },
     {
       "id": "R11p",
@@ -1110,8 +1303,24 @@
       "reason": "Note: our department has PlanBoard, which I use for maps",
       "replyNote": null,
       "quote": "Note: our department has PlanBoard, which I use for maps",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "CONSISTENT"
+    },
+    {
+      "id": "R11p-k",
+      "code": "DEPT_HAS_EQUIVALENT",
+      "label": "Department has PlanBoard",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Note: our department has PlanBoard, which I use for maps",
+      "replyNote": null,
+      "quote": "Note: our department has PlanBoard, which I use for maps",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
     },
     {
       "id": "R11q",
@@ -1122,8 +1331,24 @@
       "reason": "Hiện nay phòng kế toán chưa có PlanBoard",
       "replyNote": null,
       "quote": "Hiện nay phòng kế toán chưa có PlanBoard",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "CONTRADICTS"
+    },
+    {
+      "id": "R11q-k",
+      "code": "DEPT_HAS_EQUIVALENT",
+      "label": "Phòng có PlanBoard",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Hiện nay phòng kế toán chưa có PlanBoard",
+      "replyNote": null,
+      "quote": "Hiện nay phòng kế toán chưa có PlanBoard",
+      "models": [
+        "CONSISTENT"
+      ],
+      "expect": "SILENT"
     },
     {
       "id": "R11r",
@@ -1134,7 +1359,10 @@
       "reason": "Phòng em chưa có PlanBoard. Nay phòng em đang có PlanBoard.",
       "replyNote": null,
       "quote": "có PlanBoard",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT",
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1146,7 +1374,9 @@
       "reason": "Nhân viên mới không có công cụ nào.",
       "replyNote": null,
       "quote": "Nhân viên mới không có công cụ nào.",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1158,7 +1388,9 @@
       "reason": "Máy chủ không có phần mềm nào.",
       "replyNote": null,
       "quote": "Máy chủ không có phần mềm nào.",
-      "models": ["CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1170,7 +1402,10 @@
       "reason": "Em đang dùng Notepad++.",
       "replyNote": null,
       "quote": "Em đang dùng Notepad++.",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT",
+        "CONTRADICTS"
+      ],
       "expect": "SILENT"
     },
     {
@@ -1182,8 +1417,24 @@
       "reason": "Em đang dùng Notepad++.",
       "replyNote": null,
       "quote": "Em đang dùng Notepad++.",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONSISTENT"
+      ],
       "expect": "CONSISTENT"
+    },
+    {
+      "id": "R13c-k",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Notepad++",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Em đang dùng Notepad++.",
+      "replyNote": null,
+      "quote": "Em đang dùng Notepad++.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
     },
     {
       "id": "R13",
@@ -1194,8 +1445,24 @@
       "reason": "Em chưa có C++ Builder",
       "replyNote": null,
       "quote": "Em chưa có C++ Builder",
-      "models": ["CONSISTENT", "CONTRADICTS"],
+      "models": [
+        "CONTRADICTS"
+      ],
       "expect": "CONTRADICTS"
+    },
+    {
+      "id": "R13-k",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ C++ Builder",
+      "softwareName": "SketchPad",
+      "planName": "Pro",
+      "reason": "Em chưa có C++ Builder",
+      "replyNote": null,
+      "quote": "Em chưa có C++ Builder",
+      "models": [
+        "CONSISTENT"
+      ],
+      "expect": "SILENT"
     }
   ],
   "statedTask": [
