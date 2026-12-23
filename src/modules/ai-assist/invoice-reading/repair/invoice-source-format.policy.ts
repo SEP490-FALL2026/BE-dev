@@ -3,10 +3,16 @@ import { Prisma } from '../../../../generated/prisma/client';
 import { fold, stripMarks } from '../../invocation/text-fold.policy';
 
 const VI_INVOICE = /(?<![\p{L}\p{N}])(?:hoa don(?![\p{L}\p{N}])|ngay\s+(?:(?:lap|xuat|ky)(?![\p{L}\p{N}])|\d))/u;
-const MULTI_DOT = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3}){2,}(?![\d.])/u;
-const MULTI_COMMA = /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3}){2,}(?![\d,])/u;
-const DEC2_DOT = /(?<![\d.,])\d+(?:,\d{3})*\.\d{2}(?![\d.,])/u;
-const DEC2_COMMA = /(?<![\d.,])\d+(?:\.\d{3})*,\d{2}(?![\d.,])/u;
+const ID_LINE =
+  /(?<![\p{L}\p{N}])(?:tai khoan|so tk|stk|account|iban|mst|ma so thue|tax code|dien thoai|hotline|phone|tel|fax)(?![\p{L}\p{N}])/u;
+const CURRENCY_DECLARATION_LINE =
+  /(?<![\p{L}\p{N}])(?:currency|đơn\s+vị\s+tiền(?:\s+tệ)?|don\s+vi\s+tien(?:\s+te)?|loại\s+tiền|loai\s+tien|tiền\s+tệ|tien\s+te)(?![\p{L}\p{N}])/iu;
+const MULTI_DOT = /(?<![\p{L}\p{N}.,])[1-9]\d{0,2}(?:\.\d{3}){2,}(?![\p{L}\p{N}]|\.\d)/u;
+const MULTI_COMMA = /(?<![\p{L}\p{N}.,])[1-9]\d{0,2}(?:,\d{3}){2,}(?![\p{L}\p{N}]|,\d)/u;
+const DEC2_DOT = /(?<![\p{L}\p{N}.,])\d+(?:,\d{3})*\.\d{2}(?![\p{L}\p{N}]|[.,]\d)/u;
+const DEC2_COMMA = /(?<![\p{L}\p{N}.,])\d+(?:\.\d{3})*,\d{2}(?![\p{L}\p{N}]|[.,]\d)/u;
+const USD_DOLLAR = /(?<!\p{L})(?:US)?\$/u;
+const FOREIGN_DOLLAR = /(?<!\p{L})(?!US\$)\p{L}+\$/iu;
 const SINGLE_SYMBOL_CODES: ReadonlyArray<[string, string]> = [
   ['$', 'USD'],
   ['€', 'EUR'],
@@ -18,11 +24,56 @@ export function isVietnameseInvoice(sourceText: string): boolean {
   return VI_INVOICE.test(stripMarks(fold(sourceText, true)));
 }
 
+export const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+export const currencySymbols = new Map([
+  ['€', 'EUR'],
+  ['$', 'USD'],
+  ['£', 'GBP'],
+  ['₫', 'VND'],
+  ['Đ', 'VND'],
+  ['VNĐ', 'VND'],
+]);
+
+export function currencyOf(value: string, sourceText: string): string | null {
+  const upper = value.toUpperCase();
+  const code = currencySymbols.get(upper) ?? upper;
+  if (
+    value === '$' &&
+    (!isUsdDollarSource(sourceText) ||
+      (sourceText.match(/\b[A-Z]{3}\b/gu) ?? []).some((other) => other !== code && currencyCodes.has(other)))
+  ) {
+    return null;
+  }
+  return currencyCodes.has(code) ? code : null;
+}
+
+export function isUsdDollarSource(sourceText: string): boolean {
+  return USD_DOLLAR.test(sourceText) && !FOREIGN_DOLLAR.test(sourceText);
+}
+
+export function hasDeclaredNonVndCurrency(sourceText: string, currencyCodes: ReadonlySet<string>): boolean {
+  const codes = new Set<string>();
+  for (const line of sourceText.split(/\r?\n/u)) {
+    const cleaned = line.normalize('NFC').replace(/\p{Cf}/gu, ' ');
+    const match = CURRENCY_DECLARATION_LINE.exec(cleaned);
+    if (!match) continue;
+    const after = cleaned.slice(match.index + match[0].length).replace(/VNĐ/gu, 'VND');
+    for (const token of after.match(/\b[A-Z]{3}\b/gu) ?? []) {
+      if (currencyCodes.has(token)) codes.add(token);
+    }
+  }
+  return codes.size === 1 && !codes.has('VND');
+}
+
 export function groupSeparatorOf(sourceText: string): '.' | ',' | null {
-  const dot = MULTI_DOT.test(sourceText);
-  const comma = MULTI_COMMA.test(sourceText);
-  if (dot && !comma && !DEC2_DOT.test(sourceText)) return '.';
-  if (comma && !dot && !DEC2_COMMA.test(sourceText)) return ',';
+  const filtered = sourceText
+    .split(/\r?\n/u)
+    .filter((line) => !ID_LINE.test(stripMarks(fold(line, true))))
+    .join('\n');
+  const dot = MULTI_DOT.test(filtered);
+  const comma = MULTI_COMMA.test(filtered);
+  if (dot && !comma && !DEC2_DOT.test(filtered)) return '.';
+  if (comma && !dot && !DEC2_COMMA.test(filtered)) return ',';
   return null;
 }
 
@@ -32,7 +83,9 @@ export function inferredCurrencyOf(
   currencyCodes: ReadonlySet<string>,
 ): string | null {
   const code = text.trim().toUpperCase();
-  const present = SINGLE_SYMBOL_CODES.filter(([symbol]) => sourceText.includes(symbol));
+  const present = SINGLE_SYMBOL_CODES.filter(([symbol]) =>
+    symbol === '$' ? isUsdDollarSource(sourceText) : sourceText.includes(symbol),
+  );
   if (present.length !== 1 || present[0][1] !== code) return null;
   const hasOtherCode = (sourceText.match(/\b[A-Z]{3}\b/gu) ?? []).some(
     (other) => other !== code && currencyCodes.has(other),

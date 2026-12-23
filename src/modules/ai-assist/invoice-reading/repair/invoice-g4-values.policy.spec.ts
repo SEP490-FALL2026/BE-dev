@@ -32,6 +32,7 @@ interface VdInvoiceCase {
 }
 
 const vd = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) as { invoice: VdInvoiceCase[] };
+const vdR1 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r1.json', 'utf8')) as { invoice: VdInvoiceCase[] };
 const F1B_IDS = new Set([
   'F1',
   'F1b',
@@ -53,7 +54,29 @@ const F1B_IDS = new Set([
   'F5b',
   'F5b2',
 ]);
+const R1A_IDS = new Set([
+  'R1a',
+  'R1b',
+  'R1c',
+  'R1d',
+  'R1e',
+  'R1f',
+  'R1g',
+  'R2a',
+  'R2b',
+  'R2c',
+  'R2d',
+  'R2e',
+  'R2f',
+  'R2g',
+  'R2h',
+  'R5a',
+  'R5d',
+  'R5b',
+  'R5c',
+]);
 const f1bCases = vd.invoice.filter((c) => F1B_IDS.has(c.id));
+const r1aCases = vdR1.invoice.filter((c) => R1A_IDS.has(c.id));
 
 const toSpan = (text: string | null) => (text === null ? null : { text });
 
@@ -107,4 +130,50 @@ describe('invoice G4-FIX F1b values (VD-F1..F2i, VD-F5..F5b2)', () => {
       }
     });
   }
+});
+
+describe('invoice G4-FIX R1a values (VD-R1a..R1g, VD-R2a..R2h, VD-R5a..R5d)', () => {
+  for (const c of r1aCases) {
+    it(`VD-${c.id} maps invoice values per SPEC 0.6`, () => {
+      const mapped = mapInvoice(toParsed(c), c.locale, c.businessDate, c.textSource);
+      for (const [path, expected] of Object.entries(c.expect)) {
+        const actual = getAt(mapped, path);
+        if (typeof expected === 'number') {
+          expect(actual).toBe(expected);
+        } else {
+          const [value, status, reason] = expected;
+          const cell = actual as { value: string | null; status: string; reason?: string };
+          expect({ value: cell.value, status: cell.status }).toEqual({ value, status });
+          if (reason !== undefined) expect(cell.reason).toBe(reason);
+        }
+      }
+    });
+  }
+
+  it.each([
+    ['left-glued letter', 'Số hóa đơn INV15/11/2026\nNgày lập: 18/11/2026'],
+    ['right-glued letter', 'Số hóa đơn 15/11/2026A\nNgày lập: 18/11/2026'],
+  ])('VD-R1g rejects one-sided letter-glued date (%s)', (_label, sourceText) => {
+    const mapped = mapInvoice(
+      {
+        sourceText,
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: { text: '15/11/2026' },
+          sellerName: null,
+          currency: null,
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [],
+      },
+      'vi',
+      '2026-12-18',
+      'PDF_TEXT',
+    );
+    expect(mapped.fields.issuedOn).toEqual({ value: null, status: 'NEEDS_CHECK', reason: 'NOT_VERBATIM' });
+  });
 });

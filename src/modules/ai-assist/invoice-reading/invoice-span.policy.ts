@@ -17,10 +17,15 @@ import {
 } from './invoice-money-role.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 import {
+  currencyCodes,
+  currencyOf,
+  currencySymbols,
   dateOf,
   dayFirstDateOf,
   groupedNumberOf,
   groupSeparatorOf,
+  hasDateSpan,
+  hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
   isVietnameseInvoice,
   periodOf,
@@ -51,15 +56,6 @@ type Field = z.output<typeof fieldSchema>;
 const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
-const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
-const currencySymbols = new Map([
-  ['€', 'EUR'],
-  ['$', 'USD'],
-  ['£', 'GBP'],
-  ['₫', 'VND'],
-  ['Đ', 'VND'],
-  ['VNĐ', 'VND'],
-]);
 
 function stripSign(raw: string): { unsigned: string; negative: boolean } {
   const trimmed = raw.trim();
@@ -96,18 +92,6 @@ function vndGroupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolea
   return (negative ? decimal.negated() : decimal).toFixed();
 }
 
-function currencyOf(value: string, sourceText: string): string | null {
-  const upper = value.toUpperCase();
-  const code = currencySymbols.get(upper) ?? upper;
-  if (
-    value === '$' &&
-    (sourceText.match(/\b[A-Z]{3}\b/gu) ?? []).some((other) => other !== code && currencyCodes.has(other))
-  ) {
-    return null;
-  }
-  return currencyCodes.has(code) ? code : null;
-}
-
 const parse = (
   value: string,
   kind: Kind,
@@ -131,6 +115,12 @@ const parse = (
       return periodOf(value);
   }
 };
+
+function isVerbatimSpan(kind: Kind, text: string, source: string): boolean {
+  if (kind === 'number') return numberPattern(text).test(source);
+  if (kind === 'date') return hasDateSpan(source, fold(text, true));
+  return source.includes(fold(text, true));
+}
 
 export function spanToValue(
   span: { text: string } | null,
@@ -156,7 +146,7 @@ export function spanToValue(
         ...(symbol ? [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`] : []),
       ].some((form) => numberPattern(form).test(source)),
     );
-  const verbatim = kind === 'number' ? numberPattern(text).test(source) : source.includes(fold(text, true));
+  const verbatim = isVerbatimSpan(kind, text, source);
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
@@ -437,7 +427,7 @@ function resolveDate(span: { text: string } | null, locale: InvoiceLocale, sourc
     return dmy !== null ? checkOf('AMBIGUOUS', dmy) : raw;
   }
   if (raw.reason === 'NOT_VERBATIM' && text !== '') {
-    const unique = stripMarks(fold(sourceText, true)).includes(stripMarks(fold(text, true))) ? dateOf(text) : null;
+    const unique = hasDateSpan(stripMarks(fold(sourceText, true)), stripMarks(fold(text, true))) ? dateOf(text) : null;
     return unique !== null ? checkOf('NOT_VERBATIM', unique) : raw;
   }
   return raw;
@@ -447,10 +437,11 @@ function createMoneyReader(
   sourceText: string,
   locale: InvoiceLocale,
   verifiedVnd: boolean,
+  allowGrouped: boolean,
   review: (f: Field) => Field,
   onSignConflict: () => void,
 ) {
-  const groupSep = groupSeparatorOf(sourceText);
+  const groupSep = allowGrouped ? groupSeparatorOf(sourceText) : null;
   return (span: { text: string } | null, allowNegative = false): Field => {
     const raw = spanToValue(span, 'number', locale, sourceText, verifiedVnd, allowNegative);
     const grouped =
@@ -488,7 +479,10 @@ export function mapInvoice(
   const { field: rawCurrency, verifiedVnd } = resolveCurrency(header.currency, locale, parsed.sourceText);
   const currency = review(rawCurrency);
   let signConflict = false;
-  const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, review, () => {
+  const allowGrouped =
+    (currency.value === null || currency.value === 'VND') &&
+    !hasDeclaredNonVndCurrency(parsed.sourceText, currencyCodes);
+  const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, allowGrouped, review, () => {
     signConflict = true;
   });
   const amounts = {

@@ -1,11 +1,16 @@
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../../invocation/text-fold.policy';
-import { dateOf, dayFirstDateOf, periodOf } from './invoice-date.policy';
+import { dateOf, dayFirstDateOf, hasDateSpan, periodOf } from './invoice-date.policy';
 import { printedRowsOf, samePrintedNumber, type PrintedRow } from './invoice-row.policy';
 import {
+  currencyCodes,
+  currencyOf,
+  currencySymbols,
   groupedNumberOf,
   groupSeparatorOf,
+  hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
+  isUsdDollarSource,
   isVietnameseInvoice,
   printsEnglishMoney,
 } from './invoice-source-format.policy';
@@ -231,11 +236,17 @@ export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
 }
 
 export {
+  currencyCodes,
+  currencyOf,
+  currencySymbols,
   dateOf,
   dayFirstDateOf,
   groupedNumberOf,
   groupSeparatorOf,
+  hasDateSpan,
+  hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
+  isUsdDollarSource,
   isVietnameseInvoice,
   periodOf,
   printsEnglishMoney,

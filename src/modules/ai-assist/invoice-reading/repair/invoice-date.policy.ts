@@ -25,6 +25,16 @@ export function namedDateOf(value: string): string | null {
   return month ? strictDate(english[5], month, english[1] ?? english[4]) : null;
 }
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+export function hasDateSpan(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  return new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{M}\\p{N}][-/.])${escapeRegExp(needle)}(?![\\p{L}\\p{M}\\p{N}])(?![-/.][\\p{L}\\p{M}\\p{N}])`,
+    'u',
+  ).test(haystack);
+}
+
 export function dateOf(value: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
   if (iso) return strictDate(iso[1], iso[2], iso[3]);
