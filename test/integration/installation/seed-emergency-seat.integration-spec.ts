@@ -77,10 +77,12 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
 
   const seedRows = async () =>
     (
-      await ctx.sql.query(`SELECT (SELECT count(*) FROM workspaces) AS workspaces,
+      await ctx.sql.query<{ workspaces: string; intervals: string; requests: string; rights: string }>(
+        `SELECT (SELECT count(*) FROM workspaces) AS workspaces,
        (SELECT count(*) FROM workspace_emergency_seats) AS intervals,
        (SELECT count(*) FROM access_requests) AS requests,
-       (SELECT count(*) FROM license_assignments) AS rights`)
+       (SELECT count(*) FROM license_assignments) AS rights`,
+      )
     ).rows;
 
   it('reserves one seat on Google Workspace, records an unselected Canva account and adds nothing on continue', async () => {
@@ -102,18 +104,18 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
        WHERE r.business_reason ~ '^\\[W8-(R07|R08|R09|R58|R59)\\]' ORDER BY key`);
     const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
     const yearEnd = `${today.slice(0, 4)}-12-31`;
-    expect(requests).toEqual([
-      ...['R07', 'R08', 'R09'].map((key) =>
-        expect.objectContaining({ key, state: 'WAITING_CONTROLLED', department: 'HCN' }),
-      ),
-      ...['R58', 'R59'].map((key) => ({
+    expect(requests.slice(0, 3).map(({ key, state, department }) => ({ key, state, department }))).toEqual(
+      ['R07', 'R08', 'R09'].map((key) => ({ key, state: 'WAITING_CONTROLLED', department: 'HCN' })),
+    );
+    expect(requests.slice(3)).toEqual(
+      ['R58', 'R59'].map((key) => ({
         key,
         state: 'COMPLETED',
         department: 'ITO',
         end_date: yearEnd,
         term_until_year_end: true,
       })),
-    ]);
+    );
     const { rows: roles } = await ctx.sql
       .query(`SELECT g.role FROM role_grants g JOIN app_users u ON u.id = g.app_user_id
        JOIN employees e ON e.id = u.employee_id WHERE e.employee_code = 'NV-ITOH' AND g.revoked_at IS NULL`);

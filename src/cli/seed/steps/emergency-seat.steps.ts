@@ -30,6 +30,24 @@ interface Workspace {
   } | null;
 }
 
+interface EmergencyAccountTarget {
+  identity: string;
+  holderEmployeeId: string;
+  planId: string;
+  subscriptionLineId: string | null;
+}
+
+function accountMatches(account: NonNullable<Workspace['emergencyAccount']>, target: EmergencyAccountTarget): boolean {
+  const seatState = target.subscriptionLineId === null ? 'LINE_NOT_CHOSEN' : 'OCCUPYING';
+  return (
+    account.identity === target.identity &&
+    account.occupiesSeat &&
+    account.holder.employeeId === target.holderEmployeeId &&
+    account.seatState === seatState &&
+    (account.subscriptionLine?.id ?? null) === target.subscriptionLineId
+  );
+}
+
 async function applyAccount(ctx: DemoRunContext, spec: (typeof ACCOUNTS)[number]): Promise<StepOutcome['status']> {
   const subscriptionId = ctx.ids.subscriptions.get(spec.subscription);
   const planId = ctx.ids.plans.get(spec.plan);
@@ -39,24 +57,29 @@ async function applyAccount(ctx: DemoRunContext, spec: (typeof ACCOUNTS)[number]
   const reader = await as(ctx, spec.holder);
   const subscription = await ctx.api.call<Subscription>(reader, 'GET', `/subscriptions/${subscriptionId}`);
   if (!subscription.workspace) return 'conflict';
-  const line = subscription.lines.find((row) => row.plan.id === planId && row.closedOn === null);
+  const line = spec.selectLine
+    ? subscription.lines.find((row) => row.plan.id === planId && row.closedOn === null)
+    : null;
   if (spec.selectLine && !line) return 'conflict';
 
   const path = `/workspaces/${subscription.workspace.id}`;
   const workspace = await ctx.api.call<Workspace>(reader, 'GET', path);
-  const identity = `emergency-${spec.plan}@${ctx.fixture.emailDomain}`;
-  const account = workspace.emergencyAccount;
-  if (account) {
-    const seatMatches = spec.selectLine
-      ? account.seatState === 'OCCUPYING' && account.subscriptionLine?.id === line?.id
-      : account.seatState === 'LINE_NOT_CHOSEN' && account.subscriptionLine === null;
-    return account.identity === identity &&
-      account.occupiesSeat &&
-      account.holder.employeeId === holderEmployeeId &&
-      seatMatches
-      ? 'present'
-      : 'conflict';
-  }
+  const target = {
+    planId,
+    holderEmployeeId,
+    identity: `emergency-${spec.plan}@${ctx.fixture.emailDomain}`,
+    subscriptionLineId: line?.id ?? null,
+  };
+  return reconcileAccount(ctx, path, workspace, target);
+}
+
+async function reconcileAccount(
+  ctx: DemoRunContext,
+  path: string,
+  workspace: Workspace,
+  target: EmergencyAccountTarget,
+): Promise<StepOutcome['status']> {
+  if (workspace.emergencyAccount) return accountMatches(workspace.emergencyAccount, target) ? 'present' : 'conflict';
   if (ctx.mode === 'plan') return 'planned';
 
   const responsible = ctx.fixture.people.find(
@@ -64,11 +87,12 @@ async function applyAccount(ctx: DemoRunContext, spec: (typeof ACCOUNTS)[number]
   );
   if (!responsible) return 'conflict';
   const writer = await as(ctx, responsible.code);
+  const { identity, holderEmployeeId, planId, subscriptionLineId } = target;
   const emergencyAccount = { identity, occupiesSeat: true, holderEmployeeId, lastReviewedOn: ctx.today };
-  if (spec.selectLine) {
+  if (subscriptionLineId !== null) {
     await ctx.api.call(writer, 'PATCH', path, {
       expectedUpdatedAt: workspace.updatedAt,
-      emergencyAccount: { ...emergencyAccount, subscriptionLineId: line?.id },
+      emergencyAccount: { ...emergencyAccount, subscriptionLineId },
     });
   } else {
     if (!workspace.primaryOwner) return 'conflict';
