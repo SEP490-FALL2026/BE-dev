@@ -211,11 +211,9 @@ describe('analysis G4-FIX R3 VD-T9 (U1, U2, U3 end-to-end)', () => {
       ctx.factPeople,
     );
     const stored = toStoredReadings(ctx, checked!);
-    expect(stored.relations.filter((r) => r.lineEmployeeId === 'emp-a')).toEqual([
+    expect(stored.relations).toEqual([
       { requestId: 'grp-t9', lineEmployeeId: 'emp-a', factCode: 'SAME_GROUP_HELD', relation: 'SILENT', quote: null },
       { requestId: 'grp-t9', lineEmployeeId: 'emp-a', factCode: 'SAME_GROUP_HELD', relation: 'SILENT', quote: null },
-    ]);
-    expect(stored.relations.filter((r) => r.lineEmployeeId === 'emp-b')).toEqual([
       {
         requestId: 'grp-t9',
         lineEmployeeId: 'emp-b',
