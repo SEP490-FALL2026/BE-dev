@@ -6,7 +6,7 @@ const VI_INVOICE = /(?<![\p{L}\p{N}])(?:hoa don(?![\p{L}\p{N}])|ngay\s+(?:(?:lap
 const ID_LINE =
   /(?<![\p{L}\p{N}])(?:tai khoan|so tk|stk|account|iban|mst|ma so thue|tax code|dien thoai|hotline|phone|tel|fax)(?![\p{L}\p{N}])/u;
 const CURRENCY_DECLARATION_LINE =
-  /(?<![\p{L}\p{N}])(?:currency|đơn\s+vị\s+tiền(?:\s+tệ)?|don\s+vi\s+tien(?:\s+te)?|loại\s+tiền|loai\s+tien|tiền\s+tệ|tien\s+te)(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:currency|đơn\s+vị\s+tiền(?:\s+tệ)?|don\s+vi\s+tien(?:\s+te)?|đồng\s+tiền(?:\s+thanh\s+toán)?|dong\s+tien(?:\s+thanh\s+toan)?|loại\s+tiền|loai\s+tien|tiền\s+tệ|tien\s+te)(?![\p{L}\p{N}])/iu;
 const MULTI_DOT = /(?<![\p{L}\p{N}.,])[1-9]\d{0,2}(?:\.\d{3}){2,}(?![\p{L}\p{N}]|\.\d)/u;
 const MULTI_COMMA = /(?<![\p{L}\p{N}.,])[1-9]\d{0,2}(?:,\d{3}){2,}(?![\p{L}\p{N}]|,\d)/u;
 const DEC2_DOT = /(?<![\p{L}\p{N}.,])\d+(?:,\d{3})*\.\d{2}(?![\p{L}\p{N}]|[.,]\d)/u;

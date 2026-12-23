@@ -264,7 +264,9 @@ describe('analysis G4-FIX R3 VD-T9 (U1, U2, U3 end-to-end)', () => {
       readings: { R001: { purpose: 'NO_TASK', quote: null } },
       relations: { R001_F01: { relation: 'SILENT', quote: null } },
       pairs: {},
-      questions: Object.fromEntries(expiredCtx.wire.questionSlots.map((s) => [s.slot, 'Bạn có cần thêm công cụ không?'])),
+      questions: Object.fromEntries(
+        expiredCtx.wire.questionSlots.map((s) => [s.slot, 'Bạn có cần thêm công cụ không?']),
+      ),
     });
     expect(expiredChecked?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
     const expiredCard = ruleAnalysisOf(expiredRow, {

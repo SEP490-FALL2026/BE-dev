@@ -77,7 +77,9 @@ function storedRelationsOf(
   const activeDet = deterministic.filter(
     (entry) => !suppressedDetKeys.has(relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode)),
   );
-  const activeDetKeys = new Set(activeDet.map((entry) => relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode)));
+  const activeDetKeys = new Set(
+    activeDet.map((entry) => relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode)),
+  );
   return [
     ...candidates.flatMap((c) => {
       if (activeDetKeys.has(c.key)) return [];

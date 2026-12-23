@@ -81,11 +81,11 @@ function repairTaxLabels(taxLines: RawTaxLine[], repaired: Map<string, string | 
 }
 
 function isDashZero(raw: string | null | undefined): boolean {
-  return raw?.trim() === '-';
+  return Boolean(raw && /^[\p{Pd}\u2212]+$/u.test(raw.trim()));
 }
 
 function hasPrintedTaxAmount(raw: string | null | undefined): boolean {
-  return Boolean(raw && raw.trim() !== '');
+  return Boolean(raw && /\d/u.test(raw));
 }
 
 function isZeroTaxAmount(raw: string | null | undefined): boolean {
@@ -111,7 +111,7 @@ export function shouldDowngradeTaxTotal(
       continue;
     }
     const rawAmount = taxLines.length === rawTaxLines.length ? rawTaxLines[i]?.amount?.text : null;
-    if (isDashZero(rawAmount) && taxLines[i].amount.reason !== 'NOT_VERBATIM') continue;
+    if (isZeroTaxAmount(rawAmount) && taxLines[i].amount.reason !== 'NOT_VERBATIM') continue;
     hasUnknown = true;
   }
   if (!hasUnknown && sum.equals(taxTotalValue)) return false;
