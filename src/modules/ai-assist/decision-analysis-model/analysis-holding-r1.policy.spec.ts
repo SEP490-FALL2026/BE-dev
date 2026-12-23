@@ -55,6 +55,29 @@ describe('analysis G4-FIX R1d relations (VD-R11a..R13)', () => {
       }
     });
   }
+
+  it('keeps P1 after-tool boundary check on NOT_USING + DANGLING_DENIAL_RE branch', () => {
+    const reason = 'Em không dùng PlanBoard Pro và chưa được cấp tài khoản';
+    const ctx = makeContext({
+      id: 'R1-REV-1',
+      code: 'SAME_GROUP_HELD',
+      label: 'Đang giữ PlanBoard',
+      softwareName: 'SketchPad',
+      planName: 'Pro',
+      reason,
+      replyNote: null,
+      quote: reason,
+      models: ['CONSISTENT'],
+      expect: 'SILENT',
+    });
+    const res = postCheck(ctx, {
+      readings: { R001: { purpose: 'NO_TASK', quote: null } },
+      relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } },
+      pairs: {},
+      questions: {},
+    });
+    expect(res?.relations.R001_F01.relation).toBe('SILENT');
+  });
 });
 
 describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {

@@ -325,11 +325,10 @@ function directMatchInfo(
   prepared: string,
   matchStart: number,
   matchEnd: number,
-  skipAfterCheck = false,
 ): HoldingClaimInfo {
   const before = prepared.slice(0, matchStart);
   const otherSubject = SUBJECT_OTHERS.test(stripMarks(before));
-  const afterOk = skipAfterCheck || AFTER_TOOL_OK_RE.test(prepared.slice(matchEnd));
+  const afterOk = AFTER_TOOL_OK_RE.test(prepared.slice(matchEnd));
   return { claim, otherSubject, direct: !otherSubject && isDirectPrefix(before) && afterOk };
 }
 
@@ -361,7 +360,7 @@ export function holdingClaimInfoOf(clause: string, names: readonly string[]): Ho
   if (notUsing || CO_DUNG_DAU.test(normalizeApostrophes(fold(clause, true)))) {
     if (DANGLING_DENIAL_RE.test(prepared)) {
       return notUsing
-        ? directMatchInfo('DENIED', prepared, notUsing.index, notUsing.index + notUsing[0].length, true)
+        ? directMatchInfo('DENIED', prepared, notUsing.index, notUsing.index + notUsing[0].length)
         : { claim: 'DENIED', otherSubject: false, direct: false };
     }
     return { claim: 'NOT_USING', otherSubject: false, direct: false };

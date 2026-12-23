@@ -268,7 +268,7 @@ describe('analysis fingerprint', () => {
         relations: Array<{
           requestId: string;
           lineEmployeeId: string | null;
-          factCode: string;
+          factCode: AnalysisFacts['facts'][number]['code'];
           relation: 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
           quote: string | null;
           deterministic?: boolean;
@@ -276,7 +276,11 @@ describe('analysis fingerprint', () => {
       };
       const card = ruleAnalysisOf(row, {
         reason: stored.tasks[0]?.purpose ?? 'NO_TASK',
-        facts: stored.relations.map((r) => ({ factCode: r.factCode, relation: r.relation, quote: r.quote })),
+        facts: stored.relations.map((r) => ({
+          factCode: r.factCode,
+          relation: r.relation,
+          ...(r.quote ? { quote: r.quote } : {}),
+        })),
       });
       return { ctx, stored, card };
     };
