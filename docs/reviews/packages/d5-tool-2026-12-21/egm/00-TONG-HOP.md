@@ -27,4 +27,17 @@ Báo cáo: [16](16-readiness-spec-0.9.9-codex-sol.md). 4 Critical, 19 Required, 
 | 2, 5 → 24 | Nhận. Đ.23 (SPEC trên `origin/dev` còn 0.9.8) hết khi PR tài liệu merge; phần tệp luật của Tool và lệnh CI đã sửa trong prompt |
 | 4 (ghi danh ở luồng nền) | Nhận lo ngại, chọn cách khác: chỉ kiểm phiên định kỳ chạy nền; ghi danh, gỡ, gắn lại vẫn ở luồng giao diện, nên không có tranh chấp mới |
 | 1 (gỡ xóa credential đang chờ của lần sau) | Không nhận. Mã chỉ gửi mã ghi danh **sau khi** cả ba tệp đã ghi xong dưới một lần giữ khóa. Dừng giữa chừng thì chưa có gì gửi lên máy chủ, xóa credential chờ không mất gì |
-| 3 (hết đĩa lúc ghi `STOPPED`) | Không thêm cơ chế khóa riêng. Giới hạn 15 phút vẫn đúng như lúc mất mạng, và đĩa đầy thì ledger cũng không ghi được. Ghi rõ ở khoản 16 |
+| 3 (hết đĩa lúc ghi `STOPPED`) | Lượt 16 không nhận với lý do ledger cũng không ghi được. **Lý do đó sai** khi `R` ở ổ khác; đã nhận ở lượt 17 |
+
+## Lượt 17 — xác nhận hẹp §10.1 (23/12/2026, Codex `gpt-6.2-sol` high)
+
+Báo cáo: [17](17-readiness-confirm-0.9.9-codex-sol.md). 5 Critical, 6 Required. Điều phối kiểm từng điểm trên mã, **nhận tất cả** và sửa vào §10.1:
+
+- bỏ qua `R` thiếu hoặc hỏng binding thay vì dọn;
+- phục hồi `INVALID` và xác nhận loại credential ghi trong một lần, có đối chiếu `epoch`;
+- ghi `STOPPED` lỗi thì đổi tên tệp trạng thái để mọi cổng nhanh từ chối;
+- báo cáo nằm trong thư mục bộ cài vẫn là dữ liệu;
+- tách ba nghĩa của lựa chọn công cụ rỗng; bộ ghi nền kiểm cả lựa chọn;
+- thao tác gỡ, ghi danh xếp chờ thay vì chờ đồng bộ.
+
+**Chưa có người thứ hai đọc** phần sửa sau lượt 17. Đây là lượt thứ hai trên tối đa ba; phần này được kiểm lại khi review mã R1.
