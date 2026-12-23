@@ -3053,12 +3053,12 @@
     {
       "id": "F15",
       "reason": "Em chưa có công cụ nào nên cần SketchPad để vẽ nhãn hộp quà.",
-      "expect": "Em chưa có công cụ nào nên cần SketchPad để vẽ nhãn hộp quà."
+      "expect": null
     },
     {
       "id": "F15a2",
       "reason": "We need a Team licence to draw the data-flow maps.",
-      "expect": "We need a Team licence to draw the data-flow maps."
+      "expect": null
     },
     {
       "id": "F15b",
@@ -3088,7 +3088,7 @@
     {
       "id": "F15c",
       "reason": "Em chua co phan mem, can cap de soan hop dong thue kho.",
-      "expect": "Em chua co phan mem, can cap de soan hop dong thue kho."
+      "expect": null
     },
     {
       "id": "F15d",

@@ -781,32 +781,32 @@
     {
       "id": "S4a",
       "reason": "Cần SketchPad để đánh giá bản vẽ kho.",
-      "expect": "Cần SketchPad để đánh giá bản vẽ kho."
+      "expect": null
     },
     {
       "id": "S4b",
       "reason": "Cần SketchPad để đo kích thước kho hàng.",
-      "expect": "Cần SketchPad để đo kích thước kho hàng."
+      "expect": null
     },
     {
       "id": "S4c",
       "reason": "Cần SketchPad để dạy nhân viên mới.",
-      "expect": "Cần SketchPad để dạy nhân viên mới."
+      "expect": null
     },
     {
       "id": "S4d",
       "reason": "Cần SketchPad để dựng mô hình kho hàng.",
-      "expect": "Cần SketchPad để dựng mô hình kho hàng."
+      "expect": null
     },
     {
       "id": "S4e",
       "reason": "Cần SketchPad để tiến hành khảo sát kho.",
-      "expect": "Cần SketchPad để tiến hành khảo sát kho."
+      "expect": null
     },
     {
       "id": "S4f",
       "reason": "Cần SketchPad để xử lý tiền lương nhân viên.",
-      "expect": "Cần SketchPad để xử lý tiền lương nhân viên."
+      "expect": null
     },
     {
       "id": "S4g",
