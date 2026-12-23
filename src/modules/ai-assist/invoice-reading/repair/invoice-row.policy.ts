@@ -5,6 +5,8 @@ export interface PrintedRow {
   name: string;
   rawLine: string;
   hasNumberColBeforeQty: boolean;
+  hasClearQtyPriceHeader: boolean;
+  tokenBeforeQty: string | null;
   tail: string[];
   unit: string | null;
   exactCells: boolean;
@@ -257,41 +259,88 @@ function splitPipePrefix(
 interface TableHeaderState {
   hasUnitCol: boolean;
   hasNumberColBeforeQty: boolean;
+  hasClearQtyPriceHeader: boolean;
   skipRows: boolean;
 }
 
-function parseTableHeader(line: string): TableHeaderState | null {
-  const norm = stripMarks(fold(line, true));
+const ALLOWED_BETWEEN_WORDS =
+  /(?<![\p{L}\p{N}])(?:don vi tinh|don vi|dvt|uom|units?|list|net|gross|base|sale|vnd|dong)(?![\p{L}\p{N}])/gu;
+
+function upperIsoCodesIn(rawLine: string): ReadonlySet<string> {
+  const codes = new Set<string>();
+  for (const token of rawLine.normalize('NFKC').match(/\b[A-Z]{3}\b/gu) ?? []) {
+    const lower = token.toLowerCase();
+    if (CURRENCY_CODES.has(lower)) codes.add(lower);
+  }
+  return codes;
+}
+
+function hasUnexpectedBetween(normBetween: string, isoCodes: ReadonlySet<string>): boolean {
+  const cleaned = normBetween
+    .replace(/\([^)]*\)/gu, ' ')
+    .replace(ALLOWED_BETWEEN_WORDS, ' ')
+    .replace(/[$€£₫]/gu, ' ');
+  const tokens = cleaned.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return tokens.some((token) => !isoCodes.has(token));
+}
+
+function parsePipeHeader(rawLine: string, norm: string, isoCodes: ReadonlySet<string>): TableHeaderState | null {
+  const normCells = rawLine.split('|').map((cell) => stripMarks(fold(cell, true)));
+  const qtyIdx = normCells.findIndex((cell) => QTY_HEADER.test(cell));
+  if (qtyIdx < 0 || !normCells.some((cell) => PRICE_HEADER.test(cell) || AMOUNT_HEADER.test(cell))) return null;
+  const priceAfterIdx = normCells.findIndex((cell, idx) => idx > qtyIdx && PRICE_HEADER.test(cell));
+  const skipRows =
+    priceAfterIdx >= 0
+      ? hasUnexpectedBetween(normCells.slice(qtyIdx + 1, priceAfterIdx).join(' '), isoCodes)
+      : normCells.slice(0, qtyIdx).some((cell) => PRICE_HEADER.test(cell));
+  return {
+    hasUnitCol: UNIT_HEADER.test(norm),
+    hasNumberColBeforeQty: normCells.slice(0, qtyIdx).some((cell) => EXTRA_NUM_COL.test(cell)),
+    hasClearQtyPriceHeader: priceAfterIdx >= 0 && !skipRows,
+    skipRows,
+  };
+}
+
+function parseTableHeader(rawLine: string): TableHeaderState | null {
+  const norm = stripMarks(fold(rawLine, true));
+  const isoCodes = upperIsoCodesIn(rawLine);
+  if (rawLine.includes('|')) return parsePipeHeader(rawLine, norm, isoCodes);
   const qtyMatch = QTY_HEADER.exec(norm);
   if (!qtyMatch || (!PRICE_HEADER.test(norm) && !AMOUNT_HEADER.test(norm))) return null;
   const beforeQty = norm.slice(0, qtyMatch.index);
   const afterQty = norm.slice(qtyMatch.index + qtyMatch[0].length);
   const priceAfter = PRICE_HEADER.exec(afterQty);
-  const skipRows = priceAfter ? EXTRA_NUM_COL.test(afterQty.slice(0, priceAfter.index)) : PRICE_HEADER.test(beforeQty);
+  const skipRows = priceAfter
+    ? hasUnexpectedBetween(afterQty.slice(0, priceAfter.index), isoCodes)
+    : PRICE_HEADER.test(beforeQty);
   return {
     hasUnitCol: UNIT_HEADER.test(norm),
     hasNumberColBeforeQty: EXTRA_NUM_COL.test(beforeQty),
+    hasClearQtyPriceHeader: Boolean(priceAfter) && !skipRows,
     skipRows,
   };
 }
 
-function parseLineToRow(rawLine: string, hasUnitCol: boolean, hasNumberColBeforeQty: boolean): PrintedRow | null {
+function parseLineToRow(rawLine: string, header: TableHeaderState): PrintedRow | null {
   const { cells, tokens, hasPipe } = tokenizeLine(rawLine);
   const nums = extractNumbers(tokens);
   if (!nums) return null;
   const qtyToken = tokens[nums.qtyIndex];
   const exactCells = hasPipe && qtyToken.cellOffset === 0 && qtyToken.cell >= 1;
+  const tokenBeforeQty = exactCells ? (cells[qtyToken.cell - 1] ?? null) : (tokens[nums.qtyIndex - 1]?.text ?? null);
   const prefix = exactCells
-    ? splitPipePrefix(cells, qtyToken.cell, hasUnitCol)
+    ? splitPipePrefix(cells, qtyToken.cell, header.hasUnitCol)
     : splitPlainPrefix(
         tokens.slice(0, nums.qtyIndex).map((t) => t.text),
-        hasUnitCol,
+        header.hasUnitCol,
       );
   if (!prefix) return null;
   return {
     name: prefix.name,
     rawLine,
-    hasNumberColBeforeQty,
+    hasNumberColBeforeQty: header.hasNumberColBeforeQty,
+    hasClearQtyPriceHeader: header.hasClearQtyPriceHeader,
+    tokenBeforeQty,
     tail: [...prefix.tailPrefix, nums.quantity],
     unit: prefix.unit,
     exactCells,
@@ -303,7 +352,12 @@ function parseLineToRow(rawLine: string, hasUnitCol: boolean, hasNumberColBefore
 }
 
 export function printedRowsOf(sourceText: string): PrintedRow[] {
-  let header: TableHeaderState = { hasUnitCol: false, hasNumberColBeforeQty: false, skipRows: false };
+  let header: TableHeaderState = {
+    hasUnitCol: false,
+    hasNumberColBeforeQty: false,
+    hasClearQtyPriceHeader: false,
+    skipRows: false,
+  };
   const rows: PrintedRow[] = [];
   for (const line of sourceText.split(/\r?\n/u)) {
     const nextHeader = parseTableHeader(line);
@@ -312,7 +366,7 @@ export function printedRowsOf(sourceText: string): PrintedRow[] {
       continue;
     }
     if (header.skipRows) continue;
-    const row = parseLineToRow(line, header.hasUnitCol, header.hasNumberColBeforeQty);
+    const row = parseLineToRow(line, header);
     if (row) rows.push(row);
   }
   return rows;

@@ -75,12 +75,22 @@ function scoreRowMatch(
   return { moneyMatches, qtyMatch: Number(samePrintedNumber(line.quantity?.text, row.quantity)) };
 }
 
+function hasUnclearColumnConflict(line: InvoiceParsedV2['lines'][number], row: PrintedRow): boolean {
+  if (row.hasClearQtyPriceHeader || !line.quantity?.text) return false;
+  if (samePrintedNumber(line.quantity.text, row.quantity)) return false;
+  const swapped =
+    samePrintedNumber(line.quantity.text, row.unitPrice) && samePrintedNumber(line.unitPrice?.text, row.quantity);
+  const preceded = row.tokenBeforeQty !== null && samePrintedNumber(line.quantity.text, row.tokenBeforeQty);
+  return swapped || preceded;
+}
+
 function candidateFor(
   line: InvoiceParsedV2['lines'][number],
   row: PrintedRow,
   rowIndex: number,
   exactOnly: boolean,
 ): RowCandidate | null {
+  if (hasUnclearColumnConflict(line, row)) return null;
   const desc = line.description?.text;
   const matched = desc ? matchDescription(desc, row) : null;
   if (!matched || (matched.kind === 'EXACT') !== exactOnly) return null;
