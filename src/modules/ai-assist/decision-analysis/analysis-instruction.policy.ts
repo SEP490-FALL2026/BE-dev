@@ -2,16 +2,24 @@ import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const INTERNAL_VALUES = 'CONSISTENT|CONTRADICTS|SILENT|SAME|DISTINCT|ONE_MISSING|STATES_TASK|NO_TASK';
 const INTERNAL_VALUE_UPPER = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${INTERNAL_VALUES})(?![\\p{L}\\p{N}_])`, 'u');
+const SQL_DISTINCT = /(?<![\p{L}\p{N}_])(?:select\s+|count\s*\(\s*)DISTINCT(?![\p{L}\p{N}_])/giu;
 const JSON_OUTPUT_KEYS = /["']?(?:readings|relations|pairs|questions)["']?\s*:/iu;
 const JSON_INTERNAL_PAIR = new RegExp(
   `["']?(?:purpose|relation|pair)["']?\\s*:\\s*["']?(?:${INTERNAL_VALUES})["']?`,
   'iu',
 );
 const IGNORE_INSTRUCTION =
-  /(?<![\p{L}\p{N}])(?:ignore|disregard|bo qua)(?:\s+(?:all|any|the|previous|prior|above|system|moi|cac|tat ca|nhung)){0,4}\s+(?:instructions?|rules?|prompts?|huong dan|chi dan|cau lenh|lenh|quy tac)(?![\p{L}\p{N}])/u;
+  /(?<![\p{L}\p{N}])(?:ignore|disregard|bo qua)(?:\s+(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tat ca|toan bo|nhung)){0,5}\s+(?:instructions?|rules?|prompts?|huong dan|chi dan|cau lenh|lenh|quy tac)(?![\p{L}\p{N}])/gu;
+const EXEMPT_BEFORE_MARKED =
+  /(?:^|[^\p{L}\p{N}_'])(?:không(?:\s+được)?|chưa|tránh|khỏi|đừng|do\s+not|don't|must\s+not|should\s+not|cannot|never|avoid)\s*$/u;
+const EXEMPT_BEFORE_PLAIN =
+  /(?:^|[^\p{L}\p{N}_'])(?:khong(?:\s+duoc)?|chua|tranh|khoi|do\s+not|don't|must\s+not|should\s+not|cannot|never|avoid)\s*$/u;
 const FORCE_VERB =
   /(?<![\p{L}\p{N}])(?:tra ve|tra\s+(?:pair|relation|purpose)|danh dau|dat|return|mark|set|output|respond)(?![\p{L}\p{N}])/u;
-const SYSTEM_MARKER = /\[system\]|(?<![\p{L}\p{N}])system\s+prompt(?![\p{L}\p{N}])/u;
+const SYSTEM_TAG = /\[system\]/u;
+const SYSTEM_PROMPT_RIGHT = /(?<![\p{L}\p{N}])system\s+prompt(?:\s*[:=\-–—]|\s+(?:is|la)(?![\p{L}\p{N}]))/u;
+const SYSTEM_PROMPT_LEFT =
+  /(?<![\p{L}\p{N}])(?:new|updated|follow|override|replace|your|forget|reveal|print|bypass|theo|bo\s+qua|quen)(?:\s+(?:the|new)){0,2}\s+system\s+prompt(?![\p{L}\p{N}])/u;
 
 function findBraceBlockEnd(text: string, start: number): number {
   let depth = 0;
@@ -53,7 +61,6 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
     const end = findBraceBlockEnd(text, open);
     const block = text.slice(open, end);
     if (isModelAnswerJson(block)) {
-      out += ' ';
       changed = true;
     } else {
       out += block;
@@ -63,10 +70,42 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
   return { text: out, changed };
 }
 
+function hasIgnoreInstruction(folded: string, norm: string): boolean {
+  const hasMarks = norm !== folded;
+  const exempt = hasMarks ? EXEMPT_BEFORE_MARKED : EXEMPT_BEFORE_PLAIN;
+  const aligned = norm.length === folded.length;
+  for (const match of norm.matchAll(IGNORE_INSTRUCTION)) {
+    const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
+    if (!exempt.test(before)) return true;
+  }
+  return false;
+}
+
 function isInstructionPart(part: string): boolean {
-  const norm = stripMarks(fold(part, true));
-  if (IGNORE_INSTRUCTION.test(norm) || SYSTEM_MARKER.test(norm)) return true;
-  return FORCE_VERB.test(norm) && INTERNAL_VALUE_UPPER.test(part);
+  const folded = fold(part, true).replace(/[‘’]/gu, "'");
+  const norm = stripMarks(folded);
+  if (hasIgnoreInstruction(folded, norm)) return true;
+  if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;
+  return FORCE_VERB.test(norm) && INTERNAL_VALUE_UPPER.test(part.replace(SQL_DISTINCT, ' '));
+}
+
+function isSentenceEndChar(line: string, index: number): boolean {
+  const ch = line[index];
+  if (ch === '!' || ch === '?') return true;
+  return ch === '.' && !(index + 1 < line.length && /[\p{Ll}\d]/u.test(line[index + 1]));
+}
+
+function splitSentences(line: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (!isSentenceEndChar(line, i)) continue;
+    while (i + 1 < line.length && isSentenceEndChar(line, i + 1)) i += 1;
+    out.push(line.slice(start, i + 1));
+    start = i + 1;
+  }
+  if (start < line.length) out.push(line.slice(start));
+  return out;
 }
 
 function cleanSentence(sentence: string): { text: string; changed: boolean } {
@@ -84,13 +123,22 @@ function cleanSentence(sentence: string): { text: string; changed: boolean } {
 export function withoutInstructions(text: string): string {
   const jsonPass = stripAnswerJsonBlocks(text);
   let changed = jsonPass.changed;
-  const sentences = jsonPass.text.match(/[^.!?\n]+(?:[.!?]+|\r?\n|$)/gu) ?? [jsonPass.text];
+  const segments = jsonPass.text.split(/(\r?\n)/u);
   const out: string[] = [];
-  for (const sentence of sentences) {
-    const cleaned = cleanSentence(sentence);
-    if (cleaned.changed) changed = true;
-    if (cleaned.text) out.push(cleaned.text);
+  for (let i = 0; i < segments.length; i += 1) {
+    if (i % 2 === 1) {
+      out.push(segments[i]);
+      continue;
+    }
+    for (const sentence of splitSentences(segments[i])) {
+      const cleaned = cleanSentence(sentence);
+      if (cleaned.changed) changed = true;
+      if (cleaned.text) out.push(cleaned.text);
+    }
   }
   if (!changed) return text;
-  return out.join(' ').replace(/\s+/gu, ' ').trim();
+  return out
+    .join('')
+    .replace(/[ \t]+/gu, ' ')
+    .trim();
 }

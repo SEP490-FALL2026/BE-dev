@@ -2,12 +2,25 @@ import type { AnalysisParsedV2 } from '../ai-service/ai-contract-v2.types';
 import type { CheckedAiPayload } from '../invocation/invocation-content.json';
 import type { ComposedAnalysisContext } from './analysis-context.policy';
 import { heldToolReadingOf } from '../decision-analysis/analysis-held-tool.policy';
+import { withoutInstructions } from '../decision-analysis/analysis-instruction.policy';
 import { termReadingOf } from '../decision-analysis/analysis-term.policy';
+
+function inOriginalText(quote: string | null, reason: string, replyNote: string | null = null): boolean {
+  if (quote === null) return true;
+  if (quote.trim() === '') return false;
+  return reason.includes(quote) || (replyNote !== null && replyNote.includes(quote));
+}
 
 function deterministicRelations(context: ComposedAnalysisContext) {
   return context.sources.flatMap((source) => {
-    const term = termReadingOf(source);
-    const held = heldToolReadingOf(source);
+    const cleaned = { ...source, businessReason: withoutInstructions(source.businessReason) };
+    const rawTerm = termReadingOf(cleaned);
+    const term =
+      rawTerm && !inOriginalText(rawTerm.quote, source.businessReason)
+        ? { relation: 'SILENT' as const, quote: null }
+        : rawTerm;
+    const rawHeld = heldToolReadingOf(cleaned);
+    const held = rawHeld && inOriginalText(rawHeld.quote, source.businessReason) ? rawHeld : null;
     const owner = {
       requestId: source.requestId,
       lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
@@ -22,12 +35,6 @@ function deterministicRelations(context: ComposedAnalysisContext) {
 export function toStoredDeterministicReadings(context: ComposedAnalysisContext): CheckedAiPayload | null {
   const relations = deterministicRelations(context);
   return relations.length > 0 ? { tasks: [], relations, pairs: [], questions: [] } : null;
-}
-
-function inOriginalText(quote: string | null, reason: string, replyNote: string | null = null): boolean {
-  if (quote === null) return true;
-  if (quote.trim() === '') return false;
-  return reason.includes(quote) || (replyNote !== null && replyNote.includes(quote));
 }
 
 export function toStoredReadings(context: ComposedAnalysisContext, parsed: AnalysisParsedV2): CheckedAiPayload {
