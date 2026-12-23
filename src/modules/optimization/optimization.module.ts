@@ -48,6 +48,7 @@ import { RuleRunRepo } from './rule-run/rule-run.repo';
 import { RuleRunService } from './rule-run/rule-run.service';
 import { UsageRulesThresholdController } from './usage-rules/threshold/usage-rules-threshold.controller';
 import { UsageRulesThresholdService } from './usage-rules/threshold/usage-rules-threshold.service';
+import { UsageCollectorListener } from './usage-rules/collector/usage-collector.listener';
 import { UsageImportListener } from './usage-rules/usage-import.listener';
 import { UsageNegationService } from './usage-rules/usage-negation.service';
 import { UsageRulesSweeper } from './usage-rules/usage-rules.job';
@@ -121,6 +122,7 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     UsageRulesClosingService,
     UsageRulesSweeper,
     UsageImportListener,
+    UsageCollectorListener,
     UsageRulesThresholdService,
   ],
   exports: [OptimizationApi],

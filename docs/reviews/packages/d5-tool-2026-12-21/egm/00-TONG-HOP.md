@@ -41,3 +41,26 @@ Báo cáo: [17](17-readiness-confirm-0.9.9-codex-sol.md). 5 Critical, 6 Required
 - thao tác gỡ, ghi danh xếp chờ thay vì chờ đồng bộ.
 
 **Chưa có người thứ hai đọc** phần sửa sau lượt 17. Đây là lượt thứ hai trên tối đa ba; phần này được kiểm lại khi review mã R1.
+
+## Lượt 18 — readiness §10.3, lượt sửa R2 (23/12/2026, Codex `gpt-6.2-sol` high)
+
+Báo cáo: [18](18-readiness-spec-0.9.10-codex-sol.md). Kết luận NOT READY. Điều phối đối chiếu trên mã `68adb17` rồi sửa §10.3:
+
+| Điểm | Xử lý |
+| --- | --- |
+| Khôi phục từ `.blocked` có thể nhận kết quả cũ | Nhận lỗi, chọn cách gọn hơn: đọc `.blocked` luôn ra `STOPPED`, `epoch` khác, chưa kiểm loại. Mọi nơi ghi tự đúng, không cần luật riêng |
+| Gỡ khi thiếu `R` | Nhận. Hook và statusLine khôi phục từ chính lệnh đang cài; telemetry không đủ thông tin thì để nguyên và cảnh báo |
+| Danh sách công cụ của lô gửi, lưu lựa chọn, kết quả `verify_now()` khi ghi danh, báo cáo thật trùng tên mẫu, thứ tự tín hiệu dừng, `setup.ps1` | Nhận |
+| Lỗi đọc credential phải ra `local_runtime_failure` | Không nhận: mã riêng `credential_unreadable` rõ hơn cho người dùng |
+| VD và MUT có thể xanh giả | Nhận hết, viết lại VD-49 → VD-62, tách MUT-46, thêm MUT-47 |
+| `origin/dev` còn bản 0.9.9 | Hết khi PR tài liệu merge |
+
+## Lượt 19 — xác nhận hẹp §10.3 (23/12/2026, Codex `gpt-6.2-sol` high)
+
+Báo cáo: [19](19-readiness-confirm-0.9.10-codex-sol.md). Kết luận NOT READY. Điều phối đối chiếu trên mã, sửa §10.3:
+
+- **Nhận:** ghi trạng thái cấm trước khi xóa credential; câu trả lời cấm của lần gửi thử cũng áp theo bảng; 422 chỉ ghi khi đang `ACTIVE`; nhả `state.lock` trước khi dừng bộ nhận; khóa nút trả lời khi có thao tác chờ; hook không chắc là của mình thì để nguyên; `consent set` chỉ lưu; bổ sung VD-50, VD-50b, VD-61 (f), MUT-39, MUT-46.
+- **Không nhận — dấu hoàn tất bước `data`:** `R` không còn trên đĩa thì không còn dữ liệu để mất; credential chỉ được giữ lại khi trạng thái cho thấy nó thuộc bản cài khác.
+- **Không nhận — bằng chứng nguồn gốc cho báo cáo mẫu:** báo cáo thật chỉ trùng khi người dùng tự đặt `output_name` đúng cả mẫu giờ UTC; bản mới đã cấm tên này.
+
+**Chưa có người thứ hai đọc** phần sửa sau lượt 19 (hai lượt đã dùng trên tối đa ba); kiểm lại khi review mã R2.

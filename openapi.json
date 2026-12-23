@@ -85717,7 +85717,7 @@
         },
         "responses": {
           "200": {
-            "description": "The answer for each day of the batch: accepted, unchanged (the same or an older build is already kept) or rejected with the reason. Of two builds of a day the later one wins.",
+            "description": "The answer for each day of the batch: accepted (counts or coverage improved), unchanged (kept counts and coverage already cover what was sent) or rejected with the reason. For each (registration, tool, day) the server keeps the highest counts received.",
             "content": {
               "application/json": {
                 "schema": {
@@ -85828,6 +85828,27 @@
                       "error": {
                         "code": "DEVICE.COLLECTION_STOPPED",
                         "message": "Collection from this machine was stopped.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The machine was re-acknowledged after the batch was built (DEVICE.ACCEPT_WINDOW_CHANGED).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DEVICE.ACCEPT_WINDOW_CHANGED": {
+                    "summary": "The acceptance window of this machine has moved forward since the batch was built.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEVICE.ACCEPT_WINDOW_CHANGED",
+                        "message": "The acceptance window of this machine has moved forward since the batch was built.",
                         "requestId": "req_example"
                       }
                     }
@@ -153387,7 +153408,12 @@
           "generatedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the tool built the batch; of two builds of a day, the later one wins."
+            "description": "When the tool built the batch; kept as the latest build instant seen for each day."
+          },
+          "acceptFromAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The acceptFromAt returned by GET /device-session that the tool used to build this batch."
           },
           "days": {
             "minItems": 1,
@@ -153425,7 +153451,7 @@
             }
           }
         },
-        "required": ["generatedAt", "days"],
+        "required": ["generatedAt", "acceptFromAt", "days"],
         "additionalProperties": false
       },
       "AiUsageBatchResponseDto": {

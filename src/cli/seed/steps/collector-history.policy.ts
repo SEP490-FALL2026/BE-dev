@@ -45,10 +45,17 @@ export function dayValue(
   return { coverage: 'COVERED', responses, totalTokens: responses * 1200 };
 }
 
-export function historyUsageBody(machine: DemoDevice, run: CollectorRun, generatedAt: Date, timeZone: string) {
+export function historyUsageBody(
+  machine: DemoDevice,
+  run: CollectorRun,
+  generatedAt: Date,
+  timeZone: string,
+  acceptFromAt: string,
+) {
   const currentDay = businessDateAt(generatedAt, timeZone);
   return {
     generatedAt: generatedAt.toISOString(),
+    acceptFromAt,
     days: run.dates.map((date) => ({
       date,
       tools: (machine.tools ?? []).map((tool) => {

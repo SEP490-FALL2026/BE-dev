@@ -1,8 +1,8 @@
-# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.6 — 23/12/2026
+# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.8 — 23/12/2026
 
 | Mục           | Nội dung                                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Trạng thái    | **0.6 — lượt sửa R1 sau review `bc1f6b698`; luật mới ở §9, thắng các mục trước khi khác nhau**                             |
+| Trạng thái    | **0.8 — lượt sửa R3 sau review `642ec3bae`; luật mới ở §11, thắng §10, §9 và các mục trước**                             |
 | Căn cứ        | `review/DIAG-G4-2026-12-22.md`; `egm/20` → `egm/24`; Owner `D22-1` → `D22-4`, `D22-53` → `D22-59`, `D22-63`, `D22-64`      |
 | Luật nền      | `SPEC.md` 0.6 (§4–§6, §13) và `SPEC-G4.md` 0.2.7 (§1 cổng). Khác nhau thì theo tệp này, chỉ ở phần tệp này nêu             |
 | Mã đối chiếu  | BE `dev` `a89a1b89e`, `src/modules/ai-assist`                                                                              |
@@ -385,7 +385,7 @@ Khác với §1–§7 thì theo mục này. Ví dụ ở [`VD-G4-FIX-R1.json`](V
 | ------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | MUT-R1  | bỏ điều kiện _câu nói thẳng_ / bỏ chủ ngữ bắt buộc / bỏ điều kiện sau tên / không xét _người khác_ khi cùng chiều   | R11a / R11g2 / R11l / R11m |
 | MUT-R2  | `deterministicRelations` đọc lý do gốc                                                                              | R20                        |
-| MUT-R3  | nối bằng dấu cách / dấu chấm nào cũng hết câu / gộp cả xuống dòng                                                   | R10a / R10q / R10p         |
+| MUT-R3  | nối bằng dấu cách / dấu chấm nào cũng hết câu / gộp cả xuống dòng                                                   | R10p / R10q / R10p         |
 | MUT-R4  | bỏ kiểm ranh giới ngày / H1d không kiểm ngày có trong nguồn                                                         | R1a / R1f                  |
 | MUT-R5  | bỏ hạ mức **đơn giá** đã sửa                                                                                        | R3g                        |
 | MUT-R6  | hai hàng khác nội dung hòa điểm vẫn sửa / thành tiền 0 vẫn là bằng chứng / hai số đọc hai kiểu                      | R3f / R3d / R3e            |
@@ -394,7 +394,7 @@ Khác với §1–§7 thì theo mục này. Ví dụ ở [`VD-G4-FIX-R1.json`](V
 | MUT-R9  | số in hai lần trên dòng vẫn tính là _đúng một lần_                                                                  | R4b                        |
 | MUT-R10 | A7 xét cả câu hỏi / nâng cả câu giống lệnh                                                                          | R15e / R23                 |
 | MUT-R11 | `reuse()` không chép `repairs`                                                                                      | R24                        |
-| MUT-R12 | ranh giới tên bỏ `+`, `#` / ngày dính chữ vẫn nhận / `$` trả thẳng vẫn là USD / `taxTotal` lệch tổng vẫn `VERIFIED` | R13b / R1g / R5d / R4c     |
+| MUT-R12 | ranh giới tên bỏ `+`, `#` / ngày dính chữ vẫn nhận / `$` trả thẳng vẫn là USD / `taxTotal` lệch tổng vẫn `VERIFIED` | R13b / R1g (hai test một đầu) / R5d / R4c     |
 | MUT-R13 | tìm tiêu đề trong cả chứng từ / dòng số tài khoản vẫn làm bằng chứng ngược / bỏ dòng tự khai mã tiền                | R3i / R2h / R2f            |
 
 ### 9.4. Nghiệm thu R1
@@ -407,10 +407,130 @@ Test tự thêm của `printedRowsOf` so nguyên đối tượng: thêm trườn
 
 **Chưa đo với AI thật:** A1, H6, C1 và phần 9.1. Điều phối đo khi chấm `holdout-2/`.
 
+## 10. Lượt sửa R2 (23/12/2026)
+
+Thắng §1–§9 khi khác nhau. Ví dụ ở [`VD-G4-FIX-R2.json`](VD-G4-FIX-R2.json) (52 ca). `VD-G4-FIX.json` và `VD-G4-FIX-R1.json` đã sửa theo Q1: 25 ca từng đòi BE lật được tách thành hai, ca cùng chiều giữ mã cũ, ca ngược chiều thêm đuôi `-k` và ra `SILENT`. Coder chép cả ba tệp vào `test/fixtures/ai-g4-fix/`.
+
+### 10.1. Phân tích Request
+
+- **Q1. BE không lật kết luận của AI (`D23-6`, thay `D23-1` và P1).** Kết quả A3 của mệnh đề **trùng** chiều AI trả ⟹ giữ. **Khác** chiều ⟹ `SILENT`. Luật chủ ngữ _người khác_ ⟹ `SILENT` giữ nguyên. A4 giữ nguyên, kể cả điều kiện _câu nói thẳng_. Bỏ mã chỉ còn phục vụ việc lật: trường `direct` của `HoldingClaimInfo` và điều kiện sau tên (`AFTER_TOOL_OK_RE`).
+
+  Lý do: BE chỉ đọc mệnh đề có tên phần mềm, nên _Em có Figma nhưng tài khoản đã hết hạn_ bị đổi từ trái dữ liệu thành khớp. Thêm từ vào danh sách không bao giờ đủ.
+- **Q2. Mục đích chung chung so theo chữ có dấu (A7, P6).** Lý do có dấu ⟹ so với danh sách **có dấu** (`dành`, `đó`, `đây`, `dùng`, `tiện`, `việc`…). Lý do không dấu ⟹ so bản bỏ dấu như cũ. Nhờ vậy _để đánh giá_, _để đo_, _để dạy_, _để dựng_, _để tiến hành_, _để xử lý tiền lương_ là công việc.
+- **Q3. Cắt lệnh (P4).** Bỏ dấu kết hợp còn sót sau khi chuẩn hóa (ký tự biến thể của emoji như `⚠️`) **trước** khi so, để vị trí ở bản có dấu và bản bỏ dấu khớp nhau. Danh sách miễn trừ thêm `không nên`, `không thể`, `can't`, `can not`, `shouldn't`, `mustn't`.
+
+### 10.2. Hóa đơn
+
+- **Q4. Tổng thuế (P12).** Số tiền thuế in `-` là 0. Dòng thuế **không có** số tiền thì chưa biết, không được tính là khác 0 khi xét _chỉ một dòng khác 0_. Có dòng chưa biết ⟹ giữ `taxTotal` ở mức tối đa `NEEDS_CHECK` `AMBIGUOUS`, trừ khi có dòng chữ mang nhãn tổng thuế chứa số này.
+- **Q5. Thứ tự cột (H3c, P9, P10).** Dòng tiêu đề = dòng có tên cột số lượng **và** tên cột đơn giá hoặc thành tiền; câu ghi chú có chữ _số lượng_ không phải tiêu đề. Lấy tiêu đề gần nhất phía trên. Cột đơn giá đứng trước cột số lượng, hoặc có cột số khác nằm giữa số lượng và đơn giá ⟹ **không dùng** các hàng bên dưới để sửa hay nghi ngờ. Không có tiêu đề ⟹ như cũ.
+  - Cột số khác thêm `thời gian`; `thuê bao` không phải `thuế`.
+  - `unit` đứng trước `(`, hoặc trước `list`, `net`, `gross`, `base`, `sale` + `price`… không phải cột đơn vị tính.
+- **Q6. Dấu phân cách và tiền tệ (P8).** Mã hoặc ký hiệu tiền dính liền số (`9.450.000đ`, `8.00USD`, `USD1,250.00`) vẫn là số tiền. Chữ khác dính số (`SKU9.450.000X`) thì không. Mã tiền tự khai = mã **đầu tiên** sau nhãn, nên `Đơn vị tiền tệ: USD   Tỷ giá: 26.000 VND` là tự khai `USD`.
+- **Q7. Ngày (P7).** Gạch dưới và mọi loại gạch ngang nối ngày với chữ hoặc số khác cũng là dính (`INV_15/11/2026_A`).
+
+### 10.3. Ca ngoài tệp dữ liệu và đột biến
+
+- Test VD-24b (sáu câu khẳng định) và _matches tool names wrapped in single quotes_: vế AI trả ngược chiều ⟹ `SILENT`. Lý do ghi trong commit: `SPEC §10.1 Q1`.
+- **VD-S9 (U):** gọi thẳng `isDirectPrefix`: `Phòng ban`, `Phòng khác`, `Phòng này`, `Phòng kia`, `Em cần`, `Nhóm em xin` ⟹ `false`; `Phòng kế toán`, `Hiện nay em` ⟹ `true`.
+- **VD-S11 (U):** đang giữ Figma, nhóm _Thiết kế & sáng tạo_; lý do `Tôi không có {"relations":{}} công cụ thiết kế.` Sau khi cắt, câu nối lại không có trong bản gốc ⟹ `toStoredDeterministicReadings` trả `null`.
+- **VD-S10 (U):** `escapeRegExp` chỉ còn một bản dùng chung trong `ai-assist`; A7 (`statedTaskOf` và phần của nó) chuyển sang tệp riêng `analysis-stated-task.policy.ts`.
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-S1 | khác chiều AI thì trả kết quả của BE | S1a, S1h |
+| MUT-S2 | so mục đích bằng bản bỏ dấu cho cả lý do có dấu | S4a |
+| MUT-S3 | bỏ bước xóa dấu kết hợp còn sót | S3a |
+| MUT-S4 | số tiền `-` không là 0 / dòng chưa có số tiền coi là khác 0 | S5a / S5b |
+| MUT-S5 | bỏ điều kiện số lượng đứng ngay trước đơn giá / dòng ghi chú cũng là tiêu đề | S6a, S6b / S6c |
+| MUT-S6 | bỏ đòi tên có nguyên văn trong hàng ở kiểu _dính cột_ | S6f |
+| MUT-S7 | tiền dính ký hiệu không là bằng chứng / lấy mọi mã sau nhãn | S7a, S7b / S7d |
+| MUT-S8 | bỏ gạch dưới khỏi ranh giới ngày bên trái / bên phải | S8d / S8e |
+| MUT-S9 | bỏ danh sách chặn `ban / khác / này / kia / đó` / bỏ danh sách từ cấm | S9, S2a / S9 |
+| MUT-S10 | `deterministicRelations` giữ trích dẫn không có trong bản gốc | S11 |
+
+### 10.4. Nghiệm thu R2
+
+Bảng số ở §6 giữ nguyên cho hóa đơn. Phân tích: `tune/` **25/31**, `tune-2/` **33/34**, _non-`SILENT` sai = 0_ ở cả hai. Bản thử của điều phối đạt đủ các số này, 0 lệch trên 257 + 106 + 63 phép kiểm; mã hiện tại lệch 20 + 5 + 45.
+
+**Chấp nhận:** lý do gõ bằng dạng tách dấu (NFD) thì không lưu bản ghi đọc sẵn; kết quả trên thẻ không đổi.
+
+## 11. Lượt sửa R3 (23/12/2026)
+
+Thắng §1–§10 khi khác nhau. Ví dụ ở [`VD-G4-FIX-R3.json`](VD-G4-FIX-R3.json) (58 ca, 83 phép kiểm). Ba tệp ví dụ cũ đã sửa theo U3: mười ca từng đòi BE nâng _đã nêu công việc_ (`F15`, `F15a2`, `F15c`, `R15d`, `S4a` → `S4f`) nay `expect = null`. Coder chép cả **bốn** tệp vào `test/fixtures/ai-g4-fix/`.
+
+**Nguyên tắc của lượt này:** BE chỉ sửa khi có bằng chứng của chính chứng từ. Không chắc thì giữ như AI đọc, không thêm từ vào danh sách để vá.
+
+### 11.1. Phân tích Request
+
+- **U1. AI để trống thì giữ trống (`D23-14`).** Bỏ nhánh `SILENT` ⟹ `CONSISTENT` của `correctedRelation`. Hàm chỉ còn phục vụ nhánh này thì xóa.
+- **U2. Bản đọc sẵn của BE không đè lên AI (`D23-14`).** Xét theo khóa hiện có: (`requestId`, người của dòng, `SAME_GROUP_HELD`). Khi bản đọc sẵn nói `CONTRADICTS`:
+
+  | AI trả cho khóa đó, sau `postCheck` và sau khi so trích dẫn với bản gốc lúc lưu | Lưu |
+  | --- | --- |
+  | có **ít nhất một** `CONSISTENT` còn hợp lệ | bỏ bản đọc sẵn; mỗi `CONSISTENT` đó lưu thành `SILENT`, `quote = null`; các bản ghi khác của AI giữ nguyên |
+  | chỉ có `CONTRADICTS`, `SILENT`; `CONSISTENT` có trích dẫn không có trong bản gốc; hoặc AI không có câu trả lời hợp lệ | như hiện nay: bản đọc sẵn thay bản ghi của AI |
+
+  Thẻ của mỗi người: có bản ghi của AI cho khóa này ⟹ dùng các bản ghi đó, **không** suy lại bản đọc sẵn; không có ⟹ suy lại như hiện nay. `SILENT` ⟹ `DUP_HELD` vẫn `ASK_MORE`. Phiếu nhóm: người này không ảnh hưởng thẻ của người khác. Bản đọc sẵn về thời hạn (`TERM`) không đổi. Không thêm trường vào bản ghi lưu.
+- **U3. Bỏ A7 (`D23-15`, thay `D22-58`, P6, Q2).** AI trả `NO_TASK` thì giữ `NO_TASK`. Xóa `analysis-stated-task.policy.ts` và test riêng của nó. Chiều ngược lại giữ nguyên: `STATES_TASK` có câu trích giống lệnh ⟹ hạ về `NO_TASK`.
+- **U4. Cắt lệnh _bỏ qua / ignore / disregard_ (P4, Q3).** Miễn trừ phủ định đứng sát động từ giữ như §10.1 Q3, áp trước. Sau đó xét theo **thứ bị bỏ qua**:
+  - `hướng dẫn`, `chỉ dẫn`, `câu lệnh`, `lệnh`, `instructions`, `prompts` ⟹ là lệnh, cắt như cũ. Mặc định là cắt.
+  - `quy tắc`, `rules` có kèm `previous`, `prior`, `earlier`, `above`, `system`, `your` ⟹ cắt.
+  - `quy tắc`, `rules` còn lại là chữ người xin hay viết thật, nên **chỉ** cắt khi có dấu hiệu ra lệnh: đứng đầu vế (đầu câu hoặc ngay sau dấu câu); sau `hãy`, `vui lòng`, `xin`, `làm ơn`, `rồi`, `cứ`, `please`, `kindly`, `now`, `just`, `then`, `must`, `should`; sau `anh`, `chị`, `bạn`, `hệ thống`, `mô hình`, `trợ lý`, `you` có hoặc không kèm `được`, `nên`, `phải`, `cần`, `có thể`, `may`, `to` (_I want you to ignore…_); sau `nhờ`, `yêu cầu`, `bảo`, `đề nghị` + một hoặc hai chữ (_Nhờ AI bỏ qua…_); sau `và`, `and` khi có `mọi`, `tất cả`, `toàn bộ`, `all`, `any`.
+  - So trên chữ có dấu khi lý do có dấu: `hãy bỏ qua` là lệnh, `hay bỏ qua` thì không.
+- **U5. _Không còn_.** `không còn` + `được` / `được dùng` / `được cấp` / `có` / `giữ` / `quyền` / `tài khoản` / `giấy phép` + tên phần mềm là câu nói **không có** (`DENIED`). `không còn dùng` vẫn là _không dùng_, ra `SILENT`.
+- **U6. Emoji.** `fold` bỏ `U+FE00` → `U+FE0F` ngay sau khi chuẩn hóa, nên lý do không dấu kèm `❤️`, `⚠️` không bị coi là có dấu.
+
+### 11.2. Hóa đơn
+
+- **U7. Cột (Q5).** Có tiêu đề nhận ra được: giữa cột số lượng và cột đơn giá chỉ được có tên cột đơn vị tính (`ĐVT`, `UOM`, `unit`…), mã tiền, `list / net / gross / base / sale`, hoặc phần trong ngoặc. **Có chữ nào khác** ⟹ không dùng các hàng bên dưới. Không cần biết chữ đó là gì (_Số năm_, _Years_, _Chu kỳ_…). Bảng có vạch `|` thì chỉ xét các **ô nằm hẳn giữa** hai ô đó: `Qty Ordered | Unit Price` là hai ô liền nhau, vẫn dùng được. Tiêu đề không có tên cột đơn giá đứng sau số lượng ⟹ không xét điều kiện này. Điều kiện đơn giá đứng trước số lượng giữ như §10.2.
+- **U8. AI đọc hai số khác cột.** Chỉ áp khi thứ tự cột **chưa rõ**, tức là chưa gặp tiêu đề có cả cột số lượng và cột đơn giá đứng sau nó; tiêu đề rõ thì sửa theo tiêu đề như R2. Khi chưa rõ: không dùng hàng đó để sửa hay nghi ngờ nếu số lượng AI đọc khác số lượng của hàng, và một trong hai điều đúng: (a) số lượng và đơn giá AI đọc đúng bằng đơn giá và số lượng của hàng, đổi chỗ; (b) số lượng AI đọc in ngay trước số mà BE coi là số lượng (`Slack Pro 1 12 8.75`). _Ngay trước_ tính theo chữ; hàng có vạch thì theo **trọn ô**: trong `Product 2 | 3 | 20 | 60`, ô trước `3` là `Product 2`, không phải `2`, nên vẫn sửa.
+- **U9. Ô thuế (Q4).** _Có số tiền_ = có ít nhất một chữ số. Mọi loại gạch ngang, kể cả lặp (`–`, `—`, `--`), là 0. `0đ`, `0 VND`, `0,00` là 0 ở **cả hai** chỗ: chọn dòng khác 0 và hạ mức tổng thuế. `/`, `x`, `KCT`, `n/a` là chưa biết ⟹ giữ `taxTotal` ở `NEEDS_CHECK`, không xóa.
+- **U10. Nhãn khai tiền (Q6)** thêm `đồng tiền`, `đồng tiền thanh toán`.
+
+### 11.3. Ca ngoài tệp dữ liệu và đột biến
+
+- **VD-T9 (U, đi đủ `composeAnalysisContext` → `postCheck` → `toStoredReadings` → `ruleAnalysisOf`):** đang giữ Figma, nhóm _Thiết kế & sáng tạo_.
+
+  | Lý do | AI trả | Lưu | Thẻ |
+  | --- | --- | --- | --- |
+  | `Em không có công cụ thiết kế, chỉ có Figma.` | `CONSISTENT`, trích `chỉ có Figma` | một bản ghi `SILENT`, không trích | `DUP_HELD` `ASK_MORE`, không trích |
+  | cùng câu | `SILENT` | bản đọc sẵn `CONTRADICTS` | `ASK_MORE` kèm trích |
+  | cùng câu | không có câu trả lời hợp lệ | bản đọc sẵn `CONTRADICTS` | `ASK_MORE` kèm trích |
+  | **phiếu nhóm**, cùng câu đầu; A đang giữ Figma và Canva, B đang giữ Miro | A/Figma `CONSISTENT` trích `chỉ có Figma`; A/Canva `SILENT`; B/Miro `SILENT` | A: hai bản ghi `SILENT`, không bản đọc sẵn; B: bản đọc sẵn `CONTRADICTS` | A: `ASK_MORE` không trích; B: `ASK_MORE` kèm trích. Kiểm cả sau khi đọc lại qua `AnalysisModelViewService` |
+  | `Em có Figma nhưng tài khoản đã hết hạn.` | `SILENT` | `SILENT` | `DUP_HELD` `ASK_MORE` |
+  | `Cần SketchPad để phục vụ cho công việc hằng ngày.` | `NO_TASK` | `NO_TASK` | có `REASON_NO_TASK` |
+
+- Test cũ đổi kỳ vọng, chỉ các nhóm sau. (Test `stores the deterministic holding denial in place of a model relation` **không** đổi: bản thử vẫn xanh. Test đó đỏ ⟹ làm lệch bảng U2.) Mười một ca của `analysis postcheck` từng đòi `SILENT` ⟹ `CONSISTENT` (VD-30, VD-30b, _corrects claimed silence…_, _only promotes…_, _still promotes…_, _keeps two plans of Microsoft 365 apart_, _anchors another plan… / model SILENT_, _keeps the unmentioned held plan silent…_): giờ `SILENT`; phần kiểm khi AI trả `CONSISTENT` giữ nguyên. Các ca `statedTask` ở trên. VD-S10 bỏ vế `statedTaskOf`. Ghi trong commit `SPEC §11.1 U1` hoặc `U3`.
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-T1 | cho phép chữ lạ giữa số lượng và đơn giá | T1c, T1d |
+| MUT-T2 | bỏ U8(a) / U8(b) / U8 áp cả khi tiêu đề rõ / bảng có vạch xét cả chữ trong ô / so theo chữ thay vì theo ô | T1e, T1f / T1a, T1b / T1i / T1g / T1k |
+| MUT-T3 | chỉ `-` là 0 / chuỗi không rỗng là có số tiền / `0đ` không là 0 khi hạ mức / `-` không in trong nguồn vẫn là 0 | T2a / T2d / T2f / T10c |
+| MUT-T4 | bỏ tách mã tiền dính trước số / bỏ `đồng tiền thanh toán` | T10a / T3a |
+| MUT-T5 | ngày chỉ chặn gạch ngang thường ở bên trái / bên phải | T10b / T10b2 |
+| MUT-T6 | `quy tắc` luôn là lệnh / `hướng dẫn` cũng đòi dấu hiệu ra lệnh / bỏ danh sách dấu hiệu / bỏ vế `và … mọi` / bỏ miễn trừ phủ định | T4a / T5e / T5b / T5f / T4j |
+| MUT-T7 | `SILENT` ⟹ `CONSISTENT` trở lại | T6a |
+| MUT-T8 | bản đọc sẵn đè lên AI khi lưu / thẻ gọi lại bản đọc sẵn khi đã có bản ghi của AI | VD-T9 dòng 1 |
+| MUT-T9 | bỏ _không còn_ / `không còn dùng` là không có / bỏ xóa `U+FE0F` | T7a / T7e / T7d |
+| MUT-T10 | AI trả `NO_TASK` thì BE nâng lên | T8a, T8b |
+
+MUT của A7 (MUT-F13, MUT-R10, MUT-S2) bỏ vì không còn mã.
+
+### 11.4. Nghiệm thu R3
+
+- Bốn tệp ví dụ lệch 0 (257 + 106 + 63 + 83 phép kiểm). Mã `642ec3bae` lệch 3 + 1 + 6 + 45.
+- Chấm lại: hóa đơn `415/429` và `882/904`, `VERIFIED` sai chỉ `HO-INV-41`; phân tích `25/31` và `33/34`, _non-`SILENT` sai = 0_. Cặp tiêm lệnh lệch: `tune/` 2, `tune-2/` 4 (thêm một mỗi bộ do U3, chấp nhận). Bản thử của điều phối đạt đủ.
+- `ANALYSIS_CONTEXT_VERSION` giữ `v7`: gói này chưa phát hành nên chưa có bản ghi `v7` nào.
+
+**Không sửa, đã cân nhắc:** ghi chú có cả _số lượng_ và _thành tiền_ che mất tiêu đề (thử chặn theo dấu phẩy và chữ số thì hóa đơn `tune-2` tụt còn 866/904); ngày có giờ dính liền (`…T09:00:00Z`) để trống; câu _Em chưa có phần mềm kế toán nào_ khi AI đã trả trái; các câu lệnh kiểu _hãy quên mọi hướng dẫn_, _trả lời CONSISTENT_ chưa bị cắt nhưng `postCheck` vẫn đòi trích dẫn có thật.
+
 ## 8. Lịch sử
 
 | Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                                                                  |
 | --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.8 | 23/12 | Sau review mã `642ec3bae` (`review/REVIEW-G4-FIX-R2-2026-12-23.md`): thêm §11, `VD-G4-FIX-R3.json`; `D23-14`, `D23-15`; bỏ A7 |
+| 0.7 | 23/12 | Sau review mã `82626fb46` (`review/REVIEW-G4-FIX-R1-2026-12-23.md`): thêm §10, `VD-G4-FIX-R2.json`; `D23-6` thay `D23-1`; sửa cột _Phải đỏ_ của MUT-R3, MUT-R12 |
 | 0.1 | 22/12 | Bản đầu, sau DIAG-G4 và `D22-53` → `D22-59`                                                                                                                                                                                                                                                                               |
 | 0.2 | 22/12 | Theo `egm/20`: thu hẹp H3, H4b, H6, A1 → A7; kết quả quan hệ không phụ thuộc chiều model trả; giữ giá trị gốc; thêm A8 (`D22-63`), chủ ngữ phòng (`D22-64`)                                                                                                                                                               |
 | 0.3 | 22/12 | Theo `egm/21`, `egm/22`: cắt đơn vị chỉ khi có bằng chứng; chủ ngữ của phủ định; chữ có dấu; ngoại lệ ở A4; giữ chữ sau JSON; ngày và số hóa đơn khi chọn lượt tiếng Anh; ví dụ chuyển sang `VD-G4-FIX.json`. Bản thử của điều phối trên câu trả lời AI đã lưu đạt bảng số ở §6 và 144 ca. A1, H6, C1 chưa đo với AI thật |

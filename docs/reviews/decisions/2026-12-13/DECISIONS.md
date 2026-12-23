@@ -505,5 +505,15 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D23-3 | Đợt 6: dời lát C (thuê bao, gia hạn) sau demo hay không | **Không dời, làm hết trước 30/12** (giữ `D22-66`, khác khuyến nghị). FE phải đổi và test 7 màn cùng hạn. |
 | D23-4 | Bước chính sách `1.3` _Đánh giá phần mềm mới_ không còn nơi dùng | **Bỏ.** |
 | D23-5 | API chấp nhận đề xuất phần mềm nhận hai loại | **Giữ một API, khai rõ Swagger** (khác khuyến nghị). Kiểm lại sau khi hỏi: Swagger đã khai đủ thân; chỉ thêm hai ví dụ. |
+| D23-6 | AI Gói 4: AI và luật chữ của BE đọc cùng câu ra hai nghĩa ngược nhau (thay `D23-1`, phần còn lại của `D22-55`) | **BE không lật nữa, để trống**; thẻ nhắc người duyệt hỏi thêm. Đo trên câu trả lời AI đã lưu: bộ chỉnh 27/31 còn 25/31 và 34/34 còn 33/34, phần mất đều thành để trống, không có kết luận sai. Luật: `SPEC-G4-FIX.md` 0.7 §10. |
+| D23-7 | Tool: cửa sổ điều khiển cao hơn màn hình, mục _Quyền thay đổi máy_ bị khuất | **Cửa sổ co theo màn hình và cuộn được; câu hỏi lần đầu là hộp thoại riêng** _Có / Không / Để sau_. |
+| D23-8 | Tool: báo cáo **mẫu** do app tự tạo chặn việc gỡ cài đặt | **Tệp mẫu không phải dữ liệu**, gỡ bình thường. Báo cáo thật giữ luật cũ. |
+| D23-9 | Tool: lựa chọn công cụ khi ghi danh | **Giữ lựa chọn đang có.** Không bao giờ thu rộng hơn điều người dùng đã chọn. |
+| D23-10 | Tài khoản khẩn cấp: thuê bao không còn ai dùng, chỉ còn seat khẩn cấp; IT muốn hủy (hoặc bỏ dòng) mà hệ thống từ chối | **Cho hủy, seat tự kết thúc** đúng ngày hết kỳ, người phụ trách nhận thông báo. Còn nhu cầu khác thì vẫn chặn. Luật: SPEC khẩn cấp 0.9.3 §5.4-A. |
+| D23-11 | Tài khoản khẩn cấp: thuê bao đã bị đánh dấu hết hạn, IT ghi gia hạn trễ | **Chuyển cả seat khẩn cấp sang kỳ mới**, như quyền của nhân viên. Đã tự tắt hoặc chọn dòng khác thì không nối lại. §5.4-B. |
+| D23-12 | Số liệu nền ngân sách năm gọi seat khẩn cấp là seat trống | **Tách thành mục riêng** (số seat, số tiền); tổng tiền không đổi. §5.4-E. |
+| D23-13 | GAP-1 của Bảo: thêm mốc ngày mở sổ seat khi kiểm sức chứa | **Duyệt**, ghi vào SPEC §2.2. Quyền thường thiếu cùng mốc từ trước ⟹ backlog 153. |
+| D23-14 | AI Gói 4: ngoài việc lật, BE còn tự ra kết luận ở hai chỗ (AI để trống thì ghi _khớp_; bản đọc sẵn đè _trái_ lên _khớp_ của AI) | **Áp `D23-6` cho cả hai: để trống**, thẻ vẫn nhắc hỏi thêm. Điểm chấm lại không đổi. SPEC-G4-FIX 0.8 §11.1 U1, U2. |
+| D23-15 | AI Gói 4: BE tự nâng _chưa nêu công việc_ thành _đã nêu_ (thay `D22-58`) | **Bỏ luật tự nâng.** AI nhầm thì người duyệt chỉ thấy thừa một lời nhắc. §11.1 U3. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

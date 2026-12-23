@@ -3,6 +3,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
+import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
 import { GhostSeatSeatStateRepo } from '../ghost-seat/ghost-seat-seat-state.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
@@ -34,6 +35,7 @@ import {
   type SourceVerdict,
 } from './usage-gates.policy';
 import { UsageNegationService } from './usage-negation.service';
+import { UsageRulesRepo } from './usage-rules.repo';
 import type { LeaveSpan, UsageApplicationContext, UsageRunContext } from './usage-rules.types';
 
 const SYSTEM = { kind: 'SYSTEM' } as const;
@@ -85,6 +87,8 @@ export class UsageRulesSeatService {
     private readonly seatStates: GhostSeatSeatStateRepo,
     private readonly negation: UsageNegationService,
     private readonly periods: SubscriptionPeriodApi,
+    private readonly rules: UsageRulesRepo,
+    private readonly usage: UsageEvidenceApi,
   ) {}
 
   async assess(run: UsageRunContext, app: UsageApplicationContext, seat: RuleSeat): Promise<void> {
@@ -104,7 +108,20 @@ export class UsageRulesSeatService {
       exemptUntil: run.exemptions.get(seat.chainRootId) ?? null,
       liveRevocation: seat.liveRevocation !== null,
     });
-    const outcome = await this.runner.run((tx) => this.judge({ tx, run, app, seat, gate, usableOn, leaves }));
+    const outcome = await this.runner.run(async (tx) => {
+      await this.rules.lockUsageEvidence(tx, [{ applicationId: app.applicationId, employeeId: seat.employeeId }]);
+      const evidence = await this.usage.evidenceFor(
+        { applicationId: app.applicationId, employeeIds: [seat.employeeId], asOf: run.today },
+        tx,
+      );
+      const freshApp: UsageApplicationContext = {
+        ...app,
+        evidence,
+        verdict: verdictOfSources(evidence.sources),
+      };
+
+      return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves });
+    });
     if (outcome.skip) {
       run.tally.skip({
         subjectType: 'ASSIGNMENT',

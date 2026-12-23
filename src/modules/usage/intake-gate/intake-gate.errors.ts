@@ -21,3 +21,11 @@ export class DeviceToolStatusNotAcknowledgedError extends Error {
     this.name = 'DeviceToolStatusNotAcknowledgedError';
   }
 }
+
+/** The registration was re-acknowledged after the tool built this batch, moving the acceptance window forward. */
+export class DeviceAcceptWindowChangedError extends Error {
+  constructor() {
+    super('The acceptance window of this machine has moved forward since the batch was built.');
+    this.name = 'DeviceAcceptWindowChangedError';
+  }
+}
