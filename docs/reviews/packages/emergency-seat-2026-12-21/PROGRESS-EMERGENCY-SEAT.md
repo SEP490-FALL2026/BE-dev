@@ -88,6 +88,7 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - Bản sửa `4de5b1eee7dcb8a61a95228c3d0d6712068c3d80` chạy [CI 51076725514](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51076725514) và [nightly 51076734392](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51076734392). HTTP contract, E2E smoke và integration in-band đã xanh lúc ghi nhận.
 - Checkpoint `3023977bdc63a76b9d603cb5dd3bab43d6083077` chạy [CI 51079946125](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51079946125) và [nightly 51079955717](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51079955717). Cả hai phát hiện fixture hồ sơ nghỉ việc cần kỳ vọng thêm `EMERGENCY_ACCOUNT_HOLDER`. Hai assertion đã được cập nhật và suite qua trên PostgreSQL 17.
 - Nhánh lấy hai commit #303 và #309 từ `dev` bằng cherry-pick. #303 cung cấp phiên bản phụ thuộc mà bản sửa seed #309 sử dụng.
+- Checkpoint E7 `6dc3439e88091260afae5af82c89642de63e27d9` chạy [CI 51222459683](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222459683) và [nightly 51222465127](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222465127). Kết quả của commit mới nhất có trong [Actions của nhánh](https://github.com/SEP490-FALL2026/BE-dev/actions?query=branch%3Afeat%2Femergency-seat).
 
 ## Hồi quy bổ sung
 
@@ -99,27 +100,34 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - VD-34e qua cả hai thứ tự. Sau commit có hai tác vụ thu hồi và bản quyền mang sang kỳ kế; ca cấp quyền dùng fixture cổng Request có sẵn.
 - VD-37/38 qua 6 lịch PostgreSQL. Hồi quy thu hồi điều chuyển qua 8 ca, đóng hồ sơ điều chuyển qua 6 ca, unit liên quan qua 17 ca.
 - E7 có 695 unit xanh. Lượt seed có job xen kẽ đã kiểm được 6 quyền cá nhân của Google Workspace, 1 khoảng giữ seat, Canva chưa chọn dòng, R58/R59 hoàn tất và hai quyền hết năm theo ngày nghiệp vụ. Hai ca VD-3 và VD-12 của `seed-rerun` đã qua trên DB sau lượt khôi phục.
+- Seed PostgreSQL chế độ chuẩn qua ca khôi phục sau lỗi và chạy tiếp seed sạch. `--continue` trả mã 2, số bản ghi nghiệp vụ giữ nguyên. Có 20 hóa đơn, gồm 9 `CONFIRMED`, 9 `SUBMITTED` và 2 `RETURNED`, cùng 15 lượt ghi đè đối chiếu.
+- Hồi quy VD-27b/c/d và VD-37c qua trên PostgreSQL. Các ca VD-20(b/e/f) và VD-21(b/c) kiểm tra quyền cá nhân, nhập thành viên, mất vai và khóa tài khoản.
 
 ## Mutation tests và phần chưa kiểm
 
-Mỗi biến thể dưới đây chạy trên bản sao riêng, với ca xanh trên mã gốc trước khi đổi một hành vi.
+Các nhóm MUT-1 đến MUT-50 và biến thể bắt buộc đã được kiểm trên bản sao riêng. Mỗi lượt chạy mã gốc trước khi đổi một hành vi. Khi runner trả `SETUP_ERROR` do ngoại lệ trực tiếp, đối chiếu tên ca và lỗi PostgreSQL hoặc lỗi nghiệp vụ trong log.
 
-| Biến thể                                             | Ca phát hiện                                                                           |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| MUT-1, MUT-2, MUT-3a, MUT-42 (S1 và S2)              | VD-2(b), VD-18(a), VD-3(b), VD-18(d) và VD-18(c) tương ứng.                            |
-| MUT-5, MUT-6, MUT-6b                                 | VD-1(a), VD-19(a) và VD-19(b).                                                         |
-| MUT-9, MUT-10, MUT-10b                               | VD-10, VD-11 và ca làm tròn VD-10b.                                                    |
-| MUT-11, MUT-12, MUT-12b, MUT-14                      | VD-6(a), VD-13, VD-13b và VD-7.                                                        |
-| MUT-16, MUT-17, MUT-18, MUT-19 (hai chiều)           | VD-4(a), VD-4(d), VD-16 và hai ca VD-9(a/b).                                           |
-| MUT-20, MUT-21, MUT-24, MUT-27, MUT-29               | VD-25, VD-29, VD-6b, VD-10d và VD-31.                                                  |
-| MUT-31, MUT-33, MUT-36, MUT-39                       | VD-34(a), VD-34c, VD-37b và VD-36c.                                                    |
-| MUT-44 (dòng kế chưa mở), MUT-49                     | VD-34(i) và VD-22b với vai người giữ.                                                  |
-| MUT-3b                                               | VD-3b bị từ chối khi sức chứa đúng bằng số seat cần.                                   |
-| MUT-4, MUT-4b                                        | VD-1(b), VD-28(a).                                                                     |
-| MUT-7, MUT-8 (hai biến thể)                          | VD-14, VD-19b(a/b).                                                                    |
-| MUT-13, MUT-15                                       | VD-16(a) và hợp đồng seat-tháng VD-10.                                                 |
-| MUT-22 (writer), MUT-25                              | Ca gia hạn trước VD-27 và API VD-14 không gửi `lines`.                                 |
-| MUT-26, MUT-28, MUT-30                               | VD-28b, VD-30b và hai ca VD-32.                                                        |
-| MUT-32, MUT-34                                       | VD-34(b), VD-35(a).                                                                    |
-| MUT-37, MUT-38, MUT-40, MUT-41, MUT-43               | VD-36, VD-36b(a), VD-21(c), VD-21(a), VD-34d(a) cấp quyền trước và UUID kỳ kế nhỏ hơn. |
-| MUT-44 (ba biến thể còn lại), MUT-47, MUT-48, MUT-50 | VD-34(g/k/l), chính sách VD-36d về ngày hết hạn dự kiến, VD-36e, VD-28(b).             |
+| Biến thể                                             | Ca phát hiện                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| MUT-1, MUT-2, MUT-3a, MUT-42 (S1 và S2)              | VD-2(b), VD-18(a), VD-3(b), VD-18(d) và VD-18(c) tương ứng.                              |
+| MUT-5, MUT-6, MUT-6b                                 | VD-1(a), VD-19(a) và VD-19(b).                                                           |
+| MUT-9, MUT-10, MUT-10b                               | VD-10, VD-11 và ca làm tròn VD-10b.                                                      |
+| MUT-11, MUT-12, MUT-12b, MUT-14                      | VD-6(a), VD-13, VD-13b và VD-7.                                                          |
+| MUT-16, MUT-17, MUT-18, MUT-19 (hai chiều)           | VD-4(a), VD-4(d), VD-16 và hai ca VD-9(a/b).                                             |
+| MUT-20, MUT-21, MUT-24, MUT-27, MUT-29               | VD-25, VD-29, VD-6b, VD-10d và VD-31.                                                    |
+| MUT-31, MUT-33, MUT-36, MUT-39                       | VD-34(a), VD-34c, VD-37b và VD-36c.                                                      |
+| MUT-44 (dòng kế chưa mở), MUT-49                     | VD-34(i) và VD-22b với vai người giữ.                                                    |
+| MUT-3b                                               | VD-3b bị từ chối khi sức chứa đúng bằng số seat cần.                                     |
+| MUT-4, MUT-4b                                        | VD-1(b), VD-28(a).                                                                       |
+| MUT-7, MUT-8 (hai biến thể)                          | VD-14, VD-19b(a/b).                                                                      |
+| MUT-13, MUT-15                                       | VD-16(a) và hợp đồng seat-tháng VD-10.                                                   |
+| MUT-22 (writer), MUT-25                              | Ca gia hạn trước VD-27 và API VD-14 không gửi `lines`.                                   |
+| MUT-22 (`resolveAndLock`, `reassignResponsible`)     | VD-27b qua PUT hồ sơ. VD-37c đỏ khi truy vấn `FOR KEY SHARE NOWAIT` không lấy được khóa. |
+| MUT-23                                               | VD-13b đỏ tại lệnh INSERT với `23P01 workspace_emergency_seats_no_overlap`.              |
+| MUT-26, MUT-28, MUT-30                               | VD-28b, VD-30b và hai ca VD-32.                                                          |
+| MUT-32, MUT-34                                       | VD-34(b), VD-35(a).                                                                      |
+| MUT-35                                               | VD-37 (bàn giao trước), VD-38 (thu hồi trước).                                           |
+| MUT-37, MUT-38, MUT-40, MUT-41, MUT-43               | VD-36, VD-36b(a), VD-21(c), VD-21(a), VD-34d(a) cấp quyền trước và UUID kỳ kế nhỏ hơn.   |
+| MUT-44 (ba biến thể còn lại), MUT-47, MUT-48, MUT-50 | VD-34(g/k/l), chính sách VD-36d về ngày hết hạn dự kiến, VD-36e, VD-28(b).               |
+| MUT-45                                               | VD-35(a/b) phát hiện `E1` vắng trong tập khóa hồi tố.                                    |
+| MUT-46                                               | VD-34e phát hiện lỗi khi thu hồi đi trước và cấp quyền khóa theo ngày bắt đầu.           |

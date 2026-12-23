@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { PlanUsageRepo } from '../../../src/modules/catalog/plan/plan-usage.repo';
 import { createActivatedAccount } from '../../support/api-accounts';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
@@ -77,6 +78,54 @@ describe('working declared workspace admins in vendor usage import (SPEC 1.3 VD-
     await h.confirmed(source.id, aggregate([[h.it1.email, '']]), WINDOW);
 
     expect(await findingsOf(applicationId, h.it1.employeeId)).toEqual([]);
+  });
+
+  it('VD-20(e) excludes the emergency account from vendor member findings', async () => {
+    const { applicationId } = await h.usageApp();
+    const workspaceId = await workspaceOfApplication(applicationId);
+    const {
+      rows: [line],
+    } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT sl.id FROM subscription_lines sl JOIN plans p ON p.id = sl.plan_id WHERE p.application_id = $1`,
+      [applicationId],
+    );
+    const path = `/api/v1/workspaces/${workspaceId}`;
+    const workspace = await request(h.server()).get(path).set(h.as(h.it1)).expect(200);
+    const patched = await request(h.server())
+      .patch(path)
+      .set(h.as(h.it1))
+      .send({
+        expectedUpdatedAt: h.dataOf<{ updatedAt: string }>(workspace).updatedAt,
+        emergencyAccount: {
+          identity: 'breakglass@co',
+          occupiesSeat: true,
+          holderEmployeeId: h.it1.employeeId,
+          lastReviewedOn: TODAY,
+          subscriptionLineId: line.id,
+        },
+      })
+      .expect(200);
+    expect(h.dataOf(patched)).toMatchObject({ emergencyAccount: { seatState: 'OCCUPYING' } });
+
+    const source = await h.source(applicationId);
+    await h.confirmed(
+      source.id,
+      aggregate([
+        ['breakglass@co', ''],
+        [h.employee.email, ''],
+      ]),
+      WINDOW,
+    );
+    const findings = await h.ctx.sql.query<{ employee_id: string }>(
+      'SELECT employee_id FROM usage_no_assignment_findings WHERE application_id = $1',
+      [applicationId],
+    );
+    expect(findings.rows).toEqual([{ employee_id: h.employee.employeeId }]);
+    const unmatched = await h.ctx.sql.query(
+      'SELECT id FROM usage_unmatched_identities WHERE application_id = $1 AND normalized_identifier = $2',
+      [applicationId, 'breakglass@co'],
+    );
+    expect(unmatched.rows).toEqual([]);
   });
 
   it('VD-1b: keeps an existing open MEMBER finding for a working declared admin untouched and opens no new one', async () => {

@@ -154,29 +154,39 @@ describe('emergency seat workspace writer', () => {
     ]);
   });
 
-  it('VD-21(c) flags a locked emergency holder who is outside the workspace admin list', async () => {
-    const fixture = await setup(2, true);
-    const holder = await buildActivatedAccount(h.ctx, h.seed, {
-      code: 'E-VD21',
-      email: 'vd21@acme.vn',
-      role: 'IT_ADMIN',
-    });
-    await h.ctx.sql.query('UPDATE workspaces SET emergency_holder_employee_id = $2 WHERE id = $1', [
-      fixture.workspaceId,
-      holder.employeeId,
-    ]);
-    await insertEmergencySeat(h.ctx.sql, fixture);
-    const before = await intervals(fixture.workspaceId);
-    expect((await get(fixture.workspaceId)).flags).not.toContain('EMERGENCY_HOLDER_NOT_WORKING');
+  it.each(['b', 'c'] as const)(
+    'VD-21(%s) flags an emergency holder who can no longer act as IT Admin',
+    async (part) => {
+      const fixture = await setup(2, true);
+      const holder = await buildActivatedAccount(h.ctx, h.seed, {
+        code: `E-VD21-${part}`,
+        email: `vd21-${part}@acme.vn`,
+        role: 'IT_ADMIN',
+      });
+      await h.ctx.sql.query('UPDATE workspaces SET emergency_holder_employee_id = $2 WHERE id = $1', [
+        fixture.workspaceId,
+        holder.employeeId,
+      ]);
+      await insertEmergencySeat(h.ctx.sql, fixture);
+      const before = await intervals(fixture.workspaceId);
+      expect((await get(fixture.workspaceId)).flags).not.toContain('EMERGENCY_HOLDER_NOT_WORKING');
 
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [holder.appUserId]);
+      if (part === 'b') {
+        await h.ctx.sql.query(
+          `UPDATE role_grants SET revoked_at = now() WHERE app_user_id = $1 AND role = 'IT_ADMIN'`,
+          [holder.appUserId],
+        );
+      } else {
+        await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [holder.appUserId]);
+      }
 
-    expect((await get(fixture.workspaceId)).flags).toContain('EMERGENCY_HOLDER_NOT_WORKING');
-    expect(await intervals(fixture.workspaceId)).toEqual(before);
-    expect(
-      (await h.ctx.sql.query('SELECT id FROM offboarding_cases WHERE employee_id = $1', [holder.employeeId])).rows,
-    ).toEqual([]);
-  });
+      expect((await get(fixture.workspaceId)).flags).toContain('EMERGENCY_HOLDER_NOT_WORKING');
+      expect(await intervals(fixture.workspaceId)).toEqual(before);
+      expect(
+        (await h.ctx.sql.query('SELECT id FROM offboarding_cases WHERE employee_id = $1', [holder.employeeId])).rows,
+      ).toEqual([]);
+    },
+  );
 
   it('VD-8 and VD-1b select the line after PUT, retain the seat on later PUTs, and release it on omission', async () => {
     const fixture = await setup();
