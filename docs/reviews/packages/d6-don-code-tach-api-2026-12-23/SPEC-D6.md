@@ -1,8 +1,8 @@
-# SPEC Đợt 6 — tách API gộp, chia nhóm Swagger, dọn phần còn lại
+# SPEC Đợt 6 — tách API gộp, chia nhóm Swagger, dọn code và DB, trả nợ BE
 
-- **Bản:** 0.4 (23/12/2026). **Trạng thái: thiết kế đã chốt với Owner (`D23-2` → `D23-5`), CHƯA chạy EGM, chưa giao code.** 0.2–0.3 đối chiếu bốn lát với mã; 0.4 thêm quyết định Owner, bỏ bước `1.3`, kết quả đếm trên VPS.
-- **Kiểm trên mã:** `origin/dev` `e0697122b`. Bốn nhánh Neon và nhánh `feat/emergency-seat` của Bảo chưa merge lúc viết ⟹ trước khi giao phải soát lại theo mục 9.
-- **Quyết định:** `D22-65` → `D22-68` (`../../decisions/2026-12-13/DECISIONS.md`).
+- **Bản:** 0.5 (24/12/2026). **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L mới có phạm vi, chưa có luật chi tiết ⟹ chưa giao được.**
+- **Kiểm trên mã:** `origin/dev` `65630bdf1` (24/12). Từ bản 0.4 tới nay `dev` không đổi tệp nào của lát A–C. Nhánh `feat/emergency-seat` chưa merge và có sửa `subscription-renewal/` ⟹ soát lại theo mục 9 trước khi giao.
+- **Quyết định:** `D22-65` → `D22-68`, `D23-2` → `D23-5`, `D24-1` → `D24-6` (`../../decisions/2026-12-13/DECISIONS.md`).
 - **Nguồn việc:** BUG-02, NEW-11, BUG-09, NEW-04, NEW-05, BL-#53, #55, #103, #104, #130, #146 (`../../backlog/TONG-HOP-VIEC.md` mục Đ6).
 
 ## 1. Vì sao
@@ -23,10 +23,16 @@ Một số API nhận nhiều việc khác nhau trong một thân. Ví dụ `POS
 | `D23-3` | Giữ `D22-66`: cả bốn lát xong **trước demo 30/12**. FE phải đổi và test lại 7 màn trong cùng hạn. |
 | `D23-4` | Bỏ bước chính sách `1.3` _Đánh giá phần mềm mới_. Phiếu xét khi IT Admin nhận đề xuất `NEW_APPLICATION` đã làm việc này. |
 | `D23-5` | `departmentSoftwareProposalAccept` giữ **một** API, chỉ khai rõ Swagger. |
+| `D24-1` | Hủy thuê bao nhiều gói: hệ thống tự hiểu mọi gói về 0. |
+| `D24-2` | Hóa đơn lần mua thêm seat có API nộp và xem trước riêng. |
+| `D24-3` | Khai từ hai gói trở lên mà thiếu giá hoặc số seat: từ chối như hiện nay. |
+| `D24-4` | Team FE sửa 7 màn; điều phối soạn tài liệu. |
+| `D24-5` | Mọi nợ BE còn mở vào Đợt 6, xong trước 30/12/2026. |
+| `D24-6` | Dọn code chết cả trong mã và DB. Tính năng giữ nhưng ẩn phải ghi rõ trong Swagger. |
 
 ## 3. Phạm vi
 
-**Làm:** lát A (cấp và thu hồi), B (hóa đơn), C (thuê bao, gia hạn), D (Swagger, dọn).
+**Làm:** lát A (cấp và thu hồi), B (hóa đơn), C (thuê bao, gia hạn), D (Swagger, dọn), E (code chết và DB, mục 7a), F–L (nợ BE, mục 7b).
 
 **Không làm, có lý do:**
 
@@ -42,7 +48,7 @@ Một số API nhận nhiều việc khác nhau trong một thân. Ví dụ `POS
 | `pricingModel` ở `planCreate`, `planUpdate`               | Giá trị sai đã bị từ chối; bỏ cột cần migration. Giữ                                                                                                                     |
 | Tên tag và `operationId` ngoài các route trong SPEC       | FE sinh thư mục client theo tag ⟹ đổi tên tag làm vỡ mọi `import`                                                                                                        |
 
-**Không có migration, không đổi `prisma/`.**
+**Lát A–D không có migration, không đổi `prisma/`.** Migration chỉ có ở lát E và ở các lát F–L cần đến.
 
 ## 4. Lát A — hoàn tất cấp và thu hồi
 
@@ -90,15 +96,16 @@ Vai `IT_ADMIN`. Thân = ô liên kết dưới + `invoiceFields` hiện có + `d
 | Route mới                                        | `operationId`                                                            | Ô liên kết                                                                          |
 | ------------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | `POST /purchase-invoices/request`                | `purchaseInvoiceSubmitForRequest`                                        | `requestId`, `provisioningTaskId?`                                                  |
-| `POST /purchase-invoices/subscription`           | `purchaseInvoiceSubmitForSubscription`                                   | `subscriptionId`, và nhiều nhất một trong `seatPurchaseId?`, `subscriptionLineIds?` |
+| `POST /purchase-invoices/subscription` | `purchaseInvoiceSubmitForSubscription` | `subscriptionId`, `subscriptionLineIds?` |
+| `POST /purchase-invoices/seat-purchase` | `purchaseInvoiceSubmitForSeatPurchase` | `subscriptionId`, `seatPurchaseId` (cả hai bắt buộc) |
 | `POST /purchase-invoices/license-lot`            | `purchaseInvoiceSubmitForLicenseLot`                                     | `licenseLotId`                                                                      |
-| `POST /purchase-invoices/{một trong ba}/preview` | `purchaseInvoicePreviewForRequest`, `…ForSubscription`, `…ForLicenseLot` | như trên                                                                            |
+| `POST /purchase-invoices/{một trong bốn}/preview` | `purchaseInvoicePreviewForRequest`, `…ForSubscription`, `…ForSeatPurchase`, `…ForLicenseLot` | như trên |
 
 **Xóa:** `POST /purchase-invoices`, `POST /purchase-invoices/preview`. Giữ `GET /purchase-invoices`, `POST /purchase-invoices/{id}/resubmission`.
 
 Tên `request`, không dùng `personal` như nghiên cứu W5: hóa đơn theo Request có cả gói không phải `K1`.
 
-Controller dựng `link` rồi gọi `preview` / `submit` hiện có; service, luật tiền và mã lỗi không đổi. Gửi cả `seatPurchaseId` và `subscriptionLineIds` ⟹ 422 `VALIDATION_ERROR` như hiện nay. Nộp trả 201, xem trước trả 200, như route cũ.
+Controller dựng `link` rồi gọi `preview` / `submit` hiện có; service, luật tiền và mã lỗi không đổi. Gửi `seatPurchaseId` vào route `subscription` ⟹ 422 `VALIDATION_ERROR` (thân không có ô đó). Quyền nộp giữ nguyên: hóa đơn thuê bao chỉ IT Admin phụ trách; hóa đơn lần mua thêm seat thêm người đã ghi lần mua. Hóa đơn `K2` gửi theo Request vẫn bị từ chối `PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED`; mô tả lỗi chỉ sang route `seat-purchase`. Nộp trả 201, xem trước trả 200, như route cũ.
 
 ## 6. Lát C — thuê bao và gia hạn
 
@@ -141,6 +148,11 @@ Phần còn lại phải bằng nhau: trạng thái, sổ ghế, giá tháng và
 
 - `closure` bắt buộc cả hai `true` khi `outcome = AS_DECIDED`; `nextPeriod` cần khi hãng từ chối hoặc làm khác (luật hiện tại, `RenewalRecordService`).
 - Route hủy gọi `RenewalRecordService.record` với `choice: 'CANCEL'`.
+- **Thuê bao có từ hai dòng phục vụ trở lên (`D24-1`).** Hôm nay `checkLegacyOrSingleProposal` ném `LINES_REQUIRED` khi thiếu `lines`, mà thân route hủy không có `lines` ⟹ không hủy được. Sửa trong `RenewalRecordService.check`: `choice = 'CANCEL'`, không có `lines`, từ hai dòng ⟹ tự dựng `lines` gồm **mọi** dòng của `computedLines.lines` với `quantity = 0`, đọc dưới khóa kỳ, rồi đi nhánh theo dòng. Thứ tự kiểm:
+  1. tới điểm điều chỉnh chưa (`BEFORE_ADJUSTMENT_POINT`);
+  2. trễ hạn theo năm mà dòng còn seat ở hạn chót ⟹ `REDUCTION_AFTER_DEADLINE`, như hiện nay;
+  3. điều kiện hủy ⟹ `CANCEL_NOT_ALLOWED`, thêm `details.lines`: các dòng còn nhu cầu (`subscriptionLineId`, `need`). Không trả `LINE_QUANTITY_NOT_TARGET` cho lệnh hủy.
+  Hồ sơ lưu quyết định từng dòng bằng 0, như khi gửi tay mọi dòng bằng 0 trước đây. Thuê bao một dòng hoặc không dòng: giữ nhánh hiện nay. Luật seat khẩn cấp không chặn hủy (`D23-10`) dùng chung `cancelProblem` của gói khẩn cấp; soát lại đoạn này khi gói đó merge.
 
 ### C4. Xóa `POST /subscription-renewals/{id}/outcome`
 
@@ -197,6 +209,47 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 - Đã đếm trên VPS 23/12: 0 bản ghi `decision_checklists` của bước `1.3`.
 - Làm sau khi `Docs/Decisions/Bộ chính sách khởi tạo.md` đã bỏ bước này (điều phối sửa).
 
+### D5. Ghi rõ tính năng giữ nhưng ẩn (`D24-6`, `QĐ-145a`)
+
+Mô tả tag và mô tả từng operation dưới đây thêm câu đầu: `Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.` README của module nêu cùng ý. Có test: đúng tập operation này mang câu đó.
+
+| Tính năng | Operation |
+| --- | --- |
+| Hồ sơ ngoài quy trình (`SBF-07a`) | `outOfProcessCaseList`, `outOfProcessCaseClose` |
+| Hồ sơ thuế nhà cung cấp | `vendorTaxProfileGet`, `vendorTaxProfileSet`, `vendorTaxProfileHistory` |
+
+Nguồn `COLLECTOR_UNLISTED` (công cụ lạ do bộ thu báo) nằm trong `vendorAccountDiscrepancyList`: route này vẫn thuộc phạm vi, nên chỉ ghi chú ở mô tả giá trị enum. `vendor-account-discrepancies`, `invoice-discrepancies` thuộc nhóm _Luồng phụ_, **không** mang câu trên.
+
+## 7a. Lát E — dọn code chết và DB (`D24-6`)
+
+`BUG-11`, `BL-#50`, `BL-#54` đã xong từ 13–14/12 (#202, #205, #213). Lát này xử lý phần phát sinh ở Đợt 2–5.
+
+**Cách làm**, giống gói `don-code-2026-12-12`:
+
+1. **Kiểm kê (điều phối, chỉ đọc).** Đầu vào: `research/TRIAGE-NO-2026-12-24.md` mục _Code chết còn lại_. Mỗi mục ghi nơi gọi, test đang khóa, số dòng dữ liệu trên VPS, và một nhãn: _xóa_, _giữ vì test hoặc gate dùng_, _giữ nhưng ẩn_ (mục D5).
+2. **Owner duyệt danh sách xóa** trước khi giao code.
+3. **E1 — code, không migration:** export, phương thức, nhánh, thông điệp, mô tả không còn nơi dùng. Test chỉ khóa phần bị xóa thì xóa theo.
+4. **E2 — DB:** giá trị enum và cột đã bỏ (ứng viên: `K3`, `PERPETUAL`, `QUARTERLY`, `OTHER`, `PROPOSED`, `DECIDED`, cột ngân sách và nhắc Finance đã nghỉ). Chỉ xóa mục đếm trên VPS ra 0 dòng. Còn dữ liệu ⟹ giữ, báo Owner. Bản code không còn đọc cột phải **lên máy chủ trước** bản xóa cột (`D13-28`).
+5. **Gate chống tái phát:** test liệt kê export và phương thức public của `src` không nơi nào gọi; danh sách miễn trừ có lý do từng dòng.
+
+`D12-9` vẫn hiệu lực: không xóa hồ sơ ngoài quy trình, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp.
+
+## 7b. Lát F–L — 88 nợ BE (`D24-5`)
+
+Danh sách từng dòng, mức, và câu cần chốt: [research/TRIAGE-NO-2026-12-24.md](research/TRIAGE-NO-2026-12-24.md).
+
+| Lát | Phạm vi | Số dòng |
+| --- | --- | --- |
+| F | Tiền và ngân sách | 16 |
+| G | Thu hồi, gia hạn, khóa DB | 13 |
+| H | Hóa đơn | 11 |
+| I | Kho, workspace, số liệu dùng | 10 |
+| J | Luồng phụ còn thiếu | 7 |
+| K | AI (sau khi Gói 4 đạt) | 10 |
+| L | Seed, test, việc vặt | 21 |
+
+Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. 16 dòng cần Owner chốt nghiệp vụ trước khi viết luật.
+
 ## 8. Ví dụ nghiệp vụ (VD) và đột biến (MUT)
 
 | Mã     | Cho                                                                                                                                                    | Khi                                                                               | Thì                                                                                                                            | Test                                   |
@@ -212,7 +265,9 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 | VD-9   | Tác vụ **thu hồi**                                                                                                                                     | Gọi `seat-completion`                                                             | 409 mã cũ `IS_REVOCATION`, không phải mã mới                                                                                   | http                                   |
 | VD-10  | IT Admin không phụ trách phòng, gọi **sai** kiểu                                                                                                       | `key-completion` cho tác vụ `K2`                                                  | 403 `NOT_IN_CHARGE`; không lộ kiểu cấp                                                                                         | integration                            |
 | VD-11  | Request đã duyệt mua                                                                                                                                   | `purchase-invoices/request`                                                       | 201; hóa đơn gắn Request như trước                                                                                             | integration                            |
-| VD-12  | Thuê bao có hai dòng                                                                                                                                   | `purchase-invoices/subscription` gửi cả `seatPurchaseId` và `subscriptionLineIds` | 422 `VALIDATION_ERROR`                                                                                                         | http                                   |
+| VD-12 | Thuê bao có một lần mua thêm seat | `purchase-invoices/subscription` gửi kèm `seatPurchaseId` | 422 `VALIDATION_ERROR` | http |
+| VD-12b | IT Admin B ghi lần mua thêm seat trên thuê bao do A phụ trách | B gọi `purchase-invoices/seat-purchase`; B gọi `purchase-invoices/subscription` | 201, nhãn `SEAT_PURCHASE`; lần sau 403 `NOT_RESPONSIBLE` | integration |
+| VD-12c | Lần mua đã có hóa đơn đang chờ | `seat-purchase` lần hai | 409 `PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED` | integration |
 | VD-13  | Cùng dữ liệu                                                                                                                                           | `subscription/preview` rồi `subscription`                                         | Cùng số tiền, cùng nhãn, cùng cờ                                                                                               | integration                            |
 | VD-14  | Gói Canva `K2`, chưa có thuê bao                                                                                                                       | `POST /subscriptions` một dòng, 625.000 đ, 3 ghế                                  | 201 hiệu lực; dòng 3 ghế, giá tháng 625.000; workspace tự tạo như trước                                                        | integration                            |
 | VD-14b | Như VD-14                                                                                                                                              | Một dòng không gửi giá; một dòng giá 0; một dòng không gửi số ghế                 | Cả ba 201 nháp; `missing` lần lượt `UNIT_PRICE`, `UNIT_PRICE`, `QUANTITY`; giá lưu trống ở hai ca đầu; không ca nào tạo sổ ghế | integration                            |
@@ -225,6 +280,9 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 | VD-18  | `PATCH /subscriptions/{id}`                                                                                                                            | Gửi `workspaceId` hoặc `purchasedQuantity`                                        | 422 `VALIDATION_ERROR`                                                                                                         | http                                   |
 | VD-19  | Kỳ không còn ai cần ghế                                                                                                                                | `cancellations`, `AS_DECIDED`, đủ hai xác nhận                                    | 201; hồ sơ `CANCEL`, không có kỳ mới                                                                                           | integration                            |
 | VD-20  | Như trên                                                                                                                                               | `cancellations` với `adminsTransferred: false`                                    | 422 `VALIDATION_ERROR`                                                                                                         | http                                   |
+| VD-20b | Thuê bao Claude hai dòng _Team Standard_, _Team Premium_, không ai cần seat | `cancellations`, `AS_DECIDED`, đủ hai xác nhận, không gửi dòng | 201; hồ sơ `CANCEL`; quyết định cả hai dòng bằng 0; không có kỳ mới | integration |
+| VD-20c | Như trên, _Team Premium_ còn 1 người giữ qua kỳ sau | `cancellations` | 409 `CANCEL_NOT_ALLOWED`, `details.lines` chỉ có dòng _Team Premium_; không ghi gì | integration |
+| VD-20d | Thuê bao năm hai dòng, đã quá hạn chót, còn seat ở hạn chót | `cancellations` | `REDUCTION_AFTER_DEADLINE`, như gửi tay mọi dòng bằng 0 hôm nay | integration |
 | VD-21  | Kỳ đang chạy                                                                                                                                           | `POST /subscription-renewals` mọi dòng 0 ghế                                      | 422, thông điệp chỉ sang route hủy; không ghi                                                                                  | http                                   |
 | VD-22  | Sáu route cũ: `complete`, `revocation-completion`, `POST /purchase-invoices`, `preview`, `renewals/{id}/outcome` và `planId` của `POST /subscriptions` | Gọi                                                                               | Năm route đầu 404; `planId` ⟹ 422                                                                                              | http                                   |
 | VD-23  | Process tắt bình thường; Redis chết giữa chừng                                                                                                         | —                                                                                 | Không cảnh báo; một cảnh báo `lost`                                                                                            | unit                                   |
@@ -233,6 +291,7 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 | VD-26 | Cài mới trên DB trống | `GET /policies/POL-SAAS`; `GET /policies/POL-SAAS/steps/1.3` | 200, `steps` rỗng; 404 | integration |
 | VD-27 | DB đã có `POL-SAAS` phiên bản cũ còn bước `1.3` | `GET /policies/POL-SAAS`; quyết ở bước `1.2`, `1.7` | 200, vẫn hiện bước cũ; quyết bình thường | integration |
 | VD-28 | `openapi.json` | — | `departmentSoftwareProposalAccept` có hai ví dụ; ví dụ `NEW_APPLICATION` qua được schema | http |
+| VD-29 | `openapi.json` | — | Đúng năm operation ở mục D5 mang câu _outside the current product scope_ | http |
 
 | Mã     | Đột biến                                                        | Test phải bắt            |
 | ------ | --------------------------------------------------------------- | ------------------------ |
@@ -246,6 +305,9 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 | MUT-6c | Một dòng giá 0 lưu là 0                                         | VD-14b                   |
 | MUT-6d | Không chép `minimumSeats` lên thuê bao                          | VD-14c                   |
 | MUT-7  | Route hủy gửi `choice: 'REDUCE'`                                | VD-19                    |
+| MUT-7b | Hủy nhiều dòng chỉ dựng dòng đầu tiên | VD-20b |
+| MUT-7c | Bỏ kiểm điều kiện hủy khi tự dựng dòng | VD-20c |
+| MUT-5b | Route `seat-purchase` chỉ cho người phụ trách thuê bao | VD-12b |
 | MUT-8  | `workspace-change` bỏ kiểm trùng gói                            | VD-17                    |
 | MUT-9 | Đọc chính sách từ chối mã bước lạ | VD-27 |
 
@@ -259,11 +321,13 @@ Không đổi route, thân, hành vi. Thêm hai ví dụ có tên trong `request
 | D1  | A, B, C đã vào nhánh gộp                   | Bảng tag và OpenAPI phải là bản cuối      |
 | D2  | Docs `QĐ-149` đã merge; làm song song được | Không chạm tệp của A, B, C                |
 
-- Mọi lát merge vào **`int/d6`**, không vào `dev` lẻ: một nửa API mới trên VPS làm FE hỏng.
+- Lát A–D merge vào **`int/d6`**, không vào `dev` lẻ: một nửa API mới trên VPS làm FE hỏng.
 - `int/d6` vào `dev` rồi `main` **cùng lúc** nhánh FE đã đổi. Danh sách màn FE: [FE-HANDOFF.md](FE-HANDOFF.md).
 - **Mốc báo Owner:** hết 27/12 mà lát nào chưa đạt review, hoặc FE chưa đổi xong màn nào ⟹ điều phối báo ngay kèm phần còn thiếu; không tự dời (`D23-3`). Thứ tự ưu tiên khi phải chọn: B, A, D1, C, D2–D4.
 - Trước khi giao: chạy lại các lệnh tra ở PLAN mục 0 trên `dev` mới, sửa SPEC chỗ lệch, rồi chạy EGM theo `AGENTS.md` §4.
 
 ## 10. Câu còn mở cho Owner
 
-Bốn câu của bản 0.3 đã chốt (`D23-2` → `D23-5`). Còn một việc ngoài mã: **ai bên FE nhận [FE-HANDOFF.md](FE-HANDOFF.md) và hẹn ngày xong**. Lát A, B, C xóa API cũ, nên không có FE thì `int/d6` không được vào `dev`.
+1. Tên người bên FE nhận [FE-HANDOFF.md](FE-HANDOFF.md) và ngày xong (`D24-4` mới chốt là team FE làm). Lát A, B, C xóa API cũ, nên không có FE thì `int/d6` không được vào `dev`.
+2. Nghiệp vụ của 16 dòng nợ có cột _Cần chốt_ trong bảng lọc.
+3. Danh sách xóa của lát E, sau khi kiểm kê xong.

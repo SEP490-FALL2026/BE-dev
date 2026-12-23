@@ -515,5 +515,11 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D23-13 | GAP-1 của Bảo: thêm mốc ngày mở sổ seat khi kiểm sức chứa | **Duyệt**, ghi vào SPEC §2.2. Quyền thường thiếu cùng mốc từ trước ⟹ backlog 153. |
 | D23-14 | AI Gói 4: ngoài việc lật, BE còn tự ra kết luận ở hai chỗ (AI để trống thì ghi _khớp_; bản đọc sẵn đè _trái_ lên _khớp_ của AI) | **Áp `D23-6` cho cả hai: để trống**, thẻ vẫn nhắc hỏi thêm. Điểm chấm lại không đổi. SPEC-G4-FIX 0.8 §11.1 U1, U2. |
 | D23-15 | AI Gói 4: BE tự nâng _chưa nêu công việc_ thành _đã nêu_ (thay `D22-58`) | **Bỏ luật tự nâng.** AI nhầm thì người duyệt chỉ thấy thừa một lời nhắc. §11.1 U3. |
+| D24-1 | Đợt 6: hủy thuê bao nhiều gói (SPEC-D6 0.4 làm ca này không hủy được) | **Hệ thống tự hiểu mọi gói về 0**, IT chỉ bấm hủy. Gói còn người cần seat ⟹ từ chối, nêu rõ gói. |
+| D24-2 | Đợt 6: hóa đơn lần mua thêm seat | **Tách API riêng** (nộp và xem trước), không để chung trong API hóa đơn thuê bao. |
+| D24-3 | Đợt 6: khai thuê bao từ hai gói trở lên mà thiếu giá hoặc số seat | **Từ chối**, giữ luật đang có. |
+| D24-4 | Đợt 6: ai sửa 7 màn FE | **Team FE nhận**; điều phối soạn tài liệu đổi API theo từng màn. Tên người và ngày xong: Owner báo sau. |
+| D24-5 | Đợt 6: phạm vi sổ nợ | **Mọi nợ BE còn mở, phải xong trước 30/12/2026** (khác khuyến nghị: lỗi nặng trước, phần nhẹ sau demo). Lát sửa nợ là nhánh riêng vào thẳng `dev`, không chờ FE. |
+| D24-6 | Đợt 6: dọn code chết | **Dọn cả code và DB ngay** (khác khuyến nghị: DB sau demo). Tính năng giữ nhưng ẩn thì ghi rõ trong Swagger. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
