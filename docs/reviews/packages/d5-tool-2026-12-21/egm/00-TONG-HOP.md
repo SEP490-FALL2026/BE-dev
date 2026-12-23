@@ -17,3 +17,14 @@
 | `15` | PLAN 1.6, SPEC 0.9.7, làn T | Codex sol, readiness lượt 4 (`D22-51`) | 0 Critical, 5 Required | SPEC 0.9.8, PLAN 1.7; giao Neon |
 
 **Chưa có người thứ hai đọc:** phần sửa 0.9.1 ⟹ 0.9.2 (ba câu theo đúng câu sửa của `09`) và 0.9.7 ⟹ 0.9.8, PLAN 1.6 ⟹ 1.7 (theo `15`) chỉ có điều phối soát; phần theo `14` đã được `15` đọc lại. Chưa có dòng nào được chạy thử trên mã; mọi kết luận dựa vào đọc mã.
+
+## Lượt 16 — SPEC-5A 0.9.9 §10 (23/12/2026, Codex `gpt-6.2-sol` high, readiness)
+
+Báo cáo: [16](16-readiness-spec-0.9.9-codex-sol.md). 4 Critical, 19 Required, 1 Optional. Điều phối đối chiếu từng điểm với mã rồi viết lại §10.1, §10.2.
+
+| Điểm | Xử lý |
+| --- | --- |
+| 2, 5 → 24 | Nhận. Đ.23 (SPEC trên `origin/dev` còn 0.9.8) hết khi PR tài liệu merge; phần tệp luật của Tool và lệnh CI đã sửa trong prompt |
+| 4 (ghi danh ở luồng nền) | Nhận lo ngại, chọn cách khác: chỉ kiểm phiên định kỳ chạy nền; ghi danh, gỡ, gắn lại vẫn ở luồng giao diện, nên không có tranh chấp mới |
+| 1 (gỡ xóa credential đang chờ của lần sau) | Không nhận. Mã chỉ gửi mã ghi danh **sau khi** cả ba tệp đã ghi xong dưới một lần giữ khóa. Dừng giữa chừng thì chưa có gì gửi lên máy chủ, xóa credential chờ không mất gì |
+| 3 (hết đĩa lúc ghi `STOPPED`) | Không thêm cơ chế khóa riêng. Giới hạn 15 phút vẫn đúng như lúc mất mạng, và đĩa đầy thì ledger cũng không ghi được. Ghi rõ ở khoản 16 |

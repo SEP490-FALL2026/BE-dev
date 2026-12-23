@@ -36,3 +36,14 @@
 - 06 R5 câu mẫu có khe `{tool}`: hoãn backlog (Owner đã chốt câu mẫu; chỉ sửa câu giả định sẵn).
 - 06 O1 nguồn theo trang (`MIXED`): ngoài phạm vi (đổi hợp đồng).
 - 01 R7 neo số tiền Trần vs dự phòng: kiểm định bản 4 có 0 `VERIFIED` sai ở AU-4 ⟹ thêm mẫu vào bộ giữ kín, không thêm luật trừ khi trượt.
+
+## Lượt 25 — SPEC-G4-FIX 0.6 §9 (23/12/2026, Codex `gpt-6.2-sol` high, readiness)
+
+Báo cáo: [25](25-g4fix-readiness-0.6-codex-sol.md). 5 Critical, 14 Required, 1 Optional. Điều phối thử từng điểm trên bản thử, đo lại 154 ca cũ, 79 ca mới và bộ chấm: các số ở SPEC §9.4 không đổi.
+
+| Điểm | Xử lý |
+| --- | --- |
+| 1 → 6, 8 → 17, 20 | Nhận, ghi vào §9, thêm ca hoặc sửa MUT |
+| 7 (`của` + chủ sở hữu) | Nhận phần làm rõ và ca đối chứng `R11s`. Không đối chiếu chủ sở hữu với dữ kiện: không khớp thì đã là `SILENT` |
+| 18 (lên v8) | Không nhận: `analysis-context-v7` chưa từng vào `dev` hay `main`, nên không có bản lưu v7 nào để đọc nhầm |
+| 19 (SPEC trên `origin/dev` còn 0.5) | Không phải lỗi SPEC: prompt đã đòi bản 0.6 trên `origin/dev`; chỉ giao sau khi PR tài liệu merge |
