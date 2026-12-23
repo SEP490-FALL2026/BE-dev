@@ -1484,7 +1484,7 @@
     {
       "id": "R15d",
       "reason": "Can phan mem de ve so do kho moi",
-      "expect": "Can phan mem de ve so do kho moi"
+      "expect": null
     },
     {
       "id": "R15e",
