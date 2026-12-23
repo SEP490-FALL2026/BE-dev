@@ -1,7 +1,8 @@
+import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../../invocation/text-fold.policy';
 import { AGGREGATE_TAX_LABEL, numberPattern } from '../invoice-money-role.policy';
-import { samePrintedNumber } from './invoice-row.policy';
+import { normalizePrintedNumber, samePrintedNumber } from './invoice-row.policy';
 
 const CURRENCY_SUFFIX = new Set([
   ...Intl.supportedValuesOf('currency').map((c) => c.toLowerCase()),
@@ -15,16 +16,23 @@ const CURRENCY_SUFFIX = new Set([
 
 function stripTrailingTaxAmount(label: string, amountText: string): string | null {
   const trimmed = label.trim();
-  const amount = amountText.trim();
+  const amount = amountText
+    .trim()
+    .replace(/(?:[$€£₫đ]|vnđ|vnd)$/iu, '')
+    .trim();
   if (!trimmed || !amount) return null;
   const parts = trimmed.split(/\s+/u);
   let end = parts.length;
   while (end > 1 && CURRENCY_SUFFIX.has(fold(parts[end - 1], true))) {
     end -= 1;
   }
-  const withoutCurrency = parts.slice(0, end).join(' ');
+  const withoutCurrency = parts
+    .slice(0, end)
+    .join(' ')
+    .replace(/(?:[$€£₫đ]|vnđ|vnd)$/iu, '')
+    .trim();
   const escaped = amount.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  const match = new RegExp(`(?:^|[\\s:\\-–—])${escaped}$`, 'u').exec(withoutCurrency);
+  const match = new RegExp(`(?:^|[\\s:\\-–—])(?:[$€£₫đ]\\s*)?${escaped}$`, 'u').exec(withoutCurrency);
   if (!match) return null;
   const head = withoutCurrency
     .slice(0, match.index)
@@ -76,6 +84,32 @@ function repairTaxLabels(taxLines: RawTaxLine[], repaired: Map<string, string | 
   }
 }
 
+function isZeroPrintedNumber(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  return /^0(?:[.,]0+)?$/u.test(normalizePrintedNumber(raw).core);
+}
+
+export function shouldDowngradeTaxTotal(
+  taxTotalValue: string,
+  taxLines: ReadonlyArray<{ amount: { value: string | null } }>,
+  sourceText: string,
+  taxTotalText: string | null | undefined,
+): boolean {
+  if (taxLines.length < 2 || taxLines.some((t) => t.amount.value === null)) return false;
+  const sum = taxLines.reduce((acc, t) => acc.plus(t.amount.value!), new Prisma.Decimal(0));
+  if (sum.equals(taxTotalValue)) return false;
+  return !hasAggregateTaxLabelFor(sourceText, taxTotalText);
+}
+
+function hasAggregateTaxLabelFor(sourceText: string, taxTotalText: string | null | undefined): boolean {
+  const trimmed = taxTotalText?.trim();
+  if (!trimmed) return false;
+  return sourceText.split(/\r?\n/u).some((line) => {
+    const folded = fold(line, true);
+    return numberPattern(trimmed).test(folded) && AGGREGATE_TAX_LABEL.test(stripMarks(folded));
+  });
+}
+
 export function repairTaxHeader(
   header: InvoiceParsedV2['header'],
   sourceText: string,
@@ -85,6 +119,8 @@ export function repairTaxHeader(
   repairTaxLabels(taxLines, repaired);
   const taxTotalText = header.taxTotal?.text.trim();
   if (taxLines.length < 2 || !taxTotalText) return;
+  const nonZero = taxLines.filter((t) => !isZeroPrintedNumber(t.amount?.text));
+  if (nonZero.length === 1 && samePrintedNumber(nonZero[0].amount?.text, taxTotalText)) return;
   const matchingLines = sourceText.split(/\r?\n/u).filter((line) => numberPattern(taxTotalText).test(fold(line, true)));
   if (matchingLines.length === 0) return;
   if (matchingLines.every((line) => isSingleTaxLineOnly(line, taxTotalText, taxLines))) {

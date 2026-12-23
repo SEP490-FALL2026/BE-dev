@@ -80,6 +80,21 @@ export function signConflictOf(row: Pick<InvoiceReadingRecord, 'fields'>): boole
   return row.fields?.signConflict === true;
 }
 
+export function repairsOf(
+  row: Pick<InvoiceReadingRecord, 'fields'>,
+): Array<{ path: string; text: string | null }> | undefined {
+  const raw = row.fields?.repairs;
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const valid = raw.filter(
+    (entry): entry is { path: string; text: string | null } =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as { path?: unknown }).path === 'string' &&
+      ((entry as { text?: unknown }).text === null || typeof (entry as { text?: unknown }).text === 'string'),
+  );
+  return valid.length > 0 ? valid : undefined;
+}
+
 export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<typeof emptyInvoice> | null {
   if (!row.fields) return null;
   const fields = { ...row.fields };

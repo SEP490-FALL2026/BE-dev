@@ -30,6 +30,7 @@ import {
   isVietnameseInvoice,
   periodOf,
   repairInvoice,
+  shouldDowngradeTaxTotal,
 } from './repair/invoice-repair.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
@@ -492,6 +493,11 @@ export function mapInvoice(
   };
   const lines = mapLines(parsed, read, money, downgrade);
   const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
+  if (amounts.tax.status === 'VERIFIED' && amounts.tax.value !== null) {
+    if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header.taxTotal?.text)) {
+      amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
+    }
+  }
   const date = review(resolveDate(header.issuedOn, locale, parsed.sourceText));
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));

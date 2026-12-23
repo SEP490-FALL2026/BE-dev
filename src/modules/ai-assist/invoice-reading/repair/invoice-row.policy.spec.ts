@@ -11,6 +11,8 @@ describe('printedRowsOf (H3)', () => {
     expect(rows).toEqual([
       {
         name: 'Cloud Backup Bộ',
+        rawLine: 'Cloud Backup Bộ | | 2 | 500.000 | 1.000.000',
+        hasNumberColBeforeQty: false,
         tail: ['2'],
         unit: null,
         exactCells: true,
@@ -21,6 +23,8 @@ describe('printedRowsOf (H3)', () => {
       },
       {
         name: 'Cloud Backup',
+        rawLine: 'Cloud Backup | Bộ | 2 | 500.000 | 1.000.000',
+        hasNumberColBeforeQty: false,
         tail: ['Bộ', '2'],
         unit: 'Bộ',
         exactCells: true,

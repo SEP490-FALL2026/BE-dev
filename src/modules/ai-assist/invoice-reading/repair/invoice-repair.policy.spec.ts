@@ -34,6 +34,7 @@ interface VdInvoiceCase {
 }
 
 const vd = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) as { invoice: VdInvoiceCase[] };
+const vdR1 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r1.json', 'utf8')) as { invoice: VdInvoiceCase[] };
 const F2_IDS = new Set([
   'F1c',
   'F3',
@@ -64,7 +65,9 @@ const F2_IDS = new Set([
   'F4e',
   'F4f',
 ]);
+const R1B_IDS = new Set(['R3a', 'R3b', 'R3i', 'R3c', 'R3d', 'R3e', 'R3f', 'R3g', 'R3h', 'R4a', 'R4b', 'R4c', 'R4d']);
 const f2Cases = vd.invoice.filter((c) => F2_IDS.has(c.id));
+const r1bCases = vdR1.invoice.filter((c) => R1B_IDS.has(c.id));
 
 const toSpan = (text: string | null) => (text === null ? null : { text });
 
@@ -207,5 +210,62 @@ describe('invoice G4-FIX F2 repairs (VD-F1c, VD-F3..F3m, VD-F4..F4f)', () => {
     );
     expect(mapped.fields.taxTotal).toEqual({ status: 'VERIFIED', value: '420000' });
     expect(mapped.repairs).toBeUndefined();
+  });
+});
+
+describe('invoice G4-FIX R1b repairs (VD-R3a..R3i, VD-R4a..R4d, VD-R26)', () => {
+  for (const c of r1bCases) {
+    it(`VD-${c.id} repairs and maps invoice per SPEC 0.6`, () => {
+      const mapped = mapInvoice(toParsed(c), c.locale, c.businessDate, c.textSource);
+      for (const [path, expected] of Object.entries(c.expect)) {
+        const actual = getAt(mapped, path);
+        if (typeof expected === 'number') {
+          expect(actual).toBe(expected);
+        } else {
+          const [value, status, reason] = expected;
+          const cell = actual as { value: string | null; status: string; reason?: string };
+          expect({ value: cell.value, status: cell.status }).toEqual({ value, status });
+          if (reason !== undefined) expect(cell.reason).toBe(reason);
+        }
+      }
+      if (c.repairs !== undefined) {
+        if (c.repairs.length === 0) {
+          expect(mapped.repairs).toBeUndefined();
+        } else {
+          expect(mapped.repairs).toEqual(c.repairs.map(([path, text]) => ({ path, text })));
+        }
+      }
+    });
+  }
+
+  it('VD-R26 records original model taxLines.2.label path in repairs even when aggregate tax row is removed', () => {
+    const f4f = f2Cases.find((c) => c.id === 'F4f')!;
+    const mapped = mapInvoice(toParsed(f4f), f4f.locale, f4f.businessDate, f4f.textSource);
+    expect(mapped.repairs).toContainEqual({ path: 'taxLines.2.label', text: 'Phí môi trường 96.000 VND' });
+  });
+
+  it('strips trailing tax amount with glued currency symbol per P13', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: 'HÓA ĐƠN\nĐơn vị tiền: VND\nThuế GTGT 15.000đ\nTổng thuế 15.000',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: { text: 'VND' },
+          subtotal: null,
+          taxTotal: { text: '15.000' },
+          total: null,
+          taxLines: [{ label: { text: 'Thuế GTGT 15.000đ' }, rate: null, amount: { text: '15.000' } }],
+        },
+        lines: [],
+      },
+      'vi',
+      '2026-12-18',
+    );
+    expect(mapped.taxLines?.[0]?.label).toEqual({ status: 'NEEDS_CHECK', value: 'Thuế GTGT', reason: 'AMBIGUOUS' });
+    expect(mapped.repairs).toEqual([{ path: 'taxLines.0.label', text: 'Thuế GTGT 15.000đ' }]);
   });
 });

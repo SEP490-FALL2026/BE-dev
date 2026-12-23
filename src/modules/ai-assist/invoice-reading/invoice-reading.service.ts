@@ -20,6 +20,7 @@ import {
   INVOICE_READING_HOURLY_LIMIT,
   INVOICE_READING_RATE_WINDOW_MS,
   isTransientInvoiceReadingError,
+  repairsOf,
   sameTarget,
   signConflictOf,
   targetFieldsOf,
@@ -114,10 +115,12 @@ export class InvoiceReadingService {
     await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
     const textSource = textSourceOf(row);
     const signConflict = signConflictOf(row);
+    const repairs = repairsOf(row);
     return this.readings.retarget(tx, row.id, input.kind, {
       ...fields,
       ...(textSource ? { textSource } : {}),
       ...(signConflict ? { signConflict: true } : {}),
+      ...(repairs ? { repairs } : {}),
       ...targetFields,
     });
   }

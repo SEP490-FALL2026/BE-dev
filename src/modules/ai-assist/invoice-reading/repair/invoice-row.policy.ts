@@ -3,6 +3,8 @@ import { fold, stripMarks } from '../../invocation/text-fold.policy';
 
 export interface PrintedRow {
   name: string;
+  rawLine: string;
+  hasNumberColBeforeQty: boolean;
   tail: string[];
   unit: string | null;
   exactCells: boolean;
@@ -12,8 +14,11 @@ export interface PrintedRow {
   period: string | null;
 }
 
-const UNIT_HEADER = /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s+price))(?![\p{L}\p{N}])/u;
+const UNIT_HEADER =
+  /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s+(?:price|cost|rate|amount|fee)(?![\p{L}\p{N}])))(?![\p{L}\p{N}])/u;
 const QTY_HEADER = /(?<![\p{L}\p{N}])(?:so luong|sl|qty|quantity)(?![\p{L}\p{N}])/u;
+const EXTRA_NUM_COL =
+  /(?<![\p{L}\p{N}])(?:so thang|thoi han|ky han|thue suat|thue|vat|tax|months?|term|discount|chiet khau)(?![\p{L}\p{N}])/u;
 const PERIOD_TOKEN = /^(0[1-9]|1[0-2])\/\d{4}$/u;
 const QTY_TOKEN = /^[1-9]\d{0,4}$/u;
 const NUMBER_TOKEN = /^\d+(?:[.,]\d+)?$/u;
@@ -64,10 +69,14 @@ function isCurrencyWord(raw: string): boolean {
 function stripCurrencyEdges(raw: string): string {
   const trimmed = raw.trim();
   const paren = /^\((.+)\)$/u.exec(trimmed);
-  const inner = (paren ? paren[1] : trimmed)
+  let inner = (paren ? paren[1] : trimmed)
     .replace(/^(?:[$€£₫đ]|vnđ|vnd)\s*/iu, '')
     .replace(/\s*(?:[$€£₫đ]|vnđ|vnd)$/iu, '')
     .trim();
+  const lead = /^([A-Za-z]{3})\s+(.+)$/u.exec(inner);
+  if (lead && CURRENCY_CODES.has(lead[1].toLowerCase())) inner = lead[2].trim();
+  const trail = /^(.+?)\s+([A-Za-z]{3})$/u.exec(inner);
+  if (trail && CURRENCY_CODES.has(trail[2].toLowerCase())) inner = trail[1].trim();
   return paren ? `(${inner})` : inner;
 }
 
@@ -248,7 +257,7 @@ export function hasUnitAndQtyHeader(sourceText: string): boolean {
   });
 }
 
-function parseLineToRow(rawLine: string, hasUnitCol: boolean): PrintedRow | null {
+function parseLineToRow(rawLine: string, hasUnitCol: boolean, hasNumberColBeforeQty: boolean): PrintedRow | null {
   const { cells, tokens, hasPipe } = tokenizeLine(rawLine);
   const nums = extractNumbers(tokens);
   if (!nums) return null;
@@ -263,6 +272,8 @@ function parseLineToRow(rawLine: string, hasUnitCol: boolean): PrintedRow | null
   if (!prefix) return null;
   return {
     name: prefix.name,
+    rawLine,
+    hasNumberColBeforeQty,
     tail: [...prefix.tailPrefix, nums.quantity],
     unit: prefix.unit,
     exactCells,
@@ -275,8 +286,19 @@ function parseLineToRow(rawLine: string, hasUnitCol: boolean): PrintedRow | null
 
 export function printedRowsOf(sourceText: string): PrintedRow[] {
   const hasUnitCol = hasUnitAndQtyHeader(sourceText);
-  return sourceText
-    .split(/\r?\n/u)
-    .map((line) => parseLineToRow(line, hasUnitCol))
-    .filter((row): row is PrintedRow => row !== null);
+  let hasNumberColBeforeQty = false;
+  const rows: PrintedRow[] = [];
+  for (const line of sourceText.split(/\r?\n/u)) {
+    const row = parseLineToRow(line, hasUnitCol, hasNumberColBeforeQty);
+    if (row) {
+      rows.push(row);
+      continue;
+    }
+    const norm = stripMarks(fold(line, true));
+    const qtyMatch = QTY_HEADER.exec(norm);
+    if (qtyMatch) {
+      hasNumberColBeforeQty = EXTRA_NUM_COL.test(norm.slice(0, qtyMatch.index));
+    }
+  }
+  return rows;
 }

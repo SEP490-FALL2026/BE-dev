@@ -299,4 +299,79 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
       spy.mockRestore();
     }
   });
+
+  it('VD-R24 preserves every repairs entry in DB when a COMPLETED reading is retargeted to another target', async () => {
+    const base = invoiceExtractionResponseV2Schema.parse(
+      JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.v2.json', 'utf8')),
+    );
+    const f3bResponse = {
+      ...base,
+      textSource: 'PDF_TEXT' as const,
+      parsed: {
+        sourceText:
+          'STT Tên hàng ĐVT Số lượng Đơn giá Thành tiền\n2 Khóa 40 cổng truy cập Bộ 1 2.500.000 2.500.000\nĐơn vị tiền: VND',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: { text: 'VND' },
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+          taxLines: [],
+        },
+        lines: [
+          {
+            description: { text: 'Khóa 40 cổng truy cập Bộ 1' },
+            quantity: { text: '40' },
+            unitPrice: { text: '2.500.000' },
+            amount: { text: '2.500.000' },
+            period: null,
+          },
+        ],
+      },
+    };
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const spy = jest.spyOn(client, 'readInvoice').mockResolvedValue(f3bResponse);
+    try {
+      await h.ctx.sql.query("DELETE FROM purchase_invoice_readings WHERE status = 'PENDING'");
+      const docId = await document(1024);
+      const created = h.dataOf<{ readingId: string }>(await post(docId).expect(202));
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+      const before = await h.ctx.sql.query<{ fields: Record<string, unknown> }>(
+        'SELECT fields FROM purchase_invoice_readings WHERE id = $1',
+        [created.readingId],
+      );
+      expect(before.rows[0].fields.repairs).toEqual([
+        { path: 'lines.0.description', text: 'Khóa 40 cổng truy cập Bộ 1' },
+        { path: 'lines.0.quantity', text: '40' },
+      ]);
+
+      const retargeted = h.dataOf<{ readingId: string }>(
+        await request(h.server())
+          .post(endpoint)
+          .set(h.as(h.it1))
+          .send({ documentId: docId, kind: 'SUBSCRIPTION' })
+          .expect(202),
+      );
+      expect(retargeted.readingId).toBe(created.readingId);
+
+      const after = await h.ctx.sql.query<{ fields: Record<string, unknown> }>(
+        'SELECT fields FROM purchase_invoice_readings WHERE id = $1',
+        [created.readingId],
+      );
+      expect(after.rows[0].fields.repairs).toEqual(before.rows[0].fields.repairs);
+
+      const res = await request(h.server())
+        .get(endpoint + '/' + created.readingId)
+        .set(h.as(h.it1))
+        .expect(200);
+      const reading = h.dataOf<{ reading: { result: Record<string, unknown> } }>(res).reading;
+      expect(reading.result).not.toHaveProperty('repairs');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

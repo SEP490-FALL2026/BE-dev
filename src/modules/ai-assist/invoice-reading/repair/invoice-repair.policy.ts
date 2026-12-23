@@ -14,7 +14,7 @@ import {
   isVietnameseInvoice,
   printsEnglishMoney,
 } from './invoice-source-format.policy';
-import { repairTaxHeader } from './invoice-tax-repair.policy';
+import { repairTaxHeader, shouldDowngradeTaxTotal } from './invoice-tax-repair.policy';
 
 export interface RepairedInvoice {
   parsed: InvoiceParsedV2;
@@ -125,11 +125,16 @@ function applyRowToLine(
   doubted: Set<string>,
 ): void {
   const { row, kind } = candidate;
+  const nameVerbatimInRow = fold(row.rawLine, true).includes(fold(row.name, true));
   if (kind === 'MISSING_NUM') {
-    repaired.set(`lines.${index}.description`, line.description?.text ?? null);
-    line.description = { text: row.name };
+    if (nameVerbatimInRow && !row.hasNumberColBeforeQty) {
+      repaired.set(`lines.${index}.description`, line.description?.text ?? null);
+      line.description = { text: row.name };
+    } else {
+      doubted.add(`lines.${index}.description`);
+    }
   } else if (kind === 'GLUED') {
-    if (canStripGluedUnit(candidate, allRows)) {
+    if (nameVerbatimInRow && canStripGluedUnit(candidate, allRows)) {
       repaired.set(`lines.${index}.description`, line.description?.text ?? null);
       line.description = { text: row.name };
     } else {
@@ -250,4 +255,5 @@ export {
   isVietnameseInvoice,
   periodOf,
   printsEnglishMoney,
+  shouldDowngradeTaxTotal,
 };
