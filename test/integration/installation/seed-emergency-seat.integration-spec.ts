@@ -131,7 +131,7 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
     } = await ctx.sql.query<{ id: string }>(
       `SELECT id FROM workspaces WHERE emergency_identity = 'emergency-canva-teams@saoviet.example'`,
     );
-    const api = new DemoApiClient(apiUrl);
+    const api = new DemoApiClient(`${apiUrl}/api/v1`);
     const admin = 'rang.mai@saoviet.example';
     await api.signIn(admin, demoPassword);
     expect(await api.call(admin, 'GET', `/workspaces/${google.workspace_id}`)).toMatchObject({
