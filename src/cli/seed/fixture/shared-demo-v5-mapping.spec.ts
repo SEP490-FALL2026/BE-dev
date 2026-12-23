@@ -25,6 +25,7 @@ describe('shared dataset v5: the v4 -> v5 mapping (SEED-TABLE §7, SPEC §3.1)',
       'NV-ITA1': 'quan.ly',
       'NV-ITA2': 'rang.mai',
       'NV-ITA3': 'tu.kim',
+      'NV-ITOH': 'thanh.tran',
     };
     for (const [code, email] of Object.entries(kept)) {
       expect(V5.people.find((person) => person.code === code)?.email).toBe(email);

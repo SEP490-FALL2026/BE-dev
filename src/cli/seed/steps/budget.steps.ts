@@ -420,7 +420,7 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
  * The budget of the next year, left where the demo carries on from (Owner 02/12/2026, Y4): the cycle is open, the heads of ENG, DES and FIN have sent `BM-10` and
  * wait for Finance, no version is made. The seed then locks the cycle (deadline moved to the day before, as `QĐ-111z` makes a cycle locked from the day after its
  * deadline) so Finance can build the versions and send them to the spending approver the same day; the deadline of the day itself would keep the cycle open until
- * tomorrow. ITO has no head and sends none: Finance builds its version from the baseline, which only a locked cycle allows.
+ * tomorrow. HCN has no head and sends none: Finance builds its version from the baseline, which only a locked cycle allows.
  */
 async function nextYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const year = yearOf(ctx).year + 1;

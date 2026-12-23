@@ -48,12 +48,12 @@ import { queryVdA27TransferPhases } from '../../support/seed-d2-queries';
  */
 /** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
 const EXPECTED_COUNTS = {
-  departments: 5,
+  departments: 6,
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
-  activeDepartments: 4,
+  activeDepartments: 5,
   superAdminPlacements: 0,
-  // D-v6-1 + D2 §14.4: +2 staff (NV-ENG8 REVOKING transfer, NV-ENG9 CLOSED transfer) -> 26 total.
-  employees: 26,
+  // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
+  employees: 29,
   // D-v6-2 + FIX-1 C + R2: +1 internal app HR Portal (K5) from accepted NEW_APPLICATION proposal -> 10 active apps, 16 active plans.
   catalog: { applications: 10, plans: 16, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
@@ -65,8 +65,8 @@ const EXPECTED_COUNTS = {
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    // D-v6-3: +2 K4 Visio key grants (R56, R57) so license_keys has >= 2 ASSIGNED keys (11 -> 13).
-    COMPLETED: 13,
+    // E7 adds the Google Workspace grants R58 and R59.
+    COMPLETED: 15,
     REJECTED: 2,
     WITHDRAWN: 2,
     FAILED: 2,
@@ -78,17 +78,17 @@ const EXPECTED_COUNTS = {
   spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 4 },
   blockedByTheReserveCap: 2,
   stockIdleTasks: { OPEN: 2, DONE: 2 },
-  // D-v6-4: R38 moved from Adobe to Figma, plus R56/R57/G03/R27/R25 catalog reassignments -> 13 cross-check overrides.
-  overrides: 13,
+  // Both approvals of R58 confirm the existing Microsoft 365 right.
+  overrides: 15,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
   budgetAdjustments: { APPROVED: 5 },
   budgetAdjustmentRequests: { SUBMITTED: 2, TRANSFERRED: 2, DECLINED: 2 },
   devices: 14,
   officeActivations: 4,
-  budgetVersionsOfTheYear: { APPROVED: 4 },
-  // D-v6-5: Y+1 has 4 versions across the 4 Cost Centers (SENT 2, DRAFT 1, CHANGES_REQUESTED 1); ENG/DES proposals REVIEWED (2), FIN DRAFT leaves proposal SUBMITTED (1).
-  nextYearBudget: { versions: 4, proposals: { REVIEWED: 2, SUBMITTED: 1 } },
+  budgetVersionsOfTheYear: { APPROVED: 5 },
+  // Y+1 has 5 versions, and the ITO proposal is reviewed alongside ENG and DES.
+  nextYearBudget: { versions: 5, proposals: { REVIEWED: 3, SUBMITTED: 1 } },
   // D-v6-6: +1 RECORDED, +1 REJECTED notice for >= 2 each state.
   personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 2, REJECTED: 2 },
   // D-v6-7 + R2: +1 PENDING (Miro), +1 ACCEPTED (HR Portal) NEW_APPLICATION proposals.
@@ -111,13 +111,13 @@ const EXPECTED_COUNTS = {
   policyMf1WithTheTwoCrossCheckQuestions: 1,
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
-  // D13-75: 14 seeded requests with omitted termMonths now cap at 31/12 of the run year; when D0 + 45 crosses into next year, those 14 fall below floor.
+  // The 16 year-end grants fall below the floor when D0 + 45 crosses into the next year.
   endDatesBeforeTheFloor: (() => {
     const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
     const floor = [`${today.slice(0, 4)}-12-30`, dayOffset(today, 45)].sort().pop()!;
-    return `${today.slice(0, 4)}-12-31` < floor ? 14 : 0;
+    return `${today.slice(0, 4)}-12-31` < floor ? 16 : 0;
   })(),
-  // D-v6-11: Adobe usage source removed (7 -> 6 sources, 13 -> 12 imports); NV-ITA2·Figma adds 2nd WAITING_FOR_HEAD; NV-DESH·M365 KEEP adds 2nd CLOSED.
+  // E7 keeps the recommendation counts with the two WAITING_FOR_HEAD cases in HCN.
   usageSources: 6,
   usageImports: { COMPLETED: 12 },
   ghostRecommendations: {
@@ -135,15 +135,15 @@ const EXPECTED_COUNTS = {
     'G4:WAITING_FOR_HEAD': 1,
   },
   // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12); +1 EXCLUDED from NV-ENG8 GitHub seat, and +1 NO_DATA -> EXCLUDED from NV-ITO1 open TRANSFER revocation.
-  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 4, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 26 },
+  seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 2, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 28 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
-  // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 2 historical + 1 GitHub period invoice = 19 total (CONFIRMED 8, SUBMITTED 9, RETURNED 2).
+  // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 3 historical + 1 GitHub period invoice = 20 total (CONFIRMED 9, SUBMITTED 9, RETURNED 2).
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 8, SUBMITTED: 9, RETURNED: 2 },
+  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 9, RETURNED: 2 },
   invoiceTasks: { 'DONE:INVOICED': 1 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
-  invoicesWithSnapshot: 8,
+  invoicesWithSnapshot: 9,
 };
 
 /** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
@@ -593,19 +593,19 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       financeToken = ((await res.json()) as { data: { accessToken: string } }).data.accessToken;
     });
 
-    it('VD-1: keeps current-year remaining budget >= 0 for all 4 departments', async () => {
+    it('VD-1: keeps current-year remaining budget >= 0 for all 5 departments', async () => {
       const page = await getJson<{ items: Array<{ costCenter: { code: string }; remaining: { amount: string } }> }>(
         `/budgets?year=${year}&pageSize=20`,
       );
-      expect(page.items).toHaveLength(4);
+      expect(page.items).toHaveLength(5);
       for (const row of page.items) {
         expect(Number(row.remaining.amount)).toBeGreaterThanOrEqual(0);
       }
     });
 
-    it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 4 departments', async () => {
+    it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 5 departments', async () => {
       const rows = await queryVd2NextYear(ctx, year);
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(5);
       for (const row of rows) {
         expect(row.annual).toBeGreaterThan(0);
         expect(Math.abs(row.actualBase - row.expectedBase)).toBeLessThanOrEqual(1000);

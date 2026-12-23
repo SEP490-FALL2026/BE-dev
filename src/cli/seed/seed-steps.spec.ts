@@ -13,6 +13,12 @@ describe('the steps of the shared dataset', () => {
     });
   });
 
+  it('configures emergency seats after the two admin grants and before the personnel events', () => {
+    const step = steps.find(({ key }) => key === 'demo.emergency-seats');
+    expect(step?.needs).toEqual(expect.arrayContaining(['requests.R58', 'requests.R59']));
+    expect(steps.find(({ key }) => key === 'personnel.events')?.needs).toContain('demo.emergency-seats');
+  });
+
   // budget-lite join: the two Requests blocked by the cap of the reserve are sent while DES holds what the fixture's Requests left it (the transfer of the
   // adjustments would give it room), and before the events of the personnel; the stock tasks read what the dataset holds at the end.
   it('registers the budget-lite steps: the cap Requests after the Requests that fill DES and before what moves its figures, the stock tasks at the end', () => {

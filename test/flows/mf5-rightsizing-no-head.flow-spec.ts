@@ -10,7 +10,7 @@ import { FlowWorld } from '../support/flows/flow-world';
  *
  * Its own file because a file opens one application and the case lives once for each period: the annual period of each file is its own (the dataset
  * has none, `buildAnnualSubscription`), and here the IT Admin in charge records its result in a department that has no head: the department of the IT
- * Admins (`ITO`) has none in the dataset, on purpose.
+ * Admins (`ITO`) is made vacant at the start of the flow.
  */
 describe('MF-5 thuê bao kho không có phòng sở hữu, phòng không có trưởng phòng: IT phụ trách ghi ngay @MF5 @D1', () => {
   let world: FlowWorld;
@@ -28,7 +28,12 @@ describe('MF-5 thuê bao kho không có phòng sở hữu, phòng không có tr�
   it('thuê bao kho không có phòng sở hữu; trưởng phòng nghỉ, IT phụ trách ghi kết quả một lần, hồ sơ không chờ ai, Finance được báo #9 @B5', async () => {
     const { subscriptionId } = await buildAnnualSubscription(world);
 
-    // The department of the IT Admin in charge (NV-ITA2, of `ITO`) has no head: the dataset leaves it without one on purpose, and nothing here names one.
+    await world.actors.signIn('NV-SA');
+    const { id: departmentId } = await world.facts.one<{ id: string }>(`SELECT id FROM departments WHERE code = 'ITO'`);
+    const vacancy = await call().post('NV-SA', `/departments/${departmentId}/head-vacancies`, {
+      effectiveFrom: world.clock.today(),
+    });
+    expect(vacancy.status).toBe(200);
     expect(
       await world.facts.count(
         'department_head_periods',

@@ -1,7 +1,7 @@
 import type { DemoDepartment, DemoFixture, DemoPerson } from '../demo-fixture.types';
 
 /*
- * Shared demo v5 (SEED-TABLE §1): four business departments with a Cost Center each; ITO has no head on purpose so its Requests stop at
+ * Shared demo v5 (SEED-TABLE §1): five business departments with a Cost Center each; HCN has no head so its Requests stop at
  * WAITING_CONTROLLED. The Super Admin is not here: the installation creates him, in no department (the demo-dataset option), and the seed retires the ADMIN department it makes. Every IT Admin answers for at
  * most four departments (QĐ-110l). Emails are fictitious and kept from v4 for every person who still exists (V4-V5-MAPPING.md).
  */
@@ -35,10 +35,18 @@ const DEPARTMENTS: DemoDepartment[] = [
   {
     code: 'ITO',
     name: 'Phòng Công nghệ thông tin',
-    function: 'Quản trị danh mục phần mềm, cấp và thu hồi quyền. Cố ý không có trưởng phòng.',
-    head: null,
+    function: 'Quản trị danh mục phần mềm, cấp và thu hồi quyền.',
+    head: 'NV-ITOH',
     itAdmin: 'NV-ITA3',
     costCenter: unit('ITO', 'Phòng Công nghệ thông tin'),
+  },
+  {
+    code: 'HCN',
+    name: 'Phòng Hành chính - Nhân sự',
+    function: 'Quản lý hồ sơ nhân sự và điều phối công việc hành chính.',
+    head: null,
+    itAdmin: 'NV-ITA2',
+    costCenter: unit('HCN', 'Phòng Hành chính - Nhân sự'),
   },
 ];
 
@@ -93,6 +101,9 @@ const PEOPLE: DemoPerson[] = [
     ...person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ kỹ thuật', 350),
     placedDaysAgo: 1,
   },
+  person('NV-ITOH', 'Trần Văn Thành', 'thanh.tran', 'ITO', 'MANAGER', 'Trưởng phòng Công nghệ thông tin', 830),
+  person('NV-HCN1', 'Tạ Ngọc Mai', 'mai.ta', 'HCN', 'EMPLOYEE', 'Chuyên viên Hành chính', 410),
+  person('NV-HCN2', 'Đỗ Minh Linh', 'linh.do', 'HCN', 'EMPLOYEE', 'Chuyên viên Nhân sự', 365),
   // IT Admins: ITA1 for ENG, ITA2 for DES and FIN, ITA3 for ITO (leaving; handover in S3b2).
   person('NV-ITA1', 'Lý Minh Quân', 'quan.ly', 'ITO', 'IT_ADMIN', 'Quản trị hệ thống cao cấp', 880),
   person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN', 'Quản trị hệ thống & bản quyền', 640),

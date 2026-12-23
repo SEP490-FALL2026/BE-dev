@@ -15,6 +15,7 @@ import { CATALOG_LOT_STEPS } from './steps/catalog-lots.steps';
 import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
 import { DEMO_INVOICE_PERIOD_STEPS } from './steps/demo-invoice-period.steps';
+import { EMERGENCY_SEAT_STEP } from './steps/emergency-seat.steps';
 import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
 import { COLLECTOR_STEPS } from './steps/collector.steps';
@@ -101,7 +102,7 @@ function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
     needs: [
       ...step.needs.filter((key) => keys.has(key)),
       ...(step.key === 'personnel.abrupt-departure' ? ofAbruptLeaver : []),
-      ...(step.key === 'personnel.events' ? ofBlockedInPersonnel : []),
+      ...(step.key === 'personnel.events' ? [...ofBlockedInPersonnel, EMERGENCY_SEAT_STEP.key] : []),
     ],
   }));
 }
@@ -142,6 +143,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...draftSteps(),
     // The machines handed to the two people who leave come before their records of departure, which look for an open registration to take back.
     ...NEW_DEVICE_STEPS,
+    EMERGENCY_SEAT_STEP,
     ...PERSONNEL_STEPS,
     ...TRANSFER_REVOCATION_STEPS,
     ...NOTICE_STEPS,
