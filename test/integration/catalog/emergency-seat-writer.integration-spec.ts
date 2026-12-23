@@ -231,35 +231,6 @@ describe('emergency seat workspace writer', () => {
     ]);
   });
 
-  it('VD-20(b/f) excludes the emergency seat from personal rights, renewals, and returns', async () => {
-    const fixture = await setup();
-    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
-    const {
-      rows: [seat],
-    } = await h.ctx.sql.query<{ id: string }>(
-      'SELECT id FROM workspace_emergency_seats WHERE subscription_line_id = $1',
-      [fixture.lineId],
-    );
-
-    const software = await request(h.server()).get('/api/v1/me/software-rights').set(h.as(h.it1)).expect(200);
-    const { items } = h.dataOf<{ items: Array<{ plan: { id: string } }> }>(software);
-    expect(items.some(({ plan }) => plan.id === fixture.planId)).toBe(false);
-
-    const renewal = await request(h.server())
-      .post('/api/v1/access-requests/renewals')
-      .set(h.as(h.it1))
-      .send({ assignmentId: seat.id, extensionMonths: 3, businessReason: 'Tiếp tục công việc chuyên môn' })
-      .expect(404);
-    expect(h.codeOf(renewal)).toBe('RENEWAL_REQUEST.ASSIGNMENT_NOT_FOUND');
-
-    const returned = await request(h.server())
-      .post('/api/v1/return-requests')
-      .set(h.as(h.it1))
-      .send({ assignmentId: seat.id, reason: 'Không còn nhu cầu sử dụng' })
-      .expect(404);
-    expect(h.codeOf(returned)).toBe('RETURN_REQUEST.ASSIGNMENT_NOT_FOUND');
-  });
-
   it('VD-12 releases the seat immediately when it is selected and switched off the same day', async () => {
     const fixture = await setup();
     await h.ctx.sql.query('UPDATE license_assignments SET granted_on = valid_from WHERE subscription_id = $1', [

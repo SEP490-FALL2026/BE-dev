@@ -106,6 +106,15 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - VD-26 qua trong 203,8 giây trên PostgreSQL 17. API xác nhận Google Workspace có 6 quyền, 1 seat khẩn cấp và 3 seat trống. Canva trả `LINE_NOT_CHOSEN`. R07–R09 chờ kiểm soát ở HCN, R58–R59 hoàn tất, NV-ITOH có vai `MANAGER`. Lượt chạy tiếp trả mã 2 và giữ nguyên số bản ghi đã kiểm. Suite seed theo lịch cũng qua, gồm chạy tiếp qua nửa đêm.
 - Hồi quy VD-27b/c/d và VD-37c qua trên PostgreSQL. Các ca VD-20(b/e/f) và VD-21(b/c) kiểm tra quyền cá nhân, nhập thành viên, mất vai và khóa tài khoản.
 
+## Kiểm chứng sau khi gộp dev
+
+- Merge `0c78bce0a077e52aee4147d466ea1915dcd2750d` đưa `origin/dev` tại `f157091a749d4ec68db8e8ade10173777aa3246c` và PR #309 vào lịch sử `feat/emergency-seat`.
+- Hai xung đột của fixture ngân sách được giải bằng mức sàn `annualCeiling` 150 triệu của #309 và dự phòng kho 34 triệu theo SPEC E7. Mã ứng dụng, migration và manifest phụ thuộc trước và sau merge giống nhau.
+- `seed-rerun.integration-spec.ts` có 797 dòng. Ca đầu vẫn chèn `SeatMonthService`, `InternalRulesService` và `UsageRulesService` trong lượt `apply` đầu tiên. VD-26 tiếp tục ở `seed-emergency-seat.integration-spec.ts`.
+- Chạy riêng `seed-rerun` bằng Jest `--runInBand --runTestsByPath` trên PostgreSQL 17: 20/20 ca trong 547,3 giây. Lượt `apply` có job xen kẽ qua, hai lượt chạy tiếp qua, các oracle VD-3, VD-12 và `NO_ASSIGNMENT` đều qua.
+- VD-20(a–d, f) qua trong `emergency-seat-not-a-right.integration-spec.ts`. VD-20(e) qua trong suite nhập Members, có một tài khoản thông thường làm đối chứng.
+- Ca tranh sức chứa trên dòng đích tính cả quyền đổi gói đang chờ cấp và seat khẩn cấp, rồi từ chối quyền vượt sức chứa. Ca VD-36d(e) xác nhận chỉ quyền E3 chuyển sang kỳ kế khi `N.valid_from` trùng `startDate`.
+
 ## Mutation tests và phần chưa kiểm
 
 Các nhóm MUT-1 đến MUT-50 và biến thể bắt buộc đã được kiểm trên bản sao riêng. Mỗi lượt chạy mã gốc trước khi đổi một hành vi. Khi runner trả `SETUP_ERROR` do ngoại lệ trực tiếp, đối chiếu tên ca và lỗi PostgreSQL hoặc lỗi nghiệp vụ trong log.

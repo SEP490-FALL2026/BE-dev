@@ -116,4 +116,47 @@ describe('emergency seat occupancy (PostgreSQL)', () => {
     expect(bySubscription.get(fixture.subscriptionId)).toEqual({ occupied: 1, inRevocation: 0 });
     expect(bySubscriptionPlan.get(`${fixture.subscriptionId}:${fixture.planId}`)).toBe(1);
   });
+
+  it('VD-36d(f) counts a pending in-place switch and the emergency seat on the destination line', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 1 });
+    const { world, subscriptionId, workspaceId, planId } = fixture;
+    const {
+      rows: [sourcePlan],
+    } = await h.ctx.sql.query<{ id: string }>(
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type,
+                         pricing_model, control_level, tier)
+       SELECT gen_random_uuid(), organization_id, application_id, 'Switch source', 'switch source', provisioning_type,
+              pricing_model, control_level, tier FROM plans WHERE id = $1 RETURNING id`,
+      [planId],
+    );
+    const sourceLine = await world.line(subscriptionId, workspaceId, sourcePlan.id, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(sourceLine, JAN_01, 1);
+    const employeeId = await world.person('SWITCH');
+    await world.seat(subscriptionId, sourcePlan.id, employeeId, JAN_01);
+    await h.ctx.sql.query(
+      `WITH pending AS (
+         INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+              account_identifier, normalized_account_identifier, valid_from, valid_from_basis,
+              switch_source_assignment_id, created_by_app_user_id)
+         SELECT gen_random_uuid(), organization_id, 'PERSONAL', 'REQUEST', $1, subscription_id, employee_id,
+              'switch@acme.vn', 'switch@acme.vn', $2, 'ACTUAL', id, $3
+           FROM license_assignments WHERE subscription_id = $4 AND plan_id = $5 AND employee_id = $6
+         RETURNING id, organization_id
+       ) INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, status, request_id,
+                                         max_attempts, created_by_app_user_id)
+         SELECT gen_random_uuid(), organization_id, id, 'GRANT', 'MANUAL', 'QUEUED', gen_random_uuid(), 4, $3
+         FROM pending`,
+      [planId, JAN_10, h.it1.appUserId, subscriptionId, sourcePlan.id, employeeId],
+    );
+    await insertEmergencySeat(h.ctx.sql, fixture);
+
+    const occupancy = await h.ctx.app
+      .get(AssignmentSeatOccupancy)
+      .occupiedBySubscriptionPlans([subscriptionId], JAN_10);
+    expect(occupancy.get(`${subscriptionId}:${planId}`)).toBe(3);
+    await expect(world.seat(subscriptionId, planId, await world.person('EXTRA'), JAN_10)).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'license_assignments_seat_capacity',
+    });
+  });
 });

@@ -168,12 +168,8 @@ describe('a completed in-place switch across a retroactive renewal', () => {
     'VD-36d(%s) handles an in-place change that is still waiting for grant',
     async (_part, queuedOn, quantity, emergency, code) => {
       const fixture = await prepare(queuedOn);
-      await fixture.world.seat(
-        fixture.subscriptionId,
-        fixture.targetPlan,
-        await fixture.world.person('ACTIVE'),
-        JAN_01,
-      );
+      const activeHolder = await fixture.world.person('ACTIVE');
+      await fixture.world.seat(fixture.subscriptionId, fixture.targetPlan, activeHolder, JAN_01);
       if (emergency) {
         await insertEmergencySeat(
           h.ctx.sql,
@@ -189,6 +185,13 @@ describe('a completed in-place switch across a retroactive renewal', () => {
         expect(h.codeOf(response)).toBe(`SUBSCRIPTION_RENEWAL.${code}`);
       } else {
         expect(response.status).toBe(200);
+        const { renewal } = h.dataOf<{ renewal: { outcomeDetail: { nextSubscriptionId: string } } }>(response);
+        const carried = await h.ctx.sql.query<{ employee_id: string }>(
+          `SELECT employee_id FROM license_assignments
+            WHERE subscription_id = $1 AND plan_id = $2 AND source = 'RENEWAL_CARRY'`,
+          [renewal.outcomeDetail.nextSubscriptionId, fixture.targetPlan],
+        );
+        expect(carried.rows).toEqual([{ employee_id: activeHolder }]);
       }
       expect(await datesOf(fixture.nextSeat)).toEqual([{ from: queuedOn, until: null }]);
     },
