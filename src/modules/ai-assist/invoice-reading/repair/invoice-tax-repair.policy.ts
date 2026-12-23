@@ -80,21 +80,42 @@ function repairTaxLabels(taxLines: RawTaxLine[], repaired: Map<string, string | 
   }
 }
 
-function isZeroPrintedNumber(raw: string | null | undefined): boolean {
+function isDashZero(raw: string | null | undefined): boolean {
+  return raw?.trim() === '-';
+}
+
+function hasPrintedTaxAmount(raw: string | null | undefined): boolean {
+  return Boolean(raw && raw.trim() !== '');
+}
+
+function isZeroTaxAmount(raw: string | null | undefined): boolean {
   if (!raw) return false;
+  if (isDashZero(raw)) return true;
   return /^0(?:[.,]0+)?$/u.test(normalizePrintedNumber(raw).core);
 }
 
 export function shouldDowngradeTaxTotal(
   taxTotalValue: string,
-  taxLines: ReadonlyArray<{ amount: { value: string | null } }>,
+  taxLines: ReadonlyArray<{ amount: { value: string | null; reason?: string } }>,
   sourceText: string,
-  taxTotalText: string | null | undefined,
+  header: InvoiceParsedV2['header'],
 ): boolean {
-  if (taxLines.length < 2 || taxLines.some((t) => t.amount.value === null)) return false;
-  const sum = taxLines.reduce((acc, t) => acc.plus(t.amount.value!), new Prisma.Decimal(0));
-  if (sum.equals(taxTotalValue)) return false;
-  return !hasAggregateTaxLabelFor(sourceText, taxTotalText);
+  if (taxLines.length < 2) return false;
+  const rawTaxLines = taxLinesOf(header);
+  let sum = new Prisma.Decimal(0);
+  let hasUnknown = false;
+  for (let i = 0; i < taxLines.length; i += 1) {
+    const val = taxLines[i].amount.value;
+    if (val !== null) {
+      sum = sum.plus(val);
+      continue;
+    }
+    const rawAmount = taxLines.length === rawTaxLines.length ? rawTaxLines[i]?.amount?.text : null;
+    if (isDashZero(rawAmount) && taxLines[i].amount.reason !== 'NOT_VERBATIM') continue;
+    hasUnknown = true;
+  }
+  if (!hasUnknown && sum.equals(taxTotalValue)) return false;
+  return !hasAggregateTaxLabelFor(sourceText, header.taxTotal?.text);
 }
 
 function hasAggregateTaxLabelFor(sourceText: string, taxTotalText: string | null | undefined): boolean {
@@ -115,7 +136,7 @@ export function repairTaxHeader(
   repairTaxLabels(taxLines, repaired);
   const taxTotalText = header.taxTotal?.text.trim();
   if (taxLines.length < 2 || !taxTotalText) return;
-  const nonZero = taxLines.filter((t) => !isZeroPrintedNumber(t.amount?.text));
+  const nonZero = taxLines.filter((t) => hasPrintedTaxAmount(t.amount?.text) && !isZeroTaxAmount(t.amount?.text));
   if (nonZero.length === 1 && samePrintedNumber(nonZero[0].amount?.text, taxTotalText)) return;
   const matchingLines = sourceText.split(/\r?\n/u).filter((line) => numberPattern(taxTotalText).test(fold(line, true)));
   if (matchingLines.length === 0) return;

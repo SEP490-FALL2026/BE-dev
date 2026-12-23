@@ -15,10 +15,14 @@ export interface PrintedRow {
 }
 
 const UNIT_HEADER =
-  /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s+(?:price|cost|rate|amount|fee)(?![\p{L}\p{N}])))(?![\p{L}\p{N}])/u;
+  /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s*\(|\s+(?:(?:list|net|gross|base|sale)\s+)?(?:price|cost|rate|amount|fee)(?![\p{L}\p{N}])))(?![\p{L}\p{N}])/u;
 const QTY_HEADER = /(?<![\p{L}\p{N}])(?:so luong|sl|qty|quantity)(?![\p{L}\p{N}])/u;
+const PRICE_HEADER =
+  /(?<![\p{L}\p{N}])(?:don gia|gia don vi|unit\s+(?:(?:list|net|gross|base|sale)\s+)?(?:price|cost|rate|fee)|(?<!(?:total|ext|extended)\s+)price|(?<!(?:tax|vat|exchange)\s+)rate|cost)(?![\p{L}\p{N}])/u;
+const AMOUNT_HEADER =
+  /(?<![\p{L}\p{N}])(?:thanh tien|tong tien|tien hang|amount|line\s+total|ext(?:ended)?\s+price|subtotal|total)(?![\p{L}\p{N}])/u;
 const EXTRA_NUM_COL =
-  /(?<![\p{L}\p{N}])(?:so thang|thoi han|ky han|thue suat|thue|vat|tax|months?|term|discount|chiet khau)(?![\p{L}\p{N}])/u;
+  /(?<![\p{L}\p{N}])(?:so thang|thoi han|thoi gian|ky han|thue suat|thue(?!\s+bao(?![\p{L}\p{N}]))|vat|tax|months?|term|discount|chiet khau)(?![\p{L}\p{N}])/u;
 const PERIOD_TOKEN = /^(0[1-9]|1[0-2])\/\d{4}$/u;
 const QTY_TOKEN = /^[1-9]\d{0,4}$/u;
 const NUMBER_TOKEN = /^\d+(?:[.,]\d+)?$/u;
@@ -250,11 +254,27 @@ function splitPipePrefix(
   return { name: nameWords.join(' '), unit, period, tailPrefix: tailReversed.reverse() };
 }
 
-export function hasUnitAndQtyHeader(sourceText: string): boolean {
-  return sourceText.split(/\r?\n/u).some((line) => {
-    const norm = stripMarks(fold(line, true));
-    return UNIT_HEADER.test(norm) && QTY_HEADER.test(norm);
-  });
+interface TableHeaderState {
+  hasUnitCol: boolean;
+  hasNumberColBeforeQty: boolean;
+  skipRows: boolean;
+}
+
+function parseTableHeader(line: string): TableHeaderState | null {
+  const norm = stripMarks(fold(line, true));
+  const qtyMatch = QTY_HEADER.exec(norm);
+  if (!qtyMatch || (!PRICE_HEADER.test(norm) && !AMOUNT_HEADER.test(norm))) return null;
+  const beforeQty = norm.slice(0, qtyMatch.index);
+  const afterQty = norm.slice(qtyMatch.index + qtyMatch[0].length);
+  const priceAfter = PRICE_HEADER.exec(afterQty);
+  const skipRows = priceAfter
+    ? EXTRA_NUM_COL.test(afterQty.slice(0, priceAfter.index))
+    : PRICE_HEADER.test(beforeQty);
+  return {
+    hasUnitCol: UNIT_HEADER.test(norm),
+    hasNumberColBeforeQty: EXTRA_NUM_COL.test(beforeQty),
+    skipRows,
+  };
 }
 
 function parseLineToRow(rawLine: string, hasUnitCol: boolean, hasNumberColBeforeQty: boolean): PrintedRow | null {
@@ -285,20 +305,17 @@ function parseLineToRow(rawLine: string, hasUnitCol: boolean, hasNumberColBefore
 }
 
 export function printedRowsOf(sourceText: string): PrintedRow[] {
-  const hasUnitCol = hasUnitAndQtyHeader(sourceText);
-  let hasNumberColBeforeQty = false;
+  let header: TableHeaderState = { hasUnitCol: false, hasNumberColBeforeQty: false, skipRows: false };
   const rows: PrintedRow[] = [];
   for (const line of sourceText.split(/\r?\n/u)) {
-    const row = parseLineToRow(line, hasUnitCol, hasNumberColBeforeQty);
-    if (row) {
-      rows.push(row);
+    const nextHeader = parseTableHeader(line);
+    if (nextHeader) {
+      header = nextHeader;
       continue;
     }
-    const norm = stripMarks(fold(line, true));
-    const qtyMatch = QTY_HEADER.exec(norm);
-    if (qtyMatch) {
-      hasNumberColBeforeQty = EXTRA_NUM_COL.test(norm.slice(0, qtyMatch.index));
-    }
+    if (header.skipRows) continue;
+    const row = parseLineToRow(line, header.hasUnitCol, header.hasNumberColBeforeQty);
+    if (row) rows.push(row);
   }
   return rows;
 }

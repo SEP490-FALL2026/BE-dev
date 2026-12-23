@@ -494,7 +494,7 @@ export function mapInvoice(
   const lines = mapLines(parsed, read, money, downgrade);
   const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
   if (amounts.tax.status === 'VERIFIED' && amounts.tax.value !== null) {
-    if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header.taxTotal?.text)) {
+    if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header)) {
       amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
     }
   }
