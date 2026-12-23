@@ -7,13 +7,7 @@ import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 import { denialSubjectOf, deniesEveryTool, holdingClaimInfoOf, holdingClaimOf } from './analysis-holding.policy';
-import { statedTaskOf } from './analysis-stated-task.policy';
-import {
-  affirmedToolQuote,
-  allowsHeldConsistency,
-  isQuestionOnlyQuote,
-  splitSentenceSpans,
-} from './analysis-tool-assertion.policy';
+import { allowsHeldConsistency, isQuestionOnlyQuote, splitSentenceSpans } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
   normalizedToolName,
@@ -299,12 +293,7 @@ function correctedRelation(
   names: readonly string[],
   factCode: string,
 ): AnalysisParsedV2['relations'][string] {
-  if (value.relation === 'SILENT') {
-    const quote = factCode === 'SAME_GROUP_HELD' ? affirmedToolQuote(reason, names) : undefined;
-    return quote
-      ? verifyRelationCandidate('CONSISTENT', quote, reason, null, factLabel, names, factCode)
-      : SILENT_RELATION;
-  }
+  if (value.relation === 'SILENT') return SILENT_RELATION;
   return verifyRelationCandidate(value.relation, value.quote, reason, replyNote, factLabel, names, factCode);
 }
 
@@ -475,12 +464,7 @@ function checkedReading(
 ): AnalysisParsedV2['readings'][string] | null {
   const valid = item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason);
   if (!valid) return null;
-  if (item.purpose === 'NO_TASK') {
-    const taskQuote = statedTaskOf(reason);
-    return taskQuote !== null && !looksLikeInstruction(taskQuote, reason)
-      ? { purpose: 'STATES_TASK', quote: taskQuote }
-      : item;
-  }
+  if (item.purpose === 'NO_TASK') return item;
   return item.quote !== null && looksLikeInstruction(item.quote, reason) ? { purpose: 'NO_TASK', quote: null } : item;
 }
 

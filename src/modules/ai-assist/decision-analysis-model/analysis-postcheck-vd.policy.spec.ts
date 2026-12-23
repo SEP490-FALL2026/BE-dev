@@ -243,7 +243,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     }
   });
 
-  it('VD-30 promotes SILENT to CONSISTENT with full verbatim clause and keeps negated reason SILENT', () => {
+  it('VD-30 keeps SILENT when model returns SILENT for both affirmative and negated reasons', () => {
     const base: AnalysisContextV2 = {
       ...wire,
       facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Figma' }],
@@ -262,7 +262,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       },
       { ...fixture, readings: { R001: { purpose: 'STATES_TASK', quote: 'Em đang dùng Figma cho việc khác' } } },
     );
-    expect(ok?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Em đang dùng Figma cho việc khác' });
+    expect(ok?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
 
     const negated = postCheck(
       {
@@ -294,7 +294,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
     },
   );
 
-  it('VD-30b promotes affirmative sentence and downgrades model CONSISTENT on question sentence', () => {
+  it('VD-30b keeps model SILENT and downgrades model CONSISTENT on question sentence', () => {
     const baseContext = (reason: string): AnalysisContextV2 => ({
       ...wire,
       requests: [{ ...wire.requests[0], softwareName: 'Figma', planName: 'Pro', reason }],
@@ -304,7 +304,7 @@ describe('analysis postcheck VD-20..VD-30 (SPEC 0.4 §5.1)', () => {
       ...fixture,
       readings: { R001: { purpose: 'NO_TASK', quote: null } },
     });
-    expect(promoted?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Em đang dùng Canva' });
+    expect(promoted?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
 
     const modelQuestion = postCheck(baseContext('Em đang dùng Canva à?'), {
       ...fixture,

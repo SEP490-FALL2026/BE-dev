@@ -39,9 +39,9 @@ describe('analysis postcheck', () => {
     expect(result?.questions).toEqual({});
   });
 
-  it('corrects claimed silence when the reason actually names the held tool', () => {
+  it('keeps model SILENT even when the reason names the held tool', () => {
     expect(postCheck(wire, fixture)?.relations).toEqual({
-      R001_F01: { relation: 'CONSISTENT', quote: 'I use Writer for monthly reporting' },
+      R001_F01: { relation: 'SILENT', quote: null },
     });
   });
 
@@ -127,9 +127,9 @@ describe('analysis postcheck', () => {
     ['Em đã dùng Canva chưa?', 'SILENT', null],
     ['Khách hàng đang dùng Canva để vẽ.', 'SILENT', null],
     ['Không phải em đang dùng Canva.', 'SILENT', null],
-    ['Em đang dùng cAnVa để dựng mẫu.', 'CONSISTENT', 'Em đang dùng cAnVa để dựng mẫu'],
-    ['I use CANVA for mockups.', 'CONSISTENT', 'I use CANVA for mockups'],
-  ] as const)('only promotes affirmative applicant ownership or use: %s', (reason, relation, quote) => {
+    ['Em đang dùng cAnVa để dựng mẫu.', 'SILENT', null],
+    ['I use CANVA for mockups.', 'SILENT', null],
+  ] as const)('keeps model SILENT without promoting applicant ownership or use: %s', (reason, relation, quote) => {
     const context = {
       ...wire,
       requests: [{ ...wire.requests[0], reason }],
@@ -189,7 +189,7 @@ describe('analysis postcheck', () => {
     };
     const relations = { ...fixture.relations, R001_F02: { relation: 'SILENT', quote: null } } as const;
     expect(postCheck(context, { ...fixture, relations })?.relations).toEqual({
-      R001_F01: { relation: 'CONSISTENT', quote: 'Em dùng Canva Pro để dựng mẫu' },
+      R001_F01: { relation: 'SILENT', quote: null },
       R001_F02: { relation: 'SILENT', quote: null },
     });
   });
@@ -277,19 +277,17 @@ describe('analysis postcheck', () => {
         facts: [{ ...wire.facts[0], label: 'ChatGPT (plan: Team)' }],
       };
       const relations = { R001_F01: { relation: modelRelation, quote: modelQuote } };
-      const expected = reason.includes('ChatGPT Team')
-        ? { relation: 'CONSISTENT', quote: modelQuote ?? 'Em đang dùng ChatGPT Team' }
-        : { relation: 'SILENT', quote: null };
+      const expected =
+        reason.includes('ChatGPT Team') && modelRelation === 'CONSISTENT'
+          ? { relation: 'CONSISTENT', quote: modelQuote }
+          : { relation: 'SILENT', quote: null };
       expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual(expected);
     },
   );
 
   it.each([
     ['Em dùng Microsoft 365 để làm báo cáo.', { relation: 'SILENT', quote: null }],
-    [
-      'Em đang dùng Microsoft 365 Business Standard để làm báo cáo.',
-      { relation: 'CONSISTENT', quote: 'Em đang dùng Microsoft 365 Business Standard để làm báo cáo' },
-    ],
+    ['Em đang dùng Microsoft 365 Business Standard để làm báo cáo.', { relation: 'SILENT', quote: null }],
   ] as const)('keeps two plans of Microsoft 365 apart: %s', (reason, expected) => {
     const context = {
       ...wire,
@@ -315,19 +313,16 @@ describe('analysis postcheck', () => {
   });
 
   it.each([
-    ['Em đang dùng gói Team để quản lý mã nguồn.', 'Em đang dùng gói Team để quản lý mã nguồn'],
-    [
-      'Em đang dùng gói Team để quản lý mã nguồn.'.normalize('NFD'),
-      'Em đang dùng gói Team để quản lý mã nguồn'.normalize('NFD'),
-    ],
-    ['Em đang dùng bản Team để quản lý mã nguồn.', 'Em đang dùng bản Team để quản lý mã nguồn'],
-  ] as const)('still promotes an accented plan reference: %s', (reason, quote) => {
+    ['Em đang dùng gói Team để quản lý mã nguồn.', null],
+    ['Em đang dùng gói Team để quản lý mã nguồn.'.normalize('NFD'), null],
+    ['Em đang dùng bản Team để quản lý mã nguồn.', null],
+  ] as const)('keeps SILENT on accented plan reference when model returns SILENT: %s', (reason, quote) => {
     const context = {
       ...wire,
       requests: [{ ...wire.requests[0], softwareName: 'Jira', planName: 'Standard', reason }],
       facts: [{ ...wire.facts[0], label: 'GitHub (plan: Team)' }],
     };
-    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote });
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation: 'SILENT', quote });
   });
 
   it('omits a state assertion so the T03 template can replace it', () => {

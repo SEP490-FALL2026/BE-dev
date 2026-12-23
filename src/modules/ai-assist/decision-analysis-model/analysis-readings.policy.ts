@@ -37,6 +37,58 @@ export function toStoredDeterministicReadings(context: ComposedAnalysisContext):
   return relations.length > 0 ? { tasks: [], relations, pairs: [], questions: [] } : null;
 }
 
+const relationKey = (requestId: string, lineEmployeeId: string | null, factCode: string): string =>
+  `${requestId}\0${lineEmployeeId ?? ''}\0${factCode}`;
+
+function storedRelationsOf(
+  context: ComposedAnalysisContext,
+  parsed: AnalysisParsedV2,
+  requests: ReadonlyMap<string, ComposedAnalysisContext['sources'][number]>,
+  facts: ReadonlyMap<string, string>,
+  deterministic: ReturnType<typeof deterministicRelations>,
+): CheckedAiPayload['relations'] {
+  const candidates = context.wire.relationTasks.flatMap((task) => {
+    const source = requests.get(task.requestRef);
+    const code = facts.get(task.factId);
+    const reading = parsed.relations[task.key];
+    if (!source || !code || !reading) return [];
+    const owner = context.factPeople.get(task.factId) ?? null;
+    const valid =
+      reading.relation === 'SILENT' ||
+      (reading.quote !== null && inOriginalText(reading.quote, source.businessReason, source.replyNote));
+    const stored = valid ? reading : { relation: 'SILENT' as const, quote: null };
+    return [
+      {
+        key: relationKey(source.requestId, owner, code),
+        requestId: source.requestId,
+        factCode: code,
+        lineEmployeeId: owner,
+        validConsistent: reading.relation === 'CONSISTENT' && valid,
+        stored,
+      },
+    ];
+  });
+  const suppressedDetKeys = new Set(
+    deterministic
+      .filter((entry) => entry.factCode === 'SAME_GROUP_HELD' && entry.relation === 'CONTRADICTS')
+      .map((entry) => relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode))
+      .filter((key) => candidates.some((c) => c.key === key && c.validConsistent)),
+  );
+  const activeDet = deterministic.filter(
+    (entry) => !suppressedDetKeys.has(relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode)),
+  );
+  const activeDetKeys = new Set(activeDet.map((entry) => relationKey(entry.requestId, entry.lineEmployeeId, entry.factCode)));
+  return [
+    ...candidates.flatMap((c) => {
+      if (activeDetKeys.has(c.key)) return [];
+      const finalReading =
+        suppressedDetKeys.has(c.key) && c.validConsistent ? { relation: 'SILENT' as const, quote: null } : c.stored;
+      return [{ ...finalReading, requestId: c.requestId, factCode: c.factCode, lineEmployeeId: c.lineEmployeeId }];
+    }),
+    ...activeDet,
+  ];
+}
+
 export function toStoredReadings(context: ComposedAnalysisContext, parsed: AnalysisParsedV2): CheckedAiPayload {
   const requests = new Map(context.wire.requests.map((row, at) => [row.ref, context.sources[at]]));
   const facts = new Map(context.wire.facts.map((row) => [row.id, row.code]));
@@ -48,24 +100,7 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
       const people = source.subjectKind === 'GROUP' ? context.groupMembers : [null];
       return people.map((lineEmployeeId) => ({ ...entry, requestId: source.requestId, lineEmployeeId }));
     }),
-    relations: [
-      ...context.wire.relationTasks.flatMap((task) => {
-        const source = requests.get(task.requestRef);
-        const code = facts.get(task.factId);
-        const reading = parsed.relations[task.key];
-        const owner = context.factPeople.get(task.factId) ?? null;
-        const overridden = deterministic.some(
-          (entry) => entry.requestId === source?.requestId && entry.lineEmployeeId === owner && entry.factCode === code,
-        );
-        if (!source || !code || !reading || overridden) return [];
-        const valid =
-          reading.relation === 'SILENT' ||
-          (reading.quote !== null && inOriginalText(reading.quote, source.businessReason, source.replyNote));
-        const stored = valid ? reading : { relation: 'SILENT' as const, quote: null };
-        return [{ ...stored, requestId: source.requestId, factCode: code, lineEmployeeId: owner }];
-      }),
-      ...deterministic,
-    ],
+    relations: storedRelationsOf(context, parsed, requests, facts, deterministic),
     pairs: context.wire.pairTasks.flatMap((task) => {
       const a = requests.get(task.a);
       const b = requests.get(task.b);

@@ -41,7 +41,10 @@ function heldFinding(source: AnalysisFacts, readings: AnalysisReadings | null): 
   if (unused) return [finding('DUP_HELD_UNUSED', 'ASK_MORE', 'EXISTING_UNUSED')];
 
   const modelReadings = readings?.facts?.filter((entry) => entry.factCode === 'SAME_GROUP_HELD') ?? [];
-  const reading = heldToolReadingOf(source) ?? modelReadings.find((entry) => entry.relation !== 'CONSISTENT');
+  const reading =
+    modelReadings.length > 0
+      ? modelReadings.find((entry) => entry.relation !== 'CONSISTENT')
+      : (heldToolReadingOf(source) ?? undefined);
   const partiallyCovered = modelReadings.length > 0 && modelReadings.length < held.length;
   return [finding('DUP_HELD', reading || partiallyCovered ? 'ASK_MORE' : 'CONSIDER', 'SAME_GROUP_HELD', reading)];
 }

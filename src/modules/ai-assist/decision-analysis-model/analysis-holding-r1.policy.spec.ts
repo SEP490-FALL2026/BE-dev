@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AnalysisContextV2 } from '../ai-service/ai-contract-v2.types';
 import { isDirectPrefix } from './analysis-holding.policy';
@@ -154,13 +154,7 @@ describe('analysis G4-FIX R2b statedTask and structure (Q2, VD-S10)', () => {
     });
   }
 
-  it('VD-S10 keeps a single shared escapeRegExp in ai-assist and extracts statedTaskOf into analysis-stated-task.policy.ts', () => {
-    const statedTaskPath = 'src/modules/ai-assist/decision-analysis-model/analysis-stated-task.policy.ts';
-    expect(existsSync(statedTaskPath)).toBe(true);
-    expect(readFileSync(statedTaskPath, 'utf8')).toMatch(/export function statedTaskOf\(/u);
-    expect(
-      readFileSync('src/modules/ai-assist/decision-analysis-model/analysis-holding.policy.ts', 'utf8'),
-    ).not.toMatch(/function statedTaskOf\(/u);
+  it('VD-S10 keeps a single shared escapeRegExp in ai-assist', () => {
     const defs = listNonSpecTsFiles('src/modules/ai-assist').filter((file) =>
       /(?:function\s+escapeRegExp\b|const\s+escapeRegExp\s*=)/u.test(readFileSync(file, 'utf8')),
     );
