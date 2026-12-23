@@ -16,7 +16,10 @@ import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/lo
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
+import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
+import { InternalRulesService } from '../../../src/modules/optimization/internal-rules/internal-rules.service';
 import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
+import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
 import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
 import { SeedStorage } from '../../support/flows/seed-storage';
@@ -457,9 +460,29 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   afterEach(() => relay.delay(0));
 
-  it('applies the whole dataset with a 100 ms round trip, each transaction bounded whatever the fixture size', async () => {
-    const first = reportOf(await run('apply'));
+  it('VD-2: applies the whole dataset with early SeatMonthService, InternalRulesService and UsageRulesService passes over a 100 ms round trip, each transaction bounded whatever the fixture size', async () => {
+    let earlyJobsRan = false;
+    let usageConfirmCount = 0;
+    let earlyUsageRulesRan = false;
+    const withEarlyJobs: FetchLike = async (url, init) => {
+      if (!earlyJobsRan && init?.method === 'POST' && /\/(access-requests|request-tickets|group-requests)$/.test(url)) {
+        earlyJobsRan = true;
+        await ctx.app.get(SeatMonthService).chargeEndedMonths(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh'));
+        await ctx.app.get(InternalRulesService).run();
+      }
+      if (init?.method === 'POST' && /\/usage-imports\/[^/]+\/confirm$/.test(url)) {
+        usageConfirmCount++;
+        if (usageConfirmCount === 3) {
+          earlyUsageRulesRan = true;
+          await ctx.app.get(UsageRulesService).run();
+        }
+      }
+      return fetch(url, init);
+    };
+    const first = reportOf(await run('apply', withEarlyJobs));
 
+    expect(earlyJobsRan).toBe(true);
+    expect(earlyUsageRulesRan).toBe(true);
     expect(first.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(first.exitCode).toBe(0);
     expect(statements.length).toBeGreaterThan(demoAccounts * 4);
@@ -687,51 +710,27 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     it('VD-8: covers >= 2 records for each required state in section 1.6', async () => {
       await ctx.app.get(DepartureClosureService).sweep();
-      const count = async (sql: string): Promise<number> => Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n);
+      const atLeast = async (sql: string, min: number) =>
+        expect(Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n)).toBeGreaterThanOrEqual(min);
 
-      expect(await count(`SELECT count(*) AS n FROM return_requests WHERE state = 'COMPLETED'`)).toBeGreaterThanOrEqual(
-        2,
+      await atLeast(`SELECT count(*) AS n FROM return_requests WHERE state = 'COMPLETED'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'RECORDED'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'REJECTED'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'CLOSED'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'WAITING_FOR_HEAD'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM department_transfers WHERE status = 'PENDING'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM department_transfers WHERE status = 'EFFECTIVE'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM offboarding_cases WHERE closed_at IS NOT NULL`, 2);
+      await atLeast(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'SENT'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'DRAFT'`, 1);
+      await atLeast(
+        `SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'CHANGES_REQUESTED'`,
+        1,
       );
-      expect(
-        await count(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'RECORDED'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM personnel_notices WHERE status = 'REJECTED'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'CLOSED'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM ghost_seat_recommendations WHERE state = 'WAITING_FOR_HEAD'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM department_transfers WHERE status = 'PENDING'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM department_transfers WHERE status = 'EFFECTIVE'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM offboarding_cases WHERE closed_at IS NOT NULL`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'SENT'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'DRAFT'`),
-      ).toBeGreaterThanOrEqual(1);
-      expect(
-        await count(
-          `SELECT count(*) AS n FROM budget_versions WHERE year = ${year + 1} AND state = 'CHANGES_REQUESTED'`,
-        ),
-      ).toBeGreaterThanOrEqual(1);
-      expect(await count(`SELECT count(*) AS n FROM subscription_renewals`)).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'OPEN'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        await count(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'CLOSED'`),
-      ).toBeGreaterThanOrEqual(2);
-      expect(await count(`SELECT count(*) AS n FROM license_keys WHERE status = 'ASSIGNED'`)).toBeGreaterThanOrEqual(2);
+      await atLeast(`SELECT count(*) AS n FROM subscription_renewals`, 2);
+      await atLeast(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'OPEN'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM invoice_discrepancy_cases WHERE state = 'CLOSED'`, 2);
+      await atLeast(`SELECT count(*) AS n FROM license_keys WHERE status = 'ASSIGNED'`, 2);
     });
 
     it('VD-7 & VD-9: preserves MF-5 NO_ASSIGNMENT=2 (ENG1 active, ENG3 member), skips admin ITA2 in roster, and 0 trap recs', async () => {

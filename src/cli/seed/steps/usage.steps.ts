@@ -218,16 +218,45 @@ async function imports(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize(results);
 }
 
+interface RuleRunRow {
+  ruleSet: string;
+  periodKey: string;
+  status: string;
+}
+
+const RULE_RUN_BUSY_MAX_ATTEMPTS = 8;
+
+const isCompletedManualUsageRun = (run: RuleRunRow): boolean =>
+  run.ruleSet === 'G3_G4' && run.status === 'COMPLETED' && run.periodKey.startsWith('MANUAL-');
+
+const isRuleRunBusy = (error: unknown): boolean =>
+  error instanceof DemoApiError && error.status === 409 && error.code === 'GHOST_SEAT.RULE_RUN_BUSY';
+
+async function triggerRuleRun(ctx: DemoRunContext, admin: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await ctx.api.call(admin, 'POST', '/ghost-seat-rule-runs', {});
+      return;
+    } catch (error) {
+      if (!isRuleRunBusy(error) || attempt >= RULE_RUN_BUSY_MAX_ATTEMPTS) throw error;
+      await sleep(ROUTING_POLL_MS);
+    }
+  }
+}
+
 /**
- * The first run of the rules on the data just loaded: the rules otherwise run on a schedule, and the first scheduled pass may come before
- * the data does. Raised recommendations are the proof the rules ran, so a rerun does not run them again.
+ * The first run of the rules on the data just loaded: scheduled passes may run before all usage reports are imported, so a completed
+ * manual `G3_G4` run (`MANUAL-…` period key from `POST /ghost-seat-rule-runs`) is the proof the rules ran on full data; a rerun sees it
+ * and does not run them again.
  */
 async function firstRun(ctx: DemoRunContext): Promise<StepOutcome> {
   const admin = await as(ctx, ctx.fixture.subscriptions[0].responsible);
-  const raised = await raisedForAll<{ id: string }>(ctx);
-  if (raised.length > 0) return { status: 'present', detail: `${raised.length} khuyến nghị đã có` };
+  const runs = await listAll<RuleRunRow>(ctx, admin, '/ghost-seat-rule-runs');
+  if (runs.some(isCompletedManualUsageRun)) {
+    return { status: 'present', detail: 'đã có lượt chạy tay G3/G4 hoàn tất' };
+  }
   if (ctx.mode === 'plan') return { status: 'planned', detail: 'chạy luật G1–G4' };
-  await ctx.api.call(admin, 'POST', '/ghost-seat-rule-runs', {});
+  await triggerRuleRun(ctx, admin);
 
   return { status: 'done', detail: 'đã chạy luật G1/G2 và G3/G4' };
 }
@@ -241,7 +270,10 @@ interface QueueItem {
   previousDecision?: { choice: string } | null;
 }
 
-/** The follow-up job of the heads' queues first runs 6 minutes after the API starts, then hourly: the wait for it is bounded a little above. */
+/**
+ * The rule run asked for by hand already routes what it raised (`routeNow`). This wait is only a fallback for a recommendation still unrouted:
+ * the follow-up job of the heads' queues first runs 6 minutes after the API starts, then hourly, so the wait is bounded a little above.
+ */
 const ROUTING_WAIT_MS = 9 * 60 * 1000;
 const ROUTING_POLL_MS = 15_000;
 
@@ -249,8 +281,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * Where a recommendation of a holder stands: waiting in the queue of their head, or somewhere else (decided, paused, closed), or still
- * unrouted. A recommendation is put in front of the head only by the follow-up job of the queues, never by a request, so a seed that has just
- * started the API waits for that first pass; a rerun finds it already routed or decided and does not wait.
+ * unrouted. The rule run asked for by hand routes what it raised, so the seed normally finds it waiting; one still unrouted is put in front of
+ * the head by the follow-up job of the queues, and the seed waits for that pass. A rerun finds it already routed or decided and does not wait.
  */
 async function standingOf(
   ctx: DemoRunContext,
