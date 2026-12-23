@@ -513,5 +513,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D23-11 | Tài khoản khẩn cấp: thuê bao đã bị đánh dấu hết hạn, IT ghi gia hạn trễ | **Chuyển cả seat khẩn cấp sang kỳ mới**, như quyền của nhân viên. Đã tự tắt hoặc chọn dòng khác thì không nối lại. §5.4-B. |
 | D23-12 | Số liệu nền ngân sách năm gọi seat khẩn cấp là seat trống | **Tách thành mục riêng** (số seat, số tiền); tổng tiền không đổi. §5.4-E. |
 | D23-13 | GAP-1 của Bảo: thêm mốc ngày mở sổ seat khi kiểm sức chứa | **Duyệt**, ghi vào SPEC §2.2. Quyền thường thiếu cùng mốc từ trước ⟹ backlog 153. |
+| D23-14 | AI Gói 4: ngoài việc lật, BE còn tự ra kết luận ở hai chỗ (AI để trống thì ghi _khớp_; bản đọc sẵn đè _trái_ lên _khớp_ của AI) | **Áp `D23-6` cho cả hai: để trống**, thẻ vẫn nhắc hỏi thêm. Điểm chấm lại không đổi. SPEC-G4-FIX 0.8 §11.1 U1, U2. |
+| D23-15 | AI Gói 4: BE tự nâng _chưa nêu công việc_ thành _đã nêu_ (thay `D22-58`) | **Bỏ luật tự nâng.** AI nhầm thì người duyệt chỉ thấy thừa một lời nhắc. §11.1 U3. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
