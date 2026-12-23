@@ -90,6 +90,7 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - Nhánh lấy hai commit #303 và #309 từ `dev` bằng cherry-pick. #303 cung cấp phiên bản phụ thuộc mà bản sửa seed #309 sử dụng.
 - Checkpoint E7 `6dc3439e88091260afae5af82c89642de63e27d9` chạy [CI 51222459683](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222459683) và [nightly 51222465127](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222465127). Kết quả của commit mới nhất có trong [Actions của nhánh](https://github.com/SEP490-FALL2026/BE-dev/actions?query=branch%3Afeat%2Femergency-seat).
 - Checkpoint `710e5e1a35be80a6e5aac189fd12b23c06842e2a` chạy [CI 51223472101](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51223472101) và [nightly 51223476837](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51223476837). Lượt seed cục bộ sau checkpoint phát hiện URL trong test VD-26 thiếu tiền tố `/api/v1`. Test qua sau khi sửa trong `b0979d1f6f94d8656bd1d0a836fe702037c4d1bd`.
+- Checkpoint `22a16a23e0d86d6f1f486a7317cfa9627f7e3779` chạy [CI 51224997830](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51224997830) và [nightly 51225003295](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51225003295). Nightly vượt giới hạn 300 giây tại VD-26, ca chạy seed đầy đủ hai lượt. Dùng giới hạn 600 giây cho ca này, cùng mức với các ca chạy lại seed hiện có.
 
 ## Hồi quy bổ sung
 

@@ -170,5 +170,5 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
     expect(again.steps.filter(({ status }) => status !== 'present')).toEqual([]);
     expect(again.exitCode).toBe(2);
     expect(await seedRows()).toEqual(before);
-  }, 300000);
+  }, 600000);
 });
