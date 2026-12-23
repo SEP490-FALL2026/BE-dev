@@ -290,4 +290,22 @@ describe('analysis G4-FIX R3 VD-T9 (U1, U2, U3 end-to-end)', () => {
     const genericCard = ruleAnalysisOf(genericRow, { reason: 'NO_TASK', facts: [] });
     expect(genericCard.findings.some((f) => f.code === 'REASON_NO_TASK')).toBe(true);
   });
+
+  it('prefers CONTRADICTS over U2-downgraded SILENT when one employee has two SAME_GROUP_HELD facts', () => {
+    const row = makeRow({
+      businessReason: 'Em không có công cụ thiết kế, chỉ có Figma, chưa từng được cấp Canva.',
+      facts: [heldFact('Figma'), heldFact('Canva')],
+    });
+    const card = ruleAnalysisOf(row, {
+      reason: 'NO_TASK',
+      facts: [
+        { factCode: 'SAME_GROUP_HELD', relation: 'SILENT' },
+        { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: 'chưa từng được cấp Canva' },
+      ],
+    });
+    expect(card.findings.find((f) => f.code === 'DUP_HELD')).toMatchObject({
+      level: 'ASK_MORE',
+      aiReading: { relation: 'CONTRADICTS', quote: 'chưa từng được cấp Canva', quoteB: null },
+    });
+  });
 });
