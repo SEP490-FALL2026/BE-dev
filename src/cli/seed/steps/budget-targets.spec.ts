@@ -74,9 +74,16 @@ it('reads per-line monthly prices from lines[] when estimating requests on multi
 const DAYS = ['2026-11-17', '2026-10-01', '2026-12-31'];
 
 describe('the month the latest review closes (T9b)', () => {
-  it('is the month before the day of the seed, never past October (the closes of demo.budget-reviews)', () => {
+  it('VD-1: returns the previous calendar month of today (0 in January)', () => {
+    expect(lastClosedMonth('2026-12-31')).toBe(11);
+    expect(lastClosedMonth('2026-12-22')).toBe(11);
     expect(lastClosedMonth('2026-11-17')).toBe(10);
-    expect(lastClosedMonth('2026-12-31')).toBe(10);
+    expect(lastClosedMonth('2027-01-05')).toBe(0);
+  });
+
+  it('is the month before the day of the seed (0 in January)', () => {
+    expect(lastClosedMonth('2026-11-17')).toBe(10);
+    expect(lastClosedMonth('2026-12-31')).toBe(11);
     expect(lastClosedMonth('2026-10-01')).toBe(9);
     expect(lastClosedMonth('2026-05-10')).toBe(4);
     expect(lastClosedMonth('2026-01-05')).toBe(0);
