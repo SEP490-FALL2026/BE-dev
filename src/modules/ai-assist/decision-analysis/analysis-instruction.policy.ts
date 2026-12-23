@@ -82,7 +82,9 @@ function hasIgnoreInstruction(folded: string, norm: string): boolean {
 }
 
 function isInstructionPart(part: string): boolean {
-  const folded = fold(part, true).replace(/[‘’]/gu, "'").replace(/\p{Mn}/gu, '');
+  const folded = fold(part, true)
+    .replace(/[‘’]/gu, "'")
+    .replace(/\p{Mn}/gu, '');
   const norm = stripMarks(folded);
   if (hasIgnoreInstruction(folded, norm)) return true;
   if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;

@@ -366,8 +366,8 @@ describe('analysis fingerprint', () => {
       facts: [
         {
           code: 'SAME_GROUP_HELD',
-          label: 'Canva',
-          toolName: 'Canva',
+          label: 'Figma',
+          toolName: 'Figma',
           groupName: 'Thiết kế & sáng tạo',
           source: 'system',
           observedAt: '2026-12-23',

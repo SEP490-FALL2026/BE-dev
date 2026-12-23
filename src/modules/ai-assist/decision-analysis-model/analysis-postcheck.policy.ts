@@ -6,12 +6,7 @@ import {
 import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
-import {
-  denialSubjectOf,
-  deniesEveryTool,
-  holdingClaimInfoOf,
-  holdingClaimOf,
-} from './analysis-holding.policy';
+import { denialSubjectOf, deniesEveryTool, holdingClaimInfoOf, holdingClaimOf } from './analysis-holding.policy';
 import { statedTaskOf } from './analysis-stated-task.policy';
 import {
   affirmedToolQuote,

@@ -33,7 +33,13 @@ function isConcretePurpose(raw: string, unaccentedReason: boolean): boolean {
   const approval = unaccentedReason ? PURPOSE_APPROVAL_PLAIN : PURPOSE_APPROVAL_MARKED;
   const genericWork = unaccentedReason ? PURPOSE_GENERIC_VI_WORK_PLAIN : PURPOSE_GENERIC_VI_WORK_MARKED;
   const genericVi = unaccentedReason ? PURPOSE_GENERIC_VI_PLAIN : PURPOSE_GENERIC_VI_MARKED;
-  return !endUse.test(target) && !approval.test(target) && !genericWork.test(target) && !genericVi.test(target) && !PURPOSE_GENERIC_EN.test(target);
+  return (
+    !endUse.test(target) &&
+    !approval.test(target) &&
+    !genericWork.test(target) &&
+    !genericVi.test(target) &&
+    !PURPOSE_GENERIC_EN.test(target)
+  );
 }
 
 function purposeClausesOf(sentence: string, unaccentedReason: boolean): string[] {
@@ -59,7 +65,9 @@ export function statedTaskOf(reason: string): string | null {
   const unaccentedReason = stripMarks(foldedReason) === foldedReason;
   for (const sentence of splitSentenceSpans(reason)) {
     if (sentence.question || [...sentence.text].length > 200) continue;
-    if (purposeClausesOf(sentence.text, unaccentedReason).some((clause) => isConcretePurpose(clause, unaccentedReason))) {
+    if (
+      purposeClausesOf(sentence.text, unaccentedReason).some((clause) => isConcretePurpose(clause, unaccentedReason))
+    ) {
       return sentence.text;
     }
   }

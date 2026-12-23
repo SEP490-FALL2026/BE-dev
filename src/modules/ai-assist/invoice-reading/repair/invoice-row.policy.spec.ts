@@ -53,4 +53,12 @@ describe('printedRowsOf (H3)', () => {
       { name: 'Gói 5 người dùng', unit: 'Gói', qty: '2' },
     ]);
   });
+
+  it('skips inverted price-before-qty tables even when amount column is Total cost or Ext. price', () => {
+    expect(printedRowsOf('Item | Unit price | Qty | Total cost\nBox | 20 | 5 | 100\nUSD')).toEqual([]);
+    expect(printedRowsOf('Item | Price | Qty | Ext. price\nBox | 20 | 5 | 100\nUSD')).toEqual([]);
+    const costCenterRows = printedRowsOf('Cost center | Item | Qty | Amount\nCC01 | Box | 5 | 20 | 100\nUSD');
+    expect(costCenterRows).toHaveLength(1);
+    expect(costCenterRows[0]?.quantity).toBe('5');
+  });
 });

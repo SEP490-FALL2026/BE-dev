@@ -158,9 +158,9 @@ describe('analysis G4-FIX R2b statedTask and structure (Q2, VD-S10)', () => {
     const statedTaskPath = 'src/modules/ai-assist/decision-analysis-model/analysis-stated-task.policy.ts';
     expect(existsSync(statedTaskPath)).toBe(true);
     expect(readFileSync(statedTaskPath, 'utf8')).toMatch(/export function statedTaskOf\(/u);
-    expect(readFileSync('src/modules/ai-assist/decision-analysis-model/analysis-holding.policy.ts', 'utf8')).not.toMatch(
-      /function statedTaskOf\(/u,
-    );
+    expect(
+      readFileSync('src/modules/ai-assist/decision-analysis-model/analysis-holding.policy.ts', 'utf8'),
+    ).not.toMatch(/function statedTaskOf\(/u);
     const defs = listNonSpecTsFiles('src/modules/ai-assist').filter((file) =>
       /(?:function\s+escapeRegExp\b|const\s+escapeRegExp\s*=)/u.test(readFileSync(file, 'utf8')),
     );
