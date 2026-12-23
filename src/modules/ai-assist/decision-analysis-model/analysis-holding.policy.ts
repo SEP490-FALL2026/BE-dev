@@ -1,10 +1,15 @@
-import { keepsPlanPrefix, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
+import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 import { splitSentenceSpans } from './analysis-tool-assertion.policy';
 
 export type HoldingClaim = 'DENIED' | 'NOT_USING' | 'AFFIRMED' | 'ASSESS_DENIED' | 'ASSESSED' | 'NONE';
 export type DenialSubject = 'DEPARTMENT' | 'OTHERS' | 'APPLICANT';
+export interface HoldingClaimInfo {
+  claim: HoldingClaim;
+  otherSubject: boolean;
+  direct: boolean;
+}
 
 const TOOL_TOKEN = '__tool__';
 const WB_L = String.raw`(?<![\p{L}\p{N}_])`;
@@ -121,40 +126,150 @@ function wordSpansOf(folded: string): WordSpan[] {
   }));
 }
 
-function matchesTargetWords(slice: readonly WordSpan[], targetWords: readonly string[]): boolean {
-  return slice.every(
-    (w, k) => w.norm === targetWords[k] || (k === targetWords.length - 1 && w.norm === `${targetWords[k]}'s`),
-  );
+const AFTER_TOOL_OK_RE = new RegExp(
+  `^(?:\\s+cua\\s+${TOOL_TOKEN})?(?:\\s+yet)?(?:[\\s,.;:!?)"']*$|(?:\\s*(?:[,.;:!?)]|${WB_L}(?:nen|de|va|cho|nhung|vi|do|ma\\s+con|to|for|so|and|but|yet)${WB_R})))`,
+  'u',
+);
+const DIRECT_LABEL_PREFIX = /^\s*(?:ghi chu|bo sung|luu y|note|ps)\s*:\s*/u;
+const DIRECT_OPENERS = new Set([
+  'hien',
+  'tai',
+  'nay',
+  'gio',
+  'thuc',
+  'that',
+  'ra',
+  'va',
+  'nhung',
+  'vi',
+  'do',
+  'currently',
+  'and',
+  'but',
+  'because',
+  'so',
+]);
+const DIRECT_ADVERBS = new Set([
+  'cung',
+  'van',
+  'con',
+  'da',
+  'dang',
+  'hien',
+  'currently',
+  'still',
+  'also',
+  'already',
+  'have',
+  'has',
+  'had',
+]);
+const DIRECT_FORBIDDEN_WORDS = new Set([
+  'khong',
+  'chua',
+  'chang',
+  'ko',
+  'k',
+  'hong',
+  'tung',
+  'cho',
+  'xin',
+  'can',
+  'muon',
+  'dinh',
+  'du',
+  'neu',
+  'not',
+  'never',
+  'if',
+]);
+const SELF_VI_SUBJECT = new Set(['em', 'toi', 'minh']);
+const OUR_GROUP_NOUN = new Set(['team', 'department', 'group']);
+const DEPT_SINGLE_HEAD = new Set(['phong', 'nhom', 'to', 'ben', 'team']);
+const BLOCKED_DEPT_NEXT = new Set(['ban', 'khac', 'nay', 'kia', 'do']);
+
+function hasForbiddenPrefixToken(words: readonly string[]): boolean {
+  for (let i = 0; i < words.length; i += 1) {
+    if (DIRECT_FORBIDDEN_WORDS.has(words[i])) return true;
+    if (words[i] === 'yeu' && words[i + 1] === 'cau') return true;
+  }
+  return false;
+}
+
+function allAdverbs(words: readonly string[], from: number): boolean {
+  for (let i = from; i < words.length; i += 1) {
+    if (!DIRECT_ADVERBS.has(words[i])) return false;
+  }
+  return true;
+}
+
+function deptHeadEnd(words: readonly string[], start: number): number {
+  if (DEPT_SINGLE_HEAD.has(words[start] ?? '')) return start + 1;
+  return words[start] === 'bo' && words[start + 1] === 'phan' ? start + 2 : -1;
+}
+
+function deptSubjectEnds(words: readonly string[], start: number): number[] {
+  const headEnd = deptHeadEnd(words, start);
+  if (headEnd < 0) return [];
+  const ends = [headEnd];
+  if (headEnd < words.length && !BLOCKED_DEPT_NEXT.has(words[headEnd])) {
+    const maxExtra = Math.min(3, words.length - headEnd);
+    for (let k = 1; k <= maxExtra; k += 1) ends.push(headEnd + k);
+  }
+  return ends;
+}
+
+function directSubjectEnds(words: readonly string[], start: number): number[] {
+  const first = words[start];
+  if (!first) return [];
+  const next = words[start + 1] ?? '';
+  if (first === 'chung' && SELF_VI_SUBJECT.has(next)) return [start + 2];
+  if (SELF_VI_SUBJECT.has(first) || first === 'i' || first === 'we') return [start + 1];
+  if (first === 'our' && OUR_GROUP_NOUN.has(next)) return [start + 2];
+  return deptSubjectEnds(words, start);
+}
+
+export function isDirectPrefix(rawPrefix: string): boolean {
+  const norm = stripMarks(fold(rawPrefix, true));
+  const afterLabel = norm.replace(DIRECT_LABEL_PREFIX, '').trim();
+  if (!afterLabel || /[:?()]/u.test(afterLabel)) return false;
+  if (SUBJECT_OTHERS.test(afterLabel)) return false;
+  const words = afterLabel.split(/\s+/u);
+  if (words.length > 14 || hasForbiddenPrefixToken(words)) return false;
+  let idx = 0;
+  while (idx < words.length && DIRECT_OPENERS.has(words[idx])) idx += 1;
+  return directSubjectEnds(words, idx).some((end) => allAdverbs(words, end));
 }
 
 function replaceToolNames(folded: string, names: readonly string[]): string {
   const targets = [...new Set(names.map(normalizedToolName).filter(Boolean))].sort((a, b) => b.length - a.length);
   if (targets.length === 0) return folded;
-  const spans = wordSpansOf(folded);
-  const replacements: Array<{ start: number; end: number }> = [];
-  for (let i = 0; i < spans.length;) {
-    let matchedEnd = -1;
-    for (const target of targets) {
-      const targetWords = target.split(' ');
-      if (i + targetWords.length > spans.length) continue;
-      const slice = spans.slice(i, i + targetWords.length);
-      if (!matchesTargetWords(slice, targetWords)) continue;
-      const candidate = folded.slice(slice[0].start, slice.at(-1)!.end);
-      if (!keepsPlanPrefix(candidate)) continue;
-      matchedEnd = i + targetWords.length;
-      replacements.push({ start: slice[0].start, end: slice.at(-1)!.end });
-      break;
+  const spaced = folded.replace(/[\p{Pd}\s]+/gu, ' ');
+  const stripped = stripMarks(spaced);
+  const aligned = stripped.length === spaced.length;
+  const spans: Array<{ start: number; end: number }> = [];
+  for (const target of targets) {
+    const hasPrefix = /^(?:goi|ban) /u.test(target);
+    for (const match of stripped.matchAll(namePattern(target))) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (spans.some((s) => start < s.end && end > s.start)) continue;
+      if (hasPrefix && aligned && !keepsPlanPrefix(spaced.slice(start, end))) continue;
+      spans.push({ start, end });
     }
-    i = matchedEnd > i ? matchedEnd : i + 1;
   }
-  if (replacements.length === 0) return folded;
+  if (spans.length === 0) return folded;
+  spans.sort((a, b) => a.start - b.start);
+  const base = aligned ? spaced : stripped;
   let out = '';
   let pos = 0;
-  for (const r of replacements) {
-    out += folded.slice(pos, r.start) + TOOL_TOKEN;
-    pos = r.end;
+  for (const span of spans) {
+    out += base.slice(pos, span.start) + TOOL_TOKEN;
+    pos = span.end;
   }
-  return (out + folded.slice(pos)).replace(/['"“”«»]\s*(__tool__)\s*['"“”«»]/gu, '$1');
+  return (out + base.slice(pos))
+    .replace(/(__tool__)'s(?![\p{L}\p{N}_])/gu, '$1')
+    .replace(/['"“”«»]\s*(__tool__)\s*['"“”«»]/gu, '$1');
 }
 
 function normalizeDungWord(raw: string, prevRaw: string): string {
@@ -205,20 +320,62 @@ function isAffirmedMatchValid(prepared: string, matchIndex: number, matchText: s
   return !wordsBeforeTool.some((w) => NEG_BEFORE_TOOL.has(w) || w.endsWith("n't"));
 }
 
-export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {
+function directMatchInfo(
+  claim: HoldingClaim,
+  prepared: string,
+  matchStart: number,
+  matchEnd: number,
+  skipAfterCheck = false,
+): HoldingClaimInfo {
+  const before = prepared.slice(0, matchStart);
+  const otherSubject = SUBJECT_OTHERS.test(stripMarks(before));
+  const afterOk = skipAfterCheck || AFTER_TOOL_OK_RE.test(prepared.slice(matchEnd));
+  return { claim, otherSubject, direct: !otherSubject && isDirectPrefix(before) && afterOk };
+}
+
+function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingClaimInfo {
+  const beforeTool = prepared.slice(0, match.index).trim();
+  const negAt = match[0].search(/(?<![\p{L}\p{N}_])(?:chua|khong)(?![\p{L}\p{N}_])/u);
+  const middle = negAt >= 0 ? match[0].slice(TOOL_TOKEN.length, negAt).trim() : '';
+  const subjectText = `${beforeTool} ${middle}`.trim();
+  const otherSubject = SUBJECT_OTHERS.test(stripMarks(subjectText));
+  const cleanedMiddle = middle.replace(/^(?:thi|la)\s+/u, '');
+  const direct = !otherSubject && beforeTool === '' && isDirectPrefix(cleanedMiddle);
+  return { claim: 'DENIED', otherSubject, direct };
+}
+
+export function holdingClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
   const prepared = prepareClause(clause, names);
-  if (!prepared.includes(TOOL_TOKEN)) return 'NONE';
-  if (ASSESS_DENIED_RE.test(prepared)) return 'ASSESS_DENIED';
-  if (ASSESSED_RE.test(prepared)) return 'ASSESSED';
-  if (DENIED_FWD_RE.test(prepared) || DENIED_INV_RE.test(prepared)) return 'DENIED';
-  const foldedRaw = normalizeApostrophes(fold(clause, true));
-  if (NOT_USING_RE.test(prepared) || CO_DUNG_DAU.test(foldedRaw)) {
-    return DANGLING_DENIAL_RE.test(prepared) ? 'DENIED' : 'NOT_USING';
+  if (!prepared.includes(TOOL_TOKEN)) return { claim: 'NONE', otherSubject: false, direct: false };
+  const assessDenied = ASSESS_DENIED_RE.exec(prepared);
+  if (assessDenied) {
+    return directMatchInfo('ASSESS_DENIED', prepared, assessDenied.index, assessDenied.index + assessDenied[0].length);
+  }
+  const assessed = ASSESSED_RE.exec(prepared);
+  if (assessed) return directMatchInfo('ASSESSED', prepared, assessed.index, assessed.index + assessed[0].length);
+  const deniedFwd = DENIED_FWD_RE.exec(prepared);
+  if (deniedFwd) return directMatchInfo('DENIED', prepared, deniedFwd.index, deniedFwd.index + deniedFwd[0].length);
+  const deniedInv = DENIED_INV_RE.exec(prepared);
+  if (deniedInv) return invertedDenialInfo(prepared, deniedInv);
+  const notUsing = NOT_USING_RE.exec(prepared);
+  if (notUsing || CO_DUNG_DAU.test(normalizeApostrophes(fold(clause, true)))) {
+    if (DANGLING_DENIAL_RE.test(prepared)) {
+      return notUsing
+        ? directMatchInfo('DENIED', prepared, notUsing.index, notUsing.index + notUsing[0].length, true)
+        : { claim: 'DENIED', otherSubject: false, direct: false };
+    }
+    return { claim: 'NOT_USING', otherSubject: false, direct: false };
   }
   for (const match of prepared.matchAll(AFFIRMED_RE)) {
-    if (isAffirmedMatchValid(prepared, match.index, match[0])) return 'AFFIRMED';
+    if (isAffirmedMatchValid(prepared, match.index, match[0])) {
+      return directMatchInfo('AFFIRMED', prepared, match.index, match.index + match[0].length);
+    }
   }
-  return 'NONE';
+  return { claim: 'NONE', otherSubject: false, direct: false };
+}
+
+export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {
+  return holdingClaimInfoOf(clause, names).claim;
 }
 
 function prefixBeforeDenial(prepared: string): string {
@@ -246,18 +403,21 @@ export function denialSubjectOf(clause: string, names: readonly string[]): Denia
 export function deniesEveryTool(clause: string, sentence: string): boolean {
   if (EXCEPTION_WORDS.test(stripMarks(fold(sentence, true)))) return false;
   const prepared = prepareClause(clause, []);
-  return GENERAL_VI_DENIAL_RE.test(prepared) || GENERAL_EN_ANY_RE.test(prepared) || GENERAL_EN_NO_RE.test(prepared);
+  const match =
+    GENERAL_VI_DENIAL_RE.exec(prepared) ?? GENERAL_EN_ANY_RE.exec(prepared) ?? GENERAL_EN_NO_RE.exec(prepared);
+  return match !== null && isDirectPrefix(prepared.slice(0, match.index));
 }
 
 const VI_PURPOSE_ACCENTED = /(?<![\p{L}\p{N}])(?:để|nhằm)(?![\p{L}\p{N}])/gu;
-const VI_PURPOSE_PLAIN = /(?<![\p{L}\p{N}])(?:de|nham)(?![\p{L}\p{N}])/gu;
+const VI_PURPOSE_PLAIN = /(?<![\p{L}\p{N}])(?:de(?!\s+(?:nghi|xuat)(?![\p{L}\p{N}]))|nham)(?![\p{L}\p{N}])/gu;
 const EN_TO_MARKER = /(?<![\p{L}\p{N}])to(?![\p{L}\p{N}])/gu;
 const EN_NEED_BEFORE_TO = /(?<![\p{L}\p{N}])(?:needs?|request(?:ing)?|want|licen[cs]e)(?![\p{L}\p{N}])/u;
 const PURPOSE_END_USE = /(?<![\p{L}\p{N}])(?:su\s+)?dung$/u;
+const PURPOSE_APPROVAL = /(?<![\p{L}\p{N}])duyet(?![\p{L}\p{N}])/u;
 const PURPOSE_GENERIC_VI_WORK =
   /^(?:(?:phuc vu|ho tro|giai quyet|xu ly|lam|hoan thanh|cho)\s+)?(?:(?:cac|nhu cau)\s+)*(?:cong viec|viec|tien|nhu cau)(?![\p{L}\p{N}])/u;
 const PURPOSE_GENERIC_VI =
-  /^(?:lam viec|moi thu|thuan tien|de dang|su dung|dung|duoc|kip|som|co|thay the|thay|tiep tuc|gia han|nang cap|truy cap|dang nhap)(?![\p{L}\p{N}])/u;
+  /^(?:lam viec|moi thu|thuan tien|de dang|su dung|dung|duoc|kip|som|co|thay the|thay|tiep tuc|gia han|nang cap|truy cap|dang nhap|quen|do|day|lai|yen|danh|y)(?![\p{L}\p{N}])/u;
 const PURPOSE_GENERIC_EN =
   /^(?:use|get|have|access|replace|work|continue|renew|try|keep|start|improve|do\s+(?:my|our|the)\s+(?:work|job)|the|a|an|my|our|this|that)(?![\p{L}\p{N}])/u;
 
@@ -266,7 +426,7 @@ function isConcretePurpose(raw: string): boolean {
     .replace(/[.!?;:]+$/u, '')
     .trim();
   const words = norm.match(/[\p{L}\p{N}-]+/gu) ?? [];
-  if (words.length < 3 || PURPOSE_END_USE.test(norm)) return false;
+  if (words.length < 3 || PURPOSE_END_USE.test(norm) || PURPOSE_APPROVAL.test(norm)) return false;
   return !PURPOSE_GENERIC_VI_WORK.test(norm) && !PURPOSE_GENERIC_VI.test(norm) && !PURPOSE_GENERIC_EN.test(norm);
 }
 

@@ -6,7 +6,13 @@ import {
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
-import { denialSubjectOf, deniesEveryTool, holdingClaimOf, statedTaskOf } from './analysis-holding.policy';
+import {
+  denialSubjectOf,
+  deniesEveryTool,
+  holdingClaimInfoOf,
+  holdingClaimOf,
+  statedTaskOf,
+} from './analysis-holding.policy';
 import {
   affirmedToolQuote,
   allowsHeldConsistency,
@@ -142,6 +148,20 @@ function deniedOutcomeFor(clause: string, factCode: string, names: readonly stri
   return subject === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
 }
 
+function rawClaimOutcome(
+  claim: ReturnType<typeof holdingClaimInfoOf>['claim'],
+  clause: string,
+  factCode: string,
+  names: readonly string[],
+): RelationOutcome | null {
+  if (claim === 'NOT_USING') return 'SILENT';
+  if (claim === 'DENIED') return deniedOutcomeFor(clause, factCode, names);
+  if (claim === 'AFFIRMED') return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
+  if (claim === 'ASSESS_DENIED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONTRADICTS';
+  if (claim === 'ASSESSED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONSISTENT';
+  return null;
+}
+
 function relationForClaim(
   clause: string,
   factCode: string,
@@ -149,13 +169,12 @@ function relationForClaim(
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
-  const claim = holdingClaimOf(clause, names);
-  if (claim === 'NOT_USING') return 'SILENT';
-  if (claim === 'DENIED') return deniedOutcomeFor(clause, factCode, names);
-  if (claim === 'AFFIRMED') return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
-  if (claim === 'ASSESS_DENIED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONTRADICTS';
-  if (claim === 'ASSESSED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONSISTENT';
-  return fallbackRelationForClause(clause, modelRelation, unaccentedSource, names);
+  const info = holdingClaimInfoOf(clause, names);
+  if (info.otherSubject) return 'SILENT';
+  const outcome = rawClaimOutcome(info.claim, clause, factCode, names);
+  if (outcome === null) return fallbackRelationForClause(clause, modelRelation, unaccentedSource, names);
+  if (outcome === 'SILENT' || outcome === modelRelation) return outcome;
+  return info.direct ? outcome : 'SILENT';
 }
 
 function quoteOccurrences(source: string, quote: string): number[] {

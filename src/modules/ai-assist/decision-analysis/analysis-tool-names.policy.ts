@@ -39,10 +39,10 @@ export function normalizedToolName(text: string): string {
     .trim();
 }
 
-function namePattern(name: string): RegExp {
+export function namePattern(name: string): RegExp {
   const normalized = normalizedToolName(name);
   const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}])`, 'gu');
+  return new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}+#])`, 'gu');
 }
 
 export function quotesTool(
