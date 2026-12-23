@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.8 — 22/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.9 — 23/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -489,6 +489,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
+| 0.9.9 | 23/12 | Sau review mã, `egm/16`, `egm/17` (`review/REVIEW-5A-B-2026-12-23.md`, `review/REVIEW-5A-T-2026-12-23.md`): §10 làm rõ màn đồng ý, thử lại bước kiểm loại credential, *tệp dữ liệu* khi gỡ, `INVALID` được hỏi lại, đăng nhập và telemetry qua cổng; thêm VD-30 → VD-48, VD-B1 → B3 |
 | 0.9.8 | 22/12 | Theo `egm/15`, chỉ §3: kiểm tệp trước khi `--open`; `narrow_root` chỉ xét kho đã chọn; chuẩn bị hook kèm vé của lượt; tạo chủ dưới khóa `.Uninstall`, `provider-status` dưới `.Refresh`; `-VenvDir` không được nằm trong `R`; VD-8k(e), VD-9(g) |
 | 0.9.7 | 22/12 | Theo `egm/14`: bộ nhận nhớ `enrollmentId`; đích của `root` sau resolve; mở báo cáo trước khi nhả khóa; guard và chuẩn bị hook nằm trong `.Setup`; không dựng lại `R` sau khi gỡ. **Không nhận:** chặn trả kết quả lượt qua IPC (không có số liệu); luật cho công cụ dựng gói (không chạy trên máy nhân viên) |
 | 0.9.6 | 22/12 | Theo `egm/13`: luật khóa chỉ cho đường **ghi**, đường chỉ đọc an toàn nhờ `wipe_incomplete`; kết quả lượt gắn `enrollmentId`; mọi thao tác hook dùng chung `.Setup`; nguồn khai bằng `root` lọc theo chữ trước khi chạm đĩa; VD-1c(c), 8c, 8m |
@@ -506,3 +507,114 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 | 0.3 | 22/12 | Theo `egm/01`: checkpoint theo từng công cụ và ngày; hạ `COVERED` ở ngày biên; chỉ 401 `REVOKED` / `EXPIRED` mới cho xóa; gỡ cài đặt có bước `credential`; ba câu HTML theo biên nhận; đồng ý một lượt khác tự gửi; ngày thiếu khác ngày 0; khóa đồng hồ và fixture các VD; VD-25 kiểm MF-5; ba PR. Không nhận: khóa bộ ghi nền ngay khi một lần hỏi lỗi (trái `D22-25`); hủy batch khi luật phủ định lỗi (lượt quét tuần bù) |
 | 0.2 | 22/12 | `D22-15`, `D22-25`, `D22-26` vào thân; bỏ mục câu hỏi. Cổng hai mức + tệp trạng thái; `OFFLINE` không lưu; bảng điểm gọi A–K; hỏi theo nhóm; ghi danh năm bước, xóa trước khi gửi mã, không mất ghi danh khi gõ nhầm; checkpoint `completeThrough`; bảng gộp kho; mã thoát 7; tự gửi theo công cụ; BE: sửa `chainEvidenceOf` cho collector, điểm mở rộng `CollectorUsageListeners`, giới hạn theo người giữ máy; tách T0, T1a–c |
 | 0.1 | 22/12 | Nháp từ nghiên cứu `01`, `02` §7 và `D21-9` |
+
+## 10. Lượt sửa R1 (23/12/2026)
+
+Phần này làm rõ §3 và §4, không đổi hành vi Owner đã duyệt. Khác chữ với §3 thì theo mục này.
+
+### 10.1. Làn T
+
+**Tập hiệu lực** dùng ở mọi khoản dưới = `allowedTools` của vé ∩ công cụ người dùng đã chọn. `desktop-agents.json` **chưa có** ⟹ chỉ `allowedTools`; đã lưu lựa chọn rỗng ⟹ tập rỗng; tệp hỏng hoặc không đọc được ⟹ tập rỗng. `load_agents()` hiện trả `()` cho cả ba ca, phải tách ra. Hook, statusLine và bộ nhận OTel cũng kiểm tập này mỗi lần ghi, nên bỏ chọn công cụ có hiệu lực ngay cả với bộ nhận chạy riêng.
+
+1. **Màn đồng ý (§3.2).** App khay phải có chỗ để người dùng trả lời và đổi, nối thật từ `panel_action` tới `answer_consent`. Panel, menu khay và bản nguồn dùng chung **một** hàm ghi câu trả lời.
+   - Màn điều khiển có mục *Quyền thay đổi máy*, mỗi nhóm một dòng: nội dung ngắn, trạng thái *Có / Không / Chưa trả lời*, nút *Có* và *Không*. Nhóm chưa đủ điều kiện ở cột *Hỏi khi* ⟹ dòng mờ, kèm lý do. Lần đầu nhóm đủ điều kiện mà chưa có câu trả lời ⟹ hiện hộp hỏi; đóng hộp mà không chọn ⟹ vẫn là chưa trả lời, không hỏi lại trong lần mở app đó.
+   - Tác dụng:
+
+   | Nhóm | *Có* | *Không* |
+   | --- | --- | --- |
+   | `INSTALL_CLI` | lượt chuẩn bị kế tiếp được cài CLI thiếu | không cài |
+   | `STARTUP` | ghi Run key; mục *Khởi động cùng Windows* ở menu khay là cùng câu trả lời này | xóa Run key |
+   | `AGY_HOOKS` | bật lại bước chuẩn bị hook (`hook_prepare`), cài ở nhịp kế tiếp nếu qua cổng | gỡ hook, statusLine |
+   | `CLAUDE_TELEMETRY` | bỏ dấu tắt `claude-telemetry-disabled.json` rồi cài nếu qua cổng | gỡ, đóng bộ nhận |
+   | `SCHEDULE` | **R1 chưa hiện dòng này.** Việc tạo và xóa lịch làm ở T3 | — |
+
+   *Không* rồi *Có* phải đưa về đúng trạng thái như trả lời *Có* ngay từ đầu.
+   - **Đăng xuất Codex:** `codex_quota_missing` ⟹ hộp *Đăng xuất Codex để đăng nhập lại?*, nối tới `respond_codex_logout`. Hộp gắn với lần kiểm tài khoản đó, `enrollmentId` và `epoch`; một giá trị đổi, có lần kiểm mới, bỏ chọn Codex, hoặc bắt đầu ghi danh / gỡ ⟹ hủy hộp; mỗi hộp nhận một câu trả lời, bấm *Có* không gọi logout. *Không* ⟹ cảnh báo, không hỏi lại cho tới lần kiểm sau.
+   - **Bản nguồn:** `setup.ps1` ghi câu trả lời qua lệnh con mới `consent set <NHÓM> yes|no` của `__main__.py` (giữ `.Setup`, kiểm chủ thư mục, không cần `ACTIVE`), rồi mới cài. Ba kết quả khác nhau: cổng từ chối ⟹ báo lý do, đi tiếp, mã 0; không ghi được câu trả lời hoặc cài lỗi ⟹ báo lỗi như hiện nay.
+2. **Thử lại bước kiểm loại credential (§3.1).** `verify_now()` đã áp phiên `ACTIVE` mà `kindConfirmed` chưa `true` ⟹ gọi `confirm_credential_kind` ngoài `state.lock`, **một** lần. Dưới `state.lock`, **chỉ ghi `kindConfirmed = true` và chỉ cấp vé** khi token, `enrollmentId`, binding và `epoch` vẫn là của lượt GET vừa rồi và trạng thái vẫn `ACTIVE`. `NOT_ENROLLED` **có token** nằm trong danh sách app khay hỏi mỗi 5 phút. Kỳ vọng `DENY` ở VD-1g(e), VD-8f giữ nguyên cho tới khi nhận 422 `VALIDATION_ERROR` của đúng lần ghi danh.
+3. **`INVALID` được hỏi lại.** Vẫn `DENY`, không xóa gì. Khi mở app, khi có lượt chạy chủ động và khi bấm *Ghi danh*: credential đọc được, có token, ID khớp ⟹ `verify_now()` gọi `GET /device-session` với đủ `epoch`, `askSeq`, token như thường. `ACTIVE` ⟹ ghi `ACTIVE`, `kindConfirmed = false` và `epoch` mới trong **cùng một lần ghi** (không có khoảng nào hook thấy `ACTIVE` với xác nhận cũ), rồi kiểm loại như khoản 2. `REVOKED` / `EXPIRED` ⟹ theo bảng §3.1. 401 khác hoặc 403 sai loại ⟹ giữ `INVALID`. Nhịp 5 phút **không** hỏi `INVALID`. Bước phân loại của ghi danh vẫn chỉ đọc: nó gọi phép kiểm này trước, rồi phân loại theo kết quả.
+4. **Bản cài khác trong `runtimes` (P21).** Với mỗi `R` lấy từ `runtimes`, không phải bản đang thao tác, xét theo thứ tự:
+
+   | Tình huống | Việc |
+   | --- | --- |
+   | duyệt từng thành phần từ gốc bằng `lstat`: có symlink / junction, hoặc `resolve()` khác đường dẫn đã ghi | `wipe_incomplete`, không đọc gì bên trong, không xóa |
+   | đường dẫn không còn | bỏ khỏi danh sách |
+   | thư mục không tên `.runtime`; `owner.json` thiếu, hỏng hoặc của người khác | bỏ khỏi danh sách, không xóa, cảnh báo `runtime_skipped` |
+   | binding thiếu, hỏng, hoặc trỏ `B` **khác** (cùng người đã cài lại ở đường dẫn cũ) | như trên |
+   | binding hợp lệ trỏ đúng `B` này | dọn như §3.3 |
+
+   Bỏ qua `R` thiếu binding là an toàn: `R` chỉ vào `runtimes` **sau khi** đã dọn sạch, và cổng `DENY` mọi lần ghi khi chưa có binding. VD-8h (ii) đọc lại thành: `R2` bị bỏ khỏi danh sách và vẫn chỉ còn danh sách giữ.
+
+   Áp cho ghi danh, gỡ ghi danh và gỡ cài đặt.
+5. **Bản đang thao tác** cũng kiểm đường dẫn như hàng 1 trước khi đọc `owner.json`; chủ khác ⟹ `runtime_other_user` như cũ.
+6. **`--state` của ghi danh và gỡ.** `be-enroll`, `be-forget`, bản nguồn lẫn EXE: kiểm chủ ở chế độ **chỉ đọc**; lấy khóa app khay → `.Setup` → `.Refresh`; đọc binding; `R` đã gắn mà `--state` khác `stateDir` ⟹ `state_mismatch`, mã 2, không tạo cả `owner.json`. Chỉ tạo `owner.json` sau khi qua bước này. Kiểm nằm trong `enroll_device` / `forget_device`.
+7. **Phân loại trước khi gỡ cài đặt.** Ngay sau `stop` và khi đã giữ đủ khóa, **trước** `startup`, `schedule`, `telemetry`, `hooks`: đọc cờ `uninstalling` đang có, đọc credential, xét bảng §3.3. Bị từ chối ⟹ `credential_failed`, chưa đổi gì trên máy. Được đi tiếp ⟹ ghi `uninstalling: true` (khi có binding) rồi mới làm các bước. Nhánh *lần trước dở* chỉ xét theo cờ **đọc được lúc đầu lượt**, không theo cờ vừa ghi.
+   - *Tệp dữ liệu* (hàng không có binding) là mọi tệp **trừ** tệp app tự tạo khi mở: `desktop.log` và các bản xoay, `desktop-state.json`, `desktop-agents.json`, `desktop-account-policy.json`, `desktop-consents.json`, `claude-telemetry-disabled.json`; bộ cài CLI tải về (`desktop-setup-downloads/`, `desktop-setup-owned.json`, `desktop-git/`); `desktop-setup.json` khi có `accountsSkipped: true`; và danh sách giữ ở §3.3. Tệp khớp mẫu tên báo cáo (`usage-report-*`) ở **bất kỳ** thư mục con nào của `R`, kể cả trong thư mục bộ cài, luôn là dữ liệu. Bước `data` vẫn xóa hết.
+8. **Hook và telemetry khi gỡ cài đặt.** Bỏ qua hàm gỡ **chỉ** cho `R` chính và chỉ khi bước tương ứng đã thành công. `R` khác chạy hàm gỡ thật. Dọn `R` khác lỗi ⟹ bộ gỡ trả `wipe_incomplete` kèm tên mục còn lại (không đổi thành `credential_failed`).
+9. **Bản sao lưu cấu hình.** Tên thật là `antigravity-hooks-backup-*.json` và `antigravity-cli-settings-backup-*.json`. Gỡ hook lỗi ⟹ giữ cả hai; gỡ telemetry lỗi ⟹ giữ `claude-telemetry.json` và bản sao lưu của nó.
+10. **Chỉ được phép một phần công cụ.** `_ready`, ô xác nhận, grant của broker, kiểm CLI và tài khoản ở worker đều dùng tập hiệu lực. CLI ngoài tập chưa cài hoặc lỗi **không** chặn lượt. Tập đổi ⟹ hủy ô đã xác nhận. Tập rỗng ⟹ `tool_not_allowed`. Công cụ đã chọn mà chưa được phép hiện *Chưa được phép thu*.
+11. **`provider-status`, `doctor`.** Lọc theo tập hiệu lực **trước** khi gọi bất kỳ lệnh dò nào; `all` = cả tập hiệu lực. Cả hai giữ `.Refresh` suốt lượt. Bản EXE giữ như nay: chỉ có `provider-status --help`.
+12. **Đăng nhập, telemetry.** *Đăng nhập*: kiểm cổng đúng công cụ đó trước khi dò tài khoản, và kiểm lại vé ngay trước khi mở tiến trình (`LoginTask.tick`). Telemetry: lệnh `claude-telemetry install` **và** đường tự chuẩn bị đều qua `check_cached(["claude"], "CLAUDE_TELEMETRY")` sau khi có `.Setup`, ngay trước khi sửa cấu hình. `status`, `uninstall` không qua cổng.
+13. **Bộ nhớ của app khay.** `release()` đặt lại cả trạng thái hook, bằng chứng đăng nhập và đầu ra lượt chạy gần nhất.
+14. **Hook, statusLine của bản EXE.** `desktop_cli.py` chuyển hai lệnh này tới script **trước** `claim_runtime`. Script kiểm chủ ở chế độ chỉ đọc trước khi đọc binding, không tạo `R` hay `owner.json`. Mọi ca từ chối: hook in đúng `{}` và thoát 0, như khi chạy bình thường; statusLine gọi lệnh `--previous` đúng một lần, kể cả khi đầu vào quá giới hạn. `--self-test` theo hàng J.
+15. **Tổng số tệp hội thoại.** Báo cáo dữ liệu thật không gọi `local-history-inventory`; `history_inventory` vắng cả trong model lẫn HTML. `--demo` giữ như cũ.
+16. **Ghi trạng thái lỗi, tệp chỉ đọc.** `verify_now()` gặp `OSError` khi ghi trạng thái ⟹ `DENY` `state_write_failed`, không ném lỗi ra ngoài; app khay vẫn mở được.
+    - **BE trả trạng thái cấm mà không ghi được** ⟹ dưới `state.lock`, đổi tên `collection-state.json` thành `collection-state.blocked.json` (đổi tên không cần thêm chỗ trên đĩa). Cổng nhanh thấy thiếu tệp trạng thái thì đã `DENY`, nên hook ở mọi tiến trình dừng ngay. `verify_now()`, ghi danh, gỡ ghi danh và gỡ cài đặt đọc tệp `.blocked` khi tệp chính vắng; lần ghi trạng thái thành công kế tiếp xóa nó. Tệp này tính như tệp trạng thái ở mọi luật dọn.
+    - Đổi tên cũng lỗi ⟹ báo `state_write_failed`; giới hạn còn lại là 15 phút của lần xác minh trước.
+    - Tệp thường có thuộc tính chỉ đọc ⟹ bỏ thuộc tính ngay trước khi thay hoặc xóa: ở `wipe_runtime`, ở `_delete_runtime_ordered` (gồm binding và `owner.json` khi tới lượt), khi ghi cờ `uninstalling`, và khi `be-forget` xóa binding. Không đổi thuộc tính của tệp được giữ.
+17. **Lý do hiện đúng.** `setup`, `local-report` khi `DENY` trả đúng `reason` của cổng, không trả `no_ai_client_found`. Bộ nhận OTel nạp cấu hình khi chưa có `enrollmentId` ⟹ trả 200 rỗng, không ghi; áp cho cả `TelemetryReceiver.start` lẫn `serve`. Ghi danh xong thì xóa ô mã. Màn hình hiện câu tiếng Việt cho mọi mã lý do.
+18. **Kiểm phiên định kỳ không làm đơ cửa sổ.** Chỉ `_tick_verify` chạy ở luồng nền, mỗi lúc một lượt; luồng giao diện nhận kết quả rồi mới cập nhật màn hình. Ghi danh, gỡ ghi danh, gắn lại **vẫn chạy ở luồng giao diện** như §3.3: đang có lượt kiểm nền thì **ghi nhận một thao tác chờ**, hiện *Đang xử lý…*, khóa nút, tạm ngưng các nhịp khác và trả quyền cho vòng thông điệp (cửa sổ vẫn vẽ lại); nhận được kết quả kiểm mới chạy thao tác đó, đúng một lần. Không chuyển chúng sang luồng nền.
+19. **Giữ `state.lock` thật ngắn.** `local-report` dựng xong HTML **và** bản xem hội thoại trước, rồi mới lấy khóa; trong khóa chỉ kiểm vé và ghi tệp. Vé đổi trong lúc dựng ⟹ không ghi tệp nào. `guarded_write`: hết giờ lấy khóa ⟹ một kết quả `DENY` `state_busy`; `StateBusy` do thân `with` ném ra ⟹ ném nguyên ra ngoài và nhả khóa.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-30 | U | app khay `ACTIVE`; đi từ `panel_action` cho `INSTALL_CLI`, `STARTUP`, `AGY_HOOKS`, `CLAUDE_TELEMETRY`: *Có*; *Không*; *Không* rồi *Có* | `desktop-consents.json` đúng và **tác dụng** đúng bảng khoản 1; đổi ở menu khay cho cùng kết quả với `STARTUP`; không có dòng `SCHEDULE` |
+| VD-31 | U | `codex_quota_missing`; bấm *Có*; *Không*; *Có* sau khi đã kiểm tài khoản lại; *Có* sau khi `epoch` đổi; *Có* sau khi bỏ chọn Codex | logout đúng một lần; 0 lần, có cảnh báo; ba ca sau 0 lần |
+| VD-32 | U | `setup.ps1`, trả lời "có" cho hook và telemetry, chưa ghi danh | câu trả lời đã ghi trước bước cài; cổng từ chối ⟹ in lý do, mã 0. Ghi danh mới xóa câu trả lời (§3.2): khi `ACTIVE`, hook vẫn bị chặn cho tới khi trả lời *Có* lại |
+| VD-33 | U | (a) gửi thử gặp 500 sau GET `ACTIVE`; (b) GET gặp 500 sau khi đã lưu token; lượt sau BE khỏe; (c) `epoch` đổi trong lúc gửi thử | (a), (b) lượt sau gửi thử đúng một lần, `ALLOW`; (b) app khay tự phục hồi ở nhịp 5 phút; (c) không cấp vé, `kindConfirmed` không thành `true` |
+| VD-34 | U | `INVALID` do 401 lạ; rồi BE trả `ACTIVE` / vẫn 401 lạ / `REVOKED` | về `ACTIVE` sau khi kiểm loại lại, trong lúc chờ kiểm loại hook bị `DENY` / giữ `INVALID`, không xóa gì / theo bảng §3.1; nhịp 5 phút không gọi GET |
+| VD-35 | U | `R2` trong `runtimes`: chủ khác / `owner.json` hỏng / thiếu / không tên `.runtime` / binding hợp lệ trỏ `B2` / binding thiếu hoặc hỏng mà `R2` có dữ liệu; lần lượt ghi danh, gỡ ghi danh, gỡ cài đặt | cả ba xong; tệp trong `R2` còn nguyên; `runtimes` không còn `R2`; có cảnh báo |
+| VD-36 | U | thư mục cha của `R2` là junction; thư mục cha của `R` chính là junction | `wipe_incomplete`; tệp ở đích còn nguyên, không bị đọc |
+| VD-37 | U | `be-enroll` / `be-forget` với `--state` khác binding, bản nguồn và EXE; biến thể `R` có binding nhưng thiếu `owner.json` | `state_mismatch`, mã 2; binding, `R`, cả hai `B` không đổi; không tạo `owner.json` |
+| VD-38 | U | gọi `uninstall()` với hàm gỡ thật trên hồ sơ giả: (a) chưa ghi danh, mở app một lần; (b) ghi danh rồi gỡ ghi danh trong app; (c) như (a), thêm một tệp ledger; (c2) như (a), thêm một báo cáo nằm trong `desktop-setup-downloads/`; (d) binding còn, credential và trạng thái đều mất, đầu lượt **có** cờ `uninstalling`; (e) như (d) nhưng **không** có cờ | (a), (b), (d) `ok`, xóa hết; (c), (c2), (e) `credential_failed`, lịch, Run key, hook, telemetry, tệp còn nguyên |
+| VD-39 | U | gỡ cài đặt `R1`, `R2` có hook và telemetry; (a) bình thường; (b) gỡ hook của `R2` lỗi; (c) gỡ telemetry của `R2` lỗi | (a) hàm gỡ của `R2` chạy trước khi xóa; (b), (c) `wipe_incomplete`; (b) hai bản sao lưu Antigravity còn; (c) tệp phục hồi telemetry còn |
+| VD-40 | U | BE chỉ cho CODEX, người dùng chọn cả ba, Claude và Antigravity **chưa cài**, đi qua grant thật; thêm ca BE cho CODEX và CLAUDE, người dùng chỉ chọn Codex | duyệt và chạy được; chỉ mở kho Codex; `provider-status all`, `doctor` không gọi lệnh nào của công cụ khác |
+| VD-41 | U | *Đăng nhập*, `claude-telemetry install`, đường tự chuẩn bị telemetry: chưa ghi danh / công cụ không được phép / `epoch` đổi sau khi bấm, trước khi mở tiến trình / được phép nhưng chưa đồng ý telemetry | không tiến trình nào mở, `~/.claude` giả không đổi, có lý do |
+| VD-42 | U | A có số hook trên màn hình, B ghi danh | màn hình không còn số của A ngay sau ghi danh |
+| VD-43 | U | bản EXE; `owner.json` hỏng / của người khác / `R` đã bị xóa / đầu vào statusLine quá giới hạn | hook in `{}`, thoát 0; statusLine chạy lệnh cũ đúng một lần; không tạo `R` |
+| VD-44 | U | 5 tệp hội thoại trước mốc, báo cáo thật với kho giả | hàm đếm tệp được gọi 0 lần; model và HTML không có `history_inventory` |
+| VD-45 | U | (a) `OSError` 28 khi ghi kết quả GET `ACTIVE`; (a2) `OSError` 28 khi ghi kết quả `STOPPED`, `R` ở ổ khác còn chỗ; (b) tệp chỉ đọc trong `R`; (c) `desktop.log`, `owner.json` chỉ đọc khi gỡ bản chưa ghi danh; (d) `be-binding.json` chỉ đọc, gỡ cài đặt và `be-forget` | (a) `DENY` `state_write_failed`, app khay mở được; (a2) hook ở **tiến trình khác** không ghi được ngay sau đó, lượt sau đĩa có chỗ thì trạng thái là `STOPPED`; (b), (c), (d) xong |
+| VD-46 | U | GET phiên mất 20 giây ở nhịp định kỳ; bấm *Gỡ ghi danh* hai lần trong lúc đó | vòng thông điệp vẫn chạy; gỡ bắt đầu sau khi lượt kiểm xong, đúng một lần; kết quả GET cũ không được áp sau khi `CLOSED` |
+| VD-47 | U | dựng HTML, rồi dựng bản xem hội thoại, mỗi bước 6 giây (hàm giả); cùng lúc hook ghi một sự kiện; biến thể vé đổi trong lúc dựng; biến thể thân `with` ném `StateBusy` | hook ghi được ở cả hai bước; không ghi tệp nào; đúng ngoại lệ đó thoát ra, khóa đã nhả |
+| VD-48 | U | bộ nhận OTel khởi động khi chưa có binding, qua `TelemetryReceiver.start` và qua `serve`; sau đó B ghi danh đủ quyền; ca hai: khởi động dưới A, export ghi được cho A, rồi chuyển sang B; ca ba: bỏ chọn Claude trong lúc `serve` đang chạy | cả ba ca: export sau đó nhận 200 rỗng, không ghi gì |
+
+**Bảng MUT của PROGRESS phải chạy lại hết.** Mười dòng ở T1a, T1b đang ghi tên test không có trong mã, nên chưa chứng minh được gì. Mỗi dòng ghi: đột biến, lệnh, tên test đỏ **chép từ đầu ra**, và dòng `FAIL:` / `ERROR:` của đúng test đó. Lỗi nạp test không tính là đỏ.
+
+| MUT    | Đột biến                                                                                                                                                                                                                                                                                                                                                                                  | Phải đỏ                                                                        |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| MUT-30 | bỏ nối `panel_action` tới `answer_consent` / tới `respond_codex_logout`                                                                                                                                                                                                                                                                                                                   | VD-30 / VD-31                                                                  |
+| MUT-31 | `verify_now()` không thử lại kiểm loại / `INVALID` trả ngay không hỏi                                                                                                                                                                                                                                                                                                                     | VD-33 / VD-34                                                                  |
+| MUT-32 | bỏ qua chủ của `R` khác / bỏ kiểm binding trỏ `B` khác / đi theo junction cha | VD-35 / VD-35 / VD-36 |
+| MUT-33 | bỏ kiểm `state_mismatch`                                                                                                                                                                                                                                                                                                                                                                  | VD-37                                                                          |
+| MUT-34 | mọi tệp đều là dữ liệu / không tệp nào là dữ liệu / dùng cờ `uninstalling` vừa ghi | VD-38 (a) / (c) / (e) |
+| MUT-35 | bộ gỡ bỏ qua hàm gỡ cho mọi `R`                                                                                                                                                                                                                                                                                                                                                           | VD-39                                                                          |
+| MUT-36 | `_ready` dùng công cụ đã chọn, không giao với công cụ được phép / `doctor` không lọc                                                                                                                                                                                                                                                                                                      | VD-40                                                                          |
+| MUT-37 | bỏ kiểm cổng trước lần ghi `desktop-setup.json` cuối / `scheduled-run` bỏ `may_record` / bộ gỡ không ghi `uninstalling` / cổng hoặc `may_record` bỏ từ chối `uninstalling` / bỏ so `askSeq` với `appliedSeq` / `local-report` truyền `since = None` / bộ nhận OTel không truyền `enrollment_id` (thử riêng ở `start` và `serve`) / `be-upload` không lấy `.Refresh` / `forget` xóa trạng thái trước credential / bước 3 không xóa checkpoint / tệp lựa chọn hỏng coi là chưa chọn / ghi `kindConfirmed` khi `epoch` đã đổi / không đổi tên tệp trạng thái khi ghi `STOPPED` lỗi | mỗi đột biến có ít nhất một test đỏ; chưa có thì viết thêm theo VD sẵn có ở §5 |
+
+### 10.2. Làn B
+
+Mã đúng SPEC; ba nhánh chưa có test giữ. Thêm:
+
+| VD    | Mức | Cho                                                                                                                                  | Thì                                                                            |
+| ----- | --- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| VD-B1 | I | hai hàng ban đầu **độc lập** (5, 500) `COVERED`; gửi (4, 600) `COVERED`, một hàng với `generatedAt` cũ hơn, một hàng mới hơn | cả hai: `ACCEPTED`, lưu (5, 600) `PARTIAL`, `generated_at` lớn hơn, `content_hash` khớp giá trị đã lưu |
+| VD-B2 | I | seat được cấp lại: chuỗi mới có gốc riêng, `usableOn` 10/12; khuyến nghị của chuỗi mới `G3`, `OPEN`, chưa có ngày dùng; đăng ký máy và danh sách công cụ hiệu lực từ trước 08/12; lô ngày 08/12 có response > 0, rồi lô ngày 11/12 | cả hai lô `ACCEPTED`; sau lô đầu khuyến nghị còn `OPEN`, không cờ, không lý do đóng; sau lô sau đóng `NEGATED` |
+| VD-B3 | U | seat `K2`, gọi `assess` thật; trước khóa `sources = []` (`NO_DATA`); đọc lại sau khóa có nguồn hãng tươi đủ kết luận và nguồn collector, người giữ seat chưa có ngày dùng | khóa lấy trước khi đọc; trạng thái seat `INACTIVE`, tạo khuyến nghị `G3`, bằng chứng lưu có cả hai nguồn |
+
+| MUT    | Đột biến                                                             | Phải đỏ |
+| ------ | -------------------------------------------------------------------- | ------- |
+| MUT-B1 | bỏ nhánh _response thấp hơn, token cao hơn_ khỏi điều kiện `PARTIAL`, ở cả câu `coverage` lẫn câu dựng `content_hash` | VD-B1 |
+| MUT-B2 | `reactLockedForApplication` bỏ `daysOfChain`, giữ phần tra `usableOn` | VD-B2 |
+| MUT-B3 | lượt tuần dùng bằng chứng mới nhưng giữ `app.verdict` cũ | VD-B3 |
+
+`usageBatchBody` (`src/cli/seed/steps/collector.steps.ts`) bỏ giá trị mặc định `acceptFromAt = now`: §4.3 khoản 3 nói seed lấy mốc từ `GET /device-session`. Nơi gọi trong test truyền giá trị rõ ràng.
