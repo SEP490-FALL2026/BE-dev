@@ -83,6 +83,32 @@ describe('the evidence of the usage of an application, vendors and collector thr
         },
       ]);
     });
+
+    it('VD-20(a): collector days with 0 responses keep application coverage but exclude the employee from appeared employees', async () => {
+      const { applicationId } = await h.usageApp();
+      const person = await h.person('ZERO1');
+      const machine = await h.registrationOf(person, '2026-12-15');
+      await h.collectorUsage(
+        machine,
+        applicationId,
+        Array.from({ length: 10 }, (_, idx) => ({
+          date: `2026-12-${String(idx + 1).padStart(2, '0')}`,
+          responses: 0,
+          coverage: 'COVERED' as const,
+        })),
+      );
+
+      const evidence = await evidenceFor(applicationId, [person], '2026-12-15');
+      const collector = collectorOf(evidence);
+
+      expect(collector).toMatchObject({
+        kind: 'COLLECTOR',
+        coverage: { from: '2026-12-01', to: '2026-12-10' },
+        windows: [{ from: '2026-12-01', to: '2026-12-10' }],
+        canConcludeAbsence: false,
+      });
+      expect(collector?.employees).toEqual([]);
+    });
   });
 
   describe('DA6-14, FR-4.4: what a source can conclude', () => {

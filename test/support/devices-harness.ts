@@ -4,107 +4,16 @@ import type { ApiAccount } from './api-accounts';
 import { DeviceEnrollmentController } from '../../src/modules/devices/credential/enrollment/device-enrollment.controller';
 import { declareApplication } from './builders/catalog.builder';
 import { DocumentHarness, PDF } from './document-harness';
+import type { DeviceWire, NoticeWire, SessionWire } from './devices-harness.types';
 
-export interface DeviceWire {
-  id: string;
-  assetCode: string;
-  deviceType: 'LAP' | 'PC' | 'OTH';
-  serialNumber: string | null;
-  assetCodeOrigin: 'GENERATED' | 'LEGACY';
-  hostname: string;
-  os: string;
-  condition: 'USABLE' | 'IN_REPAIR' | 'BROKEN';
-  custody: 'IN_STOCK' | 'ASSIGNED' | 'AWAITING_RETURN' | 'RETIRED' | 'VOIDED';
-  retirementKind: 'DISPOSED' | 'LOST' | null;
-  currentDepartment: { id: string; name: string } | null;
-  holder: { id: string; employeeCode: string; fullName: string } | null;
-  registrationId: string | null;
-  registeredFrom: string | null;
-  state: 'RETIRED' | 'UNREGISTERED' | 'NO_COLLECTOR' | 'COLLECTION_STOPPED' | 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT';
-  collection: {
-    state: 'RETIRED' | 'UNREGISTERED' | 'NO_COLLECTOR' | 'COLLECTION_STOPPED' | 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT';
-    lastAcceptedAt: string | null;
-  };
-  signatureRecorded: boolean;
-  signatureMissing: boolean;
-  retiredAt: string | null;
-  acknowledgedFrom?: string | null;
-  latestAcknowledgement?: { noticeVersionNumber: number; acknowledgedAt: string } | null;
-  latestSignatureRecord?: { id: string; documentId: string; noticeVersionNumber: number; recordedAt: string } | null;
-  lastEnd?: {
-    holder: { id: string };
-    validUntil: string;
-    endedAt: string;
-    endCause: string;
-  } | null;
-  retirementReason?: string | null;
-  conditionNote?: string | null;
-  voidedAt?: string | null;
-  voidReason?: string | null;
-  updatedAt?: string;
-  collectorInstalled?: boolean | null;
-  openReturnTask?: {
-    id: string;
-    dueOn: string;
-    departmentId: string | null;
-    actingItAdmins: Array<{ id: string; fullName: string }>;
-    waiting: boolean;
-  } | null;
-}
-
-export interface NoticeWire {
-  id: string;
-  versionNumber: number;
-  includesToolStatus: boolean;
-  requiresReacknowledgement: boolean;
-  publishedAt: string;
-}
-
-export interface MyDeviceWire {
-  registrationId: string;
-  deviceId: string;
-  assetCode: string;
-  acknowledgementState: 'UNACKNOWLEDGED' | 'ACKNOWLEDGED' | 'STOPPED' | 'ENDED' | 'NOT_REQUIRED';
-  acknowledgedVersionNumber: number | null;
-  signatureRecorded: boolean;
-  canAcknowledge: boolean;
-  blockedReason: string | null;
-  stopRequestPending: boolean;
-}
-
-export interface StopRequestWire {
-  id: string;
-  registrationId: string;
-  deviceId: string;
-  holderEmployeeId: string;
-  state: 'OPEN' | 'COMPLETED' | 'INVALID';
-  invalidReason: 'DUPLICATE' | 'ALREADY_STOPPED' | 'REGISTRATION_ENDED' | null;
-  requestedAt: string;
-  dueAt: string;
-  handledAt: string | null;
-  handledByAppUserId: string | null;
-  selfHandled: boolean;
-  overdue: boolean;
-}
-
-export interface CredentialWire {
-  id: string;
-  collectorKind: string;
-  issuedAt: string;
-  expiresAt: string;
-  lastAcceptedAt: string | null;
-  revokedAt: string | null;
-  revocationCause: string | null;
-  revocationReason: string | null;
-}
-
-export interface SessionWire {
-  state: 'ACTIVE' | 'AWAITING_ACKNOWLEDGEMENT' | 'COLLECTION_STOPPED';
-  expiresAt: string;
-  timezone: string;
-  acceptFromAt: string | null;
-  acceptUntilAt: string | null;
-}
+export type {
+  CredentialWire,
+  DeviceWire,
+  MyDeviceWire,
+  NoticeWire,
+  SessionWire,
+  StopRequestWire,
+} from './devices-harness.types';
 
 export const NOTICE_TEXT = {
   collected: 'The names of the tools used and their usage totals.',
@@ -296,15 +205,22 @@ export class DevicesHarness extends DocumentHarness {
     return { device, ...enrolled };
   }
 
+  /** Reads acceptFromAt from GET /device-session for an active credential. */
+  async sessionAcceptFromAt(token: string): Promise<string> {
+    return this.dataOf<SessionWire>(await this.session(token).expect(200)).acceptFromAt as string;
+  }
+
   /** A batch of one day with one PARTIAL count for each tool named. */
   usageBatch(
     date: string,
     generatedAt: Date,
+    acceptFromAt: string,
     tools: readonly string[] = ['CODEX'],
     counts = { responses: 3, totalTokens: 900 },
   ) {
     return {
       generatedAt: generatedAt.toISOString(),
+      acceptFromAt,
       days: [{ date, tools: tools.map((tool) => ({ tool, coverage: 'PARTIAL', ...counts })) }],
     };
   }

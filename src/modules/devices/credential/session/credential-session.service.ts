@@ -116,6 +116,7 @@ export class CredentialSessionService {
       deviceId: facts.deviceId,
       registrationId: facts.registrationId,
       credentialId,
+      acknowledgedFrom: facts.acknowledgedFrom,
       ...window,
       toolStatusAcknowledged: names === true,
       timeZone: organization.timeZone,

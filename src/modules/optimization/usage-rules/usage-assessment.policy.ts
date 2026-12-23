@@ -201,18 +201,22 @@ export function chainEvidenceOf(
   employeeId: string,
   usableOn: BusinessDate,
 ): PersonEvidence {
-  const reaching = sources.filter((source) => source.windows.some((window) => window.to >= usableOn));
+  const reachingVendors = sources.filter(
+    (source) => source.kind === 'VENDOR' && source.windows.some((window) => window.to >= usableOn),
+  );
+  const collectorSources = sources.filter((source) => source.kind === 'COLLECTOR');
   const whole = personEvidenceOf(sources, employeeId);
-  const since = personEvidenceOf(reaching, employeeId);
+  const sinceVendor = personEvidenceOf(reachingVendors, employeeId);
   const activeDates = daysOfChain(whole.activeDates, usableOn);
+  const collectorActiveDates = daysOfChain(personEvidenceOf(collectorSources, employeeId).activeDates, usableOn);
   const lastAuthOnlyDate =
     whole.lastAuthOnlyDate !== null && whole.lastAuthOnlyDate >= usableOn ? whole.lastAuthOnlyDate : null;
 
   return {
     ...whole,
     activeDates,
-    appeared: since.appeared || activeDates.length > 0 || lastAuthOnlyDate !== null,
-    inCollector: since.inCollector,
+    appeared: sinceVendor.appeared || activeDates.length > 0 || lastAuthOnlyDate !== null,
+    inCollector: collectorActiveDates.length > 0,
     lastAuthOnlyDate,
     mappingChangedOn:
       whole.mappingChangedOn !== null && whole.mappingChangedOn >= usableOn ? whole.mappingChangedOn : null,
