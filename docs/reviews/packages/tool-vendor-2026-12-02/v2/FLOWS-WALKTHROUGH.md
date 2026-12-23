@@ -8,7 +8,7 @@
 > **Mục đích:** Owner hiểu và kiểm lại luồng nghiệp vụ trước, rồi mới map/sửa dần và cập nhật thành SPEC 2.1. Tài liệu này **chưa phải SPEC**.
 > **Đã đọc:** BE `origin/dev` `154fcff94` (có #157 it-evidence, #152 budget-lite, #158 budget-review-v2, #160 plan-switch); Tool `Tool-SEP` `main`
 > `7a436aa` (không đổi từ SPEC 2.0); `v2/SPEC.md`, `PLAN.md`, `OPEN-QUESTIONS.md`, `REVIEW-APPLIED.md`, `REVIEW-READINESS-opus.md`;
-> `coordinator/2026-12-03d/DECISIONS.md`, `coordinator/2026-12-04b/DECISIONS.md`; `coordinator/2026-12-03/SBF-REMAINING.md` §2; Docs: `SBF-08`, `SBF-01`,
+> `decisions/2026-12-03d/DECISIONS.md`, `decisions/2026-12-04b/DECISIONS.md`; `coordinator/2026-12-03/SBF-REMAINING.md` §2; Docs: `SBF-08`, `SBF-01`,
 > `US-03-03`, `US-07-07`, `US-02-04`, `QĐ-116q`, `QĐ-98g`, `QĐ-103m`, BRD dòng 108 (KPI-5), 128 (TC-2); research `nguon-usage-theo-vendor-2026-12-02.md` §2.12.
 >
 > Viết tắt: **D0** = ngày chạy seed; **LV** = ngày làm việc; **ghế** = seat/quyền đang gán; **khuyến nghị** = ghost-seat recommendation; người demo theo

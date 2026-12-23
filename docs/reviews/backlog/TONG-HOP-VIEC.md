@@ -32,7 +32,7 @@
 
 > **Trạng thái 16/12/2026:** Đ1 (+ 1b) và Đ2 đã merge `dev` và `main` (#243). Đợt 1c (tài liệu ngân sách, NEW-14c) đang code: N1 đã merge (#244). Đ3 đã có gói
 > `packages/d3-luat-request-2026-12-16/` (SPEC 1.0). Gói này gồm FB-13, BUG-01, 06, 07, 08, 14, 15, BL-#96, #76, #52, #44, cùng `shared-pool-budget-gaps` và `gói.md`; NEW-12 để sau.
-> Quyết định ở D16-A → D16-W (`coordinator/2026-12-13/DECISIONS.md`).
+> Quyết định ở D16-A → D16-W (`decisions/2026-12-13/DECISIONS.md`).
 
 ## 0. Cách đọc
 
@@ -156,6 +156,8 @@ Trạng thái hiện tại (✔ code 12/12): BE phần tool-vendor (TV-A, TV-B, 
 
 BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/12); BL-#55 cần kiểm lại (`ROLE_RIGHT` còn 15 chỗ trong `src`). Review toàn hệ thống chuyển sang mục "Sau Đ9".
 
+**23/12:** có bản thiết kế `../packages/d6-don-code-tach-api-2026-12-23/` (SPEC 0.1, chưa EGM). Owner chốt `D22-65` → `D22-68`: thay luôn API cũ, làm trước demo, không mở lại lịch sử gọi AI. Cột *Ghi chú* của BUG-02 bên dưới là khuyến nghị cũ, đã bị `D22-65` thay.
+
 | Mã     | Việc                                                                                                                                              | Mức | Kiểm   | Người                     | Quyết | Nguồn / ghi chú                                                                                                                                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BUG-11 | Liệt kê, audit, review code logic và flow phụ để xóa phần thừa                                                                                    | C   | —      | Điều phối review ⟹ BE xóa | —     | **Owner 12/12: làm ngay**, kế hoạch `../audits/dead-code-2026-12-12/PLAN.md`; giữ SBF-07a và hồ sơ thuế nhà cung cấp (ẩn khỏi phạm vi)                                                                                           |
@@ -217,7 +219,7 @@ BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/
 
 ### Việc thêm 14/12 (`NEW-10` → `NEW-14`, Owner 14/12)
 
-Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý mentor 14/12 (quyết định `D14-5` → `D14-13`, `coordinator/2026-12-13/DECISIONS.md`).
+Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý mentor 14/12 (quyết định `D14-5` → `D14-13`, `decisions/2026-12-13/DECISIONS.md`).
 
 | Mã     | Việc                                                                                                                                                                                                                                                                                               | Mức | Kiểm   | Người                 | Đợt                                                                                                                                                 | Nguồn / ghi chú                                                      |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -240,7 +242,7 @@ Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý men
 
 ## 5. Câu hỏi Owner phải chốt (theo thứ tự đợt)
 
-**Đã chốt 12/12/2026:** Q-1 → Q-5 (và Q-3b) theo khuyến nghị — xem [quyết định D12-1 → D12-7](../coordinator/2026-12-12/DECISIONS.md). Thứ tự 9 đợt được Owner đồng ý.
+**Đã chốt 12/12/2026:** Q-1 → Q-5 (và Q-3b) theo khuyến nghị — xem [quyết định D12-1 → D12-7](../decisions/2026-12-12/DECISIONS.md). Thứ tự 9 đợt được Owner đồng ý.
 
 | Q    | Câu hỏi                                                                                    | Khuyến nghị điều phối                                                                                                                 |
 | ---- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |

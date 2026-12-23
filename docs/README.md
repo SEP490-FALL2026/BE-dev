@@ -31,8 +31,8 @@ quyền theo vai, đổi gói tại chỗ… Vì vậy:
 | Cần biết                                        | Xem                                                                                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Nghiệp vụ đang áp dụng                          | Repo `Docs`: quyết định `QĐ` → BRD → phạm vi → User Stories. Lệch với tài liệu trong repo này thì theo repo `Docs`       |
-| Quyết định khi làm từng đợt (`D12-…` → `D22-…`) | [Sổ quyết định](reviews/coordinator/2026-12-13/DECISIONS.md)                                                             |
-| Việc đang làm, ai làm gì                        | Bàn giao mới nhất trong [reviews/coordinator](reviews/README.md#coordinator--chat-điều-phối)                             |
+| Quyết định khi làm từng đợt (`D12-…` → `D22-…`) | [Sổ quyết định](reviews/decisions/2026-12-13/DECISIONS.md)                                                               |
+| Gói đang làm, tiến độ                           | `PROGRESS-*.md` và PR của từng gói trong [reviews/packages](reviews/README.md)                                           |
 | Việc còn nợ                                     | [BACKLOG](reviews/backlog/BACKLOG.md)                                                                                    |
 | API có những route nào                          | [routes](generated/routes.md), `openapi.json`, README của từng module trong `src/modules/`                               |
 | Một đợt code đi từ SPEC tới merge thế nào       | [Quy trình code với AI](guides/quy-trinh-code-ai.md), [mẫu checklist review](reviews/templates/REVIEW-CODE-CHECKLIST.md) |
@@ -46,7 +46,7 @@ quyền theo vai, đổi gói tại chỗ… Vì vậy:
 - **Dữ liệu demo:** [seed](guides/seed.md) · [bộ dữ liệu demo](guides/demo-dataset.md)
 - **AI hỗ trợ duyệt:** [các tính năng AI và cách dùng](guides/ai-features-usage.md)
 
-Deploy bản có migration mới lên DB demo đang có dữ liệu cũ: đọc runbook của đợt đó trong `reviews/coordinator/` **trước khi**
+Deploy bản có migration mới lên DB demo đang có dữ liệu cũ: đọc runbook của đợt đó trong `reviews/decisions/` **trước khi**
 merge vào `main`.
 
 ## Quyết định kỹ thuật (ADR)

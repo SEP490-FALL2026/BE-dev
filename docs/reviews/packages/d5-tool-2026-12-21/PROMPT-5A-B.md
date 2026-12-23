@@ -6,7 +6,7 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` ghi bản **0.9.3**. Làn S Đợt 4 đã merge `dev`.
+- SPEC-5A trên `origin/dev` ghi bản **0.9.7** trở lên (từ 0.9.8 chỉ sửa §3, làn T). Làn S Đợt 4 đã merge `dev`.
 - Nhánh `feat/5a-b-collector-evidence` từ `origin/dev`, worktree riêng `D:/FPT/FALL2026/worktrees/be-5a-b` (`git worktree add -b feat/5a-b-collector-evidence D:/FPT/FALL2026/worktrees/be-5a-b origin/dev`). **Không** làm trong thư mục BE chính.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -21,7 +21,7 @@ Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN-5A.
 1. §4.1: VD-20, VD-20b, VD-20c, VD-21; MUT-14, MUT-14b, MUT-14c.
 2. §4.2: VD-22 → VD-22d, VD-23, VD-24; MUT-15 → MUT-15f, MUT-16, MUT-17. Khai provider, export, bind và sửa constructor giả trong spec cùng một commit. Ghi khóa `usage-evidence:…` vào `docs/rules/database-business.md` theo thứ tự ở SPEC §4.2 (**không** thuộc tầng 0: batch lấy sau `recordAccepted`, trước savepoint; lượt tuần lấy trước `judge`). Listener phải được bind thật trong module (gate `extension-wiring`) và có trong README của `usage`, `optimization`.
 
-VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến nghị của `F` trong lúc batch chạy: batch vẫn xong. VD-22d theo đúng thứ tự ở cột *Khi* của SPEC; (c) đặt barrier sau khi hoàn tác savepoint và trước COMMIT, rồi kiểm lượt tuần đang chờ khóa và chưa vào `judge`.
+VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến nghị của `F` trong lúc batch chạy: batch vẫn xong. VD-22d theo đúng thứ tự ở cột _Khi_ của SPEC; (c) đặt barrier sau khi hoàn tác savepoint và trước COMMIT, rồi kiểm lượt tuần đang chờ khóa và chưa vào `judge`.
 
 ## Kiểm và báo xong
 
@@ -41,3 +41,5 @@ VD-22 kiểm "không bị khóa" bằng connection thứ hai giữ khuyến ngh�
 3. Test cũ chỉ đổi kỳ vọng khi SPEC đổi đúng hành vi đó; ghi lý do trong thân commit `SPEC <mục>: <cũ> ⟹ <mới>`.
 4. Lựa chọn chưa có trong SPEC: vùng thường được tự chọn sau khi phân tích (ghi GAP, lý do); vùng nhạy cảm không tự quyết — đi qua GAP và dừng task đó (D16-AF).
 5. Không `git stash`, không migration trong làn này, không ghi công AI trong commit.
+6. **Đọc rồi mới viết (`D22-62`):** trước mỗi task đọc `AGENTS.md`, `ARCHITECTURE.md` và quy tắc liên quan trong `docs/rules/`, cùng ít nhất một chỗ làm tương tự đang có trong repo; theo đúng ranh giới module, cách đặt tên và hàm dùng chung sẵn có. Không tạo lớp / hàm mới khi đã có cái dùng được.
+7. **Gặp chỗ chưa rõ thì phân tích trước khi chọn hoặc hỏi (`D22-62`):** nêu 2–3 phương án (chỉ có một cách hợp lý thì nói vì sao), so theo nghiệp vụ, code hiện có và rủi ro, rồi chọn cách giải quyết trọn vấn đề. Ghi phương án, lựa chọn, lý do vào `GAP-n`. Vùng thường ⟹ làm luôn theo lựa chọn. Vùng nhạy cảm ⟹ dừng task đó và hỏi, kèm phương án khuyến nghị; không hỏi trống.

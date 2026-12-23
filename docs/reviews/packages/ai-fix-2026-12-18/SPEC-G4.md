@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.2.7 — G4-T đã đạt review vòng 2 (`review/REVIEW-G4-T-R2-2026-12-22.md`); kế tiếp G4-DIAG. 0.2.4 đã giao Bảo (`D22-27`) (sau readiness lượt 4, `egm/19`; điều phối đã kiểm từng điểm trên mã): G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
+| Trạng thái | **0.2.7 — G4-T đã đạt review vòng 2 (`review/REVIEW-G4-T-R2-2026-12-22.md`); G4-DIAG xong (`review/DIAG-G4-2026-12-22.md`); luật sửa ở **`SPEC-G4-FIX.md`** (thay chỗ hẹn "0.3"), coder Neon (`D22-52`). 0.2.4 đã giao Bảo (`D22-27`) (sau readiness lượt 4, `egm/19`; điều phối đã kiểm từng điểm trên mã): G4-T (tooling) rồi G4-DIAG (chẩn đoán); điều phối làm G4-T2, G4-H.** Luật sửa (G4-FIX) viết ở **0.3** sau khi điều phối duyệt báo cáo chẩn đoán. |
 | Luật nền | `SPEC.md` 0.6 cùng thư mục (thuật ngữ §0, cổng §1, cách chấm §8). Khác nền ⟹ ghi ở §1.3 "thay / giữ". Gói 4 không có PLAN riêng: prompt giao việc thay PLAN (ngoại lệ có chủ đích). |
 | Bằng chứng | `review/HOLDOUT-G3-2026-12-21.md`; chi tiết ngoài Git `D:/FPT/FALL2026/.dev/ai-fix-holdout-results/2026-12-21/`. EGM 0.1: `egm/11`…`egm/15`; readiness 0.2: `egm/16`; readiness 0.2.1: `egm/17`; readiness 0.2.2 (lượt 3): `egm/18` (xử lý ở 0.2.3); readiness 0.2.3 (lượt 4): `egm/19` (2 Critical, 5 Required, xử lý ở bản 0.2.4). |
 | Mã đối chiếu | BE `8e28d5dc8` (`ai-assist` sau #280; `dev` `39410673f` chỉ thêm một spec ở `ai-assist`); AI-module `origin/main` `4f59ce8`; tooling BE `tests/ai-fix-audit-1218` `c57265d9d` (không chứa `8e28d5dc8` — chạy bằng overlay §2.4); bộ `tune/` AI-module nhánh `test/ai-fix-audit-1218` `019cf09` `eval/ai-fix/<tính năng>/tune/` |

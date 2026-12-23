@@ -3,7 +3,7 @@
 # SPEC 0.5 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
 
 > 13/12/2026. **0.5** = 0.4 + điều phối review (VD-34 tách hai tổ chức; tham chiếu SPEC Đợt 1 bản 1.7). **0.4** sau EGM đầy đủ 5 stage (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d2-0.3/consolidated_review_report.md`) và lựa chọn của Owner D13-63 → D13-67.
-> Đối chiếu `origin/dev` `c9a875c00` (đã có dọn code A1) + DB VPS chỉ đọc 13/12. Quyết định: [DECISIONS 13/12](../../coordinator/2026-12-13/DECISIONS.md) — D13-1 → D13-6,
+> Đối chiếu `origin/dev` `c9a875c00` (đã có dọn code A1) + DB VPS chỉ đọc 13/12. Quyết định: [DECISIONS 13/12](../../decisions/2026-12-13/DECISIONS.md) — D13-1 → D13-6,
 > D13-48 → D13-57, D13-61, D13-63 → D13-67. Bắt đầu code **sau** Đợt 1 merge; **merge sau Đợt 1b** (gate `migration-order`: `20261231004000` trước `20261231005000`).
 > Đường dẫn `licensing/…`, `personnel/…`, `devices/…`, `dashboards/…` = `src/modules/…`. Dẫn **tên hàm**; số dòng chỉ để tìm nhanh (A1 đã làm lệch vài dòng).
 

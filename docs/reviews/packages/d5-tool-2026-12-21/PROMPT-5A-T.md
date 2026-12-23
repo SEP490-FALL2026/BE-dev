@@ -6,7 +6,7 @@
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- SPEC-5A trên `origin/dev` của BE ghi bản **0.9.3**.
+- SPEC-5A trên `origin/dev` của BE ghi bản **0.9.8**.
 - Tool-SEP: worktree riêng `D:/FPT/FALL2026/worktrees/tool-5a` từ `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891` (`main` mới hơn ⟹ đối chiếu lại các tệp SPEC nêu, lệch ⟹ GAP (d)). Chạy `python -m unittest discover -s tests` trên nhánh sạch và ghi số test / lỗi làm mốc.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -46,3 +46,5 @@ Tệp được sửa, chữ ký và nơi đặt test theo từng task: `PLAN-5A.
 4. Lựa chọn chưa có trong SPEC: vùng thường được tự chọn sau khi phân tích (ghi GAP, lý do); vùng nhạy cảm không tự quyết — đi qua GAP và dừng task đó (D16-AF).
 5. **Vùng nhạy cảm riêng của gói này:** quyền thu dữ liệu, credential, xóa dữ liệu. Hai nghĩa ở §3.1, §3.3, §3.4 ⟹ dừng task đó, hỏi.
 6. Không ghi token, URL máy chủ, email thật vào tệp, test hay log. Không `git stash`, không ghi công AI trong commit.
+7. **Đọc rồi mới viết (`D22-62`):** trước mỗi task đọc `AGENTS.md`, `README.md` và `spec.md` của Tool-SEP, cùng ít nhất một chỗ làm tương tự đang có trong repo; theo đúng ranh giới module, cách đặt tên và hàm dùng chung sẵn có. Không tạo lớp / hàm mới khi đã có cái dùng được.
+8. **Gặp chỗ chưa rõ thì phân tích trước khi chọn hoặc hỏi (`D22-62`):** nêu 2–3 phương án (chỉ có một cách hợp lý thì nói vì sao), so theo nghiệp vụ, code hiện có và rủi ro, rồi chọn cách giải quyết trọn vấn đề. Ghi phương án, lựa chọn, lý do vào `GAP-n`. Vùng thường ⟹ làm luôn theo lựa chọn. Vùng nhạy cảm ⟹ dừng task đó và hỏi, kèm phương án khuyến nghị; không hỏi trống.

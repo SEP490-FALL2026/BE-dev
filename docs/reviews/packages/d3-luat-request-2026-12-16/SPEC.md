@@ -841,7 +841,7 @@ Thay §11.4.4:
 
 ### 12.9. Sửa sau readiness hẹp §12.8 (16/12, bản 1.1, thắng §12.3, §12.4, §12.5, §12.6, §12.8; báo cáo `egm/06-readiness-hep-s12.8.md`)
 
-Quyết định Owner 16/12: `D16-Z`, `D16-AA`, `D16-AB` (`../../coordinator/2026-12-13/DECISIONS.md`).
+Quyết định Owner 16/12: `D16-Z`, `D16-AA`, `D16-AB` (`../../decisions/2026-12-13/DECISIONS.md`).
 
 #### 12.9.1. K4 của quyền theo vai chỉ lấy lô không giữ cho Request (`D16-Z`, thay §12.3 bước 4–5 và §12.8.1)
 
