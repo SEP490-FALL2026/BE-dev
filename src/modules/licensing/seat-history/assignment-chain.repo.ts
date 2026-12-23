@@ -102,6 +102,35 @@ export class AssignmentChainRepo {
     return rows.map((row) => row.id);
   }
 
+  /** The assignments that continued each snapshot right by renewal for the same holder, including the snapshot right itself. */
+  async renewalCarryChainsOf(
+    tx: DbTx,
+    assignmentIds: readonly string[],
+    employeeId: string,
+  ): Promise<Map<string, string[]>> {
+    if (assignmentIds.length === 0) return new Map();
+    const rows = await tx.$queryRaw<{ root_id: string; id: string }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT id AS root_id, id, valid_until
+          FROM license_assignments
+         WHERE id = ANY(${[...assignmentIds]}::uuid[]) AND employee_id = ${employeeId}::uuid AND kind = 'PERSONAL'
+        UNION
+        SELECT c.root_id, a.id, a.valid_until
+          FROM license_assignments a JOIN chain c ON a.predecessor_id = c.id AND a.valid_from = c.valid_until
+         WHERE a.source = 'RENEWAL_CARRY' AND a.kind = 'PERSONAL' AND a.employee_id = ${employeeId}::uuid
+           AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+      )
+      SELECT root_id::text, id::text FROM chain`;
+
+    const chains = new Map<string, string[]>();
+    for (const { root_id, id } of rows) {
+      const chain = chains.get(root_id);
+      if (chain) chain.push(id);
+      else chains.set(root_id, [id]);
+    }
+    return chains;
+  }
+
   /** Resolves the top-most K1 annual ancestor (`predecessor_id`) for Tier 0 advisory locking. */
   async k1RootOf(tx: DbTx, assignmentId: string): Promise<string> {
     const rows = await tx.$queryRaw<{ id: string }[]>`

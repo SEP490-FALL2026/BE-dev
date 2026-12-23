@@ -122,6 +122,7 @@ describe('TransferRevocationService', () => {
         },
       ]),
       grantTaskStatusOfAssignment: jest.fn().mockResolvedValue(null),
+      renewalCarryChainsOf: jest.fn().mockResolvedValue(new Map([['asg-1', ['asg-1']]])),
       openRevocation,
     } as unknown as LicensingApi;
     const telling = { revocationOpened } as unknown as TransferTellingService;
