@@ -89,6 +89,7 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - Checkpoint `3023977bdc63a76b9d603cb5dd3bab43d6083077` chạy [CI 51079946125](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51079946125) và [nightly 51079955717](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51079955717). Cả hai phát hiện fixture hồ sơ nghỉ việc cần kỳ vọng thêm `EMERGENCY_ACCOUNT_HOLDER`. Hai assertion đã được cập nhật và suite qua trên PostgreSQL 17.
 - Nhánh lấy hai commit #303 và #309 từ `dev` bằng cherry-pick. #303 cung cấp phiên bản phụ thuộc mà bản sửa seed #309 sử dụng.
 - Checkpoint E7 `6dc3439e88091260afae5af82c89642de63e27d9` chạy [CI 51222459683](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222459683) và [nightly 51222465127](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51222465127). Kết quả của commit mới nhất có trong [Actions của nhánh](https://github.com/SEP490-FALL2026/BE-dev/actions?query=branch%3Afeat%2Femergency-seat).
+- Checkpoint `710e5e1a35be80a6e5aac189fd12b23c06842e2a` chạy [CI 51223472101](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51223472101) và [nightly 51223476837](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51223476837). Lượt seed cục bộ sau checkpoint phát hiện URL trong test VD-26 thiếu tiền tố `/api/v1`. Test qua sau khi sửa trong `b0979d1f6f94d8656bd1d0a836fe702037c4d1bd`.
 
 ## Hồi quy bổ sung
 
@@ -101,6 +102,7 @@ PostgreSQL 17.12. Bỏ dòng trống khi so sánh để nhìn phần thay đổi
 - VD-37/38 qua 6 lịch PostgreSQL. Hồi quy thu hồi điều chuyển qua 8 ca, đóng hồ sơ điều chuyển qua 6 ca, unit liên quan qua 17 ca.
 - E7 có 695 unit xanh. Lượt seed có job xen kẽ đã kiểm được 6 quyền cá nhân của Google Workspace, 1 khoảng giữ seat, Canva chưa chọn dòng, R58/R59 hoàn tất và hai quyền hết năm theo ngày nghiệp vụ. Hai ca VD-3 và VD-12 của `seed-rerun` đã qua trên DB sau lượt khôi phục.
 - Seed PostgreSQL chế độ chuẩn qua ca khôi phục sau lỗi và chạy tiếp seed sạch. `--continue` trả mã 2, số bản ghi nghiệp vụ giữ nguyên. Có 20 hóa đơn, gồm 9 `CONFIRMED`, 9 `SUBMITTED` và 2 `RETURNED`, cùng 15 lượt ghi đè đối chiếu.
+- VD-26 qua trong 203,8 giây trên PostgreSQL 17. API xác nhận Google Workspace có 6 quyền, 1 seat khẩn cấp và 3 seat trống. Canva trả `LINE_NOT_CHOSEN`. R07–R09 chờ kiểm soát ở HCN, R58–R59 hoàn tất, NV-ITOH có vai `MANAGER`. Lượt chạy tiếp trả mã 2 và giữ nguyên số bản ghi đã kiểm. Suite seed theo lịch cũng qua, gồm chạy tiếp qua nửa đêm.
 - Hồi quy VD-27b/c/d và VD-37c qua trên PostgreSQL. Các ca VD-20(b/e/f) và VD-21(b/c) kiểm tra quyền cá nhân, nhập thành viên, mất vai và khóa tài khoản.
 
 ## Mutation tests và phần chưa kiểm
