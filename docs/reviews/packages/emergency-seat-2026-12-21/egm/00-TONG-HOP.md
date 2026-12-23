@@ -36,3 +36,35 @@ Phần sửa 0.9 ⟹ 0.9.1 (cách dựng test, một câu mô tả tiền, bản
 | `18` | PLAN 1.2, lượt hẹp 2 | 0 Critical, 2 Required (cách trỏ test vào DB cũ; câu về gói seed) | sửa cả hai |
 
 Phần sửa sau `18` do điều phối kiểm: `prisma migrate deploy --config` với thư mục migration rút gọn đã chạy thật trên Postgres 17; seed gộp hai gói chạy thử, kết quả ghi ở SPEC §8. Migration, writer, khóa và tiền **chưa** chạy thử vì chưa có code.
+
+## Lượt `19` — SPEC 0.9.3, PLAN 1.3 (sửa R1), 23/12/2026
+
+Codex `gpt-6.2-sol` high: 2 Critical, 11 Required, kết luận chưa sẵn sàng. Điều phối kiểm từng điểm trên mã `7f6e2b273`.
+
+| Mã | Xử lý |
+| --- | --- |
+| A1 | **Không nhận.** Mục tiêu đã khóa bằng 0 mà nay có yêu cầu mới là hành vi có sẵn của gia hạn. Từ chối số 0 trong khi mục tiêu cũng là 0 thì không còn số nào ghi được |
+| A2 | Nhận phần làm rõ quyền hết đúng ngày gia hạn. Phần nhánh trễ: hủy khi đó luôn vướng `REDUCTION_AFTER_DEADLINE` trước, giữ nguyên |
+| A3 | Nhận: một bộ mục tiêu cho cả ba chỗ, bản đã khóa giữ nguyên, `validateProposeLines` nhận `minimumSeatsTotal` |
+| B1 | Nhận: bỏ điều kiện "chưa có kỳ kế", đọc trước khi rút ngắn, gộp theo `id`, khoảng mới để trống ba cột kết thúc |
+| B2 | Nhận, không cần migration: **dấu bỏ chọn** là một khoảng rỗng trên dòng cũ. Phần hủy `AS_DECIDED`: kỳ đã hủy không ghi được kỳ kế (`NOT_RENEWABLE` / `CANCELLED`) nên không nối lại được |
+| B3 | Có sẵn trên `dev`, không do seat khẩn cấp ⟹ backlog 155 |
+| C1 | Nhận: so với workspace hiện tại của dòng cũ, tách trước mọi nhánh |
+| D1 | Nhận: `tx` tùy chọn, định nghĩa "giữ hôm nay", thứ tự chọn tác vụ |
+| E1, F1 | Nhận |
+| P1, P2, P3 | Nhận, trừ ý "prompt tự chặn": prompt chỉ gửi sau khi PR tài liệu vào `dev` |
+| VD, MUT | Sửa payload, mốc ngày của VD-40 → 43, 46; barrier và oracle của MUT-54, 56, 58, 60, 63, 64, 66 |
+
+## Lượt `20` — xác nhận hẹp sau khi sửa theo `19`
+
+1 Critical, 6 Required, tất cả là ca biên của phần nối lại hoặc oracle của test.
+
+| Mã | Xử lý |
+| --- | --- |
+| B2a | Nhận: điều kiện 4 so thêm `created_at`; VD-41(p) |
+| B2b | Nhận: `changeIn` ghi dấu bỏ chọn trước khi đổi workspace; VD-41(o) |
+| B1/T6 | Nhận: T6 chỉ đếm khi kỳ chưa có kỳ kế; VD-41(q) |
+| A2 | Đúng, nhưng có sẵn trên `dev` và chỉ xảy ra với dòng 0 seat ⟹ backlog 156 |
+| VD-41b, VD-42(c), MUT-52 | Nhận |
+
+Phần sửa sau `20` do điều phối tự kiểm trên mã, **chưa có người thứ hai đọc** và chưa chạy thử vì chưa có mã. Dừng ở hai lượt: các điểm còn lại đều có VD và đột biến riêng, sai sẽ lộ khi Bảo dựng test. Điều phối soi kỹ R1c khi review.

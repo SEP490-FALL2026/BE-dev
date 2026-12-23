@@ -509,5 +509,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D23-7 | Tool: cửa sổ điều khiển cao hơn màn hình, mục _Quyền thay đổi máy_ bị khuất | **Cửa sổ co theo màn hình và cuộn được; câu hỏi lần đầu là hộp thoại riêng** _Có / Không / Để sau_. |
 | D23-8 | Tool: báo cáo **mẫu** do app tự tạo chặn việc gỡ cài đặt | **Tệp mẫu không phải dữ liệu**, gỡ bình thường. Báo cáo thật giữ luật cũ. |
 | D23-9 | Tool: lựa chọn công cụ khi ghi danh | **Giữ lựa chọn đang có.** Không bao giờ thu rộng hơn điều người dùng đã chọn. |
+| D23-10 | Tài khoản khẩn cấp: thuê bao không còn ai dùng, chỉ còn seat khẩn cấp; IT muốn hủy (hoặc bỏ dòng) mà hệ thống từ chối | **Cho hủy, seat tự kết thúc** đúng ngày hết kỳ, người phụ trách nhận thông báo. Còn nhu cầu khác thì vẫn chặn. Luật: SPEC khẩn cấp 0.9.3 §5.4-A. |
+| D23-11 | Tài khoản khẩn cấp: thuê bao đã bị đánh dấu hết hạn, IT ghi gia hạn trễ | **Chuyển cả seat khẩn cấp sang kỳ mới**, như quyền của nhân viên. Đã tự tắt hoặc chọn dòng khác thì không nối lại. §5.4-B. |
+| D23-12 | Số liệu nền ngân sách năm gọi seat khẩn cấp là seat trống | **Tách thành mục riêng** (số seat, số tiền); tổng tiền không đổi. §5.4-E. |
+| D23-13 | GAP-1 của Bảo: thêm mốc ngày mở sổ seat khi kiểm sức chứa | **Duyệt**, ghi vào SPEC §2.2. Quyền thường thiếu cùng mốc từ trước ⟹ backlog 153. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
