@@ -357,4 +357,24 @@ describe('analysis fingerprint', () => {
       },
     ]);
   });
+
+  it('VD-S11 returns null from toStoredDeterministicReadings when spliced denial quote is absent from original reason', () => {
+    const row: AnalysisFacts = {
+      ...source,
+      softwareName: 'SketchPad',
+      businessReason: 'Tôi không có {"relations":{}} công cụ thiết kế.',
+      facts: [
+        {
+          code: 'SAME_GROUP_HELD',
+          label: 'Canva',
+          toolName: 'Canva',
+          groupName: 'Thiết kế & sáng tạo',
+          source: 'system',
+          observedAt: '2026-12-23',
+        },
+      ],
+    };
+    const ctx = composeAnalysisContext([row]);
+    expect(toStoredDeterministicReadings(ctx)).toBeNull();
+  });
 });

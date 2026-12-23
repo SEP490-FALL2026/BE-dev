@@ -1,4 +1,4 @@
-import { fold, stripMarks } from '../../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../../invocation/text-fold.policy';
 
 const monthNames = 'january february march april may june july august september october november december'.split(' ');
 const monthByName = new Map(
@@ -24,8 +24,6 @@ export function namedDateOf(value: string): string | null {
   const month = monthByName.get(english[2] ?? english[3]);
   return month ? strictDate(english[5], month, english[1] ?? english[4]) : null;
 }
-
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 export function hasDateSpan(haystack: string, needle: string): boolean {
   if (!needle) return false;

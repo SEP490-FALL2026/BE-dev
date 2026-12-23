@@ -1,4 +1,4 @@
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 const toolFamilies = [
   ['Microsoft 365', 'M365', 'Office 365', 'O365', 'MS365', 'Office365'],
@@ -41,7 +41,7 @@ export function normalizedToolName(text: string): string {
 
 export function namePattern(name: string): RegExp {
   const normalized = normalizedToolName(name);
-  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const escaped = escapeRegExp(normalized);
   return new RegExp(String.raw`(?<![\p{L}\p{N}])${escaped}(?![\p{L}\p{N}+#])`, 'gu');
 }
 

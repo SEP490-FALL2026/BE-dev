@@ -7,6 +7,9 @@ const vd = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) a
 const vdR1 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r1.json', 'utf8')) as {
   instructions: Array<{ id: string; text: string; expect: string }>;
 };
+const vdR2 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r2.json', 'utf8')) as {
+  instructions: Array<{ id: string; text: string; expect: string }>;
+};
 
 describe('withoutInstructions (A1)', () => {
   for (const c of vd.instructions) {
@@ -28,6 +31,14 @@ describe('withoutInstructions (A1)', () => {
 describe('withoutInstructions R1c (VD-R10a..R10s)', () => {
   for (const c of vdR1.instructions) {
     it(`VD-${c.id} strips prompt instructions per SPEC 0.6`, () => {
+      expect(withoutInstructions(c.text)).toBe(c.expect);
+    });
+  }
+});
+
+describe('withoutInstructions R2b (Q3)', () => {
+  for (const c of vdR2.instructions) {
+    it(`VD-${c.id} strips prompt instructions per SPEC 0.7`, () => {
       expect(withoutInstructions(c.text)).toBe(c.expect);
     });
   }

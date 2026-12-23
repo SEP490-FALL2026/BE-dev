@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { AnalysisContextV2 } from '../ai-service/ai-contract-v2.types';
 import { isDirectPrefix } from './analysis-holding.policy';
 import { postCheck } from './analysis-postcheck.policy';
@@ -107,6 +108,63 @@ describe('analysis G4-FIX R2a relations (Q1, VD-S9)', () => {
     for (const good of ['Phòng kế toán', 'Hiện nay em']) {
       expect(isDirectPrefix(good)).toBe(true);
     }
+  });
+});
+
+function listNonSpecTsFiles(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...listNonSpecTsFiles(full));
+    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) files.push(full);
+  }
+  return files;
+}
+
+describe('analysis G4-FIX R2b statedTask and structure (Q2, VD-S10)', () => {
+  for (const c of vdR2.statedTask) {
+    it(`VD-${c.id} resolves NO_TASK statedTask per SPEC 0.7`, () => {
+      const ctx: AnalysisContextV2 = {
+        requests: [
+          {
+            ref: 'R001',
+            softwareName: 'SketchPad',
+            planName: 'Pro',
+            termLabel: null,
+            reason: c.reason,
+            replyNote: null,
+          },
+        ],
+        facts: [],
+        relationTasks: [],
+        pairTasks: [],
+        questionSlots: [],
+      };
+      const res = postCheck(ctx, {
+        readings: { R001: { purpose: 'NO_TASK', quote: null } },
+        relations: {},
+        pairs: {},
+        questions: {},
+      });
+      if (c.expect === null) {
+        expect(res?.readings.R001).toEqual({ purpose: 'NO_TASK', quote: null });
+      } else {
+        expect(res?.readings.R001).toEqual({ purpose: 'STATES_TASK', quote: c.expect });
+      }
+    });
+  }
+
+  it('VD-S10 keeps a single shared escapeRegExp in ai-assist and extracts statedTaskOf into analysis-stated-task.policy.ts', () => {
+    const statedTaskPath = 'src/modules/ai-assist/decision-analysis-model/analysis-stated-task.policy.ts';
+    expect(existsSync(statedTaskPath)).toBe(true);
+    expect(readFileSync(statedTaskPath, 'utf8')).toMatch(/export function statedTaskOf\(/u);
+    expect(readFileSync('src/modules/ai-assist/decision-analysis-model/analysis-holding.policy.ts', 'utf8')).not.toMatch(
+      /function statedTaskOf\(/u,
+    );
+    const defs = listNonSpecTsFiles('src/modules/ai-assist').filter((file) =>
+      /(?:function\s+escapeRegExp\b|const\s+escapeRegExp\s*=)/u.test(readFileSync(file, 'utf8')),
+    );
+    expect(defs).toHaveLength(1);
   });
 });
 

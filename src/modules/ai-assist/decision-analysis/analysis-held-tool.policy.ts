@@ -1,4 +1,4 @@
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
 import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
@@ -51,10 +51,6 @@ function ownsTool(owner: string, held: AnalysisFact): boolean {
   const within = (inner: string, outer: string) =>
     inner !== '' && new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegExp(inner)}(?![\p{L}\p{N}])`, 'u').test(outer);
   return names.some((name) => within(name, ownerName) || within(ownerName, name));
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
 interface Denial {

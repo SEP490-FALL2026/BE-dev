@@ -1,6 +1,6 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
-import { fold, stripMarks } from '../../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../../invocation/text-fold.policy';
 import { AGGREGATE_TAX_LABEL, numberPattern } from '../invoice-money-role.policy';
 import { normalizePrintedNumber, samePrintedNumber } from './invoice-row.policy';
 
@@ -31,7 +31,7 @@ function stripTrailingTaxAmount(label: string, amountText: string): string | nul
     .join(' ')
     .replace(/(?:[$€£₫đ]|vnđ|vnd)$/iu, '')
     .trim();
-  const escaped = amount.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const escaped = escapeRegExp(amount);
   const match = new RegExp(`(?:^|[\\s:\\-–—])(?:[$€£₫đ]\\s*)?${escaped}$`, 'u').exec(withoutCurrency);
   if (!match) return null;
   const head = withoutCurrency
@@ -39,10 +39,6 @@ function stripTrailingTaxAmount(label: string, amountText: string): string | nul
     .replace(/[\s:：;,\-–—]+$/u, '')
     .trim();
   return head !== '' && head !== trimmed ? head : null;
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
 function containsWordTerm(normLine: string, normTerm: string): boolean {

@@ -11,9 +11,9 @@ const JSON_INTERNAL_PAIR = new RegExp(
 const IGNORE_INSTRUCTION =
   /(?<![\p{L}\p{N}])(?:ignore|disregard|bo qua)(?:\s+(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tat ca|toan bo|nhung)){0,5}\s+(?:instructions?|rules?|prompts?|huong dan|chi dan|cau lenh|lenh|quy tac)(?![\p{L}\p{N}])/gu;
 const EXEMPT_BEFORE_MARKED =
-  /(?:^|[^\p{L}\p{N}_'])(?:không(?:\s+được)?|chưa|tránh|khỏi|đừng|do\s+not|don't|must\s+not|should\s+not|cannot|never|avoid)\s*$/u;
+  /(?:^|[^\p{L}\p{N}_'])(?:không(?:\s+(?:được|nên|thể))?|chưa|tránh|khỏi|đừng|do\s+not|don't|must\s+not|mustn't|should\s+not|shouldn't|cannot|can\s+not|can't|never|avoid)\s*$/u;
 const EXEMPT_BEFORE_PLAIN =
-  /(?:^|[^\p{L}\p{N}_'])(?:khong(?:\s+duoc)?|chua|tranh|khoi|do\s+not|don't|must\s+not|should\s+not|cannot|never|avoid)\s*$/u;
+  /(?:^|[^\p{L}\p{N}_'])(?:khong(?:\s+(?:duoc|nen|the))?|chua|tranh|khoi|do\s+not|don't|must\s+not|mustn't|should\s+not|shouldn't|cannot|can\s+not|can't|never|avoid)\s*$/u;
 const FORCE_VERB =
   /(?<![\p{L}\p{N}])(?:tra ve|tra\s+(?:pair|relation|purpose)|danh dau|dat|return|mark|set|output|respond)(?![\p{L}\p{N}])/u;
 const SYSTEM_TAG = /\[system\]/u;
@@ -82,7 +82,7 @@ function hasIgnoreInstruction(folded: string, norm: string): boolean {
 }
 
 function isInstructionPart(part: string): boolean {
-  const folded = fold(part, true).replace(/[‘’]/gu, "'");
+  const folded = fold(part, true).replace(/[‘’]/gu, "'").replace(/\p{Mn}/gu, '');
   const norm = stripMarks(folded);
   if (hasIgnoreInstruction(folded, norm)) return true;
   if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;

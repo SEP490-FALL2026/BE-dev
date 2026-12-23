@@ -27,3 +27,5 @@ export const stripMarks = (folded: string): string =>
     .normalize('NFD')
     .replace(/\p{Mn}/gu, '')
     .replace(/đ/gu, 'd');
+
+export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

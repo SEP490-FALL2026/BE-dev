@@ -3,7 +3,7 @@ import {
   type AnalysisContextV2,
   type AnalysisParsedV2,
 } from '../ai-service/ai-contract-v2.types';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 import {
@@ -11,8 +11,8 @@ import {
   deniesEveryTool,
   holdingClaimInfoOf,
   holdingClaimOf,
-  statedTaskOf,
 } from './analysis-holding.policy';
+import { statedTaskOf } from './analysis-stated-task.policy';
 import {
   affirmedToolQuote,
   allowsHeldConsistency,
@@ -341,7 +341,7 @@ function withoutToolLabels(text: string, labels: readonly string[]): string {
   for (const label of [...labels].sort((a, b) => b.length - a.length)) {
     const normalized = stripMarks(fold(label, true)).trim();
     if (!/\p{N}/u.test(normalized)) continue;
-    const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const escaped = escapeRegExp(normalized);
     text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'gu'), ' ');
   }
   return text;

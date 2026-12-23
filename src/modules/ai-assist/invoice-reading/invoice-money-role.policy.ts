@@ -1,12 +1,12 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../generated/prisma/client';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 const currencyCodePattern = Intl.supportedValuesOf('currency')
   .map((code) => fold(code, true))
   .join('|');
 export function numberPattern(text: string): RegExp {
-  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const escaped = escapeRegExp(fold(text, true));
   return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
 }
 
