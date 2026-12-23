@@ -30,8 +30,8 @@ export function usageBatchBody(
   ctx: DemoRunContext,
   machine: DemoDevice,
   now: Date,
+  acceptFromAt: string,
   day: string = ctx.today,
-  acceptFromAt: string = now.toISOString(),
 ) {
   const value = valueFor(machine.assetCode, day);
   const tools = [...(machine.tools ?? []), ...(machine.unlistedTools ?? [])].map((tool, index) => {
@@ -82,7 +82,7 @@ async function sendBatch(ctx: DemoRunContext, spec: DemoDevice, token: string, n
     token,
     'POST',
     '/ai-usage-batches',
-    usageBatchBody(ctx, spec, now, businessDateAt(now, session.timezone), session.acceptFromAt),
+    usageBatchBody(ctx, spec, now, session.acceptFromAt, businessDateAt(now, session.timezone)),
   );
   if (!accepted(usage.results)) return { status: 'conflict', detail: 'Usage batch was not fully accepted' };
   const status = await ctx.api.callAsDevice<{ results: { outcome: string }[] }>(

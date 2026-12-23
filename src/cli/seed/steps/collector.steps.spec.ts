@@ -27,29 +27,33 @@ const legacyFixture = {
 };
 const ctx = { fixture: legacyFixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const now = new Date('2026-11-18T08:00:00Z');
+const acceptFromAt = '2026-11-01T00:00:00.000Z';
 /** v5 collects Codex only; the payloads of both tools are checked on a machine that names both. */
 const both = { ...legacy, tools: ['CLAUDE_CODE', 'CODEX'] as ('CLAUDE_CODE' | 'CODEX')[] };
 /** A machine whose Codex cannot be observed, as the payload of the collector knows it (the one of code SV-LT-003). */
 const unobservableMachine = { ...legacy, assetCode: 'SV-LT-003', tools: ['CODEX'] as 'CODEX'[] };
 describe('the simulated collector payloads', () => {
   it('reports only today with partial coverage and deterministic values per device and day', () => {
-    const body = usageBatchBody(ctx, legacy, now);
+    const body = usageBatchBody(ctx, legacy, now, acceptFromAt);
+    expect(body.acceptFromAt).toBe(acceptFromAt);
     expect(body.days.map(({ date }) => date)).toEqual(['2026-11-18']);
     expect(new Date(body.generatedAt).getTime()).toBeLessThanOrEqual(now.getTime());
     expect(body.days[0].tools.every(({ coverage }) => coverage === 'PARTIAL')).toBe(true);
-    expect(usageBatchBody(ctx, legacy, new Date(now.getTime() + 3600000)).days).toEqual(body.days);
-    expect(usageBatchBody({ ...ctx, today: '2026-11-19' }, legacy, now).days[0].tools).not.toEqual(body.days[0].tools);
+    expect(usageBatchBody(ctx, legacy, new Date(now.getTime() + 3600000), acceptFromAt).days).toEqual(body.days);
+    expect(usageBatchBody({ ...ctx, today: '2026-11-19' }, legacy, now, acceptFromAt).days[0].tools).not.toEqual(
+      body.days[0].tools,
+    );
   });
   it('reports Codex on the two machines of the dataset, and on the second also Claude Code, which the allowlist does not name (its status is not sent)', () => {
     for (const machine of legacyFixture.devices.filter(({ tools }) => tools)) {
-      const sent = usageBatchBody(ctx, machine, now).days[0].tools.map(({ tool }) => tool);
+      const sent = usageBatchBody(ctx, machine, now, acceptFromAt).days[0].tools.map(({ tool }) => tool);
       expect(sent).toEqual(['CODEX', ...(machine.unlistedTools ?? [])]);
       expect(statusSnapshotsBody(ctx, machine, now).snapshots.map(({ tool }) => tool)).toEqual(['CODEX']);
     }
     expect(
       legacyFixture.devices.filter(({ unlistedTools }) => unlistedTools).map(({ assetCode }) => assetCode),
     ).toEqual(['SV-LT-002']);
-    const unobservable = usageBatchBody(ctx, unobservableMachine, now).days[0].tools.find(
+    const unobservable = usageBatchBody(ctx, unobservableMachine, now, acceptFromAt).days[0].tools.find(
       ({ coverage }) => coverage === 'NOT_OBSERVABLE',
     )!;
     expect(unobservable).toBeDefined();

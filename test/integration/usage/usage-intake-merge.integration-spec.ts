@@ -313,4 +313,50 @@ describe('AI usage batch keep-max merge (integration, real PostgreSQL)', () => {
       coverage: finalRow.coverage,
     }).toEqual({ responses: 7, totalTokens: 700, coverage: 'COVERED' });
   });
+
+  it('VD-B1: lower responses with higher tokens downgrades to PARTIAL with max counts and matching content_hash for both older and newer generatedAt', async () => {
+    const { device, token } = await h.collected(await holder(), notice);
+    const registrationId = device.registrationId as string;
+    await sql().query(`UPDATE device_registrations SET acknowledged_from = now() - interval '15 days' WHERE id = $1`, [
+      registrationId,
+    ]);
+    const acceptFromAt = h.dataOf<SessionWire>(await h.session(token).expect(200)).acceptFromAt as string;
+    const baseGeneratedAt = new Date(Date.now() - 30_000);
+    const olderGeneratedAt = new Date(baseGeneratedAt.getTime() - 10_000);
+    const newerGeneratedAt = new Date(baseGeneratedAt.getTime() + 10_000);
+    const pairs = [
+      { label: 'older generatedAt', day: daysAgo(2), sentGeneratedAt: olderGeneratedAt },
+      { label: 'newer generatedAt', day: daysAgo(3), sentGeneratedAt: newerGeneratedAt },
+    ] as const;
+
+    for (const { day } of pairs) {
+      const seedRes = await h
+        .sendUsage(token, batch(day, baseGeneratedAt, acceptFromAt, 'COVERED', 5, 500))
+        .expect(200);
+      expect(resultsOf(seedRes)).toEqual([{ date: day, outcome: 'ACCEPTED', reasonCode: null }]);
+    }
+
+    for (const { label, day, sentGeneratedAt } of pairs) {
+      const res = await h.sendUsage(token, batch(day, sentGeneratedAt, acceptFromAt, 'COVERED', 4, 600)).expect(200);
+      expect(resultsOf(res)).toEqual([{ date: day, outcome: 'ACCEPTED', reasonCode: null }]);
+
+      const after = await rowOf(registrationId, day);
+      const expectedMaxGen = new Date(Math.max(baseGeneratedAt.getTime(), sentGeneratedAt.getTime()));
+      expect({
+        label,
+        coverage: after.coverage,
+        responses: after.responses,
+        totalTokens: Number(after.total_tokens),
+        generatedAt: after.generated_at.getTime(),
+        contentHash: after.content_hash,
+      }).toEqual({
+        label,
+        coverage: 'PARTIAL',
+        responses: 5,
+        totalTokens: 600,
+        generatedAt: expectedMaxGen.getTime(),
+        contentHash: contentHashOf({ coverage: 'PARTIAL', responses: 5, totalTokens: 600 }),
+      });
+    }
+  });
 });

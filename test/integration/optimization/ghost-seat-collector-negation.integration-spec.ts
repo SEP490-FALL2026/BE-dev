@@ -114,21 +114,29 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
       .set({ Authorization: `Bearer ${token}` })
       .send({ generatedAt: generatedAt.toISOString(), acceptFromAt, days });
 
-  const seedG4 = async (input: {
+  const seedRecommendation = async (input: {
     id?: string;
+    group?: 'G3' | 'G4';
     employeeId: string;
     applicationId: string;
+    assignmentId?: string;
     state?: 'OPEN' | 'RECLAIM_DECIDED';
     decidedOnDate?: string;
   }): Promise<string> => {
     const [chain] = (
       await sql().query<{ id: string; plan_id: string; subscription_id: string }>(
-        `SELECT a.id, a.plan_id, a.subscription_id
-           FROM license_assignments a
-           JOIN plans p ON p.id = a.plan_id
-          WHERE a.employee_id = $1 AND p.application_id = $2
-          LIMIT 1`,
-        [input.employeeId, input.applicationId],
+        input.assignmentId
+          ? `SELECT a.id, a.plan_id, a.subscription_id
+               FROM license_assignments a
+              WHERE a.id = $1
+              LIMIT 1`
+          : `SELECT a.id, a.plan_id, a.subscription_id
+               FROM license_assignments a
+               JOIN plans p ON p.id = a.plan_id
+              WHERE a.employee_id = $1 AND p.application_id = $2
+              ORDER BY a.valid_from DESC
+              LIMIT 1`,
+        input.assignmentId ? [input.assignmentId] : [input.employeeId, input.applicationId],
       )
     ).rows;
     const { rows: runs } = await sql().query<{ id: string }>(
@@ -138,15 +146,21 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
       [h.seed.organizationId, `seed-${randomUUID()}`],
     );
     const id = input.id ?? randomUUID();
-    const evidence = { ...seedUsageEvidence('G4', input.employeeId, chain.plan_id), lastActiveDate: lastActive() };
+    const group = input.group ?? 'G4';
+    const evidence = {
+      ...seedUsageEvidence(group, input.employeeId, chain.plan_id),
+      lastActiveDate: group === 'G3' ? null : lastActive(),
+    };
     await sql().query(
       `INSERT INTO ghost_seat_recommendations (id, organization_id, "group", state, tier, application_id, plan_id, subscription_id,
          assignment_id, seat_chain_id, employee_id, evidence, created_run_id, confidence, activity_status, last_active_date, inactive_days)
-       VALUES ($1, $2, 'G4', $3::"GhostSeatState", 'REVIEW', $4, $5, $6, $7, $7, $8, $9::jsonb, $10, 'HIGH', 'INACTIVE', $11::date, 70)`,
+       VALUES ($1, $2, $3::"GhostSeatGroup", $4::"GhostSeatState", $5::"GhostSeatTier", $6, $7, $8, $9, $9, $10, $11::jsonb, $12, 'HIGH', $13::"GhostSeatActivityStatus", $14::date, $15)`,
       [
         id,
         h.seed.organizationId,
+        group,
         input.state ?? 'OPEN',
+        group === 'G3' ? 'ACTION' : 'REVIEW',
         input.applicationId,
         chain.plan_id,
         chain.subscription_id,
@@ -154,7 +168,9 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
         input.employeeId,
         JSON.stringify(evidence),
         runs[0].id,
-        lastActive(),
+        group === 'G3' ? 'NEVER_ACTIVE' : 'INACTIVE',
+        group === 'G3' ? null : lastActive(),
+        group === 'G3' ? null : 70,
       ],
     );
     if (input.state === 'RECLAIM_DECIDED') {
@@ -175,6 +191,13 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
 
     return id;
   };
+  const seedG4 = (input: {
+    id?: string;
+    employeeId: string;
+    applicationId: string;
+    state?: 'OPEN' | 'RECLAIM_DECIDED';
+    decidedOnDate?: string;
+  }) => seedRecommendation({ ...input, group: 'G4' });
 
   const recOf = async (id: string): Promise<RecStateRow> =>
     (
@@ -520,5 +543,81 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
     expect(h.dataOf<{ results: Array<{ outcome: string }> }>(resC).results[0].outcome).toBe('ACCEPTED');
     expect(emitSpy).toHaveBeenCalledTimes(1);
     expect(await recOf(recE)).toMatchObject({ state: 'CLOSED', close_reason: 'NEGATED' });
+  });
+
+  it('VD-B2: collector activity before usableOn of a re-granted seat chain does not negate its G3 recommendation, while activity on or after usableOn negates it', async () => {
+    const app = await h.usageApp();
+    const empE = await nextHolder('NB2');
+    const oldGrantedOn = addDays(today(), -90);
+    const oldEndedOn = addDays(today(), -20);
+    const regrantedOn = addDays(today(), -5);
+    const beforeRegrantDay = addDays(today(), -7);
+    const afterRegrantDay = addDays(today(), -4);
+
+    // First grant (ended) then re-grant as an independent seat chain with usableOn = regrantedOn.
+    await h.seatsOn(app.subscriptionId!, [{ code: empE.code, grantedOn: oldGrantedOn }]);
+    const [oldAssignment] = (
+      await sql().query<{ id: string }>(
+        `SELECT a.id FROM license_assignments a JOIN plans p ON p.id = a.plan_id
+          WHERE a.employee_id = $1 AND p.application_id = $2`,
+        [empE.employeeId, app.applicationId],
+      )
+    ).rows;
+    await sql().query(`UPDATE license_assignments SET valid_until = $2::date WHERE id = $1`, [
+      oldAssignment.id,
+      oldEndedOn,
+    ]);
+    await h.seatsOn(app.subscriptionId!, [{ code: empE.code, grantedOn: regrantedOn }]);
+    const [newAssignment] = (
+      await sql().query<{ id: string }>(
+        `SELECT a.id FROM license_assignments a JOIN plans p ON p.id = a.plan_id
+          WHERE a.employee_id = $1 AND p.application_id = $2 AND a.id <> $3`,
+        [empE.employeeId, app.applicationId, oldAssignment.id],
+      )
+    ).rows;
+
+    const recE = await seedRecommendation({
+      group: 'G3',
+      employeeId: empE.employeeId,
+      applicationId: app.applicationId,
+      assignmentId: newAssignment.id,
+      state: 'OPEN',
+    });
+    await publishAllowlist([{ tool: 'CODEX', applicationId: app.applicationId }]);
+    const collector = await enrollCollector(empE.employeeId);
+
+    // Batch for a day before usableOn of the new chain -> ACCEPTED, G3 stays OPEN without flag or close reason.
+    const resBefore = await sendBatch(collector.token, collector.acceptFromAt, [
+      {
+        date: beforeRegrantDay,
+        tools: [{ tool: 'CODEX', coverage: 'COVERED', responses: 3, totalTokens: 300 }],
+      },
+    ]).expect(200);
+    expect(h.dataOf<{ results: Array<{ date: string; outcome: string }> }>(resBefore).results).toEqual([
+      { date: beforeRegrantDay, outcome: 'ACCEPTED', reasonCode: null },
+    ]);
+    expect(await recOf(recE)).toEqual({
+      id: recE,
+      state: 'OPEN',
+      close_reason: null,
+      activity_after_decision_on: null,
+    });
+
+    // Batch for a day after usableOn of the new chain -> ACCEPTED, G3 closes as NEGATED.
+    const resAfter = await sendBatch(collector.token, collector.acceptFromAt, [
+      {
+        date: afterRegrantDay,
+        tools: [{ tool: 'CODEX', coverage: 'COVERED', responses: 3, totalTokens: 300 }],
+      },
+    ]).expect(200);
+    expect(h.dataOf<{ results: Array<{ date: string; outcome: string }> }>(resAfter).results).toEqual([
+      { date: afterRegrantDay, outcome: 'ACCEPTED', reasonCode: null },
+    ]);
+    expect(await recOf(recE)).toEqual({
+      id: recE,
+      state: 'CLOSED',
+      close_reason: 'NEGATED',
+      activity_after_decision_on: null,
+    });
   });
 });
