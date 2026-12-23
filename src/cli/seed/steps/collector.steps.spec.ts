@@ -27,29 +27,33 @@ const legacyFixture = {
 };
 const ctx = { fixture: legacyFixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const now = new Date('2026-11-18T08:00:00Z');
+const acceptFromAt = '2026-11-01T00:00:00.000Z';
 /** v5 collects Codex only; the payloads of both tools are checked on a machine that names both. */
 const both = { ...legacy, tools: ['CLAUDE_CODE', 'CODEX'] as ('CLAUDE_CODE' | 'CODEX')[] };
 /** A machine whose Codex cannot be observed, as the payload of the collector knows it (the one of code SV-LT-003). */
 const unobservableMachine = { ...legacy, assetCode: 'SV-LT-003', tools: ['CODEX'] as 'CODEX'[] };
 describe('the simulated collector payloads', () => {
   it('reports only today with partial coverage and deterministic values per device and day', () => {
-    const body = usageBatchBody(ctx, legacy, now);
+    const body = usageBatchBody(ctx, legacy, now, acceptFromAt);
+    expect(body.acceptFromAt).toBe(acceptFromAt);
     expect(body.days.map(({ date }) => date)).toEqual(['2026-11-18']);
     expect(new Date(body.generatedAt).getTime()).toBeLessThanOrEqual(now.getTime());
     expect(body.days[0].tools.every(({ coverage }) => coverage === 'PARTIAL')).toBe(true);
-    expect(usageBatchBody(ctx, legacy, new Date(now.getTime() + 3600000)).days).toEqual(body.days);
-    expect(usageBatchBody({ ...ctx, today: '2026-11-19' }, legacy, now).days[0].tools).not.toEqual(body.days[0].tools);
+    expect(usageBatchBody(ctx, legacy, new Date(now.getTime() + 3600000), acceptFromAt).days).toEqual(body.days);
+    expect(usageBatchBody({ ...ctx, today: '2026-11-19' }, legacy, now, acceptFromAt).days[0].tools).not.toEqual(
+      body.days[0].tools,
+    );
   });
   it('reports Codex on the two machines of the dataset, and on the second also Claude Code, which the allowlist does not name (its status is not sent)', () => {
     for (const machine of legacyFixture.devices.filter(({ tools }) => tools)) {
-      const sent = usageBatchBody(ctx, machine, now).days[0].tools.map(({ tool }) => tool);
+      const sent = usageBatchBody(ctx, machine, now, acceptFromAt).days[0].tools.map(({ tool }) => tool);
       expect(sent).toEqual(['CODEX', ...(machine.unlistedTools ?? [])]);
       expect(statusSnapshotsBody(ctx, machine, now).snapshots.map(({ tool }) => tool)).toEqual(['CODEX']);
     }
     expect(
       legacyFixture.devices.filter(({ unlistedTools }) => unlistedTools).map(({ assetCode }) => assetCode),
     ).toEqual(['SV-LT-002']);
-    const unobservable = usageBatchBody(ctx, unobservableMachine, now).days[0].tools.find(
+    const unobservable = usageBatchBody(ctx, unobservableMachine, now, acceptFromAt).days[0].tools.find(
       ({ coverage }) => coverage === 'NOT_OBSERVABLE',
     )!;
     expect(unobservable).toBeDefined();
@@ -136,7 +140,11 @@ describe('the simulated collector payloads', () => {
       return Promise.resolve({ code: 'test-enrollment' });
     });
     const callAsDevice = jest.fn((_token: string, method: string) =>
-      Promise.resolve(method === 'GET' ? { state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh' } : { results: [] }),
+      Promise.resolve(
+        method === 'GET'
+          ? { state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh', acceptFromAt: '2026-11-01T00:00:00.000Z' }
+          : { results: [] },
+      ),
     );
     const current = {
       ...ctx,
@@ -160,7 +168,9 @@ describe('the simulated collector payloads', () => {
     });
     const callAsDevice = jest.fn((_token: string, method: string) =>
       Promise.resolve(
-        method === 'GET' ? { state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh' } : { results: [{ outcome: 'REJECTED' }] },
+        method === 'GET'
+          ? { state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh', acceptFromAt: '2026-11-01T00:00:00.000Z' }
+          : { results: [{ outcome: 'REJECTED' }] },
       ),
     );
     const current = {
@@ -184,10 +194,20 @@ describe('the simulated collector payloads', () => {
         if (path.endsWith('/usage?page=1&pageSize=100')) return Promise.resolve({ items: [] });
         return Promise.resolve({ code: 'test-enrollment' });
       });
-      const sent: { days?: { date: string }[] }[] = [];
+      const sent: { acceptFromAt?: string; days?: { date: string }[] }[] = [];
       const callAsDevice = jest.fn(
-        (_token: string, method: string, _path: string, body?: { days?: { date: string }[] }) => {
-          if (method === 'GET') return Promise.resolve({ state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh' });
+        (
+          _token: string,
+          method: string,
+          _path: string,
+          body?: { acceptFromAt?: string; days?: { date: string }[] },
+        ) => {
+          if (method === 'GET')
+            return Promise.resolve({
+              state: 'ACTIVE',
+              timezone: 'Asia/Ho_Chi_Minh',
+              acceptFromAt: '2026-11-18T00:00:00.000Z',
+            });
           if (body) sent.push(body);
           return Promise.resolve({ results: [{ outcome: 'ACCEPTED' }] });
         },
@@ -205,6 +225,7 @@ describe('the simulated collector payloads', () => {
         },
       } as unknown as DemoRunContext;
       await expect(COLLECTOR_STEPS[0].run(current)).resolves.toMatchObject({ status: 'done' });
+      expect(sent[0].acceptFromAt).toBe('2026-11-18T00:00:00.000Z');
       expect(sent[0].days?.map(({ date }) => date)).toEqual(['2026-11-19']);
     } finally {
       jest.useRealTimers();
@@ -239,39 +260,53 @@ function historyHarness(assetCode = 'SV-LT-001') {
   const callPublic = jest
     .fn()
     .mockResolvedValue({ token: `sstd_00000000-0000-4000-8000-000000000123_${'a'.repeat(43)}` });
-  const callAsDevice = jest.fn((_token: string, method: string, path: string, body?: unknown) => {
-    if (method === 'GET') return Promise.resolve({ state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh' });
-    collection.lastAcceptedAt = '2026-12-03T06:00:00.000Z';
-    if (path === '/ai-usage-batches') {
-      const batch = body as ReturnType<typeof historyUsageBody>;
-      posted.push(batch);
-      for (const day of batch.days)
-        for (const tool of day.tools) {
-          const row = { date: day.date, tool: tool.tool, registrationId: 'reg', generatedAt: batch.generatedAt };
-          const existing = usage.findIndex((item) => item.date === row.date && item.tool === row.tool);
-          if (existing >= 0) usage[existing] = row;
-          else usage.push(row);
-        }
-      return Promise.resolve({ results: batch.days.map(() => ({ outcome: 'ACCEPTED' })) });
-    }
-    const batch = body as ReturnType<typeof historySnapshotsBody>;
-    for (const snapshot of batch.snapshots) {
-      for (let index = snapshots.length - 1; index >= 0; index--)
-        if (snapshots[index].tool === snapshot.tool) snapshots.splice(index, 1);
-      const windows = snapshot.quota.windows.length ? snapshot.quota.windows : [{ code: null, usedPercent: null }];
-      snapshots.push(
-        ...windows.map((window) => ({
-          tool: snapshot.tool,
-          observedAt: snapshot.observedAt,
-          authStatus: snapshot.auth.status,
-          quotaStatus: snapshot.quota.status,
-          windowCode: window.code,
-          usedPercent: window.usedPercent,
-        })),
-      );
-    }
-    return Promise.resolve({ results: batch.snapshots.map(() => ({ outcome: 'ACCEPTED' })) });
-  });
+  const callAsDevice = jest.fn(
+    (
+      _token: string,
+      method: string,
+      path: string,
+      body?: unknown,
+    ): Promise<
+      { state: string; timezone: string; acceptFromAt: string | null } | { results: { outcome: string }[] }
+    > => {
+      if (method === 'GET')
+        return Promise.resolve({
+          state: 'ACTIVE',
+          timezone: 'Asia/Ho_Chi_Minh',
+          acceptFromAt: '2026-11-01T00:00:00.000Z',
+        });
+      collection.lastAcceptedAt = '2026-12-03T06:00:00.000Z';
+      if (path === '/ai-usage-batches') {
+        const batch = body as ReturnType<typeof historyUsageBody>;
+        posted.push(batch);
+        for (const day of batch.days)
+          for (const tool of day.tools) {
+            const row = { date: day.date, tool: tool.tool, registrationId: 'reg', generatedAt: batch.generatedAt };
+            const existing = usage.findIndex((item) => item.date === row.date && item.tool === row.tool);
+            if (existing >= 0) usage[existing] = row;
+            else usage.push(row);
+          }
+        return Promise.resolve({ results: batch.days.map(() => ({ outcome: 'ACCEPTED' })) });
+      }
+      const batch = body as ReturnType<typeof historySnapshotsBody>;
+      for (const snapshot of batch.snapshots) {
+        for (let index = snapshots.length - 1; index >= 0; index--)
+          if (snapshots[index].tool === snapshot.tool) snapshots.splice(index, 1);
+        const windows = snapshot.quota.windows.length ? snapshot.quota.windows : [{ code: null, usedPercent: null }];
+        snapshots.push(
+          ...windows.map((window) => ({
+            tool: snapshot.tool,
+            observedAt: snapshot.observedAt,
+            authStatus: snapshot.auth.status,
+            quotaStatus: snapshot.quota.status,
+            windowCode: window.code,
+            usedPercent: window.usedPercent,
+          })),
+        );
+      }
+      return Promise.resolve({ results: batch.snapshots.map(() => ({ outcome: 'ACCEPTED' })) });
+    },
+  );
   const setLastAccepted = jest.fn((_id: string, at: Date) => {
     collection.lastAcceptedAt = at.toISOString();
     return Promise.resolve(true);
@@ -404,7 +439,11 @@ describe('collector historical HTTP flow', () => {
       const normal = h.callAsDevice.getMockImplementation()!;
       h.callAsDevice.mockImplementation((token, method, path, body) => {
         if (refused === 'session' && method === 'GET')
-          return Promise.resolve({ state: 'AWAITING_ACKNOWLEDGEMENT', timezone: 'Asia/Ho_Chi_Minh' });
+          return Promise.resolve({
+            state: 'AWAITING_ACKNOWLEDGEMENT',
+            timezone: 'Asia/Ho_Chi_Minh',
+            acceptFromAt: null,
+          });
         if (
           (refused === 'usage' && path === '/ai-usage-batches') ||
           (refused === 'status' && path === '/ai-tool-status-snapshots')

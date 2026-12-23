@@ -324,6 +324,28 @@ export class GhostSeatRepo {
     return rows.map(toRecord);
   }
 
+  /** Ids of unclosed `G3`/`G4` recommendations for these people and apps in the organization, unlocked, in id order. */
+  async unclosedUsageIdsOfPeople(
+    organizationId: string,
+    input: { applicationIds: readonly string[]; employeeIds: readonly string[] },
+    tx: DbTx,
+  ): Promise<string[]> {
+    if (input.applicationIds.length === 0 || input.employeeIds.length === 0) return [];
+    const rows = await tx.ghostSeatRecommendation.findMany({
+      where: {
+        organizationId,
+        applicationId: { in: [...input.applicationIds] },
+        employeeId: { in: [...input.employeeIds] },
+        group: { in: ['G3', 'G4'] },
+        state: { not: 'CLOSED' },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
   /** The `G3`/`G4` recommendations in these states, oldest first: what the follow-up job walks. */
   async ofStates(organizationId: string, states: readonly GhostSeatState[], tx?: DbTx): Promise<GhostSeatRecord[]> {
     const rows = await (tx ?? this.prisma).ghostSeatRecommendation.findMany({

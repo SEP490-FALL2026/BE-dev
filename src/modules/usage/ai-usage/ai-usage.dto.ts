@@ -29,7 +29,10 @@ const aiUsageDay = z.strictObject({
 
 export const aiUsageBatchBodySchema = z.strictObject({
   generatedAt: instant.meta({
-    description: 'When the tool built the batch; of two builds of a day, the later one wins.',
+    description: 'When the tool built the batch; kept as the latest build instant seen for each day.',
+  }),
+  acceptFromAt: instant.meta({
+    description: 'The acceptFromAt returned by GET /device-session that the tool used to build this batch.',
   }),
   days: z
     .array(aiUsageDay)

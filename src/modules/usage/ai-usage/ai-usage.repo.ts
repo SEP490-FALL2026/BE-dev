@@ -48,10 +48,11 @@ export class AiUsageRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Writes the accepted days in one statement: a row is made, or replaced only by a build with different counts that was made at the same
-   * instant or later, so a late-arriving older build, a build sent twice, and the same counts sent again by a later build (the tool sends
-   * its whole window each week) all answer UNCHANGED; the last of them moves only the instant the counts were last confirmed. Rows are taken in a fixed order so two batches
-   * of one machine never wait on each other in a circle. Returns the (tool, day) pairs that changed.
+   * Merges the accepted days in one statement, keeping the highest counts ever received for each (registration, tool, day) regardless of
+   * `generated_at`: strictly higher counts take the incoming coverage; equal counts take the stronger coverage (`COVERED` < `PARTIAL` <
+   * `NOT_OBSERVABLE`, so SQL `LEAST`); mixed higher/lower counts take per-field maxima with `PARTIAL`; lower counts leave the row intact.
+   * Only rows whose counts or coverage changed are returned (`ACCEPTED`). The second statement advances `generated_at` to the greater
+   * instant for every pair in the batch (rows are already locked in fixed order by the first statement, so no deadlock).
    */
   async upsertDays(
     tx: DbTx,
@@ -75,22 +76,41 @@ export class AiUsageRepo {
           ${ordered.map((row) => row.contentHash)}::text[]
         ) AS v(tool, application_id, usage_date, coverage, responses, total_tokens, content_hash)
       ON CONFLICT (registration_id, tool, usage_date) DO UPDATE SET
-        credential_id = EXCLUDED.credential_id, application_id = EXCLUDED.application_id, coverage = EXCLUDED.coverage,
-        responses = EXCLUDED.responses, total_tokens = EXCLUDED.total_tokens, generated_at = EXCLUDED.generated_at,
-        content_hash = EXCLUDED.content_hash, received_at = now()
-      WHERE ai_usage_days.content_hash <> EXCLUDED.content_hash AND ai_usage_days.generated_at <= EXCLUDED.generated_at
+        credential_id = EXCLUDED.credential_id, application_id = EXCLUDED.application_id,
+        coverage = CASE
+          WHEN (EXCLUDED.responses > ai_usage_days.responses AND EXCLUDED.total_tokens < ai_usage_days.total_tokens)
+            OR (EXCLUDED.responses < ai_usage_days.responses AND EXCLUDED.total_tokens > ai_usage_days.total_tokens)
+            THEN 'PARTIAL'::"UsageCoverage"
+          WHEN EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+            THEN EXCLUDED.coverage
+          ELSE LEAST(ai_usage_days.coverage, EXCLUDED.coverage)
+        END,
+        responses = GREATEST(ai_usage_days.responses, EXCLUDED.responses),
+        total_tokens = GREATEST(ai_usage_days.total_tokens, EXCLUDED.total_tokens),
+        generated_at = GREATEST(ai_usage_days.generated_at, EXCLUDED.generated_at),
+        content_hash = encode(sha256(convert_to(
+          (CASE
+            WHEN (EXCLUDED.responses > ai_usage_days.responses AND EXCLUDED.total_tokens < ai_usage_days.total_tokens)
+              OR (EXCLUDED.responses < ai_usage_days.responses AND EXCLUDED.total_tokens > ai_usage_days.total_tokens)
+              THEN 'PARTIAL'
+            WHEN EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+              THEN EXCLUDED.coverage::text
+            ELSE LEAST(ai_usage_days.coverage, EXCLUDED.coverage)::text
+          END) || '|' || GREATEST(ai_usage_days.responses, EXCLUDED.responses)::text
+               || '|' || GREATEST(ai_usage_days.total_tokens, EXCLUDED.total_tokens)::text,
+          'UTF8')), 'hex'),
+        received_at = now()
+      WHERE EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+         OR (EXCLUDED.responses = ai_usage_days.responses AND EXCLUDED.total_tokens = ai_usage_days.total_tokens
+             AND EXCLUDED.coverage < ai_usage_days.coverage)
       RETURNING tool, usage_date`;
 
-    // The same counts in a later build change nothing but the instant the counts were last confirmed: a different count from a build
-    // in between, arriving late, must not win over a build that saw the same counts after it.
+    // Advance generated_at to the latest build instant seen for every pair in the batch (the rows are already locked above).
     await tx.$executeRaw`
       UPDATE ai_usage_days d SET generated_at = ${context.generatedAt}
-        FROM unnest(
-          ${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.date)}::text[],
-          ${ordered.map((row) => row.contentHash)}::text[]
-        ) AS v(tool, usage_date, content_hash)
-       WHERE d.registration_id = ${context.registrationId}::uuid AND d.tool = v.tool::"AiToolKey" AND d.usage_date = v.usage_date::date
-         AND d.content_hash = v.content_hash AND d.generated_at < ${context.generatedAt}`;
+        FROM unnest(${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.date)}::text[]) AS v(tool, usage_date)
+       WHERE d.registration_id = ${context.registrationId}::uuid AND d.tool = v.tool::"AiToolKey"
+         AND d.usage_date = v.usage_date::date AND d.generated_at < ${context.generatedAt}`;
 
     return new Set(changed.map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`));
   }
