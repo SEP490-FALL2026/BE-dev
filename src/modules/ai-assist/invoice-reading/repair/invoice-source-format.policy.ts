@@ -25,6 +25,9 @@ export function isVietnameseInvoice(sourceText: string): boolean {
 }
 
 export const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+const ISO_CURRENCY_ALT = [...currencyCodes].join('|');
+const GLUED_CURRENCY_PREFIX = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ISO_CURRENCY_ALT}|[vV][nN][dđĐ]|[đĐ])(?=\\d)`, 'gu');
+const GLUED_CURRENCY_SUFFIX = new RegExp(`(?<=\\d)(?:${ISO_CURRENCY_ALT}|[vV][nN][dđĐ]|[đĐ])(?![\\p{L}\\p{N}])`, 'gu');
 export const currencySymbols = new Map([
   ['€', 'EUR'],
   ['$', 'USD'],
@@ -59,7 +62,10 @@ export function hasDeclaredNonVndCurrency(sourceText: string, currencyCodes: Rea
     if (!match) continue;
     const after = cleaned.slice(match.index + match[0].length).replace(/VNĐ/gu, 'VND');
     for (const token of after.match(/\b[A-Z]{3}\b/gu) ?? []) {
-      if (currencyCodes.has(token)) codes.add(token);
+      if (currencyCodes.has(token)) {
+        codes.add(token);
+        break;
+      }
     }
   }
   return codes.size === 1 && !codes.has('VND');
@@ -69,7 +75,9 @@ export function groupSeparatorOf(sourceText: string): '.' | ',' | null {
   const filtered = sourceText
     .split(/\r?\n/u)
     .filter((line) => !ID_LINE.test(stripMarks(fold(line, true))))
-    .join('\n');
+    .join('\n')
+    .replace(GLUED_CURRENCY_PREFIX, ' ')
+    .replace(GLUED_CURRENCY_SUFFIX, ' ');
   const dot = MULTI_DOT.test(filtered);
   const comma = MULTI_COMMA.test(filtered);
   if (dot && !comma && !DEC2_DOT.test(filtered)) return '.';

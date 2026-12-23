@@ -28,7 +28,7 @@ export function namedDateOf(value: string): string | null {
 export function hasDateSpan(haystack: string, needle: string): boolean {
   if (!needle) return false;
   return new RegExp(
-    `(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{M}\\p{N}][-/.])${escapeRegExp(needle)}(?![\\p{L}\\p{M}\\p{N}])(?![-/.][\\p{L}\\p{M}\\p{N}])`,
+    `(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{M}\\p{N}][\\p{Pd}\\u2212_/.])${escapeRegExp(needle)}(?![\\p{L}\\p{M}\\p{N}])(?![\\p{Pd}\\u2212_/.][\\p{L}\\p{M}\\p{N}])`,
     'u',
   ).test(haystack);
 }

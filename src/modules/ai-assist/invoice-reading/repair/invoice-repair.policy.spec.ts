@@ -271,8 +271,8 @@ describe('invoice G4-FIX R1b repairs (VD-R3a..R3i, VD-R4a..R4d, VD-R26)', () => 
   });
 });
 
-describe('invoice G4-FIX R2 repairs (Q4, Q5)', () => {
-  for (const c of vdR2.invoice.filter((item) => /^S[56]/u.test(item.id))) {
+describe('invoice G4-FIX R2 (Q4, Q5, Q6, Q7)', () => {
+  for (const c of vdR2.invoice) {
     it(`VD-${c.id} repairs and maps invoice per SPEC 0.7`, () => {
       const mapped = mapInvoice(toParsed(c), c.locale, c.businessDate, c.textSource);
       for (const [path, expected] of Object.entries(c.expect)) {
