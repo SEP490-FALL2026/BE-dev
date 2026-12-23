@@ -505,5 +505,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D23-3 | Đợt 6: dời lát C (thuê bao, gia hạn) sau demo hay không | **Không dời, làm hết trước 30/12** (giữ `D22-66`, khác khuyến nghị). FE phải đổi và test 7 màn cùng hạn. |
 | D23-4 | Bước chính sách `1.3` _Đánh giá phần mềm mới_ không còn nơi dùng | **Bỏ.** |
 | D23-5 | API chấp nhận đề xuất phần mềm nhận hai loại | **Giữ một API, khai rõ Swagger** (khác khuyến nghị). Kiểm lại sau khi hỏi: Swagger đã khai đủ thân; chỉ thêm hai ví dụ. |
+| D23-6 | AI Gói 4: AI và luật chữ của BE đọc cùng câu ra hai nghĩa ngược nhau (thay `D23-1`, phần còn lại của `D22-55`) | **BE không lật nữa, để trống**; thẻ nhắc người duyệt hỏi thêm. Đo trên câu trả lời AI đã lưu: bộ chỉnh 27/31 còn 25/31 và 34/34 còn 33/34, phần mất đều thành để trống, không có kết luận sai. Luật: `SPEC-G4-FIX.md` 0.7 §10. |
+| D23-7 | Tool: cửa sổ điều khiển cao hơn màn hình, mục _Quyền thay đổi máy_ bị khuất | **Cửa sổ co theo màn hình và cuộn được; câu hỏi lần đầu là hộp thoại riêng** _Có / Không / Để sau_. |
+| D23-8 | Tool: báo cáo **mẫu** do app tự tạo chặn việc gỡ cài đặt | **Tệp mẫu không phải dữ liệu**, gỡ bình thường. Báo cáo thật giữ luật cũ. |
+| D23-9 | Tool: lựa chọn công cụ khi ghi danh | **Giữ lựa chọn đang có.** Không bao giờ thu rộng hơn điều người dùng đã chọn. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
