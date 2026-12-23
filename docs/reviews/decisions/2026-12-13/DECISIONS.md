@@ -496,5 +496,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-62 | Coder gặp chỗ SPEC chưa rõ | **Đọc kiến trúc và code tương tự trước; so 2–3 phương án, chọn theo nghiệp vụ, ghi lý do.** Vùng nhạy cảm vẫn dừng và hỏi, kèm khuyến nghị. |
 | D22-63 | Đang giữ X, lý do ghi *chưa dùng công cụ nào* | **Đổi luật cũ cho khớp `D22-57`:** chỉ phủ định việc có mới là mâu thuẫn. |
 | D22-64 | Phòng có X, người xin ghi *em chưa được cấp X* | **Không mâu thuẫn.** Chỉ *phòng em chưa có X* mới là mâu thuẫn. |
+| D22-65 | Đợt 6: tách các API đang gộp nhiều việc | **Thay luôn, xóa API cũ**; FE đổi cùng lượt. Khác khuyến nghị (thêm route, giữ route cũ). |
+| D22-66 | Thời điểm làm Đợt 6 | **Làm hết trước demo** (trước 30/12/2026). Khác khuyến nghị (chia 6A, 6B). |
+| D22-67 | Luồng phụ hiện trên API (BUG-09) | *Đề xuất phần mềm* (chỉ Trưởng phòng gửi), *yêu cầu dừng thu thập*, *phiếu báo lỗi*: FE bố trí và demo. *Hồ sơ mua ngoài quy trình*, *đối chiếu thành viên workspace*, *hóa đơn lệch*: xếp nhóm *Luồng phụ* trong Swagger, không xóa. |
+| D22-68 | Danh sách lịch sử gọi AI (Q-20, BL-#53) | **Không mở lại**, đóng mục nợ. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
