@@ -1,6 +1,6 @@
 # Bảng đổi API cho FE — Đợt 6
 
-> **Bản nháp theo SPEC-D6 0.5. Chưa code.** Chỉ dùng khi điều phối báo nhánh `int/d6` xong. Đường dẫn FE lấy từ bản `FE-web` `6de874db` (06/12/2026), có thể đã đổi.
+> **Bản nháp theo SPEC-D6 0.6. Chưa code.** Dành cho ba bạn FE, giao sau khi BE xong (`D24-48`), kèm `openapi.json` mới. Đường dẫn FE lấy từ bản `FE-web` `6de874db` (06/12/2026), có thể đã đổi.
 
 Mobile: chỉ có client sinh sẵn, không màn nào gọi các route này.
 

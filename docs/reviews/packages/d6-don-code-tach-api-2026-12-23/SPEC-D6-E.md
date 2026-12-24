@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát E — dọn code chết và giá trị đã nghỉ trong DB
 
-- **Bản:** 0.2 (24/12/2026). **Chưa EGM, chưa giao code.** Owner đã duyệt danh sách xóa, trừ ba tên phải đọc kỹ (`D24-33`).
+- **Bản:** 0.3 (24/12/2026), thêm kết luận ba tên phải đọc kỹ và chỗ JSON đã lưu. **Chưa EGM, chưa giao code.** Owner đã duyệt danh sách xóa, trừ ba tên phải đọc kỹ (`D24-33`).
 - **Quyết định:** `D24-6` (dọn cả code và DB), `D12-9` (tính năng chỉ ẩn thì giữ), `D12-26`, `D13-28` (code trước, xóa DB sau).
 - **Danh sách:** [KIEM-KE-CODE-CHET](research/KIEM-KE-CODE-CHET-2026-12-24.md).
 
@@ -56,14 +56,7 @@ Bỏ qua: hàm vòng đời Nest (`onModuleInit`…), tệp `*.controller.ts`, `
 
 ## Kế hoạch
 
-| Task | Việc | Commit |
-| --- | --- | --- |
-| E1-1 | Gate E3 với danh sách miễn trừ đầy đủ theo hiện trạng | `test(gates): …` |
-| E1-2 | Xóa nhóm 1 theo module: `budgets`, `catalog`, `licensing`, `requests`, còn lại | một commit mỗi module |
-| E1-3 | Đọc ca test của nhóm 2, bảng quyết định từng tên vào PROGRESS, rồi xóa | một commit mỗi module |
-| E1-4 | Nhóm 4, 5; `pnpm openapi:export`, `arch:graph`, `arch:routes` | một commit |
-| E2-1 | Bỏ giá trị khỏi kiểu TypeScript và nhánh xử lý | một commit |
-| E2-2 | Migration và test | một commit |
+Xem [PLAN-D6-E](PLAN-D6-E.md).
 
 Kiểm: `pnpm check`, `pnpm test:http`, integration đủ mọi module trên CI, nightly xanh. So `pg_dump --schema-only` trước và sau E2.
 
@@ -72,5 +65,9 @@ Kiểm: `pnpm check`, `pnpm test:http`, integration đủ mọi module trên CI,
 Đã chốt: danh sách xóa, trừ ba tên phải đọc kỹ (`D24-33`); lệnh đếm chỉ đọc trên VPS (`D24-34`, đã chạy 24/12).
 
 Đã chốt thêm (`D24-40`): bỏ `SUBSCRIPTION_RENEWAL_LATE` và `VENDOR_ADMINS_BELOW_MINIMUM` cùng chữ, biến và đích mở của chúng, làm ở E1. **Giữ** `WORKSPACE_ADMIN_NOT_WORKING` và `REQUEST_*` còn nơi gửi. VPS 24/12 không còn thông báo nào dùng hai mã này hay `REQUEST_TERM_MONTHS_CLEARED`; đếm lại trước khi phát hành.
+
+**Ba tên phải đọc kỹ:** điều phối đã đọc 24/12, không tên nào thiếu nối dây (việc so mã ở kho mã, job gọi thẳng `announceDue`, `closeStale` không luồng nào gọi) ⟹ xóa cả ba như PLAN mục 3.
+
+**Kiểm thêm trước E2:** khuyến nghị thu hồi đã lưu có ghi kiểu cấp trong JSON; còn bản ghi `K3` thì giữ giá trị này ở riêng bộ đọc đó.
 
 Không còn câu mở.

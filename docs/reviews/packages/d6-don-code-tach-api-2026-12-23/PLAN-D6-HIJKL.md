@@ -1,15 +1,16 @@
-# PLAN Đợt 6 lát H, I, J, K, L
+# PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.2 (24/12/2026), theo [H](SPEC-D6-H.md), [I](SPEC-D6-I.md), [J, K, L](SPEC-D6-JKL.md) bản 0.2. **Chưa EGM, chưa giao.** Tên tệp ở `origin/dev` `65630bdf1`.
-- Mức chi tiết: lát H và J đủ chữ ký hàm. Lát I, K, L đủ tệp, thứ tự, test, giới hạn; **chữ ký hàm** của ba lát này viết thêm khi tới lượt, trên `dev` lúc đó, vì các gói đang chạy còn đổi cùng những tệp này.
+- **Bản:** 0.4 (24/12/2026), theo [H](SPEC-D6-H.md) 0.3 và [J, K, L](SPEC-D6-JKL.md) 0.3. **Chưa EGM, chưa giao.** Tên tệp ở `origin/dev` `65630bdf1`.
+- **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
+- Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
 ## 1. Nhánh, thứ tự, migration
 
 | Nhánh | Phạm vi | Bắt đầu khi | Migration |
 | --- | --- | --- | --- |
-| `feat/d6-h-invoice` | H1–H5 | Lát B xong | H4: thêm giá trị enum mục đích tệp |
-| `feat/d6-i1-workspace` | I1, I2, I3 | Gói khẩn cấp vào `dev` | `usage_imports.workspace_id` |
-| `feat/d6-i2-usage` | I4, I5, I6, I7 | 5A phần Tool đạt | không |
+| `feat/d6-h-invoice` | H1–H5 | Lát F vào `dev`; H2 chờ AI Gói 4 vào `dev` | H4: thêm giá trị enum mục đích tệp |
+| `feat/d6-i1-workspace` | I1, I2, I3 | Gói khẩn cấp vào `dev` | `usage_imports.workspace_id` (I3) |
+| `feat/d6-i2-usage` | I4, I5, I6, I7 | 5A phần Tool đạt; I4 chờ Tool bản T2 phát hành | I4: thêm một giá trị enum lý do từ chối |
 | `feat/d6-j-flows` | J1–J4 | Bất cứ lúc nào | không (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
 | `feat/d6-k-ai` | K | AI Gói 4 vào `dev` | không |
 | `test/d6-l-seed-tests` | L | Sau cùng, riêng #141 trước 01/01/2027 | không |
@@ -20,8 +21,8 @@ Hai nhánh cùng có migration ⟹ nhánh merge sau đổi mốc thời gian mig
 
 | Task | Tệp chính | Test |
 | --- | --- | --- |
-| H1 | `requests/purchase-invoice/purchase-invoice-missing-periods-query.service.ts` (gần 500 dòng ⟹ tách phần lô ra tệp con), dùng chung hàm với `lotStates` | VD-H1, H1b, H1c |
-| H2 | `ai-assist/invoice-reading/` (đọc `sellerName`, kiểm nguyên văn); hàm thuần `sellerNameMatches(seller, vendor): boolean` trong `requests/purchase-invoice/`; `purchase-invoice.dto.ts` cờ mới | VD-H2, H2b, H2c; chạy lại bộ chấm AI |
+| H1 | `requests/purchase-invoice/purchase-invoice-missing-periods-query.service.ts` (gần 500 dòng ⟹ tách phần lô ra tệp con), dùng chung hàm với `lotStates` | VD-H1, H1b, H1c, H1d, H1e; MUT-H1, H1b |
+| H2 | `ai-assist/invoice-reading/` (đọc `sellerName`, kiểm nguyên văn); hàm thuần `sellerNameMatches(seller, vendor): boolean` trong `requests/purchase-invoice/`; `purchase-invoice.dto.ts` cờ mới | VD-H2, H2b, H2c, H2d; MUT-H2, H2b; chạy lại bộ chấm AI |
 | H3 | `requests/access-request/request-facts.service.ts` và các đường gửi khác; `requestable-plans`; `catalog/plan/plan.service.ts` cạnh `PlanK1AnnualHasRunningGrantsError` | VD-H3, H3b, H3c; một ca cho mỗi đường gửi |
 | H4 | `requests/invoice-discrepancy/invoice-discrepancy-closure.service.ts`, `invoice-discrepancy-queue/*` | VD-H4; http 422 khi quá 3 tệp |
 | H5 | `invoice-task/invoice-task-recipient.service.ts`; `catalog/subscription-line/subscription-line.repo.ts` | Đếm câu SQL; so kết quả cũ và mới trên cùng dữ liệu |
@@ -49,15 +50,7 @@ continuesHeldGrant: boolean;
 
 ## 3. Lát I
 
-| Task | Tệp chính | Test |
-| --- | --- | --- |
-| I1 | `licensing/shared-pool/shared-pool.service.ts` `chooseLine`, `shared-pool.policy.ts`; hai nơi gọi ở `provisioning/tasks/`; mã lỗi ở `provisioning.errors.ts` | VD-I1, I1b, I1c |
-| I2 | `licensing/provisioning/tasks/` kết quả cấp; `requests/grant-queue/` | VD-I2 |
-| I3 | Migration; `usage/vendor-import/*`; nơi kết luận vắng mặt: `usage/usage-evidence/*`, `optimization/usage-rules/*` | VD-I3 → I3d. Viết VD-I3 đỏ trước để tìm đúng chỗ kết luận |
-| I4 | `usage/ai-usage/ai-usage-day.policy.ts`, `ai-usage-batch.service.ts`; hằng số trần ở policy này; route xóa mới trong thư mục con `ai-usage/correction/` | VD-I4, I4b; http quyền: IT khác phòng, chính mình |
-| I5 | `usage/collector-retention/*` | VD-I5; ca hồ sơ nghỉ đã hủy |
-| I6 | `budgets/public` trả tử và mẫu; `dashboards/super-admin/*` | VD-I6; mẫu bằng 0 |
-| I7 | `optimization` (chữ khuyến nghị), `usage/identity/*` | VD-I7 |
+Xem [PLAN-D6-I](PLAN-D6-I.md).
 
 ## 4. Lát J
 
@@ -95,13 +88,9 @@ SaasIssueEvidenceRetentionService.sweep(now: Date): Promise<{ deleted: number }>
 - J4 #95: chỉ nới `visible()` cho `record.assignedItAdminEmployeeId === actor.employeeId`, và tài khoản đó vẫn phải còn vai `IT_ADMIN`. Trước khi sửa, liệt kê mọi nơi gọi `visible()`; nơi nào là lệnh ghi thì giữ điều kiện cũ.
 - J4 #57: đóng khuyến nghị bằng `PersonnelFileHookContributions` ở `onLeft`, dùng lại lớp đóng của `decision-leave.service.ts`.
 
-## 5. Lát K
+## 5. Lát K và L
 
-Mỗi nợ một commit, test unit trước. Tệp: `ai-assist/invoice-reading/*` (#11, #117, #122, #152), đọc Trần (#109, #119, #120), kiểm lý do (#121). Sau commit cuối chạy bộ chấm khóa; ghi bảng trước và sau vào PROGRESS. Bộ holdout chỉ điều phối chạy.
-
-## 6. Lát L
-
-Thứ tự: #141 → #79 → seed (#97, #98, #102, #107, #92, #83) → test còn thiếu → #104, #110. Seed đổi ⟹ `seed-rerun` xanh, chạy hai lần, cập nhật README seed và trang demo ở Docs. Số đếm đổi thì giải thích từng số.
+Xem [PLAN-D6-KL](PLAN-D6-KL.md).
 
 ## 7. Kiểm trước khi báo xong, mọi nhánh
 
