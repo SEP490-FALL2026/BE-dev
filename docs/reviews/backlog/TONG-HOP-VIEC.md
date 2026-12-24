@@ -20,9 +20,9 @@
 > | Đ4 | Xong: làn T #281, làn S #296, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
 > | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool đang sửa lượt R3 (Neon) | Chạy thử đầu–cuối (NEW-03); 5B mới nghiên cứu |
 > | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp: Bảo sửa R1. AI Gói 4: Neon sửa R3 | Chấm bộ giữ kín AI, deploy T5 |
-> | **Đ6** | SPEC 0.5, chưa EGM, chưa code. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Tách API (A–D), dọn code và DB (E), 88 nợ BE (F–L) — `../packages/d6-don-code-tach-api-2026-12-23/` |
+> | **Đ6** | Tách API (A–D): SPEC, PLAN 0.5. Dọn code và DB (E), nợ BE (F–L): SPEC đủ (G 0.4, F 0.3, còn lại 0.2), PLAN F, G, H–L. Chưa EGM, chưa code. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Owner trả lời câu mở; EGM từng gói; code — `../packages/d6-don-code-tach-api-2026-12-23/` |
 > | Đ7 | Seed VPS chạy trọn (#309, mới ở `dev`) | Seed theo luật mới, Test Report FB-28/29, vòng test cuối NEW-07 |
-> | Đ8 | Docs đồng bộ tới `QĐ-151`; đổi gói tại chỗ, ERD, tài liệu API đang làm | FB-25, 26, 27, slide, nộp bài |
+> | Đ8 | Docs đồng bộ tới `QĐ-152`, ERD 4.2, tài liệu API theo `main` `d9b80449d` | FB-25, 26, 27, slide, nộp bài |
 > | Đ9 | Phần code BE gộp vào Đ6 (`D24-5`) | Mobile, tài liệu |
 > | Sau Đ9 | Chưa làm | Rà soát nghiệp vụ, rồi Prompt 4+6 |
 

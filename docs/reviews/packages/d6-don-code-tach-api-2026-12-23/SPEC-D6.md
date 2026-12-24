@@ -1,6 +1,6 @@
 # SPEC Đợt 6 — tách API gộp, chia nhóm Swagger, dọn code và DB, trả nợ BE
 
-- **Bản:** 0.5 (24/12/2026). **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L mới có phạm vi, chưa có luật chi tiết ⟹ chưa giao được.**
+- **Bản:** 0.5 (24/12/2026). **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L có SPEC riêng bản 0.1 (24/12), chưa EGM, còn câu mở cho Owner ⟹ chưa giao được.**
 - **Kiểm trên mã:** `origin/dev` `65630bdf1` (24/12). Từ bản 0.4 tới nay `dev` không đổi tệp nào của lát A–C. Nhánh `feat/emergency-seat` chưa merge và có sửa `subscription-renewal/` ⟹ soát lại theo mục 9 trước khi giao.
 - **Quyết định:** `D22-65` → `D22-68`, `D23-2` → `D23-5`, `D24-1` → `D24-6` (`../../decisions/2026-12-13/DECISIONS.md`).
 - **Nguồn việc:** BUG-02, NEW-11, BUG-09, NEW-04, NEW-05, BL-#53, #55, #103, #104, #130, #146 (`../../backlog/TONG-HOP-VIEC.md` mục Đ6).
@@ -153,6 +153,7 @@ Phần còn lại phải bằng nhau: trạng thái, sổ ghế, giá tháng và
   2. trễ hạn theo năm mà dòng còn seat ở hạn chót ⟹ `REDUCTION_AFTER_DEADLINE`, như hiện nay;
   3. điều kiện hủy ⟹ `CANCEL_NOT_ALLOWED`, thêm `details.lines`: các dòng còn nhu cầu (`subscriptionLineId`, `need`). Không trả `LINE_QUANTITY_NOT_TARGET` cho lệnh hủy.
   Hồ sơ lưu quyết định từng dòng bằng 0, như khi gửi tay mọi dòng bằng 0 trước đây. Thuê bao một dòng hoặc không dòng: giữ nhánh hiện nay. Luật seat khẩn cấp không chặn hủy (`D23-10`) dùng chung `cancelProblem` của gói khẩn cấp; soát lại đoạn này khi gói đó merge.
+- **Hủy sau hạn chót cũng phải chạy điều kiện hủy (nợ #156).** Nhánh `lateSingle` của `RenewalRecordService` (thuê bao năm, một dòng, dòng có 0 seat ở hạn chót) hiện bỏ qua `cancelProblem` ⟹ hủy được dù còn Request đang mở cho gói. Sửa: mọi lệnh hủy, đúng hạn hay trễ, một hay nhiều dòng, đều qua cùng phép kiểm; còn nhu cầu ⟹ `CANCEL_NOT_ALLOWED`.
 
 ### C4. Xóa `POST /subscription-renewals/{id}/outcome`
 
@@ -234,9 +235,11 @@ Nguồn `COLLECTOR_UNLISTED` (công cụ lạ do bộ thu báo) nằm trong `ven
 
 `D12-9` vẫn hiệu lực: không xóa hồ sơ ngoài quy trình, `COLLECTOR_UNLISTED`, hồ sơ thuế nhà cung cấp.
 
+Luật đầy đủ: [SPEC-D6-E](SPEC-D6-E.md). Danh sách từng tên: [KIEM-KE-CODE-CHET](research/KIEM-KE-CODE-CHET-2026-12-24.md).
+
 ## 7b. Lát F–L — 88 nợ BE (`D24-5`)
 
-Danh sách từng dòng, mức, và câu cần chốt: [research/TRIAGE-NO-2026-12-24.md](research/TRIAGE-NO-2026-12-24.md).
+Danh sách từng dòng, mức, và lựa chọn của Owner: [research/TRIAGE-NO-2026-12-24.md](research/TRIAGE-NO-2026-12-24.md).
 
 | Lát | Phạm vi | Số dòng |
 | --- | --- | --- |
@@ -248,7 +251,7 @@ Danh sách từng dòng, mức, và câu cần chốt: [research/TRIAGE-NO-2026-
 | K | AI (sau khi Gói 4 đạt) | 10 |
 | L | Seed, test, việc vặt | 21 |
 
-Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. 16 dòng cần Owner chốt nghiệp vụ trước khi viết luật.
+Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. SPEC và PLAN bản 0.1: G ([SPEC](SPEC-D6-G.md), [PLAN](PLAN-D6-G.md)); F ([SPEC](SPEC-D6-F.md), [PLAN](PLAN-D6-F.md)); [H](SPEC-D6-H.md), [I](SPEC-D6-I.md), [J K L](SPEC-D6-JKL.md) chung một [PLAN](PLAN-D6-HIJKL.md). Prompt: [PROMPT-D6-E-L](PROMPT-D6-E-L.md). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: các chat Neon chạy song song, chia theo tệp (`D24-21`).
 
 ## 8. Ví dụ nghiệp vụ (VD) và đột biến (MUT)
 
@@ -283,6 +286,7 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 | VD-20b | Thuê bao Claude hai dòng _Team Standard_, _Team Premium_, không ai cần seat | `cancellations`, `AS_DECIDED`, đủ hai xác nhận, không gửi dòng | 201; hồ sơ `CANCEL`; quyết định cả hai dòng bằng 0; không có kỳ mới | integration |
 | VD-20c | Như trên, _Team Premium_ còn 1 người giữ qua kỳ sau | `cancellations` | 409 `CANCEL_NOT_ALLOWED`, `details.lines` chỉ có dòng _Team Premium_; không ghi gì | integration |
 | VD-20d | Thuê bao năm hai dòng, đã quá hạn chót, còn seat ở hạn chót | `cancellations` | `REDUCTION_AFTER_DEADLINE`, như gửi tay mọi dòng bằng 0 hôm nay | integration |
+| VD-20e | Thuê bao năm một dòng, 0 seat ở hạn chót đã qua, còn một Request đang chờ cấp cho gói | `cancellations` | 409 `CANCEL_NOT_ALLOWED`; không ghi hồ sơ | integration |
 | VD-21  | Kỳ đang chạy                                                                                                                                           | `POST /subscription-renewals` mọi dòng 0 ghế                                      | 422, thông điệp chỉ sang route hủy; không ghi                                                                                  | http                                   |
 | VD-22  | Sáu route cũ: `complete`, `revocation-completion`, `POST /purchase-invoices`, `preview`, `renewals/{id}/outcome` và `planId` của `POST /subscriptions` | Gọi                                                                               | Năm route đầu 404; `planId` ⟹ 422                                                                                              | http                                   |
 | VD-23  | Process tắt bình thường; Redis chết giữa chừng                                                                                                         | —                                                                                 | Không cảnh báo; một cảnh báo `lost`                                                                                            | unit                                   |
@@ -307,6 +311,7 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 | MUT-7  | Route hủy gửi `choice: 'REDUCE'`                                | VD-19                    |
 | MUT-7b | Hủy nhiều dòng chỉ dựng dòng đầu tiên | VD-20b |
 | MUT-7c | Bỏ kiểm điều kiện hủy khi tự dựng dòng | VD-20c |
+| MUT-7d | Bỏ điều kiện hủy ở nhánh trễ hạn một dòng | VD-20e |
 | MUT-5b | Route `seat-purchase` chỉ cho người phụ trách thuê bao | VD-12b |
 | MUT-8  | `workspace-change` bỏ kiểm trùng gói                            | VD-17                    |
 | MUT-9 | Đọc chính sách từ chối mã bước lạ | VD-27 |
@@ -329,5 +334,4 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 ## 10. Câu còn mở cho Owner
 
 1. Tên người bên FE nhận [FE-HANDOFF.md](FE-HANDOFF.md) và ngày xong (`D24-4` mới chốt là team FE làm). Lát A, B, C xóa API cũ, nên không có FE thì `int/d6` không được vào `dev`.
-2. Nghiệp vụ của 16 dòng nợ có cột _Cần chốt_ trong bảng lọc.
-3. Danh sách xóa của lát E, sau khi kiểm kê xong.
+2. Danh sách xóa của lát E ([kiểm kê](research/KIEM-KE-CODE-CHET-2026-12-24.md) đã xong) và câu mở ở cuối từng SPEC lát E–L.

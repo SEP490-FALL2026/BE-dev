@@ -17,3 +17,21 @@ Mobile: chỉ có client sinh sẵn, không màn nào gọi các route này.
 Lỗi mới cần hiện: `PROVISIONING.COMPLETION_ROUTE_MISMATCH` (422) — tải lại tác vụ rồi mở đúng hộp thoại.
 
 **Màn nên ẩn khỏi menu chính** (API vẫn chạy): hồ sơ mua ngoài quy trình, đối chiếu thành viên workspace, hóa đơn lệch. **Vẫn bố trí để demo:** đề xuất phần mềm (chỉ Trưởng phòng gửi), yêu cầu dừng thu thập, phiếu báo lỗi.
+
+## Lát F–K: việc FE cần làm thêm
+
+> Bản nháp, chưa code. Mỗi lát xong điều phối báo lại, kèm `openapi.json` của lát đó.
+
+| Màn | Đổi ở BE | FE làm | Lát |
+| --- | --- | --- | --- |
+| Dời ngày làm việc cuối (Super Admin) | 409 `OFFBOARDING_CASE.REVOCATION_STARTED` | Hiện: đã bắt đầu thu hồi, muốn dời thì hủy hồ sơ rồi lập lại | G |
+| Thiếu hóa đơn (IT, Finance) | `link.kind` thêm `LICENSE_LOT` với `licenseLotId` | Hiện dòng của lô khóa, bấm vào mở màn nộp hóa đơn của lô | H |
+| Xem trước, ký hóa đơn | Cờ mới `SELLER_NAME_DIFFERS`; tối đa 4 cờ | Hiện cảnh báo kèm tên hãng đọc được. Cờ lạ thì hiện chữ của BE | H |
+| Xin phần mềm | 409 `ACCESS_REQUEST.PLAN_NOT_OFFERED` | Hiện câu lỗi; danh mục đã tự ẩn gói này | H |
+| Đóng hóa đơn lệch (đang ẩn) | Nhận `evidenceDocumentIds`, tối đa 3 tệp, tùy chọn | Thêm ô tải tệp khi mở lại màn | H |
+| Nhận việc cấp seat (IT) | 422 `PROVISIONING.WORKSPACE_CHOICE_REQUIRED`, kèm danh sách workspace | Cho IT chọn workspace rồi gửi lại với `subscriptionId` | I |
+| Kết quả cấp seat | Cảnh báo `SAME_PLAN_OTHER_WORKSPACE` | Hiện cảnh báo, không chặn | I |
+| Nhập tệp thành viên | Ô `workspaceId`; 422 `USAGE_IMPORT.WORKSPACE_REQUIRED`, `WORKSPACE_MISMATCH` | Thêm ô chọn workspace khi phần mềm có từ hai workspace | I |
+| Tổng quan Super Admin | KPI-1 kèm tử và mẫu; có thể trống | Thêm một ô số; trống thì hiện _chưa có dữ liệu_ | I |
+| Hồ sơ của tôi | `GET /me/personal-data` trả tệp JSON | Thêm nút _Tải dữ liệu của tôi_ | J |
+| Tổng quan Người duyệt chi | `GET /dashboards/spending-approver` | Màn tổng quan mới | J |
