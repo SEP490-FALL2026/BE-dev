@@ -565,5 +565,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-48 | Đợt 6: khi nào giao cho FE | **BE làm xong trước, rồi cập nhật mô tả API và giao cho ba bạn FE.** Không cần tên người nhận hay ngày hẹn từ bây giờ (làm rõ `D24-4`). |
 | D24-49 | Ai code các gói còn lại | Sau khi xong Đợt 5 và AI Gói 4: **Neon** code gói AI Phân tích v5; **Neon và Bảo** chia đôi Đợt 6. Tức hai chat Neon song song. Thay `D23-2`, `D24-21`; bảng chia theo vùng tệp ở PLAN-D6 mục 1a. |
 | D24-50 | Khi nào bắt đầu Đợt 6 (đề nghị của điều phối: lát nào đủ điều kiện thì làm) | **Chờ xong hết Đợt 5 và AI Gói 4.** Điều phối đã báo rủi ro không kịp 30/12. |
+| D24-51 | Gói khẩn cấp: màn điều chuyển ghi gì cho quyền IT đã thu hồi xong nhưng còn dùng được tới hết kỳ đã trả tiền | **Như trước R1:** `REVOKING` kèm tác vụ `COMPLETED`. Không ghi `HELD` (FE sẽ hiện lại nút mở thu hồi) hay `ENDED`. SPEC khẩn cấp 0.9.4 §5.5-A. |
+| D24-52 | Gói khẩn cấp: hủy cả thuê bao nhiều dòng khi số seat cần đã chốt nhưng không còn ai dùng | **Xét theo số hiện tại**, giống thuê bao một dòng. Bỏ riêng một dòng vẫn theo số đã chốt. SPEC §5.5-B. |
+| D24-53 | Gói khẩn cấp, GAP-7 và GAP-8 của Bảo | **Duyệt cả hai:** quá hạn năm mà còn Request mở thì từ chối hủy (409 `CANCEL_NOT_ALLOWED`); chọn tăng, giảm hoặc gia hạn mà mọi dòng bằng 0 thì từ chối (422 `QUANTITY_INVALID`). |
+| D24-54 | Tool 5A: còn bảy ca _Gỡ ghi danh_ sai khi tệp bị giữ hoặc chỉ đọc | **Sửa tận gốc bằng ba luật kiểm cuối** trong một lượt R6, không vá từng ca. SPEC-5A 0.9.14 §10.7. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
