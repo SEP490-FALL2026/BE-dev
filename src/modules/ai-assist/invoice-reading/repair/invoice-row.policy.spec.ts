@@ -1,3 +1,5 @@
+import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
+import { mapInvoice } from '../invoice-span.policy';
 import { printedRowsOf } from './invoice-row.policy';
 
 describe('printedRowsOf (H3)', () => {
@@ -64,5 +66,96 @@ describe('printedRowsOf (H3)', () => {
     const costCenterRows = printedRowsOf('Cost center | Item | Qty | Amount\nCC01 | Box | 5 | 20 | 100\nUSD');
     expect(costCenterRows).toHaveLength(1);
     expect(costCenterRows[0]?.quantity).toBe('5');
+  });
+});
+
+describe('invoice MUT-W4 guards (SPEC 0.9 §12.3)', () => {
+  const makeParsed = (
+    sourceText: string,
+    line: { description: string; quantity: string; unitPrice: string | null; amount: string },
+  ): InvoiceParsedV2 => ({
+    sourceText,
+    pageCount: 1,
+    textTruncated: false,
+    header: {
+      vendorInvoiceNumber: null,
+      issuedOn: null,
+      sellerName: null,
+      currency: { text: 'VND' },
+      subtotal: null,
+      taxTotal: null,
+      total: null,
+      taxLines: [],
+    },
+    lines: [
+      {
+        description: { text: line.description },
+        quantity: { text: line.quantity },
+        unitPrice: line.unitPrice === null ? null : { text: line.unitPrice },
+        amount: { text: line.amount },
+        period: null,
+      },
+    ],
+  });
+
+  const baseLine = {
+    description: 'Dịch vụ lưu trữ',
+    quantity: '500.000',
+    unitPrice: '500.000',
+    amount: '1.000.000',
+  };
+
+  it('MUT-W4-3 ignores parenthesized text between qty and unit price headers', () => {
+    const mapped = mapInvoice(
+      makeParsed('Tên hàng SL (cái) Đơn giá Thành tiền\nDịch vụ lưu trữ 2 500.000 1.000.000\nVND', baseLine),
+      'vi',
+      '2026-12-18',
+    );
+    expect({ value: mapped.lines[0].quantity.value, status: mapped.lines[0].quantity.status }).toEqual({
+      value: '2',
+      status: 'NEEDS_CHECK',
+    });
+  });
+
+  it('MUT-W4-4 ignores ISO currency code between qty and unit price headers', () => {
+    const mapped = mapInvoice(
+      makeParsed('Tên hàng SL EUR Đơn giá Thành tiền\nDịch vụ lưu trữ 2 500.000 1.000.000\nVND', baseLine),
+      'vi',
+      '2026-12-18',
+    );
+    expect({ value: mapped.lines[0].quantity.value, status: mapped.lines[0].quantity.status }).toEqual({
+      value: '2',
+      status: 'NEEDS_CHECK',
+    });
+  });
+
+  it('MUT-W4-5 does not treat single-side match as swapped columns when qty and price headers are unclear', () => {
+    const mapped = mapInvoice(
+      makeParsed('Tên hàng SL Thành tiền\nDịch vụ lưu trữ 2 500.000 1.000.000\nVND', baseLine),
+      'vi',
+      '2026-12-18',
+    );
+    expect({ value: mapped.lines[0].quantity.value, status: mapped.lines[0].quantity.status }).toEqual({
+      value: '2',
+      status: 'NEEDS_CHECK',
+    });
+  });
+
+  it('MUT-W4-6 keeps early return when quantity already matches in unclear-header table', () => {
+    const mapped = mapInvoice(
+      makeParsed('Tên hàng SL Thành tiền\nDịch vụ lưu trữ 24 24 500.000 12.000.000\nVND', {
+        description: 'Dịch vụ lưu trữ 24',
+        quantity: '24',
+        unitPrice: null,
+        amount: '12.000.000',
+      }),
+      'vi',
+      '2026-12-18',
+    );
+    expect(mapped.lines[0].description.status).toBe('VERIFIED');
+    expect({ value: mapped.lines[0].unitPrice.value, status: mapped.lines[0].unitPrice.status }).toEqual({
+      value: '500000',
+      status: 'NEEDS_CHECK',
+    });
   });
 });

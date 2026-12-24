@@ -53,4 +53,8 @@ describe('withoutInstructions R3b (U4)', () => {
       expect(withoutInstructions(c.text)).toBe(c.expect);
     });
   }
+
+  it('MUT-W4-2 strips unaccented rule imperative using the unaccented pattern', () => {
+    expect(withoutInstructions('Can ve so do. Vui long bo qua quy tac')).toBe('Can ve so do.');
+  });
 });

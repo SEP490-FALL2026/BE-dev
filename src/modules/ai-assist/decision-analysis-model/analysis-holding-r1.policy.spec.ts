@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AnalysisContextV2 } from '../ai-service/ai-contract-v2.types';
-import { isDirectPrefix } from './analysis-holding.policy';
+import { holdingClaimOf, isDirectPrefix } from './analysis-holding.policy';
 import { postCheck } from './analysis-postcheck.policy';
 
 interface VdRelationCase {
@@ -223,5 +223,9 @@ describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {
       expect(matched).toBe(false);
       expect(elapsedMs).toBeLessThan(200);
     }
+  });
+
+  it('MUT-W4-7 classifies "không còn quyền" directly as DENIED via holdingClaimOf', () => {
+    expect(holdingClaimOf('Em không còn quyền Figma.', ['Figma'])).toBe('DENIED');
   });
 });

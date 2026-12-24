@@ -326,4 +326,41 @@ describe('analysis G4-FIX R3 VD-T9 (U1, U2, U3 end-to-end)', () => {
       aiReading: { relation: 'CONTRADICTS', quote: 'chưa từng được cấp Canva', quoteB: null },
     });
   });
+
+  it('MUT-W4-1 keeps model CONTRADICTS and its quote when another SAME_GROUP_HELD fact on the same key is CONSISTENT', () => {
+    const row = makeRow({
+      businessReason: 'Em không có công cụ thiết kế, chỉ có Figma, chưa từng được cấp Canva.',
+      facts: [heldFact('Figma'), heldFact('Canva')],
+    });
+    const ctx = composeAnalysisContext([row]);
+    const relations = Object.fromEntries(
+      ctx.wire.relationTasks.map((t) => {
+        const label = ctx.wire.facts.find((f) => f.id === t.factId)?.label ?? '';
+        return label.includes('Figma')
+          ? [t.key, { relation: 'CONSISTENT' as const, quote: 'chỉ có Figma' }]
+          : [t.key, { relation: 'CONTRADICTS' as const, quote: 'chưa từng được cấp Canva' }];
+      }),
+    );
+    const checked = postCheck(
+      ctx.wire,
+      {
+        readings: { R001: { purpose: 'NO_TASK', quote: null } },
+        relations,
+        pairs: {},
+        questions: Object.fromEntries(ctx.wire.questionSlots.map((s) => [s.slot, 'Bạn có cần thêm công cụ không?'])),
+      },
+      ctx.factPeople,
+    );
+    const stored = toStoredReadings(ctx, checked!);
+    expect(stored.relations).toEqual([
+      { requestId: 'req-t9', lineEmployeeId: null, factCode: 'SAME_GROUP_HELD', relation: 'SILENT', quote: null },
+      {
+        requestId: 'req-t9',
+        lineEmployeeId: null,
+        factCode: 'SAME_GROUP_HELD',
+        relation: 'CONTRADICTS',
+        quote: 'chưa từng được cấp Canva',
+      },
+    ]);
+  });
 });
