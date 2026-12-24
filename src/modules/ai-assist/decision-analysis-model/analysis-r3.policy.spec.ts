@@ -28,6 +28,9 @@ const vdR3 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r3.json', 'utf8
   relations: VdRelationCase[];
   statedTask: Array<{ id: string; reason: string; expect: string | null }>;
 };
+const vdR4 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r4.json', 'utf8')) as {
+  relations: VdRelationCase[];
+};
 
 function makeContext(c: VdRelationCase): AnalysisContextV2 {
   return {
@@ -50,6 +53,23 @@ function makeContext(c: VdRelationCase): AnalysisContextV2 {
 
 describe('analysis G4-FIX R3 relations (U1, U5, U6)', () => {
   for (const c of vdR3.relations) {
+    it(`VD-${c.id} evaluates relation=${c.expect} across models [${c.models.join(', ')}]`, () => {
+      const ctx = makeContext(c);
+      for (const modelRel of c.models) {
+        const res = postCheck(ctx, {
+          readings: { R001: { purpose: 'NO_TASK', quote: null } },
+          relations: { R001_F01: { relation: modelRel, quote: modelRel === 'SILENT' ? null : c.quote } },
+          pairs: {},
+          questions: {},
+        });
+        expect(res?.relations.R001_F01.relation).toBe(c.expect);
+      }
+    });
+  }
+});
+
+describe('analysis G4-FIX R4 relations (W1, W2)', () => {
+  for (const c of vdR4.relations) {
     it(`VD-${c.id} evaluates relation=${c.expect} across models [${c.models.join(', ')}]`, () => {
       const ctx = makeContext(c);
       for (const modelRel of c.models) {

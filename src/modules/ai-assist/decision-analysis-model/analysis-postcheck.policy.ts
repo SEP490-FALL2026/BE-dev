@@ -5,7 +5,7 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
-import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
+import { CO_DUNG_DAU, negatesDesireOrUse, stripNegationExceptions } from './analysis-negation.policy';
 import { denialSubjectOf, deniesEveryTool, holdingClaimInfoOf, holdingClaimOf } from './analysis-holding.policy';
 import { allowsHeldConsistency, isQuestionOnlyQuote, splitSentenceSpans } from './analysis-tool-assertion.policy';
 import {
@@ -121,13 +121,18 @@ type RelationOutcome = 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
 
 function fallbackRelationForClause(
   clause: string,
+  factCode: string,
   modelRelation: 'CONSISTENT' | 'CONTRADICTS',
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
-  return modelRelation === 'CONSISTENT' && !clauseHasNegation(clause, unaccentedSource, names)
-    ? 'CONSISTENT'
-    : 'SILENT';
+  const hasNeg = clauseHasNegation(clause, unaccentedSource, names);
+  if (modelRelation === 'CONSISTENT') return hasNeg ? 'SILENT' : 'CONSISTENT';
+  if (!hasNeg || negatesDesireOrUse(clause, unaccentedSource)) return 'SILENT';
+  if (factCode === 'EQUIVALENT_ASSESSED') {
+    return denialSubjectOf(clause, names) === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
+  }
+  return deniedOutcomeFor(clause, factCode, names);
 }
 
 function deniedOutcomeFor(clause: string, factCode: string, names: readonly string[]): RelationOutcome {
@@ -161,7 +166,7 @@ function relationForClaim(
   const info = holdingClaimInfoOf(clause, names);
   if (info.otherSubject) return 'SILENT';
   const outcome = rawClaimOutcome(info.claim, clause, factCode, names);
-  if (outcome === null) return fallbackRelationForClause(clause, modelRelation, unaccentedSource, names);
+  if (outcome === null) return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
   return outcome === modelRelation ? outcome : 'SILENT';
 }
 
