@@ -173,13 +173,7 @@ export class SubscriptionChangeService {
     await this.assertLinesFitWorkspace(tx, current, input.workspaceId);
     if (sameState(state, stateOf(current))) return current;
 
-    if (movingLines.length > 0) {
-      await this.periodLines.releaseResumableSeatsOfMovedLines(
-        tx,
-        movingLines.map((line) => line.id),
-      );
-    }
-    const updated = await this.saveState(tx, id, state);
+    const updated = await this.saveState(tx, id, state, movingLines);
     await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
     await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });
     await this.notifySeatChange(tx, actor, current, updated, organizationId);
@@ -204,7 +198,18 @@ export class SubscriptionChangeService {
     }
   }
 
-  private async saveState(tx: DbTx, id: string, state: SubscriptionState): Promise<SubscriptionRecord> {
+  private async saveState(
+    tx: DbTx,
+    id: string,
+    state: SubscriptionState,
+    movingLines: readonly { id: string }[],
+  ): Promise<SubscriptionRecord> {
+    if (movingLines.length > 0) {
+      await this.periodLines.releaseResumableSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
+    }
     try {
       return await this.subscriptions.update(tx, id, state);
     } catch (error) {

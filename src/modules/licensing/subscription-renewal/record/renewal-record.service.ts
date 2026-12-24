@@ -8,7 +8,9 @@ import type { BusinessDate } from '../../../../core/business-date';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import {
   isLateAnnualProposal,
+  validateLateAnnualProposal,
   validateProposeLines,
+  type ComputedLineTarget,
   type LineProposalDecision,
 } from '../lines/subscription-renewal-lines.policy';
 import { SubscriptionRenewalLinesService } from '../lines/subscription-renewal-lines.service';
@@ -250,24 +252,28 @@ export class RenewalRecordService {
     const counts = await this.readCounts(tx, period, adjustment, today);
 
     const lateSingle = lineCount === 1 && isLateAnnualProposal(adjustment, today);
-    if (lateSingle) {
-      const line = computedLines.lines[0];
-      const given = quantity ?? 0;
-      if (given < line.seatsAtDeadline) {
-        throw new RenewalError('REDUCTION_AFTER_DEADLINE', {
-          lines: [{ subscriptionLineId: line.subscriptionLineId, minimum: line.seatsAtDeadline }],
-        });
-      }
-    }
-    if (!lateSingle || choice === 'CANCEL') {
-      const refusal = countsRefusal(counts, { choice, quantity });
-      if (refusal) throw errorOf(refusal);
-    }
+    this.assertHeaderCount(counts, choice, quantity, lateSingle ? computedLines.lines[0] : null);
 
     const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, quantity);
 
     const minimumEvidenceRequired = !lateSingle && choice !== 'CANCEL' && counts.target > counts.seatsNeeded;
     return { adjustment, counts, choice, quantity, lineDecisions, minimumEvidenceRequired };
+  }
+
+  private assertHeaderCount(
+    counts: SeatsNeededCounts,
+    choice: RenewalChoice,
+    quantity: number | null,
+    annualLateLine: ComputedLineTarget | null,
+  ): void {
+    if (annualLateLine) {
+      const proposedByLine = new Map([[annualLateLine.subscriptionLineId, quantity ?? 0]]);
+      const refusal = validateLateAnnualProposal([annualLateLine], proposedByLine);
+      if (refusal) throw errorOf(refusal);
+    }
+    if (annualLateLine && choice !== 'CANCEL') return;
+    const refusal = countsRefusal(counts, { choice, quantity });
+    if (refusal) throw errorOf(refusal);
   }
 
   private singleLineDecisions(

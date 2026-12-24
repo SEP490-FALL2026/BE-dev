@@ -46,18 +46,8 @@ export class EmergencySeatRenewalService {
   ) {}
 
   async carryToNextPeriod(tx: DbTx, input: EmergencySeatCarryInput): Promise<void> {
-    const resumable = await this.repo.resumableSeats({ lineIds: input.previousLineIds }, tx);
-    const resumableIds = new Set(resumable.map((seat) => seat.id));
-    const intervals = await this.repo.lockSeatsOfLines(tx, input.previousLineIds, input.startDate, [...resumableIds]);
-    if (intervals.length === 0) return;
-    const currentWorkspaceSeats: Seat[] = [];
-    for (const seat of intervals) {
-      if (seat.workspaceId === seat.line.workspaceId) {
-        currentWorkspaceSeats.push(
-          resumableIds.has(seat.id) ? { ...seat, validUntil: null, endReason: null, endedAt: null } : seat,
-        );
-      } else await this.repo.end(tx, [seat.id], input.startDate, 'WORKSPACE_CHANGED');
-    }
+    const { currentWorkspaceSeats, resumableIds } = await this.prepareCarry(tx, input);
+    if (currentWorkspaceSeats.length === 0) return;
     const next = input.nextStatus === 'ACTIVE' ? input.nextLines : [];
     const byOld = new Map(next.map((line) => [line.renewedFromLineId, line]));
     for (const line of next) {
@@ -77,6 +67,21 @@ export class EmergencySeatRenewalService {
       await this.repo.insertCarried(tx, seat, line, firstDayOf(seat, input.startDate));
       await this.changed(tx, seat, input.startDate, 'MOVED_TO_NEXT_PERIOD', line.id);
     }
+  }
+
+  private async prepareCarry(tx: DbTx, input: EmergencySeatCarryInput) {
+    const resumable = await this.repo.resumableSeats({ lineIds: input.previousLineIds }, tx);
+    const resumableIds = new Set(resumable.map((seat) => seat.id));
+    const intervals = await this.repo.lockSeatsOfLines(tx, input.previousLineIds, input.startDate, [...resumableIds]);
+    const currentWorkspaceSeats: Seat[] = [];
+    for (const seat of intervals) {
+      if (seat.workspaceId === seat.line.workspaceId) {
+        currentWorkspaceSeats.push(
+          resumableIds.has(seat.id) ? { ...seat, validUntil: null, endReason: null, endedAt: null } : seat,
+        );
+      } else await this.repo.end(tx, [seat.id], input.startDate, 'WORKSPACE_CHANGED');
+    }
+    return { currentWorkspaceSeats, resumableIds };
   }
 
   async releaseResumableSeatsOfMovedLines(tx: DbTx, lineIds: readonly string[]): Promise<void> {

@@ -42,7 +42,8 @@ function setup(provisioningType: string, fits: boolean) {
 
 it('VD-4(d) rejects a K4 line even when the repository returns it', async () => {
   const { writer, repo, input } = setup('K4', true);
-  await expect(writer.applyChange({} as never, input)).rejects.toBeInstanceOf(EmergencyLineNotServingError);
+  const result = await writer.applyChange({} as never, input).catch((error: unknown) => error);
+  expect(result).toBeInstanceOf(EmergencyLineNotServingError);
   expect(repo.insert).not.toHaveBeenCalled();
 });
 

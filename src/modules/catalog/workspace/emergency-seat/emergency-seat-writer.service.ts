@@ -65,11 +65,7 @@ export class EmergencySeatWriter {
     if (this.keepsSelection(input, beforeLineId, chosen)) return { beforeLineId, afterLineId: beforeLineId };
     if (chosen) requireServingLine(chosen, input, chain.periods);
 
-    if (next === null || next.occupiesSeat === false || subscriptionLineId === null) {
-      const reason = next === null ? 'ACCOUNT_REMOVED' : 'TURNED_OFF';
-      for (const seat of resumable) await this.repo.insertReleaseMark(tx, seat, reason);
-    }
-
+    await this.markReleased(tx, next, subscriptionLineId, resumable);
     await this.repo.end(
       tx,
       intervals.map((interval) => interval.id),
@@ -78,6 +74,17 @@ export class EmergencySeatWriter {
     );
     if (chosen) await this.open(tx, current, splitEmergencySeat(chosen, today, chain.periods, chain.lines));
     return { beforeLineId, afterLineId: chosen?.id ?? null };
+  }
+
+  private async markReleased(
+    tx: DbTx,
+    next: WorkspaceEmergencyAccount | null,
+    subscriptionLineId: EmergencyChangeInput['subscriptionLineId'],
+    resumable: Awaited<ReturnType<EmergencySeatRepo['resumableSeats']>>,
+  ): Promise<void> {
+    if (next !== null && next.occupiesSeat && subscriptionLineId !== null) return;
+    const reason = next === null ? 'ACCOUNT_REMOVED' : 'TURNED_OFF';
+    for (const seat of resumable) await this.repo.insertReleaseMark(tx, seat, reason);
   }
 
   private keepsSelection(input: EmergencyChangeInput, beforeLineId: string | null, chosen?: EmergencyLine | null) {

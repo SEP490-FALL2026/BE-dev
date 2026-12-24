@@ -157,7 +157,7 @@ function mapProposedByLine(
   return byId.size === targets.length ? byId : null;
 }
 
-function validateLateAnnualProposal(
+export function validateLateAnnualProposal(
   targets: readonly ComputedLineTarget[],
   byId: ReadonlyMap<string, number>,
 ): RecordRefusal | null {

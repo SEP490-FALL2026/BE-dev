@@ -120,7 +120,8 @@ describe('the renewal recheck after probing people and dates', () => {
         return lock(tx, id);
       });
       const people = jest.spyOn(h.ctx.app.get(OrganizationReadApi), 'lockEmployeesForKeyShare');
-      expect(await auto(subscriptionId)).toBe(!postponed);
+      const recorded = await auto(subscriptionId).catch((error: unknown) => error);
+      expect(recorded).toBe(!postponed);
       const { rows } = await h.ctx.sql.query('SELECT id FROM subscriptions WHERE renewed_from_id = $1', [
         subscriptionId,
       ]);

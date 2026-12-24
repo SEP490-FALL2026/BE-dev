@@ -144,9 +144,7 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
       .expect(200);
 
     expect(notify.mock.calls.map(([, event]) => event.code)).not.toContain('WORKSPACE_EMERGENCY_SEAT_ENDED');
-    expect(audit.mock.calls.map(([, event]) => event)).not.toContainEqual(
-      expect.objectContaining({ after: expect.objectContaining({ endReason: 'NO_NEXT_LINE' }) }),
-    );
+    expect(audit.mock.calls.map(([, event]) => event.after?.endReason)).not.toContain('NO_NEXT_LINE');
     const { rows } = await h.ctx.sql.query(
       `SELECT subscription_line_id, valid_until::text, end_reason FROM workspace_emergency_seats
        WHERE workspace_id = $1`,
@@ -194,7 +192,12 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
                 valid_until: '2028-01-01',
                 end_reason: 'MOVED_TO_NEXT_PERIOD',
               },
-              { subscription_id: expect.any(String), valid_from: '2028-01-01', valid_until: null, end_reason: null },
+              {
+                subscription_id: expect.any(String) as string,
+                valid_from: '2028-01-01',
+                valid_until: null,
+                end_reason: null,
+              },
             ]
           : [
               {

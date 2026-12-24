@@ -168,7 +168,7 @@ describe('granting and reserving an emergency seat with a successor already reco
         release();
         await Promise.allSettled(secondJob ? [firstJob, secondJob] : [firstJob]);
       }
-      const [winner, refused] = await Promise.all([firstJob, secondJob!]);
+      const [winner, refused] = await Promise.all([firstJob, secondJob]);
       expect(winner.status).toBe(first === 'grant' ? 201 : 200);
       expect(refused.status).toBe(409);
       expect(h.codeOf(refused)).toBe(

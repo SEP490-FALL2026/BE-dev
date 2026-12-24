@@ -116,7 +116,14 @@ describe('resuming emergency occupancy after expiry', () => {
     expect((await record(subscriptionId, start)).status).toBe(201);
     expect(await seats(workspaceId)).toEqual([
       { ...before, until: start < first ? start : first },
-      { id: expect.any(String), line: expect.any(String), from: start, until: null, reason: null, endedAt: null },
+      {
+        id: expect.any(String) as string,
+        line: expect.any(String) as string,
+        from: start,
+        until: null,
+        reason: null,
+        endedAt: null,
+      },
     ]);
     const carried = await h.ctx.sql.query(
       `SELECT a.id FROM license_assignments a JOIN subscriptions s ON s.id = a.subscription_id
@@ -382,7 +389,7 @@ describe('resuming emergency occupancy after expiry', () => {
       resume();
       await Promise.allSettled(following ? [starting, following] : [starting]);
     }
-    return [await starting, await following!];
+    return [await starting, await following];
   }
 
   const races = (['i', 'ii', 'iii', 'iv', 'v'] as const).flatMap((part) =>

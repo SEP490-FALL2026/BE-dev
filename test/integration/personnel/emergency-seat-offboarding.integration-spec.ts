@@ -88,7 +88,7 @@ describe('departure of the emergency account holder', () => {
     );
     expect(high.rows).toEqual([]);
     const workspace = await request(h.server()).get(`/api/v1/workspaces/${workspaceId}`).set(h.as(h.it1)).expect(200);
-    expect(h.dataOf(workspace)).toMatchObject({ flags: expect.arrayContaining(['EMERGENCY_HOLDER_NOT_WORKING']) });
+    expect(h.dataOf<{ flags: string[] }>(workspace).flags).toContain('EMERGENCY_HOLDER_NOT_WORKING');
     await expectSeatUnchanged(seatId);
   });
 });
