@@ -19,6 +19,7 @@ function setup(provisioningType: string, fits: boolean) {
   };
   const repo = {
     currentOf: jest.fn().mockResolvedValue([]),
+    resumableSeats: jest.fn().mockResolvedValue([]),
     line: jest.fn().mockResolvedValue(line),
     chain: jest.fn().mockResolvedValue({
       periods: new Map([['subscription', { ...line.period, renewedById: null }]]),

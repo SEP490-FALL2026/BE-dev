@@ -60,10 +60,15 @@ export class EmergencySeatWriter {
       return { beforeLineId: id, afterLineId: id };
     }
 
-    const { intervals, chain, chosen } = await this.lockChange(tx, input, initial);
+    const { intervals, chain, chosen, resumable } = await this.lockChange(tx, input, initial);
     const beforeLineId = selectedLineId(intervals, today);
     if (this.keepsSelection(input, beforeLineId, chosen)) return { beforeLineId, afterLineId: beforeLineId };
     if (chosen) requireServingLine(chosen, input, chain.periods);
+
+    if (next === null || next.occupiesSeat === false || subscriptionLineId === null) {
+      const reason = next === null ? 'ACCOUNT_REMOVED' : 'TURNED_OFF';
+      for (const seat of resumable) await this.repo.insertReleaseMark(tx, seat, reason);
+    }
 
     await this.repo.end(
       tx,
@@ -87,7 +92,8 @@ export class EmergencySeatWriter {
     const { current, subscriptionLineId, today } = input;
     const selected = subscriptionLineId ? await this.repo.line(tx, subscriptionLineId) : null;
     if (subscriptionLineId && !selected) throw new EmergencyLineNotFoundError();
-    const targets = selected ? [...initial, selected] : initial;
+    const resumableBeforeLock = await this.repo.resumableSeats({ workspaceId: current.id }, tx);
+    const targets = [...initial, ...resumableBeforeLock, ...(selected ? [selected] : [])];
     const plans = [...new Set(targets.map((line) => line.planId))];
     const periods = [...new Set(targets.map((line) => line.subscriptionId))];
     const probe = await this.repo.chain(tx, periods, plans);
@@ -100,13 +106,20 @@ export class EmergencySeatWriter {
     )
       throw new EmergencySeatChainMovedError();
 
-    await this.repo.lockWorkspaceSeats(tx, current.id, today);
+    const resumable = await this.repo.resumableSeats({ workspaceId: current.id }, tx);
+    if (resumable.some((seat) => !lockedLines.has(seat.subscriptionLineId))) throw new EmergencySeatChainMovedError();
+    await this.repo.lockWorkspaceSeats(
+      tx,
+      current.id,
+      today,
+      resumable.map((seat) => seat.id),
+    );
     const intervals = await this.repo.currentOf([current.id], today, tx);
     if (intervals.some((interval) => !lockedLines.has(interval.subscriptionLineId)))
       throw new EmergencySeatChainMovedError();
     const chosen = selected && chain.lines.get(`${selected.subscriptionId}:${selected.planId}`);
     if (subscriptionLineId && !chosen) throw new EmergencyLineNotFoundError();
-    return { intervals, chain, chosen };
+    return { intervals, chain, chosen, resumable };
   }
 
   private async open(

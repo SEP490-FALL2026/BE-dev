@@ -41,6 +41,10 @@ export class WorkspaceForSubscriptionService {
     return this.emergencySeats.carryToNextPeriod(tx, input);
   }
 
+  releaseResumableSeatsOfMovedLines(tx: DbTx, lineIds: readonly string[]): Promise<void> {
+    return this.emergencySeats.releaseResumableSeatsOfMovedLines(tx, lineIds);
+  }
+
   endEmergencySeats(
     tx: DbTx,
     ends: readonly { lineId: string; endOn: BusinessDate }[],

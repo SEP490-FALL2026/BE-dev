@@ -18,6 +18,12 @@ export class EmergencySeatFactsService {
     return new Map(rows.map((row) => [`${row.subscriptionId}:${row.planId}`, row._count._all]));
   }
 
+  async countToCarry(subscriptionIds: readonly string[], tx?: DbTx) {
+    if (subscriptionIds.length === 0) return new Map<string, number>();
+    const rows = await this.repo.countToCarry(subscriptionIds, tx);
+    return new Map(rows.map((row) => [`${row.subscriptionId}:${row.planId}`, row.count]));
+  }
+
   async intervals(
     subscriptionIds: readonly string[] | 'ALL',
     from: BusinessDate,

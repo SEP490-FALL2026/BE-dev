@@ -173,6 +173,12 @@ export class SubscriptionChangeService {
     await this.assertLinesFitWorkspace(tx, current, input.workspaceId);
     if (sameState(state, stateOf(current))) return current;
 
+    if (movingLines.length > 0) {
+      await this.periodLines.releaseResumableSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
+    }
     const updated = await this.saveState(tx, id, state);
     await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
     await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });

@@ -138,6 +138,7 @@ describe('SubscriptionChangeService: the workspace of a subscription (W3-11, W3-
           return Promise.resolve(options.lines ?? []);
         }),
         endSeatsOfMovedLines: jest.fn(),
+        releaseResumableSeatsOfMovedLines: jest.fn(),
         hasLiveLine: jest.fn((_workspaceId: string, planId: string) =>
           Promise.resolve(
             options.takenInTarget?.[planId] ? { subscriptionId: options.takenInTarget[planId], planId } : null,

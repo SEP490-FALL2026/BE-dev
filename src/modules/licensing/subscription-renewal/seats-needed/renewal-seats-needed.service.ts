@@ -11,7 +11,7 @@ import {
   aggregateLineCountsToPeriod,
   seatsNeededOf,
   targetOf,
-  withOpenEmergencySeats,
+  withEmergencySeatsToCarry,
   type SeatsNeededCounts,
 } from './renewal-seats-needed.policy';
 
@@ -55,8 +55,8 @@ export class RenewalSeatsNeededService {
   ): Promise<SeatsNeededCounts> {
     const { today, renewalOn } = input;
     const assignments = await this.seats.seatsNeededFactsByPlan(input.subscriptionId, { today, renewalOn }, tx);
-    const open = await this.catalog.emergencySeatsOpen([input.subscriptionId], tx);
-    const factsByPlan = withOpenEmergencySeats(assignments, input.subscriptionId, open);
+    const seatsToCarry = await this.catalog.emergencySeatsToCarry([input.subscriptionId], tx);
+    const factsByPlan = withEmergencySeatsToCarry(assignments, input.subscriptionId, seatsToCarry);
     const hold = this.renewalHold.get();
     const allEndingIds = [...factsByPlan.values()].flatMap((facts) => facts.endingAssignmentIds);
     const emptyWaiting: ReadonlyMap<string, unknown> = new Map();

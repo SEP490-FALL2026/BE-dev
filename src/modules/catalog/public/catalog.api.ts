@@ -79,8 +79,8 @@ export class CatalogApi {
     return this.emergencySeats.count(subscriptionIds, { notEndedOn: day }, tx);
   }
 
-  emergencySeatsOpen(subscriptionIds: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, number>> {
-    return this.emergencySeats.count(subscriptionIds, 'OPEN', tx);
+  emergencySeatsToCarry(subscriptionIds: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, number>> {
+    return this.emergencySeats.countToCarry(subscriptionIds, tx);
   }
 
   getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx): Promise<EmergencyAccountDuty[]> {

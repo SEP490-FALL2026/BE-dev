@@ -83,6 +83,10 @@ export class SubscriptionPeriodLinesService {
     return this.workspaces.carryEmergencySeats(tx, input);
   }
 
+  releaseResumableSeatsOfMovedLines(tx: DbTx, lineIds: readonly string[]): Promise<void> {
+    return this.workspaces.releaseResumableSeatsOfMovedLines(tx, lineIds);
+  }
+
   async endSeatsOfMovedLines(tx: DbTx, lineIds: readonly string[]): Promise<void> {
     if (lineIds.length === 0) return;
     const endOn = await this.organizationReads.businessToday(new Date(), tx);

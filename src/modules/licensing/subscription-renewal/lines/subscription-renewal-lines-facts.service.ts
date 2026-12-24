@@ -5,7 +5,7 @@ import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import type { RenewalPeriodFacts } from '../../../catalog/public/subscription-period.types';
 import { RenewalHoldHook } from '../../public/licensing.extension-points';
-import { withOpenEmergencySeats } from '../seats-needed/renewal-seats-needed.policy';
+import { withEmergencySeatsToCarry } from '../seats-needed/renewal-seats-needed.policy';
 import { SharedPoolService } from '../../shared-pool/shared-pool.service';
 import type { RenewalLineWire } from '../subscription-renewal.dto';
 import { SubscriptionRenewalAutoRepo } from '../subscription-renewal-auto.repo';
@@ -99,8 +99,8 @@ export class SubscriptionRenewalLinesFactsService {
     const planIds = servingLines.map((line) => line.planId);
     const seatsMap = await this.seatLedger.seatsOnDays(lineIds, from, until, tx);
     const assignments = await this.seats.seatsNeededFactsByPlan(period.subscriptionId, { today, renewalOn }, tx);
-    const open = await this.catalog.emergencySeatsOpen([period.subscriptionId], tx);
-    const factsByPlan = withOpenEmergencySeats(assignments, period.subscriptionId, open);
+    const seatsToCarry = await this.catalog.emergencySeatsToCarry([period.subscriptionId], tx);
+    const factsByPlan = withEmergencySeatsToCarry(assignments, period.subscriptionId, seatsToCarry);
     const chosen = await this.sharedPool.chosenLinesOfPlans(planIds, today, tx);
 
     const hold = this.renewalHold.get();

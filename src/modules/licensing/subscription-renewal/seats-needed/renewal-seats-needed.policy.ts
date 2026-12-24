@@ -1,13 +1,13 @@
 import type { RenewalChoice, SeatsNeededFacts } from '../subscription-renewal.types';
 
-export function withOpenEmergencySeats(
+export function withEmergencySeatsToCarry(
   factsByPlan: ReadonlyMap<string, SeatsNeededFacts>,
   subscriptionId: string,
-  openByPair: ReadonlyMap<string, number>,
+  carryByPair: ReadonlyMap<string, number>,
 ): Map<string, SeatsNeededFacts> {
   const merged = new Map(factsByPlan);
   const prefix = `${subscriptionId}:`;
-  for (const [key, count] of openByPair) {
+  for (const [key, count] of carryByPair) {
     if (!key.startsWith(prefix)) continue;
     const planId = key.slice(prefix.length);
     const facts = merged.get(planId) ?? { heldPastRenewal: 0, endingAssignmentIds: [], activeSeatsToday: 0 };
