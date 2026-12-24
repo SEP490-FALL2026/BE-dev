@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.3 (24/12/2026), theo [H](SPEC-D6-H.md) 0.2 và [J, K, L](SPEC-D6-JKL.md) 0.3. **Chưa EGM, chưa giao.** Tên tệp ở `origin/dev` `65630bdf1`.
+- **Bản:** 0.4 (24/12/2026), theo [H](SPEC-D6-H.md) 0.3 và [J, K, L](SPEC-D6-JKL.md) 0.3. **Chưa EGM, chưa giao.** Tên tệp ở `origin/dev` `65630bdf1`.
 - **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
 - Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
@@ -8,7 +8,7 @@
 
 | Nhánh | Phạm vi | Bắt đầu khi | Migration |
 | --- | --- | --- | --- |
-| `feat/d6-h-invoice` | H1–H5 | Lát B xong | H4: thêm giá trị enum mục đích tệp |
+| `feat/d6-h-invoice` | H1–H5 | Lát F vào `dev`; H2 chờ AI Gói 4 vào `dev` | H4: thêm giá trị enum mục đích tệp |
 | `feat/d6-i1-workspace` | I1, I2, I3 | Gói khẩn cấp vào `dev` | `usage_imports.workspace_id` (I3) |
 | `feat/d6-i2-usage` | I4, I5, I6, I7 | 5A phần Tool đạt; I4 chờ Tool bản T2 phát hành | I4: thêm một giá trị enum lý do từ chối |
 | `feat/d6-j-flows` | J1–J4 | Bất cứ lúc nào | không (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
@@ -21,8 +21,8 @@ Hai nhánh cùng có migration ⟹ nhánh merge sau đổi mốc thời gian mig
 
 | Task | Tệp chính | Test |
 | --- | --- | --- |
-| H1 | `requests/purchase-invoice/purchase-invoice-missing-periods-query.service.ts` (gần 500 dòng ⟹ tách phần lô ra tệp con), dùng chung hàm với `lotStates` | VD-H1, H1b, H1c |
-| H2 | `ai-assist/invoice-reading/` (đọc `sellerName`, kiểm nguyên văn); hàm thuần `sellerNameMatches(seller, vendor): boolean` trong `requests/purchase-invoice/`; `purchase-invoice.dto.ts` cờ mới | VD-H2, H2b, H2c; chạy lại bộ chấm AI |
+| H1 | `requests/purchase-invoice/purchase-invoice-missing-periods-query.service.ts` (gần 500 dòng ⟹ tách phần lô ra tệp con), dùng chung hàm với `lotStates` | VD-H1, H1b, H1c, H1d, H1e; MUT-H1, H1b |
+| H2 | `ai-assist/invoice-reading/` (đọc `sellerName`, kiểm nguyên văn); hàm thuần `sellerNameMatches(seller, vendor): boolean` trong `requests/purchase-invoice/`; `purchase-invoice.dto.ts` cờ mới | VD-H2, H2b, H2c, H2d; MUT-H2, H2b; chạy lại bộ chấm AI |
 | H3 | `requests/access-request/request-facts.service.ts` và các đường gửi khác; `requestable-plans`; `catalog/plan/plan.service.ts` cạnh `PlanK1AnnualHasRunningGrantsError` | VD-H3, H3b, H3c; một ca cho mỗi đường gửi |
 | H4 | `requests/invoice-discrepancy/invoice-discrepancy-closure.service.ts`, `invoice-discrepancy-queue/*` | VD-H4; http 422 khi quá 3 tệp |
 | H5 | `invoice-task/invoice-task-recipient.service.ts`; `catalog/subscription-line/subscription-line.repo.ts` | Đếm câu SQL; so kết quả cũ và mới trên cùng dữ liệu |

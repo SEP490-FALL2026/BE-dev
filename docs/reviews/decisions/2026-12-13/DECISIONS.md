@@ -562,5 +562,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-45 | Chat 32: kiểm thử sau Đợt 5 | Khi Gói 5A xong hết, **chạy lại toàn bộ luồng nghiệp vụ giữa Tool và BE**, gom lỗi thành một gói sửa. Đây là task E của PLAN-5A (VD-25) và việc `NEW-03`; tên _5B_ trong sổ là việc khác (đo theo tài khoản AI, chỉ nghiên cứu, `D21-16`). |
 | D24-46 | Gói AI Phân tích v5: cách sửa phần AI | **Dựng hai ứng viên rồi đo cùng lượt**: chỉ đổi prompt, và tách kết luận thành hai câu hỏi nhỏ. Gọi AI thật vẫn phải xin phép riêng. |
 | D24-47 | Đợt 6 I2: IT cấp quyền theo vai cho người đã giữ cùng gói ở workspace khác | **Giữ chặn** như mã hiện tại (409 `ALREADY_HELD`). Làm rõ `D24-14`: cảnh báo, không chặn, chỉ áp cho việc cấp theo Request. |
+| D24-48 | Đợt 6: khi nào giao cho FE | **BE làm xong trước, rồi cập nhật mô tả API và giao cho ba bạn FE.** Không cần tên người nhận hay ngày hẹn từ bây giờ (làm rõ `D24-4`). |
+| D24-49 | Ai code các gói còn lại | Sau khi xong Đợt 5 và AI Gói 4: **Neon** code gói AI Phân tích v5; **Neon và Bảo** chia đôi Đợt 6. Tức hai chat Neon song song. Thay `D23-2`, `D24-21`; bảng chia theo vùng tệp ở PLAN-D6 mục 1a. |
+| D24-50 | Khi nào bắt đầu Đợt 6 (đề nghị của điều phối: lát nào đủ điều kiện thì làm) | **Chờ xong hết Đợt 5 và AI Gói 4.** Điều phối đã báo rủi ro không kịp 30/12. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

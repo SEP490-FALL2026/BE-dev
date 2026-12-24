@@ -1,6 +1,6 @@
 # SPEC Đợt 6 — tách API gộp, chia nhóm Swagger, dọn code và DB, trả nợ BE
 
-- **Bản:** 0.5 (24/12/2026). **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L có SPEC riêng bản 0.1 (24/12), chưa EGM, còn câu mở cho Owner ⟹ chưa giao được.**
+- **Bản:** 0.6 (24/12/2026), sửa điều kiện bắt đầu và cách chia coder. **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L có SPEC riêng bản 0.1 (24/12), chưa EGM, còn câu mở cho Owner ⟹ chưa giao được.**
 - **Kiểm trên mã:** `origin/dev` `65630bdf1` (24/12). Từ bản 0.4 tới nay `dev` không đổi tệp nào của lát A–C. Nhánh `feat/emergency-seat` chưa merge và có sửa `subscription-renewal/` ⟹ soát lại theo mục 9 trước khi giao.
 - **Quyết định:** `D22-65` → `D22-68`, `D23-2` → `D23-5`, `D24-1` → `D24-6` (`../../decisions/2026-12-13/DECISIONS.md`).
 - **Nguồn việc:** BUG-02, NEW-11, BUG-09, NEW-04, NEW-05, BL-#53, #55, #103, #104, #130, #146 (`../../backlog/TONG-HOP-VIEC.md` mục Đ6).
@@ -251,7 +251,7 @@ Danh sách từng dòng, mức, và lựa chọn của Owner: [research/TRIAGE-N
 | K | AI (sau khi Gói 4 đạt) | 10 |
 | L | Seed, test, việc vặt | 21 |
 
-Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. SPEC và PLAN bản 0.1: G ([SPEC](SPEC-D6-G.md), [PLAN](PLAN-D6-G.md)); F ([SPEC](SPEC-D6-F.md), [PLAN](PLAN-D6-F.md)); [H](SPEC-D6-H.md), [I](SPEC-D6-I.md), [J K L](SPEC-D6-JKL.md) chung một [PLAN](PLAN-D6-HIJKL.md). Prompt: [PROMPT-D6-E-L](PROMPT-D6-E-L.md). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: các chat Neon chạy song song, chia theo tệp (`D24-21`).
+Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. SPEC và PLAN bản 0.1: G ([SPEC](SPEC-D6-G.md), [PLAN](PLAN-D6-G.md)); F ([SPEC](SPEC-D6-F.md), [PLAN](PLAN-D6-F.md)); [H](SPEC-D6-H.md), [I](SPEC-D6-I.md), [J K L](SPEC-D6-JKL.md) chung một [PLAN](PLAN-D6-HIJKL.md). Prompt: [PROMPT-D6-E-L](PROMPT-D6-E-L.md). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: Bảo và một chat Neon, chia theo vùng tệp, xem PLAN-D6 mục 1a (`D24-49`).
 
 ## 8. Ví dụ nghiệp vụ (VD) và đột biến (MUT)
 
@@ -320,8 +320,8 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 
 | Lát | Bắt đầu khi                                | Vì sao                                    |
 | --- | ------------------------------------------ | ----------------------------------------- |
-| B   | Seed R1 đã vào `dev`                       | Chỉ chạm hóa đơn và hai bước seed hóa đơn |
-| A   | Nhánh Bảo đã vào `dev`                     | Cùng sửa `provisioning-grant*.service.ts` |
+| B   | Lát H đã vào `dev`                         | Cùng sửa `purchase-invoice/`              |
+| A   | Gói khẩn cấp, lát G và I1 đã vào `dev`     | Cùng sửa đường cấp seat và `revocation-completion/` |
 | C   | Nhánh Bảo và lát A đã vào nhánh gộp    | Cùng sửa thuê bao, gia hạn                |
 | D1  | A, B, C đã vào nhánh gộp                   | Bảng tag và OpenAPI phải là bản cuối      |
 | D2  | Docs `QĐ-149` đã merge; làm song song được | Không chạm tệp của A, B, C                |
@@ -333,5 +333,5 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 
 ## 10. Câu còn mở cho Owner
 
-1. Tên người bên FE nhận [FE-HANDOFF.md](FE-HANDOFF.md) và ngày xong (`D24-4` mới chốt là team FE làm). Lát A, B, C xóa API cũ, nên không có FE thì `int/d6` không được vào `dev`.
-2. Danh sách xóa của lát E ([kiểm kê](research/KIEM-KE-CODE-CHET-2026-12-24.md) đã xong) và câu mở ở cuối từng SPEC lát E–L.
+1. Đã chốt (`D24-48`): BE làm xong trước, rồi điều phối cập nhật mô tả API và giao [FE-HANDOFF.md](FE-HANDOFF.md) cho ba bạn FE. Trong lúc FE đổi màn, lát A–D nằm ở `int/d6`, chưa vào `dev`.
+2. Không còn câu mở ở các lát E–L.

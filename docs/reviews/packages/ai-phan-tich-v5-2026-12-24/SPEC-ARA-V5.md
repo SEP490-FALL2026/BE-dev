@@ -126,6 +126,6 @@ Trước khi mở `holdout-3/`: sửa bốn lỗi công cụ nêu ở báo cáo 
 ## Câu mở cho Owner
 
 1. Cho gọi AI thật trên app Modal tạm khi tới bước đo? Mỗi vòng đo hai ứng viên trên bốn bộ, khoảng 400 lần gọi; dừng app ngay sau khi chạy.
-2. Ai code: Neon (sau khi xong R4 AI) hay người khác?
+2. Đã chốt: Neon code, sau khi Gói 4 đạt (`D24-49`).
 
 Đã chốt: dựng hai ứng viên rồi đo (`D24-46`).

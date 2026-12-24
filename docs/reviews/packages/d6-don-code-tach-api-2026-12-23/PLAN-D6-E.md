@@ -1,13 +1,13 @@
 # PLAN Đợt 6 lát E — dọn code chết và giá trị đã nghỉ
 
-- **Bản:** 0.1 (24/12/2026), theo [SPEC-D6-E.md](SPEC-D6-E.md) 0.3 và [bản kiểm kê](research/KIEM-KE-CODE-CHET-2026-12-24.md). **Chưa EGM, chưa giao.** Đọc mã ở `origin/dev` `735cbafd9`.
+- **Bản:** 0.2 (24/12/2026), theo [SPEC-D6-E.md](SPEC-D6-E.md) 0.3 và [bản kiểm kê](research/KIEM-KE-CODE-CHET-2026-12-24.md). **Chưa EGM, chưa giao.** Đọc mã ở `origin/dev` `735cbafd9`.
 - Hai nhánh, hai lần phát hành: `chore/d6-e1-dead-code` rồi `chore/d6-e2-retired-values`.
 
 ## 0. Bắt đầu khi
 
 | Nhánh | Điều kiện |
 | --- | --- |
-| E1 | Lát C, F, G, I đã vào `dev`. E1 xóa hàm `public/` mà các lát đó có thể dùng lại; xóa trước là đụng nhau |
+| E1 | Làm trên `int/d6` sau khi lát C đã vào đó và `int/d6` đã gộp `dev` có F, G, H, I, J. E1 xóa hàm `public/` mà các lát đó có thể dùng lại; xóa trước là đụng nhau. E1 lên máy chủ cùng lượt với FE |
 | E2 | E1 và lát C đã chạy trên VPS; điều phối đếm lại và báo 0; có bản sao lưu DB |
 
 E2 chưa lên VPS khi còn dưới hai ngày tới demo ⟹ điều phối hỏi Owner trước khi phát hành.

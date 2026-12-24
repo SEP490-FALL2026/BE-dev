@@ -1,8 +1,8 @@
 # SPEC Đợt 6 lát H — hóa đơn
 
-- **Bản:** 0.2 (24/12/2026), đã đối chiếu lại từng tệp trên mã. **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `65630bdf1`, đọc tĩnh.
+- **Bản:** 0.3 (24/12/2026), đổi thứ tự với lát B, đã đối chiếu lại từng tệp trên mã. **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `65630bdf1`, đọc tĩnh.
 - **Quyết định:** `D24-5`, `D24-8`, `D24-11`. Đã đóng: #3, #6, #7 (`D24-7`, `D24-9`, `D24-10`). Dòng nợ: [TRIAGE](research/TRIAGE-NO-2026-12-24.md).
-- **Bắt đầu khi** lát B (tách API nộp hóa đơn) đã xong, vì H1, H2 sửa cùng `purchase-invoice/`; H3, H4 làm được ngay.
+- **Bắt đầu khi** lát F đã vào `dev`; H2 thêm điều kiện AI Gói 4 đã vào `dev`. **H làm trước lát B:** hai lát cùng sửa `purchase-invoice/`, mà B nằm ở `int/d6` chờ FE, nên để H sau B là H cũng phải chờ FE.
 
 ## H1. Lô khóa quá hạn chưa có hóa đơn (nợ #2)
 
