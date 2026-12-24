@@ -10,6 +10,22 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
+> **Trạng thái 24/12/2026 (chat 30; thắng mọi bảng trạng thái bên dưới).** `dev` `65630bdf1`, `main` `d9b80449d`.
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1, Đ1b, Đ1c | Xong, đã vào `main` | — |
+> | Đ2 | Xong, đã vào `main` | BL-#123 (thu hồi trong ngày làm việc cuối) ⟹ Đ6 lát G |
+> | Đ3, Đ3b | Xong (#258, #261, #265, #271, #274, #275, #282), đã vào `main` | BL-#124 → #126, #128 ⟹ Đ6 |
+> | Đ4 | Xong: làn T #281, làn S #296, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
+> | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool đang sửa lượt R3 (Neon) | Chạy thử đầu–cuối (NEW-03); 5B mới nghiên cứu |
+> | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp: Bảo sửa R1. AI Gói 4: Neon sửa R3 | Chấm bộ giữ kín AI, deploy T5 |
+> | **Đ6** | Tách API (A–D): SPEC, PLAN 0.5. Dọn code và DB (E), nợ BE (F–L): SPEC đủ (G 0.4, F 0.3, còn lại 0.2), PLAN F, G, H–L. Chưa EGM, chưa code. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Owner trả lời câu mở; EGM từng gói; code — `../packages/d6-don-code-tach-api-2026-12-23/` |
+> | Đ7 | Seed VPS chạy trọn (#309, mới ở `dev`) | Seed theo luật mới, Test Report FB-28/29, vòng test cuối NEW-07 |
+> | Đ8 | Docs đồng bộ tới `QĐ-152`, ERD 4.2, tài liệu API theo `main` `d9b80449d` | FB-25, 26, 27, slide, nộp bài |
+> | Đ9 | Phần code BE gộp vào Đ6 (`D24-5`) | Mobile, tài liệu |
+> | Sau Đ9 | Chưa làm | Rà soát nghiệp vụ, rồi Prompt 4+6 |
+
 > **Trạng thái 20/12/2026 (chat 15; thắng bảng 19/12 dưới ở các dòng nêu):** Đ3 + Đ3b đã merge `dev` (#274, #275), còn hai nhánh sửa; Đ4 làn T sẵn sàng giao (`GIAO-LAN-T-2026-12-20.md`); Đ5 đang nghiên cứu (astra); Gói 3 AI chờ kết quả `tune/` theo SPEC 0.6; Đ8 đợt 6 đã commit, đợt 7 sửa theo astra. Chi tiết `../coordinator/2026-12-20/HANDOFF-CHAT-15.md`.
 
 > **Trạng thái 19/12/2026 (chat điều phối 14 — thay dòng 16/12 dưới):**

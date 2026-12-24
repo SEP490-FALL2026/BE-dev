@@ -2270,7 +2270,7 @@
       "models": [
         "CONTRADICTS"
       ],
-      "expect": "SILENT"
+      "expect": "CONTRADICTS"
     },
     {
       "id": "F11k7",
