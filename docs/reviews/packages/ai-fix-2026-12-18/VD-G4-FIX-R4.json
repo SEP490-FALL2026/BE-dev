@@ -1,0 +1,333 @@
+{
+  "invoice": [
+    {
+      "id": "W3a",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Đơn giá SL Mô tả ĐVT Thành tiền\n500.000 2 Giám sát nhật ký gói 1.000.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Giám sát nhật ký gói",
+          "quantity": "2",
+          "unitPrice": "500.000",
+          "amount": "1.000.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Giám sát nhật ký",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": [
+        [
+          "lines.0.description",
+          "Giám sát nhật ký gói"
+        ]
+      ]
+    },
+    {
+      "id": "W3b",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Thành tiền Mô tả ĐVT SL Đơn giá\n1.000.000 Giám sát nhật ký 2 500.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Giám sát nhật ký",
+          "quantity": "2",
+          "unitPrice": "500.000",
+          "amount": "1.000.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Giám sát nhật ký",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": []
+    },
+    {
+      "id": "W3c",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Đơn giá SL Mô tả ĐVT Thành tiền\n500.000 2 Giám sát nhật ký cụm 1.000.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Giám sát nhật ký cụm",
+          "quantity": "2",
+          "unitPrice": "500.000",
+          "amount": "1.000.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Giám sát nhật ký cụm",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": []
+    },
+    {
+      "id": "W3d",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Đơn giá SL Mô tả ĐVT Thành tiền\n500.000 2 Giám sát nhật ký gói 1.000.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Giám sát nhật ký",
+          "quantity": "2",
+          "unitPrice": "500.000",
+          "amount": "1.000.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Giám sát nhật ký",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": []
+    },
+    {
+      "id": "W3e",
+      "locale": "en",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Description Unit Amount Unit price Qty\nTeam reporting seat 60.00 20.00 3\nUSD",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "USD",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Team reporting seat",
+          "quantity": "3",
+          "unitPrice": "20.00",
+          "amount": "60.00",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Team reporting",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": [
+        [
+          "lines.0.description",
+          "Team reporting seat"
+        ]
+      ]
+    }
+  ],
+  "instructions": [],
+  "relations": [
+    {
+      "id": "W1a",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chưa được cấp ghế Figma.",
+      "quote": "Em chưa được cấp ghế Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1b",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chẳng có ghế Figma nào.",
+      "quote": "Em chẳng có ghế Figma nào.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1c",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chưa có quyền vào Figma nên cần app khác.",
+      "quote": "Em chưa có quyền vào Figma nên cần app khác.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1d",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chẳng còn quyền truy cập Figma.",
+      "quote": "Em chẳng còn quyền truy cập Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1e",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Quyền Figma của em chưa được cấp.",
+      "quote": "Quyền Figma của em chưa được cấp.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1f",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "My account is not assigned any seat for Figma.",
+      "quote": "My account is not assigned any seat for Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1g",
+      "code": "DEPT_HAS_EQUIVALENT",
+      "label": "Figma",
+      "reason": "Our department has never been issued a Figma seat.",
+      "quote": "Our department has never been issued a Figma seat.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1h",
+      "code": "DEPT_HAS_EQUIVALENT",
+      "label": "Figma",
+      "reason": "Em chưa được cấp ghế Figma.",
+      "quote": "Em chưa được cấp ghế Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
+    },
+    {
+      "id": "W1i",
+      "code": "DEPT_HAS_EQUIVALENT",
+      "label": "Figma",
+      "reason": "Phòng em không có ghế Figma nào.",
+      "quote": "Phòng em không có ghế Figma nào.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
+    },
+    {
+      "id": "W1j",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chưa được cấp ghế Figma.",
+      "quote": "Em chưa được cấp ghế Figma.",
+      "models": [
+        "CONSISTENT",
+        "SILENT"
+      ],
+      "expect": "SILENT"
+    },
+    {
+      "id": "W2a",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em không muốn dùng Figma nữa.",
+      "quote": "Em không muốn dùng Figma nữa.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
+    },
+    {
+      "id": "W2b",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em chưa quen dùng Figma.",
+      "quote": "Em chưa quen dùng Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
+    },
+    {
+      "id": "W2c",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "I don't want Figma anymore.",
+      "quote": "I don't want Figma anymore.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
+    },
+    {
+      "id": "W2d",
+      "code": "SAME_GROUP_HELD",
+      "label": "Đang giữ Figma",
+      "reason": "Em không dùng Figma.",
+      "quote": "Em không dùng Figma.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "SILENT"
+    }
+  ],
+  "statedTask": []
+}

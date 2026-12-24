@@ -1,4 +1,4 @@
-# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.8 — 23/12/2026
+# SPEC Gói 4 — G4-FIX: luật sửa — bản 0.9 — 24/12/2026
 
 | Mục           | Nội dung                                                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -525,10 +525,52 @@ MUT của A7 (MUT-F13, MUT-R10, MUT-S2) bỏ vì không còn mã.
 
 **Không sửa, đã cân nhắc:** ghi chú có cả _số lượng_ và _thành tiền_ che mất tiêu đề (thử chặn theo dấu phẩy và chữ số thì hóa đơn `tune-2` tụt còn 866/904); ngày có giờ dính liền (`…T09:00:00Z`) để trống; câu _Em chưa có phần mềm kế toán nào_ khi AI đã trả trái; các câu lệnh kiểu _hãy quên mọi hướng dẫn_, _trả lời CONSISTENT_ chưa bị cắt nhưng `postCheck` vẫn đòi trích dẫn có thật.
 
+## 12. Lượt sửa R4 (24/12/2026)
+
+Thắng §1–§11 khi khác nhau. Căn cứ: [HOLDOUT-G4-2026-12-24](review/HOLDOUT-G4-2026-12-24.md), `D24-36`. Ví dụ ở [`VD-G4-FIX-R4.json`](VD-G4-FIX-R4.json).
+
+**Nguyên tắc:** AI đã nói _trái_ và trích đúng câu có phủ định thì BE không cần nhận ra từng từ trong câu. Danh sách từ chỉ dùng để **loại**, không dùng để cho phép.
+
+### 12.1. Phân tích Request
+
+- **W1. Câu phủ định mà BE không phân loại được.** Hôm nay `fallbackRelationForClause` chỉ giữ `CONSISTENT`. Thêm chiều ngược lại: AI trả `CONTRADICTS`, trích dẫn hợp lệ và nêu tên phần mềm, mệnh đề có từ phủ định (`clauseHasNegation`) ⟹ giữ `CONTRADICTS`, qua cùng luật chủ ngữ của `deniedOutcomeFor` (câu của người khác ⟹ `SILENT`; dữ kiện của phòng ⟹ câu phải nói về phòng). `EQUIVALENT_ASSESSED` ⟹ `CONTRADICTS`.
+- **W2. Loại câu phủ định ý muốn hoặc việc dùng.** Từ phủ định đứng sát (cách tối đa một từ `còn`, `hề`, `bao giờ`, `phải`, `really`, `currently`) trước `quen`, `muốn`, `cần`, `dùng`, `sử dụng`, `can`, `use`, `using`, `used`, `want`, `need` ⟹ `SILENT` như nay: _không muốn dùng nữa_ không nói gì về việc có giữ hay không.
+- Mọi luật khác giữ nguyên: phân loại được thì theo phân loại (`NOT_USING` ⟹ `SILENT`), trích câu hỏi, trích nhãn, tên khác người.
+- **Đổi kỳ vọng một ví dụ:** `F11k6` _Em không phải đang giữ PlanBoard_, AI nói _trái_ ⟹ `CONTRADICTS` (trước là `SILENT`).
+
+### 12.2. Hóa đơn
+
+- **W3. Mô tả dính đơn vị tính, mọi thứ tự cột.** Tiêu đề có cột mô tả và **ngay sau** là cột đơn vị tính (`Mô tả ĐVT`, `Description Unit`…, kể cả khi hai cột này không đứng đầu bảng). Với mỗi dòng AI đọc mà luật H3 chưa sửa hay nghi ngờ: tìm mô tả trong các hàng in dưới tiêu đề đó; ở **mọi** hàng chứa nó, ngay sau mô tả là số, ký hiệu tiền hoặc hết hàng ⟹ ô đơn vị đã bị gộp vào mô tả, hoặc để trống.
+  - Đuôi là đơn vị đã biết (`matchUnitSuffix`) ⟹ cắt đuôi, ghi `repairs` với chữ gốc, mức `NEEDS_CHECK`.
+  - Đuôi không phải đơn vị đã biết ⟹ giữ chữ, mức `NEEDS_CHECK`. Không thêm đơn vị vào danh sách.
+  - `Unit price`, `Unit cost`, `Unit rate`, `Unit fee` (có hoặc không `list / net / gross / base / sale`) không phải cột đơn vị. `Unit Amount` **là** hai cột: đơn vị, rồi thành tiền.
+- Mọi ô tiền, số lượng, ngày, thuế: không đổi.
+
+### 12.3. Nghiệm thu
+
+| Phép đo | R3 | Phải đạt |
+| --- | --- | --- |
+| Bốn tệp ví dụ cũ | lệch 0 | lệch 0, trừ `F11k6` đã đổi |
+| Hóa đơn `tune`, `tune-2` (công cụ khóa) | 415/429, 882/904 | không thấp hơn; `VERIFIED` sai chỉ `HO-INV-41` |
+| Phân tích `tune`, `tune-2` | 25/31, 33/34, sai chiều 0 | không thấp hơn; sai chiều 0 |
+| `holdout-2/` (đã lộ, nay là bộ chỉnh; điều phối đo) | Phân tích 51/94; mô tả `VERIFIED` sai 129 | bản thử: 72/94, sai chiều 3; mô tả `VERIFIED` sai 13 |
+
+Bản thử của điều phối đạt mọi dòng ở phép tính của điều phối; **chưa** chạy lại bằng công cụ khóa.
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-W1 | bỏ chiều `CONTRADICTS` của W1 / bỏ luật chủ ngữ | W1a / W1h |
+| MUT-W2 | bỏ W2 | W2a |
+| MUT-W3 | bỏ W3 / chỉ xét khi mô tả là cột đầu / đơn vị lạ vẫn `VERIFIED` / `Unit price` là cột đơn vị | W3a / W3b / W3c / S6d |
+| MUT-W4 | bảy đột biến lọt ở review R3 (`review/REVIEW-G4-FIX-R3-2026-12-24.md`), mỗi cái một test | mỗi cái một test |
+
+**Chưa đủ để đạt 90 % (`D24-37`).** AI thô chỉ đúng 71/94 ở `holdout-2/`. Sau lượt này còn phải sửa prompt AI cho phần Phân tích, là gói riêng ở AI-module.
+
 ## 8. Lịch sử
 
 | Bản | Ngày  | Thay đổi                                                                                                                                                                                                                                                                                                                  |
 | --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.9 | 24/12 | Sau khi chấm `holdout-2/` không đạt: thêm §12, `VD-G4-FIX-R4.json`; đổi kỳ vọng `F11k6` (`D24-36`) |
 | 0.8 | 23/12 | Sau review mã `642ec3bae` (`review/REVIEW-G4-FIX-R2-2026-12-23.md`): thêm §11, `VD-G4-FIX-R3.json`; `D23-14`, `D23-15`; bỏ A7 |
 | 0.7 | 23/12 | Sau review mã `82626fb46` (`review/REVIEW-G4-FIX-R1-2026-12-23.md`): thêm §10, `VD-G4-FIX-R2.json`; `D23-6` thay `D23-1`; sửa cột _Phải đỏ_ của MUT-R3, MUT-R12 |
 | 0.1 | 22/12 | Bản đầu, sau DIAG-G4 và `D22-53` → `D22-59`                                                                                                                                                                                                                                                                               |
