@@ -1,3 +1,4 @@
+import { RenewalHoldHook } from '../../../src/modules/licensing/public/licensing.extension-points';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { RenewalHarness } from '../../support/renewal-harness';
@@ -11,9 +12,9 @@ describe('one-step renewal decisions with emergency occupancy', () => {
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
 
-  async function prepare(rights = 0, minimumSeatsTotal: number | null = null) {
-    pretendBusinessToday(h.ctx.app, '2027-12-05');
-    const fixture = await emergencySeatFixture(h.ctx.sql, { rights });
+  async function prepare(rights = 0, minimumSeatsTotal: number | null = null, lateFloorZero = false) {
+    pretendBusinessToday(h.ctx.app, lateFloorZero ? '2027-12-27' : '2027-12-05');
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights, seats: lateFloorZero ? 0 : 3 });
     await h.ctx.sql.query(
       `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, billing_cycle = 'ANNUAL',
                                 commitment_term_months = 12, renewal_date = '2027-12-31', notice_deadline = '2027-12-24',
@@ -24,9 +25,10 @@ describe('one-step renewal decisions with emergency occupancy', () => {
       fixture.workspaceId,
       h.it1.employeeId,
     ]);
+    if (lateFloorZero) await fixture.world.adjust(fixture.lineId, '2027-12-26', 1, 'TOP_UP');
     const {
       rows: [seat],
-    } = await insertEmergencySeat(h.ctx.sql, fixture);
+    } = await insertEmergencySeat(h.ctx.sql, fixture, lateFloorZero ? { from: '2027-12-26' } : {});
     return { ...fixture, seatId: seat.id };
   }
 
@@ -97,6 +99,46 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
     expect(h.detailsOf(response)).toMatchObject({ seatsNeeded: 2, emergencySeats: 1 });
   });
+
+  it('VD-40 checks open requests after the annual deadline when the seat floor allows cancellation', async () => {
+    const { subscriptionId, planId } = await prepare(0, null, true);
+    const hold = h.ctx.app.get(RenewalHoldHook).get();
+    const openRequests = hold.openRequestsOfPlan.bind(hold);
+    jest
+      .spyOn(hold, 'openRequestsOfPlan')
+      .mockImplementation((id, tx) => (id === planId ? Promise.resolve(1) : openRequests(id, tx)));
+    expect(h.dataOf(await h.adjustment(subscriptionId).expect(200))).toMatchObject({
+      adjustment: {
+        canCancel: false,
+        openRequests: 1,
+        lines: [expect.objectContaining({ seatsToday: 1, emergencySeats: 1 })],
+      },
+    });
+    const response = await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(409);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(response)).toMatchObject({ emergencySeats: 1, openRequests: 1 });
+  });
+
+  it.each(['REDUCE', 'INCREASE'] as const)(
+    'VD-40 rejects %s when every proposed line quantity is zero',
+    async (choice) => {
+      const { subscriptionId, lineId } = await prepare();
+      const response = await h
+        .propose({
+          subscriptionId,
+          choice,
+          outcome: 'AS_DECIDED',
+          lines: [{ subscriptionLineId: lineId, quantity: 0 }],
+          nextPeriod: { ...nextTerm, purchasedQuantity: 1, unitPrice: price },
+        })
+        .expect(422);
+      expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_INVALID');
+      expect(
+        (await h.ctx.sql.query('SELECT id FROM subscription_renewals WHERE subscription_id = $1', [subscriptionId]))
+          .rows,
+      ).toEqual([]);
+    },
+  );
 
   it('VD-14b refuses a line proposal that counts only the personal rights', async () => {
     const { subscriptionId, workspaceId, lineId, vendorId, world } = await prepare(2);

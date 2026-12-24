@@ -210,10 +210,13 @@ export class RenewalRecordService {
     });
     if ('refusal' in verdict) throw errorOf(verdict.refusal);
     const { accepted } = verdict;
-    if (input.choice === 'CANCEL' && accepted.totalQuantity > 0) throw new RenewalError('QUANTITY_INVALID');
+    const cancels = accepted.choice === 'CANCEL';
+    if (input.choice !== undefined && (input.choice === 'CANCEL') !== cancels) {
+      throw new RenewalError('QUANTITY_INVALID');
+    }
 
     const counts = await this.readCounts(tx, period, adjustment, today);
-    if (accepted.choice === 'CANCEL') {
+    if (cancels) {
       const cancelRefusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null });
       if (cancelRefusal) throw errorOf(cancelRefusal);
     }
@@ -255,7 +258,8 @@ export class RenewalRecordService {
           lines: [{ subscriptionLineId: line.subscriptionLineId, minimum: line.seatsAtDeadline }],
         });
       }
-    } else {
+    }
+    if (!lateSingle || choice === 'CANCEL') {
       const refusal = countsRefusal(counts, { choice, quantity });
       if (refusal) throw errorOf(refusal);
     }
