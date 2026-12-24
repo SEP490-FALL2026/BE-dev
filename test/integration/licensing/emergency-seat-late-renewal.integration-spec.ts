@@ -392,6 +392,31 @@ describe('resuming emergency occupancy after expiry', () => {
     return [await starting, await following];
   }
 
+  it('VD-49 keeps the release when turning off a seat waits for period expiry', async () => {
+    const { workspaceId, subscriptionId, lineId } = await prepare('2027-12-31', 'ANNUAL', false);
+    const [sweep] = await overlap(
+      subscriptionId,
+      'expiry',
+      () => h.sweepOn(today),
+      () => choose(workspaceId, false),
+    );
+    expect(sweep.failed).toBe(0);
+    await choose(workspaceId, true);
+    expect((await record(subscriptionId)).status).toBe(201);
+
+    expect(await seats(workspaceId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ line: lineId, from: first, until: first, reason: 'TURNED_OFF' }),
+      ]),
+    );
+    const { rows } = await h.ctx.sql.query(
+      `SELECT e.id FROM workspace_emergency_seats e JOIN subscriptions next ON next.id = e.subscription_id
+        WHERE next.renewed_from_id = $1`,
+      [subscriptionId],
+    );
+    expect(rows).toEqual([]);
+  });
+
   const races = (['i', 'ii', 'iii', 'iv', 'v'] as const).flatMap((part) =>
     (['renewal', 'competing operation'] as const).map((firstOperation) => [part, firstOperation] as const),
   );

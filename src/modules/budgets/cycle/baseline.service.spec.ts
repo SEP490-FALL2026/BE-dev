@@ -236,6 +236,21 @@ describe('BR-MF4-01 QĐ-103k: the line Unallocated - shared pool of the baseline
     ]);
   });
 
+  it('VD-50 excludes emergency seats on a period with a recorded successor from the total', () => {
+    const old = subscription(1, { endDate: '2026-11-30', hasSuccessor: true });
+    const next = subscription(2, { startDate: '2026-12-01' });
+    const periods = [old, next];
+    const facts = reading(periods, new Map());
+    const pool = sharedPoolLineOf(periods, {
+      ...facts,
+      heldByPlan: facts.seatPlans,
+      emergencyByPair: new Map([[`${old.subscriptionId}:${old.planId}`, 1]]),
+      planIdsOf: () => [old.planId],
+    });
+
+    expect(pool.seatsEmergency).toBe(0);
+  });
+
   /** One plan on each period, priced and counted as the period is. */
   const line = (subscriptions: BaselineSubscription[], held: Map<string, number>) =>
     sharedPoolLineOf(subscriptions, {
