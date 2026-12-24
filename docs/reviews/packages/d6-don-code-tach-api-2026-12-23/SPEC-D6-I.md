@@ -40,7 +40,7 @@ Khi IT chọn thuê bao, nếu người thụ hưởng đang giữ seat **cùng 
 
 ## I5. Xóa số liệu khi người giữ máy nghỉ việc (nợ #33)
 
-Người giữ máy đã nghỉ (`LEFT`) ⟹ số liệu collector của họ bị xóa sau **30 ngày** kể từ ngày nghỉ, dù chưa đủ 6 tháng. Lượt quét `collector-retention` làm luôn. Máy chuyển cho người khác: chỉ xóa phần của người đã nghỉ. Hồ sơ nghỉ đã hủy ⟹ không xóa. Audit như lần xóa 6 tháng, thêm nguyên nhân `HOLDER_LEFT`.
+Người giữ máy đã nghỉ (`LEFT`) ⟹ số liệu collector của họ bị xóa khi đủ **30 ngày** kể từ **ngày làm việc cuối** (`FR-10.6`; `D24-5` đưa phần này về trước demo, `QĐ-131g` trước đó để sau), dù chưa đủ 6 tháng. Lượt quét `collector-retention` làm luôn. Máy chuyển cho người khác: chỉ xóa phần của người đã nghỉ. Hồ sơ nghỉ đã hủy ⟹ không xóa. Audit như lần xóa 6 tháng, thêm nguyên nhân `HOLDER_LEFT`.
 
 ## I6. KPI-1 tự tính (nợ #43, `D24-15`)
 
@@ -78,7 +78,7 @@ Hồ sơ ngoài quy trình đang ẩn khỏi demo ⟹ trong demo KPI-1 sẽ là 
 | VD-I3d | Bản nhập cũ không có workspace, ứng dụng nay có hai | Chạy lượt quét | Không kết luận vắng mặt từ bản đó | integration |
 | VD-I4 | Lô 3 ngày, ngày 2 có 100 tỷ token; thêm ca ngày 6.654 lượt, 2,09 tỷ token phải được nhận | Tool gửi | Ngày 1, 3 nhận; ngày 2 `VALUE_OUT_OF_RANGE` | integration |
 | VD-I4b | Ngày 01/12 lưu 900 lượt (sai); IT xóa; Tool gửi 12 | Đọc lại | 12 | integration |
-| VD-I5 | An nghỉ 01/11, máy giao cho Bình | Quét ngày 02/12 | Số của An hết, số của Bình còn | integration |
+| VD-I5 | An có ngày làm việc cuối 01/11, máy giao cho Bình | Quét ngày 30/11, rồi 01/12 | 30/11 còn đủ; 01/12 số của An hết, số của Bình còn | integration |
 | VD-I6 | Hóa đơn đã ký 90 triệu, chi ngoài quy trình 10 triệu | Đọc tổng quan | 90 % | integration |
 | VD-I7 | IT nhập tệp có định danh trùng chính mình | Gắn cho mình | 403 | integration |
 
