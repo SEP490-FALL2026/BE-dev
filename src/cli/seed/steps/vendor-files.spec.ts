@@ -42,7 +42,7 @@ describe('the usage files of the vendors (research 02/12, section 3)', () => {
     for (const line of body('m365')) expect(line.split(',')).toHaveLength(24);
     const rows = Object.fromEntries(body('m365').map((line) => [line.split(',')[1], line.split(',')[11]]));
     expect(rows['khanh.bui@saoviet.example']).toBe('2026-09-12');
-    expect(rows['rang.mai@saoviet.example']).toBe('');
+    expect(rows['mai.ta@saoviet.example']).toBe('');
     expect(file.evidenceDirection).toBe('POSITIVE_AND_NEGATIVE');
   });
 

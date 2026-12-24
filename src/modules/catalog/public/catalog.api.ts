@@ -17,6 +17,7 @@ import { PlanFactsService } from '../plan/plan-facts.service';
 import { SeatTargetService } from '../subscription/seat-target.service';
 import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
 import { VendorFactsService } from '../vendor/vendor-facts.service';
+import { EmergencySeatFactsService } from '../workspace/emergency-seat/emergency-seat-facts.service';
 import { DocumentAttachRefusedError } from './catalog.errors';
 import type {
   BaselineSubscription,
@@ -38,6 +39,8 @@ import type {
   ProvisioningEvidencePurpose,
   EvidenceOwner,
   EvidencePurpose,
+  EmergencySeatInterval,
+  EmergencyAccountDuty,
 } from './catalog.types';
 
 /**
@@ -57,7 +60,41 @@ export class CatalogApi {
     private readonly vendors: VendorFactsService,
     private readonly applicationLookup: ApplicationFactsService,
     private readonly documents: DocumentService,
+    private readonly emergencySeats: EmergencySeatFactsService,
   ) {}
+
+  emergencySeatsOn(
+    subscriptionIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<ReadonlyMap<string, number>> {
+    return this.emergencySeats.count(subscriptionIds, { on: day }, tx);
+  }
+
+  emergencySeatsNotEnded(
+    subscriptionIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<ReadonlyMap<string, number>> {
+    return this.emergencySeats.count(subscriptionIds, { notEndedOn: day }, tx);
+  }
+
+  emergencySeatsToCarry(subscriptionIds: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, number>> {
+    return this.emergencySeats.countToCarry(subscriptionIds, tx);
+  }
+
+  getEmergencyAccountsHeldBy(employeeIds: readonly string[], tx?: DbTx): Promise<EmergencyAccountDuty[]> {
+    return this.emergencySeats.getEmergencyAccountsHeldBy(employeeIds, tx);
+  }
+
+  emergencySeatIntervals(
+    subscriptionIds: readonly string[] | 'ALL',
+    from: BusinessDate,
+    untilExclusive: BusinessDate | null,
+    tx?: DbTx,
+  ): Promise<EmergencySeatInterval[]> {
+    return this.emergencySeats.intervals(subscriptionIds, from, untilExclusive, tx);
+  }
 
   /**
    * Attaches an uploaded signed record (`BM-06`) to the person who signed it, in the transaction of the caller: only the IT Admin

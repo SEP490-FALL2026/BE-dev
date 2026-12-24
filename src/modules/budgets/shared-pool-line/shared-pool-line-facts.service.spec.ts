@@ -85,6 +85,7 @@ describe('SharedPoolLineFactsService', () => {
       organizationReads as unknown as OrganizationReadApi,
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
+      { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
     );
 
     return { service, poolRepo, periods, licensing, organizationReads };
@@ -251,6 +252,7 @@ describe('SharedPoolLineFactsService', () => {
                 withoutCostCenterMinor: 0n,
                 idleCostMinor: 8_100_000n,
                 roleRightMinor: 500_000n,
+                emergencySeatMinor: 0n,
                 idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
                 invoiceVarianceMinor: 0n,
                 invoiceVarianceInReviewMinor: 0n,
@@ -273,6 +275,7 @@ describe('SharedPoolLineFactsService', () => {
     expect(figures).toEqual({
       idleCostMinor: 8_100_000n,
       roleRightMinor: 500_000n,
+      emergencySeatMinor: 0n,
       invoiceVarianceMinor: 3_500_000n,
       invoiceVarianceInReviewMinor: 500_000n,
       deviceLotPurchasesMinor: 0n,
@@ -311,11 +314,13 @@ describe('SharedPoolLineFactsService', () => {
     expect(company).toMatchObject({
       idleCostMinor: 600_000n,
       roleRightMinor: 2_500_000n,
+      emergencySeatMinor: 0n,
       unallocatedMinor: 3_100_000n,
     });
     expect(filtered).toMatchObject({
       idleCostMinor: 600_000n,
       roleRightMinor: 2_500_000n,
+      emergencySeatMinor: 0n,
       unallocatedMinor: 3_100_000n,
     });
   });

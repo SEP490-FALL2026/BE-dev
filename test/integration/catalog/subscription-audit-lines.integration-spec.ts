@@ -75,6 +75,7 @@ describe('the lines of a period: renewal price, zero price, move, declarer and r
 
     return h.ctx.app.get(TransactionRunner).run((tx) =>
       h.ctx.app.get(SubscriptionPeriodApi).recordNextPeriod(tx, actor, {
+        carrySeats: [],
         previousSubscriptionId: period.id,
         lines: (named === 'REVERSED' ? [...period.lines].reverse() : period.lines).map((line, index) => ({
           previousLineId: line.id,

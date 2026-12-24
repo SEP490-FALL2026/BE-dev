@@ -191,25 +191,31 @@ const poolSoftwareView = z.strictObject({
   seatsIdle: z
     .number()
     .int()
-    .meta({ description: 'Bought and not held: the seats of the plan, each at the price of its own line.' }),
+    .meta({ description: 'Seats of the plan left after personal rights and emergency occupancy.' }),
+  seatsEmergency: z.number().int(),
+  emergencyAnnualCost: moneyView.nullable().meta({
+    description: 'The part of estimatedAnnualCost for emergency seats; null when the price is unknown.',
+  }),
   monthlyUnitPrice: moneyView.nullable(),
   monthsRunning: z.number().int().min(0).max(12),
   estimatedAnnualCost: moneyView.nullable().meta({
-    description: 'Seats idle × monthly price × months running; null when the price is not known.',
+    description: '(Idle seats + emergency seats) × monthly price × months running; null when the price is unknown.',
   }),
 });
 /** The idle seats of the shared pool (`QĐ-103k`): a line of the company, in no department, that Finance reads to set the pool reserve. */
 const sharedPoolLineView = z.strictObject({
   line: z.literal('SHARED_POOL_UNALLOCATED'),
   estimatedAnnualCost: moneyView,
+  emergencyAnnualCost: moneyView.meta({ description: 'The known part of estimatedAnnualCost for emergency seats.' }),
   hasUnknownCost: z.boolean(),
   seatsIdle: z.number().int(),
+  seatsEmergency: z.number().int(),
   softwareTotal: z.number().int().meta({
-    description: 'How many rows there are in all: a row for each (subscription, plan) with idle seats.',
+    description: 'How many rows there are in all: a row for each (subscription, plan) with idle or emergency seats.',
   }),
   software: z.array(poolSoftwareView).max(50).meta({
     description:
-      'One row for each (subscription, plan) of a K2/K4 period with idle seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are.',
+      'One row for each (subscription, plan) of a K2/K4 period with idle or emergency seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are.',
   }),
 });
 /** What runs today, department by department, and what it is estimated to cost over the year (`FR-5.15`, `R-I03`). */

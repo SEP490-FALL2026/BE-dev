@@ -96,6 +96,7 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
         .fn()
         .mockResolvedValue({ lotIdleNetMinor: 0n, deviceLotPurchasesMinor: 0n, replacementKeysMinor: 0n }),
     };
+    const catalog = { emergencySeatIntervals: jest.fn().mockResolvedValue([]) };
     const service = new SharedPoolLineFactsService(
       poolRepo as unknown as SharedPoolLineRepo,
       periods as unknown as SubscriptionPeriodApi,
@@ -103,10 +104,28 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
       organizationReads as unknown as OrganizationReadApi,
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
+      catalog as never,
     );
 
-    return { service, poolRepo, periods, licensing, organizationReads, seatLedger };
+    return { service, poolRepo, periods, licensing, organizationReads, seatLedger, catalog };
   };
+
+  it('VD-46(a) includes a subscription whose only activity is an emergency seat', async () => {
+    const { service, periods, catalog, seatLedger } = build();
+    const line = lineRecord();
+    const { id: subscriptionLineId, workspaceId, subscriptionId, planId } = line;
+    periods.getPurchaseFacts.mockResolvedValue([fact({ purchasedQuantity: 3 })]);
+    periods.linesOfSubscriptions.mockResolvedValue(new Map([[subscriptionId, [line]]]));
+    seatLedger.pricesOfMonth.mockResolvedValue(new Map([[subscriptionLineId, 310_000n]]));
+    const validity = { validFrom: '2026-12-10', validUntil: null };
+    catalog.emergencySeatIntervals.mockResolvedValue([
+      { id: 'seat-1', workspaceId, subscriptionLineId, subscriptionId, planId, ...validity },
+    ]);
+
+    const lines = await service.reviewLinesOfMonth('2026-12-01', subscriptionId);
+
+    expect(lines).toMatchObject([{ subscriptionId, emergencySeatMinor: 220_000n }]);
+  });
 
   it.each([
     { month: '2026-11-01', price: 100_000n, expected: 200_000n },

@@ -308,6 +308,39 @@ export const SUBSCRIPTION_TEXTS = {
         '{employeeId:name} on workspace {workspaceId:name} is no longer a working IT Admin; {workingAdminCount} working admin(s) remain.',
     },
   },
+  WORKSPACE_EMERGENCY_SEAT_ENDED: {
+    vi: {
+      title: 'Seat tài khoản quản trị khẩn cấp đã kết thúc',
+      message: {
+        by: 'endReason',
+        cases: {
+          NO_NEXT_LINE:
+            'Seat của tài khoản quản trị khẩn cấp cho {applicationId:name}, gói {planId:name}, kết thúc từ {endOn:date} vì kỳ kế không có dòng phù hợp.',
+          LINE_CLOSED:
+            'Seat của tài khoản quản trị khẩn cấp cho {applicationId:name}, gói {planId:name}, kết thúc từ {endOn:date} vì dòng đã đóng.',
+          WORKSPACE_CHANGED:
+            'Seat của tài khoản quản trị khẩn cấp cho {applicationId:name}, gói {planId:name}, kết thúc từ {endOn:date} vì thuê bao đã đổi workspace.',
+        },
+        otherwise:
+          'Seat của tài khoản quản trị khẩn cấp cho {applicationId:name}, gói {planId:name}, kết thúc từ {endOn:date}.',
+      },
+    },
+    en: {
+      title: 'Emergency admin seat ended',
+      message: {
+        by: 'endReason',
+        cases: {
+          NO_NEXT_LINE:
+            'The emergency admin seat for {applicationId:name}, plan {planId:name}, ends on {endOn:date} because the next period has no matching line.',
+          LINE_CLOSED:
+            'The emergency admin seat for {applicationId:name}, plan {planId:name}, ends on {endOn:date} because the line closed.',
+          WORKSPACE_CHANGED:
+            'The emergency admin seat for {applicationId:name}, plan {planId:name}, ends on {endOn:date} because the subscription moved to another workspace.',
+        },
+        otherwise: 'The emergency admin seat for {applicationId:name}, plan {planId:name}, ends on {endOn:date}.',
+      },
+    },
+  },
   INVOICE_TASK_OPENED: {
     vi: {
       title: 'Cần nộp hóa đơn kỳ mới',

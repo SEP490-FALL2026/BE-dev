@@ -1,11 +1,12 @@
 import { workspaceFlags } from './workspace.policy';
-import type { WorkspaceRecord } from './workspace.types';
+import type { WorkspaceEmergencySeatLine, WorkspaceRecord } from './workspace.types';
 
 /** What the answers need to know beside the workspace itself: the names of the people and which administrators work now. */
 export interface WorkspaceContext {
   names: ReadonlyMap<string, string>;
   working: ReadonlySet<string>;
   subscriptionCount: number;
+  emergencyLine?: WorkspaceEmergencySeatLine | null;
 }
 
 const nameOf = (context: WorkspaceContext, employeeId: string): string => {
@@ -31,6 +32,9 @@ export function toWorkspaceSummaryWire(workspace: WorkspaceRecord, context: Work
       workingAdminCount,
       ownerAccountEmail: workspace.ownerAccountEmail,
       responsibleItAdminEmployeeId: workspace.responsibleItAdminEmployeeId,
+      missingEmergencyLine: workspace.emergencyAccount?.occupiesSeat === true && !context.emergencyLine,
+      emergencyHolderNotWorking:
+        workspace.emergencyAccount !== null && !context.working.has(workspace.emergencyAccount.holderEmployeeId),
     }),
     responsibleItAdmin: workspace.responsibleItAdminEmployeeId
       ? person(context, workspace.responsibleItAdminEmployeeId)
@@ -59,6 +63,12 @@ export function toWorkspaceDetailWire(workspace: WorkspaceRecord, context: Works
           occupiesSeat: workspace.emergencyAccount.occupiesSeat,
           holder: person(context, workspace.emergencyAccount.holderEmployeeId),
           lastReviewedOn: workspace.emergencyAccount.lastReviewedOn,
+          seatState: workspace.emergencyAccount.occupiesSeat
+            ? context.emergencyLine
+              ? ('OCCUPYING' as const)
+              : ('LINE_NOT_CHOSEN' as const)
+            : ('NOT_OCCUPYING' as const),
+          subscriptionLine: workspace.emergencyAccount.occupiesSeat ? (context.emergencyLine ?? null) : null,
         }
       : null,
     adminNote: workspace.adminNote,

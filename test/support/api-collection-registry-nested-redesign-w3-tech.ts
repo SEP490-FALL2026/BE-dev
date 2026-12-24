@@ -26,14 +26,14 @@ export const NESTED_ARRAYS_REDESIGN_W3_TECH: readonly NestedArrayEntry[] = [
   ),
   bounded(
     'workspaceGet#flags',
-    3,
-    'WORKSPACE_FLAGS_MAX in workspace.dto.ts, the maxItems of the schema: the three flags of a workspace (ADMINS_BELOW_MINIMUM, NO_OWNER_EMAIL, NO_RESPONSIBLE)',
+    5,
+    'WORKSPACE_FLAGS_MAX in workspace.dto.ts, the maxItems of the schema: the five flags of a workspace, including the two emergency-account flags',
     'What a reader is warned of about the workspace.',
   ),
   bounded(
     'workspaceList#flags',
-    3,
-    'WORKSPACE_FLAGS_MAX in workspace.dto.ts, the maxItems of the schema: the three flags of a workspace (ADMINS_BELOW_MINIMUM, NO_OWNER_EMAIL, NO_RESPONSIBLE)',
+    5,
+    'WORKSPACE_FLAGS_MAX in workspace.dto.ts, the maxItems of the schema: the five flags of a workspace, including the two emergency-account flags',
     'What a reader is warned of about each workspace of the page.',
   ),
   bounded(

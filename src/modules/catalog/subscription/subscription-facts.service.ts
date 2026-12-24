@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { DONG } from '../../../core/money/money';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { isLineServingOn } from '../subscription-line/subscription-line.policy';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { SubscriptionLineRepo } from '../subscription-line/subscription-line.repo';
 import { SubscriptionPoolService } from './pool/subscription-pool.service';
 import { SubscriptionGrantingRepo } from './subscription-granting.repo';

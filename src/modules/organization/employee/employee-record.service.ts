@@ -162,7 +162,11 @@ export class EmployeeRecordService {
   }
 
   workEmailDomains(tx?: DbTx): Promise<string[]> {
-    return this.repo.workEmailDomains(tx);
+    return this.importLookup.workEmailDomains(tx);
+  }
+
+  lockEmployeesForKeyShare(tx: DbTx, employeeIds: readonly string[]): Promise<void> {
+    return this.repo.lockEmployeesForKeyShare(tx, employeeIds);
   }
 
   countActive(tx?: DbTx): Promise<number> {

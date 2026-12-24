@@ -325,15 +325,35 @@ export const GRANTS_AND_ENDS: DemoRequestScenario[] = [
     summary: 'Mua và cấp khóa Visio K4 theo tài khoản (license_keys ASSIGNED #2).',
   }),
   r({
+    key: 'R58',
+    requester: 'NV-ITA1',
+    plan: 'gws-business-standard',
+    termMonths: null,
+    target: 'COMPLETED',
+    grant: 'POOL',
+    reason: 'Quản trị Google Workspace và kiểm tra quyền truy cập tài liệu dùng chung.',
+    summary: 'Cấp từ kho cho quản trị viên ITO; đối chiếu quyền Microsoft 365 đang giữ.',
+  }),
+  r({
+    key: 'R59',
+    requester: 'NV-ITA2',
+    plan: 'gws-business-standard',
+    termMonths: null,
+    target: 'COMPLETED',
+    grant: 'POOL',
+    reason: 'Quản lý nhóm thư và hỗ trợ khôi phục quyền truy cập Google Workspace.',
+    summary: 'Cấp từ kho cho quản trị viên ITO.',
+  }),
+  r({
     key: 'R53',
     requester: 'NV-ITO1',
     plan: 'jira-standard',
     termMonths: null,
-    target: 'WAITING_CONTROLLED',
+    target: 'PENDING',
     closedBySystem: 'SYSTEM_BENEFICIARY_TRANSFERRED',
     reason: 'Theo dõi đầu việc vận hành và lỗi hệ thống nội bộ trên bảng công việc chung.',
     summary:
-      'Phòng ITO không có trưởng phòng nên chờ Finance; điều chuyển sang ENG hiệu lực hôm nay đóng Request (SYSTEM_BENEFICIARY_TRANSFERRED).',
+      'Chờ trưởng phòng ITO duyệt; điều chuyển sang ENG hiệu lực hôm nay đóng Request (SYSTEM_BENEFICIARY_TRANSFERRED).',
   }),
 ];
 

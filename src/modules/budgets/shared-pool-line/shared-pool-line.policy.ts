@@ -17,15 +17,18 @@ export interface HeldSeatInterval {
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
   roleRight?: true;
+  emergencySeat?: true;
 }
 
 export interface PoolPeriodMonthCost {
   paidMinor: bigint | null;
   idleCostMinor: bigint | null;
   roleRightMinor: bigint | null;
+  emergencySeatMinor: bigint | null;
   paidSeatDays: bigint;
   heldSeatDays: bigint;
   roleRightSeatDays: bigint;
+  emergencySeatSeatDays: bigint;
   idleSeatDays: bigint;
   daysInMonth: number;
   daysPaid: number;
@@ -185,6 +188,14 @@ export function poolPeriodMonthCost(
     period,
   );
   const { paidSeatDays, missingQuantity } = resolvePaidSeatDays(period, activeDates);
+  const idleSeatDays = paidSeatDays > heldSeatDays ? paidSeatDays - heldSeatDays : 0n;
+  const ordinaryHeld = heldSeatDaysOf(
+    seats.filter((seat) => !seat.emergencySeat),
+    month,
+    period,
+  );
+  const idleBase = paidSeatDays > ordinaryHeld ? paidSeatDays - ordinaryHeld : 0n;
+  const emergencySeatSeatDays = idleBase - idleSeatDays;
   const flags: PoolLineFlag[] = [];
   if (period.monthlyPriceMinor === null) flags.push('NO_PRICE');
   if (missingQuantity) flags.push('NO_QUANTITY');
@@ -194,9 +205,11 @@ export function poolPeriodMonthCost(
       paidMinor: null,
       idleCostMinor: null,
       roleRightMinor: null,
+      emergencySeatMinor: null,
       paidSeatDays: 0n,
       heldSeatDays,
       roleRightSeatDays,
+      emergencySeatSeatDays,
       idleSeatDays: 0n,
       daysInMonth,
       daysPaid,
@@ -205,15 +218,17 @@ export function poolPeriodMonthCost(
   }
 
   const monthly = period.monthlyPriceMinor as bigint;
-  const idleSeatDays = paidSeatDays > heldSeatDays ? paidSeatDays - heldSeatDays : 0n;
+  const idleCostMinor = roundHalfAway(idleSeatDays * monthly, BigInt(daysInMonth));
 
   return {
     paidMinor: roundHalfAway(paidSeatDays * monthly, BigInt(daysInMonth)),
-    idleCostMinor: roundHalfAway(idleSeatDays * monthly, BigInt(daysInMonth)),
+    idleCostMinor,
     roleRightMinor: roundHalfAway(roleRightSeatDays * monthly, BigInt(daysInMonth)),
+    emergencySeatMinor: roundHalfAway(idleBase * monthly, BigInt(daysInMonth)) - idleCostMinor,
     paidSeatDays,
     heldSeatDays,
     roleRightSeatDays,
+    emergencySeatSeatDays,
     idleSeatDays,
     daysInMonth,
     daysPaid,
@@ -240,6 +255,7 @@ export function isEligiblePoolPeriod(record: {
 export function unallocatedMinorOf(input: {
   idleCostMinor: bigint | null;
   roleRightMinor: bigint | null;
+  emergencySeatMinor?: bigint | null;
   invoicedMinor?: bigint;
   allocatedMinor?: bigint;
   invoiceVarianceMinor?: bigint;
@@ -250,6 +266,7 @@ export function unallocatedMinorOf(input: {
   return (
     (input.idleCostMinor ?? 0n) +
     (input.roleRightMinor ?? 0n) +
+    (input.emergencySeatMinor ?? 0n) +
     (input.invoiceVarianceMinor ?? 0n) +
     (input.invoiceVarianceInReviewMinor ?? 0n) +
     (input.deviceLotPurchasesMinor ?? 0n) +

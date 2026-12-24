@@ -48,6 +48,10 @@ describe('the answers of the workspace routes', () => {
       [
         'ADMINS_TOO_FEW',
         'ADMIN_NOT_IT_ADMIN',
+        'EMERGENCY_LINE_FULL',
+        'EMERGENCY_LINE_NOT_FOUND',
+        'EMERGENCY_LINE_NOT_SERVING',
+        'EMERGENCY_LINE_WITHOUT_SEAT',
         'LIMIT_EXCEEDED',
         'NAME_TAKEN',
         'NOT_FOUND',

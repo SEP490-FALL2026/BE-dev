@@ -60,6 +60,7 @@ async function continuePool(previousSubscriptionId: string, target: number): Pro
       lockedAt: new Date('2026-08-30T10:00:00Z'),
     });
     return periods.recordNextPeriod(tx, actor, {
+      carrySeats: [],
       previousSubscriptionId,
       lines: [{ previousLineId: previous.id, quantity: 20 }],
       billingCycle: 'MONTHLY',

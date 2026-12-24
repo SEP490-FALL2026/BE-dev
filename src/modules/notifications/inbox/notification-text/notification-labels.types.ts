@@ -261,6 +261,7 @@ export const CODE_LABELS = {
       IT_ADMIN_IN_CHARGE: { vi: 'IT Admin phụ trách phòng', en: 'IT Admin in charge of a department' },
       DEPARTMENT_HEAD: { vi: 'trưởng phòng', en: 'department head' },
       WORKSPACE_OWNER: { vi: 'chủ workspace', en: 'workspace owner' },
+      EMERGENCY_ACCOUNT_HOLDER: { vi: 'người giữ tài khoản quản trị khẩn cấp', en: 'emergency admin account holder' },
     },
   },
   IT_ADMIN_HANDOVER_PENDING: {

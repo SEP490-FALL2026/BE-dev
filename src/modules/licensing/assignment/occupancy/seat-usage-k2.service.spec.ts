@@ -39,6 +39,7 @@ describe('SubscriptionSeatUsageService K2 lines (DL-2, W3-15)', () => {
     const catalog = {
       findSeatTarget: jest.fn().mockResolvedValue(k2Target),
       getSubscriptionServingLineIds,
+      emergencySeatsOn: jest.fn().mockResolvedValue(new Map()),
     } as unknown as CatalogApi;
     const lots = { findLot: jest.fn() } as unknown as LicenseLotApi;
     const seatsOnDays = jest.fn().mockResolvedValue(
@@ -78,6 +79,7 @@ describe('SubscriptionSeatUsageService K2 lines (DL-2, W3-15)', () => {
       { businessToday: jest.fn().mockResolvedValue('2026-11-21') } as unknown as OrganizationReadApi,
       {
         findSeatTarget: jest.fn().mockResolvedValue(k2Target),
+        emergencySeatsOn: jest.fn().mockResolvedValue(new Map()),
         getSubscriptionServingLineIds: jest.fn().mockResolvedValue({ hasLines: true, servingLineIds: [] }),
       } as unknown as CatalogApi,
       { findLot: jest.fn() } as unknown as LicenseLotApi,
@@ -101,6 +103,7 @@ describe('SubscriptionSeatUsageService K2 lines (DL-2, W3-15)', () => {
       { businessToday: jest.fn().mockResolvedValue('2026-11-21') } as unknown as OrganizationReadApi,
       {
         findSeatTarget: jest.fn().mockResolvedValue({ ...k2Target, purchasedQuantity: null }),
+        emergencySeatsOn: jest.fn().mockResolvedValue(new Map()),
         getSubscriptionServingLineIds: jest.fn().mockResolvedValue({ hasLines: true, servingLineIds: ['line-1'] }),
       } as unknown as CatalogApi,
       { findLot: jest.fn() } as unknown as LicenseLotApi,

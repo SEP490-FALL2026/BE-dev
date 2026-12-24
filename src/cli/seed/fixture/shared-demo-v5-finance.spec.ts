@@ -38,21 +38,23 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
 
   it('gives one approved budget of the year per cost centre, with the amounts of SEED-TABLE §2', () => {
     const base = (dept: string) => F.budgets.find((b) => b.department === dept)!.base;
-    expect(F.budgets).toHaveLength(4);
+    expect(F.budgets).toHaveLength(5);
     expect(base('ENG')).toBe('90000000');
     expect(base('DES')).toBe('52000000');
     expect(base('FIN')).toBe('14000000');
     expect(base('ITO')).toBe('25000000');
+    expect(base('HCN')).toBe('12000000');
   });
 
   // Kỳ Y+1: mọi phòng tính từ ghế đang giữ (`fromBaselineSeats`); dựng đủ DRAFT (2), SENT (2), CHANGES_REQUESTED (2) (VD-8).
-  it('opens the cycle of the next year (Y+1) with all four departments from baseline seats (2 CHANGES_REQUESTED_THEN_SENT, 2 DRAFT) and no cycle of Y+2', () => {
+  it('opens the cycle of the next year (Y+1) with all five departments from baseline seats (3 SENT, 1 DRAFT, 1 CHANGES_REQUESTED) and no cycle of Y+2', () => {
     expect(F.nextCycle.open).toBe(true);
     expect(F.nextYear.map((n) => [n.department, n.stage])).toEqual([
       ['ENG', 'SENT'],
       ['DES', 'SENT'],
       ['FIN', 'DRAFT'],
-      ['ITO', 'CHANGES_REQUESTED'],
+      ['ITO', 'SENT'],
+      ['HCN', 'CHANGES_REQUESTED'],
     ]);
     expect(F).not.toHaveProperty('afterNextCycle');
     for (const entry of F.nextYear) {
@@ -61,9 +63,9 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
     }
   });
 
-  it('builds ITO next year as CHANGES_REQUESTED from baseline seats (no head) and keeps current year ITO light GREEN', () => {
-    expect(F.nextYear.find((n) => n.department === 'ITO')).toMatchObject({
-      department: 'ITO',
+  it('builds HCN next year as CHANGES_REQUESTED from baseline seats (no head) and keeps current year ITO light GREEN', () => {
+    expect(F.nextYear.find((n) => n.department === 'HCN')).toMatchObject({
+      department: 'HCN',
       stage: 'CHANGES_REQUESTED',
       fromBaselineSeats: true,
     });

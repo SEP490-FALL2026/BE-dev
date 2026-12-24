@@ -40,6 +40,7 @@ describe('SubscriptionPeriodLinesService (P18 renewal close & continuation lines
     lines as unknown as SubscriptionLineRepo,
     seatLedger as unknown as SeatLedgerService,
     organization as unknown as OrganizationReadApi,
+    { endEmergencySeats: jest.fn().mockResolvedValue(undefined) } as never,
   );
 
   beforeEach(() => {

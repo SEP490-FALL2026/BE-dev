@@ -49,7 +49,11 @@ describe('ProvisioningGrantWriter MEMBERS K2 grant (W3-19 Ca 7)', () => {
           accountIdentifier: 'emp-1@corp.vn',
         }),
       } as unknown as ProvisioningHolderService,
-      { assertSeatTargetUsable: jest.fn(), createFromRequest } as unknown as AssignmentService,
+      {
+        assertSeatTargetUsable: jest.fn(),
+        createFromRequest,
+        lockForwardPeriods: jest.fn().mockResolvedValue(undefined),
+      } as unknown as AssignmentService,
       {
         lockSeatTarget: jest.fn().mockResolvedValue({
           kind: 'SUBSCRIPTION',

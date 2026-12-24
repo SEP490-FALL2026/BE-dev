@@ -69,6 +69,7 @@ function makeWriter(overrides: {
     {
       assertSeatTargetUsable: jest.fn(),
       createFromRequest,
+      lockForwardPeriods: jest.fn().mockResolvedValue(undefined),
     } as unknown as AssignmentService,
     {
       findSeatTarget: jest.fn().mockResolvedValue({ planId: 'plan-1', status: 'ACTIVE' }),
@@ -215,7 +216,11 @@ describe('ProvisioningGrantWriter.takeSeat (W3-18 K2 shortcut + K1 legacy)', () 
         personal: jest.fn().mockResolvedValue({ selfExecuted: null, kind: 'PERSONAL', employeeId: 'emp-1' }),
         service: jest.fn(),
       } as unknown as ProvisioningHolderService,
-      { assertSeatTargetUsable: jest.fn(), createFromRequest } as unknown as AssignmentService,
+      {
+        assertSeatTargetUsable: jest.fn(),
+        createFromRequest,
+        lockForwardPeriods: jest.fn().mockResolvedValue(undefined),
+      } as unknown as AssignmentService,
       { lockSeatTarget } as unknown as CatalogApi,
       {
         get: () => ({

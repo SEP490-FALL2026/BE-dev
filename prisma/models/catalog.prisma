@@ -583,6 +583,7 @@ model Workspace {
   admins             WorkspaceAdmin[]
   subscriptions      Subscription[]
   subscriptionLines  SubscriptionLine[]
+  emergencySeats     WorkspaceEmergencySeat[]
   licenseLots        LicenseLot[]
 
   @@unique([organizationId, vendorId, normalizedName])
@@ -602,6 +603,39 @@ model WorkspaceAdmin {
   @@id([workspaceId, employeeId])
   @@index([employeeId])
   @@map("workspace_admins")
+}
+
+enum EmergencySeatEndReason {
+  TURNED_OFF
+  ACCOUNT_REMOVED
+  LINE_CHANGED
+  MOVED_TO_NEXT_PERIOD
+  NO_NEXT_LINE
+  LINE_CLOSED
+  WORKSPACE_CHANGED
+}
+
+// The interval holds one seat. SQL migrations own the overlap and capacity checks.
+model WorkspaceEmergencySeat {
+  id                 String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String                  @map("organization_id") @db.Uuid
+  workspaceId        String                  @map("workspace_id") @db.Uuid
+  subscriptionLineId String                  @map("subscription_line_id") @db.Uuid
+  subscriptionId     String                  @map("subscription_id") @db.Uuid
+  planId             String                  @map("plan_id") @db.Uuid
+  validFrom          DateTime                @map("valid_from") @db.Date
+  validUntil         DateTime?               @map("valid_until") @db.Date
+  endReason          EmergencySeatEndReason? @map("end_reason")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  endedAt            DateTime?               @map("ended_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  line         SubscriptionLine @relation(fields: [subscriptionLineId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, planId, validFrom], map: "workspace_emergency_seats_pair_from_idx")
+  @@index([subscriptionLineId, validFrom])
+  @@map("workspace_emergency_seats")
 }
 
 // One line of a subscription period: a plan of seats of the workspace, its price per seat-month and the least seats of its tier (W3-15).
@@ -632,6 +666,7 @@ model SubscriptionLine {
   renewedByLine        SubscriptionLine?        @relation("SubscriptionLineRenewal")
   seatPurchases        SeatPurchase[]
   seatChanges          SeatChange[]
+  emergencySeats       WorkspaceEmergencySeat[]
   targets              SubscriptionLineTarget[]
   minimumTotalHolderOf SubscriptionRenewal[]    @relation("RenewalMinimumTotalHolder")
 

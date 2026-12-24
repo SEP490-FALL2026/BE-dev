@@ -26,14 +26,14 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   it('gives Microsoft 365 a recent row for every holder but the G3/G4/T2 cases (ITA2 and ITA3 never used, DESH idle 79 days, FIN1 idle 40 days, CEO idle 44 days, ENGH idle 46 days, DES2 long leave); ENG3, granted today, has none', () => {
     const holders = F.seats.filter((seat) => seat.subscription === 'm365').map((seat) => seat.holder);
     for (const code of holders) expect(rowOf('m365', code)).toBeDefined();
-    expect(rowOf('m365', 'NV-ITA2')?.lastActivityDaysAgo).toBeNull();
+    expect(rowOf('m365', 'NV-HCN1')?.lastActivityDaysAgo).toBeNull();
     expect(rowOf('m365', 'NV-ITA3')?.lastActivityDaysAgo).toBe(6);
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('m365', 'NV-FIN1')?.lastActivityDaysAgo).toBe(41);
     expect(rowOf('m365', 'NV-CEO')?.lastActivityDaysAgo).toBe(45);
     expect(rowOf('m365', 'NV-ENGH')?.lastActivityDaysAgo).toBe(47);
     for (const code of holders.filter(
-      (code) => !['NV-ITA2', 'NV-DESH', 'NV-FIN1', 'NV-CEO', 'NV-ENGH', 'NV-DES2'].includes(code),
+      (code) => !['NV-HCN1', 'NV-DESH', 'NV-FIN1', 'NV-CEO', 'NV-ENGH', 'NV-DES2'].includes(code),
     ))
       expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
     expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
@@ -50,7 +50,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   it('puts the long-idle seats at their tier (G4): FINH·Figma 95 days Action, DESH·Microsoft 365 79 Review, FIN1·Jira 65 Review', () => {
     // A row of N days ago is N - 1 days idle at the end of the window (yesterday); >= 90d while staying after startDate (D0-95).
     expect(rowOf('figma', 'NV-FINH')?.lastActivityDaysAgo).toBe(93);
-    expect(rowOf('figma', 'NV-ITA2')?.lastActivityDaysAgo).toBe(93);
+    expect(rowOf('figma', 'NV-HCN2')?.lastActivityDaysAgo).toBe(93);
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('jira', 'NV-FIN1')?.lastActivityDaysAgo).toBe(66);
   });
@@ -140,7 +140,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     expect(request('R53')).toMatchObject({
       requester: 'NV-ITO1',
       plan: 'jira-standard',
-      target: 'WAITING_CONTROLLED',
+      target: 'PENDING',
       closedBySystem: 'SYSTEM_BENEFICIARY_TRANSFERRED',
     });
     expect(F.requests.filter((candidate) => candidate.closedBySystem).map((candidate) => candidate.key)).toEqual([

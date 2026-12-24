@@ -92,6 +92,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   PlanWorkspaceProfile: 'catalog',
   PlanWorkspaceAdmin: 'catalog',
   Workspace: 'catalog',
+  WorkspaceEmergencySeat: 'catalog',
   WorkspaceAdmin: 'catalog',
   SubscriptionLine: 'catalog',
   SeatPurchase: 'catalog',
