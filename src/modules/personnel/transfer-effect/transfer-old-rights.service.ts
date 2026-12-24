@@ -23,11 +23,12 @@ function snapshotState(
   chain: readonly PersonalSeat[],
   today: BusinessDate,
 ): Pick<OldRightWire, 'state' | 'revocation'> {
-  const latestRevoking = chain
-    .filter((seat) => seat.revocation && seat.revocation.status !== 'COMPLETED')
-    .sort((left, right) => right.effectiveFrom.localeCompare(left.effectiveFrom))[0]?.revocation;
-  if (latestRevoking) {
-    return { state: 'REVOKING', revocation: { taskId: latestRevoking.taskId, status: latestRevoking.status } };
+  const latestFirst = [...chain].sort((left, right) => right.effectiveFrom.localeCompare(left.effectiveFrom));
+  const revocation =
+    latestFirst.find((seat) => seat.revocation && seat.revocation.status !== 'COMPLETED')?.revocation ??
+    latestFirst.find((seat) => seat.revocation?.status === 'COMPLETED')?.revocation;
+  if (revocation) {
+    return { state: 'REVOKING', revocation: { taskId: revocation.taskId, status: revocation.status } };
   }
   return {
     state: chain.some((seat) => seat.effectiveFrom <= today) ? 'HELD' : 'ENDED',

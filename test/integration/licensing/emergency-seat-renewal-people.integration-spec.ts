@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
 import type { DbTx } from '../../../src/infrastructure/database/transaction-runner';
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
@@ -7,6 +8,7 @@ import { TransferRevocationService } from '../../../src/modules/personnel/transf
 import type { ApiAccount } from '../../support/api-accounts';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
 import { insertPendingEvidence, insertProvisioningEvidenceFor } from '../../support/evidence-file';
+import { k1Checklist } from '../../support/k1-checklist';
 import { waitForLockShape } from '../../support/lock-wait';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -369,6 +371,157 @@ describe('emergency seat renewal people locks', () => {
     ).toEqual([]);
     expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
       oldRights: [{ assignmentId: original.id, state: 'ENDED', revocation: null }],
+    });
+  });
+
+  async function transferWithTwoRights(part: string, kind: 'K1' | 'K2') {
+    const source = await h.departmentWithHead(`P-V47-S-${part}`);
+    const destination = await h.departmentWithHead(`P-V47-D-${part}`);
+    const person = await h.worker(source.department, `V47-E-${part}`);
+    await h.setItAdminInCharge(destination.department, { employeeId: h.it1.employeeId, account: h.it1 });
+    const fixture = part === 'd' ? await emergencySeatFixture(h.ctx.sql, { rights: 0 }) : await fixtureFor(h.it1);
+    const other = await fixtureFor(h.it1);
+    const subscriptionId = kind === 'K1' ? await h.subscription(3, 'K1') : fixture.subscriptionId;
+    const planId = kind === 'K1' ? await h.planOf(subscriptionId) : fixture.planId;
+    await fixture.world.seat(subscriptionId, planId, person.employeeId, JAN_01);
+    await other.world.seat(other.subscriptionId, other.planId, person.employeeId, JAN_01);
+    const {
+      rows: [original],
+    } = await h.ctx.sql.query<{ id: string }>(
+      'SELECT id FROM license_assignments WHERE subscription_id = $1 AND employee_id = $2',
+      [subscriptionId, person.employeeId],
+    );
+    return { fixture, person, original, destination };
+  }
+
+  it.each([
+    ['a', 'K1', 'REVOKING'],
+    ['b', 'K2', 'REVOKING'],
+    ['c', 'K1', 'ENDED'],
+  ] as const)('VD-47(%s) reads a completed revocation in the transfer snapshot', async (part, kind, state) => {
+    const { fixture, person, original, destination } = await transferWithTwoRights(part, kind);
+    if (kind === 'K2') {
+      pretendBusinessToday(h.ctx.app, MANUAL_DAY);
+      const renew = await recorder(fixture, h.it1, 2);
+      expect((await renew()).status).toBe(201);
+    }
+    const effectiveOn = '2027-12-06';
+    const sweepDay = '2027-12-07';
+    pretendBusinessToday(h.ctx.app, effectiveOn);
+    const transfer = await h.moveToday(person, destination.department, { effectiveOn });
+    pretendBusinessToday(h.ctx.app, sweepDay);
+    await h.ctx.app.get(TransferRevocationService).sweep(atNoon(sweepDay));
+    const { rows: tasks } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT t.id FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+         JOIN provisioning_task_reasons r ON r.task_id = t.id
+        WHERE r.source = 'TRANSFER' AND r.reference_id = $1 AND
+          ((a.id = $2 AND $3 = 'K1') OR (a.predecessor_id = $2 AND $3 = 'K2'))`,
+      [transfer.id, original.id, kind],
+    );
+    expect(tasks).toHaveLength(1);
+    const taskId = tasks[0].id;
+    const paidThroughOn = addDays(sweepDay, 30);
+    await h.claim(taskId).expect(200);
+    await h
+      .revoked(taskId, {
+        evidence: 'Revocation completed',
+        evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)],
+        ...(kind === 'K1'
+          ? {
+              completion: 'RENEWAL_CANCELLED',
+              paidThroughOn,
+              accessState: 'UNTIL_PAID_END',
+              k1Checklist: k1Checklist('STILL_EMPLOYED', 'Checklist completed'),
+            }
+          : { completion: 'ACCOUNT_REMOVED' }),
+      })
+      .expect(200);
+    if (part === 'c') pretendBusinessToday(h.ctx.app, addDays(paidThroughOn, 1));
+
+    const right = {
+      assignmentId: original.id,
+      state,
+      revocation: state === 'ENDED' ? null : { taskId, status: 'COMPLETED' },
+    };
+    expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
+      oldRights: expect.arrayContaining([expect.objectContaining(right)]),
+    });
+    if (part === 'a') {
+      const mine = await request(h.server())
+        .get('/api/v1/me/department-transfer')
+        .set(h.as(person.account))
+        .expect(200);
+      expect(h.dataOf(mine)).toMatchObject({ rights: expect.arrayContaining([expect.objectContaining(right)]) });
+    }
+  });
+
+  it('VD-47(d) selects the open revocation of the latest renewal link', async () => {
+    const { fixture, person, original, destination } = await transferWithTwoRights('d', 'K2');
+    pretendBusinessToday(h.ctx.app, MANUAL_DAY);
+    const transfer = await h.moveToday(person, destination.department, { effectiveOn: MANUAL_DAY });
+    let predecessorId = original.id;
+    let subscriptionId = fixture.subscriptionId;
+    let lineId = fixture.lineId;
+    let latestTaskId: string | undefined;
+    for (const [startDate, endDate] of [
+      [NEXT_START, '2028-12-31'],
+      ['2029-01-01', '2029-12-31'],
+    ]) {
+      await h.ctx.sql.query("UPDATE subscription_lines SET closed_on = $2, closed_reason = 'RENEWED' WHERE id = $1", [
+        lineId,
+        addDays(startDate, -1),
+      ]);
+      subscriptionId = await fixture.world.period(fixture.planId, fixture.workspaceId, {
+        renewedFromId: subscriptionId,
+        startDate,
+        endDate,
+      });
+      lineId = await fixture.world.line(subscriptionId, fixture.workspaceId, fixture.planId, {
+        ledgerOpenedOn: startDate,
+        renewedFromLineId: lineId,
+      });
+      await fixture.world.adjust(lineId, startDate, 5);
+      await h.ctx.sql.query('UPDATE license_assignments SET valid_until = $2 WHERE id = $1', [
+        predecessorId,
+        startDate,
+      ]);
+      const {
+        rows: [link],
+      } = await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO license_assignments (
+           id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+           normalized_account_identifier, valid_from, valid_from_basis, predecessor_id, created_by_app_user_id
+         )
+         SELECT gen_random_uuid(), organization_id, kind, 'RENEWAL_CARRY', plan_id, $2, employee_id,
+                account_identifier, normalized_account_identifier, valid_until, 'ACTUAL', id, created_by_app_user_id
+           FROM license_assignments WHERE id = $1 RETURNING id`,
+        [predecessorId, subscriptionId],
+      );
+      predecessorId = link.id;
+      const {
+        rows: [task],
+      } = await h.ctx.sql.query<{ id: string }>(
+        `WITH task AS (
+           INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, revocation_source,
+             max_attempts, created_by_app_user_id)
+           VALUES (gen_random_uuid(), $1, $2, 'REVOKE', 'MANUAL', 'TRANSFER', 4, $3) RETURNING id
+         )
+         INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role, reference_kind, reference_id)
+         SELECT gen_random_uuid(), id, 'TRANSFER', 'TRANSFER_PROCESS', 'DEPARTMENT_TRANSFER', $4 FROM task
+         RETURNING task_id AS id`,
+        [h.seed.organizationId, link.id, h.it1.appUserId, transfer.id],
+      );
+      latestTaskId = task.id;
+    }
+    expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
+      oldRights: expect.arrayContaining([
+        expect.objectContaining({
+          assignmentId: original.id,
+          state: 'REVOKING',
+          revocation: { taskId: latestTaskId, status: 'QUEUED' },
+        }),
+      ]),
     });
   });
 });
