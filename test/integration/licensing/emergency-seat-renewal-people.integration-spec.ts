@@ -4,6 +4,7 @@ import type { DbTx } from '../../../src/infrastructure/database/transaction-runn
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
+import type { OldRightWire } from '../../../src/modules/personnel/transfer-effect/transfer-effect.dto';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
@@ -444,15 +445,15 @@ describe('emergency seat renewal people locks', () => {
       state,
       revocation: state === 'ENDED' ? null : { taskId, status: 'COMPLETED' },
     };
-    expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
-      oldRights: expect.arrayContaining([expect.objectContaining(right)]),
-    });
+    const detail = h.dataOf<{ oldRights: OldRightWire[] }>(await h.readTransfer(transfer.id, h.sa).expect(200));
+    expect(detail.oldRights.find((oldRight) => oldRight.assignmentId === original.id)).toMatchObject(right);
     if (part === 'a') {
       const mine = await request(h.server())
         .get('/api/v1/me/department-transfer')
         .set(h.as(person.account))
         .expect(200);
-      expect(h.dataOf(mine)).toMatchObject({ rights: expect.arrayContaining([expect.objectContaining(right)]) });
+      const personalView = h.dataOf<{ rights: OldRightWire[] }>(mine);
+      expect(personalView.rights.find((oldRight) => oldRight.assignmentId === original.id)).toMatchObject(right);
     }
   });
 
@@ -514,14 +515,10 @@ describe('emergency seat renewal people locks', () => {
       );
       latestTaskId = task.id;
     }
-    expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
-      oldRights: expect.arrayContaining([
-        expect.objectContaining({
-          assignmentId: original.id,
-          state: 'REVOKING',
-          revocation: { taskId: latestTaskId, status: 'QUEUED' },
-        }),
-      ]),
+    const detail = h.dataOf<{ oldRights: OldRightWire[] }>(await h.readTransfer(transfer.id, h.sa).expect(200));
+    expect(detail.oldRights.find((right) => right.assignmentId === original.id)).toMatchObject({
+      state: 'REVOKING',
+      revocation: { taskId: latestTaskId, status: 'QUEUED' },
     });
   });
 });

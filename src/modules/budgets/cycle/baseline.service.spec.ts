@@ -236,40 +236,29 @@ describe('BR-MF4-01 QĐ-103k: the line Unallocated - shared pool of the baseline
     ]);
   });
 
+  /** One plan on each period, priced and counted as the period is. */
+  const line = (
+    subscriptions: BaselineSubscription[],
+    held: Map<string, number>,
+    emergencyByPair = new Map<string, number>(),
+  ) => {
+    const facts = reading(subscriptions, held);
+    return sharedPoolLineOf(subscriptions, {
+      ...facts,
+      heldByPlan: facts.seatPlans,
+      emergencyByPair,
+      planIdsOf: (subscriptionId) =>
+        subscriptions.filter((one) => one.subscriptionId === subscriptionId).map((one) => one.planId),
+    });
+  };
+
   it('VD-50 excludes emergency seats on a period with a recorded successor from the total', () => {
     const old = subscription(1, { endDate: '2026-11-30', hasSuccessor: true });
     const next = subscription(2, { startDate: '2026-12-01' });
-    const periods = [old, next];
-    const facts = reading(periods, new Map());
-    const pool = sharedPoolLineOf(periods, {
-      ...facts,
-      heldByPlan: facts.seatPlans,
-      emergencyByPair: new Map([[`${old.subscriptionId}:${old.planId}`, 1]]),
-      planIdsOf: () => [old.planId],
-    });
+    const pool = line([old, next], new Map(), new Map([[`${old.subscriptionId}:${old.planId}`, 1]]));
 
     expect(pool.seatsEmergency).toBe(0);
   });
-
-  /** One plan on each period, priced and counted as the period is. */
-  const line = (subscriptions: BaselineSubscription[], held: Map<string, number>) =>
-    sharedPoolLineOf(subscriptions, {
-      year: 2027,
-      today: '2026-11-09',
-      heldByPlan: new Map(
-        subscriptions.map((one) => [one.subscriptionId, new Map([[one.planId, held.get(one.subscriptionId) ?? 0]])]),
-      ),
-      emergencyByPair: new Map(),
-      seatsOf: (subscriptionId) =>
-        subscriptions.find((one) => one.subscriptionId === subscriptionId)?.purchasedQuantity ?? null,
-      planIdsOf: (subscriptionId) =>
-        subscriptions.filter((one) => one.subscriptionId === subscriptionId).map((one) => one.planId),
-      priceOf: (subscriptionId) =>
-        subscriptions.find((one) => one.subscriptionId === subscriptionId)?.monthlyPriceMinor ?? null,
-      planFactsOf: (planId) => ({ planName: `Plan ${planId}`, applicationName: `App of ${planId}` }),
-      ending: new Set(),
-      format,
-    });
 
   it('holds the idle seats of the K2/K4 subscriptions at the same price reading as a department', () => {
     const figma = subscription(1, { purchasedQuantity: 10 });
