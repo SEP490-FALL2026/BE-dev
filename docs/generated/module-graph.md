@@ -136,7 +136,7 @@ flowchart BT
   personnel -->|14| catalog
   personnel -->|4| devices
   personnel -->|24| identity_access
-  personnel -->|33| licensing
+  personnel -->|34| licensing
   personnel -->|6| notifications
   personnel -->|6| operating_parameters
   personnel -->|104| organization
