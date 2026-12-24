@@ -146011,13 +146011,21 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false
                   },
+                  "emergencyAnnualCost": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "The known part of estimatedAnnualCost for emergency seats."
+                  },
                   "hasUnknownCost": { "type": "boolean" },
                   "seatsIdle": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "seatsEmergency": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                   "softwareTotal": {
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle seats."
+                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle or emergency seats."
                   },
                   "software": {
                     "maxItems": 50,
@@ -146049,7 +146057,20 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Bought and not held: the seats of the plan, each at the price of its own line."
+                          "description": "Seats of the plan left after personal rights and emergency occupancy."
+                        },
+                        "seatsEmergency": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "emergencyAnnualCost": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
+                          "description": "The part of estimatedAnnualCost for emergency seats; null when the price is unknown.",
+                          "nullable": true
                         },
                         "monthlyUnitPrice": {
                           "type": "object",
@@ -146064,7 +146085,7 @@
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
-                          "description": "Seats idle × monthly price × months running; null when the price is not known.",
+                          "description": "(Idle seats + emergency seats) × monthly price × months running; null when the price is unknown.",
                           "nullable": true
                         }
                       },
@@ -146076,16 +146097,27 @@
                         "seatsPurchased",
                         "seatsAssigned",
                         "seatsIdle",
+                        "seatsEmergency",
+                        "emergencyAnnualCost",
                         "monthlyUnitPrice",
                         "monthsRunning",
                         "estimatedAnnualCost"
                       ],
                       "additionalProperties": false
                     },
-                    "description": "One row for each (subscription, plan) of a K2/K4 period with idle seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
+                    "description": "One row for each (subscription, plan) of a K2/K4 period with idle or emergency seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
                   }
                 },
-                "required": ["line", "estimatedAnnualCost", "hasUnknownCost", "seatsIdle", "softwareTotal", "software"],
+                "required": [
+                  "line",
+                  "estimatedAnnualCost",
+                  "emergencyAnnualCost",
+                  "hasUnknownCost",
+                  "seatsIdle",
+                  "seatsEmergency",
+                  "softwareTotal",
+                  "software"
+                ],
                 "additionalProperties": false,
                 "description": "Unallocated — shared pool: the idle seats of the K2/K4 subscriptions, a line of the company in no department. Null when one department is asked for.",
                 "nullable": true
