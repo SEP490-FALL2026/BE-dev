@@ -569,5 +569,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-52 | Gói khẩn cấp: hủy cả thuê bao nhiều dòng khi số seat cần đã chốt nhưng không còn ai dùng | **Xét theo số hiện tại**, giống thuê bao một dòng. Bỏ riêng một dòng vẫn theo số đã chốt. SPEC §5.5-B. |
 | D24-53 | Gói khẩn cấp, GAP-7 và GAP-8 của Bảo | **Duyệt cả hai:** quá hạn năm mà còn Request mở thì từ chối hủy (409 `CANCEL_NOT_ALLOWED`); chọn tăng, giảm hoặc gia hạn mà mọi dòng bằng 0 thì từ chối (422 `QUANTITY_INVALID`). |
 | D24-54 | Tool 5A: còn bảy ca _Gỡ ghi danh_ sai khi tệp bị giữ hoặc chỉ đọc | **Sửa tận gốc bằng ba luật kiểm cuối** trong một lượt R6, không vá từng ca. SPEC-5A 0.9.14 §10.7. |
+| D25-1 | Tool 5A: tệp trạng thái bị chương trình khác giữ hoặc hỏng đúng lúc bấm _Gỡ ghi danh_ thì máy vẫn có thể thu lại sau đó | **Sửa tận gốc ở R7:** bấm _Gỡ_ là ghi cờ dừng vào binding trước tiên, không phụ thuộc các tệp trạng thái; thay cách của `D24-54`. SPEC-5A 0.9.15 §10.8. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
