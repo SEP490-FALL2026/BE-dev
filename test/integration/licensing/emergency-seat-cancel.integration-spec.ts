@@ -218,4 +218,88 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     if (quantity === 0) await expectEnded(seatId, 'NO_NEXT_LINE');
     else await expectCarried(subscriptionId, seatId);
   });
+
+  async function monthlyCancellation({ locked = false, otherRights = 0, singleLine = false } = {}) {
+    const fixture = await prepare();
+    const { workspaceId, subscriptionId, lineId, vendorId, world } = fixture;
+    await h.ctx.sql.query(
+      "UPDATE subscriptions SET billing_cycle = 'MONTHLY', commitment_term_months = 1 WHERE id = $1",
+      [subscriptionId],
+    );
+    if (locked) {
+      await h.ctx.sql.query(
+        `INSERT INTO subscription_line_targets
+           (subscription_line_id, renewal_on, seats_needed, target, locked_at, locked_by)
+         VALUES ($1, '2027-12-31', 3, 3, now(), 'SYSTEM')`,
+        [lineId],
+      );
+    }
+    const lines = [{ subscriptionLineId: lineId, quantity: 0 }];
+    if (!singleLine) {
+      const otherPlan = await world.plan(vendorId, 'Second plan');
+      const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: JAN_01 });
+      await world.adjust(otherLine, JAN_01, 2);
+      for (let index = 0; index < otherRights; index += 1) {
+        await world.seat(subscriptionId, otherPlan, await world.person(`V48-${index}`), JAN_01);
+      }
+      lines.push({ subscriptionLineId: otherLine, quantity: otherRights });
+    }
+    pretendBusinessToday(h.ctx.app, '2027-12-27');
+    return { ...fixture, lines };
+  }
+
+  it.each(['a', 'c', 'd'] as const)('VD-48(%s) records zero quantities for cancellation', async (part) => {
+    const locked = part === 'a';
+    const header = part === 'd';
+    const { subscriptionId, lineId, seatId, lines } = await monthlyCancellation({ locked, singleLine: header });
+    if (locked) {
+      expect(h.dataOf(await h.adjustment(subscriptionId).expect(200))).toMatchObject({
+        adjustment: { canCancel: true },
+      });
+    }
+    await h
+      .propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure, ...(header ? {} : { lines }) })
+      .expect(201);
+    const { rows } = await h.ctx.sql.query(
+      `SELECT seats_needed, target, recorded_quantity FROM subscription_line_targets
+        WHERE subscription_line_id = ANY($1::uuid[]) AND renewal_on = '2027-12-31'
+        ORDER BY (subscription_line_id = $2) DESC`,
+      [lines.map((line) => line.subscriptionLineId), lineId],
+    );
+    expect(rows).toEqual([
+      { seats_needed: locked ? 3 : 0, target: locked ? 3 : 0, recorded_quantity: 0 },
+      ...(!header ? [{ seats_needed: 0, target: 0, recorded_quantity: 0 }] : []),
+    ]);
+    if (locked) await expectEnded(seatId, 'LINE_CLOSED');
+  });
+
+  it('VD-48(b) refuses dropping only the line whose need is locked', async () => {
+    const { subscriptionId, lines } = await monthlyCancellation({ locked: true, otherRights: 2 });
+    const response = await h
+      .propose({
+        subscriptionId,
+        lines,
+        outcome: 'AS_DECIDED',
+        nextPeriod: {
+          ...nextTerm,
+          billingCycle: 'MONTHLY',
+          startDate: '2027-12-31',
+          endDate: '2028-01-30',
+          lines: [lines[0], { ...lines[1], monthlyUnitPrice: price }],
+        },
+      })
+      .expect(422);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.LINE_QUANTITY_NOT_TARGET');
+  });
+
+  it('VD-48(e) refuses whole-subscription cancellation while a request is open', async () => {
+    const { member } = await h.departmentWithHead('P-V48-E');
+    const { subscriptionId, planId, lines } = await monthlyCancellation({ locked: true });
+    await h.sent(member, planId, { termMonths: 1 });
+
+    const response = await h
+      .propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure, lines })
+      .expect(409);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+  });
 });

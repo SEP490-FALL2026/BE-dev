@@ -209,8 +209,10 @@ export function droppedLinesApplied(
   targets: readonly ComputedLineTarget[],
   byId: ReadonlyMap<string, number>,
 ): ComputedLineTarget[] {
+  const cancelsAllLines = targets.every((line) => byId.get(line.subscriptionLineId) === 0 && line.otherNeed === 0);
   return targets.map((line) =>
-    byId.get(line.subscriptionLineId) === 0 && line.otherNeed === 0 && line.need <= line.emergencySeats
+    cancelsAllLines ||
+    (byId.get(line.subscriptionLineId) === 0 && line.otherNeed === 0 && line.need <= line.emergencySeats)
       ? { ...line, need: 0, target: 0 }
       : line,
   );

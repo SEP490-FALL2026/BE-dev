@@ -254,7 +254,7 @@ export class RenewalRecordService {
     const lateSingle = lineCount === 1 && isLateAnnualProposal(adjustment, today);
     this.assertHeaderCount(counts, choice, quantity, lateSingle ? computedLines.lines[0] : null);
 
-    const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, quantity);
+    const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, choice, quantity);
 
     const minimumEvidenceRequired = !lateSingle && choice !== 'CANCEL' && counts.target > counts.seatsNeeded;
     return { adjustment, counts, choice, quantity, lineDecisions, minimumEvidenceRequired };
@@ -279,15 +279,17 @@ export class RenewalRecordService {
   private singleLineDecisions(
     servingLines: readonly { id: string }[],
     counts: SeatsNeededCounts,
+    choice: RenewalChoice,
     quantity: number | null,
   ): LineProposalDecision[] {
     if (servingLines.length !== 1) return [];
 
+    const cancelled = choice === 'CANCEL';
     return [
       {
         subscriptionLineId: servingLines[0].id,
-        seatsNeeded: counts.seatsNeeded,
-        target: counts.target,
+        seatsNeeded: cancelled ? 0 : counts.seatsNeeded,
+        target: cancelled ? 0 : counts.target,
         recordedQuantity: quantity ?? 0,
       },
     ];

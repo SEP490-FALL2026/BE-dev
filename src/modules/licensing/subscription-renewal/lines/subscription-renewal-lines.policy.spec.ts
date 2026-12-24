@@ -291,7 +291,7 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
     ['j', 1, 0, true],
   ] as const)(
     'VD-40(%s) validates a zero quantity against both locked and live need',
-    (_variant, need, otherNeed, drops) => {
+    (variant, need, otherNeed, drops) => {
       const target = {
         subscriptionLineId: 'line-std',
         planId: 'plan-std',
@@ -303,12 +303,27 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
         otherNeed,
         emergencySeats: 1,
       };
+      const retained = {
+        ...target,
+        subscriptionLineId: 'line-prm',
+        planId: 'plan-prm',
+        seatsToday: 2,
+        seatsAtDeadline: 2,
+        need: 2,
+        target: 2,
+        otherNeed: 2,
+        emergencySeats: 0,
+      };
+      const targets = variant === 'i' ? [target, retained] : [target];
       const verdict = validateProposeLines({
-        targets: [target],
+        targets,
         minimumSeatsTotal: null,
         adjustment: { commitment: 'ANNUAL', deadline: '2027-12-24' },
         today: '2027-12-05',
-        proposedLines: [{ subscriptionLineId: target.subscriptionLineId, quantity: 0 }],
+        proposedLines: targets.map((line) => ({
+          subscriptionLineId: line.subscriptionLineId,
+          quantity: line === retained ? 2 : 0,
+        })),
       });
 
       if (drops) {
