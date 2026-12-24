@@ -60,3 +60,9 @@ it('VD-33(b) maps exactly the emergency interval exclusion constraint', () => {
   const other = { code: '23P01', constraint: 'workspace_emergency_seats_no_overlap_other' };
   expect(emergencySeatWriteError(other)).toBe(other);
 });
+
+it('VD-46(e) maps the database capacity constraint from an interval insert', async () => {
+  const { writer, repo, input } = setup('K2', true);
+  repo.insert.mockRejectedValue({ code: '23514', constraint: 'workspace_emergency_seats_capacity' });
+  await expect(writer.applyChange({} as never, input)).rejects.toBeInstanceOf(EmergencyLineFullError);
+});

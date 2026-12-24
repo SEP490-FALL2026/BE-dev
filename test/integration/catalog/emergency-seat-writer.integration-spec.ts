@@ -139,6 +139,23 @@ describe('emergency seat workspace writer', () => {
     ]);
   });
 
+  it('VD-46(f) records the previous and new emergency lines in the workspace audit', async () => {
+    const { world, vendorId, subscriptionId, workspaceId, lineId } = await setup();
+    const replacement = await world.plan(vendorId, 'Replacement plan');
+    const replacementLine = await world.line(subscriptionId, workspaceId, replacement, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(replacementLine, JAN_01, 2);
+    await patch(workspaceId, { emergencyAccount: account(lineId) });
+    await patch(workspaceId, { emergencyAccount: account(replacementLine) });
+
+    const { rows } = await h.ctx.sql.query(
+      `SELECT "before"->>'emergencySeatLineId' AS "beforeLine", "after"->>'emergencySeatLineId' AS "afterLine"
+       FROM audit_events WHERE action = 'WORKSPACE.UPDATED' AND resource_id = $1
+         AND "before"->>'emergencySeatLineId' IS NOT NULL`,
+      [workspaceId],
+    );
+    expect(rows).toEqual([{ beforeLine: lineId, afterLine: replacementLine }]);
+  });
+
   it.each([
     ['a', false, undefined, 'TURNED_OFF', 'NOT_OCCUPYING'],
     ['b', false, null, 'ACCOUNT_REMOVED', null],

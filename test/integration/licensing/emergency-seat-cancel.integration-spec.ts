@@ -66,7 +66,7 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     expect(notice.rows).toEqual([]);
   }
 
-  it('VD-40(a) allows cancellation when only the emergency seat remains', async () => {
+  it('VD-40(a) and VD-16(a) allow one-step cancellation when only the emergency seat remains', async () => {
     const { subscriptionId, seatId } = await prepare();
     expect(h.dataOf<{ adjustment: unknown }>(await h.adjustment(subscriptionId).expect(200)).adjustment).toMatchObject({
       canCancel: true,
@@ -96,6 +96,31 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     const response = await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(409);
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
     expect(h.detailsOf(response)).toMatchObject({ seatsNeeded: 2, emergencySeats: 1 });
+  });
+
+  it('VD-14b refuses a line proposal that counts only the personal rights', async () => {
+    const { subscriptionId, workspaceId, lineId, vendorId, world } = await prepare(2);
+    const otherPlan = await world.plan(vendorId, 'Second plan');
+    const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(otherLine, JAN_01, 2);
+    const lines = [
+      { subscriptionLineId: lineId, quantity: 2 },
+      { subscriptionLineId: otherLine, quantity: 0 },
+    ];
+    const response = await h
+      .propose({
+        subscriptionId,
+        lines,
+        outcome: 'AS_DECIDED',
+        nextPeriod: { ...nextTerm, lines: [{ ...lines[0], monthlyUnitPrice: price }, lines[1]] },
+      })
+      .expect(422);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.LINE_QUANTITY_NOT_TARGET');
+    expect(h.detailsOf(response)).toEqual({ lines: [{ subscriptionLineId: lineId, target: 3, quantity: 2 }] });
+    const { rows } = await h.ctx.sql.query('SELECT id FROM subscription_renewals WHERE subscription_id = $1', [
+      subscriptionId,
+    ]);
+    expect(rows).toEqual([]);
   });
 
   it.each([

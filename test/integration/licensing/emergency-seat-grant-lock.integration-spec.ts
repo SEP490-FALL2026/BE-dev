@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { DbTx } from '../../../src/infrastructure/database/transaction-runner';
+import { SeatLedgerApi } from '../../../src/modules/catalog/public/seat-ledger.api';
 import { EmergencySeatRepo } from '../../../src/modules/catalog/workspace/emergency-seat/emergency-seat.repo';
 import { AssignmentService } from '../../../src/modules/licensing/assignment/assignment.service';
 import { JAN_01, JAN_10 } from '../../support/emergency-seat-db';
@@ -18,7 +19,7 @@ describe('granting and reserving an emergency seat with a successor already reco
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
 
-  async function prepare(successorFirst: boolean, nextSeats: number) {
+  async function prepare(successorFirst: boolean, nextSeats: number, recorded = true, previousSeats = 4) {
     pretendBusinessToday(h.ctx.app, JAN_10);
     const world = await lineWorld(h.ctx.sql);
     const { vendorId, workspaceId } = await world.vendor('Emergency lock');
@@ -26,30 +27,35 @@ describe('granting and reserving an emergency seat with a successor already reco
     const [lower, upper] = [randomUUID(), randomUUID()].sort();
     const previousId = await world.period(planId, workspaceId, {
       id: successorFirst ? upper : lower,
-      quantity: 4,
+      quantity: previousSeats,
       startDate: JAN_01,
       endDate: '2027-01-31',
     });
     const previousLine = await world.line(previousId, workspaceId, planId, { ledgerOpenedOn: JAN_01 });
-    await world.adjust(previousLine, JAN_01, 4);
+    await world.adjust(previousLine, JAN_01, previousSeats);
     for (const employee of [world.khoa, world.nam]) await world.seat(previousId, planId, employee, JAN_01);
-    await h.ctx.sql.query(
-      `UPDATE subscription_lines SET closed_on = '2027-01-31', closed_reason = 'RENEWED' WHERE id = $1`,
-      [previousLine],
-    );
-    const nextId = await world.period(planId, workspaceId, {
-      id: successorFirst ? lower : upper,
-      quantity: nextSeats,
-      startDate: NEXT,
-      endDate: '2027-12-31',
-      renewedFromId: previousId,
-    });
-    const nextLine = await world.line(nextId, workspaceId, planId, {
-      ledgerOpenedOn: NEXT,
-      renewedFromLineId: previousLine,
-    });
-    await world.adjust(nextLine, NEXT, nextSeats);
-    await carry(h, previousId, nextId, NEXT);
+    const nextId = successorFirst ? lower : upper;
+    const addSuccessor = async () => {
+      await h.ctx.sql.query(
+        `UPDATE subscription_lines SET closed_on = '2027-01-31', closed_reason = 'RENEWED' WHERE id = $1`,
+        [previousLine],
+      );
+      await world.period(planId, workspaceId, {
+        id: nextId,
+        quantity: nextSeats,
+        startDate: NEXT,
+        endDate: '2027-12-31',
+        renewedFromId: previousId,
+      });
+      const line = await world.line(nextId, workspaceId, planId, {
+        ledgerOpenedOn: NEXT,
+        renewedFromLineId: previousLine,
+      });
+      await world.adjust(line, NEXT, nextSeats);
+      await carry(h, previousId, nextId, NEXT);
+      return line;
+    };
+    const nextLine = recorded ? await addSuccessor() : null;
     await h.ctx.sql.query('UPDATE workspaces SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
       workspaceId,
       h.it1.employeeId,
@@ -58,7 +64,7 @@ describe('granting and reserving an emergency seat with a successor already reco
       [previousId, nextId],
       h.it1.employeeId,
     ]);
-    return { workspaceId, previousId, previousLine, nextId, nextLine, planId };
+    return { workspaceId, previousId, previousLine, nextId, nextLine, planId, addSuccessor };
   }
 
   async function choose(fixture: Awaited<ReturnType<typeof prepare>>) {
@@ -111,6 +117,71 @@ describe('granting and reserving an emergency seat with a successor already reco
     }
     return { holding, release };
   }
+
+  async function grantRequest(planId: string) {
+    const employeeId = await h.person(`E-${randomUUID().slice(0, 8)}`);
+    const requestId = h.gate.answer({
+      status: 'GRANTABLE',
+      seat: 'PERSONAL',
+      employeeId,
+      planId,
+      departmentId: h.seed.departmentId,
+      expectedEndDate: '2027-03-01',
+      termMonths: 2,
+      termBound: true,
+    });
+    return { employeeId, requestId };
+  }
+
+  it('VD-2(a) refuses an HTTP grant when the one remaining seat is reserved', async () => {
+    const fixture = await prepare(false, 3, false, 3);
+    expect((await choose(fixture)).status).toBe(200);
+    const { requestId, employeeId } = await grantRequest(fixture.planId);
+    const response = await h.grant({ requestId, subscriptionId: fixture.previousId }).expect(409);
+    expect(h.codeOf(response)).toBe('LICENSE_ASSIGNMENT.SEAT_CAPACITY');
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM license_assignments WHERE employee_id = $1', [employeeId])).rows,
+    ).toEqual([]);
+  });
+
+  it.each(['grant', 'patch'] as const)(
+    'VD-23(a) lets only one writer take the last seat with %s first',
+    async (first) => {
+      const fixture = await prepare(false, 3, false, 3);
+      const { requestId } = await grantRequest(fixture.planId);
+      const { holding, release } = holdFirst(first);
+      const grant = async () => h.grant({ requestId, subscriptionId: fixture.previousId });
+      const patch = () => choose(fixture);
+      const firstJob = first === 'grant' ? grant() : patch();
+      let secondJob: ReturnType<typeof patch> | undefined;
+      try {
+        const pid = await Promise.race([
+          holding,
+          firstJob.then(() => {
+            throw new Error('The first writer finished before locking the period');
+          }),
+        ]);
+        secondJob = first === 'grant' ? patch() : grant();
+        void secondJob.catch(() => undefined);
+        await waitForLockShape(h.ctx.sql, [], null, (row) => row.blockedBy.includes(pid), Date.now() + 4000, first);
+      } finally {
+        release();
+        await Promise.allSettled(secondJob ? [firstJob, secondJob] : [firstJob]);
+      }
+      const [winner, refused] = await Promise.all([firstJob, secondJob!]);
+      expect(winner.status).toBe(first === 'grant' ? 201 : 200);
+      expect(refused.status).toBe(409);
+      expect(h.codeOf(refused)).toBe(
+        first === 'grant' ? 'WORKSPACE.EMERGENCY_LINE_FULL' : 'LICENSE_ASSIGNMENT.SEAT_CAPACITY',
+      );
+      const { rows } = await h.ctx.sql.query(
+        `SELECT (SELECT count(*) FROM license_assignments WHERE subscription_id = $1)::int AS rights,
+              (SELECT count(*) FROM workspace_emergency_seats WHERE subscription_id = $1)::int AS reservations`,
+        [fixture.previousId],
+      );
+      expect(rows).toEqual(first === 'grant' ? [{ rights: 3, reservations: 0 }] : [{ rights: 2, reservations: 1 }]);
+    },
+  );
 
   it.each([
     ['a', 'grant', true],
@@ -213,4 +284,41 @@ describe('granting and reserving an emergency seat with a successor already reco
       ).toEqual(buys ? [{ subscription_line_id: fixture.nextLine, delta: 1 }] : []);
     },
   );
+
+  it('VD-34d retries the grant when a successor is recorded between probing and locking the source period', async () => {
+    const fixture = await prepare(true, 4, false);
+    const { previousId, nextId, planId } = fixture;
+    const employeeId = await h.person(`E-${randomUUID().slice(0, 8)}`);
+    const requestId = h.gate.answer({
+      status: 'GRANTABLE',
+      seat: 'PERSONAL',
+      employeeId,
+      planId,
+      departmentId: h.seed.departmentId,
+      expectedEndDate: '2027-03-01',
+      termMonths: 2,
+      termBound: true,
+    });
+    const ledger = h.ctx.app.get(SeatLedgerApi);
+    const acquire = ledger.lockPeriodsAndLines.bind(ledger);
+    const locks = jest.spyOn(ledger, 'lockPeriodsAndLines').mockImplementationOnce(async (tx, ids, lines) => {
+      expect(ids).toEqual([previousId]);
+      await fixture.addSuccessor();
+      return acquire(tx, ids, lines);
+    });
+    const response = await h.grant({ requestId, subscriptionId: previousId });
+    expect(response.status).toBe(201);
+    const attempts = locks.mock.calls;
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1][0]).not.toBe(attempts[0][0]);
+    expect([...attempts[1][1]].sort()).toEqual([previousId, nextId].sort());
+    const { rows } = await h.ctx.sql.query(
+      'SELECT subscription_id, source FROM license_assignments WHERE employee_id = $1 ORDER BY valid_from',
+      [employeeId],
+    );
+    expect(rows).toEqual([
+      { subscription_id: previousId, source: 'REQUEST' },
+      { subscription_id: nextId, source: 'RENEWAL_CARRY' },
+    ]);
+  });
 });

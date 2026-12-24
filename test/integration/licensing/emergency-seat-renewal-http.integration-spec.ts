@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuditApi } from '../../../src/modules/audit/public/audit.api';
+import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
 import { NotificationsApi } from '../../../src/modules/notifications/public/notifications.api';
 import { emergencySeatFixture, insertEmergencySeat } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -55,6 +56,9 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
     async (route, quantity) => {
       const fixture = await emergencySeatFixture(h.ctx.sql);
       const { subscriptionId } = fixture;
+      await h.ctx.sql.query('UPDATE license_assignments SET granted_on = valid_from WHERE subscription_id = $1', [
+        subscriptionId,
+      ]);
       const destination = await moveBeforeLateRenewal(fixture);
       const body = {
         outcome: quantity === 3 ? 'AS_DECIDED' : 'DIFFERENT',
@@ -93,6 +97,20 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
           end_reason: 'WORKSPACE_CHANGED',
         },
       ]);
+      if (quantity === 3) {
+        const {
+          rows: [line],
+        } = await h.ctx.sql.query<{ subscription_id: string; monthly: string }>(
+          `SELECT l.subscription_id, l.monthly_unit_price_minor::text AS monthly
+           FROM subscription_lines l JOIN subscriptions s ON s.id = l.subscription_id WHERE s.renewed_from_id = $1`,
+          [subscriptionId],
+        );
+        const [cost] = await h.ctx.app
+          .get(SharedPoolLineFactsService)
+          .reviewLinesOfMonth('2028-01-01', line.subscription_id);
+        expect(cost.emergencySeatMinor).toBe(0n);
+        expect((cost.idleCostMinor ?? 0n) + (cost.emergencySeatMinor ?? 0n)).toBe(BigInt(line.monthly));
+      }
     },
   );
 
@@ -138,6 +156,59 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
       { subscription_line_id: lineId, valid_until: '2028-01-01', end_reason: 'WORKSPACE_CHANGED' },
     ]);
   });
+
+  it.each([
+    ['VD-15e', true, true],
+    ['VD-16(b)', false, true],
+    ['VD-16(b) without a responsible IT Admin', false, false],
+  ] as const)(
+    '%s runs the actual renewal expiry job and updates the reservation',
+    async (_case, autoRenew, recipient) => {
+      const fixture = await emergencySeatFixture(h.ctx.sql);
+      const { subscriptionId, workspaceId } = fixture;
+      await h.ctx.sql.query(
+        `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, auto_renew = $3, billing_cycle = 'ANNUAL',
+          commitment_term_months = 12, renewal_date = '2028-01-01', notice_deadline = '2027-12-24' WHERE id = $1`,
+        [subscriptionId, h.it1.employeeId, autoRenew],
+      );
+      await h.ctx.sql.query('UPDATE workspaces SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+        workspaceId,
+        recipient ? h.it1.employeeId : null,
+      ]);
+      const {
+        rows: [seat],
+      } = await insertEmergencySeat(h.ctx.sql, fixture);
+      pretendBusinessToday(h.ctx.app, '2028-01-02');
+      expect(await h.sweepOn('2028-01-02')).toMatchObject({ failed: 0 });
+      const reservations = await h.ctx.sql.query(
+        `SELECT subscription_id, valid_from::text, valid_until::text, end_reason FROM workspace_emergency_seats
+       WHERE workspace_id = $1 ORDER BY valid_from`,
+        [workspaceId],
+      );
+      expect(reservations.rows).toEqual(
+        autoRenew
+          ? [
+              {
+                subscription_id: subscriptionId,
+                valid_from: '2027-01-10',
+                valid_until: '2028-01-01',
+                end_reason: 'MOVED_TO_NEXT_PERIOD',
+              },
+              { subscription_id: expect.any(String), valid_from: '2028-01-01', valid_until: null, end_reason: null },
+            ]
+          : [
+              {
+                subscription_id: subscriptionId,
+                valid_from: '2027-01-10',
+                valid_until: '2028-01-01',
+                end_reason: 'LINE_CLOSED',
+              },
+            ],
+      );
+      const notices = await h.ctx.sql.query('SELECT code FROM in_app_notifications WHERE event_key = $1', [seat.id]);
+      expect(notices.rows).toEqual(!autoRenew && recipient ? [{ code: 'WORKSPACE_EMERGENCY_SEAT_ENDED' }] : []);
+    },
+  );
 
   it('VD-14 reports emergency occupancy when recording a smaller next period without line inputs', async () => {
     pretendBusinessToday(h.ctx.app, '2027-12-05');

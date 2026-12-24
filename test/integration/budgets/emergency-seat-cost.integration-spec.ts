@@ -50,4 +50,18 @@ describe('emergency seats in shared-pool costs', () => {
       unallocatedMinor: 710_000n,
     });
   });
+
+  it('VD-46(a) includes a subscription with only emergency occupancy in monthly costs', async () => {
+    pretendBusinessToday(h.ctx.app, '2027-02-01');
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0 });
+    await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 310000 WHERE id = $1', [
+      fixture.lineId,
+    ]);
+    await insertEmergencySeat(h.ctx.sql, fixture);
+    const facts = h.ctx.app.get(SharedPoolLineFactsService);
+    const lines = await facts.reviewLinesOfMonth(JAN_01, fixture.subscriptionId);
+    expect(lines).toEqual([
+      expect.objectContaining({ subscriptionId: fixture.subscriptionId, emergencySeatMinor: 220_000n }),
+    ]);
+  });
 });

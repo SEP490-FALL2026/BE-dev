@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
 import { EmergencySeatRepo } from '../../../src/modules/catalog/workspace/emergency-seat/emergency-seat.repo';
+import { principalOf } from '../../support/builders/account.builder';
 import { emergencySeatFixture, JAN_01 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatHarness } from '../../support/seat-baseline-harness';
@@ -103,6 +106,56 @@ describe('emergency seat writer across recorded periods', () => {
     expect(await intervals(fixture.workspaceId)).toEqual([]);
   });
 
+  it('VD-34(c) ends the reservation at a successor without a matching plan', async () => {
+    const { world, vendorId, workspaceId, subscriptionId, lineId, planId } = await prepare();
+    await h.ctx.sql.query('UPDATE license_assignments SET valid_until = $2 WHERE subscription_id = $1', [
+      subscriptionId,
+      PRIOR_END,
+    ]);
+    await h.ctx.sql.query("UPDATE subscription_lines SET closed_on = $2, closed_reason = 'RENEWED' WHERE id = $1", [
+      lineId,
+      PRIOR_END,
+    ]);
+    const otherPlan = await world.plan(vendorId, 'Other successor plan');
+    const next = await world.period(planId, workspaceId, {
+      quantity: 3,
+      startDate: NEXT,
+      endDate: '2028-12-31',
+      renewedFromId: subscriptionId,
+    });
+    const otherLine = await world.line(next, workspaceId, otherPlan, { ledgerOpenedOn: NEXT });
+    await world.adjust(otherLine, NEXT, 3);
+
+    const response = await select(workspaceId, lineId, 200);
+    expect(h.dataOf(response)).toMatchObject({
+      emergencyAccount: { subscriptionLine: { occupiedThrough: PRIOR_END } },
+    });
+    expect(await intervals(workspaceId)).toEqual([{ line: lineId, from: TODAY, until: NEXT, reason: 'NO_NEXT_LINE' }]);
+  });
+
+  it('VD-34(e) reserves three contiguous segments through two recorded successors', async () => {
+    const fixture = await prepare();
+    const secondLine = await nextLine(fixture);
+    const {
+      rows: [second],
+    } = await h.ctx.sql.query<{ subscription_id: string }>(
+      'SELECT subscription_id FROM subscription_lines WHERE id = $1',
+      [secondLine],
+    );
+    const thirdStart = '2028-02-01';
+    const thirdLine = await nextLine(
+      { ...fixture, lineId: secondLine, subscriptionId: second.subscription_id },
+      { oldClose: '2028-01-31', nextStart: thirdStart },
+    );
+
+    await select(fixture.workspaceId, fixture.lineId, 200);
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: TODAY, until: NEXT, reason: 'MOVED_TO_NEXT_PERIOD' },
+      { line: secondLine, from: NEXT, until: thirdStart, reason: 'MOVED_TO_NEXT_PERIOD' },
+      { line: thirdLine, from: thirdStart, until: null, reason: null },
+    ]);
+  });
+
   it('VD-34c retries when a successor appears between reading and locking the chain', async () => {
     const fixture = await prepare();
     const repo = h.ctx.app.get(EmergencySeatRepo);
@@ -165,6 +218,36 @@ describe('emergency seat writer across recorded periods', () => {
     expect(await intervals(fixture.workspaceId)).toEqual([
       { line: fixture.lineId, from: TODAY, until: NEXT, reason: 'MOVED_TO_NEXT_PERIOD' },
       { line: next, from: NEXT, until: null, reason: null },
+    ]);
+  });
+
+  it('VD-34(k) choosing first gives the same continuous segments when a later renewal fills the boundary', async () => {
+    const fixture = await prepare();
+    const { subscriptionId, workspaceId, lineId, planId } = fixture;
+    await h.ctx.sql.query('UPDATE subscriptions SET end_date = $2 WHERE id = $1', [subscriptionId, '2027-12-20']);
+    await select(workspaceId, lineId, 200);
+    const catalog = h.ctx.app.get(SubscriptionPeriodApi);
+    const actor = await principalOf(h.ctx, h.it1.accessToken);
+    const next = await h.ctx.app.get(TransactionRunner).run(async (tx) => {
+      await catalog.lockPeriod(tx, subscriptionId);
+      return catalog.recordNextPeriod(tx, actor, {
+        previousSubscriptionId: subscriptionId,
+        billingCycle: 'MONTHLY',
+        startDate: NEXT,
+        endDate: '2028-12-31',
+        autoRenew: false,
+        allowsMidTermReduction: false,
+        lines: [{ previousLineId: lineId, quantity: 3, monthlyUnitPrice: { amount: '310000', currency: 'VND' } }],
+        carrySeats: [
+          { planId, from: NEXT, untilExclusive: null },
+          { planId, from: NEXT, untilExclusive: null },
+        ],
+      });
+    });
+    const [nextLineRecord] = await catalog.linesOfSubscription(next.subscriptionId);
+    expect(await intervals(workspaceId)).toEqual([
+      { line: lineId, from: TODAY, until: NEXT, reason: 'MOVED_TO_NEXT_PERIOD' },
+      { line: nextLineRecord.id, from: NEXT, until: null, reason: null },
     ]);
   });
 
