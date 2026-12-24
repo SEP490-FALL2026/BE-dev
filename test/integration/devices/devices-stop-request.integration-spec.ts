@@ -55,7 +55,8 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
     const person = await holder();
     const { device, token } = await h.collected(person, notice);
     const registrationId = device.registrationId as string;
-    const batch = h.usageBatch(h.today(), new Date());
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
+    const batch = h.usageBatch(h.today(), new Date(), acceptFromAt);
 
     const created = stopOf(await h.requestStop(person, registrationId).expect(201));
 
@@ -83,6 +84,7 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
     const person = await holder();
     const { device, token, credentialId } = await h.collected(person, notice);
     const registrationId = device.registrationId as string;
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
     const created = stopOf(await h.requestStop(person, registrationId).expect(201));
 
     // Nobody else works the department of the holder: another IT Admin is refused (QĐ-118d).
@@ -101,7 +103,7 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
     const row = await projection(registrationId);
     expect(row.acknowledged_from).toBeNull();
     expect(row.collection_stopped_at).not.toBeNull();
-    expect(h.codeOf(await h.sendUsage(token, h.usageBatch(h.today(), new Date())).expect(403))).toBe(
+    expect(h.codeOf(await h.sendUsage(token, h.usageBatch(h.today(), new Date(), acceptFromAt)).expect(403))).toBe(
       'DEVICE.COLLECTION_STOPPED',
     );
     expect(h.dataOf<SessionWire>(await h.session(token).expect(200)).state).toBe('COLLECTION_STOPPED');
@@ -262,26 +264,31 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
     const daysAgo = (days: number): string =>
       new Date(Date.parse(`${h.today()}T00:00:00.000Z`) - days * 86_400_000).toISOString().slice(0, 10);
     const tool = { tool: 'CODEX', coverage: 'PARTIAL', responses: 3, totalTokens: 900 };
-    const outcomes = async () =>
-      h
+    const outcomes = async () => {
+      const acceptFromAt = await h.sessionAcceptFromAt(token);
+
+      return h
         .dataOf<{ results: { date: string; outcome: string; reasonCode: string | null }[] }>(
           await h
             .sendUsage(token, {
               generatedAt: new Date().toISOString(),
+              acceptFromAt,
               days: [daysAgo(7), daysAgo(3), h.today()].map((date) => ({ date, tools: [tool] })),
             })
             .expect(200),
         )
         .results.map((result) => `${result.date}:${result.outcome}:${result.reasonCode}`);
+    };
     // The acknowledgement the holder gave long ago: the head of the chain goes back ten days.
     await sql().query(`UPDATE device_registrations SET acknowledged_from = now() - interval '10 days' WHERE id = $1`, [
       registrationId,
     ]);
+    const beforeStopAcceptFromAt = await h.sessionAcceptFromAt(token);
     const created = stopOf(await h.requestStop(person, registrationId).expect(201));
     await h.completeStop(created.id).expect(200);
-    expect(h.codeOf(await h.sendUsage(token, h.usageBatch(h.today(), new Date())).expect(403))).toBe(
-      'DEVICE.COLLECTION_STOPPED',
-    );
+    expect(
+      h.codeOf(await h.sendUsage(token, h.usageBatch(h.today(), new Date(), beforeStopAcceptFromAt)).expect(403)),
+    ).toBe('DEVICE.COLLECTION_STOPPED');
     // The stop happened five days ago, as far as the intake is concerned.
     await sql().query(
       `UPDATE device_registrations SET collection_stopped_at = now() - interval '5 days' WHERE id = $1`,

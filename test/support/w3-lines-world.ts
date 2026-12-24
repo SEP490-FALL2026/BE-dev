@@ -10,6 +10,7 @@ export function dayFromToday(offset: number): string {
 }
 
 export interface PeriodOptions {
+  id?: string;
   status?: 'ACTIVE' | 'DRAFT';
   startDate?: string | null;
   endDate?: string | null;
@@ -159,7 +160,7 @@ export async function lineWorld(sql: Client) {
 
   /** A period (a subscription) of a plan in a workspace; by default an active monthly one that began two months ago and ends in ten months. */
   const period = async (planId: string, workspaceId: string | null, options: PeriodOptions = {}): Promise<string> => {
-    const id = randomUUID();
+    const id = options.id ?? randomUUID();
     const status = options.status ?? 'ACTIVE';
     const startDate = options.startDate === undefined ? dayFromToday(-60) : options.startDate;
     const endDate = options.endDate === undefined ? dayFromToday(300) : options.endDate;

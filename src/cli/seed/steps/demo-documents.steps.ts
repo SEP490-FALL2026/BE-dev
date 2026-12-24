@@ -431,6 +431,7 @@ function historicalInvoiceSpecs(ctx: DemoRunContext): DemoInvoice[] {
   const targets: ReadonlyArray<{ subKey: string; offset: number }> = [
     { subKey: 'github', offset: -1 },
     { subKey: 'chatgpt', offset: -2 },
+    { subKey: 'google-workspace', offset: -2 },
   ];
   for (const { subKey, offset } of targets) {
     const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);

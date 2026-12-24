@@ -136,6 +136,7 @@ export const RENEWAL_ERROR_EXAMPLES = {
   }),
   CANCEL_NOT_ALLOWED: renewal('CANCEL_NOT_ALLOWED', {
     seatsNeeded: 8,
+    emergencySeats: 0,
     heldPastRenewal: 6,
     pendingContinuations: 1,
     approvedAwaitingGrant: 1,

@@ -199,24 +199,66 @@ describe('one department of the baseline', () => {
 });
 
 describe('BR-MF4-01 QĐ-103k: the line Unallocated - shared pool of the baseline', () => {
+  it.each([
+    ['a', 310_000n],
+    ['b', null],
+  ] as const)('VD-44(%s) splits emergency occupancy from idle while keeping the annual reserve', (_variant, price) => {
+    const period = subscription(1, { planId: 'standard' });
+    const emergencyByPair = new Map([[`${period.subscriptionId}:standard`, 1]]);
+    const facts = {
+      ...reading([period], new Map()),
+      heldByPlan: new Map([[period.subscriptionId, new Map([['standard', 2]])]]),
+      seatsOf: (_subscriptionId: string, planId: string) => (planId === 'standard' ? 3 : 2),
+      planIdsOf: () => ['standard', 'premium'],
+      priceOf: (_subscriptionId: string, planId: string) => (planId === 'standard' ? price : 200_000n),
+    };
+
+    const pool = sharedPoolLineOf([period], { ...facts, emergencyByPair });
+    const before = sharedPoolLineOf([period], { ...facts, emergencyByPair: new Map() });
+    const known = price !== null;
+    expect(pool).toMatchObject({
+      seatsIdle: 2,
+      seatsEmergency: 1,
+      hasUnknownCost: !known,
+      emergencyAnnualCost: format(known ? 3_720_000n : 0n),
+      estimatedAnnualCost: before.estimatedAnnualCost,
+    });
+    expect(pool.software).toMatchObject([
+      {
+        planId: 'standard',
+        seatsAssigned: 2,
+        seatsIdle: 0,
+        seatsEmergency: 1,
+        emergencyAnnualCost: known ? format(3_720_000n) : null,
+        estimatedAnnualCost: known ? format(3_720_000n) : null,
+      },
+      { planId: 'premium', seatsIdle: 2, seatsEmergency: 0, estimatedAnnualCost: format(4_800_000n) },
+    ]);
+  });
+
   /** One plan on each period, priced and counted as the period is. */
-  const line = (subscriptions: BaselineSubscription[], held: Map<string, number>) =>
-    sharedPoolLineOf(subscriptions, {
-      year: 2027,
-      today: '2026-11-09',
-      heldByPlan: new Map(
-        subscriptions.map((one) => [one.subscriptionId, new Map([[one.planId, held.get(one.subscriptionId) ?? 0]])]),
-      ),
-      seatsOf: (subscriptionId) =>
-        subscriptions.find((one) => one.subscriptionId === subscriptionId)?.purchasedQuantity ?? null,
+  const line = (
+    subscriptions: BaselineSubscription[],
+    held: Map<string, number>,
+    emergencyByPair = new Map<string, number>(),
+  ) => {
+    const facts = reading(subscriptions, held);
+    return sharedPoolLineOf(subscriptions, {
+      ...facts,
+      heldByPlan: facts.seatPlans,
+      emergencyByPair,
       planIdsOf: (subscriptionId) =>
         subscriptions.filter((one) => one.subscriptionId === subscriptionId).map((one) => one.planId),
-      priceOf: (subscriptionId) =>
-        subscriptions.find((one) => one.subscriptionId === subscriptionId)?.monthlyPriceMinor ?? null,
-      planFactsOf: (planId) => ({ planName: `Plan ${planId}`, applicationName: `App of ${planId}` }),
-      ending: new Set(),
-      format,
     });
+  };
+
+  it('VD-50 excludes emergency seats on a period with a recorded successor from the total', () => {
+    const old = subscription(1, { endDate: '2026-11-30', hasSuccessor: true });
+    const next = subscription(2, { startDate: '2026-12-01' });
+    const pool = line([old, next], new Map(), new Map([[`${old.subscriptionId}:${old.planId}`, 1]]));
+
+    expect(pool.seatsEmergency).toBe(0);
+  });
 
   it('holds the idle seats of the K2/K4 subscriptions at the same price reading as a department', () => {
     const figma = subscription(1, { purchasedQuantity: 10 });
@@ -248,6 +290,7 @@ describe('BR-MF4-01 QĐ-103k: the line Unallocated - shared pool of the baseline
     const pool = sharedPoolLineOf([period], {
       year: 2027,
       today: '2026-11-09',
+      emergencyByPair: new Map(),
       heldByPlan: new Map([
         [
           period.subscriptionId,

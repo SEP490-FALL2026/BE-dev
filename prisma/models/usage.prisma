@@ -87,7 +87,7 @@ model CollectorAllowlistEntry {
   @@map("collector_allowlist_entries")
 }
 
-// One row for each (registration, tool, day): the build made last wins, so several credentials of one registration merge.
+// One row for each (registration, tool, day): keeps the highest counts received (and strongest coverage on ties), so several credentials of one registration merge.
 model AiUsageDay {
   id             String        @id @default(uuid(7)) @db.Uuid
   organizationId String        @map("organization_id") @db.Uuid

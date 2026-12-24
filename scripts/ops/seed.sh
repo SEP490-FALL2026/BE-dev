@@ -99,7 +99,10 @@ STATE="$(field STATE)"
 if [ "$CHECK_CODE" -eq 3 ] && [ "$STATE" != NOT_MIGRATED ]; then refuse 'seed secrets or state refused before any change'; fi
 DO_RESET=0
 case "$CHECK_CODE:$STATE" in
-  0:EMPTY) ;;
+  0:EMPTY)
+    compose up -d --force-recreate api worker </dev/null || fail 'startup failed'
+    ready || fail 'API ready timeout'
+    PHASE=ready ;;
   3:NOT_MIGRATED)
     compose run --rm --no-deps -T migrate node node_modules/prisma/build/index.js migrate deploy </dev/null || fail 'migration failed'
     PHASE=migrated

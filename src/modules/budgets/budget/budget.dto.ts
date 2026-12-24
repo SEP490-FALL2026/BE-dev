@@ -414,6 +414,7 @@ const summaryTotalSchema = z.strictObject({
 const sharedPoolLinesSummarySchema = z.strictObject({
   idleCost: moneyView,
   roleRight: moneyView,
+  emergencySeat: moneyView,
   invoiceVariance: moneyView,
   invoiceVarianceInReview: moneyView,
   deviceLotPurchases: moneyView,

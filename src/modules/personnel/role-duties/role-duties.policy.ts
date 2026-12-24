@@ -11,6 +11,7 @@ export interface RoleFacts {
   headsDepartment: boolean;
   /** How many workspaces of K2 plans the person owns or administers. */
   workspaces: number;
+  emergencyAccounts: number;
 }
 
 /** The flags of a person, in the order of `ROLE_FLAGS`. */
@@ -22,6 +23,7 @@ export function flagsOf(facts: RoleFacts): RoleFlag[] {
     IT_ADMIN_IN_CHARGE: facts.itAdminDepartments > 0,
     DEPARTMENT_HEAD: facts.headsDepartment,
     WORKSPACE_OWNER: facts.workspaces > 0,
+    EMERGENCY_ACCOUNT_HOLDER: facts.emergencyAccounts > 0,
   };
 
   return ROLE_FLAGS.filter((flag) => held[flag]);

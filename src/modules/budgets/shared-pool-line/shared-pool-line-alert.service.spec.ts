@@ -15,6 +15,7 @@ const makeLine = (extra: Partial<SharedPoolLineDetail> = {}): SharedPoolLineDeta
   withoutCostCenterMinor: 0n,
   idleCostMinor: 1_000_000n,
   roleRightMinor: 0n,
+  emergencySeatMinor: 0n,
   idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
   invoiceVarianceMinor: 0n,
   invoiceVarianceInReviewMinor: 0n,

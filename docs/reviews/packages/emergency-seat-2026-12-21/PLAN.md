@@ -1,6 +1,6 @@
-# PLAN — Tài khoản quản trị khẩn cấp chiếm seat — bản 1.2 — 22/12/2026
+# PLAN — Tài khoản quản trị khẩn cấp chiếm seat — bản 1.3 — 23/12/2026
 
-> Đi cùng `SPEC.md` 0.9.2. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên `dev` `657c21167884de49c31ec08663d165c5287da033` (đã có làn S).
+> Đi cùng `SPEC.md` 0.9.3. **Lượt sửa R1: mục 7**, thay phần trước khi khác nhau. **SPEC thắng PLAN** về hành vi; PLAN chốt tệp, chữ ký, nơi đặt test và thứ tự. Đo trên `dev` `657c21167884de49c31ec08663d165c5287da033` (đã có làn S).
 
 **Mục tiêu:** seat của tài khoản khẩn cấp trừ đúng sức chứa, đi theo khi gia hạn, tính tiền vào kho dùng chung.
 
@@ -306,3 +306,62 @@ Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task gh
 | 1.0 | 22/12 | Bản đầu                                                                                                                                                                                                                                                                                                                                                                                     |
 | 1.1 | 22/12 | Theo `egm/13`: cửa của nhóm import, facade nhận id thuê bao, `RenewalPeopleLock` xác nhận bằng kỳ đã khóa, chữ ký chuyển kỳ / đóng dòng đủ dữ kiện, test cũ phải sửa, tách VD và MUT theo bước. Điều phối thêm: tránh vòng capability `workspace` ↔ `subscription-line`                                                                                                                     |
 | 1.2 | 22/12 | Theo `egm/14` → `16` và SPEC 0.9.2. H2 kiểm bằng hàm DB dùng chung với S3; recovery cho `role_flags`; `carrySeats` khai, dựng, truyền ở đâu và bảy tệp gọi; bỏ DTO gây vòng capability; `emergencySeatsOpen` cho T6; T2 lấy hợp cặp; job tự gia hạn dùng mốc của kỳ đã khóa; chỗ cho `employee.repo.ts`; trần 400 dòng; giao lại VD-2(a), 4(d), 8, 10, 14, 15b, 33(b); E7 theo bản seed thử |
+| 1.3 | 23/12 | Thêm mục 7 cho lượt sửa R1 theo SPEC 0.9.3 §5.4                                                                                                                                                                                                                                                                                                                                             |
+| 1.4 | 24/12 | Thêm mục 8 cho lượt sửa R2 theo SPEC 0.9.4 §5.5 |
+
+## 7. Lượt sửa R1
+
+Đo trên `feat/emergency-seat` `7f6e2b273`. Ký hiệu: `ES` = `src/modules/catalog/workspace/emergency-seat/`; `SR` = `src/modules/licensing/subscription-renewal/`. Không migration mới.
+
+### 7.1. Giao diện
+
+```ts
+// CatalogApi: đổi tên emergencySeatsOpen; khoảng mở + khoảng nối lại được (SPEC §5.4-B)
+emergencySeatsToCarry(subscriptionIds: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, number>>;
+
+// ES/emergency-seat.repo.ts, nội bộ nhóm: MỘT câu truy vấn giữ đủ bốn điều kiện nối lại; ba nơi dùng chung.
+// Module khác không import repo này; T6 đi qua CatalogApi như hiện nay.
+resumableSeats(scope: { lineIds: readonly string[] } | { subscriptionIds: readonly string[] } | { workspaceId: string }, tx?: DbTx): Promise<ResumableSeat[]>;
+insertReleaseMark(tx: DbTx, seat: ResumableSeat, reason: 'TURNED_OFF' | 'ACCOUNT_REMOVED' | 'WORKSPACE_CHANGED'): Promise<void>; // dấu bỏ chọn: khoảng rỗng
+
+// SR/seats-needed/renewal-seats-needed.policy.ts
+// SeatsNeededFacts (ở subscription-renewal.types.ts), SeatsNeededCounts thêm: emergencySeats: number — phần đã nằm trong heldPastRenewal
+cancelProblem(counts: Pick<SeatsNeededCounts, 'seatsNeeded' | 'emergencySeats' | 'activeSeatsToday' | 'openRequests'>): SeatsNeededProblem | null;
+
+// SR/lines/subscription-renewal-lines.policy.ts
+// validateProposeLines: nhận minimumSeatsTotal: number | null thay cho shortfall
+// LineNeedInputs thêm emergencySeats; ComputedLineTarget thêm:
+//   emergencySeats: number;  otherNeed: number   — nhu cầu khác đọc lúc ghi, KHÔNG bị bản mục tiêu đã khóa ghi đè
+droppedLinesApplied(targets: readonly ComputedLineTarget[], byId: ReadonlyMap<string, number>): ComputedLineTarget[]; // dòng được bỏ ⟹ need = target = 0
+
+// LicensingApi, RevocationViewService, AssignmentChainRepo (R1d): tx thành tùy chọn
+renewalCarryChainsOf(tx: DbTx | undefined, assignmentIds: readonly string[], employeeId: string): Promise<Map<string, string[]>>;
+```
+
+### 7.2. Task
+
+| Task | Tệp sửa | Test |
+| --- | --- | --- |
+| R1a | `ES/emergency-seat-renewal.service.ts` (`carryToNextPeriod`, `assertFits`), `ES/emergency-seat-writer.service.ts` (thứ tự `keepsSelection`), `docs/rules/database-business.md`, chú thích `workspace-responsible.service.ts`, `workspace-admins.service.ts`, `catalog/README.md`, mô tả 409 ở controller workspace | VD-42, VD-45 ở `emergency-seat-renewal`, `emergency-seat-writer` (integration) |
+| R1b | `SR/seats-needed/renewal-seats-needed.policy.ts`, `.service.ts`; `SR/lines/subscription-renewal-lines.policy.ts`, `…-lines-facts.service.ts`; `SR/record/renewal-record.policy.ts` (`countsRefusal`), `renewal-record.service.ts`; `SR/subscription-renewal.types.ts`, `subscription-renewal-seat.repo.ts` (hai nơi dựng `SeatsNeededFacts`), `subscription-renewal.dto.ts`, `subscription-renewal.mapper.ts`, `subscription-renewal.http-errors.ts` | VD-40: tệp mới `test/integration/licensing/emergency-seat-cancel.integration-spec.ts`; (h), (i) ở `subscription-renewal-lines.policy.spec.ts`; một ca HTTP |
+| R1c | `ES/emergency-seat.repo.ts`, `emergency-seat-facts.service.ts`, `emergency-seat-renewal.service.ts`, `emergency-seat-writer.service.ts` (`lockChange`); `catalog/subscription/subscription-change.service.ts` và đường `endSeatsOfMovedLines` (ghi dấu trước khi đổi workspace của kỳ); `catalog/public/catalog.api.ts`; hai nơi gọi ở R1b | VD-41, VD-41b: tệp mới `test/integration/licensing/emergency-seat-late-renewal.integration-spec.ts`; tranh khóa dùng `test/support/lock-wait.ts` |
+| R1d | `src/modules/personnel/transfer-effect/transfer-old-rights.service.ts`; `licensing/public/licensing.api.ts`, `licensing/provisioning/revocation-view.service.ts`, `licensing/seat-history/assignment-chain.repo.ts` (chữ ký) | VD-43: cạnh test điều chuyển hiện có |
+| R1e | `src/modules/budgets/cycle/baseline.policy.ts`, `baseline.service.ts`, `baseline-catalog-facts.service.ts`, `cycle.dto.ts`, `openapi.json` | VD-44: `baseline.service.spec.ts` và một ca HTTP |
+| R1f | Chỉ test; mã sản phẩm không đổi. Kèm bốn dòng "Job" và dòng "không có IT Admin phụ trách" ở mục 5 nếu chưa có test | VD ở bảng R1 của SPEC §11, VD-46, MUT-63 → MUT-67 |
+
+- `renewal-record.service.spec.ts` đã 397/400 dòng: ca mới sang tệp khác.
+- Các thư mục `SR` (gốc), `catalog/public`, `budgets/cycle` đủ 25 tệp: không thêm tệp mới ở đó.
+- Đổi import giữa capability ⟹ chạy thêm `pnpm arch:capabilities`; `pnpm check` không gọi lệnh này.
+- `BaselineService` đủ 8 dependency: đọc khoảng qua `BaselineCatalogFacts`, lớp này đã có `CatalogApi`.
+- R1f: VD đỏ trên mã hiện tại ⟹ dừng, ghi GAP, không sửa kỳ vọng.
+
+## 8. Lượt sửa R2
+
+Luật: SPEC 0.9.4 §5.5. Không migration. Không đổi DTO, không đổi `openapi.json`.
+
+| Task | Tệp và hàm | Test |
+| --- | --- | --- |
+| R2a | `personnel/transfer-effect/transfer-old-rights.service.ts`: `snapshotState` | VD-47 ở `emergency-seat-renewal-people` (integration); ca `K1` dựng như `completeRevocation` ở `transfer-effective-grants.integration-spec.ts` |
+| R2b | `SR/lines/subscription-renewal-lines.policy.ts`: `droppedLinesApplied`; `SR/record/renewal-record.service.ts`: `singleLineDecisions` | VD-48 ở `emergency-seat-cancel` (integration); sửa ca VD-40(i) ở `subscription-renewal-lines.policy.spec.ts` theo §5.5-B |
+| R2c | Chỉ test | VD-49 ở `emergency-seat-late-renewal` (integration, dùng `overlap` có sẵn); VD-50 ở `baseline.service.spec.ts` |
+| R2d | `ES/emergency-seat.repo.ts`: bỏ phạm vi `{ subscriptionIds }` của `ResumableScope` | `tsc`, test sẵn có |

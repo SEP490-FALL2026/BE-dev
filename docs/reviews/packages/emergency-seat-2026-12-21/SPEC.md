@@ -1,8 +1,8 @@
-# SPEC — Tài khoản quản trị khẩn cấp chiếm seat: trừ sức chứa — bản 0.9.2 — 22/12/2026
+# SPEC — Tài khoản quản trị khẩn cấp chiếm seat: trừ sức chứa — bản 0.9.4 — 24/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.2 — Sẵn sàng giao Bảo (22/12/2026).** Owner duyệt thiết kế (`D22-44`). PLAN 1.2 đã qua EGM đủ 7 vai và hai lượt đọc xác nhận: 0 Critical, mọi Required đã sửa (`egm/14` → `18`). Phần seed §8 đã chạy thử, ghép cả gói `seed-vps-timing-2026-12-22`: `seed-rerun` 20/20. Lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
+| Trạng thái | **0.9.4 — lượt sửa R2 sau review mã `89bfe4d97`: luật mới ở §5.5 (`D24-51` → `D24-53`).** Bản trước: **0.9.3 — lượt sửa R1 sau review mã `7f6e2b273`: luật mới gom ở §5.4; ô nào ghi "§5.4" thì theo §5.4 (`D23-10` → `D23-13`).** Bản 0.9.2: Owner duyệt thiết kế (`D22-44`). PLAN 1.2 đã qua EGM đủ 7 vai và hai lượt đọc xác nhận: 0 Critical, mọi Required đã sửa (`egm/14` → `18`). Phần seed §8 đã chạy thử, ghép cả gói `seed-vps-timing-2026-12-22`: `seed-rerun` 20/20. Lý do thiết kế ở `research/DESIGN-0.6-2026-12-22.md` (khác nhau thì theo SPEC này). |
 | Căn cứ | `QĐ-77d`; Owner `D21-10`, `D21-13`, `D21-14`, `D21-15`, `D22-5`, `D22-6`, `D22-7`, `D22-8`, `D22-9`, `D22-13`, `D22-17` → `D22-20`, `D22-22` → `D22-24` (BE `docs/reviews/coordinator/2026-12-13/DECISIONS.md`); đóng backlog 131, 144, 147 |
 | Bản đồ code | `research/CODE-MAP-OCCUPANCY-opus-2026-12-22.md` (mã `T1`…`T11`) |
 | Mã đối chiếu | BE `origin/dev` `657c21167` (đã có làn S Đợt 4, #296). Coder kiểm lại mọi trigger / hàm được nêu trên `dev` lúc bắt đầu — lệch ⟹ GAP (d) |
@@ -44,13 +44,13 @@
 | H1 | IT Admin phụ trách workspace chọn một dòng phục vụ của workspace; khoảng mở từ hôm nay; seat _Trống_ của dòng giảm 1 | `D21-10` |
 | H2 | Thiếu seat ở **bất kỳ ngày nào** của **bất kỳ đoạn nào** ⟹ 409 `WORKSPACE.EMERGENCY_LINE_FULL`, không ghi gì; không tự mua thêm seat | `D22-5`, `D22-17` |
 | H3 | Tắt chiếm seat, đổi dòng, bỏ chọn dòng, xóa tài khoản ⟹ khoảng kết thúc khi ghi (§3.3); không tác vụ thu hồi | `D21-13` |
-| H4 | Ghi kỳ kế ⟹ phần khoảng từ ngày bắt đầu kỳ kế chuyển sang dòng cùng gói của kỳ kế; kỳ kế không có dòng cùng gói hoặc là `DRAFT` ⟹ khoảng kết thúc, thông báo. Chọn dòng khi kỳ kế **đã ghi** ⟹ giữ seat ở kỳ hiện tại rồi tiếp sang dòng cùng gói của kỳ kế, cho kết quả như chọn trước khi ghi | `D21-14`, `D22-17` |
+| H4 | Ghi kỳ kế ⟹ phần khoảng từ ngày bắt đầu kỳ kế chuyển sang dòng cùng gói của kỳ kế; kỳ kế không có dòng cùng gói hoặc là `DRAFT` ⟹ khoảng kết thúc, thông báo. Chọn dòng khi kỳ kế **đã ghi** ⟹ giữ seat ở kỳ hiện tại rồi tiếp sang dòng cùng gói của kỳ kế, cho kết quả như chọn trước khi ghi. Kỳ cũ đã bị đánh dấu hết hạn rồi mới ghi kỳ kế ⟹ chỗ giữ seat được **nối lại** ở kỳ kế (§5.4-B) | `D21-14`, `D22-17`, `D23-11` |
 | H5 | Kỳ kế có dòng cùng gói nhưng thiếu seat cho (quyền mang sang + khoảng) ở **một ngày nào đó** ⟹ chặn ghi kỳ kế `EXCESS_NOT_REVOKED`, `details.emergencySeats`; đủ ở mọi ngày ⟹ cho ghi | `D22-9`, `D22-18` |
-| H6 | Dòng đóng (hủy, hết hạn không gia hạn, gỡ dòng), thuê bao đổi workspace ⟹ khoảng kết thúc, `LINE_NOT_CHOSEN`, thông báo | `D21-14` |
+| H6 | Dòng đóng (hủy, hết hạn không gia hạn, gỡ dòng), thuê bao đổi workspace ⟹ khoảng kết thúc, `LINE_NOT_CHOSEN`, thông báo. Khoảng **không chặn** việc hủy hay bỏ dòng khi dòng không còn nhu cầu nào khác (§5.4-A) | `D21-14`, `D23-10` |
 | H7 | Dữ liệu cũ `emergency_occupies_seat = true` chưa có khoảng ⟹ `LINE_NOT_CHOSEN`, chưa trừ | `D21-15` |
 | H8 | `PUT /plans/{id}/workspace-profile` không nhận dòng; khai chiếm seat qua route này ⟹ `LINE_NOT_CHOSEN`; đã có khoảng ⟹ giữ | `D22-7` |
 | H9 | Người giữ tài khoản khẩn cấp nghỉ việc / bị chặn / mất vai IT Admin ⟹ giữ khoảng; cờ `EMERGENCY_HOLDER_NOT_WORKING` ở workspace (cả ba ca); hồ sơ nghỉ việc và thông báo thêm vai `EMERGENCY_ACCOUNT_HOLDER`; không chặn đóng hồ sơ | `D22-6`, `D22-24`, `QĐ-110j` |
-| H10 | Tiền: seat-ngày khoảng × giá tháng của dòng / số ngày tháng, vào tiền kho dòng con `emergencySeat`; không tính cho phòng, không cam kết, không Request | `D21-10` |
+| H10 | Tiền: seat-ngày khoảng × giá tháng của dòng / số ngày tháng, vào tiền kho dòng con `emergencySeat`; không tính cho phòng, không cam kết, không Request. Số liệu nền ngân sách năm tách riêng seat này, không gọi là seat trống (§5.4-E) | `D21-10`, `D23-12` |
 | H11 | Chỉ `K2`; kỳ không có dòng không chọn được | `QĐ-77d`, `D21-10` |
 | H12 | Ghi kỳ kế hồi tố khi có quyền đổi tại chỗ được cấp sau ngày bắt đầu kỳ kế ⟹ quyền đó sang kỳ kế từ **ngày cấp thật**, ghi được bình thường | `D22-23` |
 | H13 | Ghi kỳ kế chạy song song với bàn giao IT Admin, điều chuyển hoặc nghỉ việc ⟹ không vòng chờ khóa; kỳ cũ và kỳ kế cùng gắn người phụ trách mới | `D22-19` |
@@ -90,7 +90,7 @@ Ba hàm `STABLE` do migration catalog tạo, ghi vào README module `catalog` (g
 
 - `emergency_seats_on(p_subscription_id uuid, p_plan_id uuid, p_day date) RETURNS bigint` — số khoảng không rỗng của cặp, `valid_from <= p_day AND (valid_until IS NULL OR p_day < valid_until)`.
 - `emergency_seat_start_days(p_subscription_ids uuid[], p_from date) RETURNS TABLE(subscription_id uuid, plan_id uuid, day date)` — `GREATEST(valid_from, p_from)` của các khoảng không rỗng chưa kết thúc trước `p_from`.
-- `emergency_seat_line_fits(p_line_id uuid, p_from date, p_until date, p_extra integer) RETURNS boolean` — một phép tính cho cả S3 và H2. Tập ngày = `p_from` ∪ `valid_from` của quyền, `valid_from` của khoảng và `effective_on` của `seat_changes` cùng dòng nằm trong `(p_from, p_until)` (`p_until` `NULL` ⟹ không giới hạn). Trả `true` khi ở **mọi** ngày `d`: `seats(d)` biết được và `quyền(d) + emergency_seats_on(d) + p_extra ≤ seats(d)`; `seats(d)` cùng CASE sổ / `period_seats` với S1. Hàm không khóa: bên gọi đã giữ dòng. Lý do đặt ở DB: `license_assignments` thuộc licensing, mã `catalog` không được đọc bảng đó.
+- `emergency_seat_line_fits(p_line_id uuid, p_from date, p_until date, p_extra integer) RETURNS boolean` — một phép tính cho cả S3 và H2. Tập ngày = `p_from` ∪ `valid_from` của quyền, `valid_from` của khoảng `effective_on` của `seat_changes` cùng dòng và `ledger_opened_on` của dòng (`D23-13`), lấy các ngày nằm trong `(p_from, p_until)` (`p_until` `NULL` ⟹ không giới hạn). Trả `true` khi ở **mọi** ngày `d`: `seats(d)` biết được và `quyền(d) + emergency_seats_on(d) + p_extra ≤ seats(d)`; `seats(d)` cùng CASE sổ / `period_seats` với S1. Hàm không khóa: bên gọi đã giữ dòng. Lý do đặt ở DB: `license_assignments` thuộc licensing, mã `catalog` không được đọc bảng đó.
 
 | # | Trigger | Đổi (chép nguyên văn bản mới nhất, chỉ thêm phần ghi) |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ Facade: thêm vào `CatalogApi` (`catalog/public/catalog.api.ts` — thư mục 
 
 - `emergencySeatsOn(subscriptionIds, day, tx?)` — số khoảng phủ ngày `day` mỗi cặp (thuê bao, gói);
 - `emergencySeatsNotEnded(subscriptionIds, day, tx?)` — số khoảng còn hiệu lực tại `day` (gồm khoảng bắt đầu sau `day`) mỗi cặp;
-- `emergencySeatsOpen(subscriptionIds, tx?)` — số khoảng **mở** (`valid_until IS NULL`) mỗi cặp, dùng cho T6; đoạn hữu hạn không tính;
+- `emergencySeatsToCarry(subscriptionIds, tx?)` (đổi tên từ `emergencySeatsOpen`) — số khoảng **mở** cộng số khoảng **nối lại được** (§5.4-B) mỗi cặp, dùng cho T6; đoạn hữu hạn khác không tính;
 - `emergencySeatIntervals(subscriptionIds | 'ALL', from, untilExclusive, tx?)` — các khoảng không rỗng giao `[from, untilExclusive)`, kèm `subscriptionLineId`, `subscriptionId`, `planId`.
 
 Ba hàm đếm nhận id thuê bao, không nhận cặp: cặp chỉ có khoảng, chưa có quyền nào, vẫn phải có trong kết quả.
@@ -215,10 +215,11 @@ Ba hàm đếm nhận id thuê bao, không nhận cặp: cặp chỉ có khoản
 | T1 | `seatsOfSubscriptions`, `seatsAndPlansOfSubscriptions` (qua T2) | như T2 | VD-1(c) |
 | T2 | `SharedPoolCapacityRepo` `occupancyOf*`, `occupancyWithPlansOfMany`, `occupancyOfPlan*` | **đỉnh từ hôm nay**: SQL thêm ngày từ `emergency_seat_start_days(...)` vào CTE `days` và cộng `emergency_seats_on(s, p, d)` vào đếm từng ngày — đỉnh tổng, không cộng hai đỉnh; phần "hôm nay theo cặp" cộng `emergency_seats_on(s, p, today)`; tập cặp là **hợp** của cặp có quyền và cặp có khoảng; đỉnh của cả thuê bao cộng mọi gói **cùng ngày** rồi mới lấy lớn nhất; `in_revocation` không cộng | VD-1(b), VD-28 |
 | T3 | `AssignmentRepo.countOccupying` ⟹ `/seat-usage` (`seat-usage-occupancy.service.ts`) | theo `asOf` ⟹ `emergencySeatsOn(asOf)` | VD-1(a) |
-| T6 | Nơi gọi `seatsNeededFactsByPlan` (`renewal-seats-needed.service.ts`, `subscription-renewal-lines-facts.service.ts`) | `heldPastRenewal` cộng `emergencySeatsOpen`; gói chỉ có khoảng cũng có trong kết quả; kỳ không có dòng không đổi | VD-19b |
+| T6 | Nơi gọi `seatsNeededFactsByPlan` (`renewal-seats-needed.service.ts`, `subscription-renewal-lines-facts.service.ts`) | `heldPastRenewal` cộng `emergencySeatsToCarry`; gói chỉ có khoảng cũng có trong kết quả; kỳ không có dòng không đổi; khi hủy / bỏ dòng theo §5.4-A | VD-19b, VD-40, VD-41(g) |
 | T7 | `assertCarryCapacity`, `assertPerLineCarryCapacity` | §5.1 | VD-14 |
 | T9 | `shared-pool-line.policy` `countHeldOnDay`, `trailingVacantDays`; `vacancyOf` | khoảng vào `held` (§7) | VD-10 |
 | T11 | `seat-baseline-rows.policy.ts` `occupiedOn` | `emergencySeatsOn` | VD-25 |
+| BL | `budgets/cycle/baseline.service.ts` `poolRowOf`, `sharedPoolLineOf` | §5.4-E | VD-44 |
 | KPI-4 | `kpi-missed-adjustment.service.ts` (`idleToday = seatsToday − heldToday`) | service ghép khoảng theo kỳ / gói vào `held` | VD-29 |
 
 `T4` `countSeatsOfSubscriptions`: không có bên gọi tại mốc ⟹ không đổi; có bên gọi mới sau rebase ⟹ GAP.
@@ -262,6 +263,76 @@ Ghi hồi tố: như carry hồi tố của quyền, seat-ngày giữ nguyên, c
 - Tiền, với `N` đã cấp và mang sang: bản ở kỳ cũ tính `[granted_on, carryStartOf)`, bản ở kỳ kế tính từ `carryStartOf`. Cấp sau `startDate` ⟹ hai mốc trùng nhau, kỳ cũ 0 seat-ngày. `L` mang sang chỉ khi còn hiệu lực tại `startDate`, tính `[startDate, granted_on)`.
 
 Không đổi: quyền cấp muộn thường (không phải đổi tại chỗ) và quyền bắt đầu từ `startDate` trở đi — hai điểm riêng của luồng gia hạn hồi tố, ghi backlog 148, 149.
+
+### 5.4. Lượt sửa R1 (23/12/2026)
+
+Review mã `7f6e2b273` tìm ra các ca dưới đây. Mục này thắng §3–§5 khi khác nhau.
+
+**A. Khoảng không chặn hủy hay bỏ dòng (`D23-10`).** Lỗi: thuê bao chỉ còn khoảng khẩn cấp ⟹ `target = 1` ⟹ hủy một bước nhận 409, bỏ dòng nhận 422, trái H6.
+
+- *Nhu cầu khác* của một dòng = `heldPastRenewal` (chưa cộng khoảng) + `pendingContinuations` + `approvedAwaitingGrant`, **đọc lúc ghi**, không lấy từ bản mục tiêu đã khóa.
+- **Hủy** (`cancelProblem`): cho khi tổng nhu cầu khác của các dòng = 0, `activeSeatsToday = 0`, `openRequests = 0`. Không xét `target`. `canCancel` ở API đọc theo cùng luật.
+- **Dòng gửi `quantity = 0`** (`validateProposeLines`, nhánh trước hạn): chấp nhận khi nhu cầu khác của dòng = 0 **và** `need` của dòng (kể cả `need` đã khóa) ≤ số khoảng của dòng. Khi đó, trước khi tính `shortfall` và so số lượng, coi dòng có `need = 0`, `target = 0`; `shortfall` tính lại từ các `target` mới. Một bộ mục tiêu đã chỉnh này dùng ở **cả ba** chỗ: so số lượng, lưu quyết định, đòi bằng chứng mức tối thiểu; `validateProposeLines` nhận `minimumSeatsTotal` thay cho `shortfall` tính sẵn. Dòng lưu `recordedQuantity = 0`; bản mục tiêu đã khóa trước đó giữ nguyên, chưa khóa thì khóa 0 / 0. Dòng gửi số khác 0 ⟹ như hiện nay. Nhánh trễ hạn theo năm (`REDUCTION_AFTER_DEADLINE`) không đổi; dòng có `target` đã khóa bằng 0 giữ hành vi hiện nay. `nextPeriod.lines` vẫn phải nêu cả dòng 0 như hiện nay.
+- Quyền kết thúc đúng ngày gia hạn không phải nhu cầu của kỳ kế (như hiện nay): bỏ dòng được, quyền ở lại dòng cũ tới hết ngày. Hủy vẫn đòi `activeSeatsToday = 0`.
+- **Muốn giữ seat khẩn cấp thì vẫn gia hạn được**: `target` khi gia hạn vẫn cộng khoảng, nên thuê bao chỉ còn khoảng có thể ghi kỳ kế 1 seat. `suggestedChoice` không đổi. Tự gia hạn không đổi.
+- Ghi xong, khoảng kết thúc theo §5.1, §5.2 (`LINE_CLOSED` khi hủy, `NO_NEXT_LINE` khi bỏ dòng) kèm thông báo.
+- API: `seatsNeeded.emergencySeats` (số nguyên ≥ 0, phần đã nằm trong `heldPastRenewal`) ở phản hồi đọc số seat cần; `emergencySeats` ở từng dòng cạnh `need`; `details.emergencySeats` ở `CANCEL_NOT_ALLOWED`.
+
+**B. Gia hạn trễ nối lại chỗ giữ seat (`D23-11`).** Lỗi: job đánh dấu hết hạn kết thúc khoảng `LINE_CLOSED`; IT ghi kỳ kế trễ thì quyền thường sang kỳ kế, khoảng thì mất.
+
+- **Khoảng nối lại được** của dòng `L`, workspace `W` — đủ mọi điều kiện (truy theo id dòng; không xét kỳ đã có kỳ kế hay chưa, vì hàng kỳ kế đã được chèn trước khi chuyển khoảng):
+  1. không rỗng, `end_reason = LINE_CLOSED`, `L.closed_reason = 'ENDED'`, `valid_until = L.closed_on + 1`;
+  2. `L.workspace_id = W`;
+  3. `W.emergency_occupies_seat = true` và `W.emergency_identity` khác `NULL`;
+  4. `W` không có khoảng nào khác, **kể cả rỗng**, có `valid_from ≥ valid_until` của khoảng này **và** `created_at` sau `created_at` của khoảng này (khoảng rỗng còn lại từ một lựa chọn cũ hơn không tính; người quản lý đã chọn lại sau đó thì theo lựa chọn mới).
+
+  Một truy vấn ở `EmergencySeatRepo` cho cả ghi kỳ kế, writer, `changeIn` và T6. Riêng T6 chỉ đếm khi kỳ của `L` **chưa có kỳ kế**: kỳ kế đã ghi mà bỏ dòng thì khoảng cũ không còn là nhu cầu.
+- **Dấu bỏ chọn.** Sau khi hết hạn, workspace không còn khoảng nào để kết thúc, nên việc người quản lý bỏ chọn không để lại dấu và chỗ giữ seat cũ có thể sống lại. Vì vậy, khi `W` đang có khoảng nối lại được mà người dùng gửi `occupiesSeat = false`, xóa tài khoản (kể cả qua PUT hồ sơ) hoặc `subscriptionLineId = null`: writer chèn một khoảng **rỗng** trên chính dòng `L`, `valid_from = valid_until` = `valid_until` của khoảng cũ, `ended_at = now()`, lý do `ACCOUNT_REMOVED` khi xóa tài khoản, còn lại `TURNED_OFF`. Điều kiện 4 khi đó sai vĩnh viễn, kể cả khi bật lại cờ sau này. Khoảng rỗng không chiếm seat ở mọi nơi đếm. Dòng **vắng** trong request và cờ vẫn bật ⟹ không ghi dấu; tắt cờ hoặc xóa tài khoản thì luôn ghi, dù dòng vắng. Đã có dấu ⟹ không còn khoảng nối lại được nên không ghi lần hai. `changeIn` cũng ghi dấu (`WORKSPACE_CHANGED`) cho khoảng nối lại được của các dòng bị chuyển, **trước** khi cập nhật workspace của kỳ: chuyển đi rồi chuyển về không nối lại. Chọn dòng khác ⟹ khoảng mới tự làm dấu.
+- **Ghi kỳ kế** (§5.1): đọc tập khoảng nối lại được **trước** khi rút ngắn hay chèn gì, gộp theo `id` với tập ở §5.1 bước 1 (một khoảng có thể thuộc cả hai khi `startDate` < `valid_until`; khi đó xử lý theo mục này). Nó đi như khoảng **mở**: vào phép kiểm sức chứa từ `max(valid_from, startDate)`; có dòng kỳ kế `ACTIVE` cùng gói ⟹ rút khoảng cũ trước, rồi chèn khoảng **mở** từ ngày đó trên dòng kỳ kế (`valid_until`, `end_reason`, `ended_at` đều `NULL`, không chép từ khoảng cũ). Khoảng cũ: `valid_until > startDate` thì rút về `startDate`; còn lại không đổi; **giữ** `LINE_CLOSED` và `ended_at`. Audit `WORKSPACE.EMERGENCY_SEAT_CHANGED` ghi `MOVED_TO_NEXT_PERIOD`, `fromLineId`, `toLineId`; không thông báo. Kỳ kế `DRAFT` hoặc không có dòng cùng gói ⟹ không làm gì thêm, không thông báo lần hai.
+- Kỳ kế bắt đầu sau `valid_until` (ví dụ hết 31/12, kỳ kế từ 02/01) ⟹ mở từ `startDate`; ngày ở giữa không giữ seat.
+- Thiếu seat ⟹ `EXCESS_NOT_REVOKED` như H5; người quản lý tắt chiếm seat rồi ghi lại được, vì điều kiện 3 không còn đúng.
+- **Khóa:** writer (§3.3 bước 1, 2) thêm kỳ và dòng của khoảng nối lại được vào **tập khóa** ở tầng 6 và 6c (cùng câu, theo `id`), rồi đọc lại tập đó dưới khóa; ngoài dấu bỏ chọn, không ghi gì lên chúng. Ghi kỳ kế đọc cờ của `W` và các khoảng **sau khi** đã giữ kỳ cũ. Nhờ vậy hai luồng luôn xếp hàng ở kỳ đó; không thêm khóa workspace vào luồng ghi kỳ kế (thứ tự 5b → 6 giữ nguyên). Writer chờ xong thấy kỳ kế mới ⟹ `EmergencySeatChainMovedError`, chạy lại như §3.3.
+
+**C. Khoảng của workspace cũ khi ghi kỳ kế (sửa lỗi 500).** Khoảng có `workspace_id` khác `workspace_id` **hiện tại của dòng cũ** (thuê bao đã đổi workspace) được tách ra **trước** mọi nhánh khác, kể cả kỳ kế `DRAFT` hoặc dòng bị bỏ. `changeIn` đã kết thúc nó nên nó luôn hữu hạn: chỉ rút ngắn về `max(valid_from, startDate)`, giữ `end_reason`, `ended_at`; **không** chèn sang dòng kỳ kế, **không** tính vào kiểm sức chứa, không thông báo. Seat-ngày từ `startDate` trở đi về phần trống của dòng kỳ kế; tổng `idle + emergencySeat` không đổi.
+
+**D. Chi tiết điều chuyển đọc theo chuỗi gia hạn (bổ sung GAP-4).** `TransferOldRightsService.of` lấy chuỗi `RENEWAL_CARRY` của từng quyền trong ảnh chụp bằng `LicensingApi.renewalCarryChainsOf`, như `transfer-revocation` và `transfer-closure`. Trạng thái của quyền: có mắt xích chưa kết thúc đang có tác vụ thu hồi mở ⟹ `REVOKING` kèm `taskId`, `status` của tác vụ đó, **kể cả** mắt xích chưa tới ngày bắt đầu; không có tác vụ mà còn mắt xích giữ hôm nay ⟹ `HELD`; còn lại `ENDED`. Dùng dữ liệu `listPersonalSeatsOf` đang đọc (đã gồm quyền chưa tới ngày bắt đầu và tác vụ thu hồi của nó); "giữ hôm nay" là đã bắt đầu và chưa kết thúc. Nhiều mắt xích có tác vụ ⟹ lấy mắt xích bắt đầu muộn nhất. `renewalCarryChainsOf` nhận `tx` tùy chọn để đường chỉ đọc gọi được. Hồ sơ đã đóng và hồ sơ không có ảnh chụp giữ hành vi hiện nay. `assignmentId` trả về vẫn là quyền trong ảnh chụp. Số câu lệnh cố định, không theo số quyền.
+
+**E. Số liệu nền ngân sách năm (`D23-12`).** `GET` baseline, dòng `sharedPoolUnallocated`:
+
+- Đếm khoảng bằng `CatalogApi.emergencySeatsOn(ids, today)`, cùng ngày với quyền. `seatsIdle` của gói = `max(0, mua − quyền − khoảng)`. `seatsEmergency` = `max(0, mua − quyền) − seatsIdle`. Gói có một trong hai số lớn hơn 0 thì có hàng, kể cả khi `seatsIdle = 0`.
+- Thêm vào từng hàng và vào tổng: `seatsEmergency` (số nguyên), `emergencyAnnualCost` (tiền; ở hàng là `null` khi không biết giá). Tổng `seatsEmergency` bỏ kỳ có kỳ kế đã ghi, như `seatsIdle` hiện nay. Tổng `emergencyAnnualCost` cộng cùng tập hàng, cùng số tháng với `estimatedAnnualCost`, chỉ cộng phần biết giá; phần thiếu giá báo qua `hasUnknownCost`.
+- `estimatedAnnualCost` **vẫn gồm cả hai** (seat trống + seat khẩn cấp), bằng đúng số khi chưa có khoảng: Finance đọc số này để đặt dự phòng kho. `seatsAssigned` chỉ đếm quyền. Mô tả OpenAPI nói rõ `emergencyAnnualCost` là phần nằm trong `estimatedAnnualCost`.
+- `K4` không có khoảng nên không đổi. Số của từng phòng không đổi.
+
+**F. Gửi lại đúng dòng đang giữ.** Writer kiểm "giữ dòng" (§3.3, hàng `OCCUPYING L` gửi `L`) **trước** phép kiểm dòng phục vụ; "dòng đang giữ" là dòng đọc lại dưới khóa. Kỳ đã qua ngày hết mà chưa ai ghi kết quả thì đổi `identity`, `holderEmployeeId` kèm `subscriptionLineId` cũ vẫn 200.
+
+**G. Tài liệu.** `docs/rules/database-business.md`: viết lại hàng `7a` và đoạn luật bằng tiếng Việt có dấu (UTF-8), đủ L1, L2, L3, L4 và phần khóa ở mục B. Sửa chú thích còn ghi `FOR UPDATE` cho tầng 5b ở `workspace-responsible.service.ts`, `workspace-admins.service.ts`. `src/modules/catalog/README.md`: đưa đoạn mô tả bảng khoảng ra khỏi mục "Test". Mô tả lỗi 409 `EMERGENCY_LINE_FULL` ở OpenAPI thêm câu: thuê bao đếm theo số thành viên phải ghi tăng seat trước khi chọn dòng.
+
+### 5.5. Lượt sửa R2 (24/12/2026)
+
+Review mã `89bfe4d97` (`review/REVIEW-EMERGENCY-SEAT-R1-2026-12-24.md`). Mục này thắng §5.4 khi khác nhau.
+
+**A. Quyền đã thu hồi xong nhưng còn hiệu lực (`D24-51`; thay câu về trạng thái ở §5.4-D).** Lỗi: IT hoàn tất thu hồi `K1` kiểu dùng tới hết kỳ đã trả tiền, hồ sơ chưa đóng vì còn quyền khác ⟹ chi tiết ghi `HELD`, không có tác vụ. Xét các mắt xích **chưa kết thúc** của chuỗi, theo đúng thứ tự:
+
+1. có tác vụ thu hồi mở ⟹ `REVOKING`, `taskId`, `status` của tác vụ;
+2. không có tác vụ mở, có tác vụ `COMPLETED` ⟹ `REVOKING`, `taskId`, `COMPLETED`;
+3. không có hai loại trên, còn mắt xích giữ hôm nay ⟹ `HELD`, `revocation = null`;
+4. còn lại ⟹ `ENDED`.
+
+Nhiều mắt xích cùng loại ⟹ lấy mắt xích bắt đầu muộn nhất. Tác vụ `CLOSED_FAILED`, `CANCELLED` không tính, như hiện nay. Áp cho cả màn của chính nhân viên (`MyTransferService`).
+
+**B. Hủy cả thuê bao khi số seat cần đã khóa (`D24-52`).** Lỗi: thuê bao cam kết tháng, hai dòng, job đã khóa `need = 3`, sau đó thu hồi hết ⟹ API trả `canCancel = true` nhưng ghi hủy nhận 422, và dạng header bị `LINES_REQUIRED` ⟹ không còn đường hủy.
+
+- **Mọi** dòng gửi `quantity = 0` và nhu cầu khác đọc lúc ghi của **mọi** dòng = 0 ⟹ bỏ điều kiện `need` ≤ số khoảng, coi mọi dòng có `need = 0`, `target = 0`; rồi xét điều kiện hủy như §5.4-A (quyền hôm nay = 0, Request mở = 0).
+- Bản mục tiêu đã khóa giữ nguyên, chỉ ghi `recorded_quantity = 0`. Không đòi bằng chứng mức tối thiểu.
+- Chỉ bỏ một số dòng ⟹ như §5.4-A. Nhánh trễ hạn theo năm không đổi.
+- VD-40(i) làm rõ: ca này có `L2` còn seat, không phải mọi dòng bằng 0. Test unit hiện chỉ có một dòng ⟹ thêm `L2`.
+
+**C. Hủy bằng header lưu cùng số với hủy bằng dòng.** Chưa khóa ⟹ khóa 0 / 0 ở cả hai dạng. Nay dạng header khóa 1 / 1 khi chỉ còn khoảng, làm `KPI-4` của kỳ kế lệch một seat nếu hãng từ chối hủy.
+
+**D. Duyệt GAP-7, GAP-8 (`D24-53`)** thành luật: hủy ở nhánh trễ hạn theo năm qua kiểm sàn rồi vẫn xét điều kiện hủy; lựa chọn khác `CANCEL` mà mọi dòng bằng 0 ⟹ 422 `QUANTITY_INVALID`, không lưu gì.
+
+**E. Bỏ nhánh chết:** phạm vi `{ subscriptionIds }` của `EmergencySeatRepo.resumableSeats` không nơi nào gọi.
 
 ## 6. Thông báo và cảnh báo vai trò
 
@@ -393,6 +464,18 @@ Mỗi VD ≥ 1 test, tên bắt đầu bằng mã VD; coder không đổi kỳ v
 | VD-37b | helper L2 với repo giả: lần đọc đầu trả tập {`A`, `E1`}, đọc lại dưới khóa kỳ trả {`B`, `E1`} | gọi helper | giao dịch thứ nhất rollback; lần hai khóa {`B`, `E1`} **trước** khi khóa kỳ; lệch bốn lần liên tiếp ⟹ `PERIOD_REFUSED` `PERIOD_CHANGED` | U |
 | VD-37c | transaction A chạy `WorkspaceRepo.reassignResponsible` chưa commit | transaction B `SELECT … FOR KEY SHARE NOWAIT` trên workspace đó | B lấy được khóa | I |
 | VD-38 | `E1` giữ quyền `P1` | song song: mở thu hồi do điều chuyển `E1` (`transfer-revocation.service.ts`) và ghi gia hạn `S` | không `40P01`; thu hồi trước ⟹ ghi gia hạn nhận `SEATS_HAVE_OPEN_TASKS`; gia hạn trước ⟹ tác vụ thu hồi mở trên quyền còn hiệu lực của `E1` | I |
+| VD-40 | Người ghi là `A`, phụ trách chính `S`, `S1` và workspace. Thuê bao một dòng dùng dạng header (`proposedQuantity`, `nextPeriod.purchasedQuantity`, không `lines`); hai dòng thì `nextPeriod.lines` nêu mọi dòng, kể cả dòng 0. Hôm nay 05/12/Y, điểm điều chỉnh đã tới, chưa quá hạn; kỳ năm. (a), (b), (f): `S1`, khoảng mở trên `L1`; (a), (b) mọi quyền đã thu hồi; (f) còn 1 quyền. (c), (d), (e), (g): `S`, `L2` có 2 quyền mở; `L1` chỉ có khoảng, riêng (e) thêm 1 quyền; riêng (g) `minimum_seats_total = 3`. (h), (i) unit, bản mục tiêu của `L1` đã khóa: (h) `need = 1`, còn 1 quyền đang dùng, 1 khoảng chọn sau khi khóa; (i) `need = 3`, nay không còn quyền nào, 1 khoảng; (j) `need = target = 1`, nay không còn quyền nào, 1 khoảng | ghi gia hạn **một bước** (`RenewalRecordService.record`): (a) `CANCEL`, `AS_DECIDED`; (b) `REDUCE` còn 1; (c) dòng `L1 = 0`, `L2 = 2`; (d) `L1 = 1`, `L2 = 2`; (e) `L1 = 0`, `L2 = 2`; (f) `CANCEL`; (g) `L1 = 0`, `L2 = 2` không người nhận phần thiếu, rồi `L1 = 0`, `L2 = 3` với `L2` nhận phần thiếu, kèm bằng chứng; (h), (i), (j) `L1 = 0` | (a) ghi được, khoảng `LINE_CLOSED` tới ngày sau ngày đóng, 1 thông báo; trước khi ghi, API trả `canCancel = true`, `seatsNeeded.emergencySeats = 1`; (b) ghi được, khoảng sang kỳ kế; (c) ghi được, khoảng `NO_NEXT_LINE`, 1 thông báo; (d) ghi được, khoảng sang `L1'`; (e) 422 `LINE_QUANTITY_NOT_TARGET`, mục tiêu 2; (f) 409 `CANCEL_NOT_ALLOWED`, `seatsNeeded = 2`, `emergencySeats = 1`; (g) lần đầu `VENDOR_MINIMUM_EVIDENCE_REQUIRED` `shortfall = 1`, lần sau ghi được; (h), (i) `LINE_QUANTITY_NOT_TARGET`; (j) nhận | I + H; (h), (i), (j) U |
+| VD-41 | thuê bao `S1`, 2 quyền, khoảng `[10/01, NULL)`, không tự gia hạn; job chạy 02/01/Y+1 đánh dấu hết hạn: khoảng tới 01/01/Y+1, `LINE_CLOSED`. Hôm nay 03/01/Y+1. (b) sau job: (b1) tắt chiếm seat; (b2) tắt rồi bật lại, không chọn dòng; (b3) gửi `subscriptionLineId = null`, cờ vẫn bật; (b4) cờ tắt bằng SQL, không qua writer; (c) sau job, chọn dòng của thuê bao `T` cùng workspace, khác gói, còn seat; (d) sau job, chọn dòng của `T` rồi bỏ chọn (`null`) cùng ngày; (e) sau job, dòng của `S1` thuộc `W2` (dựng bằng SQL nếu route không cho đổi khi đã đóng); (h) `renewalDate = 01/01/Y+1`; (n) khoảng `LINE_CLOSED` do **gỡ dòng** (`REMOVED`), không phải hết hạn; (o) sau job, `S1` sang `W2`, `W` gửi `subscriptionLineId = null`, `S1` về lại `W`; (p) khoảng ở `S1` là lựa chọn mới, `W` còn một khoảng rỗng cũ hơn bắt đầu 01/02/Y+1 trên dòng khác; (q) kỳ kế bỏ dòng có khoảng nối lại được; (l) ngày gia hạn 31/12/Y; (m) cam kết tháng, hết ngày 31/12/Y | ghi gia hạn trễ một bước, dạng header, từ 01/01/Y+1, 3 seat; (f) đề xuất 3, `nextPeriod.purchasedQuantity = 2`, `DIFFERENT` kèm bằng chứng, rồi tắt chiếm seat và ghi lại; (g) đọc số seat cần sau job, rồi sau khi tắt chiếm seat; (e), (n) đọc thêm số seat cần; (h) kỳ kế từ 02/01/Y+1; (l) kỳ kế từ 31/12/Y; (m) kỳ kế từ 31/12/Y, 3 seat (đường này đòi số lượng **đúng bằng** số seat cần) | (a) khoảng **mở** từ 01/01/Y+1 trên `L1'`, `OCCUPYING`, `L1'` trống 0, 2 quyền sang; khoảng cũ giữ nguyên ba cột kết thúc; không thêm thông báo; (b1)–(b4), (d), (e), (o) không khoảng nào ở kỳ kế, ghi được; (p) như (a); (q) sau khi ghi, số seat cần của kỳ cũ không còn cộng khoảng; (b1), (b3) có đúng một khoảng rỗng làm dấu trên `L1`; (e), (n) `seatsNeeded.emergencySeats = 0`; (c) như (b), khoảng ở `T` giữ nguyên, không `23P01`; (f) lần đầu 409 `EXCESS_NOT_REVOKED`, `seatsInUse = 3`, `emergencySeats = 1`, không ghi gì; lần sau ghi được; (g) 3 rồi 2; (h) mở từ 02/01/Y+1; (l) khoảng cũ tới 31/12/Y, giữ `LINE_CLOSED`; khoảng mới mở từ 31/12/Y; (m) ghi được, khoảng sang kỳ kế | I |
+| VD-41b | như VD-41(a) | song song, **cả hai thứ tự**, dừng bên giữ kỳ `S1` rồi xác nhận bên kia đang chờ khóa kỳ: ghi gia hạn trễ và (i) PATCH `occupiesSeat = false`; (ii) PATCH chọn dòng của `T`; (iii) PUT hồ sơ workspace không `emergencyAccount`; (iv) job đánh dấu hết hạn (fixture chưa qua job); (v) `changeIn` chuyển `S1` sang `W2` | không `40P01`, không 500; cả hai bên thành công. (i), (iii) cờ tắt, không khoảng nào còn hiệu lực; (ii) đúng một khoảng còn hiệu lực, ở `T`; (iv) khoảng mở ở `L1'`, một thông báo hết hạn khi job đi trước, không thông báo nào khi gia hạn đi trước; (v) chuyển trước ⟹ không khoảng nào ở kỳ kế; gia hạn trước ⟹ khoảng ở `L1'` còn nguyên, thuộc `W` | I |
+| VD-42 | `S1` như VD-41 nhưng chưa ai đánh dấu hết hạn; 02/01/Y+1 `changeIn` chuyển `S1` sang `W2`; hôm nay 03/01/Y+1 | ghi gia hạn trễ từ 01/01/Y+1, dạng header, bốn lượt riêng: route một bước và `RenewalOutcomeService.record` (hồ sơ `DECIDED` không có số từng dòng), mỗi đường (a) 3 seat; (b) đề xuất 3, hãng cấp 2, `DIFFERENT`. Thêm (c), chỉ qua `RenewalOutcomeService.record`: thuê bao `S` hai dòng, kỳ kế bỏ dòng có khoảng (`quantity = 0`), các quyền trên dòng đó đã kết thúc trước ngày bắt đầu kỳ kế | đều ghi được. (c) không gọi gửi thông báo, không có audit `NO_NEXT_LINE` (kiểm bằng spy và audit; đếm thông báo trong DB không đủ vì trùng khóa chống trùng với lần đổi workspace). Khoảng `[10/01/Y, 01/01/Y+1)`, giữ `WORKSPACE_CHANGED`; không khoảng nào trên dòng kỳ kế; tiền kho tháng 01/Y+1 của `L1'` ở (a): `idle + emergencySeat` bằng khi chưa từng có khoảng | I |
+| VD-43 | `E1` giữ `P1`, điều chuyển phòng có hiệu lực 02/01/Y+1. (a) kỳ kế từ 01/01/Y+1 ghi sau ngày điều chuyển, rồi quét thu hồi; (b) **ghi** ngày 05/12/Y kỳ kế **bắt đầu** 01/01/Y+1, điều chuyển có hiệu lực 06/12/Y, quét thu hồi 07/12/Y; (c) như (a), chưa quét; (d) như (a), IT hoàn tất thu hồi, đọc ngày hôm sau; (e) quyền cũ hết hạn, `E1` có quyền mới từ Request (`source = REQUEST`, `predecessor_id` trỏ quyền cũ, `valid_from` = `valid_until` của quyền cũ, tạo sau ảnh chụp) | đọc chi tiết điều chuyển; (e) quét thu hồi trước khi đọc | (a), (b) quyền cũ `REVOKING` kèm đúng `taskId`; (c) `HELD`; (d) `ENDED`; (e) `ENDED`, và quét **không** mở tác vụ nào trên quyền mới | I |
+| VD-44 | sau VD-1; `L2` giá 200.000, không quyền; năm ngân sách đang mở; thuê bao tính đủ 12 tháng | đọc số liệu nền toàn công ty; (b) unit: `priceOf` của `L1` trả `null` | (a) hàng `L1`: `seatsAssigned = 2`, `seatsIdle = 0`, `seatsEmergency = 1`, `emergencyAnnualCost = 3.720.000`, `estimatedAnnualCost = 3.720.000`; hàng `L2`: trống 2, 4.800.000; tổng: `seatsIdle = 2`, `seatsEmergency = 1`, `emergencyAnnualCost = 3.720.000`, `estimatedAnnualCost = 8.520.000`, bằng số khi chưa có khoảng; số của từng phòng không đổi; (b) hai khoản tiền của hàng `L1` là `null`, tổng `emergencyAnnualCost = 0`, `hasUnknownCost = true` | U; (a) thêm H |
+| VD-45 | sau VD-1; hôm nay 05/01/Y+1, chưa ai ghi kết quả gia hạn, job chưa chạy | PATCH đổi `identity`, gửi lại `subscriptionLineId = L1` | 200, cùng khoảng, `valid_until NULL` | I |
+| VD-46 | (a) `S1` không quyền nào, chỉ có khoảng; (b) unit: hai dòng, một dòng không biết số seat (`dailySeats` vắng, `purchasedQuantity = null`, cờ `NO_QUANTITY`); (c) `S`, khoảng ở `L2`, nhập baseline cho gói `P1` vừa đủ số seat còn lại của `L1`; (d) hai đoạn `[10/01, 12/01)`, `[13/01, NULL)`, hôm nay 10/01; (e) DB ném `23514` `workspace_emergency_seats_capacity` khi chèn; (f) PATCH đổi dòng `L1` sang `L2` | (a) đọc tiền kho tháng 01/Y; (b) `evaluatePeriodCosts`; (c) nhập; (d) đọc `occupiedThrough`; (e) unit lỗi của writer; (f) đọc audit `WORKSPACE.UPDATED` | (a) `emergencySeatMinor = 220.000`; (b) `emergencySeatMinor` của thuê bao `null`, không phải 0; (c) nhập được: khoảng của gói khác không trừ vào `P1`; (d) 11/01; (e) 409 `EMERGENCY_LINE_FULL`; (f) `before.emergencySeatLineId = L1`, `after = L2` | (a) I; (b), (d), (e) U; (c), (f) I |
+| VD-47 | nhân viên có hai quyền cũ trong ảnh chụp, điều chuyển đã có hiệu lực. (a) `K1`, IT hoàn tất `RENEWAL_CANCELLED` + `UNTIL_PAID_END`, trả tiền tới sau 30 ngày; quyền kia chưa thu hồi; (b) `K2`, kỳ kế ghi trước như VD-43(b), IT hoàn tất thu hồi bản mang sang trước ngày bắt đầu kỳ kế; quyền kia chưa thu hồi; (c) như (a), sang ngày sau `valid_until`; (d) chuỗi hai lần gia hạn, hai mắt xích đều có tác vụ mở (dựng bằng SQL) | đọc chi tiết điều chuyển ngay sau khi hoàn tất; (a) đọc thêm bằng tài khoản nhân viên | (a), (b) `REVOKING`, đúng `taskId`, `COMPLETED`; (c) `ENDED`; (d) `REVOKING` với tác vụ của mắt xích bắt đầu muộn nhất | I |
+| VD-48 | thuê bao hai dòng, `L1` có một khoảng, không quyền nào, không Request. (a) cam kết tháng, `L1` đã khóa `need = 3`; (b) như (a), `L2` còn 2 quyền; (c) chưa khóa dòng nào; (d) thuê bao một dòng, chưa khóa; (e) như (a), có một Request mở | (a), (c), (e) hủy, mọi dòng 0; (b) `L1 = 0`, `L2 = 2`; (d) hủy bằng header | (a) trước khi ghi `canCancel = true`; ghi được; khoảng `LINE_CLOSED`, một thông báo; bản khóa giữ 3 / 3, `recorded_quantity = 0`; (b) 422 `LINE_QUANTITY_NOT_TARGET`; (c), (d) ghi được, mục tiêu lưu 0 / 0; (e) 409 `CANCEL_NOT_ALLOWED` | I |
+| VD-49 | khoảng mở ở `S1`, kỳ đã quá hạn, job chưa chạy | job đánh dấu hết hạn giữ khóa kỳ; PATCH `occupiesSeat = false` chờ; job xong trước. Sau đó bật lại cờ, không chọn dòng, rồi ghi gia hạn trễ | có khoảng rỗng `TURNED_OFF`; kỳ kế không có khoảng nào | I |
+| VD-50 | `S1` có khoảng và đã ghi kỳ kế, khoảng sang `L1'` từ ngày bắt đầu kỳ kế | đọc số liệu nền khi hôm nay còn ở kỳ cũ | tổng `seatsEmergency` không đếm kỳ đã có kỳ kế, như `seatsIdle` | U |
 
 ## 10. Đột biến bắt buộc (`MUT-n`) — mỗi MUT chạy trên fixture chỉ đổi một hành vi; assert đúng tầng sinh lỗi
 
@@ -453,6 +536,28 @@ Mỗi VD ≥ 1 test, tên bắt đầu bằng mã VD; coder không đổi kỳ v
 | MUT-48 | Cắt `N` ở kỳ cũ tại `granted_on` thay `carryStartOf` | VD-36e |
 | MUT-49 | Bỏ dạng recovery của `role_flags` | VD-22b(b) |
 | MUT-50 | T2 chỉ lấy cặp có quyền | VD-28(b) |
+| MUT-51 | `cancelProblem` xét lại `target` | VD-40(a) |
+| MUT-52 | Nhu cầu khác lấy từ `need` đã khóa, hoặc bỏ điều kiện nhu cầu khác = 0 / bỏ điều kiện `need` ≤ số khoảng | VD-40(h), (j) / VD-40(i) |
+| MUT-53 | Không tính lại `shortfall` sau khi bỏ dòng | VD-40(g) |
+| MUT-54 | Bỏ điều kiện 1 (lý do đóng dòng) / 2 / 3 / 4 của khoảng nối lại được; bỏ ghi dấu bỏ chọn | VD-41(n) / (e) / (b4) / (c), (d) / (b2), (b3); bỏ so `created_at`: (p); `changeIn` không ghi dấu: (o); T6 không xét kỳ kế: (q) |
+| MUT-55 | T6 chỉ đếm khoảng mở | VD-41(g), (m) |
+| MUT-56 | Khoảng nối lại được không vào kiểm sức chứa | VD-41(f): nhận `23514` từ trigger thay 409 |
+| MUT-57 | Writer không khóa kỳ của khoảng nối lại được | VD-41b(i) chiều PATCH trước |
+| MUT-58 | Bỏ so workspace với dòng kỳ kế ở bước chèn / ở kiểm sức chứa | VD-42(a) / VD-42(b); khi tách sau nhánh bỏ dòng: VD-42(c) |
+| MUT-59 | Chi tiết điều chuyển chỉ tra quyền gốc | VD-43(a), (b) |
+| MUT-60 | Chuỗi điều chuyển bỏ điều kiện `source = 'RENEWAL_CARRY'` | VD-43(e) |
+| MUT-61 | `seatsIdle` không trừ khoảng / `estimatedAnnualCost` bỏ phần khẩn cấp / gói hết seat trống bị bỏ hàng | VD-44(a) |
+| MUT-62 | `requireServingLine` chạy trước `keepsSelection` | VD-45 |
+| MUT-63 | Bỏ `confirm` (đọc lại người, L2 bước 4) ở `RenewalRecordService.record` / ở tự gia hạn / bỏ kiểm lại ngày dưới khóa ở tự gia hạn | VD-37: chặn ngay sau khi lấy tập người, đổi người phụ trách rồi thả; kiểm lượt hai chạy lại và tập người đã khóa có người mới, ở **từng** service. Ca dời ngày: đổi ngày gia hạn sang tương lai giữa hai lần đọc ⟹ job không ghi gì |
+| MUT-64 | Luồng cấp bỏ đọc lại kỳ kế dưới khóa (L4 bước 3) / không chạy lại khi tập đổi | VD-34d, biến thể **chưa** có kỳ kế lúc bắt đầu, kỳ kế được ghi giữa lần đọc và câu khóa; kiểm rollback, chạy lại, lượt hai khóa cả `S`, `S'` |
+| MUT-65 | Đóng điều chuyển chỉ xét quyền gốc | VD-38: còn bản mang sang chưa thu hồi ⟹ điều chuyển chưa đóng |
+| MUT-66 | Chuyển sang kỳ kế vẫn gửi thông báo | VD-13: đếm thông báo `WORKSPACE_EMERGENCY_SEAT_ENDED` bằng 0 |
+| MUT-67 | Bỏ thuê bao chỉ có khoảng khỏi tiền kho / dòng `null` thành 0 / baseline nhập không lọc gói / `occupiedThrough` bỏ kiểm liền nhau / không ánh xạ `23514` / đảo `before`, `after` | VD-46 (a) / (b) / (c) / (d) / (e) / (f) |
+| MUT-68 | §5.5-A: tác vụ `COMPLETED` ra `HELD` / đảo thứ tự chọn mắt xích | VD-47(a), (b) / (d) |
+| MUT-69 | §5.5-B: vẫn xét `need` đã khóa khi mọi dòng bằng 0 / áp cả khi chỉ bỏ một dòng / bỏ điều kiện quyền hôm nay hoặc Request mở | VD-48(a) / (b) / (e) và unit `cancelProblem` |
+| MUT-70 | §5.5-C: header khóa 1 / 1 | VD-48(d) |
+| MUT-71 | Writer dùng tập khoảng nối lại đọc **trước** khóa | VD-49 |
+| MUT-72 | Tổng `seatsEmergency` cộng cả kỳ đã có kỳ kế | VD-50 |
 
 ## 11. Task và thứ tự
 
@@ -468,7 +573,18 @@ Một nhánh `feat/emergency-seat`, một PR, commit theo task. E1 → E2 → E3
 | E6 | Tiền kho §7 + KPI-4 + DTO + OpenAPI | VD-10, VD-10b, VD-10c, VD-10d, VD-11, VD-12, VD-29 |
 | E7 | Seed §8 + hồi quy nhóm B | VD-20, VD-26 |
 
-Chạy MUT-1…50 trước khi báo xong (integration trên Postgres 17 cục bộ). Ghi `docs/reviews/packages/emergency-seat-2026-12-21/PROGRESS-EMERGENCY-SEAT.md` trên nhánh: SHA cuối, CI, nightly, bảng MUT, bảng GAP. VD-36…36c cần mã làn S nên chạy sau rebase. Sau rebase lên `dev` có làn S: thêm một ca quyền đổi gói tại chỗ đang chờ (`N`) và khoảng cùng tranh seat dòng đích — ghi kết quả vào PROGRESS (GAP nếu hành vi lệch §2.2); thêm đối chứng `N.valid_from = startDate` (VD-41(b) của SPEC-S vẫn xanh, không đổi kỳ vọng).
+**Lượt sửa R1** (nhánh cũ, sau khi **gộp** `origin/dev`, không rebase), làm theo thứ tự; đột biến phải chạy: MUT-51 → 67 và các mã cũ prompt R1 nêu:
+
+| Task | Nội dung | VD |
+| --- | --- | --- |
+| R1a | §5.4-C, §5.4-F, §5.4-G | VD-42, VD-45 |
+| R1b | §5.4-A | VD-40 |
+| R1c | §5.4-B | VD-41, VD-41b |
+| R1d | §5.4-D | VD-43 |
+| R1e | §5.4-E, `openapi.json` | VD-44 |
+| R1f | Test còn thiếu của bản 0.9.2: VD-10c, VD-10d (vế `evaluatePeriodCosts`), VD-14b, VD-15, VD-15b, VD-15d, VD-15e, VD-16(b) qua job, VD-21(a2), VD-21(a3), VD-34(c), VD-34(e), VD-34(k) chiều chọn trước. VD-13b, 15, 15c, 15d, 35 phải đi qua `RenewalOutcomeService.record` như câu mở đầu §9; VD-16(a) chạy **cả** route một bước | các VD đó, VD-46 |
+
+Lượt đầu (0.9.2): chạy MUT-1…50 trước khi báo xong (integration trên Postgres 17 cục bộ). Ghi `docs/reviews/packages/emergency-seat-2026-12-21/PROGRESS-EMERGENCY-SEAT.md` trên nhánh: SHA cuối, CI, nightly, bảng MUT, bảng GAP. VD-36…36c cần mã làn S nên chạy sau rebase. Sau rebase lên `dev` có làn S: thêm một ca quyền đổi gói tại chỗ đang chờ (`N`) và khoảng cùng tranh seat dòng đích — ghi kết quả vào PROGRESS (GAP nếu hành vi lệch §2.2); thêm đối chứng `N.valid_from = startDate` (VD-41(b) của SPEC-S vẫn xanh, không đổi kỳ vọng).
 
 ## 12. Lịch sử
 
@@ -486,3 +602,5 @@ Chạy MUT-1…50 trước khi báo xong (integration trên Postgres 17 cục b�
 | 0.9 | 22/12 | Theo `egm/11`: L4 khóa tập kỳ ở `ProvisioningGrantWriter` trước `lockGrantTarget`; `e` chỉ theo ngày đóng dòng, khoảng đi như quyền thường qua khoảng trống giữa hai kỳ (bỏ cách tính theo `end_date` của 0.8); chặn dòng có kỳ kế đã bắt đầu; mốc cắt `N` là `carryStartOf`; thứ tự ba kiểm; dựng lại VD-34d, 34e, 36d, 39; thêm VD-34(l), 36e, MUT-48. **Không nhận:** khóa trước cả tập kỳ ở vòng thu hồi (chính bảng lịch khóa của `egm/11` cho thấy không có vòng chờ khi hai bên còn lại khóa theo `id`); vòng chờ cấp / thu hồi ↔ bàn giao (lỗi có sẵn của luồng khác ⟹ backlog 150) |
 | 0.9.1 | 22/12 | Theo `egm/12` (0 Critical, 6 Required): VD-34d nêu cách xác nhận PATCH chờ đúng kỳ; VD-34e bỏ barrier đối xứng, thêm khóa tài khoản; VD-36d(f) đủ seat để dựng; tiền của `N` theo `carryStartOf` + oracle VD-36e; VD-34(k) tách E3 / E4; prompt chạy tới MUT-48 |
 | 0.9.2 | 22/12 | Theo EGM của PLAN 1.1 (`egm/14` → `16`). Hàm DB `emergency_seat_line_fits` dùng chung cho S3 và H2, bỏ `CatalogApi.emergencySeatFitsFrom` (chỉ writer dùng); facade nhận id thuê bao, thêm `emergencySeatsOpen` cho T6; recovery thêm dạng cho `role_flags`; trường `emergencySeat` đặt trong `budget.dto.ts` (tránh vòng capability); T2 lấy hợp cặp; seed: hai ca `WAITING_FOR_HEAD` chuyển sang HCN (Owner chốt 22/12), ngân sách HCN 12.000.000, số đo bằng bản seed thử. VD-4b, 19b, 22b, 28 thêm ca; MUT-49, 50 |
+| 0.9.3 | 23/12 | Sau review mã `7f6e2b273` và phản biện Opus: thêm §5.4 (hủy / bỏ dòng khi chỉ còn khoảng, nối lại khi gia hạn trễ, khoảng của workspace cũ, chi tiết điều chuyển, số liệu nền ngân sách, gửi lại dòng đang giữ, tài liệu); duyệt GAP-1 (`ledger_opened_on`); `emergencySeatsOpen` ⟹ `emergencySeatsToCarry`; VD-40…46, MUT-51…67; bảng task R1. Theo `egm/19`: dấu bỏ chọn, thứ tự đọc khoảng nối lại, tách khoảng khác workspace trước, payload và mốc ngày của VD, barrier của MUT-63, 64. Theo `egm/20`: điều kiện 4 so `created_at`, dấu ở `changeIn`, T6 bỏ kỳ đã có kỳ kế |
+| 0.9.4 | 24/12 | Sau review mã `89bfe4d97` và phản biện Opus: thêm §5.5, VD-47 → VD-50, MUT-68 → MUT-72; làm rõ VD-40(i) có `L2` |

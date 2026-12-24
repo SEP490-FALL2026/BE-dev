@@ -478,5 +478,97 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D22-44 | Thiết kế hai gói (K1–K10 tài khoản khẩn cấp, A1–A12 Đợt 5A) | **Owner duyệt**, không đổi dòng nào. Cần sửa gì sau khi nối FE và chạy thử thì Owner báo sau. |
 | D22-45 | Coder hai gói | **Neon: Đợt 5A** cả hai làn (thay `D22-41` phần Owner tự code). **Bảo: tài khoản khẩn cấp** (giữ nguyên). |
 | D22-46 | Chỗ để thư mục làm việc trên máy Owner | Worktree đặt ở `worktrees/` của workspace, không trong `Code/`. Bàn giao, prompt mở chat, tin giao coder rời khỏi repo BE, nằm ở `coordinator/` của workspace (Git cục bộ). Sổ quyết định và runbook deploy ở lại repo: `docs/reviews/decisions/`. `docs/workspace/` là tài liệu lịch sử. |
+| D22-47 | Tool 5A: hai tài khoản Windows mở chung một thư mục cài | **Một thư mục cài cho một tài khoản Windows.** Người khác mở thì Tool từ chối, không đọc, không xóa gì, hướng dẫn cài bản riêng; đổi người giữ mà đổi cả tài khoản Windows thì IT gỡ bản cũ trước. |
+| D22-48 | Chẩn đoán G4-DIAG cần `.dev/ai-fix-tune-2/`, chỉ có trên máy Owner | **Chạy trên máy Owner**, điều phối soạn lệnh và đọc kết quả, đưa kết luận cho Bảo. Không chuyển dữ liệu. |
+| D22-49 | README gốc của repo BE đã cũ | **Sửa bằng PR tài liệu riêng.** |
+| D22-50 | Lệnh `antigravity-account-watch` của Tool (cách theo dõi cũ, đã có hook thay) | **Tắt**, như các lệnh thử nghiệm khác. |
+| D22-51 | Đợt 5A sau ba lượt readiness: làn B đạt, làn T chưa (`d5-tool-2026-12-21/egm/14`) | **Giao Neon làn B ngay.** Làn T được đọc thêm **đúng một** lượt (lượt 4) trên SPEC 0.9.7 / PLAN 1.6, rồi mới giao. |
+| D22-52 | Coder phần còn lại của Gói 4 sửa AI | **Neon** (thay Bảo ở `D22-8`). Điều phối chạy và đọc chẩn đoán G4-DIAG trên máy Owner (`D22-48`). |
+| D22-53 | Hóa đơn tiếng Việt in ngày đọc được hai cách (`05/12/2026`) | **Điền sẵn theo ngày trước tháng sau, vẫn nhắc kiểm.** Chứng từ tiếng Anh giữ bỏ trống. |
+| D22-54 | Số tiền `874.000` khi hóa đơn không ghi đơn vị tiền | **Điền sẵn khi chính chứng từ chứng minh được dấu phân cách** (có số dạng `9.450.000`, không có số dùng ngược lại); vẫn nhắc kiểm. |
+| D22-55 | Phân tích Request: câu phủ định chung không nêu tên phần mềm; AI trích đúng câu nhưng kết luận ngược | **BE sửa cả hai** (chốt phương án của `D22-4`). |
+| D22-56 | Người xin chèn lệnh cho AI vào lý do | **Cắt riêng câu lệnh khỏi bản gửi AI**; người duyệt vẫn thấy lý do nguyên văn. |
+| D22-57 | Lý do chỉ nói *không dùng X* trong khi hệ thống ghi đang giữ X | **Không coi là mâu thuẫn.** Chỉ *chưa được cấp*, *không có* mới là mâu thuẫn. |
+| D22-58 | AI báo nhầm lý do không nêu công việc khi câu mở đầu bằng phủ định | **BE sửa trong Gói 4**; câu chung chung vẫn tính là không nêu. |
+| D22-59 | Văn bản không phải giao Trần: không năm, không số tiền, chỉ có ngày ký | **Bỏ trống cả ngày ký** (thay `D19-9`). |
+| D22-60 | Seed: job G3/G4 chen giữa bước nạp usage làm thiếu khuyến nghị | **Sửa rồi mới merge.** Bằng chứng đã chạy luật là lượt chạy tay của `G3_G4`, không phải có khuyến nghị G3/G4. |
+| D22-61 | GAP-1, GAP-2 của Neon ở gói seed | **Duyệt cả**: cách chèn job vào test, gom `VD-8`, hai kiểm tra thêm (trần 150 triệu, `phase ready`). |
+| D22-62 | Coder gặp chỗ SPEC chưa rõ | **Đọc kiến trúc và code tương tự trước; so 2–3 phương án, chọn theo nghiệp vụ, ghi lý do.** Vùng nhạy cảm vẫn dừng và hỏi, kèm khuyến nghị. |
+| D22-63 | Đang giữ X, lý do ghi *chưa dùng công cụ nào* | **Đổi luật cũ cho khớp `D22-57`:** chỉ phủ định việc có mới là mâu thuẫn. |
+| D22-64 | Phòng có X, người xin ghi *em chưa được cấp X* | **Không mâu thuẫn.** Chỉ *phòng em chưa có X* mới là mâu thuẫn. |
+| D22-65 | Đợt 6: tách các API đang gộp nhiều việc | **Thay luôn, xóa API cũ**; FE đổi cùng lượt. Khác khuyến nghị (thêm route, giữ route cũ). |
+| D22-66 | Thời điểm làm Đợt 6 | **Làm hết trước demo** (trước 30/12/2026). Khác khuyến nghị (chia 6A, 6B). |
+| D22-67 | Luồng phụ hiện trên API (BUG-09) | *Đề xuất phần mềm* (chỉ Trưởng phòng gửi), *yêu cầu dừng thu thập*, *phiếu báo lỗi*: FE bố trí và demo. *Hồ sơ mua ngoài quy trình*, *đối chiếu thành viên workspace*, *hóa đơn lệch*: xếp nhóm *Luồng phụ* trong Swagger, không xóa. |
+| D22-68 | Danh sách lịch sử gọi AI (Q-20, BL-#53) | **Không mở lại**, đóng mục nợ. |
+| D23-1 | AI Gói 4: AI trích đúng câu nhưng BE đọc ra nghĩa ngược (thu hẹp `D22-55`) | **BE chỉ lật khi câu nói thẳng**: đủ chủ ngữ, mọi từ trước động từ nhận ra được (_Em chưa được cấp Figma_). Còn lại để trống, thẻ vẫn nhắc hỏi thêm. Luật: `SPEC-G4-FIX.md` 0.6 §9.1. |
+| D23-2 | Đợt 6: ai code | **Bảo A rồi C, Neon B và D.** |
+| D23-3 | Đợt 6: dời lát C (thuê bao, gia hạn) sau demo hay không | **Không dời, làm hết trước 30/12** (giữ `D22-66`, khác khuyến nghị). FE phải đổi và test 7 màn cùng hạn. |
+| D23-4 | Bước chính sách `1.3` _Đánh giá phần mềm mới_ không còn nơi dùng | **Bỏ.** |
+| D23-5 | API chấp nhận đề xuất phần mềm nhận hai loại | **Giữ một API, khai rõ Swagger** (khác khuyến nghị). Kiểm lại sau khi hỏi: Swagger đã khai đủ thân; chỉ thêm hai ví dụ. |
+| D23-6 | AI Gói 4: AI và luật chữ của BE đọc cùng câu ra hai nghĩa ngược nhau (thay `D23-1`, phần còn lại của `D22-55`) | **BE không lật nữa, để trống**; thẻ nhắc người duyệt hỏi thêm. Đo trên câu trả lời AI đã lưu: bộ chỉnh 27/31 còn 25/31 và 34/34 còn 33/34, phần mất đều thành để trống, không có kết luận sai. Luật: `SPEC-G4-FIX.md` 0.7 §10. |
+| D23-7 | Tool: cửa sổ điều khiển cao hơn màn hình, mục _Quyền thay đổi máy_ bị khuất | **Cửa sổ co theo màn hình và cuộn được; câu hỏi lần đầu là hộp thoại riêng** _Có / Không / Để sau_. |
+| D23-8 | Tool: báo cáo **mẫu** do app tự tạo chặn việc gỡ cài đặt | **Tệp mẫu không phải dữ liệu**, gỡ bình thường. Báo cáo thật giữ luật cũ. |
+| D23-9 | Tool: lựa chọn công cụ khi ghi danh | **Giữ lựa chọn đang có.** Không bao giờ thu rộng hơn điều người dùng đã chọn. |
+| D23-10 | Tài khoản khẩn cấp: thuê bao không còn ai dùng, chỉ còn seat khẩn cấp; IT muốn hủy (hoặc bỏ dòng) mà hệ thống từ chối | **Cho hủy, seat tự kết thúc** đúng ngày hết kỳ, người phụ trách nhận thông báo. Còn nhu cầu khác thì vẫn chặn. Luật: SPEC khẩn cấp 0.9.3 §5.4-A. |
+| D23-11 | Tài khoản khẩn cấp: thuê bao đã bị đánh dấu hết hạn, IT ghi gia hạn trễ | **Chuyển cả seat khẩn cấp sang kỳ mới**, như quyền của nhân viên. Đã tự tắt hoặc chọn dòng khác thì không nối lại. §5.4-B. |
+| D23-12 | Số liệu nền ngân sách năm gọi seat khẩn cấp là seat trống | **Tách thành mục riêng** (số seat, số tiền); tổng tiền không đổi. §5.4-E. |
+| D23-13 | GAP-1 của Bảo: thêm mốc ngày mở sổ seat khi kiểm sức chứa | **Duyệt**, ghi vào SPEC §2.2. Quyền thường thiếu cùng mốc từ trước ⟹ backlog 153. |
+| D23-14 | AI Gói 4: ngoài việc lật, BE còn tự ra kết luận ở hai chỗ (AI để trống thì ghi _khớp_; bản đọc sẵn đè _trái_ lên _khớp_ của AI) | **Áp `D23-6` cho cả hai: để trống**, thẻ vẫn nhắc hỏi thêm. Điểm chấm lại không đổi. SPEC-G4-FIX 0.8 §11.1 U1, U2. |
+| D23-15 | AI Gói 4: BE tự nâng _chưa nêu công việc_ thành _đã nêu_ (thay `D22-58`) | **Bỏ luật tự nâng.** AI nhầm thì người duyệt chỉ thấy thừa một lời nhắc. §11.1 U3. |
+| D24-1 | Đợt 6: hủy thuê bao nhiều gói (SPEC-D6 0.4 làm ca này không hủy được) | **Hệ thống tự hiểu mọi gói về 0**, IT chỉ bấm hủy. Gói còn người cần seat ⟹ từ chối, nêu rõ gói. |
+| D24-2 | Đợt 6: hóa đơn lần mua thêm seat | **Tách API riêng** (nộp và xem trước), không để chung trong API hóa đơn thuê bao. |
+| D24-3 | Đợt 6: khai thuê bao từ hai gói trở lên mà thiếu giá hoặc số seat | **Từ chối**, giữ luật đang có. |
+| D24-4 | Đợt 6: ai sửa 7 màn FE | **Team FE nhận**; điều phối soạn tài liệu đổi API theo từng màn. Tên người và ngày xong: Owner báo sau. |
+| D24-5 | Đợt 6: phạm vi sổ nợ | **Mọi nợ BE còn mở, phải xong trước 30/12/2026** (khác khuyến nghị: lỗi nặng trước, phần nhẹ sau demo). Lát sửa nợ là nhánh riêng vào thẳng `dev`, không chờ FE. |
+| D24-6 | Đợt 6: dọn code chết | **Dọn cả code và DB ngay** (khác khuyến nghị: DB sau demo). Tính năng giữ nhưng ẩn thì ghi rõ trong Swagger. |
+| D24-7 | Nợ #3: hóa đơn gộp nhiều tháng | **Không làm**, đóng nợ; giá trị chu kỳ quý đưa vào danh sách dọn DB. |
+| D24-8 | Nợ #4: tên hãng trên hóa đơn khác nhà cung cấp của thuê bao | **Cảnh báo** cho IT và Finance, không chặn. |
+| D24-9 | Nợ #6: thuế ước tính trong gợi ý Dự phòng kho, chứng từ giảm trừ | **Không thêm**, đóng nợ. Muốn ước tính thuế phải dùng lại hồ sơ thuế đang ẩn (`QĐ-145a`). |
+| D24-10 | Nợ #7: khóa có thời hạn, bảo trì năm | **Giữ ngoài phạm vi**, đóng nợ. |
+| D24-11 | Nợ #9: đổi gói `K1` năm sang `K2` khi còn người dùng | **Chặn đổi**; IT tạo gói `K2` mới (làm rõ `QĐ-129m`). |
+| D24-12 | Nợ #22: file thành viên không gắn workspace | **Chọn workspace khi nhập file**; chỉ xét người có seat trong workspace đó; có một workspace thì tự điền. |
+| D24-13 | Nợ #23: phí ngoài seat | **Giữ ngoài phạm vi** (`QĐ-125o`), đóng nợ. |
+| D24-14 | Nợ #24: một người giữ seat cùng gói ở hai workspace | **Cảnh báo khi cấp seat thứ hai**, không chặn, không đổi cách tính tiền. |
+| D24-15 | Nợ #43: `KPI-1` | **Hệ thống tự tính** từ hóa đơn Finance đã ký, hiện ở màn Super Admin; công thức trình Owner duyệt trong SPEC (thay vế tính tay của `QĐ-130g`). |
+| D24-16 | Nợ #45: tệp dữ liệu cá nhân gồm gì (`QĐ-121c`) | **Hồ sơ, quyền, yêu cầu, máy, số liệu dùng** của chính người đó; không gồm nhận xét của người duyệt hay dữ liệu người khác. |
+| D24-17 | Nợ #92: hóa đơn thật, giá ChatGPT Business | **Sửa giá và tên gói trong dữ liệu mẫu**; bộ hóa đơn thật làm sau. |
+| D24-18 | Nợ #93, #118: AI gặp ô không chắc, dòng khuyến mãi trùng tiền | **Giữ để trống**, IT nhập tay; đóng cả hai nợ. |
+| D24-19 | Nợ #151: nâng công cụ phát triển lên TypeScript 6 | **Để sau demo.** |
+| D24-20 | Nợ #157: Tool gửi số sai quá lớn | **Đặt trần mỗi ngày và cho IT Admin phụ trách xóa** số liệu sai của một máy, có lý do và nhật ký. |
+| D24-21 | Ai code lát E–L của Đợt 6 | **Mở thêm chat Neon chạy song song**, chia theo tệp; tiền và thu hồi trước. |
+| D24-22 | Đợt 6 lát G, nợ #148: gia hạn ghi trễ, quyền được cấp muộn trong lúc đó | **Tính từ ngày cấp thật, cho mọi quyền** (nay chỉ quyền đổi gói). |
+| D24-23 | Đợt 6 lát G, nợ #128(b): thuê bao tới ngày tự gia hạn mà còn việc thu hồi chưa xong | **Vẫn gia hạn**; quyền đang thu hồi không sang kỳ mới; báo IT. |
+| D24-24 | Đợt 6 lát G, nợ #101, #135, #150: hai thao tác cùng lúc khóa chéo nhau | **Hệ thống tự thử lại một lần** (phương án A); không đổi thứ tự khóa từng luồng. |
+| D24-25 | Đợt 6 lát F, nợ #15: tiền seat của ngày người giữ không thuộc phòng nào | **Kho chịu**, hiện dòng riêng _Chưa phân bổ_. |
+| D24-26 | Đợt 6 lát F, nợ #77: _Chuyển_ từ quỹ kho sang phòng | **Trừ cả tháng đang chạy**, ước tính đủ tháng theo seat trống hôm nay. |
+| D24-27 | Đợt 6 lát F, nợ #132: cấp trễ khiến quyền kéo sang năm sau | **Tính lại phần năm sau theo ngày cấp thật**, tổng giữ nguyên, không duyệt lại (`QĐ-116ah`). |
+| D24-28 | AI Gói 4: chấm `holdout-2/` bằng AI thật trên mã `89fef0f45` | **Cho chạy**, tối đa 3 lượt trên app Modal tạm, dừng app sau khi chạy. |
+| D24-29 | Đợt 6 lát G, nợ #99: người đã nghỉ, không có hồ sơ nghỉ việc, IT mở thu hồi từ bảng ghost seat | **Hạn 5 ngày làm việc tính từ ngày mở việc**, theo tham số `REVOCATION_DUE_WORKING_DAYS` đang có. Tham số này giữ; góp ý chỉ bỏ ân hạn (`D14-5`) và giới hạn số Request (`D14-7`). |
+| D24-30 | Đợt 6 F11, nợ #58: ghi khoản hãng hoàn tiền khi Request thất bại | **Sau demo**; trước mắt Finance xử lý tay như `QĐ-129n`. Nới `D24-5` cho nợ này. |
+| D24-31 | Đợt 6 J1: quyền dữ liệu cá nhân | **Tải tệp làm trước demo, phiếu xin sửa làm sau.** Nới `D24-5` cho phần phiếu. |
+| D24-32 | Đợt 6 F13, nợ #87: đổi Cost Center giữa năm mang theo cam kết (`QĐ-116ai`) | **Giữ chặn như hiện nay, bỏ luật chuyển.** Đổi mã khi không còn Request có chi phí và cam kết mở, thường là đầu năm. Đóng nợ #87; `QĐ-116ai` phải sửa ở Docs. |
+| D24-33 | Đợt 6 lát E: danh sách code chết (48 tên không ai dùng, 59 tên chỉ test dùng) | **Duyệt xóa, trừ ba tên phải đọc kỹ.** Coder kiểm lại từng tên trên `dev` mới nhất trước khi xóa. |
+| D24-34 | Đợt 6 lát E: đếm giá trị cũ trong DB trên VPS | **Cho chạy, chỉ đọc** (`SELECT COUNT` trong phiên chỉ đọc). |
+| D24-35 | Đợt 6 I6: công thức `KPI-1` | **Duyệt:** tiền hóa đơn Finance đã ký có gắn danh mục ÷ (số đó + chi ngoài quy trình). |
+| D24-36 | AI Gói 4 sau khi chấm bộ giữ kín không đạt | **Một lượt sửa hẹp:** nhận lại câu phủ định mà bản `dev` vẫn nhận; mô tả dòng hàng dính đơn vị thì không còn `VERIFIED`. Không vá thêm danh sách từ. |
+| D24-37 | AI Gói 4: điều kiện đưa vào `dev` (đề nghị của điều phối: chỉ cần không kém bản hiện tại) | **Giữ ngưỡng 90 %** của `D21-5`. Hệ quả: phần Phân tích phải sửa cả prompt AI, có thể không kịp demo. |
+| D24-38 | Tool 5A: bấm _Gỡ ghi danh_ lúc đĩa đầy, thoát app rồi mở lại | **Vẫn tính là đã gỡ:** không thu lại, nhắc bấm _Gỡ_ lần nữa. SPEC-5A 0.9.12 §10.5 khoản 1. |
+| D24-39 | Dời ngày làm việc cuối khi IT đã khóa tài khoản công ty hoặc đã mở thu hồi | **Từ chối dời.** Muốn dời thì hủy hồ sơ rồi lập lại; hệ thống tự rút các việc chưa làm. SPEC-D6-G G1d. |
+| D24-40 | Hai thông báo không nơi nào gửi: `SUBSCRIPTION_RENEWAL_LATE`, `VENDOR_ADMINS_BELOW_MINIMUM` | **Bỏ cả hai.** Đóng việc `D12-26` để lại. Mã thứ hai đã được `WORKSPACE_ADMIN_NOT_WORKING` thay, mã này đang gửi thật và **giữ**. VPS 24/12: 0 thông báo cũ dùng hai mã. |
+| D24-41 | Trần số liệu Tool gửi mỗi máy, công cụ, ngày | **50.000 lượt trả lời và 20 tỷ token.** Đo 24/12: một máy có ngày 6.654 lượt và 2,09 tỷ token (tính cả đọc cache), nên trần dự tính ban đầu 5.000 / 200 triệu sẽ loại số đúng. Làm ở BE, Đợt 6 lát I. |
+| D24-42 | Người duyệt chi, Super Admin trong dữ liệu mẫu đang thuộc một phòng (nợ #107) | **Chỉ sửa dữ liệu mẫu**, không thêm luật chặn. |
+| D24-43 | Chat 32: phần nào của Đợt 6 được dời nếu không kịp 30/12 (đề nghị của điều phối: dời lát E và A–D) | **Không dời gì.** Giữ `D24-5`, `D24-6`; các phần đã dời ở `D24-30`, `D24-31`, `D24-19` không đổi. |
+| D24-44 | Chat 32: EGM Đợt 6 | **Chưa chạy; hoàn thiện PLAN trước.** Xong thì điều phối hỏi lại. |
+| D24-45 | Chat 32: kiểm thử sau Đợt 5 | Khi Gói 5A xong hết, **chạy lại toàn bộ luồng nghiệp vụ giữa Tool và BE**, gom lỗi thành một gói sửa. Đây là task E của PLAN-5A (VD-25) và việc `NEW-03`; tên _5B_ trong sổ là việc khác (đo theo tài khoản AI, chỉ nghiên cứu, `D21-16`). |
+| D24-46 | Gói AI Phân tích v5: cách sửa phần AI | **Dựng hai ứng viên rồi đo cùng lượt**: chỉ đổi prompt, và tách kết luận thành hai câu hỏi nhỏ. Gọi AI thật vẫn phải xin phép riêng. |
+| D24-47 | Đợt 6 I2: IT cấp quyền theo vai cho người đã giữ cùng gói ở workspace khác | **Giữ chặn** như mã hiện tại (409 `ALREADY_HELD`). Làm rõ `D24-14`: cảnh báo, không chặn, chỉ áp cho việc cấp theo Request. |
+| D24-48 | Đợt 6: khi nào giao cho FE | **BE làm xong trước, rồi cập nhật mô tả API và giao cho ba bạn FE.** Không cần tên người nhận hay ngày hẹn từ bây giờ (làm rõ `D24-4`). |
+| D24-49 | Ai code các gói còn lại | Sau khi xong Đợt 5 và AI Gói 4: **Neon** code gói AI Phân tích v5; **Neon và Bảo** chia đôi Đợt 6. Tức hai chat Neon song song. Thay `D23-2`, `D24-21`; bảng chia theo vùng tệp ở PLAN-D6 mục 1a. |
+| D24-50 | Khi nào bắt đầu Đợt 6 (đề nghị của điều phối: lát nào đủ điều kiện thì làm) | **Chờ xong hết Đợt 5 và AI Gói 4.** Điều phối đã báo rủi ro không kịp 30/12. |
+| D24-51 | Gói khẩn cấp: màn điều chuyển ghi gì cho quyền IT đã thu hồi xong nhưng còn dùng được tới hết kỳ đã trả tiền | **Như trước R1:** `REVOKING` kèm tác vụ `COMPLETED`. Không ghi `HELD` (FE sẽ hiện lại nút mở thu hồi) hay `ENDED`. SPEC khẩn cấp 0.9.4 §5.5-A. |
+| D24-52 | Gói khẩn cấp: hủy cả thuê bao nhiều dòng khi số seat cần đã chốt nhưng không còn ai dùng | **Xét theo số hiện tại**, giống thuê bao một dòng. Bỏ riêng một dòng vẫn theo số đã chốt. SPEC §5.5-B. |
+| D24-53 | Gói khẩn cấp, GAP-7 và GAP-8 của Bảo | **Duyệt cả hai:** quá hạn năm mà còn Request mở thì từ chối hủy (409 `CANCEL_NOT_ALLOWED`); chọn tăng, giảm hoặc gia hạn mà mọi dòng bằng 0 thì từ chối (422 `QUANTITY_INVALID`). |
+| D24-54 | Tool 5A: còn bảy ca _Gỡ ghi danh_ sai khi tệp bị giữ hoặc chỉ đọc | **Sửa tận gốc bằng ba luật kiểm cuối** trong một lượt R6, không vá từng ca. SPEC-5A 0.9.14 §10.7. |
+| D25-1 | Tool 5A: tệp trạng thái bị chương trình khác giữ hoặc hỏng đúng lúc bấm _Gỡ ghi danh_ thì máy vẫn có thể thu lại sau đó | **Sửa tận gốc ở R7:** bấm _Gỡ_ là ghi cờ dừng vào binding trước tiên, không phụ thuộc các tệp trạng thái; thay cách của `D24-54`. SPEC-5A 0.9.15 §10.8. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

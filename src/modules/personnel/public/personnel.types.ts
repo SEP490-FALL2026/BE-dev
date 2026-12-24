@@ -55,6 +55,7 @@ export const ROLE_FLAGS = [
   'IT_ADMIN_IN_CHARGE',
   'DEPARTMENT_HEAD',
   'WORKSPACE_OWNER',
+  'EMERGENCY_ACCOUNT_HOLDER',
 ] as const;
 
 export type RoleFlag = (typeof ROLE_FLAGS)[number];

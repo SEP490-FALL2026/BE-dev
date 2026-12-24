@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
+import type { EmergencySeatInterval } from '../../../catalog/public/catalog.types';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
@@ -27,6 +29,7 @@ export class KpiMissedAdjustmentService {
     private readonly seatLedger: SeatLedgerApi,
     private readonly periods: SubscriptionPeriodApi,
     private readonly assignments: AssignmentSeatMonthRepo,
+    private readonly catalog: CatalogApi,
   ) {}
 
   /** Computes incremental `KPI-4` across `months` (`YYYY-MM-01`) for `subscriptionId`; returns zero for `MEMBERS`. */
@@ -69,8 +72,9 @@ export class KpiMissedAdjustmentService {
     );
 
     const heldByPlan = groupHeldByPlan(heldSeats);
+    const emergencySeats = await this.catalog.emergencySeatIntervals([subscriptionId], minMonthStart, maxMonthNext, tx);
     const breakdowns = lines.map((line) =>
-      buildLineBreakdown({ line, period, sortedMonths, seatsMap, priorTargets, heldByPlan }),
+      buildLineBreakdown({ line, period, sortedMonths, seatsMap, priorTargets, heldByPlan, emergencySeats }),
     );
     const overall = accumulateKpi4Months(breakdowns.flatMap((line) => line.months));
 
@@ -90,6 +94,7 @@ function buildLineBreakdown(input: {
   seatsMap: ReadonlyMap<string, ReadonlyMap<BusinessDate, number | null>>;
   priorTargets: readonly SubscriptionLineTargetRecord[];
   heldByPlan: ReadonlyMap<string, SeatOfMonth[]>;
+  emergencySeats: readonly EmergencySeatInterval[];
 }): LineKpi4Breakdown {
   const { line, period, sortedMonths, seatsMap, priorTargets, heldByPlan } = input;
   const dailySeats = seatsMap.get(line.id);
@@ -106,6 +111,12 @@ function buildLineBreakdown(input: {
     lineWindowEnd !== null && (period.endExclusive === null || lineWindowEnd < period.endExclusive)
       ? lineWindowEnd
       : period.endExclusive;
+  const held = [
+    ...(heldByPlan.get(line.planId) ?? []),
+    ...input.emergencySeats
+      .filter((seat) => seat.subscriptionLineId === line.id)
+      .map((seat) => ({ heldFrom: seat.validFrom, heldUntil: seat.validUntil })),
+  ];
   const monthResults = sortedMonths.map((month) => ({
     month,
     ...lineMonthKpi4({
@@ -117,7 +128,7 @@ function buildLineBreakdown(input: {
       endExclusive,
       dailySeats,
       fallbackQuantity: period.purchasedQuantity,
-      heldSeats: heldByPlan.get(line.planId) ?? [],
+      heldSeats: held,
     }),
   }));
   const lineTotals = accumulateKpi4Months(monthResults);

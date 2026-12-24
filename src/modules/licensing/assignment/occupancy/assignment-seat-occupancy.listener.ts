@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatOccupancyHook, type SeatOccupancyReader } from '../../../catalog/public/catalog.extension-points';
 import type { OpenSeatHolding, OpenSeatHoldings } from '../../../catalog/public/catalog.types';
 import { LicenseLotApi } from '../../../catalog/public/license-lot.api';
@@ -30,6 +31,7 @@ export class AssignmentSeatOccupancy implements SeatOccupancyReader, OnModuleIni
     private readonly hook: SeatOccupancyHook,
     private readonly audit: AuditApi,
     private readonly gate: GrantRequestGateHook,
+    private readonly catalog: CatalogApi,
   ) {}
 
   onModuleInit(): void {
@@ -40,15 +42,21 @@ export class AssignmentSeatOccupancy implements SeatOccupancyReader, OnModuleIni
     const deviceOccupied = await this.deviceActivations.occupiedBySubscription(subscriptionId, tx);
     if ((await this.lots.idsOfLots([subscriptionId], tx)).has(subscriptionId)) return deviceOccupied;
 
-    return (await this.repo.countHolding(subscriptionId, day, tx)) + deviceOccupied;
+    const intervals = await this.catalog.emergencySeatsNotEnded([subscriptionId], day, tx);
+    const emergencyOccupied = [...intervals.values()].reduce((total, count) => total + count, 0);
+    return (await this.repo.countHolding(subscriptionId, day, tx)) + deviceOccupied + emergencyOccupied;
   }
 
-  occupiedBySubscriptionPlans(
+  async occupiedBySubscriptionPlans(
     subscriptionIds: readonly string[],
     day: BusinessDate,
     tx?: DbTx,
   ): Promise<ReadonlyMap<string, number>> {
-    return this.repo.countOccupyingBySubscriptionPlans(subscriptionIds, day, tx);
+    const assignments = await this.repo.countOccupyingBySubscriptionPlans(subscriptionIds, day, tx);
+    const intervals = await this.catalog.emergencySeatsOn(subscriptionIds, day, tx);
+    const counts = new Map(assignments);
+    for (const [key, count] of intervals) counts.set(key, (counts.get(key) ?? 0) + count);
+    return counts;
   }
 
   keyCountsOfLots(

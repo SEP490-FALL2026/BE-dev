@@ -12,6 +12,7 @@ const waiting: PendingRenewal = { requestId: 'req', state: 'PENDING', approved: 
 function build(facts: Partial<SeatsNeededFacts>, pendingIds: string[] = [], openRequests = 0, awaitingGrant = 0) {
   const seatsNeededFacts = jest.fn().mockResolvedValue({
     heldPastRenewal: 0,
+    emergencySeats: 0,
     endingAssignmentIds: [],
     activeSeatsToday: 0,
     ...facts,
@@ -28,6 +29,7 @@ function build(facts: Partial<SeatsNeededFacts>, pendingIds: string[] = [], open
     hook,
     { linesOfSubscription: jest.fn().mockResolvedValue([]) } as unknown as SeatLedgerApi,
     { chosenLinesOfPlans: jest.fn().mockResolvedValue(new Map()) } as unknown as SharedPoolService,
+    { emergencySeatsToCarry: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return { service, seatsNeededFacts, pendingRenewalsOf, openRequestsOfPlan, approvedAwaitingGrantOfPlan };
@@ -54,6 +56,7 @@ describe('RenewalSeatsNeededService', () => {
 
     expect(await service.countFor(period({ vendorMinimumSeats: 5 }))).toEqual({
       heldPastRenewal: 4,
+      emergencySeats: 0,
       pendingContinuations: 2,
       approvedAwaitingGrant: 2,
       seatsNeeded: 8,
@@ -136,11 +139,13 @@ describe('RenewalSeatsNeededService', () => {
       hold,
       seatLedger,
       sharedPool,
+      { emergencySeatsToCarry: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     const counts = await service.countFor(period({ minimumSeatsTotal: 7, isPrimaryForPlan: false }));
     expect(counts).toEqual({
       heldPastRenewal: 4,
+      emergencySeats: 0,
       pendingContinuations: 0,
       approvedAwaitingGrant: 1,
       seatsNeeded: 5,

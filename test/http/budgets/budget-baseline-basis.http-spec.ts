@@ -16,8 +16,10 @@ describe('BR-MF4-01 baseline holder-department basis HTTP contract (QĐ-103k)', 
     sharedPoolUnallocated: {
       line: 'SHARED_POOL_UNALLOCATED',
       estimatedAnnualCost: { amount: '24000000', currency: 'VND' },
+      emergencyAnnualCost: { amount: '12000000', currency: 'VND' },
       hasUnknownCost: false,
-      seatsIdle: 2,
+      seatsIdle: 1,
+      seatsEmergency: 1,
       softwareTotal: 1,
       software: [
         {
@@ -27,7 +29,9 @@ describe('BR-MF4-01 baseline holder-department basis HTTP contract (QĐ-103k)', 
           plan: 'Organization',
           seatsPurchased: 10,
           seatsAssigned: 8,
-          seatsIdle: 2,
+          seatsIdle: 1,
+          seatsEmergency: 1,
+          emergencyAnnualCost: { amount: '12000000', currency: 'VND' },
           monthlyUnitPrice: { amount: '1000000', currency: 'VND' },
           monthsRunning: 12,
           estimatedAnnualCost: { amount: '24000000', currency: 'VND' },
@@ -46,15 +50,12 @@ describe('BR-MF4-01 baseline holder-department basis HTTP contract (QĐ-103k)', 
     await app?.close();
   });
 
-  it.each(['FINANCE', 'SPENDING_APPROVER'])(
-    'tells %s that costs follow the holder of a seat, with the shared-pool line',
-    async (role) => {
-      const response = await request(app.getHttpServer())
-        .get('/api/v1/budget-cycles/2027/baseline')
-        .set('Authorization', bearer(principal([role])))
-        .expect(200);
+  it.each(['FINANCE', 'SPENDING_APPROVER'])('VD-44(a) exposes reserve and emergency occupancy to %s', async (role) => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/budget-cycles/2027/baseline')
+      .set('Authorization', bearer(principal([role])))
+      .expect(200);
 
-      expect((response.body as { data: unknown }).data).toEqual(baseline);
-    },
-  );
+    expect((response.body as { data: unknown }).data).toEqual(baseline);
+  });
 });

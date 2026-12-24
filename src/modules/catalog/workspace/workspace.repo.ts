@@ -79,9 +79,11 @@ export class WorkspaceRepo {
     return rows.map(toRecord);
   }
 
-  /** The workspace locked `FOR UPDATE` until the transaction ends (tier 5b of `docs/rules/database-business.md`); null if absent. */
+  /** The workspace locked `FOR NO KEY UPDATE` until the transaction ends (tier 5b); null if absent. */
   async lock(tx: DbTx, id: string): Promise<WorkspaceRecord | null> {
-    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM workspaces WHERE id = ${id}::uuid FOR UPDATE`;
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM workspaces WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
     if (locked.length === 0) return null;
 
     return this.find(id, tx);
@@ -227,12 +229,12 @@ export class WorkspaceRepo {
   }
 
   /**
-   * Hands every workspace this person answers for to another (the hand-over of an IT Admin who leaves, `SBF-16`, `QĐ-116o`): the rows locked `FOR UPDATE`
+   * Hands every workspace this person answers for to another (the hand-over of an IT Admin who leaves, `SBF-16`, `QĐ-116o`): the rows locked `FOR NO KEY UPDATE`
    * in id order (tier 5b), then written; answers their ids.
    */
   async reassignResponsible(tx: DbTx, fromEmployeeId: string, toEmployeeId: string): Promise<string[]> {
     const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM workspaces WHERE responsible_it_admin_employee_id = ${fromEmployeeId}::uuid ORDER BY id FOR UPDATE`;
+      SELECT id FROM workspaces WHERE responsible_it_admin_employee_id = ${fromEmployeeId}::uuid ORDER BY id FOR NO KEY UPDATE`;
     const ids = locked.map((row) => row.id);
     if (ids.length === 0) return [];
     await tx.workspace.updateMany({ where: { id: { in: ids } }, data: { responsibleItAdminEmployeeId: toEmployeeId } });

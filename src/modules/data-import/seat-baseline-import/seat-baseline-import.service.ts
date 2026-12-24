@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Page, pageOf } from '../../../core/application/pagination';
+import { isBusinessDate } from '../../../core/business-date';
 import { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import type { SeatTarget, SeatTargetRef } from '../../catalog/public/catalog.types';
 import { AssignmentConflictError, SeatBaselineClosedError } from '../../licensing/public/licensing.errors';
 import { LicensingSeatBaselineApi } from '../../licensing/public/licensing-seat-baseline.api';
@@ -33,6 +35,7 @@ import type {
 } from './seat-baseline-import.types';
 import { readSeatFile } from './seat-baseline-file.policy';
 import { judgeSeatRows, lookupNamesOf, occupiedOn, sameJudgement, type SeatFacts } from './seat-baseline-rows.policy';
+import type { SeatPeriod } from './seat-occupancy.policy';
 
 /** A preview that is not confirmed goes stale on its own after this long. */
 export const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
@@ -64,6 +67,7 @@ export class SeatBaselineImportService {
     private readonly licensingBaseline: LicensingSeatBaselineApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly catalog: CatalogApi,
   ) {}
 
   // --- upload and preview -------------------------------------------------------------
@@ -83,8 +87,9 @@ export class SeatBaselineImportService {
     const base = await this.licensingBaseline.baselineFacts(target);
     if (base.closed) throw new SeatBaselineClosedError();
 
-    const judged = await this.evaluate(rows, base);
-    const summary = this.summarize(judged, base);
+    const facts = await this.factsFor(rows, base);
+    const judged = judgeSeatRows(rows, facts);
+    const summary = this.summarize(judged, base, facts.emergencySeats ?? []);
     const contentHash = createHash('sha256').update(input.bytes).digest('hex');
     const fileName = input.fileName.slice(0, 255);
 
@@ -205,7 +210,7 @@ export class SeatBaselineImportService {
         throw error;
       }
 
-      const result = this.resultOf(base, fresh);
+      const result = this.resultOf(base, fresh, facts.emergencySeats ?? []);
       await this.repo.markCompleted(tx, id, { result, confirmKey: input.idempotencyKey, now: new Date() });
       await this.audit.record(
         tx,
@@ -250,6 +255,7 @@ export class SeatBaselineImportService {
       ),
       companyDomains,
       existing: base.existing,
+      emergencySeats: await this.emergencySeatsOf(rows, base, tx),
     };
   }
 
@@ -263,20 +269,37 @@ export class SeatBaselineImportService {
     return this.factsFor(stored, base, tx);
   }
 
-  private async evaluate(
-    rows: readonly { lineNumber: number; cells: SeatCells }[],
+  private async emergencySeatsOf(
+    rows: readonly { cells: SeatCells }[],
     base: BaselineFacts,
-  ): Promise<SeatRowResult[]> {
-    return judgeSeatRows(rows, await this.factsFor(rows, base));
+    tx?: DbTx,
+  ): Promise<SeatPeriod[]> {
+    if (base.target.provisioningType !== 'K2' || base.target.subscriptionId === null) return [];
+    let firstDay = base.recordedOn;
+    for (const row of rows) {
+      const day = row.cells.granted_on?.trim();
+      if (day && isBusinessDate(day) && day < firstDay) firstDay = day;
+    }
+    const intervals = await this.catalog.emergencySeatIntervals([base.target.subscriptionId], firstDay, null, tx);
+    return intervals
+      .filter((interval) => interval.planId === base.target.planId)
+      .map((interval) => ({ from: interval.validFrom, until: interval.validUntil }));
   }
 
-  private summarize(rows: readonly SeatRowResult[], base: BaselineFacts): SeatImportSummary {
+  private summarize(
+    rows: readonly SeatRowResult[],
+    base: BaselineFacts,
+    emergencySeats: readonly SeatPeriod[],
+  ): SeatImportSummary {
     const byCode: Record<string, number> = {};
     for (const row of rows) for (const error of row.errors) byCode[error.code] = (byCode[error.code] ?? 0) + 1;
     const valid = rows.filter((row) => row.outcome === 'VALID').length;
     const purchased = base.target.kind === 'SUBSCRIPTION' ? base.target.purchasedQuantity : null;
     const occupiedBefore = occupiedOn(
-      base.existing.map((assignment) => ({ from: assignment.effectiveFrom, until: assignment.validUntil })),
+      [
+        ...base.existing.map((assignment) => ({ from: assignment.effectiveFrom, until: assignment.validUntil })),
+        ...emergencySeats,
+      ],
       base.recordedOn,
     );
 
@@ -299,13 +322,20 @@ export class SeatBaselineImportService {
     };
   }
 
-  private resultOf(base: BaselineFacts, fresh: readonly SeatRowResult[]): SeatImportResult {
+  private resultOf(
+    base: BaselineFacts,
+    fresh: readonly SeatRowResult[],
+    emergencySeats: readonly SeatPeriod[],
+  ): SeatImportResult {
     const created = fresh.filter((row) => row.outcome === 'VALID').length;
     const purchased = base.target.kind === 'SUBSCRIPTION' ? base.target.purchasedQuantity : null;
     if (purchased === null) return { created, errors: fresh.length - created, occupied: null, free: null };
     const occupied =
       occupiedOn(
-        base.existing.map((assignment) => ({ from: assignment.effectiveFrom, until: assignment.validUntil })),
+        [
+          ...base.existing.map((assignment) => ({ from: assignment.effectiveFrom, until: assignment.validUntil })),
+          ...emergencySeats,
+        ],
         base.recordedOn,
       ) + created;
 

@@ -33,6 +33,49 @@ export async function endingAmongOf(
   return new Set(rows.map((row) => row.subscriptionId));
 }
 
+function occupancyInputs(subscriptionIds: readonly string[], today: BusinessDate, planIds?: readonly string[]) {
+  const assignments = planIds ? Prisma.sql`AND a."plan_id" = ANY(${[...planIds]}::uuid[])` : Prisma.empty;
+  const intervals = planIds ? Prisma.sql`WHERE e."plan_id" = ANY(${[...planIds]}::uuid[])` : Prisma.empty;
+  return Prisma.sql`
+    WITH "open" AS (
+      SELECT a."subscription_id", a."plan_id", a."valid_from", a."valid_until",
+             EXISTS (
+               SELECT 1 FROM "provisioning_tasks" t
+                WHERE t."assignment_id" = a."id" AND t."kind" = 'REVOKE'
+                  AND t."status" NOT IN ('COMPLETED', 'CLOSED_FAILED', 'CANCELLED')
+             ) AS "revoking"
+        FROM "license_assignments" a
+       WHERE a."subscription_id" = ANY(${[...subscriptionIds]}::uuid[])
+         AND (a."valid_until" IS NULL OR ${today}::date < a."valid_until")
+         ${assignments}
+    ), "pair_days" AS (
+      SELECT o."subscription_id", o."plan_id", GREATEST(o."valid_from", ${today}::date) AS "day"
+        FROM "open" o
+      UNION
+      SELECT e."subscription_id", e."plan_id", e."day"
+        FROM emergency_seat_start_days(${[...subscriptionIds]}::uuid[], ${today}::date) e
+       ${intervals}
+    ), "pairs" AS (
+      SELECT DISTINCT "subscription_id", "plan_id" FROM "pair_days"
+    )`;
+}
+
+/** A period's peak is on a single day shared by all of its lines. */
+function subscriptionPeak(today: BusinessDate) {
+  return Prisma.sql`
+    SELECT d."subscription_id", NULL::uuid AS plan_id,
+           MAX((SELECT count(*) FROM "open" a WHERE a."subscription_id" = d."subscription_id"
+                  AND a."valid_from" <= d."day" AND (a."valid_until" IS NULL OR d."day" < a."valid_until"))
+               + (SELECT COALESCE(sum(emergency_seats_on(p."subscription_id", p."plan_id", d."day")), 0)
+                    FROM "pairs" p WHERE p."subscription_id" = d."subscription_id"))::bigint AS occupied,
+           MAX((SELECT count(*) FROM "open" a WHERE a."subscription_id" = d."subscription_id"
+                  AND a."revoking")) AS in_revocation
+      FROM (SELECT DISTINCT "subscription_id", "day" FROM "pair_days"
+            UNION
+            SELECT DISTINCT "subscription_id", ${today}::date FROM "pairs") d
+     GROUP BY d."subscription_id"`;
+}
+
 /** Reads the assignments and tasks of licensing to tell how much of the pool of a plan is taken. */
 @Injectable()
 export class SharedPoolCapacityRepo {
@@ -77,41 +120,15 @@ export class SharedPoolCapacityRepo {
     const rows = await client.$queryRaw<
       { subscription_id: string; plan_id: string | null; occupied: bigint; in_revocation: bigint }[]
     >`
-      WITH "open" AS (
-        SELECT a."subscription_id", a."plan_id", a."valid_from", a."valid_until",
-               EXISTS (
-                 SELECT 1 FROM "provisioning_tasks" t
-                  WHERE t."assignment_id" = a."id"
-                    AND t."kind" = 'REVOKE'
-                    AND t."status" NOT IN ('COMPLETED', 'CLOSED_FAILED', 'CANCELLED')
-               ) AS "revoking"
-          FROM "license_assignments" a
-         WHERE a."subscription_id" = ANY(${[...subscriptionIds]}::uuid[])
-           AND (a."valid_until" IS NULL OR ${today}::date < a."valid_until")
-      ), "days" AS (
-        SELECT DISTINCT o."subscription_id", GREATEST(o."valid_from", ${today}::date) AS "day" FROM "open" o
-      )
-      SELECT d."subscription_id" AS subscription_id,
-             NULL::uuid AS plan_id,
-             MAX((
-               SELECT count(*) FROM "open" b
-                WHERE b."subscription_id" = d."subscription_id"
-                  AND b."valid_from" <= d."day"
-                  AND (b."valid_until" IS NULL OR d."day" < b."valid_until")
-             )) AS occupied,
-             MAX((
-               SELECT count(*) FROM "open" r WHERE r."subscription_id" = d."subscription_id" AND r."revoking"
-             )) AS in_revocation
-        FROM "days" d
-       GROUP BY d."subscription_id"
+      ${occupancyInputs(subscriptionIds, today)}
+      ${subscriptionPeak(today)}
       UNION ALL
-      SELECT o."subscription_id" AS subscription_id,
-             o."plan_id" AS plan_id,
-             count(*) AS occupied,
+      SELECT p."subscription_id", p."plan_id",
+             (SELECT count(*) FROM "open" a WHERE a."subscription_id" = p."subscription_id"
+               AND a."plan_id" = p."plan_id" AND a."valid_from" <= ${today}::date)
+               + emergency_seats_on(p."subscription_id", p."plan_id", ${today}::date) AS occupied,
              0::bigint AS in_revocation
-        FROM "open" o
-       WHERE o."valid_from" <= ${today}::date
-       GROUP BY o."subscription_id", o."plan_id"`;
+        FROM "pairs" p`;
     for (const row of rows) {
       if (row.plan_id === null) {
         bySubscription.set(row.subscription_id, {
@@ -152,37 +169,15 @@ export class SharedPoolCapacityRepo {
     const rows = await (tx ?? this.prisma).$queryRaw<
       { subscription_id: string; plan_id: string; occupied: bigint; in_revocation: bigint }[]
     >`
-      WITH "open" AS (
-        SELECT a."subscription_id", a."plan_id", a."valid_from", a."valid_until",
-               EXISTS (
-                 SELECT 1 FROM "provisioning_tasks" t
-                  WHERE t."assignment_id" = a."id"
-                    AND t."kind" = 'REVOKE'
-                    AND t."status" NOT IN ('COMPLETED', 'CLOSED_FAILED', 'CANCELLED')
-               ) AS "revoking"
-          FROM "license_assignments" a
-         WHERE a."subscription_id" = ANY(${subscriptionIds}::uuid[])
-           AND a."plan_id" = ANY(${planIds}::uuid[])
-           AND (a."valid_until" IS NULL OR ${today}::date < a."valid_until")
-      ), "days" AS (
-        SELECT DISTINCT o."subscription_id", o."plan_id", GREATEST(o."valid_from", ${today}::date) AS "day" FROM "open" o
-      )
-      SELECT d."subscription_id" AS subscription_id,
-             d."plan_id" AS plan_id,
-             MAX((
-               SELECT count(*) FROM "open" b
-                WHERE b."subscription_id" = d."subscription_id"
-                  AND b."plan_id" = d."plan_id"
-                  AND b."valid_from" <= d."day"
-                  AND (b."valid_until" IS NULL OR d."day" < b."valid_until")
-             )) AS occupied,
-             MAX((
-               SELECT count(*) FROM "open" r
-                WHERE r."subscription_id" = d."subscription_id"
-                  AND r."plan_id" = d."plan_id"
-                  AND r."revoking"
-             )) AS in_revocation
-        FROM "days" d
+      ${occupancyInputs(subscriptionIds, today, planIds)}
+      SELECT d."subscription_id", d."plan_id",
+             MAX((SELECT count(*) FROM "open" a WHERE a."subscription_id" = d."subscription_id"
+                    AND a."plan_id" = d."plan_id" AND a."valid_from" <= d."day"
+                    AND (a."valid_until" IS NULL OR d."day" < a."valid_until"))
+                 + emergency_seats_on(d."subscription_id", d."plan_id", d."day")) AS occupied,
+             MAX((SELECT count(*) FROM "open" a WHERE a."subscription_id" = d."subscription_id"
+                    AND a."plan_id" = d."plan_id" AND a."revoking")) AS in_revocation
+        FROM "pair_days" d
        GROUP BY d."subscription_id", d."plan_id"`;
     for (const row of rows) {
       result.set(`${row.subscription_id}:${row.plan_id}`, {
@@ -207,36 +202,9 @@ export class SharedPoolCapacityRepo {
   ): Promise<Map<string, SubscriptionOccupancy>> {
     const result = new Map<string, SubscriptionOccupancy>();
     if (subscriptionIds.length === 0) return result;
-    const planFilter = planId ? Prisma.sql`AND a."plan_id" = ${planId}::uuid` : Prisma.empty;
-    // The count only rises on the day an assignment starts, so its peak from today on is on today or on one of those days.
     const rows = await client.$queryRaw<{ subscription_id: string; occupied: bigint; in_revocation: bigint }[]>`
-      WITH "open" AS (
-        SELECT a."subscription_id", a."valid_from", a."valid_until",
-               EXISTS (
-                 SELECT 1 FROM "provisioning_tasks" t
-                  WHERE t."assignment_id" = a."id"
-                    AND t."kind" = 'REVOKE'
-                    AND t."status" NOT IN ('COMPLETED', 'CLOSED_FAILED', 'CANCELLED')
-               ) AS "revoking"
-          FROM "license_assignments" a
-         WHERE a."subscription_id" = ANY(${[...subscriptionIds]}::uuid[])
-           ${planFilter}
-           AND (a."valid_until" IS NULL OR ${today}::date < a."valid_until")
-      ), "days" AS (
-        SELECT DISTINCT o."subscription_id", GREATEST(o."valid_from", ${today}::date) AS "day" FROM "open" o
-      )
-      SELECT d."subscription_id" AS subscription_id,
-             MAX((
-               SELECT count(*) FROM "open" b
-                WHERE b."subscription_id" = d."subscription_id"
-                  AND b."valid_from" <= d."day"
-                  AND (b."valid_until" IS NULL OR d."day" < b."valid_until")
-             )) AS occupied,
-             MAX((
-               SELECT count(*) FROM "open" r WHERE r."subscription_id" = d."subscription_id" AND r."revoking"
-             )) AS in_revocation
-        FROM "days" d
-       GROUP BY d."subscription_id"`;
+      ${occupancyInputs(subscriptionIds, today, planId ? [planId] : undefined)}
+      ${subscriptionPeak(today)}`;
     for (const row of rows) {
       result.set(row.subscription_id, { occupied: Number(row.occupied), inRevocation: Number(row.in_revocation) });
     }

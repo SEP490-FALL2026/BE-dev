@@ -45,11 +45,18 @@ function rolesThatRead(operationId: string): readonly string[] | 'ANY' {
 
 const ROLES_OF_ROUTE = new Map<string, readonly string[] | 'ANY'>();
 
+function* controllerPaths(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* controllerPaths(path);
+    else if (entry.name.endsWith('.controller.ts')) yield path;
+  }
+}
+
 function scanControllers(operationId: string): readonly string[] | 'ANY' {
   const root = join(__dirname, '../..');
-  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
-    if (!file.endsWith('.controller.ts')) continue;
-    const text = readFileSync(join(root, file), 'utf8');
+  for (const file of controllerPaths(root)) {
+    const text = readFileSync(file, 'utf8');
     const at = text.indexOf(`operationId: '${operationId}'`);
     if (at < 0) continue;
     const before = text.slice(0, at);

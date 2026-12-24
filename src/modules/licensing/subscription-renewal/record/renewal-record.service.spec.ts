@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import type { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
+import type { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import type { ApiException } from '../../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
@@ -49,8 +49,10 @@ describe('RenewalRecordService', () => {
     const businessToday = jest.fn().mockResolvedValue('2026-11-23');
     const getOrganization = jest.fn().mockResolvedValue({ id: 'org-1' });
     const runner = {
-      run: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)),
-    } as unknown as TransactionRunner;
+      run: jest.fn((_subject: unknown, fn: (t: unknown, confirm: () => Promise<void>) => Promise<unknown>) =>
+        fn(tx, () => Promise.resolve()),
+      ),
+    } as unknown as RenewalPeopleLock;
 
     const service = new RenewalRecordService(
       { ofSubscriptions: jest.fn(), endingAmong: jest.fn() } as unknown as SubscriptionRenewalRepo,
@@ -205,7 +207,11 @@ describe('RenewalRecordService', () => {
           getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
         } as unknown as OrganizationReadApi,
         { recordingAccessOf, proposed: jest.fn(), told: jest.fn() } as unknown as RenewalRecordTrail,
-        { run: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)) } as unknown as TransactionRunner,
+        {
+          run: jest.fn((_subject: unknown, fn: (t: unknown, confirm: () => Promise<void>) => Promise<unknown>) =>
+            fn(tx, () => Promise.resolve()),
+          ),
+        } as unknown as RenewalPeopleLock,
         linesSvc,
       );
 

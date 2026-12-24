@@ -1,4 +1,5 @@
-import type { TransactionRunner, DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import type { AuditApi } from '../../../audit/public/audit.api';
 import type { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
@@ -131,7 +132,12 @@ describe('SubscriptionRenewalAutoService (W3-21 cutoff lock, Ca B auto-renew, Ca
     };
     const notifier = { tell: jest.fn().mockResolvedValue(undefined) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const runner = { run: jest.fn((fn: (t: DbTx) => Promise<unknown>) => fn(tx)) } as unknown as TransactionRunner;
+    const runner = {
+      run: jest.fn((_subject: unknown, fn: (t: DbTx, confirm: () => Promise<void>) => Promise<unknown>) =>
+        fn(tx, () => Promise.resolve()),
+      ),
+      plain: jest.fn((fn: (t: DbTx) => Promise<unknown>) => fn(tx)),
+    } as unknown as RenewalPeopleLock;
 
     const service = new SubscriptionRenewalAutoService(
       repo as unknown as SubscriptionRenewalRepo,

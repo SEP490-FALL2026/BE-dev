@@ -214,6 +214,67 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
       mappingChangedOn: null,
     });
   });
+
+  it('VD-20b: collector activity before usableOn does not mark a re-granted chain as appeared or inCollector even when app coverage passes usableOn', () => {
+    const collector = {
+      kind: 'COLLECTOR' as const,
+      rowMeaning: null,
+      sourceId: null,
+      name: 'collector',
+      coverage: { from: '2026-09-01', to: '2026-12-10' },
+      windows: [{ from: '2026-09-01', to: '2026-12-10' }],
+      ageDays: 5,
+      stale: false,
+      strictness: null,
+      activityDefinition: null,
+      canConcludeAbsence: false,
+      detectableGroups: ['G1', 'G2', 'G3', 'G4'] as const,
+      employees: [
+        {
+          employeeId: 'e1',
+          activeDates: ['2026-10-01'],
+          appeared: true,
+          lastAuthOnlyDate: null,
+          weakestMethod: null,
+          mappingChangedOn: null,
+        },
+        {
+          employeeId: 'other',
+          activeDates: ['2026-12-10'],
+          appeared: true,
+          lastAuthOnlyDate: null,
+          weakestMethod: null,
+          mappingChangedOn: null,
+        },
+      ],
+    };
+
+    const out = chainEvidenceOf([collector as never], 'e1', '2026-11-01');
+
+    expect(out).toMatchObject({ activeDates: [], appeared: false, inCollector: false });
+  });
+
+  it('VD-20c: vendor MEMBER_LIST reaching usableOn keeps appeared true even with no active dates', () => {
+    const memberList = {
+      kind: 'VENDOR' as const,
+      rowMeaning: 'MEMBER_LIST' as const,
+      windows: [{ from: '2026-09-01', to: '2026-12-14' }],
+      employees: [
+        {
+          employeeId: 'e1',
+          activeDates: [],
+          appeared: true,
+          lastAuthOnlyDate: null,
+          weakestMethod: 'EXACT_EMAIL',
+          mappingChangedOn: null,
+        },
+      ],
+    };
+
+    const out = chainEvidenceOf([memberList as never], 'e1', '2026-09-01');
+
+    expect(out).toMatchObject({ activeDates: [], appeared: true, inCollector: false });
+  });
 });
 
 describe('consideredFrom — M5-17 (FR-4.14 CF-4): the days considered start where a source could first see them', () => {

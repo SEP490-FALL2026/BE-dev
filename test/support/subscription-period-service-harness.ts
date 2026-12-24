@@ -89,10 +89,13 @@ export function periodServiceHarness() {
   const audit = { record: jest.fn() };
   const pool = { releasePrimary: jest.fn() };
   const parameters = { getValuesAt: jest.fn() };
+  const lineLookup = jest.fn();
   const periodLines = {
-    linesOf: jest.fn(),
+    linesOf: lineLookup,
+    lockLinesOf: lineLookup,
     closeLines: jest.fn(),
     createRenewedLines: jest.fn(),
+    carryEmergencySeats: jest.fn(),
   };
   const service = new SubscriptionPeriodService(
     subscriptions as unknown as SubscriptionRepo,
@@ -130,6 +133,7 @@ export function periodServiceHarness() {
     tx: {} as DbTx,
     nextPeriodInput: {
       previousSubscriptionId: 'sub-1',
+      carrySeats: [],
       purchasedQuantity: 10,
       unitPrice: { amount: '100000', currency: 'VND' },
       billingCycle: 'ANNUAL' as const,

@@ -47,19 +47,25 @@ export class TransferClosureService {
         grantStatusOf.set(seat.assignmentId, await this.licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
       }
     }
-    const picture = { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) };
+    const chains = await this.licensing.renewalCarryChainsOf(tx, pictureIdsOf(held) ?? [], held.employeeId);
+    const picture = { effectiveOn: held.effectiveOn, pictureIds: [...chains.values()].flat() };
     const left = {
       openRights: rightsToTakeBack(seats, picture, grantStatusOf).length,
       grantingRights: grantingRightsOf(seats, picture, grantStatusOf).length,
     };
     if (!closureDue(sweptOf(held), left)) return false;
 
-    return this.finish(tx, held, { seats, today, now });
+    return this.finish(tx, held, { seats, today, now }, chains);
   }
 
-  private async finish(tx: DbTx, held: HeldTransfer, how: Finish): Promise<boolean> {
+  private async finish(
+    tx: DbTx,
+    held: HeldTransfer,
+    how: Finish,
+    chains: ReadonlyMap<string, string[]>,
+  ): Promise<boolean> {
     const rights: SnapshotRight[] = held.snapshotBefore?.rights ?? [];
-    const after = await this.outcomesOf(tx, held, rights, how);
+    const after = await this.outcomesOf(tx, held, rights, how, chains);
     if (!(await this.graces.close(tx, held.id, { at: how.now, after }))) return false;
     await this.audit.record(
       tx,
@@ -87,11 +93,11 @@ export class TransferClosureService {
     held: HeldTransfer,
     rights: readonly SnapshotRight[],
     how: Finish,
+    chains: ReadonlyMap<string, string[]>,
   ): Promise<TransferSnapshotAfter> {
-    const ids = rights.map((right) => right.assignmentId);
     const revoked = await this.licensing.listRevocationsOpenedFor(
       { sources: ['TRANSFER'], referenceId: held.id },
-      ids,
+      [...chains.values()].flat(),
       tx,
     );
 
@@ -99,7 +105,7 @@ export class TransferClosureService {
       takenOn: how.today,
       rights: rights.map((right) => ({
         assignmentId: right.assignmentId,
-        outcome: rightOutcome({ revoked: revoked.has(right.assignmentId) }),
+        outcome: rightOutcome({ revoked: (chains.get(right.assignmentId) ?? []).some((id) => revoked.has(id)) }),
       })),
     };
   }

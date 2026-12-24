@@ -13,6 +13,19 @@ import { daysOfChain, personEvidenceOf, reactionToActivity } from './usage-asses
 
 const SYSTEM = { kind: 'SYSTEM' } as const;
 
+function isEligibleCollectorTarget(
+  record: GhostSeatRecord,
+  organizationId: string,
+  applicationIds: ReadonlySet<string>,
+  employeeIds: ReadonlySet<string>,
+): boolean {
+  if (record.state === 'CLOSED' || record.organizationId !== organizationId) return false;
+  if (record.group !== 'G3' && record.group !== 'G4') return false;
+  if (!record.applicationId || !applicationIds.has(record.applicationId)) return false;
+
+  return Boolean(record.employeeId && employeeIds.has(record.employeeId) && record.seatChainId);
+}
+
 /** What a day of activity did to a recommendation. */
 export type Reaction = 'NEGATED' | 'FLAGGED' | 'NONE';
 
@@ -79,6 +92,84 @@ export class UsageNegationService {
       const since = usableOn.get(record.seatChainId);
       if (!since) continue;
       const days = daysOfChain(personEvidenceOf(evidence.sources, record.employeeId).activeDates, since);
+      if ((await this.react(tx, record, days, now)) === 'NEGATED') closed += 1;
+    }
+
+    return closed;
+  }
+
+  /**
+   * New collector usage arrived for these people and applications: finds their unclosed `G3`/`G4` recommendations, locks them all in
+   * one sorted `lockMany` call, re-checks each locked row, reads fresh evidence per application in `tx`, and negates or flags.
+   */
+  async negateForPeople(
+    tx: DbTx,
+    input: { applicationIds: readonly string[]; employeeIds: readonly string[] },
+    now: Date,
+  ): Promise<number> {
+    const applicationIds = [...new Set(input.applicationIds)].sort();
+    const employeeIds = [...new Set(input.employeeIds)].sort();
+    if (applicationIds.length === 0 || employeeIds.length === 0) return 0;
+    const organization = await this.organizationReads.getOrganization(tx);
+    if (!organization) return 0;
+    const ids = await this.repo.unclosedUsageIdsOfPeople(organization.id, { applicationIds, employeeIds }, tx);
+    if (ids.length === 0) return 0;
+    const locked = await this.repo.lockMany(tx, ids);
+    const byApp = this.groupEligibleByApplication(
+      ids,
+      locked,
+      organization.id,
+      new Set(applicationIds),
+      new Set(employeeIds),
+    );
+    if (byApp.size === 0) return 0;
+    const today = await this.organizationReads.businessToday(now, tx);
+    let closed = 0;
+    for (const [applicationId, records] of [...byApp.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      closed += await this.reactLockedForApplication(tx, applicationId, records, today, now);
+    }
+
+    return closed;
+  }
+
+  private groupEligibleByApplication(
+    ids: readonly string[],
+    locked: ReadonlyMap<string, GhostSeatRecord>,
+    organizationId: string,
+    applicationIds: ReadonlySet<string>,
+    employeeIds: ReadonlySet<string>,
+  ): Map<string, GhostSeatRecord[]> {
+    const byApp = new Map<string, GhostSeatRecord[]>();
+    for (const id of ids) {
+      const record = locked.get(id);
+      if (!record || !isEligibleCollectorTarget(record, organizationId, applicationIds, employeeIds)) continue;
+      const list = byApp.get(record.applicationId) ?? [];
+      list.push(record);
+      byApp.set(record.applicationId, list);
+    }
+
+    return byApp;
+  }
+
+  private async reactLockedForApplication(
+    tx: DbTx,
+    applicationId: string,
+    records: readonly GhostSeatRecord[],
+    today: BusinessDate,
+    now: Date,
+  ): Promise<number> {
+    const people = [...new Set(records.map((record) => record.employeeId!))];
+    const evidence = await this.usage.evidenceFor({ applicationId, employeeIds: people, asOf: today }, tx);
+    const intervals = await this.licensingUsage.listAssignmentIntervals(
+      { applicationId, employeeIds: people, from: today, to: today },
+      tx,
+    );
+    const usableOn = new Map(intervals.map((interval) => [interval.chainRootId, interval.usableOn] as const));
+    let closed = 0;
+    for (const record of records) {
+      const since = usableOn.get(record.seatChainId!);
+      if (!since) continue;
+      const days = daysOfChain(personEvidenceOf(evidence.sources, record.employeeId!).activeDates, since);
       if ((await this.react(tx, record, days, now)) === 'NEGATED') closed += 1;
     }
 

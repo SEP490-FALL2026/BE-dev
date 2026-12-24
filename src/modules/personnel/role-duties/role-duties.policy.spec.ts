@@ -18,6 +18,7 @@ const none: RoleFacts = {
   itAdminDepartments: 0,
   headsDepartment: false,
   workspaces: 0,
+  emergencyAccounts: 0,
 };
 
 const holder = (extra: Partial<HolderFacts> = {}): HolderFacts => ({
@@ -54,6 +55,7 @@ describe('the roles a person who leaves holds (US-03-04 AC-11, AC-27, AC-28)', (
       itAdminDepartments: 1,
       headsDepartment: true,
       workspaces: 1,
+      emergencyAccounts: 1,
     };
 
     expect(ROLE_FLAGS).not.toContain('SUBSTITUTE_APPROVER');
@@ -89,7 +91,7 @@ describe('the roles a person who leaves holds (US-03-04 AC-11, AC-27, AC-28)', (
   it('gives every flag on the wire, true or false', () => {
     const wire = flagMap(['FINANCE']);
 
-    expect(Object.keys(wire)).toHaveLength(6);
+    expect(Object.keys(wire)).toHaveLength(7);
     expect(wire).toMatchObject({ FINANCE: true, SUPER_ADMIN_HOLDER: false, WORKSPACE_OWNER: false });
   });
 
@@ -171,4 +173,17 @@ describe('the four states of the Super Admin role (US-03-04 AC-13)', () => {
       AWAITING_CREDENTIAL_RESET: false,
     });
   });
+});
+it('VD-21(a) recognizes an emergency account holder without increasing alert priority', () => {
+  const flags = flagsOf({
+    superAdmin: false,
+    finance: false,
+    spendingApprover: false,
+    itAdminDepartments: 0,
+    headsDepartment: false,
+    workspaces: 0,
+    emergencyAccounts: 1,
+  });
+  expect(flags).toEqual(['EMERGENCY_ACCOUNT_HOLDER']);
+  expect(isHighPriority(flags)).toBe(false);
 });

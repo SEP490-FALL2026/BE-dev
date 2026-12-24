@@ -10,6 +10,22 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
+> **Trạng thái 25/12/2026 (chat 34; thắng mọi bảng trạng thái bên dưới).** `dev` `f78db6925`, `main` `d9b80449d`.
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1, Đ1b, Đ1c | Xong, đã vào `main` | — |
+> | Đ2 | Xong, đã vào `main` | BL-#123 (thu hồi trong ngày làm việc cuối) ⟹ Đ6 lát G |
+> | Đ3, Đ3b | Xong (#258, #261, #265, #271, #274, #275, #282), đã vào `main` | BL-#124 → #126, #128 ⟹ Đ6 |
+> | Đ4 | Xong: làn T #281, làn S #296, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
+> | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool R6 `a72b91d3` đã review, chưa đạt | Chờ Neon sửa R7 (`D25-1`), sau đó T2, T3, rồi chạy lại toàn bộ luồng Tool + BE (NEW-03, `D24-45`); 5B mới nghiên cứu |
+> | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp R2 `2b535aa8e` đã review, đạt. AI Gói 4 R4 `a4c6daeca` đạt mốc SPEC, chưa vào `dev` vì ngưỡng 90 % (`D24-37`) | Chờ Owner merge gói khẩn cấp, sau đó đăng ký ba migration; chờ gói AI Phân tích v5 (`D24-46`); chấm bộ giữ kín AI, deploy T5 |
+> | **Đ6** | Đủ SPEC và PLAN mọi lát A–L. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Chờ Owner duyệt thiết kế rồi mới chạy EGM (`D24-44`); chỉ bắt đầu code khi xong Đ5, gói khẩn cấp và AI Gói 4 (`D24-50`) — `../packages/d6-don-code-tach-api-2026-12-23/` |
+> | Đ7 | Seed VPS chạy trọn (#309, mới ở `dev`) | Seed theo luật mới, Test Report FB-28/29, vòng test cuối NEW-07 |
+> | Đ8 | Docs đồng bộ tới `QĐ-152`, ERD 4.2, tài liệu API theo `main` `d9b80449d` | FB-25, 26, 27, slide, nộp bài |
+> | Đ9 | Phần code BE gộp vào Đ6 (`D24-5`) | Mobile, tài liệu |
+> | Sau Đ9 | Chưa làm | Rà soát nghiệp vụ, rồi Prompt 4+6 |
+
 > **Trạng thái 20/12/2026 (chat 15; thắng bảng 19/12 dưới ở các dòng nêu):** Đ3 + Đ3b đã merge `dev` (#274, #275), còn hai nhánh sửa; Đ4 làn T sẵn sàng giao (`GIAO-LAN-T-2026-12-20.md`); Đ5 đang nghiên cứu (astra); Gói 3 AI chờ kết quả `tune/` theo SPEC 0.6; Đ8 đợt 6 đã commit, đợt 7 sửa theo astra. Chi tiết `../coordinator/2026-12-20/HANDOFF-CHAT-15.md`.
 
 > **Trạng thái 19/12/2026 (chat điều phối 14 — thay dòng 16/12 dưới):**
@@ -155,6 +171,8 @@ Trạng thái hiện tại (✔ code 12/12): BE phần tool-vendor (TV-A, TV-B, 
 ### Đ6 — Dọn code còn lại, tách tài liệu API, nợ kiến trúc
 
 BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/12); BL-#55 cần kiểm lại (`ROLE_RIGHT` còn 15 chỗ trong `src`). Review toàn hệ thống chuyển sang mục "Sau Đ9".
+
+**23/12:** có bản thiết kế `../packages/d6-don-code-tach-api-2026-12-23/` (SPEC 0.1, chưa EGM). Owner chốt `D22-65` → `D22-68`: thay luôn API cũ, làm trước demo, không mở lại lịch sử gọi AI. Cột *Ghi chú* của BUG-02 bên dưới là khuyến nghị cũ, đã bị `D22-65` thay.
 
 | Mã     | Việc                                                                                                                                              | Mức | Kiểm   | Người                     | Quyết | Nguồn / ghi chú                                                                                                                                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

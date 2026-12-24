@@ -92,6 +92,13 @@ export class BaselineCatalogFacts {
     };
   }
 
+  emergencySeatsOn(subscriptions: readonly BaselineSubscription[], today: BusinessDate) {
+    return this.catalog.emergencySeatsOn(
+      subscriptions.map((one) => one.subscriptionId),
+      today,
+    );
+  }
+
   /** The name of each of these plans and of the application each belongs to, by plan id. */
   async planFacts(
     planIds: readonly string[],

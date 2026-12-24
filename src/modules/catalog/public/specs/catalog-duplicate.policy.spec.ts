@@ -16,6 +16,7 @@ const makeApi = (evidence: object = {}) =>
     {} as never,
     { count: () => Promise.resolve(3) } as never,
     {} as never,
+    {} as never,
   );
 
 describe('catalog facade evidence and unchanged onboarding facts', () => {

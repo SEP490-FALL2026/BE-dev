@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
 interface ChainRequest {
@@ -15,6 +16,8 @@ interface ChainRequest {
  */
 @Injectable()
 export class AssignmentChainRepo {
+  constructor(private readonly prisma: PrismaService) {}
+
   /**
    * The request whose grant made the right this assignment continues: the request of the most recently completed grant task among the
    * assignment and its predecessors, with the days the seat that grant made began and ends (the end null when it has none). Null for a right that
@@ -100,6 +103,35 @@ export class AssignmentChainRepo {
       SELECT "id"::text AS id FROM chain ORDER BY depth`;
 
     return rows.map((row) => row.id);
+  }
+
+  /** The assignments that continued each snapshot right by renewal for the same holder, including the snapshot right itself. */
+  async renewalCarryChainsOf(
+    tx: DbTx | undefined,
+    assignmentIds: readonly string[],
+    employeeId: string,
+  ): Promise<Map<string, string[]>> {
+    if (assignmentIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).$queryRaw<{ root_id: string; id: string }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT id AS root_id, id, valid_until
+          FROM license_assignments
+         WHERE id = ANY(${[...assignmentIds]}::uuid[]) AND employee_id = ${employeeId}::uuid AND kind = 'PERSONAL'
+        UNION
+        SELECT c.root_id, a.id, a.valid_until
+          FROM license_assignments a JOIN chain c ON a.predecessor_id = c.id AND a.valid_from = c.valid_until
+         WHERE a.source = 'RENEWAL_CARRY' AND a.kind = 'PERSONAL' AND a.employee_id = ${employeeId}::uuid
+           AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+      )
+      SELECT root_id::text, id::text FROM chain`;
+
+    const chains = new Map<string, string[]>();
+    for (const { root_id, id } of rows) {
+      const chain = chains.get(root_id);
+      if (chain) chain.push(id);
+      else chains.set(root_id, [id]);
+    }
+    return chains;
   }
 
   /** Resolves the top-most K1 annual ancestor (`predecessor_id`) for Tier 0 advisory locking. */

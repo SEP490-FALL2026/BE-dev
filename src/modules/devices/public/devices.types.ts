@@ -36,6 +36,8 @@ export interface DeviceIntakeContext {
   registrationId: string;
   credentialId: string;
   state: DeviceSessionState;
+  /** The raw acknowledged_from of the registration, without the 6-month floor. */
+  acknowledgedFrom: Date | null;
   acceptFromAt: Date | null;
   acceptUntilAt: Date | null;
   /** The machine is collected from and the notice in force names the status of tools. */

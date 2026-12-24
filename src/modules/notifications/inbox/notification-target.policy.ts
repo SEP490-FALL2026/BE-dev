@@ -127,6 +127,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   GHOST_SEAT_REVOCATION_OVERDUE: route('provisioningTaskList'),
   REVOCATION_TASK_OVERDUE: route('provisioningTaskList'),
   WORKSPACE_ADMIN_NOT_WORKING: route('workspaceGet', { id: 'workspaceId' }),
+  WORKSPACE_EMERGENCY_SEAT_ENDED: route('workspaceGet', { id: 'workspaceId' }),
   // The stock tasks of idle cost (budget-lite H5): the list, which names the subjects.
   STOCK_IDLE_TASK_OPENED: route('stockIdleTaskList'),
   STOCK_IDLE_TASK_OVERDUE: route('stockIdleTaskList'),

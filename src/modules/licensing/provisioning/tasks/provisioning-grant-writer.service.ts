@@ -64,6 +64,8 @@ export class ProvisioningGrantWriter {
       input.requestId,
       input.purchase !== undefined,
     );
+    if (plan.provisioningType === 'K2' && subscriptionId !== undefined)
+      await this.assignments.lockForwardPeriods(tx, subscriptionId);
     const target = await this.lockGrantTarget(tx, plan, subscriptionId, input.subscriptionId, today);
     const { inPlaceSourceId, earlyHolder } = await this.resolveInPlaceAndE3(tx, actor, {
       input,

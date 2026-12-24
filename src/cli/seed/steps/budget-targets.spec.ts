@@ -74,9 +74,16 @@ it('reads per-line monthly prices from lines[] when estimating requests on multi
 const DAYS = ['2026-11-17', '2026-10-01', '2026-12-31'];
 
 describe('the month the latest review closes (T9b)', () => {
-  it('is the month before the day of the seed, never past October (the closes of demo.budget-reviews)', () => {
+  it('VD-1: returns the previous calendar month of today (0 in January)', () => {
+    expect(lastClosedMonth('2026-12-31')).toBe(11);
+    expect(lastClosedMonth('2026-12-22')).toBe(11);
     expect(lastClosedMonth('2026-11-17')).toBe(10);
-    expect(lastClosedMonth('2026-12-31')).toBe(10);
+    expect(lastClosedMonth('2027-01-05')).toBe(0);
+  });
+
+  it('is the month before the day of the seed (0 in January)', () => {
+    expect(lastClosedMonth('2026-11-17')).toBe(10);
+    expect(lastClosedMonth('2026-12-31')).toBe(11);
     expect(lastClosedMonth('2026-10-01')).toBe(9);
     expect(lastClosedMonth('2026-05-10')).toBe(4);
     expect(lastClosedMonth('2026-01-05')).toBe(0);
@@ -291,15 +298,16 @@ describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+
     ['ENG', 82_764_000, 91_041_000],
     ['DES', 49_512_000, 54_464_000],
     ['FIN', 44_352_000, 48_788_000],
-    ['ITO', 54_636_000, 60_100_000],
+    ['ITO', 44_880_000, 49_368_000],
+    ['HCN', 9_756_000, 10_732_000],
   ])('VD-2: counts all active K1+K2 seats at D0 for %s (annual=%i, proposed=%i)', (department, annual, proposed) => {
     expect(nextYearBaselineAmount(F, department)).toBe(annual);
     expect(nextYearProposedAmount(F, department)).toBe(proposed);
   });
 
-  it('computes Y+1 from active seats for all four departments (ENG, DES, FIN, ITO)', () => {
+  it('computes Y+1 from active seats for all five departments (ENG, DES, FIN, ITO, HCN)', () => {
     const counted = F.nextYear.filter((entry) => entry.fromBaselineSeats).map((entry) => entry.department);
-    expect(counted).toEqual(['ENG', 'DES', 'FIN', 'ITO']);
+    expect(counted).toEqual(['ENG', 'DES', 'FIN', 'ITO', 'HCN']);
   });
 
   it('is more than the price of the seats the department holds for the months left of the current year', () => {
