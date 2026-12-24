@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát J, K, L — luồng phụ, AI, seed và test
 
-- **Bản:** 0.2 (24/12/2026). **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `65630bdf1`, đọc tĩnh.
+- **Bản:** 0.3 (24/12/2026), làm rõ lát K theo mã của Gói 4. PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `65630bdf1`, đọc tĩnh.
 - **Quyết định:** `D24-5`, `D24-16`, `D24-17`. Đã đóng hoặc dời: #93, #118, #151.
 - **Bắt đầu khi:** J bất cứ lúc nào; K sau khi AI Gói 4 vào `dev`; L sau cùng.
 
@@ -35,12 +35,12 @@ Phiếu báo lỗi SaaS đã đóng quá 90 ngày ⟹ xóa tệp minh chứng �
 
 ## Lát K — AI
 
-Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ lệ giảm ở ca nào ⟹ dừng, báo.
+Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |
 | #11 | Đọc đúng ba dạng hóa đơn: dòng ghi _incl. GST_ (tiền đã gồm thuế), cột `pcs.` là số lượng, cột thuế suất không bị nhầm là tiền. Mẫu trống ⟹ để trống, không báo lỗi |
-| #109 | Đọc văn bản Trần: (4) test giả lập trả giá trị riêng cho từng khóa; (5) kỳ chưa có ⟹ 404 trước khi xét 429, 503; (6) `YEAR_PAST` có `details.year`, mã ghi lịch sử theo năm lúc **bắt đầu** lượt đọc; (7) câu 429 tiếng Việt nói _văn bản giao Trần_. Thêm test `Trần: 1.200.000 tỉ đồng` với đoạn trích `1.200.000` ⟹ `NEEDS_CHECK` |
+| #109 | Đọc văn bản Trần: (4) test giả lập trả giá trị riêng cho từng khóa; (5) kỳ chưa có ⟹ 404 trước khi xét 429, 503; (6) `YEAR_PAST` có `details.year`; năm hết hạn giữa lúc đọc thì lịch sử ghi đúng mã _năm đã qua_, không ghi _thiếu tệp_ như nay; (7) câu 429 tiếng Việt nói _văn bản giao Trần_. Thêm test `Trần: 1.200.000 tỉ đồng` với đoạn trích `1.200.000` ⟹ `NEEDS_CHECK` |
 | #117 | `(1.250.000 VND)` là số âm chỉ khi ngoặc bao **đúng một** số kèm đơn vị tiền ở cột tiền. Dòng kẻ `-----` và ô `-` là trống, không phải âm |
 | #119 | Năm nằm trong số hiệu văn bản (`05/2027/QĐ-…`) không được dùng làm năm của Trần |
 | #120 | Lượt dọn của đọc Trần và của phân tích chạy hai giao dịch riêng; lượt sau lỗi không hủy kết quả lượt trước |
@@ -69,7 +69,7 @@ Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ 
 | #79 | Test thông báo so theo **tập**, không theo thứ tự |
 | #115, #116, #145 | Ba test còn thiếu mà đột biến đang sống |
 | #136, #137 | Ghi rõ giả định một máy chủ ở `security-jobs.md`; ép tranh chấp thật trong VD-29g |
-| #141 | 39 chỗ dùng ngày cứng tháng 12/2026 đổi sang ngày tính từ mốc test. **Phải xong trước 01/01/2027**, nếu không CI đỏ hàng loạt |
+| #141 | Ngày cứng trong test (đo 24/12: 42 lời gọi ở 24 tệp) phải chạy được khi máy sang năm 2027; chỉ sửa tệp thật sự đỏ khi chạy với giờ máy 02/01/2027. **Phải xong trước 01/01/2027**, nếu không CI đỏ hàng loạt |
 | #82 | Lỗi 500 một lần khi đăng nhập: thêm log nguyên nhân; không tái hiện được sau 200 lần ⟹ đóng |
 
 ### L3. Việc vặt
