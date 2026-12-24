@@ -37,6 +37,7 @@ const vd = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd.json', 'utf8')) a
 const vdR1 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r1.json', 'utf8')) as { invoice: VdInvoiceCase[] };
 const vdR2 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r2.json', 'utf8')) as { invoice: VdInvoiceCase[] };
 const vdR3 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r3.json', 'utf8')) as { invoice: VdInvoiceCase[] };
+const vdR4 = JSON.parse(readFileSync('test/fixtures/ai-g4-fix/vd-r4.json', 'utf8')) as { invoice: VdInvoiceCase[] };
 const F2_IDS = new Set([
   'F1c',
   'F3',
@@ -301,6 +302,32 @@ describe('invoice G4-FIX R2 (Q4, Q5, Q6, Q7)', () => {
 describe('invoice G4-FIX R3 (U7, U8, U9, U10)', () => {
   for (const c of vdR3.invoice) {
     it(`VD-${c.id} repairs and maps invoice per SPEC 0.8`, () => {
+      const mapped = mapInvoice(toParsed(c), c.locale, c.businessDate, c.textSource);
+      for (const [path, expected] of Object.entries(c.expect)) {
+        const actual = getAt(mapped, path);
+        if (typeof expected === 'number') {
+          expect(actual).toBe(expected);
+        } else {
+          const [value, status, reason] = expected;
+          const cell = actual as { value: string | null; status: string; reason?: string };
+          expect({ value: cell.value, status: cell.status }).toEqual({ value, status });
+          if (reason !== undefined) expect(cell.reason).toBe(reason);
+        }
+      }
+      if (c.repairs !== undefined) {
+        if (c.repairs.length === 0) {
+          expect(mapped.repairs).toBeUndefined();
+        } else {
+          expect(mapped.repairs).toEqual(c.repairs.map(([path, text]) => ({ path, text })));
+        }
+      }
+    });
+  }
+});
+
+describe('invoice G4-FIX R4 (W3)', () => {
+  for (const c of vdR4.invoice) {
+    it(`VD-${c.id} repairs and maps invoice per SPEC 0.9`, () => {
       const mapped = mapInvoice(toParsed(c), c.locale, c.businessDate, c.textSource);
       for (const [path, expected] of Object.entries(c.expect)) {
         const actual = getAt(mapped, path);

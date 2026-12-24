@@ -16,9 +16,17 @@ export interface PrintedRow {
   period: string | null;
 }
 
-const UNIT_HEADER =
-  /(?<![\p{L}\p{N}])(?:dvt|don vi tinh|don vi|uom|unit(?!\s*\(|\s+(?:(?:list|net|gross|base|sale)\s+)?(?:price|cost|rate|amount|fee)(?![\p{L}\p{N}])))(?![\p{L}\p{N}])/u;
-const QTY_HEADER = /(?<![\p{L}\p{N}])(?:so luong|sl|qty|quantity)(?![\p{L}\p{N}])/u;
+const UNIT_COL = String.raw`(?:dvt|don vi tinh|don vi|uom|unit(?!\s*\(|\s+(?:(?:list|net|gross|base|sale)\s+)?(?:price|cost|rate|fee)(?![\p{L}\p{N}])))`;
+const UNIT_HEADER = new RegExp(`(?<![\\p{L}\\p{N}])${UNIT_COL}(?![\\p{L}\\p{N}])`, 'u');
+const QTY_COL = String.raw`(?:so luong|sl|qty|quantity)`;
+const QTY_HEADER = new RegExp(`(?<![\\p{L}\\p{N}])${QTY_COL}(?![\\p{L}\\p{N}])`, 'u');
+const DESC_ALWAYS_COL = String.raw`(?:mo ta|ten hang hoa(?:\s*,\s*dich vu)?|ten dich vu|dien giai|noi dung|hang hoa|description|item|service)`;
+const DESC_COND_COL = String.raw`(?:ten hang|san pham|dich vu|product)`;
+const DESC_ALWAYS_UNIT_RE = new RegExp(`(?<![\\p{L}\\p{N}])${DESC_ALWAYS_COL}\\s+${UNIT_COL}(?![\\p{L}\\p{N}])`, 'u');
+const DESC_COND_UNIT_RE = new RegExp(`(?<![\\p{L}\\p{N}])${DESC_COND_COL}\\s+${UNIT_COL}(?![\\p{L}\\p{N}])`, 'gu');
+const DESC_ALWAYS_CELL = new RegExp(`(?<![\\p{L}\\p{N}])${DESC_ALWAYS_COL}(?![\\p{L}\\p{N}])`, 'u');
+const DESC_COND_CELL = new RegExp(`(?<![\\p{L}\\p{N}])${DESC_COND_COL}(?![\\p{L}\\p{N}])`, 'u');
+const LEADING_QTY_RE = new RegExp(`^${QTY_COL}(?![\\p{L}\\p{N}])`, 'u');
 const PRICE_HEADER =
   /(?<![\p{L}\p{N}])(?:don gia|gia don vi|unit\s+(?:(?:list|net|gross|base|sale)\s+)?(?:price|cost|rate|fee)|(?<!(?:total|ext\.?|extended|line|sub)\s+)(?:price|cost(?!\s+center(?![\p{L}\p{N}])))|(?<!(?:tax|vat|exchange)\s+)rate)(?![\p{L}\p{N}])/u;
 const AMOUNT_HEADER =
@@ -191,7 +199,7 @@ function tryMatchUnit(
   return nameWords.length > 0 && /\p{L}/u.test(nameWords.join(' ')) ? { unit: candidate, remaining: prefix } : null;
 }
 
-function matchUnitSuffix(words: readonly string[]): { unit: string; remaining: string[] } | null {
+export function matchUnitSuffix(words: readonly string[]): { unit: string; remaining: string[] } | null {
   return tryMatchUnit(words, 2, TWO_WORD_UNITS) ?? tryMatchUnit(words, 1, ONE_WORD_UNITS);
 }
 
@@ -349,6 +357,45 @@ function parseLineToRow(rawLine: string, header: TableHeaderState): PrintedRow |
     amount: nums.amount,
     period: prefix.period,
   };
+}
+
+function isPipeDescUnitHeader(rawLine: string): boolean {
+  const cells = rawLine.split('|').map((cell) => stripMarks(fold(cell, true)).trim());
+  for (let i = 0; i < cells.length - 1; i += 1) {
+    if (!UNIT_HEADER.test(cells[i + 1])) continue;
+    if (DESC_ALWAYS_CELL.test(cells[i])) return true;
+    if (DESC_COND_CELL.test(cells[i]) && (i + 2 >= cells.length || !QTY_HEADER.test(cells[i + 2]))) return true;
+  }
+  return false;
+}
+
+function isDescUnitHeader(rawLine: string): boolean {
+  const norm = stripMarks(fold(rawLine, true));
+  if (!QTY_HEADER.test(norm) && !PRICE_HEADER.test(norm) && !AMOUNT_HEADER.test(norm)) return false;
+  if (rawLine.includes('|')) return isPipeDescUnitHeader(rawLine);
+  if (DESC_ALWAYS_UNIT_RE.test(norm)) return true;
+  for (const match of norm.matchAll(DESC_COND_UNIT_RE)) {
+    const after = norm.slice(match.index + match[0].length).trimStart();
+    if (!LEADING_QTY_RE.test(after)) return true;
+  }
+  return false;
+}
+
+export function descUnitTableLinesOf(sourceText: string): string[] {
+  let active = false;
+  const lines: string[] = [];
+  for (const line of sourceText.split(/\r?\n/u)) {
+    if (isDescUnitHeader(line)) {
+      active = true;
+      continue;
+    }
+    if (parseTableHeader(line) !== null) {
+      active = false;
+      continue;
+    }
+    if (active && line.trim() !== '') lines.push(line);
+  }
+  return lines;
 }
 
 export function printedRowsOf(sourceText: string): PrintedRow[] {

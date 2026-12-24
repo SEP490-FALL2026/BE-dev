@@ -1,7 +1,13 @@
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
-import { fold, stripMarks } from '../../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../../invocation/text-fold.policy';
 import { dateOf, dayFirstDateOf, hasDateSpan, periodOf } from './invoice-date.policy';
-import { printedRowsOf, samePrintedNumber, type PrintedRow } from './invoice-row.policy';
+import {
+  descUnitTableLinesOf,
+  matchUnitSuffix,
+  printedRowsOf,
+  samePrintedNumber,
+  type PrintedRow,
+} from './invoice-row.policy';
 import {
   currencyCodes,
   currencyOf,
@@ -224,6 +230,60 @@ function matchRowsPass(
   }
 }
 
+const AFTER_DESC_NUM_OR_CUR = /^(?:\d|[-−(]\s*\d|[$€£₫đ]|(?:vnđ|vnd|đồng)(?![\p{L}\p{N}]))/iu;
+const LEADING_ISO_CURRENCY = /^([A-Z]{3})(?![\p{L}\p{N}])/u;
+
+function isFollowedByValueOrEnd(rawLine: string, desc: string): boolean | null {
+  const normRaw = rawLine
+    .normalize('NFKC')
+    .replace(/[\uFE00-\uFE0F]/gu, '')
+    .replace(/\p{Cf}/gu, ' ')
+    .replace(/\s+/gu, ' ');
+  const foldedLine = fold(rawLine, true);
+  const foldedDesc = fold(desc, true).trim();
+  if (!foldedDesc) return null;
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(foldedDesc)}(?![\\p{L}\\p{N}])`, 'gu');
+  let found = false;
+  for (const match of foldedLine.matchAll(pattern)) {
+    found = true;
+    const end = match.index + match[0].length;
+    const foldedTail = foldedLine.slice(end).replace(/^[\s|]+/u, '');
+    if (foldedTail === '' || AFTER_DESC_NUM_OR_CUR.test(foldedTail)) continue;
+    const rawTail = normRaw.length === foldedLine.length ? normRaw.slice(end).replace(/^[\s|]+/u, '') : '';
+    const iso = LEADING_ISO_CURRENCY.exec(rawTail);
+    if (iso && currencyCodes.has(iso[1].toLowerCase())) continue;
+    return false;
+  }
+  return found ? true : null;
+}
+
+function repairDescUnitInArbitraryTables(
+  lines: InvoiceParsedV2['lines'],
+  sourceText: string,
+  repaired: Map<string, string | null>,
+  doubted: Set<string>,
+): void {
+  const tableLines = descUnitTableLinesOf(sourceText);
+  if (tableLines.length === 0 || lines.length === 0) return;
+  for (const [index, line] of lines.entries()) {
+    const path = `lines.${index}.description`;
+    if (repaired.has(path) || doubted.has(path)) continue;
+    const rawDesc = line.description?.text.trim() ?? '';
+    if (!rawDesc) continue;
+    const verdicts = tableLines
+      .map((row) => isFollowedByValueOrEnd(row, rawDesc))
+      .filter((v): v is boolean => v !== null);
+    if (verdicts.length === 0 || verdicts.some((ok) => !ok)) continue;
+    const matched = matchUnitSuffix(rawDesc.split(/\s+/u));
+    if (matched) {
+      repaired.set(path, line.description!.text);
+      line.description = { text: matched.remaining.join(' ') };
+    } else {
+      doubted.add(path);
+    }
+  }
+}
+
 export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
   const copy = cloneParsed(parsed);
   const repaired = new Map<string, string | null>();
@@ -246,6 +306,7 @@ export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
     }
   }
 
+  repairDescUnitInArbitraryTables(copy.lines, copy.sourceText, repaired, doubted);
   repairTaxHeader(copy.header, copy.sourceText, repaired);
   return { parsed: copy, repaired, doubted };
 }
