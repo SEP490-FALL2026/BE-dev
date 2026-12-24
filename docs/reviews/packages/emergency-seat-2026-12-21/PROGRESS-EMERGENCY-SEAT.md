@@ -292,3 +292,54 @@ Bảng ghi tên ca trong mã kiểm thử. Dấu `%s` biểu thị tham số c�
 ### Phần chưa làm
 
 R1a–R1f và các lượt CI, nightly đã hoàn tất. Đối chiếu với commit đồng bộ `origin/dev` cho thấy diff thư mục migration rỗng. VD-26 dùng kết quả E7 đã được ghi ở trên.
+
+## R2 — SPEC 0.9.4
+
+- Gộp `origin/dev` tại `f78db6925` vào `feat/emergency-seat` bằng commit `b9fd03251`. SHA mã R2 là `38faa5dc64cb8504f98e4a37a05872e4df5d6d53`.
+- R2a `d1e17831f`, R2b `949eee6e0`, R2c `e0b79956b`, R2d `aba9b1239`. Commit `38faa5dc6` chỉnh kiểu dữ liệu của assertion VD-47 và dùng lại fixture baseline để giữ unit spec dưới 400 dòng.
+- Hai lượt tái hiện chạy sau merge với mã thực thi trùng `89bfe4d97` ở phần liên quan. VD-47(a,b) nhận `HELD`. VD-48(a,e) nhận 422 và VD-48(d) lưu 1 / 1. Các ca này qua sau khi sửa.
+- PostgreSQL 17.12 cục bộ. R2a qua 29 ca tích hợp. R2b qua 38 ca tích hợp và 41 ca unit. R2c qua 28 ca tích hợp và 17 ca unit. R2d qua 65 ca tích hợp, 5 ca unit và `pnpm typecheck`. Bốn suite HTTP liên quan qua 128 ca.
+- `pnpm check` trên Node 22 qua 13.005 ca unit, 376 ca gate và 333 ca script, với 2 ca script được runner đánh dấu skip. Kiểm tra kiến trúc, khám phá test và build đều qua. OpenAPI xuất bằng Node 22 trùng từng byte với tệp trong nhánh.
+- Đã push SHA mã. [CI #51599278707](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51599278707) qua 8/8 job kiểm tra sau khoảng 34 phút. `headSha` trùng SHA mã.
+- [Nightly #51605060712](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51605060712) qua 6/6 job sau khoảng 42 phút. Log checkout của cả sáu job xác nhận đúng SHA mã từ `inputs.ref`.
+
+### Ví dụ nghiệp vụ
+
+| VD | Test |
+| --- | --- |
+| VD-47(a), (b), (c) | `VD-47(a) reads a completed revocation in the transfer snapshot`<br>`VD-47(b) reads a completed revocation in the transfer snapshot`<br>`VD-47(c) reads a completed revocation in the transfer snapshot`<br>[Suite điều chuyển và gia hạn](../../../../test/integration/licensing/emergency-seat-renewal-people.integration-spec.ts#L402) |
+| VD-47(d) | `VD-47(d) selects the open revocation of the latest renewal link` trong cùng suite |
+| VD-48(a), (c), (d) | `VD-48(a) records zero quantities for cancellation`<br>`VD-48(c) records zero quantities for cancellation`<br>`VD-48(d) records zero quantities for cancellation`<br>[Suite hủy thuê bao](../../../../test/integration/licensing/emergency-seat-cancel.integration-spec.ts#L251) |
+| VD-48(b) | `VD-48(b) refuses dropping only the line whose need is locked` trong cùng suite |
+| VD-48(e) | `VD-48(e) refuses whole-subscription cancellation while a request is open` trong cùng suite |
+| VD-49 | [VD-49 keeps the release when turning off a seat waits for period expiry](../../../../test/integration/licensing/emergency-seat-late-renewal.integration-spec.ts#L395) |
+| VD-50 | [VD-50 excludes emergency seats on a period with a recorded successor from the total](../../../../src/modules/budgets/cycle/baseline.service.spec.ts#L255) |
+
+### Kiểm đột biến
+
+Đối chứng chạy xanh trên mã R2. Mỗi biến thể chạy trong bản sao tạm với PostgreSQL 17.12.
+
+| MUT | Ca thất bại khi áp đột biến |
+| --- | --- |
+| MUT-51 | VD-40(a) |
+| MUT-52 | VD-40(h) với biến thể lấy nhu cầu khác từ `need` đã khóa hoặc bỏ điều kiện nhu cầu khác. VD-40(i) với biến thể bỏ điều kiện `need` ≤ số khoảng |
+| MUT-53 | VD-40(g) |
+| MUT-57 | VD-41b(i), PATCH chạy trước. Test phát hiện thiếu lượt chờ khóa kỳ |
+| MUT-59 | VD-43(a), (b) |
+| MUT-60 | VD-43(e) |
+| MUT-68 | VD-47(a), (b) khi bỏ tác vụ hoàn tất. VD-47(d) khi đảo thứ tự chọn mắt xích |
+| MUT-69 | VD-48(a) khi giữ điều kiện `need` đã khóa. VD-48(b) khi mở rộng ngoại lệ sang bỏ một dòng. VD-48(e) khi bỏ kiểm tra Request mở. Unit `refuses while a seat in effect today is left, even one that ends before the renewal day` khi bỏ kiểm tra quyền hôm nay |
+| MUT-70 | VD-48(d) |
+| MUT-71 | VD-49 |
+| MUT-72 | VD-50 |
+
+### GAP
+
+| Mã | Mục và tệp | Việc thấy | Xử lý |
+| --- | --- | --- | --- |
+| GAP-7, GAP-8 | SPEC §5.5-D, `renewal-record.service.ts` | Owner đã duyệt ở `D24-53`. | Giữ hành vi đã duyệt. |
+| R2 | SPEC §5.5, VD-47 → VD-50 | Không phát hiện GAP mới. | Đã đối chiếu mã và test. |
+
+### Phần chưa làm
+
+R2a–R2d, các lượt kiểm tra cục bộ, CI và nightly đã hoàn tất. Bàn giao Owner trên `feat/emergency-seat`.
