@@ -11,7 +11,7 @@ export function withOpenEmergencySeats(
     if (!key.startsWith(prefix)) continue;
     const planId = key.slice(prefix.length);
     const facts = merged.get(planId) ?? { heldPastRenewal: 0, endingAssignmentIds: [], activeSeatsToday: 0 };
-    merged.set(planId, { ...facts, heldPastRenewal: facts.heldPastRenewal + count });
+    merged.set(planId, { ...facts, heldPastRenewal: facts.heldPastRenewal + count, emergencySeats: count });
   }
   return merged;
 }
@@ -29,6 +29,8 @@ export interface SeatsNeededParts {
 /** What the IT Admin sees and what a cancellation is judged by: the parts, the seats still in effect and the requests still open. */
 export interface SeatsNeededCounts extends SeatsNeededParts {
   seatsNeeded: number;
+  /** Emergency seats already included in heldPastRenewal. */
+  emergencySeats: number;
   vendorMinimumSeats: number | null;
   /** The seats to buy for the next period: the need, raised to the vendor minimum, or zero when nothing is needed. */
   target: number;
@@ -52,16 +54,22 @@ export const targetOf = (seatsNeeded: number, vendorMinimumSeats: number | null)
 
 /** Aggregates per-line seat-needed parts into period-level `SeatsNeededCounts` including workspace `shortfall`. */
 export function aggregateLineCountsToPeriod(
-  lines: readonly (SeatsNeededParts & { minimumSeats: number | null; activeSeatsToday: number })[],
+  lines: readonly (SeatsNeededParts & {
+    minimumSeats: number | null;
+    activeSeatsToday: number;
+    emergencySeats: number;
+  })[],
   input: { vendorMinimumSeats: number | null; minimumSeatsTotal: number | null; openRequests: number },
 ): SeatsNeededCounts {
   let heldPastRenewal = 0;
+  let emergencySeats = 0;
   let pendingContinuations = 0;
   let approvedAwaitingGrant = 0;
   let activeSeatsToday = 0;
   let sumLineTargets = 0;
   for (const line of lines) {
     heldPastRenewal += line.heldPastRenewal;
+    emergencySeats += line.emergencySeats;
     pendingContinuations += line.pendingContinuations;
     approvedAwaitingGrant += line.approvedAwaitingGrant;
     activeSeatsToday += line.activeSeatsToday;
@@ -76,6 +84,7 @@ export function aggregateLineCountsToPeriod(
 
   return {
     heldPastRenewal,
+    emergencySeats,
     pendingContinuations,
     approvedAwaitingGrant,
     seatsNeeded,
@@ -103,9 +112,10 @@ export function suggestedChoiceOf(target: number, purchasedQuantity: number | nu
  * seats not taken back) and no request for the plan is open (`QĐ-103e`, `QĐ-99i`).
  */
 export function cancelProblem(
-  counts: Pick<SeatsNeededCounts, 'target' | 'activeSeatsToday' | 'openRequests'>,
+  counts: Pick<SeatsNeededCounts, 'seatsNeeded' | 'emergencySeats' | 'activeSeatsToday' | 'openRequests'>,
 ): SeatsNeededProblem | null {
-  const allowed = counts.target === 0 && counts.activeSeatsToday === 0 && counts.openRequests === 0;
+  const allowed =
+    counts.seatsNeeded === counts.emergencySeats && counts.activeSeatsToday === 0 && counts.openRequests === 0;
 
   return allowed ? null : 'CANCEL_NOT_ALLOWED';
 }

@@ -10,6 +10,7 @@ import {
 const counts = (extra: Partial<SeatsNeededCounts> = {}): SeatsNeededCounts => {
   const base = {
     heldPastRenewal: 0,
+    emergencySeats: 0,
     pendingContinuations: 0,
     approvedAwaitingGrant: 0,
     activeSeatsToday: 0,
@@ -49,7 +50,7 @@ describe('the seats a subscription needs for its next period (QĐ-103e, QĐ-104d
   });
 
   describe('cancelProblem', () => {
-    it('allows the cancellation only when the target, the seats in effect today and the open requests are all zero', () => {
+    it('allows cancellation when no other need, active seats or open requests remain', () => {
       expect(cancelProblem(counts())).toBeNull();
     });
 

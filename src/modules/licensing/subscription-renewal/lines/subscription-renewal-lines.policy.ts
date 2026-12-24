@@ -12,6 +12,7 @@ export interface LineNeedInputs {
   seatsAtDeadline: number;
   minimumSeats: number | null;
   heldPastRenewal: number;
+  emergencySeats: number;
   pendingContinuations: number;
   approvedAwaitingGrantForLine: number;
 }
@@ -24,6 +25,8 @@ export interface ComputedLineTarget {
   seatsAtDeadline: number;
   minimumSeats: number | null;
   need: number;
+  emergencySeats: number;
+  otherNeed: number;
   target: number;
 }
 
@@ -90,6 +93,8 @@ export function computeLineTargets(
       seatsAtDeadline: line.seatsAtDeadline,
       minimumSeats: line.minimumSeats,
       need,
+      emergencySeats: line.emergencySeats,
+      otherNeed: need - line.emergencySeats,
       target: lineTargetOf(need, line.minimumSeats),
     };
   });
@@ -200,10 +205,21 @@ function validateBeforeDeadlineProposal(input: {
   return null;
 }
 
+export function droppedLinesApplied(
+  targets: readonly ComputedLineTarget[],
+  byId: ReadonlyMap<string, number>,
+): ComputedLineTarget[] {
+  return targets.map((line) =>
+    byId.get(line.subscriptionLineId) === 0 && line.otherNeed === 0 && line.need <= line.emergencySeats
+      ? { ...line, need: 0, target: 0 }
+      : line,
+  );
+}
+
 /** Validates per-line proposed quantities before/on deadline and under R-LATE. */
 export function validateProposeLines(input: {
   targets: readonly ComputedLineTarget[];
-  shortfall: number;
+  minimumSeatsTotal: number | null;
   adjustment: Pick<PeriodAdjustment, 'commitment' | 'deadline'>;
   today: BusinessDate;
   proposedLines: readonly ProposedLineItem[];
@@ -213,15 +229,24 @@ export function validateProposeLines(input: {
   if (!byId) return { refusal: { problem: 'QUANTITY_INVALID' } };
 
   const late = isLateAnnualProposal(input.adjustment, input.today);
+  const targets = late ? input.targets : droppedLinesApplied(input.targets, byId);
+  const shortfall = shortfallOf(
+    targets.map((line) => line.target),
+    input.minimumSeatsTotal,
+  );
   const refusal = late
-    ? validateLateAnnualProposal(input.targets, byId)
-    : validateBeforeDeadlineProposal({ ...input, byId });
+    ? validateLateAnnualProposal(targets, byId)
+    : validateBeforeDeadlineProposal({
+        targets,
+        shortfall,
+        byId,
+        minimumTotalHolderLineId: input.minimumTotalHolderLineId,
+      });
   if (refusal) return { refusal };
 
-  const totalSeatsToday = input.targets.reduce((sum, line) => sum + line.seatsToday, 0);
-  const lineDecisions = input.targets.map((line) => {
-    const holderBonus =
-      input.shortfall > 0 && line.subscriptionLineId === input.minimumTotalHolderLineId ? input.shortfall : 0;
+  const totalSeatsToday = targets.reduce((sum, line) => sum + line.seatsToday, 0);
+  const lineDecisions = targets.map((line) => {
+    const holderBonus = shortfall > 0 && line.subscriptionLineId === input.minimumTotalHolderLineId ? shortfall : 0;
 
     return {
       subscriptionLineId: line.subscriptionLineId,
@@ -233,8 +258,7 @@ export function validateProposeLines(input: {
   const totalQuantity = lineDecisions.reduce((sum, line) => sum + line.recordedQuantity, 0);
   const { choice, quantity } = deriveChoiceFromTotals(totalQuantity, totalSeatsToday);
 
-  const minimumEvidenceRequired =
-    !late && (input.shortfall > 0 || input.targets.some((line) => line.target > line.need));
+  const minimumEvidenceRequired = !late && (shortfall > 0 || targets.some((line) => line.target > line.need));
   return { accepted: { choice, quantity, totalQuantity, totalSeatsToday, lineDecisions, minimumEvidenceRequired } };
 }
 

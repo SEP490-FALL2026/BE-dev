@@ -95,6 +95,7 @@ export class RenewalSeatsNeededService {
       const awaiting = await this.takePlanAwaiting(line.planId, pointsToLine, awaitingByPlan, hold, tx);
       perLine.push({
         heldPastRenewal: facts?.heldPastRenewal ?? 0,
+        emergencySeats: facts?.emergencySeats ?? 0,
         pendingContinuations: pending,
         approvedAwaitingGrant: awaiting,
         minimumSeats: line.minimumSeats ?? (lines.length === 1 ? input.vendorMinimumSeats : null),
@@ -133,6 +134,7 @@ export class RenewalSeatsNeededService {
     return {
       ...parts,
       seatsNeeded,
+      emergencySeats: facts.emergencySeats,
       vendorMinimumSeats: input.vendorMinimumSeats,
       target: targetOf(seatsNeeded, input.vendorMinimumSeats),
       activeSeatsToday: facts.activeSeatsToday,

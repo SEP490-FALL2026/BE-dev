@@ -1,0 +1,154 @@
+import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { RenewalHarness } from '../../support/renewal-harness';
+
+describe('one-step renewal decisions with emergency occupancy', () => {
+  const h = new RenewalHarness();
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+  }, 240_000);
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(async () => h.stop());
+
+  async function prepare(rights = 0, minimumSeatsTotal: number | null = null) {
+    pretendBusinessToday(h.ctx.app, '2027-12-05');
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights });
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, billing_cycle = 'ANNUAL',
+                                commitment_term_months = 12, renewal_date = '2027-12-31', notice_deadline = '2027-12-24',
+                                minimum_seats_total = $3 WHERE id = $1`,
+      [fixture.subscriptionId, h.it1.employeeId, minimumSeatsTotal],
+    );
+    await h.ctx.sql.query('UPDATE workspaces SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      fixture.workspaceId,
+      h.it1.employeeId,
+    ]);
+    const {
+      rows: [seat],
+    } = await insertEmergencySeat(h.ctx.sql, fixture);
+    return { ...fixture, seatId: seat.id };
+  }
+
+  const nextTerm = {
+    billingCycle: 'ANNUAL',
+    startDate: '2028-01-01',
+    endDate: '2028-12-31',
+    noticeDeadline: '2028-12-01',
+    autoRenew: true,
+    allowsMidTermReduction: false,
+  };
+  const price = { amount: '310000', currency: 'VND' };
+  const closure = { dataExported: true, adminsTransferred: true };
+
+  async function expectEnded(seatId: string, reason: 'LINE_CLOSED' | 'NO_NEXT_LINE') {
+    const { rows } = await h.ctx.sql.query(
+      'SELECT valid_until::text, end_reason FROM workspace_emergency_seats WHERE id = $1',
+      [seatId],
+    );
+    expect(rows).toEqual([{ valid_until: nextTerm.startDate, end_reason: reason }]);
+    const notices = await h.ctx.sql.query(
+      'SELECT code FROM in_app_notifications WHERE event_key = $1 AND recipient_employee_id = $2',
+      [seatId, h.it1.employeeId],
+    );
+    expect(notices.rows).toEqual([{ code: 'WORKSPACE_EMERGENCY_SEAT_ENDED' }]);
+  }
+
+  async function expectCarried(subscriptionId: string, seatId: string) {
+    const { rows } = await h.ctx.sql.query(
+      `SELECT e.valid_from::text, e.valid_until::text
+       FROM workspace_emergency_seats e JOIN subscriptions s ON s.id = e.subscription_id
+       WHERE s.renewed_from_id = $1`,
+      [subscriptionId],
+    );
+    expect(rows).toEqual([{ valid_from: nextTerm.startDate, valid_until: null }]);
+    const notice = await h.ctx.sql.query('SELECT id FROM in_app_notifications WHERE event_key = $1', [seatId]);
+    expect(notice.rows).toEqual([]);
+  }
+
+  it('VD-40(a) allows cancellation when only the emergency seat remains', async () => {
+    const { subscriptionId, seatId } = await prepare();
+    expect(h.dataOf<{ adjustment: unknown }>(await h.adjustment(subscriptionId).expect(200)).adjustment).toMatchObject({
+      canCancel: true,
+      seatsNeeded: { emergencySeats: 1 },
+      lines: [expect.objectContaining({ emergencySeats: 1 })],
+    });
+    await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(201);
+    await expectEnded(seatId, 'LINE_CLOSED');
+  });
+
+  it('VD-40(b) can renew one seat solely for the emergency account', async () => {
+    const { subscriptionId, seatId } = await prepare();
+    await h
+      .propose({
+        subscriptionId,
+        choice: 'REDUCE',
+        proposedQuantity: 1,
+        outcome: 'AS_DECIDED',
+        nextPeriod: { ...nextTerm, purchasedQuantity: 1, unitPrice: price },
+      })
+      .expect(201);
+    await expectCarried(subscriptionId, seatId);
+  });
+
+  it('VD-40(f) refuses cancellation while a personal right remains', async () => {
+    const { subscriptionId } = await prepare(1);
+    const response = await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(409);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(response)).toMatchObject({ seatsNeeded: 2, emergencySeats: 1 });
+  });
+
+  it.each([
+    ['c', 0, 0],
+    ['d', 0, 1],
+    ['e', 1, 0],
+    ['g', 0, 0],
+  ] as const)('VD-40(%s) validates and records the emergency line quantity', async (variant, rights, quantity) => {
+    const fixture = await prepare(rights, variant === 'g' ? 3 : null);
+    const { subscriptionId, workspaceId, world, lineId, vendorId, seatId } = fixture;
+    const otherPlan = await world.plan(vendorId, 'Retained plan');
+    const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(otherLine, JAN_01, 2);
+    for (const code of ['KEEP-1', 'KEEP-2']) {
+      await world.seat(subscriptionId, otherPlan, await world.person(code), JAN_01);
+    }
+    const proposal = (otherQuantity: number) => {
+      const lines = [
+        { subscriptionLineId: lineId, quantity },
+        { subscriptionLineId: otherLine, quantity: otherQuantity },
+      ];
+      return {
+        subscriptionId,
+        lines,
+        outcome: 'AS_DECIDED',
+        nextPeriod: {
+          ...nextTerm,
+          lines: lines.map((line) => (line.quantity === 0 ? line : { ...line, monthlyUnitPrice: price })),
+        },
+      };
+    };
+    if (variant === 'e') {
+      const response = await h.propose(proposal(2)).expect(422);
+      expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.LINE_QUANTITY_NOT_TARGET');
+      expect(h.detailsOf(response)).toMatchObject({ lines: [{ subscriptionLineId: lineId, target: 2, quantity: 0 }] });
+      return;
+    }
+    if (variant === 'g') {
+      const response = await h.propose(proposal(2)).expect(422);
+      expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.VENDOR_MINIMUM_EVIDENCE_REQUIRED');
+      expect(h.detailsOf(response)).toMatchObject({ shortfall: 1 });
+      await h
+        .propose({
+          ...proposal(3),
+          minimumTotalHolderLineId: otherLine,
+          evidenceDocumentIds: [await h.renewalEvidence()],
+        })
+        .expect(201);
+    } else {
+      await h.propose(proposal(2)).expect(201);
+    }
+
+    if (quantity === 0) await expectEnded(seatId, 'NO_NEXT_LINE');
+    else await expectCarried(subscriptionId, seatId);
+  });
+});

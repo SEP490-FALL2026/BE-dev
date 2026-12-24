@@ -17,6 +17,7 @@ function makeLine(extra: Partial<LineNeedInputs> = {}): LineNeedInputs {
     seatsAtDeadline: 12,
     minimumSeats: null,
     heldPastRenewal: 11,
+    emergencySeats: 0,
     pendingContinuations: 0,
     approvedAwaitingGrantForLine: 0,
     ...extra,
@@ -246,7 +247,7 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
 
     const verdict = validateProposeLines({
       targets: computed.lines,
-      shortfall: computed.shortfall,
+      minimumSeatsTotal: tc.minimumSeatsTotal,
       adjustment: { commitment: tc.commitment, deadline: tc.deadline },
       today: tc.today,
       proposedLines: tc.proposed,
@@ -284,6 +285,42 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
     expect(lineAdjustmentLabelOf({ point: '2027-05-02', deadline: '2027-06-01' }, '2027-05-10', 11, 11)).toBeNull();
   });
 
+  it.each([
+    ['h', 1, 1, false],
+    ['i', 3, 0, false],
+    ['j', 1, 0, true],
+  ] as const)(
+    'VD-40(%s) validates a zero quantity against both locked and live need',
+    (_variant, need, otherNeed, drops) => {
+      const target = {
+        subscriptionLineId: 'line-std',
+        planId: 'plan-std',
+        seatsToday: 3,
+        seatsAtDeadline: 3,
+        minimumSeats: null,
+        need,
+        target: need,
+        otherNeed,
+        emergencySeats: 1,
+      };
+      const verdict = validateProposeLines({
+        targets: [target],
+        minimumSeatsTotal: null,
+        adjustment: { commitment: 'ANNUAL', deadline: '2027-12-24' },
+        today: '2027-12-05',
+        proposedLines: [{ subscriptionLineId: target.subscriptionLineId, quantity: 0 }],
+      });
+
+      if (drops) {
+        expect(verdict).toMatchObject({
+          accepted: { lineDecisions: [{ seatsNeeded: 0, target: 0, recordedQuantity: 0 }] },
+        });
+      } else {
+        expect(verdict).toMatchObject({ refusal: { problem: 'LINE_QUANTITY_NOT_TARGET' } });
+      }
+    },
+  );
+
   it('F-13 Ca 2D: adds shortfall to lineDecisions.target on minimumTotalHolderLineId so vendor-forced seat is not counted as missed (KPI-4 / label 1)', () => {
     const computed = computeLineTargets(
       [
@@ -294,7 +331,7 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
     );
     const verdict = validateProposeLines({
       targets: computed.lines,
-      shortfall: computed.shortfall,
+      minimumSeatsTotal: 5,
       adjustment: { commitment: 'ANNUAL', deadline: '2027-06-01' },
       today: '2027-05-02',
       proposedLines: [

@@ -64,6 +64,7 @@ export class SubscriptionRenewalLinesFactsService {
         plan: { id: line.planId, name: planNames.get(line.planId) ?? '' },
         seatsToday: line.seatsToday,
         need: line.need,
+        emergencySeats: line.emergencySeats,
         target: line.target,
         label: lineAdjustmentLabelOf(period.adjustment, today, line.seatsToday, line.target),
       })),
@@ -241,6 +242,7 @@ export class SubscriptionRenewalLinesFactsService {
       seatsAtDeadline: ledger?.get(ctx.deadline) ?? seatsToday,
       minimumSeats: fallbackMinimumSeats(line.minimumSeats, ctx.totalLines, ctx.period.vendorMinimumSeats),
       heldPastRenewal: planFacts?.heldPastRenewal ?? 0,
+      emergencySeats: planFacts?.emergencySeats ?? 0,
       pendingContinuations: countPendingEnding(planFacts, ctx.waiting),
       approvedAwaitingGrantForLine: awaitingForChosenLine(line, ctx.chosen, ctx.awaitingByPlan),
     };

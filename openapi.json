@@ -51118,6 +51118,7 @@
                         "message": "The subscription cannot be cancelled while seats are needed, seats are still in effect or a request for the plan is open.",
                         "details": {
                           "seatsNeeded": 8,
+                          "emergencySeats": 0,
                           "heldPastRenewal": 6,
                           "pendingContinuations": 1,
                           "approvedAwaitingGrant": 1,
@@ -141166,10 +141167,22 @@
                     "properties": {
                       "total": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                       "heldPastRenewal": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "emergencySeats": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Emergency seats included in heldPastRenewal."
+                      },
                       "pendingContinuations": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                       "approvedAwaitingGrant": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
                     },
-                    "required": ["total", "heldPastRenewal", "pendingContinuations", "approvedAwaitingGrant"],
+                    "required": [
+                      "total",
+                      "heldPastRenewal",
+                      "emergencySeats",
+                      "pendingContinuations",
+                      "approvedAwaitingGrant"
+                    ],
                     "additionalProperties": false
                   },
                   "target": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -141199,10 +141212,24 @@
                         },
                         "seatsToday": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "need": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "emergencySeats": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Emergency seats included in the line need."
+                        },
                         "target": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "label": { "type": "string", "enum": ["REDUCIBLE", "LOCKED_UNTIL", null], "nullable": true }
                       },
-                      "required": ["subscriptionLineId", "plan", "seatsToday", "need", "target", "label"],
+                      "required": [
+                        "subscriptionLineId",
+                        "plan",
+                        "seatsToday",
+                        "need",
+                        "emergencySeats",
+                        "target",
+                        "label"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -141563,10 +141590,24 @@
                         },
                         "seatsToday": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "need": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "emergencySeats": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Emergency seats included in the line need."
+                        },
                         "target": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "label": { "type": "string", "enum": ["REDUCIBLE", "LOCKED_UNTIL", null], "nullable": true }
                       },
-                      "required": ["subscriptionLineId", "plan", "seatsToday", "need", "target", "label"],
+                      "required": [
+                        "subscriptionLineId",
+                        "plan",
+                        "seatsToday",
+                        "need",
+                        "emergencySeats",
+                        "target",
+                        "label"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -141702,10 +141743,16 @@
                     },
                     "seatsToday": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "need": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "emergencySeats": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Emergency seats included in the line need."
+                    },
                     "target": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "label": { "type": "string", "enum": ["REDUCIBLE", "LOCKED_UNTIL", null], "nullable": true }
                   },
-                  "required": ["subscriptionLineId", "plan", "seatsToday", "need", "target", "label"],
+                  "required": ["subscriptionLineId", "plan", "seatsToday", "need", "emergencySeats", "target", "label"],
                   "additionalProperties": false
                 }
               },

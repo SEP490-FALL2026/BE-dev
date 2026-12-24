@@ -99,6 +99,7 @@ export interface ReleasedSeat {
 
 /** What the database says of the seats of a subscription for the count of the seats its next period needs (`SBF-20` §4.3). */
 export interface SeatsNeededFacts {
+  emergencySeats: number;
   /** Seats not being taken back whose last day is after the renewal day (no end counts). */
   heldPastRenewal: number;
   /** The seats not being taken back that are in effect today and end by the renewal day: a request to go on using may wait for each. */

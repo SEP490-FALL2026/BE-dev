@@ -67,7 +67,7 @@ const ADJUSTMENT = {
   redAlertOn: null,
   purchasedQuantity: 10,
   vendorMinimumSeats: null,
-  seatsNeeded: { total: 8, heldPastRenewal: 6, pendingContinuations: 1, approvedAwaitingGrant: 1 },
+  seatsNeeded: { total: 8, heldPastRenewal: 6, emergencySeats: 0, pendingContinuations: 1, approvedAwaitingGrant: 1 },
   target: 8,
   suggestedChoice: 'REDUCE',
   canCancel: false,

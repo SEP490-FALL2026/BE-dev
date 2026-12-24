@@ -202,7 +202,7 @@ export class RenewalRecordService {
     }
     const verdict = validateProposeLines({
       targets: computedLines.lines,
-      shortfall: computedLines.shortfall,
+      minimumSeatsTotal: period.minimumSeatsTotal ?? null,
       adjustment,
       today,
       proposedLines: input.lines!,

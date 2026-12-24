@@ -119,6 +119,7 @@ export class SubscriptionRenewalSeatRepo {
 
     return {
       heldPastRenewal: row.held_past_renewal,
+      emergencySeats: 0,
       endingAssignmentIds: row.ending_ids,
       activeSeatsToday: row.active_today,
     };
@@ -157,6 +158,7 @@ export class SubscriptionRenewalSeatRepo {
         row.plan_id,
         {
           heldPastRenewal: row.held_past_renewal,
+          emergencySeats: 0,
           endingAssignmentIds: row.ending_ids,
           activeSeatsToday: row.active_today,
         },
