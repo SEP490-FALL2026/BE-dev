@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.11 — 23/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.14 — 24/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -225,10 +225,10 @@ Không cần khóa:
 - **Chỉ usage (P12, làm ngay ở T1a** để không mốc nào của gói 5A gửi trạng thái đăng nhập**):** `upload()` không dựng, không gửi `ai-tool-status-snapshots`; không có cờ nào bật lại. Cờ `--no-status` vẫn được nhận và không có tác dụng. `be_status.py` và test giữ nguyên cho đợt sau. Báo cáo HTML tại máy vẫn hiện quota như cũ.
 - **Cửa sổ** `[since, until)`: `since = max(acceptFromAt, 00:00 của (hôm nay − 13))`, `until = min(giờ hiện tại, acceptUntilAt)`, theo múi giờ của phiên; `acceptFromAt = null` hoặc `since ≥ until` ⟹ `empty_window`. **Cặp cần gửi** = mỗi (công cụ được chọn, ngày trong cửa sổ) chưa *đã xong*; hôm nay luôn cần gửi. Biên phải mở: sự kiện đúng `since` được đếm, đúng `until` không (đổi so sánh ở `store.py:83`, `validation.py:388`). Thu **một** lần từ ngày sớm nhất còn cặp cần gửi; request chỉ chứa các cặp cần gửi; chia lô ≤ 7 ngày theo thứ tự ngày tăng, gửi tuần tự, cùng `generatedAt`.
 - **Ngày biên:** chỉ gửi `COVERED` khi **trọn** ngày địa phương nằm trong cửa sổ; ngày đầu bắt đầu giữa ngày và ngày cuối chưa hết ⟹ hạ `COVERED` xuống `PARTIAL`, chỉ đếm sự kiện trong cửa sổ. BE từ chối cả ngày nếu sai (`ai-usage-day.policy.ts`, `INVALID_COVERAGE`).
-- **Biên nhận:** mỗi lô phải nhận đúng một kết quả cho mỗi ngày đã gửi, `outcome` thuộc ba giá trị của hợp đồng, `reasonCode` là một trong bốn mã của hợp đồng khi `REJECTED` và `null` ở hai kết quả còn lại. Thiếu, thừa, trùng hoặc lạ ⟹ dừng lượt `bad_receipt`; `done` của lô đó không đổi. Lô bị 413 chia đôi: mỗi nửa là một lô riêng, tự kiểm biên nhận và tự lưu checkpoint.
+- **Biên nhận:** mỗi lô phải nhận đúng một kết quả cho mỗi ngày đã gửi, `outcome` thuộc ba giá trị của hợp đồng, `reasonCode` là một trong **năm** mã khi `REJECTED` và `null` ở hai kết quả còn lại: bốn mã hiện có (`OUTSIDE_WINDOW`, `NOT_IN_ALLOWLIST`, `FUTURE_GENERATED_AT`, `INVALID_COVERAGE`) và `VALUE_OUT_OF_RANGE`, BE sẽ trả từ Đợt 6 khi số vượt trần (`D24-41`); Tool phải biết mã này **trước** khi BE phát hành. Thiếu, thừa, trùng hoặc lạ ⟹ dừng lượt `bad_receipt`; `done` của lô đó không đổi. Lô bị 413 chia đôi: mỗi nửa là một lô riêng, tự kiểm biên nhận và tự lưu checkpoint.
 - **Checkpoint** `B/be-upload-state.json`: `{enrollmentId, done: { <công cụ>: [ngày…] }, counted: { <công cụ>: { <ngày>: {responses, totalTokens} } }, lastRunAt, lastResult}`, ghi nguyên tử dưới `state.lock`: `counted` ngay sau khi dựng số, **trước** POST đầu tiên của lượt, kể cả khi lượt không gửi được; `done`, `lastRunAt`, `lastResult` **sau** biên nhận hợp lệ của từng lô; bỏ ngày cũ hơn 14 ngày. Một cặp (công cụ, ngày) *đã xong* khi ngày đó **trước hôm nay**, cặp có trong lô, và:
   - ngày được `ACCEPTED` / `UNCHANGED`, công cụ đó không phải `NOT_OBSERVABLE` và cặp **không** nằm trong `missing`; hoặc
-  - ngày bị `REJECTED` với `OUTSIDE_WINDOW` / `NOT_IN_ALLOWLIST` (gửi lại cũng không khác).
+  - ngày bị `REJECTED` với `OUTSIDE_WINDOW` / `NOT_IN_ALLOWLIST` / `VALUE_OUT_OF_RANGE` (gửi lại cũng không khác).
 
   `FUTURE_GENERATED_AT`, `INVALID_COVERAGE`, công cụ `NOT_OBSERVABLE` ⟹ chưa xong, lượt sau gửi lại **đúng cặp đó**. Ghi theo từng công cụ vì một lượt có thể chỉ gồm một phần công cụ (tự gửi §3.5, người dùng chọn lại). Cặp trong `missing` còn được thử lại tới hết 14 ngày: log phục hồi thì gửi số đủ. Cặp đã xong không gửi lại. `enrollmentId` khác hiện tại ⟹ bỏ checkpoint. *Đã xong* nghĩa là BE đã xác nhận **ngày** đó; BE có thể bỏ riêng một công cụ ngoài danh sách của ngày cũ mà không báo, nên màn hình không nói "đã lưu từng công cụ".
 - **Gửi số vừa dựng.** Tool gửi đúng số đếm được từ log trong cửa sổ, không nhớ số cũ để gửi thay. BE giữ mức lớn nhất (P20, §4.3), nên gửi lại, gửi trễ, mất biên nhận, log vơi đi, nâng cấp Tool hay ghi danh lại đều không hạ số đang có; `ACCEPTED` / `UNCHANGED` nghĩa là BE đang giữ **ít nhất** số vừa gửi. `counted` = mức lớn nhất Tool từng dựng, **chỉ** để báo log đã vơi: số vừa dựng thấp hơn `counted` ở một trường, trừ ngày mà `since` rơi vào **giữa** ngày ⟹ gửi số vừa dựng với `COVERED` hạ xuống `PARTIAL`, ghi cặp vào `missing`. Bỏ mục cũ hơn 14 ngày.
@@ -365,6 +365,7 @@ Fixture Tool: `tests/be_fake.py` mở rộng để dựng biên nhận từ chí
 | VD-13 | T2 | gửi 3 ngày | BE trả 2 ngày; 4 ngày; **3 kết quả** nhưng một ngày hai lần và thiếu một ngày; `ACCEPTED` kèm `reasonCode`; `REJECTED` với mã lạ | cả năm: `bad_receipt`; `done` không đổi, `counted` giữ mức đã ghi trước POST | C |
 | VD-14 | T2 | đồng hồ 22/12 đúng 00:00:00, `acceptFromAt` 19/12 00:00, `acceptUntilAt = null` ⟹ cần gửi 19, 20, 21/12 | FakeBe **cố ý** trả (BE thật không trả mã này cho cửa sổ trên; ca này thử xử lý biên nhận): `ACCEPTED`, `REJECTED OUTSIDE_WINDOW`, `ACCEPTED` | `PARTIAL`, mã thoát 7 tới tận trạng thái app khay, liệt kê ngày + lý do, `uploaded` không phải `true`; cả ba ngày đã xong | C |
 | VD-14b | T2 | như VD-14, ngày 20/12 `REJECTED INVALID_COVERAGE` | kết thúc; chạy lại, BE nhận | 19 và 21/12 đã xong; lượt sau chỉ gửi **20/12** | C |
+| VD-14c | T2 | như VD-14, ngày 20/12 `REJECTED VALUE_OUT_OF_RANGE` | kết thúc; chạy lại | `PARTIAL`, mã thoát 7, màn hình nêu ngày 20/12 và lý do; lượt sau **không** gửi lại 20/12, không `bad_receipt` | C |
 | VD-15 | T2 | phiên chỉ cho Codex; người dùng chọn ba công cụ | một lượt gửi | chỉ mở lịch sử Codex | C |
 | VD-15b | T1a | phiên cho cả ba | một lượt gửi | FakeBe không nhận `POST /ai-tool-status-snapshots`; HTML vẫn có quota | C |
 | VD-16 | T2 | kho Codex có phiên CLI, phiên extension và phiên Desktop; kho Claude có phiên CLI và phiên extension | một lượt | mỗi công cụ đếm đủ các phiên, không trùng. Không dựng được fixture đúng định dạng cho một ứng dụng ⟹ GAP, không đoán | U |
@@ -490,6 +491,9 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
 | 0.9.11 | 23/12 | Sau review mã `49111f1` (`review/REVIEW-5A-T-R2-2026-12-23.md`): thêm §10.4, VD-63 → VD-72, MUT-48 → MUT-57 |
+| 0.9.13 | 24/12 | Sau review mã `fdceac02` (`review/REVIEW-5A-T-R4-2026-12-24.md`): thêm §10.6, VD-82 → VD-85, MUT-67 → MUT-69; §3.4 nhận thêm `VALUE_OUT_OF_RANGE` cho T2, VD-14c. Khoản 1 → 3 của §10.6 đã chạy thử trên bản sửa của điều phối, chưa có lượt soát độc lập |
+| 0.9.14 | 24/12 | Sau review mã `f7ed757f` và phản biện Opus: thêm §10.7 (ba luật kiểm cuối), VD-86 → VD-94, MUT-70 → MUT-75; bác lý do `GAP-25` |
+| 0.9.12 | 24/12 | Sau review mã `4b75612c` (`review/REVIEW-5A-T-R3-2026-12-24.md`): thêm §10.5, VD-73 → VD-81, MUT-58 → MUT-66. Đã sửa theo readiness `egm/21` (2 Critical, 11 Required): dấu đóng thắng mọi tệp cùng lần ghi danh, xét trước khi nâng cấp token cũ. Sửa tiếp theo `egm/22` (1 Critical, 4 nhóm Required về luật, 7 về bảng ví dụ): dấu đóng hỏng thì từ chối, thứ tự dọn, hủy vé ngay khi đóng, `be-session` chọn nhánh dưới khóa, điều kiện đổi `agy-app`. Sửa theo lượt cuối `egm/23` (5 Required, không còn Critical): nhả khóa trước khi gọi broker, cách nhận ID khi dấu đóng hỏng, ba ca kiểm. Rà lại trước khi giao: dấu hỏng thì nhập mã mới luôn được, để người dùng không bị kẹt (r2, r3). Các sửa sau `egm/23` do điều phối tự kiểm trên mã, chưa có lượt soát nào nữa |
 | 0.9.10 | 23/12 | Sau review mã `68adb17` (`review/REVIEW-5A-T-R1-2026-12-23.md`): `egm/18`, `egm/19`: thêm §10.3, VD-49 → VD-62, MUT-38 → MUT-47; `D23-7` → `D23-9`; sửa câu về hộp đăng xuất Codex ở §10.1 khoản 1 |
 | 0.9.9 | 23/12 | Sau review mã, `egm/16`, `egm/17` (`review/REVIEW-5A-B-2026-12-23.md`, `review/REVIEW-5A-T-2026-12-23.md`): §10 làm rõ màn đồng ý, thử lại bước kiểm loại credential, *tệp dữ liệu* khi gỡ, `INVALID` được hỏi lại, đăng nhập và telemetry qua cổng; thêm VD-30 → VD-48, VD-B1 → B3 |
 | 0.9.8 | 22/12 | Theo `egm/15`, chỉ §3: kiểm tệp trước khi `--open`; `narrow_root` chỉ xét kho đã chọn; chuẩn bị hook kèm vé của lượt; tạo chủ dưới khóa `.Uninstall`, `provider-status` dưới `.Refresh`; `-VenvDir` không được nằm trong `R`; VD-8k(e), VD-9(g) |
@@ -763,7 +767,7 @@ Khác chữ với §3, §10.1 hoặc §10.3 thì theo mục này.
 
 | MUT | Đột biến | Phải đỏ |
 | --- | --- | --- |
-| MUT-48 | ghi `CLOSED` lỗi mà không xóa credential (như R2) / đang `.blocked` thì không xóa credential / xóa lỗi vẫn báo đã đóng | VD-63 (a) / (f) / (h) |
+| MUT-48 | ghi `CLOSED` lỗi mà không xóa credential (như R2) / đang `.blocked` thì không xóa credential / xóa credential lỗi mà báo **gỡ xong** | VD-63 (a) / (f) / (h) |
 | MUT-49 | chạy tiếp bước 5 không báo `resumed` / xóa ô mã | VD-64 (a) |
 | MUT-50 | không đọc được credential thì bỏ câu trả lời cấm / áp cả `ACTIVE` / không xóa lại ở nhịp sau / lấy `epoch` hiện tại thay vì lúc gửi | VD-65 (a) / (c) / (b) / (d) |
 | MUT-51 | menu khay không bị chặn | VD-66 |
@@ -773,3 +777,169 @@ Khác chữ với §3, §10.1 hoặc §10.3 thì theo mục này.
 | MUT-55 | không đặt `needs_setup` / câu thao tác không hết hiệu lực | VD-70 (d) / (a), (b) |
 | MUT-56 | có `R` thiếu đánh dấu thì báo thành công / lượt lịch không thêm nguồn | VD-71 / VD-72 |
 | MUT-57 | các đột biến **đã lọt** ở lượt review này, mỗi cái một test: gỡ hook, gỡ telemetry không kiểm chủ `R`; ca (b2) bỏ so `enrollmentId`, bỏ điều kiện còn bản cài khác; grant không thu hẹp danh sách công cụ của lô gửi; `INVALID` → 403 `STOPPED` giữ `kindConfirmed`; `panel_action` chạy khi có thao tác chờ; ghi `ACTIVE` lỗi cũng đổi tên `.blocked`; ghi danh `INVALID` không đòi `R` trong `runtimes`; kết quả của `enrollmentId` khác vẫn được áp; báo cáo mẫu ở thư mục khác `reports/`; bộ gỡ ghi dấu tắt telemetry; mở lại app không thử gỡ hook, telemetry còn sót; `Tab` ngược lên không cuộn; `state_busy` khi lưu lựa chọn không báo | mỗi cái một test riêng. Test MUT-46 (1) phải dựng `.blocked` thật còn tới lần xóa cuối, vì cách cũ (ghi `CLOSED` lỗi) nay đi đường khác |
+
+### 10.5. Làn T, lượt sửa R4
+
+Khác chữ với các mục trước thì theo mục này.
+
+**Quyền thu**
+
+1. **Gỡ mà đĩa đầy thì đóng bằng cách đổi tên (thay khoản 1 của §10.4; kỳ vọng của VD-63 theo VD-73, VD-74).** `close_enrollment` không ghi được `CLOSED` ⟹ trong cùng lần giữ `state.lock`, đổi tên tệp trạng thái (tệp thường; không có thì `.blocked`) thành **`collection-state.closed.json`**. Đổi tên cũng lỗi ⟹ thử xóa ngay credential và tệp tiến độ gửi trong lần giữ khóa đó, rồi xét theo bảng ở khoản 2.
+   - **Dấu đóng thắng mọi tệp khác cùng `enrollmentId`.** `read_state(allow_blocked=True)` đọc `.closed` trước: cùng `enrollmentId` với tệp thường hoặc `.blocked`, hay chỉ có mình nó ⟹ trả `CLOSED`, giữ `enrollmentId` và `runtimes`, `epoch` = bản cũ + `-closed`. Khác `enrollmentId` ⟹ là dấu cũ, bỏ qua.
+   - **Có `.closed` mà đọc hoặc kiểm lược đồ lỗi** ⟹ mọi cổng từ chối, kể cả khi còn tệp thường hoặc `.blocked`. Đây là _dấu đóng hỏng_, khác với _chưa từng có trạng thái_: không gọi BE để kiểm phiên, không nâng cấp token cũ, không ghi đè dấu. Đọc lại được thì theo luật trên. Có hai lối ra:
+     - **Nhập mã mới luôn được**, kể cả khi bản này không có binding hay các tệp lệch nhau: đi bước 2 như `CLOSED`, không thử lại lần ghi danh cũ. Hủy yêu cầu, vé của mọi `enrollmentId` còn đọc được; dọn hết thư mục trạng thái; bước 3 ghi lần ghi danh mới rồi mới xóa `.closed`. Thư mục này của riêng một tài khoản Windows, và mã mới do IT cấp.
+     - **Bấm _Gỡ_:** dưới `state.lock`, lấy các `enrollmentId` còn đọc được từ tệp thường, `.blocked`, credential, rồi theo bốn ca dưới.
+     - Cùng một ID, trùng binding ⟹ dọn theo thứ tự dưới.
+     - Cùng một ID nhưng **khác** binding, hoặc bản này không có binding ⟹ chỉ dọn `R` của bản này, giữ nguyên thư mục trạng thái.
+     - Các ID khác nhau ⟹ giữ nguyên thư mục trạng thái, báo `state_write_failed`.
+     - Không còn ID nào ⟹ dùng ID của binding hợp lệ đang trỏ đúng thư mục này.
+   - **Đường nhanh cũng xét dấu đóng.** `check_cached`, `may_record`, `verify_now`, `apply_session`, `confirm_credential_kind`: có `.closed` cùng `enrollmentId`, hoặc dấu đóng hỏng ⟹ từ chối, không ghi lại, không gọi BE.
+   - **Ghi bảo trì giữ nguyên dấu đóng** (thêm, bớt `runtimes`; tăng `askSeq`). Chỉ bước 3 của lần ghi danh **mới**, đang giữ `state.lock`, và bước xóa cuối của lần gỡ đúng `enrollmentId` mới được xóa `.closed`. Gỡ xong thì cả ba tên tệp đều mất, chỉ còn tệp khóa.
+   - **Ba bước khi gỡ:** (1) dưới `state.lock`, ghi `CLOSED` hoặc đổi tên thành `.closed`; (2) **nhả** `state.lock`, rồi gọi `cancel_enrollment(enrollmentId)` ở broker; (3) lấy lại `state.lock` để dọn. Không gọi broker khi đang giữ `state.lock`: broker giữ khóa của nó rồi mới xin `state.lock`, nên làm ngược thứ tự sẽ khóa chéo.
+   - **Thứ tự dọn, kể cả khi lần gỡ bắt đầu lúc đã có `.closed`:** kiểm lại `enrollmentId` (nay đã là lần ghi danh khác ⟹ dừng dọn), rồi credential → tệp tiến độ gửi → `.blocked` → tệp thường → `.closed` **sau cùng**. Bước nào lỗi thì vẫn thử các bước khác nhưng giữ `.closed`, báo `state_write_failed`. Chính `.closed` không xóa được ⟹ cũng báo `state_write_failed`; lần ghi danh vẫn đã đóng.
+   - **Vé của lần ghi danh cũ mất hiệu lực ngay khi đóng,** kể cả khi dọn lỗi. `consume` chỉ duyệt vé khi `enrollment_id` trong vé còn trùng lần ghi danh đang hiệu lực; vé không có `enrollment_id` giữ luật cũ.
+   - **Token cũ chưa có `enrollment_id`:** `needs_rebind`, `rebind_if_needed` xét dấu đóng **trước** nhánh nâng cấp, và xét lại dưới `state.lock` trước khi ghi. Đã đóng ⟹ không nâng cấp, không gọi BE.
+   - **`be-session`** chọn nhánh **dưới `state.lock`**, trước mọi GET, ở cả hai lối GET của `read_session`: `CLOSED` hoặc dấu đóng hỏng ⟹ `enrollment_closed`, kể cả khi credential đọc lỗi; khóa bận ⟹ `state_busy`. Không có trạng thái: credential **có** `enrollment_id` ⟹ `not_enrolled`; token cũ chưa có `enrollment_id` và không có tệp nào trong ba tên ⟹ giữ nhánh cũ.
+   - **Ghi danh khi đã đóng** đi bước 2, xét `CLOSED` **trước** lỗi đọc credential. Bước 2 thử xóa credential cũ; vẫn bị giữ ⟹ `state_write_failed`, không gọi BE.
+   - Đổi tên được là **đã đóng**, kể cả khi xóa credential lỗi. Xóa lỗi ⟹ báo `state_write_failed`; bấm _Gỡ_ lần nữa phải đi hết được.
+   - `.blocked` do bản R3 để lại xử lý như `.blocked` do BE dừng: R3 chưa phát hành. Chỉ hỗ trợ dùng chung thư mục trạng thái giữa các bản có mã R4 trở đi.
+2. **Cờ nhớ yêu cầu gỡ: ba kết quả của một lần gỡ.**
+
+   | Kết quả | Cờ | Màn hình |
+   | --- | --- | --- |
+   | Ghi được `CLOSED`, hoặc đổi tên được | tắt | theo khoản 1, 3; việc dọn sau đó lỗi thì báo như nay |
+   | Đổi tên lỗi, xóa credential được | tắt; cổng đã trả `not_enrolled`; vẫn hủy yêu cầu và vé ở broker như khoản 1 | `state_write_failed` |
+   | Đổi tên lỗi, credential còn | **bật** | _Chưa khóa được việc thu trên máy này. Hãy thoát ứng dụng và báo IT._ |
+
+   Cờ bật ⟹ đóng bộ nhận telemetry; hủy yêu cầu và vé đang chờ ở broker, từ chối yêu cầu và vé mới; `tick()` chỉ xét tín hiệu dừng, lệnh _mở cửa sổ_ rồi vẽ màn hình. Lệnh `show` từ broker vẫn mở được cửa sổ: lấy riêng lệnh này, không lấy yêu cầu thu nào khỏi hàng đợi. Panel, hộp hỏi và menu khay chỉ còn: mở cửa sổ, mở thư mục nhật ký, _Gỡ ghi danh_, thoát. Bấm _Ghi danh_ ⟹ không gọi BE, hiện _Chưa gỡ xong. Bấm Gỡ ghi danh lần nữa._ Lần gỡ sau đóng được ⟹ xóa cờ, mọi việc chạy lại.
+
+   Cờ chỉ giữ được trong phiên app này. Hook và lượt lịch ở tiến trình khác vẫn thu cho tới khi đóng được, nên câu trên màn hình là **chưa khóa được**, không được nói đã dừng.
+3. **Binding còn trỏ đúng `enrollmentId` mà trạng thái là `CLOSED`** ⟹ màn hình hiện _Chưa gỡ xong. Bấm Gỡ ghi danh lần nữa._
+4. **Thiếu tệp đánh dấu thì không được chặn (AG-05).** Gỡ hook hoặc telemetry khi **thiếu** tệp đánh dấu cài mà lỗi ở bất kỳ bước nào của việc xác định đường dẫn, đọc hay hiểu cấu hình (JSON hỏng, có chú thích, đường dẫn là liên kết) ⟹ cảnh báo `hooks_left` hoặc `telemetry_left`, ghi danh và gỡ vẫn đi tiếp. Hook và `statusLine` xét **riêng**: một tệp hỏng thì giữ nguyên tệp đó, tệp kia vẫn dọn. Không đổi: **có** tệp đánh dấu mà đọc lỗi, tệp chủ `R` sai, khóa bận ⟹ lỗi như nay.
+   - Mọi đường gọi phải chuyển cảnh báo tới người dùng, kể cả khi mã thoát là 0: app khay, `setup.ps1`, bộ gỡ, CLI, và nhánh chỉ dọn `R` khi binding không khớp. `R` đã mất vẫn chạy bước tìm hook theo §10.3 khoản 14.
+5. **Gỡ mà không sửa cấu hình thì không tạo tệp đánh dấu cài (AG-06, AG-14).** Tính theo hai tệp cấu hình của Antigravity, tệp đánh dấu là `antigravity-invocation-install.json`. Tệp ghi nhớ đã tắt telemetry (`claude-telemetry-disabled.json`) giữ luật cũ. Có tệp đánh dấu mà mục cùng bản không khớp định nghĩa ⟹ giữ mục, giữ thông tin khôi phục trong tệp đánh dấu, trả `hooks_left`.
+6. **Nguồn ghi rõ thì không bao giờ bị thay bằng cả kho (AG-11, làm rõ §10.4 khoản 5).** _Đã có nguồn_ xét trên cấu hình **gốc**, trước khi lọc. Bỏ nguồn không hợp lệ, giữ nguồn hợp lệ; chỉ thêm kho mặc định cho công cụ mà cấu hình gốc **không khai nguồn nào**. Mọi nguồn của một công cụ bị loại ⟹ lượt này không đọc lịch sử của công cụ đó, ghi `source_outside_store` vào nhật ký của app (lượt lịch cũng ghi vào tệp đó). Áp cho cả app khay và lượt lịch.
+   - Đây là đổi hành vi có chủ đích: máy khai nguồn ngoài kho đang được app khay thu bằng kho mặc định sẽ thôi được thu, cho tới khi xóa nguồn đó.
+   - Ngoại lệ duy nhất là khai báo Antigravity đời cũ: `scope = profile`, `store` là `agy-app` hoặc `agy-ide`, `experimental = true`, `days` 1–31, `max_files` 1–5000. Đổi sang `agy-cli` bằng `complete_agy_profile_sources` **trước** bước lọc, giữ `days` và `max_files` nhỏ nhất như hàm đó đang làm. Không đủ điều kiện ⟹ là nguồn bị loại, không thêm kho mặc định.
+   - `source_outside_store` chỉ ghi khi `root` nằm ngoài kho của công cụ. Nguồn bị loại vì công cụ không được phép giữ mã `source_not_allowed`.
+   - Kiểm trạng thái là việc riêng: `status_providers` gồm mọi công cụ của lượt, tức là vé **sau khi** thu hẹp theo grant và lựa chọn công cụ; không mở lại công cụ ngoài lượt.
+
+**Màn hình**
+
+7. **Một cửa cho câu trạng thái (AG-01, AG-02).** Mọi chỗ đặt câu ở ô ghi danh đi qua cùng một hàm, gọi **sau khi** trạng thái đã đổi; hàm nhớ (`enrollmentId`, `state`) lúc đó. Câu chỉ mất khi cặp này đổi **sau đó**, hoặc việc nó nói đã xong. Không còn chỗ gán thẳng.
+8. **Còn hook, statusLine của bản này (AG-03, AG-04, AG-10; thay chữ ở §10.4 khoản 7).** Đọc đúng chỗ bộ cài ghi: `statusLine` ở **cấp 1** của `antigravity-cli/settings.json`; đọc cả tệp có BOM. Mục trong `hooks.json` chỉ tính khi lệnh của nó trỏ **thư mục cài này**.
+   - Bộ dò và bộ gỡ dùng **chung một hàm** nhận diện: tách lệnh bằng `command_parts` (gồm dạng PowerShell mã hóa), dạng cũ bằng quy tắc nháy kép của `subprocess.list2cmdline`. Lệnh hook có `--event <tên>`, lệnh `statusLine` có thể có `--previous <giá trị>`. Dò chỉ để biết _còn hay không_; bộ gỡ vẫn so **toàn bộ định nghĩa** trước khi xóa như nay; chỉ so **tệp script hook hoặc tệp EXE** của app, không so Python hay `--previous`.
+   - Trỏ thư mục này = nằm trong thư mục, so theo từng đoạn đường dẫn, không phân biệt hoa thường (`App` không khớp `App2`).
+   - Ba kết quả: có, không, _không xác định được_ (đọc lỗi). Chỉ _có_ mới thử gỡ lại.
+   - Bộ gỡ trả `hooks_left` ⟹ hiện câu cảnh báo, không thử lại nữa trong phiên app đó. Khóa bận ⟹ vẫn thử lại sau ít nhất 10 giây.
+9. **`Enter` khi không nút nào đang được chọn thì không làm gì (AG-09).** Chỉ nút đang được chọn mới nhận `Enter`.
+10. **Cửa sổ đang thu nhỏ (AG-13).** `show()` khôi phục cửa sổ trước rồi mới tính lại vùng; không tính lại khi cửa sổ đang thu nhỏ.
+
+**Test**
+
+11. **Dữ liệu giả đúng cấu trúc thật.** Hồ sơ giả của hook dựng bằng **bộ cài thật** trên hồ sơ tạm, không gõ tay; sửa VD-67, VD-71, VD-56 (`statusLine` cấp 1, mục hook cấp 1). MUT-57 (1), (2) dùng tệp chủ `R` đúng lược đồ (`schema`, `ownerKey` của người khác). VD-72 (b) dùng nguồn đúng lược đồ `load_report_config` nhận: `provider`, `root`, `since`, `until`, không `scope`, `root` là một thư mục `.codex/sessions/YYYY/MM/DD`, chạy qua loader và bộ thu.
+12. **Chốt hồ sơ thật phủ mọi cách chạy.** Phần chốt nằm ở một module riêng trong `tests/`; mọi tệp test nhập module đó ở dòng nhập đầu tiên, và một test kiểm không tệp nào thiếu. Chạy `python -m unittest test_x` với `PYTHONPATH=tests` cũng có chốt. Chốt đặt thêm `USERPROFILE`, `HOME`, `LOCALAPPDATA`, `APPDATA` sang thư mục tạm, để `Path.home()` và tiến trình con không ra hồ sơ thật; bỏ `CLAUDE_CONFIG_DIR`, `CODEX_HOME` của máy khỏi môi trường test, hoặc trỏ vào thư mục tạm. Một test chạy trực tiếp và một test chạy tiến trình con (có bản EXE thì thêm EXE) kiểm đường dẫn đích thật sự nằm trong thư mục tạm, kể cả đường lấy thư mục người dùng bằng Windows API.
+13. **Vòng tin nhắn thật.** Phím trong hộp hỏi kiểm qua vòng lặp của `Win32Tray` bằng `PostMessageW`, không gọi thẳng `IsDialogMessageW`.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-73 | U | đĩa đầy, credential bị chương trình khác giữ (đọc được, không xóa được); bấm _Gỡ_; ghi được lại. Ca riêng: (a) ba nhịp 5 phút, BE sẵn sàng trả `ACTIVE`; (b) `scheduled-run` và cổng hook ở tiến trình khác; (c) thoát và mở lại app; (d) nhập mã của người khác, bấm _Ghi danh_, credential đã được nhả; (e) nhả credential rồi bấm _Gỡ_ lần nữa; (f) như (a) nhưng trước đó đang `.blocked`; (g) cả ba tệp cùng `enrollmentId` cùng tồn tại; (h) credential là token cũ chưa có `enrollment_id`, mở lại app; (i) `be-session` bị chặn ngay trước khi lấy `state.lock`, tiến trình khác tạo `.closed` dưới khóa rồi mới cho chạy tiếp; làm với trạng thái `ACTIVE`, và với token cũ chưa có tệp trạng thái; (k) **tiến trình khác** đã gửi GET, chờ tới khi có `.closed` rồi BE mới trả `ACTIVE`; (l) nhả credential rồi gỡ cài đặt; (m) `.closed` bị cắt cụt, còn tệp thường `ACTIVE`; kiểm cổng, rồi nhả credential và bấm _Gỡ_; (n) đã có `.closed`, bấm _Gỡ_ mà xóa `.blocked` lỗi; (o) vé xin trước khi gỡ, dọn lỗi; (o2) broker còn giữ một vé cũ hợp lệ, đúng `root`, chưa hết hạn, trong khi ID mới đã có hiệu lực; (p) hai thư mục cài R4 dùng chung thư mục trạng thái, một bản gỡ như trên, bản kia bớt `runtimes`; (q) `.closed` hỏng, chỉ còn binding; (r) `.closed` hỏng, credential của ID khác binding, bấm _Gỡ_; (r2) như (r), không bấm _Gỡ_ mà nhập mã mới; (r3) `.closed` hỏng, app vừa giải nén lại nên không có binding, nhập mã mới; (s) chặn `enqueue` ngay trước `_persist`, bấm _Gỡ_, thả `enqueue` khi `cancel_enrollment` đã được gọi. Từ (q) tới (r3) credential không bị giữ. (b) chạy `scheduled-run` và lệnh hook `--event` thật | có `collection-state.closed.json`; trừ (g), (m), (n) thì không còn tệp thường và `.blocked`. (a), (b), (c), (f), (g), (h), (i), (m), (p) `DENY`, không gọi `GET /device-session`; (k) câu trả lời bị bỏ, vẫn đóng; (l) `ok`; (c) hiện _Chưa gỡ xong…_; (d) có `POST /device-enrollments`, `enrollmentId` mới, `ACTIVE`, `.closed` không còn, vé mới qua, vé cũ bị từ chối; (e) thư mục trạng thái chỉ còn tệp khóa; (m) dấu không bị ghi đè, bấm _Gỡ_ thì sạch; (n) `state_write_failed`, `.closed` còn, vẫn `DENY`; (i) cả hai `enrollment_closed`; (o) broker đã hủy vé; (o2) `consume` vé cũ bị từ chối, vé cùng điều kiện mang ID mới thì qua; (p) `.closed` còn nguyên; (q) gỡ sạch, và nhập mã mới cũng được; (r) `R` được dọn, thư mục trạng thái không đổi; (r2), (r3) có `POST /device-enrollments`, ID mới `ACTIVE`, `.closed` không còn; (s) cả hai xong trong 2 giây (gọi broker khi còn giữ `state.lock` thì mất ít nhất 5 giây vì chờ khóa) |
+| VD-74 | U | đổi tên **và** xóa đều lỗi; telemetry Claude đang chạy thật trên localhost; gửi thêm một bản ghi; chọn _Cập nhật ngay_ ở menu khay, bấm _OK — chạy lượt này_, trả lời một hộp hỏi. Broker: có sẵn một yêu cầu chờ và một vé hợp lệ từ trước khi bật cờ; sau khi bật thì gửi RPC `request`, `consume` vé cũ, gọi `issue_grant`, rồi RPC `show`. Bấm _Ghi danh_ với mã mới; sau đó mọi thứ ghi được, bấm _Gỡ_ | bản ghi mới không được lưu; không lượt nào chạy, không câu trả lời nào được ghi, không lần chuẩn bị CLI nào khởi động, broker từ chối cả ba, `show` vẫn mở cửa sổ; _Ghi danh_ không gọi BE; _Gỡ_ xong thì cờ mất, ghi danh mới chạy bình thường |
+| VD-75 | U | máy chưa từng cài hook, telemetry. Bốn ca riêng: `hooks.json` hỏng; `antigravity-cli/settings.json` có `//`; `.claude/settings.json` thừa dấu phẩy; `.gemini/config` là junction. Mỗi ca: ghi danh mới, và gỡ | đều thành công, kèm cảnh báo tương ứng; các tệp cấu hình không đổi một byte. Cùng bốn ca nhưng **có** tệp đánh dấu ⟹ lỗi như nay. Thêm: `hooks.json` hỏng mà `statusLine` trỏ bản này ⟹ `statusLine` được dọn, `hooks.json` giữ nguyên, có `hooks_left`; `R` đã mất mà hook còn ⟹ hook được dọn. Cảnh báo tới được người dùng dù mã thoát 0, mỗi đường một ca: app khay, `setup.ps1`, CLI, bộ gỡ, nhánh binding không khớp |
+| VD-76 | U | (a) đĩa đầy, chưa từng cài hook, bấm _Gỡ_; (b) thiếu tệp đánh dấu, mục hook trỏ bản này nhưng do venv khác cài: bấm _Không_, tiến đồng hồ qua ba mốc 10 giây, rồi gỡ; (c) có tệp đánh dấu, mục cùng bản đã bị sửa tay | (a) _Đã gỡ ghi danh…_; (b) `hooks_left` có ở cả hai lần, không tệp đánh dấu nào được tạo, bộ gỡ không tự chạy lại ở mốc nào (đếm riêng lần người dùng bấm); (c) mục và tệp đánh dấu giữ nguyên, `hooks_left` |
+| VD-77 | U | cấu hình có Codex với `root` ngoài kho (đúng lược đồ thô), vé có Codex và Claude; kho Codex mặc định **có dữ liệu**; cấu hình sau lọc đi qua `load_report_config`; chạy `scheduled-run` trực tiếp, `scheduled-run` qua vé của app, và lượt của app khay; (b) Codex có một nguồn ngoài kho và một thư mục ngày hợp lệ trong kho; (c) grant chỉ có Claude; (d) hai ca riêng, vé và grant có Antigravity, kho `agy-cli` có dữ liệu, cấu hình gốc chỉ khai một nguồn `agy-app`: đủ điều kiện, và thiếu `experimental` | cả ba: không mở kho Codex, Claude mở kho mặc định, trạng thái kiểm đủ hai công cụ; nhật ký có `source_outside_store`; (b) chỉ đọc thư mục ngày đó; (c) không đọc lịch sử, không kiểm trạng thái Codex; (d) đọc `agy-cli` với đúng `days`, `max_files`; ca thiếu thì không đọc lịch sử Antigravity; cả hai vẫn kiểm trạng thái Antigravity |
+| VD-78 | U | cùng một phiên app: ghi danh ⟹ gỡ; ghi danh ⟹ gỡ có cảnh báo `hooks_left`; ghi danh ⟹ gỡ lỗi; ghi danh: POST thành công, GET mất mạng, rồi nhịp sau `ACTIVE`; đang `STOPPED`, credential còn hợp lệ, cùng ID với trạng thái và binding, `kindConfirmed = true`, bấm _Ghi danh_ (GET lúc bấm vẫn `STOPPED`), nhịp sau BE trả `ACTIVE`. Ngay trước mỗi ca, đặt một câu cũ qua hàm đặt câu với cặp **khác** cặp lúc thao tác kết thúc | lần lượt: _Đã gỡ ghi danh…_; câu đó kèm cảnh báo; đúng câu lỗi gỡ; câu mất mạng biến mất; câu _đã được ghi danh trước đó_ biến mất. Ca `STOPPED` không có POST. Mỗi câu còn nguyên qua 10 nhịp khi cặp chưa đổi, và mất đúng ở nhịp cặp đổi |
+| VD-79 | U | cài thật bằng bộ cài trên hồ sơ tạm, đã trả lời _Không_: (a) `hooks.json` sạch, `statusLine` còn trỏ bản này; (a2) ngược lại, chỉ `hooks.json` còn mục của bản này, `statusLine` là của người dùng; mở lại app; (b) chỉ có mục hook của bản cài khác, `statusLine` không trỏ bản nào; (c) hai thư mục `App` và `App2`, gồm ca Python nằm trong `App` chạy script của `App2`; (d) lệnh dạng PowerShell mã hóa, dạng cũ, có `--previous`, dạng EXE, tệp có BOM | (a) gỡ một lần, `statusLine` cũ trở lại; (a2) gỡ một lần, `statusLine` của người dùng giữ nguyên; (b) không lần gỡ nào, mục đó còn nguyên; (c) không nhầm nhau; (d) nhận đúng |
+| VD-80 | U | qua vòng tin nhắn thật: hộp hỏi được kích hoạt, không nút nào được chọn, `Enter`; `Tab` tới _Không_, `Enter`; hộp Codex: `Enter` không chọn nút, `Esc` | không ghi câu trả lời; ghi _Không_; không đăng xuất ở cả hai; `Esc` đóng hộp và ghi nhận _Giữ lại_ |
+| VD-81 | U | thu nhỏ cửa sổ, vùng làm việc từ 1040 còn 728, `show()` một lần; vùng dò được lúc thu nhỏ khác lúc đã khôi phục | khôi phục chạy trước lần dò vùng; cửa sổ nằm trong vùng mới |
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-58 | đổi tên thành `.blocked` như R3 / `.closed` đọc ra trạng thái cũ / không xóa `.closed` khi ghi danh mới / `.blocked` đọc trước `.closed` / nâng cấp token cũ trước khi xét dấu đóng / ghi bảo trì xóa dấu đóng / dấu hỏng thì đọc tệp thường / xóa `.closed` trước các tệp khác / `consume` không so `enrollmentId` / `be-session` chọn nhánh ngoài khóa / dọn lỗi thì không hủy vé / gọi broker khi còn giữ `state.lock` / dấu hỏng thì luôn tin binding / dấu hỏng thì chặn cả mã mới | VD-73 (a) / (c) / (d) / (g) / (h) / (p) / (m) / (n) / (o2) / (i) / (o) / (s) / (r) / (r2), (r3) |
+| MUT-59 | cờ làm mất lệnh `show` / cờ không chặn telemetry / không chặn chuẩn bị CLI / không chặn _Ghi danh_ / không xóa khi gỡ xong / menu khay, nút xác nhận thu, hộp hỏi hoặc broker không bị chặn | VD-74 |
+| MUT-60 | thiếu tệp đánh dấu mà lỗi đọc vẫn chặn / có tệp đánh dấu mà bỏ qua lỗi đọc | VD-75 |
+| MUT-61 | luôn ghi tệp đánh dấu / `hooks_left` vẫn thử lại | VD-76 (a) / (b) |
+| MUT-62 | xét _đã có nguồn_ sau khi lọc / `status_providers` lấy từ vé chưa thu hẹp / đổi `agy-app` sau bước lọc | VD-77 / (c) / (d) |
+| MUT-63 | một chỗ gán thẳng câu trạng thái ở gỡ / ở ghi danh lỗi | VD-78 |
+| MUT-64 | đọc `ui.statusLine` / không nhìn `hooks.json` / không so thư mục cài của mục hook / so chuỗi con / so cả đường dẫn Python | VD-79 (a) / (a2) / (b) / (c) / (c) |
+| MUT-65 | `Enter` mặc định là _Có_ / `Esc` ở hộp Codex là đăng xuất / vòng lặp không chuyển phím cho hộp / tính lại vùng trước khi khôi phục | VD-80 / VD-80 / VD-80 / VD-81 |
+| MUT-66 | các đột biến **đã lọt** ở lượt review R3, mỗi cái một test: `AWAITING_ACKNOWLEDGEMENT` không tính là câu cấm; credential **vắng** vẫn áp câu cấm; `cleanup_revoked_credential` không so `enrollmentId`; tệp không đọc được thì không xóa; `_apply_be_error` bỏ qua `.blocked`; gỡ telemetry vẫn chờ khóa 10 giây; bỏ khoảng cách 10 giây khi gỡ hook; hộp mở lúc bận không khóa nút; gỡ hook, gỡ telemetry không so chủ `R` | mỗi cái một test riêng, **xanh** trên `4b75612c` và đỏ trên bản đột biến; ghi dòng mã đã sửa cho từng cái |
+
+### 10.6. Làn T, lượt sửa R5
+
+Khác chữ với §10.5 thì theo mục này.
+
+1. **Không xóa tệp đang mang dấu "đã đóng" khi còn thứ chưa dọn được (BG-01; thay câu thứ tự dọn ở §10.5 khoản 1).** Dấu đóng là `collection-state.closed.json`, **hoặc** tệp thường có `state = CLOSED`. Credential, tệp tiến độ gửi hay `.blocked` xóa lỗi ⟹ giữ **cả** tệp thường và `.closed`, báo `state_write_failed`. Chỉ khi ba thứ kia đã hết mới xóa tệp thường, rồi `.closed` sau cùng.
+   - Lý do: đĩa ghi được thì `CLOSED` nằm ở tệp thường. R4 xóa tệp này khi credential còn bị giữ, nên mất dấu đã gỡ.
+2. **Dấu `.closed` cũ không chặn việc dọn (BG-02).** Khi kiểm lại trước lúc dọn, chỉ tệp thường và `.blocked` mang ID khác mới nghĩa là đã có lần ghi danh khác. `.closed` đọc được mà ID khác là dấu cũ: bỏ qua, và xóa cùng ở bước cuối.
+3. **Dấu hỏng, hai chỗ còn hở (BG-03, BG-04).**
+   - Nhập mã mới khi `.closed` hỏng: kiểm tệp này đổi tên được không (đổi tên thành chính nó) **trước** khi gọi BE. Đang bị giữ ⟹ `state_write_failed`, không gọi BE, để không mất mã ghi danh.
+   - Bộ gỡ cài đặt: `.closed` hỏng, credential đã mất, binding còn trỏ đúng thư mục ⟹ coi là khớp và dọn, như nút _Gỡ_.
+4. **Câu trên màn hình khi đã đóng nhưng chưa dọn xong (BG-05):** _Chưa gỡ xong. Bấm Gỡ ghi danh lần nữa._ Chỉ hiện _Không ghi được tệp trạng thái…_ khi thật sự chưa đóng được mà credential đã xóa.
+5. **Kết thúc dòng (BG-06).** 108 tệp test bị đổi từ LF sang CRLF, trái `.gitattributes`. Trả về LF trong **một commit riêng**, không đổi nội dung nào khác.
+6. **Test còn thiếu (BG-07).** Các ca của VD-73 chưa có hoặc chưa đúng cách dựng ở §10.5: (b) chạy `scheduled-run` và lệnh hook `--event` thật ở tiến trình khác; (i) chặn ngay trước khi lấy khóa rồi mới tạo `.closed`; (l); (o) nút _Gỡ_ thật, dọn lỗi; (q); (r2). Mỗi ca một hàm test riêng, tên có chữ của ca.
+7. **Bản EXE (BG-08).** Test trên bản đóng gói phải dựng ghi danh bằng `tests/gate_fixture.py`, BE giả trên localhost. `test_cancel_preserves_installation` so với `None` hoặc 0. Ca nào không dựng được vì EXE không cho địa chỉ localhost ⟹ GAP, nêu rõ lý do, không bỏ qua im lặng.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-82 | U | đĩa ghi được; credential bị chương trình khác giữ thật (mở tệp, không giả lập); bấm _Gỡ_; nhả ra. Bốn ca: (a) người khác nhập mã mới; (b) mở lại app, ba nhịp 5 phút; (c) như (b) nhưng credential là token cũ chưa có `enrollment_id`; (d) bấm _Gỡ_ lần nữa | ngay sau lần bấm: tệp thường còn, đọc ra `CLOSED`, màn hình _Chưa gỡ xong…_; (a) lời gọi BE đầu tiên là `POST /device-enrollments`, không lời gọi nào dùng token cũ, `ACTIVE` với ID mới; (b), (c) không lời gọi BE nào, cổng đóng, màn hình _Chưa gỡ xong…_; (d) chỉ còn tệp khóa |
+| VD-83 | U | lần ghi danh đang `ACTIVE`, còn sót `.closed` đọc được của ID cũ; bấm _Gỡ_ | _Đã gỡ ghi danh…_, thư mục trạng thái chỉ còn tệp khóa |
+| VD-84 | U | `.closed` hỏng và đang bị giữ; nhập mã mới; nhả ra; nhập lại mã đó | lần đầu `state_write_failed`, không gọi BE; lần sau `ACTIVE` |
+| VD-85 | U | `.closed` hỏng, credential đã mất, còn binding; gỡ cài đặt | `ok`, thư mục trạng thái chỉ còn tệp khóa |
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-67 | xóa tệp thường `CLOSED` dù credential còn / ID của `.closed` cũ chặn việc dọn / không kiểm `.closed` trước khi gọi BE / bộ gỡ cài đặt không nhận dấu hỏng | VD-82 (a), (b), (c) / VD-83 / VD-84 / VD-85 |
+| MUT-68 | các đột biến điều phối chạy ở lượt này và **đã lọt**, mỗi cái một test: `be-session` đọc dấu đóng ngoài khóa; dấu hỏng còn ID khác thì chặn mã mới; dấu hỏng, không còn ID thì không dùng binding; bước 2 credential còn bị giữ vẫn gọi BE; các ID khác nhau vẫn dọn; bật cờ mà không xóa vé ở broker (kiểm thẳng kho vé); cờ bật mà hộp hỏi vẫn ghi câu trả lời (gọi `answer_consent` trực tiếp); dọn mà không kiểm lại ID | mỗi cái một test |
+| MUT-69 | có tệp đánh dấu, `statusLine` bị sửa tay: không giữ thông tin khôi phục / bộ gỡ cài đặt nhánh binding lệch bỏ mất cảnh báo | mỗi cái một test |
+
+### 10.7. Làn T, lượt sửa R6
+
+Review mã `f7ed757f` (`review/REVIEW-5A-T-R5-2026-12-24.md`), `D24-54`. Khác chữ với §10.5, §10.6 thì theo mục này. Khoản 1 → 3 đã chạy thử trên bản sửa của điều phối: bảy ca đúng, mười hai tệp test liên quan vẫn xanh.
+
+Các lượt trước vá từng tổ hợp tệp. Lượt này đặt **ba luật kiểm cuối**, đúng với mọi tổ hợp.
+
+1. **Chỉ báo _Đã gỡ_ khi thật sự đã gỡ.** Trong lần giữ `state.lock` cuối cùng, `forget_device` ở nhánh khớp chỉ thành công khi thư mục trạng thái không còn credential, tệp tạm của credential, tệp tiến độ gửi, và cả ba tên tệp trạng thái. Còn thứ nào ⟹ `state_write_failed`, **giữ binding** để bấm _Gỡ_ lần nữa còn tìm được.
+   - **Xóa tệp nào cũng bỏ thuộc tính chỉ đọc trước** (`_clear_readonly_file`, không đi qua liên kết).
+   - **Lần ghi danh khác** xác định theo tệp thường. Tệp thường đọc được và trùng ID ⟹ `.blocked`, `.closed` khác ID là tệp sót, dọn luôn. Chỉ xét ID của `.blocked` khi không có tệp thường (thay câu ở §10.6 khoản 2).
+   - **Thứ tự xóa:** credential, tệp tiến độ, `.blocked`; rồi `.closed` **khác** ID; rồi tệp thường; rồi `.closed` cùng ID hoặc hỏng.
+   - **Phải có dấu đóng trước khi dọn.** `.closed` hỏng hoặc không đọc được mà tệp thường đọc được ⟹ vẫn ghi `CLOSED` vào tệp thường, để nguyên `.closed`. `close_enrollment` không đóng được mà credential còn ⟹ xử như hàng ba của bảng §10.5 khoản 2 (bật cờ).
+   - **Binding không đọc được** ⟹ tệp trạng thái đọc được và có ghi `R` này thì theo ID của nó; không có mà credential còn thì xử như hàng ba. Không bao giờ coi là đã gỡ.
+2. **Chỉ gửi mã ghi danh khi dấu cũ đã mất.** Bước 3 của `enroll_device`, dưới `state.lock`, sau khi ghi trạng thái mới: xóa `.blocked`, `.closed` và **bắt buộc** cả hai đã mất. Còn ⟹ `state_write_failed`, không gọi BE; nhập lại đúng mã đó phải vào được. Phép thử đổi tên ở §10.6 khoản 3 giữ làm kiểm sớm; một mình nó không đủ vì tệp chỉ đọc vẫn đổi tên được, và tệp có thể bị mở sau phép thử.
+3. **Một nơi quyết định câu trên màn hình và cờ,** dùng chung cho `enroll()` và `forget()`, tính từ tệp thật sau khi thao tác lỗi vì `state_write_failed` hoặc `state_busy`:
+
+   | Tình trạng sau thao tác | Cờ | Câu |
+   | --- | --- | --- |
+   | Đã đóng (tệp thường `CLOSED`, hoặc có `.closed` cùng ID, hoặc `.closed` hỏng), hoặc chỉ còn binding chưa xóa được | tắt | _Chưa gỡ xong. Bấm Gỡ ghi danh lần nữa._ |
+   | Chưa đóng, credential đã mất | tắt | _Không ghi được tệp trạng thái…_ |
+   | Chưa đóng, credential còn | bật | _Chưa khóa được việc thu trên máy này…_ |
+
+   - Chỉ xét **credential**, không xét tệp tiến độ gửi. `WipeIncomplete` sau khi đã đóng cũng tắt cờ, giữ câu nêu tên tệp.
+   - Hàng ba chỉ áp cho `forget()`. `enroll()` gặp tình trạng này giữ câu và cờ như hiện nay.
+   - Thư mục có credential hoặc trạng thái của hai ID khác nhau và `.closed` hỏng (§10.5: giữ nguyên thư mục) ⟹ _Máy có dữ liệu của hai lần ghi danh. Nhập mã ghi danh mới hoặc báo IT._ Câu cũ bảo bấm _Gỡ_ lại, bấm bao nhiêu cũng không xong.
+4. **Bộ gỡ cài đặt, `.closed` hỏng:** chỉ xếp _khớp_ khi credential **đã mất** hoặc đọc được và trùng ID. Credential còn mà không đọc được ⟹ `credential_failed` (sửa chỗ rộng hơn §10.6 khoản 3).
+5. **VD-73(b) làm lại.** Test R5 đặt biến `AI_COLLECTOR_ROOT` mà không mã nào đọc: tiến trình con chạy trên `.runtime` của **repo**, và phép kiểm số bản ghi không bao giờ chạy. Chép `ai_collector/`, `scripts/` vào thư mục tạm rồi chạy từ đó; ghi danh dùng giờ thật; payload đúng dạng Antigravity; có ca đối chứng (không có `.closed` thì ghi được một bản ghi). Không test nào được chạy tiến trình con trên `.runtime` của repo.
+6. **Bản EXE, trả lời `GAP-25`: không nhận lý do.** Kiểm được mà không nới HTTPS: BE giả chạy HTTPS trên `127.0.0.1`, chứng chỉ ký bởi CA thử sinh lúc chạy, và đặt `SSL_CERT_FILE` cho riêng tiến trình EXE **trước** khi khởi động. Điều phối đã thử với `be_client` chạy bằng Python: có biến thì nối được, không có thì `NETWORK`. **Chưa** thử trên EXE ⟹ làm một ca trước; EXE không nhận biến này ⟹ GAP, dừng task.
+   - CA có `basicConstraints=critical,CA:TRUE`, `keyUsage=critical,keyCertSign`; chứng chỉ máy chủ có SAN `IP:127.0.0.1`, `serverAuth`, AKI. Không commit khóa, **không** cài CA vào kho chứng chỉ Windows, không sửa `be_client.py`.
+   - Hai ca âm bắt buộc: bỏ `SSL_CERT_FILE`; SAN sai tên. Cả hai: EXE không nối, BE giả nhận 0 yêu cầu.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-86 | U | `ACTIVE` B, còn `.blocked` của A: (a) chỉ đọc; (b) bị giữ thật. Bấm _Gỡ_; (b) nhả rồi bấm lại | (a) _Đã gỡ_, chỉ còn tệp khóa; (b) lần đầu _Chưa gỡ xong…_, binding còn, cổng đóng; lần sau chỉ còn tệp khóa |
+| VD-87 | U | `ACTIVE` B, `.closed` của A bị giữ. Bấm _Gỡ_, nhả: (a) bấm lại; (b) gỡ cài đặt | sau lần đầu tệp thường còn `CLOSED` của B; (a), (b) chỉ còn tệp khóa; (b) không có cảnh báo `credential_of_other_installation` |
+| VD-88 | U | `.closed` hỏng, nhập mã mới: (a) tệp chỉ đọc; (b) bị mở thật ngay sau phép thử đổi tên, trước bước 3; nhả, nhập lại mã đó | (a) `ACTIVE`; (b) lần đầu `state_write_failed`, **0** lời gọi BE, lần sau `ACTIVE` với đúng một `POST /device-enrollments` |
+| VD-89 | U | `ACTIVE` B; `.closed` của A bị mở độc quyền (không cho đọc); credential bị giữ. Bấm _Gỡ_, nhả cả hai, ba nhịp 5 phút | trạng thái `CLOSED`, cổng đóng, không lời gọi BE nào |
+| VD-90 | U | binding hỏng: (a) trạng thái còn, có ghi `R`; (b) không có trạng thái, credential còn. Bấm _Gỡ_ | (a) _Đã gỡ_, chỉ còn tệp khóa; (b) cờ bật, _Chưa khóa được…_ |
+| VD-91 | U | lần một không ghi, không đổi tên, không xóa được; đĩa ghi được lại, credential vẫn bị giữ, bấm _Gỡ_; nhả; người khác nhập mã | sau lần hai cờ tắt, _Chưa gỡ xong…_; mã mới vào được, `ACTIVE` |
+| VD-92 | U | (a) đã đóng, credential còn bị giữ, nhập mã mới; (b) đĩa đầy, đổi tên lỗi, credential xóa được, chỉ tệp tiến độ bị giữ, bấm _Gỡ_; (c) `.closed` hỏng, hai ID khác nhau, bấm _Gỡ_ | (a) _Chưa gỡ xong…_; (b) cờ tắt, _Không ghi được tệp trạng thái…_; (c) câu về hai lần ghi danh |
+| VD-93 | U | `.closed` hỏng, credential còn nhưng không đọc được; gỡ cài đặt | `credential_failed`, thư mục trạng thái nguyên vẹn |
+| VD-94 | EXE | mười ca `GAP-25` và hai ca âm ở khoản 6 | mười ca đạt; hai ca âm không nối được |
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-70 | `.blocked` khác ID vẫn chặn dọn / không bỏ thuộc tính chỉ đọc / trả thành công khi còn tệp | VD-86(a) / VD-86(a), VD-88(a) / VD-86(b) |
+| MUT-71 | xóa tệp thường trước `.closed` khác ID | VD-87 |
+| MUT-72 | bước 3 nuốt lỗi xóa `.closed` | VD-88(b) |
+| MUT-73 | dấu hỏng thì không ghi `CLOSED` / binding hỏng coi là đã gỡ | VD-89 / VD-90 |
+| MUT-74 | cờ không tắt khi đã đóng / xét cả tệp tiến độ / `enroll()` dùng câu cũ | VD-91 / VD-92(b) / VD-92(a) |
+| MUT-75 | `be-session` đọc dấu đóng **hỏng** ngoài khóa (lọt ở review R5) | test mới cạnh MUT-68(1) |

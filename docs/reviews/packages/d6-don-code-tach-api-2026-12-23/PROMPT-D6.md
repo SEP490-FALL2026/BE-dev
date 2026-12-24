@@ -1,6 +1,6 @@
 # Prompt coder Đợt 6
 
-> **Chưa được giao.** Chỉ gửi khi SPEC đạt EGM và `int/d6` đã tạo. Bảo: lát A rồi C. Neon: lát B và D (`D23-2`). Điều phối thay `<lát>`, số bản và mã blob trong tin giao.
+> **Chưa được giao.** Chỉ gửi khi SPEC đạt EGM và `int/d6` đã tạo. Thứ tự và người làm: PLAN-D6 mục 1a (`D24-49`). Điều phối thay `<lát>`, số bản và mã blob trong tin giao.
 
 Bạn là coder Đợt 6, lát `<lát>` (A, B, C hoặc D) của SaaS-Sentry BE. Trả lời tiếng Việt.
 
