@@ -7,7 +7,7 @@ import type { DbTx } from '../../../../infrastructure/database/transaction-runne
 import type { EmergencyLine, EmergencyPeriod, EmergencySegment } from './emergency-seat.policy';
 
 type CountMode = { on: BusinessDate } | { notEndedOn: BusinessDate };
-type ResumableScope = { lineIds: readonly string[] } | { subscriptionIds: readonly string[] } | { workspaceId: string };
+type ResumableScope = { lineIds: readonly string[] } | { workspaceId: string };
 
 interface ResumableSeat {
   id: string;
@@ -121,9 +121,7 @@ export class EmergencySeatRepo {
     const filter =
       'workspaceId' in scope
         ? Prisma.sql`e.workspace_id = ${scope.workspaceId}::uuid`
-        : 'lineIds' in scope
-          ? Prisma.sql`e.subscription_line_id = ANY(${[...scope.lineIds]}::uuid[])`
-          : Prisma.sql`e.subscription_id = ANY(${[...scope.subscriptionIds]}::uuid[])`;
+        : Prisma.sql`e.subscription_line_id = ANY(${[...scope.lineIds]}::uuid[])`;
     return (tx ?? this.prisma).$queryRaw<ResumableSeat[]>`
       SELECT id, organization_id AS "organizationId", workspace_id AS "workspaceId",
              subscription_line_id AS "subscriptionLineId", subscription_id AS "subscriptionId", plan_id AS "planId",
