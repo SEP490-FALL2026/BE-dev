@@ -33,7 +33,7 @@ Khi IT chọn thuê bao, nếu người thụ hưởng đang giữ seat **cùng 
 
 ## I4. Số liệu Tool sai (nợ #157, `D24-20`)
 
-- **Trần.** Mỗi máy, công cụ, ngày: `responses` tối đa **50.000**, `totalTokens` tối đa **20.000.000.000** (chờ Owner chốt, `D24-41`). Vượt ⟹ từ chối **ngày đó** với lý do `VALUE_OUT_OF_RANGE` trong kết quả từng ngày, các ngày khác vẫn nhận. Hai số là hằng số có tên cạnh policy của module; trần kiểu dữ liệu ở DTO (1.000.000 lượt) giữ nguyên. Căn cứ: đo thật trên một máy, 35 ngày, ngày cao nhất 6.654 lượt và 2.087.383.471 token (tổng của Tool cộng cả đọc cache), trung vị 360 triệu; trần gấp khoảng 7 đến 10 lần. Số trên VPS chỉ là dữ liệu mẫu, không dùng làm căn cứ.
+- **Trần.** Mỗi máy, công cụ, ngày: `responses` tối đa **50.000**, `totalTokens` tối đa **20.000.000.000** (`D24-41`). Vượt ⟹ từ chối **ngày đó** với lý do `VALUE_OUT_OF_RANGE` trong kết quả từng ngày, các ngày khác vẫn nhận. Hai số là hằng số có tên cạnh policy của module; trần kiểu dữ liệu ở DTO (1.000.000 lượt) giữ nguyên. Căn cứ: đo thật trên một máy, 35 ngày, ngày cao nhất 6.654 lượt và 2.087.383.471 token (tổng của Tool cộng cả đọc cache), trung vị 360 triệu; trần gấp khoảng 7 đến 10 lần. Số trên VPS chỉ là dữ liệu mẫu, không dùng làm căn cứ.
 - **IT xóa số liệu sai.** IT Admin phụ trách phòng của người giữ máy (hoặc người làm thay) xóa số liệu của một máy theo khoảng ngày và công cụ, bắt buộc lý do. Audit `COLLECTOR_DATA.CORRECTED` ghi máy, khoảng ngày, số dòng, lý do; không ghi số đã xóa. Báo cho người giữ máy.
 - Sau khi xóa, bản gửi lại của ngày đó được nhận như lần đầu. IT không sửa số, chỉ xóa.
 - IT Admin không xóa số liệu của chính mình ⟹ 403 theo luật tự thao tác đang có.
@@ -92,4 +92,4 @@ Hồ sơ ngoài quy trình đang ẩn khỏi demo ⟹ trong demo KPI-1 sẽ là 
 
 ## Câu mở cho Owner
 
-1. **I4:** chốt trần 50.000 lượt và 20 tỷ token mỗi máy, công cụ, ngày? Căn cứ ở mục I4.
+Không còn câu mở. Trần của I4 đã chốt ở `D24-41`.

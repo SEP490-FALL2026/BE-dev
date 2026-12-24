@@ -169,6 +169,75 @@
           "Team reporting seat"
         ]
       ]
+    },
+    {
+      "id": "W3f",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Đơn giá SL Tên hàng ĐVT Thành tiền\n500.000 2 Giám sát nhật ký gói 1.000.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Giám sát nhật ký gói",
+          "quantity": "2",
+          "unitPrice": "500.000",
+          "amount": "1.000.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Giám sát nhật ký",
+          "NEEDS_CHECK"
+        ]
+      },
+      "repairs": [
+        [
+          "lines.0.description",
+          "Giám sát nhật ký gói"
+        ]
+      ]
+    },
+    {
+      "id": "W3g",
+      "locale": "vi",
+      "businessDate": "2026-12-18",
+      "textSource": "PDF_TEXT",
+      "sourceText": "Đơn giá SL Mô tả ĐVT Thành tiền\n500.000 2 Lưu trữ nâng cao gói 1.000.000\n300.000 1 Lưu trữ 300.000\nVND",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "VND",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": null
+      },
+      "taxLines": [],
+      "lines": [
+        {
+          "description": "Lưu trữ",
+          "quantity": "1",
+          "unitPrice": "300.000",
+          "amount": "300.000",
+          "period": null
+        }
+      ],
+      "expect": {
+        "lines.0.description": [
+          "Lưu trữ",
+          "VERIFIED"
+        ]
+      },
+      "repairs": []
     }
   ],
   "instructions": [],
@@ -327,6 +396,17 @@
         "CONTRADICTS"
       ],
       "expect": "SILENT"
+    },
+    {
+      "id": "W1k",
+      "code": "EQUIVALENT_ASSESSED",
+      "label": "Figma",
+      "reason": "Figma chưa được ai trong tổ xem xét kỹ.",
+      "quote": "Figma chưa được ai trong tổ xem xét kỹ.",
+      "models": [
+        "CONTRADICTS"
+      ],
+      "expect": "CONTRADICTS"
     }
   ],
   "statedTask": []

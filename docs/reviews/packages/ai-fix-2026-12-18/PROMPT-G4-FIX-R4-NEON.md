@@ -7,7 +7,7 @@
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
 - `SPEC-G4-FIX.md` trên `origin/dev` ghi bản **0.9**; cùng thư mục có `VD-G4-FIX-R4.json`.
-- Làm tiếp trên `feat/ai-g4-fix`, worktree `D:/FPT/FALL2026/worktrees/be-ai-g4`. Gộp `origin/dev` trước; không rebase, không force-push.
+- Làm tiếp trên `feat/ai-g4-fix` (đầu nhánh `f24783987`), worktree `D:/FPT/FALL2026/worktrees/be-ai-g4`. Gộp `origin/dev` trước; không rebase, không force-push.
 - **Cấm đọc** `D:/FPT/FALL2026/.dev/ai-fix-holdout-2/`, `ai-fix-holdout-3/`, `ai-fix-holdout-results/`, `ai-fix-meta/`, `D:/FPT/FALL2026/.dev/ai-fix-diag-g4/patches/` và `D:/FPT/FALL2026/coordinator/`.
 
 ## Skill (đọc `SKILL.md` trước khi làm)
@@ -16,13 +16,13 @@
 
 ## Việc
 
-Chép năm tệp `VD-G4-FIX.json`, `-R1` → `-R4` vào `test/fixtures/ai-g4-fix/` (`vd.json`, `vd-r1.json` → `vd-r4.json`). Trên `89fef0f45`: `vd-r4.json` lệch 14 / 25 phép kiểm, `vd.json` lệch 1 (`F11k6`), ba tệp kia lệch 0. Mỗi task một commit, viết test trước và thấy đỏ rồi mới sửa.
+Chép năm tệp `VD-G4-FIX.json`, `-R1` → `-R4` vào `test/fixtures/ai-g4-fix/` (`vd.json`, `vd-r1.json` → `vd-r4.json`). Trên `89fef0f45`: `vd-r4.json` lệch 17 / 30 phép kiểm, `vd.json` lệch 1 (`F11k6`), ba tệp kia lệch 0. Mỗi task một commit, viết test trước và thấy đỏ rồi mới sửa. Riêng R4c: mã vốn đúng, test phải xanh ngay và đỏ trên bản đột biến.
 
 | Task | Luật | Tệp chính | Ví dụ |
 | --- | --- | --- | --- |
 | R4a | W1, W2 | `analysis-postcheck.policy.ts` (`fallbackRelationForClause`) | W1, W2, `F11k6` |
-| R4b | W3 | `repair/invoice-row.policy.ts`, `repair/invoice-repair.policy.ts` | W3 |
-| R4c | MUT-W4 | tệp test tương ứng | bảy test |
+| R4b | W3 | `invoice-reading/repair/invoice-row.policy.ts`, `invoice-repair.policy.ts` | W3 |
+| R4c | MUT-W4 (bảng ở SPEC §12.3) | tệp test tương ứng; **không** sửa mã | bảy test |
 
 - Bộ chọn ca lấy **mọi** ca của `vd-r4.json`, không liệt kê tay.
 - **Không thêm từ nào** vào danh sách từ đệm hay danh sách đơn vị. Thấy cần ⟹ GAP.

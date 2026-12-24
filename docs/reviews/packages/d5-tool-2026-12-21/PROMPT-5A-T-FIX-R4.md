@@ -15,15 +15,15 @@
 
 ## Việc
 
-Làm **R4a trước**: dữ liệu giả sai cấu trúc là lý do R3 xanh mà vẫn lỗi. Mỗi task một commit. Viết test trước. Test cho lỗi của R4 phải đỏ trên `4b75612` rồi mới sửa. Test của R4f giữ hành vi vốn đã đúng: xanh trên `4b75612`, đỏ trên bản đột biến.
+Làm **R4a trước**: dữ liệu giả sai cấu trúc là lý do R3 xanh mà vẫn lỗi. Mỗi task một commit. Viết test trước. Test cho lỗi của R4 phải đỏ trên `4b75612` rồi mới sửa. Test của R4f giữ hành vi vốn đã đúng: xanh trên `4b75612`, đỏ trên bản đột biến. Sửa dữ liệu giả ở R4a có thể làm vài test cũ đỏ vì lộ đúng lỗi thật: ghi tên từng test và task sẽ làm nó xanh vào PROGRESS, không nới kỳ vọng. Hết R4f mọi test phải xanh.
 
 | Task | SPEC §10.5 | Lỗi | Tệp chính | Ví dụ |
 | --- | --- | --- | --- | --- |
 | R4a — nền test | 11, 12, 13 | dữ liệu giả sai cấu trúc, chốt hồ sơ thật còn lỗ | `tests/` | sửa VD-56, 67, 71, 72 (b), MUT-57 (1), (2) |
-| R4b — quyền thu | 1, 2, 3 | AG-07, AG-08 | `enrollment.py`, `collection_policy.py`, `be_uploader.py`, `desktop.py`, `desktop_requests.py` | VD-73, VD-74, sửa VD-63 |
-| R4c — gỡ không chặn | 4, 5 | AG-05, AG-06, AG-14 | `enrollment.py`, `install_agy_invocation_hooks.py`, `claude_otel_setup.py`, `desktop.py`, `setup.ps1` | VD-75, VD-76 |
-| R4d — nguồn của lượt lịch | 6 | AG-11, AG-12 | `desktop_worker.py` | VD-77 |
-| R4e — màn hình | 7 → 10 | AG-01 → AG-04, AG-09, AG-10, AG-13 | `desktop.py`, `desktop_panel.py`, `install_agy_invocation_hooks.py` | VD-78 → VD-81 |
+| R4b — quyền thu | 1, 2, 3 | AG-07, AG-08 | `enrollment.py`, `collection_policy.py`, `be_credential.py`, `be_uploader.py`, `desktop.py`, `desktop_requests.py`, `desktop_uninstall.py` | VD-73, VD-74, sửa VD-63 |
+| R4c — gỡ không chặn | 4, 5 | AG-05, AG-06, AG-14 | `enrollment.py`, `scripts/install_agy_invocation_hooks.py`, `claude_otel_setup.py`, `desktop.py`, `desktop_uninstall.py`, `__main__.py`, `setup.ps1` | VD-75, VD-76 |
+| R4d — nguồn của lượt lịch | 6 | AG-11, AG-12 | `desktop_worker.py`, `collection_policy.py` (`restrict_config`), `setup.py`, `desktop_requests.py` | VD-77 |
+| R4e — màn hình | 7 → 10 | AG-01 → AG-04, AG-09, AG-10, AG-13 | `desktop.py`, `desktop_panel.py`, `desktop_windows.py`, `scripts/install_agy_invocation_hooks.py` | VD-78 → VD-81 |
 | R4f — test còn thiếu | MUT-66 | đột biến đã lọt | `tests/`, `PROGRESS-5A-T.md` | mỗi đột biến một test |
 
 **Cách test:**

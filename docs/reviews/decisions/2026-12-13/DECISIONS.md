@@ -555,7 +555,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-38 | Tool 5A: bấm _Gỡ ghi danh_ lúc đĩa đầy, thoát app rồi mở lại | **Vẫn tính là đã gỡ:** không thu lại, nhắc bấm _Gỡ_ lần nữa. SPEC-5A 0.9.12 §10.5 khoản 1. |
 | D24-39 | Dời ngày làm việc cuối khi IT đã khóa tài khoản công ty hoặc đã mở thu hồi | **Từ chối dời.** Muốn dời thì hủy hồ sơ rồi lập lại; hệ thống tự rút các việc chưa làm. SPEC-D6-G G1d. |
 | D24-40 | Hai thông báo không nơi nào gửi: `SUBSCRIPTION_RENEWAL_LATE`, `VENDOR_ADMINS_BELOW_MINIMUM` | **Bỏ cả hai.** Đóng việc `D12-26` để lại. Mã thứ hai đã được `WORKSPACE_ADMIN_NOT_WORKING` thay, mã này đang gửi thật và **giữ**. VPS 24/12: 0 thông báo cũ dùng hai mã. |
-| D24-41 | Trần số liệu Tool gửi mỗi máy, công cụ, ngày | **Đo thật rồi mới chốt.** Đo 24/12: một máy có ngày 6.654 lượt và 2,09 tỷ token (tính cả đọc cache), nên trần 5.000 / 200 triệu sẽ loại số đúng. Đề xuất mới 50.000 lượt / 20 tỷ token, **chờ Owner chốt**. |
+| D24-41 | Trần số liệu Tool gửi mỗi máy, công cụ, ngày | **50.000 lượt trả lời và 20 tỷ token.** Đo 24/12: một máy có ngày 6.654 lượt và 2,09 tỷ token (tính cả đọc cache), nên trần dự tính ban đầu 5.000 / 200 triệu sẽ loại số đúng. Làm ở BE, Đợt 6 lát I. |
 | D24-42 | Người duyệt chi, Super Admin trong dữ liệu mẫu đang thuộc một phòng (nợ #107) | **Chỉ sửa dữ liệu mẫu**, không thêm luật chặn. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

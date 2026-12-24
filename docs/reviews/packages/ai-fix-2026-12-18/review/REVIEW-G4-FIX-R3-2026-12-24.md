@@ -48,7 +48,7 @@
 
 ## Đột biến lọt (Optional, thiếu test, mã đúng)
 
-Hạ cả `CONTRADICTS` của AI thành để trống khi có một `CONSISTENT`; chữ không dấu dùng mẫu có dấu; chữ trong ngoặc giữa hai cột bị coi là cột lạ; mã tiền ISO giữa hai cột; đảo cột chỉ cần trùng một vế; bỏ thoát sớm khi số lượng đã khớp; _không còn quyền_. Sáu hành vi trong đó đã kiểm bằng ca chạy tay ở dòng 12. Đề nghị thêm test ở lát K của Đợt 6, không đổi SHA của gói này.
+Hạ cả `CONTRADICTS` của AI thành để trống khi có một `CONSISTENT`; chữ không dấu dùng mẫu có dấu; chữ trong ngoặc giữa hai cột bị coi là cột lạ; mã tiền ISO giữa hai cột; đảo cột chỉ cần trùng một vế; bỏ thoát sớm khi số lượng đã khớp; _không còn quyền_. Sáu hành vi trong đó đã kiểm bằng ca chạy tay ở dòng 12. Vì gói này còn lượt R4 nên thêm bảy test ngay ở task R4c (SPEC-G4-FIX §12.3).
 
 ## Chưa làm
 
