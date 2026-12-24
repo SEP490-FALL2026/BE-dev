@@ -32882,7 +32882,7 @@
             }
           },
           "409": {
-            "description": "The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day.",
+            "description": "The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day. For subscriptions counted by member, record the seat increase before selecting the line.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },

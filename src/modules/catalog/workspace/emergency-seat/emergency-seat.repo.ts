@@ -215,7 +215,7 @@ export class EmergencySeatRepo {
       where: { id: { in: locked.map((row) => row.id) } },
       orderBy: { id: 'asc' },
       include: {
-        line: { select: { plan: { select: { id: true, applicationId: true } } } },
+        line: { select: { workspaceId: true, plan: { select: { id: true, applicationId: true } } } },
         workspace: { select: { responsibleItAdminEmployeeId: true } },
       },
     });

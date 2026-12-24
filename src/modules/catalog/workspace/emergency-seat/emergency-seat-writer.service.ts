@@ -62,8 +62,8 @@ export class EmergencySeatWriter {
 
     const { intervals, chain, chosen } = await this.lockChange(tx, input, initial);
     const beforeLineId = selectedLineId(intervals, today);
-    if (chosen) requireServingLine(chosen, input, chain.periods);
     if (this.keepsSelection(input, beforeLineId, chosen)) return { beforeLineId, afterLineId: beforeLineId };
+    if (chosen) requireServingLine(chosen, input, chain.periods);
 
     await this.repo.end(
       tx,

@@ -161,7 +161,7 @@ export class WorkspacesController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day.',
+        'The workspace changed since it was read, its name is already taken, or the selected line cannot reserve a seat on every required day. For subscriptions counted by member, record the seat increase before selecting the line.',
       examples: [EXAMPLES.STALE, EXAMPLES.NAME_TAKEN, EXAMPLES.EMERGENCY_LINE_FULL],
     },
     {

@@ -48,14 +48,19 @@ export class EmergencySeatRenewalService {
   async carryToNextPeriod(tx: DbTx, input: EmergencySeatCarryInput): Promise<void> {
     const intervals = await this.repo.lockSeatsOfLines(tx, input.previousLineIds, input.startDate);
     if (intervals.length === 0) return;
+    const currentWorkspaceSeats: Seat[] = [];
+    for (const seat of intervals) {
+      if (seat.workspaceId === seat.line.workspaceId) currentWorkspaceSeats.push(seat);
+      else await this.repo.end(tx, [seat.id], input.startDate, 'WORKSPACE_CHANGED');
+    }
     const next = input.nextStatus === 'ACTIVE' ? input.nextLines : [];
     const byOld = new Map(next.map((line) => [line.renewedFromLineId, line]));
     for (const line of next) {
-      const seats = intervals.filter((seat) => seat.subscriptionLineId === line.renewedFromLineId);
+      const seats = currentWorkspaceSeats.filter((seat) => seat.subscriptionLineId === line.renewedFromLineId);
       if (seats.length > 0) assertFits(line.planId, line.quantity, input.startDate, seats, input.carrySeats);
     }
 
-    for (const seat of intervals) {
+    for (const seat of currentWorkspaceSeats) {
       const destination = byOld.get(seat.subscriptionLineId);
       const line = destination ? await this.repo.line(tx, destination.lineId) : null;
       if (destination && !line) throw new Error('The renewed emergency seat line disappeared');

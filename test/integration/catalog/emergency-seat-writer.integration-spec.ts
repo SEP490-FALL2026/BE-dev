@@ -110,6 +110,20 @@ describe('emergency seat workspace writer', () => {
     expect(await intervals(fixture.workspaceId)).toEqual([]);
   });
 
+  it('VD-45 keeps the same open interval when an overdue line is selected again', async () => {
+    const fixture = await setup();
+    await patch(fixture.workspaceId, { emergencyAccount: account(fixture.lineId) });
+    pretendBusinessToday(h.ctx.app, '2028-01-05');
+
+    const response = await patch(fixture.workspaceId, {
+      emergencyAccount: { ...account(fixture.lineId), identity: 'updated-breakglass@co' },
+    });
+    expect(h.dataOf(response)).toMatchObject({ emergencyAccount: { identity: 'updated-breakglass@co' } });
+    expect(await intervals(fixture.workspaceId)).toEqual([
+      { line: fixture.lineId, from: JAN_10, until: null, reason: null },
+    ]);
+  });
+
   it('VD-5 replaces the chosen line and leaves an empty interval on the old line', async () => {
     const fixture = await setup();
     const planId = await fixture.world.plan(fixture.vendorId, 'Replacement plan');
