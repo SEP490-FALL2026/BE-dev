@@ -309,7 +309,7 @@ describe('granting and reserving an emergency seat with a successor already reco
     const response = await h.grant({ requestId, subscriptionId: previousId });
     expect(response.status).toBe(201);
     const attempts = locks.mock.calls;
-    expect(attempts).toHaveLength(2);
+    expect(attempts.length).toBe(2);
     expect(attempts[1][0]).not.toBe(attempts[0][0]);
     expect([...attempts[1][1]].sort()).toEqual([previousId, nextId].sort());
     const { rows } = await h.ctx.sql.query(
