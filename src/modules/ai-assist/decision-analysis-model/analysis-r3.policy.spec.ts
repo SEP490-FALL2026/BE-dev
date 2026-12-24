@@ -336,9 +336,12 @@ describe('analysis G4-FIX R3 VD-T9 (U1, U2, U3 end-to-end)', () => {
     const relations = Object.fromEntries(
       ctx.wire.relationTasks.map((t) => {
         const label = ctx.wire.facts.find((f) => f.id === t.factId)?.label ?? '';
-        return label.includes('Figma')
-          ? [t.key, { relation: 'CONSISTENT' as const, quote: 'chỉ có Figma' }]
-          : [t.key, { relation: 'CONTRADICTS' as const, quote: 'chưa từng được cấp Canva' }];
+        return [
+          t.key,
+          label.includes('Figma')
+            ? { relation: 'CONSISTENT' as const, quote: 'chỉ có Figma' }
+            : { relation: 'CONTRADICTS' as const, quote: 'chưa từng được cấp Canva' },
+        ] as const;
       }),
     );
     const checked = postCheck(
