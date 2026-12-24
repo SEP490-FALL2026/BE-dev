@@ -6,7 +6,7 @@ import { OrganizationReadApi } from '../../../src/modules/organization/public/or
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01 } from '../../support/emergency-seat-db';
-import { insertPendingEvidence } from '../../support/evidence-file';
+import { insertPendingEvidence, insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { waitForLockShape } from '../../support/lock-wait';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -46,7 +46,7 @@ describe('emergency seat renewal people locks', () => {
     return fixture;
   }
 
-  async function recorder(fixture: Fixture, owner: ApiAccount) {
+  async function recorder(fixture: Fixture, owner: ApiAccount, proposedQuantity = 3) {
     const evidenceId = await insertPendingEvidence(h.ctx.sql, {
       organizationId: h.seed.organizationId,
       appUserId: owner.appUserId,
@@ -58,8 +58,8 @@ describe('emergency seat renewal people locks', () => {
         .set(h.as(owner))
         .send({
           subscriptionId: fixture.subscriptionId,
-          choice: 'RENEW',
-          proposedQuantity: 3,
+          choice: proposedQuantity === 3 ? 'RENEW' : 'REDUCE',
+          proposedQuantity,
           outcome: 'DIFFERENT',
           evidenceDocumentIds: [evidenceId],
           nextPeriod: {
@@ -266,5 +266,109 @@ describe('emergency seat renewal people locks', () => {
       [transfer.id],
     );
     expect(tasks).toEqual([{ assignment_id: rights[rights.length - 1].id, status: 'QUEUED' }]);
+  });
+
+  it.each([
+    ['a', SWEEP_DAY, true, false],
+    ['b', '2027-12-06', true, false],
+    ['c', SWEEP_DAY, false, false],
+    ['d', SWEEP_DAY, true, true],
+  ] as const)(
+    'VD-43(%s) reads the state of the right across its renewal chain',
+    async (part, effectiveOn, sweep, complete) => {
+      const source = await h.departmentWithHead(`P-V43-S-${part}`);
+      const destination = await h.departmentWithHead(`P-V43-D-${part}`);
+      const person = await h.worker(source.department, `V43-E-${part}`);
+      await h.setItAdminInCharge(destination.department, { employeeId: h.it1.employeeId, account: h.it1 });
+      const fixture = await fixtureFor(h.it1);
+      await fixture.world.seat(fixture.subscriptionId, fixture.planId, person.employeeId, JAN_01);
+      const {
+        rows: [original],
+      } = await h.ctx.sql.query<{ id: string }>(
+        'SELECT id FROM license_assignments WHERE subscription_id = $1 AND employee_id = $2',
+        [fixture.subscriptionId, person.employeeId],
+      );
+      const renew = await recorder(fixture, h.it1, part === 'b' ? 2 : 3);
+      if (part === 'b') {
+        pretendBusinessToday(h.ctx.app, MANUAL_DAY);
+        expect((await renew()).status).toBe(201);
+      }
+      pretendBusinessToday(h.ctx.app, effectiveOn);
+      const transfer = await h.moveToday(person, destination.department, { effectiveOn });
+      expect(transfer.status).toBe('EFFECTIVE');
+      if (part !== 'b') expect((await renew()).status).toBe(201);
+      let taskId: string | undefined;
+      if (sweep) {
+        const sweepDay = part === 'b' ? '2027-12-07' : SWEEP_DAY;
+        pretendBusinessToday(h.ctx.app, sweepDay);
+        await h.ctx.app.get(TransferRevocationService).sweep(atNoon(sweepDay));
+        const { rows } = await h.ctx.sql.query<{ id: string }>(
+          `SELECT t.id FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+         JOIN provisioning_task_reasons r ON r.task_id = t.id
+         WHERE a.predecessor_id = $1 AND r.source = 'TRANSFER' AND r.reference_id = $2`,
+          [original.id, transfer.id],
+        );
+        expect(rows).toHaveLength(1);
+        taskId = rows[0].id;
+        if (complete) {
+          const claim = await h.claim(taskId);
+          expect({ status: claim.status, body: claim.body as unknown }).toMatchObject({ status: 200 });
+          const completion = await h.revoked(taskId, {
+            completion: 'ACCOUNT_REMOVED',
+            evidence: 'Removed from the workspace',
+            evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)],
+          });
+          expect({ status: completion.status, body: completion.body as unknown }).toMatchObject({ status: 200 });
+          pretendBusinessToday(h.ctx.app, '2028-01-03');
+        }
+      }
+      const detail = h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200));
+      expect(detail).toMatchObject({
+        oldRights: [
+          {
+            assignmentId: original.id,
+            state: complete ? 'ENDED' : sweep ? 'REVOKING' : 'HELD',
+            revocation: !complete && sweep ? { taskId, status: 'QUEUED' } : null,
+          },
+        ],
+      });
+    },
+  );
+
+  it('VD-43(e) neither shows nor revokes a new Request right as a renewal of a snapshot right', async () => {
+    const source = await h.departmentWithHead('P-V43-S-e');
+    const destination = await h.departmentWithHead('P-V43-D-e');
+    const person = await h.worker(source.department, 'V43-E-e');
+    const fixture = await fixtureFor(h.it1);
+    await fixture.world.seat(fixture.subscriptionId, fixture.planId, person.employeeId, JAN_01, '2027-12-07');
+    const {
+      rows: [original],
+    } = await h.ctx.sql.query<{ id: string }>(
+      'SELECT id FROM license_assignments WHERE subscription_id = $1 AND employee_id = $2',
+      [fixture.subscriptionId, person.employeeId],
+    );
+    pretendBusinessToday(h.ctx.app, '2027-12-06');
+    const transfer = await h.moveToday(person, destination.department, { effectiveOn: '2027-12-06' });
+    const {
+      rows: [replacement],
+    } = await h.ctx.sql.query<{ id: string }>(
+      `INSERT INTO license_assignments (
+          id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          normalized_account_identifier, valid_from, valid_from_basis, predecessor_id, created_by_app_user_id
+        )
+        SELECT gen_random_uuid(), organization_id, kind, 'REQUEST', plan_id, subscription_id, employee_id,
+               account_identifier, normalized_account_identifier, valid_until, 'ACTUAL', id, created_by_app_user_id
+          FROM license_assignments WHERE id = $1 RETURNING id`,
+      [original.id],
+    );
+    pretendBusinessToday(h.ctx.app, '2027-12-08');
+    await h.ctx.app.get(TransferRevocationService).sweep(atNoon('2027-12-08'));
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM provisioning_tasks WHERE assignment_id = $1', [replacement.id])).rows,
+    ).toEqual([]);
+    expect(h.dataOf(await h.readTransfer(transfer.id, h.sa).expect(200))).toMatchObject({
+      oldRights: [{ assignmentId: original.id, state: 'ENDED', revocation: null }],
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
 interface ChainRequest {
@@ -15,6 +16,8 @@ interface ChainRequest {
  */
 @Injectable()
 export class AssignmentChainRepo {
+  constructor(private readonly prisma: PrismaService) {}
+
   /**
    * The request whose grant made the right this assignment continues: the request of the most recently completed grant task among the
    * assignment and its predecessors, with the days the seat that grant made began and ends (the end null when it has none). Null for a right that
@@ -104,12 +107,12 @@ export class AssignmentChainRepo {
 
   /** The assignments that continued each snapshot right by renewal for the same holder, including the snapshot right itself. */
   async renewalCarryChainsOf(
-    tx: DbTx,
+    tx: DbTx | undefined,
     assignmentIds: readonly string[],
     employeeId: string,
   ): Promise<Map<string, string[]>> {
     if (assignmentIds.length === 0) return new Map();
-    const rows = await tx.$queryRaw<{ root_id: string; id: string }[]>`
+    const rows = await (tx ?? this.prisma).$queryRaw<{ root_id: string; id: string }[]>`
       WITH RECURSIVE chain AS (
         SELECT id AS root_id, id, valid_until
           FROM license_assignments

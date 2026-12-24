@@ -187,7 +187,11 @@ export class RevocationViewService {
     return this.chains.liveSuccessorOf(tx, assignmentId, employeeId);
   }
 
-  renewalCarryChainsOf(tx: DbTx, assignmentIds: readonly string[], employeeId: string): Promise<Map<string, string[]>> {
+  renewalCarryChainsOf(
+    tx: DbTx | undefined,
+    assignmentIds: readonly string[],
+    employeeId: string,
+  ): Promise<Map<string, string[]>> {
     return this.chains.renewalCarryChainsOf(tx, assignmentIds, employeeId);
   }
 }
