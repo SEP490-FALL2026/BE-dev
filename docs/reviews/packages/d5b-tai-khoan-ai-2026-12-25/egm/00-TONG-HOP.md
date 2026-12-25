@@ -110,3 +110,8 @@ Nhận cả mười điểm.
 | RF-7, RF-8, RF-9 | PLAN: trọn migration ở B1, liệt kê từng VD và vế MUT, cho sửa nơi gọi `snapshotOf`, tách cả chuỗi bước của máy `SV-LT-009` |
 
 Đã đủ ba lượt readiness (`AGENTS.md` §4). Phần sửa sau lượt 3 do phiên chính tự kiểm.
+
+## Sau readiness
+
+- 25/12: Bước 0 của làn T đạt (SPEC §6).
+- 25/12: PLAN viết lại thành bản 2.0 theo skill `writing-plans`, `planning-and-task-breakdown`: 14 task nhỏ, chữ ký giao giữa các task, năm điểm dừng, mục rủi ro. PLAN 1.x viết khi **chưa** nạp hai skill này. SPEC 0.7 thêm tiêu chí xong, giả định, ngoài phạm vi theo `spec-driven-development`.

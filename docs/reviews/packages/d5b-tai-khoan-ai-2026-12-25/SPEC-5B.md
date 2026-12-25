@@ -1,12 +1,12 @@
-# SPEC Đợt 5B — số liệu dùng theo tài khoản AI — bản 0.6 — 25/12/2026
+# SPEC Đợt 5B — số liệu dùng theo tài khoản AI — bản 0.7 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.6 — sửa theo hai lượt EGM và ba lượt readiness** (xử lý từng điểm: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md)). Làn B **giao được** (Owner duyệt 25/12); làn T chờ Bước 0 và T3 của 5A |
+| Trạng thái | **0.7 — thêm tiêu chí xong (§0.1) và kết quả Bước 0; hành vi giữ nguyên 0.6** (sửa theo hai lượt EGM và ba lượt readiness) (xử lý từng điểm: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md)). Làn B **giao được** (Owner duyệt 25/12); làn T chờ T3 của 5A |
 | Mục đích | Ngày dùng AI bằng tài khoản **không** do công ty cấp thì không giữ seat công ty nữa; không rõ tài khoản thì vẫn giữ (`D25-8`). Hôm nay Lan dùng Codex bằng Gmail riêng thì seat ChatGPT công ty cấp cho Lan vẫn bị coi là đang dùng |
 | Căn cứ | Owner 25/12 (`D25-6` → `D25-11`, `D25-14` → `D25-17`, §9); `QĐ-74d`, `QĐ-62q`, `QĐ-54c`, `QĐ-101i`, `QĐ-148a`. `QĐ-101c` đang cấm gửi tài khoản ⟹ phải có `QĐ` mới trước khi merge (§10) |
 | Mã đối chiếu | BE `origin/dev` `4b4ccdc12`; Tool `feat/5a-t2-delivery` `52abe45` |
-| Hai làn | **B** (BE, Bảo) làm và deploy trước; **T** (Tool, Neon) làm sau gói T3 của 5A (lịch và màn tự gửi, `SPEC-5A` §3.5). Riêng Bước 0 (§6) làm ngay, không chờ T3 |
+| Hai làn | **B** (BE, Bảo) làm và deploy trước; **T** (Tool, Neon) làm sau gói T3 của 5A (lịch và màn tự gửi, `SPEC-5A` §3.5). Bước 0 (§6) đã đạt |
 | Vùng nhạy cảm | Dữ liệu cá nhân, quyền xem, kết luận thu hồi seat, migration, thứ tự khóa, hợp đồng API |
 
 ## 0. Thuật ngữ
@@ -19,6 +19,18 @@
 | `ref` | mã băm Tool tự tính cho một tài khoản AI, ổn định qua các lần gửi |
 | chưa gắn tài khoản | lượt dùng Tool đếm được nhưng không biết thuộc tài khoản nào |
 | vé, mốc, `epoch`, cổng quyền thu, `missing`, checkpoint | như `SPEC-5A` §2, §3.1, §3.4 |
+
+### 0.1. Thế nào là xong
+
+1. Cảnh demo §10 chạy được: người dùng Codex bằng Gmail riêng **vẫn** bị đề nghị thu hồi seat, trưởng phòng thấy số ngày dùng tài khoản ngoài.
+2. Người không có dữ liệu tài khoản có kết quả y như trước 5B: bộ test `G3`/`G4` cũ xanh mà không sửa kỳ vọng.
+3. Không ca nào không rõ tài khoản mà bị đề nghị thu hồi (`D25-8`).
+4. Email chỉ đọc được qua hai GET ở §3, đúng người ở bảng quyền xem.
+5. Mọi VD có test, mọi MUT có test đỏ.
+
+**Giả định:** Tool là nguồn duy nhất gửi `accounts`; email tài khoản AI đọc được trùng định dạng email ghi trên quyền; một máy công ty chỉ một người dùng tại một thời điểm. Sai giả định thứ nhất hay thứ ba thì kết quả nghiêng về giữ seat. Sai giả định thứ hai (IT ghi `lan@congty.vn` trên quyền nhưng tài khoản thật là `lan.nguyen@congty.vn`) thì ngày dùng bị xếp `OTHER`; khi đó báo cáo hãng cũng có một danh tính chưa khớp. Lan chưa từng có mặt trong báo cáo thì cổng danh tính sẵn có của MF-5 chặn đề nghị tới khi IT xử lý; Lan từng có mặt bằng email cũ thì cổng **không** chặn, và trưởng phòng phải dựa vào số ngày tài khoản ngoài để hỏi lại.
+
+**Ngoài phạm vi:** tách số liệu theo tài khoản ở màn tổng quan (`D25-15`); sửa hồi tố tài khoản đã cấp; mã workspace; số token cả tài khoản do hãng báo; tài khoản dùng trên máy cá nhân.
 
 ## 1. Luật nghiệp vụ
 
@@ -196,7 +208,7 @@ Hệ quả chấp nhận: ngày đã có một lần gửi mà có lượt chưa
 
   Ba câu cam kết không gửi email ở màn ghi danh, `USER_GUIDE_VI.md`, HTML đổi theo cờ. `be-upload --dry-run` thay email bằng `***`; log, thông báo lỗi, `scheduled-upload-status.json`, checkpoint **không** có email. Phía máy chủ: log, nhật ký kiểm toán và bằng chứng đề nghị cũng không.
 
-**Bước 0, làm ngay, trước mọi mã 5B của Tool:** trên máy thật, so mã người dùng và mã workspace ở đầu phiên Codex với hai mã khi đọc tài khoản đang đăng nhập (chỉ in _trùng / khác_). Khác ⟹ dừng, báo điều phối.
+**Bước 0: đã chạy 25/12 trên máy Owner, đạt.** 96 phiên Codex trong 30 ngày đều có đủ hai mã, 5 cặp khác nhau. Mã người dùng, mã workspace và cả cặp khi đọc tài khoản đang đăng nhập đều **trùng** với log; phiên mới nhất đúng cặp đó. Chỉ so trùng hay khác, không ghi mã nào. Chưa thử: hai người chung một workspace (VD-31b dùng dữ liệu giả).
 
 ## 7. Tương thích
 
@@ -349,5 +361,5 @@ Bối cảnh chung, trừ khi ca ghi khác: không có danh tính nào còn `OPE
 
 ## 11. Còn phải kiểm trước khi giao code
 
-1. Làn B: chạy cảnh demo ở §10 trên DB là một phần của task B6. Kết quả `G4` 75 ngày đang suy từ mã và số liệu mẫu, **chưa chạy**.
-2. Làn T: Bước 0 trên máy Owner, rồi PLAN và prompt riêng, viết sau khi T3 của 5A xong.
+1. Làn B: chạy cảnh demo ở §10 trên DB là một phần của task T13. Kết quả `G4` 75 ngày đang suy từ mã và số liệu mẫu, **chưa chạy**.
+2. Làn T: PLAN và prompt riêng, viết sau khi T3 của 5A xong.
