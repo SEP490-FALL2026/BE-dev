@@ -49,6 +49,8 @@ Khi IT chọn thuê bao, nếu người thụ hưởng đang giữ seat **cùng 
 
 ## I5. Xóa số liệu khi người giữ máy nghỉ việc (nợ #33)
 
+> **Đã chuyển sang Đợt 5B** (`D25-19`, `SPEC-5B` §4.1, VD-19 → VD-19c). Đợt 6 không làm. 5B xóa **đúng ngày thứ 30**, không phải ngày 31 như VD-I5b dưới đây, để khớp chữ _trong vòng 30 ngày_ của BRD `FR-10.6`.
+
 Người giữ máy đã nghỉ (`LEFT`) ⟹ số liệu collector của họ bị xóa sau **30 ngày** kể từ ngày nghỉ, dù chưa đủ 6 tháng. Lượt quét `collector-retention` làm luôn. Máy chuyển cho người khác: chỉ xóa phần của người đã nghỉ. Hồ sơ nghỉ đã hủy ⟹ không xóa. Audit như lần xóa 6 tháng, thêm nguyên nhân `HOLDER_LEFT`.
 
 ## I6. KPI-1 tự tính (nợ #43, `D24-15`)
