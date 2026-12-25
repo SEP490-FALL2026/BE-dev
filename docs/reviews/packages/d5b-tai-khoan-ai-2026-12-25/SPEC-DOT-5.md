@@ -1,12 +1,12 @@
-# SPEC Đợt 5B — số liệu dùng theo tài khoản AI — bản 0.11 — 25/12/2026
+# SPEC phần còn lại của Đợt 5 — máy chủ 5B, lịch tự gửi, Tool 5B — bản 1.0 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.11 — đã xử lý đủ bảy vòng EGM và readiness lượt 1** (ba vòng chính trên 0.8, bốn vòng nhẹ trên 0.9). Đổi lớn nhất từ 0.10: số ngày dùng tài khoản ngoài lưu ở cột riêng, nên quay lui BE không làm hỏng việc đọc đề nghị cũ. Các bản trước và cách xử lý từng điểm phản biện: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md). **Làn B giao được sau khi PR này merge.** Làn T chờ readiness lượt 2, T3 của 5A và làn B |
+| Trạng thái | **1.0 — gộp thành một SPEC cho mọi việc còn lại của Đợt 5 (`D25-26`).** §0 → §11 là `SPEC-5B` 0.12, đã qua bảy vòng EGM và hai lượt readiness. §12 là phần lịch, tự gửi, hiển thị, lấy từ gói T3 của `SPEC-5A` §3.5, viết lại cho khớp phần 5B; phần này phiên chính tự kiểm, chưa có lượt độc lập. Lịch sử phản biện: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md) |
 | Mục đích | Ngày dùng AI bằng tài khoản **không** do công ty cấp thì không giữ seat công ty nữa; không rõ tài khoản thì vẫn giữ (`D25-8`). Hôm nay Lan dùng Codex bằng Gmail riêng thì seat ChatGPT công ty cấp cho Lan vẫn bị coi là đang dùng |
-| Căn cứ | Owner 25/12 (`D25-6` → `D25-11`, `D25-14` → `D25-23`, §9); `QĐ-74d`, `QĐ-62q`, `QĐ-54c`, `QĐ-101i`, `QĐ-148a`. `QĐ-101c` đang cấm gửi tài khoản ⟹ phải có `QĐ` mới trước khi merge (§10) |
+| Căn cứ | Owner 25/12 (`D25-6` → `D25-11`, `D25-14` → `D25-26`, §9); `QĐ-74d`, `QĐ-62q`, `QĐ-54c`, `QĐ-101i`, `QĐ-148a`. `QĐ-101c` đang cấm gửi tài khoản ⟹ phải có `QĐ` mới trước khi merge (§10) |
 | Mã đối chiếu | BE `origin/dev` `369d98dcb`; Tool `feat/5a-t2-delivery` `98e45fe` |
-| Hai làn | **Neon làm cả hai** (`D25-20`). **B** (BE) làm và deploy trước; **T** (Tool) làm sau gói T3 của 5A (lịch và màn tự gửi, `SPEC-5A` §3.5). Bước 0 (§6) đã đạt |
+| Ba phần, làm liền một mạch | **Phần 1** máy chủ 5B, SPEC gọi là _làn B_: §2 → §5, §8.1. **Phần 2** lịch và tự gửi của Tool: §12. **Phần 3** tài khoản AI ở Tool, SPEC gọi là _làn T_: §6, §8.2. Neon làm cả ba, không dừng chờ review giữa các phần (`D25-20`, `D25-26`) |
 | Vùng nhạy cảm | Dữ liệu cá nhân, quyền xem, kết luận thu hồi seat, migration, thứ tự khóa, hợp đồng API |
 
 ## 0. Thuật ngữ
@@ -122,7 +122,7 @@ Email của Minh dùng trên máy Lan thì Lan và IT phụ trách Lan thấy, k
 
 - Tối đa **20** mục cho mỗi cặp (ngày, công cụ), `ref` không trùng trong cặp đó. Hơn 20 tài khoản ở một cặp: Tool gửi 20 tài khoản nhiều lượt nhất của cặp đó, phần còn lại thành chưa gắn tài khoản, vẫn giữ seat (`D25-14`).
 - Trần này kiểm trên từng request, không kiểm trên dữ liệu đã lưu. Hai lần gửi có 20 tài khoản khác nhau thì lưu đủ cả 40, GET trả đủ.
-- `ref`: đúng 64 ký tự `0-9a-f`. `email`: có mặt bắt buộc, `null` hoặc đúng dạng email, tối đa 254 ký tự, không có khoảng trắng hay ký tự ẩn. `responses`, `totalTokens`: số nguyên không âm, cùng trần với số của công cụ. Trường lạ bị từ chối.
+- `ref`: đúng 64 ký tự `0-9a-f`. `email`: có mặt bắt buộc, `null` hoặc đúng dạng email của `z.email()`, tối đa 254 ký tự (chính là `pattern` và `maxLength` của trường này trong `openapi.json`), không có khoảng trắng hay ký tự ẩn. `responses`, `totalTokens`: số nguyên không âm, cùng trần với số của công cụ. Trường lạ bị từ chối.
 - Tổng `responses` và tổng `totalTokens` của `accounts` không vượt số của công cụ. `NOT_OBSERVABLE` thì `accounts` rỗng hoặc vắng. Sai bất kỳ điều nào ⟹ 422 cho cả request, không ghi số liệu nào.
 - Thứ tự kiểm trong giao dịch: trạng thái máy (403 như hiện nay) → mốc `acceptFromAt` (409) → có trường `accounts` ở bất kỳ mục nào mà chưa xác nhận cờ mới ⟹ 403 `DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED`, rollback, **không ghi gì**, kể cả `intake_rejections` (như 409, để khỏi thêm giá trị enum).
 
@@ -211,7 +211,7 @@ Hệ quả chấp nhận: ngày đã có một lần gửi mà có lượt chưa
 | Antigravity | email đã chuẩn hóa | chuỗi rỗng | chưa gắn |
 
 - Cùng một cặp mã mà đọc được email mới ⟹ Tool nhớ email mới nhất, dùng cho các lần dựng sau; không gửi lại ngày đã xong chỉ vì đổi email.
-- Trong một lần dựng, một `ref` mà các lượt mang hai email khác nhau ⟹ **không gửi `ref` đó**, mọi lượt của nó thành chưa gắn. Không gửi `null`, vì máy chủ hiểu `null` là _chưa biết_ và giữ email đã lưu. Ngày đã xong thì phần chưa gắn tăng nên tự được gửi lại. Email không đạt dạng ở §3 (quá 254 ký tự, có ký tự ẩn) ⟹ gửi `email = null`, không để cả lô bị 422.
+- Trong một lần dựng, một `ref` mà các lượt mang hai email khác nhau ⟹ **không gửi `ref` đó**, mọi lượt của nó thành chưa gắn. Không gửi `null`, vì máy chủ hiểu `null` là _chưa biết_ và giữ email đã lưu. Ngày đã xong thì phần chưa gắn tăng nên tự được gửi lại. Email không khớp đúng mẫu ở §3 (vd. `a..b@gmail.com`, quá 254 ký tự, có ký tự ẩn; khuôn email sẵn có của Tool rộng hơn máy chủ) ⟹ gửi `email = null`, không để cả lô bị 422.
 - Hơn 20 tài khoản ở một cặp (ngày, công cụ): xếp theo số lượt giảm dần, bằng nhau thì theo `ref` tăng dần.
 - **Claude:** hai nơi đang băm mã yêu cầu khác nhau (`adapters.py`, `claude_usage.py`) nên không ghép được. Sổ thêm hai cột tính ngay lúc nhận, khi còn đủ mã gốc: khóa ghép, băm **giống hệt** phía log; và `ref`; dòng cũ và dòng thiếu mã yêu cầu để trống, không ghép. Hai dòng sổ cùng khóa ghép ⟹ không ghép dòng nào. Không đổi cách băm phía log. Số lượt và token lấy từ các lượt **đã đếm trong log**, sổ chỉ cho biết tài khoản; lượt workflow bị loại như phần tổng.
 - **Codex, đổi tài khoản giữa phiên:** mỗi lời gọi `account/read` trả được mã người dùng là **một lần đọc**, có giờ riêng, ở các đường đọc sẵn có (không thêm lịch đọc mới). Có ba đường: thăm dò hạn mức (`desktop_codex_status.py`), ảnh chụp tài khoản (`codex_account_snapshots.py`) và đọc trạng thái (`provider_status.py`). Mã người dùng lấy từ kết quả gốc, trước khi bộ đọc loại kết quả vì email thiếu hoặc sai dạng. Hai lần đọc trước và sau trong cùng một lượt thăm dò đều tính, **kể cả khi hai lần khác nhau và lượt thăm dò bị bỏ**. Tool lưu thành các khoảng `(mã người dùng đã băm, ref hoặc rỗng, giờ đọc đầu, giờ đọc cuối)`: trùng **cả hai** mã với khoảng cuối thì dời giờ đọc cuối, khác thì mở khoảng mới. Hai lần đọc cùng giờ thì theo thứ tự ghi. Lần đọc có mã người dùng khác `A` là _khác `A`_, **kể cả khi thiếu workspace** nên không tạo được `ref`; khoảng của chính người đó mà thiếu workspace thì bỏ qua khi xét phiên của họ. Đủ hai mã thì so cả cặp: cùng người mà đổi workspace là _khác_. Với một phiên do `A` mở lúc `t`: lấy khoảng **đầu tiên** khác `A` có giờ đọc cuối > `t`. Khoảng đó bắt đầu trước hoặc đúng `t` ⟹ mốc là `t`. Không thì mốc là giờ đọc cuối của khoảng ngay trước nó, nhưng không sớm hơn `t`; không có khoảng nào trước nó thì mốc là `t`. Lượt có giờ **muộn hơn** mốc ⟹ chưa gắn; đúng mốc trở về trước ⟹ của `A`. Không có lần đọc nào khác `A` ⟹ cả phiên của `A`. Dữ liệu nằm trong `.runtime`, giữ tới khi gỡ ghi danh, không xóa theo ngày: mỗi lần đổi tài khoản chỉ thêm một dòng. Quá 1000 khoảng thì bỏ khoảng cũ nhất. Sổ ghi giờ **mất lịch sử**: giờ **đọc cuối** của khoảng vừa bị bỏ, hoặc giờ dựng lại khi tệp sổ bị hỏng. Phiên mở **trước** giờ đó ⟹ cả phiên chưa gắn; mở đúng giờ đó trở đi thì xét bình thường. Sổ mới tinh của lần ghi danh thì chưa mất gì, áp luật bình thường.
@@ -334,7 +334,7 @@ Bối cảnh chung, trừ khi ca ghi khác: không có danh tính nào còn `OPE
 | VD-31b | U | ba cặp (người, workspace): (u1, w1), (u2, w1), (u1, w2) | ba `ref` khác nhau, không lẫn email; đọc lại (u1, w1) ra đúng `ref` cũ |
 | VD-32 | U | Claude: cùng mã yêu cầu đi qua **hai bộ đọc thật**, 5 lượt trong log mỗi lượt 100 token, năm mã yêu cầu khác nhau; sổ có 3 mã trong số đó, cùng một tài khoản và tổ chức, sổ ghi mỗi lượt 300 token | một mục 3 lượt, 300 token; 2 lượt chưa gắn; `ref` bằng băm của đúng hai mã trong sổ |
 | VD-32b | U | Claude: sổ tắt; thiếu mã yêu cầu; dòng cách ly; hai dòng sổ cùng khóa ghép (dựng thẳng trong SQLite, hai `request_key` khác nhau); lượt workflow | không gắn; workflow không có ở cả tổng lẫn phần chia |
-| VD-32c | U + C | (a) hôm qua đã gửi xong, `ref` Claude R có email A, 5 lượt; hôm nay sổ có thêm dòng của ngày đó, R mang cả email A và B; (b) một tài khoản Codex có email 255 ký tự | (a) ngày hôm qua được gửi lại, không có R, 5 lượt chưa gắn; (b) `email = null`, lô được nhận |
+| VD-32c | U + C | (a) hôm qua đã gửi xong, `ref` Claude R có email A, 5 lượt; hôm nay sổ có thêm dòng của ngày đó, R mang cả email A và B; (b) hai tài khoản Codex, một có email 255 ký tự, một là `a..b@gmail.com` | (a) ngày hôm qua được gửi lại, không có R, 5 lượt chưa gắn; (b) `email = null`, lô được nhận |
 | VD-33 | U | phiên do A mở 09:00; Tool đọc tài khoản lúc 10:00 (A) và 10:05 (B); lượt lúc 09:30, 10:00, 10:03, 10:10. Chạy lại sau khi khởi động lại | 09:30 và 10:00 của A; 10:03 và 10:10 chưa gắn; cả hai lần giống nhau |
 | VD-33b | U | như trên, không có lần đọc 10:00, sổ không có khoảng nào trước đó | cả bốn lượt chưa gắn |
 | VD-33c | U | như VD-33, nhưng 10:00 (A) và 10:05 (B) là hai lần đọc của **cùng một** lượt thăm dò bị bỏ | như VD-33 |
@@ -402,10 +402,12 @@ Bối cảnh chung, trừ khi ca ghi khác: không có danh tính nào còn `OPE
 | D25-17 | Deploy hỏng, BE cũ chạy lại: không chặn BE cũ nhận số liệu |
 | D25-18 | Email thuộc tên miền công ty mà chưa ghi trên quyền nào: là không rõ, giữ seat. Chỉ email ngoài tên miền công ty mới không giữ seat |
 | D25-19 | Làm luôn việc xóa dữ liệu collector khi nhân viên nghỉ việc (thay phần _sau demo_ của `QĐ-131g`) |
-| D25-20 | Neon làm cả hai làn. Thứ tự: R9 của 5A → 5B máy chủ → T3 của 5A → 5B Tool |
+| D25-20 | Neon làm cả hai làn. Thứ tự: R9 của 5A → 5B máy chủ (Phần 1) → T3 của 5A (Phần 2) → 5B Tool (Phần 3) |
 | D25-21 | IT ánh xạ email làm xuất hiện ngày dùng mới: đề nghị đang mở chờ lượt quét tuần, như báo cáo hãng |
 | D25-22 | Xóa số liệu máy người đã nghỉ thì xóa hết, kể cả ngày đồng nghiệp dùng tài khoản của họ trên máy đó |
 | D25-23 | Nhân viên nghỉ việc: chỉ xóa số liệu collector, giữ bản xác nhận và bản ký `BM-06` |
+| D25-25 | Hai GET số liệu máy trả đủ mọi tài khoản của ngày, không đặt trần |
+| D25-26 | Gom mọi việc còn lại của Đợt 5 vào một SPEC, một PLAN, làm liền một mạch |
 
 ## 10. Việc kèm theo
 
@@ -419,6 +421,58 @@ Bối cảnh chung, trừ khi ca ghi khác: không có danh tính nào còn `OPE
 ## 11. Còn phải kiểm khi làm
 
 1. Làn B: chạy cảnh demo ở §10 trên DB là một phần của task T14. Kết quả `G4` 75 ngày đang suy từ mã và số liệu mẫu, **chưa chạy**.
-2. Làn T: PLAN viết theo `98e45fe`, trước khi T3 của 5A xong. Trước khi giao làn T, điều phối so lại PLAN với commit cuối của T3.
+2. Làn T: PLAN viết theo `98e45fe`, trước Phần 2. Neon đối chiếu với commit cuối của Phần 2 khi bắt đầu Phần 3; tên lệch thì ghi GAP loại (d), áp đúng hành vi.
 3. VD-40 và VD-41 do Owner chạy trên máy thật, có điều phối hướng dẫn.
 4. DB demo đã có dữ liệu cũ chỉ được nâng phiên bản thông báo; cảnh demo cần DB dựng mới (`seed:reset`).
+
+## 12. Phần 2 — lịch, tự gửi, hiển thị
+
+Hiện nay lịch 17:00 chỉ xếp một yêu cầu vào app khay, và lần nào nhân viên cũng phải bấm xác nhận. Phần này cho chọn một lần _từ nay tự gửi_, để Tool chạy hằng ngày.
+
+### 12.1. Luật
+
+1. **Hộp xác nhận lượt gửi** hiện trước mọi thao tác đọc của lượt đó. Lời đồng ý gắn với bộ ba (`enrollmentId`, `epoch`, tập công cụ của lượt). Một giá trị đổi khi hộp còn mở, khi yêu cầu còn chờ, hay lúc worker nhận quyền chạy ⟹ lời đồng ý bị hủy, hỏi lại.
+2. **Ô _Từ nay tự gửi hằng ngày_.** Không chọn ⟹ chỉ đồng ý lượt này, `autoSend` không đổi. Chọn ⟹ lưu `autoSend = {agreedAt, tools}` vào `collection-state.json`, `tools` là công cụ gửi ở lượt đó.
+3. **Lịch chạy khi đã có `autoSend`:** tự gửi, chỉ các công cụ vừa có trong `tools` vừa đang được phép. Công cụ mới được phép ⟹ hỏi riêng công cụ đó, chưa mở lịch sử của nó trước khi đồng ý; đồng ý một lượt thì lần sau vẫn hỏi; chọn lại ô tự gửi thì mới thêm vào `tools`. Công cụ bị rút phép ⟹ không gửi, vẫn giữ trong `tools`. Lượt tự gửi **không** đòi ba ô người dùng tự tick xác nhận tài khoản (hôm nay lượt nào cũng đòi, nên lịch luôn đứng chờ); các bước máy tự kiểm (công cụ đã cài, đã đăng nhập, cổng quyền thu) vẫn chạy, chưa sẵn sàng thì yêu cầu chờ như hôm nay.
+4. **Lịch chạy khi chưa có `autoSend`:** bản app hỏi như hôm nay. Bản nguồn không có giao diện ⟹ không đọc, không gửi, ghi `awaiting_consent` vào `scheduled-upload-status.json`.
+5. **Bỏ tự gửi:** nút ở màn điều khiển; bản nguồn dùng lệnh `auto-send on|off --state DIR`. Ghi danh mới ⟹ mất `autoSend`. Hỏi lại phiên hay đổi `epoch` thì **không** mất: thông báo mới có cờ email đã được nhân viên xác nhận riêng trên web trước khi máy `ACTIVE` lại.
+6. **Dựng lại sau 409 hoặc khi cờ đổi** (`SPEC-5A` §3.4, §6 ở trên) dùng đúng tập công cụ **của lượt**, không hỏi lại. Phiên mới cho ít công cụ hơn ⟹ bỏ công cụ bị rút, như R9. Người dùng đã chọn cả Codex và Claude nhưng lúc đồng ý phiên chỉ cho Codex, phiên mới cho thêm Claude ⟹ dừng lượt, không gửi, hỏi lại; lượt **tự gửi** chỉ có Codex thì gửi tiếp Codex, không hỏi, không gửi Claude.
+7. **Tạo lịch** là nhóm đồng ý `SCHEDULE` ở mục _Quyền thay đổi máy_: _Có_ ⟹ tạo lịch 17:00 bằng `install_schedule.ps1`; _Không_ ⟹ xóa lịch; chỉ hiện sau ghi danh. Đây chỉ là lịch nhắc, **không** phải đồng ý gửi. Gỡ cài đặt đang xóa lịch sẵn, giữ nguyên.
+8. **Câu trong báo cáo HTML** dựng từ biên nhận, ghi sau khi lượt gửi kết thúc. Câu nói về email theo cờ của vé đã gửi, cùng nguồn dữ liệu với bảng tài khoản ở §6:
+
+| Biên nhận trong lượt | Câu |
+| --- | --- |
+| mọi ngày được nhận | _Đã gửi lên máy chủ công ty: số phản hồi, tổng token và mức bao phủ theo ngày của ‹công cụ›, từ ‹ngày› đến ‹ngày›._ |
+| có ngày được nhận, phần còn lại bị từ chối hoặc lỗi | _Đã gửi một phần_, liệt kê ngày đã nhận và ngày chưa. Công cụ ghi là _đã gửi trong yêu cầu_ |
+| chưa ngày nào được nhận, hoặc báo cáo chỉ cập nhật tại máy | _Báo cáo này chưa được gửi đi_ |
+| nối thêm khi có ngày được nhận | cờ tắt: _Không gửi nội dung hội thoại, email hay hạn mức._ Cờ bật: _Có gửi email tài khoản AI. Không gửi nội dung hội thoại hay hạn mức._ |
+
+   Các câu cũ nói mọi số liệu chỉ ở máy, không tải lên (đầu trang, chân trang) phải bỏ hoặc đổi theo bảng này.
+9. **Thông báo cho nhân viên** ở màn ghi danh, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`: Tool đọc những kho lịch sử nào và ứng dụng nào ghi vào đó; trường nào được gửi, trường nào không; email tài khoản AI chỉ gửi khi nhân viên đã xác nhận thông báo có nói điều đó; Tool đổi cấu hình Claude, Antigravity thế nào; dừng thu, gỡ ghi danh, gỡ cài đặt làm gì.
+10. **Runbook IT** `docs/RUNBOOK-IT.md` (mới): đổi người giữ máy, gồm ca đổi cả tài khoản Windows (gỡ bản cũ bằng tài khoản cũ; không vào được thì xóa thư mục cài, xóa `%LOCALAPPDATA%\ai-collector-test` của hồ sơ cũ và thu hồi credential trên hệ thống); nhân viên bị khóa tạm rồi mở lại thì cấp mã ghi danh mới, số liệu trong lúc khóa vẫn được gửi bù tối đa 14 ngày, không muốn thu khoảng đó thì dừng thu rồi cho xác nhận lại; dừng thu; gỡ; thứ tự bật gửi email ở §7.
+
+### 12.2. Ví dụ nghiệp vụ
+
+| VD | Mức | Cho | Khi | Thì |
+| --- | --- | --- | --- | --- |
+| VD-50 | C | đã bật tự gửi, `ACTIVE` xác minh 2 phút trước, máy chủ không gọi được | lịch chạy, đi qua `scheduled-run` | không thu, không HTML mới, mã 6 ra tới `scheduled-upload-status.json`; tệp trạng thái không đổi |
+| VD-51 | C | mốc đổi A → B ngay sau khi thu xong, lô bị 409. (a) đồng ý một lượt; (b) người dùng chọn Codex và Claude, lúc đồng ý phiên chỉ cho Codex, phiên mới cho thêm Claude; (c) như (b) nhưng là lượt tự gửi chỉ có Codex | gửi | (a) dựng lại, gửi, không hỏi lại; (b) dừng, không gửi, hỏi lại; (c) gửi tiếp Codex, không hỏi, không gửi Claude |
+| VD-52 | C | chưa bật tự gửi | lịch 17:00 chạy; người dùng chọn _Không_ | có hỏi; không đọc, không gửi. Bản nguồn: `awaiting_consent` |
+| VD-53 | C | đã bật tự gửi với Codex, không ai tick ô nào; phiên vừa cho thêm Claude | lịch kế; người dùng đồng ý Claude một lượt; lịch kế nữa | gửi Codex không hỏi, không chờ tick; hỏi riêng Claude, chưa mở lịch sử Claude trước khi đồng ý; lần sau **vẫn hỏi** Claude |
+| VD-53b | U | lời đồng ý đang chờ (hộp đang mở, yêu cầu ở hàng đợi, và quyền chạy đã cấp chưa dùng); ba ca riêng: chỉ `enrollmentId`, chỉ `epoch`, chỉ tập công cụ khác | dùng lời đồng ý | cả ba: không đọc, không gửi, hỏi lại |
+| VD-53c | C | đã bật tự gửi với Codex, cờ email tắt; công ty phát hành thông báo có cờ email, nhân viên xác nhận | lịch kế | tự gửi, `autoSend` còn nguyên, `epoch` mới. Ở Phần 3: có `accounts` |
+| VD-54 | C | (a) mọi ngày được nhận; (b) lô 1 nhận, lô 2 lỗi 503; (c) lỗi 503 ngay lô 1; (d) lô 1 nhận, có một ngày bị từ chối | mở HTML | đúng câu ở bảng §12.1; (b), (d) liệt kê đúng ngày đã nhận và ngày chưa |
+| VD-55 | U + W | nhóm `SCHEDULE`: _Có_; _Không_; _Không_ rồi _Có_; chưa ghi danh | trả lời ở màn điều khiển | có lịch; không còn lịch; có lịch; dòng mờ kèm lý do. Trả lời _Có_ **không** làm `autoSend` đổi |
+| VD-56 | E | máy thử, dữ liệu biết trước; `E` và `F` có đề nghị `G4` từ dữ liệu hãng đủ bao phủ | ghi danh → xác nhận → gửi → gửi lại → dừng → bật lại → đổi người giữ (lịch sử gốc của người cũ còn trên máy) → người mới cập nhật → gỡ | số ở máy chủ khớp Tool từng ngày; đề nghị của `E` đổi ngay khi gửi, của `F` còn nguyên; gửi lại không tăng; dừng thu có hiệu lực trong 5 phút khi app mở và có mạng, chậm nhất 15 phút khi không; người mới không có ngày nào trước mốc ghi danh của họ; gỡ không để lại credential |
+
+### 12.3. Đột biến
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-30 | hỏi lại sau mọi 409 / không kiểm tập công cụ sau 409 / so tập công cụ của phiên thay cho của lượt | VD-51(a) / VD-51(b) / VD-51(c) |
+| MUT-31 | đồng ý một lượt cũng thêm công cụ vào `autoSend` / tự gửi cả công cụ ngoài `tools` / trả lời _Có_ cho lịch cũng bật tự gửi | VD-53 / VD-53 / VD-55 |
+| MUT-32 | bỏ so `enrollmentId` / `epoch` / tập công cụ của lời đồng ý đang chờ | VD-53b, từng ca |
+| MUT-33 | bản nguồn chưa có `autoSend` vẫn gửi / đổi `epoch` thì xóa `autoSend` | VD-52 / VD-53c |
+| MUT-34 | ghi _đã gửi_ khi chưa ngày nào được nhận / bỏ ngày bị từ chối khỏi câu _một phần_ | VD-54(c) / VD-54(d) |
+
+VD-50 → VD-54, VD-56 lấy từ VD-6, 12f(c)(d)(e), 17, 18, 18b, 19, 25 của `SPEC-5A`; MUT-30 → MUT-32 từ MUT-10i ba vế cuối, 18, 18b. VD-53c, VD-54(d), VD-55, MUT-33, MUT-34 là phần thêm khi gộp.

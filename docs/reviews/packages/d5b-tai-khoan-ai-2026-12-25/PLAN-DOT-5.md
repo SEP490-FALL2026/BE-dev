@@ -1,18 +1,26 @@
-# PLAN Đợt 5B — làn B (BE) — bản 3.3 — 25/12/2026
+# PLAN phần còn lại của Đợt 5 — bản 1.0 — 25/12/2026
 
-> **Cho coder (Neon, `D25-20`):** thực hiện từng task theo thứ tự, dùng skill `executing-plans` và `test-driven-development`. Mỗi bước có ô `- [ ]` để đánh dấu. Tới mục **Điểm dừng** thì chạy đủ lệnh ở đó rồi mới đi tiếp.
+> **Cho coder (Neon):** làm liền một mạch **Phần 1 → Phần 2 → Phần 3**, từng task theo thứ tự, dùng skill `executing-plans` và `test-driven-development`. Mỗi bước có ô `- [ ]`. Tới **Điểm dừng** thì chạy đủ lệnh ở đó, xanh mới đi tiếp. Không phải chờ review giữa các phần.
 
-**Mục tiêu:** ngày dùng AI bằng tài khoản ngoài công ty không giữ seat công ty nữa, và IT thấy được từng tài khoản.
+**Mục tiêu:** Tool tự gửi số liệu hằng ngày kèm tài khoản AI đã dùng; máy chủ không để ngày dùng bằng tài khoản ngoài công ty giữ seat nữa.
 
-**Cách làm:** lô `POST /ai-usage-batches` mang thêm phần chia theo tài khoản, lưu ở bảng con của `ai_usage_days`. Nhóm của mỗi tài khoản tính **lúc đọc** bằng một hàm thuần dùng chung cho GET, bằng chứng thu hồi (MF-5) và sự kiện xét lại.
+**SPEC duy nhất:** [SPEC-DOT-5.md](SPEC-DOT-5.md) 1.0. PLAN nói làm ở đâu, SPEC nói đúng là gì; khác nhau thì theo SPEC. SPEC-5A chỉ để tra phần 5A đã làm xong.
 
-**Công nghệ:** NestJS 11, Prisma, PostgreSQL 17, Zod, Jest. Không thêm thư viện.
+| Phần | Việc | Repo, nhánh | Task |
+| --- | --- | --- | --- |
+| 1 | Máy chủ nhận và dùng số liệu theo tài khoản AI | BE, `feat/5b-b-account-usage` từ `origin/dev` | T1 → T15 |
+| 2 | Tool: lịch, tự gửi, câu chữ, runbook | Tool-SEP, `feat/5a-t2-delivery` | L1 → L4 |
+| 3 | Tool: gửi kèm tài khoản AI | Tool-SEP, `feat/5b-t-account-usage` từ commit cuối Phần 2 | U1 → U9 |
 
-**SPEC:** [SPEC-5B.md](SPEC-5B.md) 0.11. PLAN của làn Tool: [PLAN-5B-T.md](PLAN-5B-T.md). PLAN nói làm ở đâu, SPEC nói đúng là gì; khác nhau thì theo SPEC. Mã đối chiếu: `origin/dev` `369d98dcb`.
+Máy chủ làm trước vì phải deploy trước và Phần 3 cần hợp đồng API thật. Phần 2 trước Phần 3 vì hai phần sửa chung `be_uploader.py`, `desktop_worker.py`, `report_html.py`.
+
+## Phần 1. Máy chủ 5B
+
+Mã đối chiếu `origin/dev` `369d98dcb`. Cách làm: lô `POST /ai-usage-batches` mang thêm phần chia theo tài khoản, lưu ở bảng con của `ai_usage_days`; nhóm của mỗi tài khoản tính **lúc đọc** bằng một hàm thuần dùng chung cho GET, bằng chứng thu hồi và sự kiện xét lại. NestJS 11, Prisma, PostgreSQL 17, Zod, Jest; không thêm thư viện.
 
 `U/` = `src/modules/usage/`, `O/` = `src/modules/optimization/`, `L/` = `src/modules/licensing/`, `D/` = `src/modules/devices/`, `TI/` = `test/integration/`, `TH/` = `test/http/`.
 
-## 1. Ràng buộc chung
+### 1.1. Ràng buộc chung
 
 - Tối đa 25 tệp mỗi thư mục. `O/usage-rules/`, `L/assignment/`, `L/public/` và `src/modules/organization/employee/` **đã đúng 25**: chỉ sửa, không thêm tệp.
 - Tối đa 500 dòng mã mỗi tệp, 60 dòng mỗi hàm. Gần trần: `ghost-seat.repo.ts` (453 dòng), `usage-rules-seat.service.ts` (447 dòng), `organization/employee/employee.repo.ts` (601 dòng kể cả dòng trắng và chú thích).
@@ -23,7 +31,7 @@
 - Mã lỗi mới duy nhất: 403 `DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED`. Không enum mới, không trigger mới, không migration thứ hai. Không thêm khóa vào JSON `evidence`.
 - Task nào đổi hợp đồng API thì chạy `pnpm openapi:export` và commit `openapi.json` **trong chính task đó**.
 
-## 2. Phụ thuộc
+### 1.2. Phụ thuộc
 
 ```text
 T1 schema ─┬─ T2 thông báo ── T3 phiên + ngữ cảnh ── T4 DTO + 403 ── T5 gộp + lưu ─┐
@@ -37,9 +45,9 @@ T1 schema ─┬─ T2 thông báo ── T3 phiên + ngữ cảnh ── T4 DTO
 
 Rủi ro nằm ở T3, T5, T9, T12. Làm đúng thứ tự số.
 
-## 3. Task
+### 1.3. Task
 
-### T1. Schema
+#### T1. Schema
 
 **Tệp:** tạo `prisma/migrations/<mốc giờ>_usage_account_days/migration.sql`; sửa `prisma/models/devices.prisma`, `prisma/models/usage.prisma`, `prisma/models/optimization.prisma`, `test/gates/architecture-boundaries.gate-spec.ts` (`PRISMA_MODEL_OWNER` thêm `AiUsageAccountDay: 'usage'`).
 
@@ -53,7 +61,7 @@ Rủi ro nằm ở T3, T5, T9, T12. Làm đúng thứ tự số.
 - [ ] Kiểm: `pnpm prisma:validate && pnpm prisma:generate && pnpm typecheck`; `prisma migrate diff` giữa thư mục migration và schema ra rỗng.
 - [ ] Commit `feat(usage): add account usage schema`.
 
-### T2. Cờ trong thông báo
+#### T2. Cờ trong thông báo
 
 **Tệp:** sửa `D/notice/notice.{dto,policy,repo,service,mapper}.ts`, `notice.policy.spec.ts`; `TH/devices/devices-routes.http-spec.ts` (tập thuộc tính của `NoticeVersionBodyDto`); tạo `TH/devices/notice-account-identity.http-spec.ts`; `openapi.json`.
 
@@ -66,7 +74,7 @@ Rủi ro nằm ở T3, T5, T9, T12. Làm đúng thứ tự số.
 - [ ] Chạy lại hai tệp test: xanh. Test cũ của `includesToolStatus` không đổi kỳ vọng.
 - [ ] Commit `feat(devices): add account identity flag to the monitoring notice`.
 
-### T3. Phiên và ngữ cảnh nhận lô
+#### T3. Phiên và ngữ cảnh nhận lô
 
 **Tệp:** sửa `D/credential/credential.repo.ts`, `D/credential/session/{credential-session.service,credential-session.dto,device-session.controller}.ts`, `D/public/devices.types.ts`; tạo `TI/usage/usage-account-consent.integration-spec.ts`; `openapi.json`.
 
@@ -84,9 +92,9 @@ Hai đường đọc **cố ý khác nhau**:
 - [ ] Sửa, rồi xanh. Test cũ của phiên thêm trường mới vào kỳ vọng. MUT-7 vế 3.
 - [ ] Commit `feat(devices): expose account identity consent to the collector session`.
 
-> **Điểm dừng 1** (sau T1 → T3): `pnpm typecheck`, `pnpm lint`, `pnpm arch:check`, `pnpm rules:check`, `pnpm test:gates`, unit của các tệp đã sửa, `TI/usage/usage-account-consent`. Tất cả xanh mới làm T4.
+> **Điểm dừng 1.1** (sau T1 → T3): `pnpm typecheck`, `pnpm lint`, `pnpm arch:check`, `pnpm rules:check`, `pnpm test:gates`, unit của các tệp đã sửa, `TI/usage/usage-account-consent`. Tất cả xanh mới làm T4.
 
-### T4. Thân request và 403
+#### T4. Thân request và 403
 
 **Tệp:** sửa `U/ai-usage/{ai-usage.dto,ai-usage.controller,ai-usage-batch.service,ai-usage-day.policy}.ts` (kiểu `UsageToolInput`), `U/intake-gate/{intake-gate.errors,intake-gate.http-errors}.ts`, `test/support/openapi-example-route-codes-devices.ts`; tạo `TH/usage/usage-accounts.http-spec.ts`, `TI/usage/usage-account-refusals.integration-spec.ts`; `openapi.json`.
 
@@ -99,7 +107,7 @@ Hai đường đọc **cố ý khác nhau**:
 - [ ] MUT-7 vế 1, 2.
 - [ ] Commit `feat(usage): accept account breakdown in usage batches`.
 
-### T5. Phép gộp và lưu
+#### T5. Phép gộp và lưu
 
 **Tệp:** sửa `U/ai-usage/{ai-usage-day.policy,ai-usage.repo,ai-usage-batch.service}.ts` và spec của chúng, `U/usage.module.ts`; tạo `U/ai-usage/ai-usage-account.repo.ts`, `U/ai-usage/ai-usage-account.service.ts`, `TI/usage/usage-account-intake.integration-spec.ts`; thêm VD-15 vào `TI/usage/collector-retention.integration-spec.ts`.
 
@@ -116,9 +124,9 @@ Hai đường đọc **cố ý khác nhau**:
 
 Công thức gộp đã được điều phối thử trên Postgres 17: VD-8b, 8e, 8g, 8h và 8000 bộ ba lần gửi, không sai ca nào.
 
-> **Điểm dừng 2** (sau T4, T5): như điểm dừng 1, thêm toàn bộ `TI/usage/usage-intake*`, `TI/usage/usage-account-*`. Chạy MUT-5, MUT-6, MUT-7, MUT-13. Push, chạy `ci.yml` một lần để bắt lỗi sớm.
+> **Điểm dừng 1.2** (sau T4, T5): như điểm dừng 1.1, thêm toàn bộ `TI/usage/usage-intake*`, `TI/usage/usage-account-*`. Chạy MUT-5, MUT-6, MUT-7, MUT-13. Push, chạy `ci.yml` một lần để bắt lỗi sớm.
 
-### T6. Chủ tài khoản theo ngày
+#### T6. Chủ tài khoản theo ngày
 
 **Tệp:** sửa `L/public/licensing-usage.{api,types}.ts`, `L/assignment/usage-facts.repo.ts`; tạo `TI/licensing/account-owners.integration-spec.ts`.
 
@@ -148,7 +156,7 @@ listAccountOwners(filter: AccountOwnerFilter, tx?: DbTx): Promise<AccountOwner[]
 - [ ] `from` = `granted_on` nếu có `switch_source_assignment_id`, ngược lại `valid_from`; chuyển gói chưa có `granted_on` thì bỏ.
 - [ ] Commit `feat(licensing): list account owners by day`.
 
-### T7. Hàm xếp nhóm
+#### T7. Hàm xếp nhóm
 
 **Tệp:** tạo `U/account-usage/account-group.policy.ts` và spec cạnh nó; `U/account-usage/account-ownership.service.ts` (đọc dữ kiện, không chứa luật); sửa `U/identity/identity.repo.ts`, `U/usage.module.ts`.
 
@@ -185,23 +193,24 @@ emailsOf(employeeIds: readonly string[], applicationId: string, span: { from: Bu
 - [ ] Test đỏ integration cho `factsOf`, tạo `TI/usage/usage-account-ownership.integration-spec.ts`: VD-5g (cả ánh xạ đang hiệu lực ở ứng dụng khác), VD-5h, 5i, 5j, 5l, 6f; và đổi email của hồ sơ cuối cùng trên một tên miền thì email cũ thành `OTHER`. Mỗi ca gọi tiếp `accountGroupOf` rồi kiểm nhóm và người được tính.
 - [ ] Viết hàm: chỉ so dữ kiện, không đọc DB.
 - [ ] `factsOf` dùng lại: `listAccountOwners` (T6), `IdentityRepo.mappingsInForce` và `identifiersWithEndedMapping` (gọi một lần cho mỗi ứng dụng), `OrganizationReadApi.getEmployeesByWorkEmails`, `getCompanyEmailDomains` cùng `isCompanyAccount`. Không viết lại luật tên miền.
-- [ ] `emailsOf` trả email trên quyền ∪ email trong ánh xạ đang hiệu lực ∪ email công việc (`OrganizationReadApi.getEmployees`). `IdentityRepo` thêm `emailMappingsOf(employeeIds, applicationId, tx?)`.
+- [ ] `emailsOf` trả email trên quyền ∪ email trong ánh xạ đang hiệu lực ∪ email công việc (`OrganizationReadApi.getEmployees`). Email công việc chuẩn hóa bằng `normalizeEmail` của `src/core/email.ts` (bỏ `+tag`), đúng hàm sinh cột DB mà `factsOf` tra; email trên quyền và ánh xạ vẫn dùng `normalizeAccountIdentifier`. Dùng nhầm thì GET nói Minh có dùng mà bằng chứng không thấy. Thêm hồ sơ có `+tag` vào ca VD-5h. `IdentityRepo` thêm `emailMappingsOf(employeeIds, applicationId, tx?)`.
 - [ ] `U/account-usage/` chỉ gọi `identity`; `ai-usage` và `usage-evidence` gọi vào nó, nó không gọi ngược (cổng R6 cấm vòng).
 - [ ] MUT-12, MUT-4 vế 1–3, 5, MUT-14 vế 1, 3, 6, 7 ở unit; MUT-14 vế 2, 4, 5 và MUT-4 vế 6 ở integration của `factsOf`; MUT-4 vế 4 ở T6.
 - [ ] Commit `feat(usage): classify account usage by ownership`.
 
-### T8. Hai GET số liệu máy
+#### T8. Hai GET số liệu máy
 
 **Tệp:** sửa `U/ai-usage/{ai-usage-query.service,ai-usage.repo,ai-usage.dto}.ts`, `U/usage.module.ts`; mô tả OpenAPI của ba đường tổng quan (`D25-15`); thêm ca vào `TH/usage/usage-accounts.http-spec.ts`; `openapi.json`.
 
 **Dùng:** `AccountOwnershipService.factsOf`, `accountGroupOf` (T7), `DevicesApi.registrationHolders`.
 
 - [ ] Test đỏ: VD-1, VD-12, 12b, phần GET của VD-5f (IT thấy email), 8b, 8g. MUT-8 vế 2, 3. VD-12 so **đúng tập khóa** của từng GET, không dò ký tự `@`.
-- [ ] `page()` trả thêm `applicationId`, `attributedResponses` để dùng trong service, không đưa ra API. Giao dịch `RepeatableRead` đang nằm trong repo: dời ra service để trang, dòng tài khoản, người giữ và `factsOf` đọc cùng một ảnh chụp.
+- [ ] `page()` trả thêm `applicationId`, `attributedResponses` để dùng trong service, không đưa ra API. Giao dịch `RepeatableRead` đang nằm trong repo, `TransactionRunner` chỉ có Read Committed và gate cấm dùng `PrismaService` ngoài `.repo.ts`: cho `AiUsageRepo` một hàm mở giao dịch `RepeatableRead` nhận `work(tx)`; service gọi trang, dòng tài khoản, `registrationHolders` và `factsOf` bên trong, cùng `tx` đó.
 - [ ] Dòng tài khoản lấy bằng câu thứ hai theo khóa của trang, trong giao dịch đó. Không `JOIN` làm nhân dòng hay sai tổng số trang.
+- [ ] Gate `api-collection-contract` đòi khai mảng lồng `accounts`. Thêm hai khóa `deviceUsageList#accounts`, `myDeviceUsageList#accounts`, loại `unbounded`, mã `LD-84` (đã có người dùng thì lấy số kế), theo mẫu `test/support/api-collection-registry-nested-d2b.ts`; `ownerDecision` ghi quyết định `D25-25` ngày 25/12/2026: trả đủ mọi tài khoản của ngày, không trần.
 - [ ] Commit `feat(usage): show account usage to the device owner and IT`.
 
-### T9. Bằng chứng ngày dùng
+#### T9. Bằng chứng ngày dùng
 
 **Tệp:** sửa `U/usage-evidence/usage-evidence.{service,repo}.ts` và spec, `U/public/usage-evidence.types.ts`, `O/usage-rules/usage-assessment.policy.ts`; tạo `TI/usage/usage-account-evidence.integration-spec.ts`.
 
@@ -215,7 +224,7 @@ emailsOf(employeeIds: readonly string[], applicationId: string, span: { from: Bu
 - [ ] MUT-2, MUT-3, MUT-11.
 - [ ] Commit `feat(usage): count only company or unknown accounts as use`.
 
-### T10. Số ngày trên đề nghị
+#### T10. Số ngày trên đề nghị
 
 **Tệp:** sửa `O/ghost-seat/ghost-seat.{types,repo,service}.ts` (`reassess` nhận thêm trường), `O/usage-rules/usage-evidence-snapshot.policy.ts` (có spec), `O/usage-rules/usage-rules-seat.service.ts`; tạo `TI/optimization/ghost-seat-other-account.integration-spec.ts`. **Không** sửa `ghost-seat-evidence.json.ts`.
 
@@ -226,7 +235,7 @@ emailsOf(employeeIds: readonly string[], applicationId: string, span: { from: Bu
 - [ ] MUT-1; MUT-8 vế 4.
 - [ ] Commit `feat(optimization): record use with outside accounts on the recommendation`.
 
-### T11. Trưởng phòng và IT thấy số ngày
+#### T11. Trưởng phòng và IT thấy số ngày
 
 **Tệp:** sửa `O/decision/decision-queue.service.ts`, spec ở `O/board/board.policy.spec.ts`, `O/board/board.mapper.ts` (chi tiết của IT), mô tả `evidence`, `usageLabels` ở `O/board/board.dto.ts` và `O/decision/decision.dto.ts`; tạo `TH/optimization/ghost-seat-other-account.http-spec.ts`; `openapi.json`.
 
@@ -236,9 +245,9 @@ emailsOf(employeeIds: readonly string[], applicationId: string, span: { from: Bu
 - [ ] MUT-8 vế 1.
 - [ ] Commit `feat(optimization): show outside account days to the head`.
 
-> **Điểm dừng 3** (sau T6 → T11): như điểm dừng 2, thêm `TI/optimization/ghost-seat-*`. Test G3/G4 cũ phải xanh mà **không** sửa kỳ vọng nào: ngày không có dữ liệu tài khoản cho kết quả y như trước.
+> **Điểm dừng 1.3** (sau T6 → T11): như điểm dừng 1.2, thêm `TI/optimization/ghost-seat-*`. Test G3/G4 cũ phải xanh mà **không** sửa kỳ vọng nào: ngày không có dữ liệu tài khoản cho kết quả y như trước.
 
-### T12. Xét lại ngay theo cặp
+#### T12. Xét lại ngay theo cặp
 
 **Tệp:** sửa `U/public/usage.extension-points.ts`, `U/ai-usage/ai-usage-batch.service.ts`, `O/usage-rules/collector/usage-collector.listener.ts` và spec, `O/usage-rules/usage-negation.service.ts`, `O/ghost-seat/ghost-seat.repo.ts`; tạo `TI/optimization/ghost-seat-colleague.integration-spec.ts`.
 
@@ -261,9 +270,9 @@ unclosedUsageIdsOfPairs(organizationId: string, pairs: CollectorUsageAcceptedEve
 - [ ] MUT-9, MUT-10.
 - [ ] Commit `feat(optimization): recheck recommendations for the account owner`.
 
-> **Điểm dừng 4** (sau T12): toàn bộ `TI/usage`, `TI/optimization`, `TI/devices`; push; `ci.yml` trên GitHub xanh. Còn T13 là mã sản phẩm.
+> **Điểm dừng 1.4** (sau T12): toàn bộ `TI/usage`, `TI/optimization`, `TI/devices`; push; `ci.yml` trên GitHub xanh. Còn T13 là mã sản phẩm.
 
-### T13. Xóa khi nghỉ việc
+#### T13. Xóa khi nghỉ việc
 
 **Tệp:** sửa `U/collector-retention/collector-retention.{service,repo,policy}.ts` và spec; một hàm đọc ở `src/modules/organization/public/organization-read.api.ts` với câu SQL ở `change-announcement/announcement.repo.ts`, một ở `D/public/devices.api.ts` với câu SQL ở `D/registry/registry.repo.ts`; thêm ca vào `TI/usage/collector-retention.integration-spec.ts`.
 
@@ -288,9 +297,9 @@ deleteOfRegistrations(tx: DbTx, organizationId: string, registrationIds: readonl
 - [ ] MUT-15.
 - [ ] Commit `feat(usage): erase collector data of people who left`.
 
-> **Điểm dừng 5** (sau T13): chạy lại `TI/usage/collector-retention`, unit của `organization`, `devices`; `pnpm arch:check`.
+> **Điểm dừng 1.5** (sau T13): chạy lại `TI/usage/collector-retention`, unit của `organization`, `devices`; `pnpm arch:check`.
 
-### T14. Dữ liệu mẫu và cảnh demo
+#### T14. Dữ liệu mẫu và cảnh demo
 
 **Tệp:** `src/cli/seed/fixture/shared-demo-v5/devices.ts`, `demo-fixture.types.ts`, `src/cli/seed/seed-steps.ts`, `src/cli/seed/steps/{devices,collector,usage,baseline}.steps.ts`, `steps/vendor-files.ts`, `collector-history.policy.ts`, và spec của chúng.
 
@@ -303,15 +312,15 @@ deleteOfRegistrations(tx: DbTx, organizationId: string, registrationIds: readonl
 - [ ] Số đếm trong `seed-rerun` giữ nguyên. Lệch ⟹ GAP.
 - [ ] Commit `feat(seed): demo a seat kept alive by a personal account`.
 
-### T15. Tài liệu trong repo
+#### T15. Tài liệu trong repo
 
 - [ ] README của `usage`, `devices`, `licensing`, `optimization`; thứ tự khóa của SPEC §4 vào `docs/rules/database-business.md`; `pnpm arch:docs:check`.
 - [ ] Commit `docs(usage): describe account usage and lock order`.
-- [ ] Phần `Docs` (`QĐ` mới sửa `QĐ-101c`) do điều phối làm, ngoài việc của Neon. Mã làn B chỉ merge khi Owner xác nhận `QĐ` đó đã ở `Docs` `main`; điều phối ghi mã `QĐ` và commit vào mô tả PR.
+- [ ] Phần `Docs` (`QĐ` mới sửa `QĐ-101c`) do điều phối làm, ngoài việc của Neon. Mã Phần 1 chỉ merge khi Owner xác nhận `QĐ` đó đã ở `Docs` `main`; điều phối ghi mã `QĐ` và commit vào mô tả PR.
 
-> **Điểm dừng 6:** `ci.yml` rồi `nightly.yml` đúng SHA mã cuối 40 ký tự; chạy lại đủ MUT-1 → MUT-15; viết `PROGRESS-5B-B.md`.
+> **Điểm dừng 1.6:** `ci.yml` rồi `nightly.yml` đúng SHA mã cuối 40 ký tự; chạy lại đủ MUT-1 → MUT-15; viết `PROGRESS-DOT-5-BE.md`.
 
-## 4. Rủi ro SPEC không nêu thành VD
+### 1.4. Rủi ro SPEC không nêu thành VD
 
 Sáu ca dễ hỏng ngoài đời. Mỗi ca có test ở task ghi kèm.
 
@@ -326,11 +335,11 @@ Sáu ca dễ hỏng ngoài đời. Mỗi ca có test ở task ghi kèm.
 
 | Rủi ro thực hiện | Cách giảm |
 | --- | --- |
-| Không kịp trước 31/12 | T1 → T14 đều cần cho demo. Trễ thì báo ở điểm dừng 3, không tự cắt VD |
+| Không kịp trước 31/12 | T1 → T14 đều cần cho demo. Trễ thì báo ở điểm dừng 1.3, không tự cắt VD |
 | Lượt quét tuần chậm vì thêm câu đọc cho từng seat | T9 đo số câu SQL mỗi seat trước và sau, ghi vào PROGRESS |
-| Hai làn hiểu khác hợp đồng | Phần Tool viết theo `openapi.json` cuối của làn B, và chạy thử với BE cục bộ ở task U9 |
+| Máy chủ và Tool hiểu khác hợp đồng | Phần 3 viết theo `openapi.json` cuối của Phần 1, và chạy thử với BE cục bộ ở task U9 |
 
-## 5. Lệnh
+### 1.5. Lệnh
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm arch:check && pnpm rules:check && pnpm test:gates
@@ -343,3 +352,249 @@ gh workflow run nightly.yml -f ref=<SHA 40 ký tự>
 ```
 
 Riêng gói này được chạy **từng tệp** integration, HTTP và `seed:local` trên máy (Postgres 17 cục bộ, một tệp mỗi lần), khác với `docs/guides/quy-trinh-code-ai.md`. Máy không đủ sức thì đẩy nhánh, lấy bằng chứng từ `ci.yml`. Không chạy `pnpm check` hay trọn bộ integration trên máy.
+
+## Phần 2. Tool: lịch, tự gửi, hiển thị
+
+SPEC §12. Nhánh `feat/5a-t2-delivery`, worktree `D:/FPT/FALL2026/worktrees/tool-5a`, từ commit cuối của R9 (`98e45fe` hoặc sau). `A/` = `ai_collector/`. Ràng buộc chung của Tool ở mục 3.2 áp cho cả phần này. Tên test `test_5B_VD_50_…`.
+
+```text
+L1 lưu tự gửi ── L2 lời đồng ý ── L3 lịch và dựng lại ── L4 câu chữ, hướng dẫn, đóng gói
+```
+
+### L1. Lưu lựa chọn tự gửi
+
+**Tệp:** sửa `A/collection_policy.py`, `A/__main__.py` (lệnh `auto-send`); tạo `tests/test_auto_send.py`.
+
+**Giao:**
+
+```python
+@dataclass(frozen=True)
+class AutoSend:
+    agreed_at: str
+    tools: frozenset[str]
+def read_auto_send(state_dir) -> AutoSend | None: ...
+def set_auto_send(state_dir, runtime_dir, tools, *, ticket, now=None) -> bool: ...   # tools=None: bỏ; False khi cổng từ chối
+```
+
+- [ ] Test đỏ: lưu rồi đọc lại; bỏ; ghi danh mới thì mất; `epoch` đổi thì còn (phần trạng thái của VD-53c); giá trị sai kiểu đọc ra `None`. Trạng thái đang có sẵn khóa `autoSend` (`enrollment.py` đặt `None`), test `test_VD_1g_a_…` giữ nguyên.
+- [ ] `set_auto_send` ghi trong `guarded_write` với vé của lượt, không đổi khóa nào khác.
+- [ ] MUT-33 vế 2.
+- [ ] Commit `feat(5b-l1): store the daily auto-send choice`.
+
+### L2. Lời đồng ý gắn với đúng lượt
+
+**Tệp:** sửa `A/desktop_requests.py` (`RunGate`, `ControlBroker`, `authorized_worker_main`), `A/desktop.py`, `A/desktop_panel.py`; thêm ca vào `tests/test_auto_send.py`.
+
+**Giao:** mỗi yêu cầu gửi và mỗi quyền chạy (`issue_grant`) mang `enrollment_id`, `epoch`, `tools`; hàm `request_still_valid(root, enrollment_id, epoch, tools) -> bool` dùng ở **cả ba** nơi: lúc bấm đồng ý, lúc tới lượt trong hàng đợi, lúc `consume`.
+
+- [ ] Test đỏ: VD-53b, ba ca nhân ba nơi. Hiện `consume` chỉ kiểm `enrollment_id` và `ACTIVE`.
+- [ ] Hộp xác nhận thêm ô _Từ nay tự gửi hằng ngày_, mặc định không chọn. Chọn ⟹ gọi `set_auto_send` sau khi đồng ý. Màn điều khiển có dòng trạng thái tự gửi và nút bỏ.
+- [ ] MUT-32; MUT-31 vế 1.
+- [ ] Commit `feat(5b-l2): bind consent to enrollment, epoch and tools`.
+
+### L3. Lịch chạy và dựng lại
+
+**Tệp:** sửa `A/desktop_cli.py` và `A/__main__.py` (`scheduled-run`), `A/desktop.py` (yêu cầu từ lịch), `A/be_uploader.py`, `A/desktop_worker.py` (tập công cụ của lượt), `A/desktop_panel.py` (dòng `SCHEDULE`), `scripts/scheduled_upload.ps1`, `scripts/install_schedule.ps1`; `tests/test_schedule.py`, `tests/test_auto_send.py`.
+
+- [ ] Test đỏ mức C, đi qua `scheduled-run` thật với `FakeBe`: VD-50, 51, 52, 53, 53c.
+- [ ] Yêu cầu từ lịch mang dấu `scheduled`. Có `autoSend` ⟹ cấp quyền chạy cho phần công cụ đã đồng ý, không hiện hộp; phần công cụ mới thành **một yêu cầu riêng** có hỏi.
+- [ ] `RunGate.approve` hiện đòi đủ ba ô tick của người dùng (`checks`): thêm đường duyệt riêng cho lượt tự gửi, bỏ `checks` nhưng vẫn đòi `_ready()`; worker vẫn chạy `guarded_accounts_check`. Lượt người dùng tự bấm giữ nguyên ba ô.
+- [ ] `desktop_worker.upload_main` nhận tập công cụ của lượt và truyền tới `upload`, kể cả khi dựng lại. Luật ở SPEC §12.1 khoản 6; test R9 của T-01 giữ nguyên kỳ vọng.
+- [ ] Nhóm `SCHEDULE`: nối `panel_action` tới `answer_consent`, tạo lịch bằng `install_schedule.ps1`, xóa bằng đúng phép kiểm chủ sở hữu mà `desktop_uninstall.py` đang dùng. VD-55; ca W do Owner chạy.
+- [ ] MUT-30; MUT-31 vế 2, 3; MUT-33 vế 1.
+- [ ] Commit `feat(5b-l3): send daily without asking again once agreed`.
+
+### L4. Câu chữ, hướng dẫn, đóng gói
+
+**Tệp:** sửa `A/report_html.py`, `A/desktop_worker.py`, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`; tạo `docs/RUNBOOK-IT.md`, `tests/test_send_statement.py`.
+
+**Giao:** `send_statement(sent_days, unsent_days, tools, *, account_identity: bool) -> str`; `upload(..., on_days_accepted=None)` gọi sau mỗi lô được nhận với đúng các mục ngày đã gửi có kết quả `ACCEPTED` hoặc `UNCHANGED`. Phần 3 (U6, U8) dùng lại cả hai, không tạo đường thứ hai.
+
+- [ ] Test đỏ mức C: VD-54, cả bốn ca. Phần 2 luôn truyền `account_identity=False`.
+- [ ] Bỏ hoặc đổi các câu _không tải lên, không gửi đi_, _Chỉ lưu trên máy_, _tạo cục bộ, không tải lên_ theo bảng ở SPEC §12.1.
+- [ ] Viết hướng dẫn và runbook theo SPEC §12.1 khoản 9, 10.
+- [ ] MUT-34.
+- [ ] Commit `feat(5b-l4): say what was sent, add the IT runbook`.
+
+> **Điểm dừng 2.1** (sau L4): toàn bộ `unittest`, `compileall`; đóng gói bằng `python scripts/build_desktop.py`, đặt `AI_COLLECTOR_DESKTOP_ZIP` trỏ tới ZIP vừa tạo rồi chạy hai bộ test bản EXE; MUT-30 → MUT-34; test cũ của T2 và R9 không sửa kỳ vọng. Viết `be-integration/PROGRESS-DOT-5-TOOL.md`. Xanh thì sang Phần 3.
+
+## Phần 3. Tool: tài khoản AI
+
+Mã đối chiếu Tool `98e45fe`. Cách làm: mỗi bộ đọc gắn từng lượt **đã đếm** với một `ref`; `be_batch` gom thành `accounts`; đường gửi, dựng lại, checkpoint sẵn có được dùng lại, không tạo đường gửi thứ hai. Python 3.13, thư viện chuẩn, `unittest`. `A/` = `ai_collector/`.
+
+### 3.1. Điều kiện bắt đầu
+
+- Phần 1 và Phần 2 đã xong, xanh. Nhánh mới `feat/5b-t-account-usage` rẽ từ commit cuối của Phần 2.
+- Dùng `openapi.json` ở commit cuối của Phần 1. Ghi hai SHA này vào PROGRESS.
+- Bước 0 của SPEC §6: **đã đạt** 25/12.
+
+### 3.2. Ràng buộc chung
+
+- Mọi test đặt hồ sơ giả. Tuyệt đối không ghi vào `C:/Users/Asus/.claude`. Không gọi máy chủ thật.
+- Email **do 5B thêm** chỉ được có ở: thân request, `.runtime/ai-accounts.json`, sổ Claude và sổ Antigravity đang có, báo cáo HTML. Kho ảnh chụp Codex và phần hiện hạn mức đang có giữ nguyên. Không ở stdout, log, thông báo lỗi, checkpoint, `scheduled-upload-status.json`.
+- Cổng quyền thu, cờ dừng, một lần dựng lại mỗi lượt của 5A giữ nguyên. Không thêm lịch đọc tài khoản mới.
+- Số lượt và token của `accounts` luôn lấy từ tập lượt **đã đếm** cho tổng. Sổ chỉ cho biết tài khoản.
+- Tên test bắt đầu `test_5B_VD_…`, vì 5A đã dùng `test_VD_34` và vài số trùng; ghi **mức thật** (U hay C). VD mức C đi qua `desktop_worker.upload_main` với `FakeBe`.
+
+### 3.3. Phụ thuộc
+
+```text
+U1 cờ và vé ───────────────────────────────┐
+U2 ref và sổ tài khoản ─┬─ U3 Codex ───────┤
+                        ├─ U4 Claude ──────┼─ U6 dựng và gửi ── U7 checkpoint ── U8 hiển thị ── U9 ghép thử
+                        └─ U5 Antigravity ─┘
+```
+
+### 3.4. Task
+
+#### U1. Cờ xác nhận trong trạng thái và vé
+
+**Tệp:** `A/collection_policy.py`, `A/be_uploader.py`, `tests/gate_fixture.py`; tạo `tests/test_account_consent.py`.
+
+**Giao:** `Ticket.account_identity: bool` (mặc định `False`); khóa `accountIdentityAcknowledged` và `accountIdentitySeq` trong `collection-state.json`.
+
+- [ ] Test đỏ: VD-30b phần vé (phần POST thật làm ở U6); phiên vắng trường, trả `false`, trả chuỗi `"true"` đều ra vé `False`; chỉ `True` kiểu `bool` ra `True`; cờ đổi thì `epoch` đổi; tệp trạng thái cũ không có khóa vẫn đọc được và là `False`.
+- [ ] `apply_session`: lưu `session.get("accountIdentityAcknowledged") is True`; kèm `accountIdentitySeq = ask_seq`; khác giá trị đang lưu ⟹ `rotate = True`.
+- [ ] `_make_ticket`: cờ là `True` chỉ khi giá trị lưu `is True` **và** `accountIdentitySeq == appliedSeq`.
+- [ ] `check_cached`: vé có `account_identity` mà trạng thái hiện tại không còn cờ hiệu lực ⟹ từ chối `verification_stale`. Không cần đổi `epoch`: bản 5A không biết cờ nên không đổi `epoch` khi cờ hết tin.
+- [ ] MUT-20 vế 3, 4.
+- [ ] `_post_batch`: cổng từ chối vì `verification_stale` mà trạng thái vẫn `ACTIVE`, cùng ghi danh, và `acceptFromAt` **hoặc** cờ hiệu lực đã khác vé ⟹ xử như 409 (đang có cho `acceptFromAt`).
+- [ ] Commit `feat(5b-u1): carry account consent in the ticket`.
+
+#### U2. `ref` và sổ tài khoản
+
+**Tệp:** tạo `A/account_refs.py`, `tests/test_account_refs.py`; sửa ba đường đọc `A/codex_account_snapshots.py`, `A/desktop_codex_status.py`, `A/provider_status.py`, và nơi gọi chúng (`A/desktop_accounts.py`, `A/report.py`, `A/__main__.py`) để truyền hàm ghi.
+
+**Giao:**
+
+```python
+def account_ref(tool: str, a: str, b: str) -> str: ...          # digest("ai-account/v1", tool, a, b)
+class AccountBook:                                              # .runtime/ai-accounts.json, ghi nguyên tử
+    def note_codex(self, user: str, workspace: str | None, email: str | None, at: float) -> None: ...
+    def email_of(self, ref: str) -> str | None: ...
+    def codex_cut(self, user: str, workspace: str, opened_at: float) -> float | None: ...
+
+def raw_codex_identity(result) -> tuple[str, str | None, str | None] | None: ...   # (user, workspace, email hợp lệ hoặc None)
+```
+
+`codex_cut` trả mốc theo SPEC §6: `None` nghĩa là cả phiên thuộc người mở; `-inf` nghĩa là cả phiên chưa gắn (phiên mở trước giờ **mất lịch sử**); còn lại, lượt có giờ **muộn hơn** mốc thì chưa gắn.
+
+Ba đường đọc nhận tham số tùy chọn `observe: Callable[[user, workspace, email, at], None] | None`. Nơi gọi chỉ đưa hàm ghi khi vé có `account_identity`; không có thì `None`, tức không mở sổ. Không giữ vé trong biến toàn cục. Hàm ghi bọc `note_codex` trong `guarded_write(..., ticket=vé của lượt)` và bỏ qua khi bị từ chối: lượt đọc có thể kéo dài qua lúc cờ đổi. `email_of` cũng chỉ gọi sau khi `check_cached` với vé đó cho qua. Đường `desktop_accounts` hiện chưa nhận vé của lượt gửi: truyền thêm.
+
+- [ ] Test đỏ gọi thẳng `AccountBook`: VD-31b, 33, 33b, 33d (chạy cả bước dọn thật với đồng hồ giả), 33g, 33i, 33j, 33k. VD-33 ký đạt ở U3, qua bộ đọc thật.
+- [ ] VD-38: test vòng đời, gọi đúng luồng gỡ, ghi danh lại, đổi người giữ, gỡ tiếp sau gián đoạn; đặt sẵn cả sổ và HTML trước khi chạy.
+- [ ] Phần sổ của VD-30b: `appliedSeq` đổi **giữa** lúc đọc tài khoản và lúc ghi ⟹ sổ không có dòng mới.
+- [ ] Test đỏ đi qua **bộ đọc thật** với phiên app-server giả: VD-33c, 33e, 33h, mỗi ca cho từng đường đọc mà nó áp dụng. `provider_status.py` chỉ đọc tài khoản một lần mỗi lượt, nên cần hai lượt.
+- [ ] Mỗi `account/read` có mã người dùng gọi `observe` một lần với giờ của chính nó, **trước** `_identity` và trước khi so hai lần đọc: lượt thăm dò bị bỏ, hay thiếu email, vẫn đã ghi. `_identity` và luật an toàn của đường hạn mức giữ nguyên.
+- [ ] Tệp lưu mã đã băm, không lưu mã thô; mỗi khoảng có mã người dùng đã băm và `ref` (có thể rỗng). Tối đa 1000 khoảng. Khóa `historyLostAt` theo SPEC §6: đặt khi bỏ khoảng cũ hoặc khi dựng lại tệp hỏng; tệp chưa từng có thì không đặt.
+- [ ] Tệp **không** nằm trong `KEEP_IN_RUNTIME`: gỡ ghi danh, ghi danh lại, đổi người giữ đều xóa.
+- [ ] MUT-25 vế 1, 2, 4, 6, 7, 8, 9; MUT-21 vế 1.
+- [ ] Commit `feat(5b-u2): add account book with switch history`.
+
+#### U3. Codex
+
+**Tệp:** `A/reader.py`, `A/validation.py`, `A/report.py`; tạo `tests/test_accounts_codex.py`.
+
+**Giao (dùng chung cho U3 → U6):**
+
+- mỗi mục `histories` có thêm `accounts_by_local_date: {date: [{ref, events, total}]}`; lượt chưa gắn không có mặt ở đây;
+- mô hình trong bộ nhớ có thêm `account_emails: {ref: str | None}`, chỉ khi vé có `account_identity`. Email không khớp trọn (`fullmatch`) `pattern` và `maxLength` của `accounts[].email` trong `openapi.json` cuối Phần 1 ⟹ `None`; không dùng khuôn email sẵn có của Tool vì rộng hơn, một email lệch làm cả lượt gửi bị 422. Hai email khác nhau cho một `ref` trong một lần dựng ⟹ bỏ `ref` đó khỏi `accounts_by_local_date` và khỏi khóa này, lượt thành chưa gắn. Mọi chỗ ghi mô hình ra JSON, stdout hay tệp phải bỏ khóa này.
+
+- [ ] Test đỏ bằng bộ đọc thật trên kho JSONL giả: VD-31 (phần dựng), VD-33.
+- [ ] `ref` của 5B tính **lúc đọc đầu phiên**, khi còn mã gốc, là giá trị khác với `codex-creator-group` đang dùng cho báo cáo cũ; giữ cả hai.
+- [ ] `ref` lấy từ cặp `creator_user_id`, `creator_account_id` ở đầu phiên; thiếu một trong hai ⟹ chưa gắn; bản sao mâu thuẫn giữ luật hiện có của `creator_groups` (chưa gắn). Giờ mở phiên là giờ của dòng `session_meta`.
+- [ ] `report.py` cho qua đúng ba khóa, `ref` khớp 64 ký tự hex.
+- [ ] Commit `feat(5b-u3): attribute codex usage to accounts`.
+
+> **Điểm dừng 3.1** (sau U1 → U3): toàn bộ `python -m unittest discover -s tests`, `compileall`, kiểm hồ sơ Claude thật không đổi.
+
+#### U4. Claude
+
+**Tệp:** `A/claude_usage.py`, `A/adapters.py` (chỉ xuất hàm băm dùng chung), `A/validation.py`; tạo `tests/test_accounts_claude.py`.
+
+**Giao:** cột `match_key`, `account_ref` (cho phép `NULL`) của `usage_request`; `UsageLedger.accounts_by_match_key(keys) -> dict[str, tuple[str, str]]` trả (`ref`, email); cùng hai khóa như U3.
+
+- [ ] Test đỏ, đi qua **hai bộ đọc thật**: VD-32, 32b, phần Claude của 32c.
+- [ ] `_store_request` so trùng cả bộ `fields` và cộng `fields[-4:]`: **không** nối hai cột mới vào bộ đó, truyền riêng. Test: nhận lại một dòng có trước khi thêm cột ra `duplicates`, không bị cách ly.
+- [ ] Khóa ghép phía log là `events.request_hash` có sẵn trong kho; bộ đọc hiện chưa lấy cột này.
+- [ ] Sổ cũ được thêm cột bằng `ALTER TABLE`; dòng cũ để `NULL`, không ghép. Không đổi cách băm phía log.
+- [ ] Dòng cách ly, thiếu mã yêu cầu, hai dòng cùng khóa ghép ⟹ không ghép. Lượt workflow bị loại như ở tổng.
+- [ ] MUT-21 vế 2, 3.
+- [ ] Commit `feat(5b-u4): attribute claude usage to accounts`.
+
+#### U5. Antigravity
+
+**Tệp:** `A/agy_invocation.py` hoặc `A/agy_account_usage.py` (chỉ thêm hàm đọc), `A/validation.py`; tạo `tests/test_accounts_antigravity.py`.
+
+- [ ] Test đỏ: VD-34, từng ca trong ô.
+- [ ] Ghép `events.store = invocation_events.store` và `events.id = invocation_events.event_id` với lượt đã đếm; email lấy từ `events.email` sau đối soát; tự loại nguồn khác `agy-cli`.
+- [ ] MUT-22, MUT-25 vế 3. MUT-22 vế 1 cần một ca chạy chuỗi gọi thật (trước lần gọi, sau lần gọi, rồi đọc lượt), không chèn thẳng `events.email`.
+- [ ] Commit `feat(5b-u5): attribute antigravity usage to accounts`.
+
+#### U6. Dựng và gửi
+
+**Tệp:** `A/be_batch.py`, `A/be_uploader.py`, `A/__main__.py` (che email ở `--dry-run`), `tests/be_fake.py`; tạo `tests/test_accounts_upload.py`.
+
+**Giao:** mỗi mục `tools[]` có `accounts` khi vé có `account_identity`; vắng hẳn trường khi không. Dùng `on_days_accepted` của L4, mục ngày nay có thêm `accounts`. U8 dựng HTML từ đây; dữ liệu này không vào `days`, JSON trả về hay checkpoint.
+
+- [ ] `StatefulUsageBe` hiểu `accounts`: kiểm như SPEC §3, giữ mức lớn nhất, trả 403 mã mới khi chưa xác nhận.
+- [ ] Test đỏ mức C: VD-30, 30b (thân POST), 31, 32c(b), 35, 35b (phần gửi), 37.
+- [ ] Gộp nhiều kho của một công cụ theo `ref`. Trần 20 theo SPEC. Tổng của công cụ **không đổi** một đơn vị nào so với trước 5B.
+- [ ] `NOT_OBSERVABLE` ⟹ `accounts: []`.
+- [ ] 403 `DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED` ⟹ nhánh dựng lại chung với 409, dùng chung bộ đếm một lần; phiên không `ACTIVE` ⟹ dừng.
+- [ ] MUT-20 vế 1, 2; MUT-23 vế 1.
+- [ ] Commit `feat(5b-u6): send account breakdown after consent`.
+
+> **Điểm dừng 3.2** (sau U4 → U6): như điểm dừng 3.1, thêm chạy lại toàn bộ test T2 và R9 của 5A mà không sửa kỳ vọng.
+
+#### U7. Gửi bổ sung
+
+**Tệp:** `A/be_uploader.py`; tạo `tests/test_accounts_backfill.py`.
+
+**Giao:** checkpoint thêm `pendingRefs: {tool: {date: [ref]}}`, `sentUnattributed: {tool: {date: số lượt}}`; tệp cũ thiếu hai khóa vẫn đọc được.
+
+- [ ] Test đỏ mức C: VD-32c(a), 33f, 36, 36b, 36c.
+- [ ] `_load_checkpoint` dựng lại object chỉ với khóa cũ, và cuối lượt còn tải lại một lần: thêm hai khóa mới ở đó, kiểm kiểu, cắt ngày quá 14 ngày. Thiếu số chưa gắn của cặp đã xong ⟹ coi như đã gửi toàn bộ lượt là chưa gắn.
+- [ ] Mỗi lượt đã đọc trọn cửa sổ (`D25-12`), nên đổi thứ tự trong `upload`: dựng số cho cả cặp đã xong, rồi mới quyết `needed_pairs` và lọc (hiện `needed_pairs` rỗng thì thoát trước khi dựng). Vẫn bỏ các ngày trong `sent_ok_dates` khi dựng lại: thêm cặp mà `accounts` sau khi cắt 20 có `ref` đang chờ kèm email, và cặp có phần chưa gắn lớn hơn số đã gửi. Chỉ xét khi vé có `account_identity`.
+- [ ] Cập nhật theo thân request được `ACCEPTED` hoặc `UNCHANGED`, độc lập với `done` (ngày `REJECTED` cũng có thể vào `done`). `ref` rời danh sách khi request **có đúng `ref` đó kèm email** được nhận ở ngày đó.
+- [ ] MUT-24, MUT-25 vế 5.
+- [ ] Commit `feat(5b-u7): resend days when an account becomes known`.
+
+#### U8. Hiển thị và văn bản
+
+**Tệp:** `A/report_html.py`, `A/desktop_worker.py`, `A/desktop.py`, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `docs/RUNBOOK-IT.md`; tạo `tests/test_accounts_display.py`.
+
+- [ ] Test đỏ: VD-39, phần HTML của VD-35b, và bốn dòng của bảng HTML ở SPEC §6, trong đó mã 0, 6 và 7 mỗi mã một ca; ca mã 7 có một ngày nhận, một ngày bị từ chối, chỉ ngày nhận vào bảng. MUT-23 vế 2.
+- [ ] Worker gom các ngày từ `on_days_accepted` vào bộ nhớ của lượt rồi đưa cho phần dựng HTML; không lấy từ `collected_snapshot`.
+- [ ] `docs/RUNBOOK-IT.md` đã có từ Phần 2. Bật câu _Có gửi email tài khoản AI_ ở hàm dựng câu của L4.
+- [ ] Câu cam kết không gửi email đổi theo cờ ở cả ba chỗ SPEC nêu. Email trong HTML được thoát ký tự như mọi chuỗi khác.
+- [ ] Runbook thêm thứ tự: BE → phát hành thông báo → nhân viên xác nhận → cài Tool mới.
+- [ ] Commit `feat(5b-u8): show accounts sent and update the notices`.
+
+#### U9. Đóng gói và ghép thử
+
+- [ ] Đóng gói EXE **trước**, đặt `AI_COLLECTOR_DESKTOP_ZIP` trỏ tới ZIP của chính bản vừa đóng, rồi chạy `tests/test_desktop_frozen.py` và `tests/test_desktop_uninstall_frozen.py`. Ghi số test bị bỏ qua; thiếu biến này thì hai bộ đó tự bỏ qua mà vẫn xanh.
+- [ ] Ghép với BE cục bộ của Phần 1, hồ sơ giả, dữ liệu tổng hợp: ghi danh → xác nhận → gửi → đọc `GET /devices/{id}/usage` → so từng số.
+- [ ] Viết các bước VD-56, VD-40 và VD-41 cho Owner chạy trên máy thật. Neon không chạy với tài khoản thật, không ghi ba ca này là đã đạt.
+- [ ] Viết tiếp `be-integration/PROGRESS-DOT-5-TOOL.md`.
+
+> **Điểm dừng 3.3:** toàn bộ test, MUT-20 → MUT-25, EXE. Dừng, báo Owner, chờ review.
+
+### 3.5. Rủi ro SPEC không nêu thành VD
+
+| Ca | Phải ra | Task |
+| --- | --- | --- |
+| Nâng cấp từ bản 5A: trạng thái, checkpoint, sổ Claude cũ còn trên máy | đọc được cả ba, không ghi danh lại, không mất ngày đã gửi | U1, U4, U7 |
+| Hai bản cài dùng chung thư mục trạng thái, một bản 5A, một bản 5B | bản 5A giữ khóa lạ; bản 5B không tin cờ cũ (VD-30b) | U1 |
+| `ai-accounts.json` hỏng | dựng sổ mới, không dừng lượt gửi; phiên mở trước lúc dựng lại thì chưa gắn (VD-33g) | U2 |
+| Email dài hoặc có ký tự HTML trong báo cáo | hiện nguyên văn, không chạy như mã | U8 |
+| Một lô 7 ngày, ba công cụ, mỗi cặp 20 tài khoản vượt 100 KiB | chia đôi theo đường 413 sẵn có, không mất ngày nào | U6 |
+
+### 3.6. Lệnh
+
+```bash
+python -m unittest discover -s tests
+python -m compileall -q ai_collector tests scripts
+python -m ai_collector demo
+python scripts/build_desktop.py
+```

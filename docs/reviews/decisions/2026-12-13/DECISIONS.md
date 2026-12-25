@@ -592,5 +592,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-21 | 5B: IT ánh xạ email làm xuất hiện ngày dùng mới khi đề nghị thu hồi đang mở | Chờ lượt quét tuần đóng, như báo cáo hãng hiện nay |
 | D25-22 | 5B: đồng nghiệp dùng tài khoản của mình trên máy người đã nghỉ | Xóa hết số liệu của máy đó, chấp nhận mất các ngày này |
 | D25-23 | 5B: BRD §7.5 đòi xóa cả bản xác nhận khi nghỉ việc, DB đang cấm xóa | Chỉ xóa số liệu, **giữ** bản xác nhận và bản ký `BM-06`; sửa câu trong BRD |
+| D25-24 | Codex hết credit thì ai làm thay | Cho Opus làm thay phần việc đang chờ của Codex; Codex có credit lại thì quay về Codex |
+| D25-25 | 5B: danh sách tài khoản ở hai GET số liệu máy, trả đủ hay đặt trần | **Trả đủ**, không đặt trần |
+| D25-26 | Cách giao phần còn lại của Đợt 5 | **Một SPEC, một PLAN, một prompt**, Neon làm liền máy chủ 5B → lịch tự gửi → Tool 5B, không dừng chờ review giữa các phần |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

@@ -186,3 +186,29 @@ Codex `gpt-6.2-sol` high. Xử lý ở SPEC 0.11, PLAN B 3.3, PLAN T 1.3.
 ## Readiness lượt 2 trên bản 0.11: chưa có kết quả
 
 25/12: Codex hết credit giữa lượt, không có báo cáo. Phiên chính tự kiểm: chạy mô phỏng thuật toán mốc đổi tài khoản cho VD-33, 33b, 33e, 33g, 33i, 33j, 33k và ba ca biên, phép gộp của VD-32c(a), tất cả đúng kỳ vọng; đối chiếu bằng script mọi VD và từng vế MUT đều có task nhận. Owner chọn giao **làn B** trước. Lượt 2 chạy lại khi Codex có credit, **trước khi giao làn T**.
+
+## Readiness lượt 2 trên bản 0.11 bằng Opus (09)
+
+Opus `medium` thay Codex đang hết credit, theo lời Owner ngày 25/12. 0 Critical, 4 Required; phiên chính kiểm trên mã, cả bốn đều đúng. Xử lý ở SPEC 0.12, PLAN B 3.4, PLAN T 1.4.
+
+| Mã | Xử lý |
+| --- | --- |
+| RY-1 | Nhận: Owner chọn trả đủ mọi tài khoản của ngày, không trần (`D25-25`). Khai vào sổ của gate |
+| RY-2 | Nhận: email công việc chuẩn hóa bằng `normalizeEmail`, khớp cột DB |
+| RY-3 | Nhận: `AiUsageRepo` mở giao dịch `RepeatableRead` nhận `work(tx)` |
+| RY-4 | Nhận: Tool dùng đúng mẫu email của `openapi.json`. Đã chạy `z.email()`: `rd/lan@…`, `lan&minh@…`, `a..b@…` đều bị từ chối |
+
+Phần sửa sau lượt này do phiên chính tự kiểm, chưa có lượt độc lập thứ ba.
+
+## Gộp thành một bộ (25/12, `D25-26`)
+
+Owner muốn một SPEC, một PLAN cho mọi việc còn lại của Đợt 5. Các báo cáo ở trên nhắc tên tệp cũ:
+
+| Tệp cũ | Nay ở |
+| --- | --- |
+| `SPEC-5B.md` 0.12 | `SPEC-DOT-5.md` §0 → §11 |
+| gói T3 của `SPEC-5A` §3.5 | `SPEC-DOT-5.md` §12 |
+| `PLAN-5B.md`, `PLAN-5B-T.md` | `PLAN-DOT-5.md` Phần 1, Phần 3; Phần 2 viết mới |
+| `PROMPT-5B-B.md`, `PROMPT-5B-T.md` | `PROMPT-DOT-5.md` |
+
+§12 và Phần 2 của PLAN phiên chính viết theo mã `98e45fe` và tự kiểm; chưa có lượt EGM riêng cho bản viết lại (luật gốc đã qua EGM của `SPEC-5A`).
