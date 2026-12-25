@@ -10,7 +10,7 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
-> **Trạng thái 25/12/2026 (chat 34; thắng mọi bảng trạng thái bên dưới).** `dev` `f78db6925`, `main` `d9b80449d`.
+> **Trạng thái 25/12/2026 (chat 34; thắng mọi bảng trạng thái bên dưới).** `dev` `6a8f04caa`, `main` `5e2282436`.
 >
 > | Đợt | Trạng thái | Còn lại |
 > | --- | --- | --- |
@@ -18,8 +18,8 @@
 > | Đ2 | Xong, đã vào `main` | BL-#123 (thu hồi trong ngày làm việc cuối) ⟹ Đ6 lát G |
 > | Đ3, Đ3b | Xong (#258, #261, #265, #271, #274, #275, #282), đã vào `main` | BL-#124 → #126, #128 ⟹ Đ6 |
 > | Đ4 | Xong: làn T #281, làn S #296, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
-> | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool R6 `a72b91d3` đã review, chưa đạt | Chờ Neon sửa R7 (`D25-1`), sau đó T2, T3, rồi chạy lại toàn bộ luồng Tool + BE (NEW-03, `D24-45`); 5B mới nghiên cứu |
-> | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp R2 `2b535aa8e` đã review, đạt. AI Gói 4 R4 `a4c6daeca` đạt mốc SPEC, chưa vào `dev` vì ngưỡng 90 % (`D24-37`) | Chờ Owner merge gói khẩn cấp, sau đó đăng ký ba migration; chờ gói AI Phân tích v5 (`D24-46`); chấm bộ giữ kín AI, deploy T5 |
+> | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool R7 `db6d883a` đã review, còn năm lỗi nhỏ | Neon làm R8 rồi T2 (`D25-1`, `D25-5`), sau đó T2, T3, rồi chạy lại toàn bộ luồng Tool + BE (NEW-03, `D24-45`); 5B mới nghiên cứu |
+> | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp R2 `2b535aa8e` đã review, đạt. AI Gói 4 R4 `a4c6daeca` đạt mốc SPEC, chưa vào `dev` vì ngưỡng 90 % (`D24-37`) | Gói khẩn cấp đã vào `dev`, `main` (#321, #322); chờ gói AI Phân tích v5 (`D24-46`); chấm bộ giữ kín AI, deploy T5 |
 > | **Đ6** | Đủ SPEC và PLAN mọi lát A–L. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Chờ Owner duyệt thiết kế rồi mới chạy EGM (`D24-44`); chỉ bắt đầu code khi xong Đ5, gói khẩn cấp và AI Gói 4 (`D24-50`) — `../packages/d6-don-code-tach-api-2026-12-23/` |
 > | Đ7 | Seed VPS chạy trọn (#309, mới ở `dev`) | Seed theo luật mới, Test Report FB-28/29, vòng test cuối NEW-07 |
 > | Đ8 | Docs đồng bộ tới `QĐ-152`, ERD 4.2, tài liệu API theo `main` `d9b80449d` | FB-25, 26, 27, slide, nộp bài |

@@ -1,0 +1,83 @@
+--- a/ai_collector/enrollment.py
++++ b/ai_collector/enrollment.py
+@@ -186,7 +186,11 @@
+     if closed_status == "invalid":
+         return True
+     if closed_status == "ok" and closed is not None:
+-        return reg_status == "missing" or (enrollment_id is not None and closed["enrollmentId"] == enrollment_id)
++        return (
++            reg_status == "missing"
++            or (reg_status == "ok" and closed["enrollmentId"] == reg["enrollmentId"])
++            or (enrollment_id is not None and closed["enrollmentId"] == enrollment_id)
++        )
+     return False
+ 
+ 
+@@ -820,7 +824,7 @@
+     # Step 1: Classify (zero writes/deletes except legacy upgrade which re-classifies)
+     for _ in range(2):
+         fb_status, fb = cp.read_binding(rt)
+-        if fb_status == "ok" and fb.get("uninstalling") and cp._same_dir(fb["stateDir"], st) and not cp.has_corrupt_closed_marker(st):
++        if fb_status == "ok" and fb.get("uninstalling") and cp._same_dir(fb["stateDir"], st) and not cp.has_corrupt_closed_marker(st) and not _belongs_elsewhere(st, fb["enrollmentId"]):
+             # SPEC §10.8(1): Forget was already pressed here -> always replace old enrollment, never return already_enrolled.
+             old_doc = cp.read_state(st, allow_blocked=True)
+             try:
+@@ -1196,7 +1200,6 @@
+     matches_state = False
+     target_eid = None
+     corrupt_closed = False
+-    extra_targets: list[Path] = []
+     doc = None
+     marked = False
+     if bstatus == "ok" and st is not None and cp._same_dir(binding["stateDir"], st):
+@@ -1206,20 +1209,21 @@
+         corrupt_closed = cp.has_corrupt_closed_marker(st)
+         reg_status, reg_doc = cp._parse_state_doc(st / cp.STATE_FILE)
+         if bstatus in ("invalid", "missing"):
+-            readable = [
+-                d for s, d in (
+-                    cp._parse_state_doc(st / n)
+-                    for n in (cp.STATE_FILE, cp.BLOCKED_STATE_FILE, cp.CLOSED_STATE_FILE)
++            if reg_status == "ok":
++                if cp._runtime_in_list(rt, reg_doc["runtimes"]):
++                    doc, target_eid, matches_state = reg_doc, reg_doc["enrollmentId"], True
++            else:
++                # No readable regular state: .blocked may still be the live state of another installation (disk full earlier).
++                blk_status, blk_doc = cp._parse_state_doc(st / cp.BLOCKED_STATE_FILE)
++                live_elsewhere = (
++                    blk_status == "ok" and blk_doc["state"] != "CLOSED"
++                    and bool(blk_doc["runtimes"]) and not cp._runtime_in_list(rt, blk_doc["runtimes"])
++                )
++                listed = any(
++                    s == "ok" and cp._runtime_in_list(rt, d["runtimes"])
++                    for s, d in (cp._parse_state_doc(st / n) for n in (cp.BLOCKED_STATE_FILE, cp.CLOSED_STATE_FILE))
+                 )
+-                if s == "ok"
+-            ]
+-            doc = next((d for d in readable if cp._runtime_in_list(rt, d.get("runtimes", ()))), None)
+-            if doc is not None:
+-                target_eid = doc["enrollmentId"]
+-                matches_state = True
+-            elif bstatus == "invalid" and reg_status != "ok":
+-                # SPEC §10.8(4): corrupt binding with no readable regular state of another active enrollment -> clean cred & leftovers.
+-                matches_state = True
++                matches_state = not live_elsewhere and (bstatus == "invalid" or listed)
+         elif target_eid is not None:
+             if corrupt_closed and reg_status == "ok":
+                 try:
+@@ -1230,7 +1234,6 @@
+                     raise EnrollmentError(2, "state_write_failed")
+             matches_state = not _belongs_elsewhere(st, target_eid)
+             doc = reg_doc if reg_status == "ok" else cp.read_state(st, allow_blocked=True)
+-        extra_targets = _readable_state_runtimes(st) if matches_state else []
+ 
+     if not matches_state:
+         wipe_warnings = wipe_runtime(
+@@ -1268,7 +1271,6 @@
+     targets = [rt]
+     if doc is not None:
+         targets.extend(Path(p) for p in doc.get("runtimes", ()))
+-    targets.extend(extra_targets)
+     warnings = _wipe_all_runtimes(
+         targets,
+         rt,
