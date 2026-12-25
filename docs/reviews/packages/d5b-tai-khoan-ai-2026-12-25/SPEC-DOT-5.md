@@ -1,8 +1,8 @@
-# SPEC phần còn lại của Đợt 5 — máy chủ 5B, lịch tự gửi, Tool 5B — bản 1.0 — 25/12/2026
+# SPEC phần còn lại của Đợt 5 — máy chủ 5B, lịch tự gửi, Tool 5B — bản 1.1 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **1.0 — gộp thành một SPEC cho mọi việc còn lại của Đợt 5 (`D25-26`).** §0 → §11 là `SPEC-5B` 0.12, đã qua bảy vòng EGM và hai lượt readiness. §12 là phần lịch, tự gửi, hiển thị, lấy từ gói T3 của `SPEC-5A` §3.5, viết lại cho khớp phần 5B; phần này phiên chính tự kiểm, chưa có lượt độc lập. Lịch sử phản biện: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md) |
+| Trạng thái | **1.1 — gộp thành một SPEC cho mọi việc còn lại của Đợt 5 (`D25-26`).** §0 → §11 là `SPEC-5B` 0.12, đã qua bảy vòng EGM và hai lượt readiness. §12 là phần lịch, tự gửi, hiển thị, lấy từ gói T3 của `SPEC-5A` §3.5, viết lại cho khớp phần 5B; phần này đã qua một lượt soát độc lập ở bản 1.0 (2 Critical, 8 Required, đã sửa ở 1.1). Lịch sử phản biện: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md) |
 | Mục đích | Ngày dùng AI bằng tài khoản **không** do công ty cấp thì không giữ seat công ty nữa; không rõ tài khoản thì vẫn giữ (`D25-8`). Hôm nay Lan dùng Codex bằng Gmail riêng thì seat ChatGPT công ty cấp cho Lan vẫn bị coi là đang dùng |
 | Căn cứ | Owner 25/12 (`D25-6` → `D25-11`, `D25-14` → `D25-26`, §9); `QĐ-74d`, `QĐ-62q`, `QĐ-54c`, `QĐ-101i`, `QĐ-148a`. `QĐ-101c` đang cấm gửi tài khoản ⟹ phải có `QĐ` mới trước khi merge (§10) |
 | Mã đối chiếu | BE `origin/dev` `369d98dcb`; Tool `feat/5a-t2-delivery` `98e45fe` |
@@ -408,6 +408,7 @@ Bối cảnh chung, trừ khi ca ghi khác: không có danh tính nào còn `OPE
 | D25-23 | Nhân viên nghỉ việc: chỉ xóa số liệu collector, giữ bản xác nhận và bản ký `BM-06` |
 | D25-25 | Hai GET số liệu máy trả đủ mọi tài khoản của ngày, không đặt trần |
 | D25-26 | Gom mọi việc còn lại của Đợt 5 vào một SPEC, một PLAN, làm liền một mạch |
+| D25-27 | Bấm _Tạm dừng lịch_ thì lịch 17:00 cũng không tự gửi; bấm _Tiếp tục_ là tự gửi lại |
 
 ## 10. Việc kèm theo
 
@@ -431,12 +432,25 @@ Hiện nay lịch 17:00 chỉ xếp một yêu cầu vào app khay, và lần n�
 
 ### 12.1. Luật
 
-1. **Hộp xác nhận lượt gửi** hiện trước mọi thao tác đọc của lượt đó. Lời đồng ý gắn với bộ ba (`enrollmentId`, `epoch`, tập công cụ của lượt). Một giá trị đổi khi hộp còn mở, khi yêu cầu còn chờ, hay lúc worker nhận quyền chạy ⟹ lời đồng ý bị hủy, hỏi lại.
-2. **Ô _Từ nay tự gửi hằng ngày_.** Không chọn ⟹ chỉ đồng ý lượt này, `autoSend` không đổi. Chọn ⟹ lưu `autoSend = {agreedAt, tools}` vào `collection-state.json`, `tools` là công cụ gửi ở lượt đó.
-3. **Lịch chạy khi đã có `autoSend`:** tự gửi, chỉ các công cụ vừa có trong `tools` vừa đang được phép. Công cụ mới được phép ⟹ hỏi riêng công cụ đó, chưa mở lịch sử của nó trước khi đồng ý; đồng ý một lượt thì lần sau vẫn hỏi; chọn lại ô tự gửi thì mới thêm vào `tools`. Công cụ bị rút phép ⟹ không gửi, vẫn giữ trong `tools`. Lượt tự gửi **không** đòi ba ô người dùng tự tick xác nhận tài khoản (hôm nay lượt nào cũng đòi, nên lịch luôn đứng chờ); các bước máy tự kiểm (công cụ đã cài, đã đăng nhập, cổng quyền thu) vẫn chạy, chưa sẵn sàng thì yêu cầu chờ như hôm nay.
-4. **Lịch chạy khi chưa có `autoSend`:** bản app hỏi như hôm nay. Bản nguồn không có giao diện ⟹ không đọc, không gửi, ghi `awaiting_consent` vào `scheduled-upload-status.json`.
-5. **Bỏ tự gửi:** nút ở màn điều khiển; bản nguồn dùng lệnh `auto-send on|off --state DIR`. Ghi danh mới ⟹ mất `autoSend`. Hỏi lại phiên hay đổi `epoch` thì **không** mất: thông báo mới có cờ email đã được nhân viên xác nhận riêng trên web trước khi máy `ACTIVE` lại.
-6. **Dựng lại sau 409 hoặc khi cờ đổi** (`SPEC-5A` §3.4, §6 ở trên) dùng đúng tập công cụ **của lượt**, không hỏi lại. Phiên mới cho ít công cụ hơn ⟹ bỏ công cụ bị rút, như R9. Người dùng đã chọn cả Codex và Claude nhưng lúc đồng ý phiên chỉ cho Codex, phiên mới cho thêm Claude ⟹ dừng lượt, không gửi, hỏi lại; lượt **tự gửi** chỉ có Codex thì gửi tiếp Codex, không hỏi, không gửi Claude.
+**Hai loại lượt.** _Lượt hỏi_: người dùng bấm đồng ý ở hộp. _Lượt tự gửi_: từ lịch, dựa vào `autoSend`, không hộp, không tick. **Tập công cụ của lượt** = đang được phép ∩ công cụ người dùng đã chọn ở app; lượt tự gửi thì ∩ thêm `autoSend.tools`.
+
+1. **Hộp xác nhận** hiện trước mọi thao tác đọc của lượt đó. Lời đồng ý gắn với (`enrollmentId`, `epoch`, tập công cụ của lượt) và được kiểm lại ở **ba** nơi: lúc bấm, lúc tới lượt trong hàng đợi, lúc worker nhận quyền chạy. Sai một điều ⟹ hủy, không đọc, không gửi, hỏi lại.
+   - Lượt hỏi: `enrollmentId`, `epoch` như cũ, và tập công cụ của lượt tính lại **bằng** tập lúc hỏi.
+   - Lượt tự gửi: `enrollmentId`, `epoch` như cũ, `autoSend` **còn đó**, không đang tạm dừng, và tập tính lại bằng tập lúc xếp hàng. Không so với toàn bộ công cụ đang được phép: phiên cho cả Codex và Claude mà `autoSend` chỉ có Codex thì lượt {Codex} vẫn hợp lệ.
+2. **Ô _Từ nay tự gửi hằng ngày_.** Không chọn ⟹ chỉ đồng ý lượt này, `autoSend` không đổi. Chọn ⟹ lưu `autoSend = {agreedAt, tools}` vào `collection-state.json`; `tools` là **hợp** của `tools` cũ (nếu có) và công cụ của lượt này.
+3. **Lịch chạy khi đã có `autoSend`:** tự gửi tập công cụ của lượt.
+   - Không đòi ba ô người dùng tự tick (hôm nay lượt nào cũng đòi, nên lịch luôn đứng chờ). Các bước máy tự kiểm vẫn chạy, nhưng **chỉ cho công cụ của lượt**: Claude chưa đăng nhập không được chặn Codex. Công cụ của lượt chưa sẵn sàng thì yêu cầu chờ như hôm nay.
+   - Lượt tự gửi **không gộp** với yêu cầu đang chờ hỏi (app vừa mở là có sẵn một yêu cầu cập nhật chờ tick) và được chạy trước; yêu cầu đang chờ hỏi giữ nguyên.
+   - Công cụ được phép mà chưa có trong `autoSend.tools` ⟹ sau lượt tự gửi, app tạo một lượt hỏi **riêng** cho công cụ đó, chưa mở lịch sử của nó trước khi đồng ý. Đồng ý một lượt thì lần sau vẫn hỏi.
+   - Công cụ bị rút phép ⟹ không gửi, vẫn giữ trong `tools`. Tập của lượt rỗng ⟹ không đọc, không gửi.
+4. **Bản nguồn, không có giao diện:** chưa có `autoSend` ⟹ không đọc, không gửi, ghi `awaiting_consent` vào `scheduled-upload-status.json`. `auto-send on` lưu tập đang được phép ∩ đang chọn. Công cụ mới được phép sau đó ⟹ bỏ qua, ghi tên công cụ vào tệp trạng thái, tới khi chạy lại `on`.
+5. **Bỏ tự gửi** ở màn điều khiển, hoặc `auto-send off --state DIR`. Bỏ **luôn làm được**, kể cả khi mất mạng, đang dừng thu hay chờ xác nhận; chỉ **bật** mới cần cổng quyền thu cho qua. Bỏ khi lượt tự gửi còn trong hàng đợi hoặc chưa dùng quyền chạy ⟹ lượt đó bị hủy. Bỏ khi đang gửi ⟹ dừng trước lô kế, ngày đã nhận vẫn liệt kê.
+   - **Tạm dừng lịch** (`D25-27`): lịch chạy ⟹ không đọc, không gửi, ghi `paused`; `autoSend` còn nguyên. Bấm khi đang gửi thì cũng dừng trước lô kế.
+   - Ghi danh mới ⟹ mất `autoSend`. Hỏi lại phiên hay đổi `epoch` thì **không** mất: thông báo mới có cờ email đã được nhân viên xác nhận riêng trên web trước khi máy `ACTIVE` lại.
+6. **Dựng lại** sau 409, sau khi cờ đổi, hay chạy lại sau khi gắn lại bản cài (`rebind_required`) ⟹ giữ nguyên loại lượt và lời đồng ý, tính lại tập công cụ của lượt rồi so với tập đã đồng ý:
+   - ít hơn ⟹ bỏ công cụ bị rút, gửi tiếp;
+   - bằng ⟹ gửi tiếp, không hỏi;
+   - **nhiều hơn** ⟹ dừng với `consent_missing`, không gửi, app tạo lượt hỏi mới. Chỉ xảy ra ở lượt hỏi: người dùng đã chọn cả Codex và Claude nhưng lúc đồng ý phiên mới cho Codex. Lượt tự gửi không bao giờ có thêm công cụ, vì bị `autoSend.tools` chặn.
 7. **Tạo lịch** là nhóm đồng ý `SCHEDULE` ở mục _Quyền thay đổi máy_: _Có_ ⟹ tạo lịch 17:00 bằng `install_schedule.ps1`; _Không_ ⟹ xóa lịch; chỉ hiện sau ghi danh. Đây chỉ là lịch nhắc, **không** phải đồng ý gửi. Gỡ cài đặt đang xóa lịch sẵn, giữ nguyên.
 8. **Câu trong báo cáo HTML** dựng từ biên nhận, ghi sau khi lượt gửi kết thúc. Câu nói về email theo cờ của vé đã gửi, cùng nguồn dữ liệu với bảng tài khoản ở §6:
 
@@ -447,8 +461,10 @@ Hiện nay lịch 17:00 chỉ xếp một yêu cầu vào app khay, và lần n�
 | chưa ngày nào được nhận, hoặc báo cáo chỉ cập nhật tại máy | _Báo cáo này chưa được gửi đi_ |
 | nối thêm khi có ngày được nhận | cờ tắt: _Không gửi nội dung hội thoại, email hay hạn mức._ Cờ bật: _Có gửi email tài khoản AI. Không gửi nội dung hội thoại hay hạn mức._ |
 
+   _Ngày chưa_ = ngày lượt này **định gửi** trừ ngày được nhận; ngày đã gửi xong từ lượt trước không tính. Lượt dừng vì lỗi tạm thời (mã 6) vẫn có HTML mới, và nút _Xem báo cáo_ phải mở đúng bản này, không mở bản cũ đang ghi _Đã gửi_.
+
    Các câu cũ nói mọi số liệu chỉ ở máy, không tải lên (đầu trang, chân trang) phải bỏ hoặc đổi theo bảng này.
-9. **Thông báo cho nhân viên** ở màn ghi danh, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`: Tool đọc những kho lịch sử nào và ứng dụng nào ghi vào đó; trường nào được gửi, trường nào không; email tài khoản AI chỉ gửi khi nhân viên đã xác nhận thông báo có nói điều đó; Tool đổi cấu hình Claude, Antigravity thế nào; dừng thu, gỡ ghi danh, gỡ cài đặt làm gì.
+9. **Thông báo cho nhân viên** ở màn ghi danh, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`: Tool đọc những kho lịch sử nào và ứng dụng nào ghi vào đó; trường nào được gửi, trường nào không; email tài khoản AI **được đọc và lưu tại máy** trong mọi trường hợp, và chỉ được gửi khi nhân viên đã xác nhận thông báo có nói điều đó; Tool đổi cấu hình Claude, Antigravity thế nào; dừng thu, gỡ ghi danh, gỡ cài đặt làm gì.
 10. **Runbook IT** `docs/RUNBOOK-IT.md` (mới): đổi người giữ máy, gồm ca đổi cả tài khoản Windows (gỡ bản cũ bằng tài khoản cũ; không vào được thì xóa thư mục cài, xóa `%LOCALAPPDATA%\ai-collector-test` của hồ sơ cũ và thu hồi credential trên hệ thống); nhân viên bị khóa tạm rồi mở lại thì cấp mã ghi danh mới, số liệu trong lúc khóa vẫn được gửi bù tối đa 14 ngày, không muốn thu khoảng đó thì dừng thu rồi cho xác nhận lại; dừng thu; gỡ; thứ tự bật gửi email ở §7.
 
 ### 12.2. Ví dụ nghiệp vụ
@@ -456,12 +472,15 @@ Hiện nay lịch 17:00 chỉ xếp một yêu cầu vào app khay, và lần n�
 | VD | Mức | Cho | Khi | Thì |
 | --- | --- | --- | --- | --- |
 | VD-50 | C | đã bật tự gửi, `ACTIVE` xác minh 2 phút trước, máy chủ không gọi được | lịch chạy, đi qua `scheduled-run` | không thu, không HTML mới, mã 6 ra tới `scheduled-upload-status.json`; tệp trạng thái không đổi |
-| VD-51 | C | mốc đổi A → B ngay sau khi thu xong, lô bị 409. (a) đồng ý một lượt; (b) người dùng chọn Codex và Claude, lúc đồng ý phiên chỉ cho Codex, phiên mới cho thêm Claude; (c) như (b) nhưng là lượt tự gửi chỉ có Codex | gửi | (a) dựng lại, gửi, không hỏi lại; (b) dừng, không gửi, hỏi lại; (c) gửi tiếp Codex, không hỏi, không gửi Claude |
+| VD-51 | C | mốc đổi A → B ngay sau khi thu xong, lô bị 409. (a) đồng ý một lượt; (b) lượt hỏi, người dùng đã **chọn** Codex và Claude ở app, lúc đồng ý phiên chỉ cho Codex, phiên mới cho thêm Claude; (c) lượt tự gửi, `autoSend` chỉ có Codex, phiên mới cho thêm Claude | gửi | (a) dựng lại, gửi, không hỏi lại; (b) dừng với `consent_missing`, không gửi, app hiện lượt hỏi mới; (c) gửi tiếp Codex, không hỏi, không gửi Claude |
 | VD-52 | C | chưa bật tự gửi | lịch 17:00 chạy; người dùng chọn _Không_ | có hỏi; không đọc, không gửi. Bản nguồn: `awaiting_consent` |
-| VD-53 | C | đã bật tự gửi với Codex, không ai tick ô nào; phiên vừa cho thêm Claude | lịch kế; người dùng đồng ý Claude một lượt; lịch kế nữa | gửi Codex không hỏi, không chờ tick; hỏi riêng Claude, chưa mở lịch sử Claude trước khi đồng ý; lần sau **vẫn hỏi** Claude |
+| VD-52b | C | đã bật tự gửi với Codex; (a) mất mạng quá 15 phút, (b) máy đang `STOPPED` | bấm bỏ tự gửi; rồi máy có mạng, `ACTIVE` lại; lịch chạy | cả hai: `autoSend` mất ngay lúc bấm; lịch phải hỏi, không tự gửi |
+| VD-53 | C | đã bật tự gửi với Codex, không ai tick ô nào, app **đang có sẵn** một yêu cầu cập nhật chờ tick; phiên vừa cho thêm Claude, Claude **chưa đăng nhập** | lịch kế; rồi đăng nhập Claude, người dùng đồng ý Claude (a) một lượt, (b) có chọn ô tự gửi; lịch kế nữa | lịch kế: gửi Codex không hỏi, kết quả Codex có trong tệp trạng thái, yêu cầu cập nhật cũ vẫn chờ; có lượt hỏi riêng cho Claude, chưa mở lịch sử Claude. Lịch kế nữa: (a) **vẫn hỏi** Claude; (b) gửi cả Codex và Claude, không hỏi |
 | VD-53b | U | lời đồng ý đang chờ (hộp đang mở, yêu cầu ở hàng đợi, và quyền chạy đã cấp chưa dùng); ba ca riêng: chỉ `enrollmentId`, chỉ `epoch`, chỉ tập công cụ khác | dùng lời đồng ý | cả ba: không đọc, không gửi, hỏi lại |
 | VD-53c | C | đã bật tự gửi với Codex, cờ email tắt; công ty phát hành thông báo có cờ email, nhân viên xác nhận | lịch kế | tự gửi, `autoSend` còn nguyên, `epoch` mới. Ở Phần 3: có `accounts` |
-| VD-54 | C | (a) mọi ngày được nhận; (b) lô 1 nhận, lô 2 lỗi 503; (c) lỗi 503 ngay lô 1; (d) lô 1 nhận, có một ngày bị từ chối | mở HTML | đúng câu ở bảng §12.1; (b), (d) liệt kê đúng ngày đã nhận và ngày chưa |
+| VD-53d | C | lượt tự gửi (a) đang ở hàng đợi, (b) đã cấp quyền chạy, worker chưa nhận, (c) đã gửi xong lô 1 trong hai lô. Ở mỗi ca: người dùng bấm bỏ tự gửi; chạy lại với _Tạm dừng lịch_ | tiếp tục | (a), (b) không đọc, không gửi; (c) lô 2 không được gửi, `days` có ngày của lô 1. Sau khi bấm _Tiếp tục_: lịch kế tự gửi; sau khi bỏ: lịch kế hỏi |
+| VD-53e | U | lượt tự gửi {Codex} gặp `rebind_required`; app đang chọn cả Codex và Claude | chạy lại | quyền chạy mới vẫn là {Codex}, vẫn là lượt tự gửi |
+| VD-54 | C | 14 ngày cần gửi. (a) mọi ngày được nhận; (b) lô 1 nhận 7 ngày, lô 2 lỗi 503; (c) lỗi 503 ngay lô 1; (d) lô 1 nhận, có một ngày bị từ chối | mở HTML qua nút _Xem báo cáo_ | đúng câu ở bảng §12.1; (b), (d) liệt kê đúng ngày đã nhận và ngày chưa; (b), (c) mở bản mới, không mở bản của lượt trước |
 | VD-55 | U + W | nhóm `SCHEDULE`: _Có_; _Không_; _Không_ rồi _Có_; chưa ghi danh | trả lời ở màn điều khiển | có lịch; không còn lịch; có lịch; dòng mờ kèm lý do. Trả lời _Có_ **không** làm `autoSend` đổi |
 | VD-56 | E | máy thử, dữ liệu biết trước; `E` và `F` có đề nghị `G4` từ dữ liệu hãng đủ bao phủ | ghi danh → xác nhận → gửi → gửi lại → dừng → bật lại → đổi người giữ (lịch sử gốc của người cũ còn trên máy) → người mới cập nhật → gỡ | số ở máy chủ khớp Tool từng ngày; đề nghị của `E` đổi ngay khi gửi, của `F` còn nguyên; gửi lại không tăng; dừng thu có hiệu lực trong 5 phút khi app mở và có mạng, chậm nhất 15 phút khi không; người mới không có ngày nào trước mốc ghi danh của họ; gỡ không để lại credential |
 
@@ -470,9 +489,11 @@ Hiện nay lịch 17:00 chỉ xếp một yêu cầu vào app khay, và lần n�
 | MUT | Đột biến | Phải đỏ |
 | --- | --- | --- |
 | MUT-30 | hỏi lại sau mọi 409 / không kiểm tập công cụ sau 409 / so tập công cụ của phiên thay cho của lượt | VD-51(a) / VD-51(b) / VD-51(c) |
-| MUT-31 | đồng ý một lượt cũng thêm công cụ vào `autoSend` / tự gửi cả công cụ ngoài `tools` / trả lời _Có_ cho lịch cũng bật tự gửi | VD-53 / VD-53 / VD-55 |
-| MUT-32 | bỏ so `enrollmentId` / `epoch` / tập công cụ của lời đồng ý đang chờ | VD-53b, từng ca |
+| MUT-31 | đồng ý một lượt cũng thêm công cụ vào `autoSend` / tự gửi cả công cụ ngoài `tools` / trả lời _Có_ cho lịch cũng bật tự gửi / chọn ô tự gửi thì ghi đè `tools` cũ | VD-53(a) / VD-53 / VD-55 / VD-53(b) |
+| MUT-32 | bỏ so `enrollmentId` / `epoch` / tập công cụ của lời đồng ý đang chờ | VD-53b / VD-53b / VD-53b |
+| MUT-35 | bỏ tự gửi đòi qua cổng quyền thu / worker nhận quyền không xem `autoSend` còn hay mất / không kiểm lại trước lô kế / tạm dừng không chặn lịch | VD-52b / VD-53d(b) / VD-53d(c) / VD-53d |
+| MUT-36 | gộp lượt tự gửi vào yêu cầu đang chờ / đòi mọi công cụ được phép sẵn sàng / chạy lại sau gắn bản cài lấy toàn bộ công cụ đang chọn | VD-53 / VD-53 / VD-53e |
 | MUT-33 | bản nguồn chưa có `autoSend` vẫn gửi / đổi `epoch` thì xóa `autoSend` | VD-52 / VD-53c |
 | MUT-34 | ghi _đã gửi_ khi chưa ngày nào được nhận / bỏ ngày bị từ chối khỏi câu _một phần_ | VD-54(c) / VD-54(d) |
 
-VD-50 → VD-54, VD-56 lấy từ VD-6, 12f(c)(d)(e), 17, 18, 18b, 19, 25 của `SPEC-5A`; MUT-30 → MUT-32 từ MUT-10i ba vế cuối, 18, 18b. VD-53c, VD-54(d), VD-55, MUT-33, MUT-34 là phần thêm khi gộp.
+VD-50 → VD-54, VD-56 lấy từ VD-6, 12f(c)(d)(e), 17, 18, 18b, 19, 25 của `SPEC-5A`; MUT-30 → MUT-32 từ MUT-10i ba vế cuối, 18, 18b. VD-52b, 53c, 53d, 53e, 54(d), 55, MUT-33 → MUT-36 là phần thêm khi gộp và sau lượt soát ([egm/10](egm/10-review-lich-tu-gui-1.0-opus-2026-12-25.md)).

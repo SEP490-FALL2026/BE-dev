@@ -595,5 +595,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-24 | Codex hết credit thì ai làm thay | Cho Opus làm thay phần việc đang chờ của Codex; Codex có credit lại thì quay về Codex |
 | D25-25 | 5B: danh sách tài khoản ở hai GET số liệu máy, trả đủ hay đặt trần | **Trả đủ**, không đặt trần |
 | D25-26 | Cách giao phần còn lại của Đợt 5 | **Một SPEC, một PLAN, một prompt**, Neon làm liền máy chủ 5B → lịch tự gửi → Tool 5B, không dừng chờ review giữa các phần |
+| D25-27 | Tool: đã bật tự gửi mà bấm _Tạm dừng lịch_ | Lịch 17:00 **không gửi**; bấm _Tiếp tục_ là tự gửi lại, không phải chọn lại |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

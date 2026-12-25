@@ -6,11 +6,11 @@
 2. **Tool tự gửi:** nhân viên chọn một lần, từ đó Tool tự gửi hằng ngày theo lịch.
 3. **Tool gửi kèm tài khoản AI:** chỉ sau khi nhân viên xác nhận thông báo có nói gửi email. Không chắc lượt nào của ai thì để chưa gắn: gắn sai có thể làm nhân viên bị thu hồi seat oan, để trống thì không.
 
-**Thứ tự ưu tiên:** luật nghiệp vụ theo `SPEC-DOT-5.md` **1.0**; cách làm theo prompt này rồi `PLAN-DOT-5.md` **1.0**; sau cùng là skill. Ba tệp cùng thư mục `docs/reviews/packages/d5b-tai-khoan-ai-2026-12-25/` trên `origin/dev` của repo BE.
+**Thứ tự ưu tiên:** luật nghiệp vụ theo `SPEC-DOT-5.md` **1.1**; cách làm theo prompt này rồi `PLAN-DOT-5.md` **1.1**; sau cùng là skill. Ba tệp cùng thư mục `docs/reviews/packages/d5b-tai-khoan-ai-2026-12-25/` trên `origin/dev` của repo BE.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- Hai tệp trên ở `origin/dev` ghi đúng bản **1.0**.
+- Hai tệp trên ở `origin/dev` ghi đúng bản **1.1**.
 - R9 của Tool đã commit xong trên `feat/5a-t2-delivery`, cây làm việc sạch.
 - Phần 1: nhánh mới `feat/5b-b-account-usage` từ `origin/dev`, worktree `D:/FPT/FALL2026/worktrees/be-5b-b`. Phần 2 và 3: worktree `D:/FPT/FALL2026/worktrees/tool-5a`. Không làm trong thư mục BE chính.
 
@@ -30,7 +30,7 @@ Chỗ dễ sai nhất:
 2. **Không sửa điều kiện của câu gộp ngày.** Phần chưa gắn tăng bằng câu riêng (VD-8e), cột lưu là phần **đã gắn** (VD-8h).
 3. **Luật xếp nhóm chỉ viết một lần** (`accountGroupOf`), và mọi nơi dùng danh sách _người được tính_, không dùng riêng _chủ tài khoản_ (VD-14f).
 4. **Email chỉ có ở hai GET số liệu và báo cáo HTML trên máy.** Không ở log, audit, bằng chứng đề nghị, thông báo lỗi, checkpoint, tệp trạng thái.
-5. **Lời đồng ý gắn với đúng lượt** (VD-53b): kiểm lại cả lúc worker nhận quyền chạy, không chỉ lúc bấm.
+5. **Lời đồng ý gắn với đúng lượt** (VD-53b, 53d): kiểm lại lúc worker nhận quyền chạy và trước mỗi lô. Nhân viên bỏ tự gửi hay tạm dừng thì phải dừng thật, kể cả khi mất mạng (VD-52b).
 6. **Mỗi lần đọc tài khoản Codex đều phải ghi lại, kể cả khi lượt thăm dò bị bỏ hay thiếu email** (VD-33c, 33h).
 7. **Chưa có cờ xác nhận thì không mở sổ tài khoản, không tra email** (VD-30, 30b).
 8. **Test của Tool đi đường thật** qua `desktop_worker.upload_main` và `scheduled-run`. Ở T2, test gọi tắt `upload()` nên không thấy lỗi: nhân viên xác nhận lại giữa lượt thì cả lượt hỏng.
@@ -50,7 +50,7 @@ Test không được ghi vào `C:/Users/Asus/.claude`. Không gọi máy chủ t
 
 ## Luật cứng
 
-1. Làm đúng SPEC-DOT-5 1.0. Ghi `GAP-n` vào bảng GAP của tệp PROGRESS của phần đang làm (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng SPEC-DOT-5 1.1. Ghi `GAP-n` vào bảng GAP của tệp PROGRESS của phần đang làm (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

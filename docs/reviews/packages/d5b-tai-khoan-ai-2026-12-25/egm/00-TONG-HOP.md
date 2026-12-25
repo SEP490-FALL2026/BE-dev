@@ -211,4 +211,24 @@ Owner muốn một SPEC, một PLAN cho mọi việc còn lại của Đợt 5. 
 | `PLAN-5B.md`, `PLAN-5B-T.md` | `PLAN-DOT-5.md` Phần 1, Phần 3; Phần 2 viết mới |
 | `PROMPT-5B-B.md`, `PROMPT-5B-T.md` | `PROMPT-DOT-5.md` |
 
-§12 và Phần 2 của PLAN phiên chính viết theo mã `98e45fe` và tự kiểm; chưa có lượt EGM riêng cho bản viết lại (luật gốc đã qua EGM của `SPEC-5A`).
+§12 và Phần 2 của PLAN phiên chính viết theo mã `98e45fe` (luật gốc đã qua EGM của `SPEC-5A`), soát độc lập ở mục dưới.
+
+## Soát độc lập phần lịch, tự gửi trên bản 1.0 (10)
+
+Opus `medium` thay Codex. 2 Critical, 8 Required; phiên chính kiểm trên mã `98e45fe`, nhận cả mười. Xử lý ở SPEC 1.1, PLAN 1.1.
+
+| Mã | Xử lý |
+| --- | --- |
+| LX-1 | Bỏ tự gửi không đi qua cổng quyền thu, làm được cả khi mất mạng. VD-52b |
+| LX-2 | Định nghĩa phép so cho từng loại lượt; lượt tự gửi còn xem `autoSend`. Bỏ giữa lượt thì dừng trước lô kế. VD-53d |
+| LX-3, LX-4 | Ô chờ riêng, tự duyệt ở `tick()`, dấu `scheduled` đi trọn đường, tệp trạng thái theo yêu cầu của lịch |
+| LX-5 | Chỉ đòi công cụ của lượt sẵn sàng. VD-53 |
+| LX-6 | Chép lại định nghĩa tập công cụ của lượt; truyền công cụ người dùng đã chọn, không phải tập đã lọc. VD-51(b) |
+| LX-7 | Chọn ô tự gửi thì hợp với `tools` cũ. VD-53(b) |
+| LX-8 | Chạy lại sau khi gắn bản cài giữ nguyên lời đồng ý. VD-53e |
+| LX-9 | Thêm danh sách ngày định gửi; mã 6 thì app nhận báo cáo mới. VD-54 |
+| LX-10 | Thêm câu email được đọc và lưu tại máy; thêm màn ghi danh vào L4 |
+| Nút _Tạm dừng lịch_ | Owner chọn: tạm dừng thì không tự gửi (`D25-27`) |
+| Bản nguồn, công cụ mới | Bỏ qua và ghi vào tệp trạng thái, theo đúng hướng _không hỏi được thì không gửi_ của khoản 4 |
+
+Chưa soát lại bản 1.1.

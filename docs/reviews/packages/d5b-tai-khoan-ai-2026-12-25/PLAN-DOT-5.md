@@ -1,10 +1,10 @@
-# PLAN phần còn lại của Đợt 5 — bản 1.0 — 25/12/2026
+# PLAN phần còn lại của Đợt 5 — bản 1.1 — 25/12/2026
 
 > **Cho coder (Neon):** làm liền một mạch **Phần 1 → Phần 2 → Phần 3**, từng task theo thứ tự, dùng skill `executing-plans` và `test-driven-development`. Mỗi bước có ô `- [ ]`. Tới **Điểm dừng** thì chạy đủ lệnh ở đó, xanh mới đi tiếp. Không phải chờ review giữa các phần.
 
 **Mục tiêu:** Tool tự gửi số liệu hằng ngày kèm tài khoản AI đã dùng; máy chủ không để ngày dùng bằng tài khoản ngoài công ty giữ seat nữa.
 
-**SPEC duy nhất:** [SPEC-DOT-5.md](SPEC-DOT-5.md) 1.0. PLAN nói làm ở đâu, SPEC nói đúng là gì; khác nhau thì theo SPEC. SPEC-5A chỉ để tra phần 5A đã làm xong.
+**SPEC duy nhất:** [SPEC-DOT-5.md](SPEC-DOT-5.md) 1.1. PLAN nói làm ở đâu, SPEC nói đúng là gì; khác nhau thì theo SPEC. SPEC-5A chỉ để tra phần 5A đã làm xong.
 
 | Phần | Việc | Repo, nhánh | Task |
 | --- | --- | --- | --- |
@@ -373,50 +373,67 @@ class AutoSend:
     agreed_at: str
     tools: frozenset[str]
 def read_auto_send(state_dir) -> AutoSend | None: ...
-def set_auto_send(state_dir, runtime_dir, tools, *, ticket, now=None) -> bool: ...   # tools=None: bỏ; False khi cổng từ chối
+def enable_auto_send(state_dir, runtime_dir, tools, *, ticket, now=None) -> bool: ...   # hợp với tools cũ; False khi cổng từ chối
+def disable_auto_send(state_dir, runtime_dir, enrollment_id) -> bool: ...                # chỉ cần khóa và đúng ghi danh
 ```
 
 - [ ] Test đỏ: lưu rồi đọc lại; bỏ; ghi danh mới thì mất; `epoch` đổi thì còn (phần trạng thái của VD-53c); giá trị sai kiểu đọc ra `None`. Trạng thái đang có sẵn khóa `autoSend` (`enrollment.py` đặt `None`), test `test_VD_1g_a_…` giữ nguyên.
-- [ ] `set_auto_send` ghi trong `guarded_write` với vé của lượt, không đổi khóa nào khác.
-- [ ] MUT-33 vế 2.
+- [ ] `enable_auto_send` ghi trong `guarded_write` với vé của lượt. `disable_auto_send` **không** qua cổng: `check_cached` từ chối mọi trạng thái khác `ACTIVE` và khi mất mạng quá 15 phút, nên dùng `state_lock` cùng `may_record`. Cả hai không đổi khóa nào khác.
+- [ ] Phần trạng thái của VD-52b. MUT-33 vế 2; MUT-31 vế 4; MUT-35 vế 1.
 - [ ] Commit `feat(5b-l1): store the daily auto-send choice`.
 
 ### L2. Lời đồng ý gắn với đúng lượt
 
 **Tệp:** sửa `A/desktop_requests.py` (`RunGate`, `ControlBroker`, `authorized_worker_main`), `A/desktop.py`, `A/desktop_panel.py`; thêm ca vào `tests/test_auto_send.py`.
 
-**Giao:** mỗi yêu cầu gửi và mỗi quyền chạy (`issue_grant`) mang `enrollment_id`, `epoch`, `tools`; hàm `request_still_valid(root, enrollment_id, epoch, tools) -> bool` dùng ở **cả ba** nơi: lúc bấm đồng ý, lúc tới lượt trong hàng đợi, lúc `consume`.
+**Giao:**
 
-- [ ] Test đỏ: VD-53b, ba ca nhân ba nơi. Hiện `consume` chỉ kiểm `enrollment_id` và `ACTIVE`.
-- [ ] Hộp xác nhận thêm ô _Từ nay tự gửi hằng ngày_, mặc định không chọn. Chọn ⟹ gọi `set_auto_send` sau khi đồng ý. Màn điều khiển có dòng trạng thái tự gửi và nút bỏ.
-- [ ] MUT-32; MUT-31 vế 1.
+```python
+@dataclass(frozen=True)
+class RunConsent:                       # đi cùng yêu cầu, quyền chạy và lượt chạy lại
+    enrollment_id: str
+    epoch: str
+    tools: frozenset[str]               # tập công cụ của lượt lúc đồng ý
+    scheduled: bool                     # True: lượt tự gửi
+def tools_of_run(root, *, scheduled: bool) -> frozenset[str]: ...      # SPEC §12.1, định nghĩa đầu mục
+def consent_still_valid(root, consent: RunConsent) -> bool: ...        # khoản 1; lượt tự gửi còn xem autoSend và tạm dừng
+```
+
+- [ ] Test đỏ: VD-53b, ba ca nhân ba nơi (lúc bấm, trong hàng đợi, lúc `consume`). Hiện `consume` chỉ kiểm `enrollment_id` và `ACTIVE`.
+- [ ] Hộp xác nhận thêm ô _Từ nay tự gửi hằng ngày_, mặc định không chọn. Chọn ⟹ gọi `enable_auto_send` sau khi đồng ý. Màn điều khiển có dòng trạng thái tự gửi và nút bỏ, bấm được ở mọi trạng thái của máy.
+- [ ] Đường chạy lại trong `_finish_run` (`rebind_required`) hiện cấp quyền với `enabled_agents=list(self.agents)`: giữ nguyên `RunConsent`, gọi `consent_still_valid` trước khi cấp. VD-53e.
+- [ ] MUT-32; MUT-31 vế 1; MUT-36 vế 3.
 - [ ] Commit `feat(5b-l2): bind consent to enrollment, epoch and tools`.
 
 ### L3. Lịch chạy và dựng lại
 
-**Tệp:** sửa `A/desktop_cli.py` và `A/__main__.py` (`scheduled-run`), `A/desktop.py` (yêu cầu từ lịch), `A/be_uploader.py`, `A/desktop_worker.py` (tập công cụ của lượt), `A/desktop_panel.py` (dòng `SCHEDULE`), `scripts/scheduled_upload.ps1`, `scripts/install_schedule.ps1`; `tests/test_schedule.py`, `tests/test_auto_send.py`.
+**Tệp:** sửa `A/desktop_cli.py` và `A/__main__.py` (`scheduled-run`), `A/desktop_requests.py` (`request_main`, `_dispatch`, `enqueue`, `RunGate`, `_persist`), `A/desktop.py` (`tick`, `_ready`, `_approve`, `_finish_run`), `A/desktop_accounts.py` (sẵn sàng theo tập công cụ), `A/be_uploader.py`, `A/desktop_worker.py`, `A/desktop_panel.py` (dòng `SCHEDULE`), `scripts/scheduled_upload.ps1`, `scripts/install_schedule.ps1`; `tests/test_schedule.py`, `tests/test_auto_send.py`.
 
-- [ ] Test đỏ mức C, đi qua `scheduled-run` thật với `FakeBe`: VD-50, 51, 52, 53, 53c.
-- [ ] Yêu cầu từ lịch mang dấu `scheduled`. Có `autoSend` ⟹ cấp quyền chạy cho phần công cụ đã đồng ý, không hiện hộp; phần công cụ mới thành **một yêu cầu riêng** có hỏi.
-- [ ] `RunGate.approve` hiện đòi đủ ba ô tick của người dùng (`checks`): thêm đường duyệt riêng cho lượt tự gửi, bỏ `checks` nhưng vẫn đòi `_ready()`; worker vẫn chạy `guarded_accounts_check`. Lượt người dùng tự bấm giữ nguyên ba ô.
-- [ ] `desktop_worker.upload_main` nhận tập công cụ của lượt và truyền tới `upload`, kể cả khi dựng lại. Luật ở SPEC §12.1 khoản 6; test R9 của T-01 giữ nguyên kỳ vọng.
+- [ ] Test đỏ mức C, đi qua `scheduled-run` thật với `FakeBe`: VD-50, 51, 52, 52b, 53, 53c, 53d.
+- [ ] **Dấu `scheduled`** đi trọn đường: `_scheduled_run` → `request_main` → RPC `request` → `enqueue` → `RunGate` → quyền chạy → worker. Hôm nay RPC chỉ mang `kind`, `state`.
+- [ ] **Ô chờ riêng** cho lượt tự gửi trong `RunGate`: không gộp với `pending`, chạy trước, không đụng `consent_id` hay ô tick của yêu cầu đang chờ hỏi. App vừa mở là gọi `_request()`, và cứ 15 phút lại có một yêu cầu, nên gần như luôn gặp ca này.
+- [ ] **Tự duyệt:** `tick()` duyệt lượt tự gửi khi không có lượt nào đang chạy, `consent_still_valid` đúng và công cụ **của lượt** sẵn sàng. `_ready()` hôm nay đòi mọi công cụ được phép: thêm tham số tập công cụ, `accounts_ready` tính trên tập đó. Worker vẫn chạy `guarded_accounts_check`. Lượt người dùng tự bấm giữ nguyên ba ô tick.
+- [ ] **Tệp trạng thái** theo yêu cầu của lịch: `latest_upload` không được chuyển sang lượt hỏi thêm cho công cụ mới. `_finish_run` tạo lại yêu cầu sau lỗi tài khoản thì giữ `RunConsent`.
+- [ ] **Tập công cụ khi dựng lại:** lượt hỏi truyền cho `upload` công cụ người dùng **đã chọn ở app**, không phải tập đã lọc theo phiên; lượt tự gửi truyền `autoSend.tools`. Hôm nay app và worker lọc trước theo phiên nên công cụ mới không bao giờ lộ ra và `consent_missing` không xảy ra. Thu thập lần đầu vẫn chỉ đọc tập đã đồng ý. `consent_missing` ⟹ `_finish_run` tạo lượt hỏi mới.
+- [ ] `_post_batch` hỏi lại `consent_still_valid` trước mỗi lô, cùng chỗ với cổng quyền thu; sai ⟹ dừng với `consent_missing`, giữ `days` đã nhận.
 - [ ] Nhóm `SCHEDULE`: nối `panel_action` tới `answer_consent`, tạo lịch bằng `install_schedule.ps1`, xóa bằng đúng phép kiểm chủ sở hữu mà `desktop_uninstall.py` đang dùng. VD-55; ca W do Owner chạy.
-- [ ] MUT-30; MUT-31 vế 2, 3; MUT-33 vế 1.
+- [ ] MUT-30; MUT-31 vế 2, 3; MUT-33 vế 1; MUT-35 vế 2, 3, 4; MUT-36 vế 1, 2.
 - [ ] Commit `feat(5b-l3): send daily without asking again once agreed`.
 
 ### L4. Câu chữ, hướng dẫn, đóng gói
 
-**Tệp:** sửa `A/report_html.py`, `A/desktop_worker.py`, `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`; tạo `docs/RUNBOOK-IT.md`, `tests/test_send_statement.py`.
+**Tệp:** sửa `A/report_html.py`, `A/desktop_worker.py`, `A/be_uploader.py`, `A/desktop_panel.py` (màn ghi danh), `USER_GUIDE_VI.md`, `WINDOWS-APP-VI.md`, `QUICKSTART-TEST.md`; tạo `docs/RUNBOOK-IT.md`, `tests/test_send_statement.py`.
 
-**Giao:** `send_statement(sent_days, unsent_days, tools, *, account_identity: bool) -> str`; `upload(..., on_days_accepted=None)` gọi sau mỗi lô được nhận với đúng các mục ngày đã gửi có kết quả `ACCEPTED` hoặc `UNCHANGED`. Phần 3 (U6, U8) dùng lại cả hai, không tạo đường thứ hai.
+**Giao:** `send_statement(sent_days, unsent_days, tools, *, account_identity: bool) -> str`; `upload(..., on_days_accepted=None)` gọi sau mỗi lô được nhận với đúng các mục ngày đã gửi có kết quả `ACCEPTED` hoặc `UNCHANGED`. `upload(..., on_days_planned=None)` gọi với danh sách ngày định gửi, trước POST đầu tiên và sau mỗi lần dựng lại. Phần 3 (U6, U8) dùng lại cả ba, không tạo đường thứ hai.
 
-- [ ] Test đỏ mức C: VD-54, cả bốn ca. Phần 2 luôn truyền `account_identity=False`.
+- [ ] Test đỏ mức C: VD-54, cả bốn ca, mở báo cáo qua `report_to_open()`. Phần 2 luôn truyền `account_identity=False`.
+- [ ] App chỉ nhận báo cáo mới khi worker trả mã 0 hoặc 7; mã khác đi `_failure` và nút _Xem báo cáo_ mở bản cũ. Mã 6 kèm báo cáo hợp lệ ⟹ nhận báo cáo, vẫn giữ trạng thái lỗi.
 - [ ] Bỏ hoặc đổi các câu _không tải lên, không gửi đi_, _Chỉ lưu trên máy_, _tạo cục bộ, không tải lên_ theo bảng ở SPEC §12.1.
 - [ ] Viết hướng dẫn và runbook theo SPEC §12.1 khoản 9, 10.
 - [ ] MUT-34.
 - [ ] Commit `feat(5b-l4): say what was sent, add the IT runbook`.
 
-> **Điểm dừng 2.1** (sau L4): toàn bộ `unittest`, `compileall`; đóng gói bằng `python scripts/build_desktop.py`, đặt `AI_COLLECTOR_DESKTOP_ZIP` trỏ tới ZIP vừa tạo rồi chạy hai bộ test bản EXE; MUT-30 → MUT-34; test cũ của T2 và R9 không sửa kỳ vọng. Viết `be-integration/PROGRESS-DOT-5-TOOL.md`. Xanh thì sang Phần 3.
+> **Điểm dừng 2.1** (sau L4): toàn bộ `unittest`, `compileall`; đóng gói bằng `python scripts/build_desktop.py`, đặt `AI_COLLECTOR_DESKTOP_ZIP` trỏ tới ZIP vừa tạo rồi chạy hai bộ test bản EXE; MUT-30 → MUT-36; test cũ của T2 và R9 không sửa kỳ vọng. Viết `be-integration/PROGRESS-DOT-5-TOOL.md`. Xanh thì sang Phần 3.
 
 ## Phần 3. Tool: tài khoản AI
 
