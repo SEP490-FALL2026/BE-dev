@@ -38,7 +38,7 @@
 
 ## Việc trước merge
 
-1. Owner đã chọn (D13-80 → D13-82): Neon sửa R-1, R-2 (setup bài flows), R-3 (32 dòng), R-4 theo [`PROMPT-NEON-1.1.md`](PROMPT-NEON-1.1.md); CI + nightly 6/6 xanh lại; điều phối review lại.
+1. Owner đã chọn (D13-80 → D13-82): Neon sửa R-1, R-2 (setup bài flows), R-3 (32 dòng), R-4 theo `PROMPT-NEON-1.1.md` (đã dọn, còn trong lịch sử Git); CI + nightly 6/6 xanh lại; điều phối review lại.
 2. Merge Phần 1 vào `dev` ⟹ Owner merge `dev` → `main` (A1 + A2 lên VPS).
 3. Kiểm VPS chỉ đọc (SPEC dọn code §5/§10: 30 cột 0 dòng theo vị từ, `pg_proc` không còn hàm khác đọc cột chết) ⟹ merge pha B ⟹ deploy B.
 

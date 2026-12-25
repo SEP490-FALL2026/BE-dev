@@ -10,7 +10,7 @@
   `test:flows` 11/11 suite; `seed:local` DB trống exit 0. Chi tiết: [AUDIT.md](AUDIT.md).
 - **Owner đọc:** phần đầu [OVERNIGHT-DECISIONS.md](OVERNIGHT-DECISIONS.md) (59 điểm Chờ Owner, 20 lệch BRD/nghi lỗi BE, breaking FE, demo/deploy).
 - **Tài liệu API FE:** Docs `main` `94f8b68`, `a643633`, `ae7f00a` (chưa push) — mô tả BE `69ce5f09`; `--check` 0 vấn đề.
-- **Việc kế tiếp:** Owner duyệt [PROMPT-4-5-DRAFT.md](PROMPT-4-5-DRAFT.md) (4a audit Fable trên bản code cuối, 4b Sonnet FIX, 5 thông
+- **Việc kế tiếp:** Owner duyệt `PROMPT-4-5-DRAFT.md` (đã dọn, còn trong lịch sử Git) (4a audit Fable trên bản code cuối, 4b Sonnet FIX, 5 thông
   báo/lỗi/email) và trả lời bảng Chờ Owner; Owner push/merge/deploy (VPS drop DB ⟹ chuỗi `seed.sh` ở OVERNIGHT §4 Demo và deploy).
 - **Môi trường test local:** Docker `slm-test-db` 35432, `slm-test-db-b` 35433 (có DB `slm_z2_local` đã seed), `slm-test-db-c` 35434 (tmpfs,
   dựng lại bằng `make-test-db.sh` trong scratchpad chat 122 hoặc `.github/actions/test-database`), `redis-server`, `slm-z2-s3` (SeaweedFS
@@ -83,7 +83,7 @@ POLICY-SEED-DRAFT, **PROMPT-3-NIGHT.md**, SONNET-PROMPTS, file này), `packages/
 
 ## 4. Đang chạy — prompt 3 (SPEC feedback FE v2.1) trên `feat/fe-feedback`
 
-- Prompt ở [PROMPT-3-NIGHT.md](PROMPT-3-NIGHT.md) (+ bổ sung qua tin nhắn: CT-1.L logo; luật gom Optional một file). Thêm gói `AUDIT-MF23`
+- Prompt ở `PROMPT-3-NIGHT.md` (đã dọn, còn trong lịch sử Git) (+ bổ sung qua tin nhắn: CT-1.L logo; luật gom Optional một file). Thêm gói `AUDIT-MF23`
   sau IN-1 (D-78, D-122a, phạm vi IT Admin ở IN-1).
 - **Đợt review** (PLAN §2): **B1** FX-1, FX-2, RQ-1, RQ-2, RQ-3, XY-1, CT-1 (`dc879586..a4e31ff5`) — **đã review**, 3 file chưa track trong
   worktree: `packages/fe-feedback-2026-11-11/AUDIT-P3-B1-A.md` (tiền/VND/01-01), `-B.md` (Request), `-C.md` (danh mục/logo). Đã gửi chat 81 gói

@@ -1,6 +1,6 @@
 # PLAN Đợt 6
 
-- **Bản:** 0.6 (24/12/2026), theo `SPEC-D6.md` 0.5. Chỉ gồm lát A–D; lát E–L có PLAN riêng sau khi có SPEC riêng. **Chưa chạy EGM.** Tên tệp và số đếm lấy ở `origin/dev` `e0697122b`; `d8efbccec` chỉ thêm bản sửa seed và tài liệu.
+- **Bản:** 0.7 (25/12/2026), theo [SPEC-D6.md](SPEC-D6.md) 0.8. Chỉ gồm lát A–D; các lát E–L, T có SPEC và PLAN riêng. **Chưa chạy EGM.** Tên tệp và số đếm lấy ở `origin/dev` `f40d30661`.
 
 ## 0. Soát lại trước khi giao (điều phối)
 
@@ -31,7 +31,7 @@ git grep -nE "provisioningTaskComplete|purchaseInvoice(Submit|Preview)|subscript
 
 ## 1a. Ai làm lát nào, theo thứ tự nào
 
-**Bắt đầu khi** Đợt 5 (Tool R4, T2, T3, lượt chạy toàn luồng), gói khẩn cấp và AI Gói 4 đều xong (`D24-50`).
+**Bắt đầu khi** cả bốn phần Đợt 5 xong (`D24-50`). Gói khẩn cấp đã vào `dev` (#321). AI Gói 4 chưa vào `dev`: chỉ chặn H2 và K, không chặn các lát khác.
 
 Chia theo **vùng tệp** để hai người không sửa cùng tệp cùng lúc. Trong một cột làm nối tiếp từ trên xuống.
 
@@ -40,19 +40,19 @@ Chia theo **vùng tệp** để hai người không sửa cùng tệp cùng lúc
 | 1 | G (thu hồi, gia hạn) | F (tiền) |
 | 2 | I1 → I3 (workspace) | H (hóa đơn) |
 | 3 | A (tách API cấp, thu hồi) | J (luồng phụ), rồi B (tách API hóa đơn) |
-| 4 | C (tách API thuê bao, gia hạn) | I4 → I7 (số liệu dùng), K (AI) |
-| 5 | E (dọn code, DB) | D (Swagger), L (seed, test) |
+| 4 | C (tách API thuê bao, gia hạn) | I4, I6, I7 (số liệu dùng), K (AI) |
+| 5 | E (dọn code, DB) | D (Swagger), L (seed, test), T (Tool) |
 
 - G và F chạy song song được, trừ `requests/grant/seat-release.service.ts`: chỉ F sửa tệp này.
 - G trước A: cả hai sửa `revocation-completion/`. I1 trước A: cả hai sửa đường cấp seat.
 - L1 (ngày cứng trong test) làm bất cứ lúc nào trước 01/01/2027.
-- I4 chờ Tool bản T2 phát hành. K chờ AI Gói 4 vào `dev`.
+- I4 chờ Tool bản T2 phát hành. K chờ AI Gói 4 vào `dev`. T ở repo Tool-SEP, không đụng tệp của lát nào khác; Neon chen vào lúc phải chờ.
 
 **Hai đường vào `dev`:** F, G, H, I, J, K, L vào thẳng `dev`, vì không xóa route FE đang gọi. A, B, C, D và E1 gom ở `int/d6`, chờ FE đổi xong mới vào `dev`. Mỗi lần có lát mới vào `dev` thì `int/d6` gộp `dev`.
 
-## 1b. Trần của gate (đo ở `e0697122b`)
+## 1b. Trần của gate (đo ở `f40d30661`)
 
-Mỗi thư mục tối đa **25 tệp**, tính cả spec (`capability-graph`). Năm thư mục đã đúng 25: `licensing/provisioning/`, `licensing/provisioning/tasks/`, `requests/purchase-invoice/`, `catalog/subscription/`, `licensing/subscription-renewal/` ⟹ **không thêm tệp thẳng vào các thư mục này**; đặt vào thư mục con như bảng dưới. Tệp `src` tối đa 500 dòng code, hàm 60 dòng, `complexity` 12; spec unit 400 dòng; `test/support` 400 dòng; spec http / integration 800 dòng. Không thêm mục vào `eslint-suppressions.json`. Nhánh Bảo có thể đổi các số này ⟹ đo lại ở mục 0.
+Mỗi thư mục tối đa **25 tệp**, tính cả spec (`capability-graph`). Trong vùng A–D các thư mục đã đúng 25: `licensing/{provisioning,provisioning/tasks,subscription-renewal,assignment,public}/`, `catalog/{subscription,public,contract}/`, `requests/purchase-invoice/` ⟹ **không thêm tệp thẳng vào các thư mục này**; đặt vào thư mục con như bảng dưới. Tệp `src` tối đa 500 dòng code, hàm 60 dòng, `complexity` 12; spec unit 400 dòng; `test/support` 400 dòng; spec http / integration 800 dòng. Không thêm mục vào `eslint-suppressions.json`. Đợt 5 và các lát trước có thể đổi các số này ⟹ đo lại ở mục 0.
 
 ## 2. Lát A
 
@@ -104,7 +104,7 @@ Commit: (1) A0; (2) A1–A6 kèm test mới; (3) A7; (4) A8; (5) A9 và tệp si
 | C1b  | `catalog/subscription/subscription.dto.ts`, `subscription.service.ts` (xóa nhánh `planId`), `subscription-lines.service.ts` (`declare`), policy, errors, http-errors                                                                                           |
 | C1c  | Seed `catalog.steps.ts` (`subscriptionBody`), test khoảng 35 tệp qua helper chung                                                                                                                                                                              |
 | C2   | `subscription-change.service.ts`, `subscription-change-guard.service.ts`, `pool/subscription-pool.service.ts`, `subscription.policy.ts`, `subscription.repo.ts`, controller, DTO; route `workspace-change`; xóa nhánh chết theo SPEC C2 thành **commit riêng** |
-| C2b  | `test/integration`: test `subscription-renewal-legacy-outcome` nhánh Bảo thêm sẽ gọi route C4 xóa ⟹ xử lý cùng C4                                                                                                                                              |
+| C2b  | Đang gọi route C4 sẽ xóa: `subscription-renewal-legacy-outcome.integration-spec.ts`, `year-start-in-place-switch.integration-spec.ts` (dòng 311), `test/support/renewal-harness.ts` ⟹ xử lý cùng C4                                                                                                                                              |
 | C3   | `subscription-renewal.dto.ts`, `subscription-renewals.controller.ts`; `record/renewal-record.service.ts` (`check`: hủy nhiều dòng, `D24-1`), chi tiết lỗi ở `renewal-record.policy.ts`; seed `renewals.steps.ts`; 13 tệp test                                                                                                                                                    |
 | C4   | Xóa route `outcome`; test http liên quan                                                                                                                                                                                                                       |
 | C5   | Manifest, mã lỗi mẫu, README `catalog`, `licensing`                                                                                                                                                                                                            |
@@ -129,7 +129,7 @@ Commit: (1) A0; (2) A1–A6 kèm test mới; (3) A7; (4) A8; (5) A9 và tệp si
 | B | VD-11, VD-12, VD-12b, VD-12c, VD-13; VD-22 phần `purchase-invoices` | MUT-5, MUT-5b |
 | C1 | VD-14, VD-14b, VD-14c, VD-14d, VD-15, VD-15b, VD-16; VD-22 phần `planId` | MUT-6, MUT-6b, MUT-6c, MUT-6d |
 | C2 | VD-17, VD-18 | MUT-8 |
-| C3 | VD-19, VD-20, VD-20b, VD-20c, VD-20d, VD-20e, VD-21 | MUT-7, MUT-7b, MUT-7c, MUT-7d |
+| C3 | VD-19, VD-20, VD-20b → VD-20f, VD-21 | MUT-7, MUT-7b → MUT-7e |
 | C4 | VD-22 phần `outcome` | — |
 | D1 | VD-24 | — |
 | D2a | VD-23 | — |

@@ -596,5 +596,17 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-25 | 5B: danh sách tài khoản ở hai GET số liệu máy, trả đủ hay đặt trần | **Trả đủ**, không đặt trần |
 | D25-26 | Cách giao phần còn lại của Đợt 5 | **Một SPEC, một PLAN, một prompt**, Neon làm liền máy chủ 5B → lịch tự gửi → Tool 5B, không dừng chờ review giữa các phần |
 | D25-27 | Tool: đã bật tự gửi mà bấm _Tạm dừng lịch_ | Lịch 17:00 **không gửi**; bấm _Tiếp tục_ là tự gửi lại, không phải chọn lại |
+| D25-28 | Tool: ô _Từ nay tự gửi hằng ngày_ hiện ở lượt nào | **Chỉ ở lượt gửi**, không hiện ở lượt chỉ cập nhật báo cáo tại máy |
+| D25-29 | Tool: gỡ ghi danh thì lịch 17:00 của Windows ra sao | **Xóa luôn lịch**; ghi danh lại thì hỏi lại |
+| D25-30 | Phạm vi Đợt 6, vì `D24-43` và `D25-6` ngược nhau | **Làm trọn Đợt 6, chấp nhận trễ demo.** Đợt 5 vẫn đi trước (`D24-50`) |
+| D25-31 | Dọn workspace | Chỉ dọn **prompt, SPEC nháp và thư mục BE không dùng**. Prompt của gói đã xong gỡ khỏi repo, xem lại bằng lịch sử Git; SPEC, PLAN, báo cáo chính thức giữ nguyên |
+| D25-32 | Thứ tự phần còn lại của Đợt 5 (sửa thứ tự ở `D25-20`) | **R10 → lịch tự gửi (T3) → máy chủ 5B → Tool 5B**, gom vào một prompt, Neon làm liền không chờ. SPEC, PLAN, prompt phải soát kỹ **trước** khi giao |
+| D25-33 | Tool: bật tự gửi cả Codex và Claude, tới giờ lịch thì Claude đang bị đăng xuất | **Vẫn gửi Codex**, báo Claude chưa gửi và lý do; đăng nhập lại thì lượt sau gửi bù trong 14 ngày |
+| D25-34 | Tool: đang _Tạm dừng lịch_ mà chưa từng bật tự gửi, lịch 17:00 chạy | **Im lặng**: không đọc, không gửi, không hỏi |
+| D25-35 | SPEC-DOT-5 §12 đã qua ba lượt soát, bản 1.3 sửa nhiều | **Soát thêm một lượt** trước khi giao Neon, một subagent Opus chỉ đọc |
+| D25-36 | Duyệt thiết kế và nợ Đợt 6 (`coordinator/2026-12-25/DOT-6-TAT-CA-DE-DUYET.md`) | **Duyệt trọn theo đề xuất**, 11 điểm thiết kế và 5 dòng nợ: xem `D25-37` → `D25-39`. Dòng đánh dấu ✂️ (12, 13, 19, 117, 122, 136, 137, 82, 153) vẫn làm, theo đúng cách ghi trong tệp |
+| D25-37 | Đợt 6, 11 điểm thiết kế | (1) Cấp trễ sang năm mới: giữ đủ tiền số tháng đã duyệt, Finance thấy ở danh sách chuyển năm. (2) Phòng chưa có mã chi phí: bỏ qua khi xét _mọi phòng đã duyệt_. (3) Thu hồi trong ngày cuối: hộp thư khóa từ hôm sau. (4) Hủy hồ sơ nghỉ sau khi đã thu: không tự cấp lại. (5) Lý do thu hồi bị rút sau khi thuê bao sang kỳ mới: quyền không tự sống lại. (6) Lô khóa giá 0: không nhắc hóa đơn. (7) Có từ hai workspace cùng gói: IT phải chọn. (8) IT không tự gắn hay gỡ định danh của chính mình. (9) Tải dữ liệu của tôi: tối đa 5 lần mỗi ngày. (10) Người báo lỗi chuyển phòng: IT được giao vẫn đọc được phiếu, không ghi được. (11) Tên hãng trên hóa đơn khác: cảnh báo IT và Finance, IT không tắt được |
+| D25-38 | Năm dòng nợ chưa ai nhận | **Làm ở Đợt 6:** 31 (mã hóa dữ liệu Tool trên máy, khóa quyền thư mục), 37 (dọn khi bỏ chọn công cụ, gỡ phần Claude Enterprise; bỏ ý che email trong báo cáo), `BUG-08` (danh sách năm cho trưởng phòng, nhóm J). **Sau demo:** 30. **Bỏ:** 34 |
+| D25-39 | Ba dòng ngoài mọi nhóm: 26, 36, 39 | **Bỏ.** 26 chỉ là nghiên cứu; 36 đã chốt giữ việc gửi tổng token (`QĐ-101c`); 39 là ghi chú nhỏ, một phần thuộc Shadow IT đã bỏ |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

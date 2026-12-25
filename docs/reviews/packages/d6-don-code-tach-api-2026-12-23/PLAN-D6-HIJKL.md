@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.4 (24/12/2026), theo [H](SPEC-D6-H.md) 0.3 và [J, K, L](SPEC-D6-JKL.md) 0.3. **Chưa EGM, chưa giao.** Tên tệp ở `origin/dev` `65630bdf1`.
+- **Bản:** 0.5 (25/12/2026), theo [H](SPEC-D6-H.md) 0.4 và [J, K, L](SPEC-D6-JKL.md) 0.4. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
 - **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
 - Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
@@ -9,9 +9,9 @@
 | Nhánh | Phạm vi | Bắt đầu khi | Migration |
 | --- | --- | --- | --- |
 | `feat/d6-h-invoice` | H1–H5 | Lát F vào `dev`; H2 chờ AI Gói 4 vào `dev` | H4: thêm giá trị enum mục đích tệp |
-| `feat/d6-i1-workspace` | I1, I2, I3 | Gói khẩn cấp vào `dev` | `usage_imports.workspace_id` (I3) |
-| `feat/d6-i2-usage` | I4, I6, I7 (I5 đã chuyển sang Đợt 5B, `D25-19`) | 5A phần Tool đạt; I4 chờ Tool bản T2 phát hành | I4: thêm một giá trị enum lý do từ chối |
-| `feat/d6-j-flows` | J1–J4 | Bất cứ lúc nào | không (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
+| `feat/d6-i1-workspace` | I1, I2, I3 | Máy chủ 5B vào `dev` | `usage_imports.workspace_id` (I3) |
+| `feat/d6-i2-usage` | I4, I6, I7 (I5 đã chuyển sang Đợt 5B, `D25-19`) | Máy chủ 5B vào `dev`; I4 chờ Tool Đợt 5 phát hành | I4: thêm một giá trị enum lý do từ chối |
+| `feat/d6-j-flows` | J1–J5 | Máy chủ 5B vào `dev` | không (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
 | `feat/d6-k-ai` | K | AI Gói 4 vào `dev` | không |
 | `test/d6-l-seed-tests` | L | Sau cùng, riêng #141 trước 01/01/2027 | không |
 
@@ -59,6 +59,7 @@ Xem [PLAN-D6-I](PLAN-D6-I.md).
 | J1 | Mỗi module mở một hàm đọc ở `public/`; module ghép: `dashboards` hoặc module mới, chọn theo tầng của ADR-0019, chạy `pnpm arch:check` trước khi viết tiếp | VD-J1, J1b; test liệt kê khóa JSON cố định để trường mới không lọt ra |
 | J2 | `dashboards/spending-approver/` | VD-J2 |
 | J3 | `licensing/saas-issue/evidence-retention/`, khuôn `usage/vendor-account-review/vendor-account-evidence-retention.service.ts`; đăng ký job | VD-J3, J3b; job có chạy trong tiến trình API |
+| J5 | `budgets/budget-view/budgets.controller.ts`, `budget-view.service.ts` (`mineYears`), `budget/budget.dto.ts` | VD-J6, J6b; MUT-J6 |
 | J4 | #57 `optimization` bind điểm mở rộng của `personnel`; #95 `saas-issue-view.service.ts` `visible()`; #113 `budgets/budget/budget-facts.service.ts` | VD-J4, J5 |
 
 **Chữ ký:**
@@ -83,6 +84,8 @@ SaasIssueEvidenceRetentionService.sweep(now: Date): Promise<{ deleted: number }>
 **Điểm phải giữ:**
 
 - J1: chọn trường bằng danh sách **cho phép** ở từng hàm, không trả nguyên bản ghi rồi bỏ bớt. Route `@Controller({ path: 'me/personal-data' })`, không nhận mã người. Hàm nào ở `public/` đã trả đủ thì dùng lại, không thêm hàm mới. Giới hạn 5 lần mỗi ngày theo khung giới hạn lượt gọi đang có.
+- J5: `BudgetViewService.mineYears(actor, costCenterId?): Promise<MineYearWire[]>`. Chọn phòng bằng `ownCostCenter` như `mine`; phần `cycle` dùng lại hàm đang dựng `cycle` cho `mine`, đọc các kỳ một lần, không gọi lại từng năm. Route đặt **trước** các route có tham số.
+- J1: phần số liệu dùng gồm cả số theo tài khoản AI (email, lượt, token) như `GET /me/devices/{id}/usage` của 5B: đó là dữ liệu của chính người đó.
 - J2: số đếm lấy từ đúng truy vấn của `spend-approval-queue` và `budgets/review`, không viết câu SQL thứ hai. `DashboardsModule` chưa nhập `BudgetsModule` ⟹ kiểm `arch:check`.
 - J3: mốc là `saas_issues.closed_at`; phiếu mở lại thì `closed_at` trống nên không bị chọn. Tệp gỡ qua `CatalogApi` (chủ sở hữu `SAAS_ISSUE`). Đăng ký job theo khuôn `vendor-account-evidence-retention.job.ts`, thêm vào `licensing.module.ts`.
 - J4 #95: chỉ nới `visible()` cho `record.assignedItAdminEmployeeId === actor.employeeId`, và tài khoản đó vẫn phải còn vai `IT_ADMIN`. Trước khi sửa, liệt kê mọi nơi gọi `visible()`; nơi nào là lệnh ghi thì giữ điều kiện cũ.

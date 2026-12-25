@@ -1,6 +1,6 @@
 # REVIEW — `feat/emergency-seat` (Bảo) — 23/12/2026
 
-**Kết luận: chưa đạt, cần lượt sửa R1.** Lõi của gói đúng: sức chứa, khóa, migration, tổng tiền. Phải sửa sáu chỗ hành vi hoặc tài liệu và bổ sung test. Prompt: [PROMPT-BAO-FIX-R1](../PROMPT-BAO-FIX-R1.md); luật: `SPEC.md` 0.9.3 §5.4.
+**Kết luận: chưa đạt, cần lượt sửa R1.** Lõi của gói đúng: sức chứa, khóa, migration, tổng tiền. Phải sửa sáu chỗ hành vi hoặc tài liệu và bổ sung test. Prompt: `PROMPT-BAO-FIX-R1` (đã dọn, còn trong lịch sử Git); luật: `SPEC.md` 0.9.3 §5.4.
 
 | # | Bước | Trạng thái | Bằng chứng |
 | --- | --- | --- | --- |

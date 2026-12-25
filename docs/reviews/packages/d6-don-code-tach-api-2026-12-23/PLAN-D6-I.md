@@ -1,7 +1,7 @@
 # PLAN Đợt 6 lát I — kho, workspace, số liệu dùng
 
-- **Bản:** 0.3 (24/12/2026), theo [SPEC-D6-I.md](SPEC-D6-I.md) 0.3. **Chưa EGM, chưa giao.** Đọc mã ở `origin/dev` `735cbafd9`; phần `licensing` đối chiếu thêm `origin/feat/emergency-seat` `baef82c1a`.
-- Hai nhánh: `feat/d6-i1-workspace` (I1 → I3) sau khi gói khẩn cấp vào `dev`; `feat/d6-i2-usage` (I4 → I7) sau khi 5A phần Tool đạt. Chạy nối tiếp, vì I3 và I4 cùng thêm migration ở `usage`.
+- **Bản:** 0.4 (25/12/2026), theo [SPEC-D6-I.md](SPEC-D6-I.md) 0.4. **Chưa giao.** Tên tệp phần `licensing` đã kiểm ở `origin/dev` `f40d30661`; phần `usage` kiểm lại sau khi 5B vào `dev`.
+- Hai nhánh: `feat/d6-i1-workspace` (I1 → I3) và `feat/d6-i2-usage` (I4, I6, I7), cả hai sau khi máy chủ 5B vào `dev`. Chạy nối tiếp, vì I3 và I4 cùng thêm migration ở `usage`.
 - Trước khi viết dòng đầu: `git grep` lại từng tên dưới đây trên `dev` lúc đó. Lệch ⟹ GAP (d).
 
 ## 0. Trần gate
@@ -146,29 +146,9 @@ AiUsageRepo.deleteDays(tx: DbTx, input: { registrationIds: readonly string[]; to
 - [ ] Cùng giao dịch: xóa, audit `COLLECTOR_DATA.CORRECTED` (thêm vào `audit-action-catalog-core.types.ts`), thông báo cho từng người giữ máy có dòng bị xóa (mã mới `COLLECTOR_DATA_CORRECTED`, theo cách thêm mã ở `notifications/inbox/`). Xóa 0 dòng ⟹ 200, `deletedDays: 0`, không audit, không thông báo.
 - [ ] VD-I4 → I4e. MUT-I4, I4b. Test http quyền: IT phòng khác, IT làm thay, vai khác.
 
-## 5. I5 — xóa khi người giữ máy nghỉ việc
+## 5. I5 — đã chuyển sang Đợt 5B
 
-> **Bỏ khỏi Đợt 6**, đã làm trong Đợt 5B (`PLAN-DOT-5.md` T13). Giữ phần dưới để tra.
-
-`usage` và `personnel` cùng tầng T6 nên không được gọi nhau. Nguồn ngày nghỉ là `organization_change_announcements`: dòng `EMPLOYEE_LEFT` ghi một lần cho mỗi người.
-
-```ts
-// organization/public/organization-history.api.ts
-/** Người đang TERMINATED mà ngày nghỉ trước `day`. */
-employeesLeftBefore(day: BusinessDate, tx?: DbTx): Promise<string[]>;
-// devices/public/devices.api.ts
-registrationIdsOfHolders(employeeIds: readonly string[], tx?: DbTx): Promise<string[]>;
-// collector-retention.policy.ts
-export const LEAVER_RETENTION_DAYS = 30;
-export const leaverCutoff = (today: BusinessDate): BusinessDate => addDays(today, -LEAVER_RETENTION_DAYS);
-// collector-retention.repo.ts — cùng ba bảng, cùng cỡ lô, lọc theo registration_id
-deleteOfRegistrations(tx: DbTx, organizationId: string, registrationIds: readonly string[]): Promise<CollectorPurgeCounts>;
-```
-
-- [ ] Ranh giới: nghỉ 01/11, quét 01/12 (đủ 30 ngày) ⟹ **chưa** xóa; 02/12 ⟹ xóa.
-- [ ] `purge` chạy phần 6 tháng như nay, rồi phần người nghỉ; mỗi lô một giao dịch; audit `COLLECTOR_DATA.PURGED` thêm `cause: 'HOLDER_LEFT'` (phần cũ ghi `cause: 'RETENTION'`).
-- [ ] `intake_rejections.registration_id` có thể trống ⟹ dòng trống không thuộc phần này.
-- [ ] VD-I5, I5b, I5c. MUT-I5.
+Không có việc.
 
 ## 6. I6 — KPI-1
 
@@ -209,4 +189,3 @@ Bốn lệnh `test:integration` theo module chạy được song song trên CI, 
 3. Người giữ ChatGPT Plus (`K1`), công ty có workspace ChatGPT Business: vắng trong danh sách Business không nói gì về quyền Plus.
 4. Workspace thứ hai được tạo **sau** khi đã có lần nhập `null`: lần nhập cũ hết quyền kết luận từ hôm đó, không cần sửa dữ liệu.
 5. IT xóa số liệu trong lúc Tool đang gửi: gửi sau khi xóa thì ngày đó có lại số. Đúng luật, không cần khóa thêm.
-6. Người nghỉ rồi vào làm lại bằng hồ sơ cũ: hết `TERMINATED` ⟹ không xóa.

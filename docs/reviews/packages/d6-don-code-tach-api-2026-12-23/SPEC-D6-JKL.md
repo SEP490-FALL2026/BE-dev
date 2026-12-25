@@ -1,8 +1,8 @@
 # SPEC Đợt 6 lát J, K, L — luồng phụ, AI, seed và test
 
-- **Bản:** 0.3 (24/12/2026), làm rõ lát K theo mã của Gói 4. PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `65630bdf1`, đọc tĩnh.
+- **Bản:** 0.4 (25/12/2026). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
 - **Quyết định:** `D24-5`, `D24-16`, `D24-17`. Đã đóng hoặc dời: #93, #118, #151.
-- **Bắt đầu khi:** J bất cứ lúc nào; K sau khi AI Gói 4 vào `dev`; L sau cùng.
+- **Bắt đầu khi:** J sau khi máy chủ 5B vào `dev` (J1 đọc số liệu theo tài khoản); K sau khi AI Gói 4 vào `dev`; L sau cùng, riêng #141 làm ngay.
 
 ## Lát J — luồng phụ còn thiếu
 
@@ -33,6 +33,18 @@ Phiếu báo lỗi SaaS đã đóng quá 90 ngày ⟹ xóa tệp minh chứng �
 | #95 | IT Admin **được giao** phiếu báo lỗi đọc được phiếu đó dù không còn phụ trách phòng. Chỉ đọc; các lệnh ghi giữ điều kiện cũ |
 | #113 | `headedCostCenters` nay đã gồm phòng chưa hiệu lực. Còn thiếu: người **sẽ** làm trưởng một phòng đang hoạt động, từ ngày đã ghi. Cho tải tệp nháp của năm mà họ sẽ làm trưởng; nộp vẫn theo luật cũ. Coder tái hiện trước |
 
+### J5. Trưởng phòng xem danh sách năm (`BUG-08`, `D25-38`)
+
+**Hiện nay.** `GET /budgets/mine?year=` đòi nhập năm; `GET /budget-cycles` chỉ cho Finance và Người duyệt chi. Trưởng phòng phải đoán năm nào có kỳ.
+
+**Luật.** `GET /budgets/mine/years?costCenterId=` (tùy chọn, cùng cách chọn phòng như `budgets/mine`), vai `MANAGER`. Trả các năm có **kỳ ngân sách của công ty** hoặc có **phiên bản ngân sách của phòng đó**, năm mới nhất trước:
+
+`{ year, cycle: { status, submissionDeadline, decisionDeadline } | null, status: 'ACTIVE' | 'NO_ACTIVE_BUDGET' }`
+
+- `cycle` và `status` của mỗi năm phải bằng đúng giá trị `GET /budgets/mine?year=` trả cho năm đó, kể cả kỳ `DRAFT`: route kia đã trả rồi.
+- Không có tiền, trần, dự phòng kho trong danh sách. Không phân trang: mỗi năm một dòng, tối đa 30 năm gần nhất.
+- Không làm trưởng phòng nào ⟹ 403 `BUDGET.NOT_YOUR_COST_CENTER` như route kia. Chưa có kỳ nào ⟹ danh sách rỗng.
+
 ## Lát K — AI
 
 Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
@@ -56,7 +68,6 @@ Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ 
 | --- | --- |
 | #83 | Có một tài khoản đăng nhập được giữ ChatGPT Plus để diễn đổi gói; ít nhất hai phòng có thực chi khác 0; một thuê bao cam kết 12 tháng; một phần mềm nội bộ. Kiểm lại từng ý, ý nào seed R1 đã có thì bỏ |
 | #92 | ChatGPT Business tách hai gói `Business (Standard seat)`, `Business (Premium seat)`, giá VND theo trang hãng (`D24-17`). Ghi ngày xem giá trong README seed. Phần hóa đơn thật để sau |
-| #97 | Đặt biến email thật cho Finance, IT hoặc Người duyệt chi ⟹ tệp usage sinh ra dùng email đó; seed thoát mã 0 |
 | #98 | Kỳ xếp phòng đầu tiên bắt đầu từ ngày vào làm; bỏ ngoại lệ lùi một ngày |
 | #102 | Bước `demo.invoice-period-tasks` của GitHub không còn `partial`; chạy lại seed thoát mã 0 |
 | #107 | `NV-CEO` không thuộc phòng nào. Chỉ sửa seed, không thêm luật chặn (`D24-42`) |
@@ -92,13 +103,17 @@ Làm sau Gói 4. Mọi thay đổi chạy lại bộ chấm AI đã khóa; tỷ 
 | VD-K1 | Văn bản số `05/2027/QĐ-TC`, trần cho năm 2028 | Đọc | Không lấy 2027 làm năm | unit |
 | VD-K2 | `Em dùng nốt Canva đến cuối tháng` | Kiểm lý do | Không hạ `SILENT` | unit |
 | VD-K3 | Hóa đơn 12.000 ký tự toàn số ngắn | `mapInvoice` | < 200 ms | unit |
-| VD-L1 | Đặt cả ba biến email thật | Seed hai lần | Mã thoát 0 cả hai lần | seed-rerun |
+| VD-J6 | Kỳ 2026 `LOCKED`, phòng KD có ngân sách; kỳ 2027 `OPEN`, KD chưa có | Trưởng phòng KD đọc danh sách năm | 2027 `OPEN`, `NO_ACTIVE_BUDGET`; 2026 `LOCKED`, `ACTIVE`; từng năm khớp `budgets/mine?year=` | integration |
+| VD-J6b | Nhân viên không làm trưởng phòng nào có vai `MANAGER`; vai `EMPLOYEE` | Như trên | 403 `BUDGET.NOT_YOUR_COST_CENTER`; 403 `AUTHORIZATION.FORBIDDEN` | http |
+| VD-J1c | An gọi tải dữ liệu lần thứ sáu trong ngày | — | 429; lần thứ năm vẫn được | http |
+| VD-L1 | Seed trên DB trống, rồi chạy lại | Hai lượt | Mã thoát 0 cả hai lần, lượt hai không đổi dữ liệu | seed-rerun |
 
 | Mã | Đột biến | Phải đỏ |
 | --- | --- | --- |
 | MUT-J1 | Trả cả ghi chú của người duyệt | VD-J1 |
 | MUT-J3 | Tính từ lần đóng đầu | VD-J3b |
 | MUT-J5 | Cho IT được giao cả quyền ghi | VD-J5 |
+| MUT-J6 | Chỉ liệt kê năm có ngân sách của phòng / trả thêm trần năm | VD-J6 / VD-J6 (so đúng tập khóa) |
 | MUT-K1 | Bỏ lọc số hiệu văn bản | VD-K1 |
 
 ## Câu mở cho Owner

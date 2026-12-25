@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát E — dọn code chết và giá trị đã nghỉ trong DB
 
-- **Bản:** 0.3 (24/12/2026), thêm kết luận ba tên phải đọc kỹ và chỗ JSON đã lưu. **Chưa EGM, chưa giao code.** Owner đã duyệt danh sách xóa, trừ ba tên phải đọc kỹ (`D24-33`).
+- **Bản:** 0.4 (25/12/2026). **Chưa giao code.** Owner đã duyệt danh sách xóa (`D24-33`, `D25-36`). Điều phối chạy lại máy quét trên `dev` sau khi F → J vào, trước khi giao.
 - **Quyết định:** `D24-6` (dọn cả code và DB), `D12-9` (tính năng chỉ ẩn thì giữ), `D12-26`, `D13-28` (code trước, xóa DB sau).
 - **Danh sách:** [KIEM-KE-CODE-CHET](research/KIEM-KE-CODE-CHET-2026-12-24.md).
 

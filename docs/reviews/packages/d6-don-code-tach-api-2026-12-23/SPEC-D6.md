@@ -1,7 +1,7 @@
 # SPEC Đợt 6 — tách API gộp, chia nhóm Swagger, dọn code và DB, trả nợ BE
 
-- **Bản:** 0.6 (24/12/2026), sửa điều kiện bắt đầu và cách chia coder. **Trạng thái: lát A–D Owner đã xem thiết kế và chốt (`D24-1` → `D24-4`), CHƯA chạy EGM, chưa giao code.** 0.5 sửa lỗi hủy thuê bao nhiều gói (C3), tách API hóa đơn mua thêm seat (mục 5), thêm lát E (dọn code và DB) và khung lát F–L (88 nợ BE, `D24-5`). **Lát E–L có SPEC riêng bản 0.1 (24/12), chưa EGM, còn câu mở cho Owner ⟹ chưa giao được.**
-- **Kiểm trên mã:** `origin/dev` `65630bdf1` (24/12). Từ bản 0.4 tới nay `dev` không đổi tệp nào của lát A–C. Nhánh `feat/emergency-seat` chưa merge và có sửa `subscription-renewal/` ⟹ soát lại theo mục 9 trước khi giao.
+- **Bản:** 0.8 (25/12/2026). **Trạng thái: Owner đã duyệt trọn thiết kế (`D24-1` → `D24-4`, `D25-36` → `D25-39`); đang soát EGM từng lát, chưa giao code.** Thêm lát **T** (Tool) và J5 (`BUG-08`).
+- **Kiểm trên mã:** `origin/dev` `f40d30661` (25/12). Gói khẩn cấp #321 đã vào và có sửa `subscription-renewal/`; lát C đã soát lại theo bản này (C3).
 - **Quyết định:** `D22-65` → `D22-68`, `D23-2` → `D23-5`, `D24-1` → `D24-6` (`../../decisions/2026-12-13/DECISIONS.md`).
 - **Nguồn việc:** BUG-02, NEW-11, BUG-09, NEW-04, NEW-05, BL-#53, #55, #103, #104, #130, #146 (`../../backlog/TONG-HOP-VIEC.md` mục Đ6).
 
@@ -20,7 +20,8 @@ Một số API nhận nhiều việc khác nhau trong một thân. Ví dụ `POS
 | `D22-67` | Swagger: _Đề xuất phần mềm_ (chỉ Trưởng phòng gửi), _Yêu cầu dừng thu thập_, _Phiếu báo lỗi_ vẫn là luồng có demo. _Hồ sơ mua ngoài quy trình_, _đối chiếu thành viên workspace_, _hóa đơn lệch_ vào nhóm **Luồng phụ**, không xóa. |
 | `D22-68` | Danh sách lịch sử gọi AI: **không mở lại**, đóng BL-#53.                                                                                                                                                                            |
 | `D23-2` | Bảo code lát **A** rồi **C**; Neon code lát **B** và **D**. |
-| `D23-3` | Giữ `D22-66`: cả bốn lát xong **trước demo 30/12**. FE phải đổi và test lại 7 màn trong cùng hạn. |
+| `D25-30` | **Làm trọn Đợt 6, chấp nhận trễ demo**, sau Đợt 5. Thay hạn của `D22-66`, `D23-3`. |
+| `D23-3` | _(hạn đã thay bằng `D25-30`)_ Giữ `D22-66`: cả bốn lát xong **trước demo 30/12**. FE phải đổi và test lại 7 màn trong cùng hạn. |
 | `D23-4` | Bỏ bước chính sách `1.3` _Đánh giá phần mềm mới_. Phiếu xét khi IT Admin nhận đề xuất `NEW_APPLICATION` đã làm việc này. |
 | `D23-5` | `departmentSoftwareProposalAccept` giữ **một** API, chỉ khai rõ Swagger. |
 | `D24-1` | Hủy thuê bao nhiều gói: hệ thống tự hiểu mọi gói về 0. |
@@ -151,9 +152,9 @@ Phần còn lại phải bằng nhau: trạng thái, sổ ghế, giá tháng và
 - **Thuê bao có từ hai dòng phục vụ trở lên (`D24-1`).** Hôm nay `checkLegacyOrSingleProposal` ném `LINES_REQUIRED` khi thiếu `lines`, mà thân route hủy không có `lines` ⟹ không hủy được. Sửa trong `RenewalRecordService.check`: `choice = 'CANCEL'`, không có `lines`, từ hai dòng ⟹ tự dựng `lines` gồm **mọi** dòng của `computedLines.lines` với `quantity = 0`, đọc dưới khóa kỳ, rồi đi nhánh theo dòng. Thứ tự kiểm:
   1. tới điểm điều chỉnh chưa (`BEFORE_ADJUSTMENT_POINT`);
   2. trễ hạn theo năm mà dòng còn seat ở hạn chót ⟹ `REDUCTION_AFTER_DEADLINE`, như hiện nay;
-  3. điều kiện hủy ⟹ `CANCEL_NOT_ALLOWED`, thêm `details.lines`: các dòng còn nhu cầu (`subscriptionLineId`, `need`). Không trả `LINE_QUANTITY_NOT_TARGET` cho lệnh hủy.
-  Hồ sơ lưu quyết định từng dòng bằng 0, như khi gửi tay mọi dòng bằng 0 trước đây. Thuê bao một dòng hoặc không dòng: giữ nhánh hiện nay. Luật seat khẩn cấp không chặn hủy (`D23-10`) dùng chung `cancelProblem` của gói khẩn cấp; soát lại đoạn này khi gói đó merge.
-- **Hủy sau hạn chót cũng phải chạy điều kiện hủy (nợ #156).** Nhánh `lateSingle` của `RenewalRecordService` (thuê bao năm, một dòng, dòng có 0 seat ở hạn chót) hiện bỏ qua `cancelProblem` ⟹ hủy được dù còn Request đang mở cho gói. Sửa: mọi lệnh hủy, đúng hạn hay trễ, một hay nhiều dòng, đều qua cùng phép kiểm; còn nhu cầu ⟹ `CANCEL_NOT_ALLOWED`.
+  3. điều kiện hủy ⟹ `CANCEL_NOT_ALLOWED`, thêm `details.lines`: các dòng còn nhu cầu, mỗi dòng `subscriptionLineId` và `need` = `otherNeed` (**không** tính seat khẩn cấp, vì seat đó không chặn hủy). Không trả `LINE_QUANTITY_NOT_TARGET` cho lệnh hủy: `validateProposeLines` hôm nay trả mã này trước khi tới `cancelProblem`. Bị chặn vì còn Request mở hay seat đang chạy mà không dòng nào còn nhu cầu ⟹ `details.lines` rỗng, vẫn `CANCEL_NOT_ALLOWED`.
+  Hồ sơ lưu quyết định từng dòng bằng 0, như khi gửi tay mọi dòng bằng 0 trước đây. Thuê bao một dòng hoặc không dòng: giữ nhánh hiện nay. Luật seat khẩn cấp không chặn hủy (`D23-10`) đã có trên `dev` (#321): `cancelProblem` và `droppedLinesApplied`; dùng lại, không viết phép kiểm thứ hai.
+- **Hủy sau hạn chót (nợ #156): `dev` đã đúng từ #321.** `assertHeaderCount` nay vẫn gọi `countsRefusal` khi `choice = 'CANCEL'` ở nhánh trễ hạn. Việc còn lại: thêm VD-20e làm test giữ chỗ (nay chưa có test nào khóa) và không làm mất phép kiểm này khi thêm nhánh hủy nhiều dòng.
 
 ### C4. Xóa `POST /subscription-renewals/{id}/outcome`
 
@@ -250,6 +251,7 @@ Danh sách từng dòng, mức, và lựa chọn của Owner: [research/TRIAGE-N
 | J | Luồng phụ còn thiếu | 7 |
 | K | AI (sau khi Gói 4 đạt) | 10 |
 | L | Seed, test, việc vặt | 21 |
+| T | Tool: khóa quyền thư mục, mã hóa email lưu trên máy, dọn công cụ bỏ chọn ([SPEC](SPEC-D6-T.md), [PLAN](PLAN-D6-T.md)) | 2 |
 
 Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng **vào thẳng `dev`** vì không đổi route FE đang gọi. Thứ tự: G và F trước (tiền, thu hồi, khóa), rồi H, I, J, K, L. SPEC và PLAN bản 0.1: G ([SPEC](SPEC-D6-G.md), [PLAN](PLAN-D6-G.md)); F ([SPEC](SPEC-D6-F.md), [PLAN](PLAN-D6-F.md)); [H](SPEC-D6-H.md), [I](SPEC-D6-I.md), [J K L](SPEC-D6-JKL.md) chung một [PLAN](PLAN-D6-HIJKL.md). Prompt: [PROMPT-D6-E-L](PROMPT-D6-E-L.md). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: Bảo và một chat Neon, chia theo vùng tệp, xem PLAN-D6 mục 1a (`D24-49`).
 
@@ -285,6 +287,7 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 | VD-20  | Như trên                                                                                                                                               | `cancellations` với `adminsTransferred: false`                                    | 422 `VALIDATION_ERROR`                                                                                                         | http                                   |
 | VD-20b | Thuê bao Claude hai dòng _Team Standard_, _Team Premium_, không ai cần seat | `cancellations`, `AS_DECIDED`, đủ hai xác nhận, không gửi dòng | 201; hồ sơ `CANCEL`; quyết định cả hai dòng bằng 0; không có kỳ mới | integration |
 | VD-20c | Như trên, _Team Premium_ còn 1 người giữ qua kỳ sau | `cancellations` | 409 `CANCEL_NOT_ALLOWED`, `details.lines` chỉ có dòng _Team Premium_; không ghi gì | integration |
+| VD-20f | Thuê bao hai dòng; _Team Premium_ chỉ còn một seat khẩn cấp, _Team Standard_ không ai cần | `cancellations`, `AS_DECIDED` | 201; cả hai dòng bằng 0; seat khẩn cấp hết đúng ngày hết kỳ như hủy bằng cách gửi tay | integration |
 | VD-20d | Thuê bao năm hai dòng, đã quá hạn chót, còn seat ở hạn chót | `cancellations` | `REDUCTION_AFTER_DEADLINE`, như gửi tay mọi dòng bằng 0 hôm nay | integration |
 | VD-20e | Thuê bao năm một dòng, 0 seat ở hạn chót đã qua, còn một Request đang chờ cấp cho gói | `cancellations` | 409 `CANCEL_NOT_ALLOWED`; không ghi hồ sơ | integration |
 | VD-21  | Kỳ đang chạy                                                                                                                                           | `POST /subscription-renewals` mọi dòng 0 ghế                                      | 422, thông điệp chỉ sang route hủy; không ghi                                                                                  | http                                   |
@@ -312,6 +315,7 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 | MUT-7b | Hủy nhiều dòng chỉ dựng dòng đầu tiên | VD-20b |
 | MUT-7c | Bỏ kiểm điều kiện hủy khi tự dựng dòng | VD-20c |
 | MUT-7d | Bỏ điều kiện hủy ở nhánh trễ hạn một dòng | VD-20e |
+| MUT-7e | Tính cả seat khẩn cấp là nhu cầu khi tự dựng dòng hủy | VD-20f |
 | MUT-5b | Route `seat-purchase` chỉ cho người phụ trách thuê bao | VD-12b |
 | MUT-8  | `workspace-change` bỏ kiểm trùng gói                            | VD-17                    |
 | MUT-9 | Đọc chính sách từ chối mã bước lạ | VD-27 |
@@ -328,7 +332,7 @@ Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN r
 
 - Lát A–D merge vào **`int/d6`**, không vào `dev` lẻ: một nửa API mới trên VPS làm FE hỏng.
 - `int/d6` vào `dev` rồi `main` **cùng lúc** nhánh FE đã đổi. Danh sách màn FE: [FE-HANDOFF.md](FE-HANDOFF.md).
-- **Mốc báo Owner:** hết 27/12 mà lát nào chưa đạt review, hoặc FE chưa đổi xong màn nào ⟹ điều phối báo ngay kèm phần còn thiếu; không tự dời (`D23-3`). Thứ tự ưu tiên khi phải chọn: B, A, D1, C, D2–D4.
+- **Thứ tự ưu tiên khi phải chọn:** G, F, H, I, J, K, L, T; rồi B, A, C, D; E sau cùng. Không có hạn cứng (`D25-30`); lát nào vướng thì điều phối báo Owner ngay kèm phần còn thiếu.
 - Trước khi giao: chạy lại các lệnh tra ở PLAN mục 0 trên `dev` mới, sửa SPEC chỗ lệch, rồi chạy EGM theo `AGENTS.md` §4.
 
 ## 10. Câu còn mở cho Owner

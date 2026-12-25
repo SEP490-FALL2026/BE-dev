@@ -1,8 +1,8 @@
 # PLAN Đợt 6 lát F — tiền và ngân sách
 
-- **Bản:** 0.3 (24/12/2026), theo [SPEC-D6-F.md](SPEC-D6-F.md) 0.3. **Chưa EGM, chưa giao.** Tên tệp lấy ở `origin/dev` `65630bdf1`.
+- **Bản:** 0.4 (25/12/2026), theo [SPEC-D6-F.md](SPEC-D6-F.md) 0.4. **Chưa giao.** Tên tệp đã kiểm ở `origin/dev` `f40d30661`.
 - **Gồm Phần 1, F10, F12, F14.** F11 dời sau demo (`D24-30`), F13 bỏ (`D24-32`).
-- **Bắt đầu khi** `feat/emergency-seat` đã vào `dev`. Gói đó tách `shared-pool-line-cost.policy.ts` ra khỏi `shared-pool-line-facts.service.ts`; các đường dẫn `shared-pool-line/` phải soát lại.
+- **Bắt đầu khi** máy chủ 5B đã vào `dev`. Phần chi phí từng dòng nay ở `shared-pool-line-cost.policy.ts` (gói khẩn cấp đã tách).
 
 ## 0. Nhánh và thứ tự
 
@@ -11,11 +11,11 @@ Hai nhánh, chạy nối tiếp cùng một coder vì chung `shared-pool-line/`:
 | Nhánh | Task | Migration |
 | --- | --- | --- |
 | `feat/d6-f1-money` | F1, F2, F3, F5, F9, F12, F14 | không |
-| `feat/d6-f2-budget-view` | F4, F6, F7, F8, F10 | một: hai (hoặc ba) cột ảnh chụp, trigger, CHECK `decider_role` |
+| `feat/d6-f2-budget-view` | F4, F6, F7, F8, F10 | một: ba cột ảnh chụp, trigger, CHECK `decider_role` |
 
 Lát F và lát G chạy song song được, trừ F9: `requests/grant/seat-release.service.ts` có cả hai lát dùng. G3 **không sửa** tệp này; chỉ truyền dữ kiện khác.
 
-**Trần gate** (25 tệp mỗi thư mục, 500 dòng mỗi tệp, 60 dòng mỗi hàm, không tính dòng trống và chú thích). Đang đúng 25: `budgets/cycle/`, `budgets/version/`, `budgets/budget/`, `requests/purchase-invoice/`, `requests/spend/`, `requests/year-start-commitments/`. `budgets/review/` 24. Còn chỗ: `budgets/seat-month/` (20), `budgets/shared-pool-line/` (19), `budgets/commitment/` (12), `requests/grant/` (19). Hai tệp gần 500 dòng, đo trước khi thêm: `shared-pool-line-facts.service.ts`, `purchase-invoice-missing-periods-query.service.ts`.
+**Trần gate** (25 tệp mỗi thư mục, 500 dòng mỗi tệp, 60 dòng mỗi hàm, không tính dòng trống và chú thích). Đang đúng 25: `budgets/cycle/`, `budgets/version/`, `budgets/budget/`, `requests/purchase-invoice/`, `requests/spend/`, `requests/year-start-commitments/`. `budgets/review/` 24. Còn chỗ: `budgets/seat-month/` (20), `budgets/shared-pool-line/` (21), `budgets/commitment/` (12), `requests/grant/` (19). Hai tệp gần 500 dòng, đo trước khi thêm: `shared-pool-line-facts.service.ts`, `purchase-invoice-missing-periods-query.service.ts`.
 
 ## 1. F1 — giá theo tháng
 

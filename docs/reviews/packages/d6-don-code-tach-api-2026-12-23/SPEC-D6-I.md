@@ -1,9 +1,9 @@
 # SPEC Đợt 6 lát I — kho, workspace, số liệu dùng
 
-- **Bản:** 0.3 (24/12/2026). **Chưa EGM, chưa giao code.** Mã đối chiếu: `origin/dev` `735cbafd9`, đọc tĩnh. PLAN: [PLAN-D6-I](PLAN-D6-I.md).
+- **Bản:** 0.4 (25/12/2026). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 7, 8). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh. PLAN: [PLAN-D6-I](PLAN-D6-I.md).
 - **0.3 sửa sau khi đọc mã để viết PLAN:** I1 nói rõ chỉ `K2`; I3 thu hẹp cả độ cũ và ngày bao phủ theo workspace, thêm ca `K1`; I4 cần một migration và có mã lỗi; I6 nói rõ _năm_ tính theo tháng dịch vụ.
 - **Quyết định:** `D24-5`, `D24-12`, `D24-14`, `D24-15`, `D24-20`, `D24-47`. Đã đóng: #23 (`D24-13`).
-- **Bắt đầu khi** `feat/emergency-seat` đã vào `dev` (I1 chung `shared-pool/`) và 5A phần Tool đã đạt (I4 chung `ai-usage/`).
+- **Bắt đầu khi** máy chủ 5B đã vào `dev` (chung `usage/ai-usage/`, `licensing/public/`). I4 chờ thêm Tool Đợt 5 đã phát hành.
 
 ## I1. Cấp seat đúng workspace (nợ #20, #21)
 
@@ -41,17 +41,16 @@ Khi IT chọn thuê bao, nếu người thụ hưởng đang giữ seat **cùng 
 
 - **Trần.** Mỗi máy, công cụ, ngày: `responses` tối đa **50.000**, `totalTokens` tối đa **20.000.000.000** (`D24-41`). Vượt ⟹ từ chối **ngày đó** với lý do `VALUE_OUT_OF_RANGE` trong kết quả từng ngày, các ngày khác vẫn nhận. Hai số là hằng số có tên cạnh policy của module; trần kiểu dữ liệu ở DTO (1.000.000 lượt) giữ nguyên. Căn cứ: đo thật trên một máy, 35 ngày, ngày cao nhất 6.654 lượt và 2.087.383.471 token (tổng của Tool cộng cả đọc cache), trung vị 360 triệu; trần gấp khoảng 7 đến 10 lần. Số trên VPS chỉ là dữ liệu mẫu, không dùng làm căn cứ.
 - **IT xóa số liệu sai.** IT Admin phụ trách phòng của người giữ máy (hoặc người làm thay) xóa số liệu của một máy theo khoảng ngày và công cụ, bắt buộc lý do. Audit `COLLECTOR_DATA.CORRECTED` ghi máy, khoảng ngày, số dòng, lý do; không ghi số đã xóa. Báo cho người giữ máy.
+- Xóa gồm cả dòng số liệu **theo tài khoản AI** của ngày đó (bảng con của 5B, `ON DELETE CASCADE`).
 - Sau khi xóa, bản gửi lại của ngày đó được nhận như lần đầu. IT không sửa số, chỉ xóa.
 - IT Admin không xóa số liệu của chính mình ⟹ 403 `USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN`. IT không phụ trách ⟹ 403 `AUTHORIZATION.FORBIDDEN`.
 - **Thứ tự phát hành:** Tool phải biết mã `VALUE_OUT_OF_RANGE` trước, vì Tool dừng cả lượt gửi khi gặp mã lạ (SPEC-5A §3.3). Mã này thêm vào phần T2 của Tool.
 - `VALUE_OUT_OF_RANGE` là giá trị mới của enum `IntakeRejectionReason` trong DB ⟹ **cần một migration**.
 - **Còn chờ T2 của Tool:** Tool chỉ gửi lại ngày chưa có biên nhận. Sau khi IT xóa, ngày đó có thể trống tới khi người dùng bấm gửi lại. Kiểm khi T2 xong; trống ngày không gây thu hồi nhầm, vì số liệu theo máy không bao giờ kết luận _không dùng_.
 
-## I5. Xóa số liệu khi người giữ máy nghỉ việc (nợ #33)
+## I5. Đã chuyển sang Đợt 5B
 
-> **Đã chuyển sang Đợt 5B** (`D25-19`, `SPEC-DOT-5` §4.1, VD-19 → VD-19c). Đợt 6 không làm. 5B xóa **đúng ngày thứ 30**, không phải ngày 31 như VD-I5b dưới đây, để khớp chữ _trong vòng 30 ngày_ của BRD `FR-10.6`.
-
-Người giữ máy đã nghỉ (`LEFT`) ⟹ số liệu collector của họ bị xóa sau **30 ngày** kể từ ngày nghỉ, dù chưa đủ 6 tháng. Lượt quét `collector-retention` làm luôn. Máy chuyển cho người khác: chỉ xóa phần của người đã nghỉ. Hồ sơ nghỉ đã hủy ⟹ không xóa. Audit như lần xóa 6 tháng, thêm nguyên nhân `HOLDER_LEFT`.
+Nợ #33 (xóa số liệu khi người giữ máy nghỉ việc) làm ở `SPEC-DOT-5` §4.1 (`D25-19`). Đợt 6 **không** làm, không có VD, không có MUT.
 
 ## I6. KPI-1 tự tính (nợ #43, `D24-15`)
 
@@ -95,9 +94,6 @@ Hồ sơ ngoài quy trình đang ẩn khỏi demo ⟹ trong demo KPI-1 sẽ là 
 | VD-I4c | Ngày có đúng 50.000 lượt; ngày khác 50.001 | Tool gửi | Ngày đầu nhận, ngày sau từ chối | unit |
 | VD-I4d | IT Quân xóa số liệu của máy Quân từng giữ | Gọi | 403, không dòng nào mất | integration |
 | VD-I4e | IT không phụ trách phòng của người giữ máy | Gọi | 403 | http |
-| VD-I5 | An nghỉ 01/11, máy giao cho Bình | Quét ngày 02/12 | Số của An hết, số của Bình còn | integration |
-| VD-I5b | An nghỉ 01/11 | Quét ngày 01/12 | Số của An còn | integration |
-| VD-I5c | An đang bàn giao, ngày làm việc cuối đã ghi nhưng chưa nghỉ | Quét | Số của An còn | integration |
 | VD-I6 | Hóa đơn đã ký 90 triệu, chi ngoài quy trình 10 triệu | Đọc tổng quan | 90 % | integration |
 | VD-I6b | Hóa đơn ký 05/01/2027 cho tháng dịch vụ 12/2026 | Đọc tổng quan năm 2026 | Có tính | integration |
 | VD-I7b | Thuê bao cam kết 1 tháng, kỳ tới bắt đầu 01/01 | Đọc khuyến nghị thu hồi | `NEXT_BILLING`, ngày 01/01 | integration |
@@ -112,7 +108,6 @@ Hồ sơ ngoài quy trình đang ẩn khỏi demo ⟹ trong demo KPI-1 sẽ là 
 | MUT-I3c | Thu hẹp danh sách nhưng giữ độ cũ của cả nguồn | VD-I3f |
 | MUT-I4b | So trần bằng `>=` | VD-I4c |
 | MUT-I4 | Vượt trần làm hỏng cả lô | VD-I4 |
-| MUT-I5 | Xóa theo máy, không theo người | VD-I5 |
 
 ## Câu mở cho Owner
 

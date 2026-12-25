@@ -1,6 +1,6 @@
 # Bảng đổi API cho FE — Đợt 6
 
-> **Bản nháp theo SPEC-D6 0.6. Chưa code.** Dành cho ba bạn FE, giao sau khi BE xong (`D24-48`), kèm `openapi.json` mới. Đường dẫn FE lấy từ bản `FE-web` `6de874db` (06/12/2026), có thể đã đổi.
+> **Bản nháp theo SPEC-D6 0.8. Chưa code.** Dành cho ba bạn FE, giao sau khi BE xong (`D24-48`), kèm `openapi.json` mới. Đường dẫn FE lấy từ bản `FE-web` `6de874db` (06/12/2026), có thể đã đổi.
 
 Mobile: chỉ có client sinh sẵn, không màn nào gọi các route này.
 
@@ -25,6 +25,9 @@ Lỗi mới cần hiện: `PROVISIONING.COMPLETION_ROUTE_MISMATCH` (422) — t�
 | Màn | Đổi ở BE | FE làm | Lát |
 | --- | --- | --- | --- |
 | Dời ngày làm việc cuối (Super Admin) | 409 `OFFBOARDING_CASE.REVOCATION_STARTED` | Hiện: đã bắt đầu thu hồi, muốn dời thì hủy hồ sơ rồi lập lại | G |
+| Hộp thông báo của IT | Mã mới `DEPARTURE_CANCELLED_REOPEN_ACCOUNT` (hủy nghỉ việc khi đã khóa tài khoản công ty); `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT` có thêm `leftRevokingCount` | Hiện chữ của BE; bấm vào mở hồ sơ nghỉ việc | G |
+| Ghi gia hạn | 409 `SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED`, kèm `planId`, `subscriptionId` đang phục vụ | Hiện: gói này đã có thuê bao khác phục vụ trong cùng workspace, kèm liên kết | G |
+| Cam kết chưa mua xong (Finance) | `GET /budget-commitments` nhận `releasable=true` | Lọc sẵn các khoản trả lại được | F |
 | Thiếu hóa đơn (IT, Finance) | `link.kind` thêm `LICENSE_LOT` với `licenseLotId` | Hiện dòng của lô khóa, bấm vào mở màn nộp hóa đơn của lô | H |
 | Xem trước, ký hóa đơn | Cờ mới `SELLER_NAME_DIFFERS`; tối đa 4 cờ | Hiện cảnh báo kèm tên hãng đọc được. Cờ lạ thì hiện chữ của BE | H |
 | Xin phần mềm | 409 `ACCESS_REQUEST.PLAN_NOT_OFFERED` | Hiện câu lỗi; danh mục đã tự ẩn gói này | H |
@@ -35,3 +38,4 @@ Lỗi mới cần hiện: `PROVISIONING.COMPLETION_ROUTE_MISMATCH` (422) — t�
 | Tổng quan Super Admin | KPI-1 kèm tử và mẫu; có thể trống | Thêm một ô số; trống thì hiện _chưa có dữ liệu_ | I |
 | Hồ sơ của tôi | `GET /me/personal-data` trả tệp JSON | Thêm nút _Tải dữ liệu của tôi_ | J |
 | Tổng quan Người duyệt chi | `GET /dashboards/spending-approver` | Màn tổng quan mới | J |
+| Ngân sách phòng (Trưởng phòng) | `GET /budgets/mine/years` trả các năm có kỳ hoặc có ngân sách của phòng | Đổi ô nhập năm thành danh sách chọn; danh sách rỗng thì ghi _chưa có kỳ ngân sách nào_ | J |

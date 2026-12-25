@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát K và L — AI, seed, test
 
-- **Bản:** 0.1 (24/12/2026), theo [SPEC-D6-JKL.md](SPEC-D6-JKL.md) 0.3. **Chưa EGM, chưa giao.**
+- **Bản:** 0.2 (25/12/2026), theo [SPEC-D6-JKL.md](SPEC-D6-JKL.md) 0.4. **Chưa giao.**
 - Lát K đọc mã ở `origin/feat/ai-g4-fix` `f24783987`, vì Gói 4 viết lại đúng các tệp này. Lượt R4 còn đổi tiếp ⟹ coder soát lại từng tên khi Gói 4 đã vào `dev`. Lát L đọc `origin/dev` `735cbafd9`.
 
 ## 1. Lát K — `feat/d6-k-ai`
@@ -122,7 +122,6 @@ export const dayOfTestYear = (monthDay: `${number}-${number}`, year?: number): s
 
 | Nợ | Tệp | Việc |
 | --- | --- | --- |
-| #97 | `steps/vendor-files.ts`, `demo-step-kit.ts` | `vendor-files.ts` ghép `email@emailDomain` của fixture; đổi sang `emailOf(ctx, code)`. Hàm tra ngược người theo email (đầu tệp) cũng phải dùng `emailOf`. Unit: đặt cả ba biến ⟹ không còn email fixture của ba người đó trong mọi tệp |
 | #98 | `steps/organization.steps.ts`, `demo-fixture.types.ts`, `fixture/shared-demo-v5/organization.ts` | Kỳ xếp phòng đầu bắt đầu từ ngày vào làm. Bỏ `placedDaysAgo` và sự kiện `DEMO_DATASET.PLACEMENT_BACKDATED`. Đọc trước API tạo hồ sơ có nhận ngày bắt đầu không; không nhận ⟹ GAP, không ghi thẳng DB |
 | #102 | `steps/demo-invoice-period.steps.ts` | `selectSeedPeriods` cần hai tháng trước tháng hiện tại; thuê bao GitHub bắt đầu 01/01 nên đầu năm thiếu kỳ. Cho thuê bao mẫu bắt đầu đủ sớm so với ngày seed; không hạ `requireP2` |
 | #107 | `fixture/shared-demo-v5/organization.ts` dòng `NV-CEO` | Phòng `null`. Soát `seats.ts` (`NV-CEO` giữ m365, google-workspace, figma): người không thuộc phòng thì tiền seat đi đâu, theo luật F2 của lát F. Sửa `README.md`, `DEMO-DATA-MAP.md`, `V4-V5-MAPPING.md`, `shared-demo-v5-organization.spec.ts` |

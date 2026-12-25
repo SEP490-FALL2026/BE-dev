@@ -1,10 +1,10 @@
 # SPEC Đợt 6 lát F — tiền và ngân sách
 
-- **Bản:** 0.3 (24/12/2026). **Chưa EGM, chưa giao code.** Phần 1, F12, F14 viết đủ luật; F11 dời sau demo (`D24-30`); F13 bỏ (`D24-32`).
-- **Mã đối chiếu:** `origin/dev` `65630bdf1`. Mọi "Lỗi" dưới đây là **đọc mã**, chưa chạy; coder viết VD đỏ trước khi sửa.
+- **Bản:** 0.4 (25/12/2026). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 1, 2). Phần 1, F12, F14 viết đủ luật; F11 dời sau demo (`D24-30`); F13 bỏ (`D24-32`, nay là `QĐ-153`).
+- **Mã đối chiếu:** `origin/dev` `f40d30661`. Mọi "Lỗi" dưới đây là **đọc mã**, chưa chạy; coder viết VD đỏ trước khi sửa.
 - **Quyết định:** `D24-5`, `D24-25` (F2), `D24-26` (F12), `D24-27` (F14); luật nền `QĐ-103k`, `QĐ-103r`, `QĐ-111aa`, `QĐ-116ac`, `QĐ-116ah`, `QĐ-116ai`, `QĐ-129n`, `D16-AL`. Nguồn dòng nợ: [TRIAGE](research/TRIAGE-NO-2026-12-24.md).
 - **Vùng nhạy cảm:** tiền. SPEC đọc được hai nghĩa ⟹ GAP, dừng task đó, kèm phương án khuyến nghị.
-- **Bắt đầu khi** `feat/emergency-seat` đã vào `dev`: gói đó sửa `cycle/baseline.*`, `shared-pool-line/*` và `seat-month/*`.
+- **Bắt đầu khi** Đợt 5 (máy chủ 5B) đã vào `dev` (`D24-50`). Gói khẩn cấp đã vào `dev` (#321).
 
 ## 0. Phạm vi
 
@@ -74,7 +74,7 @@
 
 **Luật.** Seat `role_right` không vào phòng nào. Nó là khoản riêng _Quyền theo vai_ ở dòng kho của số cơ sở (`seatsRoleRight`, `roleRightAnnualCost`), và **không** là seat trống. Tổng seat của gói = phòng + theo vai + khẩn cấp + trống.
 
-**Cách làm.** `countHoldingByHolder` thêm `roleRight` vào nhóm và kết quả; `allocateSeats` bỏ các seat đó khỏi phòng nhưng vẫn cộng vào `held`, `heldByPlan`, để chúng không thành seat trống. Gói khẩn cấp cũng tách một mục riêng ở đúng chỗ này (`D23-12`, SPEC khẩn cấp §5.4-E); bản `7f6e2b273` chưa có, nên đọc lại sau khi gói đó merge và làm cùng một khuôn.
+**Cách làm.** `countHoldingByHolder` thêm `roleRight` vào nhóm và kết quả; `allocateSeats` bỏ các seat đó khỏi phòng nhưng vẫn cộng vào `held`, `heldByPlan`, để chúng không thành seat trống. Gói khẩn cấp đã tách mục riêng ở đúng chỗ này (`splitUnassigned`… trong `baseline.policy.ts`, `seatsEmergency`, `emergencyAnnualCost` ở `cycle.dto.ts`): làm cùng khuôn, thêm mục theo vai cạnh mục khẩn cấp.
 
 ### F7. Dự báo có chi phí quyền theo vai (nợ #126)
 
@@ -82,9 +82,9 @@
 
 ### F8. Màn review kỳ hiện riêng hai khoản (nợ #125)
 
-**Luật.** Dòng kho của kỳ review hiện riêng _Quyền theo vai_ và _Chưa phân bổ_ (F2). Tổng không đổi so với cách cộng hiện nay, trừ phần F2 thêm.
+**Luật.** Dòng kho của kỳ review hiện riêng _Quyền theo vai_, _Chưa phân bổ_ (F2) và _Tài khoản khẩn cấp_. Tổng không đổi so với cách cộng hiện nay, trừ phần F2 thêm.
 
-**Migration.** `budget_review_periods` thêm `shared_pool_role_right_minor`, `shared_pool_unplaced_minor` (`BIGINT NULL`), và `shared_pool_emergency_minor` nếu gói khẩn cấp chưa thêm. Trigger chặn sửa số đã chốt phải gồm cả cột mới: chép bản hàm **mới nhất** rồi thêm cột. Kỳ đã chốt trước migration giữ `NULL`, API trả `null`, FE hiện _không có số liệu_; **không** điền ngược.
+**Migration.** `budget_review_periods` thêm **ba** cột `shared_pool_role_right_minor`, `shared_pool_unplaced_minor`, `shared_pool_emergency_minor` (`BIGINT NULL`). Gói khẩn cấp đã kiểm: chưa thêm cột nào vào bảng này. Trigger chặn sửa số đã chốt phải gồm cả cột mới: chép bản hàm **mới nhất** rồi thêm cột. Kỳ đã chốt trước migration giữ `NULL`, API trả `null`, FE hiện _không có số liệu_; **không** điền ngược.
 
 ### F9. Cam kết đầu năm giữ thừa (nợ #142)
 
@@ -137,7 +137,7 @@ Luật có sẵn: chuyển cả cam kết đang giữ và phần ngân sách tư
 
 Phải định nghĩa thêm: Request đang mở trỏ Cost Center cũ; phiên bản ngân sách đang trình; cam kết năm sau; hóa đơn chưa ký; thứ tự khóa. Chạm `organization`, `budgets`, `requests`. **Khuyến nghị tách thành gói riêng, làm sau demo.**
 
-**Owner chốt (`D24-32`): không làm.** Giữ phép chặn hiện có, đóng nợ #87, sửa `QĐ-116ai` ở Docs. Phần trên chỉ để tra lại.
+**Owner chốt (`D24-32`): không làm.** Giữ phép chặn hiện có, đóng nợ #87. `Docs` đã sửa: `QĐ-153` thay `QĐ-116ai`. Phần trên chỉ để tra lại.
 
 ### F14. Chốt lại phần năm nay và năm sau khi cấp trễ (nợ #132, `QĐ-116ah`)
 
@@ -228,6 +228,7 @@ Không còn. F11 dời sau demo (`D24-30`), F13 bỏ (`D24-32`).
 
 | Bản | Ngày | Thay đổi |
 | --- | --- | --- |
+| 0.4 | 25/12 | `D25-37`; F8 chốt ba cột; mã đối chiếu mới |
 | 0.3 | 24/12 | F14: thêm luật cấp sang năm sau |
 | 0.2 | 24/12 | `D24-25` → `D24-27`, `D24-30`: chốt F2, viết luật F12, F14; F11 dời sau demo |
 | 0.1 | 24/12 | Bản đầu |
