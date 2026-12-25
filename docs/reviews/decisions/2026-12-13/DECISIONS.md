@@ -584,5 +584,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-13 | Tool T2: ngày không dùng bị hiện _Ngày thiếu log nguồn_ | Đổi câu thành _Chưa đủ dữ liệu để xác nhận các ngày_; vẫn thử gửi lại như cũ |
 | D25-14 | 5B: hơn 20 tài khoản AI trong một ngày | Gửi 20 tài khoản nhiều lượt nhất, phần còn lại là không rõ (vẫn giữ seat) |
 | D25-15 | 5B: màn tổng quan theo phòng và theo nhân viên | Giữ số đo theo máy, ghi rõ nhãn; chỉ phần xét thu hồi seat dùng luật theo tài khoản |
+| D25-16 | 5B: phát hành thông báo bằng màn cũ của FE, thân request vắng cờ gửi email tài khoản AI | **Coi như tắt.** Màn cũ vẫn dùng được; hệ quả là ngừng nhận email tới khi bật và xác nhận lại |
+| D25-17 | 5B: deploy hỏng, máy chủ chạy lại bản cũ (RF-1) | **Không chặn** bản cũ nhận số liệu; giữ đường tự khôi phục, chấp nhận một ca rất hiếm |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
