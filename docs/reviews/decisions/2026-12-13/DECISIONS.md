@@ -582,9 +582,15 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-11 | 5B: dùng tài khoản công ty của người khác | Tính cho chủ tài khoản, không tính cho người giữ máy |
 | D25-12 | Tool T2: báo cáo HTML sau lần gửi thứ hai chỉ còn 1–2 ngày | Báo cáo **luôn đủ 14 ngày**: mỗi lượt đọc trọn cửa sổ, chỉ gửi ngày còn thiếu |
 | D25-13 | Tool T2: ngày không dùng bị hiện _Ngày thiếu log nguồn_ | Đổi câu thành _Chưa đủ dữ liệu để xác nhận các ngày_; vẫn thử gửi lại như cũ |
-| D25-14 | 5B: hơn 20 tài khoản AI trong một ngày | Gửi 20 tài khoản nhiều lượt nhất, phần còn lại là không rõ (vẫn giữ seat) |
+| D25-14 | 5B: một công cụ trong một ngày trên một máy có hơn 20 tài khoản AI | Gửi 20 tài khoản nhiều lượt nhất, phần còn lại là không rõ (vẫn giữ seat) |
 | D25-15 | 5B: màn tổng quan theo phòng và theo nhân viên | Giữ số đo theo máy, ghi rõ nhãn; chỉ phần xét thu hồi seat dùng luật theo tài khoản |
 | D25-16 | 5B: phát hành thông báo bằng màn cũ của FE, thân request vắng cờ gửi email tài khoản AI | **Coi như tắt.** Màn cũ vẫn dùng được; hệ quả là ngừng nhận email tới khi bật và xác nhận lại |
 | D25-17 | 5B: deploy hỏng, máy chủ chạy lại bản cũ (RF-1) | **Không chặn** bản cũ nhận số liệu; giữ đường tự khôi phục, chấp nhận một ca rất hiếm |
+| D25-18 | 5B: email thuộc tên miền công ty mà chưa ghi trên quyền nào | Là **không rõ**, vẫn giữ seat; IT thấy email để sửa. Chỉ email ngoài tên miền công ty mới không giữ seat |
+| D25-19 | 5B: xóa số liệu bộ thu thập khi nhân viên nghỉ việc (`QĐ-131g` đang để sau demo) | **Làm luôn trong 5B:** 30 ngày sau ngày làm việc cuối |
+| D25-20 | Ai làm 5B, thứ tự | **Neon** làm cả hai làn: R9 → 5B máy chủ → T3 → 5B Tool |
+| D25-21 | 5B: IT ánh xạ email làm xuất hiện ngày dùng mới khi đề nghị thu hồi đang mở | Chờ lượt quét tuần đóng, như báo cáo hãng hiện nay |
+| D25-22 | 5B: đồng nghiệp dùng tài khoản của mình trên máy người đã nghỉ | Xóa hết số liệu của máy đó, chấp nhận mất các ngày này |
+| D25-23 | 5B: BRD §7.5 đòi xóa cả bản xác nhận khi nghỉ việc, DB đang cấm xóa | Chỉ xóa số liệu, **giữ** bản xác nhận và bản ký `BM-06`; sửa câu trong BRD |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

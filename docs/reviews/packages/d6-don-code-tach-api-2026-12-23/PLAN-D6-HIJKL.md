@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | `feat/d6-h-invoice` | H1–H5 | Lát F vào `dev`; H2 chờ AI Gói 4 vào `dev` | H4: thêm giá trị enum mục đích tệp |
 | `feat/d6-i1-workspace` | I1, I2, I3 | Gói khẩn cấp vào `dev` | `usage_imports.workspace_id` (I3) |
-| `feat/d6-i2-usage` | I4, I5, I6, I7 | 5A phần Tool đạt; I4 chờ Tool bản T2 phát hành | I4: thêm một giá trị enum lý do từ chối |
+| `feat/d6-i2-usage` | I4, I6, I7 (I5 đã chuyển sang Đợt 5B, `D25-19`) | 5A phần Tool đạt; I4 chờ Tool bản T2 phát hành | I4: thêm một giá trị enum lý do từ chối |
 | `feat/d6-j-flows` | J1–J4 | Bất cứ lúc nào | không (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
 | `feat/d6-k-ai` | K | AI Gói 4 vào `dev` | không |
 | `test/d6-l-seed-tests` | L | Sau cùng, riêng #141 trước 01/01/2027 | không |

@@ -148,6 +148,8 @@ AiUsageRepo.deleteDays(tx: DbTx, input: { registrationIds: readonly string[]; to
 
 ## 5. I5 — xóa khi người giữ máy nghỉ việc
 
+> **Bỏ khỏi Đợt 6**, đã làm trong Đợt 5B (`PLAN-5B.md` T13). Giữ phần dưới để tra.
+
 `usage` và `personnel` cùng tầng T6 nên không được gọi nhau. Nguồn ngày nghỉ là `organization_change_announcements`: dòng `EMPLOYEE_LEFT` ghi một lần cho mỗi người.
 
 ```ts
