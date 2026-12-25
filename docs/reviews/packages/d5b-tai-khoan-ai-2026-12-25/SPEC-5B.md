@@ -1,0 +1,333 @@
+# SPEC Đợt 5B — số liệu dùng theo tài khoản AI — bản 0.3 — 25/12/2026
+
+| Mục | Nội dung |
+| --- | --- |
+| Trạng thái | **0.3 — sửa theo EGM lượt 1 và lượt 2** (xử lý từng điểm: [egm/00-TONG-HOP.md](egm/00-TONG-HOP.md)). Còn readiness. **Chưa giao code** |
+| Mục đích | Ngày dùng AI bằng tài khoản **không** do công ty cấp thì không giữ seat công ty nữa; không rõ tài khoản thì vẫn giữ (`D25-8`). Hôm nay Lan dùng Codex bằng Gmail riêng thì seat ChatGPT công ty cấp cho Lan vẫn bị coi là đang dùng |
+| Căn cứ | Owner 25/12 (`D25-6` → `D25-11`, `D25-14`, `D25-15`, §9); `QĐ-74d`, `QĐ-62q`, `QĐ-54c`, `QĐ-101i`, `QĐ-148a`. `QĐ-101c` đang cấm gửi tài khoản ⟹ phải có `QĐ` mới trước khi merge (§10) |
+| Mã đối chiếu | BE `origin/dev` `4b4ccdc12`; Tool `feat/5a-t2-delivery` `52abe45` |
+| Hai làn | **B** (BE, Bảo) làm và deploy trước; **T** (Tool, Neon) làm sau gói T3 của 5A (lịch và màn tự gửi, `SPEC-5A` §3.5). Riêng Bước 0 (§6) làm ngay, không chờ T3 |
+| Vùng nhạy cảm | Dữ liệu cá nhân, quyền xem, kết luận thu hồi seat, migration, thứ tự khóa, hợp đồng API |
+
+## 0. Thuật ngữ
+
+| Từ | Nghĩa |
+| --- | --- |
+| công cụ (`tool`) và ứng dụng (`application`) | Tool báo theo công cụ (`CODEX`, `CLAUDE_CODE`, `ANTIGRAVITY_CLI`). Danh sách cho phép của công ty nối mỗi công cụ với một ứng dụng trong danh mục: Codex thuộc ứng dụng ChatGPT. Seat và quyền tính theo ứng dụng |
+| `G3`, `G4` | đề nghị thu hồi của MF-5: seat **chưa từng** dùng; seat **ngừng** dùng quá ngưỡng (mặc định 30, 60, 90 ngày) |
+| `usableOn` | ngày đầu tiên seat dùng được; ngày trước đó không tính cho seat này |
+| `ref` | mã băm Tool tự tính cho một tài khoản AI, ổn định qua các lần gửi |
+| chưa gắn tài khoản | lượt dùng Tool đếm được nhưng không biết thuộc tài khoản nào |
+| vé, mốc, `epoch`, cổng quyền thu, `missing`, checkpoint | như `SPEC-5A` §2, §3.1, §3.4 |
+
+## 1. Luật nghiệp vụ
+
+1. Tool gửi thêm, cho mỗi ngày và mỗi công cụ: từng tài khoản AI với email, số lượt, số token. **Không** gửi nội dung chat, câu lệnh, mã nguồn, tên máy, mã workspace, tên gói.
+2. Máy chủ xếp nhóm cho mỗi dòng tài khoản trên máy đang do nhân viên `E` giữ, ở ứng dụng `A`, ngày `D`. **Chủ** của một email là những người có quyền ở `A` ghi đúng email đó và quyền có hiệu lực trong ngày `D` (khoản 3). Xét theo thứ tự, dừng ở dòng đúng đầu tiên:
+
+| Thứ tự | Khi nào | Nhóm | Tính "có dùng" cho ai |
+| --- | --- | --- | --- |
+| 1 | dòng không có email, hoặc email mâu thuẫn (§4) | `UNKNOWN` | `E` |
+| 2 | `E` là chủ | `OWN` | `E` |
+| 3 | có chủ, nhưng không phải `E` | `COLLEAGUE` | **mọi** chủ, không tính cho `E` |
+| 4 | không ai là chủ, email trùng email công việc của `E` | `OWN` | `E` |
+| 5 | còn lại | `OTHER` | không ai |
+
+   Phần lượt chưa gắn tài khoản (`unattributedResponses`, §4) cũng là `UNKNOWN`. `E` là một trong nhiều chủ thì dòng 2 áp dụng: chỉ tính cho `E`.
+
+   Nhóm và danh sách người được tính là **một hàm thuần duy nhất**, trả cả hai; GET, MF-5 và phần báo cho luật thu hồi đều gọi hàm này.
+3. **Quyền có hiệu lực trong ngày `D`:** `validFrom ≤ D < validUntil` (hoặc chưa có `validUntil`), chưa lỗi, chưa hủy; dòng chuyển gói tại chỗ còn chờ hoàn tất thì chưa tính. Quyền cấp mới mà tác vụ cấp chưa xong **vẫn tính** từ `validFrom`: tính rộng chỉ làm giữ seat, và `usableOn` đã chặn ngày quá sớm. Quyền của **tài khoản máy** (`isMachineAccount`) không làm ai thành chủ. Email chỉ có quyền tài khoản máy ⟹ nhóm `COLLEAGUE`, không tính cho ai; có thêm quyền cá nhân thì xét theo quyền cá nhân.
+4. Email công việc lấy theo hồ sơ **hiện tại** của `E`.
+5. Nhóm **tính lúc đọc**, không lưu. Quyền mới, quyền kết thúc hay đổi email công việc làm kết luận đổi ở lần đọc sau, Tool không phải gửi lại. Tài khoản ghi trên quyền **đã cấp** không sửa được (trigger của `licensing`); ghi sai thì cấp lại, ngày cũ giữ kết luận cũ.
+6. `E` **có dùng** trong ngày `D` khi `OWN` + `UNKNOWN` có ít nhất 1 lượt. Ngày không có dữ liệu tài khoản ⟹ toàn bộ là `UNKNOWN` ⟹ kết quả **y như trước 5B**.
+7. Bằng chứng từ Tool vẫn chỉ là bằng chứng **dương** (`FR-4.14a`). 5B chỉ bớt ngày dương sai; muốn có đề nghị `G3`/`G4` vẫn cần báo cáo của hãng kết luận được "không dùng".
+8. **Khi kết luận đổi:**
+   - thêm ngày dùng ⟹ đề nghị đang mở được xét lại ngay trong lượt nhận dữ liệu, như 5A. Luật lỗi thì số liệu vẫn được lưu, lượt quét tuần bù;
+   - bớt ngày dùng (hôm sau mới biết email là Gmail riêng), hoặc đổi quyền, đổi email công việc ⟹ **không** mở lại đề nghị đã đóng; lượt quét tuần kế tiếp tự tạo đề nghị mới nếu đủ điều kiện.
+9. Email so sau khi chuẩn hóa bằng `normalizeAccountIdentifier` có sẵn.
+
+**Ai xem gì**
+
+| Người xem | Thấy |
+| --- | --- |
+| IT trong phạm vi đang có của `/devices/{id}/usage` | từng tài khoản: nhóm, email, lượt, token; và số lượt chưa gắn tài khoản |
+| Chính nhân viên (`/me/devices/{id}/usage`, chỉ các đăng ký mình từng giữ) | như trên |
+| Trưởng phòng | trên đề nghị thu hồi: `otherAccountDays` (§5). Không email, `ref`, lượt, token |
+| Vai khác, kể cả Minh khi tài khoản của Minh được dùng trên máy Lan | không thấy |
+
+**Màn tổng quan theo phòng và màn theo nhân viên (`D25-15`):** giữ nguyên số đo trên máy. Mô tả OpenAPI của `/usage-overview`, `/employees/{id}/usage-software`, `/employees/{id}/usage-software/{applicationId}` ghi rõ _số đo trên máy công ty, không tách theo tài khoản_; FE thêm nhãn. Không đổi phép tính.
+
+## 2. Thông báo minh bạch và xác nhận
+
+- Phiên bản thông báo thêm cờ `includesAccountIdentity` (mặc định `false` cho bản cũ).
+- Chuyển phiên bản:
+
+| Bản hiện hành → bản mới | `requiresReacknowledgement` | Sau khi phát hành |
+| --- | --- | --- |
+| chưa có → bất kỳ | tùy chọn, như hiện nay | chưa máy nào từng xác nhận |
+| tắt → bật (kể cả từng bật rồi tắt) | **bắt buộc `true`**, thiếu ⟹ từ chối, cùng mã lỗi với `includesToolStatus` | mọi đăng ký đang mở chờ xác nhận lại |
+| bật → bật | tùy chọn | `true`: chờ xác nhận lại. `false`: xác nhận cũ còn hiệu lực, phiên vẫn trả `true` |
+| bật → tắt | tùy chọn | phiên trả `false` |
+
+  Máy đã dừng thu vẫn là dừng thu ở mọi dòng.
+- `GET /device-session` thêm `accountIdentityAcknowledged: boolean`: máy `ACTIVE` **và** thông báo hiện hành có cờ. Trạng thái máy và cờ đọc trong **một câu SQL**, để không ghép trạng thái cũ với cờ mới. `getIntakeContext` trả cùng trường, đọc sau khi đã khóa đăng ký.
+- Nội dung thông báo và hướng dẫn hiện cam kết _email không gửi lên hệ thống_. Bản bật cờ phải sửa câu này; bật cờ mà giữ câu cũ là sai sự thật (`QĐ-131i`).
+
+## 3. Hợp đồng API
+
+**`POST /ai-usage-batches`** — mỗi mục `tools[]` thêm trường **tùy chọn**:
+
+```json
+{
+  "tool": "CODEX", "coverage": "PARTIAL", "responses": 13, "totalTokens": 9000,
+  "accounts": [
+    { "ref": "0000000000000000000000000000000000000000000000000000000000000001", "email": "lan.ai@congty.vn", "responses": 2, "totalTokens": 3000 },
+    { "ref": "0000000000000000000000000000000000000000000000000000000000000002", "email": null, "responses": 1, "totalTokens": 500 }
+  ]
+}
+```
+
+| Dạng | Nghĩa |
+| --- | --- |
+| không có trường | lượt gửi này không biết gì về tài khoản: mọi lượt là chưa gắn tài khoản |
+| `[]` | Tool có tìm nhưng không gắn được lượt nào: như trên |
+| `null` | sai, 422 |
+
+- Tối đa **20** mục, `ref` không trùng. Hơn 20 tài khoản trong một ngày: Tool gửi 20 tài khoản nhiều lượt nhất, phần còn lại thành chưa gắn tài khoản, vẫn giữ seat (`D25-14`).
+- Trần 20 áp cho **một request**. Hai lần gửi có 20 tài khoản khác nhau thì lưu đủ cả 40, GET trả đủ.
+- `ref`: đúng 64 ký tự `0-9a-f`. `email`: có mặt bắt buộc, `null` hoặc đúng dạng email, tối đa 254 ký tự, không có khoảng trắng hay ký tự ẩn. `responses`, `totalTokens`: số nguyên không âm, cùng trần với số của công cụ. Trường lạ bị từ chối.
+- Tổng `responses` và tổng `totalTokens` của `accounts` không vượt số của công cụ. `NOT_OBSERVABLE` thì `accounts` rỗng hoặc vắng. Sai bất kỳ điều nào ⟹ 422 cho cả request, không ghi gì.
+- Thứ tự kiểm trong giao dịch: trạng thái máy (403 như hiện nay) → mốc `acceptFromAt` (409) → có trường `accounts` ở bất kỳ mục nào mà chưa xác nhận cờ mới ⟹ 403 `DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED`, rollback, **không ghi gì**, kể cả `intake_rejections` (như 409, để khỏi thêm giá trị enum).
+
+**`GET /devices/{id}/usage` và `GET /me/devices/{id}/usage`** — mỗi dòng ngày thêm:
+
+- `unattributedResponses: number`;
+- `accounts: [{ group: "OWN" | "COLLEAGUE" | "OTHER" | "UNKNOWN", email: string | null, responses, totalTokens }]`, xếp theo số lượt giảm dần, rồi email (`null` cuối), rồi `ref`. Không trả `ref`. Ngày cũ không có dữ liệu tài khoản: `accounts: []`, `unattributedResponses` bằng `responses`.
+
+**Các số này không cam kết cộng lại bằng `responses`.** Mỗi số là mức cao nhất từng nhận của riêng nó, qua nhiều lần gửi trong ngày, nên tổng có thể vượt. Mô tả OpenAPI ghi rõ điều này; FE không vẽ thành phần trăm.
+
+Nhóm tính theo người giữ máy trong ngày đó. Phân trang vẫn theo dòng ngày. `active` giữ nghĩa cũ (máy có dùng công cụ).
+
+**Đề nghị thu hồi** — chi tiết và hàng đợi của trưởng phòng thêm `otherAccountDays: number | null` (`null` với bản ghi cũ).
+
+Chọn mở rộng API đang có thay vì API riêng: cùng máy, cùng ngày, cùng cổng, ghi trong một giao dịch.
+
+## 4. Lưu trữ và phép gộp
+
+**Cột mới** `ai_usage_days.unattributed_responses` (`INTEGER NOT NULL`, CHECK từ 0 tới `responses`). Migration điền giá trị bằng `responses` cho mọi dòng cũ.
+
+**Bảng mới** `ai_usage_account_days`: `registration_id`, `tool`, `usage_date`, `account_ref`, `email`, `email_conflicted`, `responses`, `total_tokens`, `received_at`. `email` lưu và trả ra ở dạng **đã chuẩn hóa**. `received_at` chỉ đổi khi dòng đổi.
+
+- Khóa chính `(registration_id, tool, usage_date, account_ref)`; khóa ngoại `(registration_id, tool, usage_date)` → `ai_usage_days`, `ON DELETE CASCADE`. Tổ chức và ứng dụng lấy từ dòng cha, không chép sang.
+- CHECK: số không âm; `account_ref` đúng 64 ký tự hex thường; đã `email_conflicted` thì `email` là `NULL`.
+- Chỉ mục `(email, usage_date)`.
+
+**Phép gộp** — kết quả không phụ thuộc thứ tự nhận:
+
+| Giá trị | Mỗi lần gửi | Lưu |
+| --- | --- | --- |
+| `unattributed_responses` | `responses` của công cụ − tổng `responses` của `accounts` (vắng hoặc rỗng ⟹ bằng `responses`) | mức lớn nhất |
+| `responses`, `total_tokens` của từng `ref` | số gửi | mức lớn nhất, từng trường riêng |
+| `email` của từng `ref` | `null` hoặc một email | có email thì thay `NULL`; `NULL` không xóa email đã có; hai email **khác nhau** sau chuẩn hóa ⟹ `email_conflicted = true`, bỏ email, không nhận email nào nữa cho dòng đó |
+
+Vì sao phải lưu phần chưa gắn tài khoản theo từng lần gửi: lần 1 gửi 10 lượt gồm 5 của A, 5 chưa gắn; lần 2 gửi 10 lượt gồm 5 của B, 5 chưa gắn. Lấy tổng trừ các mức lớn nhất thì phần không rõ thành 0, và Lan bị đề nghị thu hồi oan, trái `D25-8`.
+
+Hệ quả chấp nhận: ngày đã có một lần gửi mà có lượt chưa gắn (Tool cũ, ngày xác nhận lại, sổ Claude tắt) thì ngày đó mãi giữ seat, dù sau này biết thêm. Lượt **đã có `ref`** nhưng chưa có email thì khác: biết email sau là xếp nhóm lại được.
+
+**Cách ghi**, trong giao dịch nhận lô hiện có:
+
+1. Câu gộp `ai_usage_days` hiện có giữ nguyên điều kiện và phép tính `coverage`; chỉ thêm cột mới vào phần `INSERT`. Tăng `unattributed_responses` bằng **câu `UPDATE` riêng** sau đó. Không thêm điều kiện này vào câu gộp: nhánh cuối của `coverage` sẽ nâng nhầm mức bao phủ khi số gửi thấp hơn.
+2. Ghi dòng tài khoản sau **toàn bộ** dòng ngày, xếp theo công cụ, ngày, `account_ref`. Chỉ ghi cho các dòng đã được nhận (`verdict.rows`): công cụ ngoài danh sách cho phép hoặc ngày bị từ chối thì không ghi tài khoản.
+3. Ngày là `ACCEPTED` khi dòng ngày, `unattributed_responses` hoặc phần tài khoản có đổi; không thì `UNCHANGED`. Người bị ảnh hưởng xét trên dữ liệu **sau khi gộp**. Lỗi khi ghi dòng tài khoản ⟹ rollback cả lô. Chỉ `generatedAt` mới hơn ⟹ `UNCHANGED`. `content_hash` giữ công thức cũ.
+4. Thứ tự khóa của cả giao dịch: đăng ký `FOR SHARE` → dòng ngày → dòng tài khoản → credential → khóa `usage-evidence` (xếp tăng dần, ngoài savepoint) → khuyến nghị (`lockMany`). Khóa `usage-evidence` giữ tới hết giao dịch, kể cả khi phần luật bị hoàn tác. Ghi vào `docs/rules/database-business.md`.
+
+**Báo cho luật thu hồi:** `CollectorUsageAcceptedEvent` đổi thành danh sách cặp `{ applicationId, employeeId }`, phát **một** lần mỗi lô. Cặp gồm người giữ máy, và mọi chủ của email nhóm `COLLEAGUE` trong các ngày có đổi và có lượt dương. Listener khóa đúng các cặp này, không nhân chéo.
+
+## 5. Dùng cho MF-5
+
+- **`licensing`** thêm vào `LicensingUsageApi` một hàm đọc: chủ tài khoản theo ứng dụng và khoảng ngày, lọc theo email **hoặc** theo nhân viên, trả `{ normalizedIdentifier, employeeId, from, until, isMachineAccount }`. `usage` không đọc bảng của `licensing`. Không dùng `findHoldersByAccountIdentifiers` vì hàm đó gồm cả người từng giữ mà không có khoảng ngày.
+- **`UsageEvidenceService`**, khi hỏi về nhân viên `P`, đọc hai nguồn rồi gộp ngày, không trùng:
+  1. máy `P` giữ trong ngày đó: ngày có `OWN` hoặc `UNKNOWN`;
+  2. mọi máy khác trong tổ chức có dòng mang email mà `P` là chủ, và hàm ở §1 khoản 2 trả `P` trong danh sách người được tính. Hiện hàm này lọc theo người giữ máy trước nên không thấy nguồn 2.
+
+  Giữ điều kiện `COVERED`/`PARTIAL`, `asOf`, lượt dương. Vùng phủ của nguồn collector không đổi. Hỏi riêng một người và hỏi cả nhóm phải cho cùng kết quả.
+- **`EmployeeEvidence`** thêm `otherAccountDates`: ngày mà `P` có ít nhất một lượt `OTHER` trên máy mình giữ và **không** có dùng ở bất kỳ máy nào trong ngày đó, không trùng, không sau `asOf`. Ngày có cả `OTHER` lẫn `COLLEAGUE` vẫn tính; ngày chỉ có `COLLEAGUE` thì không, vì đó là tài khoản công ty. Dòng nhân viên được giữ lại khi `appeared` **hoặc** `otherAccountDates` không rỗng; `appeared` vẫn chỉ nói về ngày có dùng, nên cách tính `NEVER_ACTIVE`, cổng danh tính và công thức độ tin cậy giữ nguyên (kết quả có thể đổi vì bớt ngày dương sai).
+- **Bằng chứng của đề nghị `G3`/`G4`** thêm trường tùy chọn `otherAccountDays`: số ngày trong `otherAccountDates` từ `usableOn`, trừ ngày đã có nguồn khác nói là có dùng. Bản mới luôn ghi, kể cả 0; bản cũ không có thì đọc ra `null`. Lớn hơn 0 thì thêm nhãn `OTHER_ACCOUNT`. Không email. Không sửa bằng chứng đã chốt; `MONITOR` nâng bậc được dựng lại như hiện nay. `headEvidenceOf` trả trường này cho trưởng phòng.
+- Câu cho trưởng phòng: _Có N ngày dùng phần mềm này trên máy công ty bằng tài khoản không do công ty cấp._
+
+## 6. Làn T — Tool
+
+| Công cụ | Lấy tài khoản từ đâu | Email |
+| --- | --- | --- |
+| Codex | đầu mỗi phiên có mã người tạo **và** mã tài khoản (`reader.py`). Thiếu một trong hai ⟹ lượt chưa gắn tài khoản | log **không** có email. Tool nhớ cặp (mã người dùng, mã workspace) ⟷ email mỗi lần đọc tài khoản đang đăng nhập (`codex_account_snapshots.py`). Chưa từng thấy ⟹ `email = null` |
+| Claude | log **không** có tài khoản. Ghép theo mã yêu cầu với sổ theo dõi Claude trong Tool, chỉ có khi nhân viên bật | có trong sổ. Không ghép được, sổ tắt, dòng bị cách ly ⟹ chưa gắn tài khoản |
+| Antigravity | sổ từng lần gọi (`agy_invocation.py`): email trước và sau trùng nhau, chỉ nguồn `agy-cli`. Không dùng số tổng hợp của sổ cũ | có. Lệch, thiếu một phía, chồng nhau ⟹ chưa gắn tài khoản. Làm cuối, nhãn thử nghiệm |
+
+- **`ref`** = `digest("ai-account/v1", công cụ, a, b)`:
+
+| Công cụ | `a` | `b` | Thiếu |
+| --- | --- | --- | --- |
+| Codex | `creator_user_id` (log) = `userId` (tài khoản đang đăng nhập) | `creator_account_id` (log) = `workspaceRouting.chatgptAccountId` | thiếu một trong hai ở log ⟹ chưa gắn; thiếu ở lần đọc tài khoản ⟹ không nhớ cặp đó |
+| Claude | `user.account_uuid` | `organization.id` | dòng sổ đã bị từ chối sẵn |
+| Antigravity | email đã chuẩn hóa | chuỗi rỗng | chưa gắn |
+
+- Cùng một cặp mã mà đọc được email mới ⟹ Tool nhớ email mới nhất.
+- Hơn 20 tài khoản: xếp theo số lượt giảm dần, bằng nhau thì theo `ref` tăng dần.
+- **Claude:** hai nơi đang băm mã yêu cầu khác nhau (`adapters.py`, `claude_usage.py`) nên không ghép được. Sổ thêm một cột khóa ghép, băm **giống hệt** phía log, tính ngay lúc còn đọc được mã gốc; dòng cũ và dòng thiếu mã yêu cầu để trống, không ghép. Hai dòng sổ cùng khóa ghép ⟹ không ghép dòng nào. Không đổi cách băm phía log. Số lượt và token lấy từ các lượt **đã đếm trong log**, sổ chỉ cho biết tài khoản; lượt workflow bị loại như phần tổng.
+- **Codex:** thấy tài khoản đăng nhập đổi trong lúc một phiên còn chạy ⟹ các lượt sau thời điểm đó chưa gắn tài khoản. Mốc đổi được lưu, quét lại hay khởi động lại vẫn cho cùng kết quả.
+- **Không đọc sớm:** phiên không có trường, sai kiểu hoặc `false` ⟹ coi là chưa xác nhận: không đọc tài khoản **để gửi**, không ghi bảng cặp mã ⟷ email, không gửi `accounts`. Cờ nằm trong trạng thái đã lưu và trong vé; cờ đổi ⟹ `epoch` mới, vé cũ hết hiệu lực. Các chỗ đọc tài khoản đang có để hiện hạn mức tại máy giữ nguyên. Cổng được hỏi lại trước mỗi lô như 5A. Kết quả hỏi máy chủ tin được tối đa 15 phút (`SPEC-5A` P18): cờ vừa tắt mà Tool chưa biết thì lô có thể mang email, nhưng máy chủ từ chối và không lưu gì.
+- **403 `DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED`** ⟹ xử như 409 của 5A: bỏ ảnh chụp, `verify_now()`; phiên mới `ACTIVE` và cùng ghi danh thì dựng lại theo cờ mới và gửi, tính chung **một** lần dựng lại của lượt. Phiên không `ACTIVE` ⟹ dừng lượt, **không** gửi bản bỏ email. Lô đã nhận trước đó trong lượt vẫn liệt kê trong `days`. Các 403, 422 khác, kể cả 422 của BE bản cũ: dừng như 5A, không tự bỏ email rồi gửi lại.
+- **Gửi bổ sung email:** checkpoint thêm danh sách `ref` còn thiếu email theo (công cụ, ngày), chỉ chứa `ref`. Đầu lượt, `ref` nào nay đã biết email thì cặp đó thành cần gửi lại, trong cửa sổ 14 ngày và sau mốc xác nhận. `ref` chỉ ra khỏi danh sách khi một request **có đúng `ref` đó kèm email** được nhận ở ngày đó; ngày được nhận nhờ công cụ khác thì chưa tính. Log đã mất nên không dựng lại được thì chờ tới khi hết 14 ngày.
+- Bảng cặp mã ⟷ email nằm trong `.runtime`, gắn với lần ghi danh; gỡ ghi danh, ghi danh lại, đổi người giữ đều xóa.
+- **Hiển thị:** báo cáo HTML của lượt gửi hiện bảng tài khoản (email, lượt, token) và phần chưa gắn của **các ngày đã được nhận trong lượt**, theo đúng nội dung lần gửi được nhận:
+
+| Lượt | Bảng tài khoản trong HTML |
+| --- | --- |
+| không gửi gì, hoặc chưa ngày nào được nhận | không có bảng |
+| gửi đủ, hoặc dừng giữa chừng | các ngày đã nhận |
+| gửi lại bản không có `accounts` | ghi _không gửi thông tin tài khoản_ cho các ngày của lần gửi lại |
+
+  Ba câu cam kết không gửi email ở màn ghi danh, `USER_GUIDE_VI.md`, HTML đổi theo cờ. `be-upload --dry-run` thay email bằng `***`; log, thông báo lỗi, `scheduled-upload-status.json`, checkpoint **không** có email. Phía máy chủ: log, nhật ký kiểm toán và bằng chứng đề nghị cũng không.
+
+**Bước 0, làm ngay, trước mọi mã 5B của Tool:** trên máy thật, so mã người dùng và mã workspace ở đầu phiên Codex với hai mã khi đọc tài khoản đang đăng nhập (chỉ in _trùng / khác_). Khác ⟹ dừng, báo điều phối.
+
+## 7. Tương thích
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Tool 5A → BE 5B | nhận như cũ; ngày là `UNKNOWN` |
+| Tool 5A gửi lại ngày mà Tool 5B đã gửi | dòng tài khoản giữ nguyên, phần chưa gắn tăng ⟹ ngày giữ seat |
+| Tool 5B → BE 5A | phiên không có cờ ⟹ không gửi `accounts` |
+| phiên từ BE 5B, rồi POST rơi vào BE 5A (đang quay lui) | 422, dừng lượt, lượt sau hỏi lại phiên |
+| Quay BE về bản trước 5B sau khi đã có đề nghị mang `otherAccountDays` | bản cũ kiểm khuôn nghiêm ngặt, **không đọc được** đề nghị đó ⟹ sự cố sau khi deploy thì sửa tiến, không quay lui |
+
+Thứ tự: BE deploy → phát hành thông báo có cờ → nhân viên xác nhận → cài Tool mới.
+
+## 8. Ví dụ nghiệp vụ
+
+Mức: `U` hàm thuần hoặc bộ đọc; `C` cả lượt Tool qua `desktop_worker.upload_main` với máy chủ giả; `I` Postgres thật; `H` gọi HTTP thật vào BE; `E` máy thật.
+
+Bối cảnh chung, trừ khi ca ghi khác: hôm nay 22/12/2026, giờ Việt Nam, ngưỡng 30, 60, 90 ngày. Lan giữ máy L, email công việc `lan@congty.vn`, được cấp seat ChatGPT `K2` với tài khoản `lan.ai@congty.vn` từ 01/08, `usableOn` 01/08. Minh được cấp `minh@congty.vn` cùng ngày. `x@gmail.com` là Gmail riêng. "Nguồn âm" = báo cáo của hãng bao phủ liên tục 24/08 → 21/12, còn mới, kết luận được "không dùng".
+
+### 8.1. Làn B
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-1 | I | ngày 20/12: 13 lượt; `lan.ai@` 2, `x@gmail.com` 8, một `ref` không email 2 | `OWN` 2, `OTHER` 8, `UNKNOWN` 3 (2 của `ref`, 1 chưa gắn); Lan có dùng |
+| VD-2a | I | nguồn âm, Lan không có trong đó; máy L có `x@gmail.com` ở 5 ngày 15–19/12, mỗi ngày 10 lượt, gắn đủ | sau lượt quét: `G3` bậc `ACTION`, `NEVER_ACTIVE`, `otherAccountDays` = 5, nhãn `OTHER_ACCOUNT` |
+| VD-2b | I | như VD-2a, báo cáo hãng có Lan hoạt động lần cuối 07/10; `x@gmail.com` có thêm ngày 30/07 | `G4` bậc `REVIEW`, `lastActiveDate` 07/10, `inactiveDays` 75; `otherAccountDays` = 5, không đếm 30/07 |
+| VD-2c | I | chỉ có collector với `x@gmail.com`, không nguồn âm | không tạo đề nghị |
+| VD-2d | I | như VD-2a, nhưng báo cáo hãng đã quá hạn độ mới | không tạo đề nghị |
+| VD-3 | I | như VD-2a, thêm một ngày có 1 lượt chưa gắn | ngày đó Lan có dùng |
+| VD-4 | I | không có `accounts`, tổng dương; và ngày 0 lượt | `G3`/`G4`, `activeDates`, số và mức bao phủ bằng đúng kết quả chạy cùng dữ liệu trên mã trước 5B; ngày 0 lượt không là ngày dùng |
+| VD-5 | I | máy L chỉ có `minh@congty.vn` | Minh có dùng; Lan không; nhóm `COLLEAGUE`; `otherAccountDays` của Lan = 0 |
+| VD-5b | I | tài khoản cấp cho Minh trùng email công việc của Lan; dùng trên máy L | tính cho Minh, không tính cho Lan |
+| VD-5c | I | hai thuê bao cùng ứng dụng cấp cùng email cho Minh và Hà; dùng trên máy L | tính cho cả Minh và Hà |
+| VD-5e | I | hai thuê bao cùng ứng dụng cấp cùng email cho Lan và Hà; dùng trên máy L | `OWN`; tính cho Lan, không tính cho Hà |
+| VD-5d | I | email thuộc quyền tài khoản máy, Hà phụ trách | `COLLEAGUE`; Hà và Lan đều không có ngày dùng. Thêm quyền cá nhân cùng email cho Minh: tính cho Minh |
+| VD-6 | I | thay quyền ở bối cảnh chung: quyền `lan.ai@` có `validFrom` 10/12, `validUntil` 20/12, dùng ngày 09, 10, 19, 20/12 | `OWN` ở 10 và 19; `OTHER` ở 09 và 20 |
+| VD-6b | I | thay quyền ở bối cảnh chung: quyền `lan.ai@` của Lan có `validUntil` 15/12, từ 15/12 tài khoản đó cấp cho Minh; dùng trên máy L ngày 14 và 15 | 14/12: Lan có, Minh không; 15/12: Minh có, Lan không |
+| VD-6c | I | quyền mới `validFrom` 10/12, tác vụ cấp xong 13/12; dùng ngày 11/12 | `OWN`; ngày 11/12 không tính cho seat vì trước `usableOn` |
+| VD-7 | I | `ref` R gửi `email = null`; gửi lại cùng số có email | một dòng, có email, `ACCEPTED`; gửi tiếp `null`: `UNCHANGED`, email còn |
+| VD-7c | I | R gửi `LAN.AI@congty.vn` rồi `lan.ai@congty.vn`; và đảo thứ tự | lưu và trả `lan.ai@congty.vn`; không mâu thuẫn; lần hai `UNCHANGED` |
+| VD-7b | I | R gửi email A rồi email B; và chiều ngược lại | cả hai chiều: `email_conflicted`, không email, tính là `UNKNOWN` |
+| VD-8 | I | R `(10, 500)` rồi `(6, 700)`; và đảo thứ tự | `(10, 700)` ở cả hai |
+| VD-8b | I | lần 1: 10 lượt, `x@gmail.com` 5, còn 5 chưa gắn; lần 2: 10 lượt, `y@gmail.com` 5, còn 5 chưa gắn; và đảo thứ tự | chưa gắn 5 ở cả hai; Lan có dùng; GET trả 10, hai tài khoản 5 và 5, chưa gắn 5 |
+| VD-8f | I | một lần gửi: 10 lượt, `x@gmail.com` 5, một `ref` có `email = null` 5 | chưa gắn 0; Lan có dùng nhờ `ref` không email |
+| VD-8c | I | sáng gửi 8 lượt không có `accounts`; chiều gửi 8 lượt, `x@gmail.com` 8 | chưa gắn 8; Lan có dùng |
+| VD-8d | I | gửi lại y hệt, chỉ `generatedAt` mới hơn | `UNCHANGED`, không phát sự kiện |
+| VD-8e | I | đang có `(10, 500)` `PARTIAL`, chưa gắn 0; gửi `(6, 300)` `COVERED` không `accounts` | số và mức bao phủ giữ nguyên, chưa gắn 6, `ACCEPTED` |
+| VD-9 | U + H | 21 mục; `ref` 63, 65 ký tự, chữ hoa, trùng; email sai dạng, có ký tự ẩn, 255 ký tự; tổng lượt vượt; tổng token vượt; `NOT_OBSERVABLE` có tài khoản; `accounts: null`; thiếu `email`; trường lạ; request hai ngày, một ngày đúng một ngày sai | 422; không dòng ngày, dòng tài khoản, `intake_rejections` nào mới, `last_accepted_at` không đổi, không phát sự kiện. 20 mục hợp lệ thì nhận |
+| VD-10 | I | máy `ACTIVE`, thông báo chưa có cờ, thân có `accounts` (cả `[]`) | 403 mã mới; không dòng nào ở mọi bảng; `last_accepted_at` không đổi |
+| VD-11 | I | phát hành thông báo có cờ, thiếu `requiresReacknowledgement`; rồi có | lần đầu bị từ chối; lần sau máy chờ xác nhận, xác nhận xong phiên trả `true` |
+| VD-11b | I | GET phiên đang chạy; giao dịch phát hành bản bật cờ COMMIT **trong lúc** đó (chèn điểm dừng ở lớp đọc) | phiên trả hoặc (`ACTIVE`, `false`) hoặc (chờ xác nhận, `false`); không bao giờ (`ACTIVE`, `true`) |
+| VD-11d | I | bật → bật không yêu cầu xác nhận lại; rồi bật → tắt | phiên `true`, rồi `false`; máy vẫn `ACTIVE` |
+| VD-11c | I | thông báo đang bật, máy đã xác nhận; lô có `accounts` giữ khóa đăng ký; phát hành bản mới **yêu cầu xác nhận lại** tới. Rồi chiều ngược: phát hành giữ khóa trước, lô chờ | chiều một: phát hành chờ, lô được nhận, lô sau 403 `DEVICE.NOT_ACKNOWLEDGED`. Chiều hai: lô chờ rồi nhận 403 đó, không ghi gì |
+| VD-12 | H | IT phụ trách, chính Lan, IT ngoài phạm vi, trưởng phòng, Minh, người giữ máy trước đọc số liệu máy L | hai người đầu thấy email; IT ngoài phạm vi: trang rỗng; người giữ trước: chỉ ngày của mình; còn lại bị từ chối như hiện nay. Danh sách khóa JSON của cả hai GET đúng bằng §3, không có `ref` |
+| VD-13 | H | trưởng phòng mở chi tiết và hàng đợi của VD-2a | đúng số ngày. Danh sách khóa trong JSON đúng bằng danh sách cho phép; không có `ref`, email, lượt, token |
+| VD-14 | I | `G3` của Minh đang mở; máy L đã gửi 6 lượt đều thuộc một `ref` có `email = null` (Lan đang được tính ngày này); nay gửi lại cùng số, `ref` đó có `minh@congty.vn` | ngày `ACCEPTED`; ngay sau commit đề nghị của Minh `NEGATED`; Lan không còn ngày đó. Gửi lại: `UNCHANGED` |
+| VD-14e | I | như VD-14, nhưng lần đầu gửi 6 lượt **không** có `accounts` | Minh như VD-14; Lan **vẫn** có ngày đó vì phần chưa gắn giữ mức lớn nhất |
+| VD-14b | I | như VD-14, đề nghị của Minh ở `RECLAIM_DECIDED` quyết ngày 10/12; ngày dùng (a) 15/12, (b) 09/12 | (a) vẫn mở, gắn cờ 15/12; (b) không đổi |
+| VD-14c | I | hai máy dùng chéo tài khoản của nhau, hai ứng dụng, gửi song song, cả hai thứ tự | không `40P01`; đề nghị của cả hai đúng trạng thái |
+| VD-14d | I | luật ném lỗi trong savepoint; giao dịch dừng trước COMMIT; lượt quét tuần của Minh chạy song song | lượt tuần phải chờ khóa `usage-evidence`; số liệu vẫn commit; đề nghị do lượt tuần xử theo số mới |
+| VD-15 | I | xóa dữ liệu quá 6 tháng, có ngày đúng mốc cắt | ngày trước mốc mất cùng dòng tài khoản; ngày đúng mốc còn; số đếm trong nhật ký vẫn theo dòng ngày |
+| VD-16 | I | cùng một ngày: máy 1 `OTHER`, máy 2 `OWN` của Lan; và cả hai máy `OWN` | một ngày dùng ở cả hai ca; `otherAccountDays` = 0 |
+| VD-16c | I | 19/12 cả hai máy của Lan đều chỉ có `x@gmail.com`; 18/12 máy L có `x@gmail.com` và `minh@` | `otherAccountDays` = 2 |
+| VD-16b | I | Minh dùng trên máy mình và trên máy Lan cùng ngày | Minh có một ngày dùng |
+| VD-17 | I | công cụ ngoài danh sách cho phép của ngày, có `accounts`; dòng ngày cũ đã có sẵn | không ghi dòng tài khoản |
+| VD-17b | I | lỗi khi ghi dòng tài khoản | cả lô rollback, dòng ngày cũng không đổi |
+| VD-18 | U | đọc bằng chứng `G3` cũ không có `otherAccountDays`; bản mới có 0 | đọc được cả hai; phân biệt vắng và 0 |
+| VD-18b | H | trưởng phòng mở hai đề nghị đó | `null` và `0` |
+
+### 8.2. Làn T
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-30 | C | phiên trả `false`; thiếu trường; trả chuỗi `"true"` | không `accounts`; không đọc tài khoản để gửi, bảng cặp mã không có dòng mới (kiểm bằng hàm theo dõi) |
+| VD-31 | C | kho Codex hai phiên của hai tài khoản, một chưa biết email | hai mục, một `email = null`; tổng khớp |
+| VD-31b | U | ba cặp (người, workspace): (u1, w1), (u2, w1), (u1, w2) | ba `ref` khác nhau, không lẫn email; đọc lại (u1, w1) ra đúng `ref` cũ |
+| VD-32 | U | Claude: cùng mã yêu cầu đi qua **hai bộ đọc thật**, 5 lượt trong log, 3 lượt ghép được | một mục 3 lượt, token lấy từ log; 2 lượt chưa gắn |
+| VD-32b | U | Claude: sổ tắt; thiếu mã yêu cầu; dòng cách ly; hai dòng sổ cùng khóa ghép; lượt workflow | không gắn; workflow không có ở cả tổng lẫn phần chia |
+| VD-33 | U | đổi tài khoản Codex giữa phiên, Tool có thấy; chạy lại sau khi khởi động lại | lượt sau lúc đổi chưa gắn, cả hai lần |
+| VD-34 | U | Antigravity: trước và sau trùng; lệch; thiếu một phía; chồng nhau; nguồn `agy-app`; chỉ có số của sổ cũ | chỉ ca đầu được gắn |
+| VD-35 | C | 403 mã mới, phiên mới (a) `ACTIVE` với cờ `false`, (b) chờ xác nhận, (c) dừng thu | (a) gửi lại một lần, không `accounts`; (b), (c) không POST thêm, không HTML |
+| VD-35b | C | hai lô; giữa hai lô cờ tắt và (a) lượt xác minh nền đã biết, (b) Tool chưa biết | (a) lô 2 không mang email; (b) lô 2 bị 403, rồi như VD-35(a). Cả hai: `days` có đủ ngày của lô 1 |
+| VD-36 | C | ngày 20/12 đã xong, một `ref` chưa có email; hôm sau Tool biết email | gửi lại đúng cặp (Codex, 20/12); lượt sau nữa không gửi lại |
+| VD-36b | C | như VD-36, nhưng lần gửi lại (a) bị 403 rồi gửi bản không `accounts`, (b) log 20/12 đã mất còn Claude của ngày đó vẫn gửi được | `ref` vẫn trong danh sách chờ |
+| VD-37 | C | 21 tài khoản trong ngày | 20 mục nhiều lượt nhất; phần dư chưa gắn; tổng của công cụ không đổi |
+| VD-38 | U | (a) gỡ ghi danh; (b) ghi danh lại; (c) đổi người giữ; (d) gỡ bị gián đoạn rồi gỡ lại | bảng cặp mã ⟷ email và báo cáo HTML cũ không còn ở cả bốn |
+| VD-39 | U | `--dry-run`, log, thông báo lỗi khi máy chủ trả 422 có nhắc lại email, tệp trạng thái, checkpoint sau một lượt có email | không tệp hay đầu ra nào chứa email; HTML thì có |
+| VD-40 | E | máy thật, đăng ký mới, **lần gửi đầu tiên** của ngày, hai tài khoản Codex | JSON của `GET /devices/{id}/usage` khớp bảng trong HTML; kiểm màn IT là bước riêng |
+
+### 8.3. Đột biến
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-1 | `OTHER` tính là có dùng | VD-2a |
+| MUT-2 | dòng không email không tính / phần chưa gắn không tính | VD-8f / VD-3, VD-4 |
+| MUT-3 | `COLLEAGUE` tính cho người giữ máy / không tính cho chủ / chỉ tính cho một chủ / tính cho mọi chủ cả khi người giữ máy là chủ | VD-5 / VD-5 / VD-5c / VD-5e |
+| MUT-4 | bỏ kiểm hiệu lực / `validUntil` tính cả ngày cuối / xét email công việc trước chủ | VD-6 / VD-6 / VD-5b |
+| MUT-5 | `NULL` ghi đè email / số nhỏ ghi đè số lớn / giữ email đến trước khi mâu thuẫn | VD-7 / VD-8 / VD-7b |
+| MUT-6 | tính phần chưa gắn bằng tổng trừ các mức lớn nhất / vắng `accounts` tính chưa gắn là 0 / đưa điều kiện chưa gắn vào câu gộp ngày | VD-8b / VD-8c / VD-8e |
+| MUT-7 | bỏ kiểm cờ xác nhận / kiểm cờ ngoài khóa đăng ký / đọc trạng thái và cờ bằng hai câu | VD-10 / VD-11c / VD-11b |
+| MUT-8 | trưởng phòng nhận nguyên bằng chứng / GET trả `ref` / bỏ lọc đăng ký | VD-13 / VD-12 / VD-12 |
+| MUT-9 | chỉ báo người giữ máy / `ACCEPTED` chỉ xét dòng ngày / đọc bằng chứng lọc theo người giữ máy | VD-14, cả ba |
+| MUT-10 | phát từng người, không gom / khóa trong savepoint | VD-14c / VD-14d |
+| MUT-11 | không khử trùng ngày dùng / đếm `otherAccountDays` theo máy / gồm ngày chỉ có `COLLEAGUE` | VD-16b / VD-16c / VD-5 |
+| MUT-12 | tính cho người phụ trách tài khoản máy | VD-5d |
+| MUT-13 | ghi tài khoản từ thân request thay vì dòng được nhận | VD-17 |
+| MUT-20 | gửi `accounts` khi cờ `false` / vẫn đọc và ghi bảng cặp mã rồi mới bỏ trường | VD-30 |
+| MUT-21 | `ref` bỏ mã người dùng / hai cách băm Claude khác nhau / lấy token từ sổ | VD-31b / VD-32 / VD-32 |
+| MUT-22 | bỏ kiểm email sau lần gọi Antigravity / nhận `agy-app` | VD-34 |
+| MUT-23 | 403 rồi gửi bản bỏ email dù phiên không `ACTIVE` | VD-35 |
+| MUT-24 | bỏ danh sách `ref` thiếu email / xóa `ref` khi ngày được nhận nhờ công cụ khác | VD-36 / VD-36b |
+
+Ô có dấu `/`: đột biến thứ mấy thì VD thứ mấy.
+
+## 9. Owner đã chốt (25/12/2026)
+
+| Mã | Nội dung |
+| --- | --- |
+| D25-6 | Làm cả 5A và 5B trước demo; việc khác lùi (thay phần 5B của `D21-16`) |
+| D25-7 | Tool gửi hết theo từng tài khoản kèm email; máy chủ chia nhóm |
+| D25-8 | Seat tính có dùng khi dùng tài khoản công ty **hoặc** không rõ tài khoản |
+| D25-9 | Chưa xác nhận thông báo mới thì dừng thu |
+| D25-10 | Làm cả ba công cụ, Antigravity cuối. IT phụ trách và chính nhân viên xem được email; trưởng phòng chỉ thấy có dùng tài khoản ngoài |
+| D25-11 | Dùng tài khoản công ty của người khác: tính cho chủ tài khoản, không tính cho người giữ máy |
+| D25-14 | Hơn 20 tài khoản một ngày: gửi 20 tài khoản nhiều lượt nhất, còn lại là không rõ |
+| D25-15 | Màn tổng quan theo phòng và theo nhân viên giữ số đo theo máy, ghi rõ nhãn |
+
+## 10. Việc kèm theo
+
+- **Docs:** một `QĐ` mới sửa `QĐ-101c`, `QĐ-101i`, `QĐ-74f`, `QĐ-131i`; BRD Phụ lục D; ERD; User Story.
+- **Cảnh demo (làn B, dữ liệu mẫu):** `NV-FIN1`, máy `SV-LT-009`, seat ChatGPT `K2`. Báo cáo ChatGPT mẫu cho người này dùng ở cửa sổ 120–76 ngày trước, rồi 0 ở ba cửa sổ sau ⟹ `G4` bậc `REVIEW`, 75 ngày không dùng. Codex của máy này trong seed đang bị ép `NOT_OBSERVABLE`: đổi thành có lượt, toàn bộ của một Gmail mẫu, ở 5 ngày làm việc gần nhất ⟹ đề nghị **vẫn còn**, thêm `otherAccountDays` = 5. Trước 5B, đúng dữ liệu này làm đề nghị biến mất: đó là điểm để trình bày.
+- **Dữ liệu mẫu khác:** thông báo có cờ và câu mới, gồm cả DB demo đã có sẵn thông báo cũ (seed hiện báo xung đột khi khác fixture ⟹ phát hành phiên bản mới, không sửa bản lịch sử). Giữ các số đếm của `seed-rerun`.
+- **OpenAPI:** tạo và đọc thông báo, phiên, nhận lô, hai GET số liệu, chi tiết đề nghị, hàng đợi, và mô tả của ba đường tổng quan ở §1; ví dụ mã 403 mới; sinh lại `openapi.json`.
+- **FE:** cột tài khoản ở màn số liệu máy, câu mới ở màn đề nghị thu hồi, nhãn ở màn tổng quan. Team FE làm; BE không chờ.
+
+## 11. Còn phải kiểm trước khi giao code
+
+1. Readiness trên Codex.
+2. Chạy thử cảnh demo ở §10 trên DB. Kết quả `G4` 75 ngày đang suy từ mã và số liệu mẫu, **chưa chạy**.
+3. Bước 0 của làn T, trên máy Owner.
+4. PLAN và prompt.

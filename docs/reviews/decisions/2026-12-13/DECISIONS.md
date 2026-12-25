@@ -574,5 +574,15 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D25-3 | Use Case (FB-27): tách nhiều hình theo vai hay giữ một hình | **Giữ một hình tổng thể.** Chỉ sửa lỗi vẽ. |
 | D25-4 | Sơ đồ kiến trúc (FB-26): model Qwen ở khung hệ thống hay khung bên thứ ba | **Giữ hình hiện tại.** Qwen là model của bên thứ ba, nhóm gọi về chạy; dịch vụ AI (FastAPI trên Modal), phần xử lý và chạy model thuộc hệ thống. |
 | D25-5 | Tool 5A: Neon làm xong R8 thì dừng chờ review hay làm T2 luôn | **Làm luôn T2** trên nhánh riêng, vì bản sửa R8 đã thử trước. Review R8 chạy song song; có lỗi thì sửa ở nhánh T1 rồi gộp sang. Xong T2 thì dừng chờ review. |
+| D25-6 | Thứ tự việc trước demo | **Làm trọn 5A và 5B trước demo** (trước 31/12); việc khác lùi. Thay phần 5B của `D21-16` |
+| D25-7 | 5B: Tool gửi gì | Gửi số liệu theo **từng tài khoản AI kèm email**; máy chủ chia nhóm |
+| D25-8 | 5B: khi nào seat tính là có dùng | Dùng bằng tài khoản công ty **hoặc** không rõ tài khoản. Chỉ dùng tài khoản khác thì không giữ seat |
+| D25-9 | 5B: nhân viên chưa xác nhận thông báo mới | Dừng thu tới khi xác nhận |
+| D25-10 | 5B: công cụ và quyền xem | Cả ba công cụ, Antigravity cuối. IT phụ trách và chính nhân viên xem được email; trưởng phòng chỉ thấy có dùng tài khoản ngoài |
+| D25-11 | 5B: dùng tài khoản công ty của người khác | Tính cho chủ tài khoản, không tính cho người giữ máy |
+| D25-12 | Tool T2: báo cáo HTML sau lần gửi thứ hai chỉ còn 1–2 ngày | Báo cáo **luôn đủ 14 ngày**: mỗi lượt đọc trọn cửa sổ, chỉ gửi ngày còn thiếu |
+| D25-13 | Tool T2: ngày không dùng bị hiện _Ngày thiếu log nguồn_ | Đổi câu thành _Chưa đủ dữ liệu để xác nhận các ngày_; vẫn thử gửi lại như cũ |
+| D25-14 | 5B: hơn 20 tài khoản AI trong một ngày | Gửi 20 tài khoản nhiều lượt nhất, phần còn lại là không rõ (vẫn giữ seat) |
+| D25-15 | 5B: màn tổng quan theo phòng và theo nhân viên | Giữ số đo theo máy, ghi rõ nhãn; chỉ phần xét thu hồi seat dùng luật theo tài khoản |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
