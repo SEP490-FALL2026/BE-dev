@@ -1,0 +1,509 @@
+--- a/ai_collector/__main__.py
++++ b/ai_collector/__main__.py
+@@ -574,7 +574,12 @@
+         print(json.dumps({"error": "collector_busy"}), file=sys.stderr)
+         return 2
+     except be_uploader.UploadStop as stop:
+-        print(json.dumps({"error": stop.reason}), file=sys.stderr)
++        failure = {"error": stop.reason}
++        if stop.days:
++            failure["days"] = stop.days
++        if stop.missing:
++            failure["missing"] = stop.missing
++        print(json.dumps(failure), file=sys.stderr)
+         return stop.exit_code
+     except (ConfigError, ContractError, ReportError, SetupError, StateError, TransportError,
+             ValidationError) as error:
+--- a/ai_collector/be_batch.py
++++ b/ai_collector/be_batch.py
+@@ -103,19 +103,17 @@
+     today_str = generated_at.astimezone(tz).date().isoformat()
+ 
+     present_sections = {}  # key -> [section, ...]
+-    missing_store_keys = set()
+     for section in model.get("histories", []):
+         key = tool_key_of(section.get("provider"), section.get("store"))
+         if key is None or key not in keys:
+             continue
+         se = section.get("source_evidence")
+-        if section.get("status") == "missing-store" or (isinstance(se, dict) and se.get("store") == "missing"):
+-            missing_store_keys.add(key)
+-        else:
++        if section.get("status") != "missing-store" and not (isinstance(se, dict) and se.get("store") == "missing"):
+             present_sections.setdefault(key, []).append(section)
+ 
+     missing_pairs = set()
+-    for key in missing_store_keys - set(present_sections):
++    # A tool of this run with no store on the machine: declared missing, or never put in the generated config (SPEC §3.4 P14).
++    for key in set(keys) - set(present_sections):
+         for date in dates:
+             if needed_pairs is None or (date, key) in needed_pairs:
+                 missing_pairs.add((date, key))
+--- a/ai_collector/be_uploader.py
++++ b/ai_collector/be_uploader.py
+@@ -4,7 +4,7 @@
+ 5 not acknowledged yet · 6 try again later · 7 partial (at least one REJECTED day).
+ Nothing here prints a token, a path, a body of the BE or a message of the BE.
+ """
+-from datetime import date as date_type, datetime, timedelta, timezone
++from datetime import datetime, timedelta, timezone
+ import inspect
+ from pathlib import Path
+ import time
+@@ -273,7 +273,7 @@
+         reason = item.get("reasonCode")
+         if not isinstance(d, str) or d not in expected or d in seen:
+             raise UploadStop(EXIT_CONTRACT, "bad_receipt")
+-        if outcome not in _VALID_OUTCOMES:
++        if not isinstance(outcome, str) or outcome not in _VALID_OUTCOMES:
+             raise UploadStop(EXIT_CONTRACT, "bad_receipt")
+         if outcome == "REJECTED":
+             if not isinstance(reason, str) or reason not in _VALID_REJECT_REASONS:
+@@ -326,8 +326,12 @@
+         with collection_policy.state_lock(state_dir, create=False):
+             if collection_policy.may_record(state_dir, runtime_dir, enrollment_id, owner_key=owner_key):
+                 be_credential.write_upload_state(state_dir, checkpoint)
+-    except (collection_policy.StateBusy, FileNotFoundError):
++    except FileNotFoundError:
+         pass
++    except collection_policy.StateBusy:
++        raise UploadStop(EXIT_LATER, "state_busy") from None
++    except OSError:
++        raise UploadStop(EXIT_CONTRACT, "state_write_failed") from None
+ 
+ 
+ def _post_batch(credential, state_dir, runtime_dir, ticket, generated_at, accept_from_at, part,
+@@ -427,6 +431,7 @@
+     clock=None,
+     tick=None,
+     before_collect=None,
++    on_ticket=None,
+ ):
+     """One run. Returns the summary to print; raises UploadStop for every ending that is not a success."""
+     del no_status, ticket  # no_status is kept as a no-op (SPEC §3.4); verify_now issues the authoritative ticket.
+@@ -475,6 +480,8 @@
+         if selected is not None:
+             sel_k = {_TOOL_TO_BE_KEY[t] for t in collection_policy.normalize_tools(selected) if t in _TOOL_TO_BE_KEY}
+             k &= sel_k
++        if on_ticket is not None:
++            on_ticket(tkt)  # the caller guards its own writes with the ticket now in force, also after a 409 rebuild
+         return tkt, cred, sess, zn, k
+ 
+     active_ticket, credential, session, zone, keys = _verify_and_extract()
+@@ -493,148 +500,146 @@
+     all_day_results = []
+     agg_results = {"ACCEPTED": 0, "UNCHANGED": 0, "REJECTED": {}}
+     sent_ok_dates = set()
++    reported_missing = set()  # pairs of days already received in this run: a rebuild does not look at them again
+     window_retries = 0
+     missing_list = []
+ 
+-    while True:
+-        accept_from = active_ticket.accept_from_at
+-        accept_until = session.get("acceptUntilAt")
+-        try:
+-            window = window_of(moment, accept_from, accept_until, zone)
+-        except (ContractError, ValueError, KeyError, TypeError):
+-            raise UploadStop(EXIT_CONTRACT, "invalid_session_window", days=all_day_results, missing=missing_list) from None
+-        if window is None:
+-            if all_day_results:
++    try:
++        while True:
++            accept_from = active_ticket.accept_from_at
++            accept_until = session.get("acceptUntilAt")
++            try:
++                window = window_of(moment, accept_from, accept_until, zone)
++            except (ContractError, ValueError, KeyError, TypeError):
++                raise UploadStop(EXIT_CONTRACT, "invalid_session_window") from None
++            if window is None:
++                if all_day_results:
++                    break
++                return {"uploaded": False, "result": "NOTHING_TO_SEND", "reason": "empty_window", "days": [], "missing": [], "results": agg_results}
++
++            tz = ZoneInfo(zone)
++            today_str = moment.astimezone(tz).date().isoformat()
++            cutoff_str = (moment.astimezone(tz).date() - timedelta(days=BACKFILL_DAYS - 1)).isoformat()
++            checkpoint = _load_checkpoint(state_dir, active_ticket.enrollment_id, cutoff_str)
++            done_sets = {tk: set(ds) for tk, ds in checkpoint["done"].items()}
++            all_dates = _dates(window[0], window[1], zone)
++            needed_pairs = set()
++            for tk in keys:
++                done_for_tool = done_sets.get(tk, set())
++                for d in all_dates:
++                    if d in sent_ok_dates:
++                        continue
++                    if d == today_str or d not in done_for_tool:
++                        needed_pairs.add((d, tk))
++
++            if not needed_pairs:
+                 break
+-            return {"uploaded": False, "result": "NOTHING_TO_SEND", "reason": "empty_window", "days": [], "missing": [], "results": agg_results}
+ 
+-        tz = ZoneInfo(zone)
+-        today_str = moment.astimezone(tz).date().isoformat()
+-        cutoff_str = (moment.astimezone(tz).date() - timedelta(days=BACKFILL_DAYS - 1)).isoformat()
+-        checkpoint = _load_checkpoint(state_dir, active_ticket.enrollment_id, cutoff_str)
+-        done_sets = {tk: set(ds) for tk, ds in checkpoint["done"].items()}
+-        all_dates = _dates(window[0], window[1], zone)
+-        needed_pairs = set()
+-        for tk in keys:
+-            done_for_tool = done_sets.get(tk, set())
+-            for d in all_dates:
+-                if d in sent_ok_dates:
+-                    continue
+-                if d == today_str or d not in done_for_tool:
+-                    needed_pairs.add((d, tk))
+-
+-        if not needed_pairs:
+-            break
+-
+-        earliest_d = date_type.fromisoformat(min(d for d, _ in needed_pairs))
+-        collect_since = max(window[0], datetime(earliest_d.year, earliest_d.month, earliest_d.day, tzinfo=tz).astimezone(timezone.utc))
+-
+-        config = _load_restricted_config(load_config, config_path, now_ts, active_ticket, selected)
+-        config["timezone"] = zone
+-        for source in config.get("sources", ()):
+-            source["since"], source["until"] = collect_since.timestamp(), window[1].timestamp()
+-        config = collection_policy.apply_window(config, active_ticket)
+-        model = collect(config, now=now_ts, include_conversations=False)
+-        days, missing_pairs = build_days_with_missing(
+-            model, keys, accept_from, accept_until, moment, zone, needed_pairs=needed_pairs,
+-        )
++            config = _load_restricted_config(load_config, config_path, now_ts, active_ticket, selected)
++            config["timezone"] = zone
++            for source in config.get("sources", ()):
++                source["since"], source["until"] = window[0].timestamp(), window[1].timestamp()
++            config = collection_policy.apply_window(config, active_ticket)
++            model = collect(config, now=now_ts, include_conversations=False)
++            days, missing_pairs = build_days_with_missing(
++                model, keys, accept_from, accept_until, moment, zone, needed_pairs=needed_pairs,
++            )
+ 
+-        # SPEC §3.4: compare newly built counts against `counted` (except mid-day `since` date) and save `counted` BEFORE first POST.
+-        since_local = window[0].astimezone(tz)
+-        mid_day_since = (
+-            since_local.date().isoformat()
+-            if (since_local.hour or since_local.minute or since_local.second or since_local.microsecond)
+-            else None
+-        )
+-        for day_obj in days:
+-            d = day_obj["date"]
+-            for tool_entry in day_obj["tools"]:
+-                tk = tool_entry["tool"]
+-                r_new, t_new = tool_entry["responses"], tool_entry["totalTokens"]
+-                prev = checkpoint["counted"].get(tk, {}).get(d)
+-                if prev is not None and d != mid_day_since:
+-                    if r_new < prev["responses"] or t_new < prev["totalTokens"]:
+-                        if tool_entry["coverage"] == "COVERED":
+-                            tool_entry["coverage"] = "PARTIAL"
+-                        missing_pairs.add((d, tk))
+-                checkpoint["counted"].setdefault(tk, {})[d] = {
+-                    "responses": max(r_new, prev["responses"] if prev else 0),
+-                    "totalTokens": max(t_new, prev["totalTokens"] if prev else 0),
++            # SPEC §3.4: compare newly built counts against `counted` (except mid-day `since` date) and save `counted` BEFORE first POST.
++            since_local = window[0].astimezone(tz)
++            mid_day_since = (
++                since_local.date().isoformat()
++                if (since_local.hour or since_local.minute or since_local.second or since_local.microsecond)
++                else None
++            )
++            for day_obj in days:
++                d = day_obj["date"]
++                for tool_entry in day_obj["tools"]:
++                    tk = tool_entry["tool"]
++                    r_new, t_new = tool_entry["responses"], tool_entry["totalTokens"]
++                    prev = checkpoint["counted"].get(tk, {}).get(d)
++                    if prev is not None and d != mid_day_since:
++                        if r_new < prev["responses"] or t_new < prev["totalTokens"]:
++                            if tool_entry["coverage"] == "COVERED":
++                                tool_entry["coverage"] = "PARTIAL"
++                            missing_pairs.add((d, tk))
++                    checkpoint["counted"].setdefault(tk, {})[d] = {
++                        "responses": max(r_new, prev["responses"] if prev else 0),
++                        "totalTokens": max(t_new, prev["totalTokens"] if prev else 0),
++                    }
++            missing_list = format_missing(missing_pairs | reported_missing)
++
++            if dry_run:
++                return {
++                    "dry_run": True,
++                    "usage_batch": {"generatedAt": generated_at, "acceptFromAt": accept_from, "days": days},
++                    "missing": missing_list,
+                 }
+-        missing_list = format_missing(missing_pairs)
+ 
+-        if dry_run:
+-            return {
+-                "dry_run": True,
+-                "usage_batch": {"generatedAt": generated_at, "acceptFromAt": accept_from, "days": days},
+-                "missing": missing_list,
+-            }
+-
+-        _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint, owner_key=owner_key)
+-
+-        if not days:
+-            break
+-
+-        def _record_batch(part, validated):
+-            by_date = {day_obj["date"]: day_obj for day_obj in part}
+-            _merge(agg_results, _tally(validated))
+-            for rec in validated:
+-                d, outcome, reason = rec["date"], rec["outcome"], rec["reasonCode"]
+-                all_day_results.append(rec)
+-                sent_ok_dates.add(d)
+-                if d < today_str:
+-                    day_obj = by_date[d]
+-                    for tool_entry in day_obj["tools"]:
+-                        tk = tool_entry["tool"]
+-                        is_done = (
+-                            (outcome in ("ACCEPTED", "UNCHANGED") and tool_entry["coverage"] != "NOT_OBSERVABLE" and (d, tk) not in missing_pairs)
+-                            or (outcome == "REJECTED" and reason in _DONE_REJECT_REASONS)
+-                        )
+-                        if is_done:
+-                            done_sets.setdefault(tk, set()).add(d)
+-            checkpoint["done"] = {tk: sorted(ds) for tk, ds in done_sets.items() if ds}
+-            checkpoint["lastRunAt"] = generated_at
+-            checkpoint["lastResult"] = "PARTIAL" if any(r["outcome"] == "REJECTED" for r in all_day_results) else "COMPLETE"
+             _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint, owner_key=owner_key)
+ 
+-        try:
+-            for offset in range(0, len(days), MAX_DAYS):
+-                chunk = days[offset:offset + MAX_DAYS]
+-                _post_batch(
+-                    credential, state_dir, runtime_dir, active_ticket, generated_at, accept_from, chunk,
+-                    allow_insecure_localhost, request, clock=eff_clock, tick=tick, owner_key=owner_key,
+-                    on_batch_ok=_record_batch,
+-                )
+-            break
+-        except _AcceptWindowChanged:
+-            if window_retries >= 1:
+-                raise UploadStop(EXIT_LATER, "retry_later", days=all_day_results, missing=missing_list) from None
+-            window_retries += 1
+-            active_ticket, credential, session, zone, keys = _verify_and_extract()
+-            if active_ticket.enrollment_id != initial_eid or not keys.issubset(initial_keys):
+-                raise UploadStop(EXIT_CONTRACT, "consent_missing", days=all_day_results, missing=missing_list) from None
+-            continue
+-        except UploadStop as stop:
+-            stop.days = list(all_day_results)
+-            stop.missing = list(missing_list)
+-            raise
+-
+-    has_rejected = any(r["outcome"] == "REJECTED" for r in all_day_results)
+-    if not all_day_results:
+-        result_str = "NOTHING_TO_SEND"
+-    elif has_rejected:
+-        result_str = "PARTIAL"
+-    else:
+-        result_str = "COMPLETE"
+-    if not dry_run:
+-        checkpoint_final = _load_checkpoint(
+-            state_dir,
+-            active_ticket.enrollment_id,
+-            (moment.astimezone(ZoneInfo(zone)).date() - timedelta(days=BACKFILL_DAYS - 1)).isoformat(),
+-        )
+-        checkpoint_final["lastRunAt"] = generated_at
+-        checkpoint_final["lastResult"] = result_str
+-        _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint_final, owner_key=owner_key)
++            if not days:
++                break
++
++            def _record_batch(part, validated):
++                by_date = {day_obj["date"]: day_obj for day_obj in part}
++                reported_missing.update(pair for pair in missing_pairs if pair[0] in by_date)
++                _merge(agg_results, _tally(validated))
++                for rec in validated:
++                    d, outcome, reason = rec["date"], rec["outcome"], rec["reasonCode"]
++                    all_day_results.append(rec)
++                    sent_ok_dates.add(d)
++                    if d < today_str:
++                        day_obj = by_date[d]
++                        for tool_entry in day_obj["tools"]:
++                            tk = tool_entry["tool"]
++                            is_done = (
++                                (outcome in ("ACCEPTED", "UNCHANGED") and tool_entry["coverage"] != "NOT_OBSERVABLE" and (d, tk) not in missing_pairs)
++                                or (outcome == "REJECTED" and reason in _DONE_REJECT_REASONS)
++                            )
++                            if is_done:
++                                done_sets.setdefault(tk, set()).add(d)
++                checkpoint["done"] = {tk: sorted(ds) for tk, ds in done_sets.items() if ds}
++                checkpoint["lastRunAt"] = generated_at
++                checkpoint["lastResult"] = "PARTIAL" if any(r["outcome"] == "REJECTED" for r in all_day_results) else "COMPLETE"
++                _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint, owner_key=owner_key)
++
++            try:
++                for offset in range(0, len(days), MAX_DAYS):
++                    chunk = days[offset:offset + MAX_DAYS]
++                    _post_batch(
++                        credential, state_dir, runtime_dir, active_ticket, generated_at, accept_from, chunk,
++                        allow_insecure_localhost, request, clock=eff_clock, tick=tick, owner_key=owner_key,
++                        on_batch_ok=_record_batch,
++                    )
++                break
++            except _AcceptWindowChanged:
++                if window_retries >= 1:
++                    raise UploadStop(EXIT_LATER, "retry_later") from None
++                window_retries += 1
++                active_ticket, credential, session, zone, keys = _verify_and_extract()
++                if active_ticket.enrollment_id != initial_eid or not keys.issubset(initial_keys):
++                    raise UploadStop(EXIT_CONTRACT, "consent_missing") from None
++                continue
++        has_rejected = any(r["outcome"] == "REJECTED" for r in all_day_results)
++        if not all_day_results:
++            result_str = "NOTHING_TO_SEND"
++        elif has_rejected:
++            result_str = "PARTIAL"
++        else:
++            result_str = "COMPLETE"
++        if not dry_run:
++            checkpoint_final = _load_checkpoint(
++                state_dir,
++                active_ticket.enrollment_id,
++                (moment.astimezone(ZoneInfo(zone)).date() - timedelta(days=BACKFILL_DAYS - 1)).isoformat(),
++            )
++            checkpoint_final["lastRunAt"] = generated_at
++            checkpoint_final["lastResult"] = result_str
++            _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint_final, owner_key=owner_key)
++    except UploadStop as stop:  # every ending of the run names the days already received (SPEC §3.4)
++        stop.days, stop.missing = list(all_day_results), list(missing_list)
++        raise
+     return {
+         "uploaded": result_str == "COMPLETE",
+         "result": result_str,
+--- a/ai_collector/desktop.py
++++ b/ai_collector/desktop.py
+@@ -70,6 +70,7 @@
+             self.app._prompted_consents.clear()
+         self.app._active_consent_prompt = None
+         self.app._codex_logout_warning = ''
++        self.app._last_upload_summary = None
+         if hasattr(self.app, '_codex_logout_handled'):
+             self.app._codex_logout_handled.clear()
+         self.app._initial_cli_check_done = False
+@@ -409,12 +410,9 @@
+                 if type(u_exit) is int and u_exit != 0 and r_exit in (0, None):
+                     result['code'] = u_exit
+         except (ValueError,UnicodeError,AttributeError):pass
+-        if any(k in result for k in ('result', 'days', 'missing')):
+-            self._last_upload_summary = {
+-                'result': result.get('result'),
+-                'days': result.get('days') or [],
+-                'missing': result.get('missing') or [],
+-            }
++        # Always replaced: a run that failed before sending must not leave the summary of the run before it on the screen.
++        self._last_upload_summary = ({key: result.get(key) for key in ('result', 'days', 'missing')}
++                                     if any(key in result for key in ('result', 'days', 'missing')) else None)
+         if result['error']=='rebind_required' and not completed.get('_rebind_retried'):
+             self.broker.revoke(self.active_grant);self.active_grant=None
+             try:
+@@ -937,9 +935,12 @@
+                 parts.append('Gửi một phần — ngày bị từ chối: ' + '; '.join(rej))
+             elif u_res == 'NOTHING_TO_SEND':
+                 parts.append('Không có ngày mới cần gửi.')
++            elif u_days:
++                parts.append(f'Lượt gửi dừng giữa chừng; máy chủ đã nhận {len(u_days)} ngày.')
+             if u_missing:
+-                miss_txt = ', '.join(f"{m['date']} ({'/'.join(m.get('tools') or ())})" for m in u_missing)
+-                parts.append('Ngày thiếu log nguồn: ' + miss_txt)
++                names = {'CLAUDE_CODE': 'Claude', 'CODEX': 'Codex', 'ANTIGRAVITY_CLI': 'Antigravity'}
++                miss_txt = ', '.join(f"{m['date']} ({'/'.join(names.get(t, t) for t in m.get('tools') or ())})" for m in u_missing)
++                parts.append('Chưa đủ dữ liệu để xác nhận các ngày: ' + miss_txt)
+             if parts:
+                 status = (status + ' | ' if status else '') + ' '.join(parts)
+         codex_prompt = self._sync_codex_logout_prompt(setup, eff_agents)
+--- a/ai_collector/desktop_cli.py
++++ b/ai_collector/desktop_cli.py
+@@ -56,6 +56,11 @@
+         ):
+             record["reportExit"] = reply["reportExit"]
+             record["uploadExit"] = reply["uploadExit"]
++            if isinstance(reply.get("result"), str):
++                record["result"] = reply["result"]
++            for field in ("days", "missing"):
++                if isinstance(reply.get(field), list):
++                    record[field] = reply[field]
+         else:
+             record["reportExit"] = 2 if code == 0 else code
+             code = record["reportExit"]
+--- a/ai_collector/desktop_worker.py
++++ b/ai_collector/desktop_worker.py
+@@ -798,6 +798,7 @@
+         report = None
+         active_ticket = None
+         collected_snapshot = None
++        reserved = False
+         prepared_path = None
+         expected_report = None
+         cleanup_errors = []
+@@ -849,16 +850,22 @@
+                             account_error = err
+                             raise _AccountBlocked(err)
+ 
++                    def _use_ticket(ticket):
++                        nonlocal active_ticket
++                        active_ticket = ticket
++
+                     def _load_prepared_config(path, **kwargs):
+                         from . import report as report_mod
+                         prepared = _ensure_prepared(kwargs.get('ticket'))
+                         return report_mod.load_report_config(str(prepared), **kwargs)
+ 
+                     def _collect_only(config, **kwargs):
+-                        nonlocal collected_snapshot
++                        nonlocal collected_snapshot, reserved
+                         _ensure_prepared()
+-                        if not reserve_generated_report(runtime, expected_report):
++                        # One reservation for the run: a 409 rebuild collects again for the same report.
++                        if not reserved and not reserve_generated_report(runtime, expected_report):
+                             raise _ProvenanceFailed()
++                        reserved = True
+                         from . import report as report_mod
+                         model = report_mod.collect_report_data(config, **kwargs)
+                         collected_snapshot = model
+@@ -870,6 +877,7 @@
+                             'selected': agents,
+                             'allow_insecure_localhost': args.allow_insecure_localhost,
+                             'before_collect': _check_accounts,
++                            'on_ticket': _use_ticket,
+                             'collect': _collect_only,
+                             'load_config': _load_prepared_config,
+                         }
+--- a/ai_collector/validation.py
++++ b/ai_collector/validation.py
+@@ -527,15 +527,17 @@
+         tz = ZoneInfo(zone)
+         older_earliest = None
+ 
+-        def _note_older_file(p, mtime):
++        def _note_file(p, mtime=None):
++            """File name and mtime only, never content (SPEC §3.4 P14). mtime: only for a file older than the window."""
+             nonlocal older_earliest
+             cands = []
+-            try:
+-                cands.append(datetime.fromtimestamp(mtime, tz=timezone.utc).astimezone(tz).date())
+-            except (OSError, OverflowError, ValueError):
+-                pass
+-            # Also extract YYYY-MM-DD or YYYY/MM/DD from path/filename without opening the file (SPEC §3.4 P14)
+-            m = re.search(r"(20\d{2})[-/\\](0[1-9]|1[0-2])[-/\\](0[1-9]|[12]\d|3[01])", str(p))
++            if mtime is not None:
++                try:
++                    cands.append(datetime.fromtimestamp(mtime, tz=timezone.utc).astimezone(tz).date())
++                except (OSError, OverflowError, ValueError):
++                    pass
++            # Codex names a session file by the day it began; a date in any other path (a project folder) is not evidence.
++            m = re.match(r"rollout-(20\d{2})-(\d{2})-(\d{2})", p.name) if provider == "codex" else None
+             if m:
+                 try:
+                     cands.append(date_type(int(m.group(1)), int(m.group(2)), int(m.group(3))))
+@@ -558,10 +560,11 @@
+             # modified before the window holds no in-window record (skew aside).
+             if stat.st_mtime < since - 300:
+                 files["skipped_modified_before_window"] += 1
+-                _note_older_file(path, stat.st_mtime)
++                _note_file(path, stat.st_mtime)
+                 if provider == "antigravity" and _agy_full_copy_newer(path, since - 300):
+                     store.diagnostic("agy_transcript_copy_differs")
+                 continue
++            _note_file(path)
+             if files["scanned"] >= max_files:
+                 files["limit_reached"] += 1
+                 break

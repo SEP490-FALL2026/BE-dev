@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.16 — 25/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.17 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.16 — thêm §10.9 cho lượt sửa R8 làn T.** Trước đó: **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.17 — thêm §10.10 cho lượt sửa R9 làn T, sau review T2 (`D25-12`, `D25-13`).** Trước đó: **0.9.16 — thêm §10.9 cho lượt sửa R8 làn T.** Trước đó: **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -223,7 +223,7 @@ Không cần khóa:
 ### 3.4. Gửi, biên nhận, gửi bù (gói T2)
 
 - **Chỉ usage (P12, làm ngay ở T1a** để không mốc nào của gói 5A gửi trạng thái đăng nhập**):** `upload()` không dựng, không gửi `ai-tool-status-snapshots`; không có cờ nào bật lại. Cờ `--no-status` vẫn được nhận và không có tác dụng. `be_status.py` và test giữ nguyên cho đợt sau. Báo cáo HTML tại máy vẫn hiện quota như cũ.
-- **Cửa sổ** `[since, until)`: `since = max(acceptFromAt, 00:00 của (hôm nay − 13))`, `until = min(giờ hiện tại, acceptUntilAt)`, theo múi giờ của phiên; `acceptFromAt = null` hoặc `since ≥ until` ⟹ `empty_window`. **Cặp cần gửi** = mỗi (công cụ được chọn, ngày trong cửa sổ) chưa *đã xong*; hôm nay luôn cần gửi. Biên phải mở: sự kiện đúng `since` được đếm, đúng `until` không (đổi so sánh ở `store.py:83`, `validation.py:388`). Thu **một** lần từ ngày sớm nhất còn cặp cần gửi; request chỉ chứa các cặp cần gửi; chia lô ≤ 7 ngày theo thứ tự ngày tăng, gửi tuần tự, cùng `generatedAt`.
+- **Cửa sổ** `[since, until)`: `since = max(acceptFromAt, 00:00 của (hôm nay − 13))`, `until = min(giờ hiện tại, acceptUntilAt)`, theo múi giờ của phiên; `acceptFromAt = null` hoặc `since ≥ until` ⟹ `empty_window`. **Cặp cần gửi** = mỗi (công cụ được chọn, ngày trong cửa sổ) chưa *đã xong*; hôm nay luôn cần gửi. Biên phải mở: sự kiện đúng `since` được đếm, đúng `until` không (đổi so sánh ở `store.py:83`, `validation.py:388`). Thu **một** lần cho trọn cửa sổ (sửa ở §10.10 khoản 4, `D25-12`); request chỉ chứa các cặp cần gửi; chia lô ≤ 7 ngày theo thứ tự ngày tăng, gửi tuần tự, cùng `generatedAt`.
 - **Ngày biên:** chỉ gửi `COVERED` khi **trọn** ngày địa phương nằm trong cửa sổ; ngày đầu bắt đầu giữa ngày và ngày cuối chưa hết ⟹ hạ `COVERED` xuống `PARTIAL`, chỉ đếm sự kiện trong cửa sổ. BE từ chối cả ngày nếu sai (`ai-usage-day.policy.ts`, `INVALID_COVERAGE`).
 - **Biên nhận:** mỗi lô phải nhận đúng một kết quả cho mỗi ngày đã gửi, `outcome` thuộc ba giá trị của hợp đồng, `reasonCode` là một trong **năm** mã khi `REJECTED` và `null` ở hai kết quả còn lại: bốn mã hiện có (`OUTSIDE_WINDOW`, `NOT_IN_ALLOWLIST`, `FUTURE_GENERATED_AT`, `INVALID_COVERAGE`) và `VALUE_OUT_OF_RANGE`, BE sẽ trả từ Đợt 6 khi số vượt trần (`D24-41`); Tool phải biết mã này **trước** khi BE phát hành. Thiếu, thừa, trùng hoặc lạ ⟹ dừng lượt `bad_receipt`; `done` của lô đó không đổi. Lô bị 413 chia đôi: mỗi nửa là một lô riêng, tự kiểm biên nhận và tự lưu checkpoint.
 - **Checkpoint** `B/be-upload-state.json`: `{enrollmentId, done: { <công cụ>: [ngày…] }, counted: { <công cụ>: { <ngày>: {responses, totalTokens} } }, lastRunAt, lastResult}`, ghi nguyên tử dưới `state.lock`: `counted` ngay sau khi dựng số, **trước** POST đầu tiên của lượt, kể cả khi lượt không gửi được; `done`, `lastRunAt`, `lastResult` **sau** biên nhận hợp lệ của từng lô; bỏ ngày cũ hơn 14 ngày. Một cặp (công cụ, ngày) *đã xong* khi ngày đó **trước hôm nay**, cặp có trong lô, và:
@@ -495,6 +495,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 | 0.9.14 | 24/12 | Sau review mã `f7ed757f` và phản biện Opus: thêm §10.7 (ba luật kiểm cuối), VD-86 → VD-94, MUT-70 → MUT-75; bác lý do `GAP-25` |
 | 0.9.15 | 25/12 | Sau review mã `a72b91d3` và phản biện Opus: thêm §10.8 (đóng cổng bằng cờ trong binding trước tiên, không đọc được thì không coi là của máy khác, test quét tổ hợp) |
 | 0.9.16 | 25/12 | Sau review mã `db6d883a`: thêm §10.9 (không đụng bản cài khác, dấu cũ không quyết định chủ thư mục) |
+| 0.9.17 | 25/12 | Sau review mã `52abe45` (T2) và phản biện Opus: thêm §10.10 (dựng lại sau 409 qua worker thật, đọc trọn cửa sổ, giữ `days` và `missing`, truyền kết quả tới khay và lịch) |
 | 0.9.12 | 24/12 | Sau review mã `4b75612c` (`review/REVIEW-5A-T-R3-2026-12-24.md`): thêm §10.5, VD-73 → VD-81, MUT-58 → MUT-66. Đã sửa theo readiness `egm/21` (2 Critical, 11 Required): dấu đóng thắng mọi tệp cùng lần ghi danh, xét trước khi nâng cấp token cũ. Sửa tiếp theo `egm/22` (1 Critical, 4 nhóm Required về luật, 7 về bảng ví dụ): dấu đóng hỏng thì từ chối, thứ tự dọn, hủy vé ngay khi đóng, `be-session` chọn nhánh dưới khóa, điều kiện đổi `agy-app`. Sửa theo lượt cuối `egm/23` (5 Required, không còn Critical): nhả khóa trước khi gọi broker, cách nhận ID khi dấu đóng hỏng, ba ca kiểm. Rà lại trước khi giao: dấu hỏng thì nhập mã mới luôn được, để người dùng không bị kẹt (r2, r3). Các sửa sau `egm/23` do điều phối tự kiểm trên mã, chưa có lượt soát nào nữa |
 | 0.9.10 | 23/12 | Sau review mã `68adb17` (`review/REVIEW-5A-T-R1-2026-12-23.md`): `egm/18`, `egm/19`: thêm §10.3, VD-49 → VD-62, MUT-38 → MUT-47; `D23-7` → `D23-9`; sửa câu về hộp đăng xuất Codex ở §10.1 khoản 1 |
 | 0.9.9 | 23/12 | Sau review mã, `egm/16`, `egm/17` (`review/REVIEW-5A-B-2026-12-23.md`, `review/REVIEW-5A-T-2026-12-23.md`): §10 làm rõ màn đồng ý, thử lại bước kiểm loại credential, *tệp dữ liệu* khi gỡ, `INVALID` được hỏi lại, đăng nhập và telemetry qua cổng; thêm VD-30 → VD-48, VD-B1 → B3 |
@@ -1028,3 +1029,54 @@ Review mã `db6d883a` (`review/REVIEW-5A-T-R7-2026-12-25.md`, V-01 → V-05). Kh
 | MUT-81 | bỏ điều kiện "chưa thuộc lần khác" khi nhập mã / lấy ID từ dấu cũ / lấy `runtimes` từ dấu cũ / bỏ xét `.blocked` của app khác | VD-100 / VD-101 / VD-102 / VD-103 |
 | MUT-82 | đã ghi cờ mà lỗi đóng trạng thái vẫn chặn việc dọn | test mới: tệp thường bị giữ độc quyền, credential vẫn được xóa ngay lần bấm đầu |
 | MUT-83 | `needs_rebind` bỏ qua `.closed` cùng ID khi còn `.blocked` cũ | test mới cho GAP-28 |
+
+### 10.10. Làn T, lượt sửa R9 (sau review T2)
+
+Review mã `52abe45` (`review/REVIEW-5A-T-T2-2026-12-25.md`, T-01 → T-10). Khác chữ với §3.4 thì theo mục này. Owner chốt `D25-12`, `D25-13`.
+
+1. **Dựng lại sau 409 phải chạy được qua worker thật**, không chỉ qua `upload()`:
+   - tên báo cáo HTML chỉ giữ chỗ **một** lần cho cả lượt, lần thu thứ hai dùng lại;
+   - mọi bước sau của worker (kiểm cổng trước khi ghi HTML, việc sau lượt) dùng **vé mới nhất**, không dùng vé lúc bắt đầu lượt. Không gọi lại bước hỏi hay kiểm tài khoản;
+   - mốc mới muộn hơn giờ bắt đầu lượt (ca thường gặp: nhân viên xác nhận lại đúng lúc đang gửi) ⟹ `NOTHING_TO_SEND`, mã 0, báo cáo tại máy vẫn được làm.
+2. **Lượt dừng ở bất kỳ bước nào** sau khi có lô được nhận, kể cả lúc hỏi lại phiên sau 409, đều trả `days` và `missing`. Lệnh `be-upload` in hai trường này cùng `error`.
+3. **`missing` của các ngày đã gửi trong lượt được giữ** khi dựng lại sau 409.
+4. **Đọc trọn cửa sổ (`D25-12`):** mỗi lượt đọc từ `since` tới `until` của cửa sổ 14 ngày để báo cáo HTML luôn đủ. Request vẫn **chỉ** chứa cặp cần gửi. Thay câu _Thu một lần từ ngày sớm nhất còn cặp cần gửi_ ở §3.4; vẫn thu một lần mỗi lần dựng.
+5. **Công cụ của lượt mà máy không có kho lịch sử** ⟹ mọi cặp cần gửi của công cụ đó vào `missing`, kể cả khi cấu hình tự sinh không khai nguồn cho nó.
+6. **Mốc sớm nhất của kho:** với Codex, ngày trong tên tệp `rollout-YYYY-MM-DD…` được xét cho **mọi** tệp phiên, kể cả tệp còn được ghi trong cửa sổ. Ngày nằm ở chỗ khác của đường dẫn (tên thư mục dự án) không phải bằng chứng. Ngày sửa tệp vẫn chỉ xét cho tệp cũ hơn cửa sổ.
+7. **Truyền kết quả:** `scheduled-run` của bản EXE (`desktop_cli.py`) ghi đủ `result`, `days`, `missing` như bản nguồn.
+8. **Màn điều khiển:**
+   - tóm tắt lượt gửi thuộc đúng **lượt vừa chạy**: lượt sau không có kết quả gửi thì xóa tóm tắt cũ; gỡ ghi danh hoặc nhập mã mới cũng xóa;
+   - lượt dừng giữa chừng: _Lượt gửi dừng giữa chừng; máy chủ đã nhận N ngày._;
+   - `missing` hiện bằng câu _Chưa đủ dữ liệu để xác nhận các ngày: …_ (`D25-13`), tên công cụ là Codex, Claude, Antigravity. Bỏ câu _Ngày thiếu log nguồn_.
+9. **Checkpoint không ghi được:** `counted` không ghi được trước POST ⟹ không gửi, `state_busy` (mã 6) hoặc `state_write_failed` (mã 2). `done` không ghi được sau biên nhận ⟹ dừng lượt cùng lý do, vẫn liệt kê ngày đã nhận; lượt sau gửi lại, máy chủ giữ mức lớn nhất nên không sai số.
+10. **Biên nhận có `outcome` không phải chuỗi** ⟹ `bad_receipt`.
+11. **Test phải đi đường thật.** VD-3 (T2), VD-12f, VD-14, VD-16c(c) và mọi VD dưới mức C gọi `desktop_worker.upload_main` với `FakeBe`, rồi đọc JSON của worker; phần khay đọc trạng thái broker và câu trên màn. Giả cả `upload()` thì không tính là đã phủ VD.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-105 | C | vé mang mốc A; ngay sau khi thu xong, máy chủ đổi sang mốc B cùng ngày, B **sớm hơn** giờ chạy; qua `upload_main` | hai POST (A rồi B), `COMPLETE`, mã 0, có **một** HTML; thu hai lần |
+| VD-105b | C | như trên, B **muộn hơn** giờ bắt đầu lượt | một POST, `NOTHING_TO_SEND`, mã 0, có HTML |
+| VD-106 | C | 14 ngày cần gửi; lô 1 được nhận, lô 2 nhận 409, hỏi lại phiên gặp (a) 403 `COLLECTION_STOPPED`, (b) 503 | (a) mã 4, không HTML; (b) mã 6; cả hai: `days` đủ 7 ngày của lô 1 |
+| VD-107 | C | như VD-106 nhưng phiên trả mốc mới hợp lệ; lô 1 có 3 ngày nằm trong `missing` | kết quả vẫn có 3 ngày đó trong `missing` |
+| VD-108 | C | gửi đủ 14 ngày, chạy lại cùng ngày | HTML lượt hai dựng từ đủ 14 ngày; request chỉ có hôm nay |
+| VD-109 | C | phiên cho Codex và Claude, người dùng chọn cả hai, máy không có thư mục lịch sử Claude, cấu hình do `prepare_refresh_config` sinh | Codex được gửi; `missing` có đủ các ngày của `CLAUDE_CODE`; `COMPLETE` |
+| VD-110 | U | một phiên Codex mở 01/12, dùng tiếp 21/12, là tệp duy nhất; cửa sổ 09–22/12 | 09–20/12 `COVERED` 0, `missing` rỗng |
+| VD-110b | U | tệp Claude trong thư mục dự án tên có `2024-05-01`, chỉ có sự kiện 21/12; cửa sổ từ 19/12 | 19, 20/12 `PARTIAL` 0 và trong `missing` |
+| VD-111 | C | lượt có ngày bị từ chối, chạy (a) `scheduled-run` bản EXE, (b) bản nguồn, (c) qua app khay | `scheduled-upload-status.json` ở cả ba có mã 7, `result`, `days`, `missing` |
+| VD-112 | C | app khay: lượt 1 `COMPLETE`; lượt 2 gặp 503 trước lô đầu; sau đó gỡ ghi danh | sau lượt 2 màn không còn _Đã gửi đủ_; sau khi gỡ không còn tóm tắt |
+| VD-112b | C | app khay: (a) `PARTIAL`, (b) dừng giữa chừng sau 7 ngày, (c) có `missing` | đúng câu ở khoản 8; (a) nêu ngày và lý do |
+| VD-113 | C | ghi checkpoint lỗi (a) trước POST, (b) sau biên nhận lô 1 | (a) không POST nào; (b) mã 2, `days` có 7 ngày, lượt sau gửi lại và `COMPLETE` |
+| VD-114 | U | biên nhận có `outcome` là `[]` hoặc `{}` | `bad_receipt`, mã 2 |
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-84 | giữ chỗ báo cáo lại ở mỗi lần thu / worker giữ vé cũ sau dựng lại | VD-105 / VD-105, VD-105b |
+| MUT-85 | bỏ gắn `days` khi lỗi xảy ra lúc hỏi lại phiên / ghi đè `missing` khi dựng lại | VD-106 / VD-107 |
+| MUT-86 | thu từ ngày sớm nhất còn cần gửi / gửi cả cặp đã xong | VD-108 |
+| MUT-87 | bỏ `missing` của công cụ không có nguồn khai | VD-109 |
+| MUT-88 | bỏ ngày trong tên tệp / lấy ngày ở mọi chỗ trong đường dẫn / **bỏ ngày sửa của tệp cũ** | VD-110 / VD-110b / test mới: kho chỉ có một tệp sửa trước cửa sổ, tên không có ngày ⟹ các ngày sau `COVERED` 0 |
+| MUT-89 | worker coi mã 7 là lỗi / trả 0 thay 7 / không ghi HTML ở mã 7; khay bỏ `days`; broker bỏ `days`; `scheduled-run` (EXE, nguồn) bỏ `missing` | VD-111, VD-112b |
+| MUT-90 | giữ tóm tắt lượt trước / bỏ câu _Gửi một phần_ | VD-112 / VD-112b |
+| MUT-91 | nuốt lỗi ghi checkpoint | VD-113 |
+
+Bảng MUT-9 → MUT-13b của T2 trong `PROGRESS-5A-T.md` ghi nội dung khác SPEC ở năm mã (9, 10, 10g, 10h, 10i) và thiếu 10c. R9 chạy lại **đúng chữ** §6. Riêng ba biến thể cuối của 10i thuộc T3.
