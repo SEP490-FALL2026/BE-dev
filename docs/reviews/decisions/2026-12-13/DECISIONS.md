@@ -570,5 +570,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-53 | Gói khẩn cấp, GAP-7 và GAP-8 của Bảo | **Duyệt cả hai:** quá hạn năm mà còn Request mở thì từ chối hủy (409 `CANCEL_NOT_ALLOWED`); chọn tăng, giảm hoặc gia hạn mà mọi dòng bằng 0 thì từ chối (422 `QUANTITY_INVALID`). |
 | D24-54 | Tool 5A: còn bảy ca _Gỡ ghi danh_ sai khi tệp bị giữ hoặc chỉ đọc | **Sửa tận gốc bằng ba luật kiểm cuối** trong một lượt R6, không vá từng ca. SPEC-5A 0.9.14 §10.7. |
 | D25-1 | Tool 5A: tệp trạng thái bị chương trình khác giữ hoặc hỏng đúng lúc bấm _Gỡ ghi danh_ thì máy vẫn có thể thu lại sau đó | **Sửa tận gốc ở R7:** bấm _Gỡ_ là ghi cờ dừng vào binding trước tiên, không phụ thuộc các tệp trạng thái; thay cách của `D24-54`. SPEC-5A 0.9.15 §10.8. |
+| D25-2 | Thuê bao nhiều dòng: IT đã hủy hoặc giảm mà hãng vẫn gia hạn khác đi thì không ghi được đúng số (backlog 159) | **Không làm,** coi là ca ngoại lệ khó xử lý. Không diễn ca này khi demo. Thuê bao một dòng vẫn ghi được. |
+| D25-3 | Use Case (FB-27): tách nhiều hình theo vai hay giữ một hình | **Giữ một hình tổng thể.** Chỉ sửa lỗi vẽ. |
+| D25-4 | Sơ đồ kiến trúc (FB-26): model Qwen ở khung hệ thống hay khung bên thứ ba | **Giữ hình hiện tại.** Qwen là model của bên thứ ba, nhóm gọi về chạy; dịch vụ AI (FastAPI trên Modal), phần xử lý và chạy model thuộc hệ thống. |
+| D25-5 | Tool 5A: Neon làm xong R8 thì dừng chờ review hay làm T2 luôn | **Làm luôn T2** trên nhánh riêng, vì bản sửa R8 đã thử trước. Review R8 chạy song song; có lỗi thì sửa ở nhánh T1 rồi gộp sang. Xong T2 thì dừng chờ review. |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

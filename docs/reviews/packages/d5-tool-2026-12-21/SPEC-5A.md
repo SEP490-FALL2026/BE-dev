@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.15 — 25/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.16 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.16 — thêm §10.9 cho lượt sửa R8 làn T.** Trước đó: **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -494,6 +494,7 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 | 0.9.13 | 24/12 | Sau review mã `fdceac02` (`review/REVIEW-5A-T-R4-2026-12-24.md`): thêm §10.6, VD-82 → VD-85, MUT-67 → MUT-69; §3.4 nhận thêm `VALUE_OUT_OF_RANGE` cho T2, VD-14c. Khoản 1 → 3 của §10.6 đã chạy thử trên bản sửa của điều phối, chưa có lượt soát độc lập |
 | 0.9.14 | 24/12 | Sau review mã `f7ed757f` và phản biện Opus: thêm §10.7 (ba luật kiểm cuối), VD-86 → VD-94, MUT-70 → MUT-75; bác lý do `GAP-25` |
 | 0.9.15 | 25/12 | Sau review mã `a72b91d3` và phản biện Opus: thêm §10.8 (đóng cổng bằng cờ trong binding trước tiên, không đọc được thì không coi là của máy khác, test quét tổ hợp) |
+| 0.9.16 | 25/12 | Sau review mã `db6d883a`: thêm §10.9 (không đụng bản cài khác, dấu cũ không quyết định chủ thư mục) |
 | 0.9.12 | 24/12 | Sau review mã `4b75612c` (`review/REVIEW-5A-T-R3-2026-12-24.md`): thêm §10.5, VD-73 → VD-81, MUT-58 → MUT-66. Đã sửa theo readiness `egm/21` (2 Critical, 11 Required): dấu đóng thắng mọi tệp cùng lần ghi danh, xét trước khi nâng cấp token cũ. Sửa tiếp theo `egm/22` (1 Critical, 4 nhóm Required về luật, 7 về bảng ví dụ): dấu đóng hỏng thì từ chối, thứ tự dọn, hủy vé ngay khi đóng, `be-session` chọn nhánh dưới khóa, điều kiện đổi `agy-app`. Sửa theo lượt cuối `egm/23` (5 Required, không còn Critical): nhả khóa trước khi gọi broker, cách nhận ID khi dấu đóng hỏng, ba ca kiểm. Rà lại trước khi giao: dấu hỏng thì nhập mã mới luôn được, để người dùng không bị kẹt (r2, r3). Các sửa sau `egm/23` do điều phối tự kiểm trên mã, chưa có lượt soát nào nữa |
 | 0.9.10 | 23/12 | Sau review mã `68adb17` (`review/REVIEW-5A-T-R1-2026-12-23.md`): `egm/18`, `egm/19`: thêm §10.3, VD-49 → VD-62, MUT-38 → MUT-47; `D23-7` → `D23-9`; sửa câu về hộp đăng xuất Codex ở §10.1 khoản 1 |
 | 0.9.9 | 23/12 | Sau review mã, `egm/16`, `egm/17` (`review/REVIEW-5A-B-2026-12-23.md`, `review/REVIEW-5A-T-2026-12-23.md`): §10 làm rõ màn đồng ý, thử lại bước kiểm loại credential, *tệp dữ liệu* khi gỡ, `INVALID` được hỏi lại, đăng nhập và telemetry qua cổng; thêm VD-30 → VD-48, VD-B1 → B3 |
@@ -999,3 +1000,31 @@ Review mã `a72b91d3` (`review/REVIEW-5A-T-R6-2026-12-25.md`, U-01 → U-07), `D
 | MUT-78 | `.closed` bị giữ coi là đã đóng khi không ghi được cờ | BB-1 |
 | MUT-79 | bỏ kiểm cuối; bước 3 không đòi `.blocked` đã mất; không xóa được binding vẫn báo _Đã gỡ_ | BB-2 / VD-97 / BB-2 hoặc test riêng |
 | MUT-80 | nhập mã khi cờ còn mà vẫn xét lần ghi danh cũ | VD-99 |
+
+### 10.9. Làn T, lượt sửa R8
+
+Review mã `db6d883a` (`review/REVIEW-5A-T-R7-2026-12-25.md`, V-01 → V-05). Khác chữ với §10.8 thì theo mục này.
+
+1. **Không đụng bản cài khác.** Hai thư mục app của cùng tài khoản Windows dùng chung thư mục trạng thái. _Gỡ_ hoặc nhập mã ở app này không được xóa dữ liệu, token hay trạng thái của lần ghi danh đang thuộc app kia.
+   - Nhập mã khi cờ dừng còn: chỉ thay lần cũ khi thư mục **chưa** thuộc lần ghi danh khác (hàm ở §10.8 khoản 2). Đã thuộc ⟹ xử như không có cờ.
+   - Chỉ dọn `runtimes` ghi trong trạng thái của **chính** lần ghi danh đang gỡ, không lấy từ dấu cũ.
+   - Ngoại lệ giữ nguyên §10.5: `.closed` **hỏng** thì cổng của mọi bản cài đã đóng, nhập mã mới vẫn thay toàn bộ thư mục.
+2. **Binding hỏng hoặc mất, tệp thường quyết định trước:**
+   - tệp thường đọc được ⟹ là của app này khi có ghi `R`, không thì là của app khác;
+   - không đọc được tệp thường: `.blocked` chưa đóng, có ghi `runtimes` mà không có `R` ⟹ của app khác. Còn lại là của app này khi binding hỏng, hoặc khi binding mất mà dấu cũ có ghi `R`. ID trong dấu cũ **không** dùng để xét.
+3. **`.closed` cùng ID với tệp thường là đã đóng,** kể cả khi không có binding.
+4. **Bộ quét:** dấu cũ giữ `runtimes` thật (có `R`), không để rỗng.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-100 | U | binding của `R` còn cờ dừng; thư mục nay `ACTIVE` của `R2`; nhập mã ở `R` | `already_enrolled`; cổng, dữ liệu, token của `R2` nguyên vẹn |
+| VD-101 | U | binding hỏng; tệp thường mất; `.closed` cũ có ghi `R`; credential tốt; bấm _Gỡ_ | _Đã gỡ_, thư mục sạch |
+| VD-102 | U | binding của `R` (a) hỏng, (b) mất; tệp thường của `R2`; `.closed` cũ có ghi `R`; bấm _Gỡ_ | _Đã gỡ_; cổng, dữ liệu, token của `R2` nguyên vẹn |
+| VD-103 | U | binding của `R` hỏng; `R2` đang ở `.blocked`, không có tệp thường; bấm _Gỡ_ | token, `.blocked`, dữ liệu của `R2` nguyên vẹn |
+| VD-104 | U | token không ID, tệp thường và `.closed` cùng ID, không binding; mở app | `needs_rebind` trả `False`, không dọn gì |
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-81 | bỏ điều kiện "chưa thuộc lần khác" khi nhập mã / lấy ID từ dấu cũ / lấy `runtimes` từ dấu cũ / bỏ xét `.blocked` của app khác | VD-100 / VD-101 / VD-102 / VD-103 |
+| MUT-82 | đã ghi cờ mà lỗi đóng trạng thái vẫn chặn việc dọn | test mới: tệp thường bị giữ độc quyền, credential vẫn được xóa ngay lần bấm đầu |
+| MUT-83 | `needs_rebind` bỏ qua `.closed` cùng ID khi còn `.blocked` cũ | test mới cho GAP-28 |
