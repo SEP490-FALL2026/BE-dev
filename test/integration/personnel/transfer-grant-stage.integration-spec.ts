@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { grantStageOf } from '../../../src/modules/requests/grant-stage/grant-stage.policy';
 import { OffboardingHarness } from '../../support/offboarding-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new OffboardingHarness();
 const M = 1_000_000;
@@ -49,19 +49,21 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
 
   const makePlan = async () => {
     const subscriptionId = await h.subscription(20, 'K2');
-    await h.ctx.sql.query(`UPDATE subscriptions SET start_date = '2026-01-01', end_date = '2027-12-31' WHERE id = $1`, [
+    await h.ctx.sql.query(`UPDATE subscriptions SET start_date = $2::date, end_date = $3::date WHERE id = $1`, [
       subscriptionId,
+      dayOfTestYear('01-01', h.year),
+      dayOfTestYear('12-31', h.next),
     ]);
     return { subscriptionId, planId: await h.planOf(subscriptionId) };
   };
 
   it('VD-45 & VD-46: computes grantStage & grantSummary for A,B,C,D,E and matches IT grant queue WAITING=2 (no RENEWAL) & EXECUTING=1', async () => {
-    setDay('2026-12-01');
+    setDay(dayOfTestYear('12-01', h.year));
     const u = await h.departmentWithHead('TGS-45');
     const dest = await h.departmentWithHead('TGS-45-DEST');
     await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await h.budgetFor(u, { total: 500 * M, year: 2026 });
-    await h.budgetFor(u, { total: 500 * M, year: 2027 });
+    await h.budgetFor(u, { total: 500 * M, year: h.year });
+    await h.budgetFor(u, { total: 500 * M, year: h.next });
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2025-01-01' WHERE id = ANY($1::uuid[])`, [
       [u.head.employeeId, u.member.employeeId],
     ]);
@@ -96,7 +98,7 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
     // D: 1 GRANT PENDING (waiting for department head)
     const reqD = (await h.sent(u.member, pD.planId, { termMonths: 1 })).id;
 
-    // E: 1 RENEWAL AWAITING_EXECUTION (grant a seat ending 2026-12-31, renew on 2026-12-15, approve spend)
+    // E: 1 RENEWAL AWAITING_EXECUTION (grant a seat ending on December 31, renew on December 15, approve spend)
     const baseForE = await approveGrant(pE.planId);
     const baseTask = h.dataOf<{ task: { id: string } }>(
       await h.grant({ requestId: baseForE, subscriptionId: pE.subscriptionId }).expect(201),
@@ -109,7 +111,7 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
       ])
     ).rows[0].assignment_id;
 
-    setDay('2026-12-15');
+    setDay(dayOfTestYear('12-15', h.year));
     const reqE = h.dataOf<{ request: { id: string } }>(
       await request(h.server())
         .post('/api/v1/access-requests/renewals')
@@ -129,7 +131,7 @@ describe('transfer preview grantStage & grantSummary vs IT grant queue (SPEC 1.7
         .send({
           employeeId: u.member.employeeId,
           toDepartmentId: dest.department.id,
-          effectiveOn: '2026-12-18',
+          effectiveOn: dayOfTestYear('12-18', h.year),
           groundsNote: h.groundsNote,
         })
         .expect(200),
