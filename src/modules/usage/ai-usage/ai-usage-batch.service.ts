@@ -109,20 +109,18 @@ export class AiUsageBatchService {
     verdicts: readonly DayVerdict[],
     changed: ReadonlySet<string>,
   ): Promise<void> {
-    const applicationIds = [
-      ...new Set(
-        verdicts.flatMap((verdict) =>
-          verdict.rows
-            .filter((row) => row.responses > 0 && changed.has(`${row.tool}|${verdict.date}`))
-            .map((row) => row.applicationId),
-        ),
-      ),
-    ].sort();
-    if (applicationIds.length === 0) return;
+    const changedPositive = verdicts.flatMap((verdict) =>
+      verdict.rows
+        .filter((row) => row.responses > 0 && changed.has(`${row.tool}|${verdict.date}`))
+        .map((row) => ({ applicationId: row.applicationId, tool: row.tool, date: verdict.date })),
+    );
+    if (changedPositive.length === 0) return;
     const holders = await this.devices.registrationHolders([registrationId], tx);
     const employeeIds = [...new Set(holders.map((holder) => holder.employeeId))].sort();
     if (employeeIds.length === 0) return;
-    await this.collectorUsage.emit(tx, { applicationIds, employeeIds });
+    const pairs = await this.accounts.affectedPairs(tx, registrationId, employeeIds, changedPositive);
+    if (pairs.length === 0) return;
+    await this.collectorUsage.emit(tx, { pairs });
   }
 
   private async judgeBatchDays(

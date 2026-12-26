@@ -41,7 +41,26 @@ function build(
 ) {
   const review = { fromUnlistedTools: jest.fn().mockResolvedValue(undefined) };
   const usage = { upsertDays: jest.fn().mockResolvedValue(options.changed ?? new Set<string>()) };
-  const accounts = { store: jest.fn().mockResolvedValue(new Set<string>()) };
+  const accounts = {
+    store: jest.fn().mockResolvedValue(new Set<string>()),
+    affectedPairs: jest
+      .fn()
+      .mockImplementation(
+        (_tx: DbTx, _regId: string, employeeIds: readonly string[], rows: readonly { applicationId: string }[]) => {
+          const map = new Map<string, { applicationId: string; employeeId: string }>();
+          for (const row of rows) {
+            for (const employeeId of employeeIds) {
+              map.set(`${row.applicationId}|${employeeId}`, { applicationId: row.applicationId, employeeId });
+            }
+          }
+          return Promise.resolve(
+            [...map.values()].sort(
+              (a, b) => a.applicationId.localeCompare(b.applicationId) || a.employeeId.localeCompare(b.employeeId),
+            ),
+          );
+        },
+      ),
+  };
   const rejections = { insertMany: jest.fn().mockResolvedValue(undefined) };
   const registrationHolders = jest
     .fn()
@@ -217,7 +236,7 @@ describe('the days of usage a collector sends and the review of the accounts at 
 
     expect(registrationHolders).toHaveBeenCalledWith(['registration-1'], TX);
     expect(emit).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-CODEX'], employeeIds: ['emp-1'] });
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-CODEX', employeeId: 'emp-1' }] });
   });
 
   it('VD-23(d): does not emit when registrationHolders returns empty', async () => {
@@ -262,6 +281,6 @@ describe('the days of usage a collector sends and the review of the accounts at 
     );
 
     expect(emit).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-shared'], employeeIds: ['emp-1'] });
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-shared', employeeId: 'emp-1' }] });
   });
 });

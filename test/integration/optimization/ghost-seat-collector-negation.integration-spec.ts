@@ -459,8 +459,7 @@ describe('immediate collector negation on AI usage batch (SPEC §4.2, integratio
 
     expect(emitSpy).toHaveBeenCalledTimes(1);
     expect(emitSpy).toHaveBeenCalledWith(expect.anything(), {
-      applicationIds: [appCodex.applicationId],
-      employeeIds: [empE.employeeId],
+      pairs: [{ applicationId: appCodex.applicationId, employeeId: empE.employeeId }],
     });
     expect(await recOf(recCodex)).toMatchObject({ state: 'CLOSED', close_reason: 'NEGATED' });
     expect(await recOf(recClaude)).toMatchObject({ state: 'OPEN', close_reason: null });

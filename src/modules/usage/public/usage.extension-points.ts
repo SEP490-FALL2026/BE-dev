@@ -25,10 +25,15 @@ export class UsageImportListeners extends Listeners<UsageImportConfirmedEvent, D
   }
 }
 
-/** A batch of AI usage from a company machine changed at least one positive-response day for these applications and holders. */
+/** One `(applicationId, employeeId)` pair affected by new positive collector usage. */
+export interface CollectorUsagePair {
+  applicationId: string;
+  employeeId: string;
+}
+
+/** A batch of AI usage from a company machine changed at least one positive-response day for these `(applicationId, employeeId)` pairs. */
 export interface CollectorUsageAcceptedEvent {
-  applicationIds: readonly string[];
-  employeeIds: readonly string[];
+  pairs: readonly CollectorUsagePair[];
 }
 
 /**
