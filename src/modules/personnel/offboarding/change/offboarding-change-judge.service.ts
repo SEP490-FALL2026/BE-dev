@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { LicensingApi } from '../../../licensing/public/licensing.api';
 import { OrganizationHistoryApi } from '../../../organization/public/organization-history.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { TransferGuardService } from '../../transfer/transfer-guard.service';
 import { previousSuccessorChoice } from '../../transfer/transfer.policy';
 import { OffboardingRefusedError } from '../offboarding.errors';
-import { changeLastDayRefusal, departureEffectiveOn } from '../offboarding.policy';
+import { changeLastDayRefusal, departureEffectiveOn, departureRevocationSource } from '../offboarding.policy';
 import { OffboardingPeriodsService } from '../offboarding-periods.service';
 import type { ChangeLastDayInput, OffboardingRecord, SuccessorChoice } from '../offboarding.types';
 import { changeFactsOf } from './offboarding-change.policy';
@@ -29,6 +30,7 @@ export class OffboardingChangeJudge {
     private readonly history: OrganizationHistoryApi,
     private readonly guard: TransferGuardService,
     private readonly periods: OffboardingPeriodsService,
+    private readonly licensing: LicensingApi,
   ) {}
 
   async judge(tx: DbTx, held: OffboardingRecord, today: BusinessDate, input: ChangeLastDayInput): Promise<JudgedMove> {
@@ -36,6 +38,10 @@ export class OffboardingChangeJudge {
     const placementFrom = await this.getPlacementFrom(tx, held, today);
     const employee = await this.organizationReads.getEmployee(held.employeeId, tx);
     if (!employee) throw new OffboardingRefusedError('EMPLOYEE_NOT_FOUND');
+    const revocations = await this.licensing.listRevocationsOfReference(tx, {
+      source: departureRevocationSource(held.accessBlockMode),
+      referenceId: held.id,
+    });
     const facts = changeFactsOf(held, {
       today,
       hireDate: employee.hireDate,
@@ -43,6 +49,7 @@ export class OffboardingChangeJudge {
       newLastWorkingDay: input.lastWorkingDay,
       reason: input.reason,
       groundsNote: input.groundsNote,
+      revocationCount: revocations.length,
     });
     const early = changeLastDayRefusal({ ...facts, successor: null });
     if (early) throw new OffboardingRefusedError(early.code, early.details);

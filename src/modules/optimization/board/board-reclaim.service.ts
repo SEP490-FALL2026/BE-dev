@@ -1,3 +1,4 @@
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -26,8 +27,8 @@ export const RECLAIM_REFERENCE_KIND = 'GHOST_SEAT_RECOMMENDATION';
 /**
  * The IT Admin opens the reclaim of a `G2` (`US-10-05` AC-5, AC-8; `QĐ-58b`: any IT Admin may, the audit says whether it was the one in
  * charge): the recommendation is locked `FOR UPDATE` first (`DA6-23`), then the revocation is opened through the one gate of licensing
- * (`SBF-18`, source `ABRUPT_DEPARTURE`, `Q-83` a `TẠM CHỌN`) with no timing and no notice (`US-10-07` AC-18: a person who left has no
- * grace), and the recommendation holds the task. Nothing is revoked here: the task is the IT Admin's work.
+ * (`SBF-18`, source `ABRUPT_DEPARTURE`, `Q-83` a `TẠM CHỌN`) with a deadline and no grace or notice (`US-10-07` AC-18).
+ * The recommendation holds the task; the IT Admin completes the revocation.
  * Throws GhostSeatNotFoundError, GhostSeatNotReclaimableError and, from the gate, RevocationRefusedError, AssignmentNotFoundError,
  * AssignmentNotOpenError and SeatTargetNotFoundError.
  */
@@ -45,38 +46,42 @@ export class BoardReclaimService {
   ) {}
 
   async reclaim(actor: AuthenticatedPrincipal, id: string) {
-    const done = await this.runner.run(async (tx) => {
-      const record = await this.repo.lock(tx, id);
-      const organization = await this.organizationReads.getOrganization(tx);
-      if (!record || record.organizationId !== organization?.id) throw new GhostSeatNotFoundError();
-      if (record.group === 'G1') throw new GhostSeatNotReclaimableError();
-      const acting = await this.ghostSeats.actingItAdminsFor(tx, record.departmentId, record.employeeId);
-      if (!acting.actors.includes(actor.employeeId)) throw new GhostSeatNotInChargeError();
-      const byInCharge = acting.inCharge === actor.employeeId;
-      const bySubstitute = acting.substitute === actor.employeeId;
-      if (isReopenableDecided(record)) return this.reopen(tx, actor, record, bySubstitute);
-      if (!isReclaimable(record) || record.assignmentId === null) throw new GhostSeatNotReclaimableError();
-      const opened = await this.licensing.openRevocation(tx, actor, {
-        assignmentId: record.assignmentId,
-        source: 'ABRUPT_DEPARTURE',
-        decision: {
-          decidedByEmployeeId: actor.employeeId,
-          decidedRole: RECLAIM_DECIDED_ROLE,
-          referenceKind: RECLAIM_REFERENCE_KIND,
-          referenceId: record.id,
-        },
-      });
-      await this.ghostSeats.markReclaimDecided(
-        tx,
-        record,
-        opened.taskId,
-        { kind: 'USER', principal: actor },
-        byInCharge,
-        bySubstitute,
-      );
+    const done = await retryOnceOnDeadlock(() =>
+      this.runner.run(async (tx) => {
+        const record = await this.repo.lock(tx, id);
+        const organization = await this.organizationReads.getOrganization(tx);
+        if (!record || record.organizationId !== organization?.id) throw new GhostSeatNotFoundError();
+        if (record.group === 'G1') throw new GhostSeatNotReclaimableError();
+        const acting = await this.ghostSeats.actingItAdminsFor(tx, record.departmentId, record.employeeId);
+        if (!acting.actors.includes(actor.employeeId)) throw new GhostSeatNotInChargeError();
+        const byInCharge = acting.inCharge === actor.employeeId;
+        const bySubstitute = acting.substitute === actor.employeeId;
+        if (isReopenableDecided(record)) return this.reopen(tx, actor, record, bySubstitute);
+        if (!isReclaimable(record) || record.assignmentId === null) throw new GhostSeatNotReclaimableError();
+        const today = await this.organizationReads.businessToday(undefined, tx);
+        const opened = await this.licensing.openRevocation(tx, actor, {
+          assignmentId: record.assignmentId,
+          source: 'ABRUPT_DEPARTURE',
+          timing: await this.normalReclaims.departureTiming(tx, record.employeeId, today),
+          decision: {
+            decidedByEmployeeId: actor.employeeId,
+            decidedRole: RECLAIM_DECIDED_ROLE,
+            referenceKind: RECLAIM_REFERENCE_KIND,
+            referenceId: record.id,
+          },
+        });
+        await this.ghostSeats.markReclaimDecided(
+          tx,
+          record,
+          opened.taskId,
+          { kind: 'USER', principal: actor },
+          byInCharge,
+          bySubstitute,
+        );
 
-      return { id: record.id, taskId: opened.taskId };
-    });
+        return { id: record.id, taskId: opened.taskId };
+      }),
+    );
     const updated = await this.repo.find(done.id);
     if (!updated) throw new GhostSeatNotFoundError();
 

@@ -162,7 +162,8 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   it.each([
     ['c', '2027-01-05', 1, false, 'EXCESS_NOT_REVOKED'],
     ['d', '2027-01-05', 2, false, 'SEATS_HAVE_OPEN_TASKS'],
-    ['e', RETRO, 1, false, null],
+    ['e', RETRO, 1, false, 'EXCESS_NOT_REVOKED'],
+    ['e2', RETRO, 2, false, 'SEATS_HAVE_OPEN_TASKS'],
     ['f', '2027-01-05', 2, true, 'SEATS_HAVE_OPEN_TASKS'],
   ] as const)(
     'VD-36d(%s) handles an in-place change that is still waiting for grant',
@@ -180,19 +181,8 @@ describe('a completed in-place switch across a retroactive renewal', () => {
 
       const response = await renew(fixture, RETRO, quantity);
 
-      if (code) {
-        expect(response.status).toBe(409);
-        expect(h.codeOf(response)).toBe(`SUBSCRIPTION_RENEWAL.${code}`);
-      } else {
-        expect(response.status).toBe(200);
-        const { renewal } = h.dataOf<{ renewal: { outcomeDetail: { nextSubscriptionId: string } } }>(response);
-        const carried = await h.ctx.sql.query<{ employee_id: string }>(
-          `SELECT employee_id FROM license_assignments
-            WHERE subscription_id = $1 AND plan_id = $2 AND source = 'RENEWAL_CARRY'`,
-          [renewal.outcomeDetail.nextSubscriptionId, fixture.targetPlan],
-        );
-        expect(carried.rows).toEqual([{ employee_id: activeHolder }]);
-      }
+      expect(response.status).toBe(409);
+      expect(h.codeOf(response)).toBe(`SUBSCRIPTION_RENEWAL.${code}`);
       expect(await datesOf(fixture.nextSeat)).toEqual([{ from: queuedOn, until: null }]);
     },
   );

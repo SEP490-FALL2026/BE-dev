@@ -28,6 +28,7 @@ import { BlockMomentRepo } from './departure-deadline/block-moment.repo';
 import { DepartureDeadlineRepo } from './departure-deadline/departure-deadline.repo';
 import { DepartureDeadlineService } from './departure-deadline/departure-deadline.service';
 import { DepartureImpactService } from './departure-deadline/departure-impact.service';
+import { DepartureReminderListener } from './departure-deadline/departure-reminder.listener';
 import { RevocationOverdueSweeper } from './departure-deadline/revocation-overdue.job';
 import { RevocationOverdueService } from './departure-deadline/revocation-overdue.service';
 import { DepartmentMemberQueryService } from './department-member/department-member-query.service';
@@ -231,6 +232,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     TransferOldRightsService,
     MyTransferService,
     RevocationOverdueService,
+    DepartureReminderListener,
     RevocationOverdueSweeper,
     PersonnelFileHookContributions,
     PersonnelFileHooks,

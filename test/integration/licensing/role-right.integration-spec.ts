@@ -4,9 +4,9 @@ import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { RoleRightEndService } from '../../../src/modules/licensing/role-right/role-right-end.service';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import type { RoleRightItem } from '../../../src/modules/licensing/role-right/role-right.dto';
-import type { ApiAccount } from '../../support/api-accounts';
+import { ACCOUNT_PASSWORD, type ApiAccount } from '../../support/api-accounts';
 import { bodyOf } from '../../support/api-body';
-import { changeRoleTo } from '../../support/builders/account.builder';
+import { changeRoleTo, signIn } from '../../support/builders/account.builder';
 import { declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -756,6 +756,25 @@ describe('role rights (integration, PostgreSQL)', () => {
         pretendBusinessToday(h.ctx.app, TODAY);
         await roleOf(approver, 'SPENDING_APPROVER');
       }
+    });
+
+    it('#128(c) sends a renewal for an open, time-limited role right before the end sweep', async () => {
+      const original = await post(await k2(1), await evidence(), { expectedEndDate: '2026-12-22' }).expect(201);
+      const { assignmentId } = h.dataOf<RoleRightItem>(original);
+      await roleOf(approver, 'EMPLOYEE');
+      const { rows } = await h.ctx.sql.query(
+        `SELECT valid_until, expected_end_date::text, role_right,
+                (SELECT count(*)::int FROM provisioning_tasks WHERE assignment_id = $1 AND kind = 'REVOKE') AS tasks
+           FROM license_assignments WHERE id = $1`,
+        [assignmentId],
+      );
+      expect(rows).toEqual([{ valid_until: null, expected_end_date: '2026-12-22', role_right: true, tasks: 0 }]);
+      const token = await signIn(h.ctx, approver.email, ACCOUNT_PASSWORD);
+      const result = await request(h.server())
+        .post('/api/v1/access-requests/renewals')
+        .set({ Authorization: `Bearer ${token}` })
+        .send({ assignmentId, extensionMonths: 1, businessReason: 'Still needed for work' });
+      expect(result.status).toBe(201);
     });
   });
 });

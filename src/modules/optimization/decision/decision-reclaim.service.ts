@@ -7,6 +7,7 @@ import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { PersonnelApi } from '../../personnel/public/personnel.api';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { GhostSeatDecisionRefusedError, isSeatNotRevocable } from './decision.errors';
 import { graceNotBefore } from './decision.policy';
@@ -32,6 +33,7 @@ export class DecisionReclaimService {
     private readonly seats: LicensingGhostSeatApi,
     private readonly parameters: OperatingParametersApi,
     private readonly notifications: NotificationsApi,
+    private readonly personnel: PersonnelApi,
   ) {}
 
   /** The open seat of each recommendation's chain today, by recommendation id; a chain with no open seat is absent. */
@@ -62,6 +64,14 @@ export class DecisionReclaimService {
     const workingDays = Number(await this.parameters.getValue(REVOCATION_DUE_WORKING_DAYS_PARAMETER, tx));
     const nonWorking = await this.parameters.getNonWorkingDates(start, calendarEndOf(start));
     return { notBefore, dueOn: decisionDueOn(start, workingDays, nonWorking) };
+  }
+
+  async departureTiming(tx: DbTx, employeeId: string | null, today: BusinessDate): Promise<{ dueOn: BusinessDate }> {
+    const caseDue = employeeId
+      ? (await this.personnel.getOpenDepartureRevocationDue([employeeId], tx)).get(employeeId)
+      : undefined;
+    const dueOn = caseDue ?? (await this.revocationTiming(tx, today)).dueOn;
+    return { dueOn };
   }
 
   async revocationTaskStatus(tx: DbTx, taskId: string): Promise<string | undefined> {

@@ -40,6 +40,11 @@ export class CatalogPricingApi {
     return this.lines.ofSubscriptions(subscriptionIds, tx);
   }
 
+  /** The price snapshots effective for each of the given lines in the service month. */
+  pricesOfMonth(lineIds: readonly string[], month: BusinessDate, tx?: DbTx): Promise<Map<string, bigint>> {
+    return this.lines.pricesOfMonth(lineIds, month, tx);
+  }
+
   /** Read-only plan provisioning types and reference monthly prices for seat-month filtering. */
   findPlanSeatTargets(planIds: readonly string[], tx?: DbTx) {
     return this.references.findPlanSeatTargets(planIds, tx);

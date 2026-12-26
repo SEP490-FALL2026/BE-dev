@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { SeatLedgerApi, type SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
+import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
+import type { SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
@@ -19,7 +20,7 @@ export class SeatMonthSeatFactsService {
   constructor(
     private readonly licensing: LicensingSeatMonthApi,
     private readonly history: OrganizationHistoryApi,
-    private readonly ledger: SeatLedgerApi,
+    private readonly pricing: CatalogPricingApi,
   ) {}
 
   /** The seats of the subscription in force on at least one day of the month, read in `tx`. */
@@ -33,7 +34,7 @@ export class SeatMonthSeatFactsService {
     month: BusinessDate,
   ): Promise<Map<string, bigint | null> | undefined> {
     if (lines.length === 0) return undefined;
-    const prices = await this.ledger.pricesOfMonth(
+    const prices = await this.pricing.pricesOfMonth(
       lines.map((line) => line.id),
       month,
       tx,

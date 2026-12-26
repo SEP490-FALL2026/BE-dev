@@ -1,3 +1,4 @@
+import { retryOnceOnDeadlock } from '../../../../infrastructure/database/retry-once-on-deadlock';
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, TransientDatabaseError } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -42,6 +43,12 @@ export class ProvisioningGrantService {
     actor: AuthenticatedPrincipal,
     input: GrantInput,
   ): Promise<{ task: TaskView; warnings: 'DEPARTMENT_WITHOUT_IT_ADMIN'[] }> {
+    const { record, warnings } = await retryOnceOnDeadlock(() => this.grantRecord(actor, input));
+
+    return { task: (await this.views.views([record]))[0], warnings };
+  }
+
+  private async grantRecord(actor: AuthenticatedPrincipal, input: GrantInput) {
     let planned;
     try {
       planned = await this.planner.plan(actor, input);
@@ -69,7 +76,7 @@ export class ProvisioningGrantService {
       throw error;
     }
 
-    return { task: (await this.views.views([record]))[0], warnings: grantWarnings(planned.inCharge) };
+    return { record, warnings: grantWarnings(planned.inCharge) };
   }
 
   private async writeWithRetry(
@@ -87,11 +94,7 @@ export class ProvisioningGrantService {
     }
   }
   /** The task that already answers for the request and the person, when the request is refused because it has been carried out; else null. */
-  private async takenBy(
-    error: unknown,
-    actor: AuthenticatedPrincipal,
-    input: GrantInput,
-  ): Promise<{ task: TaskView; warnings: 'DEPARTMENT_WITHOUT_IT_ADMIN'[] } | null> {
+  private async takenBy(error: unknown, actor: AuthenticatedPrincipal, input: GrantInput) {
     if (!(error instanceof GrantRequestRefusedError) || error.reason !== 'ENDED') return null;
     const task = await this.tasks.findGrantOf(input.requestId, input.beneficiaryEmployeeId);
     if (!task) return null;
@@ -100,6 +103,6 @@ export class ProvisioningGrantService {
       taskId: task.id,
     });
 
-    return { task: (await this.views.views([task]))[0], warnings: [] };
+    return { record: task, warnings: [] };
   }
 }

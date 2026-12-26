@@ -16,6 +16,10 @@ export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> =
     en: 'The evidence file is not valid ({problem}).',
   },
   ...SAAS_ISSUE_ENTRY_MESSAGES,
+  'OFFBOARDING_CASE.REVOCATION_STARTED': {
+    vi: 'Đã bắt đầu thu hồi quyền. Hãy hủy hồ sơ bàn giao trước khi ghi ngày làm việc cuối mới.',
+    en: 'Revocation has started. Cancel this handover before recording a new last working day.',
+  },
   INTERNAL_SERVER_ERROR: {
     vi: 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
     en: 'An unexpected error occurred.',

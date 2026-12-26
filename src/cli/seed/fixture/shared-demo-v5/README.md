@@ -145,7 +145,7 @@ Seed D0 xong là **demo được ngay trong ngày** MF-2 và MF-3. Job nền ch�
 - **DES3**, **ITA3** nghỉ có báo trước, ngày làm việc cuối là ngày làm việc thứ 3; **FIN2** thứ 10 (`HANDING_OVER`). Bàn giao IT ITA3 → ITA1 chưa xác nhận (10 workspace, 11 ứng dụng, 1 thuê bao).
 - **ITO1** (ITO → ENG) và **ENG8** (ENG → DES) điều chuyển **hiệu lực hôm nay**, pha `REVOKING`: không có thời gian ân hạn; bước `personnel.transfer-revocations` mở tác vụ thu hồi hạn D0 giao IT phòng mới (`NV-ITA1` cho Canva của ITO1, `NV-ITA2` cho GitHub của ENG8); R53 bị đóng ngay lúc ghi; sang D0+1 hai điều chuyển này tự quá hạn.
 - **ENG9** (ENG → FIN) và **ITO2** (ITO → ENG) hiệu lực hôm nay cho pha `CLOSED`: `ENG9` đã hoàn tất thu hồi GitHub và đóng ngay lúc seed; `ITO2` giữ 0 quyền nên không gọi route thu hồi và tự sang `CLOSED` ở lượt quét đầu tiên khi API chạy.
-- **DES4** (DES → FIN) và **ENG3** (ENG → DES) điều chuyển hiệu lực D0+7 (`PENDING`). Lưu ý: `ENG1`, `ENG2`, `DES1` chỉ được lùi ngày xếp phòng 1 ngày (`placedDaysAgo: 1`) để sẵn sàng demo ghi điều chuyển trực tiếp trong ngày, không phải điều chuyển đang mở.
+- **DES4** (DES → FIN) và **ENG3** (ENG → DES) điều chuyển hiệu lực D0+7 (`PENDING`). `ENG1`, `ENG2` và `DES1` được xếp phòng từ ngày vào làm, nên có thể dùng để demo ghi điều chuyển trực tiếp trong ngày.
 
 ### Demo trong ngày D0: D0, sau job, qua ngày
 

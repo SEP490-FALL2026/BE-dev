@@ -2,6 +2,17 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { AssignmentSource } from '../public/licensing.types';
+
+export interface RenewalChainRow {
+  assignmentId: string;
+  employeeId: string;
+  planId: string;
+  subscriptionId: string | null;
+  source: AssignmentSource;
+  validFrom: BusinessDate;
+  validUntil: BusinessDate | null;
+}
 
 interface ChainRequest {
   requestId: string;
@@ -103,6 +114,39 @@ export class AssignmentChainRepo {
       SELECT "id"::text AS id FROM chain ORDER BY depth`;
 
     return rows.map((row) => row.id);
+  }
+
+  /** A right and its contiguous renewal predecessors for the same holder and plan, newest first. */
+  renewalChainBackOf(tx: DbTx, assignmentId: string): Promise<RenewalChainRow[]> {
+    return tx.$queryRaw<RenewalChainRow[]>`
+      WITH RECURSIVE chain AS (
+        SELECT id, predecessor_id, employee_id, plan_id, subscription_id, source, valid_from, valid_until, 0 AS depth
+        FROM license_assignments
+        WHERE id = ${assignmentId}::uuid AND failed_at IS NULL AND cancelled_at IS NULL
+        UNION ALL
+        SELECT a.id, a.predecessor_id, a.employee_id, a.plan_id, a.subscription_id,
+               a.source, a.valid_from, a.valid_until, c.depth + 1
+        FROM chain c
+        JOIN license_assignments a ON a.id = c.predecessor_id
+          AND a.valid_until = c.valid_from AND a.valid_from < c.valid_from
+          AND a.employee_id = c.employee_id AND a.plan_id = c.plan_id
+        WHERE c.source = 'RENEWAL_CARRY' AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+      )
+      SELECT id::text AS "assignmentId", employee_id::text AS "employeeId", plan_id::text AS "planId",
+             subscription_id::text AS "subscriptionId", source,
+             to_char(valid_from, 'YYYY-MM-DD') AS "validFrom", to_char(valid_until, 'YYYY-MM-DD') AS "validUntil"
+      FROM chain ORDER BY depth`;
+  }
+
+  /** Whether a right is continued by an assignment that was not failed or cancelled. */
+  async hasLiveSuccessor(tx: DbTx, assignmentId: string): Promise<boolean> {
+    const [row] = await tx.$queryRaw<{ found: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM license_assignments
+         WHERE (predecessor_id = ${assignmentId}::uuid OR switch_source_assignment_id = ${assignmentId}::uuid)
+           AND failed_at IS NULL AND cancelled_at IS NULL
+      ) AS found`;
+    return row.found;
   }
 
   /** The assignments that continued each snapshot right by renewal for the same holder, including the snapshot right itself. */

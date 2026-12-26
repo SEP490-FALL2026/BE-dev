@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { ObjectStorageModule } from '../../infrastructure/object-storage/object-storage.module';
 import { AuditModule } from '../audit/audit.module';
+import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
@@ -196,6 +197,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     IdentityAccessFacadeModule,
     IdentityAccessConfirmationFacadeModule,
     FinanceModule,
+    CatalogPricingFacadeModule,
     CatalogModule,
     LicensingModule,
     NotificationsModule,

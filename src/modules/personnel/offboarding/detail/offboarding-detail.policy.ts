@@ -10,6 +10,7 @@ export interface DepartureDetailReads {
   /** The case is not cancelled: only then are the rights, the steps and what keeps it open read at all. */
   live: boolean;
   seats: readonly { assignmentId: string; revocation: { status: string } | null }[];
+  superseded: ReadonlySet<string>;
   /**
    * How many of the personal seats have no task of revocation completed (`QĐ-110c`): the one count the list of departures and the pass that
    * tells the late ones use (`LicensingApi.countPersonalSeatsWithoutCompletedTaskOf`), so the three never disagree. It is not derived from
@@ -33,20 +34,21 @@ export function departureDetailFacts(
   blockers: Record<string, number>;
 } {
   const { seats } = reads;
+  const countedSeats = seats.filter((seat) => !reads.superseded.has(seat.assignmentId));
   const held = new Set(seats.map((seat) => seat.assignmentId));
   const accessRunsOn = seats.filter((seat) => reads.terminating.has(seat.assignmentId)).length;
   const lockRecorded = record.accountLockAt !== null;
 
   return {
-    heldRights: seats.length,
+    heldRights: countedSeats.length,
     rightsWithoutCompletedTask: reads.withoutCompletedTask,
     accessRunsOn,
     checklist: reads.live
       ? checklistOf({
           blockNow: record.accessBlockMode === 'BLOCK_NOW',
           lockRecorded,
-          heldRights: seats.length,
-          withoutTask: seats.filter((seat) => seat.revocation === null).length,
+          heldRights: countedSeats.length,
+          withoutTask: countedSeats.filter((seat) => seat.revocation === null).length,
           accessRunsOn,
           opened: reads.opened.length,
           released: reads.opened.filter((assignmentId) => !held.has(assignmentId)).length,

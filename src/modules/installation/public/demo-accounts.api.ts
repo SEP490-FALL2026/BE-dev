@@ -124,21 +124,19 @@ export class DemoAccountsApi {
   }
 
   /**
-   * Moves the start of the only placement of one person of the dataset one day back (`days` is 1), so that a transfer can take effect on the day of the
-   * seed (Owner 02/12/2026, the same kind of exception as `lockBudgetCycle`): one short transaction, the move recorded as an act of the operator with
-   * the day it left and the day it reached. A person that is not entered today, or has more than one placement, is refused, never changed.
+   * Moves the only placement of one person entered today to the fixture's historical start, and records the operator and before/after dates.
    */
   async backdatePlacement(
     organizationId: string,
     employeeCode: string,
-    days: number,
+    startsOn: BusinessDate,
     attribution: DemoAccountsAttribution,
   ): Promise<void> {
     await this.runner.run(async (tx) => {
       const [employee] = await this.organizationReads.getEmployeesByCodes([employeeCode], tx);
       if (!employee) throw new DemoPlacementNotBackdatableError(employeeCode, 'no such employee');
       const today = await this.organizationReads.businessToday(new Date(), tx);
-      const moved = await this.placements.backdateFirstPlacement(tx, { employeeId: employee.id, today, days });
+      const moved = await this.placements.backdateFirstPlacement(tx, { employeeId: employee.id, today, startsOn });
       if ('refused' in moved) throw new DemoPlacementNotBackdatableError(employeeCode, moved.refused);
       await this.audit.record(tx, {
         organizationId,
@@ -149,21 +147,14 @@ export class DemoAccountsApi {
         resourceType: 'Employee',
         resourceId: employee.id,
         before: { validFrom: moved.previous },
-        after: { validFrom: moved.current, days, environment: attribution.environment },
+        after: { validFrom: moved.current, environment: attribution.environment },
       });
     });
   }
 
-  /** Seeds idempotent `seat_month_runs` marks for closed months `1..upToMonth` before seeded requests run spend checks. */
-  async markClosedSeatMonths(
-    organizationId: string,
-    year: number,
-    upToMonth: number,
-    subscriptionIds: readonly string[],
-  ): Promise<number> {
-    return this.runner.run((tx) =>
-      this.budgetCycles.markClosedSeatMonths(tx, organizationId, year, upToMonth, subscriptionIds),
-    );
+  /** Writes closed-month charges before seeded requests run spend checks. Each subscription owns its transaction. */
+  chargeClosedSeatMonths(year: number, upToMonth: number): Promise<number> {
+    return this.budgetCycles.chargeClosedSeatMonths(year, upToMonth);
   }
 
   /**

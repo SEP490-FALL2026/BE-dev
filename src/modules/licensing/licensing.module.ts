@@ -86,6 +86,7 @@ import { MySoftwareService } from './my-software/my-software.service';
 import {
   GrantRequestGateHook,
   RenewalFinancialContributions,
+  DepartureReminderHook,
   RenewalHoldHook,
   RenewalUsageContributions,
   RevocationListeners,
@@ -119,6 +120,7 @@ import { ProvisioningService } from './provisioning/tasks/provisioning.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
+import { RevocationOverduePeopleService } from './provisioning/revocation-due/revocation-overdue-people.service';
 import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
 import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
@@ -130,6 +132,7 @@ import { DepartmentOpenWorkReader } from './provisioning/department-use/departme
 import { ProvisioningDepartmentUseRepo } from './provisioning/department-use/provisioning-department-use.repo';
 import { ProvisioningK1ChecklistRepo } from './provisioning/k1-checklist/provisioning-k1-checklist.repo';
 import { ProvisioningK1Checklist } from './provisioning/k1-checklist/provisioning-k1-checklist.service';
+import { RevocationEndingService } from './provisioning/revocation-completion/revocation-ending.service';
 import { RevocationCompletionService } from './provisioning/revocation-completion/revocation-completion.service';
 import { RevocationLeaverAlert } from './provisioning/revocation-completion/revocation-leaver-alert.service';
 import { RevocationAftermath } from './provisioning/revocation-completion/revocation-aftermath.service';
@@ -255,6 +258,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     AssignmentCarryRepo,
     AssignmentFactsRepo,
     AssignmentRenewalService,
+    DepartureReminderHook,
     RenewalHoldHook,
     MachineAccountService,
     AssignmentListService,
@@ -306,6 +310,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RevocationWithdrawalService,
     ForRevocationWithdrawalService,
     RevocationCompletionService,
+    RevocationEndingService,
     ProvisioningK1ChecklistRepo,
     ProvisioningK1Checklist,
     RevocationLeaverAlert,
@@ -418,6 +423,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingDeviceActivationApi,
     GhostSeatRevocationOverdueRepo,
     GhostSeatRevocationOverdueService,
+    RevocationOverduePeopleService,
     GhostSeatRevocationOverdueJob,
   ],
   // Other modules read through the facade and bind the extension points; the capability services and the repos stay private.
@@ -435,6 +441,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingDeviceActivationApi,
     GrantRequestGateHook,
     RevocationListeners,
+    DepartureReminderHook,
     RenewalHoldHook,
     SeatBaselineClosedListeners,
     RenewalFinancialContributions,
