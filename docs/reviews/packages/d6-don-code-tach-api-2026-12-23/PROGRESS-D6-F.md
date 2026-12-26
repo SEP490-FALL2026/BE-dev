@@ -31,3 +31,9 @@ Biến thể MUT-F2 đưa quyền theo vai vào chưa phân bổ làm VD-F2c ghi
 VD-F7 đọc tổng quan năm ở ngày 15/10. Quyền 500.000 đ/tháng kéo dài đến 31/12 cho `roleRightForecast` bằng 1.500.000 đ. Khoản này đứng riêng, tổng chi phí kho và `sharedPoolUnallocated` giữ đúng số trước khi thêm quyền.
 
 MUT-F7 bỏ tháng đang chạy làm còn 1.000.000 đ. MUT-F7 đưa dự báo vào `total` làm tổng tăng sai 1.500.000 đ. Cả hai bị VD-F7 phát hiện. Hai suite unit ngân sách qua 19 ca, suite PostgreSQL qua 7 ca gồm F1, F2 và F7.
+
+## F3 — hóa đơn của kỳ gia hạn
+
+VD-F3 thấy khoản năm ngày 01/12 của kỳ mới ghi ngày 15/12. VD-F3c thấy đúng hai khoản 01/10, 01/11 ở kỳ cũ và thêm khoản 01/12 ở kỳ mới sau hạn nộp. VD-F3b giữ mốc ghi nhận với thuê bao khai mới. VD-F3d giới hạn kỳ cũ ở 30/11 ngay cả khi còn dòng mở trong dữ liệu. Ba biến thể MUT-F3 đều bị các ca tương ứng phát hiện.
+
+Đổi kỳ vọng cũ theo SPEC F3. Lịch kỳ đã có kỳ kế vẫn xuất hiện và kết thúc trước ngày kỳ kế bắt đầu. Các ca kỳ gia hạn kiểm cả mã kỳ và ngày phải trả. Chưa đối chiếu số tác vụ nhắc hóa đơn của toàn bộ bộ seed.

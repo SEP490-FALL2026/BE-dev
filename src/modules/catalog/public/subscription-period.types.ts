@@ -146,6 +146,7 @@ export type PeriodRefusal =
  * and the day the system came to know it. Of a subscription that runs a period.
  */
 export interface PaymentScheduleFacts {
+  renewedFromId: string | null;
   subscriptionId: string;
   planId: string;
   /** The IT Admin who answers for the subscription and submits its renewal invoices; null when it names none. */

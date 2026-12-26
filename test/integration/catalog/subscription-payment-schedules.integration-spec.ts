@@ -43,12 +43,12 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
     expect(schedule?.recordedAt).toBeInstanceOf(Date);
   });
 
-  it('leaves out a draft, a purchase made once, a period that a later one continues, a cycle with no payment day', async () => {
+  it('leaves out a draft, a purchase made once and a cycle with no payment day, and keeps the period before a continuation', async () => {
     const kept = await h.subscription(10, 'K2');
     const draft = await h.draftSubscription('K2');
     const once = await h.subscription(5, 'K4');
     const continued = await h.subscription(10, 'K2');
-    // The period that follows, recorded the way a renewal outcome records it: the one it continues is no longer the period that runs.
+    // The period that follows, recorded the way a renewal outcome records it: the earlier one still has a payment schedule capped at the day before the continuation.
     const next = (
       await h.ctx.app.get(TransactionRunner).run(async (tx) =>
         h.ctx.app.get(SubscriptionPeriodApi).recordNextPeriod(tx, await principalOf(h.ctx, h.it1.accessToken), {
@@ -70,6 +70,9 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
 
     expect(everyone.has(kept)).toBe(true);
     expect(everyone.has(next)).toBe(true);
-    for (const left of [draft, once, continued, odd]) expect(everyone.has(left)).toBe(false);
+    expect((await api().listPaymentSchedules()).find((row) => row.subscriptionId === continued)?.endsOn).toBe(
+      '2026-03-04',
+    );
+    for (const left of [draft, once, odd]) expect(everyone.has(left)).toBe(false);
   });
 });

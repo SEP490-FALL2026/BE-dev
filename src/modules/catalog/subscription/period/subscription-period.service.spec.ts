@@ -121,6 +121,11 @@ describe('SubscriptionPeriodService: the periods the renewal reads, the shared p
     expect(facts).toMatchObject({ renewedById: 'sub-2' });
   });
 
+  it('VD-F3d caps an open line on the day before its next period', () => {
+    const end = endsOnOfPaidTermLines([{ closedOn: null }], new Date('2026-12-01T00:00:00Z'));
+    expect(end).toBe('2026-11-30');
+  });
+
   it('endsOnOfPaidTermLines returns max(closedOn) only when >=1 line and all lines are closed (F-4)', () => {
     expect(
       endsOnOfPaidTermLines([

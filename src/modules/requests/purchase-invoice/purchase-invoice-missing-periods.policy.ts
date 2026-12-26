@@ -79,6 +79,14 @@ export function lastDayOfSeats(
   return last;
 }
 
+/** Renewals owe installments from the start of the period; initial declarations are known from recording. */
+export function owedFromOf(
+  schedule: { renewedFromId: string | null; startDate: BusinessDate },
+  knownOn: BusinessDate,
+): BusinessDate {
+  return schedule.renewedFromId === null ? knownOn : schedule.startDate;
+}
+
 const firstOfMonth = (day: BusinessDate): BusinessDate => `${day.slice(0, 7)}-01`;
 
 /**
