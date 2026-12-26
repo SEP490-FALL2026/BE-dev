@@ -156,6 +156,7 @@ function build(
         getPlacementsBetween: () =>
           Promise.resolve([{ employeeId: 'e-1', departmentId: 'd-1', validFrom: '2025-01-01', validTo: null }]),
       } as unknown as OrganizationHistoryApi,
+      { pricesOfMonth: jest.fn().mockResolvedValue(new Map()) } as never,
     ),
     {
       getOrganization: () => Promise.resolve({ id: 'org' }),
