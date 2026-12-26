@@ -254,8 +254,10 @@ describe('AI usage batch keep-max merge (integration, real PostgreSQL)', () => {
         applicationId: apps.CODEX,
         coverage: 'COVERED' as const,
         responses: counts.responses,
+        attributedResponses: 0,
         totalTokens: counts.totalTokens,
         contentHash: contentHashOf({ coverage: 'COVERED', ...counts }),
+        accounts: [],
       });
 
       const tx1 = runner.run(async (tx) => {

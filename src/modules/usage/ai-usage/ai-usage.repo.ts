@@ -65,16 +65,16 @@ export class AiUsageRepo {
     );
     const changed = await tx.$queryRaw<{ tool: string; usage_date: Date }[]>`
       INSERT INTO ai_usage_days (id, organization_id, device_id, registration_id, credential_id, tool, application_id, usage_date,
-                                 coverage, responses, total_tokens, generated_at, content_hash)
+                                 coverage, responses, attributed_responses, total_tokens, generated_at, content_hash)
       SELECT gen_random_uuid(), ${context.organizationId}::uuid, ${context.deviceId}::uuid, ${context.registrationId}::uuid,
              ${context.credentialId}::uuid, v.tool::"AiToolKey", v.application_id::uuid, v.usage_date::date,
-             v.coverage::"UsageCoverage", v.responses, v.total_tokens::bigint, ${context.generatedAt}, v.content_hash
+             v.coverage::"UsageCoverage", v.responses, v.attributed_responses, v.total_tokens::bigint, ${context.generatedAt}, v.content_hash
         FROM unnest(
           ${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.applicationId)}::text[],
           ${ordered.map((row) => row.date)}::text[], ${ordered.map((row) => row.coverage)}::text[],
-          ${ordered.map((row) => row.responses)}::int[], ${ordered.map((row) => String(row.totalTokens))}::text[],
-          ${ordered.map((row) => row.contentHash)}::text[]
-        ) AS v(tool, application_id, usage_date, coverage, responses, total_tokens, content_hash)
+          ${ordered.map((row) => row.responses)}::int[], ${ordered.map((row) => row.attributedResponses)}::int[],
+          ${ordered.map((row) => String(row.totalTokens))}::text[], ${ordered.map((row) => row.contentHash)}::text[]
+        ) AS v(tool, application_id, usage_date, coverage, responses, attributed_responses, total_tokens, content_hash)
       ON CONFLICT (registration_id, tool, usage_date) DO UPDATE SET
         credential_id = EXCLUDED.credential_id, application_id = EXCLUDED.application_id,
         coverage = CASE
@@ -86,6 +86,8 @@ export class AiUsageRepo {
           ELSE LEAST(ai_usage_days.coverage, EXCLUDED.coverage)
         END,
         responses = GREATEST(ai_usage_days.responses, EXCLUDED.responses),
+        attributed_responses = GREATEST(ai_usage_days.responses, EXCLUDED.responses) -
+          GREATEST(ai_usage_days.responses - ai_usage_days.attributed_responses, EXCLUDED.responses - EXCLUDED.attributed_responses),
         total_tokens = GREATEST(ai_usage_days.total_tokens, EXCLUDED.total_tokens),
         generated_at = GREATEST(ai_usage_days.generated_at, EXCLUDED.generated_at),
         content_hash = encode(sha256(convert_to(
@@ -105,6 +107,34 @@ export class AiUsageRepo {
              AND EXCLUDED.coverage < ai_usage_days.coverage)
       RETURNING tool, usage_date`;
 
+    const unattributedChanged = await this.widenUnattributedAndGeneratedAt(tx, context, ordered);
+
+    return new Set(
+      [...changed, ...unattributedChanged].map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`),
+    );
+  }
+
+  private async widenUnattributedAndGeneratedAt(
+    tx: DbTx,
+    context: UpsertContext,
+    ordered: readonly (AcceptedUsageRow & { date: BusinessDate })[],
+  ): Promise<{ tool: string; usage_date: Date }[]> {
+    // When lower or equal counts raise the unattributed part, widen unattributed without touching coverage.
+    const unattributedChanged = await tx.$queryRaw<{ tool: string; usage_date: Date }[]>`
+      UPDATE ai_usage_days d
+         SET attributed_responses = d.responses - v.unattributed,
+             received_at = now()
+        FROM unnest(
+          ${ordered.map((row) => row.tool)}::text[],
+          ${ordered.map((row) => row.date)}::text[],
+          ${ordered.map((row) => row.responses - row.attributedResponses)}::int[]
+        ) AS v(tool, usage_date, unattributed)
+       WHERE d.registration_id = ${context.registrationId}::uuid
+         AND d.tool = v.tool::"AiToolKey"
+         AND d.usage_date = v.usage_date::date
+         AND d.responses - d.attributed_responses < v.unattributed
+      RETURNING d.tool, d.usage_date`;
+
     // Advance generated_at to the latest build instant seen for every pair in the batch (the rows are already locked above).
     await tx.$executeRaw`
       UPDATE ai_usage_days d SET generated_at = ${context.generatedAt}
@@ -112,7 +142,7 @@ export class AiUsageRepo {
        WHERE d.registration_id = ${context.registrationId}::uuid AND d.tool = v.tool::"AiToolKey"
          AND d.usage_date = v.usage_date::date AND d.generated_at < ${context.generatedAt}`;
 
-    return new Set(changed.map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`));
+    return unattributedChanged;
   }
 
   /** A page of the days counted on a machine, newest day first, with the total of the same snapshot. */

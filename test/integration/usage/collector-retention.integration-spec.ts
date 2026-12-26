@@ -101,4 +101,44 @@ describe('collector retention (integration, real PostgreSQL; TV-B B5)', () => {
     expect(results.reduce((total, result) => total + result.aiUsageDays, 0)).toBe(2);
     expect(results.reduce((total, result) => total + result.toolStatusSnapshots + result.intakeRejections, 0)).toBe(0);
   });
+
+  it('VD-15: cascades deletion to ai_usage_account_days before the 6-month cutoff, keeps the cutoff day and audits day-row counts only', async () => {
+    const reg = randomUUID();
+    const ref1 = '0000000000000000000000000000000000000000000000000000000000000001';
+    const ref2 = '0000000000000000000000000000000000000000000000000000000000000002';
+    for (const day of ['2026-02-27', '2026-02-28']) {
+      await h.ctx.sql.query(
+        `INSERT INTO ai_usage_days (id, organization_id, device_id, registration_id, credential_id, tool, application_id,
+          usage_date, coverage, responses, attributed_responses, total_tokens, generated_at, content_hash)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 'CODEX', $5, $6::date, 'COVERED', 5, 5, 200, now(), 'vd15')`,
+        [h.seed.organizationId, deviceId, reg, credentialId, randomUUID(), day],
+      );
+      for (const ref of [ref1, ref2]) {
+        await h.ctx.sql.query(
+          `INSERT INTO ai_usage_account_days (registration_id, tool, usage_date, account_ref, email, responses, total_tokens)
+           VALUES ($1, 'CODEX', $2::date, $3, 'lan.ai@saoviet.example', 2, 100)`,
+          [reg, day, ref],
+        );
+      }
+    }
+    const beforeAuditCount = (await audits()).rowCount ?? 0;
+
+    await expect(retention.purge(now)).resolves.toEqual({
+      aiUsageDays: 1,
+      toolStatusSnapshots: 0,
+      intakeRejections: 0,
+    });
+
+    const keptAccounts = await h.ctx.sql.query<{ d: string }>(
+      `SELECT to_char(usage_date, 'YYYY-MM-DD') AS d FROM ai_usage_account_days WHERE registration_id = $1 ORDER BY account_ref`,
+      [reg],
+    );
+    expect(keptAccounts.rows).toEqual([{ d: '2026-02-28' }, { d: '2026-02-28' }]);
+    const auditRows = (await audits()).rows;
+    expect(auditRows).toHaveLength(beforeAuditCount + 1);
+    expect(auditRows[auditRows.length - 1]).toEqual({
+      actor_kind: 'SYSTEM',
+      after: { aiUsageDays: 1, toolStatusSnapshots: 0, intakeRejections: 0, before: '2026-02-28' },
+    });
+  });
 });

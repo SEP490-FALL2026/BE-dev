@@ -4,6 +4,7 @@ import type { AllowlistFactsService } from '../allowlist/allowlist-facts.service
 import type { IntakeRejectionRepo } from '../intake-gate/intake-rejection.repo';
 import { CollectorUsageListeners } from '../public/usage.extension-points';
 import type { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
+import type { AiUsageAccountService } from './ai-usage-account.service';
 import { AiUsageBatchService } from './ai-usage-batch.service';
 import type { AiUsageRepo } from './ai-usage.repo';
 
@@ -40,6 +41,7 @@ function build(
 ) {
   const review = { fromUnlistedTools: jest.fn().mockResolvedValue(undefined) };
   const usage = { upsertDays: jest.fn().mockResolvedValue(options.changed ?? new Set<string>()) };
+  const accounts = { store: jest.fn().mockResolvedValue(new Set<string>()) };
   const rejections = { insertMany: jest.fn().mockResolvedValue(undefined) };
   const registrationHolders = jest
     .fn()
@@ -72,6 +74,7 @@ function build(
         ),
     } as unknown as AllowlistFactsService,
     usage as unknown as AiUsageRepo,
+    accounts as unknown as AiUsageAccountService,
     rejections as unknown as IntakeRejectionRepo,
     review as unknown as VendorAccountIntakeService,
     {

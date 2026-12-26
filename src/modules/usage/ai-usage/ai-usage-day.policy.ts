@@ -34,8 +34,10 @@ export interface AcceptedUsageRow {
   applicationId: string;
   coverage: UsageCoverageName;
   responses: number;
+  attributedResponses: number;
   totalTokens: number;
   contentHash: string;
+  accounts: readonly UsageAccountInput[];
 }
 
 export interface DayVerdict {
@@ -94,14 +96,20 @@ export function evaluateDays(input: DayEvaluationInput): DayVerdict[] {
     return {
       date: day.date,
       reason: null,
-      rows: tools.map((tool) => ({
-        tool: tool.tool,
-        applicationId: allowed.get(tool.tool) as string,
-        coverage: tool.coverage,
-        responses: tool.responses,
-        totalTokens: tool.totalTokens,
-        contentHash: contentHashOf(tool),
-      })),
+      rows: tools.map((tool) => {
+        const accounts = tool.accounts ?? [];
+        const attributedResponses = accounts.reduce((sum, item) => sum + item.responses, 0);
+        return {
+          tool: tool.tool,
+          applicationId: allowed.get(tool.tool) as string,
+          coverage: tool.coverage,
+          responses: tool.responses,
+          attributedResponses,
+          totalTokens: tool.totalTokens,
+          contentHash: contentHashOf(tool),
+          accounts,
+        };
+      }),
     };
   });
 }

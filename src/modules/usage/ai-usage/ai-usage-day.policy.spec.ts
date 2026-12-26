@@ -36,10 +36,32 @@ describe('evaluateDays', () => {
         applicationId: 'app-codex',
         coverage: 'COVERED',
         responses: 3,
+        attributedResponses: 0,
         totalTokens: 900,
         contentHash: contentHashOf({ coverage: 'COVERED', responses: 3, totalTokens: 900 }),
+        accounts: [],
       },
     ]);
+  });
+
+  it('carries account entries and computes attributedResponses as the sum of account responses on accepted rows', () => {
+    const accounts = [
+      {
+        ref: '0000000000000000000000000000000000000000000000000000000000000001',
+        email: 'lan.ai@saoviet.example',
+        responses: 2,
+        totalTokens: 400,
+      },
+    ];
+    const [verdict] = evaluateDays(input([day('2026-11-04', 'PARTIAL', { responses: 5, totalTokens: 900, accounts })]));
+
+    expect(verdict.reason).toBeNull();
+    expect(verdict.rows[0]).toMatchObject({
+      tool: 'CODEX',
+      responses: 5,
+      attributedResponses: 2,
+      accounts,
+    });
   });
 
   it('refuses every day when the clock of the tool is more than five minutes ahead', () => {

@@ -15,6 +15,7 @@ import { judgeIntakeState, type GateReason } from '../intake-gate/intake-gate.po
 import { IntakeRejectionRepo, type NewRejection } from '../intake-gate/intake-rejection.repo';
 import { CollectorUsageListeners } from '../public/usage.extension-points';
 import { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
+import { AiUsageAccountService } from './ai-usage-account.service';
 import { evaluateDays, type DayVerdict, type UsageDayInput } from './ai-usage-day.policy';
 import { AiUsageRepo } from './ai-usage.repo';
 
@@ -51,6 +52,7 @@ export class AiUsageBatchService {
     private readonly devices: DevicesApi,
     private readonly allowlist: AllowlistFactsService,
     private readonly usage: AiUsageRepo,
+    private readonly accounts: AiUsageAccountService,
     private readonly rejections: IntakeRejectionRepo,
     private readonly review: VendorAccountIntakeService,
     private readonly runner: TransactionRunner,
@@ -85,11 +87,10 @@ export class AiUsageBatchService {
       }
       const verdicts = await this.judgeBatchDays(tx, context, input, now);
       await this.recordUnlistedTools(tx, context.organizationId, input.days, verdicts, now);
-      const changed = await this.usage.upsertDays(
-        tx,
-        { ...context, generatedAt: input.generatedAt },
-        verdicts.flatMap((verdict) => verdict.rows.map((row) => ({ ...row, date: verdict.date }))),
-      );
+      const acceptedRows = verdicts.flatMap((verdict) => verdict.rows.map((row) => ({ ...row, date: verdict.date })));
+      const dayChanged = await this.usage.upsertDays(tx, { ...context, generatedAt: input.generatedAt }, acceptedRows);
+      const accountChanged = await this.accounts.store(tx, context.registrationId, acceptedRows);
+      const changed = new Set([...dayChanged, ...accountChanged]);
       const results = this.resultsOf(verdicts, changed);
       if (results.some((result) => result.outcome === 'ACCEPTED'))
         await this.devices.recordAccepted(tx, credentialId, now);
