@@ -9,6 +9,7 @@ import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
+import { expectedOf } from '../../../src/cli/seed/steps/budget-targets';
 import { grouped } from '../../../src/cli/seed/steps/pdf-builders';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
@@ -621,6 +622,25 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       const diff = Number(summary.spendTimingDifference?.amount ?? 0);
       expect(spent).toBeGreaterThan(0);
       expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
+    });
+
+    it('L #98 records the historical seat charges of DES and FIN at their expected cost', async () => {
+      const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+      const { rows } = await ctx.sql.query<{ code: string; spent: string }>(
+        `SELECT d.code, COALESCE(SUM(s.amount_minor), 0)::text AS spent
+           FROM departments d
+           LEFT JOIN seat_month_charges s
+             ON s.department_id = d.id AND s.month >= $1::date AND s.month < $2::date
+          WHERE d.code IN ('DES', 'FIN')
+          GROUP BY d.code ORDER BY d.code`,
+        [`${year}-01-01`, `${today.slice(0, 7)}-01`],
+      );
+      expect(rows).toEqual(
+        ['DES', 'FIN'].map((code) => ({
+          code,
+          spent: expectedOf(SHARED_DEMO_V5, code, today).spentThrough.toString(),
+        })),
+      );
     });
 
     it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {

@@ -181,6 +181,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
+  'NotificationsInAppFacadeModule: InAppNotificationsApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
   'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi',
   'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',

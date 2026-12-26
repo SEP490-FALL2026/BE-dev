@@ -49,12 +49,6 @@ export interface DemoPerson {
    * `department` is null (the person is in no department today).
    */
   firstPlacement?: { department: string; effectiveInDays: number };
-  /**
-   * The person's only placement starts this many days before today (Owner 02/12/2026): a person the seed enters today starts today, and a transfer
-   * needs an effective day after that start, so a transfer that takes effect today needs a start yesterday. It is `1` and only `1` (the contract
-   * refuses any other); the people who transfer today and those a live demo may transfer have it (`DemoAccountsApi.backdatePlacement`, `org.placement-history`).
-   */
-  placedDaysAgo?: 1;
 }
 
 /** A line of a people file the Super Admin imports (`SBF-01a`): the department is a code that may be wrong on purpose. */

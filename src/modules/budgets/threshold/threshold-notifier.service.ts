@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { NotificationsApi } from '../../notifications/public/notifications.api';
+import { InAppNotificationsApi } from '../../notifications/public/in-app-notifications.api';
 import { BudgetFactsService } from '../budget/budget-facts.service';
 import type { ThresholdAlert } from './threshold.repo';
 
@@ -12,7 +12,7 @@ import type { ThresholdAlert } from './threshold.repo';
 @Injectable()
 export class ThresholdNotifierService {
   constructor(
-    private readonly notifications: NotificationsApi,
+    private readonly notifications: InAppNotificationsApi,
     private readonly facts: BudgetFactsService,
   ) {}
 

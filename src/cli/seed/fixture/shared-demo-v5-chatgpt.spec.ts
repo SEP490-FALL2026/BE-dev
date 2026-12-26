@@ -69,7 +69,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
       } else {
         expect(forecast).toBeLessThanOrEqual(plan!.base);
         expect(forecast * 100).toBeGreaterThanOrEqual(70 * plan!.base); // GREEN, not UNDER.
-        expect(expected.spentThrough).toBe(0); // No elapsed placement days at this seed close, hence no pace warning.
+        expect(expected.spentThrough).toBe(9_588_000); // FIN seat-months since their historical grants through November.
       }
     }
   });

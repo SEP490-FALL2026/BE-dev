@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { MonthSliceDraft } from './commitment-month.policy';
@@ -14,7 +14,7 @@ export type { CommitmentMonthRecord, SettlementPassResult };
 export class CommitmentMonthService {
   constructor(
     private readonly repo: CommitmentMonthRepo,
-    private readonly settlements: CommitmentMonthSettlementService,
+    @Optional() private readonly settlements?: CommitmentMonthSettlementService,
   ) {}
 
   insertMany(tx: DbTx, rows: readonly MonthSliceDraft[]): Promise<void> {
@@ -55,6 +55,7 @@ export class CommitmentMonthService {
     priorDecemberReady?: boolean;
     priorDecemberMissingSubscriptionIds?: readonly string[];
   }): Promise<SettlementPassResult> {
+    if (this.settlements === undefined) throw new Error('Commitment settlement is unavailable in the seed graph');
     return this.settlements.runPass(input);
   }
 }

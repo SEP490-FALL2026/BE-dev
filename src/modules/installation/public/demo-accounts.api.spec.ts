@@ -63,8 +63,8 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
   } as unknown as IdentityAccessApi;
   const record = jest.fn(() => Promise.resolve());
   const setSubmissionDeadline = jest.fn().mockResolvedValue({ id: 'cycle-2026', previous: '2026-12-01' });
-  const markClosedSeatMonths = jest.fn().mockResolvedValue(4);
-  const budgetCycles = { setSubmissionDeadline, markClosedSeatMonths } as unknown as LocalDemoBudgetCycleApi;
+  const chargeClosedSeatMonths = jest.fn().mockResolvedValue(4);
+  const budgetCycles = { setSubmissionDeadline, chargeClosedSeatMonths } as unknown as LocalDemoBudgetCycleApi;
   const backdateFirstPlacement = jest
     .fn()
     .mockResolvedValue({ placementId: 'pl-1', previous: '2026-12-02', current: '2026-12-01' });
@@ -91,7 +91,7 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
     perTransaction,
     getEmployeesByCodes,
     setSubmissionDeadline,
-    markClosedSeatMonths,
+    chargeClosedSeatMonths,
     record,
     backdateFirstPlacement,
     backdateCreatedAt,
@@ -229,12 +229,12 @@ describe('DemoAccountsApi.lockBudgetCycle', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('delegates markClosedSeatMonths inside a transaction', async () => {
-    const { api, markClosedSeatMonths, perTransaction } = world();
+  it('leaves each closed-month subscription to its own transaction', async () => {
+    const { api, chargeClosedSeatMonths, perTransaction } = world();
 
-    await expect(api.markClosedSeatMonths('org-1', 2026, 10, ['sub-1', 'sub-2'])).resolves.toBe(4);
-    expect(perTransaction).toHaveLength(1);
-    expect(markClosedSeatMonths).toHaveBeenCalledWith(expect.anything(), 'org-1', 2026, 10, ['sub-1', 'sub-2']);
+    await expect(api.chargeClosedSeatMonths(2026, 10)).resolves.toBe(4);
+    expect(perTransaction).toHaveLength(0);
+    expect(chargeClosedSeatMonths).toHaveBeenCalledWith(2026, 10);
   });
 });
 
@@ -244,13 +244,13 @@ describe('DemoAccountsApi.backdatePlacement', () => {
   it('moves the placement of the person once, in one transaction, and records it as an act of the operator with the day it left and the day it reached', async () => {
     const { api, backdateFirstPlacement, record, perTransaction } = world();
 
-    await api.backdatePlacement('org-1', 'DS1-0', 1, attribution);
+    await api.backdatePlacement('org-1', 'DS1-0', '2026-12-01', attribution);
 
     expect(perTransaction).toHaveLength(1);
     expect(backdateFirstPlacement).toHaveBeenCalledWith(expect.anything(), {
       employeeId: 'emp-DS1-0',
       today: '2026-12-02',
-      days: 1,
+      startsOn: '2026-12-01',
     });
     expect(record).toHaveBeenCalledWith(
       expect.anything(),
@@ -262,7 +262,7 @@ describe('DemoAccountsApi.backdatePlacement', () => {
         resourceType: 'Employee',
         resourceId: 'emp-DS1-0',
         before: { validFrom: '2026-12-02' },
-        after: { validFrom: '2026-12-01', days: 1, environment: 'LOCAL_TEST' },
+        after: { validFrom: '2026-12-01', environment: 'LOCAL_TEST' },
       }),
     );
   });
@@ -271,7 +271,7 @@ describe('DemoAccountsApi.backdatePlacement', () => {
     const { api, backdateFirstPlacement, record } = world();
     backdateFirstPlacement.mockResolvedValue({ refused: 'NOT_ONE_PLACEMENT' });
 
-    await expect(api.backdatePlacement('org-1', 'DS1-0', 1, attribution)).rejects.toThrow(
+    await expect(api.backdatePlacement('org-1', 'DS1-0', '2026-12-01', attribution)).rejects.toThrow(
       DemoPlacementNotBackdatableError,
     );
     expect(record).not.toHaveBeenCalled();
@@ -280,7 +280,7 @@ describe('DemoAccountsApi.backdatePlacement', () => {
   it('refuses a person who does not exist, without asking the contract', async () => {
     const { api, backdateFirstPlacement } = world(['DS1-0']);
 
-    await expect(api.backdatePlacement('org-1', 'DS1-0', 1, attribution)).rejects.toThrow(
+    await expect(api.backdatePlacement('org-1', 'DS1-0', '2026-12-01', attribution)).rejects.toThrow(
       DemoPlacementNotBackdatableError,
     );
     expect(backdateFirstPlacement).not.toHaveBeenCalled();

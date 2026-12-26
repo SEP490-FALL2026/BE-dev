@@ -1,5 +1,6 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CycleRepo } from '../cycle/cycle.repo';
+import type { SeatMonthService } from '../seat-month/seat-month.service';
 import { LocalDemoBudgetCycleApi } from './local-demo-budget-cycle.api';
 
 describe('LocalDemoBudgetCycleApi', () => {
@@ -14,7 +15,7 @@ describe('LocalDemoBudgetCycleApi', () => {
       submissionDeadline: '2026-12-01',
     });
     const update = jest.fn().mockResolvedValue(undefined);
-    const api = new LocalDemoBudgetCycleApi({ lockByYear, update } as unknown as CycleRepo);
+    const api = new LocalDemoBudgetCycleApi({ lockByYear, update } as unknown as CycleRepo, {} as SeatMonthService);
 
     const moved = await api.setSubmissionDeadline(tx, orgId, 2026, '2026-11-30');
 
@@ -28,7 +29,7 @@ describe('LocalDemoBudgetCycleApi', () => {
   it('returns null without writing when the cycle does not exist', async () => {
     const lockByYear = jest.fn().mockResolvedValue(null);
     const update = jest.fn();
-    const api = new LocalDemoBudgetCycleApi({ lockByYear, update } as unknown as CycleRepo);
+    const api = new LocalDemoBudgetCycleApi({ lockByYear, update } as unknown as CycleRepo, {} as SeatMonthService);
 
     const moved = await api.setSubmissionDeadline(tx, orgId, 2026, '2026-11-30');
 
@@ -36,45 +37,13 @@ describe('LocalDemoBudgetCycleApi', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('inserts skipped seat_month_runs marks for months 1..upToMonth and returns 0 when empty', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 4 });
-    const mockTx = { seatMonthRun: { createMany } } as unknown as DbTx;
-    const api = new LocalDemoBudgetCycleApi({} as CycleRepo);
+  it('charges each closed month through the seat-month service and returns the number of charge rows', async () => {
+    const chargeMonth = jest.fn().mockResolvedValueOnce({ rows: 3 }).mockResolvedValueOnce({ rows: 8 });
+    const api = new LocalDemoBudgetCycleApi({} as CycleRepo, { chargeMonth } as unknown as SeatMonthService);
 
-    expect(await api.markClosedSeatMonths(mockTx, orgId, 2026, 0, ['sub-1'])).toBe(0);
-    expect(await api.markClosedSeatMonths(mockTx, orgId, 2026, 2, [])).toBe(0);
-    expect(createMany).not.toHaveBeenCalled();
-
-    const count = await api.markClosedSeatMonths(mockTx, orgId, 2026, 2, ['sub-1', 'sub-2']);
-    expect(count).toBe(4);
-    expect(createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({
-          organizationId: orgId,
-          subscriptionId: 'sub-1',
-          month: new Date(Date.UTC(2026, 0, 1)),
-          rows: 0,
-        }),
-        expect.objectContaining({
-          organizationId: orgId,
-          subscriptionId: 'sub-1',
-          month: new Date(Date.UTC(2026, 1, 1)),
-          rows: 0,
-        }),
-        expect.objectContaining({
-          organizationId: orgId,
-          subscriptionId: 'sub-2',
-          month: new Date(Date.UTC(2026, 0, 1)),
-          rows: 0,
-        }),
-        expect.objectContaining({
-          organizationId: orgId,
-          subscriptionId: 'sub-2',
-          month: new Date(Date.UTC(2026, 1, 1)),
-          rows: 0,
-        }),
-      ],
-      skipDuplicates: true,
-    });
+    expect(await api.chargeClosedSeatMonths(2026, 0)).toBe(0);
+    expect(chargeMonth).not.toHaveBeenCalled();
+    expect(await api.chargeClosedSeatMonths(2026, 2)).toBe(11);
+    expect(chargeMonth.mock.calls).toEqual([['2026-01-01'], ['2026-02-01']]);
   });
 });

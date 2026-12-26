@@ -6,7 +6,6 @@ import { CurrencyNotSupportedError, MoneyOutOfRangeError } from '../../../core/m
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditEventInput, AuditValue } from '../../audit/public/audit.types';
-import { CatalogApi } from '../../catalog/public/catalog.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
@@ -80,7 +79,6 @@ export class BudgetFactsService {
     private readonly finance: FinanceApi,
     private readonly parameters: OperatingParametersApi,
     private readonly identity: IdentityAccessApi,
-    private readonly catalog: CatalogApi,
   ) {}
 
   /** Whether the person holds the role of the spending approver now: who decides the versions of a budget. */

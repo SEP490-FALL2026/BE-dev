@@ -7,7 +7,7 @@ import { OrganizationApi } from '../../../src/modules/organization/public/organi
 import { createHttpTestApp, type HttpTestApp, seedInstallation } from '../../support/http-test-app';
 
 /**
- * `DemoAccountsApi.backdatePlacement` (Owner 02/12/2026, O-4): the start of the only placement of one person of the demo dataset moves one day back so that
+ * `DemoAccountsApi.backdatePlacement` (Owner 02/12/2026, O-4): the start of the only placement of one person of the demo dataset moves to the earlier hire date so that
  * a transfer can take effect on the day of the seed. Against real PostgreSQL: the history trigger, the exclusion constraint and the audit record.
  */
 describe('DemoAccountsApi.backdatePlacement (integration, real PostgreSQL)', () => {
@@ -32,7 +32,7 @@ describe('DemoAccountsApi.backdatePlacement (integration, real PostgreSQL)', () 
         fullName: `Person ${counter}`,
         workEmail: `bd${counter}@acme.vn`,
         employmentType: 'STAFF',
-        hireDate: '2026-01-05',
+        hireDate,
         departmentId,
         memberSince: rows[0].today,
         jobTitle: null,
@@ -58,6 +58,8 @@ describe('DemoAccountsApi.backdatePlacement (integration, real PostgreSQL)', () 
       )
     ).rows;
 
+  const hireDate = '2026-01-05';
+
   beforeAll(async () => {
     ctx = await createHttpTestApp();
     const seeded = await seedInstallation(ctx.app);
@@ -73,48 +75,44 @@ describe('DemoAccountsApi.backdatePlacement (integration, real PostgreSQL)', () 
     await ctx?.close();
   });
 
-  it('moves the start of the only placement one day back and records the move as an act of the operator', async () => {
+  it('moves the only placement back to the hire date and records the move as an act of the operator', async () => {
     const person = await enterToday();
     const before = await placementsOf(person.id);
 
-    await demo.get(DemoAccountsApi).backdatePlacement(organizationId, person.code, 1, attribution);
+    await demo.get(DemoAccountsApi).backdatePlacement(organizationId, person.code, hireDate, attribution);
 
     const after = await placementsOf(person.id);
     expect(after).toHaveLength(1);
-    const dayBefore = await ctx.sql.query<{ moved: boolean }>(`SELECT $1::date - $2::date = 1 AS moved`, [
-      before[0].valid_from,
-      after[0].valid_from,
-    ]);
-    expect(dayBefore.rows[0].moved).toBe(true);
+    expect(after[0].valid_from).toBe(hireDate);
     const audits = await auditsOf(person.id);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({
       actor_kind: 'OPERATOR',
       before: { validFrom: before[0].valid_from },
-      after: { validFrom: after[0].valid_from, days: 1, environment: 'LOCAL_TEST' },
+      after: { validFrom: hireDate, environment: 'LOCAL_TEST' },
     });
   });
 
   it('refuses the same person a second time (the placement no longer starts today) and records nothing more', async () => {
     const person = await enterToday();
     const api = demo.get(DemoAccountsApi);
-    await api.backdatePlacement(organizationId, person.code, 1, attribution);
+    await api.backdatePlacement(organizationId, person.code, hireDate, attribution);
 
-    await expect(api.backdatePlacement(organizationId, person.code, 1, attribution)).rejects.toThrow(
+    await expect(api.backdatePlacement(organizationId, person.code, hireDate, attribution)).rejects.toThrow(
       DemoPlacementNotBackdatableError,
     );
     expect(await auditsOf(person.id)).toHaveLength(1);
   });
 
-  it('refuses a number of days other than one, and a person who is not in the database, writing nothing', async () => {
+  it('refuses a date before hiring or a person who does not exist', async () => {
     const person = await enterToday();
     const before = await placementsOf(person.id);
     const api = demo.get(DemoAccountsApi);
 
-    await expect(api.backdatePlacement(organizationId, person.code, 2, attribution)).rejects.toThrow(
+    await expect(api.backdatePlacement(organizationId, person.code, '2026-01-04', attribution)).rejects.toThrow(
       DemoPlacementNotBackdatableError,
     );
-    await expect(api.backdatePlacement(organizationId, 'NV-NOBODY', 1, attribution)).rejects.toThrow(
+    await expect(api.backdatePlacement(organizationId, 'NV-NOBODY', hireDate, attribution)).rejects.toThrow(
       DemoPlacementNotBackdatableError,
     );
     expect(await placementsOf(person.id)).toEqual(before);
